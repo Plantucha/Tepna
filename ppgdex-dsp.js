@@ -6788,6 +6788,7 @@
            §3a note below the epoch export already called a bug. This leg quotes no removed line,
            because a suite check reads the source for it. The refusal names itself instead. */
         if (!g || g.n * gStride < need * GRAV_MIN_COVER) return { position: 'unknown', conf: null, heading: null, magInterf: null, reason: 'low-gravity-coverage' };
+        if (!(Math.hypot(g.x, g.y, g.z) > 0)) return { position: 'unknown', conf: null, heading: null, magInterf: null, reason: 'no-gravity-vector' };
         let base = _normPositionPPG(_posturePPG(g.x, g.y, g.z));
         const heading = magState.has ? headingAtSec(s0, s1) : null;
         const magInterf = magState.has ? magInterfAtSec(s0, s1) : null; // ∅ no magnetometer is not a clean field
@@ -6846,7 +6847,11 @@
   // axis (supine/prone ≈ flat, upright ≈ vertical). Left/right fold into 'lateral'. Mirrors
   // ECGDex's _posture/_normPosition (duplicated locally — these nodes don't share modules).
   function _posturePPG(gx, gy, gz) {
-    const g = Math.hypot(gx, gy, gz) || 1,
+    /* ∅ — A VECTOR OF SIZE 0 HAS NO DIRECTION (Tern `v348`, D12). With `|| 1` both tests below
+       failed and the last line gave 'lateral' for a filled buffer. An accelerometer at rest reads
+       about 1000 mg, so a size of 0 is not a body position. */
+    if (!(Math.hypot(gx, gy, gz) > 0)) return 'unknown';
+    const g = Math.hypot(gx, gy, gz),
       _ux = gx / g,
       uy = gy / g,
       uz = gz / g;
@@ -6982,7 +6987,10 @@
          physiological band the sibling parsers apply (`ecgdex-dsp parseDeviceHR` at 20–260) and
          becomes null rather than entering as a rate. Fixing the columns must not import the defect
          the column audit was about. */
-      const _hrRaw = cols && cols.hr >= 0 ? at(cols.hr) : parseFloat(p[p.length - 1]);
+      /* WITH NO HEADER THE RATE IS FIELD 6 OF THE FIXED 7-FIELD FORM, NOT THE LAST FIELD (Tern `v348`,
+         D13). The last field of a short row is another quantity: an error estimate of 45 ms read as
+         45 bpm, inside the band below. A shorter row gives a null rate. */
+      const _hrRaw = cols && cols.hr >= 0 ? at(cols.hr) : p.length >= 7 ? parseFloat(p[6]) : Number.NaN;
       const hr = isFinite(_hrRaw) && _hrRaw >= 20 && _hrRaw <= 260 ? _hrRaw : null;
       out.push({
         tMs: ts ? ts.tMs : null,
