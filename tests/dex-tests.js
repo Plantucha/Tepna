@@ -28276,7 +28276,8 @@
         var m = app.match(new RegExp('  const ' + name + ' = [^\\n]+;'));
         return m ? m[0] : null;
       };
-      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'sc', 'hrStat', 'numTxt'];
+      /* DELIBERATE UPDATE (Tern #25157 section 3): the band helper `sc` left with its last caller. */
+      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'hrStat', 'numTxt'];
       var parts = names.map(grab);
       T.ok(
         'every helper this group exercises is a runnable one-liner in the shipped source',
@@ -28290,7 +28291,7 @@
       var H = null;
       if (parts.every(Boolean)) {
         try {
-          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, sc: sc, hrStat: hrStat, numTxt: numTxt };')();
+          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, hrStat: hrStat, numTxt: numTxt };')();
         } catch {
           H = null;
         }
@@ -28314,16 +28315,8 @@
           JSON.stringify({ v: H.sqiTxt(measuredSqi), c: H.sqiCls(measuredSqi, 0.7, 0.5) })
         );
 
-        T.ok(
-          '🔴 an absent HR/HRV metric is UNGRADED, not the worst grade',
-          H.sc(null, 30, 20) === 'neutral' && H.hrStat(null) === 'neutral' && H.sc(NaN, 30, 20) === 'neutral',
-          JSON.stringify({ sc: H.sc(null, 30, 20), hr: H.hrStat(null), nan: H.sc(NaN, 30, 20) })
-        );
-        T.ok(
-          'control: the bands still fire on measured values',
-          H.sc(30, 30, 20) === 'ok' && H.sc(25, 30, 20) === 'warn' && H.sc(10, 30, 20) === 'bad',
-          JSON.stringify({ ok: H.sc(30, 30, 20), warn: H.sc(25, 30, 20), bad: H.sc(10, 30, 20) })
-        );
+        T.ok('🔴 an absent HR/HRV metric is UNGRADED, not the worst grade', H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral', JSON.stringify({ hr: H.hrStat(null), nan: H.hrStat(NaN) }));
+        T.ok('the app has no flat band helper for an HRV value', !/  const sc = /.test(app), 'the helper `sc` is back');
         T.ok(
           '...HR too, on both sides of its band',
           H.hrStat(55) === 'ok' && H.hrStat(35) === 'bad' && H.hrStat(95) === 'warn',
@@ -69710,14 +69703,17 @@
         const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
         pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
         pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
-        pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the card and its value take no class from the age
+           value, so no hold is necessary for them. */
+        pin('bench card · the rMSSD takes no class, with or without a hold', pSrc, /const sevShown = '';\s*const vcShown = '';/g);
         pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
         pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
         pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
         pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
         pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
-        pin('table · the rMSSD row takes no pill under the hold or the flag', aSrc, /hold \|\| r\.hrvLowConfidence \? '' : sc\(r\.rmssd, 30, 20\)\]/g);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
+        pin('table · the rMSSD row takes no pill', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic' \+ \(hold \? ' · ' \+ hold : r\.hrvLowConfidence \? ' · low confidence' : ''\), ''\],/g);
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -69871,7 +69867,8 @@
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
-      T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
+      /* DELIBERATE UPDATE (Tern #25157 section 3): no card grades the rMSSD, so no card reads this row. */
+      T.eq('rMSSD · no card grades it against the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')'), 0);
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
       T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
@@ -157392,6 +157389,13 @@
           T.ok(n + ' · CONTROL · the value arm still prints the em dash for an absent rMSSD', /rm != null && !isNaN\(rm\) \? rm : '—'/.test(src), 'the value arm moved');
           return;
         }
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the PpgDex card takes no class from the age value
+           at all, so an absent rMSSD cannot get one. */
+        if (/const sevShown = '';/.test(src)) {
+          T.ok(n + ' · the card and its value take no class', /const sevShown = '';\s*const vcShown = '';/.test(src) && !/rm >= exp/.test(src), 'a class from the age value is back');
+          T.ok(n + ' · CONTROL · the value arm still prints the em dash for an absent rMSSD', /rm != null && !isNaN\(rm\) \? rm : '—'/.test(src), 'the value arm moved');
+          return;
+        }
         T.ok(n + ' · the card asks whether the measurement EXISTS before it grades it', /const rmOk = Number\.isFinite\(rm\);/.test(src), 'rmOk is gone');
         T.ok(n + " · an absent rMSSD gets no severity class, so the card keeps .proj-card's own border", /const sev = !rmOk \? '' :/.test(src), 'the severity arm does not open on !rmOk');
         T.ok(n + ' · …and no value class, so the number keeps the body colour', /const vc = !rmOk \? '' :/.test(src), 'the value-class arm does not open on !rmOk');
@@ -157857,19 +157861,29 @@
       T.ok('the producer defines the ONE predicate beside the cascade', /function ageEntered\(p\)/.test(profSrc), 'predicate helper missing');
       T.ok('the hero note names the absence, never a blank line', /no age is entered, so the analysis ran on the population prior/.test(profSrc), 'the prior-note arm is missing');
       T.ok('…and it offers the remedy only where a measurement waits for it', /\(ratio == null \? '' : ' Enter your age/.test(profSrc), 'the remedy sentence is unconditional');
-      T.eq('both graded subscores fall to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 2);
+      /* DELIBERATE UPDATE (Tern #25157 section 3): the rMSSD subscore takes no class from the age value,
+         with or without an entered age. One subscore still reads the age. */
+      T.eq('the one subscore that reads an age falls to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 1);
+      T.ok('the rMSSD subscore takes no class', /label: 'rMSSD', cls: \(\) => 'neutral'/.test(profSrc), 'the rMSSD subscore has a class again');
+      T.ok(
+        'the hero note gives the measured value and the app estimate, and places the value nowhere',
+        /ageNote = `rMSSD \$\{r\.dispRm\} ms\. The app estimate for age \$\{p\.age\} is ~\$\{r\.expRmssd\} ms\.`/.test(profSrc) &&
+          !/<b>above<\/b>|<b>about typical<\/b>|<b>below<\/b>|favourable parasympathetic tone|watch recovery/.test(profSrc),
+        'a comparison word or an advice is back'
+      );
       T.ok(
         'the derived-norms list calls the expectations a prior when nobody entered an age',
         (profSrc.match(/population prior · age not entered/g) || []).length === 2,
         'derived-norm disclosure missing'
       );
-      T.ok('the bench card no longer grades against an unqualified prior', /const exp = r\.ageEntered \? r\.expRmssd : 30;/.test(profSrc), 'bench band still reads the prior');
+      T.ok('the bench card grades against no age value and no flat 30 ms', !/const exp = /.test(profSrc) && !/flat 30 ms because/.test(profSrc), 'the bench card reads a limit again');
       T.ok(
-        'the app rMSSD tile guards its age-norm label AND its grade',
-        // #18394 — the verdict sub and the low-confidence grade sit in front of the same two guards.
-        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) &&
-          /s: !Number\.isFinite\(r\.rmssd\) \|\| r\.hrvLowConfidence \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
-        'rMSSD tile unguarded'
+        'the app rMSSD tile names the app estimate only for an entered age, and takes no class',
+        // #18394 — the verdict sub sits in front. Tern #25157 section 3 — no colour from the age value.
+        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'app estimate ~' \+ r\.expRmssd \+ ' ms' : 'no reference with a source'\),\s*s: 'neutral'/.test(appSrc) &&
+          !/≥30 good/.test(appSrc) &&
+          !/r\.rmssd >= r\.expRmssd/.test(appSrc),
+        'the rMSSD tile has a class or an age norm again'
       );
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
       T.ok(
