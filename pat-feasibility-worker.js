@@ -1274,6 +1274,15 @@ var FLOOR_WIN_MS = 600000,
   FLOOR_Q = 0.01,
   FLOOR_RATE_BIN_MS = 60000,
   FLOOR_RATE_MIN_MS = 180000,
+  /* THE LARGEST MOVEMENT OF THE FLOOR THAT STAYS IN. A device that warms up by 40 ppm moves the floor by up to
+     10.6 ms with no step. On made-up nights the largest lag error that this limit lets through is 11 ms. */
+  FLOOR_MOVED_MS = 15,
+  /* …AND NEVER LESS THAN THIS MANY TIMES THE NOISE OF THE MINUTE FLOORS. With few packets and much buffering, the
+     lowest packet of a minute is itself late by a random amount: 12 ms at 60 packets a minute and a mean delay
+     of 700 ms. Without this factor, 67 of 240 made-up windows with no step were refused there. */
+  FLOOR_MOVED_NOISE = 5,
+  FLOOR_MOVED_SIDE = 5, // minutes on each side of the minute under test
+  FLOOR_MINUTE_PACKETS = 20,
   FLOOR_EDGE_MS = 5000; // a sample may sit up to one packet past the last packet's first stamp
 function arrivalHostMs(stamp) {
   var r = typeof DexClock !== 'undefined' && DexClock.parseTimestamp ? DexClock.parseTimestamp(stamp) : null;
@@ -1335,6 +1344,54 @@ function floorRate(g) {
   });
   for (var i = 0; i < m.length; i++) for (var j = 0; j < m.length; j++) if (m[j][0] - m[i][0] >= FLOOR_RATE_MIN_MS) slopes.push((m[j][1] - m[i][1]) / (m[j][0] - m[i][0]));
   return slopes.length ? median(slopes) : 0;
+}
+/* WHERE THE FLOOR OF ONE SEGMENT MOVED: the device times of the minutes that a host-clock step (or a fault with the
+   same effect) moved by more than FLOOR_MOVED_MS. A step under FLOOR_STEP_MS does not start a new segment, and
+   the 10-minute window that holds it takes the lower side as its floor. The map then bends for about 14 minutes.
+   The measure is on the floor of each minute, with the `rate` of the segment removed. That rate is the median
+   of the rates of its windows: a slope over the whole segment takes a part of a large step as a rate.
+   · a step that stays: the median of the 5 minutes after a minute less that of the 5 minutes before it;
+   · one low minute: how far it is below BOTH of those medians. One minute holds 10 % of the packets of a window,
+     so it can set the 1st percentile of all of it. One HIGH minute cannot, and does not count.
+   `limitMs` is the limit that applied: FLOOR_MOVED_MS, or more on a noisy stream. A step below it stays in.
+   ∅ `judged` is the number of minutes that have 5 minutes on each side. 0 ⇒ the movement is unknown, not absent. */
+function floorMoves(pk, rate) {
+  var low = {},
+    count = {};
+  pk.forEach(function (p) {
+    var k = Math.floor((p[0] - pk[0][0]) / FLOOR_RATE_BIN_MS);
+    count[k] = (count[k] || 0) + 1;
+    if (!low[k] || p[1] < low[k][1]) low[k] = p;
+  });
+  var m = Object.keys(low)
+      .map(Number)
+      .sort(function (x, y) {
+        return x - y;
+      })
+      .filter(function (k) {
+        return count[k] >= FLOOR_MINUTE_PACKETS;
+      })
+      .map(function (k) {
+        return low[k];
+      }),
+    v = m.map(function (p) {
+      return p[1] - rate * (p[0] - pk[0][0]);
+    }),
+    at = [],
+    judged = 0,
+    n = FLOOR_MOVED_SIDE,
+    noise = v.slice(1).map(function (x, i) {
+      return Math.abs(x - v[i]);
+    }),
+    limit = Math.max(FLOOR_MOVED_MS, noise.length ? FLOOR_MOVED_NOISE * median(noise) : 0);
+  for (var i = n; i + n <= v.length; i++) {
+    var before = median(v.slice(i - n, i)),
+      step = Math.abs(median(v.slice(i, i + n)) - before),
+      dip = i + n < v.length ? Math.min(before, median(v.slice(i + 1, i + 1 + n))) - v[i] : 0;
+    judged++;
+    if (Math.max(step, dip) > limit) at.push(m[i][0]);
+  }
+  return { at: at, judged: judged, limitMs: judged ? limit : null };
 }
 function floorMap(sidecarText, meas, pick) {
   var L = String(sidecarText).split(/\r?\n/),
@@ -1398,13 +1455,28 @@ function floorMap(sidecarText, meas, pick) {
     if (sorted[j].lo < sorted[j - 1].hi) return { ok: false, rows: rows, reason: 'device-counter segments overlap (the counter went backwards) — one device time would map to two host times' };
   var windows = 0,
     refused = 0,
+    moved = 0,
+    movesJudged = 0,
+    moveLimitMs = null,
     spreads = [];
   S.forEach(function (sg) {
-    var by = {};
+    var by = {},
+      mv;
     sg.pk.forEach(function (p) {
       var w = Math.floor((p[0] - sg.lo) / FLOOR_WIN_MS);
       (by[w] || (by[w] = [])).push(p);
     });
+    var rates = Object.keys(by)
+      .filter(function (w) {
+        return by[w].length >= FLOOR_MIN_PACKETS;
+      })
+      .map(function (w) {
+        return floorRate(by[w]);
+      });
+    mv = floorMoves(sg.pk, rates.length ? median(rates) : 0);
+    movesJudged += mv.judged;
+    if (mv.limitMs != null) moveLimitMs = Math.max(mv.limitMs, moveLimitMs == null ? 0 : moveLimitMs);
+    sg.moved = [];
     Object.keys(by)
       .map(Number)
       .sort(function (x, y) {
@@ -1430,6 +1502,20 @@ function floorMap(sidecarText, meas, pick) {
         var q = v[Math.min(v.length - 1, Math.floor(FLOOR_Q * v.length))],
           spread = q - v[0];
         spreads.push(spread);
+        /* A DISCONTINUITY REFUSES: `floor-moved`. No anchor alone is not enough, because the map would then draw a
+           line from the window before the step to the window after it. `map` gives null between the two.
+           This test is before the smear test: a large step also smears its window, and a smeared window leaves
+           the line in place. */
+        if (
+          mv.at.some(function (d) {
+            return Math.floor((d - sg.lo) / FLOOR_WIN_MS) === w;
+          })
+        ) {
+          refused++;
+          moved++;
+          sg.moved.push(mid);
+          return;
+        }
         if (spread > FLOOR_MAX_SPREAD_MS) {
           refused++;
           return;
@@ -1453,8 +1539,10 @@ function floorMap(sidecarText, meas, pick) {
         '` (< ' +
         FLOOR_MIN_WINDOWS +
         '; ' +
-        refused +
-        ' refused as smeared, median spread ' +
+        (refused - moved) +
+        ' refused as smeared, ' +
+        moved +
+        ' refused: floor-moved, median spread ' +
         (spreads.length ? median(spreads).toFixed(1) : '—') +
         ' ms)'
     };
@@ -1481,7 +1569,19 @@ function floorMap(sidecarText, meas, pick) {
     var sg = ownerOf(dev);
     /* ∅ the owner has no usable window ⇒ the time is unmapped. A neighbour's offset is not a substitute. */
     if (!sg || !sg.anchors.length) return null;
-    var A = sg.anchors;
+    var A = sg.anchors,
+      next = 0;
+    while (next < A.length && A[next].d < dev) next++;
+    var from = next > 0 ? A[next - 1].d : -Infinity,
+      to = next < A.length ? A[next].d : Infinity;
+    /* ∅ a window between these two anchors moved ⇒ no floor is known here */
+    if (
+      dev !== to &&
+      sg.moved.some(function (d) {
+        return d > from && d < to;
+      })
+    )
+      return null;
     if (dev <= A[0].d) return beyond(A[0], dev);
     for (var m2 = 1; m2 < A.length; m2++)
       if (dev <= A[m2].d) {
@@ -1490,7 +1590,20 @@ function floorMap(sidecarText, meas, pick) {
       }
     return beyond(A[A.length - 1], dev);
   }
-  return { ok: true, meas: meas, rows: rows, packets: pk.length, windows: windows, refused: refused, segments: S.length, spreadMedianMs: median(spreads), map: map };
+  return {
+    ok: true,
+    meas: meas,
+    rows: rows,
+    packets: pk.length,
+    windows: windows,
+    refused: refused,
+    moved: moved,
+    movesJudged: movesJudged,
+    moveLimitMs: moveLimitMs,
+    segments: S.length,
+    spreadMedianMs: median(spreads),
+    map: map
+  };
 }
 /* ── THE RING'S FLOOR: the device's OWN counter, never the host-synthesized grid ─────────────────────────
    The O2Ring has no clock, so E11 (#3267) writes `PPG_FRAME` rows carrying the host arrival, the frame's
@@ -2237,7 +2350,17 @@ self.onmessage = function (e) {
             var dE = floorShift(devE, ecg.pos, fE, ecg.times),
               dP = floorShift(devP, ppg.feetIdx, fP, ppg.times);
             var leg = function (f, tm) {
-              return { stream: f.meas, windows: f.windows, refused: f.refused, segments: f.segments, spreadMedianMs: f.spreadMedianMs, unmapped: tm.unmapped };
+              return {
+                stream: f.meas,
+                windows: f.windows,
+                refused: f.refused,
+                moved: f.moved,
+                movesJudged: f.movesJudged,
+                moveLimitMs: f.moveLimitMs,
+                segments: f.segments,
+                spreadMedianMs: f.spreadMedianMs,
+                unmapped: tm.unmapped
+              };
             };
             var chk = null;
             if (hasAcc) {
@@ -2284,6 +2407,9 @@ self.onmessage = function (e) {
                     stream: 'PPG_FRAME',
                     windows: fR.windows,
                     refused: fR.refused,
+                    moved: fR.moved,
+                    movesJudged: fR.movesJudged,
+                    moveLimitMs: fR.moveLimitMs,
                     segments: fR.segments,
                     spreadMedianMs: fR.spreadMedianMs,
                     unmapped: FR.unmapped,
@@ -2303,6 +2429,12 @@ self.onmessage = function (e) {
               ecg: leg(fE, R),
               ppg: leg(fP, F),
               finger: ringLeg,
+              // the text is made here, because `PAT Classic vs Fused.html` does not load pat-gate.js
+              movement: PATGate.floorMoveOf([
+                { name: 'H10', leg: fE },
+                { name: 'Verity', leg: fP },
+                { name: 'O2Ring', leg: ringLeg }
+              ]),
               // what the median-anchored legs carried and this removed: the links' median buffering difference
               bufferingDiffMs: cp.ok && cpCorr.ok ? cp.med - cpCorr.med : null,
               accCheck: chk || { ok: false, reason: 'no ACC files' }

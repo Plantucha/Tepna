@@ -41708,6 +41708,14 @@
         badged = (html.match(/<span class="ev-corner"><i class="ev">/g) || []).length;
       T.ok('every card carries a badge', cards > 30 && cards === badged, cards + ' cards, ' + badged + ' badged');
       // ── ANTI-VACUITY: the same page without a sidecar, and with a passing finger leg ──
+      var mvHtml = draw(night({ floorSync: { available: true, bufferingDiffMs: 156, movement: { n: 2, limited: true, text: 'floor windows refused as floor-moved: H10 2 of 9' } } }));
+      var mvCard = (/<div class="kpi"(?:(?!<div class="kpi").)*floor movement(?:(?!<div class="kpi").)*/s.exec(mvHtml) || [''])[0];
+      T.ok(
+        'floor-moved · the card is on the page, with its count, its text and a badge',
+        />2</.test(mvCard) && /floor-moved: H10 2 of 9/.test(mvCard) && /class="ev"/.test(mvCard),
+        mvCard.slice(0, 300) || 'no card'
+      );
+      T.ok('floor-moved · a payload with no movement draws no such card', !/floor movement/.test(html), 'an empty card was drawn');
       var bare = draw(night({ cpCorr: undefined, vdCorr: undefined, floorSync: { available: false, reason: 'no packet-arrival sidecar for either device' } }));
       T.ok(
         'without a sidecar the corrected row is REPLACED by the worker’s named reason',
@@ -159078,19 +159086,23 @@
           },
           fT0 = Date.UTC(2020, 0, 1, 23),
           lines = ['h'],
+          hostStep = function (x) {
+            return o.stepAtMin && x > o.stepAtMin * MIN ? (o.stepMs == null ? 40 : o.stepMs) : 0;
+          },
           devOf = function (x) {
-            return x * (1 + (o.ppm || 0) * 1e-6) + (o.stepAtMin && x > o.stepAtMin * MIN ? 40 : 0) + 16 * MIN; // a whole minute, so the minute bins of the worker start with the record
+            return x * (1 + (o.ppm || 0) * 1e-6) + 16 * MIN; // a whole minute, so the minute bins of the worker start with the record
           };
         for (var x = 0; x < o.min * MIN; x += 560) {
           var late = o.lateMs ? o.lateMs(x, fr) : fr() * 30;
-          lines.push(new Date(fT0 + x + 30 + late).toISOString().slice(0, 23) + ';;ecg;;' + Math.round(devOf(x) * 1e6) + ';1;0');
+          lines.push(new Date(fT0 + x + 30 + hostStep(x) + late).toISOString().slice(0, 23) + ';;ecg;;' + Math.round(devOf(x) * 1e6) + ';1;0');
         }
         var m = W.floorMap(lines.join('\n'), 'ecg');
         return {
           m: m,
           errAt: function (minute) {
             var dev = devOf(minute * MIN);
-            return m.ok ? m.map(dev) + dev - (fT0 + minute * MIN + 30) : NaN;
+            var off = m.ok ? m.map(dev) : null;
+            return off == null ? NaN : off + dev - (fT0 + minute * MIN + 30 + hostStep(minute * MIN));
           }
         };
       };
@@ -159124,13 +159136,13 @@
         return mi > 34 && mi < 56;
       });
       T.ok('FR-1 · a 40 ms host-clock step does not leak into the windows that do not hold it', frStep <= 0.6, 'worst error ' + frStep.toFixed(2) + ' ms away from the step');
-      /* The first window has no floor (each packet is late by up to 400 ms), so the first anchor is at minute 15. Its
+      /* The first window has no floor (one packet is 11 ms before all others, so it is smeared), so the first anchor is at minute 15. Its
          rate serves the half window that it was measured over; before minute 10 the offset is flat. */
       var frHead = frRun({
         min: 90,
         ppm: 100,
         lateMs: function (x, fr) {
-          return x < 599000 ? 400 * fr() + (x < 560 ? 0 : 20) : 30 * fr();
+          return x < 599000 ? (x < 560 ? 0 : 11.5 + 30 * fr()) : 30 * fr();
         }
       });
       var frMove = function (a, b) {
@@ -159156,6 +159168,92 @@
         'FR-1 · two minima that are 1 s apart give no rate: the short last window stays',
         frShort.m.ok && frShort.m.windows === 7 && frShort.m.refused === 0 && Math.abs(frShort.errAt(61.5)) <= 8.5,
         frShort.m.ok ? frShort.m.refused + ' of ' + frShort.m.windows + ' refused, floor error in the last window ' + frShort.errAt(61.5) + ' ms (its packets are 8 ms late)' : frShort.m.reason
+      );
+      // ── floor-moved · a host-clock step under 30 s stays in one segment and bends the floor ───────────
+      var mvLost = function (r) {
+        var out = [];
+        for (var mi = 0; mi < 90; mi++) if (Number.isNaN(r.errAt(mi))) out.push(mi);
+        return out;
+      };
+      [-2000, -300, -40, -20, 20, 40, 300, 2000].forEach(function (ms) {
+        var r = frRun({ min: 90, stepAtMin: 45, stepMs: ms }),
+          lost = mvLost(r),
+          w = frWorst(r, 0, 89, function (mi) {
+            return lost.indexOf(mi) >= 0;
+          });
+        T.ok(
+          'floor-moved · a step of ' + ms + ' ms: the time between the two good windows has no floor, and all other time has the true one',
+          r.m.ok &&
+            r.m.moved === 1 &&
+            r.m.refused === 1 &&
+            r.m.windows === 9 &&
+            lost[0] === 36 &&
+            lost[lost.length - 1] >= 54 &&
+            lost[lost.length - 1] <= 55 &&
+            lost.length === lost[lost.length - 1] - 35 &&
+            w <= 0.6,
+          r.m.ok ? r.m.moved + ' moved; no floor in minutes ' + lost[0] + ' to ' + lost[lost.length - 1] + '; worst error elsewhere ' + w.toFixed(2) + ' ms' : r.m.reason
+        );
+      });
+      var mvNone = frRun({ min: 90 });
+      T.eq('floor-moved · no step ⇒ nothing goes out', JSON.stringify([mvNone.m.moved, mvLost(mvNone).length, mvNone.m.moveLimitMs]), '[0,0,15]');
+      T.eq('floor-moved · …and at least 80 minutes were judged, so that 0 is a measured 0', mvNone.m.movesJudged >= 80, true);
+      T.eq('floor-moved · a step of 10 ms is below the limit and stays in', frRun({ min: 90, stepAtMin: 45, stepMs: 10 }).m.moved, 0);
+      var mvMinute = function (add) {
+        return frRun({
+          min: 90,
+          lateMs: function (x, fr) {
+            return 60 + (x >= 45 * 60000 && x < 46 * 60000 ? add : 0) + fr() * 30;
+          }
+        }).m;
+      };
+      T.eq('floor-moved · ONE low minute sets the floor of its window, so the window goes out', mvMinute(-50).moved, 1);
+      T.eq('floor-moved · one HIGH minute cannot set a low percentile, so its window stays', mvMinute(50).moved, 0);
+      var mvNoisy = frRun({
+        min: 120,
+        lateMs: function (x, fr) {
+          return -700 * Math.log(1 - fr());
+        }
+      }).m;
+      T.ok(
+        'floor-moved · a stream with much buffering and no step: its limit goes up with the noise, and nothing goes out as moved',
+        mvNoisy.moveLimitMs > 18 && (mvNoisy.ok ? mvNoisy.moved === 0 : false),
+        JSON.stringify([mvNoisy.moveLimitMs, mvNoisy.moved, mvNoisy.reason])
+      );
+      var mvWarm = frRun({
+        min: 90,
+        lateMs: function (x, fr) {
+          return 48 * Math.exp(-x / 1200000) + fr() * 30;
+        }
+      }).m;
+      T.eq('floor-moved · a device that warms up by 40 ppm in 20 minutes has no step, and nothing goes out', mvWarm.moved, 0);
+      var mvTwo = frRun({ min: 30, stepAtMin: 15, stepMs: 300 }).m;
+      T.ok('floor-moved · too few good windows ⇒ the refusal names the reason', !mvTwo.ok && /1 refused: floor-moved/.test(mvTwo.reason), mvTwo.reason || 'did not refuse');
+      var PG = env.PATGate;
+      T.ok(
+        'floor-moved · the page card: the count, each limit, and the 14 minutes',
+        PG.floorMoveOf([
+          { name: 'H10', leg: { moved: 2, windows: 9, movesJudged: 80, moveLimitMs: 15 } },
+          { name: 'Verity', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 24.4 } }
+        ]).n === 2 &&
+          /H10 2 of 9 \(limit 15 ms\) · Verity 0 of 9 \(limit 24 ms\)/.test(
+            PG.floorMoveOf([
+              { name: 'H10', leg: { moved: 2, windows: 9, movesJudged: 80, moveLimitMs: 15 } },
+              { name: 'Verity', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 24.4 } }
+            ]).text
+          ) &&
+          /about 14 minutes/.test(PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 15 } }]).text),
+        'the card text lost a part'
+      );
+      var mvUn = PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 3, movesJudged: 0, moveLimitMs: null } }]);
+      T.ok('floor-moved · ∅ a leg that could not be judged gives no count, and says so', mvUn.n === null && mvUn.limited && /not judged/.test(mvUn.text), JSON.stringify(mvUn));
+      T.eq(
+        'floor-moved · a payload from before this unit has no card',
+        PG.floorMoveOf([
+          { name: 'H10', leg: { windows: 9, refused: 0 } },
+          { name: 'O2Ring', leg: null }
+        ]),
+        null
       );
       var seamThin = seamSidecar(10, 0);
       T.ok(

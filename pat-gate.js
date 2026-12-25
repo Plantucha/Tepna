@@ -797,6 +797,36 @@
     return out;
   }
 
+  /* THE MOVEMENT OF THE ARRIVAL FLOORS, for the card beside the corrected figures of both PAT pages.
+     `legs`: [{ name, leg }] with the worker's `moved`, `movesJudged` and `moveLimitMs`; a leg that is absent or has
+     no floor is left out. `n` is null when no leg could be judged (∅ — not 0 windows). */
+  function floorMoveOf(legs) {
+    var n = null,
+      limited = false,
+      parts = [];
+    (legs || []).forEach(function (x) {
+      var L = x.leg;
+      if (!L || L.moved == null) return;
+      if (!L.movesJudged) {
+        limited = true;
+        parts.push(x.name + ' not judged (too few minutes of arrivals)');
+        return;
+      }
+      n = (n || 0) + L.moved;
+      if (L.moved) limited = true;
+      parts.push(x.name + ' ' + L.moved + ' of ' + L.windows + ' (limit ' + Math.round(L.moveLimitMs) + ' ms)');
+    });
+    if (!parts.length) return null;
+    return {
+      n: n,
+      limited: limited,
+      text:
+        'floor windows refused as floor-moved: ' +
+        parts.join(' · ') +
+        '. A host-clock step moves about 14 minutes of this corrected axis, so the beats near it go out. A step below the limit stays in.'
+    };
+  }
+
   root.PATGate = {
     PAT_GATE: PAT_GATE,
     verdict: verdict,
@@ -807,6 +837,7 @@
     timeHoles: timeHoles,
     seamsOf: seamsOf,
     seamUnion: seamUnion,
+    floorMoveOf: floorMoveOf,
     simultaneityWhy: simultaneityWhy,
     dropArtifactPeaks: dropArtifactPeaks,
     runRanges: runRanges,

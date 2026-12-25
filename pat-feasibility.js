@@ -1262,7 +1262,7 @@
     var fsy = m.floorSync;
     if (fsy && fsy.available && m.cpCorr && m.cpCorr.ok) {
       var cov = function (L) {
-        return L.windows - L.refused + '/' + L.windows + ' floor windows usable (' + L.stream + ' stream)' + (L.unmapped ? ' · ' + L.unmapped + ' beats outside every anchored packet dropped' : '');
+        return L.windows - L.refused + '/' + L.windows + ' floor windows usable (' + L.stream + ' stream)' + (L.unmapped ? ' · ' + L.unmapped + ' beats with no floor dropped' : '');
       };
       cards.push('<div style="height:1px;background:rgba(255,255,255,.08);margin:2px 0"></div>');
       var accBad = accFails(fsy);
@@ -1320,6 +1320,8 @@
           'count'
         )
       );
+      var fmv = fsy.movement;
+      if (fmv) cards.push(hcard('floor movement', fmv.n == null ? '—' : fmv.n, 'windows', fmv.text, fmv.limited ? C.amber : C.ink, 'count'));
       var ck = fsy.accCheck || {};
       cards.push(
         ck.ok
