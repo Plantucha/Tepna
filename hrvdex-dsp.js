@@ -144,14 +144,14 @@
      part of the class (#24191 D1): a window median never joins a window of whole-record values. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
-    const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
+    const anchor = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
     const allNight = _hrvIsAllNight(arr[i]);
     const kind = _hrvStatKind(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
-      if (!isFinite(t)) continue;
+      if (!Number.isFinite(t)) continue; // the global isFinite(null) is true, and a null stamp became 1970
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
       if (_hrvIsAllNight(arr[j]) !== allNight || _hrvStatKind(arr[j]) !== kind) continue;
       const k = utcDayKey(t);
@@ -172,7 +172,7 @@
   /* The `days` calendar days BEFORE row `i`'s own day, each with a row that carries the reading. The
      row's own day stays out, so a value is never inside the baseline that it is compared with. */
   function _baselineDays(arr, i, days, carries) {
-    const own = arr[i] ? Math.floor(arr[i]._tMs / 86400000) : NaN;
+    const own = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : NaN;
     return _dayWindow(arr, i, days + 1, carries).filter((x) => Math.floor(x._tMs / 86400000) < own && carries(x));
   }
   // Calendar days from the first stamp to the last, both counted (#18899): 08:00 to 21:00 the next day is 2.
@@ -1403,7 +1403,9 @@
        fabricated number. This is the spectral sibling of the _hasSubj gate above; same rule, same reason:
        gate on inputs being PRESENT, not on them being non-zero. */
       const _hasLfHf = r._lf > 0 && r._hf > 0;
-      const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;
+      /* A VLF OF 0 IS NO BAND EITHER (Tern #24406, item 4), the rule that HQ-1 below sets for HF and LF.
+         A 0 made n.u. a share of the whole total, and it published a VLF share of 0 %. */
+      const _hasNu = r._totalPow > 0 && r._vlf > 0 && r._totalPow > r._vlf;
       const _hasBands = r._hf > 0 && r._lf > 0 && r._vlf > 0;
       r.d_lfhf = _hasLfHf ? r._lf / r._hf : NaN;
       /* HQ-1 (Tern batch 203, 252 F1) — A BAND POWER OF 0 IS NO READING. `_all` accepts a literal 0,
@@ -1412,7 +1414,13 @@
          `_hasLfHf` asks: is the band above zero. */
       r.d_hfnu = _hasNu && r._hf > 0 ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
       r.d_lfnu = _hasNu && r._lf > 0 ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
-      r.d_vlf_pct = r._totalPow > 0 && r._vlf != null ? (r._vlf / r._totalPow) * 100 : NaN;
+      r.d_vlf_pct = r._totalPow > 0 && r._vlf > 0 ? (r._vlf / r._totalPow) * 100 : NaN;
+      /* A SHARE ABOVE 100 % IS NO SHARE (Tern #24406, item 5). One band is then larger than the total that
+         holds it, so the four cells do not belong together and no share of the row is safe. All three
+         refuse, and the field gives the page the reason. The margin is for float division only. The SUM
+         of the bands has no limit here, because no source states how the vendor makes its total. */
+      r._shareWhy = [r.d_hfnu, r.d_lfnu, r.d_vlf_pct].some((v) => v > 100 + 1e-9) ? 'band-above-total' : null;
+      if (r._shareWhy) r.d_hfnu = r.d_lfnu = r.d_vlf_pct = NaN;
       r.d_svi = _hasLfHf ? Math.log(r._lf) - Math.log(r._hf) : NaN;
       // spectral entropy over normalized [hf,lf,vlf] — needs all THREE bands; the old `||0.0001` floor
       // fabricated a VLF share for an export that never carried one.
@@ -1672,7 +1680,7 @@
          time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
          date published a "day-to-day" delta that was the within-day difference. The gap now reads
          the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
+      const dayGap = Number.isFinite(r._tMs) && Number.isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
@@ -1762,7 +1770,7 @@
          no placeholder for a day with no row, so a table with a gap paired Monday with Wednesday and
          published a lag-2 value under the lag-1 name. A pair now needs two rows whose UTC days are
          exactly one apart; `d_stress_ac_n` publishes the pairs behind the coefficient (null when none). */
-      const ac_day = _win14ac.map((x) => (isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
+      const ac_day = _win14ac.map((x) => (Number.isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
         /* §∅ — the same coercion in the 14-day autocorrelation: `!isNaN(null)` admitted absent days

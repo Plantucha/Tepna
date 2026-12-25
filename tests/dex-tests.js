@@ -2768,6 +2768,63 @@
       var neg = D.derive([row([-1, 50, 60, 30, 70, 80])])[0];
       T.ok('∅ a stress of -1 gives no welfare index and no stress sum', Number.isNaN(neg.d_welfare) && Number.isNaN(neg.d_stress_auc), neg.d_welfare + '/' + neg.d_stress_auc);
     });
+    group('HRVDex band shares — a band of 0 is no band, a share above 100 % refuses, and a null stamp is no day (#24406)', 'hrvdex-dsp · hrvdex-render · absence', function (T) {
+      var D = env.HRVDex;
+      if (!D || typeof D.derive !== 'function') {
+        T.skip('HRVDex.derive', 'not co-loaded');
+        return;
+      }
+      var DAY = 864e5;
+      var t0 = Date.UTC(2026, 0, 5, 7);
+      var one = function (tot, vlf, lf, hf) {
+        return D.derive([{ _tMs: t0, _rmssd: 40, _sdnn: 50, _totalPow: tot, _vlf: vlf, _lf: lf, _hf: hf }])[0];
+      };
+      var shares = function (r) {
+        return [r.d_hfnu, r.d_lfnu, r.d_vlf_pct]
+          .map(function (v) {
+            return Number.isNaN(v) ? 'NaN' : +v.toFixed(3);
+          })
+          .join('/');
+      };
+      T.eq('CONTROL · bands inside the total give three shares', shares(one(3000, 1000, 1200, 800)), '40/60/33.333');
+      T.eq('CONTROL · …and no reason', one(3000, 1000, 1200, 800)._shareWhy, null);
+      T.eq('∅ a VLF of 0 gives no share', shares(one(3000, 0, 1200, 800)), 'NaN/NaN/NaN');
+      T.eq('…and an absent band has no contradiction to name', one(3000, 0, 1200, 800)._shareWhy, null);
+      T.eq('an HF above the rest of the total refuses all three', shares(one(3000, 1000, 1200, 2500)), 'NaN/NaN/NaN');
+      T.eq('an LF above the rest of the total refuses all three', shares(one(3000, 1000, 2500, 800)), 'NaN/NaN/NaN');
+      T.eq('a VLF above the total refuses all three', shares(one(3000, 4000, 1200, 800)), 'NaN/NaN/NaN');
+      T.eq(
+        '…and each one names the reason',
+        [one(3000, 1000, 1200, 2500), one(3000, 1000, 2500, 800), one(3000, 4000, 1200, 800)].map((r) => r._shareWhy).join(),
+        'band-above-total,band-above-total,band-above-total'
+      );
+      T.eq('CONTROL · a share of exactly 100 % stands through float division', one(0.3, 0.1, 0.05, 0.2)._shareWhy, null);
+      T.eq('CONTROL · the sum of the bands has no limit: 1500 + 1500 in 2000 stands', shares(one(3000, 1000, 1500, 1500)), '75/75/33.333');
+      var again = { _tMs: t0, _rmssd: 40, _sdnn: 50, _totalPow: 3000, _vlf: 1000, _lf: 1200, _hf: 2500 };
+      D.derive([again]);
+      again._hf = 800;
+      T.eq('a second derive of a repaired row clears the reason', D.derive([again])[0]._shareWhy, null);
+
+      /* The global isFinite(null) is true, so a null stamp was a row of 1970-01-01 and it ended the
+         walk of every window behind it. */
+      var win = function (mid) {
+        var rows = [0, 1, 2, 3].map(function (d) {
+          return { _tMs: t0 + d * DAY, _rmssd: 40 + d * 3, _sdnn: 50 + d };
+        });
+        if (mid) rows.splice(2, 0, { _tMs: null, _rmssd: 90, _sdnn: 95 });
+        var out = D.derive(rows);
+        var last = out[out.length - 1];
+        return [last.d_rmssd_delta_pct, last.d_rmssd_cv7, last.d_ari].map((v) => (Number.isFinite(v) ? v.toFixed(6) : String(v))).join('/');
+      };
+      T.ok('CONTROL · the clean window derives a delta', /^\d/.test(win(false)), win(false));
+      T.eq('∅ a row with a null stamp changes no window of the dated rows', win(true), win(false));
+      var nul = D.derive([
+        { _tMs: null, _rmssd: 40, _sdnn: 50 },
+        { _tMs: null, _rmssd: 44, _sdnn: 52 }
+      ])[1];
+      T.ok('∅ two rows with a null stamp have no day between them', Number.isNaN(nul.d_rmssd_delta_pct), String(nul.d_rmssd_delta_pct));
+      T.ok('∅ …and no window', !Number.isFinite(nul.d_rmssd_cv7), String(nul.d_rmssd_cv7));
+    });
     group(
       'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
       'hrvdex-dsp · hrvdex-render · absence · import · export',
@@ -97803,7 +97860,7 @@
         ['_totalPow', 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_hf', 'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_vlf', 'd_bap d_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_vlf', 'd_bap d_hfnu d_hrv_momentum d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'], // #24406: a VLF of 0 is no band
         ['_stress', 'd_ans_load d_bap d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_energy', 'd_ans_load d_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7 d_welfare'],
         ['_focus', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
@@ -97874,7 +97931,7 @@
         ['_totalPow', '55/1434.605295'],
         ['_hf', '49/557.363504'],
         ['_lf', '51/1497.112045'],
-        ['_vlf', '56/1505.198256'],
+        ['_vlf', '53/1433.323256'], // #24406: 71.875 less, which is d_hfnu + d_lfnu over the whole total
         ['_stress', '51/1461.662777'],
         ['_energy', '50/1555.341177'],
         ['_focus', '52/1559.676245'],
@@ -98336,12 +98393,12 @@
       T.eq(
         '_lf and _vlf both absent',
         shape(at(3, { _lf: 0, _vlf: 0 })),
-        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         'all three bands absent',
         shape(at(3, { _hf: 0, _lf: 0, _vlf: 0 })),
-        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         '_totalPow and _vlf both absent',
@@ -98354,7 +98411,7 @@
       T.eq(
         '_vlf EXCEEDS _totalPow — the ordering operand, unreachable by zeroing',
         shape(at(3, { _vlf: 5000 })),
-        'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+        'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         '_vlf EQUALS _totalPow — the boundary of that same comparison',
@@ -192130,6 +192187,9 @@
           T.ok('🔴 a row whose SDNN alone is in doubt names the CV and not the CVI', sdOnly.indexOf(noCv) >= 0 && sdOnly.indexOf(noCvi) < 0);
           T.ok('CONTROL · a row with no doubt claims none', none.indexOf(noCvi) < 0 && none.indexOf(noCv) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
+          var noShare = 'No HF n.u., LF n.u. or VLF% for this row';
+          T.ok('a row whose shares refuse says so', alertsFor({ _shareWhy: 'band-above-total', d_vlf_pct: NaN, _date: d0 }).indexOf(noShare) >= 0);
+          T.ok('CONTROL · a row with no share reason says nothing', alertsFor({ _shareWhy: null, d_vlf_pct: 30, _date: d0 }).indexOf(noShare) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
           var ariLow = 'below your usual day-to-day spread',
             ariHigh = 'Recovery above baseline';

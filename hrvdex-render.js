@@ -1201,6 +1201,13 @@ function renderAlerts(rows) {
       msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
   }
+  // The DSP refuses the three shares together when one of them is above 100 % (#24406).
+  if (r._shareWhy)
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: '<strong>No HF n.u., LF n.u. or VLF% for this row</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.'
+    });
   if (hrvGrade('d_vlf_pct', r.d_vlf_pct) === 'bad')
     alerts.push({
       type: 'yellow',
