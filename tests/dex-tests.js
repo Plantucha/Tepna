@@ -153969,6 +153969,38 @@
         T.ok('CONTROL · a weighted node keeps "coverage unknown" on its grid', html.indexOf(' · coverage unknown') >= 0);
         T.ok('CONTROL · and keeps its flagged count', html.indexOf('1 floor-weighted/low-quality') >= 0);
         T.ok('CONTROL · a card with one reading on each date prints no count', html.indexOf('on the same dates left out') < 0);
+        T.ok('CONTROL · and no date reads "not known"', html.indexOf('left out not known') < 0 && html.indexOf('readings left out: not known') < 0);
+
+        /* ── AL-1 (Tern #26018) · a row stored before XL-1 has no `dropped`. Its count is NOT KNOWN: null,
+           never 0. `_loadRows` is the load step of `open()`, so the row reaches the view the way a store does. */
+        var oldRow = function (d, h, v) {
+          return { id: 'HRVDex|2026-06-0' + d, node: 'HRVDex', date: '2026-06-0' + d, t0Ms: at(d, h), values: { rmssd: v }, weight: 1, lowQuality: false, synthetic: false };
+        };
+        var newRow = function (d, h, v) {
+          return Object.assign(oldRow(d, h, v), { starts: [at(d, h)], dropped: 0, unit: 'recording', coverageWeighted: false });
+        };
+        var dropOf = function (d) {
+          var p = L.seriesFor('HRVDex', 'rmssd', true).filter(function (x) {
+            return x.date === '2026-06-0' + d;
+          })[0];
+          return p ? p.dropped : 'no point';
+        };
+        L.clear();
+        L.ingest(file([item(9, 7, 1)], REC), 'defs.json'); // the defs of the metric
+        L._loadRows([oldRow(1, 7, 40), newRow(2, 7, 41), newRow(3, 7, 42)]);
+        T.eq('AL-1 · an older stored row has no known count: null, not 0', dropOf(1), null);
+        T.eq('CONTROL · a row of this version keeps its count of 0', dropOf(2), 0);
+        html = page();
+        T.ok('AL-1 · the trend card counts the dates whose count is not known', html.indexOf('1 date: readings left out not known') >= 0);
+        T.ok('AL-1 · the grid says "not known" on that day', html.indexOf('2026-06-01 · readings left out: not known') >= 0);
+        T.ok('AL-1 · and prints no count of 0', html.indexOf('0 other') < 0);
+        T.ok('CONTROL · the day of this version says nothing on the grid', html.indexOf('2026-06-02 · readings left out') < 0);
+        L.ingest(file([item(1, 12, 50)], REC), 'later.json');
+        T.eq('AL-1 · a new reading on the old date gives a known count above 0', dropOf(1), 1);
+        L._loadRows([oldRow(1, 7, 40)]);
+        L.ingest(file([item(1, 7, 40)], REC), 'same.json');
+        T.eq('AL-1 · the same reading again leaves the count not known', dropOf(1), null);
+        L.clear();
       } finally {
         if (hadOwn) doc.getElementById = origGet;
         else delete doc.getElementById;

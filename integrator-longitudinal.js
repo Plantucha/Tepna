@@ -148,6 +148,21 @@
     });
   }
 
+  /* The rows and defs that `open()` reads from the store. Exposed so a test can hand it a row in the
+     shape of an older version, which no import can write (AL-1). `defs` undefined keeps the defs. */
+  function _loadRows(rows, defs) {
+    _rows = {};
+    (rows || []).forEach(function (x) {
+      _rows[x.id] = x;
+    });
+    if (defs !== undefined) {
+      _defs = {};
+      (defs || []).forEach(function (x) {
+        _defs[x.id] = x;
+      });
+    }
+  }
+
   // load the persisted mirror on startup
   function open() {
     return _openDB()
@@ -156,14 +171,7 @@
         return Promise.all([_txAll(STORE), _txAll(DEFS)]);
       })
       .then(function (r) {
-        _rows = {};
-        r[0].forEach(function (x) {
-          _rows[x.id] = x;
-        });
-        _defs = {};
-        r[1].forEach(function (x) {
-          _defs[x.id] = x;
-        });
+        _loadRows(r[0], r[1]);
         return true;
       })
       .catch(function () {
@@ -203,8 +211,10 @@
   function _startsOf(r) {
     return Array.isArray(r.starts) ? r.starts : r.t0Ms != null ? [r.t0Ms] : [];
   }
+  /* ∅ AL-1 (Tern #26018) — a row stored before XL-1 has no `dropped`, and the code of that time kept no
+     count of the readings it replaced. Its count is NOT KNOWN, so it is null and never 0. */
   function _droppedOf(r) {
-    return typeof r.dropped === 'number' ? r.dropped : 0;
+    return typeof r.dropped === 'number' ? r.dropped : null;
   }
   /* The nearest start less than a minute away, or -1. A node can repair the start it states. */
   var SAME_START_MS = 60000;
@@ -352,7 +362,10 @@
         }
         if (same || !stays) {
           keep.starts = starts;
-          keep.dropped = Math.max(same ? _droppedOf(same) : 0, starts.length - 1, here.starts.length + here.noStart - 1);
+          /* An old row with no count joins a new one: a known count above 0 stays, else it stays null. */
+          var prior = same ? _droppedOf(same) : 0;
+          var seen = Math.max(prior || 0, starts.length - 1, here.starts.length + here.noStart - 1);
+          keep.dropped = prior === null && seen === 0 ? null : seen;
         }
         mine.push(rec);
         _rows[id] = keep;
@@ -1145,9 +1158,14 @@
         var nMarked = marks.filter(Boolean).length;
         /* Over ALL rows of the node: the reading that stays can have no value for this metric, and then
            its date is not on this card at all. */
-        var nDropped = _allRows(inc).reduce(function (n, r) {
-          return n + (r.node === node ? _droppedOf(r) : 0);
-        }, 0);
+        var nDropped = 0,
+          nDropUnknown = 0;
+        _allRows(inc).forEach(function (r) {
+          if (r.node !== node) return;
+          var d = _droppedOf(r);
+          if (d === null) nDropUnknown++;
+          else nDropped += d;
+        });
         var breaks = placed.map(function (p, i) {
           return i > 0 && _sortKey(p) - _sortKey(placed[i - 1]) > 1.5 * 86400000;
         });
@@ -1224,6 +1242,14 @@
               '">' +
               _esc(_otherText(nDropped, lastP.unit)) +
               ' on the same dates left out</span>'
+            : '') +
+          (nDropUnknown
+            ? '<span class="ltc-offaxis" title="' +
+              _esc('These dates were stored before the view counted the readings it leaves out, so nobody knows whether a date held other readings. Clear the store and import again to count them.') +
+              '">' +
+              nDropUnknown +
+              (nDropUnknown === 1 ? ' date' : ' dates') +
+              ': readings left out not known</span>'
             : '') +
           _engineChip(placed) +
           '</div></div>';
@@ -1340,7 +1366,7 @@
                   d +
                   (r.lowQuality ? ' · low quality' : '') +
                   (_coverageUnknown(r) ? ' · coverage unknown' : '') +
-                  (_droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (_droppedOf(r) === null ? ' · readings left out: not known' : _droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
                   (r.synthetic ? ' · synthetic' : '')
               ) +
               '"></td>'
@@ -1474,6 +1500,7 @@
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
+    _loadRows: _loadRows, // AL-1 — the load step of open(), exposed so an older stored row is gateable
     open: open,
     ingest: ingest,
     render: render,
