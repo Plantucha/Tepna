@@ -452,6 +452,16 @@ def test_an_absent_file_still_reads_as_an_honest_zero(tmp_path, capsys):
     assert "no O2Ring PPG files found" in capsys.readouterr().out
 
 
+def test_a_root_that_is_not_a_folder_examined_nothing(tmp_path, capsys):
+    """A wrong path gave exit 0 and the text of a folder with no file: a failed look read as a clean corpus."""
+    absent = tmp_path / "absent"
+    a_file = tmp_path / "a_file"
+    a_file.write_text("x")
+    for root in (absent, a_file):
+        assert pgc.main([str(root)]) == 2
+        assert capsys.readouterr().out == f"{root} is not a folder, so this run examined nothing\n"
+
+
 def test_one_unreadable_file_beside_a_measured_one_annotates_and_keeps_the_code(tmp_path, capsys):
     """The owner's 2026-09-17 line, applied: a DISCONTINUITY refuses, reduced COVERAGE annotates.
 

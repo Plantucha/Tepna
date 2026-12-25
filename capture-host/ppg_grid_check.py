@@ -27,7 +27,8 @@
 # Usage:  python3 ppg_grid_check.py <captures-root> [--threshold-pct 0.2] [--quiet]
 # Exit 0 = every file within tolerance, or the folder holds no O2Ring PPG file at all; exit 1 = at
 # least one file's timeline is materially wrong, too long or too short; exit 2 = files ARE present and
-# NONE of them could be measured, so the run examined nothing. The third code exists because the first two cannot say it:
+# NONE of them could be measured, or the root is not a folder, so the run examined nothing. The third code
+# exists because the first two cannot say it:
 # a corpus this tool could not read is not a corpus it found clean (§∅ — a failed look is no
 # measurement). Reduced coverage ANNOTATES instead: a run that measured some files keeps its code and
 # prints the unreadable count beside the measured one (owner ruling 2026-09-17).
@@ -245,6 +246,10 @@ def main(argv=None) -> int:
     ap.add_argument("--quiet", action="store_true", help="print only the flagged files")
     a = ap.parse_args(argv)
 
+    if not os.path.isdir(a.root):
+        # `os.walk` gives nothing for a path that is not a folder, and that read as a folder with no file.
+        print(f"{a.root} is not a folder, so this run examined nothing")
+        return 2
     results, unreadable = scan_ex(a.root)
     if not results:
         if unreadable:

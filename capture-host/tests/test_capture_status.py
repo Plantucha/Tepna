@@ -131,6 +131,18 @@ def test_main_fetch_error(capsys):
     assert "could not read" in capsys.readouterr().err
 
 
+def test_the_default_address_is_the_daemon_and_not_the_web_server():
+    """The web server on port 80 asks for a password on each site, so the default address gave a 401."""
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        return {"adapter": "AA", "devices": []}
+
+    assert C.main([], fetch=fetch) == 0
+    assert asked == ["http://127.0.0.1:8760/api/state"]
+
+
 # ── ownership, not spelling (residue 2026-09-05-capture-status-joins-two-key-namespaces) ──────────────
 def _own(key, device, active):
     return {"key": key, "active": active, "effFs": None, "health": None, "device": device}

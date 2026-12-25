@@ -9,7 +9,7 @@ renders), so there is a single authoritative answer to "is X recording?" instead
 STREAMING only when it has a live stream (`active` + a real `effFs`); `connected` alone is not capture.
 
 Usage (on the box):
-    .venv/bin/python capture_status.py            # defaults to http://127.0.0.1/api/state
+    .venv/bin/python capture_status.py            # defaults to http://127.0.0.1:8760/api/state
     .venv/bin/python capture_status.py --url http://host/api/state
 """
 
@@ -112,7 +112,8 @@ def fetch_state(url: str, opener=urllib.request.urlopen, timeout: float = 8.0) -
 
 def main(argv=None, fetch=fetch_state) -> int:
     ap = argparse.ArgumentParser(description="Print per-device live capture status from /api/state.")
-    ap.add_argument("--url", default="http://127.0.0.1/api/state")
+    # The daemon itself, not the web server on port 80: `expose-monitor.sh` puts a password on each of its sites.
+    ap.add_argument("--url", default="http://127.0.0.1:8760/api/state")
     args = ap.parse_args(argv)
     try:
         state = fetch(args.url)
