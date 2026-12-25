@@ -3782,3 +3782,83 @@ def test_each_resource_that_does_not_close_is_counted():
             raise OSError("made up")
 
     assert CS._close_each([Stuck(), Stuck(), Stuck()]) == 3
+
+
+# ── the start and the stop of a live session (module read 48) ─────────────────────────────────────
+
+
+def test_a_start_forgets_the_files_of_the_session_before_BEFORE_it_connects(tmp_path):
+    """`last_sink_paths` feeds a DELETE. Through the connect, and after a connect that failed, it named the
+    recording of the earlier session, and the false-start discard then removed that recording."""
+
+    async def go():
+        ok, _events = _connector()
+        seen = []
+
+        async def connect():
+            seen.append(list(c.last_sink_paths))
+            if len(seen) == 2:
+                raise RuntimeError("Device not found")
+            return await ok()
+
+        sink = _RecordingSink()
+        sink.path = str(tmp_path / "earlier_BRP.edf")
+        c = CS.LiveStreamController(
+            _ControllerBus(), connect, _creds, _idle_devices, pump=_recording_pump()[0], edf_sink_factory=lambda: sink
+        )
+        await c.op("start")
+        await c.op("stop")
+        assert c.last_sink_paths == [sink.path], "after the stop the discard decision can still name the files"
+        assert (await c.op("start"))["unreachable"] is True
+        assert seen == [[], []], "a connect in progress names no file"
+        assert c.last_sink_paths == [], "a start that failed made no file, so it names none"
+
+    _run(go())
+
+
+def test_a_start_DURING_A_STOP_is_refused_and_the_controller_is_busy(caplog):
+    """The lock is held by a stop as well as by a start. "Already starting" was false: no stream followed."""
+
+    async def go():
+        gate = asyncio.Event()
+
+        async def connect():
+            w, r, close = await _connector()[0]()
+
+            async def slow_close():
+                await gate.wait()
+                await close()
+
+            return w, r, slow_close
+
+        c = CS.LiveStreamController(_ControllerBus(), connect, _creds, _idle_devices, pump=_idle_pump)
+        assert c._stopping is False, "a new controller has no stop in progress"
+        await c.op("start")
+        stop = asyncio.create_task(c.op("stop"))
+        await asyncio.sleep(0.03)
+        assert c._busy() is True, "the link is still up, so nobody else may reach for the machine"
+        r = await c.op("start")
+        assert r == {"ok": False, "error": "a stop is in progress — try again in a few seconds"}
+        gate.set()
+        assert (await stop)["ok"] is True
+        assert c._busy() is False and c._stopping is False
+        assert (await c.op("start"))["streaming"] is True, "the next start runs"
+        await c.op("stop")
+
+    _run(go())
+
+
+def test_a_stop_that_RAISES_leaves_the_controller_free():
+    async def go():
+        bus = _ControllerBus()
+        c = CS.LiveStreamController(bus, _connector()[0], _creds, _idle_devices, pump=_idle_pump)
+
+        def broken(_key):
+            raise RuntimeError("bus gone")
+
+        bus.unregister = broken
+        with pytest.raises(RuntimeError):
+            await c.op("stop")
+        assert c._busy() is False
+
+    _run(go())
