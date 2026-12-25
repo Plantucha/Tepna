@@ -808,9 +808,12 @@ def test_pull_hands_every_argument_to_the_attempt_in_order(tmp_path, monkeypatch
     assert seen["args"] == ("AA:BB:CC:DD:E0:10", str(tmp_path), "20260719010000", 3, "hci1", "1234", cb)
     # `device_id` rides as a keyword, None when the caller has no identity to offer (the CLI) — the
     # ledger then keys on the address, never on the auth serial (test_pull_identity_key).
-    assert seen["kwargs"] == {"device_id": None}
-    _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path), device_id="2592302100"))
-    assert seen["kwargs"] == {"device_id": "2592302100"}
+    # `report` is a dict that `pull` makes when the caller hands none over, so a pass can always name its losses.
+    assert seen["kwargs"] == {"device_id": None, "report": {"incomplete": [], "left": []}}
+    mine = {}
+    _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path), device_id="2592302100", report=mine))
+    assert seen["kwargs"] == {"device_id": "2592302100", "report": {"incomplete": [], "left": []}}
+    assert seen["kwargs"]["report"] is mine, "the dict of the caller is the one that is filled"
 
 
 def test_pull_defaults_are_the_ones_the_cli_documents(tmp_path, monkeypatch):
@@ -1325,7 +1328,7 @@ def test_which_NEW_with_nothing_owed_is_a_cheap_no_op(tmp_path, monkeypatch):
 
     INV.append_row(
         os.path.join(str(tmp_path), "inventory.jsonl"),
-        {"session": "20260828232644", "state": INV.VERIFIED, "id": "x/20260828232644"},
+        {"session": "20260828232644", "state": INV.COMMITTED, "id": "x/20260828232644"},
     )
     ring = FakeRing(["20260828232644"], b"\x01\x03" + bytes(range(256)) * 8)
     _install(monkeypatch, ring)
