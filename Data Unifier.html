@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ad2d7c2106b3" data-compute-hash="7e0b0086da29"><head>
+<html lang="en" data-manifest-hash="ddfeec523a2c" data-compute-hash="b4c03a27c0ad"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+VPsa8O86mivZq05YhKGTklDQHC5gs44aamYaDoKUxs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5AecUc7uaahrJN3daul5JUj/lN/+RXMbsFW3HjymEp4=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-T4J87g/t4lDk+cH8Yw1CmTMmDoifzayTBukeQaukaoA=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-TfjyClknEXTysV/Hbuc0vnrzj/LcLvmZLhQDV8E4zAs=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y/k/MRiYKwRBBWIbXoX1gRsreBZCzrpfdbhrAuH/2vs=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5AecUc7uaahrJN3daul5JUj/lN/+RXMbsFW3HjymEp4=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JEJeBqKUXJu4+RIzAKz7cVfY/W+wXx/o9OQV4x1ZFY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-T4J87g/t4lDk+cH8Yw1CmTMmDoifzayTBukeQaukaoA=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -14226,7 +14226,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
@@ -14276,7 +14279,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -14288,7 +14291,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -14307,7 +14310,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -14316,7 +14319,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     /* ∅ (OX-3) — published only when it fires, so a healthy night's export is byte-identical.
@@ -14335,11 +14338,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      superset (~2.4× inflation). This wrapper runs the SAME tested SELFGATE kinetics/perfusion verdict
      on the drop:3 detections and drops the flagged artifacts, so the whole ODI-3 family inherits the
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
-     drop:4 set. Returns the SURVIVING (non-artifact) events; a no-op returning ALL events when no
-     pulse series is available to judge them (same honesty as selfGateDesat's own no-pulse guard). */
+     drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
+     test alone judges them, because it reads SpO2 only (Tern #24884). */
   function detectDesatEventsGated(spo2, opts, pulseSeries) {
     var events = detectDesatEvents(spo2, opts);
-    if (!pulseSeries || !pulseSeries.length) return events;
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
       selfGateDesat(e, pulseSeries, spo2);
@@ -67121,7 +67123,7 @@ __exports.MotionDex = window.MotionDex;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
-   OXIMETER SELF-GATE · Part A  (MIRRORED VERBATIM from oxydex-dsp.js)
+   OXIMETER SELF-GATE · Part A  (mirrored from oxydex-dsp.js; here -1 is absent too)
    ────────────────────────────────────────────────────────────────────────
    A desat coincident with the oximeter's OWN perfusion/pulse-signal collapse,
    or with non-physiologic fall kinetics, is an optical/mechanical artifact —
@@ -67139,26 +67141,42 @@ __exports.MotionDex = window.MotionDex;
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
+  /* SA2 writes -1 for "no oximeter", and the EDF reader writes NaN for a signal with no calibration.
+     Both are absent. A measured 0, or a value above PULSE_MAX, is a reading and stays a dead pulse. */
+  function _pulseMeasured(p) {
+    return p != null && isFinite(p) && p >= 0;
+  }
   function selfGateDesat(desat, pulseSeries, spo2Series) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
       hi = Math.min(N - 1, (endIdx != null ? endIdx : nadir) + W);
-    // (1) perfusion: fraction of the window with a present, in-band pulse
+    // (1) perfusion: fraction of the window's MEASURED pulse rows that sit in the band
+    /* ∅ (Tern #24852, the OX-3 and A2 rules of oxydex-dsp.js) — an absent pulse is not a dead pulse.
+       An absent cell used to enter `tot` and fail the band test, so each true desaturation read
+       `perfusion-collapse` and the lane published ODI 0. Only a row with a measured pulse counts now,
+       and a row with no valid SpO2 takes no part. With no measured row there is no verdict:
+       `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
       tot = 0;
+    var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
-      tot++;
+      if (haveS && !_spo2Valid(spo2Series[i])) continue;
       var p = pulseSeries[i];
-      if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
+      if (!_pulseMeasured(p)) continue;
+      tot++;
+      if (p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
-    var pulseValid = tot > 0 ? valid / tot : 0;
+    var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
     /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
        percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
@@ -67166,7 +67184,7 @@ __exports.MotionDex = window.MotionDex;
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -67176,9 +67194,9 @@ __exports.MotionDex = window.MotionDex;
            absent middle row does not stop a fall between two present ends. */
         var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
-        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        if (!_spo2Valid(s0) || !_spo2Valid(s1)) continue; // the device's -1 is absent too
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -67188,21 +67206,22 @@ __exports.MotionDex = window.MotionDex;
     if (nadir != null && nadir < N) {
       var pBefore = pulseSeries[Math.max(0, onset - 2)];
       var pAt = pulseSeries[Math.min(N - 1, nadir)];
-      var beforeOk = pBefore != null && isFinite(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
-      var atBad = pAt == null || !isFinite(pAt) || pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP);
+      var beforeOk = _pulseMeasured(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
+      // An absent pulse at the nadir is no verdict, so it is not the bad half of a collapse.
+      var atBad = _pulseMeasured(pAt) && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
-    } else if (pulseValid < SELFGATE.PULSE_VALID_FLOOR || edgeCollapse) {
+    } else if ((pulseValid != null && pulseValid < SELFGATE.PULSE_VALID_FLOOR) || edgeCollapse) {
       desat.artifact = true;
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
-    desat.pulseValid = +pulseValid.toFixed(2);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
+    desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     return desat;
   }
 
@@ -67446,7 +67465,8 @@ __exports.MotionDex = window.MotionDex;
        ungated detection; selfGateDesat already returns unflagged on a null series. Pass null, and
        say so (`pulseLane`) so the consumer can see the self-gate did not run. */
     var spo2 = spo2Ch.data,
-      pulse = pulseCh && pulseCh.data && pulseCh.data.length ? pulseCh.data : null;
+      // A channel with no measured cell is the same absence as no channel.
+      pulse = pulseCh && pulseCh.data && Array.prototype.some.call(pulseCh.data, _pulseMeasured) ? pulseCh.data : null;
     var n = spo2.length,
       valid = 0;
     for (var i = 0; i < n; i++) if (_spo2Valid(spo2[i])) valid++;
@@ -67501,8 +67521,8 @@ __exports.MotionDex = window.MotionDex;
     }
     return {
       available: true,
-      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no Pulse channel, desats are
-      // kinetics-ungated (F7). A consumer must not read artifactCount 0 as "no artifacts" when absent.
+      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no measured pulse, desats are
+      // judged by the fall rate alone (#24884). A consumer must not read artifactCount 0 as "no artifacts" when absent.
       pulseLane: pulse ? 'present' : 'absent',
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,
@@ -71113,7 +71133,8 @@ __exports.CPAPDex = window.CPAPDex;
           // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
           ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
           ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
-          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
+          // With no pulse the fall rate alone judged the events (Tern #24935). A lane that names no state is 'ungated'.
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : o.pulseLane === 'absent' ? 'fall-rate-only' : 'ungated'
         };
       }),
       quality: {
@@ -71202,6 +71223,74 @@ __exports.CPAPDex = window.CPAPDex;
       nights: chrono.map(function (n) {
         return cpapBuildExport(n);
       })
+    };
+  }
+
+  // Which sessions gave a value of the night: k of n. No text for a night with one session.
+  function sessionSpan(k, n) {
+    return n < 2 || !k ? '' : k === n ? 'pooled over ' + n + ' sessions' : 'from ' + k + ' of ' + n + ' sessions';
+  }
+
+  /* The SpO₂ values of one night over each session with a live oximetry lane. Each value has the text
+     that states its sessions: none for a night with one session, else "pooled over" or "from k of n". */
+  function poolSpo2(sessions) {
+    var lanes = (sessions || [])
+      .filter(function (s) {
+        return s.oximetry && s.oximetry.available;
+      })
+      .map(function (s) {
+        return s.oximetry;
+      });
+    var n = lanes.length;
+    function num(v) {
+      return typeof v === 'number' && isFinite(v);
+    }
+    function out(v, k) {
+      var t = sessionSpan(k, n);
+      return { v: v, span: t ? ' · ' + t : '' };
+    }
+    function having(key) {
+      return lanes.filter(function (o) {
+        return num(o[key]);
+      });
+    }
+    function total(key) {
+      var have = having(key);
+      return out(
+        have.length
+          ? have.reduce(function (a, o) {
+              return a + o[key];
+            }, 0)
+          : null,
+        have.length
+      );
+    }
+    var nadirs = having('spo2Nadir').map(function (o) {
+      return o.spo2Nadir;
+    });
+    // One mean needs no weight. Two or more need the count of valid samples of each session.
+    var means = having('spo2Mean');
+    if (means.length > 1)
+      means = means.filter(function (o) {
+        return num(o.validSamples) && o.validSamples > 0;
+      });
+    var mean = null;
+    if (means.length === 1) mean = means[0].spo2Mean;
+    else if (means.length) {
+      var w = 0,
+        ws = 0;
+      means.forEach(function (o) {
+        w += o.validSamples;
+        ws += o.validSamples * o.spo2Mean;
+      });
+      mean = ws / w;
+    }
+    return {
+      n: n,
+      nadir: out(nadirs.length ? Math.min.apply(null, nadirs) : null, nadirs.length),
+      mean: out(mean, means.length),
+      artifacts: total('artifactCount'),
+      levels: total('levelChangeCount')
     };
   }
 
@@ -71363,14 +71452,16 @@ __exports.CPAPDex = window.CPAPDex;
       sec('Oximetry QC Lane (SA2 · self-gated)');
       r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
       r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
-      var oxiS = (night.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      })[0];
-      if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
-        r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
-        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
+      /* The ODI and T90 rows above pool each session with oximetry, so these rows pool them too. They
+         read the first session only, and a lower nadir in a later session was then not on the page.
+         The mean is weighted by the valid samples, which are its own denominator. A session that does
+         not carry a value is not a 0: it stays out, and the note states how many sessions answered. */
+      var oxiP = poolSpo2(night.sessions);
+      if (oxiP.n) {
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiP.nadir.v, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiP.nadir.v), 'Lowest valid SpO₂' + oxiP.nadir.span);
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiP.mean.v, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiP.mean.v), 'Mean valid SpO₂' + oxiP.mean.span);
+        r(null, 'Artifact desats', _fmt(oxiP.artifacts.v), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)' + oxiP.artifacts.span);
+        r(null, 'Level changes', _fmt(oxiP.levels.v), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it' + oxiP.levels.span);
       }
     } else {
       sec('Oximetry QC Lane (SA2)');
@@ -71530,6 +71621,8 @@ __exports.CPAPDex = window.CPAPDex;
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
     cpapFullMetricsTable: cpapFullMetricsTable,
+    poolSpo2: poolSpo2,
+    sessionSpan: sessionSpan,
     // SELF-INGEST (SELF-INGEST-FOLLOWUPS-2026-07-03): the pure self-reload surface, exposed on the
     // namespace so BOTH the app (handleFileList routing) and the test runners reach the SAME function.
     cpapLoadOwnExport: cpapLoadOwnExport
