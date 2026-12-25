@@ -139050,6 +139050,90 @@
       });
     });
 
+    group('OxyDex fusion · the chance level of the confirmed count is the shifted surges (Tern #25970 §5)', 'oxydex-fusion · chance · null-model', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var cf = typeof env.oxyComputeFusion === 'function' ? env.oxyComputeFusion : W.oxyComputeFusion;
+      var blk = typeof env.oxyEcgFusionBlock === 'function' ? env.oxyEcgFusionBlock : W.oxyEcgFusionBlock;
+      if (!env.nodeFs && typeof cf !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      T.ok('fusion · oxyComputeFusion and oxyEcgFusionBlock are reachable', typeof cf === 'function' && typeof blk === 'function');
+      if (typeof cf !== 'function' || typeof blk !== 'function') return;
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H8 = 8 * 3600000;
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var times = function (k, span) {
+        var out = [];
+        for (var i = 0; i < k; i++) out.push(t0 + Math.floor(rnd() * span));
+        return out.sort(function (a, b) {
+          return a - b;
+        });
+      };
+      var night = function (dms, durMin) {
+        return {
+          t0Ms: t0,
+          stats: { durationMin: durMin != null ? durMin : 480 },
+          hrv: {},
+          hb: { total: 100 },
+          desat: {
+            events: dms.map(function (t) {
+              return { tMs: t, depth: 5 };
+            })
+          }
+        };
+      };
+      var ecg = function (sms, durMin) {
+        return {
+          recording: { startEpochMs: t0, durationMin: durMin },
+          ganglior_events: sms.map(function (t) {
+            return { impulse: 'autonomic_surge', tMs: t };
+          }),
+          apnea: { cvhrEvents: 4 },
+          hrv: { time: {} },
+          cardiorespiratory: {}
+        };
+      };
+      var desats = times(40, H8 - 120000);
+      var linked = desats.map(function (t) {
+        return t + 20000;
+      });
+      // 1 · a TRUE link at a high surge rate: 40 linked surges plus 360 unrelated ones (about 50 per hour).
+      // The old model (rate × window, capped at 1) expected 40 of 40 here and called this "at/below chance".
+      var busy = linked.concat(times(360, H8)).sort(function (a, b) {
+        return a - b;
+      });
+      var A = cf(night(desats), ecg(busy, 480));
+      T.eq('a true link: every desaturation finds a surge', A.confirmed, 40);
+      T.eq('…the chance level uses the 80 fixed shifts', A.chanceShifts, 80);
+      T.ok('…the shifted surges expect fewer than the real count', A.expectedConfirmed != null && A.expectedConfirmed < 40, String(A.expectedConfirmed));
+      T.ok('…p is at its floor of 1/81, below 0.05', A.pSpurious != null && A.pSpurious < 0.05, String(A.pSpurious));
+      T.eq('…so the count is ASSERTED (the old model withheld it)', A.belowChance, false);
+      // 2 · CONTROL · the same busy train with no link: no detection.
+      var B = cf(night(desats), ecg(times(400, H8), 480));
+      T.ok('control · unrelated surges match some desaturations', B.confirmed > 0, String(B.confirmed));
+      T.eq('control · …and the count is NOT asserted', B.belowChance, true);
+      T.ok('control · …with an expected count and a p beside it', B.expectedConfirmed != null && B.pSpurious != null && B.pSpurious >= 0.05, B.expectedConfirmed + ' / ' + B.pSpurious);
+      // 3 · a shift that wraps to within 90 s of no shift stays out: a 310 s shared window.
+      var shortD = [t0 + 100000, t0 + 200000],
+        S = cf(night(shortD), ecg([t0 + 110000, t0 + 210000], 310 / 60));
+      T.ok('a shift that wraps to under 90 s stays out (fewer than 80 shifts)', S.chanceShifts > 0 && S.chanceShifts < 80, String(S.chanceShifts));
+      // 4 · ∅ no shared window ⇒ no chance level, a named reason, and the count is not asserted.
+      var N = cf(night(desats), ecg(linked, null));
+      T.eq('no ECG duration: the expected count is null, never a number', N.expectedConfirmed, null);
+      T.eq('…p is null', N.pSpurious, null);
+      T.eq('…the reason is named', N.chanceReason, 'no-shared-window');
+      T.eq('…and the count is not asserted', N.belowChance, true);
+      // 5 · the export carries the count, the expected count and p.
+      var J = blk(A).confirmedApnea;
+      T.ok('export · the block carries the expected count and p', J.expectedByChance === A.expectedConfirmed && J.pChance === A.pSpurious && J.chanceReason === null, JSON.stringify(J));
+      T.eq('export · …and a refused level carries its reason', blk(N).confirmedApnea.chanceReason, 'no-shared-window');
+    });
+
     group('OxyDex fusion · a sample rate the DSP assumed prints the em dash (Lark #25664 F1)', 'oxydex-fusion · absence · sample-rate', function (T) {
       var W = typeof globalThis !== 'undefined' ? globalThis : {};
       var tbl = typeof env.buildFullMetricsTable === 'function' ? env.buildFullMetricsTable : W.buildFullMetricsTable;
