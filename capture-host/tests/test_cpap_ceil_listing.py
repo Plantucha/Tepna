@@ -177,7 +177,7 @@ def test_an_unparseable_content_length_is_treated_as_absent(monkeypatch):
         c.urllib.request, "urlopen", lambda url, timeout=None: _Resp(b"Z" * 100, declared="not-a-number")
     )
     body, declared = c.EzShare()._get("http://x", want_length=True)
-    assert body == b"Z" * 100 and declared == 0
+    assert body == b"Z" * 100 and declared is None
 
 
 def test_an_empty_listing_size_yields_an_empty_window():

@@ -17,6 +17,7 @@ import ble_series as BS  # noqa: E402
 import devfloors as D  # noqa: E402
 import pytest  # noqa: E402
 import verity_sdk_config as VT  # noqa: E402
+import yaml  # noqa: E402
 
 BASE = """root: /data/tepna
 devices:
@@ -88,7 +89,7 @@ def test_row4_the_journal_is_asked_the_whole_question_in_this_order():
 
 
 def test_row5_the_cost_lines_read_whole():
-    w = VT.warn_about(_lines(BASE))
+    w = VT.warn_about(_lines(BASE), yaml.safe_load)
     assert w == [
         "SDK mode disables ppi + hr on a Verity. Those streams go silently absent "
         "for the night. The fleet derives Verity HR from raw PPG, so this costs nothing it uses.",
@@ -102,7 +103,7 @@ def test_row5_the_cost_lines_read_whole():
 
 
 def test_row5_gyro_and_mag_lines_read_whole():
-    w = VT.warn_about(_lines(BASE.replace("[ppg, acc, ppi, hr]", "[gyro, mag]")))
+    w = VT.warn_about(_lines(BASE.replace("[ppg, acc, ppi, hr]", "[gyro, mag]")), yaml.safe_load)
     assert w[0] == (
         "`gyro` is in `streams`: DEVICE-RATE-TRUTH §5 decides it off, and it is part of the 98.4 MB of a 254.4 MB night."
     )

@@ -878,14 +878,14 @@ def test_get_returns_the_servers_declared_length_not_the_listings_guess(monkeypa
     assert ez._get("http://card/x", want_length=True) == (b"12345", 5)
 
 
-def test_a_server_that_declares_nothing_usable_reports_zero_not_a_crash(monkeypatch):
-    """`int(...)` on a missing or garbage header. Zero means "no declaration", which `short_read` reads
+def test_a_server_that_declares_nothing_usable_reports_none_not_a_crash(monkeypatch):
+    """`int(...)` on a missing or garbage header. None means "no declaration", which `short_read` reads
     as "fall back to the listing" — a raise here would take down a harvest over a header."""
     _urlopen_script(monkeypatch, [b"body"], headers={})
-    assert ch.EzShare("http://card")._get("http://card/x", want_length=True) == (b"body", 0)
+    assert ch.EzShare("http://card")._get("http://card/x", want_length=True) == (b"body", None)
 
     _urlopen_script(monkeypatch, [b"body"], headers={"Content-Length": "not-a-number"})
-    assert ch.EzShare("http://card")._get("http://card/x", want_length=True) == (b"body", 0)
+    assert ch.EzShare("http://card")._get("http://card/x", want_length=True) == (b"body", None)
 
 
 @pytest.mark.parametrize("out,detail", [("", "no output"), ("first line\nlast line\n", "last line")])
@@ -1329,6 +1329,43 @@ def test_short_read_reads_0_bytes_as_short_on_a_row_with_no_size_key_at_all():
     """The body half of the same absence."""
     assert ch.short_read({"name": "x.edf"}, 0) is True
     assert ch.short_read({"name": "x.edf"}, 1024) is False
+
+
+def test_a_declared_zero_stays_zero_and_is_not_an_absent_length(monkeypatch):
+    _urlopen_script(monkeypatch, [b""], headers={"Content-Length": "0"})
+    assert ch.EzShare("http://card")._get("http://card/x", want_length=True) == (b"", 0)
+
+
+def test_an_empty_body_is_complete_only_when_the_server_and_the_listing_both_say_zero():
+    assert ch.short_read({"size": "0KB"}, 0, 0) is False
+    assert ch.short_read({"size": "0KB"}, 0, None) is True, "no declared length"
+    assert ch.short_read({"size": "0KB"}, 0, 7) is True, "the server promised bytes"
+    assert ch.short_read({"size": "5KB"}, 0, 0) is True, "the listing promised bytes"
+    assert ch.short_read({"size": "5KB"}, 5000, 0) is False, "a declared 0 does not judge a body with bytes"
+    assert ch.short_read({"size": ""}, 0, 0) is True, "no listed size"
+    assert ch.short_read({"size": "1.2.3KB"}, 0, 0) is True, "a size that does not read"
+    assert ch.short_read({}, 0, 0) is True, "no size key"
+
+
+@pytest.mark.parametrize("size", ["0KB", "0B", " 0 kb ", "00MB"])
+def test_a_printed_zero_is_an_empty_file(size):
+    assert ch.lists_empty(size) is True
+
+
+@pytest.mark.parametrize("size", ["", "0", "KB", ".KB", "10KB", "0KBx", "1.2.3KB", "x0KB"])
+def test_any_other_size_is_not_a_printed_zero(size):
+    assert ch.lists_empty(size) is False
+
+
+def test_an_empty_card_file_is_fetched_once_and_then_skipped(tmp_path, monkeypatch):
+    """The whole path: the empty file takes its real name, no part stays, and the next run skips it."""
+    es, _, _ = _head_card(monkeypatch, tmp_path, None, None, body=b"")
+    e = {**_STR, "size": "0KB"}
+    dest = tmp_path / "STR.edf"
+    assert ch.should_fetch(e, str(dest)) is True
+    assert es.fetch(e, str(tmp_path)) == (str(dest), 0)
+    assert dest.read_bytes() == b"" and not (tmp_path / "STR.edf.part").exists()
+    assert ch.should_fetch(e, str(dest)) is False
 
 
 def test_escapes_root_reads_a_box_root_of_slash_as_containing_everything():
