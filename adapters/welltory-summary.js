@@ -57,7 +57,8 @@
       }
       if (g.assumedMs) audit.msNormalized++;
       if (g.refused) audit.refused++;
-      else if (g.flagged) audit.flagged++;
+      // The warning says that an index is surfaced. An absent Mode or MxDMn gives none, so it is not counted.
+      else if (g.flagged && si != null) audit.flagged++;
     });
     return audit;
   }
@@ -90,6 +91,9 @@
       var rows = parseFn(text);
       if (!rows || !rows.length)
         return root.SignalFrame.toSignalFrame('hrv', { usable: false, reason: 'welltory-summary: no usable HRV measurements parsed (need Date/Time + rMSSD/SDNN columns)' }, prov);
+
+      var nRepeated = /** @type {any} */ (rows).rowsRepeated;
+      if (nRepeated > 0) prov.warnings.push(nRepeated + ' repeated row(s) removed. Each measurement counts once.');
 
       // ── Clock Contract §4/§5 ordering at the ingest boundary (SIGNAL-ADAPTER-FOLLOWUPS -IV §1) ──
       // A SignalFrame's samples/tsMs MUST be ascending in floating tMs — validateFrame REJECTS a
