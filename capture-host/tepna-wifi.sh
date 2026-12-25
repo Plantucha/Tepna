@@ -9,176 +9,157 @@
 #   DEPLOY ROOT-OWNED (never grant sudo on the in-repo copy — it sits on a user-writable mount):
 #     sudo install -D -o root -g root -m0755 <repo>/capture-host/tepna-wifi.sh \
 #          /usr/local/lib/tepna/tepna-wifi.sh
-#   The existing sudoers line already covers it: (root) NOPASSWD: /usr/local/lib/tepna/*
+#   sudoers:  <user> ALL=(root) NOPASSWD: /usr/local/lib/tepna/tepna-wifi.sh
 #
-# 🔴 THE PSK IS READ FROM STDIN, NEVER FROM ARGV. Every argument of every process is world-readable
-# through /proc/<pid>/cmdline, so a key passed as `$3` is visible to any local user for the lifetime
-# of the call — and to anything sampling `ps`. It arrives on stdin and is written straight into a
-# 0600 file.
+#   scan      the `wpa_cli scan_results` text
+#   join      two lines on stdin: the network name in hex, then the 64-hex key, or the word OPEN
+#   leave     end OUR supplicant, release the address, link down
+#   status    the `wpa_cli status` text and the address. It starts nothing
+#
+# 🔴 THE NAME AND THE KEY COME ON STDIN, NEVER AS ARGUMENTS. Each local user can read the arguments of a
+# process in /proc/<pid>/cmdline. The name arrives as HEX and the key as hex too, so no byte of them can
+# add a line to the config that root starts a supplicant on.
 #
 # ⚠️ THIS IS THE UPLINK, NOT THE EZ-SHARE HARVEST. The harvest runs its OWN supplicant against the SD
-# card's AP with its own control directory; two supplicants sharing one ctrl_interface break each
-# other (cpap_harvest's header records that at length). This one uses /run/tepna-uplink and the
-# harvest must be suspended before it runs — one radio, one owner at a time.
+# card's AP (tepna-cpap-wifi.sh) with its own control directory; two supplicants sharing one
+# ctrl_interface break each other (cpap_harvest's header records that at length). The harvest must be
+# suspended before this one runs — one radio, one owner at a time.
 set -uo pipefail
+umask 077
+export LC_ALL=C      # a range such as [a-f] must hold these letters only, in each locale
 
-IFACE="${TEPNA_WIFI_IFACE:-wlp1s0}"
-# 🔴 NOT /run, AND THAT IS THE WHOLE POINT OF THIS LINE.
-# The daemon runs under `ProtectSystem=strict` with `ReadWritePaths=/srv/tepna /opt/tepna/capture-host`,
-# which makes the ENTIRE hierarchy read-only apart from those two — /run included. This helper is
-# invoked through `sudo -n` BY that daemon, and sudo does not create a new mount namespace, so the
-# helper runs as root INSIDE the daemon's sandbox and inherits its read-only /run. Measured on vigil
-# 2026-08-30, straight after the sudoers grant was installed:
-#
-#     mkdir: Read-only file system
-#     /usr/local/lib/tepna/tepna-wifi.sh: line 45: /run/tepna-uplink.conf: Read-only file system
-#
-# Being root is not the missing permission; the mount is. ⚠️ `PrivateTmp=yes` is NOT the cause and does
-# not fix it — that governs /tmp, and /tmp is writable here precisely because of it.
-#
-# Why `/srv/tepna/run` rather than a `RuntimeDirectory=tepna` drop-in, which is the tidier systemd
-# idiom: this path is ALREADY in ReadWritePaths, so it needs no unit change, no daemon-reload and no
-# second root command — and unlike a RuntimeDirectory it survives a daemon restart, which matters
-# because the supplicant is long-lived and losing its control socket would leave an uplink we can see
-# but no longer steer. It is not archived (`archive-pull.sh` pulls `captures/` only) and not served
-# (Caddy roots at `/srv/tepna/app`). Verified on the box: ext4, writable as `vigil`, and a unix control
-# socket binds there.
-#
-# On the credential at rest: the derived PSK is ALREADY persisted on this disk by the remember-network
-# feature, so keeping the supplicant's copy beside it adds no exposure that was not already accepted.
-# Both are 0600.
-#
-# `TEPNA_WIFI_RUNDIR` overrides it — that is how the gate exercises this file without writing anywhere real.
-RUNDIR="${TEPNA_WIFI_RUNDIR:-/srv/tepna/run}"
-CTRL="$RUNDIR/tepna-uplink"
-CONF="$RUNDIR/tepna-uplink.conf"
+# 🔴 A FOLDER THAT ONLY ROOT CAN WRITE, IN A PARENT THAT ONLY ROOT CAN WRITE. The supplicant runs as root
+# and does what its config says. In a folder of the service user, that user can put another config in place.
+#   • NOT below /srv/tepna: the service user owns that parent, so it can exchange the folder.
+#   • NOT /run: this helper runs through `sudo -n` INSIDE the sandbox of the daemon, because sudo makes no
+#     new mount namespace. ProtectSystem=strict makes /run read-only there, also for root. Measured on
+#     vigil 2026-08-30: "/run/tepna-uplink.conf: Read-only file system".
+#   • NOT /tmp: PrivateTmp=yes takes it away when the daemon stops, and an ssh shell sees another one.
+# deploy/enable-clock-control.sh makes the folder, and its drop-in opens it with ReadWritePaths. This
+# script makes no folder: inside the sandbox it cannot.
+RUNDIR=/var/lib/tepna-uplink
+IFACE=wlp1s0
+SOCK_TRIES=10 SOCK_S=0.4      # the poll for the control socket: tries, and the gap between them
+SCAN_S=3                      # let the scan fill before we read its results
+SETTLE_S=1                    # after `terminate`, before the next start
+ASSOC_TRIES=30 ASSOC_S=1      # the poll for the association
+# The seams of the tests. Root ignores them, as in tepna-cpap-wifi.sh. The waits are real waits for real
+# radios: with a stand-in supplicant one test alone took 31 s (measured 2026-10-05).
+if [ "$EUID" -ne 0 ]; then
+  RUNDIR="${TEPNA_WIFI_RUNDIR:-$RUNDIR}"
+  IFACE="${TEPNA_WIFI_IFACE:-$IFACE}"
+  SOCK_S="${TEPNA_WIFI_SOCK_S:-$SOCK_S}"
+  SCAN_S="${TEPNA_WIFI_SCAN_S:-$SCAN_S}"
+  SETTLE_S="${TEPNA_WIFI_SETTLE_S:-$SETTLE_S}"
+  ASSOC_S="${TEPNA_WIFI_ASSOC_S:-$ASSOC_S}"
+else
+  export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+fi
+CTRL="$RUNDIR/ctrl"
+CONF="$RUNDIR/uplink.conf"
 
 die() { echo "$1" >&2; exit "${2:-1}"; }
 
-# `wpa_cli` pinned to OUR control directory on every call — a bare invocation resolves through the
-# system daemon's directory and would talk to the wrong supplicant.
-wcli() { wpa_cli -p "$CTRL" -i "$IFACE" "$@" 2>/dev/null; }
+# True only for a real folder of ours that nobody else can enter.
+ours() { [ -d "$RUNDIR" ] && [ ! -L "$RUNDIR" ] && [ -O "$RUNDIR" ] && [ "$(stat -c %a -- "$RUNDIR")" = 700 ]; }
+need_folder() {
+  ours || die "$RUNDIR is absent, or it is not a folder of root with mode 0700: run deploy/enable-clock-control.sh" 7
+}
 
-ensure_supplicant() {
-  # 🔴 THE INTERFACE COMES UP FIRST, BEFORE ANY SHORT-CIRCUIT, AND UNCONDITIONALLY.
-  # A live control socket proves a SUPPLICANT EXISTS. It does not prove the radio is enabled, and the
-  # two come apart whenever something downs the link while leaving our supplicant running — the CPAP
-  # harvest's `wifi_down` does exactly that, and so does a `leave` racing a scan. In that state the old
-  # `if wcli status; then return 0` returned early, never ran `ip link set up`, and the scan then ran
-  # against a DOWN radio and honestly reported what it saw: nothing.
-  #
-  # That is the worst shape a failure can take here, because it is indistinguishable from the truth:
-  # `ok:true` with an empty list reads as "no networks in range". Measured on vigil 2026-08-30, on the
-  # first end-to-end run after the sandbox fix landed — three consecutive scans returned ok:true / 0
-  # networks with `wlp1s0` DOWN; terminating the stale supplicant and re-scanning returned 15, the
-  # interface flags going from <BROADCAST,MULTICAST> to <...,UP> across that one boundary.
-  #
-  # Idempotent: on an already-up interface this is a no-op costing one syscall.
-  ip link set "$IFACE" up || die "cannot bring up $IFACE" 2
-  if wcli status >/dev/null 2>&1; then return 0; fi
-  mkdir -p "$CTRL"
-  # A scan needs a running supplicant but not a configured network, so an empty config is enough to
-  # get the control socket up. `update_config=1` lets a later `save_config` persist what we add.
-  if [ ! -s "$CONF" ]; then
-    printf 'ctrl_interface=%s\nupdate_config=1\n' "$CTRL" > "$CONF"
-    chmod 0600 "$CONF"
-  fi
+# `-p` is the socket folder of the server and `-s` that of the client. Without `-p`, wpa_cli finds the
+# SYSTEM supplicant and talks to the wrong one. Without `-s`, the reply socket goes to /tmp, and the /tmp
+# of the daemon is not that of an ssh shell.
+wcli() { ours && wpa_cli -p "$CTRL" -s "$CTRL" -i "$IFACE" "$@" 2>/dev/null; }
+# KEYED ON THE OUTPUT TOO: `wpa_cli` can exit 0 and print nothing when the control socket is gone.
+alive() { wcli status | grep '^wpa_state=' >/dev/null; }
+associated() { wcli status | grep '^wpa_state=COMPLETED' >/dev/null; }
+
+# 🔴 THE INTERFACE COMES UP FIRST, ALSO WHEN A SUPPLICANT ANSWERS. A live control socket proves that a
+# SUPPLICANT EXISTS. It does not prove that the radio is on, and the `stop` of the card harvest takes the
+# link down while ours goes on. A scan on a DOWN radio gives `ok:true` with an empty list, and that reads
+# as "no networks in range". Measured on vigil 2026-08-30: three such scans, then 15 networks.
+link_up() { ip link set "$IFACE" up || die "cannot bring up $IFACE" 2; }
+
+# usage: start_supplicant <network block, or nothing for a scan>
+# THE CONFIG IS WRITTEN FRESH ON EACH START, AND IT GOES AWAY AFTER IT. The supplicant reads it once,
+# before it goes to the background. No later start can then use old text, and no key stays on the disk here.
+#
+# WHAT BRINGS THE UPLINK BACK. The supplicant is a child of the daemon's unit, and that unit sets no
+# KillMode, so a stop of the daemon ends the supplicant too. NOTHING starts the uplink again after that:
+# `resume_after_harvest` joins only when that same harvest suspended it. A person presses Connect, and
+# the daemon then sends the key that it remembers in wifi-uplink.json.
+start_supplicant() {
+  trap 'rm -f "$CONF" || die "$CONF can still hold the Wi-Fi key; delete it by hand" 8' EXIT
+  rm -f "$CONF"
+  printf 'ctrl_interface=%s\nctrl_interface_group=0\n%s\n' "$CTRL" "${1:-}" > "$CONF" || die "cannot write $CONF" 3
+  # The exit code does not decide: an instance that runs already also exits non-zero. The poll decides.
   wpa_supplicant -B -i "$IFACE" -c "$CONF" >/dev/null 2>&1
-  # A non-zero exit is NOT a failed start — an already-running instance also exits non-zero, and the
-  # status check below is what actually decides. Same trap cpap_harvest records for the ez-share path.
-  for _ in $(seq 1 "$TEPNA_WIFI_SOCK_TRIES"); do
-    wcli status >/dev/null 2>&1 && return 0
-    sleep "$TEPNA_WIFI_SOCK_S"
+  rm -f "$CONF"
+  for _ in $(seq 1 "$SOCK_TRIES"); do
+    alive && return 0
+    sleep "$SOCK_S"
   done
   die "supplicant did not create a control socket on $IFACE" 3
 }
 
-# ── THE WAITS, NAMED SO A TEST CAN SET THEM TO 0 ─────────────────────────────────────────────────────
-# Every default below is EXACTLY the literal it replaces, so an operator run and the shipped unit behave
-# as before; only a caller that exports these sees anything different.
-#
-# ⚠️ MEASURED 2026-10-05: `tests/test_tepna_wifi_sh.py` was 46.17 s of the capture-host suite's 421.40 s,
-# and ONE test was 31.08 s of it — the association poll below, 30 tries at 1 s, run against a stub
-# supplicant that was never going to associate. The scan settle cost two more tests 3.00 s each. These are
-# real waits for real radios and they must stay real in production; what was missing is a way to say "not
-# here". `_BLUEZ_SETTLE_S` in capture.py is the same move for the same reason.
-: "${TEPNA_WIFI_SOCK_TRIES:=10}"   # supplicant control-socket poll: tries
-: "${TEPNA_WIFI_SOCK_S:=0.4}"      # ... and the gap between them
-: "${TEPNA_WIFI_SCAN_S:=3}"        # let the scan populate before reading results
-: "${TEPNA_WIFI_SETTLE_S:=1}"      # after `terminate`, before restarting onto the new config
-: "${TEPNA_WIFI_ASSOC_TRIES:=30}"  # association poll: tries
-: "${TEPNA_WIFI_ASSOC_S:=1}"       # ... and the gap between them
-
-case "${1:-}" in
+[ $# -eq 1 ] || die "usage: tepna-wifi.sh {scan|join|leave|status}   (join reads the name and the key on stdin)" 64
+case "$1" in
   scan)
-    ensure_supplicant
+    need_folder
+    link_up
+    alive || start_supplicant
     wcli scan >/dev/null
-    sleep "$TEPNA_WIFI_SCAN_S"
+    sleep "$SCAN_S"
     wcli scan_results
     ;;
   join)
-    # usage: join <ssid> [<ssid in hex>]   ...with the 64-hex PSK (or the word OPEN) on stdin
-    #
-    # The name goes into the config as HEX, with no quotes. wpa_supplicant takes both forms, and in this
-    # one no character of a name can end the line. This script checks the name itself: the monitor page
-    # is not its only caller. The second argument is the name when it is not the text (a scan prints
-    # `Caf\xc3\xa9` for `Café`).
-    LC_ALL=C                    # a name is bytes: count and match it as bytes
-    SSID="${2:-}"
-    [ -n "$SSID" ] || die "join needs an ssid" 4
-    case "$SSID" in *[[:cntrl:]]*) die "that network name cannot be written safely" 4 ;; esac
-    if [ "$#" -ge 3 ]; then
-      SSID_HEX="$3"
+    IFS= read -r ssid || die "no network name (ssid) on stdin" 4
+    IFS= read -r key || die "no key on stdin: 64 hex characters, or the word OPEN" 5
+    [[ "$ssid" =~ ^([0-9a-f]{2}){1,32}$ ]] || die "the network name (ssid) must be 1 to 32 bytes in hex" 4
+    # An UNQUOTED ssid is hex, and an unquoted psk is the derived key.
+    if [ "$key" = OPEN ]; then
+      auth='key_mgmt=NONE'
+    elif [[ "$key" =~ ^[0-9a-fA-F]{64}$ ]]; then
+      auth="psk=$key"
     else
-      SSID_HEX="$(printf '%s' "$SSID" | od -An -v -tx1 | tr -d ' \n')"
+      die "the key must be 64 hex characters (derive it with wpa_passphrase), or the word OPEN" 5
     fi
-    case "$SSID_HEX" in '' | *[!0-9a-fA-F]*) die "the ssid is not hexadecimal" 4 ;; esac
-    [ $(( ${#SSID_HEX} % 2 )) -eq 0 ] || die "the ssid is not hexadecimal" 4
-    [ "${#SSID_HEX}" -le 64 ] || die "the ssid is longer than 32 bytes" 4
-    read -r PSK || true
-    case "$PSK" in
-      OPEN) NETBLOCK=$(printf 'network={\n\tssid=%s\n\tkey_mgmt=NONE\n}\n' "$SSID_HEX") ;;
-      [0-9a-fA-F]*)
-        [ "${#PSK}" -eq 64 ] || die "psk must be 64 hex characters (derive it with wpa_passphrase)" 5
-        NETBLOCK=$(printf 'network={\n\tssid=%s\n\tpsk=%s\n}\n' "$SSID_HEX" "$PSK") ;;
-      *) die "psk must be 64 hex characters, or the word OPEN" 5 ;;
-    esac
-    mkdir -p "$CTRL"
-    printf 'ctrl_interface=%s\nupdate_config=1\n\n%s' "$CTRL" "$NETBLOCK" > "$CONF"
-    chmod 0600 "$CONF"          # the PSK is in here; never world-readable
-    # Restart cleanly onto the new config rather than reconfiguring in place: a stale association to
-    # a previous network is exactly the state a "connect" button must not leave behind.
-    wcli terminate >/dev/null 2>&1
-    sleep "$TEPNA_WIFI_SETTLE_S"
-    ensure_supplicant
-    for _ in $(seq 1 "$TEPNA_WIFI_ASSOC_TRIES"); do
-      wcli status 2>/dev/null | grep '^wpa_state=COMPLETED' >/dev/null && break
-      sleep "$TEPNA_WIFI_ASSOC_S"
+    need_folder
+    # Restart cleanly onto the new config rather than reconfiguring in place: a stale association to a
+    # previous network is exactly the state a "connect" button must not leave behind. An old supplicant
+    # that goes on would answer COMPLETED for the OLD network, so it must be gone first.
+    if alive; then
+      wcli terminate >/dev/null
+      sleep "$SETTLE_S"
+      for _ in $(seq 1 "$SOCK_TRIES"); do alive || break; sleep "$SOCK_S"; done
+      ! alive || die "the supplicant of the network before did not end" 3
+    fi
+    link_up
+    start_supplicant "$(printf 'network={\n\tssid=%s\n\t%s\n}' "$ssid" "$auth")"
+    for _ in $(seq 1 "$ASSOC_TRIES"); do
+      associated && break
+      sleep "$ASSOC_S"
     done
-    wcli status 2>/dev/null | grep '^wpa_state=COMPLETED' >/dev/null || die "did not associate to $SSID" 6
+    associated || die "did not associate" 6
     dhcpcd -n "$IFACE" >/dev/null 2>&1 || dhcpcd "$IFACE" >/dev/null 2>&1 || true
     ip -br addr show "$IFACE"
     ;;
   leave)
-    wcli terminate >/dev/null 2>&1
+    wcli terminate >/dev/null
     dhcpcd -k "$IFACE" >/dev/null 2>&1 || true
     ip addr flush dev "$IFACE" >/dev/null 2>&1 || true
     ip link set "$IFACE" down >/dev/null 2>&1 || true
-    rm -f "$CONF"
     echo "down"
     ;;
   status)
-    # No `ensure_supplicant` here: status must never START anything. A question about the uplink that
-    # brings the uplink up is not a question, and would fight the harvest for the radio.
-    # KEYED ON THE OUTPUT, NOT THE EXIT CODE. `wpa_cli` exits 0 while printing nothing when the
-    # control socket is gone, so `wcli status || echo …` leaves the caller with an empty string and no
-    # state at all — a status call that answered nothing while reporting success.
-    st="$(wcli status 2>/dev/null || true)"
+    # Nothing here STARTS a supplicant. A question about the uplink that brings the uplink up is not a
+    # question, and would fight the harvest for the radio. No answer at all still gives a state.
+    st="$(wcli status || true)"
     [ -n "$st" ] || st="wpa_state=INTERFACE_DISABLED"
     printf '%s\n' "$st"
     ip -br addr show "$IFACE" 2>/dev/null || true
     ;;
   *)
-    die "usage: tepna-wifi.sh {scan|join <ssid>|leave|status}" 64
+    die "usage: tepna-wifi.sh {scan|join|leave|status}" 64
     ;;
 esac

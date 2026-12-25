@@ -137,6 +137,102 @@ def test_fetch_flags_a_short_read(tmp_path, monkeypatch):
     assert ch.should_fetch(e, str(tmp_path / "BRP.edf")), "so the next run fetches it again"
 
 
+# ── EzShare.fetch · the HEAD that promotes a complete `.part`, and the short-read refusal ─────────
+class _Head:
+    """A fake HEAD reply. `length=None` is a card that declares no Content-Length at all."""
+
+    def __init__(self, length):
+        self.headers = {} if length is None else {"Content-Length": length}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _head_card(monkeypatch, tmp_path, part, head_length, body=b"B" * 7):
+    """A `.part` of `part` bytes beside an absent destination (None: no `.part`), a HEAD that
+    declares `head_length`, and a GET that sends `body` and declares its true length. It returns the
+    client, the requests it saw and the sleeps it took."""
+    if part is not None:
+        (tmp_path / "STR.edf.part").write_bytes(part)
+    seen = {"heads": [], "gets": []}
+
+    def open_(req, timeout=None):
+        if isinstance(req, ch.urllib.request.Request):
+            seen["heads"].append((req.full_url, req.get_method(), timeout))
+            return _Head(head_length)
+        seen["gets"].append((req, timeout))
+        return _Resp(body)
+
+    sleeps = []
+    monkeypatch.setattr(ch.urllib.request, "urlopen", open_)
+    monkeypatch.setattr(ch.time, "sleep", sleeps.append)
+    return ch.EzShare(base="http://card", timeout=7.5, delay=0.25), seen, sleeps
+
+
+_STR = {"name": "STR.EDF", "size": "", "href": "download?file=STR.EDF"}
+
+
+def test_fetch_promotes_a_part_whose_length_the_head_declares(tmp_path, monkeypatch):
+    """A `.part` of exactly the declared length takes the real name with no GET. The HEAD goes to the
+    joined URL, with the client's own timeout. One byte is a length, so `> 0` and not `> 1`."""
+    es, seen, _ = _head_card(monkeypatch, tmp_path, b"A", "1")
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert (path, n) == (str(tmp_path / "STR.edf"), 1)
+    assert seen["heads"] == [("http://card/download?file=STR.EDF", "HEAD", 7.5)]
+    assert seen["gets"] == [], "a promoted part is not downloaded again"
+
+
+def test_fetch_downloads_when_the_head_declares_no_length(tmp_path, monkeypatch):
+    """No Content-Length is no declared length, not a length of one byte. The body is downloaded,
+    and the client waits its own delay after the write."""
+    es, seen, sleeps = _head_card(monkeypatch, tmp_path, b"A", None)
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert n == 7 and (tmp_path / "STR.edf").read_bytes() == b"B" * 7
+    assert seen["gets"] == [("http://card/download?file=STR.EDF", 7.5)]
+    assert sleeps == [0.25]
+
+
+def test_fetch_does_not_promote_an_empty_part_against_a_zero_length(tmp_path, monkeypatch):
+    """A HEAD that declares 0 bytes promotes nothing, even over an empty `.part`."""
+    es, seen, _ = _head_card(monkeypatch, tmp_path, b"", "0")
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert n == 7 and len(seen["gets"]) == 1
+
+
+def test_a_short_read_names_the_listed_size_and_waits(tmp_path, monkeypatch):
+    """With no declared length the listing decides, and the refusal names the listed size. The
+    client waits its delay before it raises."""
+    es, _, sleeps = _head_card(monkeypatch, tmp_path, None, None, body=b"B" * 1024)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b"B" * 1024}, declared=0))
+    e = {"name": "STR.EDF", "size": "5KB", "href": "download?file=STR.EDF"}
+    with pytest.raises(ch.ShortRead) as ex:
+        es.fetch(e, str(tmp_path))
+    assert str(ex.value).startswith("STR.EDF: declared 5KB, got 1024 bytes")
+    assert sleeps == [0.25]
+
+
+def test_a_short_read_with_no_size_at_all_says_so(tmp_path, monkeypatch):
+    """No declared length and no listed size: an empty body is short, and the size reads `?`."""
+    es, _, _ = _head_card(monkeypatch, tmp_path, None, None)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b""}, declared=0))
+    with pytest.raises(ch.ShortRead) as ex:
+        es.fetch({"name": "STR.EDF", "href": "download?file=STR.EDF"}, str(tmp_path))
+    assert str(ex.value).startswith("STR.EDF: declared ?, got 0 bytes")
+
+
+def test_the_declared_length_outranks_the_listed_size(tmp_path, monkeypatch):
+    """The listing says 1KB and 1024 bytes came, but the card declared 2048: the body is short."""
+    es, _, _ = _head_card(monkeypatch, tmp_path, None, None)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b"B" * 1024}, declared=2048))
+    e = {"name": "STR.EDF", "size": "1KB", "href": "download?file=STR.EDF"}
+    assert not ch.short_read(e, 1024, None), "CONTROL: the listing alone reads it complete"
+    with pytest.raises(ch.ShortRead, match="declared 2048, got 1024 bytes"):
+        es.fetch(e, str(tmp_path))
+
+
 # ── nmcli shell-outs ────────────────────────────────────────────────────────────────────────────────
 def test_nmcli_success_and_failure(monkeypatch):
     monkeypatch.setattr(ch.subprocess, "run", lambda *a, **k: _Proc(0))
@@ -387,7 +483,7 @@ def _sh_spy(monkeypatch, results=None):
     """Record every shelled command; `results` maps a substring -> (rc, out)."""
     calls = []
 
-    def fake(argv, timeout, sudo=False, quiet=False):
+    def fake(argv, timeout, sudo=False, quiet=False, stdin=None):
         calls.append((" ".join(argv), sudo))
         for frag, rv in (results or {}).items():
             if frag in " ".join(argv):
@@ -395,6 +491,9 @@ def _sh_spy(monkeypatch, results=None):
         return (0, "")
 
     monkeypatch.setattr(ch, "_sh", fake)
+    # A root-owned copy of the card helper, as on the box. A dev box has none, and then nothing runs.
+    monkeypatch.setattr(ch.helper_path, "resolve", lambda name: f"/lib/{name}")
+    monkeypatch.setattr(ch.helper_path, "grant_warning", lambda path: None)
     return calls
 
 
@@ -430,27 +529,28 @@ def _assoc(monkeypatch, answer):
 def test_wpa_up_installs_an_address_but_NEVER_a_route(monkeypatch):
     """THE guarantee, structurally: the card routes nowhere, so the wpa path assigns a static on-link
     address and runs no DHCP client. There is no route to suppress and nothing to talk us into one."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
+    calls = _sh_spy(monkeypatch, {" status ": (0, "wpa_state=COMPLETED\n")})
     _assoc(monkeypatch, True)
     monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    assert ch._wpa_up("wlp1s0", "ez Share", "88888888", "192.168.4.2/24", 10) is True
+    assert ch._wpa_up("wlp1s0", "ez Share", "88888888", ch.WPA_ADDR, 10) is True
     flat = [c for c, _ in calls]
-    assert any("ip addr add 192.168.4.2/24 dev wlp1s0" in c for c in flat)
-    assert not any("ip route" in c for c in flat), flat
-    assert not any("dhclient" in c or "dhcpcd" in c for c in flat), flat
-    assert all(sudo for c, sudo in calls if c.startswith(("ip ", "wpa_")))
+    assert flat == [
+        "/lib/tepna-cpap-wifi.sh start wlp1s0",
+        f"/lib/tepna-cpap-wifi.sh addr wlp1s0 {ch.WPA_ADDR}",
+    ], "one start and one address, and nothing that asks for a route or a lease"
+    assert all(sudo for _, sudo in calls)
 
 
 def test_wpa_up_gives_up_and_tears_down_if_it_never_associates(monkeypatch):
     """Bounded: a card that is powered off must cost one timeout, not a hung task."""
-    _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=SCANNING\n")})
+    _sh_spy(monkeypatch, {" status ": (0, "wpa_state=SCANNING\n")})
     _assoc(monkeypatch, None)  # /sys cannot tell; the fallback says SCANNING
     monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
     t = iter([0.0, 0.0, 99.0, 99.0, 99.0, 99.0])
     monkeypatch.setattr(ch.time, "monotonic", lambda: next(t, 99.0))
     downs = []
-    monkeypatch.setattr(ch, "_wpa_down", lambda i, root=None: downs.append(i) or True)
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 5) is False
+    monkeypatch.setattr(ch, "_wpa_down", lambda i: downs.append(i) or True)
+    assert ch._wpa_up("wlp1s0", "s", "88888888", ch.WPA_ADDR, 5) is False
     assert downs == ["wlp1s0"]
 
 
@@ -463,70 +563,20 @@ def _never_associates(monkeypatch):
     monkeypatch.setattr(ch.time, "monotonic", lambda: next(t, 99.0))
 
 
-def test_wpa_up_false_when_the_supplicant_will_not_start(monkeypatch):
-    _sh_spy(monkeypatch, {"wpa_supplicant": (127, "not installed")})
-    _never_associates(monkeypatch)
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 5) is False
-
-
-def test_our_supplicant_never_shares_the_system_daemons_control_directory():
-    """/run/wpa_supplicant belongs to the packaged wpa_supplicant.service, which is ACTIVE on the vigil
-    box (systemd-networkd, no NetworkManager — the branch backend() selects). Sharing it made our
-    `wpa_supplicant -B` exit 255 the instant it tried to own a socket there: "Successfully initialized
-    wpa_supplicant", then gone. Observed on real hardware 2026-07-27; the harvest could never bring the
-    card up on a stock box and blamed the PROFILE for it."""
-    # The INTENT is unchanged — never share the packaged supplicant's socket directory — but the
-    # ctrl_interface is now a PARAMETER rather than a baked-in constant: the directory is probed per
-    # call, because a path chosen at import time turned out to be one the daemon could not write under
-    # ProtectSystem=strict. So assert on the template's shape and on a RENDERED config.
-    assert ch._wpa_dir() != "/run/wpa_supplicant"
-    assert "ctrl_interface={ctrl}" in ch._WPA_CONF, "the control dir must be injectable, not fixed"
-    rendered = ch._WPA_CONF.format(ctrl=ch._wpa_dir(), ssid="s", psk="p")
-    assert f"ctrl_interface={ch._wpa_dir()}" in rendered
-    assert "/run/wpa_supplicant" not in rendered
-
-
-def test_every_wpa_cli_call_is_pinned_to_our_own_control_directory(monkeypatch):
-    """A bare `wpa_cli -i <iface>` resolves through /run/wpa_supplicant — the SYSTEM daemon's sockets.
-    The status poll therefore interrogated the wrong supplicant, and `_wpa_down`'s `terminate` would
-    have KILLED the box's own wpa_supplicant. Harmless on this box only because its uplink is wired;
-    on a Wi-Fi box the CPAP teardown would have taken the network down with it."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
-    _assoc(monkeypatch, None)  # this test is ABOUT the wpa_cli calls, so drive the fallback
-    monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    ch._wpa_up("wlp1s0", "ez Share", "88888888", "192.168.4.2/24", 10)
-    ch._wpa_down("wlp1s0")
-    cli = [c for c, _ in calls if c.startswith("wpa_cli")]
-    assert cli, "expected wpa_cli calls"
-    for c in cli:
-        assert "-p " in c, f"unpinned wpa_cli would hit the system daemon: {c}"
-    # the destructive one specifically
-    assert any("terminate" in c and "-p " in c for c in cli)
-
-
 def test_a_supplicant_that_will_not_start_tears_down_and_says_why(monkeypatch, caplog):
     """The surfaced reason used to name the profile — the one thing that was never wrong. Same
     mis-aimed-reason defect CAPTURE-HOST-DEEP-AUDIT §E5 fixed once, arriving by another route."""
     import logging
 
-    _sh_spy(monkeypatch, {"wpa_supplicant": (255, "Successfully initialized wpa_supplicant")})
+    _sh_spy(monkeypatch, {" start ": (255, "Successfully initialized wpa_supplicant")})
     _never_associates(monkeypatch)
     downs = []
-    monkeypatch.setattr(ch, "_wpa_down", lambda i, root=None: downs.append(i) or True)
+    monkeypatch.setattr(ch, "_wpa_down", lambda i: downs.append(i) or True)
     with caplog.at_level(logging.WARNING):
-        assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 5) is False
+        assert ch._wpa_up("wlp1s0", "s", "88888888", ch.WPA_ADDR, 5) is False
     assert downs == ["wlp1s0"], "a supplicant that half-started must still be torn down"
     msg = " ".join(r.getMessage() for r in caplog.records)
     assert "rc=255" in msg and "wlp1s0" in msg
-
-
-def test_wpa_down_flushes_before_killing_the_supplicant(monkeypatch):
-    """Address first, so nothing can route over a half-torn link."""
-    calls = _sh_spy(monkeypatch)
-    assert ch._wpa_down("wlp1s0") is True
-    flat = [c for c, _ in calls]
-    assert flat[0].startswith("ip addr flush")
-    assert any("terminate" in c for c in flat) and any("link set wlp1s0 down" in c for c in flat)
 
 
 def test_harden_profile_is_a_noop_on_the_wpa_backend(monkeypatch):
@@ -544,8 +594,8 @@ def test_wifi_up_and_down_route_to_the_wpa_backend(monkeypatch, tmp_path):
     (tmp_path / "wlp1s0").mkdir()
     monkeypatch.setattr(ch, "SYS_NET", str(tmp_path))
     seen = {}
-    monkeypatch.setattr(ch, "_wpa_up", lambda i, s, p, a, t, root=None: (seen.update(up=i), True)[1])
-    monkeypatch.setattr(ch, "_wpa_down", lambda i, root=None: (seen.update(down=i), True)[1])
+    monkeypatch.setattr(ch, "_wpa_up", lambda i, s, p, a, t: (seen.update(up=i), True)[1])
+    monkeypatch.setattr(ch, "_wpa_down", lambda i: (seen.update(down=i), True)[1])
     assert ch.wifi_up("ezshare", guard_dev="eno1", iface="wlp1s0") is True
     assert ch.wifi_down("ezshare", iface="wlp1s0") is True
     assert seen == {"up": "wlp1s0", "down": "wlp1s0"}
@@ -599,16 +649,6 @@ def test_sh_never_raises(monkeypatch):
         assert ch._sh(["x"], 5)[0] == rc
 
 
-def test_wpa_up_still_returns_when_the_psk_conf_cannot_be_unlinked(monkeypatch):
-    """Cleanup of the temp conf is best-effort — a read-only /tmp must not mask a successful
-    association, and must not raise into the harvest task."""
-    _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
-    _assoc(monkeypatch, True)
-    monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    monkeypatch.setattr(ch.os, "unlink", lambda *_a, **_k: (_ for _ in ()).throw(OSError("EROFS")))
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 10) is True
-
-
 def test_wifi_up_false_when_the_wpa_backend_cannot_associate(tmp_path, monkeypatch):
     """⚠️ SYS_NET is redirected on purpose. The wpa path first checks that the interface EXISTS under
     /sys/class/net, so against the real one this test took whichever branch the host happened to
@@ -638,13 +678,11 @@ def test_wpa_up_prefers_sys_and_never_asks_wpa_cli_when_it_answers(monkeypatch):
     failure that made the harvest report "did not associate within 45s" for a radio that associated in
     four seconds. If a definite /sys verdict still cost a wpa_cli poll, that failure would come straight
     back, so a definite verdict must SHORT-CIRCUIT it."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
+    calls = _sh_spy(monkeypatch, {" status ": (0, "wpa_state=COMPLETED\n")})
     _assoc(monkeypatch, True)
     monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 10) is True
-    assert not any(c.startswith("wpa_cli") and "status" in c for c, _ in calls), (
-        "a definite /sys verdict must not cost a wpa_cli status poll"
-    )
+    assert ch._wpa_up("wlp1s0", "s", "88888888", ch.WPA_ADDR, 10) is True
+    assert not any(" status " in c for c, _ in calls), "a definite /sys verdict must not cost a wpa_cli status poll"
 
 
 def test_a_definite_not_associated_is_never_overridden_by_wpa_cli(monkeypatch):
@@ -655,50 +693,24 @@ def test_a_definite_not_associated_is_never_overridden_by_wpa_cli(monkeypatch):
     This is also the real 2026-07-29 shape: on the vigil box wlp1s0 exists and is down, so `associated`
     returned False and `_wpa_up` correctly returned False — while two tests that never pinned it
     asserted True and failed. The production code was right; the tests were reading the host."""
-    _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
+    _sh_spy(monkeypatch, {" status ": (0, "wpa_state=COMPLETED\n")})
     _assoc(monkeypatch, False)
     monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
     t = iter([0.0, 0.0, 99.0, 99.0, 99.0, 99.0])
     monkeypatch.setattr(ch.time, "monotonic", lambda: next(t, 99.0))
-    monkeypatch.setattr(ch, "_wpa_down", lambda i, root=None: True)
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 5) is False
+    monkeypatch.setattr(ch, "_wpa_down", lambda i: True)
+    assert ch._wpa_up("wlp1s0", "s", "88888888", ch.WPA_ADDR, 5) is False
 
 
 def test_wpa_up_falls_back_to_wpa_cli_only_when_sys_cannot_tell(monkeypatch):
     """The other arm: a driver that exposes no carrier at all yields None, and THEN wpa_cli decides.
     Without this the fallback would be covered only by accident — by CI happening to lack the
     interface — which is how it came to be covered at all before today."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
+    calls = _sh_spy(monkeypatch, {" status ": (0, "wpa_state=COMPLETED\n")})
     _assoc(monkeypatch, None)
     monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    assert ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 10) is True
-    assert any(c.startswith("wpa_cli") and "status" in c for c, _ in calls), (
-        "with no /sys verdict the fallback is the only thing that can answer"
-    )
-
-
-def test_every_wpa_cli_call_relocates_its_client_socket_too(monkeypatch):
-    """`-p` is only HALF of reaching the right supplicant. wpa_cli also creates its OWN client socket,
-    under a compiled-in /tmp that is READ-ONLY for this unit (ProtectSystem=strict; /tmp is not in
-    ReadWritePaths). So every call failed —
-
-        Failed to connect to non-global ctrl_ifname: wlp1s0  error: Read-only file system
-
-    — with the server sockets sitting right there. `associated()` routes the STATUS read around this by
-    reading /sys, but teardown has no /sys equivalent: `terminate` stayed broken and leaked a root
-    supplicant per harvest (measured on the box 2026-07-29). `-s` puts the client socket in the same
-    probed-writable directory as `-p`, so both ends are somewhere this unit can actually write."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (0, "wpa_state=COMPLETED\n")})
-    _assoc(monkeypatch, None)  # drive the fallback so a status call happens
-    monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
-    ch._wpa_up("wlp1s0", "s", "p", "192.168.4.2/24", 10)
-    ch._wpa_down("wlp1s0")
-    cli = [c for c, _ in calls if c.startswith("wpa_cli")]
-    assert cli, "expected wpa_cli calls"
-    wdir = ch._wpa_dir()
-    for c in cli:
-        assert f"-p {wdir}" in c, f"server sockets unpinned — would hit the system daemon: {c}"
-        assert f"-s {wdir}" in c, f"client socket left in the read-only /tmp: {c}"
+    assert ch._wpa_up("wlp1s0", "s", "88888888", ch.WPA_ADDR, 10) is True
+    assert any(" status " in c for c, _ in calls), "with no /sys verdict the fallback is the only thing that can answer"
 
 
 def test_wpa_down_reports_a_terminate_that_failed(monkeypatch, caplog):
@@ -709,7 +721,7 @@ def test_wpa_down_reports_a_terminate_that_failed(monkeypatch, caplog):
     over a failed step is the shape this codebase keeps finding bugs behind, so say it."""
     import logging
 
-    _sh_spy(monkeypatch, {"wpa_cli": (255, "Failed to connect to non-global ctrl_ifname: wlp1s0")})
+    _sh_spy(monkeypatch, {" stop ": (255, "Failed to connect to non-global ctrl_ifname: wlp1s0")})
     # Drive the INCIDENT this test documents: a supplicant that really did survive. The warning is no
     # longer unconditional (FOLLOWUPS-II §2 — it fired twice per cycle on a box with nothing to leak,
     # and a warning that cries wolf is one nobody reads), so the leak has to be present for the leak
@@ -718,7 +730,7 @@ def test_wpa_down_reports_a_terminate_that_failed(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         assert ch._wpa_down("wlp1s0") is False
     msg = " ".join(r.getMessage() for r in caplog.records)
-    assert "terminate failed" in msg and "wlp1s0" in msg
+    assert "teardown failed" in msg and "wlp1s0" in msg
     assert "STILL RUNNING" in msg and "4242" in msg, (
         "the operator needs to know a supplicant survived, and which pid it is"
     )
@@ -731,7 +743,7 @@ def test_wpa_down_does_not_cry_wolf_when_no_supplicant_survived(monkeypatch, cap
     (rc reaches the caller); it is simply no longer described as something it is not."""
     import logging
 
-    _sh_spy(monkeypatch, {"wpa_cli": (255, "Failed to connect to non-global ctrl_ifname: wlp1s0")})
+    _sh_spy(monkeypatch, {" stop ": (255, "Failed to connect to non-global ctrl_ifname: wlp1s0")})
     monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [])
     with caplog.at_level(logging.INFO):
         assert ch._wpa_down("wlp1s0") is False, "a failed teardown must still report failure"
@@ -740,16 +752,6 @@ def test_wpa_down_does_not_cry_wolf_when_no_supplicant_survived(monkeypatch, cap
     assert not [r for r in caplog.records if r.levelname == "WARNING"], (
         "nothing was bound to the interface — a leak warning here would be false"
     )
-
-
-def test_wpa_down_still_flushes_and_downs_even_when_terminate_fails(monkeypatch):
-    """Reporting the failure must not turn into skipping the rest. The address flush is what stops
-    anything routing over a half-torn link, so it and the link-down run regardless."""
-    calls = _sh_spy(monkeypatch, {"wpa_cli": (255, "nope")})
-    assert ch._wpa_down("wlp1s0") is False
-    flat = [c for c, _ in calls]
-    assert flat[0].startswith("ip addr flush"), "the flush must still come first"
-    assert any("link set wlp1s0 down" in c for c in flat), "and the link must still go down"
 
 
 # ── harvest's own parameters must reach the client it builds ────────────────────────────────────────
@@ -893,22 +895,20 @@ def test_wpa_down_names_the_interface_the_code_and_the_last_output_line(monkeypa
     leak check asks about the interface it tears down. Mutate-diff on #4535 found these unobserved."""
     import logging
 
-    _sh_spy(monkeypatch, {"wpa_cli": (255, out)})
+    _sh_spy(monkeypatch, {" stop ": (255, out)})
     asked = []
     monkeypatch.setattr(ch, "_live_supplicants", lambda iface: asked.append(iface) or leaked)
     with caplog.at_level(logging.INFO):
         assert ch._wpa_down("wlp1s0") is False
     assert asked == ["wlp1s0"]
     if leaked:
-        want = (
-            f"cpap: wpa_cli terminate failed on wlp1s0 (rc=255, {detail}) — supplicant STILL RUNNING as pid(s) 4242, 7"
-        )
+        want = f"cpap: the teardown failed on wlp1s0 (rc=255, {detail}) — supplicant STILL RUNNING as pid(s) 4242, 7"
     else:
         want = (
             f"cpap: wpa_cli terminate returned rc=255 on wlp1s0 ({detail}) — no supplicant is bound to it, "
             "so there was nothing to terminate"
         )
-    msgs = [r.getMessage() for r in caplog.records if "terminate" in r.getMessage()]
+    msgs = [r.getMessage() for r in caplog.records if "wlp1s0" in r.getMessage()]
     assert msgs == [want], msgs
 
 
@@ -1344,3 +1344,55 @@ def test_escapes_root_strips_only_the_separator_from_the_root(tmp_path):
     root = tmp_path / "rootX"
     (root / "cpap").mkdir(parents=True)
     assert ch.escapes_root(str(root), str(root / "cpap")) is False
+
+
+# ── Rook H1 and H2 (Tern #24912): a listed name or size that the walk must not trust ─────────────────
+@pytest.mark.parametrize(
+    "name",
+    ["", ".", "..", "../../outside.edf", "/tmp/abs.edf", "a/b.edf", "a\\b.edf", "a\x00b", "a\x1fb", "a\x7fb"],
+)
+def test_a_name_that_is_not_one_path_segment_is_refused_by_name(name):
+    assert ch.name_refusal(name) == f"{name!r}: not one path segment, so nothing was written"
+
+
+@pytest.mark.parametrize("name", ["STR.EDF", "20260725_225050_CSL.edf", "a b.edf", "..a", "a..edf", "~a", "a\x80b"])
+def test_a_name_of_one_path_segment_passes(name):
+    # The edges of the refused set: a space (0x20) and `~` (0x7e) sit next to it, and 0x80 is past DEL.
+    assert ch.name_refusal(name) is None
+
+
+def test_the_walk_refuses_a_climbing_name_and_still_fetches_the_good_one(tmp_path, monkeypatch):
+    calls = []
+    page = _row("../../outside.edf", "f/bad") + _row("STR.EDF", "f/str")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/str": b"S" * 900, "f/bad": b"X" * 900}, calls)
+    dest = tmp_path / "box" / "cpap"
+    st = ch.harvest(str(dest))
+    assert st["errors"] == ["'../../outside.edf': not one path segment, so nothing was written"]
+    assert st["files"] == 1 and st["skipped"] == 0 and st["bytes"] == 900
+    assert (dest / "STR.edf").read_bytes() == b"S" * 900, "the good file still arrives"
+    assert not any(u.endswith("f/bad") for u in calls), "a refused name costs no request"
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["STR.edf"], "the bad name wrote nothing"
+    assert ch.outcome(st) == "error", "a refused file keeps the job owed"
+
+
+def test_fetch_refuses_a_climbing_name_before_it_makes_a_folder(tmp_path, monkeypatch):
+    calls = []
+    _serve(monkeypatch, {"f/bad": b"X" * 900}, calls)
+    ez = ch.EzShare("http://card")
+    target = tmp_path / "new"
+    with pytest.raises(ValueError, match=r"^'\.\./x\.edf': not one path segment, so nothing was written$"):
+        ez.fetch({"name": "../x.edf", "href": "f/bad", "size": "1KB"}, str(target))
+    assert not target.exists() and calls == []
+
+
+@pytest.mark.parametrize("size", ["1.2.3KB", ".KB", "1..2MB"])
+def test_a_size_number_that_does_not_read_is_no_size(size):
+    assert ch.size_kb(size) == 0.0
+
+
+def test_a_size_with_two_dots_no_longer_ends_the_walk(tmp_path, monkeypatch):
+    page = _row("A.edf", "f/a", size="1.2.3KB") + _row("B.edf", "f/b")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/a": b"A" * 900, "f/b": b"B" * 900})
+    st = ch.harvest(str(tmp_path))
+    assert st["errors"] == [] and st["files"] == 2, "both files arrive, by the declared length"
+    assert (tmp_path / "A.edf").read_bytes() == b"A" * 900

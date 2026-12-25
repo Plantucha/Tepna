@@ -50,10 +50,30 @@ DECIDE=$HOST_DIR/watchdog_silence.py
 
 log() { printf '%s %s\n' "$(date -Is)" "$1" >> "$LOG"; }
 
-# fix counter resets each calendar day
 today=$(date +%F)
-if [ -f "$STATE" ]; then read -r day n < "$STATE"; else day=$today; n=0; fi
-[ "$day" != "$today" ] && { day=$today; n=0; }
+
+# A counter file holds one line, `<day> <count>`, and it starts again at 0 on each calendar day.
+#
+# store <file> <count>: a new file, then one rename. A write on a full disk left an EMPTY counter, and an
+# empty counter read as 0, so the daily limit started again.
+store() { printf '%s %s\n' "$today" "$2" 2>>"$LOG" > "$1.new" && mv -fT "$1.new" "$1" 2>>"$LOG"; }
+# counter <file> <count for an unreadable file>: sets C. Nobody knows how many restarts an unreadable file
+# stands for, so it counts as the given number, FOR TODAY ONLY: the file gets the date of today, and the next
+# day starts at 0. Without that date one empty file stops the watchdog for all time.
+counter() {
+  local d="" c="" rest=""
+  C=0
+  [ -e "$1" ] || return 0
+  read -r d c rest 2>>"$LOG" < "$1"
+  if [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$c" =~ ^[0-9]{1,6}$ && -z "$rest" ]]; then
+    [ "$d" != "$today" ] || C=$((10#$c))
+    return 0
+  fi
+  C=$2
+  log "UNREADABLE counter $1 — it counts as $2 for today, and the next day starts at 0"
+  store "$1" "$2" || log "the counter $1 cannot be written"
+}
+counter "$STATE" "$MAX_FIX"; n=$C
 
 fix() {
   if [ "$n" -ge "$MAX_FIX" ]; then
@@ -62,7 +82,7 @@ fix() {
   fi
   # Record the restart BEFORE it happens. A counter that cannot be written cannot hold the daily cap,
   # so the watchdog stands down: an unbounded restart loop is worse than one missed fix.
-  if ! printf '%s %s\n' "$today" "$((n+1))" 2>>"$LOG" > "$STATE"; then
+  if ! store "$STATE" "$((n+1))"; then
     log "WOULD-FIX ($1) but the restart counter $STATE cannot be written — standing down, the cap cannot hold"
     return
   fi
@@ -87,19 +107,16 @@ fix() {
 # Requires TWO consecutive sightings: the daemon retries on its own and usually clears a transient.
 wedged=""; wedge_rc=0
 [ -f "$S" ] && { wedged=$("$PY" "$DECIDE" wedged "$S" 2>>"$LOG"); wedge_rc=$?; }
-if [ -f "$WEDGE" ]; then read -r wday wn < "$WEDGE"; else wday=$today; wn=0; fi
-[ "$wday" != "$today" ] && { wday=$today; wn=0; }
+counter "$WEDGE" 0; wn=$C   # sightings in a row, no budget: an unreadable file is no sighting
 if [ "$wedge_rc" -ne 0 ]; then
   # A failed helper examined no device: it is not "no wedge", so the counter neither climbs nor resets.
   log "UNREAD adapter wedge: watchdog_silence.py wedged exited $wedge_rc — the wedge counter stays at $wn"
 elif [ -n "$wedged" ]; then
-  wn=$((wn+1)); printf '%s %s\n' "$today" "$wn" > "$WEDGE"
+  wn=$((wn+1)); store "$WEDGE" "$wn"
   log "adapter wedge seen (${wn}x consecutive): $wedged"
   if [ "$wn" -ge 2 ]; then
-    rday=$today; rn=0
-    [ -f "$WEDGE.radio" ] && read -r rday rn < "$WEDGE.radio"
-    [ "$rday" != "$today" ] && { rday=$today; rn=0; }
-    if [ "$rn" -lt "$MAX_RADIO" ] && ! printf '%s %s\n' "$today" "$((rn+1))" 2>>"$LOG" > "$WEDGE.radio"; then
+    counter "$WEDGE.radio" "$MAX_RADIO"; rn=$C
+    if [ "$rn" -lt "$MAX_RADIO" ] && ! store "$WEDGE.radio" "$((rn+1))"; then
       log "WOULD-FIX (adapter wedge) but the radio counter $WEDGE.radio cannot be written — standing down"
     elif [ "$rn" -lt "$MAX_RADIO" ]; then
       rn=$((rn+1))
@@ -107,18 +124,18 @@ elif [ -n "$wedged" ]; then
       # shellcheck disable=SC2024  # same: an unprivileged append to the user log
       sudo -n "$RESTART" radio >>"$LOG" 2>&1
       sleep 15
-      printf '%s 0\n' "$today" > "$WEDGE"
+      store "$WEDGE" 0
       log "after radio reset: bluetooth=$(systemctl is-active bluetooth 2>/dev/null) daemon=$(systemctl is-active "$UNIT")"
     else
       log "WOULD-FIX (adapter wedge) but radio resets exhausted $rn/$MAX_RADIO — standing down"
     fi
   fi
 else
-  printf '%s 0\n' "$today" > "$WEDGE"
+  store "$WEDGE" 0
 fi
 
 if ! systemctl is-active --quiet "$UNIT"; then
-  log "FAULT daemon inactive"; fix "daemon inactive"; printf '%s %s\n' "$day" "$n" > "$STATE"; exit 0
+  log "FAULT daemon inactive"; fix "daemon inactive"; store "$STATE" "$n"; exit 0
 fi
 
 if [ ! -f "$S" ]; then log "FAULT no status.json"; fix "no status.json"; exit 0; fi
@@ -135,7 +152,7 @@ silent_rc=$?
 if [ "$silent_rc" -ne 0 ]; then
   # Not "OK": the helper examined no device this cycle. Restart nothing on a check that did not run.
   log "UNREAD streams: watchdog_silence.py silent exited $silent_rc — no device examined, nothing restarted"
-  printf '%s %s\n' "$day" "$n" > "$STATE"; exit 0
+  store "$STATE" "$n"; exit 0
 fi
 stale=${silent%%$'\t'*}
 explained=""
@@ -148,4 +165,4 @@ else
   ok=$("$PY" "$DECIDE" summary "$S" 2>>"$LOG") || ok="device summary unread (rc $?)"
   log "OK  status ${age}s old · $ok · fixes $n/$MAX_FIX · wedge ${wn:-0}"
 fi
-printf '%s %s\n' "$day" "$n" > "$STATE"
+store "$STATE" "$n"

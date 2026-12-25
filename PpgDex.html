@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7d1f009296c4" data-compute-hash="626078588a63">
+<html lang="en" data-manifest-hash="86f678b9909e" data-compute-hash="e2fdb121601f">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EjA6+gNgxGcjBmDmMFqduZ5SOCC9oKcjiHANeF3d8TY=' 'sha256-EwFWFI/s5f2p0xTD2+yj+m1P45kMre2v6MmoanqcOAU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YorIjUctaYSLHkxFOjGdPNcet2DWIjESlky4+pnUW78=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qEhAj1Ua2XBQpMdBCFc09Mjxj8uK7QXtL0JZpbp/nE4=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z0+JxQ/cPxHjkrLQInFTQi3AEhER1XB2r5jq3DlONbA=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-1pDrellByiwJys4V527OEjK+fUc3A3cF8iXqvSTrI94=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WCA0n6dMqUrO5Jr6Rdm6efk1pVj88Ze0oGdxzVaL+Fs=' 'sha256-YorIjUctaYSLHkxFOjGdPNcet2DWIjESlky4+pnUW78=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-m5nvZ6yxT8xzBZEcG97ptgLBqBct5w8owbk13pfVttk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xGt/Kw8IrBIW6emMKAv8xBgk321gAuzZ4shDkSIxt0g=' 'sha256-z0+JxQ/cPxHjkrLQInFTQi3AEhER1XB2r5jq3DlONbA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v4.0.0</title>
@@ -25033,7 +25033,8 @@ __exports.PpgDex = window.PpgDex;
     const nSpan = Math.min(raw.length, bp.length);
     let acc = 0,
       c = 0;
-    for (let i = 0; i < raw.length; i++) {
+    // DC and AC read one span: a raw tail that `bp` does not cover has no pulse to divide.
+    for (let i = 0; i < nSpan; i++) {
       const d = amb ? raw[i] - amb[i] : raw[i];
       if (!Number.isFinite(d)) continue;
       acc += d < 0 ? -d : d;
@@ -25798,7 +25799,13 @@ __exports.PpgDex = window.PpgDex;
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -25879,7 +25886,9 @@ __exports.PpgDex = window.PpgDex;
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -25910,7 +25919,7 @@ __exports.PpgDex = window.PpgDex;
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -25923,7 +25932,8 @@ __exports.PpgDex = window.PpgDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -27478,8 +27488,9 @@ __exports.PPGUI = window.PPGUI;
   function durText(r) {
     const span = (sec) => (sec >= 5400 ? hoursText(sec) : +(sec / 60).toFixed(1) + ' min');
     const cut = settleCut(r);
-    const long = Number.isFinite(r.durSec) ? r.durSec >= 5400 : r.durMin >= 90;
-    if (!cut) return long ? hoursText(r.durSec) : durMinText(r) + ' min';
+    // A record with `durMin` and no `durSec` is one length in minutes, not an absent length.
+    const lenSec = Number.isFinite(r.durSec) ? r.durSec : r.durMin * 60;
+    if (!cut) return lenSec >= 5400 ? hoursText(lenSec) : durMinText(r) + ' min';
     const both = cut.recordedSec >= 5400;
     return both ? hoursText(r.durSec).slice(0, -2) + ' of ' + span(cut.recordedSec) + ' analysed' : durMinText(r) + ' of ' + span(cut.recordedSec) + ' analysed';
   }
@@ -31442,7 +31453,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
       <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
-      <td class="mono">${st.cv}%</td>
+      <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${st.trendLabel}</span></td>

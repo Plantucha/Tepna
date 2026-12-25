@@ -340,6 +340,20 @@ def _build_query_packets(query_id: int, params: bytes, frame_mtu: int, recording
     return _chunk_rfc76(_encode_query_header(query_id, params, recording=recording), frame_mtu)
 
 
+#: Codes that say the device does not do this operation: INVALID_COMMAND, OPERATION_NOT_PERMITTED,
+#: NOT_IMPLEMENTED (polar-ble-sdk `pftp_error.proto`). Every other code is about this one try: a busy device,
+#: an empty battery, a value it does not accept, an error it does not name.
+REFUSAL_CODES = frozenset({101, 106, 201})
+
+
+class PsFtpError(RuntimeError):
+    """The device ANSWERED, with an error code. A lost packet or a dead link stays a plain RuntimeError."""
+
+    def __init__(self, code: int):
+        super().__init__(f"PS-FTP error {code}")
+        self.code = code
+
+
 class PolarPsFtp:
     """Bonded PS-FTP session over bleak. `async with PolarPsFtp(address) as fs: await fs.list_dir(...)`."""
 
@@ -430,7 +444,7 @@ class PolarPsFtp:
                 err = (pkt[1] | (pkt[2] << 8)) if len(pkt) >= 3 else 0
                 if err == 0:
                     return bytes(out)
-                raise RuntimeError(f"PS-FTP error {err}")
+                raise PsFtpError(err)
             out += pkt[1:]
             if status == 0x01:  # LAST
                 self._reply_open = False
