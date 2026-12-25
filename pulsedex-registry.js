@@ -20,8 +20,8 @@
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
      experimental : Welltory-style composites — Energy/Focus/Coherence scores, rMSSD vs baseline,
-                    ANS SNS/PSNS, balances, EFC, ABS, OTR, health
-     heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
+                    ANS SNS/PSNS, balances, EFC, ABS, health
+     heuristic    : SNS/PSNS over pNN50; population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
@@ -229,7 +229,15 @@
     efc: { label: 'EFC Ready', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Energy×0.4 + Focus×0.3 + Coherence×0.3 — composite readiness' },
     fe: { label: 'Focus Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Focus/(SNS+1) — composite' },
     pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
-    otr: { label: 'OTR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Overtraining-risk proxy — composite' },
+    // The label was 'OTR'. One record shows no training load (Tern #25222). The id and the export field keep their name.
+    otr: {
+      label: 'SNS/PSNS over pNN50',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two estimated scores; no published limit'
+    },
     health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
@@ -465,6 +473,8 @@
     'efc readiness': 'efc',
     'focus effic': 'fe',
     'pns effic': 'pnse',
+    'sns/psns over pnn50': 'otr',
+    // The former label still resolves.
     otr: 'otr',
     health: 'health',
     'vo₂max est': 'vo2',

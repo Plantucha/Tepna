@@ -220,6 +220,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'hrvdex-render.js',
+    match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
+    reason:
+      "the line above the all-night charts that names the rows they leave out (Tern #24321). The label of evBadge is the literal 'SDNN', so its output is MetricRegistry.badge() markup only. The text goes through escapeHTML, and it holds counts and fixed words."
+  },
+  {
     file: 'breathing-rate-night.js',
     match: 'doc.getElementById(name + id).innerHTML = html',
     reason:

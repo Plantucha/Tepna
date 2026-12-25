@@ -614,7 +614,7 @@ function exportCSV() {
   const rows = _hrvViewRowsOrRefuse('the CSV export');
   if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
-  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label), 'Time', 'Synthetic']];
+  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.csv || c.label), 'Time', 'Synthetic']];
   rows.forEach((r) => {
     const date = r._date instanceof Date ? r._date.toISOString().split('T')[0] : '';
     // keep 4-dp precision for finite numbers; missing→blank, real 0→"0" (csvCell)
@@ -961,10 +961,16 @@ if (window.DexActions)
     },
     hrvSmoothInput: function (el) {
       var o = document.getElementById('smoothVal');
-      if (o) o.textContent = el.value;
+      if (o) o.textContent = hrvSmoothText(+el.value);
       window.rerender();
     }
   });
+
+/* `smooth(arr, k)` takes the mean of a point and up to k points before it, so step 3 is up to 4 points.
+   Points are readings and not days: two sessions on one day are two points. */
+function hrvSmoothText(k) {
+  return k > 0 ? 'up to ' + (k + 1) : 'off';
+}
 
 // ESM-MIGRATION deep-3: app is now an ES module — publish the cross-file surface
 // (hrvdex-dsp's export/clear/progress reach-ins + the uploadZone element it inspects,

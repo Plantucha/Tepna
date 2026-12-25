@@ -111,6 +111,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 75,
         "energy": 40,
@@ -144,6 +145,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 35,
         "energy": 60,
@@ -177,6 +179,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 82,
         "energy": 45,
@@ -210,6 +213,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 25,
         "energy": 70,
@@ -574,10 +578,12 @@
     ],
     "rowSelection": {
       "rowClass": "spot",
+      "statKind": "whole-record",
       "rowsGiven": 4,
       "rowsTrended": 4,
       "allNightRows": 0,
       "spotRows": 4,
+      "unknownSpanRows": 4,
       "generatedExcluded": 0,
       "generated": false
     }
