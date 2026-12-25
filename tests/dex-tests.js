@@ -4348,6 +4348,13 @@
       var m2u = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
       drop(m2u, 'V_ACC.csv', 'V_GYRO.csv');
       T.ok('M2 · a file with no stamp is read, and the line says that its time is unknown', /^2 of 2 file/.test(status(m2u)) && /time unknown[^:]*: V_GYRO\.csv/.test(status(m2u)), status(m2u));
+      var m2o = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y', 'n2_ACC.csv': 'z' }, [{ t0Ms: U0 + NI }, { t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
+      m2o.hold = true;
+      drop(m2o, 'V_ACC.csv', 'V_GYRO.csv');
+      drop(m2o, 'n2_ACC.csv');
+      m2o.pending[1]();
+      m2o.pending[0]();
+      T.ok('  …and the line of an older drop keeps that note', / · from an older drop: .*held, not shown.*time unknown[^:]*: V_GYRO\.csv/.test(status(m2o)), status(m2o));
 
       /* M3 · M4 · M5 — stored exports, a sidecar alone, and the held night. */
       var m3 = mk(two, []);
@@ -64470,6 +64477,14 @@
       r.end('b_ACC.txt');
       T.eq('CONTROL · two drops in order show the second', s.shown, 'b');
       T.eq('CONTROL · the export writes both sessions', s.held(), 'a,b');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1:a'));
+      r.end('a_ACC.txt');
+      s.drop(r.file('b_ACC.txt', '1:b'));
+      r.end('b_ACC.txt');
+      T.eq('two drops of one night in order: the export writes the second copy', s.held(), 'b');
 
       s = mk();
       r = s.rig;
