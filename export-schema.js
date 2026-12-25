@@ -275,7 +275,40 @@
       /* THE DEVICE-COUNTER RE-ANCHORS (declared 2026-12-19). The same refold dropped the key on 13 ECGDex
          and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
          A reader who loses it takes two fused device epochs for one. */
-      'clockResyncs'
+      'clockResyncs',
+      /* THE COUNTS AND THE REASONS THE BUILDERS WRITE (declared 2026-12-25; ES-B, Tern #26425). Each
+         key below left every scrubbed export with its value, so a reader of a shared file saw a
+         null span or an absent HRV with no reason, and a cleaned record with no count of the
+         cleaning. Each one carries a guard in GUARDS: a count is a finite number, a flag is a
+         boolean, a reason is an authored token or an authored sentence. A value of another shape
+         is dropped and named, so no structure passes under a count's name. */
+      'spanReason',
+      'hrvReason',
+      'durSecReason',
+      'deviceReason',
+      'activityScoreReason',
+      't0Source',
+      'coverageBasis',
+      'sampleRateSource',
+      'artifactPct',
+      'nArtifact',
+      'nReplaced',
+      'replacedPct',
+      'repairedSec',
+      'repairedMaxSec',
+      'correctedSec',
+      'nBlocked',
+      'nCellUnread',
+      'nAbsent',
+      'nZero',
+      'untimedBeats',
+      'nAbsentIn',
+      'nNonPositiveIn',
+      'rowsRepeated',
+      'blockerColumnAbsent',
+      'rtcOffsetS',
+      'rtcVerifiedAtMs',
+      'rtcResetSuspect'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
@@ -351,6 +384,9 @@
          identity-free three blocks up. */
       'clockSeamScan',
       'measurement',
+      /* The twin of the envelope's key (ES-A, 2026-12-25). An element with a null `measurement`
+         lost its reason in the scrub, and the envelope of one night kept it. */
+      'measurementReason',
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
@@ -406,7 +442,36 @@
       'edgeSettle',
       'epochGridStartMs',
       'epochGridSource',
-      'clockResyncs'
+      'clockResyncs',
+      /* The same counts and reasons as `recording` above (ES-B, 2026-12-25), under the same guards.
+         A two-record PulseDex summary lost each of them inside `recordings[].recording`. */
+      'spanReason',
+      'hrvReason',
+      'durSecReason',
+      'deviceReason',
+      'activityScoreReason',
+      't0Source',
+      'coverageBasis',
+      'sampleRateSource',
+      'artifactPct',
+      'nArtifact',
+      'nReplaced',
+      'replacedPct',
+      'repairedSec',
+      'repairedMaxSec',
+      'correctedSec',
+      'nBlocked',
+      'nCellUnread',
+      'nAbsent',
+      'nZero',
+      'untimedBeats',
+      'nAbsentIn',
+      'nNonPositiveIn',
+      'rowsRepeated',
+      'blockerColumnAbsent',
+      'rtcOffsetS',
+      'rtcVerifiedAtMs',
+      'rtcResetSuspect'
     ]
   };
 
@@ -440,9 +505,89 @@
 
   /* block → key → predicate. A DECLARED key whose VALUE fails its guard is dropped and named, so a
      guard reads in the report exactly like an undeclared key: one list of what did not survive. */
+  /* ES-B — the value shapes of the counts and the reasons declared on 2026-12-25. `null` passes each
+     one, because an absent count is null and never 0 (§∅). An authored TOKEN is lower-case words
+     joined by hyphens ('clock-seam', 'ns-counter'). An authored SENTENCE holds no path separator
+     and no file extension at its end, the same test `source` takes. */
+  function _numOrNull(v) {
+    return v === null || (typeof v === 'number' && isFinite(v));
+  }
+  function _boolOrNull(v) {
+    return v === null || typeof v === 'boolean';
+  }
+  var _TOKEN_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+  function _tokenOrNull(v) {
+    return v === null || (typeof v === 'string' && v.length <= 64 && _TOKEN_RE.test(v));
+  }
+  function _sentenceOrNull(v) {
+    return v === null || (typeof v === 'string' && v.length <= 400 && !_FILE_SHAPE_RE.test(v));
+  }
+  var _REC_GUARDS = { source: _tagNotPath };
+  (function () {
+    var by = [
+      [
+        _numOrNull,
+        [
+          'artifactPct',
+          'nArtifact',
+          'nReplaced',
+          'replacedPct',
+          'repairedSec',
+          'repairedMaxSec',
+          'correctedSec',
+          'nBlocked',
+          'nCellUnread',
+          'nAbsent',
+          'nZero',
+          'untimedBeats',
+          'nAbsentIn',
+          'nNonPositiveIn',
+          'rowsRepeated',
+          'rtcOffsetS',
+          'rtcVerifiedAtMs'
+        ]
+      ],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
+      [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
+    ];
+    for (var a = 0; a < by.length; a++) for (var b = 0; b < by[a][1].length; b++) _REC_GUARDS[by[a][1][b]] = by[a][0];
+  })();
+
+  /* THE `recording` KEYS THAT DO NOT SURVIVE, AND WHY (ES-B). A gate in the suite runs each node's
+     export builder on made-up input and holds every dropped `recording` key to these two lists,
+     so a key that a builder adds tomorrow reds there and does not leave in silence.
+     - `intended`: the key names the instrument or the file. It must not survive.
+     - `open`: the value is a structure and nobody read its leaves for identity. It stays
+       dropped and named until a reader declares it with its own block. `clockSeams` stands here
+       for its structured forms only (PulseDex writes an object, GlucoDex an array).
+     - `elementOpen`: declared in `recording` and NOT in `elementRecording`, so the key survives in
+       the export of one record and leaves the element of a multi-record one. Measured on a
+       two-record PulseDex summary of made-up beats, 2026-12-25. Open until a ruling declares the
+       element twin; the gate holds the list so that it cannot grow in silence. */
+  var RECORDING_DROPS = {
+    intended: ['device', 'fname'],
+    open: [
+      'clockSeams',
+      'clockGaps',
+      'clockSeamWindows',
+      'warmupWindow',
+      'warmupSuspect',
+      'duplicateStamps',
+      'outOfRange',
+      'warmedOver',
+      'columnsAbsent',
+      'counterLoss',
+      'flatRuns',
+      'longBeats',
+      'clockAlignment'
+    ],
+    elementOpen: ['coveragePct', 'durationBasis', 'recordedMin', 'spanMin', 'windows']
+  };
+
   var GUARDS = {
-    recording: { source: _tagNotPath },
-    elementRecording: { source: _tagNotPath },
+    recording: _REC_GUARDS,
+    elementRecording: _REC_GUARDS,
     element: { source: _tagNotPath }
   };
 
@@ -597,6 +742,7 @@
     GUARDS: GUARDS,
     SCHEMA_PRESENCE: SCHEMA_PRESENCE,
     IDENTITY_KEYS: IDENTITY_KEYS,
+    RECORDING_DROPS: RECORDING_DROPS,
     allows: allows,
     project: project
   };
