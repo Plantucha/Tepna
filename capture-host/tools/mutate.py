@@ -286,7 +286,7 @@ def tests_for(module: str) -> list[str]:
     return kept
 
 
-def clean_run_seconds(tests: list[str]) -> tuple[float, bool]:
+def clean_run_seconds(tests: list[str], cap_sec: float = 3600.0) -> tuple[float, bool]:
     """Time ONE clean run of this module's test selection. Returns `(seconds, passed)`.
 
     🔴 THE SECOND ELEMENT IS THE FIX. This used to return the elapsed time ALONE, discarding the
@@ -315,7 +315,9 @@ def clean_run_seconds(tests: list[str]) -> tuple[float, bool]:
         cwd=HERE,
         capture_output=True,
         text=True,
-        timeout=3600,
+        # `cap_sec` is the rest of the caller's step limit. A run that passes it raises
+        # `subprocess.TimeoutExpired`, and `mutate_diff` turns that into a named refusal.
+        timeout=min(3600.0, cap_sec),
     )
     elapsed = time.monotonic() - t0
     # 🔴 SAY WHICH TEST FAILED. `capture_output=True` collected pytest's report and this function
