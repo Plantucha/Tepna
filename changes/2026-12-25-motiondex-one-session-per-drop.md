@@ -7,7 +7,7 @@ brief: none
 
 MotionDex keeps the files of two nights apart, and the newest drop owns the page.
 
-- **Two nights in one drop:** a stream that shares no time with the first stream gives no result, and the status line names it. Before, two files of 5 min from two days gave one session of 86,700 s. The rule also holds for a gap in one night.
+- **Two nights in one drop:** a stream that shares no time with the first stream gives no result. The status line names it. Before, two files of 5 min from two days gave one session of 86,700 s. The rule also holds for a gap in one night.
 - **A runs sidecar with no row inside its ACC file** is set aside with the reason `sidecar-outside-record`.
 - **The export** has two new keys under `recording`: `setAside` (slot and reason) and `timeUnknown` (slot). Each one is present only when its list holds something.
 - **A file with no time stamp** stays, and the line says that its time is unknown.
