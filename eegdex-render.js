@@ -49,12 +49,11 @@
 
      `spindleDensity` LEFT this table when the detector landed: it is a measured row below, and a
      surface that still refused it would say the engine cannot see what it now counts. */
-  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA', calmScore: 'Calm' };
-  var REFUSAL_ORDER = ['contactPct', 'frontalAsym', 'calmScore'];
+  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA' };
+  var REFUSAL_ORDER = ['contactPct', 'frontalAsym'];
   var REFUSAL_WHY = {
     'no-contact-sidecar': 'no contact sidecar — the headband montage this metric needs is not ingested',
-    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent',
-    'depends-on-refused-inputs': 'a derived score over the two refusals above'
+    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent'
   };
 
   /* ∅ · WHY AN ARCHITECTURE NUMBER IS ABSENT, in the reader's words. The DSP's reason keys are the

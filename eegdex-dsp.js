@@ -1340,14 +1340,16 @@
   }
 
   /* ── §∅ WHAT THIS ENGINE CANNOT MEASURE, AND WHY EACH ONE IS ABSENT ────────────────────────────
-     The node registry declares three metrics that ONE EEG channel over an EDF ingest cannot produce.
+     The node registry declares two metrics that ONE EEG channel over an EDF ingest cannot produce.
      Each refusal carries its OWN reason, never a borrowed one: a null with no reason reads downstream
      as "the recording was absent", which is a different fact from "this instrument cannot see it".
 
-     Two of them are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
+     Both are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
      metric and `frontalAsym` needs the two frontal electrodes of that montage; the module header
-     above records the owner's park on that front end, so no ingest here will ever supply them. The
-     third is a composite over the two above, so it inherits their absence and says so.
+     above records the owner's park on that front end, so no ingest here will ever supply them.
+
+     The calm score LEFT this block, the registry and the guide (ruling #25122, card 18). It was a
+     composite with no weights defined, so it named a number that nothing could ever compute.
 
      `spindleDensity` LEFT THIS BLOCK when `detectSpindles` landed. Its refusal read
      `no-spindle-detector`, and that reason is now false, so the row had to go rather than stand as a
@@ -1355,8 +1357,7 @@
      every night the detector cannot answer for. */
   var REFUSALS = {
     contactPct: 'no-contact-sidecar',
-    frontalAsym: 'single-channel-ingest',
-    calmScore: 'depends-on-refused-inputs'
+    frontalAsym: 'single-channel-ingest'
   };
 
   function refusalBlock() {
