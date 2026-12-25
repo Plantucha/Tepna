@@ -507,13 +507,13 @@ def test_a_join_refuses_an_unreadable_name_and_gives_the_helper_its_own_time_lim
 
     async def helper(action, args=(), **kw):
         calls.append((action, args, kw["timeout"]))
-        return 0, " joined \n", ""
+        return 0, " wlan0 UP 192.0.2.7/24 \n", ""
 
     monkeypatch.setattr(wifi_uplink, "_run", helper)
     bad = _run(wifi_uplink.join("net", "made-up-pass", ssid_hex="zz"))
     assert bad == {"ok": False, "error": "that network name is not readable — scan again"}
     good = _run(wifi_uplink.join("net", "made-up-pass"))
-    assert good == {"ok": True, "ssid": "net", "detail": "joined"}
+    assert good == {"ok": True, "ssid": "net", "detail": "wlan0 UP 192.0.2.7/24"}
     assert calls == [("join", ["net"], wifi_uplink.JOIN_TIMEOUT)]
 
 
