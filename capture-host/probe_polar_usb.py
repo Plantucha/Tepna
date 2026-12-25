@@ -389,7 +389,7 @@ EXIT_NO_ANSWER = 2  # the fetch ran and no answer came back; 1 stays "no device 
 def verdict_of(result: dict) -> tuple[str, int]:
     """`(verdict, exit code)` for one fetch result.
 
-    THE VERDICT LEADS WITH WHAT MAKES THE LISTING A SUBSET, because `ok` is true in those cases and
+    The text leads with what makes the listing a SUBSET, because `ok` is true in those cases and
     reading `ok` alone is exactly how a 4-of-6 listing was cited as the device's filesystem for a week.
     A reply that never reached its END flag comes first: it names the cause, where "truncated" names
     only the symptom. The exit code is 0 when the device answered, whatever it said, and
