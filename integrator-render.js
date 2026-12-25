@@ -2000,9 +2000,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     );
   }
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
-  function _respScale(vals) {
+  function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = Math.floor(Math.min.apply(null, vals)) - 1,
+    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
       hi = Math.ceil(Math.max.apply(null, vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
@@ -2030,7 +2030,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
   /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
-  function _rateNightSvg(night, key, label) {
+  /* `low` is the low end of the axis for a value that cannot be under it, such as the size of a difference. */
+  function _rateNightSvg(night, key, label, low) {
     var ser = (night && night.series) || [],
       vals = [],
       t0 = Infinity,
@@ -2043,7 +2044,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (c.tMs > t1) t1 = c.tMs;
       });
     });
-    var sc = _respScale(vals);
+    var sc = _respScale(vals, low);
     if (!sc) return '';
     var W = 960,
       H = 220,
@@ -2383,7 +2384,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         return v == null ? null : _signed(v) + ' %';
       };
     var svg = b.scored
-      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds')
+      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds', 0)
       : '';
     var gone = Object.keys(b.refused).map(function (k) {
       return b.refused[k] + ' \u00D7 ' + _biWhy(k);
@@ -2394,6 +2395,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ? '<div class="tl-scroll"><table class="data-table"><thead><tr><th>ECG against firmware</th><th>Value</th></tr></thead><tbody>' +
           _biRow('Typical difference of one interval', ms(b.medianAbsMs)) +
           _biRow('Worst 5-minute window', ms(b.worstAbsMs)) +
+          _biRow('The same fit against other beats', b.wrongAbsMs == null ? null : ms(b.wrongAbsMs) + (b.nWrong < b.scored ? ' (' + b.nWrong + ' of ' + b.scored + ' windows)' : '')) +
           _biRow('Signed difference', b.medianDiffMs == null ? null : _signed(b.medianDiffMs) + ' ms') +
           _biRow('Mean interval', pct(n.dMeanPct), 'night') +
           _biRow('RMSSD', pct(n.dRmssdPct), 'night') +
@@ -2404,6 +2406,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         : '') +
       (gone.length ? '<p class="fc-note">Windows with no value: ' + esc(gone.join('. ')) + '.</p>' : '') +
       (svg ? '<h4>Typical difference over the night, 5-minute windows</h4>' + _respLegend([b.node], BI_EV) + svg : '') +
+      (b.scored
+        ? '<p class="fc-note">' +
+          (b.wrongAbsMs == null
+            ? 'No window had enough matched firmware intervals from 5 minutes away, or the file holds none there. The card cannot say what a wrong match gives.'
+            : 'The same fit against firmware intervals from 5 minutes away gives ' + esc(ms(b.wrongAbsMs)) + '. Those are other beats, so a typical difference near that value shows no agreement.') +
+          '</p>'
+        : '') +
       (n.sampleMs ? '<p class="fc-note">One ECG sample lasts ' + esc(n.sampleMs.toFixed(1)) + ' ms. A difference under one sample is not a disagreement.</p>' : '')
     );
   }
@@ -2422,6 +2431,279 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (box) box.innerHTML = beatIntervalHtml(fusion && fusion.beatIntervals);
   }
 
+  /* ── INTEGRATOR-COMPARATORS A4: sleep and posture, source against source ──
+     Each tier is the one that the node gives its own answer. An agreement takes the weaker tier of its two. */
+  var CLS_EV = {
+    'ecg-network': { evidence: 'experimental', cite: 'ECGDex: the built-in stage network over the beat series.' },
+    'eeg-network': { evidence: 'experimental', cite: 'EEGDex: the built-in stage network over the EEG.' },
+    ring: { evidence: 'heuristic', cite: 'OxyDex: motion and pulse rate, two states. It reads still wake as asleep.' },
+    'chest-motion': { evidence: 'heuristic', cite: 'ECGDex: the motion of the chest accelerometer votes wake or still. The vote ranks the windows of one night. It is not a sleep stager.' },
+    'ecg-posture': { evidence: 'experimental', cite: 'ECGDex: gravity direction on the chest strap. The posture name is a convention.' },
+    'motion-posture': { evidence: 'experimental', cite: 'MotionDex: gravity direction on the accelerometer. The posture name is a convention.' }
+  };
+  var CLS_NAME = {
+    'ecg-network': 'ECG stage network',
+    'eeg-network': 'EEG stage network',
+    ring: 'Ring motion and pulse',
+    'chest-motion': 'Chest motion vote',
+    'ecg-posture': 'ECGDex posture',
+    'motion-posture': 'MotionDex posture'
+  };
+  var CLS_WHY = {
+    'node-not-loaded': 'no export of this app is loaded',
+    'no-date': 'its export has no date',
+    'another-night': 'its export is from another night',
+    'no-series-in-export': 'its export has no series over the night',
+    'no-stage-series-in-export': 'its export has no sleep series. Export the night again.',
+    'no-motion-vote-in-export': 'its export has no motion vote. Export the night again.',
+    'no-posture-series-in-export': 'its export has no posture series. Export the night again.',
+    'no-dated-window': 'its windows have no date',
+    'no-window-with-a-class': 'no window has an answer',
+    'no-accelerometer': 'the ECG file came with no accelerometer data',
+    'no-motion-range': 'too few windows moved, or most of them did, so the accelerometer cannot vote',
+    'low-acc-coverage': 'too few accelerometer rows',
+    'stage-net-refused': 'the network gave no stage',
+    'too-few-windows': 'too few shared windows',
+    'one-class-only': 'one source gave the same answer all night',
+    'one-source': 'only one source is loaded'
+  };
+  var CLS_ORDER = { sleep: ['wake', 'sleep'], posture: ['upright', 'lateral', 'prone', 'supine'] };
+  var CLS_LABEL = { wake: 'Awake', sleep: 'Asleep', upright: 'Upright', lateral: 'Side', prone: 'Front', supine: 'Back' };
+  function _clsWhy(k) {
+    return CLS_WHY[k] || k;
+  }
+  function _clsNamed(id) {
+    return _evBadge(CLS_EV, id) + esc(CLS_NAME[id] || id);
+  }
+  function _clsWeakest(ids) {
+    return (
+      ids.filter(function (id) {
+        return CLS_EV[id] && CLS_EV[id].evidence === 'heuristic';
+      })[0] || ids[0]
+    );
+  }
+  function _clsPairNamed(p) {
+    return _evBadge(CLS_EV, _clsWeakest([p.a, p.b])) + esc(CLS_NAME[p.a] || p.a) + ' and ' + esc(CLS_NAME[p.b] || p.b);
+  }
+  /* One lane for each source, one row in the lane for each class. A window with no answer stays empty. */
+  function _clsLanes(sources, order, cellSec, label) {
+    var W = 900,
+      L = 200,
+      R = 12,
+      ROW = 9,
+      GAP = 16,
+      laneH = order.length * ROW,
+      H = 8 + sources.length * (laneH + GAP) + 16,
+      cellMs = cellSec * 1000,
+      ts = [];
+    sources.forEach(function (s) {
+      s.cells.forEach(function (c) {
+        ts.push(c.tMs);
+      });
+    });
+    var t0 = ts.reduce(function (a, b) {
+        return Math.min(a, b);
+      }, Infinity),
+      t1 =
+        ts.reduce(function (a, b) {
+          return Math.max(a, b);
+        }, -Infinity) + cellMs;
+    var xAt = function (t) {
+      return L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    };
+    var body = sources
+      .map(function (s, i) {
+        var y0 = 8 + i * (laneH + GAP),
+          col = D.nodeColor(s.node);
+        return (
+          '<rect x="' +
+          L +
+          '" y="' +
+          y0 +
+          '" width="' +
+          (W - L - R) +
+          '" height="' +
+          laneH +
+          '" fill="currentColor" fill-opacity="0.05"/>' +
+          order
+            .map(function (c, j) {
+              return '<text class="tl-axis-lbl" x="' + (L - 6) + '" y="' + (y0 + j * ROW + 8) + '" text-anchor="end">' + esc(CLS_LABEL[c]) + '</text>';
+            })
+            .join('') +
+          '<text class="tl-axis-lbl" x="2" y="' +
+          (y0 + laneH / 2 + 4) +
+          '">' +
+          esc(CLS_NAME[s.id]) +
+          '</text>' +
+          s.cells
+            .map(function (c) {
+              var j = order.indexOf(c.cls);
+              if (j < 0) return '';
+              return (
+                '<rect x="' +
+                xAt(c.tMs).toFixed(1) +
+                '" y="' +
+                (y0 + j * ROW) +
+                '" width="' +
+                Math.max(1, xAt(c.tMs + cellMs) - xAt(c.tMs)).toFixed(1) +
+                '" height="' +
+                (ROW - 1) +
+                '" fill="' +
+                col +
+                '"/>'
+              );
+            })
+            .join('')
+        );
+      })
+      .join('');
+    var hours = '',
+      step = 3600000 * Math.max(1, Math.ceil((t1 - t0) / 3600000 / 10));
+    for (var h = Math.ceil(t0 / step) * step; h <= t1; h += step)
+      hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
+    return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + body + hours + '</svg></div>';
+  }
+  function _clsSourceTable(c, order) {
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th>' +
+      order
+        .map(function (k) {
+          return '<th>' + esc(CLS_LABEL[k]) + '</th>';
+        })
+        .join('') +
+      '<th>5-minute windows</th></tr></thead><tbody>' +
+      c.sources
+        .map(function (s) {
+          return (
+            '<tr><td style="white-space:nowrap">' +
+            _clsNamed(s.id) +
+            '</td>' +
+            order
+              .map(function (k) {
+                var had = s.counts[k] || 0; // absence-ok: a class that a scored source never named is a measured zero
+                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / s.scored) + ' %' : '\u2014') + '</td>';
+              })
+              .join('') +
+            '<td class="mono">' +
+            esc(s.scored + ' of ' + s.windows) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      c.absentSources
+        .map(function (s) {
+          return '<tr><td style="white-space:nowrap">' + esc(CLS_NAME[s.id]) + '</td><td colspan="' + (order.length + 1) + '">\u2014 ' + esc(_clsWhy(s.reason)) + '</td></tr>';
+        })
+        .join('') +
+      '</tbody></table></div>'
+    );
+  }
+  function _clsPairTable(pairs, head) {
+    if (!pairs.length) return '';
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>' +
+      esc(head) +
+      '</th><th>Same answer</th><th>Beyond chance (\u03BA)</th><th>Shared windows</th></tr></thead><tbody>' +
+      pairs
+        .map(function (p) {
+          return (
+            '<tr><td>' +
+            _clsPairNamed(p) +
+            (p.overlapVerified ? '' : ' (overlap not verified)') +
+            '</td><td class="mono">' +
+            esc(p.agreePct == null ? '\u2014 ' + _clsWhy(p.reason) : p.agreePct + ' %') +
+            '</td><td class="mono">' +
+            esc(p.kappa == null ? '\u2014 ' + _clsWhy(p.kappaReason) : p.kappa.toFixed(2) + (p.kappaFew ? ' (few windows)' : '')) +
+            '</td><td class="mono">' +
+            esc(p.n) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</tbody></table></div>'
+    );
+  }
+  function sleepSourcesHtml(c) {
+    if (!c || !c.sources.length) return emptyState('\u263E', 'No sleep sources to compare', 'Load ECGDex, EEGDex or OxyDex exports of one night.');
+    var t = c.together;
+    return (
+      '<div class="chart-card pair-card">' +
+      _clsSourceTable(c, CLS_ORDER.sleep) +
+      _clsPairTable(c.pairs, 'Asleep or awake') +
+      _clsPairTable(c.stagePairs, 'Awake, REM or non-REM') +
+      (t.pct == null
+        ? ''
+        : '<p class="fc-note">' +
+          _evBadge(CLS_EV, _clsWeakest(t.ids)) +
+          esc(
+            t.ids
+              .map(function (id) {
+                return CLS_NAME[id];
+              })
+              .join(', ')
+          ) +
+          ' give the same answer in ' +
+          esc(t.pct) +
+          ' % of the ' +
+          esc(t.n) +
+          ' windows that all of them scored. The chest motion vote is not in this share.</p>') +
+      '<h4>Asleep or awake over the night, 5-minute windows</h4>' +
+      _clsSourceLegend(c.sources) +
+      _clsLanes(c.sources, CLS_ORDER.sleep, c.cellSec, 'Asleep or awake over the night, one lane for each source') +
+      '<p class="fc-note">A night is mostly sleep, so two sources can agree often by chance. The \u03BA value takes that chance out: 0 is chance, and 1 is full agreement. Below 48 shared windows (4 h) the table says "few windows", because the value can then change much by chance.</p>' +
+      '<p class="fc-note">No source here is a sleep laboratory. Agreement does not show that a source is right. The ring and the motion vote both read still wake as sleep.</p>' +
+      (c.sources.some(function (s) {
+        return s.id === 'chest-motion';
+      })
+        ? '<p class="fc-note">The chest motion vote marks the windows that move most in this night. From about 5 % to 50 % of the windows read awake on every night, so its count is not time awake. A window between the two limits has no vote, so its pairs hold only the windows with a clear vote.</p>'
+        : '') +
+      '</div>'
+    );
+  }
+  function _clsSourceLegend(sources) {
+    return (
+      '<div class="tl-legend">' +
+      sources
+        .map(function (s) {
+          return '<span class="tl-leg">' + _evBadge(CLS_EV, s.id) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(s.node) + '"></i>' + esc(CLS_NAME[s.id]) + '</span>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function postureHtml(c) {
+    if (!c || !c.sources.length) return emptyState('\u21BB', 'No posture to compare', 'Load an ECGDex export with accelerometer data and a MotionDex export of the same night.');
+    var mo = c.sources.filter(function (s) {
+      return s.id === 'motion-posture';
+    })[0];
+    var where = !mo
+      ? ''
+      : mo.stream === 'chestAcc'
+        ? 'Both apps read the accelerometer of the chest strap. Agreement compares two methods, not two sensors.'
+        : mo.stream === 'acc'
+          ? 'MotionDex read the accelerometer of the arm. An arm can turn when the body does not.'
+          : 'The MotionDex export does not say which accelerometer it read.';
+    return (
+      '<div class="chart-card pair-card">' +
+      _clsSourceTable(c, CLS_ORDER.posture) +
+      _clsPairTable(c.pairs, 'Posture') +
+      '<h4>Posture over the night, 5-minute windows</h4>' +
+      _clsSourceLegend(c.sources) +
+      _clsLanes(c.sources, CLS_ORDER.posture, c.cellSec, 'Posture over the night, one lane for each source') +
+      (where ? '<p class="fc-note">' + esc(where) + '</p>' : '') +
+      '<p class="fc-note">ECGDex does not tell the left side from the right side, so both count as one posture here.</p>' +
+      '</div>'
+    );
+  }
+  function renderSleepSources(fusion) {
+    var box = $('sleepSources');
+    if (box) box.innerHTML = sleepSourcesHtml(fusion && fusion.sleepSources);
+  }
+  function renderPosture(fusion) {
+    var box = $('postureCompare');
+    if (box) box.innerHTML = postureHtml(fusion && fusion.posture);
+  }
+
   function renderRespCompare(fusion) {
     var box = $('respCompare');
     if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
@@ -2437,6 +2719,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderPairs(fusion);
     renderHrCompare(fusion);
     renderBeatIntervals(fusion);
+    renderSleepSources(fusion);
+    renderPosture(fusion);
     renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
@@ -2464,6 +2748,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     hrCompareHtml,
     HR_EV,
     beatIntervalHtml,
+    sleepSourcesHtml,
+    postureHtml,
+    CLS_EV,
     BI_EV,
     respNightSvg,
     respBlandAltmanSvg,

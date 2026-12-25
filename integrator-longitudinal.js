@@ -73,9 +73,9 @@
     _rows = {},
     _defs = {},
     _meta = {}, // in-memory mirror (id→record)
-    /* IC-1 F4 (Tern batch 205, report 246) — every night a same-key write replaced in THIS session.
-       A reload clears it: the store keeps the surviving row only, so the loss is stated for the
-       session that saw it and is not claimed for a past one. */
+    /* IC-1 F4 (Tern batch 205, report 246) — every reading a same-key write left out in THIS session.
+       A reload clears it: the store keeps the row that stayed and its count (`dropped`), but not the
+       start and file of the reading left out, so those are named only in the session that saw them. */
     _replaced = [];
 
   function _openDB() {
@@ -199,15 +199,43 @@
     if (!def || def.unit == null) return ' (unit not declared)';
     return def.unit === '' ? '' : ' ' + _esc(def.unit);
   }
+  /* XL-1 — the starts a stored row has seen. A row from before the field knows its own start only. */
+  function _startsOf(r) {
+    return Array.isArray(r.starts) ? r.starts : r.t0Ms != null ? [r.t0Ms] : [];
+  }
+  function _droppedOf(r) {
+    return typeof r.dropped === 'number' ? r.dropped : 0;
+  }
+  /* The nearest start less than a minute away, or -1. A node can repair the start it states. */
+  var SAME_START_MS = 60000;
+  function _sameStart(starts, t) {
+    var at = -1;
+    starts.forEach(function (x, i) {
+      var d = Math.abs(x - t);
+      if (d < SAME_START_MS && (at < 0 || d < Math.abs(starts[at] - t))) at = i;
+    });
+    return at;
+  }
+  /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
+  function _otherText(n, unit) {
+    return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
+  }
   function ingest(json, filename) {
     var envs = _findEnvelopes(json);
     if (!envs.length) return { count: 0 };
     var rowRecs = [],
       collisions = [],
       defRecs = [],
+      undated = 0,
+      mine = [], // the rows of this import, kept or left out
+      units = {},
       nodes = {};
     envs.forEach(function (env) {
       var node = (env.schema && env.schema.node) || 'Unknown';
+      var win = env.window || {};
+      var unit = typeof win.unit === 'string' && win.unit ? win.unit : null;
+      units[unit || 'item'] = 1;
+      var onDate = {}; // row id → the readings of THIS envelope on that date
       var eng = (env.schema && env.schema.engineVersion) || null;
       nodes[node] = 1;
       // metric defs (label/unit/goodDirection) — self-describing per the spec
@@ -231,7 +259,10 @@
       });
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
-        if (it.t0Ms == null && it.date == null) return; // undated → cannot place on axis (never fabricate)
+        if (it.t0Ms == null && it.date == null) {
+          undated++; // XL-2 — no place on the axis (never fabricate), so the caller gets the count
+          return;
+        }
         /* ∅ THIS IS AN IMPORT BOUNDARY, AND A STAMP THAT IS NOT A NUMBER IS NOT A STAMP. The only
            gate above is `_findEnvelopes`, which tests `schema.name` and two shapes, so a foreign or
            hand-edited `ganglior.crossnight` file carries whatever `t0Ms` it likes. `!= null` passed
@@ -242,7 +273,10 @@
            is what the line above already decided for an undated item. */
         var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
         var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
-        if (!date) return;
+        if (!date) {
+          undated++;
+          return;
+        }
         var id = node + '|' + date;
         var rec = {
           id: id,
@@ -260,6 +294,11 @@
              not low. */
           weight: it.weight != null ? it.weight : null,
           weightAbsent: it.weightAbsent === true,
+          /* XL-3 — `false`: the node declares no coverage weighting, so an absent weight says "no beat
+             count stated" and not "coverage unknown". null: the envelope does not say, and a row
+             stored before this field reads the same. */
+          coverageWeighted: typeof win.coverageWeighted === 'boolean' ? win.coverageWeighted : null,
+          unit: unit,
           /* Tern batch 77 A4 — a metric measured over part of the item (CPAPDex ODI over its
              oximetry hours) carries its own weight. `seriesFor` reads it before `weight`. */
           metricWeights: it.metricWeights && typeof it.metricWeights === 'object' ? it.metricWeights : null,
@@ -279,12 +318,45 @@
         // The date convention needs a SCOPED post-midnight shift (a blanket noon anchor would
         // re-date ambulatory sessions) plus an IndexedDB re-key; that is deferred to the brief.
         // What lands here is what makes the loss visible instead of silent.
+        /* XL-1 (Tern #19680) — ONE ROW FOR A DATE, AND THE ROW COUNTS THE READINGS IT DROPPED. A node
+           whose unit is one reading gives two or more on one date. The key stays, because the couplings
+           join on it. The reading with the later start stays, whatever the order. `starts` holds each
+           start seen, so a second import of one file adds nothing. A reading with no start is counted
+           inside its own envelope only: two files can state the same one, and nothing tells them apart.
+           Two starts less than a minute apart are one reading, stated again: the last write wins (#20903).
+           A generated row is not a reading of the day. A real row stays over it, in each order. */
         var _prev = _rows[id];
-        if (_prev && _prev.t0Ms != null && rec.t0Ms != null && _prev.t0Ms !== rec.t0Ms) {
-          collisions.push({ id: id, node: node, date: date, keptT0Ms: rec.t0Ms, lostT0Ms: _prev.t0Ms, lostSrc: _prev.src || null, src: rec.src || null });
+        var same = _prev && !!_prev.synthetic === rec.synthetic ? _prev : null;
+        var starts = same ? _startsOf(same).slice() : [];
+        var at = t0Ms == null ? -1 : _sameStart(starts, t0Ms);
+        var isNew = t0Ms != null && at < 0;
+        var again = at >= 0 && same.t0Ms === starts[at]; // the reading that holds the row, stated again
+        if (isNew) starts.push(t0Ms);
+        else if (at >= 0) starts[at] = t0Ms;
+        if (!onDate[id]) onDate[id] = { starts: [], noStart: 0 };
+        var here = onDate[id];
+        if (t0Ms == null) here.noStart++;
+        else {
+          var h = _sameStart(here.starts, t0Ms);
+          if (h < 0) here.starts.push(t0Ms);
+          else here.starts[h] = t0Ms;
         }
-        _rows[id] = rec;
-        rowRecs.push(rec);
+        var stays;
+        if (_prev && !same) stays = rec.synthetic;
+        else stays = !!same && !again && same.t0Ms != null && (t0Ms == null || same.t0Ms > t0Ms);
+        var keep = stays ? _prev : rec;
+        var lost = stays ? rec : _prev;
+        /* A loss is named when it is a new one: another start, a side with no start, or the other class. */
+        if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
+          collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
+        }
+        if (same || !stays) {
+          keep.starts = starts;
+          keep.dropped = Math.max(same ? _droppedOf(same) : 0, starts.length - 1, here.starts.length + here.noStart - 1);
+        }
+        mine.push(rec);
+        _rows[id] = keep;
+        rowRecs.push(keep);
       });
     });
     // write-through to IndexedDB (best-effort; in-memory mirror already updated)
@@ -292,20 +364,19 @@
       _put(STORE, rowRecs);
       _put(DEFS, defRecs);
     }
-    // `rows` is what the store actually holds for this batch, not what was handed in — the two
-    // differ exactly when a key collided, which is the case worth surfacing. `supplied` keeps the
-    // old number so a caller can show both, and `collisions` names every night overwritten.
-    var _storedIds = {};
-    rowRecs.forEach(function (r) {
-      _storedIds[r.id] = 1;
-    });
+    // `rows` counts the rows of this import that hold their date now, not what was handed in: a
+    // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
+    // can show both, and `collisions` names every new reading left out.
+    var nStayed = mine.filter(function (r) {
+      return _rows[r.id] === r;
+    }).length;
     if (collisions.length && typeof console !== 'undefined' && console.warn) {
-      console.warn('[longitudinal] ' + collisions.length + ' night(s) overwritten by a same-key collision — a post-midnight start keys to the following date (DEEP-AUDIT-V F7):', collisions);
+      console.warn('[longitudinal] ' + collisions.length + ' reading(s) left out by a same-key collision: the store holds one for each node and date (DEEP-AUDIT-V F7):', collisions);
     }
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: Object.keys(_storedIds).length, supplied: rowRecs.length, collisions: collisions };
+    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
   }
 
   function clear() {
@@ -457,6 +528,10 @@
   function _placed(r) {
     return _sortKey(r) != null;
   }
+  /* XL-3 — an absent weight says "coverage unknown" only where the node weighs by coverage. */
+  function _coverageUnknown(r) {
+    return !!r.weightAbsent && r.coverageWeighted !== false;
+  }
   function seriesFor(node, mid, includeSynthetic) {
     return _allRows(includeSynthetic)
       .filter(function (r) {
@@ -478,7 +553,9 @@
           t0Ms: r.t0Ms,
           v: r.values[mid],
           w: own ? r.metricWeights[mid] : r.weight,
-          weightAbsent: own ? ownAbsent : !!r.weightAbsent,
+          weightAbsent: own ? ownAbsent : _coverageUnknown(r),
+          dropped: _droppedOf(r),
+          unit: r.unit || null,
           lowQuality: r.lowQuality,
           synthetic: !!r.synthetic,
           /* MSX-14 (Shrike report 937) — the code that produced the value, or null when the envelope named none. */
@@ -660,7 +737,7 @@
       seriesFor(node, mid, includeSynthetic).forEach(function (p) {
         /* IL-2 F1 — the weight facts stay beside the value. A floor-weighted night still carries a
            measured value, and only its weight is unknown, so the pair is annotated and never dropped. */
-        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality, t0: typeof p.t0Ms === 'number' && isFinite(p.t0Ms) ? p.t0Ms : null, syn: !!p.synthetic };
+        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality, more: p.dropped > 0, t0: typeof p.t0Ms === 'number' && isFinite(p.t0Ms) ? p.t0Ms : null, syn: !!p.synthetic };
       });
       idx[k] = { node: node, mid: mid, map: map };
     });
@@ -679,6 +756,7 @@
           nFloor = 0,
           nLow = 0,
           nSyn = 0,
+          nMore = 0,
           nSkewRefused = 0,
           skewMax = null,
           skewKnown = 0;
@@ -701,6 +779,7 @@
               if (skewMax == null || sk > skewMax) skewMax = sk;
             }
             if (A.map[dt].syn || B.map[dt].syn) nSyn++;
+            if (A.map[dt].more || B.map[dt].more) nMore++;
             xs.push(A.map[dt].v);
             ys.push(B.map[dt].v);
             dts.push(dt);
@@ -739,6 +818,8 @@
           nMeasured: _nMeasured(A.map, B.map, dts),
           /* IC-1 F5 — shared days where a side is a generated (synthetic) row. */
           syntheticDays: nSyn,
+          /* XL-1 — shared days where a side holds one reading of two or more. */
+          droppedDays: nMore,
           /* IC-1 F2 — the widest start gap among the shared days with both starts known, in
              minutes, and how many days that covers. null when no shared day has both starts. */
           startSkewMaxMin: skewMax == null ? null : Math.round(skewMax / 60000),
@@ -958,13 +1039,13 @@
       var repNote = full.replaced
         ? ' · <span class="long-warn">⚠ ' +
           full.replaced +
-          ' night(s) replaced this session by a same-key write' +
+          ' reading(s) left out this session: one stays for each node and date' +
           (full.replacedSources.length ? ' (lost: ' + full.replacedSources.map(escapeHTML).join(', ') + ')' : '') +
           '</span>'
         : '';
       var synNote = nSyn ? ' · <b>' + nSyn + '</b> synthetic' + (inc ? '' : ' <span class="long-warn">hidden</span>') : '';
       var synCtl = nSyn
-        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design (last write wins).">' +
+        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design: the real row stays.">' +
           (inc ? 'Hide synthetic' : 'Show synthetic') +
           '</button>' +
           '<button class="btn btn-destructive" id="longSynthClear" title="Delete only generated (synthetic) day-summaries; keeps real data.">Clear synthetic</button>'
@@ -1062,6 +1143,11 @@
           return !!(p.weightAbsent || p.lowQuality);
         });
         var nMarked = marks.filter(Boolean).length;
+        /* Over ALL rows of the node: the reading that stays can have no value for this metric, and then
+           its date is not on this card at all. */
+        var nDropped = _allRows(inc).reduce(function (n, r) {
+          return n + (r.node === node ? _droppedOf(r) : 0);
+        }, 0);
         var breaks = placed.map(function (p, i) {
           return i > 0 && _sortKey(p) - _sortKey(placed[i - 1]) > 1.5 * 86400000;
         });
@@ -1129,6 +1215,15 @@
             : '') +
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
+            : '') +
+          (nDropped
+            ? '<span class="ltc-offaxis" title="' +
+              _esc(
+                'The view holds one reading for each date, the one with the latest start. The count is over all dates of this node. A date is not on this card when the reading that stays has no value for this metric. A file that comes again with a start moved by a minute or more counts as another reading: clear the store and import again.'
+              ) +
+              '">' +
+              _esc(_otherText(nDropped, lastP.unit)) +
+              ' on the same dates left out</span>'
             : '') +
           _engineChip(placed) +
           '</div></div>';
@@ -1230,7 +1325,7 @@
             if (!r) return '<td class="cg-cell"></td>';
             var lq = r.lowQuality ? ' cg-lq' : '';
             var sy = r.synthetic ? ' cg-synth' : '';
-            var wu = r.weightAbsent ? ' cg-wunk' : ''; // coverage nobody measured — stated, never shown as full
+            var wu = _coverageUnknown(r) ? ' cg-wunk' : ''; // coverage nobody measured — stated, never shown as full
             return (
               '<td class="cg-cell cg-on' +
               lq +
@@ -1239,7 +1334,15 @@
               '" style="--c:' +
               col +
               '" title="' +
-              _esc(node + ' · ' + d + (r.lowQuality ? ' · low quality' : '') + (r.weightAbsent ? ' · coverage unknown' : '') + (r.synthetic ? ' · synthetic' : '')) +
+              _esc(
+                node +
+                  ' · ' +
+                  d +
+                  (r.lowQuality ? ' · low quality' : '') +
+                  (_coverageUnknown(r) ? ' · coverage unknown' : '') +
+                  (_droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (r.synthetic ? ' · synthetic' : '')
+              ) +
               '"></td>'
             );
           })
@@ -1273,6 +1376,11 @@
     }
     if (c.skewRefused) out += '<span class="cor-n cor-q">' + c.skewRefused + ' day(s) left out: starts over 12 h apart</span>';
     if (c.syntheticDays) out += '<span class="cor-n cor-q" title="A shared day holds a generated row, so part of this r comes from demo data.">' + c.syntheticDays + ' synthetic day(s)</span>';
+    if (c.droppedDays)
+      out +=
+        '<span class="cor-n cor-q" title="On these days a side has two readings or more. The pair uses the one with the latest start.">' +
+        c.droppedDays +
+        ' day(s) with other readings left out</span>';
     return out;
   }
 

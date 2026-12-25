@@ -410,8 +410,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "4a14a6a29344",
-        "computeHash": "d0deb8938100"
+        "manifestHash": "b74ce4fe4fa6",
+        "computeHash": "c4d4705ec703"
       },
       "evidence": {
         "envelopeRef": null,
@@ -439,8 +439,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "4a14a6a29344",
-        "computeHash": "d0deb8938100"
+        "manifestHash": "b74ce4fe4fa6",
+        "computeHash": "c4d4705ec703"
       },
       "evidence": {
         "envelopeRef": null,
@@ -468,8 +468,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "4a14a6a29344",
-        "computeHash": "d0deb8938100"
+        "manifestHash": "b74ce4fe4fa6",
+        "computeHash": "c4d4705ec703"
       },
       "evidence": {
         "envelopeRef": null,
@@ -497,8 +497,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "4a14a6a29344",
-        "computeHash": "d0deb8938100"
+        "manifestHash": "b74ce4fe4fa6",
+        "computeHash": "c4d4705ec703"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1043,6 +1043,29 @@
       "offeredWindows": 58,
       "motionAbsentWindows": 0,
       "hrSparseWindows": 16
+    },
+    "sleepWake": {
+      "method": "motion+pulse-rate heuristic, 2 states",
+      "epochSec": 30,
+      "nEpochs": 239,
+      "segments": [
+        {
+          "tMin": 0,
+          "stage": null
+        },
+        {
+          "tMin": 1,
+          "stage": "Asleep"
+        },
+        {
+          "tMin": 119,
+          "stage": null
+        }
+      ],
+      "asleepMin": 118,
+      "wakeMin": 0,
+      "onsetMin": 1,
+      "finalWakeMin": 119
     },
     "vo2est": {
       "vo2est": 50.9,
