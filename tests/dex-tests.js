@@ -27139,6 +27139,90 @@
       }
     });
 
+    /* Ruling #25314, Q1 to Q4 — a panel or a pair with no number always prints its reason. */
+    group('SQTable — a drift panel with no line prints its reason, and a sidecar pair prints its two counts', 'sq-table · drift panels · before and after', function (T) {
+      var UI = env.ECGUI,
+        SQ = env.SQTable;
+      if (!(UI && typeof UI.sqDriftPanels === 'function' && SQ && typeof SQ.sqCell === 'function')) {
+        T.skip('env.ECGUI.sqDriftPanels + env.SQTable available', 'the render module is not co-loaded in this runner');
+        return;
+      }
+      var NO_REF = 'no-time-reference: made-up reason';
+      function count(h, t) {
+        return h.split(t).length - 1;
+      }
+      function panels(rows, ref) {
+        return UI.sqDriftPanels(
+          {
+            epochSec: 300,
+            reference: ref ? { name: 'host-arrival-stamps' } : null,
+            referenceReason: ref ? null : NO_REF,
+            night: null,
+            nightReason: null,
+            windows: rows.map(function (v, i) {
+              return { tMin: i * 5, anchors: 300, ppm: v, residFirstMs: v, reason: null };
+            })
+          },
+          { ok: true, independent: true }
+        );
+      }
+      var six = panels([null, null, null, null, null, null], false);
+      T.eq('six windows with no reference: the first panel prints the reason', count(six, NO_REF), 1);
+      T.eq('…the second panel points at it', count(six, 'the same finding as Host divergence above'), 1);
+      T.eq('…and no chart is drawn', count(six, '<svg'), 0);
+      var ONE = 'only one window of this recording holds a value, and a line needs two',
+        FLOOR = 'no window of this recording holds the three anchors a rate needs';
+      [
+        ['one window', [5]],
+        ['one window with a value and three without', [5, null, null, null]]
+      ].forEach(function (c) {
+        var h = panels(c[1], true);
+        T.eq(c[0] + ': the reason is the count of windows, never the anchor floor', JSON.stringify([count(h, ONE), count(h, FLOOR), count(h, '<svg')]), '[1,0,0]');
+      });
+      T.eq('no window with a value, with a reference: the anchor floor', JSON.stringify([count(panels([null, null], true), FLOOR), count(panels([null, null], true), ONE)]), '[1,0]');
+      var two = panels([5, 6], true);
+      T.eq('control · two windows draw two charts and no reason', JSON.stringify([count(two, '<svg'), count(two, ONE), count(two, FLOOR)]), '[2,0,0]');
+
+      function pair(k, before, after) {
+        var ch = { stream: 'made-up' };
+        UI.SQ_ROWS.forEach(function (row) {
+          ch[row.k] = SQ.sqCell(null, null, 'made-up absence', { state: 'not-applicable' });
+        });
+        ch[k] = SQ.sqCell(3, 'made-up unit', null, { before: before, after: after, beforeReason: 'made-up side', afterReason: 'made-up side' });
+        var h = UI.sqTable({ epochSec: 300, channels: { a: ch }, sidecars: [] });
+        return (h.match(/data-ba="[a-z]+" data-abs="[01]"|<span class="sq-ba-v"[^>]*>[^<]*/g) || []).map(function (x) {
+          return x.replace(/^<[^>]*>/, '').replace(/^data-ba="([a-z]+)" data-abs="([01])"$/, '$1:$2');
+        });
+      }
+      T.eq(
+        'a side that is a census prints its `analysed` count',
+        JSON.stringify(pair('epochs', { analysed: 4, refused: 0, byReason: {} }, { analysed: 3, refused: 1, byReason: {} })),
+        '["before:0","4","after:0","3"]'
+      );
+      T.eq(
+        'a census of zero windows prints 0, and an absent side stays absent',
+        JSON.stringify(pair('epochs', null, { analysed: 0, refused: 4, byReason: {} })),
+        '["before:1","\u2014","after:0","0"]'
+      );
+      T.eq('a census with no count is an absence', JSON.stringify(pair('epochs', { refused: 4 }, { analysed: null })), '["before:1","\u2014","after:1","\u2014"]');
+      T.eq('a count in a pair has no decimals', JSON.stringify(pair('rail', 161, 94)), '["before:0","161","after:0","94"]');
+      T.eq('control · a rate in a pair keeps its decimals', JSON.stringify(pair('coverage', 98, 91.5)), '["before:0","98.00","after:0","91.50"]');
+
+      var DSP = env.ECGDSP;
+      if (!(DSP && typeof DSP.genSynthetic === 'function' && typeof DSP.buildNodeExport === 'function')) {
+        T.skip('env.ECGDSP available for the full road', 'ecgdex-dsp.js is not co-loaded in this runner');
+        return;
+      }
+      var rec = DSP.genSynthetic({ durSec: 1200, durMin: 20, seed: 3 });
+      rec.blankingSpans = [{ first: 39000, n: 1300 }];
+      var sq = DSP.buildNodeExport(DSP.analyze(rec), { rich: true }).signalQuality,
+        ep = sq.channels.ecg.epochs,
+        page = UI.sqTable(sq);
+      T.ok('the full road · one blanking run takes a window, so the two sides differ', ep.before.analysed > ep.after.analysed, JSON.stringify([ep.before, ep.after]));
+      T.ok('…and the page prints the two counts of the export', page.indexOf('>' + ep.before.analysed + '</span>') > 0 && page.indexOf('>' + ep.after.analysed + '</span>') > 0);
+      T.eq('…and calls no pair a defect', count(page, 'no reason travelled'), 0);
+    });
+
     /* Rulings #25199, #25222 — the odd and the even template keep their beats when a beat leaves the train.
        Made-up beats at 130 Hz, median RR 800 ms, a true alternans of 60 µV, no noise. */
     group('ECGDex T-wave alternans — the turn moves by the time since the last used beat, and a long gap starts the templates again', 'ecgdex-morph · alternans · elapsed beats', function (T) {
