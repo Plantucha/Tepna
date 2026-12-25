@@ -4761,23 +4761,6 @@
    "fn": "classifyRecording"
   },
   {
-   "line": 980,
-   "op": "num → 0",
-   "before": "conf = 0.95;",
-   "after": "conf = 0;",
-   "class": "no-distinguishing-input",
-   "why": "In classifyRecording. Original and mutant produced byte-identical output on every input.",
-   "probe": "classifyRecording · the recording verdict: 118 inputs, 44 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 968,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "classifyRecording"
-  },
-  {
    "line": 981,
    "op": "num → 0",
    "before": "why = (durMin / 60).toFixed(1) + ' h continuous record';",

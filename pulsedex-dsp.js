@@ -2713,32 +2713,27 @@
     const hour = t0Ms != null && isFinite(t0Ms) ? new Date(t0Ms).getUTCHours() : null;
     const k = Math.max(1, Math.floor(n * 0.2));
     const rising = 60000 / mean(a.slice(-k)) - 60000 / mean(a.slice(0, k)); // HR drift last-fifth vs first-fifth
-    let mode, conf, why;
+    let mode, why;
     if (durMin >= 20 * 60) {
       mode = 'continuous';
-      conf = 0.95;
       why = (durMin / 60).toFixed(1) + ' h continuous record';
     } else if (durMin >= 90) {
       mode = 'overnight';
-      conf = 0.9;
       why = (durMin / 60).toFixed(1) + ' h' + (hour != null ? ' from ' + String(hour).padStart(2, '0') + ':00' : '');
     } else if (hr >= 100 || rising > 15) {
       mode = 'exercise';
-      conf = 0.75;
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
     } else if (durMin <= 8 && hour != null && hour < 11) {
       /* ∅ — `morning` NAMES A TIME OF DAY, so it needs one. A record with no stamp has a null hour,
          and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
          published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
-      conf = 0.7;
       why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';
     } else {
       mode = 'spot';
-      conf = 0.6;
       why = durMin.toFixed(1) + ' min reading';
     }
-    return { mode, conf, why, durMin: +durMin.toFixed(1), hour, rising: +rising.toFixed(1) };
+    return { mode, why, durMin: +durMin.toFixed(1), hour, rising: +rising.toFixed(1) };
   }
 
   // ─── WINDOWED ANALYSIS (overnight / long recordings) ─────────────────────────

@@ -71867,9 +71867,9 @@
         T.eq('M18 · and both badge it', nElev, nBare, nElev + ' badges for ' + nBare + ' elevations');
         T.eq('M18 · both badge the altitude correction factor', nFactor, nBare, nFactor + ' badges for ' + nBare + ' sentences');
         T.ok('M18 · the periodic-breathing index carries a badge', /tierBadge\(\s*'experimental'[\s\S]{0,500}r\.pb\.frac/.test(ctxFn), 'the PB index is still bare');
-        /* OCR-1 (Tern 287 F4): the grade comes from the `modeConfidence` registry entry, not a render literal. */
-        T.ok('M18 · the mode score carries a badge, read from the registry', /evBadge\(\s*'modeConfidence'\s*\)[\s\S]{0,80}r\.modeConf/.test(ctxFn), 'the mode score is still bare');
-        T.ok('M18 · …and no render literal states its grade', !/tierBadge\(\s*'heuristic'[\s\S]{0,500}r\.modeConf/.test(ctxFn));
+        // Card 13 of #25122: the percent was one fixed number for each branch, so it left. The mode and its reason stay.
+        T.ok('M18 · the banner prints the mode with no score', /r\.modeLabel/.test(ctxFn) && !/modeConf/.test(pRnd), 'the mode score is back');
+        T.ok('M18 · …and the registry holds no entry for it', env.PULSE_REGISTRY ? !('modeConfidence' in env.PULSE_REGISTRY) : true);
         var offLadder = [];
         for (const mm of ctxFn.matchAll(/tierBadge\(\s*'([a-z]+)'/g)) if (!LADDER[mm[1]]) offLadder.push(mm[1]);
         T.eq('M18 · every tier the banner states is ladder vocabulary', offLadder.length, 0, 'off-ladder: ' + offLadder.join(' · '));
@@ -72372,7 +72372,7 @@
 
     /* ── classifyRecording — the five branches, their constants, and the absent clock ──────────
        Written from a mutation crawl: 7 of this function's 23 survivors carried a distinguishing
-       input, and nothing asserted the branch it picks, the confidence it attaches, or the ms→bpm
+       input, and nothing asserted the branch it picks, or the ms→bpm
        constant underneath both.
 
        ⚠️ THE PROBE'S INPUTS ARE DELIBERATELY NOT USED. It found its distinguishing input for
@@ -72381,7 +72381,7 @@
        on that would pin nonsense and turn this group into a change-detector on impossible input.
        The MUTATION is real, so the inputs below are physiological and kill the same mutants. A
        probe finds a distinguishing input; choosing a MEANINGFUL one is the reader's job. */
-    group('PulseDex classifyRecording — which recording is this, and how sure (mutation-derived)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
+    group('PulseDex classifyRecording — which recording is this (mutation-derived)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
       var B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!B || typeof B.classifyRecording !== 'function') {
         T.skip('PulseDex._bare.classifyRecording available', 'PulseDex not co-loaded in this runner');
@@ -72399,7 +72399,7 @@
       //      rate collapses to 0, so the recording stops being exercise at all.
       var ex = C(rr(500), null, 300);
       T.eq('a 120 bpm five-minute record is exercise', ex.mode, 'exercise');
-      T.eq('…with the exercise confidence', ex.conf, 0.75);
+      T.eq('…and no branch carries a fixed score', [ex, C([1000, 1000, 1000], null, 24 * 3600)].filter((c) => 'conf' in c).length, 0);
       T.ok('…and the reason states the rate it measured', /mean HR 120 bpm/.test(ex.why), ex.why);
 
       // ── 2 · The branch is `hr >= 100 OR rising > 15`, not AND. This record has the rate and NO
@@ -72425,14 +72425,11 @@
       var morning = C(rr(1000), at(9), 300);
       var spot = C(rr(1000), at(9), 900);
       T.eq('five minutes at 09:00 is a morning spot', morning.mode, 'morning');
-      T.eq('…with the morning confidence', morning.conf, 0.7);
       T.eq('fifteen minutes at the same hour is NOT — duration decides, not the clock', spot.mode, 'spot');
-      T.eq('…and carries the fallback confidence', spot.conf, 0.6);
 
       // ── 6 · The long branches, so the ladder is pinned end to end rather than at its middle.
       var night = C(rr(1000), at(23), 8 * 3600);
       T.eq('eight hours from 23:00 is overnight', night.mode, 'overnight');
-      T.eq('…at the overnight confidence', night.conf, 0.9);
       T.eq('twenty-one hours is continuous, not a long overnight', C(rr(1000), at(6), 21 * 3600).mode, 'continuous');
     });
 
@@ -115443,7 +115440,6 @@
         var noClock = C(rr, null, 300);
         T.eq('five minutes with no start time is a spot (was morning)', noClock.mode, 'spot');
         T.eq('…with a null hour', noClock.hour, null);
-        T.eq('…at the spot confidence', noClock.conf, 0.6);
         T.eq('…and a reason with no hour', noClock.why, '5.0 min reading');
         T.eq('an undefined start time is a spot too', C(rr, undefined, 300).mode, 'spot');
         T.eq('a NaN start time is a spot too', C(rr, NaN, 300).mode, 'spot');

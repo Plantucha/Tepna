@@ -1206,7 +1206,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     mode,
     modeLabel: MODE_LABEL[mode] || mode,
     modeWhy: cls.why,
-    modeConf: Math.round(cls.conf * 100),
     overridden,
     longRec,
     durMin: +(durSec / 60).toFixed(1),

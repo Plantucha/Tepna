@@ -223,7 +223,7 @@ function renderContext(r) {
     .join('');
   el.innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(r.modeWhy)}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
-      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto · ' + evBadge('modeConfidence') + r.modeConf + '%'}</div>
+      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
 }
@@ -457,7 +457,7 @@ function renderTable(r) {
   const _winTally = pdTrendSeries(r);
   const rows = [
     ['DateTime', r.datetime || '—', '—', '—', 'neutral', 'Measurement timestamp'],
-    ['Recording', r.modeLabel, '—', '—', 'neutral', r.modeWhy + (r.overridden ? ' · manual override' : ' · auto ' + r.modeConf + '%')],
+    ['Recording', r.modeLabel, '—', '—', 'neutral', r.modeWhy + (r.overridden ? ' · manual override' : ' · auto')],
     ['Duration', r.durMin, 'min', '—', 'neutral', r.nWindows ? (_winTally ? pdTrendCaption(_winTally) : r.nWindows + ' × 5-min windows') : 'single segment'],
     // §∅ — an absent coverage gets no grade: a verdict about the recording may not come from a number that does not exist.
     [

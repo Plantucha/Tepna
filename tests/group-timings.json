@@ -567,7 +567,7 @@
     "Integrator fusion inputs state what they measured — ID-2 (A1, A2, A3)": 1,
     "Numerical safety — zero-variance & DST-immune (P2/P3/P11)": 3,
     "PulseDex fragmentation — inflection counting, derived not pinned (mutation bootstrap)": 0,
-    "PulseDex classifyRecording — which recording is this, and how sure (mutation-derived)": 0,
+    "PulseDex classifyRecording — which recording is this (mutation-derived)": 0,
     "PulseDex helper floor — 24 + 11 drafts adopted, with physiological inputs (mutation-derived)": 140,
     "PulseDex compareIntervalSeries — two signals, one heart (mutation bootstrap)": 6,
     "OxyDex/PpgDex insufficient input REFUSES — a quintile is not a default (§2.6)": 1,
