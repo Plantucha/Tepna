@@ -3650,7 +3650,22 @@
       }
       var body =
         'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
-        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus']
+        [
+          'activeModel',
+          'netFault',
+          'takeModel',
+          'rescore',
+          'nightStatus',
+          'fileNames',
+          'ignoredNote',
+          'ingestFiles',
+          'showFrame',
+          '_sqObject',
+          '_sqSet',
+          'renderSqTable',
+          'setExportReady',
+          'setStatus'
+        ]
           .map(sl)
           .join('\n') +
         '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,builtin:function(b){BUILTIN_NET=b;}};';
@@ -3689,7 +3704,7 @@
             st.bufRead.push(f.name);
             return SP(null);
           },
-          {}
+          { EEGNET: { NIN: 1, runPrepared: function () {} } }
         );
         st.status = function () {
           return st.els.egStatus.textContent || '';
@@ -59760,8 +59775,8 @@
         return;
       }
       var body = src.replace(/^import .*$/gm, '');
-      function mk() {
-        var st = { shown: null, scored: null, armed: false, held: [], given: null };
+      function mk(net) {
+        var st = { shown: null, scored: null, armed: false, held: [], given: null, net: net };
         var els = {};
         var el = function (id) {
           if (!els[id])
@@ -59802,6 +59817,7 @@
           st.held.push({
             name: f.name,
             end: function () {
+              if (f.fails) return me.onerror();
               me.result = f.data;
               me.onload();
             }
@@ -59848,7 +59864,7 @@
             }
           },
           { getElementById: el, readyState: 'complete', body: el('body'), addEventListener: function () {} },
-          {},
+          { EEGNET: st.net || { NIN: 1, runPrepared: function () {} } },
           { hash: '' },
           Reader,
           Held
@@ -59988,6 +60004,93 @@
       s.end('b_RAW.txt');
       T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
       T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+
+      /* E5 · a part of zero bytes was read, and it holds nothing. A read that failed is another case. */
+      s = mk();
+      s.drop(file('a_RAW.txt', ''), file('b_RAW.txt', 'T1'), file('c_RAW.txt', ''));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      s.end('c_RAW.txt');
+      T.eq('an empty part leaves and the good part is the night', s.given && s.given.join('|'), 'T1');
+      T.eq('…the night is on the page', s.shown, 'T1');
+      T.ok('…and the line names each empty part', / 2 part\(s\) left out, zero bytes: a_RAW\.txt, c_RAW\.txt/.test(s.line()), s.line());
+      T.ok('…and calls none of them a copy', !/same text/.test(s.line()), s.line());
+      s = mk();
+      s.drop(file('a_RAW.txt', 'T1'), { name: 'b_RAW.txt', fails: true });
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      T.eq('CONTROL · a part whose read fails still refuses the night', s.shown, null);
+      T.ok('…by its name', /file-unreadable: b_RAW\.txt/.test(s.line()), s.line());
+
+      /* E6 · a model file with no text to parse has no schema, so the line may not state one. */
+      s = mk();
+      s.drop({ name: 'm.json', fails: true });
+      s.end('m.json');
+      T.eq('a model file whose read fails says so', s.line(), 'm.json — the browser could not read the file');
+      s = mk();
+      s.drop(file('m.json', ''));
+      s.end('m.json');
+      T.eq('an empty model file says so', s.line(), 'm.json — the file is empty');
+      s = mk();
+      s.drop(file('m.json', 'null'));
+      s.end('m.json');
+      T.ok('CONTROL · a JSON that was read and names no schema keeps that reason', /reads schema none/.test(s.line()), s.line());
+
+      /* E7 · the real evaluator answers for the weights. */
+      if (!env.EEGNET || !env.stageNet || !env.stageNet.nets) {
+        T.skip('the real evaluator and the shipped net are readable', 'not loaded in this lane');
+        return;
+      }
+      var tryNet = function (change) {
+        var m = JSON.parse(JSON.stringify(env.stageNet));
+        m.id = 'MINE';
+        change(m);
+        var q = mk(env.EEGNET);
+        q.drop(file('m.json', JSON.stringify(m)));
+        q.end('m.json');
+        q.said = q.line();
+        q.drop(file('n.edf'));
+        q.end('n.edf');
+        return q;
+      };
+      s = tryNet(function () {});
+      T.ok('CONTROL · the shipped net runs, and the line says that it scores', /the fitted net MINE loaded, and it scores/.test(s.said), s.said);
+      T.eq('…and it scores the night', s.scored, 'MINE');
+      [
+        [
+          'no net list',
+          function (m) {
+            delete m.nets;
+          },
+          /cannot score a night: the model file carries no net$/
+        ],
+        [
+          'a net with no tensor',
+          function (m) {
+            m.nets = [{}];
+          },
+          /cannot score a night: the model file carries no tensor /
+        ],
+        [
+          'a last net with no tensor',
+          function (m) {
+            m.nets[m.nets.length - 1] = {};
+          },
+          /cannot score a night: the model file carries no tensor /
+        ],
+        [
+          'a spread of zero',
+          function (m) {
+            m.sd[3] = 0;
+          },
+          /cannot score a night: the model file gives sd 0 for input 3$/
+        ]
+      ].forEach(function (c) {
+        var q = tryNet(c[1]);
+        T.ok('a net file is refused by the reason of the evaluator · ' + c[0], c[2].test(q.said), q.said);
+        T.ok('…the line does not say that it scores · ' + c[0], !/it scores/.test(q.said), q.said);
+        T.eq('…and it scores no night · ' + c[0], q.scored, null);
+      });
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
