@@ -335,7 +335,7 @@ def apply_link_states(states: list[str], conn: list[int | None], wedged: list[bo
     return out
 
 
-def merge_link_samples(link: dict, keys) -> list[tuple[float, int, float | None]]:
+def merge_link_samples(link: dict, keys) -> list[tuple]:
     """Every sample belonging to one device, gathered from ALL of its keys and time-ordered.
 
     This used to be `link.get(addr) or link.get(name)`. The `or` is the bug: the first non-empty
@@ -343,7 +343,7 @@ def merge_link_samples(link: dict, keys) -> list[tuple[float, int, float | None]
     sidecar held 1238 name-keyed rows and 158 address-keyed rows for the same H10 — the address won,
     so the signal trace showed one hour of an eleven-hour night. A short flat trace reads as a quiet
     night, not a missing one, which is why nothing looked wrong."""
-    out: list[tuple[float, int, float | None]] = []
+    out: list[tuple] = []
     seen = set()
     for k in keys:
         if not k or k in seen:
@@ -357,11 +357,21 @@ def merge_link_samples(link: dict, keys) -> list[tuple[float, int, float | None]
 def read_link_samples(
     night_dir: "str | list[str]",
 ) -> dict[str, list[tuple[float, int, float | None]]]:
+    """`read_link_rows` without its last two fields: {device key: [(ts, connected, rssi)]}."""
+    return {k: [row[:3] for row in rows] for k, rows in read_link_rows(night_dir).items()}
+
+
+def read_link_rows(
+    night_dir: "str | list[str]",
+) -> dict[str, list[tuple[float, int, float | None, int | None, str]]]:
     # `str | list[str]`: the body already fans a sequence out — see
     # `dirs = [night_dir] if isinstance(night_dir, str) else list(night_dir)` below. Both callers
     # (timeline.build, adapter_ab.night_profile) pass a LIST and always have; the annotation was
     # the only thing claiming otherwise.
-    """LINK sidecar → {device key: [(ts, connected, rssi)]}, one bucket per PHYSICAL device.
+    """LINK sidecar → {device key: [(ts, connected, rssi, link_epoch, path)]}, one bucket per PHYSICAL device.
+
+    `link_epoch` is the daemon's own reconnect counter, None where the file has no such column or the cell
+    is blank. `path` names the file of the row, because that column arrived mid-corpus.
 
     Keyed on ADDRESS wherever the file gives one, because a device can be renamed from the monitor and
     one was, mid-night, on 2026-07-25.
@@ -372,7 +382,7 @@ def read_link_samples(
     and the older rows fold onto the address. A name never seen beside an address is LEFT UNDER ITS
     NAME rather than guessed at — inventing that mapping would be fabrication, and an explicit
     `name_aliases` entry can still claim it."""
-    rows: list[tuple[str, str | None, float, int, float | None]] = []
+    rows: list[tuple[str, str | None, float, int, float | None, int | None, str]] = []
     name_to_addr: dict[str, str] = {}
     # One directory or several. A night that crosses midnight has its two halves in two folders, so the
     # name→address mapping learned in the later one has to reach the earlier one's rows.
@@ -401,7 +411,7 @@ def read_link_samples(
                 idx = {k: i for i, k in enumerate(head)}
                 i_ts, i_dev = idx.get("Phone timestamp", 0), idx.get("device", 1)
                 i_c, i_r = idx.get("connected", 2), idx.get("rssi_dbm", 3)
-                i_a = idx.get("address")
+                i_a, i_e = idx.get("address"), idx.get("link_epoch")
                 for line in fh:
                     p = line.rstrip("\n").split(";")
                     if len(p) <= i_c:
@@ -429,17 +439,20 @@ def read_link_samples(
                             # what every consumer here already treats as "no reading"
                     if addr and dev:
                         name_to_addr.setdefault(dev, addr)
-                    rows.append((dev, addr, ts, 1 if p[i_c] == "1" else 0, r))
+                    ep = p[i_e].strip() if i_e is not None and len(p) > i_e else ""
+                    # A blank counter is unknown, never 0: read as 0, the next value is a false reconnect.
+                    epoch = int(ep) if ep.isdecimal() else None
+                    rows.append((dev, addr, ts, 1 if p[i_c] == "1" else 0, r, epoch, path))
         except OSError:
             log.warning(
                 "timeline: %s is unreadable, so its samples are missing from the link history", path, exc_info=True
             )
             continue
-    out: dict[str, list[tuple[float, int, float | None]]] = {}
-    for dev, addr, ts, c, r in rows:
+    out: dict[str, list[tuple[float, int, float | None, int | None, str]]] = {}
+    for dev, addr, ts, c, r, epoch, path in rows:
         key = addr or name_to_addr.get(dev) or dev
         if key:
-            out.setdefault(key, []).append((ts, c, r))
+            out.setdefault(key, []).append((ts, c, r, epoch, path))
     for v in out.values():
         v.sort(key=lambda s: s[0])  # as in `merge_link_samples`
     return out

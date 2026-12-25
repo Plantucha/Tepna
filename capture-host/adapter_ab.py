@@ -13,7 +13,7 @@
 #                 because a link is not characterised by its typical moment — it is characterised by
 #                 its bad ones. Two adapters can share a median and differ entirely in how deep the
 #                 troughs go, and it is the troughs that drop packets.
-#   link churn    connects per hour. A radio that holds one link all night and one that reconnects
+#   link churn    reconnects per hour, from the daemon's own counter (`link_epoch`). A radio that holds one link all night and one that reconnects
 #                 forty times can post the same RSSI while producing very different nights.
 #   coverage      per-stream captured fraction, from the timeline. The outcome that actually matters:
 #                 RSSI and churn are means, this is the end.
@@ -34,9 +34,11 @@
 # the verdict to a human, because the honest summary of one night against one night is "suggestive".
 from __future__ import annotations
 
+import itertools
 import os
 import statistics as _st
 
+import link_distress
 import timeline
 
 
@@ -48,11 +50,32 @@ def _pct(xs: list[float], p: float) -> float | None:
     return s[i]
 
 
+def _reconnects(samples: list[tuple]) -> tuple[int, str | None]:
+    """(reconnects of one device, why some of them come from the weaker count). PURE.
+
+    The daemon counts each reconnect in `link_epoch`, so the counter also holds one that fell between two
+    rows. The edges of `connected` do not: the poller wrote no row while a radio recovered, and four
+    recoveries in an hour then read as a measured 0 (board #25698, W3).
+
+    A file with no counter for this device keeps the edge count, and the reason says so."""
+    counted = {path for *_, epoch, path in samples if epoch is not None}
+    files = {path for *_, path in samples}
+    n = link_distress.counter_growth([epoch for *_, epoch, _ in samples if epoch is not None])
+    conn = [c for _, c, _, _, path in samples if path not in counted]
+    n += sum(1 for a, b in itertools.pairwise(conn) if b == 1 and a == 0)
+    if counted == files:
+        return n, None
+    return n, (
+        f"{len(files - counted)} of {len(files)} LINK files hold no reconnect counter for this device, so only "
+        "the changes between two rows are counted there"
+    )
+
+
 def night_profile(night_dir: str, devices: list[dict]) -> dict:
     """Everything one night says about link quality, keyed by device."""
     dirs = [night_dir]
     stamps = timeline.link_adapter(night_dir)
-    link = timeline.read_link_samples(dirs)
+    link = timeline.read_link_rows(dirs)
     tl = timeline.build(night_dir, devices)
     cover = {}
     for d in tl.get("devices") or []:
@@ -78,11 +101,10 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
         name = d.get("name") or d.get("address") or "?"
         keys = [d.get("address"), d.get("name"), *(d.get("name_aliases") or [])]
         samples = timeline.merge_link_samples(link, keys)
-        rssi = [r for _, _, r in samples if r is not None]
-        conn = [c for _, c, _ in samples]
+        rssi = [r for _, _, r, *_ in samples if r is not None]
+        conn = [c for _, c, *_ in samples]
         span_h = ((samples[-1][0] - samples[0][0]) / 3600.0) if samples else 0.0  # one sample spans 0.0
-        # Connect EDGES, not the raw connected count: 0->1 transitions are reconnects.
-        edges = sum(1 for i in range(1, len(conn)) if conn[i] == 1 and conn[i - 1] == 0)
+        reconnects, weaker = _reconnects(samples)
         dev_rows[name] = {
             "samples": len(samples),
             "rssi_median": round(_st.median(rssi), 1) if rssi else None,
@@ -90,7 +112,8 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
             "rssi_worst": min(rssi) if rssi else None,
             "frac_below_85": round(sum(1 for r in rssi if r <= -85) / len(rssi), 3) if rssi else None,
             "connected_frac": round(sum(1 for c in conn if c) / len(conn), 3) if conn else None,
-            "reconnects_per_h": round(edges / span_h, 2) if span_h > 0 else None,
+            "reconnects_per_h": round(reconnects / span_h, 2) if span_h > 0 else None,
+            "reconnects_note": weaker,
             # None when the timeline holds no entry for this device; `{}` only when it examined the
             # device and found no stream.
             "coverage_pct": cover.get((d.get("address"), d.get("name"))),
@@ -199,6 +222,10 @@ def render(cmp_: dict) -> str:
             f"{pair('rssi_p10'):>14s} {delta('d_rssi_p10'):>7s} "
             f"{pair('frac_below_85'):>15s} {pair('reconnects_per_h'):>13s}"
         )
+    for r in cmp_["rows"]:
+        for side in ("a", "b"):
+            if r[side].get("reconnects_note"):
+                L.append(f"  {r['device']}, night {side.upper()}: {r[side]['reconnects_note']}.")
     L.append("")
     L.append("  Δ is B − A. Positive Δrssi = B heard the sensor MORE strongly.")
     L.append("  One night vs one night is SUGGESTIVE, not conclusive: body position, room, battery and")

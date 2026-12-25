@@ -10,6 +10,7 @@ remembered label the one input that must never be trusted.
 """
 
 import datetime as dt
+import pathlib
 
 import pytest
 
@@ -30,8 +31,8 @@ def _link(tmp_path, name, rows, stamp=None):
     return str(d)
 
 
-def _row(t, conn, rssi, addr="AA"):
-    return f"{t:%Y-%m-%dT%H:%M:%S.000};H10;{conn};{rssi};80;;;1;{addr}\n"
+def _row(t, conn, rssi, addr="AA", epoch=1):
+    return f"{t:%Y-%m-%dT%H:%M:%S.000};H10;{conn};{rssi};80;;;{epoch};{addr}\n"
 
 
 DEV = [{"name": "H10", "device_id": "02849638", "address": "AA", "streams": []}]
@@ -87,11 +88,75 @@ def test_profile_reports_the_troughs_not_just_the_median(tmp_path):
     assert h["frac_below_85"] == 0.1
 
 
+T0 = dt.datetime(2026, 7, 26, 22, 0)
+
+
+def _reconnects_of(tmp_path, *files):
+    """(reconnects per hour, note) of a one-hour night. A file is [(minute, connected, epoch)]."""
+    d = tmp_path / "2026-07-26"
+    d.mkdir()
+    for i, rows in enumerate(files):
+        one = tmp_path / f"part{i}"
+        one.mkdir()
+        body = [_row(T0 + dt.timedelta(minutes=m), c, -70, epoch=e) for m, c, e in rows]
+        src = _link(one, "2026-07-26", body, stamp="adapter=X hci=hci0")
+        (d / f"Tepna_2026072622000{i}_LINK.csv").write_text(next(iter(pathlib.Path(src).iterdir())).read_text())
+    h = adapter_ab.night_profile(str(d), DEV)["devices"]["H10"]
+    return h["reconnects_per_h"], h["reconnects_note"]
+
+
+def test_a_reconnect_that_no_row_shows_is_counted_from_the_counter(tmp_path):
+    """The poller wrote no row in a radio recovery: `connected` reads 1 throughout, and the edges read 0."""
+    assert _reconnects_of(tmp_path, [(0, 1, 3), (20, 1, 4), (40, 1, 6), (60, 1, 6)]) == (3.0, None)
+
+
+def test_a_restart_of_the_counter_is_no_reconnect_and_ends_no_count(tmp_path):
+    first = [(0, 1, 7), (20, 1, 8)]
+    second = [(30, 1, 1), (60, 1, 2)]
+    assert _reconnects_of(tmp_path, first, second) == (2.0, None)
+
+
+def test_a_reconnect_between_two_files_of_one_daemon_is_counted(tmp_path):
+    assert _reconnects_of(tmp_path, [(0, 1, 7), (20, 1, 7)], [(30, 1, 8), (60, 1, 8)]) == (1.0, None)
+
+
+def test_a_blank_counter_is_unknown_and_not_a_zero(tmp_path):
+    """Read as 0, the blank row makes five reconnects of the step from 0 to 5."""
+    assert _reconnects_of(tmp_path, [(0, 0, ""), (30, 1, 5), (45, 1, ""), (60, 1, 5)]) == (0.0, None)
+
+
+def test_a_file_with_no_counter_keeps_the_edges_and_says_so(tmp_path):
+    old = [(0, 1, ""), (10, 0, ""), (20, 1, "")]
+    new = [(30, 1, 1), (40, 0, 1), (60, 1, 3)]
+    rate, note = _reconnects_of(tmp_path, old, new)
+    assert rate == 3.0, "one edge in the old file, two steps of the counter in the new one"
+    assert note == (
+        "1 of 2 LINK files hold no reconnect counter for this device, so only the changes between two rows "
+        "are counted there"
+    )
+
+
+def test_the_report_prints_the_note_of_each_night_that_has_one():
+    a = _profile("2026-07-26", "AA:01", {"H10": {**_cells(-60.0, -70.0), "reconnects_note": "why A"}})
+    b = _profile("2026-07-27", "AA:02", {"H10": {**_cells(-60.0, -70.0), "reconnects_note": None}})
+    lines = adapter_ab.render(adapter_ab.compare(a, b)).splitlines()
+    assert "  H10, night A: why A." in lines
+    assert not [ln for ln in lines if "night B" in ln and "None" in ln]
+
+
+def test_a_link_file_from_before_the_column_reads_with_no_counter(tmp_path):
+    p = tmp_path / "Tepna_20260726220000_LINK.csv"
+    p.write_text("Phone timestamp;device;connected;rssi_dbm\n2026-07-26T22:00:00.000;H10;1;-60\n")
+    ts = dt.datetime(2026, 7, 26, 22, 0, tzinfo=dt.timezone.utc).timestamp()
+    assert timeline.read_link_rows(str(tmp_path)) == {"H10": [(ts, 1, -60.0, None, str(p))]}
+    assert timeline.read_link_samples(str(tmp_path)) == {"H10": [(ts, 1, -60.0)]}
+
+
 def test_reconnects_count_edges_not_connected_samples(tmp_path):
     """A radio that holds one link and one that reconnects forty times can post the same RSSI."""
     base = dt.datetime(2026, 7, 26, 22, 0)
     seq = [1, 1, 0, 0, 1, 1, 0, 1]  # two 0->1 edges after the first connect
-    rows = [_row(base + dt.timedelta(minutes=30 * i), c, -70) for i, c in enumerate(seq)]
+    rows = [_row(base + dt.timedelta(minutes=30 * i), c, -70, epoch="") for i, c in enumerate(seq)]
     p = adapter_ab.night_profile(_link(tmp_path, "2026-07-26", rows, stamp="adapter=X hci=hci0"), DEV)
     h = p["devices"]["H10"]
     assert h["reconnects_per_h"] is not None
@@ -234,7 +299,7 @@ def test_coverage_is_null_when_the_timeline_holds_no_entry_and_empty_when_it_fou
 
 
 def _raw(t, dev, conn, rssi, addr=""):
-    return f"{t:%Y-%m-%dT%H:%M:%S.000};{dev};{conn};{rssi};80;;;1;{addr}\n"
+    return f"{t:%Y-%m-%dT%H:%M:%S.000};{dev};{conn};{rssi};80;;;;{addr}\n"
 
 
 def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_path, monkeypatch):
@@ -264,8 +329,11 @@ def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_p
     p = adapter_ab.night_profile(night, devices)
     assert p["night"] == "2026-07-26X"
     assert p["adapter"] == ["adapter=X hci=hci0"]
-    none = dict.fromkeys(
-        ("rssi_median", "rssi_p10", "rssi_worst", "frac_below_85", "connected_frac", "reconnects_per_h"), None
+    keys = ("rssi_median", "rssi_p10", "rssi_worst", "frac_below_85", "connected_frac", "reconnects_per_h")
+    none = dict.fromkeys((*keys, "reconnects_note"), None)
+    note = (
+        "1 of 1 LINK files hold no reconnect counter for this device, so only the changes between two rows "
+        "are counted there"
     )
     assert p["devices"] == {
         # 2 edges over 7620 s; 5 of 9 connected; 2 of 9 at or below -85 dBm
@@ -277,6 +345,7 @@ def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_p
             "frac_below_85": 0.222,
             "connected_frac": 0.556,
             "reconnects_per_h": 0.94,
+            "reconnects_note": note,
             "coverage_pct": None,
         },
         # 1 edge over 3000 s; 5 of 6 connected
@@ -288,10 +357,12 @@ def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_p
             "frac_below_85": 0.0,
             "connected_frac": 0.833,
             "reconnects_per_h": 1.2,
+            "reconnects_note": note,
             "coverage_pct": None,
         },
         "ONE": {
             **none,
+            "reconnects_note": note,
             "samples": 1,
             "rssi_median": -66.0,
             "rssi_p10": -66.0,
