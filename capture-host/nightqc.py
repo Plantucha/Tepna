@@ -2350,6 +2350,7 @@ def _tau0_of(pairs) -> float | None:
 # independent reference (RFC 5905; IEEE 1588-2019). We have none of the three, so the honest output is an
 # uncertainty attached to the timestamp we do have — NOT a better timestamp.
 _IQR_TO_SIGMA = 1.349  # IQR -> sigma for a normal; robust, and the jitter tail is not normal
+_DIFFERENCE_TO_ONE = math.sqrt(2.0)  # a difference of two INDEPENDENT delays has sqrt(2) times the sigma of one
 _STAMP_QUANTUM_MS = 1.0  # sidecar `Phone timestamp` is whole milliseconds
 _RING_QUANTUM_MS = 1000.0  # the O2Ring's duration axis is 1 s quantised — see `quantised`
 _UNIFORM_DIVISOR = math.sqrt(12.0)  # GUM 4.3.7: a rectangular half-width a has u = a/sqrt(3), full width w = w/sqrt(12)
@@ -2363,7 +2364,7 @@ def timing_uncertainty(jitter, *, quantised=False, stability=None, tau_s=None):
     because a budget whose terms are hidden cannot be argued with — and the dominant term is the only
     one worth acting on.
 
-        u_delivery   IQR/1.349 of per-packet delivery jitter — measured, and normally dominant
+        u_delivery   IQR/1.349/sqrt(2) of the delivery jitter — measured, and normally dominant
         u_quantum    stamp resolution / sqrt(12), rectangular: 1 ms stamps, or 1 s for the ring's axis
         (the oscillator is NOT here — see `free_run` below and the second warning)
 
@@ -2374,9 +2375,16 @@ def timing_uncertainty(jitter, *, quantised=False, stability=None, tau_s=None):
     ⚠️ **THE OSCILLATOR IS DELIBERATELY NOT A TERM HERE, and putting it in was the first draft's error.**
     An arrival-stamped event does not ride the device clock — the HOST stamps it — so nothing free-runs
     and no drift accumulates into that timestamp. The first cut added `adev_min * optimal_tau` and read
-    **173 ms for the H10 against a real per-event figure of 34 ms**: it was answering "how far would the
+    **173 ms for the H10 against a per-event figure of 34 ms** (before the sqrt(2) above): it was answering "how far would the
     device clock drift over 24 minutes?", which is a real question and a different one. It is published
     as `free_run`, with the tau it belongs to, so neither can be mistaken for the other.
+
+    ⚠️ **`iqr_ms` IS THE SPREAD OF A DIFFERENCE BETWEEN TWO DELAYS, and this budget is for ONE event.**
+    `host_jitter` differences consecutive delays, so the spread holds the delivery error of two packets.
+    The division by sqrt(2) gives the error of one. It needs INDEPENDENT delays. When a late packet makes
+    the next one late too, the difference hides the shared part, and this term is too SMALL. When the
+    delays alternate, it is too large, by a factor of sqrt(2) at most. Nothing here measures which case
+    a night is.
 
     ⚠️ Delivery and quantum are treated as independent, which they are: one is link scheduling, the other
     is the stamp's own resolution.
@@ -2387,8 +2395,8 @@ def timing_uncertainty(jitter, *, quantised=False, stability=None, tau_s=None):
     if not isinstance(jitter, dict) or jitter.get("iqr_ms") is None:
         return None
     comps = {}
-    comps["delivery"] = float(jitter["iqr_ms"]) / _IQR_TO_SIGMA
-    # ⚠️ THAT CONVERSION ASSUMES A NORMAL TAIL, and on this hardware it does not hold. IQR/1.349 is the
+    comps["delivery"] = float(jitter["iqr_ms"]) / _IQR_TO_SIGMA / _DIFFERENCE_TO_ONE
+    # ⚠️ THE 1.349 ASSUMES A NORMAL TAIL, and on this hardware it does not hold. IQR/1.349 is the
     # normal-consistency estimator; it is a robust SIGMA only if the distribution is roughly Gaussian.
     # `excess_kurtosis` is published beside it so the assumption can be CHECKED rather than trusted:
     # measured +1901 (H10 acc), +1400 (ecg), +124 (Verity ppg) against 0 for a normal. Where it is far
@@ -2420,7 +2428,7 @@ def timing_uncertainty(jitter, *, quantised=False, stability=None, tau_s=None):
         # A DIFFERENT QUANTITY, published beside rather than inside: how far the DEVICE clock would drift
         # if ridden free for `tau_s`. It is not part of `u_ms` because an arrival-stamped event does not
         # ride the device clock at all — the host stamps it. Folding it in read 173 ms for the H10 where
-        # the real per-event figure is 34, i.e. a 5x overstatement of an uncertainty.
+        # the per-event figure of that draft was 34, i.e. a 5x overstatement of an uncertainty.
         "free_run": free_run,
         # The share the dominant term contributes to the VARIANCE — the number that says whether
         # attacking it is worth anything. 0.99 means nothing else matters; 0.4 means it is not the story.

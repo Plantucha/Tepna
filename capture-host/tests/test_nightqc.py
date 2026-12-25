@@ -1973,11 +1973,21 @@ def test_delivery_dominates_a_polar_stream_and_the_quantum_dominates_the_RING():
 
 def test_the_delivery_term_is_the_ROBUST_sigma_not_the_raw_iqr():
     u = nightqc.timing_uncertainty({"iqr_ms": 13.49})
-    assert u["components_ms"]["delivery"] == pytest.approx(10.0, abs=0.01)  # 13.49 / 1.349
+    assert u["components_ms"]["delivery"] == pytest.approx(7.071, abs=0.001)  # 13.49 / 1.349 / sqrt(2)
+
+
+def test_the_delivery_term_is_the_spread_of_ONE_delay_not_of_a_difference_of_two():
+    """`host_jitter` differences consecutive delays, so its spread holds two packets. Made-up independent
+    delays of 10 ms gave 13.96 ms for one event before the division by sqrt(2)."""
+    import random
+
+    rng = random.Random(4)
+    jit = nightqc.host_jitter([400.0 + rng.gauss(0, 10) for _ in range(20_000)])
+    assert nightqc.timing_uncertainty(jit)["components_ms"]["delivery"] == pytest.approx(10.0, abs=0.3)
 
 
 def test_terms_combine_in_QUADRATURE_not_by_addition():
-    u = nightqc.timing_uncertainty({"iqr_ms": 1.349}, quantised=True)  # delivery 1.0, quantum 288.675
+    u = nightqc.timing_uncertainty({"iqr_ms": 1.349}, quantised=True)  # delivery 0.707, quantum 288.675
     d, q = u["components_ms"]["delivery"], u["components_ms"]["quantum"]
     assert u["u_ms"] == pytest.approx(math.sqrt(d * d + q * q), abs=1e-3)
     assert u["u_ms"] < d + q  # addition would be larger
@@ -2008,7 +2018,7 @@ def test_free_run_needs_a_usable_curve_and_a_tau_or_it_is_None():
 
 def test_dominant_share_is_a_VARIANCE_share_so_it_says_whether_the_fix_is_worth_it():
     """0.99 means nothing else matters; a middling share means the dominant term is not the story."""
-    u = nightqc.timing_uncertainty({"iqr_ms": 1349.0})  # delivery 1000 vs quantum 0.289
+    u = nightqc.timing_uncertainty({"iqr_ms": 1349.0})  # delivery 707 vs quantum 0.289
     assert u["dominant_share"] > 0.999
     d, q = u["components_ms"]["delivery"], u["components_ms"]["quantum"]
     assert u["dominant_share"] == pytest.approx(d * d / (d * d + q * q), abs=1e-6)
