@@ -755,7 +755,17 @@ var sharedClock =
    is a refusal that names them, not a sort that would pair beats to times that are hours wrong. */
 function orderFault(t, what) {
   var inv = 0,
-    first = -1;
+    first = -1,
+    bad = 0,
+    firstBad = -1;
+  /* ∅ A time that is not finite compares false against its neighbours, so the inversion count cannot see it,
+     and the pairing cursor below stops at it: the beats after it are lost with no word on the page. */
+  for (var b = 0; b < t.length; b++)
+    if (!isFinite(t[b])) {
+      bad++;
+      if (firstBad < 0) firstBad = b;
+    }
+  if (bad) return what + ' times hold ' + bad + ' value(s) that are not finite, the first at index ' + firstBad + '; a beat with no time cannot be paired, and pairing assumes order';
   for (var i = 1; i < t.length; i++) {
     if (t[i] < t[i - 1]) {
       inv++;

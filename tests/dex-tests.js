@@ -64551,6 +64551,28 @@
       /* The hat carries the leg's own reason instead of "a leg did not couple". */
       var h = W.threeHat(bad, ok, ok);
       T.ok('the hat names WHICH leg refused and why', h.ok === false && /chest → finger: pulse-foot times are not in time order/.test(h.reason), h.reason);
+      /* ∅ A TIME THAT IS NOT FINITE compares false both ways, so the inversion count passed it. In the middle it
+         lost half the beats with ok true; at the start it got the reason of another fault. */
+      [0, 2000, 3999].forEach(function (at) {
+        [NaN, Infinity].forEach(function (badTime) {
+          var Fnan = F.slice();
+          Fnan[at] = badTime;
+          var rn = W.coupledPAT(R, Fnan);
+          T.ok(
+            'one foot time of ' + badTime + ' at index ' + at + ' is refused and named',
+            rn.ok === false && rn.reason.indexOf('pulse-foot times hold 1 value(s) that are not finite, the first at index ' + at + ';') === 0,
+            rn.ok ? rn.nCoupled + ' pairs' : rn.reason
+          );
+        });
+      });
+      var Rnan = R.slice();
+      Rnan[7] = NaN;
+      Rnan[9] = NaN;
+      T.ok(
+        '…on the R-peak side too, with the count and the first index',
+        /^R-peak times hold 2 value\(s\) that are not finite, the first at index 7;/.test(W.coupledPAT(Rnan, F).reason || ''),
+        W.coupledPAT(Rnan, F).reason
+      );
     });
 
     group('PAT coupling does not publish a statistic that is 1 by construction (inPhysPct)', 'pat · coupling · inPhysPct · plant', function (T) {
