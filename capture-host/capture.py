@@ -17272,6 +17272,9 @@ def _cpap_autostart_record(root):
 def _cpap_autostart_load(root, session_ms):
     """`(manual_stop_for, attempts)` for THIS session, or `(None, 0)`. Never raises.
 
+    `session_ms` is the ONSET that the caller holds: the journal stamp of the first Therapy row. The
+    answer names that onset, not the key of the record, so it equals the `began_at_ms` of the watch.
+
     ⚠️ KEYED BY THERAPY-START, and that is what makes it safe rather than merely tidy. A record whose
     `session_ms` is not tonight's session is IGNORED — not aged out, not compared against a window,
     simply not matched. So last night's four failed attempts can never be counted toward tonight's
@@ -17284,7 +17287,15 @@ def _cpap_autostart_load(root, session_ms):
     try:
         with open(_cpap_autostart_path(root)) as fh:
             rec = json.load(fh)
-        if float(rec["session_ms"]) != float(session_ms):
+        # THE KEY OF A LIVE RECORD IS THE LOOP TICK, NOT THE JOURNAL STAMP (read 55, S1). `observe_start`
+        # keys a session that the loop saw first on its own tick. `_cpap_autostart_boot` asks here with the
+        # stamp of the first Therapy row of the journal, which the detector wrote a moment earlier. The two
+        # numbers were compared for equality, so the record of a live session never matched after a restart:
+        # the manual stop of the operator and the count of failed starts were lost. The record is ours when
+        # its key is AT OR AFTER the onset and within `_AUTOSTART_KEY_SLACK_MS` of it, the rule that
+        # `_autostart_record_in_night` already uses. A key BEFORE the onset is an earlier run, never this one.
+        behind = float(rec["session_ms"]) - float(session_ms)
+        if not (0.0 <= behind <= _AUTOSTART_KEY_SLACK_MS):
             return None, 0  # a different session's record: not ours, not an error
         return (float(session_ms) if rec.get("manual_stop") else None), int(rec.get("attempts", 0))
     except FileNotFoundError:

@@ -75,6 +75,11 @@ MIN_POINTS = 100  # as `writers.PmdArrivalLogWriter.floor_ms` — too few to hav
 # two thresholds, both right — the defect was one number doing both jobs.
 SPAN_MIN_SEC = 3600.0  # RESOLVABILITY floor (publication), not the correction-application floor
 MAX_PPM = 50000.0  # as `CK_AXIS_MAX_PPM` (Clock Contract §7) — beyond 5% these are not two clocks
+# THE SHARE OF THE POINTS THAT MUST COVER THE SPAN, for the rate only. `span_sec` runs from the first
+# point to the last one, so one far point made a 17 minute recording read as an 8 h baseline. The
+# rate is quotable where the middle 80 % of the points (by count, in time order) span this share of
+# `SPAN_MIN_SEC`. The same 0.8 on both sides keeps an even hour of points quotable.
+SPAN_COVER_SHARE = 0.8
 PAXSON_SUBSETS = 20  # with MIN_POINTS=100 that is >=5 points per subset minimum
 AGREE_MAX_MS = 10.0  # the precision PAT needs. NOT a claim about what the estimators achieve.
 
@@ -247,6 +252,13 @@ def estimate(points):
     line by 17 ppm over 8 h; a 2 s step tilts it by 139. The offsets disagree in both cases, so a rate
     without that agreement is a number that only one estimator stands behind. ⚠️ A step or a bend under
     `AGREE_MAX_MS` stays certified, so a quotable rate can still be wrong by that much over the span.
+
+    It also needs the points to COVER the span. `span_sec` is last minus first, and both offsets are
+    quoted at the mean t. With 999 points in 17 minutes and one point at 8 h that is 300 ms early, the
+    mean t sits in the 17 minutes, the two offsets agree within 5.4 ms, and the envelope reads
+    -10.4 ppm for a true 0. So `span_mid80_sec` ships beside `span_sec`: the span of the middle 80 %
+    of the points. The rate is quotable only where that span reaches `SPAN_COVER_SHARE` of
+    `SPAN_MIN_SEC`. The offset is not touched: it is what the envelope measured where the points are.
     """
     pts = _clean(points)
     n = len(pts)
@@ -261,6 +273,9 @@ def estimate(points):
     #     `_floor_by_t`, so the hull has < 2 vertices and the `env is None` arm below returns the same
     #     `no-span` refusal. Two guards for one condition, and the mutant that deleted either survived.
     span = pts[-1][0] - pts[0][0]
+    # The middle 80 % by COUNT: a tenth of the steps is cut at each end, rounded toward the ends.
+    cut = (n - 1) // 10
+    span_mid = pts[n - 1 - cut][0] - pts[cut][0]
     t_ref = sum(t for t, _ in pts) / n
     env = lower_envelope(pts)
     pax = paxson(pts)
@@ -295,6 +310,8 @@ def estimate(points):
         "ok": True,
         "n": n,
         "span_sec": round(span, 1),
+        # How much of that span the points cover. Reduced coverage annotates: the offset stays.
+        "span_mid80_sec": round(span_mid, 1),
         "t_ref_sec": round(t_ref, 1),
         # The certified answer, or None. Never a number that only one estimator stands behind.
         "offset_ms": round(off_env, 3) if certified else None,
@@ -305,5 +322,6 @@ def estimate(points):
         # The envelope's slope: it uses every point, where Paxson's uses only the subset minima.
         "slope_ppm": round(ppm, 2),
         # The span makes a rate resolvable, and the agreement says that the line is not one bad point's.
-        "skew_quotable": bool(certified and span >= SPAN_MIN_SEC),
+        # The cover says that the baseline is the recording's, not the reach of one far point.
+        "skew_quotable": bool(certified and span >= SPAN_MIN_SEC and span_mid >= SPAN_COVER_SHARE * SPAN_MIN_SEC),
     }
