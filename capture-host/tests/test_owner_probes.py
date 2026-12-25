@@ -447,6 +447,7 @@ def test_p5_splits_the_connects_by_a_running_scan_on_the_same_radio():
     got = calls.p5(*calls.spans(rows))
     assert got["connects"] == {
         "scan running": {"InProgress": 1},
+        "scan not known": {},
         "no scan": {"worked": 1, "no end in the record": 1, "Failed": 1},
     }
     assert (got["in_progress"], got["in_progress_with_scan"]) == (1, 1)
@@ -475,7 +476,7 @@ def test_p2_gives_the_delay_and_the_part_that_another_connect_held():
     )
     plans = [110, 199, 300, 390]
     rows += [_retry("Polar H10", x) for x in plans] + [_retry("Wellue O2Ring", 1), _retry("Verity", 500)]
-    _, connects = calls.spans(rows)
+    _, connects, _ = calls.spans(rows)
     got = calls.p2(rows, connects, [BASE + 395_000])
     assert got["Polar H10"] == {
         "planned": 4,
@@ -1123,9 +1124,94 @@ def test_scan_at_holds_the_start_and_not_the_end():
 
 def test_p5_counts_each_end_and_moves_the_connect_later_for_a_positive_shift():
     connects = [_connect("Muse", t, t + 100, calls.IN_PROGRESS) for t in (1_000_000, 1_000_500)]
-    got = calls.p5([_scan(1_299_000, 1_302_000)], connects)
-    assert got["connects"] == {"scan running": {}, "no scan": {"InProgress": 2}}
+    got = calls.p5([_scan(1_299_000, 1_302_000)], connects, [])
+    assert got["connects"] == {"scan running": {}, "scan not known": {}, "no scan": {"InProgress": 2}}
     assert got["in_progress_with_scan_shifted"] == [0, 0, 2, 0]
+
+
+NOT_READY = "org.bluez.Error.NotReady"
+
+
+@pytest.mark.parametrize(
+    ("stops", "end", "running", "unknown", "refused"),
+    [
+        ([(500, 0.1, None)], 500, 1, 0, {}),
+        ([(500, 0.1, NOT_READY)], None, 0, 2, {"NotReady": 1}),
+        ([(500, 0.1, NOT_READY), (900, 0.1, None)], 900, 2, 0, {"NotReady": 1}),
+        ([(500, None, None), (900, 0.1, None)], 900, 2, 0, {}),  # a stop with no reply is not an accepted stop
+        ([], None, 0, 2, {}),
+    ],
+)
+def test_p5_only_an_accepted_stop_ends_a_scan(stops, end, running, unknown, refused):
+    """A scan starts at 100 s, and two connects fail with `InProgress`, at 300 s and at 700 s."""
+    calls_ = [(100, "StartDiscovery", None, 0.1, None)]
+    calls_ += [(t, "Connect", "Muse", 1, calls.IN_PROGRESS) for t in (300, 700)]
+    calls_ += [(t, "StopDiscovery", None, secs, err) for t, secs, err in stops]
+    scans, connects, bad_stops = calls.spans(_rows(*sorted(calls_, key=lambda c: c[0])))
+    assert scans[0]["end"] == (end and BASE + end * 1000)
+    got = calls.p5(scans, connects, bad_stops)
+    count = {k: sum(v.values()) for k, v in got["connects"].items()}
+    assert count == {"scan running": running, "scan not known": unknown, "no scan": 2 - running - unknown}
+    assert (got["in_progress_with_scan"], got["in_progress_scan_not_known"]) == (running, unknown)
+    assert got["scan_stops_refused"] == refused
+
+
+def test_p5_the_not_known_group_ends_at_the_next_scan_start_on_the_same_radio():
+    other = {**_scan(2000, 2100), "hci": "hci2"}
+    not_a_start = [_scan(2500, 2501, calls.IN_PROGRESS), _scan(2600, 2700, passive=True)]
+    scans = [_scan(1000, None), other, *not_a_start, _scan(3000, 3500), _scan(9000, 9100)]
+    connects = [_connect("Muse", t, t + 1) for t in (999, 1000, 2999, 3000, 3500)]
+    assert calls.p5(scans, connects, [])["connects"] == {
+        "scan running": {"worked": 1},
+        "scan not known": {"worked": 2},
+        "no scan": {"worked": 2},
+    }
+
+
+def test_p5_the_shifted_counts_have_the_not_known_group_too():
+    connects = [_connect("Muse", 1_000_000, 1_000_100, calls.IN_PROGRESS)]
+    got = calls.p5([_scan(1_200_000, None)], connects, [])
+    assert got["in_progress_scan_not_known_shifted"] == [0, 0, 1, 1]
+    assert got["in_progress_with_scan_shifted"] == [0, 0, 0, 0]
+
+
+def test_a_refused_stop_with_no_scan_is_counted_and_opens_nothing():
+    rows = _rows((10, "StopDiscovery", None, 0.1, NOT_READY), (20, "UnregisterMonitor", None, None, None))
+    assert calls.spans(rows) == ([], [], ["NotReady"])
+
+
+def test_presence_of_a_scan_with_no_end_counts_from_its_start():
+    op, no_end = {"t": 100_000}, "no answer: the scan has no end in the record"
+    assert calls.presence([_scan(80_000, None)], op) == no_end
+    assert calls.presence([_scan(79_999, None)], op) == "not asked"
+    assert calls.presence([_scan(100_000, None)], op) == no_end
+    assert calls.presence([_scan(100_001, None)], op) == "not asked"
+    assert calls.presence([_scan(97_000, 98_000), _scan(90_000, None)], op) == "yes"
+    assert calls.presence([_scan(90_000, 91_000), _scan(97_000, None)], op) == no_end
+
+
+@pytest.mark.parametrize(
+    ("spec", "want"),
+    [
+        ([(98, NOT_READY)], "no answer: the scan has no end in the record"),
+        ([(98, NOT_READY), (110, None)], "no answer: the scan has no end in the record"),
+        ([(98, NOT_READY), (101, NOT_READY), (110, None)], "no answer: the scan has no end in the record"),
+        ([(100, NOT_READY), (110, None)], "no answer: the scan has no end in the record"),
+        ([(100.001, NOT_READY), (110, None)], "not asked"),
+        ([(97, NOT_READY), (98, NOT_READY), (99, None)], "yes"),
+        ([(98, NOT_READY), (100, None)], "yes"),
+    ],
+)
+def test_presence_after_a_refused_stop(spec, want):
+    """The scan starts 5 s before the operation. The probe asked, and a refused stop gives no answer."""
+    stops = [(t, "StopDiscovery", None, 0.0005, err) for t, err in spec]
+    scans, _, _ = calls.spans(_rows((95, "StartDiscovery", None, 0.1, None), *stops))
+    assert calls.presence(scans, {"t": BASE + 100_000}) == want
+
+
+def test_the_report_holds_the_refused_stops():
+    rows = _rows((10, "StartDiscovery", None, 0.1, None), (16, "StopDiscovery", None, 0.1, NOT_READY))
+    assert calls.report(rows, [], {})["P5_scan_against_connect"]["scan_stops_refused"] == {"NotReady": 1}
 
 
 def test_the_whole_report():
@@ -1162,11 +1248,14 @@ def test_the_whole_report():
         },
         "P4_offline_operations": {},
         "P5_scan_against_connect": {
-            "connects": {"scan running": {}, "no scan": {"worked": 1}},
+            "connects": {"scan running": {}, "scan not known": {}, "no scan": {"worked": 1}},
             "in_progress": 0,
             "in_progress_with_scan": 0,
+            "in_progress_scan_not_known": 0,
             "in_progress_with_scan_shifted": [0, 0, 0, 0],
+            "in_progress_scan_not_known_shifted": [0, 0, 0, 0],
             "scan_starts_refused": {},
+            "scan_stops_refused": {},
             "scans_without_an_end": 0,
         },
     }
