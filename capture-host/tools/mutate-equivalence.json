@@ -6319,7 +6319,6 @@
       "why": "`default=None` restates argparse's own default. `add_argument` stores None when no `default` is given, so `a.adapter` is None under both forms for every argv, and no observer of `main` can tell them apart. The kwarg stays because it states the intent the help text promises — an omitted adapter means the BlueZ default, not an error. The CONTRAST is the value's journey: mutants that drop the adapter on the way to `list_recordings_ex` or `pull_recording` are killed by `test_the_listing_cli_passes_the_address_and_adapter_through`."
     }
   ],
-  "stallsampler.py": [],
   "qc_child.py": [
     {
       "line": 44,
