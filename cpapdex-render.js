@@ -2389,8 +2389,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
 
   function comparatorPanel(cmp, meta) {
     meta = meta || {};
-    var liveL = esc(meta.liveLabel || 'BLE live');
-    var sdL = esc(meta.sdLabel || 'device SD');
+    // CRR-7 — `cardHead` and `kpiTile` escape their title and sub line. A text escaped here showed `&amp;`.
+    var liveL = meta.liveLabel || 'BLE live';
+    var sdL = meta.sdLabel || 'device SD';
     if (!cmp || !cmp.ok) {
       var why = (cmp && cmp.reason) || 'need both a BLE-live and a device-SD recording of the same night';
       return '<div class="card">' + cardHead('Live vs SD comparator') + '<div class="qc-note" style="color:var(--text3)">' + esc(why) + '</div></div>';
@@ -2407,7 +2408,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         var isClock = /clock|disagree|offset/i.test(c.reason || '');
         h +=
           '<div class="card">' +
-          cardHead((isClock ? '⏱ Clock finding' : 'Cannot compare') + ' — ' + esc(lab)) +
+          cardHead((isClock ? '⏱ Clock finding' : 'Cannot compare') + ' — ' + lab) +
           '<div class="qc-note" style="color:var(--' +
           (isClock ? 'red' : 'text3') +
           ')">' +
@@ -2419,14 +2420,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
       }
       var nMin = fnum(c.overlapMin, 1);
       var unit = Object.prototype.hasOwnProperty.call(CMP_UNIT, lab) ? CMP_UNIT[lab] : '';
-      // The limit of 0.05 is a flow in L/s. No limit is stated for a pressure, so its bias gets no grade.
-      var biasGood = lab === 'Flow.40ms' && c.blandAltman.bias != null && Math.abs(c.blandAltman.bias) < 0.05;
+      /* CRR-7 — the registry holds no band for a comparator tile, and no source states a limit for the
+         scale, the bias or a small offset. The tiles stay neutral. Only a large clock offset is red. */
       var loaHalf = c.blandAltman ? (c.blandAltman.hiLoA - c.blandAltman.loLoA) / 2 : null;
       // RIDER 2 direction: alignmentOffsetSec = live_t0 − sd_t0 (positive ⇒ live starts LATER).
       var offAbs = Math.abs(c.alignmentOffsetSec);
       var offDir = c.alignmentOffsetSec >= 0 ? 'after' : 'before';
       h += '<div class="card">';
-      h += cardHead('Live vs SD — ' + esc(lab), liveL + ' vs ' + sdL + ' · device-clock aligned · n = ' + nMin + ' min overlap');
+      h += cardHead('Live vs SD — ' + lab, liveL + ' vs ' + sdL + ' · device-clock aligned · n = ' + nMin + ' min overlap');
       // RIDER 1: roles are assigned by POSITION, never sniffed — say so, so a user who dropped the two
       // files swapped can see it rather than silently reading inverted findings.
       h +=
@@ -2449,17 +2450,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
       h += '<div class="kpi-grid">';
       /* ∅ A residual the regression never produced is named here, not printed as an em dash beside a
          measured one. `cpapdex-cross.js` answers `residSD: null` plus `residSDAbsentReason` when the
-         live channel carries no variance over the overlap. The grade also refuses: an absent scale is
-         not 0.05 away from identity, and `Math.abs(null - 1)` reads 1 only by a coercion. */
-      var _cmpResid =
-        c.scale.residSD == null ? 'no residual — ' + esc(c.scale.residSDAbsentReason || 'the regression did not fit') : '±' + fnum(c.scale.residSD, 3) + (unit ? ' ' + unit : '') + ' resid';
-      h += kpiTile('cmpScale', fnum(c.scale.a, 3), c.scale.a != null && Math.abs(c.scale.a - 1) < 0.05 ? 'good' : 'neutral', 'SD/live · ' + _cmpResid + ' · n ' + nMin + ' min');
-      h += kpiTile('cmpBias', fnum(c.blandAltman.bias, 3) + '<span class="kpi-u">' + unit + '</span>', biasGood ? 'good' : 'neutral', 'Bland–Altman · ' + liveL + '−' + sdL);
+         live channel carries no variance over the overlap. */
+      var _cmpResid = c.scale.residSD == null ? 'no residual — ' + (c.scale.residSDAbsentReason || 'the regression did not fit') : '±' + fnum(c.scale.residSD, 3) + (unit ? ' ' + unit : '') + ' resid';
+      h += kpiTile('cmpScale', fnum(c.scale.a, 3), 'neutral', 'SD/live · ' + _cmpResid + ' · n ' + nMin + ' min');
+      h += kpiTile('cmpBias', fnum(c.blandAltman.bias, 3) + '<span class="kpi-u">' + unit + '</span>', 'neutral', 'Bland–Altman · ' + liveL + '−' + sdL);
       h += kpiTile('cmpLoA', '±' + fnum(loaHalf, 3) + '<span class="kpi-u">' + unit + '</span>', 'neutral', '95% limits of agreement · n ' + nMin + ' min');
       h += kpiTile(
         'cmpAlignOffset',
         fnum(offAbs, 1) + '<span class="kpi-u">s</span>',
-        offAbs < 600 ? 'good' : 'bad',
+        offAbs < 600 ? 'neutral' : 'bad',
         'live starts ' + fnum(offAbs, 1) + ' s ' + offDir + ' SD' + (c.appliedLagScore == null ? '' : ' · correlation at the best lag ' + fnum(c.appliedLagScore, 2))
       );
       h += kpiTile('cmpOverlap', nMin + '<span class="kpi-u">min</span>', 'neutral', c.divergence ? fnum(c.divergence.pairedSamples, 0) + ' paired samples' : '');

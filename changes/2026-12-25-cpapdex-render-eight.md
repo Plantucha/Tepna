@@ -5,7 +5,7 @@ nodes: [CPAPDex]
 brief: none
 ---
 
-Seven displays of CPAPDex now say only what the recording measured.
+Eight displays of CPAPDex now say only what the recording measured.
 
 - **Clinical summary:** the 4 h adherence sentence reads the mask-on hours. It read the recorded hours, which include the time with the mask off. With no mask-on value there is no sentence.
 - **Hourly bars, no event channel:** a night with no event channel shows no bars and gives the reason. An hour that only such a session covers is a shaded slot.
@@ -14,3 +14,4 @@ Seven displays of CPAPDex now say only what the recording measured.
 - **Clock chip:** only `device+host` is green.
 - **Event list of the summary:** the latest night comes first. The oldest night could fill all 40 rows. The confidence now has its evidence badge.
 - **Trend line and OA/CA chip:** the line takes the colour of its trend word. The chip takes the worse of its two bands. An obstructive index of 20 showed a green chip.
+- **Live against card comparison:** the four tiles have no green, because no source gives a limit for them. A clock offset of 600 s or more stays red. A special character in a label now shows correctly.
