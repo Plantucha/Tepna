@@ -16,7 +16,8 @@
  *   {type:'init'}                                   → {type:'ready'}
  *   {type:'job', kind:'cell', regime, rho, N,
  *      t0, count, winSec, ar1, reqId}               → {type:'done', reqId,
- *        med:{o2[],h10[],verity[]}, negCount, negTot}
+ *        med:{o2[],h10[],verity[]}, negCount, negTot,
+ *        medFrom, medN, medThin, medNone}
  *   {type:'job', kind:'rho', ri, rho, t0, count,
  *      winSec, ar1, reqId}                          → {type:'done', reqId, neg, count}
  */
@@ -2169,7 +2170,18 @@ self.onmessage = function (ev) {
     if (m.kind === 'cell' || m.kind === 'dur') {
       var stream = m.seedStream != null ? m.seedStream : m.regime === 'dynamic' ? 1 : 2;
       var c = runCell(m.regime, m.rho, m.N, m.t0, m.count, m.ar1, m.winSec, stream);
-      self.postMessage({ type: 'done', reqId: m.reqId, med: c.med, negCount: c.negCount, negTot: c.negTot });
+      // the full answer: the page adds each field, and a missing one ends the run with an error
+      self.postMessage({
+        type: 'done',
+        reqId: m.reqId,
+        med: c.med,
+        negCount: c.negCount,
+        negTot: c.negTot,
+        medFrom: c.medFrom,
+        medN: c.medN,
+        medThin: c.medThin,
+        medNone: c.medNone
+      });
       return;
     }
     if (m.kind === 'rho') {

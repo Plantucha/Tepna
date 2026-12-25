@@ -181,6 +181,26 @@
     a.sumV2[k] += v * v;
     a.cnt[k]++;
   }
+  /* The seven counts of one answer of `runCell`, for the two lanes. `sensor-trio-gpu.js` and
+     `sensor-trio-worker.js` answer with the same fields, so one function adds them. */
+  function foldCounts(a, r) {
+    for (const k of DKEYS) {
+      a.negCount[k] += r.negCount[k];
+      a.negTot[k] += r.negTot[k];
+      a.medFrom[k] += r.medFrom[k];
+      a.medN[k] += r.medN[k];
+      a.medThin[k] += r.medThin[k];
+      a.medNone[k] += r.medNone[k];
+    }
+  }
+  // one block of a worker: its medians (BLK-bounded, so this stays small), then its counts
+  function foldWorkerBlock(a, r) {
+    for (const k of DKEYS) {
+      const src = r.med[k];
+      for (let i = 0; i < src.length; i++) foldMedian(a, k, src[i]);
+    }
+    foldCounts(a, r);
+  }
   // p-quantile from the histogram, linearly interpolated inside the containing bin.
   function pctHist(hist, cnt, p) {
     if (!cnt) return null;
@@ -300,6 +320,7 @@
     };
   }
 
+  const SERIAL_YIELD = 8; // trials between two pauses of the serial lane
   async function sweepRegime(regime, rho, onProg) {
     const tgt = regimeTargets(regime);
     const stream = regime === 'dynamic' ? 1 : 2;
@@ -311,6 +332,11 @@
       // memory. finalizeCell is the single source of the σ/CI/RMSE math (shared with both lanes).
       const a = newAccCell();
       for (let t = 0; t < CFG.trials; t++) {
+        // each trial has its own seed, so a pause here changes no draw; Cancel needs the pause
+        if (onProg && t % SERIAL_YIELD === 0) {
+          await onProg((gi + t / CFG.trials) / N_GRID.length);
+          if (CANCEL) return null;
+        }
         seed(trialSeed(stream, N, t));
         const per = { o2: [], h10: [], verity: [] };
         for (let w = 0; w < N; w++) {
@@ -350,6 +376,18 @@
     return null; // not reached within grid
   }
 
+  /* The same table with the bias: the smallest N whose whole interval lies within the target of the
+     PLANTED sigma. `minN` reads the width only, so a narrow interval around a wrong value passes it.
+     In the resting regime H10 and Verity share a signal that the method removes, and the interval
+     then closes on the wrong value (Figure 2). */
+  function minNTrue(devRes, target, truth) {
+    for (const N of N_GRID) {
+      const r = devRes[N];
+      if (r && r.ciLo != null && r.ciHi != null && Math.max(Math.abs(r.ciLo - truth), Math.abs(r.ciHi - truth)) <= target) return N;
+    }
+    return null; // not reached within grid
+  }
+
   // correlated-error sweep: negative-variance rate vs ρ and N (resting regime).
   // Light: only the per-window negative flag is needed, so generate each window
   // once, record its neg flag, and compose the "≥1 negative in N draws" rate
@@ -363,6 +401,10 @@
       let neg = 0;
       const M = Math.max(800, CFG.trials);
       for (let t = 0; t < M; t++) {
+        if (onProg && t % SERIAL_YIELD === 0) {
+          await onProg((ri + t / M) / RHO_GRID.length);
+          if (CANCEL) return null;
+        }
         seed(trialSeed(3 + ri, 0, t));
         if (windowSigma(genWindow('resting', rho)).neg) neg++;
       }
@@ -586,16 +628,20 @@
       r.onerror = () => rej(r.error);
     });
   }
+  // true when the store took the checkpoint, so the status never names one that is not there
   async function ckptSave(o) {
     try {
       const db = await idbOpen();
-      await new Promise((res) => {
+      return await new Promise((res) => {
         const tx = db.transaction('s', 'readwrite');
         tx.objectStore('s').put(o, 'run');
-        tx.oncomplete = res;
-        tx.onerror = res;
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => res(false);
+        tx.onabort = () => res(false);
       });
-    } catch {}
+    } catch {
+      return false;
+    }
   }
   async function ckptLoad() {
     try {
@@ -620,6 +666,32 @@
         tx.onerror = res;
       });
     } catch {}
+  }
+
+  const CKPT_MAX_AGE_MS = 20 * 60000;
+  const CPU_TRIAL_MAX = 50000;
+  const clampTrials = (v, max) => Math.max(50, Math.min(max, +v || 500));
+  const clampWinSec = (v) => Math.max(1200, Math.min(7200, +v || 3600));
+  /* The key of a checkpoint: each input that changes a cell. A resume adds new blocks to old cells,
+     so a key that omits an input mixes two sweeps. `h2` is the version of the format. The hash reads
+     the generator and the kernel of THIS file. The worker has its own copy of the generator, so a
+     change of the worker alone owes a new version here. */
+  function sigOf(trials, winSec) {
+    const model = DKEYS.map((k) => [k, DEV[k].sigmaRest, DEV[k].resp]);
+    const code = [trialSeed, rnd, gauss, genWindow, tchSigmas].map((f) => String(f)).join('');
+    return ['h2', trials, winSec, CFG.ar1, N_GRID.join(','), DUR_GRID.join(','), RHO_GRID.join(','), JSON.stringify(model), SD_H_REST, SD_H_DYN, HIST_BINS, HIST_HI, hashStr(code)].join('|');
+  }
+  /* A checkpoint that the present code and these settings can continue, or null. */
+  function usableCk(ck, trials, winSec, now) {
+    if (!ck || !ck.acc || !ck.done || !Object.keys(ck.done).length) return null;
+    if (!(now - ck.savedAt <= CKPT_MAX_AGE_MS)) return null; // a missing time is not a recent one
+    return ck.sig === sigOf(trials, winSec) ? ck : null;
+  }
+  /* The Run button: it continues a stopped run of the same settings, or it starts a new one. */
+  async function runOrResume() {
+    $('runBtn').disabled = true; // the read of the store takes time, and a second click must not start a second run
+    const ck = await ckptLoad();
+    return run(usableCk(ck, clampTrials($('trials').value, CPU_TRIAL_MAX), clampWinSec($('winSec').value), Date.now()));
   }
 
   // ── worker pool ──────────────────────────────────────────────────────────
@@ -652,15 +724,18 @@
   }
   /* Gives the jobs to the ready workers. A worker takes a job only when one exists, so a job that
      comes back is always read again: the index moves only when a job leaves the list. The stage
-     ends when no job is in a worker and none can start. `exec(rec, job, cb)` answers one time. */
+     ends when no job is in a worker and none can start. `exec(rec, job, cb)` answers one time.
+     When `onDone` throws, the block can be half in the cells. No more jobs start then, and `onEnd`
+     gets the error, so the run ends with it and does not wait for an answer that never comes. */
   function runLanes(recs, jobs, exec, onDone, cancelled, onEnd) {
     let qi = 0,
       flying = 0,
-      ended = false;
+      ended = false,
+      failed = null;
     const lost = [];
     function pump() {
       for (const rec of recs) {
-        if (cancelled()) break;
+        if (cancelled() || failed) break;
         if (rec.busy || !rec.ready || qi >= jobs.length) continue;
         const j = jobs[qi++];
         rec.busy = true;
@@ -668,19 +743,25 @@
         exec(rec, j, (r) => {
           rec.busy = false;
           flying--;
-          if (!cancelled()) {
+          if (!cancelled() && !failed) {
             if (!r || r.error) {
               j.tries = (j.tries || 0) + 1; // absence-ok: a count of tries starts at a legal zero
               if (j.tries < JOB_TRIES) jobs.push(j);
               else lost.push({ key: j.key, error: String((r && r.error) || 'no result') });
-            } else onDone(j, r);
+            } else {
+              try {
+                onDone(j, r);
+              } catch (e) {
+                failed = e || new Error('the page could not add a block');
+              }
+            }
           }
           pump();
         });
       }
       if (!flying && !ended) {
         ended = true;
-        onEnd(lost);
+        onEnd(lost, failed);
       }
     }
     pump();
@@ -814,7 +895,7 @@
         half: lo != null && hi != null ? (hi - lo) / 2 : null,
         bias: m != null ? m - tgt[k] : null,
         rmse: rmse,
-        negRate: a.negTot[k] ? a.negCount[k] / a.negTot[k] : 0,
+        negRate: a.negTot[k] ? a.negCount[k] / a.negTot[k] : null, // ∅ no window, no rate
         /* §∅ — the sigma above is a median OF MEDIANS, so the reader owes the second population:
            how many trials produced one, how many windows stood behind them, and how many trials
            produced none. A null `windowsPerMedian` states that no trial produced a median. */
@@ -839,7 +920,13 @@
       resting: rest,
       rhoSweep: rhoS,
       real: real,
-      minN: { dynamic: minNTable(dyn), resting: minNTable(rest) }
+      minN: { dynamic: minNTable(dyn), resting: minNTable(rest) },
+      minNTrue: { dynamic: minNTrueTable(dyn), resting: minNTrueTable(rest) },
+      // the parallel lanes write these four after this call; no other lane may show an older run's
+      duration: null,
+      minMinutes: null,
+      shortRun: null,
+      rhoReason: null
     });
   }
   function persistRate(secs) {
@@ -870,7 +957,7 @@
       $('cancel').style.display = '';
       $('cancel').disabled = false;
     }
-    CFG.winSec = Math.max(1200, Math.min(7200, +$('winSec').value || 3600));
+    CFG.winSec = clampWinSec($('winSec').value);
     const t0 = performance.now();
     // ── GPU FAST LANE ────────────────────────────────────────────────────────
     // Try WebGPU first; the Web-Worker CPU pool is the AUTOMATIC fallback. No WebGPU,
@@ -883,8 +970,8 @@
     // dispatch (MAX_WIN_PER_DISPATCH), so it absorbs a far larger Monte-Carlo count with a
     // bounded buffer; the CPU pool streams trials but would freeze the tab for hours at that
     // scale, so it keeps the original 50k guard. updEta() mirrors this via TrioGPU.ready.
-    const TRIAL_MAX = GPU_OK ? 10000000 : 50000;
-    CFG.trials = Math.max(50, Math.min(TRIAL_MAX, +$('trials').value || 500));
+    const TRIAL_MAX = GPU_OK ? 10000000 : CPU_TRIAL_MAX;
+    CFG.trials = clampTrials($('trials').value, TRIAL_MAX);
     const K = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4));
     let rdy = [];
     if (GPU_OK) {
@@ -895,10 +982,8 @@
       if (!pool.some((r) => r.ready)) await bootPool(K);
       rdy = pool.filter((r) => r.ready);
     }
-    // 'h1|' = streaming-histogram accumulator format v1. Bumping this token invalidates any
-    // checkpoint written by the old per-trial-array code, so resume never feeds finalizeCell a
-    // stale-shaped acc (missing .hist/.cnt) — a mismatched sig just starts a fresh run.
-    const sig = 'h1|' + CFG.trials + '|' + CFG.winSec + '|' + CFG.ar1 + '|' + N_GRID.join(',');
+    // A checkpoint with another key is not used: the run starts from zero (see `sigOf`).
+    const sig = sigOf(CFG.trials, CFG.winSec);
     const M = Math.max(800, CFG.trials),
       BLK = 256;
 
@@ -952,6 +1037,7 @@
         }
     const totalWork = 2 * N_GRID.reduce((a, b) => a + b, 0) * CFG.trials + RHO_GRID.length * M + 2 * DUR_GRID.length * CFG.trials;
     let doneWork = totalWork - jobs.reduce((a, j) => a + j.work, 0);
+    const work0 = doneWork; // the work of an earlier run: this run's clock did not see it
 
     // ── GPU lane: one dispatch per cell, filling the SAME accumulators the pool fills,
     //    so finalize/render/CSV below are shared verbatim between the two lanes.
@@ -974,16 +1060,7 @@
           for (let i = 0; i < arr.length; i++) foldMedian(a, k, arr[i]);
         }
       };
-      const drain = (r, a) => {
-        for (const k of DKEYS) {
-          a.negCount[k] += r.negCount[k];
-          a.negTot[k] += r.negTot[k];
-          a.medFrom[k] += r.medFrom[k];
-          a.medN[k] += r.medN[k];
-          a.medThin[k] += r.medThin[k];
-          a.medNone[k] += r.medNone[k];
-        }
-      };
+      const drain = (r, a) => foldCounts(a, r);
       for (const regime of ['dynamic', 'resting']) {
         // N-windows sweep
         const stream = regime === 'dynamic' ? 1 : 2;
@@ -1018,15 +1095,18 @@
       // serial fallback if no worker realm came up (e.g. Worker blocked)
       if (!rdy.length) {
         setStatus('run', 'no workers available — running serial…');
-        const dyn = await sweepRegime('dynamic', 0, (f) => {
-          setStatus('run', 'serial · dynamic ' + Math.round(f * 100) + '%');
+        const prog = (name) => (f) => {
+          setStatus('run', 'serial · ' + name + ' ' + Math.round(f * 100) + '%');
           return new Promise((r) => setTimeout(r, 0));
-        });
-        const rest = await sweepRegime('resting', 0, (f) => {
-          setStatus('run', 'serial · resting ' + Math.round(f * 100) + '%');
-          return new Promise((r) => setTimeout(r, 0));
-        });
-        const rhoS = await sweepRho(null);
+        };
+        const dyn = await sweepRegime('dynamic', 0, prog('dynamic'));
+        const rest = CANCEL ? null : await sweepRegime('resting', 0, prog('resting'));
+        const rhoS = CANCEL ? null : await sweepRho(prog('correlation'));
+        if (CANCEL || !dyn || !rest || !rhoS) {
+          abortRun();
+          setStatus('idle', 'cancelled — the serial lane keeps no checkpoint');
+          return;
+        }
         let real = [];
         try {
           real = await loadReal();
@@ -1051,17 +1131,7 @@
       let lastCk = doneWork;
       const fold = (j, r) => {
         if (j.kind === 'cell' || j.kind === 'dur') {
-          const a = j.kind === 'dur' ? durAcc[j.regime][j.durIdx] : acc[j.regime][j.N];
-          for (const k of DKEYS) {
-            const src = r.med[k]; // worker blocks are BLK-bounded, so this stays small
-            for (let i = 0; i < src.length; i++) foldMedian(a, k, src[i]);
-            a.negCount[k] += r.negCount[k];
-            a.negTot[k] += r.negTot[k];
-            a.medFrom[k] += r.medFrom[k];
-            a.medN[k] += r.medN[k];
-            a.medThin[k] += r.medThin[k];
-            a.medNone[k] += r.medNone[k];
-          }
+          foldWorkerBlock(j.kind === 'dur' ? durAcc[j.regime][j.durIdx] : acc[j.regime][j.N], r);
         } else {
           rhoAcc[j.rho].neg += r.neg;
           rhoAcc[j.rho].M += r.count;
@@ -1069,14 +1139,14 @@
         done[j.key] = 1;
         doneWork += j.work;
         const el = (performance.now() - t0) / 1000,
-          rate = doneWork / el;
+          rate = (doneWork - work0) / (el || 1);
         setStatus('run', Math.round((100 * doneWork) / totalWork) + '% · ' + rdy.length + '× workers · ' + (rate / 1000).toFixed(0) + 'k win/s · ETA ' + fmtETA((totalWork - doneWork) / (rate || 1)));
         if (doneWork - lastCk > totalWork / 30) {
           lastCk = doneWork;
           ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
         }
       };
-      lost = await new Promise((res) =>
+      lost = await new Promise((res, rej) =>
         runLanes(
           rdy,
           jobs,
@@ -1085,7 +1155,7 @@
           },
           fold,
           () => CANCEL,
-          res
+          (l, err) => (err ? rej(err) : res(l))
         )
       );
     } // ── end CPU-pool lane (the GPU lane above filled the same accumulators)
@@ -1093,15 +1163,25 @@
     clearInterval(_hb);
     lockRelease();
     if (CANCEL) {
-      await ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
-      setStatus('idle', 'cancelled — partial checkpoint saved (re-run resumes)');
+      /* The GPU lane saves nothing. It marks no block as done and it seeds in another way, so a
+         worker run on top of its cells counts each trial two times. */
+      let note = 'cancelled — the WebGPU lane keeps no checkpoint';
+      if (!GPU_OK) {
+        note = 'cancelled — no block was complete, so there is no checkpoint';
+        if (Object.keys(done).length) {
+          const kept = await ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
+          note = kept ? 'cancelled — checkpoint saved (Run with the same settings resumes it for 20 min)' : 'cancelled — the browser did not save the checkpoint';
+        }
+      }
+      setStatus('idle', note);
       $('runBtn').disabled = false;
       if ($('cancel')) $('cancel').style.display = 'none';
       return;
     }
     /* A run with a block that did not finish is not "done": the checkpoint stays, so a later run
        can bring the rest, and the status and the export give the count. */
-    const short = shortRun(jobs, done, lost, rdy);
+    /* The GPU lane has no blocks: it runs each cell or it throws, so it is never short. */
+    const short = GPU_OK ? null : shortRun(jobs, done, lost, rdy);
     if (short) await ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
     else await ckptClear();
 
@@ -1172,7 +1252,8 @@
     RESULT.minMinutes = minMin;
     render();
     const secs = (performance.now() - t0) / 1000;
-    persistRate(secs);
+    // a resumed or short run did not do all the work, so its time says nothing about a full run
+    if (!work0 && !short) persistRate(secs);
     const lane = GPU_OK ? 'WebGPU' : rdy.length + '× workers';
     if (short) {
       const shortBy = Math.max.apply(null, Object.values(short.trialsNotRun));
@@ -1191,7 +1272,7 @@
           shortBy +
           ' of ' +
           CFG.trials +
-          ' trials · checkpoint kept (a reload in 20 min brings the rest)'
+          ' trials · checkpoint kept (Run with the same settings in 20 min brings the rest)'
       );
     } else setStatus('done', 'done · ' + CFG.trials + ' trials/cell · win ' + CFG.winSec + 's · ' + lane + ' · ' + secs.toFixed(0) + 's · real N_windows=' + real.filter((w) => !w.skip).length);
     ['dlFig1', 'dlFig2', 'dlFig3', 'dlStats', 'dlCsv'].forEach((id) => {
@@ -1206,8 +1287,9 @@
   // auto-resume a recent (<20 min) compatible checkpoint after an accidental reload
   window.__trioTryResume = async function () {
     try {
-      const ck = await ckptLoad();
-      if (!ck || !ck.done || Date.now() - (ck.savedAt || 0) > 20 * 60000) return;
+      const ck0 = await ckptLoad();
+      const ck = ck0 && usableCk(ck0, ck0.trials, ck0.winSec, Date.now());
+      if (!ck) return;
       if (lockHeldByOther()) {
         setStatus('run', 'another instance running… (watching)');
         setTimeout(window.__trioTryResume, 5000 + Math.random() * 2000);
@@ -1223,6 +1305,14 @@
       });
     } catch {}
   };
+  function minNTrueTable(sweep) {
+    const o = {};
+    for (const k of DKEYS) {
+      o[k] = {};
+      for (const tg of TARGETS) o[k][tg] = minNTrue(sweep.dev[k], tg, sweep.target[k]);
+    }
+    return o;
+  }
   function minNTable(sweep) {
     const o = {};
     for (const k of DKEYS) {
@@ -1260,20 +1350,7 @@
       } catch (e) {
         console.warn('real:', e.message);
       }
-      Object.assign(RESULT, {
-        cfg: { ...CFG },
-        nGrid: N_GRID,
-        rhoGrid: RHO_GRID,
-        targets: TARGETS,
-        planted: Object.fromEntries(DKEYS.map((k) => [k, { sigmaRest: DEV[k].sigmaRest, sigmaDyn: +DEV[k].sigmaDyn.toFixed(3), sigma0: +DEV[k].sigma0.toFixed(3), resp: DEV[k].resp }])),
-        sdHrest: SD_H_REST,
-        sdHdyn: SD_H_DYN,
-        dynamic: dyn,
-        resting: rest,
-        rhoSweep: rho,
-        real,
-        minN: { dynamic: minNTable(dyn), resting: minNTable(rest) }
-      });
+      assembleResult(dyn, rest, rho, real);
       render();
       setStatus('done', `done (sync) · ${CFG.trials} trials/cell · win ${CFG.winSec}s · real N=${real.filter((w) => !w.skip).length}`);
       ['dlFig1', 'dlFig2', 'dlFig3', 'dlStats', 'dlCsv'].forEach((id) => {
@@ -1295,9 +1372,13 @@
     drawReal($('realCanvas'), RESULT.dynamic, RESULT.real);
     drawNeg($('negCanvas'), RESULT.rhoSweep);
     fillMinTbl();
+    fillMinNote();
     fillRealTbl();
-    if (RESULT.duration && $('durCanvas')) drawDuration($('durCanvas'), RESULT.duration.dynamic);
-    if (RESULT.minMinutes) fillDurTbl();
+    if ($('durCanvas')) {
+      if (RESULT.duration) drawDuration($('durCanvas'), RESULT.duration.dynamic);
+      else drawPlaceholder('durCanvas', 'The serial lane does not run the window-length sweep');
+    }
+    fillDurTbl();
     // headline stats
     $('hPin05').textContent = worstMinN(0.5) ?? '>20';
     $('hPin025').textContent = worstMinN(0.25) ?? '>20';
@@ -1811,10 +1892,23 @@
     x.textAlign = 'left';
   }
 
+  function drawPlaceholder(id, msg) {
+    const c = $(id);
+    if (!c) return;
+    const x = c.getContext('2d');
+    x.fillStyle = '#0f141b';
+    x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#6f8096';
+    x.font = '13px ui-monospace,monospace';
+    x.textAlign = 'center';
+    x.fillText(msg, c.width / 2, c.height / 2);
+    x.textAlign = 'left';
+  }
   function fillDurTbl() {
     const tb = $('durTbl') && $('durTbl').querySelector('tbody');
     if (!tb) return;
     tb.innerHTML = '';
+    if (!RESULT.minMinutes) return; // the rows of an earlier run are not this run's result
     const mm = RESULT.minMinutes.dynamic;
     const cell = (v) => (v == null ? '<span style="color:#FF6B7A">&gt;60</span>' : v + ' min');
     for (const k of DKEYS) {
@@ -1838,6 +1932,25 @@
         `<td class="num">${cell(dyn[0.5])}</td><td class="num">${cell(dyn[0.25])}</td><td class="num">${cell(dyn[0.15])}</td>`;
       tb.appendChild(tr);
     }
+  }
+  /* The table reads the width of the interval only. This line says so, and it names the devices whose
+     resting interval stays off the planted sigma at each N of the grid. */
+  function minNoteText(table) {
+    const off = DKEYS.filter((k) => TARGETS.every((tg) => table.resting[k][tg] == null)).map((k) => DEV[k].name);
+    const base = 'These counts use the width of the interval only, not the bias.';
+    return off.length ? base + ' In the resting regime, no N of the grid brings the interval within a target of the planted σ for ' + off.join(' and ') + '.' : base;
+  }
+  function fillMinNote() {
+    const tbl = $('minTbl');
+    if (!tbl || !tbl.parentNode) return;
+    let p = $('minNote');
+    if (!p) {
+      p = document.createElement('p');
+      p.id = 'minNote';
+      p.style.cssText = 'color:#aab8cc;font-size:12px;margin:8px 0 0';
+      tbl.parentNode.insertBefore(p, tbl.nextSibling);
+    }
+    p.textContent = minNoteText(RESULT.minNTrue);
   }
   function fillRealTbl() {
     const tb = $('realTbl').querySelector('tbody');
@@ -1995,6 +2108,9 @@
     rows.push([]);
     rows.push(['min_N table (smallest N with CI half ≤ target)']);
     rows.push(...minNRows(TARGETS, DKEYS, DEV, RESULT.minN));
+    rows.push([]);
+    rows.push(['min_N table with the bias (smallest N whose whole CI lies within the target of the planted sigma)']);
+    rows.push(...minNRows(TARGETS, DKEYS, DEV, RESULT.minNTrue));
     rows.push([]);
     rows.push(['real_window', 'n_s', 'sigma_o2', 'sigma_h10', 'sigma_verity', 'r_HV', 'r_HO', 'r_VO', 'corners', 'corner_coverage_s']);
     RESULT.real.forEach((wn) => {
@@ -2220,13 +2336,15 @@
     let keyedByName = 0,
       impossibleStamp = 0;
     for (let i = 0; i < list.length; i++) {
-      const f = list[i],
-        c = classify(f);
-      if (!c) continue;
+      const f = list[i];
+      /* The validity companion comes first: `classify` gives it no role, so a role test above this
+         line drops each one and the corner reads as fully valid (∅). */
       if (RUNS_NAME.test(f.name)) {
         COMPANIONS.set(f.name, f);
         continue;
       }
+      const c = classify(f);
+      if (!c) continue;
       const rowMs = await firstRowTMs(f);
       if (rowMs == null) keyedByName++;
       /* §∅ — a file whose NAME carries an impossible stamp and whose ROWS carry none is not indexed,
@@ -2446,7 +2564,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     $('runBtn').addEventListener('click', () =>
-      run().catch((e) => {
+      runOrResume().catch((e) => {
         console.error(e);
         abortRun();
         setStatus('idle', 'error: ' + e.message);
@@ -2503,18 +2621,6 @@
           $('procBtn').disabled = false;
         })
       );
-    const drawPlaceholder = (id, msg) => {
-      const c = $(id);
-      if (!c) return;
-      const x = c.getContext('2d');
-      x.fillStyle = '#0f141b';
-      x.fillRect(0, 0, c.width, c.height);
-      x.fillStyle = '#6f8096';
-      x.font = '13px ui-monospace,monospace';
-      x.textAlign = 'center';
-      x.fillText(msg, c.width / 2, c.height / 2);
-      x.textAlign = 'left';
-    };
     ['curveCanvas', 'regimeCanvas', 'negCanvas', 'durCanvas'].forEach((id) => drawPlaceholder(id, 'Run the power simulation (button above) to populate'));
     drawPlaceholder('realCanvas', 'Process a folder below — or run the sim — to populate Figure 3');
   });
