@@ -342,8 +342,8 @@ export function parsePlan(dryRunStdout) {
 
 /* Minutes the chain leaves a PR to the merge queue before it acts: `batch_max_wait_time` (10) plus
    `checks_timeout` (90) for the first batch and for each of its `max_checks_retries` (1) in
-   `.mergify.yml`. Past that, the queue itself has given up on the batch. At 100 the chain handed a
-   release to land-pr while the one retry of its batch still ran (2026-12-25, with the retry key). */
+   `.mergify.yml`. Past that, the queue itself has given up on the batch. A limit of 100 gives a
+   release to land-pr while the one retry of its batch can still run (2026-12-25). */
 export const QUEUE_HOLD_MAX_MIN = 190;
 
 /* Mergify holds the PR while its check run is not complete. Measured 2026-11-24 on PR 5706: the queue
