@@ -31560,6 +31560,62 @@
         T.eq(tag + 'the refused record is not listed a second time', cs.notApplied.length, 0);
       });
 
+      /* The CPAP is late on night 1 and the ring on night 2: two faults that cannot meet (R1). */
+      var held = function (cs) {
+        return cs.notApplied.filter(function (n) {
+          return n.reason === 'pooled-fit-moved-another-node';
+        }).length;
+      };
+      var right = [rec('ECGDex', 0, 0), rec('ECGDex', 1, 0), rec('MotionDex', 0, 0), rec('MotionDex', 1, 0)];
+      [false, true].forEach(function (swapCpap) {
+        [false, true].forEach(function (swapRing) {
+          var c = [rec('CPAPDex', 0, 1800), rec('CPAPDex', 1, 0)],
+            o = [rec('OxyDex', 0, 0), rec('OxyDex', 1, 1800)];
+          if (swapCpap) c.reverse();
+          if (swapRing) o.reverse();
+          var recs = c.concat(o, right);
+          var cs = fuse(recs);
+          var tag = 'CPAP late on night 1, ring late on night 2, files ' + (swapCpap ? '2, 1' : '1, 2') + ' and ' + (swapRing ? '2, 1' : '1, 2') + ' · ';
+          T.eq(tag + 'each late record moves', moved(cs, recs), 'CPAPDex0.json:-30min:pooled,OxyDex1.json:-30min:pairwise');
+          T.eq(tag + 'the fit of night 1 holds nothing on night 2', held(cs), 0);
+        });
+      });
+      var noCpap2 = [rec('CPAPDex', 0, 1800), rec('OxyDex', 0, 0), rec('OxyDex', 1, 1800)].concat(right);
+      var nc = fuse(noCpap2);
+      T.eq('no CPAP record on night 2: the late ring still moves', moved(nc, noCpap2), 'CPAPDex0.json:-30min:pooled,OxyDex1.json:-30min:pairwise');
+      T.eq('…and it is not held', held(nc), 0);
+
+      /* The beats agree on both nights and the ring's events are late on night 2 only (R2): each beat pair
+         is read against the lag of its own night, in each file order. */
+      var beatsOf = function (night) {
+        var n = 3000,
+          tMs = new Float64Array(n),
+          at = t0 + night * DAY * 1000;
+        for (var i = 0; i < n; i++) {
+          tMs[i] = at;
+          at += 850 + ((i * i * 37 + i * 13) % 211);
+        }
+        return { beats: { n: n, tMs: tMs } };
+      };
+      [false, true].forEach(function (swap) {
+        var ring = [rec('OxyDex', 0, 0, beatsOf(0)), rec('OxyDex', 1, 1800, beatsOf(1))];
+        if (swap) ring.reverse();
+        var recs = ring.concat([rec('ECGDex', 0, 0, beatsOf(0)), rec('ECGDex', 1, 0, beatsOf(1))]);
+        var bc = D.detectClockSkew(recs, { toleranceSec: 120 }).beatCheck;
+        var tag = 'beat check, ring files ' + (swap ? '2, 1' : '1, 2') + ' · ';
+        T.eq(
+          tag + 'the lag of each night is its own',
+          bc.pairs
+            .map(function (p) {
+              return recs[p.aRec].label + '/' + recs[p.bRec].label + ':' + Math.abs(Math.round(p.eventLagSec / 60)) + 'min:' + p.confident + ':' + p.disagrees;
+            })
+            .sort()
+            .join(','),
+          'OxyDex0.json/ECGDex0.json:0min:true:false,OxyDex1.json/ECGDex1.json:30min:true:true'
+        );
+        T.eq(tag + 'the two pairs of two nights are counted, not fitted', bc.pairsNotExamined, 2);
+      });
+
       /* The two nights are late by different amounts: each takes its own shift. */
       var two = [rec('CPAPDex', 0, 1800), rec('CPAPDex', 1, -1200)].concat(partners);
       T.eq('two nights with two faults take two shifts', moved(fuse(two), two), 'CPAPDex0.json:-30min:pooled,CPAPDex1.json:20min:pooled');
@@ -31762,6 +31818,37 @@
         JSON.stringify(vetoed.clockSkew.notApplied),
         JSON.stringify([{ node: 'ECGDex', rec: 2, offsetSec: 1770, reason: 'pooled-fit-refused', movedNode: null, refusedNode: 'CPAPDex' }])
       );
+
+      /* The next night has a CPAP shift that no rate refuses. It moves there, and it does not hold the finding of
+         the first night, so the reason of that finding is still the refused fit. */
+      var next = base.map(function (t) {
+        return t + 86400000;
+      });
+      [false, true].forEach(function (swap) {
+        var c = [withResp(cpap(-135)), cpap(1800, next)];
+        if (swap) c.reverse();
+        var recs = [withResp(oxy(0)), mot(-10), ecg(-1800), oxy(0, next), mot(0, next), ecg(0, next)].concat(c);
+        var f = fuse(recs).clockSkew;
+        var tag = 'the fit is refused on night 1 and moves the CPAP on night 2, files ' + (swap ? '2, 1' : '1, 2') + ' · ';
+        T.eq(
+          tag + 'one record moves',
+          f.applied
+            .map(function (a) {
+              return a.node + a.rec + ':' + Math.round(a.offsetSec);
+            })
+            .join(),
+          'CPAPDex' + (swap ? 6 : 7) + ':-1800'
+        );
+        T.eq(
+          tag + 'the finding of night 1 was held by a refused fit',
+          f.notApplied
+            .map(function (n) {
+              return n.node + n.rec + ':' + n.reason;
+            })
+            .join(),
+          'ECGDex2:pooled-fit-refused'
+        );
+      });
 
       /* RULE 5: a readback of a node's own clock is a measurement and applies with one partner. */
       var rtc = fuse([oxy(0, null, { rtcOffsetS: 1800 }), ecg(1800)]);

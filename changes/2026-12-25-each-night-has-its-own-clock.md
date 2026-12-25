@@ -10,3 +10,7 @@ The check that names a wrong clock now asks each record, and only against record
 A record that gives no confident fit stays where it is, and `clockSkew.notApplied` lists it. A readback of one record no longer hides a late second record, unless the two share a partner that the readback shows to be late.
 
 Each entry of `clockSkew.findings`, `applied` and `notApplied` now names its record in `rec`. With two records of one device, the page line names the date of the record. OverDex marks only the card of a moved night as clock-corrected.
+
+A fitted shift of the CPAP on one night no longer holds back the shift of another device on another night. The beat check compares each pair of records with the lag of that pair. It fits no pair that cannot meet, and `beatCheck.pairsNotExamined` counts those pairs. Each beat pair names its records in `aRec` and `bRec`.
+
+The rate check also works for each record. The heart rate of one night does not refuse or confirm a shift of another night. Each entry of `clockSkew.refused` names its record in `rec`, and the page line names its date.

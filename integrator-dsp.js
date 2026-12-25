@@ -9640,6 +9640,17 @@ function _recsCanMeet(a, b, opts) {
   if (x.lo > x.hi || y.lo > y.hi) return false;
   return Math.max(x.lo, y.lo) - Math.min(x.hi, y.hi) <= maxMs;
 }
+/* The same question for two beat series. A record can carry beats and no event, so the beats answer it. */
+function _beatsCanMeet(a, b, opts) {
+  var asEvents = function (r) {
+    return {
+      events: Array.prototype.map.call(r.beats.tMs, function (t) {
+        return { tMs: t };
+      })
+    };
+  };
+  return _recsCanMeet(asEvents(a), asEvents(b), opts);
+}
 function detectClockSkew(recs, opts) {
   opts = opts || {};
   var tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
@@ -9924,12 +9935,20 @@ function _beatSkewCheck(recs, pairs, opts) {
   var withBeats = (recs || []).filter(function (r) {
     return r && r.beats && r.beats.n >= minBeats && !r.dateUnknown;
   });
-  if (withBeats.length < 2) return { pairs: [], reason: 'fewer than two nodes carry a usable beat series' };
+  if (withBeats.length < 2) return { pairs: [], pairsNotExamined: 0, reason: 'fewer than two nodes carry a usable beat series' };
   var out = [];
+  var notExamined = 0;
   for (var i = 0; i < withBeats.length; i++)
     for (var j = i + 1; j < withBeats.length; j++) {
       var A = withBeats[i],
         B = withBeats[j];
+      /* Two nights share no beat, so a fit over them compares nothing (T4). The pair is counted, not dropped. */
+      if (!_beatsCanMeet(A, B, opts)) {
+        if (A.node !== B.node) notExamined++;
+        continue;
+      }
+      var aRec = recs.indexOf(A),
+        bRec = recs.indexOf(B);
       /* A PAIR WHOSE EITHER SIDE CARRIES A DECLARED CLOCK DEFECT REFUSES BEFORE THE FIT (D17, #3989).
          `fitClockDrift` fits an offset AND a rate across the whole span, so a device-clock step
          inside it lands in both numbers — and `confident:true` over a stepped span is the shape
@@ -9941,6 +9960,8 @@ function _beatSkewCheck(recs, pairs, opts) {
         out.push({
           a: A.node,
           b: B.node,
+          aRec: aRec,
+          bRec: bRec,
           offsetSec: null,
           driftPpm: null,
           wrappedDriftPpm: null,
@@ -9960,6 +9981,8 @@ function _beatSkewCheck(recs, pairs, opts) {
         out.push({
           a: A.node,
           b: B.node,
+          aRec: aRec,
+          bRec: bRec,
           offsetSec: null,
           driftPpm: null,
           wrappedDriftPpm: null,
@@ -9975,13 +9998,16 @@ function _beatSkewCheck(recs, pairs, opts) {
          compared directly. `estimateEventLag(A,B)` and `fitClockDrift(A,B)` share the a→b direction. */
       var ev = null;
       for (var k = 0; k < (pairs || []).length; k++) {
-        if (pairs[k].a === A.node && pairs[k].b === B.node) ev = pairs[k].lagSec;
-        else if (pairs[k].a === B.node && pairs[k].b === A.node) ev = -pairs[k].lagSec;
+        /* By RECORD: a node has one record for each night, and each night has its own lag (T3). */
+        if (pairs[k].aRec === aRec && pairs[k].bRec === bRec) ev = pairs[k].lagSec;
+        else if (pairs[k].aRec === bRec && pairs[k].bRec === aRec) ev = -pairs[k].lagSec;
       }
       var beatSec = fit.offsetMs / 1000;
       out.push({
         a: A.node,
         b: B.node,
+        aRec: aRec,
+        bRec: bRec,
         offsetSec: +beatSec.toFixed(3),
         nBeats: Math.min(A.beats.n, B.beats.n),
         correspondence: fit.medianCorrespondence,
@@ -10014,7 +10040,7 @@ function _beatSkewCheck(recs, pairs, opts) {
         disagrees: ev == null || fit.confident !== true ? null : Math.abs(beatSec - ev) > 2 * (opts.matchSec != null ? opts.matchSec : 60)
       });
     }
-  return { pairs: out };
+  return { pairs: out, pairsNotExamined: notExamined };
 }
 
 /* P8/kernel: compare each node's stamped physiology-kernel hash against THIS
@@ -10458,8 +10484,16 @@ function runFusion(recs, opts) {
         _heldFindings[f.node] = true;
         return;
       }
-      if (_pooledPick && f.node !== _pooledPick.node) {
-        skewNotApplied.push({ node: f.node, rec: f.rec, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
+      /* Held only when a record of the chosen node that MOVES can meet this one: a fit of another night
+         says nothing about this record (T3). */
+      var _heldBy =
+        _pooledPick && f.node !== _pooledPick.node
+          ? _cands.find(function (c) {
+              return c.node === _cands[0].node && _recsCanMeet(recs[f.rec], recs[c.rec], opts);
+            })
+          : null;
+      if (_heldBy) {
+        skewNotApplied.push({ node: f.node, rec: f.rec, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _heldBy.node });
         return;
       }
       _listRead();
