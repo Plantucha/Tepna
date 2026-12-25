@@ -184202,7 +184202,7 @@
         var subs = (html.match(/<div class="kpi-sub">[^<]*/g) || []).join(' | ');
         T.ok(
           'the stored KPI row prints no caption of a measured value',
-          subs.length > 0 && subs.indexOf('stored posture share') === -1 && subs.indexOf('per-epoch activity') === -1 && subs.indexOf('below movement threshold') === -1,
+          subs.length > 0 && subs.indexOf('share of recorded epochs') === -1 && subs.indexOf('per-epoch activity') === -1 && subs.indexOf('below movement threshold') === -1,
           subs
         );
         T.ok(
@@ -184211,6 +184211,131 @@
           'words absent'
         );
       } else T.skip('the stored KPI row', 'reviewKpiHtml not exported in this runner');
+    });
+
+    /* Tern #26425 on the read #26409 of motiondex-render.js: R1 to R4, R6, the source of the posture and
+       the caption that named a treatment target. All inputs are made up. */
+    group('MotionDex — each tile names the share and the stream it stands on (#26425)', 'motiondex-render · motiondex-dsp · kpi · review · ∅', function (T) {
+      var MU = env.MOTIONUI,
+        D = env.MOTIONDSP;
+      if (!(MU && typeof MU.respShareWords === 'function' && typeof MU.qualityLines === 'function')) {
+        T.ok('env.MOTIONUI respShareWords and qualityLines', false, 'not exported in this runner');
+        return;
+      }
+      // R1 · the words
+      var part = { hasData: true, rateBrpm: 15.1, nBreaths: 2737, rateCoverage: 0.197 },
+        whole = { hasData: true, rateBrpm: 15, nBreaths: 359, rateCoverage: 1 };
+      T.eq('R1 · a partial rate prints its share and no breath count', MU.respKeptNote(part, ''), 'from 20% of the recorded windows');
+      T.eq('R1 · CONTROL · a whole rate prints its share and the count', MU.respKeptNote(whole, ''), 'from 100% of the recorded windows · 359 breaths');
+      T.eq('R1 · a share under 1 never reads 100%', MU.respShareWords({ rateCoverage: 0.998 }), 'from >99% of the recorded windows');
+      T.eq('R1 · a share over 0 never reads 0%', MU.respShareWords({ rateCoverage: 0.002 }), 'from <1% of the recorded windows');
+      T.eq('R1 · a measured 0 is a share', MU.respShareWords({ rateCoverage: 0 }), 'from 0% of the recorded windows');
+      T.eq('R1 · an absent share is named', MU.respShareWords({ rateCoverage: null }), 'share of recorded windows not stated');
+      T.eq('R1 · an absent share gives its reason', MU.respShareWords({ rateCoverage: null, rateCoverageReason: 'no-recorded-window' }), 'share of recorded windows no-recorded-window');
+      T.eq('R1 · an absent share prints no breath count', MU.respKeptNote({ nBreaths: 40 }, ''), 'share of recorded windows not stated');
+      T.eq('R1 · the review keeps the method first', MU.respKeptNote({ rateCoverage: 0.5, nBreaths: null }, 'a-method'), 'a-method · from 50% of the recorded windows');
+      // R2 · the bars
+      var heights = function (html) {
+        return (html.match(/height:\d+%/g) || []).join(' ');
+      };
+      T.eq(
+        'R2 · a flat chest draws the lowest bars',
+        heights(
+          MU.effortSpark([
+            { amp: 0, present: false },
+            { amp: 0, present: false }
+          ])
+        ),
+        'height:8% height:8%'
+      );
+      T.eq(
+        'R2 · an absent epoch keeps the full striped bar',
+        heights(
+          MU.effortSpark([
+            { amp: null, present: null },
+            { amp: 0, present: false }
+          ])
+        ),
+        'height:100% height:8%'
+      );
+      T.eq(
+        'R2 · CONTROL · a measured amplitude scales',
+        heights(
+          MU.effortSpark([
+            { amp: 0.02, present: true },
+            { amp: 0.01, present: true }
+          ])
+        ),
+        'height:100% height:50%'
+      );
+      // R3 · the refused epochs
+      T.eq('R3 · an epoch with a reason was refused', MU.absentEpochWhy({ reason: 'constant-magnitude' }), 'refused · constant-magnitude');
+      T.eq('R3 · CONTROL · an epoch with no reason was not recording', MU.absentEpochWhy({ reason: null }), 'not recording');
+      T.eq(
+        'R3 · the card counts the constant epochs',
+        MU.actigraphyPop({ coveredEpochs: 10, constantMagnitudeEpochs: 30, epochs: new Array(40) }),
+        '10 recorded epochs of 40 in the span, 30 refused as constant magnitude'
+      );
+      T.eq('R3 · CONTROL · a count of 0 prints nothing', MU.actigraphyPop({ coveredEpochs: 40, constantMagnitudeEpochs: 0, epochs: new Array(40) }), '40 recorded epochs');
+      // R6 · the stream of each quality figure
+      var flags = function (q) {
+        return q.flags && q.flags.length ? q.flags.join(', ') : 'clean';
+      };
+      var lines = function (v) {
+        return MU.qualityLines(v, flags)
+          .map(function (l) {
+            return l.val + ' ' + l.sub;
+          })
+          .join(' | ');
+      };
+      var two = { positionStream: 'chestAcc', streams: { acc: 500, chestAcc: 500 }, sqi: { conf: 0.98 }, sqiActivity: { conf: 0, flags: ['flatline'] } };
+      T.eq('R6 · a flat wrist stands beside a clean chest', lines(two), '0.98× chest ACC · clean | 0.00× arm or wrist ACC · flatline');
+      T.eq('R6 · one stream gives one figure', lines({ positionStream: 'acc', streams: { acc: 500 }, sqi: { conf: 0.9 }, sqiActivity: { conf: 0.9 } }), '0.90× arm or wrist ACC · clean');
+      T.eq(
+        'R6 · an ACC slot of 10 rows gives no second figure',
+        lines({ positionStream: 'chestAcc', streams: { acc: 10 }, sqi: { conf: 0.9 }, sqiActivity: { conf: 0.9 } }),
+        '0.90× chest ACC · clean'
+      );
+      T.eq('R6 · an unnamed stream says so', lines({ sqi: { conf: 0.9 } }), '0.90× stream not stated · clean');
+      // the posture source and the caption
+      T.eq('the caption names the measurement', MU.supineCaption('chestAcc'), 'share of recorded epochs');
+      T.eq('the caption names an arm source', MU.supineCaption('acc'), 'share of recorded epochs · from the arm or wrist ACC, not the chest');
+      // R1, R4, R6 · the export and the review over the real engine
+      if (!(D && typeof D.compute === 'function' && typeof D.buildNodeExport === 'function' && typeof D.reviewSummary === 'function' && typeof D.genSynthetic === 'function')) {
+        T.skip('the export legs', 'the MotionDex engine is absent in this lane');
+        return;
+      }
+      var res = D.compute({ acc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), chestAcc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }) }),
+        ex = D.buildNodeExport(res, { kernel: null }),
+        view = D.reviewSummary(JSON.parse(JSON.stringify(ex)));
+      T.ok('R1 · the live block holds a share', typeof res.effort.rateCoverage === 'number', String(res.effort.rateCoverage));
+      T.eq('R1 · the export holds it', JSON.stringify([ex.motion.respRateCoverage, ex.motion.respRateCoverageReason]), JSON.stringify([res.effort.rateCoverage, null]));
+      T.ok(
+        'R1 · the stored tile prints the words of the live tile',
+        MU.reviewKpiHtml(view).indexOf(
+          MU.respShareWords(res.effort).replace(/[<>]/g, function (c) {
+            return c === '<' ? '&lt;' : '&gt;';
+          })
+        ) >= 0,
+        MU.respShareWords(res.effort)
+      );
+      T.ok('R6 · the stored tiles name both streams', /chest ACC · flag list/.test(MU.reviewKpiHtml(view)) && /arm or wrist ACC · flag list/.test(MU.reviewKpiHtml(view)), 'a stream is not named');
+      // no unit in the header, and a magnitude near 100 that no unit explains
+      var noUnit = D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 })
+        .replace(/ \[mg\]/g, '')
+        .replace(/;(-?\d+);(-?\d+);(-?\d+)(?=\r?\n|$)/g, function (_all, x, y, z) {
+          return ';' + x / 10 + ';' + y / 10 + ';' + z / 10;
+        });
+      var nu = D.compute({ acc: noUnit, chestAcc: noUnit });
+      T.eq('R4 · PRECONDITION · the live blocks refuse the unit', JSON.stringify([nu.effort.reason, nu.activity.reason]), '["unit-unknown","unit-unknown"]');
+      var nx = D.buildNodeExport(nu, { kernel: null }),
+        nk = MU.reviewKpiHtml(D.reviewSummary(JSON.parse(JSON.stringify(nx))));
+      T.eq(
+        'R4 · the export holds the reason of the refused chest block',
+        JSON.stringify([nx.motion.respRateBrpm, nx.motion.respRateReason, nx.motion.respRateCoverage, nx.motion.respRateCoverageReason]),
+        '[null,"unit-unknown",null,"unit-unknown"]'
+      );
+      T.eq('R4 · the rate tile and both movement tiles give it in the review', nk.split('<div class="kpi-sub">ACC unit unknown</div>').length - 1, 3);
     });
 
     /* ════ MotionDex · no covered epoch publishes NO posture distribution (§∅) ════
@@ -184558,14 +184683,14 @@
         }
 
         /* ── A6 · a not-recording epoch names the cause the node gave it ───────────────────────── */
-        T.eq('A6 · 🔴 a stated cause reaches the tooltip', MXU.absentEpochWhy({ reason: 'blanking-run' }), 'not recording · blanking-run');
+        T.eq('A6 · 🔴 a stated cause reaches the tooltip', MXU.absentEpochWhy({ reason: 'blanking-run' }), 'refused · blanking-run');
         T.eq('A6 · an epoch with no stated cause still reads "not recording" alone', MXU.absentEpochWhy({}), 'not recording');
         T.eq('A6 · an absent epoch object reads "not recording", not a crash', MXU.absentEpochWhy(null), 'not recording');
         var mxWhy = MXU.activitySpark([
           { count: null, moving: null, reason: 'blanking-run' },
           { count: null, moving: null }
         ]);
-        T.ok('A6 · 🔴 the spark carries the cause into the bar title', /title="not recording · blanking-run"/.test(mxWhy), mxWhy.slice(0, 180));
+        T.ok('A6 · 🔴 the spark carries the cause into the bar title', /title="refused · blanking-run"/.test(mxWhy), mxWhy.slice(0, 180));
         T.eq('A6 · …and exactly one bar reads the bare wording — the epoch with no cause', (mxWhy.match(/title="not recording"/g) || []).length, 1);
 
         /* ── A2 · a still night draws floor bars, never full ones ──────────────────────────────── */
@@ -185088,7 +185213,7 @@
       } else T.skip('motiondex-dsp.js source available', 'source text not wired in this lane');
       var rsrc = (env.sources || {})['motiondex-render.js'] || '';
       if (rsrc) {
-        T.ok('the KPI draws an em-dash for an absent quality, not 0.00x', /kpi\('Signal quality', sqi\.conf != null \? num\(sqi\.conf, 2\)/.test(rsrc), 'no null arm on the Signal quality KPI');
+        T.ok('the KPI draws an em-dash for an absent quality, not 0.00x', /val: q\.conf == null \? '—' : num\(q\.conf, 2\)/.test(rsrc), 'no null arm on the Signal quality KPI');
         T.ok('…and the quality card opens on the same null arm', /if \(sqi\.conf != null \|\| prov\)/.test(rsrc), 'no null arm on the quality card');
         T.ok(
           'a refused position/actigraphy block states the node own reason',
