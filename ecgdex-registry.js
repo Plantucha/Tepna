@@ -379,7 +379,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Modified moving average over the ST-T window of one wearable lead — directional only, not diagnostic'
+      cite: 'Modified moving average over the ST-T window of one wearable lead, the median over windows of 128 beats, beside a noise control from the same beats — directional only, not diagnostic'
     },
     hrvStability: {
       label: 'HRV Stability',
