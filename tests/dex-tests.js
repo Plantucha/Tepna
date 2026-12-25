@@ -113429,6 +113429,29 @@
             var direct = M.timingCensus([mk(0, 40, OK2), mk(1, 42, REF)]);
             T.eq(tag + ': and it answers the same census over the same list', direct.axisRefused, 1);
             T.eq(tag + ': ∅ over anything that is not a list it answers null', M.timingCensus(null), null);
+            /* C1 (Tern #24884, board #24865). An item that names a source and carries no `ok` holds a
+               verdict that nobody read, and it counted on the qualified side. A refusal with no source
+               token left the census. Made-up items. The refusal goes through `mk`, so each clone reads it
+               in its own shape and finds its own date. */
+            var flat = M.timingCensus([
+              { t0Ms: D0, timingSource: 'host' },
+              { t0Ms: D0 + DAY, timingSource: 'host' }
+            ]);
+            T.eq(tag + ': C1 · two rows with a source and no ok count as an unread refusal', flat.refusalUnread, 2);
+            T.eq(tag + ': C1 · so the fit is partly unread, not qualified', flat.basis, 'host-stamps-verdict-partly-unread');
+            T.eq(tag + ': C1 · the rows keep their source count, and no refusal is claimed', flat.bySource.host + '/' + flat.axisRefused + '/' + flat.unknownSource, '2/0/0');
+            var bare = M.timingCensus([mk(0, 40, { ok: false, reason: 'too few anchors' })]);
+            T.eq(tag + ': C1 · a refusal with no source token is counted', bare.axisRefused, 1);
+            T.eq(tag + ': C1 · its reason and its date are kept', bare.refusedReasons.join('|') + ' @ ' + bare.refusedDates.join(','), 'too few anchors @ 2026-06-10');
+            T.eq(tag + ': C1 · so the fit is unqualified', bare.basis, 'host-stamps-axis-unqualified');
+            T.eq(tag + ': C1 · the absent source still counts as unread', bare.unknownSource, 1);
+            var both = M.timingCensus([
+              { t0Ms: D0, hostAxis: OK2 },
+              { t0Ms: D0 + DAY, recording: { timing: OK2 } }
+            ]);
+            T.eq(tag + ': CONTROL · two items with a source and ok true have no unread refusal', both.refusalUnread, 0);
+            T.eq(tag + ': CONTROL · and the fit is qualified', both.basis, 'host-stamps-axis-qualified');
+            T.eq(tag + ': CONTROL · a written refusal with a source is counted one time', M.timingCensus([{ t0Ms: D0, hostAxis: REF }]).axisRefused, 1);
           }
         });
         // 6 · the engine region stayed out of it

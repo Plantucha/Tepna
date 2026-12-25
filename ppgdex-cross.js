@@ -569,7 +569,9 @@
     var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
     var tm = (it.recording && it.recording.timing) || null;
     var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
-    if (src == null) return { source: null, refused: null, reason: null };
+    /* ∅ THE REFUSAL IS READ BEFORE THE SOURCE (Tern #24884, C1). The return for an absent source
+       came first, so an axis that wrote `ok: false` and no source token counted as unread and its
+       refusal left the census. */
     var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
     return {
       source: src,
@@ -591,9 +593,19 @@
       noTimebase = 0,
       noTimebaseDates = [],
       refusedDates = [],
-      refusedReasons = [];
+      refusedReasons = [],
+      refusalUnread = 0;
     for (var i = 0; i < items.length; i++) {
       var t = _ppgItemTiming(items[i]);
+      /* ∅ AN UNREAD REFUSAL IS NOT A PASS (C1). An item that names a source and carries no `ok` has
+         a verdict that nobody read. It counted on the qualified side, so a fold of such rows read
+         `host-stamps-axis-qualified`. It now counts under its own key and the basis reads
+         `partly-unread`. A refusal counts whether or not its item names a source. */
+      if (t.refused === true) {
+        axisRefused++;
+        refusedDates.push(_ppgDateOf(items[i]));
+        if (t.reason && refusedReasons.indexOf(t.reason) < 0) refusedReasons.push(t.reason);
+      } else if (t.refused == null && t.source != null) refusalUnread++;
       if (t.source == null) {
         unknownSource++;
         continue;
@@ -613,11 +625,6 @@
         noTimebase++;
         noTimebaseDates.push(_ppgDateOf(items[i]));
       }
-      if (t.refused === true) {
-        axisRefused++;
-        refusedDates.push(_ppgDateOf(items[i]));
-        if (t.reason && refusedReasons.indexOf(t.reason) < 0) refusedReasons.push(t.reason);
-      }
     }
     block.slopeTiming = {
       items: items.length,
@@ -628,11 +635,12 @@
       noTimebaseDates: noTimebaseDates,
       refusedDates: refusedDates,
       refusedReasons: refusedReasons,
+      refusalUnread: refusalUnread,
       /* The fit's own qualification, in one token a card can print. `unqualified` says a
          contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
          verdict to read at all. */
       /* ∅ API sweep F087 — an empty population read nothing, so it earns no qualification token. */
-      basis: !items.length ? null : axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+      basis: !items.length ? null : axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource || refusalUnread ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
     };
     if (!items.length) block.slopeTiming.basisAbsentReason = 'no item to read, so the slope has no timing verdict';
     return block;
