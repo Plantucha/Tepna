@@ -167,6 +167,7 @@ def find_frames(b: bytes, anchor: _dt.datetime | None) -> list[tuple[int, int, i
         return []
     lo = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - int(60e9)
     hi = lo + int(24 * 3600 * 1e9)
+    lo = max(lo, 0)  # a frame stamp of 0 is a missing time: no row can be written from it
     best: list[tuple[int, int, int]] = []
     for meas in sorted(pmd.MEAS_NAME):
         found = _frames_of(b, meas, lo, hi)
@@ -227,7 +228,11 @@ def convert(path: str, tz_offset_min: int) -> dict:
         # UNCOMPRESSED frame (no delta blocks) two fewer bytes is simply one fewer sample, which decodes
         # cleanly and silently loses data instead of raising. Only a delta frame objects to the trailing
         # bytes, so let the decoder ask for the trim rather than assuming it.
-        for trim in (0, 1, 2, 3):
+        #
+        # An uncompressed frame gets the two MEASURED lengths only. A sample is 3 bytes or more there, so a
+        # sweep of each length always finds one that fits: a frame cut inside its last sample would lose
+        # that sample and give its stamp to the sample before it.
+        for trim in (0, 1, 2, 3) if b[off + 9] & 0x80 else (0, 2):
             try:
                 _mt, samples = pmd.decode_frame(b[off : end - trim], arrival, fs, prev_ns, scale)
                 break

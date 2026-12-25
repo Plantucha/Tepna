@@ -92,6 +92,12 @@
       },
       {
         "file": "capture-host/capture.py",
+        "match": "no_sample.get(meas, 0)",
+        "ordinal": 0,
+        "why": "tally"
+      },
+      {
+        "file": "capture-host/capture.py",
         "match": "_OXYII_RESTART_TOTAL.get(addr, 0)",
         "ordinal": 0,
         "why": "tally"
