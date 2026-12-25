@@ -593,6 +593,32 @@ def test_run_oxyii_captures_a_live_reply(tmp_path, monkeypatch):
     assert list((tmp_path / "captures").rglob("*_SPO2.csv")), "a SpO2 sidecar must be written"
 
 
+def test_the_ring_publishes_a_write_that_failed_on_any_of_its_files(tmp_path, monkeypatch):
+    """The monitor's write chip reads these fields, and the ring published none of them."""
+    for cls, lost in (("Spo2CsvWriter", 3), ("StreamWriter", 0)):
+        real = getattr(capture, cls)
+
+        def make(*a, _real=real, _lost=lost, **kw):
+            w = _real(*a, **kw)
+            w._health.rows_lost = _lost
+            return w
+
+        monkeypatch.setattr(capture, cls, make)
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    c = FakeGattClient()
+    c.on_live = lambda data: c.notify(0, _o2ring_live_reply()) if data[1] == oxyii.OP_LIVE else None
+    _inject_connect_scan(monkeypatch, c)
+    # sleeps before the first live reply: auth(0.6) + setup(0.6) + RTC(0.4), then the poll writes
+    # live_frame and sleeps(1.0) -> that 4th sleep stops the loop AFTER the reply was fed.
+    _stop_after(monkeypatch, 4)
+    _run(capture.run_oxyii(_o2dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Ring"]
+    assert (st["rows_lost"], st["flush_failures"]) == (3, 0)
+    assert "fsync_max_ms" in st
+
+
 # ── the ring's vitals cadence is a deadline (residue 2026-09-29-ring-vitals-poll-runs-at-one-second-plus-work) ──
 def test_oxyii_next_cycle_is_the_period_and_reanchors_after_a_whole_period_behind():
     assert capture.oxyii_next_cycle(10.0, 11.015) == 11.0, "on time: the next start is start + period"
@@ -2181,6 +2207,47 @@ def test_run_polar_writes_every_measurement_stream(tmp_path, monkeypatch):
     caps = tmp_path / "captures"
     for ext in ("ECG", "ACC", "PPG", "GYRO", "MAG", "PPI"):
         assert list(caps.rglob(f"*_{ext}.txt")), f"a {ext} file must be written"
+
+
+def test_run_polar_a_loss_on_one_stream_survives_a_packet_of_another(tmp_path, monkeypatch):
+    """One status row serves every stream of the device. The last packet's writer alone used to fill it, so a
+    healthy ACC packet erased the ECG's loss from the monitor."""
+    _polar_common(monkeypatch)
+    real = capture.StreamWriter
+
+    def make(path, *a, **kw):
+        w = real(path, *a, **kw)
+        w._health.rows_lost = 4 if "_ECG" in str(path) else 0
+        return w
+
+    monkeypatch.setattr(capture, "StreamWriter", make)
+    c = FlexPolarClient(data_frames=[_ecg_frame(), _acc_frame()], start_status=0x00)
+    _inject_connect(monkeypatch, c)
+    _stop_after(monkeypatch, 1)
+    _run(capture.run_polar(_pdev(streams=["ecg", "acc"]), str(tmp_path)))
+    assert capture.STATUS["devices"]["H10"]["rows_lost"] == 4
+
+
+def test_the_sidecar_note_gives_the_two_ring_files_the_names_the_runner_gives_them(tmp_path, monkeypatch):
+    """The note said `Tepna_<stamp>_<TAG>.csv` for both, and no night contains such a file."""
+    import fnmatch
+    import re
+
+    import writers
+
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    c = FakeGattClient()
+    c.on_live = lambda data: c.notify(0, _o2ring_live_reply()) if data[1] == oxyii.OP_LIVE else None
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 4)
+    _run(capture.run_oxyii(_o2dev(), str(tmp_path)))
+    names = [p.name for p in (tmp_path / "captures").rglob("*") if p.is_file()]
+    for tag in ("OXYFRAME", "OXYLIFE"):
+        (form,) = re.findall(rf"^#   {tag}: (.+)$", writers.sidecar_note_text(), re.M)
+        glob = re.sub(r"<[^>]+>", "*", form)
+        assert fnmatch.filter(names, glob), (form, names)
 
 
 def test_run_polar_records_the_FACTOR_the_device_states_and_does_not_apply_it(tmp_path, monkeypatch, caplog):
