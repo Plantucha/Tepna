@@ -15,6 +15,28 @@ fi
 
 PY="${TEPNA_PYTHON:-/opt/tepna/capture-host/.venv/bin/python}"
 
+# The two probes are NOT in the repo, and /tmp is empty after each boot. Without this check the script stopped
+# the recording and cycled the radios before it found that a probe is absent.
+SCAN="${TEPNA_RING_SCAN:-/tmp/scan.py}"
+PROBE="${TEPNA_RING_PROBE:-/tmp/rprobe.py}"
+for f in "$SCAN" "$PROBE"; do
+  if [ ! -f "$f" ]; then
+    echo "unwedge.sh: $f is absent, and the repo does not hold it. No step ran." >&2
+    exit 2
+  fi
+done
+
+# Every Bluetooth radio of the box, by the names that the kernel gives now. The names move at a boot, so a fixed
+# pair can leave out the radio that holds the ring.
+RADIOS=()
+for p in "${TEPNA_BT_CLASS:-/sys/class/bluetooth}"/hci*; do
+  [[ "${p##*/}" =~ ^hci[0-9]+$ ]] && RADIOS+=("${p##*/}")
+done
+if [ "${#RADIOS[@]}" -eq 0 ]; then
+  echo "unwedge.sh: the box has no Bluetooth radio. No step ran." >&2
+  exit 2
+fi
+
 # The EXIT trap is the ONE restore, and it keeps the script's own exit status. A restart that fails
 # leaves the box NOT recording, so it names that and exits non-zero even after a good probe.
 restore() {
@@ -54,20 +76,20 @@ bluetoothctl remove "$RING"     >/dev/null 2>&1   # clears a cached, non-adverti
 sleep 1
 
 STEP="[3/5] adapter cycle"
-echo "[3/5] cycling both adapters"
-for a in hci0 hci1; do step sudo hciconfig "$a" down; done
+echo "[3/5] cycling each adapter: ${RADIOS[*]}"
+for a in "${RADIOS[@]}"; do step sudo hciconfig "$a" down; done
 sleep 2
-for a in hci0 hci1; do step sudo hciconfig "$a" up; done
+for a in "${RADIOS[@]}"; do step sudo hciconfig "$a" up; done
 sleep 3
 
 STEP="[4/5] scan"
 echo "[4/5] scanning for the ring"
-step "$PY" /tmp/scan.py
+step "$PY" "$SCAN"
 
 echo "[5/5] probing dual-wavelength (cmd 0x05) + vitals (cmd 0x04)"
 # The probe's exit status decides the last line: a failed or timed-out probe leaves no fresh result,
 # and /tmp/rprobe.json can then hold an earlier run's answer.
-timeout 120 "$PY" /tmp/rprobe.py
+timeout 120 "$PY" "$PROBE"
 rc=$?
 if [ "$rc" -eq 0 ]; then
   echo "[done] result: /tmp/rprobe.json"

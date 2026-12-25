@@ -91,12 +91,15 @@ def read_link(
 
 
 def build(captures: str, days: int = DAYS) -> dict:
-    """`{"days", "devices": {name: {"points": [[tMs, pct], ...], "last": pct, "d24": change | None}}}`.
+    """`{"days", "devices": {name: {"points": [[tMs, pct], ...], "last": pct, "d24": change | None,
+    "d24_h": hours | None}}}`.
 
     `points` covers the `days` before the newest reading of ANY device, oldest first; each is the LOWEST
     level of its hour. `last` is the newest reading. `d24` is `last` minus the newest reading of the last
     hour that is at least 24 h older (None when the history is shorter than that). Both sides are
-    readings: a low against a reading would show a change that no two readings hold."""
+    readings: a low against a reading would show a change that no two readings hold.
+    `d24_h` is the time between those two hours: a device that nobody wore for five days gives a change
+    over five days, and a page that calls it a change over 24 h is wrong."""
     try:
         nights = sorted(n for n in os.listdir(captures) if _NIGHT.match(n))[-(days + 1) :]
     except OSError:
@@ -119,10 +122,11 @@ def build(captures: str, days: int = DAYS) -> dict:
             continue
         last_t = pts[-1][0]
         last_p = lasts[dev][last_t][1]
-        before = [lasts[dev][h][1] for h, _low in pts if h <= last_t - _DAY_MS]
+        before = [(h, lasts[dev][h][1]) for h, _low in pts if h <= last_t - _DAY_MS]
         out["devices"][dev] = {
             "points": [[h, p] for h, p in pts],
             "last": last_p,
-            "d24": (last_p - before[-1]) if before else None,
+            "d24": (last_p - before[-1][1]) if before else None,
+            "d24_h": (last_t - before[-1][0]) // 3_600_000 if before else None,
         }
     return out

@@ -130,6 +130,29 @@ def test_two_files_of_one_device_share_the_run_count(tmp_path):
     assert [re.search(r"run-\d+", n).group() for n in names] == ["run-1", "run-2"]
 
 
+def test_a_second_device_of_one_model_has_its_own_recording_label(tmp_path):
+    """Two straps in one night shared one label, so run-1 and run-2 read as one stream with a gap between them."""
+    second = BASE.replace("TEST0001", "TEST0002")
+    third = BASE.replace("TEST0001", "TEST0003")
+    acc = second.replace("_ECG", "_ACC")
+    night(tmp_path, rows(30))
+    night(tmp_path, rows(30, offset_ms=500), base=third)
+    night(tmp_path, rows(30, value=lambda i: f"{i};1;2"), base=acc, head=XYZ)
+    d = night(tmp_path, rows(30, offset_ms=500), base=second)
+    m = B.export_night(str(d), str(tmp_path / "o"))
+    assert {f["source"]: f["runs_written"] for f in m["files"]} == {
+        f"{BASE}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10ECG10Hz"],
+        f"{second}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10unit2ECG10Hz"],
+        f"{third}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10unit3ECG10Hz"],
+        f"{acc}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10unit2ACC10Hz"],
+    }
+    assert "`unit2`" in (tmp_path / "o" / "README").read_text()
+    # A run over the ECG only gives the same unit to a device whose first file is of another kind.
+    (d / f"{BASE}.txt").rename(d / f"{BASE.replace('_ECG', '_ACC')}.txt")
+    m = B.export_night(str(d), str(tmp_path / "p"), kinds=("ECG",))
+    assert [f["runs_written"][0].split("-")[-1] for f in m["files"]] == ["PolarH10unit2ECG10Hz", "PolarH10unit3ECG10Hz"]
+
+
 def test_decimal_values_keep_their_digits(tmp_path):
     base = BASE.replace("ECG", "GYRO")
     head = "Phone timestamp;sensor timestamp [ns];X rate [dps];state"

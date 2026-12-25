@@ -39,6 +39,7 @@ UNITS = {"mg": "thousandths of standard gravity", "dps": "degrees per second", "
 README = """Overnight wearable recordings, exported by Tepna (night_bids.py).
 
 Each `run` is one unbroken stretch of one stream. A gap between two runs is absent data.
+Two devices of one model can record one night. The second one has `unit2` in its `recording` label.
 Read the time of a sample from the `timestamp` column, in seconds from the start of its run.
 `SamplingFrequency` is nominal. `StartTime` places a run on the time axis of the session.
 The `physioevents` files mark spans that the recorder flagged, such as a stuck sensor value.
@@ -79,6 +80,25 @@ def column(name: str) -> tuple[str, dict]:
 
 def seconds(ms: float) -> str:
     return f"{ms / 1000:.6f}"
+
+
+def unit_labels(paths) -> dict[str, str]:
+    """`{device: ""}`, and `"unit2"` and up for each further device of ONE model, in name order.
+
+    A file name starts with the model and the serial of its device. The dataset names no serial, so without a unit
+    two straps of one model share one `recording` label, and their runs read as one stream with a gap."""
+    out: dict[str, str] = {}
+    seen: Counter = Counter()
+    for device in sorted({device_of(os.path.basename(p)) for p in paths}):
+        model = device.rsplit("_", 1)[0]
+        seen[model] += 1
+        out[device] = "" if seen[model] == 1 else f"unit{seen[model]}"
+    return out
+
+
+def device_of(name: str) -> str:
+    """The part of a stream file name before its stamp: the model and the serial."""
+    return name.rsplit("_", 2)[0]
 
 
 def write_run(stem: str, s: X.Loaded, first: int, n: int, fault: str | None) -> tuple[float, dict]:
@@ -129,6 +149,8 @@ def export_night(night: str, out_dir: str, subject: str = "01", kinds=X.STREAMS)
     os.makedirs(out_dir, exist_ok=True)
     files, written = [], []
     runs: Counter = Counter()
+    # Every stream kind counts here, so a run over a part of the kinds gives a device the same unit.
+    units = unit_labels(X.stream_files(night, X.STREAMS))
     for path in X.stream_files(night, kinds):
         entry, s = X.load_stream(path)
         files.append(entry)
@@ -136,7 +158,7 @@ def export_night(night: str, out_dir: str, subject: str = "01", kinds=X.STREAMS)
         if s is None:
             continue
         os.makedirs(beh, exist_ok=True)
-        rec = alnum(f"{s.model}{s.kind}{s.rate}Hz")
+        rec = alnum(f"{s.model}{units[device_of(entry['source'])]}{s.kind}{s.rate}Hz")
         for first, n in s.kept:
             runs[rec] += 1
             name = f"{ses}_task-sleep_run-{runs[rec]}_recording-{rec}"

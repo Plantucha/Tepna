@@ -10,7 +10,7 @@ STREAMING only when it has a live stream (`active` + a real `effFs`); `connected
 
 Usage (on the box):
     .venv/bin/python capture_status.py            # defaults to http://127.0.0.1:8760/api/state
-    .venv/bin/python capture_status.py --url http://host/api/state
+    .venv/bin/python capture_status.py --url http://127.0.0.1:8760/api/state   # the daemon, not the web server
 """
 
 from __future__ import annotations

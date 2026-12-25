@@ -5140,6 +5140,12 @@ function battAsOf(dev, h){
   const d = new Date(pts[pts.length-1][0]), p2 = x => String(x).padStart(2,'0');
   return `last read ${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:00–${p2(d.getUTCHours())}:59`;
 }
+// The change runs from the last reading at least 24 h before the newest one, and a device can lie unworn for days
+// between the two. So the row names the time that the change covers.
+function battSpan(h){
+  const n = h && h.d24_h;
+  return n==null ? '≥ 24 h' : n<48 ? `${n} h` : `${Math.round(n/24)} d`;
+}
 function renderBatt(){
   const card = $('#battCard'), title = $('#battTitle'), list = $('#battList');
   if(!card || !list) return;
@@ -5154,7 +5160,7 @@ function renderBatt(){
     return `<div class="bt-row">
       <span class="bt-name" title="${esc(n)}">${esc(n)}</span>
       <span><span class="ev ev-measured" title="Measured — the device's own battery reading"></span>${battChip(now)}</span>
-      <span class="bt-d24${d24!=null&&d24<0?' fall':''}">${d24==null?'24 h —':`<span class="ev ev-measured" title="Measured"></span>${d24>0?'+':''}${d24} % / 24 h`}</span>
+      <span class="bt-d24${d24!=null&&d24<0?' fall':''}">${d24==null?'24 h —':`<span class="ev ev-measured" title="Measured"></span>${d24>0?'+':''}${d24} % / ${battSpan(h)}`}</span>
       ${battSpark(h && h.points)}
       <span class="bt-alert">${esc(foot)}</span>
     </div>`;

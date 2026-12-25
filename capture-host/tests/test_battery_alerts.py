@@ -576,8 +576,20 @@ def test_build_reads_the_lowest_reading_per_hour_and_the_24h_change(tmp_path):
     h = out["devices"]["H10-01"]
     assert [p for _, p in h["points"]] == [80, 60]
     assert h["last"] == 60 and h["d24"] == -40, "60 now, and 100 was the newest reading of that hour"
-    assert out["devices"]["RING-01"]["d24"] is None, "less than 24 h of history"
+    assert h["d24_h"] == 25, "the change names the time it covers"
+    ring = out["devices"]["RING-01"]
+    assert (ring["d24"], ring["d24_h"]) == (None, None), "less than 24 h of history"
     assert h["points"][0][0] == 1767261600000, "floating tMs of 2026-01-01 10:00"
+
+
+def test_the_change_over_an_unworn_gap_says_how_long_the_gap_was(tmp_path):
+    """The page called each change a change over 24 h. Here the device lay unworn for four days."""
+    cap = tmp_path / "captures"
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", [_row("2026-01-01T22:00:00.000", "RING-01", 90)])
+    _link(cap / "2026-01-02", "Tepna_3_LINK.csv", [_row("2026-01-02T22:00:00.000", "RING-01", 85)])
+    _link(cap / "2026-01-06", "Tepna_2_LINK.csv", [_row("2026-01-06T22:00:00.000", "RING-01", 40)])
+    ring = battery_history.build(str(cap))["devices"]["RING-01"]
+    assert (ring["d24"], ring["d24_h"]) == (-45, 96), "from the newest point that is old enough"
 
 
 def test_build_skips_the_level_a_disconnected_device_repeats(tmp_path):
