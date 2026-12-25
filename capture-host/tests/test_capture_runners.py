@@ -458,6 +458,50 @@ def test_rssi_poller_logs_a_connected_device(tmp_path, monkeypatch):
     assert links, "the link-provenance sidecar must be written"
 
 
+def test_a_radio_failover_starts_a_new_LINK_file_that_names_the_new_radio(tmp_path, monkeypatch):
+    """The header names the radio ONCE per file, so without a roll the polls after a switch counted for the
+    old radio until midnight. The rows are read with the reader that builds the baselines."""
+    import link_distress
+
+    old, new = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"
+    monkeypatch.setattr(capture, "ADAPTER", old)
+    asked = []
+
+    async def fake_hci(mac, refresh=False):
+        asked.append((mac, refresh))
+        return {old: "hci0", new: "hci1"}[mac]
+
+    monkeypatch.setattr(capture.link_rssi, "resolve_hci", fake_hci)
+    start = _dt.datetime(2026, 1, 5, 22, 0, 0)
+    polls = [0]
+
+    async def fake_sleep(_s):
+        polls[0] += 1
+        if polls[0] == 3:
+            capture._set_active_adapter(new)
+        if polls[0] == 5:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(capture, "_now", lambda: start + _dt.timedelta(seconds=25 * polls[0]))
+    monkeypatch.setitem(capture.STATUS["devices"], "H10", {"connected": True, "link_epoch": 1})
+    cfg = {
+        "devices": [{"name": "H10", "address": "synthetic"}],
+        "link": {"rssi_enabled": False, "log_enabled": True, "rssi_interval_sec": 25},
+    }
+    capture._STOP.clear()
+    try:
+        _run(capture.rssi_poller(old, cfg, str(tmp_path)))
+    finally:
+        capture._STOP.clear()
+    files = sorted((tmp_path / "captures").rglob("*_LINK.csv"))
+    read = [link_distress.link_counts(f.read_text()) for f in files]
+    assert [adapter for adapter, _n, _c in read] == [old, new]
+    assert [c["H10"][2] for _a, _n, c in read] == [2, 3], "each poll belongs to the radio that captured it"
+    assert "hci=hci0" in files[0].read_text() and "hci=hci1" in files[1].read_text()
+    assert asked == [(old, True), (new, True)], "no roll without a change"
+
+
 # ── sync_device_time + polar_offline_op (PS-FTP, reusing the fake client) ───────────────────────────
 def test_sync_device_time_sets_the_h10_clock(monkeypatch):
     from tests.test_polar_psftp_client import FakeClient, _install as _ps_install

@@ -11073,6 +11073,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
 
     writer = None
     writer_night = None  # the night_dir the open writer points at — roll a fresh CSV when the date turns
+    writer_radio = None  # the radio its header names — roll a fresh CSV when a failover changes it
     # WHICH RADIO IS CAPTURING, resolved in the ASYNC body and read by the sync roll_writer below.
     # Kept refreshed on the poll loop rather than resolved once: hci indices RE-ENUMERATE (a controller
     # power-cycle swapped hci0/hci2 on 2026-07-18), so a value captured at start can name the wrong
@@ -11084,12 +11085,13 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
         # clock crosses midnight: without this the writer opened at boot keeps appending to the FIRST
         # night's folder forever — one unbounded file that also lands every later night's link data in
         # the wrong (start-date) directory. Returns (writer, night) or (None, None) on failure.
-        nonlocal writer, writer_night
+        nonlocal writer, writer_night, writer_radio
         try:
             night = night_dir(root, _now())
             os.makedirs(night, exist_ok=True)
             if writer:
                 writer.close()
+            writer_radio = ADAPTER
             writer = LinkLogWriter(
                 os.path.join(night, f"Tepna_{_now():%Y%m%d%H%M%S}_LINK.csv"), adapter=ADAPTER, hci=hci_now[0]
             )
@@ -11111,12 +11113,16 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
             await asyncio.sleep(interval)
             if _RECOVER.is_set() or _OXYII_PAUSE.is_set() or _POLAR_PAUSED:
                 continue  # don't poke the radio mid-pull / mid-recovery
-            if log_link and root and night_dir(root, _now()) != writer_night:
+            # A FAILOVER ROLLS THE FILE AS MIDNIGHT DOES. The radio is written ONCE per file, in its header, and
+            # every reader keys a rate on that header — so after a switch the old file went on counting the
+            # NEW radio's reconnects against the old one until the date turned (row
+            # `2026-12-24-a-link-file-keeps-the-old-adapter-after-a-failover`).
+            if log_link and root and (night_dir(root, _now()) != writer_night or writer_radio != ADAPTER):
                 # Re-resolve before rolling: the new file's stamp must name the radio capturing NOW,
                 # not the one that was there at boot. This is the only moment it matters, because the
                 # stamp is written once per file.
                 hci_now[0] = await link_rssi.resolve_hci(ADAPTER, refresh=True) if ADAPTER else None
-                roll_writer()  # midnight crossed — start this night's LINK.csv
+                roll_writer()  # midnight crossed, or another radio captures — start its LINK.csv
             now_mono = _time.monotonic()
             do_rssi = want_rssi and (not idle or now_mono >= next_rssi)
             any_link = got_any = False
