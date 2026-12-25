@@ -76,7 +76,28 @@ def test_foreign_reports_count_against_the_packet_cap(monkeypatch):
     _install(monkeypatch, dev)
     r = probe.fetch("/dev/hidraw0", "/U/0/", window=30.0, max_packets=5)
     assert r["foreign"] == 5 and r["real"] == 0 and r["idle"] == 0
-    assert r["ok"] is False and "error" in r
+    assert r["ok"] is False
+    assert r["error"].startswith("only reports with another report id came (5)")
+    assert "filler" not in r["error"] and "replug" not in r["error"], "no filler came, so no closed window"
+
+
+def test_silence_is_named_as_silence_and_not_as_a_closed_window(monkeypatch):
+    dev = _Dev([])
+    _install(monkeypatch, dev)
+    r = probe.fetch("/dev/hidraw0", "/U/0/", window=0.05)
+    assert (r["real"], r["idle"], r["foreign"]) == (0, 0, 0)
+    assert r["error"].startswith("no report came in the wait")
+    assert "filler" not in r["error"] and "replug" not in r["error"] and "another report id" not in r["error"]
+
+
+def test_filler_names_the_closed_window_also_when_a_foreign_report_came(monkeypatch):
+    filler = bytes([probe.IN_REPORT_ID, 0x04]) + b"\x00" * 62
+    for replies, n_foreign in (([filler], 0), ([_report(b"", end=False, report_id=_FOREIGN_ID), filler], 1)):
+        dev = _Dev(replies)
+        _install(monkeypatch, dev)
+        r = probe.fetch("/dev/hidraw0", "/U/0/", window=0.05)
+        assert (r["idle"], r["foreign"]) == (1, n_foreign)
+        assert r["error"].startswith("device answered only 1-byte filler") and "replug" in r["error"]
 
 
 def test_a_failed_read_after_a_foreign_report_keeps_the_foreign_count(monkeypatch):

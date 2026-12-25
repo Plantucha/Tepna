@@ -260,6 +260,23 @@ def reply_body(rep: bytes, initial: bool) -> bytes:
     return rep[off : off + reply_size(rep)]
 
 
+def _no_reply_text(idle: int, foreign: int) -> str:
+    """The error text of a fetch with no real reply. It follows the counts, because the three states
+    have three causes: filler means a closed window, a foreign report means another sender on the
+    node, and silence means that nothing was measured about the window at all."""
+    if idle:
+        return (
+            "device answered only 1-byte filler — the sync window is closed; "
+            "replug the dock (or re-enumerate as root) and retry immediately"
+        )
+    if foreign:
+        return (
+            f"only reports with another report id came ({foreign}) — none of them is a reply on this "
+            "pipe; check that the node is the dock"
+        )
+    return "no report came in the wait — silence says nothing about the sync window; check the node and retry"
+
+
 class _PipeError(Exception):
     """A read or a write on the node failed after it was open. The text names which one."""
 
@@ -343,8 +360,7 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
                 "idle": idle,
                 "real": 0,
                 "foreign": foreign,
-                "error": "device answered only 1-byte filler — the sync window is closed; "
-                "replug the dock (or re-enumerate as root) and retry immediately",
+                "error": _no_reply_text(idle, foreign),
             }
         entries: list[tuple[str, int]] | None
         truncated: bool | None
