@@ -1261,7 +1261,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Total area under the SpO&#x2082; curve below a fixed 94% line, per recording hour. A simple whole-night exposure proxy &#x2014; <strong>not</strong> the validated event-based hypoxic burden (see caution above). Captures mild hypoxemia even when CT&lt;90 is near zero.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">CHA-94 (%-min/hr) = &#x2211; max(0, 94 &#x2212; SpO&#x2082;[t]) / 60 / rec_hrs</div></div>
   <div class="fb"><div class="fn">Ungraded. No published band exists for this fixed-line area, so the app shows the value with no colour.</div></div>
-<span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
+<span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation; lowered by the Modrat read of 2026-12-25"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="hd94">
   <div class="mh"><div class="mi"><span class="ma">HD94 / HD90 / HD88</span><span class="mf">Hypoxic Dose (Azarbarzin 2019/2020)</span></div><span class="mt ta">Advanced</span></div>
@@ -1694,7 +1694,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">CS Score</span><span class="mf">Cheyne-Stokes indicator count (0&#x202F;&#x2013;&#x202F;3) &#x2014; a screening tally, not a probability; no periodicity test</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Constructed, non-validated heuristic for periodic/CSR-like breathing &#x2014; a directional flag, not a diagnosis. High scores warrant discussion with a physician regarding central sleep apnea or heart failure.</p>
   <div class="fb"><div class="fl">Scoring (1 point each, capped at 3)</div><div class="ft">+1: PB cycle length 40&#x2013;130&#x202F;s (clinical CSR window)&#x0A;+1: BLUNTED_AROUSAL flag present&#x0A;+1: cardiorespiratory coupling (CRC) index &lt;&#x202F;0.2&#x0A;+1: ODI-4 &lt;&#x202F;3/hr AND &#x2265;&#x202F;5 oscillation episodes&#x0A;(central pattern: many cycles, little desaturation)</div><div class="fn">&#x26A0; Constructed index, not a validated clinical score.</div></div>
-<span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
+<span class="ev-corner ev-heuristic" title="Heuristic — node-computed composite; lowered by the Modrat read of 2026-12-25"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SFI</span><span class="mf">Sleep Fragmentation Index (/hr)</span></div><span class="mt ta">Advanced</span></div>

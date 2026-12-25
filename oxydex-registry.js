@@ -19,8 +19,8 @@
      measured    : raw sensor stats — meanSpo2, minSpo2, meanHr/minHr/maxHr, spo2Nadir, duration, motion
      validated   : odi4, odi3, t90, t95, desatProfile… (validated DERIVED metrics)
      emerging    : cvhrIndex/ahiEst, sleepEff (motion), spo2Drift
-     experimental: nsi, sleepStability, hd94, hypoxicBurden (fixed-94% AUC), the research:{} dump
-     heuristic   : vo2est  (ansAge + bpProj REMOVED 2026-06-21, review WP-A)
+     experimental: nsi, sleepStability, hd94, the research:{} dump
+     heuristic   : hypoxicBurden (fixed-94% AUC), pbIndex, csScore (Modrat read, 2026-12-25), vo2est  (ansAge + bpProj REMOVED 2026-06-21, review WP-A)
    Load AFTER metric-registry.js, BEFORE oxydex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -123,8 +123,8 @@
       unit: '%·min/h',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Internal fixed-94% AUC — Σ(94−SpO₂)/60/hr, a whole-night integral below a flat 94% line (computeHypoxicBurden). NOT Azarbarzin 2019: that sleep-apnoea-specific hypoxic burden is event/baseline-referenced and is implemented separately as Hypoxic Load (computeHypoxicLoad). Sibling of the fixed-94 HD94 (hd94) and tiered to match it. FINDING 8: retiered from a false validated/Azarbarzin badge — a validated tier requires a citation matching the method (literature-use policy §2).'
+      evidence: 'heuristic',
+      cite: 'Internal fixed-94% AUC — Σ(94−SpO₂)/60/hr, a whole-night integral below a flat 94% line (computeHypoxicBurden). NOT Azarbarzin 2019: that sleep-apnoea-specific hypoxic burden is event/baseline-referenced and is implemented separately as Hypoxic Load (computeHypoxicLoad). Sibling of the fixed-94 HD94 (hd94) and tiered to match it. FINDING 8: retiered from a false validated/Azarbarzin badge — a validated tier requires a citation matching the method (literature-use policy §2). Lowered from experimental by the Modrat read, pre-statements/2026-12-23-oxydex-event-indices-study.md (Kestrel #25466, Tern #25475): tested on the OxyDex code after #8732, not on the stamped file. The rank correlation with its reference was 0.62, and it gave no gain over ODI-4 (-0.31, 95 % interval -0.35 to -0.26).'
     },
     desatProfile: { label: 'Desat profile', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Area/depth/duration of desaturation events' },
     meanHr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean nocturnal heart rate — direct pulse reading' },
@@ -365,7 +365,7 @@
       goodDirection: 'down',
       depth: 'research',
       evidence: 'emerging',
-      cite: 'Hypoxic load — same family as the registered hypoxicBurden (experimental) and no better established'
+      cite: 'Hypoxic load (computeHypoxicLoad) — an event-based approximation of the Azarbarzin 2019 hypoxic burden, from the area below a pre-event baseline. The Modrat read of 2026-12-25 did not test it.'
     },
     recIdx: { label: 'RecIdx', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Recovery index, bespoke' },
     oxyCrash: { label: 'OxyCrash', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Bespoke rapid-desaturation rate' },
@@ -585,10 +585,17 @@
       unit: '%·min',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'emerging',
-      cite: 'Hypoxic-burden aggregate — the registered hypoxicBurden sits at experimental; this is no better established'
+      evidence: 'heuristic',
+      cite: 'Hypoxic-burden aggregate — the sum of n.hb.rate before the division by hours. Lowered with hypoxicBurden and hbRate on 2026-12-25 (Tern #25486): it is the same sum, and the Modrat read found no gain over ODI-4 for it.'
     },
-    hbRate: { label: 'Burden Rate', unit: '%·min/h', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Per-hour form of the burden aggregate' },
+    hbRate: {
+      label: 'Burden Rate',
+      unit: '%·min/h',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'Per-hour form of the burden aggregate (n.hb.rate), the number that hypoxicBurden grades. The Modrat read (pre-statements/2026-12-23-oxydex-event-indices-study.md, Tern #25486) tested this number on the OxyDex code after #8732, not on the stamped file. It gave no gain over ODI-4.'
+    },
 
     /* ── EXPERIMENTAL — plausible node composite, not externally validated ──── */
     nsi: { label: 'NSI', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal Stress Index — OxyDex composite (dip-rate + AUC-90 + T95 + AAI), internal' },
@@ -679,8 +686,9 @@
     /* ── CROSSNIGHT metric (OXYDEX-CROSSNIGHT -III §1) — PB BURDEN as a rate (oscillation episodes
      per hour), trended night-to-night by the Integrator Longitudinal view. DISTINCT from
      `periodicBreathing` below: that one grades a single emitted episode EVENT, this one grades the
-     per-night RATE. Same derived-SpO₂-oscillation provenance, so the same EXPERIMENTAL tier — never
-     `measured`. Registry entry added by the REGISTRY-PROJECTION Phase-2 residue pass: OXY_DEFS.pbIndex
+     per-night RATE. Same derived-SpO₂-oscillation provenance, but the RATE was tested and the EVENT was
+     not: the Modrat read (2026-12-25) lowered the rate to HEURISTIC, and the event keeps EXPERIMENTAL.
+     Never `measured`. Registry entry added by the REGISTRY-PROJECTION Phase-2 residue pass: OXY_DEFS.pbIndex
      had no registry counterpart, so its longitudinal badge fell to the experimental FALLBACK rather
      than a graded lookup, and `registry-defs-parity` could only ⊘ SKIP it. ───────────────────────── */
     pbIndex: {
@@ -688,8 +696,8 @@
       unit: '/hr',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Periodic-breathing oscillation episodes per hour — derived SpO₂-oscillation signature, not an airflow-scored event'
+      evidence: 'heuristic',
+      cite: 'Periodic-breathing oscillation episodes per hour — derived SpO₂-oscillation signature, not an airflow-scored event. Lowered from experimental by the Modrat read, pre-statements/2026-12-23-oxydex-event-indices-study.md (Kestrel #25466, Tern #25475): tested on the OxyDex code after #8732, not on the stamped file. One set decides: on challenge the rank correlation was 0.17, the area under the curve 0.57, and the gain over ODI-4 -0.16.'
     },
 
     /* ── EVENT-STREAM metric (OXYDEX-NODE-EXPORT-ENVELOPE §2b) — the tier the Integrator/render
@@ -743,8 +751,8 @@
       unit: '/3',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Constructed 0-3 indicator count for CSR-like breathing (cycle 40-130 s + BLUNTED_AROUSAL + CRC<0.2 + low-ODI/high-PB). Not a likelihood and not validated: night-level agreement with CPAP PB scoring was kappa -0.039'
+      evidence: 'heuristic',
+      cite: 'Constructed 0-3 indicator count for CSR-like breathing (cycle 40-130 s + BLUNTED_AROUSAL + CRC<0.2 + low-ODI/high-PB). Not a likelihood and not validated: night-level agreement with CPAP PB scoring was kappa -0.039. Lowered from experimental by the Modrat read, pre-statements/2026-12-23-oxydex-event-indices-study.md (Kestrel #25466, Tern #25475): tested on the OxyDex code after #8732, not on the stamped file. One set decides: on challenge the rank correlation was 0.14, the area under the curve 0.54, and the gain over ODI-4 -0.19.'
     },
     circadianHrAmp: {
       label: 'Circadian HR Amplitude / Nadir Hour',
@@ -1056,8 +1064,8 @@
       unit: '%·min',
       goodDirection: 'down',
       depth: 'research',
-      evidence: 'experimental',
-      cite: 'Fixed-94% hypoxic burden divided by an event count — same family as the registered hypoxicBurden (experimental) and no better established'
+      evidence: 'heuristic',
+      cite: 'Fixed-94% hypoxic burden (hbTotal) times the ECG coverage, divided by an event count. Lowered with hypoxicBurden on 2026-12-25 (Tern #25486): its numerator is the sum that the Modrat read found no gain for.'
     },
     oscTotalCrossings: {
       label: 'Total crossings',

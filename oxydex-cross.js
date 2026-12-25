@@ -475,14 +475,14 @@
     },
     // -III §1: per-night PB BURDEN (oscillation episodes / hr) so the Integrator Longitudinal view trends
     // periodic breathing across nights + couples it (Pearson) against the other crossnight metrics. The
-    // generic ganglior.crossnight ingester picks it up with no Integrator code. EXPERIMENTAL per
+    // generic ganglior.crossnight ingester picks it up with no Integrator code. HEURISTIC per
     // oxydex-registry — OxyDex infers respiration from an SpO₂-oscillation proxy, so it is NEVER `measured`.
     pbIndex: {
       good: 'down',
       label: 'PB Index',
       unit: '/hr',
-      evidence: 'experimental',
-      cite: 'Periodic-breathing oscillation episodes per hour — derived SpO₂-oscillation signature, not an airflow-scored event',
+      evidence: 'heuristic',
+      cite: 'Periodic-breathing oscillation episodes per hour — derived SpO₂-oscillation signature, not an airflow-scored event. Lowered from experimental by the Modrat read, pre-statements/2026-12-23-oxydex-event-indices-study.md (Kestrel #25466, Tern #25475): tested on the OxyDex code after #8732, not on the stamped file. One set decides: on challenge the rank correlation was 0.17, the area under the curve 0.57, and the gain over ODI-4 -0.16.',
       get: function (n) {
         if (!n.osc || n.osc.episodeCount == null) return null;
         var dm = pbMinutes(n);
