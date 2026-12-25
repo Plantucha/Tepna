@@ -112,7 +112,7 @@ import {
 import { Readable } from 'node:stream';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 /* t0 from the file's first data row — see tools/trio-anchor.mjs for the rule and why the name is not it. */
-import { anchoredRec, concurrentWith, ivIntersect, ivSpan, mergeIv, startOf } from './trio-anchor.mjs';
+import { anchoredRec, concurrentWith, ivIntersect, ivSpan, mergeIv, splitStoredRing, startOf, storedRingStamp } from './trio-anchor.mjs';
 import { join, dirname, resolve, relative, basename, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -2747,7 +2747,7 @@ const RE_O2_DAT = /^(\d{14})\.dat$/;
 // matching these names lets a real capture-host night ingest with no rename shim.
 const RE_POLAR_CH = /^Polar_(H10|VeritySense)_([0-9A-Fa-f]+)_(\d{14})_([A-Z0-9]+)\.txt$/;
 const RE_O2_CH = /^Wellue_O2Ring-S_[^_]+_(\d{14})_SPO2\.csv$/;
-const RE_O2_DAT_CH = /^Wellue_O2Ring-S_[^_]+_(\d{14})_STORED\.dat$/; // onboard backup (full session)
+// The onboard backup `Wellue_O2Ring-S_…_STORED.dat` is matched by `storedRingStamp` in trio-anchor.mjs.
 /* THE O2RING'S OWN PLETHYSMOGRAM — ~125 Hz finger optical, live-BLE only.
    `dex-ingest` has always called this "PpgDex's legitimate finger PRIMARY" and routed it there; this
    fold never fed it, so every corpus run was Verity-only and PpgDex's finger site — the one whose
@@ -3560,15 +3560,16 @@ for (const rel of readdirSync(SRC, { recursive: true })) {
     continue;
   }
   // O2Ring onboard binary — bare "<14>.dat" OR capture-host "Wellue_O2Ring-S_…_STORED.dat".
-  m = RE_O2_DAT.exec(name) || RE_O2_DAT_CH.exec(name);
-  if (m) {
-    t0 = parse14(m[1]);
+  const storedStamp = storedRingStamp(name);
+  const datStamp = storedStamp ?? RE_O2_DAT.exec(name)?.[1];
+  if (datStamp) {
+    t0 = parse14(datStamp);
     if (t0 === null) {
       refusedStamps.push(name);
       continue;
     }
     // a .dat keeps the name: `startOf` returns null for it, and `endOf` derives its end FROM t0
-    const rec = anchoredRec({ name, full, t0, bytes: st.size, dev: 'O2Ring', stream: 'SPO2', kind: 'dat', stamp: m[1] });
+    const rec = anchoredRec({ name, full, t0, bytes: st.size, dev: 'O2Ring', stream: 'SPO2', kind: 'dat', stamp: datStamp, stored: storedStamp !== null });
     bump(nightKeyOf(rec.t0)).oxy.push(rec);
   }
 }
@@ -3590,6 +3591,25 @@ if (refusedStamps.length) {
     `\n  refused ${refusedStamps.length} file(s) whose filename stamp field is not a readable time (DexClock.fileStamp): ${shown.join(', ')}` +
       (refusedStamps.length > 6 ? ` … +${refusedStamps.length - 6} more` : '')
   );
+}
+
+/* THE STORED RING FILE JOINS A NIGHT ONLY WHERE NO RING CSV COVERS ITS TIME. It runs
+   BEFORE the de-duplication: two copies of one stored file with different sizes would refuse the whole
+   night there, also a night whose ring CSV makes both copies redundant. Each file left out is printed. */
+{
+  const ringCsvs = [...nights.values()].flatMap((n) => n.oxy.filter((r) => r.kind === 'csv'));
+  for (const n of nights.values()) {
+    if (!n.oxy.some((r) => r.stored)) continue;
+    const s = splitStoredRing(n.oxy, ringCsvs, ivOfRec);
+    n.oxy = s.kept;
+    for (const w of s.out)
+      console.log(
+        `  stored ring file: ${n.key}: ${w.rec.name} left out — ` +
+          (w.reason === 'ring-csv-overlaps' ? `a ring CSV covers ${(w.overlapMs / 3600e3).toFixed(1)} h of its ${(w.spanMs / 3600e3).toFixed(1)} h` : 'it holds no samples this fold can read')
+      );
+    // A night that held only such a file was never a night of this fold, so it gets no verdict row.
+    if (Object.values(n).every((v) => !Array.isArray(v) || !v.length)) nights.delete(n.key);
+  }
 }
 
 /* Applied once, after the walk, to every stream list of every night — before any planning reads a
@@ -3680,7 +3700,7 @@ for (const n of nights.values()) {
 
 /* END-STAMP — the last wall-clock stamp in a stream file, read from a 64 KB TAIL (never the whole
    file: a PPG waveform is ~350 MB). Gives each recording a real [t0, tEnd] window. */
-const endOf = (rec) => {
+function endOf(rec) {
   /* O2Ring .dat: a binary with NO text stamps, so the tail-scan below finds nothing. It records at
      1 Hz, so tEnd = t0 + (records × 1000 ms). Read the whole file — a .dat is ~75 KB, not a waveform.
      FRAMING ONLY (10-byte header · 3-byte records · 0xFF 0xFF trailer): the VALUE decode — SpO₂, pulse,
@@ -3725,13 +3745,13 @@ const endOf = (rec) => {
     closeSync(fd);
   }
   return null;
-};
-const windowOf = (rec) => {
+}
+function windowOf(rec) {
   if (rec._win) return rec._win;
   const tEnd = endOf(rec);
   rec._win = { t0: rec.t0, tEnd: tEnd != null && tEnd > rec.t0 ? tEnd : rec.t0 };
   return rec._win;
-};
+}
 
 /* ── MERGED SESSION INTERVALS ────────────────────────────────────────────────────────────────
    A night is not one file per stream. This box reconnects constantly — 07-24 wrote 8 ECG, 164 PPG
@@ -3755,10 +3775,10 @@ const windowOf = (rec) => {
 /* The interval rule (`mergeIv` / `ivIntersect` / `ivSpan`) and the concurrent-set rule live in
    `trio-anchor.mjs`, so a second tool imports this fold's answer instead of re-deriving it. A record's
    window is `windowOf` here; `recIv` merges records through it. */
-const ivOfRec = (rec) => {
+function ivOfRec(rec) {
   const w = windowOf(rec);
   return [w.t0, w.tEnd];
-};
+}
 const recIv = (recs) => mergeIv(recs.map(ivOfRec));
 
 /* Every record of a stream that touches the night's merged anchor window — not the single best one.

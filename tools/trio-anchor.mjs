@@ -102,3 +102,59 @@ export function concurrentWith(arr, anchorIv, ivOf) {
   const kept = arr.filter((r) => ivSpan(ivIntersect(mergeIv([ivOf(r)]), anchorIv)) > 0);
   return { kept, overlapMs: ivSpan(ivIntersect(mergeIv(kept.map(ivOf)), anchorIv)) };
 }
+
+/* ── THE STORED RING FILE OF `capture-host` (residue 2026-12-24-trio-batch-does-not-read-the-stored-
+   ring-file-of-the-capture-host) ───────────────────────────────────────────────────────────────────
+   `capture-host/pull_session.py` writes `Wellue_O2Ring-S_<stamp>_STORED.dat`, with no device id. The id
+   is therefore optional here. The stamp is the ring's OWN session start. */
+const RE_STORED_RING = /^Wellue_O2Ring-S_(?:[^_]+_)?(\d{14})_STORED\.dat$/;
+export const storedRingStamp = (name) => {
+  const m = RE_STORED_RING.exec(name);
+  return m ? m[1] : null;
+};
+
+/* The 10-byte head of the ring's native binary, the same rule as `OxyDex.isO2RingBin` (the planner loads
+   no DSP). `capture-host` keeps a pull of another format under the same name, and the compute step throws
+   on one, so one such file beside a good CSV would cost the night its OxyDex leg. */
+const RING_HEAD = [0x01, 0x03, 0, 0, 0, 0, 0, 0, 0x04, 0];
+export const isRingBinary = (full) => {
+  let fd;
+  try {
+    fd = openSync(full, 'r');
+    const buf = Buffer.alloc(40);
+    return readSync(fd, buf, 0, 40, 0) === 40 && RING_HEAD.every((b, i) => buf[i] === b);
+  } catch {
+    return false; // an unreadable file is not a recording this fold can use
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+};
+
+/* ONE RECORDING IS ONE ANCHOR. The live CSV carries the CONNECT time in its name and the stored file
+   carries the ring's session start, so equal stamps cannot pair the two. Time can: a finger wears one
+   ring, so a stored file that overlaps a ring CSV holds a recording the night has already. The CSV
+   stays, as it does for the vendor pair, because its clock is the host's and the stored file's clock is
+   the ring's own. `csvs` holds the ring CSVs of EVERY night: a pair can straddle the noon night key.
+   Only records with `stored: true` are judged. Returns the kept records in input order, and one entry
+   per left-out file with its reason, so the caller prints each one. */
+export function splitStoredRing(recs, csvs, ivOf, readable = (r) => isRingBinary(r.full)) {
+  const csvIv = mergeIv(csvs.map(ivOf));
+  const kept = [];
+  const out = [];
+  for (const rec of recs) {
+    if (!rec.stored) {
+      kept.push(rec);
+      continue;
+    }
+    const iv = mergeIv([ivOf(rec)]);
+    const spanMs = ivSpan(iv);
+    if (!(spanMs > 0) || !readable(rec)) {
+      out.push({ rec, reason: 'no-readable-samples', spanMs: null, overlapMs: null });
+      continue;
+    }
+    const overlapMs = ivSpan(ivIntersect(iv, csvIv));
+    if (overlapMs > 0) out.push({ rec, reason: 'ring-csv-overlaps', spanMs, overlapMs });
+    else kept.push(rec);
+  }
+  return { kept, out };
+}

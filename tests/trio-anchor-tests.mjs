@@ -7,6 +7,7 @@
    same reason `tools/drift-report.js` was extracted. The rule lives in its own module for exactly that
    reason, and these are its plants: the real 2026-08-24 shape (a name 18.7 h early), the `.dat`
    exception, and a correctly-named file that must come out byte-identical. */
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -180,6 +181,160 @@ try {
   for (const k of ['mergeIv', 'ivIntersect', 'ivSpan']) {
     ok(imports(cv, k), `cvhr-fold-rescore.mjs imports ${k} from ./trio-anchor.mjs rather than re-deriving it`);
     ok(!localDef(cv, k), `cvhr-fold-rescore.mjs does not re-derive ${k} locally`);
+  }
+}
+
+/* ── THE STORED RING FILE OF `capture-host` (residue
+   2026-12-24-trio-batch-does-not-read-the-stored-ring-file-of-the-capture-host) ───────────────────
+   Every name, stamp and byte below is made up. */
+{
+  const H = 3.6e6;
+  const { storedRingStamp, isRingBinary, splitStoredRing } = Anchor;
+  eq(storedRingStamp('Wellue_O2Ring-S_20260110230000_STORED.dat'), '20260110230000', 'the name capture-host writes (no device id) is a stored ring file');
+  eq(storedRingStamp('Wellue_O2Ring-S_S8AW0001_20260110230000_STORED.dat'), '20260110230000', 'the form with a device id still is');
+  for (const no of [
+    'Wellue_O2Ring-S_20260110230000_STORED.dat.meta.json',
+    'Wellue_O2Ring-S_20260110230000_STORED.dat.part',
+    'Wellue_O2Ring-S_2026011023000_STORED.dat',
+    'Wellue_O2Ring-S_A_B_20260110230000_STORED.dat',
+    '20260110230000.dat'
+  ])
+    eq(storedRingStamp(no), null, `${no} is not a stored ring file`);
+
+  const HEAD = [1, 3, 0, 0, 0, 0, 0, 0, 4, 0];
+  const ringBytes = (seconds, head = HEAD) => {
+    const b = Buffer.alloc(10 + seconds * 3 + 3);
+    Buffer.from(head).copy(b);
+    for (let i = 0; i < seconds; i++) b.set([96 + (i % 2), 60, 0], 10 + i * 3);
+    b.set([0xff, 0xff, 0], 10 + seconds * 3);
+    return b;
+  };
+  const D = mkdtempSync(join(tmpdir(), 'trio-stored-'));
+  try {
+    const put = (name, body) => {
+      const full = join(D, name);
+      writeFileSync(full, body);
+      return full;
+    };
+    /* The planner's head check and the DSP's own must agree, or the compute step throws on a file the
+       planner let through. The DSP's function is read from its source and run on the same bytes. */
+    const dsp = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'oxydex-dsp.js'), 'utf8');
+    const body = /\n {2}function isO2RingBin\(bytes\) \{\n([\s\S]*?)\n {2}\}\n/.exec(dsp);
+    ok(!!body, 'oxydex-dsp.js still defines isO2RingBin');
+    const dspSays = new Function('bytes', body ? body[1] : 'return null;');
+    const heads = [
+      ['good', ringBytes(60)],
+      ['ten seconds', ringBytes(9)],
+      ['39 bytes', ringBytes(60).subarray(0, 39)],
+      ['40 bytes', ringBytes(60).subarray(0, 40)],
+      ['empty', Buffer.alloc(0)]
+    ];
+    for (let i = 0; i < 10; i++)
+      heads.push([
+        `byte ${i} changed`,
+        ringBytes(
+          60,
+          HEAD.map((v, k) => (k === i ? v + 1 : v))
+        )
+      ]);
+    for (const [what, b] of heads) eq(isRingBinary(put('h.dat', b)), dspSays(new Uint8Array(b)), `the head check agrees with OxyDex.isO2RingBin: ${what}`);
+    eq(isRingBinary(put('h.dat', ringBytes(60))), true, 'a ring binary is one');
+    eq(isRingBinary(join(D, 'absent.dat')), false, 'an unreadable file is not one');
+
+    const csv = (id, iv) => ({ id, kind: 'csv', iv });
+    const dat = (id, iv, stored = true) => ({ id, kind: 'dat', stored, iv });
+    const split = (recs, csvs, readable = () => true) => splitStoredRing(recs, csvs, (r) => r.iv, readable);
+    const names = (l) => l.map((r) => r.id).join(',');
+    {
+      const c = [csv('c1', [H, 2 * H]), csv('c2', [3 * H, 4 * H])];
+      const s = split([c[0], dat('whole', [0, 8 * H]), c[1]], c);
+      eq(names(s.kept), 'c1,c2', 'a stored file that overlaps a ring CSV leaves, whatever its stamp');
+      eq(s.out[0]?.reason, 'ring-csv-overlaps', 'and says why');
+      eq(s.out[0]?.overlapMs, 2 * H, 'with the time all CSVs cover');
+      eq(s.out[0]?.spanMs, 8 * H, 'and its own length');
+    }
+    eq(names(split([dat('alone', [0, 8 * H])], []).kept), 'alone', 'a night with no ring CSV keeps its stored file');
+    eq(names(split([csv('c', [0, H]), dat('second', [H, 5 * H])], [csv('c', [0, H])]).kept), 'c,second', 'a stored session that only touches the CSV is a second recording');
+    eq(names(split([dat('other-key', [0, 8 * H])], [csv('elsewhere', [7 * H, 9 * H])]).kept), '', 'a CSV filed under another night still covers it');
+    eq(names(split([dat('bare', [0, 8 * H], false)], [csv('c', [0, 8 * H])]).kept), 'bare', 'a bare vendor .dat is not judged here: its twin rule is the equal stamp');
+    {
+      const s = split([dat('none', [5, 5]), dat('other-format', [0, H])], [], (r) => r.id !== 'other-format');
+      eq(names(s.kept), '', 'a stored file with no samples, or of another format, never becomes an anchor');
+      eq(s.out.map((w) => `${w.reason}/${w.spanMs}/${w.overlapMs}`).join(','), 'no-readable-samples/null/null,no-readable-samples/null/null', 'and its length is absent, not zero');
+    }
+
+    /* THE PLAN ITSELF. The batch runs its walk at import, so it is run as a child with `--dry-run`. */
+    const night = (root, { csvFrom, stored = [], h10 = true }) => {
+      const dir = join(D, root, '2026-01-10');
+      mkdirSync(join(D, root, 'stored'), { recursive: true });
+      mkdirSync(join(D, root, 'mirror'), { recursive: true });
+      mkdirSync(dir, { recursive: true });
+      if (csvFrom)
+        writeFileSync(
+          join(dir, `Wellue_O2Ring-S_S8AW0001_20260110${csvFrom.replaceAll(':', '')}_SPO2.csv`),
+          `Time,Oxygen Level,Pulse Rate,Motion\n${csvFrom} 10/01/2026,97,60,0\n03:00:00 11/01/2026,96,61,1\n`
+        );
+      for (const [where, stamp, bytes] of stored) writeFileSync(join(D, root, where, `Wellue_O2Ring-S_${stamp}_STORED.dat`), bytes);
+      if (h10) {
+        writeFileSync(join(dir, 'Polar_H10_AA11BB22_20260110230000_ECG.txt'), 'Phone timestamp;sensor timestamp [ns];ecg [uV]\n2026-01-10T23:00:00.000;1000;10\n2026-01-11T03:00:00.000;2000;12\n');
+        writeFileSync(
+          join(dir, 'Polar_VeritySense_CC33DD44_20260110230000_PPG.txt'),
+          'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n2026-01-10T23:00:00.000;1000;100;100;100;5\n2026-01-11T03:00:00.000;2000;101;101;101;5\n'
+        );
+      }
+      return join(D, root);
+    };
+    const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const planOf = (src) => {
+      const r = spawnSync(process.execPath, ['tools/trio-batch.mjs', '--src', src, '--out', join(D, 'out'), '--dry-run'], { cwd: repo, encoding: 'utf8' });
+      return `${r.stdout}${r.stderr}`;
+    };
+    const STAMP = '20260110225800';
+    const full = ringBytes(4 * 3600);
+    const only = planOf(night('only', { stored: [['stored', STAMP, full]] }));
+    ok(!/no O2Ring anchor|not a concurrent trio night/.test(only), 'a night whose only ring record is the stored file has an anchor');
+    ok(/2026-01-10/.test(only), 'and the plan names it');
+
+    const both = planOf(night('both', { csvFrom: '23:00:05', stored: [['stored', STAMP, full]] }));
+    const csvOnly = planOf(night('csvonly', { csvFrom: '23:00:05' }));
+    ok(
+      /stored ring file: 2026-01-10: Wellue_O2Ring-S_20260110225800_STORED\.dat left out — a ring CSV covers 4\.0 h of its 4\.0 h/.test(both),
+      'a night with a ring CSV names the stored file it leaves out'
+    );
+    // The POPULATION row holds the instant of the read, so it differs between any two runs.
+    const rest = (log, root) =>
+      log
+        .split('\n')
+        .filter((l) => l.trim() && !/stored ring file:|^POPULATION /.test(l))
+        .join('\n')
+        .replaceAll(join(D, root), '<src>');
+    eq(rest(both, 'both'), rest(csvOnly, 'csvonly'), 'and its plan is otherwise the plan of the night with no stored file');
+
+    const twoSizes = planOf(
+      night('twosizes', {
+        csvFrom: '23:00:05',
+        stored: [
+          ['stored', STAMP, full],
+          ['mirror', STAMP, ringBytes(3 * 3600)]
+        ]
+      })
+    );
+    ok(!/REFUSED/.test(twoSizes), 'two copies of different sizes do not refuse a night that has its ring CSV');
+    const twoSizesOnly = planOf(
+      night('twosizesonly', {
+        stored: [
+          ['stored', STAMP, full],
+          ['mirror', STAMP, ringBytes(3 * 3600)]
+        ]
+      })
+    );
+    ok(/2026-01-10: Wellue_O2Ring-S_20260110225800_STORED\.dat exists twice with DIFFERENT sizes/.test(twoSizesOnly), 'with no ring CSV the same two copies ARE ambiguous, and the night is refused');
+
+    const foreign = planOf(night('foreign', { stored: [['stored', '20260215230000', Buffer.alloc(500, 7)]] }));
+    ok(/20260215230000_STORED\.dat left out — it holds no samples this fold can read/.test(foreign), 'a stored file of another format is named');
+    ok(!/⊘ 2026-02-15/.test(foreign), 'and a night that held nothing else gets no row of its own');
+  } finally {
+    rmSync(D, { recursive: true, force: true });
   }
 }
 
