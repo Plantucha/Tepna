@@ -103,7 +103,6 @@
   "specWindows": 1,
   "specBasis": "whole-record",
   "specSpanSec": 1800.5,
-  "coherence": 92,
   "sns": 0,
   "psns": 100,
   "snsBal": 0.001,
