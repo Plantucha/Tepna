@@ -381,6 +381,7 @@
     var fsy = m.floorSync,
       cc = m.cpCorr;
     if (!fsy) return '';
+    var fmv = fsy.movement;
     if (!fsy.available || !(cc && cc.ok))
       return '<div class="note"><b>Buffering-corrected chest → ankle:</b> not computed — ' + esc(fsy.reason || (cc && cc.reason) || 'no corrected coupling') + '.</div>';
     /* THE CORRECTION'S OWN CHECKS, beside it (2026-11-11 review). On 2026-11-10 the motion check read −440 ms over
@@ -423,6 +424,7 @@
           )
         : card('motion check', '—', '', (ck && ck.reason) || 'no ACC files', C.mut, 'acc')) +
       (anc ? card('floor anchors', anc.text, 'windows', anc.sub, anc.thin ? C.amber : C.ink, 'count') : '') +
+      (fmv ? card('floor movement', fmv.n == null ? '—' : fmv.n, 'windows', fmv.text, fmv.limited ? C.amber : C.ink, 'count') : '') +
       '</div>' +
       /* ── THE OTHER TWO LEGS, ONCE THE FINGER HAS A FLOOR (E11, #3267) ────────────────────────────
          Until the ring had an arrival sidecar only chest → ankle could be corrected, so this section was
