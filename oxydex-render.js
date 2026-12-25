@@ -3983,7 +3983,6 @@ function nightDetail(n, idx) {
       '<div class="grid">' +
       metric('Δ-Index', _dv(d.deltaIndex), '≤1.0 normal', _dc(d.deltaIndex, 1, 2)) +
       metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', _dc(d.spo2CoV, 1.5, 2.5)) +
-      metric('T-AUC Wt', _dv(d.tAucWeighted), 'severity load', _dc(d.tAucWeighted, 500, 2000)) +
       metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', d.auc90Rate != null ? (d.auc90Rate === 0 ? 'good' : d.auc90Rate < 0.5 ? 'warn' : 'bad') : '') +
       metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
       metric('Nadir Count', d.nadir.count, 'ODI-4 events', d.nadir.count < 3 ? 'good' : d.nadir.count < 8 ? 'warn' : 'bad') +

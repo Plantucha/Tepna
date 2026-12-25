@@ -752,7 +752,7 @@ body.light .ev-measured { border-color:var(--surface); }
           <a href="#spo2-basics" class="qm">SpO&#x2082;</a><a href="#spo2-basics" class="qm">ODI-1/2/3/4</a>
           <a href="#spo2-thresh" class="qm">T95–T80</a><a href="#spo2-thresh" class="qm">AUC-90</a>
           <a href="#spo2-profile" class="qm">CDI</a><a href="#spo2-profile" class="qm">WtDSI</a><a href="#spo2-profile" class="qm">ODRI</a><a href="#spo2-profile" class="qm">&Delta;-Index</a><a href="#spo2-profile" class="qm">DesSev</a><a href="#spo2-profile" class="qm">pRED-3p</a><a href="#spo2-profile" class="qm">MODL</a><a href="#spo2-profile" class="qm">Dip Slope</a><a href="#spo2-profile" class="qm">Recovery Slope</a><a href="#spo2-profile" class="qm">Clustering Index</a>
-          <a href="#spo2-adv" class="qm">DFA &alpha;1</a><a href="#spo2-adv" class="qm">SampEn</a><a href="#spo2-adv" class="qm">SpO&#x2082; FFT</a><a href="#spo2-adv" class="qm">SpO&#x2082; Drift</a><a href="#spo2-adv" class="qm">T-AUC Wt</a><a href="#spo2-adv" class="qm">SpO&#x2082; CoV</a><a href="#spo2-adv" class="qm">AC lag-1</a><a href="#spo2-adv" class="qm">Kurtosis/Skew</a><a href="#spo2-adv" class="qm">Cond.&lt;94</a><a href="#spo2-adv" class="qm">Nadir Bins</a><a href="#spo2-adv" class="qm">SpO&#x2082; IQR</a><a href="#spo2-adv" class="qm">IEI</a><a href="#spo2-adv" class="qm">Recovery CV</a><a href="#spo2-adv" class="qm">Des.Asym</a><a href="#spo2-adv" class="qm">Nadir Timing</a><a href="#spo2-adv" class="qm">SpO&#x2082; Ceiling</a><a href="#spo2-adv" class="qm">O&#x2082;-HR Eff</a><a href="#spo2-adv" class="qm">Post-Dip HR</a><a href="#spo2-adv" class="qm">OxyCrash</a><a href="#spo2-adv" class="qm">AHI Est.</a><a href="#spo2-adv" class="qm">Worst 10-min</a><a href="#spo2-adv" class="qm">Worst 30-min T95</a><a href="#spo2-adv" class="qm">Stable Windows</a>
+          <a href="#spo2-adv" class="qm">DFA &alpha;1</a><a href="#spo2-adv" class="qm">SampEn</a><a href="#spo2-adv" class="qm">SpO&#x2082; FFT</a><a href="#spo2-adv" class="qm">SpO&#x2082; Drift</a><a href="#spo2-adv" class="qm">SpO&#x2082; CoV</a><a href="#spo2-adv" class="qm">AC lag-1</a><a href="#spo2-adv" class="qm">Kurtosis/Skew</a><a href="#spo2-adv" class="qm">Cond.&lt;94</a><a href="#spo2-adv" class="qm">Nadir Bins</a><a href="#spo2-adv" class="qm">SpO&#x2082; IQR</a><a href="#spo2-adv" class="qm">IEI</a><a href="#spo2-adv" class="qm">Recovery CV</a><a href="#spo2-adv" class="qm">Des.Asym</a><a href="#spo2-adv" class="qm">Nadir Timing</a><a href="#spo2-adv" class="qm">SpO&#x2082; Ceiling</a><a href="#spo2-adv" class="qm">O&#x2082;-HR Eff</a><a href="#spo2-adv" class="qm">Post-Dip HR</a><a href="#spo2-adv" class="qm">OxyCrash</a><a href="#spo2-adv" class="qm">AHI Est.</a><a href="#spo2-adv" class="qm">Worst 10-min</a><a href="#spo2-adv" class="qm">Worst 30-min T95</a><a href="#spo2-adv" class="qm">Stable Windows</a>
         </div>
       </div>
 
@@ -1053,17 +1053,6 @@ body.light .ev-measured { border-color:var(--surface); }
 
 </div>
 
-<div class="mc" data-tier="secondary" data-id="tAucWeighted">
-  <div class="mh">
-    <div class="mi"><span class="ma">T-AUC Weighted</span><span class="mf">Weighted Time-Area Hypoxic Load</span></div>
-    <span class="mt ta">Advanced</span>
-  </div>
-  <p class="md">Severity-weighted sum of time below SpO&#x2082; thresholds, integrating T95&#x2013;T80 with quadratic depth penalties. Higher than AUC-90 for predominantly mild hypoxemia because it captures burden across the full desaturation range.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">WtAUC = &#x2211; w(x) &times; CT(x) / recHrs&#x000A;w(x) = (100&#x2212;x)&#xB2; / 100</div>
-  <div class="fn">CT(x) = cumulative seconds below threshold x. Thresholds: 95, 94, 93, 92, 91, 90, 89, 88, 85, 80.</div>
-  </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>WtAUC</th><th>Grade</th></tr><tr class="ok"><td>< 5</td><td class="nr">Normal</td></tr><tr class="wn"><td>5 &#x2013; 20</td><td class="nr">Mild</td></tr><tr class="bd"><td>20 &#x2013; 60</td><td class="nr">Moderate</td></tr><tr class="cr"><td>> 60</td><td class="nr">Severe</td></tr></table></div>
-<span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
     <div class="mi"><span class="ma">SpO&#x2082; CoV</span><span class="mf">Coefficient of Variation of SpO&#x2082;</span></div>
@@ -2493,7 +2482,6 @@ body.light .ev-measured { border-color:var(--surface); }
         <tr><td class="fmt-m">pRED-3p quintiles</td><td class="nr">Kulkas 2013 (concept; cut-points internal)</td><td class="fmt-m">ODI</td></tr>
         <tr><td class="fmt-m">DesSev</td><td class="nr">Kulkas 2013</td><td class="fmt-m">ODI</td></tr>
         <tr><td class="fmt-m">MOS (proxy)</td><td class="nr">Brouillette 2000 (adapted)</td><td class="fmt-m">ODI</td></tr>
-        <tr><td class="fmt-m">T-AUC Weighted (WtAUC)</td><td class="nr">Azarbarzin 2019 (quadratic burden concept)</td><td>Hypoxic Burden</td></tr>
         <tr><td class="fmt-m">&#x394;-Index</td><td class="nr">Magalang 2003</td><td class="fmt-m">ODI</td></tr>
         <tr><td class="fmt-m">DFA &#x3B1;1 (SpO&#x2082;)</td><td class="nr">Peng 1995</td><td class="fmt-m">Signal Processing</td></tr>
         <tr><td class="fmt-m">SampEn (SpO&#x2082;)</td><td class="nr">Richman 2000</td><td class="fmt-m">Signal Processing</td></tr>

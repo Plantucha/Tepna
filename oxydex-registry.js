@@ -370,7 +370,6 @@
     recIdx: { label: 'RecIdx', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Recovery index, bespoke' },
     oxyCrash: { label: 'OxyCrash', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Bespoke rapid-desaturation rate' },
     spo2CoV: { label: 'SpO₂ CoV', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Coefficient of variation of the sensed SpO₂ series' },
-    tAucWeighted: { label: 'T-AUC Wt', unit: '%·min', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: "Weighted time-area below threshold — the WEIGHTING is this suite's" },
     auc90Rate: {
       label: 'AUC-90 Rate',
       unit: '%·min/h',
@@ -1256,7 +1255,6 @@
     recidx: 'recIdx',
     oxycrash: 'oxyCrash',
     'spo₂ cov': 'spo2CoV',
-    't-auc wt': 'tAucWeighted',
     'auc-90 rate': 'auc90Rate',
     'dip-3/hr': 'dip3Rate',
     'nadir count': 'nadirCount',
