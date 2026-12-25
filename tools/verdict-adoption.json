@@ -4196,11 +4196,12 @@
      "node",
      "tools/xerj-load.mjs",
      "--dry-run",
-     "--json"
-    ],
-    "timeoutMs": 240000
+     "--json",
+     "--limit",
+     "50"
+    ]
    },
-   "note": "XERJ-HYBRID-SEARCH: --json prints ONE tepna.verdict/1 (PASS = every eligible cached file loaded with its OWN vectors; FAIL on a load of 0 documents, the examined-nothing shape, with the skip histogram as evidence; NOT_RUN when no doc-search cache exists). --dry-run in the sample so the check writes nothing to the index. CAP: this walk is the one producer the gate cannot run inside the default cap \u2014 25.5 s at load 7.4 and 1 m 48.7 s at load 44 (sample 2026-10-28; residue 2026-10-27-a-fixed-spawn-timeout-makes-a-gate-step-red-under-box-load), against a median of 22 ms over the other 166. timeoutMs is ceil(2 x the loaded observation), the same sizing rule tools/workflow-timeout-guard.mjs states for a CI job."
+   "note": "XERJ-HYBRID-SEARCH: --json prints ONE tepna.verdict/1 (PASS = every eligible cached file loaded with its OWN vectors; FAIL on a load of 0 documents, the examined-nothing shape, with the skip histogram as evidence; NOT_RUN when no doc-search cache exists). --dry-run in the sample so the check writes nothing to the index. SAMPLE: --limit 50 reads a slice of the cache, so this row proves the contract of the verdict and NOT the full index. The full walk took 109 s in October and 341 s on 2026-12-25, so a cap for it did not last, and each full gate paid for the walk. The slice took 2.5 s at load 67 (Tern, board #25666 section 5), so the row declares no timeoutMs and runs under the default cap."
   },
   "tools/xss-sink-gate.mjs": {
    "bin": "decides",
