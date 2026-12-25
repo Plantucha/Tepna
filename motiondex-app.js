@@ -55,14 +55,21 @@ import { MOTIONUI } from './motiondex-render.js';
      EEGDex. A slow earlier drop used to paint over a later one, and a night came back after Clear all.
      `SEQ` counts each drop, Demo and Clear all, and a read keeps the count that it began under.
      `NIGHT_SEQ` is the count of the act that owns the page. `CLEAR_SEQ` is the count of the last Clear
-     all. A night that ends late still goes into the store, but not when it is older than Clear all. */
+     all. A night that ends late still goes into the store, but not when it is older than Clear all.
+     `KEPT_SEQ` holds the count of the drop that wrote each session, so an older copy of one night never
+     replaces the newer copy (Magpie, `c5cd035332`). */
   var SEQ = 0,
     NIGHT_SEQ = 0,
-    CLEAR_SEQ = 0;
-  function keepSession(summary) {
-    if (!summary) return;
+    CLEAR_SEQ = 0,
+    KEPT_SEQ = {};
+  // → false when the store already holds a newer copy of this night
+  function keepSession(summary, seq) {
+    if (!summary) return false;
     var k = summary.t0Ms != null && isFinite(summary.t0Ms) ? 't' + summary.t0Ms : 'u' + ++_mxSeq;
+    if (SESSIONS[k] && KEPT_SEQ[k] > seq) return false;
+    KEPT_SEQ[k] = seq;
     SESSIONS[k] = summary;
+    return true;
   }
   // Ascending by t0Ms, absence LAST. The engine already drops an undated session's stamp rather than
   // placing it at the epoch, but the LIST order still read it as the oldest session the user owns.
@@ -184,7 +191,10 @@ import { MOTIONUI } from './motiondex-render.js';
       try {
         takeDrop(read, files, seq);
       } catch (e) {
-        if (seq < NIGHT_SEQ) return;
+        if (seq < NIGHT_SEQ) {
+          lateNote('the read of ' + files.length + ' file(s) stopped: ' + ((e && e.message) || String(e)));
+          return;
+        }
         RESULT = null;
         setStatus('The read of ' + files.length + ' file(s) stopped: ' + ((e && e.message) || String(e)) + heldNote());
         setExportReady(Object.keys(SESSIONS).length > 0);
@@ -257,7 +267,11 @@ import { MOTIONUI } from './motiondex-render.js';
     var asideNote = function () {
       return aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
     };
-    if (!hasRecording && seq < NIGHT_SEQ) return; // a newer act owns the page, and nothing here is a night to keep
+    if (!hasRecording && seq < NIGHT_SEQ) {
+      // a newer act owns the page, and nothing here is a night to keep
+      lateNote('no recording held' + asideNote());
+      return;
+    }
     if (own) {
       /* The stored session REPLACES the one on screen. RESULT is dropped, because a review holds no
            live result to write. Export writes the held live sessions, which stay in the store, and never
@@ -309,10 +323,11 @@ import { MOTIONUI } from './motiondex-render.js';
     // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
     if (result && names.length) result.fname = names[0];
     var kept = hasRows(result);
-    if (kept) keepSession(result);
+    var newest = kept && keepSession(result, seq);
     if (seq < NIGHT_SEQ) {
       // a late night is in the store and can be exported, and the page stays with the newer act (M1)
       if (kept) setExportReady(true);
+      lateNote((!kept ? 'no recording held' : names.join(', ') + (newest ? ' held, not shown' : ' not held, because a newer copy of this night is')) + asideNote() + untimedNote);
       return;
     }
     /* A FILE WITH NO PARSED ROW IS NOT A SESSION. It was kept under a sequence key, so the status
@@ -385,6 +400,12 @@ import { MOTIONUI } from './motiondex-render.js';
     return n > 1 ? ' · ' + n + ' sessions held' : '';
   }
 
+  /* An older drop that ends after a newer act: the line of that act stays, with one part added that names
+     what the older drop gave (Magpie, `c5cd035332`). The count of held sessions moves to the end. */
+  function lateNote(what) {
+    var said = $('mxStatus') ? $('mxStatus').textContent.replace(/ · Export writes the \d+ held sessions?/, '') : '';
+    setStatus(said + ' · from an older drop: ' + what + heldNote());
+  }
   // after a view that is not a session: what Export still writes, from the first held session on
   function heldNote() {
     var n = Object.keys(SESSIONS).length;
