@@ -350,7 +350,10 @@ def test_ensure_bonded_reports_failure_rather_than_raising(monkeypatch):
     "out,ok,detail",
     [
         ("Pairing successful", True, "paired"),
-        ("\tBonded: yes\n", True, "paired"),
+        ("[CHG] Device AA:BB:CC:DD:EE:FF Bonded: yes\n", True, "paired"),
+        # Another device that bonds while this session is open (board #23544, B5).
+        ("[CHG] Device AA:BB:CC:00:00:01 Bonded: yes\n", False, "failed"),
+        ("\tBonded: yes\n", False, "failed"),
         ("Failed to pair: org.bluez.Error.AuthenticationFailed", False, "auth-failed"),
         ("Device AA:BB:CC:DD:EE:FF not available", False, "not-found"),
         ("some other noise", False, "failed"),
@@ -761,6 +764,7 @@ def test_a_real_name_replaces_a_placeholder_for_the_same_address(monkeypatch):
 
 # ── absence drain group 4b: the diff-scoped survivors in _btctl / is_bonded / scan / trusted_flags ───
 A1, A2 = "11:22:33:44:55:01", "11:22:33:44:55:02"
+A3 = "AA:00:00:00:00:01"
 
 
 def _scan_with(monkeypatch, out, infos):
@@ -815,14 +819,15 @@ def test_scan_marks_an_UNANSWERED_info_unknown_and_still_enriches_the_rest(monke
     assert by[A2].bonded is True and by[A2].connected is True
 
 
-def test_scan_takes_the_info_name_ONLY_over_a_placeholder(monkeypatch):
-    """`nm and is_placeholder_name(f.name)`: a real scanned name is kept; an address-like placeholder is
-    replaced by the authoritative `Name:` from info."""
-    out = f"[NEW] Device {A1} Polar H10\n[NEW] Device {A2} {A2.replace(':', '-')}\n"
-    infos = {A1: "Name: Something Else\n", A2: "Name: Polar Sense ABC\n"}
+def test_scan_takes_the_info_name_over_each_line_of_the_scan(monkeypatch):
+    """The `Name:` of `info` is the authority (board #23573, B1). A device with no such line keeps the name
+    of the scan."""
+    out = f"[NEW] Device {A1} Polar H10\n[NEW] Device {A2} {A2.replace(':', '-')}\n[NEW] Device {A3} Polar OH1\n"
+    infos = {A1: "Name: Something Else\n", A2: "Name: Polar Sense ABC\n", A3: "\tName:\n\tAlias: not a name\n"}
     found, _ = _scan_with(monkeypatch, out, infos)
     by = {f.address: f for f in found}
-    assert by[A1].name == "Polar H10"
+    assert (by[A1].name, by[A1].health) == ("Something Else", False)
+    assert by[A3].name == "Polar OH1", "an empty `Name:` line does not take the line after it"
     assert by[A2].name == "Polar Sense ABC"
 
 
@@ -1110,6 +1115,194 @@ def test_radio_unlisted_asks_nothing_about_a_radio_with_no_name(monkeypatch, hci
     assert asyncio.run(bonding.radio_unlisted(hci)) is None
 
 
+# ── board #23544: property lines, a refused scan, a cancelled session, and the bond of our device ────
+@pytest.mark.parametrize(
+    "line",
+    [
+        "ManufacturerData.Key: 0x006b (107)",
+        "ManufacturerData.Value:",
+        "ServiceData.0000feed-0000-1000-8000-00805f9b34fb:",
+        "AdvertisingData.Key: 0x16",
+        "AdvertisingData is nil",
+        "AddressType: random",
+        "CablePairing: no",
+        "PreferredBearer: last-used",
+        "Name is nil",
+    ],
+)
+def test_a_property_line_with_a_suffix_never_becomes_the_name(monkeypatch, line):
+    assert bonding.is_property_line(line)
+    out = f"[NEW] Device {A1} {A1.replace(':', '-')}\n[CHG] Device {A1} {line}\nDevice {A1} Polar Sense 0C301E3F\n"
+    found, _ = _scan_with(monkeypatch, out, {})
+    assert [(f.name, f.health) for f in found] == [("Polar Sense 0C301E3F", True)]
+
+
+@pytest.mark.parametrize("name", ["Name Tag 5", "Class.room", "RSSIbeacon", "Icon.ic Speaker"])
+def test_a_name_that_starts_like_a_property_is_still_a_name(name):
+    assert not bonding.is_property_line(name)
+
+
+def test_the_value_of_a_Name_line_is_a_name(monkeypatch):
+    out = f"[NEW] Device {A1} {A1.replace(':', '-')}\n[CHG] Device {A1} Name: Polar Sense 0C301E3F\n"
+    found, _ = _scan_with(monkeypatch, out, {})
+    assert [(f.name, f.health) for f in found] == [("Polar Sense 0C301E3F", True)]
+
+
+@pytest.mark.parametrize(
+    "transcript, want",
+    [
+        ("Discovery started\n", None),
+        ("Failed to start discovery: org.bluez.Error.InProgress\n", "org.bluez.Error.InProgress"),
+        ("Failed to start discovery: org.bluez.Error.NotReady\nDevice X y\n", "org.bluez.Error.NotReady"),
+        ("Failed to start discovery\n[bluetooth]# quit\n", "no reason given"),
+        ("No default controller available\n", "No default controller available"),
+        # It started, so a later refusal is of a second command.
+        ("Discovery started\nFailed to start discovery: org.bluez.Error.InProgress\n", None),
+        # Nothing says that it did not start: that is no refusal.
+        ("[bluetooth]# scan on\n", None),
+    ],
+)
+def test_scan_refusal_reads_the_words_of_BlueZ(transcript, want):
+    assert bonding.scan_refusal(transcript) == want
+
+
+def test_a_refused_scan_carries_its_reason_beside_the_stored_devices(monkeypatch, caplog):
+    out = f"Failed to start discovery: org.bluez.Error.NotReady\nDevice {A1} Polar H10\n"
+    with caplog.at_level("INFO", logger="tepna.bonding"):
+        found, _ = _scan_with(monkeypatch, out, {})
+    assert [f.name for f in found] == ["Polar H10"] and found[0].heard is False
+    assert found.refused == "org.bluez.Error.NotReady" and found.busy is False
+    assert "the scan did not start: org.bluez.Error.NotReady" in caplog.text
+
+
+def test_a_scan_that_started_carries_no_refusal(monkeypatch, caplog):
+    with caplog.at_level("INFO", logger="tepna.bonding"):
+        found, _ = _scan_with(monkeypatch, "Discovery started\n", {})
+    assert found == [] and found.refused is None and found.busy is False
+    assert "did not start" not in caplog.text
+
+
+def test_a_refused_scan_is_told_from_a_hung_one_even_when_the_session_was_killed(monkeypatch):
+    async def killed(_lines):
+        return "Failed to start discovery: org.bluez.Error.InProgress\n", False
+
+    monkeypatch.setattr(bonding, "_delayed_session", killed)
+    found = _run(bonding.scan(seconds=0))
+    assert found == [] and found.busy is True
+
+
+@pytest.mark.parametrize(
+    "info, ok, detail",
+    [
+        ("Paired: yes\n\tBonded: yes\n", True, "already-bonded"),
+        ("Paired: yes\n\tBonded: no\n", False, "already-exists"),
+        (None, False, "already-exists"),
+    ],
+)
+def test_AlreadyExists_is_a_success_only_when_info_shows_our_bond(monkeypatch, info, ok, detail):
+    asked = []
+
+    async def session(_lines):
+        return "Failed to pair: org.bluez.Error.AlreadyExists\n", True
+
+    async def btctl(script, timeout=20.0):
+        asked.append(script)
+        return info
+
+    monkeypatch.setattr(bonding, "_delayed_session", session)
+    monkeypatch.setattr(bonding, "_btctl", btctl)
+    assert _run(bonding.bond(A1)) == {"ok": ok, "detail": detail, "address": A1}
+    assert asked == [f"info {A1}\nquit\n"]
+
+
+def test_AlreadyExists_asks_info_on_the_pinned_adapter(monkeypatch):
+    seen = []
+
+    async def session(_lines):
+        return "Failed to pair: org.bluez.Error.AlreadyExists\n", True
+
+    async def bonded(address, adapter):
+        seen.append((address, adapter))
+        return True
+
+    monkeypatch.setattr(bonding, "_delayed_session", session)
+    monkeypatch.setattr(bonding, "is_bonded", bonded)
+    _bluez_view(monkeypatch, {"AA:BB:CC:DD:E0:24": "hci1"})
+    assert _run(bonding.bond(A1, "AA:BB:CC:DD:E0:24"))["ok"] is True
+    assert seen == [(A1, "AA:BB:CC:DD:E0:24")]
+
+
+def test_a_cancelled_session_ends_its_child_and_stays_cancelled(monkeypatch):
+    """B4, with a real child in the place of bluetoothctl. The old session left it alive with `scan on`."""
+    real = bonding.asyncio.subprocess.create_subprocess_exec
+    procs = []
+
+    async def exec_(_name, **kw):
+        procs.append(await real("cat", **kw))
+        return procs[0]
+
+    monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
+
+    async def go():
+        task = bonding.asyncio.ensure_future(bonding._delayed_session([(0, "scan on"), (60, "quit")]))
+        for _ in range(200):
+            if procs:
+                break
+            await bonding.asyncio.sleep(0.01)
+        await bonding.asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(bonding.asyncio.CancelledError):
+            await task
+        left = [t for t in bonding.asyncio.all_tasks() if t is not bonding.asyncio.current_task() and not t.done()]
+        return procs[0].returncode, left
+
+    code, left = _run(go())
+    assert code is not None and code < 0, "killed and reaped"
+    assert left == [], "the reader ends with the session"
+
+
+def test_an_unexpected_error_ends_the_child_and_a_reader_that_has_no_end(monkeypatch):
+    """The error goes to the caller as it is. The pipe stays open here, as when a grandchild holds it."""
+    did = []
+
+    class P:
+        returncode = None
+
+        class stdin:
+            @staticmethod
+            def write(_b):
+                raise RuntimeError("not one of the three")
+
+        class stdout:
+            @staticmethod
+            async def read(_n):
+                await bonding.asyncio.Event().wait()
+
+        def terminate(self):
+            did.append("terminate")
+
+        def kill(self):
+            did.append("kill")
+
+        async def wait(self):
+            did.append("wait")
+            self.returncode = -15
+            return -15
+
+    async def exec_(*_a, **_k):
+        return P()
+
+    monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
+
+    async def go():
+        with pytest.raises(RuntimeError, match="not one of the three"):
+            await bonding._delayed_session([(0.01, "scan on")])
+        return [t for t in bonding.asyncio.all_tasks() if t is not bonding.asyncio.current_task() and not t.done()]
+
+    assert _run(go()) == []
+    assert did == ["terminate", "wait", "wait"], "SIGTERM ended it, so no SIGKILL follows"
+
+
 def test_radios_unlisted_answers_for_each_radio_from_one_view(monkeypatch):
     left = [{"AA:BB:CC:DD:E0:24": "hci0"}, {"AA:BB:CC:DD:E0:24": "hci0", "AA:BB:CC:DD:E0:38": "hci2"}]
 
@@ -1134,3 +1327,20 @@ def test_radios_unlisted_an_empty_second_view_leaves_only_the_missed_radio_unkno
 
     monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
     assert asyncio.run(bonding.radios_unlisted(["hci0", "hci1"])) == {"hci0": False, "hci1": None}
+
+
+def test_a_bond_sends_its_whole_script_with_each_wait(monkeypatch):
+    """The waits ARE the bond: 9.8 s of discovery before `pair`, and 11 s for the pair to end."""
+    sent = []
+    _stub(monkeypatch, delayed="Pairing successful", record=sent)
+    a = "AA:BB:CC:DD:EE:FF"
+    assert _run(bonding.bond(a))["detail"] == "paired"
+    assert sent == [
+        (0.5, "agent NoInputNoOutput"),
+        (0.5, "default-agent"),
+        (0.5, "scan on"),
+        (9.8, f"pair {a}"),
+        (11.0, "scan off"),
+        (0.5, f"untrust {a}"),
+        (0.3, "quit"),
+    ]

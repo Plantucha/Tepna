@@ -30,14 +30,21 @@ _ADDR_RE = re.compile(r"Device ([0-9A-F:]{17}) (.+)")
 # (observed 2026-07-19 on a Verity that BlueZ knew perfectly well as "Polar Sense 0C301E3F").
 _PROP_RE = re.compile(
     r"^(RSSI|TxPower|ManufacturerData|ServiceData|UUIDs?|Connected|Paired|Bonded|"
-    r"Trusted|Blocked|LegacyPairing|Appearance|Icon|Adapter|Alias|Class|Modalias|"
-    r"AdvertisingFlags|WakeAllowed|ServicesResolved|Battery Percentage)\b\s*(?::|is\s+nil\b)",
+    r"Trusted|Blocked|LegacyPairing|CablePairing|Appearance|Icon|Adapter|Name|Alias|Class|Modalias|"
+    r"AdvertisingFlags|AdvertisingData|AddressType|PreferredBearer|WakeAllowed|ServicesResolved|"
+    r"Battery Percentage)\b(?:\.[0-9A-Za-z-]+)*\s*(?::|is\s+nil\b)",
     re.I,
 )
 # ⚠️ THE SECOND FORM, `<Property> is nil`, is what bluetoothctl prints when a property is CLEARED, and the
 # colon-only pattern let it through as a NAME: measured on vigil 2026-10-10, the Devices list showed
 # "TxPower is nil" for the AirSense 11 (BlueZ had its real "ResMed …" name cached) and "RSSI is nil" for a
 # dozen neighbours — each a real device hidden behind a status message.
+# A DICTIONARY PROPERTY CARRIES A SUFFIX (board #23544, B1): `ManufacturerData.Key: 0x006b`,
+# `ServiceData.<uuid>:`. Without the suffix in the pattern such a line became the name, and the real name
+# could not replace it, because only a placeholder gives way.
+# A `Name:` line is the one property line whose VALUE is a name.
+_NAME_LINE_RE = re.compile(r"^Name:\s*(\S.*)$")
+_INFO_NAME_RE = re.compile(r"^[ \t]*Name:[ \t]*(\S.*)$", re.M)
 # A name bluetoothctl synthesises from the address ("AA-BB-CC-DD-E0-15") carries no vendor information;
 # a real one must be allowed to replace it when a later line supplies it.
 _ADDR_NAME_RE = re.compile(r"^[0-9A-F]{2}([-:][0-9A-F]{2}){5}$", re.I)
@@ -49,6 +56,17 @@ _RSSI_LINE_RE = re.compile(r"Device ([0-9A-F:]{17}) RSSI:.*?\((-?\d+)\)", re.I)
 _NEW_LINE_RE = re.compile(r"NEW[^\]\n]*\] Device ([0-9A-F:]{17}) ")
 _SCAN_STARTED = "Discovery started"
 _SCAN_STOPPED = "Discovery stopped"
+# A scan that did not start says so in place of the start marker. The reason is absent in some versions.
+_SCAN_REFUSED_RE = re.compile(r"(?:Failed to start discovery(?::[ \t]*([\w.]+))?|(No default controller available))")
+
+
+def scan_refusal(transcript: str) -> str | None:
+    """Why discovery did not start, in the words of BlueZ; None when it started, or when nothing says that it
+    did not. PURE. A refused scan and a deaf radio both show no device (board #23573, B3)."""
+    if _SCAN_STARTED in transcript:
+        return None
+    m = _SCAN_REFUSED_RE.search(transcript)
+    return None if m is None else m.group(1) or m.group(2) or "no reason given"
 
 
 def heard_addresses(transcript: str) -> set:
@@ -97,6 +115,18 @@ class Found:
     # What the device IS, when its advertisement says so unambiguously: "cpap" for the ResMed service
     # FD56, so the UI can offer pairing instead of a BlueZ bond the AirSense does not use.
     kind: str | None = None
+
+
+class ScanList(list):
+    """The devices of one scan. `refused` holds the reason when discovery did not start: the list then holds
+    the BlueZ store only, and it says nothing about what the radio can hear."""
+
+    refused: str | None = None
+
+    @property
+    def busy(self) -> bool:
+        """Another scan holds the radio. That is no fault of the radio, and no proof that it hears."""
+        return "InProgress" in (self.refused or "")
 
 
 #: 16-bit service UUIDs that identify a device class outright. FD56 is ResMed's (Bluetooth SIG member
@@ -157,7 +187,10 @@ async def _delayed_script(lines: list[tuple[float, str]]) -> str:
 
 async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
     """`(transcript, complete)`. `complete` is False when bluetoothctl hung or died and was killed, so
-    the transcript is cut short: what it LACKS is not evidence of anything."""
+    the transcript is cut short: what it LACKS is not evidence of anything.
+
+    THE CHILD ENDS WITH THE SESSION, whatever ends it (board #23544, B4). A cancelled session left its
+    `bluetoothctl` alive with `scan on` in force, and that held the discovery of the adapter."""
     proc = await asyncio.create_subprocess_exec(
         "bluetoothctl", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
     )
@@ -193,6 +226,13 @@ async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
             proc.kill()
         except ProcessLookupError:
             pass  # deliberate: the process ended by itself, and `complete` is already False
+    except BaseException:
+        # The kill comes first: it closes the pipe. A grandchild can hold the pipe, and then the reader has
+        # no end of its own.
+        await proc_util.kill(proc)
+        reader.cancel()
+        await asyncio.gather(reader, return_exceptions=True)
+        raise
     await reader
     return b"".join(chunks).decode(errors="replace"), complete
 
@@ -297,12 +337,21 @@ async def select_line(adapter_mac: str | None) -> str:
     return f"select {a}\n" if a else ""
 
 
-async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Found] | None:
+def _ranked(seen: dict) -> list[Found]:
+    """Known sensors first, then the strongest signal."""
+    # Absence is the `is None` component; the third is the reading itself. `-(rssi or -999)` read a legal
+    # 0 dBm as absent and ranked the strongest possible signal as the weakest.
+    return sorted(seen.values(), key=lambda d: (not d.health, d.rssi is None, 0 if d.rssi is None else -d.rssi))
+
+
+async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> ScanList | None:
     """Discover advertising devices on `adapter_mac` (or the default controller).
 
     ∅ `None` when bluetoothctl hung and was killed before it showed a single device: the radio was NOT
     read, and `[]` would say it heard nothing (the deafness rung restarts bluetooth on that). A cut-short
-    transcript that DID show devices still returns them: seeing a device is proof whatever came after."""
+    transcript that DID show devices still returns them: seeing a device is proof whatever came after.
+
+    A scan that BlueZ REFUSED is a third answer: the list carries the reason in `refused`."""
     script = _adapter_prefix(await bluez_address(adapter_mac)) + [
         (0.5, "scan on"),
         (seconds, "scan off"),
@@ -313,7 +362,10 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
     seen: dict[str, Found] = {}
     for m in _ADDR_RE.finditer(out):
         addr, name = m.group(1), m.group(2).strip()
-        if is_property_line(name):
+        said = _NAME_LINE_RE.match(name)
+        if said:
+            name = said.group(1)
+        elif is_property_line(name):
             continue  # a [CHG] property update, not an announcement
         cur = seen.get(addr)
         # LAST REAL NAME WINS, but a placeholder never overwrites a real one. First-wins lost the race
@@ -322,7 +374,10 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
             seen[addr] = Found(
                 address=addr, name=name, health=bool(_HEALTH_HINT.search(name)), rssi=cur.rssi if cur else None
             )
-    if not seen and not complete:
+    refused = scan_refusal(out)
+    if refused is not None:
+        log.info("bonding: the scan did not start: %s", refused)
+    elif not seen and not complete:
         return None
     heard = heard_addresses(out)
     for dev in seen.values():
@@ -350,15 +405,15 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
         r = re.search(r"RSSI:.*\((-?\d+)\)", info)
         if r:
             f.rssi = int(r.group(1))
-        nm = re.search(r"^\s*Name:\s*(.+)$", info, re.M)  # authoritative, and survives a bad scan line
-        if nm and is_placeholder_name(f.name):
+        nm = _INFO_NAME_RE.search(info)  # the authority: it wins over each line of the scan stream
+        if nm:
             f.name = nm.group(1).strip()
             f.health = bool(_HEALTH_HINT.search(f.name))
         d = describe_info(info)
         f.label, f.kind = d["label"], d["kind"]
-    # Absence is the `is None` component; the third is the reading itself. `-(rssi or -999)` read a legal
-    # 0 dBm as absent and ranked the strongest possible signal as the weakest.
-    return sorted(seen.values(), key=lambda d: (not d.health, d.rssi is None, 0 if d.rssi is None else -d.rssi))
+    found = ScanList(_ranked(seen))
+    found.refused = refused
+    return found
 
 
 async def is_bonded(address: str, adapter_mac: str | None = None) -> bool | None:
@@ -455,12 +510,18 @@ async def bond(address: str, adapter_mac: str | None = None) -> dict:
         (0.3, "quit"),
     ]
     out = await _delayed_script(script)
-    ok = ("Pairing successful" in out) or ("Bonded: yes" in out)
-    detail = (
-        "paired"
-        if ok
-        else ("auth-failed" if "AuthenticationFailed" in out else "not-found" if "not available" in out else "failed")
-    )
+    # THE LINE OF OUR DEVICE ONLY (board #23544, B5). The session is open for 20 s, and another device can
+    # bond in that time: its `Bonded: yes` line says nothing about this one.
+    ok = "Pairing successful" in out or f"Device {address.upper()} Bonded: yes" in out
+    if ok:
+        detail = "paired"
+    elif "AlreadyExists" in out:
+        # BlueZ refuses to pair a device that it has a pairing for. That is our goal only when the key is
+        # stored, and `info` alone can say so (Tern #23573, B6).
+        ok = await is_bonded(address, adapter_mac) is True
+        detail = "already-bonded" if ok else "already-exists"
+    else:
+        detail = "auth-failed" if "AuthenticationFailed" in out else "not-found" if "not available" in out else "failed"
     return {"ok": ok, "detail": detail, "address": address}
 
 

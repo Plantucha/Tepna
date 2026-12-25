@@ -137,12 +137,12 @@ def test_a_failed_probe_is_not_treated_as_silence():
     """A probe that threw tells us about the probe, not the radio. Counting it as silence would let a
     flaky bluetoothctl trigger real restarts."""
     src = _src()
-    assert "n_seen = -1" in src
+    assert "n_seen = -1  #" in src
     # Bounded on the block rather than a 200-char guess. (The marker lives in the trailing comment
     # on that line, so this pins prose beside code — left as-is because the assertion is unchanged
     # here by design, but it is why the block is the right bound: a comment reword must not silently
     # move the property out of a window.)
-    assert "not evidence" in block_source("capture.py", "n_seen = -1")
+    assert "not evidence" in block_source("capture.py", "n_seen = -1  #")
 
 
 def test_the_radio_verb_exists_in_the_helper():
@@ -174,7 +174,7 @@ def test_the_watchdog_probes_and_restarts_a_deaf_radio(monkeypatch):
 
     async def deaf_scan(_adapter=None, seconds=8.0):
         calls["scans"] += 1
-        return []  # hears NOTHING, as on the night
+        return capture.bonding.ScanList()  # hears NOTHING, as on the night
 
     async def fake_restart():
         calls["restarts"] += 1
@@ -208,7 +208,7 @@ def test_a_list_of_STORED_devices_only_is_a_radio_that_heard_nothing(monkeypatch
 
     async def stored_only_scan(_adapter=None, seconds=8.0):
         calls["scans"] += 1
-        return [_found("11:22:33:44:55:01"), _found("11:22:33:44:55:02")]
+        return capture.bonding.ScanList([_found("11:22:33:44:55:01"), _found("11:22:33:44:55:02")])
 
     async def fake_restart():
         calls["restarts"] += 1
@@ -240,7 +240,9 @@ def test_the_watchdog_does_NOT_restart_a_radio_that_hears_neighbours(monkeypatch
     async def busy_scan(_adapter=None, seconds=8.0):
         calls["scans"] = calls.get("scans", 0) + 1
         # neighbours heard — the receiver receives. One heard device is enough, beside two stored ones.
-        return [_found("11:22:33:44:55:01", heard=True), _found("11:22:33:44:55:02"), _found("11:22:33:44:55:66")]
+        return capture.bonding.ScanList(
+            [_found("11:22:33:44:55:01", heard=True), _found("11:22:33:44:55:02"), _found("11:22:33:44:55:66")]
+        )
 
     async def fake_restart():
         calls["restarts"] += 1
@@ -318,3 +320,68 @@ def test_an_unresolvable_helper_is_a_clean_no_op_not_a_crash(monkeypatch):
 
     monkeypatch.setattr(capture.helper_path, "resolve", boom)
     assert _run(capture._restart_radio()) is False
+
+
+@pytest.mark.parametrize(
+    "reason, restarts",
+    [("org.bluez.Error.NotReady", True), ("org.bluez.Error.InProgress", False)],
+)
+def test_a_REFUSED_scan_counts_unless_another_scan_holds_the_radio(monkeypatch, caplog, reason, restarts):
+    """Tern #23573, B3. A refusal is a silent round and the text names it. `InProgress` is not."""
+    from tests.test_capture_coverage_100 import _wedge_rig, _stop_after, _dev
+
+    _wedge_rig(monkeypatch, adapter_up=True)
+    calls = {"restarts": 0}
+
+    async def refused_scan(_adapter=None, seconds=8.0):
+        out = capture.bonding.ScanList([_found("11:22:33:44:55:01")])
+        out.refused = reason
+        return out
+
+    async def fake_restart():
+        calls["restarts"] += 1
+        return False
+
+    monkeypatch.setattr(capture.bonding, "scan", refused_scan)
+    monkeypatch.setattr(capture, "_restart_radio", fake_restart)
+    _stop_after(monkeypatch, 10)
+    cfg = {
+        "devices": [_dev(name="H10")],
+        "watchdog": {"interval_sec": 1, "grace_checks": 9, "deaf_rounds": 2, "deaf_scan_sec": 0.1},
+    }
+    capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "TimeoutError('connect timed out')"}
+    _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
+    assert "deafness probe failed" not in caplog.text
+    assert (calls["restarts"] > 0) is restarts
+    said = [r.getMessage() for r in caplog.records if r.getMessage().endswith(f"the scan did not start: {reason}")]
+    heads = ["radio heard NOTHING", "restarting bluetooth", "restart budget is spent"]
+    assert [any(h in m for m in said) for h in heads] == [restarts] * 3
+
+
+def test_a_busy_scan_does_not_clear_the_silent_rounds(monkeypatch):
+    """`InProgress` is no proof of hearing either: silent, busy, silent is two silent rounds."""
+    from tests.test_capture_coverage_100 import _wedge_rig, _stop_after, _dev
+
+    _wedge_rig(monkeypatch, adapter_up=True)
+    events = []
+
+    async def scan(_adapter=None, seconds=8.0):
+        events.append("scan")
+        out = capture.bonding.ScanList()
+        out.refused = "org.bluez.Error.InProgress" if len(events) == 2 else None
+        return out
+
+    async def fake_restart():
+        events.append("restart")
+        return True
+
+    monkeypatch.setattr(capture.bonding, "scan", scan)
+    monkeypatch.setattr(capture, "_restart_radio", fake_restart)
+    _stop_after(monkeypatch, 6)
+    cfg = {
+        "devices": [_dev(name="H10")],
+        "watchdog": {"interval_sec": 1, "grace_checks": 9, "deaf_rounds": 2, "deaf_scan_sec": 0.1},
+    }
+    capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "TimeoutError('connect timed out')"}
+    _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
+    assert events[:4] == ["scan", "scan", "scan", "restart"]
