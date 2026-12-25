@@ -1331,7 +1331,7 @@
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
       // inputs are actually present (>0)". On a real summary file the six move as a group
-      // (all present); on a raw / ECGDex-ingest recording they are all seed-0 together. Every
+      // (all present); on a raw / ECGDex-ingest recording they are all null together. Every
       // composite FED by a subjective score must gate on this so a raw recording renders —
       // (NaN), never a fabricated 0 (§8 #2 "a guess in the clothes of a number"). The already-
       // gated composites below (d_ans_load/d_incoherent_stress/d_abs/d_efc/d_crs/d_welfare) use
@@ -1432,9 +1432,9 @@
       } else r.d_spectral_ent = NaN;
       r.d_lfhf_totpow = r._totalPow > 0 && _hasLfHf ? (r._lf + r._hf) / r._totalPow : NaN;
       // Composite
-      // Black-box composite — when the Welltory subjective inputs are ABSENT (a raw/ECGDex-ingest
-      // recording seeds SNS/Stress/PSNS/Energy = 0), DON'T surface a fabricated 0; require them
-      // PRESENT (>0), never just != null (SIGNAL-ADAPTER §8 #2 — a guess in the clothes of a number).
+      // The four vendor scores feed this composite. An absent score is null, so it gives NaN here. The
+      // test `> 0` also refuses a real 0 of the vendor. Nobody knows if the vendor writes one, so the
+      // test stays (Tern #25508).
       r.d_ans_load = r._sns > 0 && r._stress > 0 && r._psns > 0 && r._energy > 0 ? (r._sns * r._stress) / (r._psns * r._energy + 1) : NaN;
       r.d_coh_energy = _hasSubj ? (r._coherence * r._energy) / 100 : NaN;
       r.d_pti = _hasSubj && _all(r._rmssd) ? (r._psns * r._rmssd) / 100 : NaN;
