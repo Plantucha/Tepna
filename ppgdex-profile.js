@@ -643,7 +643,7 @@
       grp(
         'Age-relative norms',
         di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka 208−0.7·' + p.age) +
-          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered(p) ? 'age ' + p.age + ' median' : 'population prior · age not entered') +
+          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered(p) ? 'age ' + p.age + ' · app estimate' : 'population prior · age not entered') +
           di('Expected pulse HR', expectedRHR(p.age) + ' bpm', ageEntered(p) ? 'age-typical resting' : 'population prior · age not entered')
       );
   }
