@@ -8803,6 +8803,7 @@
     poincareGeo,
     prsaCapacity,
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
+    parseEcgRuns, // exported for its own legs: the row rule of the runs sidecar (Tern #25055, D17)
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
     ecgDriftProfile: _ecgDriftProfile, // §3d drift strip — exported so the step, spike and no-reference arms are gateable without a 900 s text fixture
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
@@ -9852,12 +9853,15 @@
         continue;
       }
       out.dataRows++;
-      var first = +c[3];
-      var n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample. The start is a whole number, 0 or more. The count
+         is a whole number, 1 or more. A row that states anything else is malformed. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      var first = +c[3];
+      var n = +c[4];
       /* 🔴 COLUMN 1 IS THE CHANNEL, WHATEVER THE HEADER CALLS IT. The writer's header names the
          field `stream` and `_RunSidecar.emit_run` passes its per-channel key through it: the box
          writes `ecg [uV]` for the H10's single lead and `channel 0` for an optical channel, and the
