@@ -4592,7 +4592,8 @@ async def run_polar(dev: dict, root: str):
         stream_fs: dict[int, float] = {}  # actual negotiated sample rate per meas (ACC differs per device)
         stream_scale: dict[int, float] = {}  # raw-int → physical-unit factor per meas (GYRO dps / MAG gauss)
         _DRIFT[name] = drift_new()  # per link session, like prev_ns below
-        prev_ns: dict[int, int] = {}  # previous frame's device timestamp per meas — lets decode_frame
+        no_sample: dict[int | None, int] = {}  # frames of this link that held no whole sample, per meas
+        prev_ns: dict[int, int | None] = {}  # previous frame's device timestamp per meas — lets decode_frame
         # back-time off the device's own clock instead of the nominal
         # rate. Per-connection scope: a reconnect must NOT carry a stale
         # seam across the gap (the guard would reject it anyway).
@@ -4829,6 +4830,12 @@ async def run_polar(dev: dict, root: str):
                             prev_last_ns=prev_ns.get(data[0]),
                             scale=stream_scale.get(data[0]),
                         )
+                    except pmd.FrameTypeRefused as e:
+                        # EACH frame of this type is lost, so the stream is empty all night while the link
+                        # and its siblings look healthy. The record is what `alert_watchdog` reads.
+                        _refused = pmd.refused_step(STATUS["devices"].get(name, {}).get("pmd_refused"), e)
+                        _set(name, last_error=str(e), pmd_refused=_refused)
+                        return
                     except Exception as e:  # a truncated/empty frame raises IndexError/struct.error, not
                         _set(name, last_error=str(e))
                         return  # only ValueError — a decoder must never disturb the callback
@@ -4869,6 +4876,14 @@ async def run_polar(dev: dict, root: str):
                             )
                         except Exception:  # telemetry must never disturb the data callback
                             pass
+                    else:
+                        # A frame with no whole sample is a gap. It is counted and named, never silent.
+                        no_sample[meas] = no_sample.get(meas, 0) + 1
+                        _set(
+                            name,
+                            last_error=f"PMD {pmd.MEAS_NAME.get(meas, 'unnamed')} frame of {len(data)} bytes "
+                            f"holds no whole sample ({no_sample[meas]} on this link)",
+                        )
                     # Diagnostic (inert unless PMD_FRAME_PROBE names a file): records what each frame
                     # ACTUALLY carried vs how many samples we got out of it. Written to answer the Verity
                     # IMU starvation — ACC/GYRO/MAG deliver ~35-44% of nominal with no decode error, so we
@@ -5457,6 +5472,7 @@ async def run_polar(dev: dict, root: str):
                             # The parser's OWN guard, asked directly rather than copied: UNREAD means
                             # nothing parseable arrived, and never that the menu is empty.
                             _unread = not pmd.is_settings_response(_reply)
+                            _part = pmd.settings_menu_is_part(_reply)
                             # Log the device's OWN menu of options — the same list Polar Sensor Logger shows
                             # in its per-stream dialog. This is authoritative (read off the hardware) and it
                             # is what makes a rate CHOICE possible: H10 ACC defaults to 200 Hz = 369 MB/night,
@@ -5518,7 +5534,13 @@ async def run_polar(dev: dict, root: str):
                             # at 200, and the monitor chip drew `acc 200/52 Hz` under the sentence "the
                             # device did NOT offer the configured rate and is capturing at a LOWER one".
                             # 7 of the retention's 3086 warnings are this shape (6 acc, 1 mag).
-                            _menu = settings.get(0x00) if settings else None
+                            #
+                            # A PART OF A MENU IS NOT A MENU either. With the `more` flag set, the START
+                            # below still takes a rate from the values that arrived, because the device
+                            # really offers each of them and the fixed table can ask one it refuses (a
+                            # Verity refuses ACC at 200 Hz). But no text, status key or night record may
+                            # then call those values the offer of the device.
+                            _menu = settings.get(0x00) if settings and not _part else None
                             # ∅ AN UNREAD MENU IS SAID OUT LOUD FOR EVERY STREAM, config or no
                             # config. The warning below it fires only for a stream whose configured
                             # rate went unmet, so a stream with no `rates` entry reached the whole
@@ -5542,6 +5564,17 @@ async def run_polar(dev: dict, root: str):
                                     len(_reply),
                                     used_fs,
                                     f" The configured {_prefer} Hz went unchecked." if _prefer is not None else "",
+                                )
+                            elif _part:
+                                log.warning(
+                                    "%s %s: the device sent only PART of its settings menu (its 'more' flag "
+                                    "is set, and one frame is read). START asks %s Hz from the rates that "
+                                    "arrived: %s.%s A rate that is not in this list is NOT refused.",
+                                    name,
+                                    pmd.MEAS_NAME.get(meas, meas),
+                                    used_fs,
+                                    settings.get(0x00),
+                                    f" The configured rate is {_prefer} Hz." if _prefer is not None else "",
                                 )
                             elif _prefer is not None and _prefer != used_fs and not _menu:
                                 log.warning(
@@ -5669,7 +5702,7 @@ async def run_polar(dev: dict, root: str):
                                     addr,
                                     pmd.MEAS_NAME.get(meas, str(meas)),
                                     requested=_prefer,
-                                    offered=settings.get(0x00) if settings else None,
+                                    offered=_menu,
                                     chosen=used_fs,
                                     ack=pmd.CTRL_STATUS.get(st, hex(st)),
                                     how=how,
@@ -5695,6 +5728,7 @@ async def run_polar(dev: dict, root: str):
                                 writers[meas].note_pmd(
                                     rate=used_fs,
                                     offered=settings.get(0x00) or [],
+                                    part=_part,
                                     configured=_prefer,
                                     default=pmd.SAMPLE_HZ.get(meas),
                                 )
@@ -8840,6 +8874,7 @@ async def pull_oxyii_session(
     out_dir = os.path.join(root, "captures", "stored")
     os.makedirs(out_dir, exist_ok=True)
     saved = []
+    report: dict = {}
     pw = _power_for(name, dev.get("address"))
     # ONE download at a time across ALL devices — a concurrent pull fights for the single radio and both
     # fail (2026-07-18 09:00: three overlapping ops → org.bluez.Error.InProgress). Raises OfflineBusy.
@@ -8899,6 +8934,7 @@ async def pull_oxyii_session(
                             wait=45,
                             on_progress=_prog,
                             device_id=dev.get("device_id"),
+                            report=report,
                         )
                         or []
                     )
@@ -8908,7 +8944,12 @@ async def pull_oxyii_session(
             _t_bound = _time.monotonic()
             try:
                 saved = await asyncio.wait_for(_locked_pull(), timeout=_OFFLINE_OP_TIMEOUT_S)
-                _outcome["ok"] = True
+                # A RING THAT NEVER APPEARED RETURNS AN EMPTY LIST and raises nothing. Booked as a success it
+                # reset the strikes and marked the idle as synced, so no event trigger tried this ring again
+                # until it was worn, recorded and came off (board #23525).
+                _outcome["ok"] = "absent" not in (report.get("left") or [])
+                if not _outcome["ok"]:
+                    _outcome["failure"] = oxy_power.FailureClass.DEVICE_UNAVAILABLE
             except asyncio.TimeoutError as e:
                 _outcome["failure"] = oxy_power.classify_exception(e)
                 log.error(
@@ -8935,7 +8976,12 @@ async def pull_oxyii_session(
                 except OSError:
                     pass  # a file gone between rename and stat: the ledger says 0 bytes, not a raise
             pw.attempt_finished(
-                _time.monotonic(), ok=_outcome["ok"], failure=_outcome["failure"], files=len(saved), bytes=_nbytes
+                _time.monotonic(),
+                ok=_outcome["ok"],
+                failure=_outcome["failure"],
+                files=len(saved),
+                bytes=_nbytes,
+                data_left=bool(report.get("left")),
             )
             _power_flush(name)
             log.info("%s: stored-session pull finished — resuming live capture", name)
@@ -8945,8 +8991,19 @@ async def pull_oxyii_session(
     # wired once rather than per trigger. It reads files and appends one journal row; it changes nothing
     # about the pull, and `_oxy_rec_confirm` swallows its own write failures.
     _oxy_rec_confirm_pulled(root, saved, device=name, device_id=dev.get("device_id"))
+    # A PASS THAT LOST SESSIONS RETURNS THE ONES THAT LANDED, so the list of files alone reads as the whole.
+    incomplete = list(report.get("incomplete") or [])
+    if incomplete:
+        log.warning(
+            "%s: the stored-session pull was not complete — %d fault(s): %s",
+            name,
+            len(incomplete),
+            "; ".join(incomplete[:3]),
+        )
     return {
         "ok": True,
+        "incomplete": incomplete,
+        "data_left": bool(report.get("left")),
         "new_files": [os.path.basename(f) for f in saved],
         "sessions": [session_meta(f, name) for f in saved],
         "out_dir": out_dir,
@@ -10212,6 +10269,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             if connected_any:
                 silent = 0
             else:
+                refused = ""
                 try:
                     found = await bonding.scan(adapter_mac, seconds=float(wcfg.get("deaf_scan_sec", 8)))
                     # ∅ `None`: bluetoothctl never finished, so the radio heard neither something nor nothing.
@@ -10220,6 +10278,13 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     n_seen = (
                         -1 if found is None else sum(1 for f in found if f.heard)
                     )  # an unfinished scan is not evidence
+                    # A SCAN THAT BLUEZ REFUSED heard nothing because it did not listen (Tern #23573, B3).
+                    # `InProgress` is another scan on this radio: no silent round, and no proof of hearing
+                    # that could clear the count. Each other refusal counts, because a restart is its cure,
+                    # and the text names it.
+                    if n_seen == 0 and found is not None and found.refused:
+                        refused = f" — the scan did not start: {found.refused}"
+                        n_seen = -1 if found.busy else 0
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
@@ -10227,8 +10292,9 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     silent += 1
                     log.warning(
                         "watchdog: radio heard NOTHING (%d consecutive) — a working adapter sees "
-                        "neighbours even with our sensors off",
+                        "neighbours even with our sensors off%s",
                         silent,
+                        refused,
                     )
                 elif n_seen > 0:
                     silent = 0
@@ -10241,11 +10307,15 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                         deaf_day, deaf_restarts = deaf_today, 0
                     deaf_ok, deaf_why = bluez_wedge.restart_allowed(deaf_restarts)
                     if not deaf_ok:
-                        log.error("watchdog: adapter hears nothing but the restart budget is spent [%s]", deaf_why)
+                        log.error(
+                            "watchdog: adapter hears nothing but the restart budget is spent [%s]%s", deaf_why, refused
+                        )
                     else:
                         deaf_restarts += 1
                         log.error(
-                            "watchdog: adapter reports UP but hears nothing — restarting bluetooth [%s]", deaf_why
+                            "watchdog: adapter reports UP but hears nothing — restarting bluetooth [%s]%s",
+                            deaf_why,
+                            refused,
                         )
                         if await _restart_radio():
                             silent = 0
@@ -11389,6 +11459,7 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
     dock_since: dict[str, float] = {}
     dock_stream_alerted: set[str] = set()
     not_worn_alerted: set[str] = set()
+    refused_alerted: set[tuple[str, str]] = set()  # (device, stream) whose refused frame type was sent
     returned_unworn: set[str] = set()  # came back from a gap unworn: the next worn poll begins an episode
     down_since: dict[str, float] = {}
     alerted: set[str] = set()
@@ -11567,6 +11638,12 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
                         not_worn_alerted.add(name)
             elif worn_since is None:
                 not_worn_alerted.discard(name)  # worn again (or unknown): the next stretch alerts again
+            for stream, kind, frames in alerts.refused_streams(dst):
+                if (name, stream) not in refused_alerted:
+                    log.warning("alert: %s sends %s frames of type %s, and all are refused", name, stream, kind)
+                    delivered = await notifier.send(*alerts.refused_stream_text(name, stream, kind, frames))
+                    if delivered or not notifier.enabled:
+                        refused_alerted.add((name, stream))
             # RECORDING, not merely LINKED. Keying recovery on `connected` turned a 4.5 h outage into
             # four "resolved" blips, because an unbonded H10 is briefly connected inside every doomed
             # connect→drop cycle. Only flowing samples clear the alarm.
@@ -13247,7 +13324,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
     link (capture pauses, then resumes). Idempotent: pull_recording skips a file already on disk at the
     same size, so a repeat pull only fetches genuinely new bytes — true as of 2026-08-01; this docstring
     asserted it for months while the code re-downloaded the whole flash every time (audit F3b).
-    Returns {sessions, pulled, new_files, short, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
+    Returns {sessions, pulled, new_files, short, refused, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
     file is reported, never counted as
     pulled: these onboard recordings are the backup for a lossy live link, so one that looks complete
     and is not is the worst outcome available here."""
@@ -13267,6 +13344,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
         sessions, listing = await polar_psftp.list_recordings_ex(address, adapter=hci)
         unlisted = int(listing.get("unlisted") or 0)
         pulled, new_files, short = 0, [], []
+        refused: list = []
         unenumerated, unanswered_sessions = 0, 0
         for sess in sessions:
             path = sess.get("path")
@@ -13281,6 +13359,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             pulled += 1
             new_files.extend((m or {}).get("new_files") or [])
             short.extend((m or {}).get("short") or [])
+            refused.extend((m or {}).get("refused") or [])
             # §∅ ACROSS THE FOLD. Two absences were invisible here. (a) `unenumerated` — a session
             # whose listing was truncated or unreadable pulled a subset of unknown size, and this
             # aggregate RECOMPUTED `ok` from `short` alone rather than reading the per-session
@@ -13318,6 +13397,13 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
                 len(short),
                 "; ".join(short[:3]),
             )
+        if refused:
+            log.warning(
+                "%s: %d offline file name(s) go outside the output folder and were not pulled: %s",
+                dev.get("name") or address,
+                len(refused),
+                "; ".join(repr(x) for x in refused[:3]),
+            )
         if unenumerated or unanswered_sessions or unlisted:
             log.warning(
                 "%s: pull ran over an INCOMPLETE file set — %d unenumerated director(ies), "
@@ -13333,13 +13419,17 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             "pulled": pulled,
             "new_files": new_files,
             "short": short,
+            "refused": refused,
             "unenumerated": unenumerated,
             "unanswered_sessions": unanswered_sessions,
             # A separate axis, because the three absences answer different questions: how many
             # directories inside a session were cut, how many sessions gave no manifest, and whether
             # the SET OF SESSIONS is the whole set.
             "unlisted": unlisted,
-            "ok": not short and not unenumerated and not unanswered_sessions and not unlisted,
+            # The losses that the next pass can bring. A refused name comes back on each pass, so it does not
+            # withhold the stamp that `powered_off_after_pull` reads.
+            "data_left": bool(short or unanswered_sessions or unenumerated or unlisted),
+            "ok": not short and not refused and not unenumerated and not unanswered_sessions and not unlisted,
         }
 
     # `presence_check_s` for the SAME reason the clock sync passes it: this runs unattended on a loop
@@ -13687,6 +13777,7 @@ async def charger_pull_poller(cfg: dict, root: str):
                 else:
                     res = await pull_polar_offline_all(dev, root)
                 new = (res or {}).get("new_files", []) if isinstance(res, dict) else []
+                data_left = bool(res.get("data_left")) if isinstance(res, dict) else False
                 if trigger == "presence" and new:
                     # §19 link 10 — stamped ONLY when the harvest produced a file. `artifact_committed`
                     # is the one link that means DATA SURVIVED, so a zero-file pull must not claim it;
@@ -13732,6 +13823,13 @@ async def charger_pull_poller(cfg: dict, root: str):
                             more = await pull_oxyii_session(dev, root, which="new", resume=resume_pull, trigger=trigger)
                             drained = len((more or {}).get("new_files", []) if isinstance(more, dict) else [])
                             drain = "ok" if attempt == 1 else "ok after %d attempt(s)" % attempt
+                            lost = (more or {}).get("incomplete") if isinstance(more, dict) else None
+                            # The sweep asks for each session that the disk lacks, so its answer is the last word.
+                            # An answer that is no dict was not read, and it is no proof that the data came.
+                            if isinstance(more, dict):
+                                data_left = data_left and bool(more.get("data_left"))
+                            if lost:
+                                drain = "incomplete: " + str(lost[0])
                             if drained:
                                 log.info(
                                     "auto-pull (%s): drained %d stranded fragment(s) from %s",
@@ -13775,13 +13873,16 @@ async def charger_pull_poller(cfg: dict, root: str):
                         "drain": drain,
                     }
                 )
-                # HERE, and only here: the PRIMARY pull returned. This is what licenses
-                # `alerts.powered_off_after_pull` to read a following silence as the ring's idle timer
-                # rather than as an outage. Deliberately NOT set in the `except` arms below — a pull that
+                # HERE, and only here: the PRIMARY pull returned and left no data on the device. This is what
+                # licenses `alerts.powered_off_after_pull` to read a following silence as the ring's idle timer
+                # rather than as an outage. A pass that returned and left data (`data_left`: the ring never
+                # appeared, a mute session, a short file) does not move it, unless the sweep above brought the
+                # rest. Deliberately NOT set in the `except` arms below — a pull that
                 # hit OfflineBusy or a link error left data on the ring, so its silence is exactly the
                 # thing worth alerting about. A failed drain does not retract it: the comment above says
                 # the primary "already succeeded and is recorded", and the remainder stays reachable.
-                _LAST_PULL_OK[dev.get("name")] = _time.monotonic()
+                if not data_left:
+                    _LAST_PULL_OK[dev.get("name")] = _time.monotonic()
             except offline_lock.OfflineBusy:
                 _CHARGER_PULLED.discard(addr)  # slot held by another pull — retry next tick
                 _NOTWORN_PULLED.discard(addr)

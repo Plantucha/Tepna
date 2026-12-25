@@ -354,6 +354,7 @@ def assemble_pull(
     meta = dict(session_meta or {})
     files = list(manifest.get("files") or [])
     short = list(manifest.get("short") or [])
+    refused = list(manifest.get("refused") or [])
     unenumerated = manifest.get("unenumerated")
     new_files = manifest.get("new_files")
 
@@ -373,10 +374,10 @@ def assemble_pull(
 
     # ── completeness (§6), independent of the above and ordered by certainty: a short file is a hole we
     # MEASURED; an unenumerated directory is a question we could not ask; everything else answered. ──
-    if not files:
+    if short or refused:
+        completeness = ae.PARTIAL  # a refused name is a file we know we do not hold
+    elif not files:
         completeness = ae.UNKNOWN
-    elif short:
-        completeness = ae.PARTIAL
     elif unenumerated is None:
         completeness = ae.UNKNOWN  # nobody counted — an absent count is not a count of zero (§∅)
     elif unenumerated:

@@ -6319,22 +6319,6 @@
       "why": "`default=None` restates argparse's own default. `add_argument` stores None when no `default` is given, so `a.adapter` is None under both forms for every argv, and no observer of `main` can tell them apart. The kwarg stays because it states the intent the help text promises — an omitted adapter means the BlueZ default, not an error. The CONTRAST is the value's journey: mutants that drop the adapter on the way to `list_recordings_ex` or `pull_recording` are killed by `test_the_listing_cli_passes_the_address_and_adapter_through`."
     }
   ],
-  "stallsampler.py": [
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', )[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', 2)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
-    }
-  ],
   "qc_child.py": [
     {
       "line": 44,
@@ -6368,14 +6352,6 @@
     }
   ],
   "pull_session.py": [
-    {
-      "brief": "#3855 survivor batch pull-once-part-3-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- await send(oxyii.file_start_frame(ts, 0)) | + await send(oxyii.file_start_frame(ts, ))",
-      "probe": "Compared oxyii.file_start_frame(ts) with oxyii.file_start_frame(ts, 0) byte for byte over 1000 stamps (5 fixed boundary stamps plus 995 random digit strings of length 8-14, seed 1): 0 of 1000 differed. Applied the mutant by hand, once to the first-START line and once to the re-serve START line of _pull_once: tests/test_pull_session.py, tests/test_pull_resume_path.py, tests/test_pull_once_contract.py and tests/test_pull_once_survivors_p3.py stay green both times (104 passed). mutmut 3.8.0 over _pull_once with that selection reports both mutants (x__pull_once__mutmut_335 and _459) surviving. Run empirically 2026-10-22.",
-      "why": "The signature is `file_start_frame(ts14, offset=0, seq=0, *, ftype=None)`. Removing the explicit `0` makes `offset` take its default, which is the same 0, so the call builds the same frame and the same bytes reach the ring. No input to `_pull_once` can reach a difference: the mutation changes how the argument is spelled, not its value. The same text appears twice in `_pull_once` (the first START at offset 0 and the re-serve START after an unanswered resume), and the argument holds for both. If the default of `offset` ever changes, the explicit 0 starts to matter and this entry must be deleted."
-    },
     {
       "brief": "#3855 survivor batch pull-once-r2-of-6: mutation (diff-scoped) survivors in _pull_once",
       "class": "no-distinguishing-input",
@@ -6624,24 +6600,6 @@
       "why": "`int.from_bytes` takes `byteorder=\"big\"` as its default since Python 3.11, and CI runs 3.12 to 3.14. The explicit argument and the default build the same integer from every byte string."
     }
   ],
-  "as11_pull.py": [
-    {
-      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
-      "class": "no-distinguishing-input",
-      "function": "pull_spool_round",
-      "key": "- named = False | + named = None",
-      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
-      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
-    },
-    {
-      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
-      "class": "no-distinguishing-input",
-      "function": "pull_spool_round",
-      "key": "- took_unnamed = False | + took_unnamed = None",
-      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
-      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
-    }
-  ],
   "nightarchive.py": [
     {
       "brief": "the archive copy's settled-night gate (residue 2026-10-29-one-live-writer-holds-a-settled-night-active-and-blocks-every-offload)",
@@ -6747,7 +6705,14 @@
       "why": "A signed and an unsigned read of the same two bytes differ only in bit 15, and Python's `&` works on an infinite two's-complement form, so `x & 0x0FFF` keeps the same low twelve bits for both readings. The mask drops bits 12 to 15, the broadcast and packet-boundary flags, which is where the two readings disagree. The probe compares every one of the 65 536 handle fields."
     }
   ],
-  "polar_pmd.py": [],
+  "polar_pmd.py": [
+    {
+      "class": "no-distinguishing-input",
+      "key": "- delta = bool(frame_type & 0x80) # PMD high bit = compressed/delta frame | + delta = bool(frame_type & 129) # PMD high bit = compressed/delta frame",
+      "probe": "planted 2026-12-25: 178 tests of the frame decoder pass with the mutant in place; every read of `delta` in decode_frame was listed (one)",
+      "why": "`delta` is read in one place, behind `base == 0`. A base of 0 leaves the frame type 0x00 or 0x80, and for both values 0x80 and 0x81 mask to the same truth."
+    }
+  ],
   "muse_athena.py": [
     {
       "brief": "MUSE-ATHENA-PROTOCOL §2.6 — the headband motion stream and its gravity reading (#6194)",
@@ -6893,6 +6858,40 @@
       "key": "- else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 4)) | + else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 5))",
       "probe": "round(k / 10 / 1000.0, 4) equals round(k / 10 / 1000.0, 5) for each k from 0 to 3,000,000 and for 3,000,000 random k below 655,360,000,000 (65,536 s, the end of the 16.16 field). No k differs.",
       "why": "`_span_us` returns microseconds rounded to 0.1, so the milliseconds have at most four decimals. The fifth decimal is always 0, and the round removes only the noise of the division."
+    }
+  ],
+  "as11_pull.py": [
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- named = False | + named = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    },
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- took_unnamed = False | + took_unnamed = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    }
+  ],
+  "stallsampler.py": [
+    {
+      "class": "no-distinguishing-input",
+      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', )[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
+      "function": "thread_stacks",
+      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
+      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', 2)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
+      "function": "thread_stacks",
+      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
+      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
     }
   ]
 }
