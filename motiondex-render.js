@@ -15,21 +15,22 @@
 (function (global) {
   'use strict';
 
-  var POS_LABEL = { supine: 'Supine', prone: 'Prone', left: 'Lateral L', right: 'Lateral R', upright: 'Upright', unknown: 'Unknown' };
-  var POS_ORDER = ['supine', 'left', 'right', 'prone', 'upright', 'unknown'];
+  var POS_LABEL = { supine: 'Supine', prone: 'Prone', side: 'Side', upright: 'Upright', unknown: 'Unknown' };
+  var POS_ORDER = ['supine', 'side', 'prone', 'upright', 'unknown'];
+  /* `side` is the sum of the `left` and the `right` share (ruling #25187, F3). For the same gravity on
+     +x MotionDex says right and ECGDex says left, and no record gives the sign, so the page names no
+     side. The export keeps its two keys. */
   /* §🎫 — the legend IS the series, so a posture share carries the grade of its LIVE registry row,
      and EVERY share printed below now has one. Four did not: `lateralFrac` and `uprightFrac` carried
      `dormant: true` while this legend printed their numbers, and Prone and Unknown had no row at all,
      so 4 of the 5 drawn shares went out with no disc (row
      `2026-12-01-motiondex-posture-legend-surfaces-two-dormant-shares`). The registry answers it: the
      flag is gone where it was false, the grade is re-adjudicated off `classifyGravity`, and
-     `proneFrac` / `unknownFrac` are declared. Lateral L and Lateral R both read `lateralFrac`,
-     because one classifier produces both sides and the disc states trust, not side. 'Unknown' maps to
+     `proneFrac` / `unknownFrac` are declared. The Side share reads `lateralFrac`. 'Unknown' maps to
      `unknownFrac`, which grades the classifier's refusal count and makes no posture claim. */
   var POS_REG = {
     supine: 'Supine time',
-    left: 'Lateral time',
-    right: 'Lateral time',
+    side: 'Lateral time',
     prone: 'Prone time',
     upright: 'Upright time',
     unknown: 'Unclassified time'
@@ -227,8 +228,12 @@
       i;
     for (i = 0; i < POS_ORDER.length; i++) {
       var p = POS_ORDER[i],
-        f = dwellFrac[p] || 0;
-      if (f <= 0) continue;
+        f = null;
+      // Side is the two lateral shares together. A share that is not in the record adds nothing and draws nothing.
+      (p === 'side' ? ['left', 'right'] : [p]).forEach(function (k) {
+        if (dwellFrac[k] != null) f = f == null ? dwellFrac[k] : f + dwellFrac[k];
+      });
+      if (f == null || f <= 0) continue;
       seg += '<span class="mx-seg mx-seg-' + p + '" style="flex:' + f.toFixed(4) + '" title="' + esc(POS_LABEL[p]) + ' ' + pct(f) + '"></span>';
       legend += '<span class="mx-lg">' + (POS_REG[p] ? evBadge(POS_REG[p]) : '') + '<i class="mx-dot mx-seg-' + p + '"></i>' + esc(POS_LABEL[p]) + ' ' + pct(f) + '</span>';
     }

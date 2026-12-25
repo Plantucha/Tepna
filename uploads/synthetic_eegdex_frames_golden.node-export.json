@@ -182,10 +182,6 @@
       "frontalAsym": {
         "value": null,
         "reason": "single-channel-ingest"
-      },
-      "calmScore": {
-        "value": null,
-        "reason": "depends-on-refused-inputs"
       }
     }
   },

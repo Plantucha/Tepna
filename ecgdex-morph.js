@@ -605,10 +605,21 @@
   //  averaged templates (odd / even beats) updated with a capped step; TWA = max
   //  |odd − even| across the ST-T window. ≥47 µV = abnormal (MTWA marker of
   //  electrical instability). RR-matched normal beats only. Single lead, screen.
+  //  THE TURN FOLLOWS THE HEART, NOT THE LIST (rulings #25199, #25222). At each used beat the turn moves
+  //  by the beats that fit in the time since the last used beat. That time is the sum of the intervals,
+  //  and never a difference of `refIdx`: the index counts samples, so it leaves out the time of samples
+  //  that the strap lost. An absent interval in the sum loses the turn. A turn that moves by one on each used beat
+  //  swaps the two templates at each ectopic beat; a turn on the list index swaps them at each beat
+  //  that the detector did not find. Either way a true 60 µV read as 6 to 15.
+  //  A used beat can be 15 % from the median RR, so the count is certain up to 3 beats. Above that the
+  //  turn is lost and both templates start again. The figure comes from the last stretch of 40 used
+  //  beats or more. With no such stretch it is null, with a reason.
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
      runs for the reason `medianBeat` does. The parameter sits last and optional.
      @param {{first:number,n:number}[]} [blankSpans] */
+  const TWA_MIN_BEATS = 40; // used beats that one stretch needs
+  const TWA_MAX_COUNT = 3; // beats since the last used beat, above which the count is not certain
   function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
@@ -624,12 +635,19 @@
     if (medRR == null) return null;
     let A = null,
       B = null,
-      parity = 0,
+      turn = 0,
       used = 0;
+    let since = 0, // ms since the last used beat
+      known = true, // each interval of that sum is present
+      nUsed = 0,
+      kept = null;
     const CAP = 32; // µV step cap (classic MMA)
     for (let k = 2; k < n - 2; k++) {
+      if (rr[k] > 0) since += rr[k];
+      else known = false;
       if (sqi[k] < 0.6 || types[k] !== 'N') continue;
-      if (rr[k] < 0.85 * medRR || rr[k] > 1.15 * medRR) continue; // exclude RR-driven T changes
+      // exclude RR-driven T changes; an absent interval matches nothing, so its beat stays out too
+      if (!(rr[k] >= 0.85 * medRR && rr[k] <= 1.15 * medRR)) continue;
       const i = Math.round(refIdx[k]);
       if (i + je >= int16.length || i - pre < 0) continue;
       /* ∅ A1 — the beat's whole ST-T window, baseline samples included. A run inside it would reach
@@ -641,30 +659,44 @@
       const base = /** @type {number} */ (median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2]]));
       const vec = new Float64Array(L);
       for (let j = 0; j < L; j++) vec[j] = int16[i + js + j] - base;
+      if (nUsed) {
+        const count = Math.max(1, Math.round(since / medRR));
+        turn += count;
+        if (!known || count > TWA_MAX_COUNT) {
+          if (used >= TWA_MIN_BEATS) kept = { A, B, used };
+          A = B = null;
+          used = 0;
+        }
+      }
+      since = 0;
+      known = true;
+      nUsed++;
       if (!A) {
         A = vec.slice(0);
         B = vec.slice(0);
-        parity ^= 1;
         used++;
         continue;
       }
-      const cur = parity ? A : B;
+      const cur = turn % 2 ? A : B;
       for (let j = 0; j < L; j++) {
         let d = vec[j] - cur[j];
         if (d > CAP) d = CAP;
         else if (d < -CAP) d = -CAP;
         cur[j] += d / 8;
       }
-      parity ^= 1;
       used++;
     }
-    if (used < 40 || !A) return null;
+    const method = 'MMA (modified moving average, ST-T window)';
+    if (used >= TWA_MIN_BEATS) kept = { A, B, used };
+    if (!kept) {
+      return { uv: null, nBeats: null, beatsBlanked: nBlanked, abnormal: null, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : 'no-stretch-with-a-known-turn', method };
+    }
     let twa = 0;
     for (let j = 0; j < L; j++) {
-      const d = Math.abs(A[j] - B[j]);
+      const d = Math.abs(kept.A[j] - kept.B[j]);
       if (d > twa) twa = d;
     }
-    return { uv: +twa.toFixed(0), nBeats: used, beatsBlanked: nBlanked, abnormal: twa >= 47, method: 'MMA (modified moving average, ST-T window)' };
+    return { uv: +twa.toFixed(0), nBeats: kept.used, beatsBlanked: nBlanked, abnormal: twa >= 47, method };
   }
   function delineate(mb) {
     if (!mb || !mb.valid || !mb.beat) {

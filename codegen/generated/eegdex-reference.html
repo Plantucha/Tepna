@@ -144,7 +144,7 @@
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · generated from eegdex.manifest.json<br>
-        38 metrics · 4 sections
+        37 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -157,14 +157,14 @@
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      38 metrics total: 13 Core · 19 Advanced · 6 Research
+      37 metrics total: 13 Core · 18 Advanced · 6 Research
     </p>
   </div>
 
   
   <div class="co co-w">
     <span class="co-ic">&#x26A0;&#xFE0F;</span>
-    <div><strong>Important:</strong> EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
+    <div><strong>Important:</strong> EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute two metrics of this guide (% Contact and FAA), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
   </div>
 
   
@@ -176,7 +176,7 @@
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">38 metrics · 4 sections</span>
+    <span class="qj-count">37 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -216,7 +216,7 @@
           Sleep Architecture
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
-        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
+        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
       </div>
 
       <div class="qj-group">
@@ -278,7 +278,7 @@
     <div class="mh">
       <div class="mi">
         <span class="ma">% Analyzable</span>
-        <span class="mf">Fraction of the recording usable after artifact rejection</span>
+        <span class="mf">Share of the epochs to which the stager gave a stage</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
@@ -289,7 +289,7 @@
       
     </div>
     
-    <span class="ev-corner ev-measured" title="% Analyzable — Analyzable coverage after artifact rejection — direct"></span>
+    <span class="ev-corner ev-measured" title="% Analyzable — Epochs with a stage over all epochs, counted directly. A model decides which epochs get a stage, so this is not a measure of artifacts"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -517,7 +517,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier"></span>
+    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc" data-tier="research">
@@ -556,40 +556,22 @@
     <span class="ev-corner ev-experimental" title="FAA — Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support"></span>
   </div>
 
-  <div class="mc" data-tier="secondary">
-    <div class="mh">
-      <div class="mi">
-        <span class="ma">Calm</span>
-        <span class="mf">Composite relaxation index blended from band ratios</span>
-      </div>
-      <span class="mt ta">Advanced</span>
-    </div>
-    
-    <div class="fb">
-      <div class="fl">Formula</div>
-      <div class="ft">Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined</div>
-      
-    </div>
-    
-    <span class="ev-corner ev-heuristic" title="Calm — Calm score — heuristic wellness composite, not a validated EEG metric"></span>
-  </div>
-
   <div class="mc">
     <div class="mh">
       <div class="mi">
         <span class="ma">Hypnogram</span>
-        <span class="mf">Per-epoch stage series from the fitted stage formula over one EEG channel</span>
+        <span class="mf">Per-epoch stage series from the fitted stage model over one EEG channel</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">35 feature columns per 30 s epoch, evaluated by the coefficients of the model file the page carries or the reader drops</div>
+      <div class="ft">38 inputs per 30 s epoch (35 features, the time of night, the missing share and a presence flag), run through three small recurrent nets in both directions over the whole night; the posterior is the mean of the three, with the weights of the model file the page carries or the reader drops</div>
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Hypnogram — The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. Three of the fit's own thresholds carry no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported, the width of its short running mean and the width of its long one. the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier"></span>
+    <span class="ev-corner ev-experimental" title="Hypnogram — The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. One of its own thresholds carries no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported. The series comes from three small recurrent nets, averaged, over one EEG channel. Their weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc">
@@ -643,7 +625,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
+    <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
   </div>
 
   <div class="mc">
@@ -661,7 +643,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
+    <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -697,7 +679,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="SOL — Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact"></span>
+    <span class="ev-corner ev-experimental" title="SOL — Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact. With no scored epoch before the onset it has no value, because nobody saw the onset"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -715,7 +697,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM Lat — REM latency from the staged hypnogram — it inherits the stager's REM tier, and a night with no REM epoch reports the absence with its own reason"></span>
+    <span class="ev-corner ev-experimental" title="REM Lat — REM latency from the staged hypnogram, with no value when no scored epoch comes before the onset — it inherits the stager's REM tier, and a night with no REM epoch reports the absence with its own reason"></span>
   </div>
 
   <div class="mc">
@@ -823,21 +805,21 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM Per — REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so"></span>
+    <span class="ev-corner ev-heuristic" title="REM Per — REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so. The merge gap of 5 minutes is a rule of this suite that nothing measured, so the count carries the suite's own tier"></span>
   </div>
 
   <div class="mc" data-tier="research">
     <div class="mh">
       <div class="mi">
         <span class="ma">SWA Decay</span>
-        <span class="mf">Change in NREM delta power per NREM stretch, against the first stretch</span>
+        <span class="mf">Change in NREM delta power per NREM stretch, against the first measured stretch</span>
       </div>
       <span class="mt tr">Research</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">100 × leastSquaresSlope(median delta power vs stretch index) / first stretch's median</div>
+      <div class="ft">100 × leastSquaresSlope(median delta power vs number of the stretch in the night) / median of the first measured stretch</div>
       
     </div>
     

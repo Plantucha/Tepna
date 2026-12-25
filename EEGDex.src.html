@@ -123,7 +123,7 @@
       <!-- ONE STAGER (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page carried a
            fitted formula beside the net, under a control with two settings. The owner order of
            2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
-      <p class="chart-note">One fitted model ships in this page: a small recurrent net over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
+      <p class="chart-note">One fitted model ships in this page: three small recurrent nets, averaged, over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -133,10 +133,10 @@
     <div class="section-title" id="egHypno" style="display:none">Hypnogram <span class="st-note">30 s epochs · four classes: wake, light, deep, REM · unscored epochs hatched</span></div>
     <div class="card" id="egHypnoCard" style="display:none"></div>
 
-    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">eleven numbers over the staged series · each absence names its own reason</span></div>
+    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">twelve numbers over the staged series · each absence names its own reason</span></div>
     <div class="card" id="egArchCard" style="display:none"></div>
 
-    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over scored epochs</span></div>
+    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over the epochs with a spectrum</span></div>
     <div class="card" id="egBandsCard" style="display:none"></div>
 
     <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
@@ -167,10 +167,10 @@
       carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
     <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
-         stage models were fitted on eight open sleep corpora, and two of the three licences ask
+         stage model was fitted on eight open sleep corpora, and two of the three licences ask
          for a notice wherever the fitted numbers go: CC BY 4.0 §3(a)(1) names the six elements
          below, and ODC-By 1.0 §4.3 asks for its own sentence, which this notice gives verbatim.
-         The page inlines two of those model files, so a reader holding the page alone must still
+         The page inlines the one model file, so a reader holding the page alone must still
          be able to read whose data is behind them. CC0 1.0 asks for nothing and its three sets are
          named anyway: a notice that lists only the sets that compel one tells the reader less than
          the truth.
@@ -182,9 +182,9 @@
          and the record it reaches are in that table, which §3(a)(2) permits in the place of six
          links on a wellness page. -->
     <p class="chart-note">
-      <b>The stage models are fitted on open sleep data, and this page carries only fitted
+      <b>The stage model is fitted on open sleep data, and this page carries only fitted
       numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the
-      coefficients and the weights FROM the contents of the data sets below; it changed no data set
+      weights FROM the contents of the data sets below; it changed no data set
       and it redistributes none. © 2026 Michal Planicka for those fitted numbers, Apache-2.0.
       Each set is offered by its own creators with no warranty of any kind, and this page passes
       that on.
@@ -243,11 +243,10 @@
 <script src="eegdex-stage-features.js"></script>
 <script src="stage-formula.js"></script>
 <script src="eegdex-stage-model.js"></script>
-<!-- The SECOND model's evaluator. It reads the same prepared inputs as the formula — it calls
-     `EEGSTAGE.prepare` rather than carrying a second copy — and it holds the arithmetic of a small
-     two-direction recurrent net and no weight. It must load AFTER the formula's evaluator, because
-     it resolves `EEGSTAGE` and refuses by name without it. Nothing reads it yet: the switch that
-     offers it to a reader is the next unit of
+<!-- The evaluator of the one stage model of this page. It takes its prepared inputs from
+     `EEGSTAGE.prepare` rather than carrying a second copy, and it holds the arithmetic of a small
+     two-direction recurrent net and no weight. It must load AFTER `eegdex-stage-model.js`, because
+     it resolves `EEGSTAGE` and refuses by name without it. Brief:
      `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`. -->
 <script src="eegdex-stage-net.js"></script>
 <!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE (board #8966 rules 2 and 3). `type` is not

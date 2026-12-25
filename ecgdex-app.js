@@ -1259,9 +1259,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${(() => {
       const qt = m.qtcTrend,
         tw = m.twa;
-      const twaPill = tw
-        ? `<div class="gang-pill" style="border-color:var(--${tw.abnormal ? 'red' : 'green'});color:var(--${tw.abnormal ? 'red' : 'green'})">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv} µV${tw.abnormal ? ' · abnormal (≥47)' : ' · normal'}</div>`
-        : '';
+      /* The figure alone, with no colour and no verdict (ruling #25187, F2). It is the largest
+         difference of two averages, so noise only raises it: 50 µV of noise with no alternans
+         passed the 47 µV limit in 16 of 200 made-up records. */
+      const TWA_WHY = { 'too-few-beats': 'under 40 normal beats', 'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap' };
+      const twaPill = tw ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV`}</div>` : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
@@ -1275,7 +1277,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
       if (!qt && !tw) return '';
       return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">QTc trend: <b>${qt.length}</b> windows → export</div>` : `<div class="gang-pill" style="opacity:.7">QTc trend: too short for windows</div>`}</div>${chart}
-      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is a repolarisation-instability screen — ≥47 µV is the MTWA abnormal cutoff. Both single-lead, directional.</div>`;
+      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it, so the page gives no limit and no verdict. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
@@ -1690,9 +1692,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const respPill =
       dResp == null ? '' : dResp < 2 ? '<span class="pill pill-green">agree</span>' : dResp < 4 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">diverge</span>';
     // posture
-    const postureIcon = { Supine: '🛏️', Prone: '🛌', Upright: '🧍', Inverted: '🙃', 'Left side': '↩️', 'Right side': '↪️', 'Head-down': '🙃' }[a.posture] || '🧭';
-    const longPosture = a.postureBreakdown && a.postureBreakdown.length > 1;
-    const posturePills = longPosture ? a.postureBreakdown.map((p) => `<div class="gang-pill">${evBadge('Body position')}${p.label} <b>${p.pct}%</b></div>`).join('') : '';
+    const posture = UI.postureName(a.posture);
+    const postureIcon = { Supine: '🛏️', Prone: '🛌', Upright: '🧍', Inverted: '🙃', Side: '🛌', 'Head-down': '🙃' }[posture] || '🧭';
+    const shares = UI.postureShares(a.postureBreakdown);
+    const longPosture = shares.length > 1;
+    const posturePills = longPosture ? shares.map((p) => `<div class="gang-pill">${evBadge('Body position')}${p.label} <b>${p.pct}%</b></div>`).join('') : '';
     // motion tie: how many high-motion epochs fall in Wake/REM (vs deep/light)
     const stageAt = {};
     (r.stages || []).forEach((s) => (stageAt[s.tMin.toFixed(1)] = s.stage));
@@ -1728,7 +1732,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const motionTie = !hiPlaced
       ? `<b>Motion:</b> this motion stream has no measured placement against the ECG (${a.alignReason}), so no epoch tie is stated.`
       : quiet
-        ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + a.posture.toLowerCase() + ' measurement.'
+        ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + posture.toLowerCase() + ' measurement.'
         : `<b>Motion:</b> ${hi.length} high-motion epoch${hi.length > 1 ? 's' : ''} — <b>${stagePct}%</b> in Wake/REM (where movement is expected, corroborating the ECG-only sleep staging)${nearSurge ? `, ${nearSurge} coinciding with CVHR clusters` : ''}.`;
     /* Built FIRST because it computes (and caches on `r._accEx`) the paired-epoch agreement the note
        below must quote — the alternative was a second heavy pass over the whole ACC record. */
@@ -1740,7 +1744,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="acc-posture-main">
         <span class="acc-posture-icon">${postureIcon}</span>
         <div>
-          <div class="acc-posture-label">${evBadge('Body position')}${a.posture}</div>
+          <div class="acc-posture-label">${evBadge('Body position')}${posture}</div>
           <div class="acc-posture-sub">body position · tilt ${a.tiltDeg}° from horizontal${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
         </div>
       </div>
@@ -1753,7 +1757,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
-      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${a.posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
+      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
       <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
