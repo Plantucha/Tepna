@@ -2717,6 +2717,23 @@
     return true;
   }
 
+  /* THE STRETCH THAT DFA, SAMPLE ENTROPY AND THE BAEVSKY SI READ, AND WHETHER IT ANSWERS (PR-3).
+     `isWindow` says that `seg` is one published 5-min window. Such a window survives the refusal of its
+     record. A CONSTANT stretch does not survive: SampEn is 0, AMo50 100 and MxDMn 0 by construction,
+     and SampEn 0 took a "Concern" grade. The test reads the stretch and not the reason token, because
+     a constant record with a seam says `clock-seam` first.
+     `drop` is the record's verdict, and `cut` says that the record lost its ectopic runs. */
+  function pdRepVerdict(seg, isWindow, drop, cut) {
+    const flat = _pdZeroVariance(seg);
+    const refused = flat || ((drop.refuses || !!cut) && !isWindow);
+    return {
+      survives: !!isWindow && !flat,
+      refused,
+      geoRefused: flat || (drop.refuses && !isWindow),
+      reason: refused ? (flat ? 'zero-variance' : drop.reason || 'ectopic-run') : null
+    };
+  }
+
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
   // A stamp span under this share of the beat sum measures no envelope (see `spanReason`).
   const PD_SPAN_MIN_SHARE = 0.5;
@@ -4433,6 +4450,7 @@
     pdCutNote,
     _pdFlatRunStats, // 142 F1 — identical-neighbour runs, counted by run length
     _pdZeroVariance,
+    pdRepVerdict,
     _pdBandMs2, // 179 S2 — one band rounder, so the app and the DSP publish the same ms2
 
     _pdSeamState,

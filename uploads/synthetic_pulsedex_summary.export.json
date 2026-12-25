@@ -83,6 +83,7 @@
     "examined": null,
     "placed": null,
     "unplaced": null,
+    "unplacedBeforeStart": null,
     "flatRows": null,
     "boundMs": null,
     "stream": null,

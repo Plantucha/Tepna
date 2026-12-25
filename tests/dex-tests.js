@@ -9153,16 +9153,36 @@
       T.ok(
         'the two window-scale rows refuse only when the representative window IS the whole record',
         /const _repIsWindow = !!\(longRec && win && win\.wins\.length >= 3\)/.test(app) &&
-          /const _repRefused = \(_pdRefuses \|\| !!_runEx\.keep\) && !_repIsWindow/.test(app) &&
+          /const _rep = pdRepVerdict\(gSeg, _repIsWindow, _drop, _runEx\.keep\)/.test(app) &&
+          /const _repRefused = _rep\.refused;/.test(app) &&
+          /const _geoRefused = _rep\.geoRefused;/.test(app) &&
           /dfa1 = _repRefused \? null : dfaAlpha1\(repSeg[,)]/.test(app) &&
           /sampen = _repRefused \? null : sampEn\(repSeg/.test(app),
         'DFA α1 and SampEn either refuse over a published window or publish over the whole refused record'
       );
       T.ok(
         'the result carries both halves of that split to the banner',
-        /researchReason: _pdRefuses \? _drop\.reason : null/.test(app) && /repSurvives: _pdRefuses \? _repIsWindow : null/.test(app),
+        /researchReason: _pdRefuses \? _drop\.reason : null/.test(app) && /repSurvives: _pdRefuses \? _rep\.survives : null/.test(app) && /repReason: _repReason,/.test(app),
         'the banner cannot tell a surviving row from a refused one'
       );
+
+      /* PR-3 — the split itself, executed. Each row is [survives, refused, geoRefused, reason]. */
+      var _pdNs = env.PULSEDSP || env.PulseDex,
+        _repV = _pdNs && (_pdNs.pdRepVerdict || (_pdNs._bare && _pdNs._bare.pdRepVerdict));
+      if (typeof _repV === 'function') {
+        var _flatW = [900, 900, 900, 900],
+          _goodW = [900, 912, 895, 907],
+          _rv = function (seg, isWindow, reason, cut) {
+            var v = _repV(seg, isWindow, { refuses: reason != null, reason: reason }, cut);
+            return JSON.stringify([v.survives, v.refused, v.geoRefused, v.reason]);
+          };
+        T.eq('PR-3 · a constant window beside a seam does not survive, and names zero-variance and not the seam', _rv(_flatW, true, 'clock-seam'), '[false,true,true,"zero-variance"]');
+        T.eq('PR-3 · …and a constant window refuses in a record that stands', _rv(_flatW, true, null), '[false,true,true,"zero-variance"]');
+        T.eq('PR-3 CONTROL · a good window beside a seam survives', _rv(_goodW, true, 'clock-seam'), '[true,false,false,null]');
+        T.eq('PR-3 CONTROL · with no window the refused record lends its own reason', _rv(_goodW, false, 'clock-gap'), '[false,true,true,"clock-gap"]');
+        T.eq('PR-3 CONTROL · a cut record with no window refuses the ordered rows and keeps the spread', _rv(_goodW, false, null, true), '[false,true,false,"ectopic-run"]');
+        T.eq('PR-3 CONTROL · a good record refuses nothing', _rv(_goodW, false, null), '[false,false,false,null]');
+      } else T.ok('PulseDSP.pdRepVerdict is exported', false, typeof _repV);
 
       /* ── the banner itself, executed. A regex on its spelling passes over a planted `return ''`. */
       var _liftDecl = function (text, name) {
@@ -9197,6 +9217,14 @@
         T.ok('A3 · …and says DFA α1 and SampEn STAY when a 5-min window was published', /DFA α1 and SampEn stay/.test(_surv), JSON.stringify(_surv).slice(0, 240));
         var _norep = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: false });
         T.ok('A3 · …and that they refuse too when no window was adopted, because the window IS the record', /DFA α1 and SampEn refuse too/.test(_norep), JSON.stringify(_norep).slice(0, 240));
+        T.ok('A3 · …with the text that no window was adopted', /no 5-min window was adopted/.test(_norep), JSON.stringify(_norep).slice(0, 400));
+        var _flatNote = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: false, repReason: 'zero-variance' });
+        T.ok(
+          'PR-3 · a constant window gives its own cause, and the banner names no survivor',
+          /DFA α1 and SampEn refuse too/.test(_flatNote) && /same number/.test(_flatNote) && !/no 5-min window was adopted/.test(_flatNote),
+          JSON.stringify(_flatNote).slice(0, 400)
+        );
+        T.ok('PR-3 · a record that stands still names the rows of its constant window', /DFA α1, DFA α2, SampEn and the Baevsky SI refuse/.test(_note({ repReason: 'zero-variance' })));
         T.ok('A3 control · a refused record with no research reason says nothing about those rows', !/fragmentation indices/.test(_note({ hrvReason: 'clock-seam' })));
 
         var _score = _note({ scoreReason: 'constant-train' });
@@ -182988,7 +183016,7 @@
         T.ok('PulseDex app · DFA α2 takes the refusal DFA α1 takes', /const dfa2 = _repRefused \? null : dfaAlpha2\(repSeg, _dfa2Basis\)/.test(app), 'no guarded dfaAlpha2 call');
         T.ok(
           'PulseDex app · a refused window lends DFA α2 the record reason',
-          /const _dfa2Basis = _repRefused \? \{ reason: _repReason \} : \{\}/.test(app) && /const _repReason = _drop\.reason \|\| 'ectopic-run'/.test(app),
+          /const _dfa2Basis = _repRefused \? \{ reason: _repReason \} : \{\}/.test(app) && /const _repReason = _rep\.reason;/.test(app),
           'no borrowed reason'
         );
         T.ok('PulseDex app · the result carries the DFA α2 reason', /dfa2Reason: _dfa2Basis\.reason/.test(app), 'no dfa2Reason key');

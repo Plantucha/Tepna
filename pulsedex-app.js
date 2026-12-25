@@ -60,6 +60,7 @@ const {
   pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
   _pdFlatRunStats, // 142 F1 — one detector for both roads, so the two cannot disagree on a flat night
   _pdZeroVariance,
+  pdRepVerdict,
   _pdBandMs2, // 179 S2 — one band rounder for both roads
   arrMin,
   arrMax,
@@ -1065,7 +1066,8 @@ function calculate() {
   const gSeg = longRec ? repSeg : _hv;
   // One published window is one stretch, so its SI stays. With no window, `gSeg` IS the refused record.
   const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
-  const _geoRefused = _pdRefuses && !_repIsWindow;
+  const _rep = pdRepVerdict(gSeg, _repIsWindow, _drop, _runEx.keep);
+  const _geoRefused = _rep.geoRefused;
   const cMo = modeV(gSeg),
     cMx = _geoRefused ? null : +mxdmn(gSeg).toFixed(1),
     cAmo = _geoRefused ? null : +amo50(gSeg, cMo).toFixed(1);
@@ -1168,8 +1170,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      2026-09-17 split: a per-window figure over an unrefused window stays. `researchReason` carries
      the name to the banner, which lists the rows that survived. */
   /* MSX-32 — DFA and sample entropy read the ORDER of the beats, so a cut series refuses them too. */
-  const _repRefused = (_pdRefuses || !!_runEx.keep) && !_repIsWindow;
-  const _repReason = _drop.reason || 'ectopic-run';
+  const _repRefused = _rep.refused;
+  const _repReason = _rep.reason;
   /* `_dfa1Basis` is the out-object `dfaAlpha1` fills (142 F3). It carries the beat count, the number
      of box widths that gave a point, the four-box rule, and a reason when the answer is null. A page
      that prints an absent alpha can then say WHY it is absent. A refused representative window never
@@ -1331,7 +1333,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     lfnu,
     si,
     // A refused record keeps the SI of ONE window, and says which one it is.
-    ...(_pdRefuses && _repIsWindow ? { siBasis: 'representative-window', siWindowTMin: repTMin } : {}),
+    ...(_pdRefuses && _rep.survives ? { siBasis: 'representative-window', siWindowTMin: repTMin } : {}),
     vo2base: vo2b,
     vo2adj: vo2a,
     vo2gt,
@@ -1369,7 +1371,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        and a constant stretch at once, so the banner reads both lines. `repSurvives` tells the banner
        which rows stayed, rather than leaving the reader to infer it from an em-dash. */
     researchReason: _pdRefuses ? _drop.reason : null,
-    repSurvives: _pdRefuses ? _repIsWindow : null,
+    repSurvives: _pdRefuses ? _rep.survives : null,
+    repReason: _repReason,
     scoreReason: _constantTrain ? 'constant-train' : null,
     triIdxSpanMin: triIdxSpanMin == null ? null : +triIdxSpanMin.toFixed(1),
     triIdxNorm,

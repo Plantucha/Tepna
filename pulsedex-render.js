@@ -108,9 +108,15 @@ function seamContextNote(r) {
           (r.repSurvives
             ? 'DFA α1 and SampEn stay, and so does the Baevsky SI: they read the representative 5-min window, which the window pass published.' +
               (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index, the breathing rate and the periodic-breathing index read every window, so they refuse.')
-            : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because no 5-min window was adopted and the representative window IS the whole record.')
+            : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because ' +
+              (r.repReason === 'zero-variance'
+                ? 'every interval in the stretch they read is the same number — <code>zero-variance</code>.'
+                : 'no 5-min window was adopted and the representative window IS the whole record.'))
       );
   }
+  /* PR-3 — a record can stand while the one window that these rows read is constant. */
+  if (!r.researchReason && r.repReason === 'zero-variance')
+    parts.push('∅ DFA α1, DFA α2, SampEn and the Baevsky SI refuse — <code>zero-variance</code>. Every interval in the representative 5-min window is the same number.');
   /* MSX-32 — REDUCED COVERAGE ANNOTATES. The figures publish over the beats outside the runs, and the line
      states how many beats they did not read. */
   if (!r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns) {
