@@ -609,7 +609,7 @@ first — this index maps the *markdown* docs; the block below surfaces the *HTM
 | [`CPAPDEX-BUILD-BRIEF.md`](briefs/CPAPDEX-BUILD-BRIEF.md) | CPAPDex (ResMed AirSense 11) — build brief | Brief *(DONE 2026-06-28)* |
 | [`CPAPDEX-KICKOFF.md`](briefs/CPAPDEX-KICKOFF.md) | CPAPDex — ordered handoff kickoff script | Brief *(DONE 2026-06-28)* |
 | [`CPAPDEX-CODEGEN-HANDOFF.md`](briefs/CPAPDEX-CODEGEN-HANDOFF.md) | CPAPDex — codegen scaffold handoff | Brief *(DONE 2026-08-03)* |
-| [`EEGDEX-BUILD-BRIEF.md`](briefs/EEGDEX-BUILD-BRIEF.md) | EEGDex (Muse, planned) — build brief | Brief *(PROPOSED 2026-09-20)* |
+| [`EEGDEX-BUILD-BRIEF.md`](briefs/EEGDEX-BUILD-BRIEF.md) | EEGDex — build brief; the app is built, the cohort lane is open | Brief *(PROPOSED 2026-09-20)* |
 | [`EEGDEX-STAGE-FORMULA-2026-11-24-BRIEF.md`](briefs/EEGDEX-STAGE-FORMULA-2026-11-24-BRIEF.md) | EEGDex — the EEG stage formula, three PRs | Brief *(DONE 2026-11-24)* |
 | [`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`](briefs/ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md) | ECGDex — the ECG stage formula, three PRs | Brief *(DONE 2026-11-29)* |
 | [`OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`](briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md) | OxyDex — the oximetry stage formula, two PRs | Brief *(DONE 2026-11-29)* |
