@@ -191075,10 +191075,12 @@
       var r2s = OA.sensitivityReport({ events: [ev(null, 10, 80)] }, { events: [ev(null, 10, 40), ev(null, 50, 80)] }, 2);
       T.eq('case 2 · a split masks nothing and invents nothing', [r2s.nMasked, r2s.nPhantom], [0, 0]);
       T.eq('case 2 · the split is counted', [r2s.nJoined, r2s.nSplit], [0, 1]);
-      T.eq(
-        'case 2 CONTROL · a report with no events counts no join and no split',
-        [OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nJoined, OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nSplit],
-        [0, 0]
+      /* ∅ Tern #24884 F1: a report with NO event list measured no event, so it counts no join as null,
+         with the reason; an EMPTY list is a measured zero. */
+      var r2n = OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2);
+      T.eq('case 2 · a report with no event lists counts no join and no split as null', [r2n.nJoined, r2n.nSplit, r2n.eventsReason], [null, null, 'no-event-lists']);
+      var r2e = OA.sensitivityReport({ odi3: 1, events: [] }, { odi3: 2, events: [] }, 2);
+      T.eq('case 2 CONTROL · a report with two empty event lists counts no join and no split', [r2e.nJoined, r2e.nSplit], [0, 0]
       );
       /* Case 3 · a value on a limit is in the band above it; each passed limit is named. */
       T.eq('case 3 · ODI 5 to 5.1 crosses no limit', OA.sensitivityReport({ odi4: 5 }, { odi4: 5.1 }, -1).deltas.odi4.boundaryCross, null);
