@@ -337,7 +337,7 @@
     lnrmssdSlope: { label: 'bσ(lnRMSSD) slope', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal' },
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
-    stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
+    stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
     irBand: { label: 'IR-risk band', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Directional insulin-resistance risk — autonomic+glycemic fusion' },
     autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge + coupling composite (ECGDex fusion)' },
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },

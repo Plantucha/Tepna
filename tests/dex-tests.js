@@ -195847,6 +195847,35 @@
       }
     });
 
+    /* The owner ruled "lower depth" for the GlucoDex Stability Score on 2026-12-23 (board #19919). The
+       score is a blend of GlucoDex's own weights with no outside source, so it is not a first-view
+       card. The registry holds the depth, and the guide card shows the same tier. */
+    group('GlucoDex Stability Score — the registry and the guide hold it at the advanced depth', 'glucodex · registry · depth · guide-tier', function (T) {
+      var R = env.GlucoRegistry;
+      var e = R && R.REGISTRY && R.REGISTRY.stability;
+      T.ok('the GlucoDex registry carries a stability entry', !!e, e ? e.label : 'no entry');
+      if (!e) return;
+      T.eq('its depth is advanced', e.depth, 'advanced');
+      T.eq('its grade stays experimental', e.evidence, 'experimental');
+      var basic = Object.keys(R.REGISTRY)
+        .filter(function (id) {
+          return R.REGISTRY[id] && R.REGISTRY[id].depth === 'basic' && R.REGISTRY[id].evidence === 'experimental';
+        })
+        .sort();
+      T.eq('no experimental entry of GlucoDex is at the basic depth', basic, []);
+      var guide = env.docs && env.docs['GlucoDex Reference.html'];
+      T.ok('the GlucoDex guide reached this lane with text', typeof guide === 'string' && guide.length > 1000, typeof guide);
+      if (typeof guide !== 'string') return;
+      var at = guide.indexOf('<span class="ma">Stability Score</span>');
+      T.ok('the guide carries the Stability Score card', at > 0, 'index ' + at);
+      if (at < 0) return;
+      var open = guide.lastIndexOf('<div class="mc"', at);
+      var tag = guide.slice(open, guide.indexOf('>', open) + 1);
+      var chip = /<span class="mt([^"]*)">([^<]*)<\/span>/.exec(guide.slice(at, at + 400));
+      T.eq('the card opens with the advanced tier attribute', tag, '<div class="mc" data-tier="secondary">');
+      T.eq('the chip of the card reads Advanced', chip ? [chip[1].trim(), chip[2].trim()] : null, ['ta', 'Advanced']);
+    });
+
     group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {
       var src = env.sources || {};
       var rend = src['oxydex-render.js'] || '';
