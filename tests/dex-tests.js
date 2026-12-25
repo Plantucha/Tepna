@@ -45807,6 +45807,42 @@
       T.ok('…both counters', /sentinelKept: rec\.sentinelKept != null \? rec\.sentinelKept : null/.test(dsp), 'the kept counter still reads `|| 0`');
     });
 
+    group('ECGDex ∅ — no text says that event confidence is the signal quality (Tern #24787)', 'ecgdex-dsp · ecgdex-app · ECGDex.src.html · absence · Tern #24787', function (T) {
+      /* WHY THIS EXISTS. The PpgDex read (board #24744, P1) found the claim "conf = SQI" on a page whose
+         code gives a fixed prior. Tern found the same claim in ECGDex (#24787). The ECGDex event code
+         says the opposite in its own header: `conf` is an event likelihood, and `sqi` goes beside it. */
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      var dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
+      var shell = String((env.srcHtml && env.srcHtml['ECGDex.src.html']) || '');
+      T.ok(
+        'ANTI-VACUITY · the app, the DSP and the page source reach this group as text',
+        app.length > 50000 && dsp.length > 50000 && shell.length > 5000,
+        app.length + ' / ' + dsp.length + ' / ' + shell.length
+      );
+      if (!(app.length > 50000 && dsp.length > 50000 && shell.length > 5000)) return;
+      var CLAIM = /→ Ganglior conf|conf\s*=\s*SQI|title="signal quality">conf/;
+      T.eq('the page source does not say it', CLAIM.test(shell), false);
+      T.eq('the app does not say it', CLAIM.test(app), false);
+      T.eq('the DSP comments do not say it', CLAIM.test(dsp), false);
+      T.ok('the Signal Quality note says where the SQI goes', /per-beat SQI · goes beside each event as <code>sqi<\/code>/.test(shell));
+      T.eq('the Mean SQI tile and the table row say the same', (app.match(/beside each event as sqi/g) || []).length, 2);
+      T.ok('the tooltip of the conf cell names an event likelihood', /class="ge-conf" title="event likelihood: [^"]*not the signal quality">conf /.test(app));
+      /* CONTROL — the code that the texts describe. Each event takes a prior or the surge rule. */
+      var at = dsp.indexOf('//  GANGLIOR EVENTS — emit canonical bus events.');
+      T.ok('CONTROL · the event block was found', at > 0);
+      if (at < 0) return;
+      var block = dsp.slice(at, at + 12000);
+      var confs = block.match(/\bconf: [^,}\n]+/g) || [];
+      T.ok('CONTROL · the block sets a confidence in three places or more', confs.length >= 3, confs.join(' | '));
+      T.eq(
+        'CONTROL · no confidence of the block reads the SQI',
+        confs.filter(function (c) {
+          return /sqi/i.test(c);
+        }),
+        []
+      );
+      T.ok('CONTROL · the surge takes its confidence from the amplitude rule', confs.indexOf('conf: surgeConf(ev.ampBpm)') >= 0, confs.join(' | '));
+    });
     group('Neither cardiac node states a confidence for a surge it did not measure', 'ppgdex-dsp · ecgdex-dsp · surge-conf-absence', function (T) {
       /* ∅ Row `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`.
          `surgeConf(ampBpm)` read `Math.min(ampBpm || 0, 24)` in BOTH nodes, so an absent amplitude

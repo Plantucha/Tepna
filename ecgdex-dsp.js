@@ -14,7 +14,7 @@
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
      · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
-     · Ganglior event emission (conf = SQI)
+     · Ganglior event emission (conf = event likelihood; the SQI goes beside it as sqi)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -1367,7 +1367,7 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
+  //  PER-BEAT SQI  (composite 0..1 → the sqi beside each Ganglior event, never its conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
