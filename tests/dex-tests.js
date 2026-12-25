@@ -135245,6 +135245,40 @@
       }
     );
 
+    /* Tern `v348` · D12 and D13. Made-up input only. */
+    group('PpgDex ∅ — a gravity vector of size 0 has no position, and a short PPI row has no rate (D12, D13)', 'ppgdex-dsp · absence · posture · device-ppi', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.analyzeMotion !== 'function' || typeof P.parseDevicePPI !== 'function') {
+        T.ok('PPGDSP.analyzeMotion and parseDevicePPI present', false, 'not exported');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1);
+      var rows = function (x, y, z) {
+        var a = [];
+        for (var i = 0; i < 3000; i++) a.push({ relNs: (i / 50) * 1e9, tMs: T0 + (i / 50) * 1000, x: x, y: y, z: z });
+        return a;
+      };
+      var pos = function (x, y, z) {
+        var m = P.analyzeMotion(rows(x, y, z), null, T0, 60);
+        var d = m.postureDetailAtSec(0, 30);
+        return JSON.stringify([d.position, d.conf, d.reason, m.postureAtSec(0, 30)]);
+      };
+      T.eq('CONTROL · a vector along z is supine, with a confidence and no reason', pos(10, 20, 990), '["supine",1,null,"supine"]');
+      T.eq('CONTROL · a vector along x is lateral, so the name still exists', JSON.parse(pos(990, 20, 10))[0], 'lateral');
+      T.eq('a vector of size 0 is unknown with a named reason, and the plain reader says unknown too', pos(0, 0, 0), '["unknown",null,"no-gravity-vector","unknown"]');
+      var hr = function (text) {
+        var r = P.parseDevicePPI(text);
+        return JSON.stringify(
+          r.map(function (b) {
+            return [b.ppi, b.hr];
+          })
+        );
+      };
+      T.eq('with no header · a row of 7 fields gives the rate of field 6', hr('2026-01-01T00:00:00.000;800;45;0;1;1;75'), '[[800,75]]');
+      T.eq('with no header · a row of 3 fields gives a null rate, never its error estimate', hr('2026-01-01T00:00:00.000;800;45'), '[[800,null]]');
+      T.eq('with no header · a row of 2 fields gives a null rate, never its interval', hr('2026-01-01T00:00:00.000;250'), '[[250,null]]');
+    });
+
     group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
       var PF = env.PPGProfile;
       if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
