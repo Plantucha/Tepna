@@ -243,7 +243,10 @@ def main(argv=None) -> int:
         with open(a.json_path, "w") as fh:
             fh.write(text + "\n")
     print(text)
-    return 1 if res.get("error") or res.get("aborted_at") else 0
+    # A sweep that promises to leave nothing running, and could not read whether anything is, did not
+    # keep its promise: exit 1, as for an effect nobody saw (Tern #24406). The opcode map stays in the report.
+    unseen_end = "left_running" in res and res["left_running"] is None
+    return 1 if res.get("error") or res.get("aborted_at") or unseen_end else 0
 
 
 if __name__ == "__main__":

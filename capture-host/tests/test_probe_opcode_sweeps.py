@@ -1176,6 +1176,19 @@ def test_pmd_an_UNANSWERED_final_status_read_is_unknown_never_nothing_running(mo
     assert not any(w[:1] == bytes([0x03]) for w in c.writes), "no stop command may be sent blind"
 
 
+def test_pmd_main_exits_1_when_the_final_status_read_is_unanswered(monkeypatch, tmp_path, capsys):
+    """Tern #24406: a run with `left_running: None` must not exit 0 — nobody saw that nothing runs at
+    its end. Exit 1, and the opcode map stays in the report."""
+    c = _PmdClient(replies={0x05: None}, default=0x01)
+    _patch_pmd(monkeypatch, c)
+    p = str(tmp_path / "pmd.json")
+    assert pms.main(["--address", "AA:BB", "--i-accept-the-risk", "--from", "0x0B", "--to", "0x0C", "--json", p]) == 1
+    capsys.readouterr()
+    rep = json.loads(open(p).read())
+    assert rep["left_running"] is None
+    assert rep["opcodes"], "the opcode map stays in the report"
+
+
 # ── PMD run(): survivors through the Codex reader, each verified against the original ───────────────
 _PMD_DEV = object()
 

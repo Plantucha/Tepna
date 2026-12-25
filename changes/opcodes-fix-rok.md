@@ -11,3 +11,4 @@ type: fixed
 - With no live frame in the baseline, the refusal says that no live frame came back. Before, it said every byte moved on its own.
 - When the control snapshot gives no frame, the sweep still stops, and the reason says the control gave no frame.
 - A sweep that refused because its detector was blind exits 2, not 0.
+- The PMD opcode sweep exits 1 when its final status read gets no reply. Then nobody saw that nothing runs at its end. The opcode map stays in the report.
