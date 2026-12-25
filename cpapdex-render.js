@@ -905,6 +905,17 @@ import { CpapDsp } from './cpapdex-dsp.js';
       pool = many && F ? F.poolSpo2(night.sessions) : null,
       nArt = pool ? pool.artifacts.v : oxiS.artifactCount,
       nLev = pool ? pool.levels.v : oxiS.levelChangeCount;
+    /* A session with no Pulse channel (`pulseLane: 'absent'`) had no pulse check, so an artifact count
+       of 0 there is not "every desat had a valid pulse". */
+    var nNoPulse = oxiLanes.filter(function (o) {
+      return o.pulseLane === 'absent';
+    }).length;
+    var allNoPulse = nNoPulse === oxiLanes.length;
+    var noPulseTxt = !nNoPulse
+      ? ''
+      : many && !allNoPulse
+        ? 'The pulse check did not run in ' + nNoPulse + ' of ' + oxiLanes.length + ' sessions: no pulse channel.'
+        : 'The pulse check did not run: no pulse channel. No desaturation was tested as an artifact.';
     var tile = function (key, dec, nightVal) {
       var t = oxiNightVal(oxiLanes, key, dec, nightVal);
       return metricTile(key, t.val, t.sev, t.sub);
@@ -919,7 +930,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       : Math.round(oxiS.coverage * 100) + '% coverage';
     return (
       '<div class="card">' +
-      cardHead('Oximetry QC Lane', 'SA2 · ' + cov + ' · self-gated', 'odi') +
+      cardHead('Oximetry QC Lane', 'SA2 · ' + cov + (allNoPulse ? ' · no pulse check' : ' · self-gated'), 'odi') +
       '<div class="metric-grid">' +
       tile('odi', 2, cross && cross.odi) +
       tile('t90Pct', 2, cross && cross.t90) +
@@ -937,7 +948,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
           ' self-gated as artifact</b> — coincident perfusion/pulse collapse or non-physiologic kinetics. Excluded from ODI and never emitted to the bus (the squeeze-artifact lesson).'
         : many && nArt == null
           ? 'No session states a count of artifacts.'
-          : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
+          : nNoPulse
+            ? allNoPulse
+              ? ''
+              : 'No artifact in the sessions with a pulse channel. '
+            : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
+      (noPulseTxt ? (nArt > 0 ? ' · ' : '') + noPulseTxt : '') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
       (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'

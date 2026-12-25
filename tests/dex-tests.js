@@ -5219,6 +5219,23 @@
       T.eq('…and its nadir is still the lowest one', kpis(old).nadir[0], '84%');
       var C = Object.assign({}, B, { odi: null, analyzedHours: null });
       T.ok('∅ a session with no ODI is counted out in the note', /from 1 of 2 sessions/.test(CR.oximetryCard(night([A, C]))));
+      var noP = function (o) {
+        return Object.assign({}, o, { pulseLane: 'absent', artifactCount: 0 });
+      };
+      var CLEAN = /every counted desat had a valid pulse/;
+      var one = CR.oximetryCard(night([noP(A)]));
+      T.ok(
+        '∅ one session with no pulse channel says that the pulse check did not run',
+        /The pulse check did not run: no pulse channel/.test(one) && !CLEAN.test(one) && /coverage · no pulse check/.test(one) && !/coverage · self-gated/.test(one)
+      );
+      var half = CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 }), noP(B)]));
+      T.ok(
+        '∅ two sessions, one with no pulse channel, name the count',
+        /did not run in 1 of 2 sessions/.test(half) && /No artifact in the sessions with a pulse channel/.test(half) && !CLEAN.test(half)
+      );
+      var halfArt = CR.oximetryCard(night([A, noP(B)]));
+      T.ok('∅ …and a counted artifact does not hide it', /1 desaturation self-gated/.test(halfArt) && /did not run in 1 of 2 sessions/.test(halfArt));
+      T.ok('CONTROL · a pulse channel and no artifact keep the text', CLEAN.test(CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 })]))));
       T.eq('CONTROL · one session keeps its own card', tiles(CR.oximetryCard(night([A]))).map(parseFloat), [15, 10, 91, 92, 58]);
       T.ok('CONTROL · …with its coverage text and no session text', /98% coverage · self-gated/.test(CR.oximetryCard(night([A]))) && !/pooled over|by session/.test(CR.oximetryCard(night([A]))));
       T.eq('CONTROL · one session keeps its own summary', kpis(exp([A])).odi, ['15.0/hr', 'SA2 lane']);
