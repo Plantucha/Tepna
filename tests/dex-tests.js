@@ -151926,6 +151926,25 @@
       T.ok('B6 · a confidence of 0 is a value and keeps the badge', has(tl(0), B('eventConf') + 'conf 0<'));
       T.eq('B6 · an absent confidence prints a dash with no badge', [has(tl(null), 'conf —'), has(tl(null), B('eventConf'))], [true, false]);
 
+      // The same two numbers in the live event stream
+      var F = env.CpapFusion,
+        realEvents = F && F.cpapEvents;
+      if (!F) T.skip('CpapFusion wired', 'cpapdex-fusion.js not co-loaded');
+      else
+        try {
+          var stream = function (conf, sqi) {
+            F.cpapEvents = function () {
+              return [{ t: '23:00:00', tMs: T0 + H, impulse: 'apnea', node: 'CPAPDex', conf: conf, sqi: sqi }];
+            };
+            return CR.eventStream({ metrics: {}, sessions: [] });
+          };
+          T.ok('stream · each stated number carries its badge', has(stream(0.8, 0), B('eventConf') + 'conf 0.80 · ' + B('eventSqi') + 'sqi 0.00'));
+          var dash = stream(null, null);
+          T.eq('stream · an absent number prints a dash with no badge', [has(dash, 'conf — · sqi —'), has(dash, B('eventConf')), has(dash, B('eventSqi'))], [true, false, false]);
+        } finally {
+          F.cpapEvents = realEvents;
+        }
+
       // B2 and B7 · the second number in a note of the review summary
       var sum = function (m) {
         return CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0, therapyHours: 7 }, metrics: m }] });
@@ -151940,6 +151959,9 @@
         [has(bare, 'P95 —</div>'), has(bare, 'median — · 6.5 h mask-on</div>'), has(bare, B('p95Pressure')), has(bare, B('medianLeak'))],
         [true, true, false, false]
       );
+
+      var noUse = sum({ usageHours: null, medianPressure: 9 });
+      T.ok('the recorded hours beside an absent usage carry their own badge', has(noUse, ' · ' + B('recordedHours') + '7.0 h recorded</div>'));
 
       // B1 · the comparison row
       var ap = function (h) {
@@ -171043,7 +171065,13 @@
         '["heuristic","heuristic"]'
       );
       var cpSrc = (env.sources || {})['cpapdex-render.js'] || '';
-      T.ok('the event stream puts a badge before each of the two numbers', /evBadge\('eventConf'\) \+\s*'conf '/.test(cpSrc) && /evBadge\('eventSqi'\) \+\s*'sqi '/.test(cpSrc), 'unbadged');
+      /* The badge is conditional on the number, so the source pin became an HTML leg: group "a second
+         number carries its own badge". This leg keeps the two ids in the source of the card. */
+      T.ok(
+        'the event stream names the badge of each of the two numbers',
+        /evBadge\('eventConf'\) : ''\) \+\s*'conf '/.test(cpSrc) && /evBadge\('eventSqi'\) : ''\) \+\s*'sqi '/.test(cpSrc),
+        'unbadged'
+      );
       var MR = env.MetricRegistry;
       if (MR && typeof MR.entry === 'function') {
         T.eq("a declared '' stays the good direction (it became 'up')", MR.entry({ z: { label: 'Z', unit: '', goodDirection: '', evidence: 'measured' } }, 'z').goodDirection, '');

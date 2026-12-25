@@ -1182,11 +1182,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
           esc(metaBits.join(' · ')) +
           '</span>' +
           '<span class="evt-conf">' +
-          evBadge('eventConf') +
+          // fnum prints a dash for an absent number, and a dash has no grade.
+          (e.conf != null && isFinite(e.conf) ? evBadge('eventConf') : '') +
           'conf ' +
           fnum(e.conf, 2) +
           ' · ' +
-          evBadge('eventSqi') +
+          (e.sqi != null && isFinite(e.sqi) ? evBadge('eventSqi') : '') +
           'sqi ' +
           fnum(e.sqi, 2) +
           '</span>' +
@@ -2331,7 +2332,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
        the same shape the live page uses above. */
     if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fband('usageHours', m.usageHours, 1) + ' h', '\u2265 4 h mask-on', bandOf('usageHours', m.usageHours));
     else if (recHours != null)
-      h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ' + fnum(recHours, 1) + ' h recorded', 'neutral');
+      h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ', 'neutral', 'recordedHours', fnum(recHours, 1) + ' h recorded');
     if (m.medianPressure != null)
       h += kpi(
         'medianPressure',
