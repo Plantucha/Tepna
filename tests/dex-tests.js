@@ -139896,6 +139896,17 @@
       T.eq('the caller keeps its marker list: the sort is on a copy', swapped[100] > swapped[101], true);
     });
 
+    /* Tern #25122, section 5. The expected rMSSD by age is a formula of the app, and no study has
+       confirmed it as a median. The page thus says "app estimate". */
+    group('PpgDex — the expected rMSSD by age reads as an app estimate, not as a median', 'ppgdex-profile · text · evidence', function (T) {
+      var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('the profile source is readable', prof.length > 2000, String(prof.length));
+      var line = /di\('Expected rMSSD',[^\n]*/.exec(prof);
+      T.ok('the line of the expected rMSSD exists', !!line, 'not found');
+      T.ok('it says "app estimate" beside the age', !!line && line[0].indexOf("'age ' + p.age + ' · app estimate'") >= 0, line ? line[0] : '');
+      T.ok('it does not call the value a median', !!line && !/median/.test(line[0]), line ? line[0] : '');
+    });
+
     group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
       var PF = env.PPGProfile;
       if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
