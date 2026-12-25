@@ -155,7 +155,9 @@ function seamContextNote(r) {
     parts.push(
       '⏱ The recorded-seam channel reads <b>UNKNOWN</b> — <code>' +
         escapeHTML(String(st.reason)) +
-        '</code>. The box wrote a seam sidecar for this stream and this reading could not place it, so an unexamined channel is not a clean one.'
+        (st.reason === 'seam-sidecar-unreadable'
+          ? '</code>. A seam sidecar came with this stream and this reading could not read it: the file has no parameter line, no column header, no final line and no data row. An unexamined channel is not a clean one.'
+          : '</code>. The box wrote a seam sidecar for this stream and this reading could not place it, so an unexamined channel is not a clean one.')
     );
   }
   return parts.join(' ');
