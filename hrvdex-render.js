@@ -265,8 +265,7 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. The OTR
-   ladder keeps its own two constants (`otrRank`). */
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
@@ -369,7 +368,7 @@ function hrvHeroTier(score, reason) {
   return { color, tier: color === 'warn' ? 'Moderate' : 'Low' };
 }
 
-/* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `kgrade` and the Baevsky
+/* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `hrvTone` and the Baevsky
    SI cell already use for a value this row does not grade. */
 function hrvHeroCss(color) {
   return color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text)' : 'var(--status-concern)';
@@ -667,11 +666,9 @@ function renderHrvBench(r) {
    measured, and the raw parsed fields answer null when the import carried no such column. A bare
    ladder compares that absence: NaN > 4.4 and null > 4.4 are both false, so the value falls to the
    LAST arm, and the kc mapping below paints a band that is not good, warn or neutral as --red. An
-   unmeasured number therefore read as the WORST possible reading. kgrade routes an absence to the
-   'neutral' band that the same mapping resolves to ordinary text, which is the idiom renderHrvBench
-   already uses for Baevsky SI and the LF/HF tile uses for an all-night row. The ladder itself is
-   untouched: a real value, 0 included, still reaches it. */
-const kgrade = (v, ladder) => (v == null || isNaN(v) ? 'neutral' : ladder(v));
+   unmeasured number therefore read as the WORST possible reading. `hrvTone` answers 'neutral'
+   for an absence, and the same mapping resolves that word to ordinary text. A real value, 0 included,
+   still reaches its band. */
 
 /* ∅ — A DELTA NEEDS BOTH MEMBERS MEASURED. Every value cell below guards `!= null`, and the five
    delta cells guarded only `prev`, so `(null - 42).toFixed(1)` printed '-42.0' and the chip read a
@@ -682,21 +679,9 @@ const kgrade = (v, ladder) => (v == null || isNaN(v) ? 'neutral' : ladder(v));
    reading and still yields a delta. ABSENCE-SURVEY row a67da4ab5c84. */
 const kdelta = (cur, prv, digits) => (Number.isFinite(cur) && Number.isFinite(prv) ? (cur - prv).toFixed(digits) : null);
 
-/* ── ONE OTR ladder · MUSE-HUNT-RECORD R-4 ───────────────────────────────────────────────────────
-   `d_otr` carried THREE ladders on one metric: the KPI strip cut at 50 and 150, this file's chart
-   cut once at 15, and the metrics table cut at 5 and 15. Heron measured the producer's own output
-   over the 30-measurement Welltory export (hrvdex-dsp.js:874, `min(500, (sns/(psns+0.001)) *
-   (100/(pnn50+0.01)))`): median 5.97, p75 9.68, p90 29.61, max 145.05, saturated 0. The 50/150
-   ladder graded 28 of those 30 rows 'good' and reached its top band on NO row, so it separated
-   nothing; 5 and 15 split the same 30 rows 13 / 12 / 5. So 5 and 15 are the ladder, and the two
-   agreeing sites were right for a reason nobody had measured.
-   Each site keeps its OWN palette and reads the RANK, so one edit here moves all three. Absence
-   answers null: the KPI strip draws 'neutral' through kgrade, the table never calls its own colour
-   callback on a non-finite value (guarded at the `Number.isFinite(raw)` arm below), and a non-finite
-   row draws no bar for the chart to colour. */
-const OTR_CAUTION = 5;
-const OTR_HIGH = 15;
-const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v < OTR_HIGH ? 1 : 2);
+/* `d_otr` HAS NO VERDICT (Tern #25222). The tile, the table and the chart graded it at 5 and 15. Those
+   limits split 30 rows of one export and had no other source. The number is a ratio of two vendor scores
+   over pNN50. It has no published limit, so no site gives it a verdict colour. */
 
 /* ∅ HS-1 (Tern batch 144 R2) — the SDNN tile printed `vs 7d baseline` and no count, so a z-score
    over two readings read like one over seven. The count is `d_sdnn7_n` (HT-1). With no count, the
@@ -955,13 +940,12 @@ function renderKPIs(rows) {
       unit: ''
     },
     {
-      label: 'Overtrain Risk',
+      label: 'SNS/PSNS over pNN50',
       val: r.d_otr_sat ? '500+' : r.d_otr != null && !isNaN(r.d_otr) ? r.d_otr.toFixed(0) : undefined,
-      sub: 'SNS/PSNS load',
-      color: kgrade(r.d_otr, (x) => ['good', 'warn', 'bad'][otrRank(x)]),
+      sub: 'no published limit',
+      color: 'neutral',
       delta: null,
-      unit: '',
-      inverse: true
+      unit: ''
     }
   ];
 
@@ -1636,16 +1620,16 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_pns_eff', labs, [{ label: 'PNS Efficiency', data: Sf((r) => r.d_pns_eff), borderColor: rgba('purple', 1), fill: false }]);
   mkChart('ch_otr', labs, [
     {
-      label: 'OTR Index (capped 500)',
+      label: 'SNS/PSNS over pNN50 (capped 500)',
       data: Sf((r) => r.d_otr),
-      borderColor: rgba('orange', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_otr, (v) => (otrRank(v) === 2 ? rgba('red', 0.2) : rgba('orange', 0.1)))),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.1),
       fill: true,
-      pointBackgroundColor: rows.map((r) => (r.d_otr_sat ? rgba('red', 1) : rgba('orange', 1))),
+      pointBackgroundColor: rgba('blue', 1),
+      // A larger point marks a value at the cap. The size is a fact about the cap and not a verdict.
       pointRadius: rows.map((r) => (r.d_otr_sat ? 6 : 2))
     },
-    { label: `Caution (${OTR_HIGH})`, data: rows.map(() => OTR_HIGH), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('red', 0.2), limit: true, borderDash: [2, 4], pointRadius: 0 }
+    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('blue', 0.3), limit: true, borderDash: [2, 4], pointRadius: 0 }
   ]);
   mkChart('ch_rmssd_circ', labs, [
     { label: 'rMSSD Raw', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [3, 2] },
@@ -2221,7 +2205,7 @@ const TABLE_COLS = [
   { key: 'd_crs', label: 'Resilience', fmt: (v) => fmt4(v) },
   { key: 'd_sfd', label: 'Stress-Focus Δ', fmt: (v) => fmt1(v) },
   { key: 'd_focus_eff', label: 'Focus Eff', fmt: (v) => fmt3(v) },
-  { key: 'd_otr', label: 'OTR Index', fmt: (v) => fmt1(v), color: (v) => ['green', 'yellow', 'red'][otrRank(v)] },
+  { key: 'd_otr', label: 'SNS/PSNS over pNN50', csv: 'OTR Index', fmt: (v) => fmt1(v) },
   { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
@@ -2317,7 +2301,7 @@ function renderTable(rows) {
              arm, because every comparison against NaN is false, and the cell wore that colour over
              an em-dash. Measured on this source: 54 columns, 25 of them graded, and a NaN took red
              on 20, green on 3 and yellow on 1. 23 of the 25 keys have a NaN-writing producer. The
-             KPI strip was repaired through `kgrade` (hunt-record row R-3) and the census that
+             KPI strip was repaired first (hunt-record row R-3) and the census that
              guards it reads `renderKPIs` alone, so the table kept the same defect.
              `Number.isFinite` is the predicate `kdelta` already uses. It also drops an Infinity,
              which is a fabrication rather than a reading. A real 0 stays a measurement and still

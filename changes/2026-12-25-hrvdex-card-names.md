@@ -2,11 +2,14 @@
 bump: patch
 type: fixed
 ---
-HRVDex: three cards have names that say what the numbers are. The numbers do not change.
+HRVDex: four cards have names that say what the numbers are. The numbers do not change.
 
 - "Recov Index" is now "rMSSD vs baseline". It is the rMSSD of the day divided by the mean of the 7 days before. Nobody measured a recovery.
 - "Recov Debt" is now "Low rMSSD days". It counts the days in 14 with an rMSSD below the usual day-to-day spread.
 - "Energy" is now "Energy (Welltory)", because the vendor computes that score.
+- "Overtrain Risk" and "OTR Index" are now "SNS/PSNS over pNN50". It is a ratio of two vendor scores, made larger when pNN50 is low. One reading shows no training load.
+
+"SNS/PSNS over pNN50" gives no verdict colour in the tile, the table or the chart. Its limits of 5 and 15 had no published source, so the line "Caution (15)" left the chart. The page and the guide no longer name overtraining or overreaching.
 
 The first two cards give no verdict colour now. The hero, the chip, the tile, the table and the chart show them in a neutral colour. The colour of the Energy card does not change.
 

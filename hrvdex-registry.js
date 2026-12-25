@@ -17,7 +17,7 @@
      emerging     : nonlinear / surrogate — SD1/SD2, spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
-                    index/debt, EFC, ABS, restoration index, PTI, overtraining risk
+                    index/debt, EFC, ABS, restoration index, PTI, SNS/PSNS over pNN50
      heuristic    : DFA α1 proxy (1 − 0.5 × SD1/SD2, no published formula);
                     population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
@@ -232,12 +232,13 @@
     } /* renamed from 'Welfare Idx' 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🟡 — neutral autonomic naming) */,
     pti: { label: 'PTI', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic tone index (PSNS × rMSSD) — composite' },
     otr: {
-      label: 'Overtrain Risk',
+      /* The label was 'Overtrain Risk'. One reading shows no training load (Tern #25222). The id keeps its name. */
+      label: 'SNS/PSNS over pNN50',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'SNS/PSNS-load overtraining proxy — internal composite; HRV training-status monitoring per Bellenger 2016 (Sports Med 46:1461), but this specific index is not validated'
+      cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two vendor scores; no published limit'
     },
     crs: {
       label: 'Cardiac Resilience',
@@ -534,6 +535,8 @@
     'ans load': 'ansLoad',
     'rmssd vs baseline': 'recovIndex',
     'low rmssd days': 'recovDebt',
+    'sns/psns over pnn50': 'otr',
+    'sns/psns over pnn50 (capped 500)': 'otr',
     // The former labels still resolve, so an old label never falls back to a made-up grade.
     'recov index': 'recovIndex',
     recovery: 'recovIndex',

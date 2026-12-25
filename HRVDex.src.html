@@ -1151,7 +1151,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>pNN50 Decline Rate (Rolling Slope)</h4>
-        <p>Negative slope = overtraining / autonomic suppression signal</p>
+        <p>A negative slope means that pNN50 falls over the rolling window</p>
         <canvas id="ch_pnn50_slope"></canvas>
       </div>
       <div class="chart-card" data-cat="risk">
@@ -1288,8 +1288,8 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_pns_eff"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Overtraining Risk Index</h4>
-        <p>(SNS/PSNS) × (100/pNN50) — composite overreaching flag; not standalone diagnostic</p>
+        <h4>SNS/PSNS over pNN50</h4>
+        <p>(SNS/PSNS) × (100/pNN50) — a composite of two vendor scores; no published limit</p>
         <canvas id="ch_otr"></canvas>
       </div>
       <div class="chart-card">
