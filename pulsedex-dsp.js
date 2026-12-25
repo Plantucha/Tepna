@@ -1861,7 +1861,9 @@
     /* Before the basis arm: that arm would name `seam-basis-no-device-clock`, which is a statement
        about a stream this file never named. A borrowed reason is the same fault as a borrowed zero. */
     if (_pdSeamSidecarUnreadable(sc)) {
-      return { deviceAxis: null, seams: null, examined: null, placed: 0, unplaced: 0, flatRows: null, boundMs: null, stream: null, reason: 'seam-sidecar-unreadable' };
+      /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
+         file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
+      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'seam-sidecar-unreadable' };
     }
     if (sc.placedNone) {
       return {
