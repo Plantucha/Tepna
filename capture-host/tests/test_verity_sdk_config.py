@@ -748,6 +748,27 @@ def test_a_write_keeps_the_mode_and_the_owner_of_its_model(tmp_path, monkeypatch
     assert sorted(os.listdir(tmp_path)) == ["config.yaml", "copy"]
 
 
+def test_a_write_names_utf8_and_keeps_each_line_end_as_given(tmp_path, monkeypatch):
+    """The open call decides the encoding and the line ends, and a UTF-8 Linux host hides both.
+
+    Its default encoding is UTF-8 and its line end is `\\n`, so the bytes are the same with or without
+    the two keywords. The test reads them off the call: a host with another locale would write other
+    bytes, and a translated line end would change a config that holds CRLF."""
+    seen = []
+    real = os.fdopen
+
+    def spy(fd, *args, **kw):
+        seen.append((args, kw))
+        return real(fd, *args, **kw)
+
+    monkeypatch.setattr(os, "fdopen", spy)
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("old\n")
+    VT.write_like(str(cfg), "naïve\r\n", str(cfg))
+    assert seen == [(("w",), {"encoding": "utf-8", "newline": ""})]
+    assert cfg.read_bytes() == "naïve\r\n".encode()
+
+
 def test_a_write_through_a_link_keeps_the_link(tmp_path):
     (tmp_path / "real").mkdir()
     real = tmp_path / "real" / "config.yaml"
