@@ -79181,11 +79181,7 @@
         T.skip('ecgdex-dsp.js source not available to this runner');
       } else {
         T.ok('the default segment is the gap-free `_rrOnly`, never the gap-carrying `nn`', /let repSeg = _rrOnly,/.test(src) && !/let repSeg = nn,/.test(src), 'ecgdex-dsp.js analyze');
-        T.ok(
-          '…on its own filtered axis, never `tt`',
-          /repT = _rrT,/.test(src) && /const _rrT = _cutAny \? tt\.filter\(\(_, i\) => !_pairBad\[i\]\) : tt;/.test(src),
-          'ecgdex-dsp.js analyze'
-        );
+        T.ok('…on its own filtered axis, never `tt`', /repT = _rrT,/.test(src) && /const _rrT = _cutAny \? tt\.filter\(\(_, i\) => !_pairBad\[i\]\) : tt;/.test(src), 'ecgdex-dsp.js analyze');
         T.ok('…and with the mask that names the adjacencies the filter made', /repSplice = _rrSplice,/.test(src), 'ecgdex-dsp.js analyze');
         T.ok('the engine hands dfaAlpha1 the mask', /dfaAlpha1\(repSeg, repSplice\)/.test(src), 'ecgdex-dsp.js analyze');
         T.ok(
