@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import math
 import os
 import re
 import selectors
@@ -185,10 +186,13 @@ def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> s
 # ── report ────────────────────────────────────────────────────────────────────────────────────────
 
 
-def spans(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """`(scans, connects)`, each with `t` and `end`. `end` None: the record does not hold the end."""
+def spans(rows: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
+    """`(scans, connects, refused stops)`. A scan and a connect have `t` and `end`. `end` None: the record does
+    not hold the end. Only a stop that BlueZ accepted ends a scan. After a refused stop, or a stop with no
+    reply, the scan can still run, so it stays open for the next accepted stop."""
     ends = {r["id"]: r for r in rows if r["k"] == "end"}
     scans, connects, running = [], [], {}
+    refused: list[str] = []
     for r in rows:
         if r["k"] != "call":
             continue
@@ -204,10 +208,15 @@ def spans(rows: list[dict]) -> tuple[list[dict], list[dict]]:
             scans.append(s)
         elif r["m"] in ("StopDiscovery", "UnregisterMonitor"):
             key = (r["by"], r["hci"], r["m"] == "UnregisterMonitor")
+            if e and e["err"] is None:
+                if key in running:
+                    running.pop(key)["end"] = r["t"]
+                continue
+            if e:
+                refused.append(outcome(s))
             if key in running:
-                s = running.pop(key)
-                s["end"] = r["t"]
-    return scans, connects
+                running[key].setdefault("stop_failed", r["t"])
+    return scans, connects, refused
 
 
 def outcome(c: dict) -> str:
@@ -221,19 +230,41 @@ def scan_at(scans: list[dict], hci: str, t: int) -> bool:
     return any(s["hci"] == hci and s["t"] <= t < s["end"] for s in scans)
 
 
-def p5(scans: list[dict], connects: list[dict]) -> dict:
-    """The end of each connect, by whether a scan ran when it began. The shifted counts are the chance level."""
-    known = [s for s in scans if s["end"] is not None and not s["passive"] and not s["err"]]
-    table: dict = {"scan running": collections.Counter(), "no scan": collections.Counter()}
+def not_known(scans: list[dict]) -> list[dict]:
+    """The time in which a scan with no end can still run: up to the next scan start on the same radio."""
+    return [
+        {**s, "end": min((n["t"] for n in scans if n["hci"] == s["hci"] and n["t"] > s["t"]), default=math.inf)}
+        for s in scans
+        if s["end"] is None
+    ]
+
+
+def p5(scans: list[dict], connects: list[dict], stops_refused: list[str]) -> dict:
+    """The end of each connect, by whether a scan ran when it began. The shifted counts are the chance level.
+    A scan with no end in the record gives "scan not known", because an unknown state is not "no scan"."""
+    active = [s for s in scans if not s["passive"] and not s["err"]]
+    known, unknown = [s for s in active if s["end"] is not None], not_known(active)
+
+    def state(c: dict, shift: int = 0) -> str:
+        t = c["t"] + shift
+        if scan_at(known, c["hci"], t):
+            return "scan running"
+        return "scan not known" if scan_at(unknown, c["hci"], t) else "no scan"
+
+    table: dict = {k: collections.Counter() for k in ("scan running", "scan not known", "no scan")}
     for c in connects:
-        table["scan running" if scan_at(known, c["hci"], c["t"]) else "no scan"][outcome(c)] += 1
+        table[state(c)][outcome(c)] += 1
     bad = [c for c in connects if c["err"] == IN_PROGRESS]
+    shifted = [collections.Counter(state(c, d) for c in bad) for d in SHIFTS_MS]
     return {
         "connects": {k: dict(v) for k, v in table.items()},
         "in_progress": len(bad),
-        "in_progress_with_scan": sum(scan_at(known, c["hci"], c["t"]) for c in bad),
-        "in_progress_with_scan_shifted": [sum(scan_at(known, c["hci"], c["t"] + d) for c in bad) for d in SHIFTS_MS],
+        "in_progress_with_scan": sum(state(c) == "scan running" for c in bad),
+        "in_progress_scan_not_known": sum(state(c) == "scan not known" for c in bad),
+        "in_progress_with_scan_shifted": [n["scan running"] for n in shifted],
+        "in_progress_scan_not_known_shifted": [n["scan not known"] for n in shifted],
         "scan_starts_refused": dict(collections.Counter(outcome(s) for s in scans if s["err"])),
+        "scan_stops_refused": dict(collections.Counter(stops_refused)),
         "scans_without_an_end": sum(s["end"] is None for s in scans),
     }
 
@@ -303,12 +334,19 @@ def journal(lines: list[str], names: dict[str, str]) -> tuple[list[dict], list[i
 
 def presence(scans: list[dict], op: dict) -> str:
     """What the presence scan before this operation said. A clear "not there" starts no operation at all,
-    so an operation that started had a yes, no answer, or no question."""
-    lo = op["t"] - OP_LOOKBACK_MS
-    before = [s for s in scans if not s["passive"] and s["end"] is not None and lo <= s["end"] <= op["t"]]
+    so an operation that started had a yes, no answer, or no question. A scan that had no end when the
+    operation started counts from its start, if the record never ends it or a stop of it failed before."""
+
+    def at(s: dict) -> int:
+        open_then = s["end"] is None or s.get("stop_failed", op["t"] + 1) <= op["t"] < s["end"]
+        return s["t"] if open_then else s["end"]
+
+    before = [s for s in scans if not s["passive"] and op["t"] - OP_LOOKBACK_MS <= at(s) <= op["t"]]
     if not before:
         return "not asked"
-    s = max(before, key=lambda s: s["end"])
+    s = max(before, key=at)
+    if at(s) != s["end"]:
+        return "no answer: the scan has no end in the record"
     if s["err"]:
         return "no answer: " + outcome(s)
     return "yes" if (s["end"] - s["t"]) / 1000 < PRESENCE_S else "no answer: scan ran past its limit"
@@ -333,7 +371,7 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     if not times:
         raise ValueError("the record is empty")
     begin, stop = min(times), max(times)
-    scans, connects = spans(rows)
+    scans, connects, stops_refused = spans(rows)
     ops, restarts = journal(log, names)
     return {
         "hours": round((stop - begin) / 3_600_000, 1),
@@ -345,7 +383,7 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
         "connects": len(connects),
         "P2_delay_after_planned_retry": p2(rows, connects, restarts),
         "P4_offline_operations": p4(scans, connects, ops, begin, stop),
-        "P5_scan_against_connect": p5(scans, connects),
+        "P5_scan_against_connect": p5(scans, connects, stops_refused),
     }
 
 
