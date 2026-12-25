@@ -410,7 +410,8 @@ def test_a_payload_the_protobuf_reader_REJECTS_is_also_surfaced_as_hex(monkeypat
     dev = _FakeDev([_reply(1, 1, b"\x0b")])  # tag: field 1, wire type 3
     _install(monkeypatch, dev)
     r = probe.fetch("/dev/hidraw0", "/U/0/")
-    assert r["ok"] is False and r["truncated"] is False and r["head"] == "0b"
+    # Read 58 R4: the parser refused the payload, so nothing measured a cut — `truncated` is None.
+    assert r["ok"] is False and r["truncated"] is None and r["head"] == "0b"
 
 
 def test_permission_denied_names_the_udev_rule(monkeypatch):
@@ -529,14 +530,14 @@ def test_help_names_the_tool_so_an_operator_knows_what_it_talks_to(monkeypatch, 
 def test_main_surfaces_the_failure_reason_as_the_verdict(monkeypatch, capsys):
     monkeypatch.setattr(probe, "find_device", lambda: ("/dev/hidraw0", "x"))
     monkeypatch.setattr(probe, "fetch", lambda *a, **k: {"ok": False, "error": "window is closed"})
-    assert probe.main([]) == 0
+    assert probe.main([]) == 2, "read 58 R6: a fetch that got no answer exits 2"
     assert "window is closed" in capsys.readouterr().out
 
 
 def test_main_without_a_reason_still_prints_a_verdict(monkeypatch, capsys):
     monkeypatch.setattr(probe, "find_device", lambda: ("/dev/hidraw0", "x"))
     monkeypatch.setattr(probe, "fetch", lambda *a, **k: {"ok": False})
-    assert probe.main([]) == 0
+    assert probe.main([]) == 2, "read 58 R6"
     assert "no answer" in capsys.readouterr().out
 
 
