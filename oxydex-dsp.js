@@ -12272,12 +12272,15 @@
         out.malformed = true;
         continue;
       }
-      var first = +c[3];
-      var n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample. The start is a whole number, 0 or more. The count
+         is a whole number, 1 or more. A row that states anything else is malformed. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      var first = +c[3];
+      var n = +c[4];
       var ch = (c[1] || '').trim();
       var row = { stream: ch, value: +c[2], first: first, n: n };
       out.rows.push(row);
