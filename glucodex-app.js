@@ -1359,7 +1359,7 @@ import './glucodex-profile.js';
       const twa = mo.twa != null ? mo.twa : mInt && mInt.twa != null ? mInt.twa : null;
       /* F2 (board #25187): the page draws no colour and no word from `abnormal`. The limit of 47 µV has no
          noise floor here, so the flag is not a finding. The export field stays for its readers. */
-      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'T-wave alternans ≥47 µV flags repolarisation instability (MTWA). Co-travels with hypoglycemic QTc stress.' };
+      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.' };
       morph.trendAvailable = !!morph.qtcTrend;
       morph.twaAvailable = twa != null;
     }
