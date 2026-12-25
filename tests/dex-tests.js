@@ -5112,10 +5112,20 @@
         var BN = CR.ahiByHourBuckets(noRuns);
         T.eq('189 A2 · a session that states no runs keeps the span as its coverage', JSON.stringify(BN.coveredMin), '[60,60,60,60]');
         T.eq('189 A2 · …and the basis says so', BN.coverageBasis, 'session-span');
-        /* an EMPTY run list is not a stated run list: a session whose mask never came on falls to the
-         span arm, exactly as an absent key does. `runs.length` is the guard, not `runs != null`. */
+        /* an EMPTY run list is a stated fact: `_cpMaskOnSpans` gives `[]` for a mask that was never on
+         and `null` for unknown runs. The empty list covers nothing; only the unknown one falls back. */
         var emptyRuns = { t0Ms: T0, therapyHours: 4, nSessions: 1, metrics: {}, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, maskOnSpans: [], events: [] }] };
-        T.eq('189 A2 · an empty run list falls to the session span rather than painting the night uncovered', CR.ahiByHourBuckets(emptyRuns).coverageBasis, 'session-span');
+        T.eq(
+          '189 A2 · an empty run list covers no minute, and the basis is the runs',
+          JSON.stringify([CR.ahiByHourBuckets(emptyRuns).coveredMin, CR.ahiByHourBuckets(emptyRuns).coverageBasis]),
+          '[[0,0,0,0],"mask-on-runs"]'
+        );
+        emptyRuns.sessions[0].maskOnSpans = null;
+        T.eq(
+          '189 A2 · …and an unknown run list keeps the session span',
+          JSON.stringify([CR.ahiByHourBuckets(emptyRuns).coveredMin, CR.ahiByHourBuckets(emptyRuns).coverageBasis]),
+          '[[60,60,60,60],"session-span"]'
+        );
         /* ∅ no anchor and no stated end ⇒ coverage is UNKNOWN, and the basis is null rather than a
          name for a measurement nobody made. */
         T.eq(
@@ -5556,6 +5566,15 @@
         return (h.match(/\bgood\b/g) || []).length;
       };
       T.eq('CRR-7 · no comparator tile is green, for a flow or for a pressure', [greens(flow), greens(press)], [0, 0]);
+      var overTime = function (st) {
+        var h = card('Flow.40ms', Object.assign({}, same, { scaleOverTime: [{ scale: 1 }, { scale: 1.2 }], scaleStable: st }));
+        return (/Scale over time: (.*?)<br>/.exec(h) || [])[1];
+      };
+      T.eq(
+        'CRR-7 · the scale words take no colour, and the limit stands beside them',
+        [overTime(true), overTime(false), overTime(null)],
+        ['<b>stable</b> · stable means a range below 0.05 over windows of 10 min', '<b>drifting</b> · stable means a range below 0.05 over windows of 10 min', '<b>single window</b>']
+      );
       var offAt = function (sec) {
         var h = card('Flow.40ms', Object.assign({}, same, { alignmentOffsetSec: sec }));
         return (h.match(/kpi-val bad/g) || []).length;
