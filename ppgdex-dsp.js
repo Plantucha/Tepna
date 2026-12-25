@@ -1750,7 +1750,13 @@
           rawSec = sec;
           rawSecMs = at ? at.tMs : NaN;
         }
-        const frac = p[0].length === 19 ? 0 : p[0].charCodeAt(19) === 46 ? Number('0' + p[0].slice(19)) * 1000 : NaN;
+        /* THE ZONE LEAVES BEFORE THE FRACTION IS READ (Tern #25275, Plover #25270). With a zone the
+           text after second 19 is `.123+02:00`, and `Number` gave NaN, so the file kept no row stamp.
+           The rate then came from the two end stamps, and that road looks for no gap: a recording
+           with a hole of 310 s went out at half its rate. The stamp is floating wall-clock time, so
+           the zone adds nothing to it here. */
+        const tail = p[0].length === 19 ? '' : p[0].slice(19).replace(/(?:Z|[+-]\d\d:?\d\d)$/, '');
+        const frac = tail === '' ? 0 : tail.charCodeAt(0) === 46 ? Number('0' + tail) * 1000 : NaN;
         /* ONE UNREADABLE STAMP DOES NOT END THE COLLECTION (Tern #25055, D19). The row keeps its
            place with no stamp, and the count is published. Before, the list stopped at that row, so
            the file lost the gap check of the host-span arm and the low-rate refusal of the ring. */
