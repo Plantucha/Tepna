@@ -442,7 +442,6 @@ class EzShare:
         """Bytes, or (bytes, declared_length) when `want_length` — the exact size the server promised,
         which beats the listing's ceil-rounded display string for deciding completeness. The length is
         None when the server declared none, or none that reads. A declared 0 stays 0."""
-        last = None
         for attempt in range(self.retries):
             try:
                 with urllib.request.urlopen(url, timeout=self.timeout) as r:

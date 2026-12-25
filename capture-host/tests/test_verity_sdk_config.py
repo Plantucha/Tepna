@@ -172,6 +172,13 @@ def test_the_edit_inserts_sdk_mode_before_streams_and_moves_the_rate():
     assert yaml.safe_load(text)["devices"][1]["name"] == "H10-01"
 
 
+def test_the_new_key_stands_directly_above_streams_and_not_below_address():
+    text = BASE.replace("    streams: [ppg", "    enabled: true\n    streams: [ppg")
+    out, _ = VT.edit(lines(text), 176)
+    at = next(i for i, x in enumerate(out) if "streams: [ppg" in x)
+    assert out[at - 2 : at] == ["    enabled: true\n", "    sdk_mode: true\n"]
+
+
 def test_the_edit_anchors_on_address_when_streams_is_absent():
     text = "devices:\n  - name: VERITY-01\n    address: AA:BB:CC:DD:EE:FF\n    rates:\n      ppg: 55\n"
     out, _ = VT.edit(lines(text), 176)
@@ -324,6 +331,11 @@ def test_the_edit_keeps_a_streams_list_in_each_form_yaml_allows(listed):
 def test_the_streams_come_from_the_verity_device_only():
     two = "devices:\n  - name: H10-01\n    streams: [ecg, hr]\n  - name: VERITY-01\n    streams: [ppg]\n"
     assert VT.verity_streams(two, LOAD) == ["ppg"]
+
+
+def test_the_streams_of_two_verity_devices_are_all_kept():
+    two = "devices:\n  - name: VERITY-01\n    streams: [ppg, hr]\n  - name: VERITY-02\n    streams: [acc]\n"
+    assert VT.verity_streams(two, LOAD) == ["ppg", "hr", "acc"]
 
 
 def test_one_bare_stream_name_is_one_stream():
