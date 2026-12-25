@@ -279,6 +279,17 @@ This set has no beat labels, so it has no arm C. A window can cross a joint that
 | H | LFnu | 100.0 % | 100.0 % to 100.0 % | 3,245 of 3,245 | 146 | 1.000 |
 | H | HFnu | 100.0 % | 100.0 % to 100.0 % | 3,245 of 3,245 | 146 | 1.000 |
 
+## The Guzik index, outside the lines
+
+The study also read this index. It is outside the 35 judged figures and has no status.
+Section 6 of the text gives the reason: the paper uses squared distances, and R1 uses plain distances. Thus the comparison is with the definition of the paper only.
+
+| Set | Share inside the limit | 95 % interval | Windows compared | Records | Median ratio |
+|---|---|---|---|---|---|
+| `nsr2db` | 92.9 % | 88.4 % to 96.2 % | 1,168 of 1,168 | 54 | 1.000 |
+| `chf2db` | 96.0 % | 90.6 % to 99.5 % | 351 of 351 | 24 | 1.000 |
+| `rr-interval-healthy-subjects` | 73.7 % | 70.0 % to 77.3 % | 3,226 of 3,245 | 146 | 1.000 |
+
 ## What the result changes
 
 - No grade goes up. No grade goes down before a cause is known.
