@@ -4158,6 +4158,7 @@ async function main() {
     /* ABSENCE-SURVEY fusion group — two more of fusion's PUBLISHED surface, plus the one realm global
        oxyEcgForNight reads (`window` IS the sandbox here). A setter, not the realm: a test cannot reach past it. */
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
+    buildFullMetricsTable: ctx.buildFullMetricsTable, // the Sample rate row of Lark #25664 F1
     oxyEcgForNight: ctx.oxyEcgForNight,
     oxyConfirmedApneaCsv: ctx.oxyConfirmedApneaCsv, // the CSV lines of the confirmed-apnea count (Tern #23957)
     oxyEcgFusionBlock: ctx.oxyEcgFusionBlock, // the export-block mapping, extracted out of oxydex-app.js so a headless regen can build it

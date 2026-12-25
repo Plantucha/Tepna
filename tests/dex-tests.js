@@ -103299,7 +103299,7 @@
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
           'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
             src +
-            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -103389,14 +103389,30 @@
         'no recorded total beside the span'
       );
       T.ok('CONTROL · two contiguous nights print no recorded total', !/recorded\)/.test(M.oxyClinicalSummary({ events: [] }, [NA, NB])), 'a recorded note on contiguous nights');
+      /* Tern #25706 F3: the readiness tile prints the recording span (registry `duration`), not sleep
+         time, so it is labelled "Recorded" and carries no sleep grade. OX-6 S3 still holds: the
+         label names a hole in the envelope. */
       T.ok(
-        'OX-6 · the readiness tile grades the recorded time and labels it',
-        M.oxySleepGradeMin({ durationMin: 480, recordedMin: 300 }) === 300 &&
-          M.oxySleepGradeMin({ durationMin: 480 }) === 480 &&
-          M.oxySleepGradeMin({ durationMin: 480, recordedMin: 479.5 }) === 480 &&
-          /sev\(oxySleepGradeMin\(s0\)/.test(src) &&
-          /\(recNote \? ' · ' \+ recNote : ''\)/.test(src),
-        'the Sleep tile still grades the envelope'
+        'OX-6 · F3 · the readiness tile is labelled Recorded, names a hole, and is badged as the span',
+        /rs-label">Recorded' \+\s*\(recNote \? ' · ' \+ recNote : ''\)/.test(src) && /<div class="rs-val">' \+\s*evBadge\('duration'\)/.test(src),
+        'the tile lost its label, its hole note or its duration badge'
+      );
+      T.ok('F3 · …and no tile is labelled Sleep or graded by the sleep bands', !/rs-label">Sleep/.test(src) && src.indexOf('oxySleepGradeMin') === -1, 'the span is still graded as sleep');
+      T.eq('N1 · the tile rounds whole minutes first: 479.6 min reads 8h00m, never 7h60m', M.oxyFmtHm(479.6), '8h00m');
+      T.ok('N1 · …and the tile prints through that formatter', /evBadge\('duration'\) \+\s*oxyFmtHm\(s0\.durationMin\)/.test(src), 'the tile splits the minutes itself again');
+      /* Tern #25706 F2: Restless Windows counts over the windows that HAVE a motion share. */
+      T.eq(
+        'F2 · the count is of the READ windows, and the unread ones are named',
+        M.oxyRestlessOf({ windows: [{ motionPct: 0 }, { motionPct: 3 }, { motionPct: null }] }),
+        'of 2 read (30min) · 1 unread'
+      );
+      T.eq('F2 · control · a night with every window read names no unread count', M.oxyRestlessOf({ windows: [{ motionPct: 0 }, { motionPct: 3 }] }), 'of 2 read (30min)');
+      T.ok('F2 · …and the Restless Windows card prints through it', /metric\('Restless Windows', mp\.restlessWindows, oxyRestlessOf\(mp\)/.test(src), 'the card still divides by every window');
+      /* Tern #25706 F1: an unread heatmap window is not a still one. */
+      T.ok(
+        'F1 · an unread heatmap window draws hollow, not in the colour of 0 % motion',
+        /if \(w\.motionPct == null\) bg = 'transparent;border:1px dashed/.test(src) && src.indexOf('w.motionPct == null ? 0 :') === -1,
+        'an unread window still takes the ramp colour of a still one'
       );
       T.ok(
         'OX-6 · the night header and the Duration tile name it too',
@@ -103712,7 +103728,7 @@
             'smoothVals',
             'sanitizeFname',
             src +
-              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
             win,
             docStub,
@@ -139032,6 +139048,29 @@
       ['desatArousalLatencySec', 'nadirDepthByStage', 'hypoxicDosePerEvent'].forEach(function (k) {
         T.ok('oxydex-app.js no longer builds `' + k + '` inline', appSrc.indexOf(k + ':') === -1, 'the app still assembles the block itself');
       });
+    });
+
+    group('OxyDex fusion · a sample rate the DSP assumed prints the em dash (Lark #25664 F1)', 'oxydex-fusion · absence · sample-rate', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var tbl = typeof env.buildFullMetricsTable === 'function' ? env.buildFullMetricsTable : W.buildFullMetricsTable;
+      if (!env.nodeFs && typeof tbl !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      T.ok('fusion · buildFullMetricsTable is reachable', typeof tbl === 'function');
+      if (typeof tbl !== 'function') return;
+      var row = function (ct) {
+        var h = String(tbl({ stats: {}, hrv: {}, ctPrec: ct })),
+          i = h.indexOf('Sample rate</td>');
+        return i < 0 ? null : h.slice(i, h.indexOf('</tr>', i));
+      };
+      var assumed = row({ ctSource: 'assumed-1Hz', ctCadenceMs: 1000 });
+      T.ok('the Sample rate row is in the table', assumed != null);
+      T.ok('an assumed 1 Hz prints the em dash, not 1.000', !!assumed && assumed.indexOf('<td class="fmt-v">—</td>') !== -1 && assumed.indexOf('1.000') === -1, assumed);
+      T.ok('…and the note names the fallback', !!assumed && assumed.indexOf('no usable stamps') !== -1, assumed);
+      var stamped = row({ ctSource: 'stamps', ctCadenceMs: 1000 });
+      T.ok('control · a STAMPED 1000 ms cadence still prints 1.000 Hz', !!stamped && stamped.indexOf('<td class="fmt-v">1.000</td>') !== -1, stamped);
+      T.eq('the registry grades the sample rate with no good direction', env.OxyRegistry ? env.OxyRegistry.REGISTRY.sampleRate.goodDirection : 'neutral', 'neutral');
     });
 
     group('OxyDex fusion · an unmeasured window, depth or stamp is not a measured 0', 'oxydex-fusion · absence', function (T) {

@@ -1206,10 +1206,10 @@
     sampleRate: {
       label: 'Sample rate',
       unit: 'Hz',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Median step between consecutive sample stamps, measured per recording (ctPrec.ctCadenceMs). It was a constant 1 Hz until residue 2026-09-29-oxydex-counts-rows-as-seconds. With no usable stamps the DSP falls back to 1 Hz and marks the source assumed-1Hz, which the row prints beside the number'
+      cite: 'Median step between consecutive sample stamps, measured per recording (ctPrec.ctCadenceMs). It was a constant 1 Hz until residue 2026-09-29-oxydex-counts-rows-as-seconds. With no usable stamps the DSP falls back to 1 Hz for its counts and marks the source assumed-1Hz; the row then prints an em dash and names the fallback'
     }
   };
 

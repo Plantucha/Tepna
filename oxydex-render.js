@@ -257,6 +257,17 @@ function oxyFmtHm(min) {
   var m = Math.round(min);
   return Math.floor(m / 60) + 'h' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm';
 }
+/* ∅ Tern #25706 F2: the Restless Windows count is over the windows that have a motion share, so
+   its denominator is the READ windows; an unread window is neither restless nor still, and is named
+   beside the count rather than folded into "of N". */
+function oxyRestlessOf(mp) {
+  var ws = (mp && mp.windows) || [],
+    nRead = ws.filter(function (w) {
+      return w.motionPct != null;
+    }).length,
+    nUnread = ws.length - nRead;
+  return 'of ' + nRead + ' read (30min)' + (nUnread ? ' · ' + nUnread + ' unread' : '');
+}
 function oxyRecordedNote(s) {
   if (!s || s.recordedMin == null || !isFinite(s.recordedMin)) return '';
   if (s.durationMin != null && !(s.recordedMin < s.durationMin - 1)) return '';
@@ -284,12 +295,6 @@ function oxyStruckLegend(nights) {
     if (note) parts.push(escHTML(String(nights[i].date || '—')) + ': ' + note);
   }
   return parts.length ? '<div class="legend-item">' + parts.join(' · ') + '</div>' : '';
-}
-
-/* OX-6 S3 — the minutes the Sleep tile grades: the recorded time when the envelope holds a hole,
-   and the envelope when the night is contiguous. A 3 h hole in an 8 h wall is 5 h of sleep data. */
-function oxySleepGradeMin(s) {
-  return oxyRecordedNote(s) ? s.recordedMin : s ? s.durationMin : null;
 }
 
 function oxyClinicalSummary(review, nights) {
@@ -1249,23 +1254,16 @@ function renderAll() {
         html += '<div class="readiness-subscore"><div class="rs-val ' + hrvCls + '">' + evBadge('HR-Var') + last.hrv.hrSdnn + '</div><div class="rs-label">HR-Var</div></div>';
       }
       if (s0.durationMin) {
-        var dh = Math.floor(s0.durationMin / 60),
-          dm = Math.round(s0.durationMin % 60);
-        // OX-6 S3: grade the recorded time when the envelope holds a hole, and name it in the label.
+        /* Tern #25706 F3: this tile prints the recording span (registry `duration`), not sleep time,
+           so its label is "Recorded" and it carries no sleep grade — the 360 / 300 min bands graded
+           a recorded time as if it were sleep. OX-6 S3: the label still names a hole in the envelope.
+           N1: `oxyFmtHm` rounds the whole minutes first, so a remainder of 59.5 min never prints "7h60m". */
         var recNote = oxyRecordedNote(s0);
-        var durCls = sev(oxySleepGradeMin(s0), function (v) {
-          return v >= 360 ? 'ok' : v >= 300 ? 'warn' : 'bad';
-        });
         html +=
-          '<div class="readiness-subscore"><div class="rs-val ' +
-          durCls +
-          '">' +
-          evBadge('Sleep') +
-          dh +
-          'h' +
-          (dm < 10 ? '0' : '') +
-          dm +
-          'm</div><div class="rs-label">Sleep' +
+          '<div class="readiness-subscore"><div class="rs-val">' +
+          evBadge('duration') +
+          oxyFmtHm(s0.durationMin) +
+          '</div><div class="rs-label">Recorded' +
           (recNote ? ' · ' + recNote : '') +
           '</div></div>';
       }
@@ -4592,7 +4590,7 @@ function nightDetail(n, idx) {
         }
         return metric('Motion %', mp + '%', 'of recording', mp < 0.5 ? 'good' : mp < 2 ? 'warn' : 'bad');
       })() +
-      metric('Restless Windows', mp.restlessWindows, 'of ' + mp.totalWindows + ' (30min)', mp.restlessWindows === 0 ? 'good' : mp.restlessWindows <= 2 ? 'warn' : 'bad') +
+      metric('Restless Windows', mp.restlessWindows, oxyRestlessOf(mp), mp.restlessWindows === 0 ? 'good' : mp.restlessWindows <= 2 ? 'warn' : 'bad') +
       (mp.arousalIndex == null
         ? metric('Arousal Index', '—', 'no motion cell read', '')
         : metric('Arousal Index', mp.arousalIndex + '%', 'restless blocks', mp.arousalIndex < 20 ? 'good' : mp.arousalIndex < 40 ? 'warn' : 'bad')) +
@@ -4601,11 +4599,14 @@ function nightDetail(n, idx) {
     html += '<div class="motion-heatmap-grid">';
     if (mp.windows && mp.windows.length)
       mp.windows.forEach(function (w) {
-        var intensity = w.motionPct == null ? 0 : Math.min(1, w.motionPct / 5.0);
-        var r = Math.round(79 + intensity * 176);
-        var g = Math.round(148 - intensity * 80);
-        var b = Math.round(91 - intensity * 60);
-        var bg = 'rgb(' + r + ',' + g + ',' + b + ')';
+        /* ∅ Tern #25706 F1: an unread window has no share, so it takes no colour of the ramp —
+           intensity 0 is the colour of a STILL window. It draws hollow, and the title names it. */
+        var bg;
+        if (w.motionPct == null) bg = 'transparent;border:1px dashed var(--text3)';
+        else {
+          var intensity = Math.min(1, w.motionPct / 5.0);
+          bg = 'rgb(' + Math.round(79 + intensity * 176) + ',' + Math.round(148 - intensity * 80) + ',' + Math.round(91 - intensity * 60) + ')';
+        }
         html +=
           '<div title="' +
           w.start +
