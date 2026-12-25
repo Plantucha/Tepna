@@ -15,4 +15,4 @@ A late node with two records now moves. The check read the two halves of the nod
 
 The page line for a readback now says that the device clock gave the shift. It printed an empty partner list and `null×` before.
 
-A readback moves the whole record, with its heart rate and its beats. The search for a clock shift by heart rate reads such a record as measured, so it never suspects it.
+A readback moves the whole record, with its heart rate and its beats. A quiet night with a heart rate and no event moves too. The search for a clock shift by heart rate reads such a record as measured, so it never suspects it.

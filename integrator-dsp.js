@@ -10158,7 +10158,7 @@ function runFusion(recs, opts) {
   if (opts.applyClockSkew !== false) {
     recs = (recs || []).map(function (r) {
       var o = _readbackShiftSec(r, _tolSec);
-      if (o == null || !_ownReadback(r)) return r;
+      if (o == null || !_movesByReadback(r)) return r;
       var copy = _shiftRec(r, o * 1000);
       copy.clockSkewApplied = { offsetSec: o, peakOverFloor: null, method: RTC_READBACK_METHOD, source: 'rtc-readback', z: null, pValue: null, spreadSec: null };
       skewApplied.push({ node: r.node, offsetSec: o, source: 'rtc-readback', spreadSec: null, rateTests: [], confirmed: null, notConfirmedReason: null });
@@ -10170,6 +10170,12 @@ function runFusion(recs, opts) {
      agree (V1, board #21125). It says nothing about another record of the same node (M1, #21159). */
   function _ownReadback(r) {
     return _hasReadback(r) && !_measuredNodes[r.node] && !!r.events && r.events.length > 0;
+  }
+  /* A quiet night has a heart rate and no event. Its readback moves it too: the search for a clock shift
+     reads it as measured, and a late heart rate would then put the blame on the correct partner (#24627). */
+  function _movesByReadback(r) {
+    var hr = r && r.series && r.series.hr;
+    return _ownReadback(r) || (_hasReadback(r) && !_measuredNodes[r.node] && !!(hr && hr.pts && hr.pts.length));
   }
   var _heldNodes = {};
   if (opts.applyClockSkew !== false) {

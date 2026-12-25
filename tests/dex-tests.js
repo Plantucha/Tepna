@@ -31514,6 +31514,24 @@
         ),
         '["ECGDex"]'
       );
+      /* A quiet night: a heart rate and no event (Tern #24627). */
+      var quietRing = function (o, ringSec, ecgSec) {
+        var ring = withHr(oxy(0, null, o == null ? { events: [] } : { events: [], rtcOffsetS: o }), ringSec);
+        var cs = RF([ring, withHr(ecg(0), ecgSec)], { toleranceSec: 120 }).clockSkew;
+        return JSON.stringify([
+          cs.applied.map(function (x) {
+            return x.node + ':' + x.offsetSec + ':' + x.source;
+          }),
+          cs.notApplied.length,
+          cs.rateSearch.findings.map(function (x) {
+            return x.node;
+          })
+        ]);
+      };
+      T.eq('a late ring with a readback, a heart rate and no event moves, and the search names nobody', quietRing(1800, 0, 1800), '[["OxyDex:1800:rtc-readback"],0,[]]');
+      T.eq('the same ring with a right clock stays, and the search names the late ECG', quietRing(2, 0, 1800), '[[],0,["ECGDex"]]');
+      T.eq('a record with a readback and nothing else has no move to state', fuse([oxy(0, null, { rtcOffsetS: 1800, events: [] }), ecg(0)]).clockSkew.applied.length, 0);
+      T.eq('control \u00b7 with no readback nothing moves, and the search names no culprit', quietRing(null, 0, 1800), '[[],0,[null]]');
       T.eq('a record with a readback and no events holds nothing back', moved(fuse([oxy(0, null, { rtcOffsetS: 2, events: [] })].concat(late))), 'OxyDex:1800:pairwise');
       var bare2 = fuse([oxy(0, null, { rtcOffsetS: 2, events: [] })].concat(late));
       T.eq('…and is not listed, because it had nothing to move', bare2.clockSkew.notApplied.length, 0);
