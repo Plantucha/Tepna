@@ -1813,7 +1813,8 @@ import './glucodex-profile.js';
               f.slope == null ? 'neutral' : f.slope <= 0 ? 'ok' : 'warn',
               'Li/Kiyono headline signal' + (f.slope == null && f.slopeReason ? ' · no slope: ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')
             ],
-            ['Glycemic variability', f.glyVar, '0–1', '—', f.glyVar < 0.35 ? 'ok' : f.glyVar < 0.5 ? 'warn' : 'bad', 'CV+MAGE+dawn composite · full CGM record'],
+            /* No colour: the figure is a sum with weights of the app, and no study gives it a limit (board #25188). */
+            ['Glycemic variability', f.glyVar, '0–1', '—', 'neutral', 'CV+MAGE+dawn composite · full CGM record'],
             ...(f.morph && f.morph.qtc != null
               ? [
                   [
