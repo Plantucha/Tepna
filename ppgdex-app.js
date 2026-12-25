@@ -504,7 +504,7 @@ import { PPGUI } from './ppgdex-render.js';
         ? 'not analyzable — no pulse contact on the sensor'
         : pctAbsent(r.analyzablePct)
           ? 'analyzable not scored — no beats detected'
-          : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
+          : evBadge('% Analyzable') + r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r));
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
@@ -773,7 +773,7 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
-        sub: r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO gate',
+        sub: r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO gate', r, 'examined'),
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
@@ -797,7 +797,7 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: '% Analyzable',
         v: pctTxt(r.analyzablePct),
-        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats',
+        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount(r.cleanBeatPct + '% clean beats', r),
         s: pctCls(r.analyzablePct, 90, 75)
       },
       /* §∅ — `null < 5` is `true`, so an unmeasured correction rate graded 'ok' in this KPI and
@@ -808,7 +808,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: r.correctionRate == null ? 'no intervals' : 'PPIs fixed',
         s: r.correctionRate == null ? 'neutral' : r.correctionRate < 5 ? 'ok' : r.correctionRate < 12 ? 'warn' : 'bad'
       },
-      { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', s: sqiCls(r, 0.7, 0.5) },
+      { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), s: sqiCls(r, 0.7, 0.5) },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null || hold || r.hrvLowConfidence ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
     );
     /* PPI SELF-VALIDATION — the PpgDex analogue of ECGDex's self-RR-vs-device-RR check.
@@ -875,10 +875,10 @@ import { PPGUI } from './ppgdex-render.js';
     const m = r.motion;
     $('qualityCard').innerHTML = `
     <div class="q-grid">
-      <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × motion gate</div></div>
-      <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">SQI ≥ 0.5</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO'}</div></div>
-      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
+      <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">${window.PPGProfile.withBeatCount('clean-beat × motion gate', r)}</div></div>
+      <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">${window.PPGProfile.withBeatCount('SQI ≥ 0.5', r)}</div></div>
+      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined')}</div></div>
+      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('→ Ganglior conf', r)}</div></div>
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
@@ -1052,7 +1052,7 @@ import { PPGUI } from './ppgdex-render.js';
     $('motionCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Mean motion idx')}<div class="q-val ${pctClsDown(m.meanMotionIndex, 0.2, 0.5)}">${m.meanMotionIndex != null ? m.meanMotionIndex : '—'}</div><div class="q-lbl">Mean motion idx</div><div class="q-sub">${m.meanMotionIndexReason ? 'no inertial coverage' : '0 still · 1 moving'}</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Pulses rejected${evBadge('Pulses rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'idx &gt; 0.5'}</div></div>
+      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Pulses rejected${evBadge('Pulses rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('idx &gt; 0.5', r, 'examined')}</div></div>
       <div class="q-stat"><div class="q-val neutral">${m.accFs || '—'}</div><div class="q-lbl">ACC Hz${evBadge('ACC Hz')}</div><div class="q-sub">${m.nAcc != null ? m.nAcc.toLocaleString() + ' samples' : 'no ACC stream'}</div></div>
       <div class="q-stat"><div class="q-val neutral">${m.gyroFs || '—'}</div><div class="q-lbl">GYRO Hz${evBadge('GYRO Hz')}</div><div class="q-sub">${m.nGyro != null ? m.nGyro.toLocaleString() + ' samples' : 'no GYRO stream'}</div></div>
     </div>
@@ -1412,10 +1412,22 @@ import { PPGUI } from './ppgdex-render.js';
         ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
       ]);
     html += sec('Quality', [
-      ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
-      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : 'SQI≥0.5', pctCls(r.cleanBeatPct, 85, 65)],
-      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', sqiCls(r, 0.7, 0.5)],
-      ['Motion-rejected', r.motionRejectedPct, '%', r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO', pctClsDown(r.motionRejectedPct, 10, 30)],
+      [
+        'Analyzable',
+        r.analyzablePct,
+        '%',
+        r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : window.PPGProfile.withBeatCount('', r),
+        pctCls(r.analyzablePct, 90, 75)
+      ],
+      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount('SQI≥0.5', r), pctCls(r.cleanBeatPct, 85, 65)],
+      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), sqiCls(r, 0.7, 0.5)],
+      [
+        'Motion-rejected',
+        r.motionRejectedPct,
+        '%',
+        r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined'),
+        pctClsDown(r.motionRejectedPct, 10, 30)
+      ],
       [
         'Correction rate',
         r.correctionRate == null ? '—' : r.correctionRate,
@@ -1477,7 +1489,7 @@ import { PPGUI } from './ppgdex-render.js';
           const q = pctCls(s.analyzablePct, 90, 75);
           return `<button class="sess-item ${active ? 'active' : ''}" data-key="${key}">
       <div class="si-top"><span class="si-date">${DSP.fmtDateTime(s.t0Ms)}${sensorTag(s)}</span><span class="si-q ${q}">${pctTxt(s.analyzablePct)}</span></div>
-      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${numTxt(s.rmssd)}</div></button>`;
+      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${window.PPGProfile.withBeatCount(String(numTxt(s.rmssd)), s)}</div></button>`;
         })
         .join('');
     wrap.querySelectorAll('.sess-item').forEach((btn) =>
@@ -1804,7 +1816,7 @@ import { PPGUI } from './ppgdex-render.js';
       ' ms \u00b7 SDNN ' +
       nv(t.sdnn) +
       ' ms' +
-      (q.analyzablePct != null ? ' \u00b7 analyzable ' + q.analyzablePct + '%' : '') +
+      (q.analyzablePct != null ? ' \u00b7 analyzable ' + window.PPGProfile.withBeatCount(q.analyzablePct + '%', q) : '') +
       (t.lowConfidence ? ' \u00b7 ⚠ low-confidence HRV' : '') +
       '. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.</div>';
     var kpis = [
@@ -1813,7 +1825,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['SDNN', nv(t.sdnn), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],
       ['LF/HF', nv(fq.lfhf), 'ratio'],
-      ['Analyzable', nv(q.analyzablePct), '%'],
+      ['Analyzable', nv(q.analyzablePct), q.analyzablePct != null ? window.PPGProfile.withBeatCount('%', q) : '%'],
       ['LED agreement', nv(q.ledAgreementPct), '%'],
       ['Beats', nv(rec.beats), 'count']
     ];
