@@ -200,7 +200,7 @@ async def _pull_once(
                     ts,
                     oxy_inventory.FAILED,
                     reason=f"{which} reply too short: {len(meta)} of {START_SIZE_BYTES} size bytes",
-                    reported_size=None,
+                    # reported_size stays at make_row's null default: the ring reported no size.
                     failure="short_start_reply",
                 ),
             )
