@@ -46,7 +46,8 @@
  * against the release tool. The releases are the adversarial cases, not the corruption.
  *
  * USAGE
- *   node tools/commit-shape.mjs                 # scan full history, exit 1 on any flag
+ *   node tools/commit-shape.mjs                 # scan the history of HEAD, exit 1 on any flag there
+ *                                               # (a flag on another branch is a NOTE, exit unchanged)
  *   node tools/commit-shape.mjs --range A..B    # scan a range (CI uses the PR's commits)
  *   node tools/commit-shape.mjs --json          # ONE tepna.verdict/1 object (VERDICT-CONTRACT §1) — the API
  *
@@ -57,6 +58,8 @@
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +94,10 @@ export function verdictOf({ status, rows, flagged, reason }) {
             releases: rows.filter((r) => r.verdict === 'release').length,
             exempt: rows.filter((r) => r.verdict === 'exempt').length,
             flagged: (flagged || []).map((f) => ({ sha: f.sha, reason: f.reason })),
+            /* THE OTHER BRANCHES, in a field of their own (Tern #26149 §3.4). The counts above are the
+               history of HEAD only; a commit here decides nothing and is a note for its branch owner.
+               `null` when the scan was a --range, which reads no other branch. */
+            otherBranches: arguments[0].otherBranches === undefined ? null : arguments[0].otherBranches,
             /* THE SECOND DETECTOR'S OWN POPULATION, stated rather than implied. A PASS here must be a
                pass over a counted set: `rootScanned: 0` with a green status would be the examined-
                nothing shape the shallow-clone refusal exists to prevent, so main() refuses on it. */
@@ -135,7 +142,7 @@ export const LEDGER = ['suite.manifest.json', 'CHANGELOG.md', 'RELEASE-MANIFEST.
 /**
  * The THREE commits already in history that add a 0-byte root file. Measured 2026-10-06 over the whole
  * population (79 commits add a top-level file; these 3 flag, 76 are clean). They cannot be unmade, so
- * `--all` would red main forever without this list — the ratchet idiom: declared, dated, and it only
+ * a scan of main's history would red main forever without this list — the ratchet idiom: declared, dated, and it only
  * ever shrinks. A NEW sha is never added here to silence it; the file is deleted and the shape fixed.
  *
  * Each entry says WHAT was added, because the cause differs and the second one was missed for 12 days.
@@ -289,6 +296,22 @@ export function classifyRootAdd(commit) {
 
 /* ── everything below is I/O; the core above is pure and is what the suite drives ── */
 
+/** The refs that hold a commit, without `origin/HEAD`. `null` when git cannot say. */
+function refsHolding(sha) {
+  try {
+    return git(['for-each-ref', '--contains', sha, '--format=%(refname:short)'])
+      .split('\n')
+      .filter(Boolean)
+      .filter((r) => r !== 'origin/HEAD');
+  } catch {
+    return null;
+  }
+}
+function refsText(refs) {
+  if (refs == null) return '';
+  return refs.length ? `  [in: ${refs.slice(0, 3).join(', ')}${refs.length > 3 ? ` +${refs.length - 3}` : ''}]` : '  [in: no live ref — reflog only]';
+}
+
 const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 /** Read one commit into the shape `classify` expects. */
@@ -353,6 +376,24 @@ export function bareRangeRefusal(argv) {
   if (i < 0) return null;
   const v = argv[i + 1];
   return !v || v.startsWith('--') ? '--range carries no range, so the commits to scan are unknown' : null;
+}
+
+/* THE FIRST DETECTOR'S EXAMINED-NOTHING REFUSAL (Tern #26149 §3.3), the twin of the root-add one in
+   main(). Main's history holds more than 30 releases, so a scan of HEAD with no --range that finds no
+   commit deleting a changeset stopped matching; it did not find a clean repo. → a sentence, or null. */
+export function headScanRefusal(range, shaCount) {
+  if (!range && shaCount === 0) return 'the scan of HEAD found 0 commits deleting a changeset, which cannot be true for this repo';
+  return null;
+}
+
+/** The scan of the first detector: HEAD, or the --range. Never `--all` (Tern #26149 §3.1). */
+export function deleteScanArgs(range) {
+  return ['log', '--diff-filter=D', '--format=%H', range || 'HEAD', '--', 'changes/'];
+}
+
+/** The commits on other refs that HEAD does not hold. Read only for the note; null with a --range. */
+export function otherBranchArgs(range) {
+  return range ? null : ['log', '--diff-filter=D', '--format=%H', '--all', '--not', 'HEAD', '--', 'changes/'];
 }
 
 /** A3: a --range that holds 0 commits examined nothing, so it refuses. → a sentence, or null. */
@@ -503,6 +544,79 @@ export function selftest() {
     ok(classifyRootAdd({ subject: 'x', files: [A('README.md', null)] }).verdict === 'unmeasured', 'A6 · a top-level add with no size read is UNMEASURED, never clean');
     ok(classifyRootAdd({ subject: 'x', files: [A('README.md', 12)] }).verdict === 'clean', 'A6 CONTROL · a measured non-empty add is clean');
   }
+  /* ── Tern #26149 §3 · THE SCOPE IS HEAD, AND ANOTHER BRANCH IS A NOTE ──────────────────────────
+     `--all` walked every local branch, so four bad commits on one bird's local branches redded every
+     bird's gate. The scope legs are pure; the repository legs run the program in a made-up repository,
+     because only a real git history shows which commits a scan reaches. */
+  ok(deleteScanArgs(null).includes('HEAD') && !deleteScanArgs(null).includes('--all'), 'S1 · with no --range the first detector scans HEAD, never --all');
+  ok(deleteScanArgs('a..b').includes('a..b') && !deleteScanArgs('a..b').includes('HEAD'), 'S1 CONTROL · a --range scans the range');
+  ok(otherBranchArgs('a..b') === null && otherBranchArgs(null).join(' ').includes('--all --not HEAD'), 'S2 · the note reads the refs that HEAD does not hold, and a --range reads none');
+  ok(
+    /0 commits/.test(headScanRefusal(null, 0) || '') && headScanRefusal(null, 3) === null && headScanRefusal('a..b', 0) === null,
+    'S3 · a HEAD scan that finds 0 deletions refuses; a found set and a --range do not'
+  );
+  {
+    const ob = verdictOf({
+      status: 'PASS',
+      rows: [{ verdict: 'release' }],
+      flagged: [],
+      rootRows: [],
+      rootFlagged: [],
+      otherBranches: { scanned: 1, flagged: [{ sha: 'abc', reason: 'r', refs: ['side'] }] },
+      reason: null
+    });
+    ok(ob.population.checked === 1 && ob.result.otherBranches.flagged.length === 1, 'S4 · the verdict counts HEAD only, and the other branches ride in their own field');
+  }
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'commit-shape-'));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, env, stdio: 'pipe', encoding: 'utf8' });
+    const put = (f, s) => writeFileSync(join(dir, f), s);
+    const tool = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { cwd: dir, env, encoding: 'utf8' });
+    try {
+      g('init', '-q', '-b', 'main');
+      mkdirSync(join(dir, 'changes'));
+      put('README.md', 'made-up repository\n');
+      put('changes/a.md', 'a\n');
+      put('changes/b.md', 'b\n');
+      put('suite.manifest.json', '{"version":"1.0.0"}\n');
+      put('CHANGELOG.md', 'v1.0.0\n');
+      put('RELEASE-MANIFEST.json', '{"v":1}\n');
+      g('add', 'README.md', 'changes/a.md', 'changes/b.md', ...LEDGER);
+      g('commit', '-q', '-m', 'start');
+      const none = tool();
+      ok(none.status === 2 && /0 commits deleting a changeset/.test(none.stderr), 'S3 · the program exits 2 when the HEAD scan finds no commit deleting a changeset');
+      g('rm', '-q', 'changes/a.md');
+      put('suite.manifest.json', '{"version":"1.1.0"}\n');
+      put('CHANGELOG.md', 'v1.1.0\nv1.0.0\n');
+      put('RELEASE-MANIFEST.json', '{"v":2}\n');
+      g('add', ...LEDGER);
+      g('commit', '-q', '-m', 'release: v1.1.0');
+      g('switch', '-q', '-c', 'side');
+      g('rm', '-q', 'changes/b.md');
+      g('commit', '-q', '-m', 'chore: a blanket add');
+      g('switch', '-q', 'main');
+      const away = tool();
+      const awayJ = tool('--json');
+      const awayV = JSON.parse(awayJ.stdout || '{}');
+      ok(
+        away.status === 0 && /NOTE · other branches.*1 flagged/.test(away.stdout) && /\[in: side\]/.test(away.stdout),
+        'S5 · a bad commit on another branch gives exit 0 and a note that names its branch'
+      );
+      ok(
+        awayJ.status === 0 && awayV.status === 'PASS' && awayV.result.flagged.length === 0 && awayV.result.otherBranches.flagged.length === 1,
+        'S5 · the verdict passes over HEAD and names the commit under otherBranches'
+      );
+      g('merge', '-q', '--ff-only', 'side');
+      const here = tool();
+      ok(here.status === 1 && /FLAGGED {37}: 1/.test(here.stdout), 'S5 CONTROL · the same commit on HEAD gives exit 1');
+    } catch (e) {
+      ok(false, `S5 · the made-up repository could not be built: ${String(e.message || e).split('\n')[0]}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
   /* The summary line `selftest-all.mjs` parses — `all <N> selftests passed`, with N COUNTED. A new tool
      may not join UNPARSEABLE_RATCHET, and the count is that script's whole added value: a suite
      silently shrinking from 12 assertions to 3 is visible only here, since CI reads PASS either way. */
@@ -528,11 +642,11 @@ function main() {
     process.exit(2);
   }
 
-  // Only commits that delete a changeset can fail, so ask git for exactly those.
-  const args = ['log', '--diff-filter=D', '--format=%H'];
-  if (range) args.push(range);
-  else args.push('--all');
-  args.push('--', 'changes/');
+  /* Only commits that delete a changeset can fail, so ask git for exactly those. HEAD, NOT `--all`
+     (Tern #26149): `--all` walked every local branch, so four bad commits on one bird's local branches
+     redded the gate of every bird. A commit that can reach main is on the HEAD of its own PR, so main
+     loses nothing. The other branches are read below for a note only. */
+  const args = deleteScanArgs(range);
   // FAIL CLOSED ON A SHALLOW CLONE. actions/checkout@v4 defaults to depth 1, and on a
   // shallow clone this scan finds nothing and exits 0 — a detector that reports success
   // about history it never had. That is the precise failure this guard exists to catch, so
@@ -563,6 +677,12 @@ function main() {
     }
   }
   const shas = git(args).split('\n').filter(Boolean);
+  const headRefusal = headScanRefusal(range, shas.length);
+  if (headRefusal) {
+    process.stderr.write(`commit-shape: REFUSING — ${headRefusal}.\n`);
+    if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status: 'NOT_RUN', rows: [], reason: headRefusal }), null, 1)}\n`);
+    process.exit(2);
+  }
 
   // THE SECOND POPULATION: commits that ADD a top-level file. The exclude pathspec below drops every
   // path containing a separator, which is what makes this exact rather than a whole-history blob scan —
@@ -602,6 +722,18 @@ function main() {
   const rows = shas.map((s) => ({ ...classify(readCommit(s)), sha: s.slice(0, 8) }));
   const flagged = rows.filter((r) => r.verdict === 'FLAGGED');
   const releases = rows.filter((r) => r.verdict === 'release');
+  /* THE NOTE (Tern #26149 §3.2): a flagged commit on a branch that HEAD does not hold, with the refs
+     that hold it. It never moves the exit code; the branch's own run is where it decides. */
+  const otherArgs = otherBranchArgs(range);
+  let otherBranches = null;
+  if (otherArgs) {
+    const otherRows = git(otherArgs)
+      .split('\n')
+      .filter(Boolean)
+      .map((s) => ({ ...classify(readCommit(s)), sha: s.slice(0, 8), full: s }));
+    const otherFlagged = otherRows.filter((r) => r.verdict === 'FLAGGED').map((r) => ({ sha: r.sha, reason: r.reason, refs: refsHolding(r.full) }));
+    otherBranches = { scanned: otherRows.length, flagged: otherFlagged };
+  }
   const exempt = rows.filter((r) => r.verdict === 'exempt');
 
   if (asJson) {
@@ -617,6 +749,7 @@ function main() {
       flagged,
       rootRows,
       rootFlagged,
+      otherBranches,
       reason: reasons.length ? reasons.join(' · ') : null
     });
     process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
@@ -625,25 +758,16 @@ function main() {
     process.stdout.write(`  releases (changesets only + version bumped) : ${releases.length}\n`);
     process.stdout.write(`  exempt   (declared Revert / rescue:)        : ${exempt.length}\n`);
     process.stdout.write(`  FLAGGED                                     : ${flagged.length}\n`);
-    for (const f of flagged) {
-      /* NAME THE CONTAINING REF. The scan is `--all`, so a flagged commit on ONE session's branch
-         reds EVERY session's CI — and it presents as "your PR failed static", with the culprit in
-         nobody's diff (measured 2026-08-26: f754e509 on a doc branch redded two unrelated PRs, and
-         each owner's first instinct was to hunt their own changes). One printed ref name converts
-         that whole misdiagnosis into routing: delete the named branch, not your diff. */
-      let where = '';
-      try {
-        const refs = git(['for-each-ref', '--contains', f.sha, '--format=%(refname:short)'])
-          .split('\n')
-          .filter(Boolean)
-          .filter((r) => r !== 'origin/HEAD');
-        where = refs.length ? `  [in: ${refs.slice(0, 3).join(', ')}${refs.length > 3 ? ` +${refs.length - 3}` : ''}]` : '  [in: no live ref — reflog only]';
-      } catch {
-        where = '';
-      }
-      process.stdout.write(`    ${f.sha}  ${f.reason}${where}\n`);
-    }
+    /* NAME THE CONTAINING REF. The scan was `--all` until Tern #26149, so a flagged commit on ONE
+       session's branch redded EVERY session's gate, with the culprit in nobody's diff (measured
+       2026-08-26: f754e509 on a doc branch redded two unrelated PRs). The scan is HEAD now, and the
+       ref name still routes a flag: on HEAD it is your history, in the note it is the named branch. */
+    for (const f of flagged) process.stdout.write(`    ${f.sha}  ${f.reason}${refsText(refsHolding(f.sha))}\n`);
     if (!flagged.length) process.stdout.write('  ✓ no commit carries the blanket-add / ref-move shape\n');
+    if (otherBranches) {
+      process.stdout.write(`  NOTE · other branches (not in HEAD, exit unchanged): ${otherBranches.scanned} commit(s) deleting a changeset, ${otherBranches.flagged.length} flagged\n`);
+      for (const f of otherBranches.flagged) process.stdout.write(`    ${f.sha}  ${f.reason}${refsText(f.refs)}\n`);
+    }
     process.stdout.write(`commit-shape · ${rootRows.length} commit(s) adding a top-level file\n`);
     process.stdout.write(`  clean (every top-level add carries bytes)   : ${rootRows.filter((r) => r.verdict === 'clean').length}\n`);
     process.stdout.write(`  unmeasured (a top-level add with no size)   : ${rootRows.filter((r) => r.verdict === 'unmeasured').length}\n`);
