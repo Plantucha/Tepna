@@ -756,18 +756,18 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">Hypnogram</span>
-        <span class="mf">Per-epoch stage series from a fitted recurrent net over one EEG channel</span>
+        <span class="mf">Per-epoch stage series from the fitted stage model over one EEG channel</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">38 inputs per 30 s epoch (35 features, the time of night, the missing share and a presence flag), run through a recurrent net in both directions over the whole night, with the weights of the model file the page carries or the reader drops</div>
+      <div class="ft">38 inputs per 30 s epoch (35 features, the time of night, the missing share and a presence flag), run through three small recurrent nets in both directions over the whole night; the posterior is the mean of the three, with the weights of the model file the page carries or the reader drops</div>
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Hypnogram — per-epoch stage series from a fitted recurrent net over one EEG channel — four classes: wake, light, deep and REM. No blind read has judged this port against an expert score. THE SCORED DOMAIN IS THE RECORDING, not an in-bed window: the node declares no in-bed state, so an epoch recorded outside the domain the model was fit on still reaches the stager, and the fit answers a posterior there as it does anywhere. A posterior floor refuses such an epoch as ambiguous-posterior and publishes no stage for it. The floor ships OFF, its default is null, and no figure on this page moves until a judged value turns it on. A low posterior says this model named no class; it never says the wearer left the bed"></span>
+    <span class="ev-corner ev-experimental" title="Hypnogram — per-epoch stage series from three small recurrent nets, averaged, over one EEG channel — four classes: wake, light, deep and REM. No blind read has judged this port against an expert score. THE SCORED DOMAIN IS THE RECORDING, not an in-bed window: the node declares no in-bed state, so an epoch recorded outside the domain the model was fit on still reaches the stager, and the fit answers a posterior there as it does anywhere. A posterior floor refuses such an epoch as ambiguous-posterior and publishes no stage for it. The floor ships OFF, its default is null, and no figure on this page moves until a judged value turns it on. A low posterior says this model named no class; it never says the wearer left the bed"></span>
   </div>
 
   <div class="mc">
