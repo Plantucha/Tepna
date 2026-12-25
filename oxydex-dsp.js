@@ -4775,7 +4775,15 @@
     const _withheld = oxyWithheldSpans(_whole);
     if (_withheld.length) night_obj.hrWithheld = _withheld;
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
-    night_obj.sleepWake = computeSleepWake(rows, t0Ms);
+    /* ∅ WAKE NEEDS MOTION, SO A NIGHT WITH NO USABLE MOTION COLUMN HAD NO WAKE TEST. Every epoch with a
+       pulse then read Asleep: a made-up 7 h night gave 420 min asleep and 0 awake with the column
+       absent, and 0 asleep with a stuck column (Plover #25019, Tern #25055). The night refuses with the
+       fault named, the same two names `stats` carries. Conditional, so a healthy night's export is
+       unchanged. */
+    if (_motionUnusable) {
+      night_obj.sleepWake = null;
+      night_obj.sleepWakeReason = _motionAbsent ? 'motion-column-absent' : 'motion-column-stuck';
+    } else night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
        (`stats.durationMin` is rounded to 0.1 min and would put the window edge up to 6 s off the
        signal). Internal to the night object; the export reaches it only through the measurement block. */
@@ -9456,8 +9464,9 @@
      > night median + 12 bpm with movement within one epoch. Before the first 10-min run of sleep and
      after the last, the epoch is Wake. Over the same 42 nights the median asleep share is 95.5 %
      (min 80.9 %): like any motion-led detector it reads quiet, still wake as asleep, so it over-counts
-     sleep. Epochs are binned on tMs; an epoch with no pulse AND no motion reading is null (a gap),
-     and an unread motion value is unknown, never still (§∅). */
+     sleep. Epochs are binned on tMs; an epoch with no motion reading is null (a gap), with or without
+     a pulse, because each arm of the Wake rule reads motion. An unread motion value is unknown, never
+     still (§∅). */
   function computeSleepWake(rows, t0Ms) {
     if (!rows || !rows.length || t0Ms == null) return null;
     var EP = 30000,
@@ -9511,7 +9520,9 @@
     var hrMed = hs[hs.length >> 1],
       st = new Array(nE);
     for (e = 0; e < nE; e++) {
-      if (hr[e] == null && mv[e] == null) {
+      /* ∅ An epoch with a pulse and no motion value is null, not Asleep. Both arms of the Wake rule
+         read motion (`k5`, and `near` for the surge), so such an epoch had no test (Tern #25055). */
+      if (mv[e] == null) {
         st[e] = null;
         continue;
       }
@@ -9526,6 +9537,13 @@
       var he = hr[e];
       st[e] = k5 >= 3 || (he != null && he > hrMed + 12 && near) ? 'Wake' : 'Asleep';
     }
+    /* ∅ No epoch had a motion reading, so no epoch had a test: no strip, never 0 asleep and 0 awake. */
+    if (
+      !st.some(function (x) {
+        return x != null;
+      })
+    )
+      return null;
     // first and last 10-min (20-epoch) run of sleep: outside them the epoch is Wake
     var on = -1,
       off = -1,
@@ -10835,6 +10853,7 @@
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
           sleepWake: (obj.newMetrics || {}).sleepWake || null,
+          ...((obj.newMetrics || {}).sleepWakeReason ? { sleepWakeReason: obj.newMetrics.sleepWakeReason } : {}),
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
             if (!v) return null;
@@ -11573,6 +11592,7 @@
         stageProxy: n.stageProxy || null,
         // INTEGRATOR-COMPARATORS A4 — asleep or awake over the night, as runs. A null run is a gap.
         sleepWake: n.sleepWake || null,
+        ...(n.sleepWakeReason ? { sleepWakeReason: n.sleepWakeReason } : {}),
         vo2est: n.vo2est || null,
         bpProj: n.bpProj || null,
         karv: n.karv || null

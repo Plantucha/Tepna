@@ -792,7 +792,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: 'SD/mean x100 of motion-free HR — an SDNN proxy normalised by rate, not an HRV standard'
+      cite: 'SD/mean x100 of each measured HR second — an SDNN proxy normalised by rate, not an HRV standard'
     },
     hrDecelRuns: {
       label: 'HR Deceleration Runs',
