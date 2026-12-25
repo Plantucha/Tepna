@@ -186,7 +186,17 @@ if (ppg.length) {
      record the gate never judged. This leg already omits the column across a seam rather than
      defaulting it; an uncalibrated map is the same absence one derivative down, so it takes the
      same treatment and names its own cause. The map's sentence is `beatConfidence`'s own. */
-  const _ppgConfRaw = ppgSeam ? null : PPGDSP.beatConfidence(res.peakSamp || [], sqi, rec.fs, t0);
+  const _ppgConfRaw = ppgSeam
+    ? null
+    : PPGDSP.beatConfidence(
+        res.peakSamp || [],
+        sqi,
+        rec.fs,
+        t0,
+        undefined,
+        // the rows below are keyed on these times, and a row count over a rate is not a time after a hole
+        peakSec.map((s) => t0 + s * 1000)
+      );
   const ppgConf = _ppgConfRaw && _ppgConfRaw.calibrated ? _ppgConfRaw : null;
   if (ppgSeam) console.log('[PPG] clock seam(s) in this night — `c` column OMITTED (classic hat downstream)');
   else if (!ppgConf) console.log(`[PPG] the trust map could not calibrate — \`c\` column OMITTED (classic hat downstream): ${_ppgConfRaw ? _ppgConfRaw.reason : 'no map'}`);
@@ -293,7 +303,17 @@ if (ecg.length) {
      record the gate never judged. The sibling leg above and this one already omit the column across a seam rather than
      defaulting it; an uncalibrated map is the same absence one derivative down, so it takes the
      same treatment and names its own cause. The map's sentence is `beatConfidence`'s own. */
-  const _ecgConfRaw = ecgSeam ? null : ECGDSP.beatConfidence(res.peaks || [], res.sqi || [], rec.fs, t0);
+  const _ecgConfRaw = ecgSeam
+    ? null
+    : ECGDSP.beatConfidence(
+        res.peaks || [],
+        res.sqi || [],
+        rec.fs,
+        t0,
+        undefined,
+        // `times` is every peak on the axis of `tt`, which keys the rows above
+        Array.from(res.times || [], (s) => t0 + s * 1000)
+      );
   const ecgConf = _ecgConfRaw && _ecgConfRaw.calibrated ? _ecgConfRaw : null;
   if (ecgSeam) console.log(`[ECG] ${rec.clockResyncs.length} clock seam(s) in this night — \`c\` column OMITTED (classic hat downstream)`);
   else if (!ecgConf) console.log(`[ECG] the trust map could not calibrate — \`c\` column OMITTED (classic hat downstream): ${_ecgConfRaw ? _ecgConfRaw.reason : 'no map'}`);

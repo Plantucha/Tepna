@@ -63757,7 +63757,7 @@
       var selfStub = { postMessage: function () {} },
         evalErr = '';
       try {
-        new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', wsrc + '\n; self.__coupledPAT = coupledPAT; self.__driftPpmWithReason = driftPpmWithReason;')(
+        new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', 'PATAlign', wsrc + '\n; self.__coupledPAT = coupledPAT; self.__driftPpmWithReason = driftPpmWithReason;')(
           selfStub,
           function () {},
           function () {},
@@ -63766,7 +63766,8 @@
               return 0;
             }
           },
-          { hardwareConcurrency: 4 }
+          { hardwareConcurrency: 4 },
+          env.PATAlign
         );
       } catch (e) {
         evalErr = e.constructor.name + ': ' + e.message;
@@ -64782,6 +64783,333 @@
         JSON.stringify({ admitted: cp.matchRateAdmitted, coupled: cp.matchRate })
       );
       T.ok('336 A1 · and `matchRate` itself does NOT move, because COUPLING_MIN reads it', Math.abs(cp.matchRate - cp.nCoupled / Math.max(cp.nCoverable, 1)) < 1e-12, String(cp.matchRate));
+    });
+
+    /* ── PAT AFTER A HOLE (#26321 part 2, points 1 to 3) ────────────────────────────────────────────────
+       The worker body runs here on two made-up 12-min files. A row count over a rate is not a time after a
+       hole. Three figures used it: the second that keys a confidence, the end of the overlap, and the
+       denominator of the match rate. */
+    group('PAT after a hole — one time axis for the confidence, the overlap and the match rate', 'pat · pat-gate · pat-align · pat-feasibility-worker · hole · known-answer · plant', function (T) {
+      var G = env.PATGate,
+        A = env.PATAlign,
+        wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!G || !A || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent) {
+        T.ok('the worker source and its modules are in this lane', false, 'PATGate / PATAlign / ECGDSP / PPGDSP / DexClock / ConsensusDissent / worker source');
+        return;
+      }
+
+      /* ── the helpers ── */
+      var axis = function (i) {
+        return 1000 + i * 10 + (i >= 50 ? 5000 : 0) + (i >= 80 ? 15 : 0);
+      };
+      T.eq(
+        'timeHoles · one step above 2 sample steps is a hole, and a step of 2.5 with it',
+        JSON.stringify(G.timeHoles(axis, 100, 10)),
+        JSON.stringify([
+          { fromMs: 1490, toMs: 6500, idx: 50 },
+          { fromMs: 6790, toMs: 6815, idx: 80 }
+        ])
+      );
+      T.eq(
+        'timeHoles · a step of exactly 2 is not a hole',
+        G.timeHoles(
+          function (i) {
+            return i * 20;
+          },
+          50,
+          10
+        ).length,
+        0
+      );
+      T.eq(
+        'timeHoles · `rows` limits the look, and a row outside the file is ignored',
+        JSON.stringify(G.timeHoles(axis, 100, 10, [0, 80, 100])),
+        JSON.stringify([{ fromMs: 6790, toMs: 6815, idx: 80 }])
+      );
+
+      var M = 60000,
+        leg = function (t0, durMin, endMin, holes) {
+          return {
+            t0Ms: t0 * M,
+            durSec: durMin * 60,
+            endMs: endMin == null ? null : endMin * M,
+            holes: (holes || []).map(function (h) {
+              return { fromMs: h[0] * M, toMs: h[1] * M };
+            })
+          };
+        };
+      // the measured case: chest rows in minutes 0-5 and 25-40, ankle rows from minute 22
+      var ov = G.overlapOf(leg(0, 20, 40, [[5, 25]]), leg(22, 18, 40));
+      T.eq('overlapOf · the span runs to the last sample of both files', ov.spanMin, 18);
+      T.eq('overlapOf · the measured minutes leave out the hole', ov.min, 15);
+      T.eq('overlapOf · the window has the true edges', JSON.stringify([ov.start / M, ov.end / M]), '[22,40]');
+      T.eq('overlapOf · holes of both files that overlap are removed once', G.overlapOf(leg(0, 20, 30, [[5, 15]]), leg(0, 20, 30, [[10, 20]])).min, 15);
+      T.eq('overlapOf · a hole inside a longer one removes nothing more', G.overlapOf(leg(0, 20, 30, [[5, 20]]), leg(0, 28, 30, [[8, 10]])).min, 15);
+      T.eq('overlapOf · a hole outside the window removes nothing', G.overlapOf(leg(0, 20, 30, [[2, 4]]), leg(10, 20, 30)).min, 20);
+      T.eq('overlapOf · no shared window gives the negative span', G.overlapOf(leg(0, 10, 10), leg(15, 10, 25)).min, -5);
+      T.eq('overlapOf · a leg with no `endMs` ends at its row count, as before', G.overlapOf(leg(0, 10, null), leg(4, 10, null)).min, 6);
+      var sided = function (l) {
+        l.n = l.durSec;
+        return l;
+      };
+      T.eq('sharedClock · with no `ov` it derives the same measured minutes', G.sharedClock(sided(leg(0, 20, 40, [[5, 25]])), sided(leg(22, 18, 40))).overlapMin, 15);
+      var thin = G.sharedClock(sided(leg(0, 4, 40, [[2, 38]])), sided(leg(0, 40, 40)));
+      T.ok('sharedClock · a 40-min span with 4 measured minutes is below the floor', thin.ok === false && Math.abs(thin.overlapMin - 4) < 1e-9, JSON.stringify(thin));
+
+      var runAxis = function (i) {
+        return i * 100 + (i >= 50 ? 60000 : 0);
+      };
+      T.eq('runSeconds · with `timeAt`, a hole inside a run adds no second', JSON.stringify(Array.from(G.runSeconds([[40, 59]], 10, 0, runAxis))), '[4,65]');
+      T.eq('runSeconds · without it, the keys are the row-count keys', JSON.stringify(Array.from(G.runSeconds([[40, 59]], 10, 0))), '[4,5]');
+      var thrown = '';
+      try {
+        G.runSeconds([[1, 2]], 10, 0, function () {
+          return NaN;
+        });
+      } catch (e) {
+        thrown = e.message;
+      }
+      T.ok('runSeconds · a row with no time refuses by name', /row 1 has a time that is not finite/.test(thrown), thrown);
+
+      var cm = new Map([
+        [5, 0.1],
+        [65, 0.9]
+      ]);
+      T.eq('dropArtifactPeaks · the beat times choose the second', JSON.stringify(G.dropArtifactPeaks([50], cm, 10, 0, [65000]).kept), '[50]');
+      T.eq('dropArtifactPeaks · without them the row count does', JSON.stringify(G.dropArtifactPeaks([50], cm, 10, 0).kept), '[]');
+      var bad = G.dropArtifactPeaks([50, 60], cm, 10, 0, [65000]);
+      T.ok('dropArtifactPeaks · times of another length: the gate does not run, and says why', bad.applied === false && /do not match/.test(bad.reason), bad.reason);
+      var refused = new Map();
+      refused.reason = 'the axis refused';
+      T.eq('dropArtifactPeaks · an empty map that carries a reason keeps it', G.dropArtifactPeaks([50], refused, 10, 0, [1]).reason, 'the axis refused');
+
+      /* ── the match-rate denominator: beats each second, 200-650 ms window, hole 100-160 s ── */
+      var R = [],
+        F = [];
+      for (var i = 0; i < 300; i++) {
+        R.push(i * 1000);
+        if (!(i * 1000 + 300 > 100000 && i * 1000 + 300 < 160000)) F.push(i * 1000 + 300);
+      }
+      var holes = [{ fromMs: 100000, toMs: 160000 }],
+        c0 = A.coupleRtoFoot(R, F, {}),
+        c1 = A.coupleRtoFoot(R, F, { holes: holes });
+      T.eq('coupleRtoFoot · without the holes, 60 beats in the hole count as misses', JSON.stringify([c0.nCoverable, c0.nInHole, c0.matchRate]), JSON.stringify([300, 0, 0.8]));
+      T.eq('coupleRtoFoot · with them, they leave the denominator and are counted', JSON.stringify([c1.nCoverable, c1.nInHole, c1.matchRate]), JSON.stringify([240, 60, 1]));
+      var one = function (r) {
+        return A.windowInHole(holes, 200, 650)(r);
+      };
+      T.eq('windowInHole · a window that touches an edge stays counted', JSON.stringify([99800, 99801, 159349, 159350].map(one)), '[false,true,true,false]');
+
+      /* ── the worker itself ── */
+      var W = null,
+        mapMs = null, // the beat times the worker hands to `hrConfidence`
+        spyE = Object.create(env.ECGDSP, {
+          hrConfidence: {
+            value: function () {
+              mapMs = arguments[5];
+              return env.ECGDSP.hrConfidence.apply(env.ECGDSP, arguments);
+            }
+          }
+        }),
+        shim = { postMessage: function () {} };
+      shim.self = shim;
+      try {
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'ConsensusDissent',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          wsrc.replace(/self\.onmessage[\s\S]*$/, '') +
+            '\nreturn { ecg: ecgRpeakTimes, ppg: ppgFootTimes, overlap: overlap, coupledPAT: coupledPAT, sharedClock: sharedClock, floorHoles: floorHoles };'
+        )(
+          spyE,
+          env.PPGDSP,
+          G,
+          A,
+          env.DexClock,
+          env.AnalysisStats,
+          env.ConsensusDissent,
+          shim,
+          function () {},
+          function () {}
+        );
+      } catch (e) {
+        T.ok('the worker body evaluates', false, e.message);
+        return;
+      }
+      var T0 = Date.UTC(2020, 0, 1, 23, 0, 0),
+        DUR = 12 * M,
+        beats = [],
+        seed = 7;
+      for (var t = 500, k = 0; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var rnd = function () {
+          return (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+        },
+        bell = function (x, m, w) {
+          return Math.exp(-((x - m) * (x - m)) / (2 * w * w));
+        },
+        chestAt = function (x) {
+          return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+        },
+        ankleAt = function (x) {
+          return 4000 * bell(x, 370, 60) + 1200 * bell(x, 580, 90);
+        },
+        file = function (head, hz, wave, hole, tail) {
+          var L = [head],
+            at = 0;
+          for (var i = 0; (i * 1000) / hz < DUR; i++) {
+            var ms = (i * 1000) / hz;
+            if (hole && ms >= hole[0] && ms < hole[1]) continue;
+            while (at + 1 < beats.length && beats[at + 1] <= ms) at++;
+            var v = 0;
+            for (var j = Math.max(0, at - 1); j <= Math.min(beats.length - 1, at + 1); j++) v += wave(ms - beats[j]);
+            L.push(new Date(T0 + ms).toISOString().slice(0, 23) + ';' + (6e17 + Math.round(ms * 1e6)) + ';' + tail(v, ms));
+          }
+          return L.join('\n') + '\n';
+        },
+        ecgText = function (hole, noise) {
+          return file('Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]', 130, chestAt, hole, function (v, ms) {
+            return ms.toFixed(1) + ';' + Math.round(v + rnd() * (noise && ms >= noise[0] && ms < noise[1] ? 3000 : 15));
+          });
+        },
+        ppgText = function (hole) {
+          return file('Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', 55, ankleAt, hole, function (v) {
+            return (
+              [1, 1.1, 1.2]
+                .map(function (c) {
+                  return Math.round(300000 + v * c + rnd() * 20);
+                })
+                .join(';') + ';100'
+            );
+          });
+        },
+        secOf = function (ms) {
+          return Math.floor((ms - T0) / 1000);
+        },
+        HOLE = [3 * M, 6 * M],
+        NOISE = [8 * M, 9 * M];
+
+      var e1 = W.ecg(ecgText(HOLE, NOISE), null, null),
+        p0 = W.ppg(ppgText(null), null);
+      var lowSec = [];
+      e1.conf.forEach(function (v, s) {
+        if (v < 0.5) lowSec.push(s - T0 / 1000);
+      });
+      T.ok('CONTROL · the noise lowers the chest confidence', lowSec.length > 20, lowSec.length + ' s below 0.5');
+      T.ok(
+        'chest hole · the low seconds are the noise on the clock, not 3 min before it',
+        lowSec.every(function (s) {
+          return s >= NOISE[0] / 1000 - 40 && s <= NOISE[1] / 1000 + 40;
+        }),
+        Math.min.apply(null, lowSec) + '..' + Math.max.apply(null, lowSec) + ' s'
+      );
+      var kept = 0,
+        late = 0,
+        noisy = 0;
+      e1.times.forEach(function (ms) {
+        var s = secOf(ms);
+        if (s >= 300 + 60 && s < 440) kept++;
+        if (s >= 640 && s < 715) late++;
+        if (s >= 490 && s < 530) noisy++;
+      });
+      T.ok('chest hole · the clean minute before the noise keeps its beats', kept > 70, kept + ' beats of about 80');
+      T.ok('chest hole · the clean end of the file keeps its beats, 3 min after the noise', late > 65, late + ' beats of about 75');
+      T.ok('chest hole · the beats in the noise go out', noisy < 5, noisy + ' beats in 40 s of noise');
+      T.ok(
+        'chest hole · each kept beat finds its own second in the map, which `legWeights` reads',
+        Array.from(e1.times).every(function (ms) {
+          return e1.conf.has(Math.floor(ms / 1000));
+        })
+      );
+      T.ok(
+        'chest hole · the file ends at its last sample, and the hole is one record',
+        Math.abs(e1.endMs - T0 - DUR) < 50 && e1.holes.length === 1,
+        e1.endMs - T0 + ' ms, ' + JSON.stringify(e1.holes)
+      );
+
+      var e0 = W.ecg(ecgText(null, null), null, null),
+        p1 = W.ppg(ppgText(HOLE), null);
+      T.eq('no hole · the map gets the sub-sample times of the published beats', JSON.stringify(Array.from(mapMs || [])), JSON.stringify(Array.from(e0.times)));
+      T.ok(
+        'ankle hole · each foot finds its own second in the map',
+        p1.conf.size > 0 &&
+          Array.from(p1.times).every(function (ms) {
+            return p1.conf.has(Math.floor(ms / 1000));
+          })
+      );
+      T.ok(
+        'ankle hole · the file ends at its last sample, and the hole is one record',
+        Math.abs(p1.endMs - T0 - DUR) < 50 && p1.holes.length === 1,
+        p1.endMs - T0 + ' ms, ' + JSON.stringify(p1.holes)
+      );
+      var ov1 = W.overlap(e0, p1);
+      T.ok('ankle hole · 12 min of span, 9 min measured', Math.abs(ov1.spanMin - 12) < 0.01 && Math.abs(ov1.min - 9) < 0.01, JSON.stringify(ov1));
+      T.ok('ankle hole · the two rates still agree, so the clock leg passes', W.sharedClock(e0, p1, ov1).ok === true);
+      var bare = W.coupledPAT(e0.times, p1.times),
+        full = W.coupledPAT(e0.times, p1.times, null, null, p1.holes);
+      T.ok('ankle hole · without the hole, the match rate reads about 0.75', bare.ok && Math.abs(bare.matchRate - 0.75) < 0.03, String(bare.matchRate));
+      T.ok(
+        'ankle hole · with it, the rate reads the coupling, and about 180 beats are named',
+        full.ok && full.matchRate > 0.97 && full.matchRate <= 1 && Math.abs(full.nInHole - 180) < 6,
+        full.matchRate + ' · ' + full.nInHole
+      );
+      T.eq('ankle hole · no beat is lost: counted and not counted make the first denominator', full.nCoverable + full.nInHole, bare.nCoverable);
+      var clean = W.coupledPAT(e0.times, p0.times, null, null, p0.holes);
+      T.eq('CONTROL · two files with no hole: no hole, no beat removed', JSON.stringify([e0.holes.length, p0.holes.length, clean.nInHole]), '[0,0,0]');
+
+      var fmap = {
+        map: function (d) {
+          return d > 900 ? null : 7;
+        }
+      };
+      T.eq(
+        'floorHoles · the edges move to the floor axis, and an edge with no anchor leaves the hole out',
+        JSON.stringify(W.floorHoles([0, 100, 500, 600, 1000], [{ idx: 2 }, { idx: 4 }], fmap)),
+        JSON.stringify([{ fromMs: 107, toMs: 507, idx: 2 }])
+      );
+
+      /* ── the call sites that no leg above reaches ── */
+      var src = wsrc.replace(/\/\*[\s\S]*?\*\//g, '');
+      var runs = src.match(/PATGate\.runSeconds\([^)]*\)/g) || [];
+      T.ok(
+        'every blanked-second set in the worker is keyed on the time axis',
+        runs.length === 4 &&
+          runs.every(function (x) {
+            return /, rowMsAt\)$/.test(x);
+          }),
+        runs.join(' | ')
+      );
+      var calls = (src.match(/= coupledPAT\([\s\S]*?\);/g) || []).concat(src.match(/cpF(?:A)?Corr = coupledPAT\([\s\S]*?\)[,;]\n/g) || []);
+      T.ok(
+        'every coupling call names the holes of its foot file',
+        calls.length >= 8 &&
+          calls.every(function (x) {
+            return /\.holes|floorHoles\(/.test(x);
+          }),
+        calls.length + ' calls'
+      );
+      var sig = env.toolSources && env.toolSources['derive-sigma-window.mjs'];
+      if (!sig) T.skip('derive-sigma-window hands both confidence maps the beat times', 'Node-lane only (readToolSources)');
+      else {
+        ['PPGDSP', 'ECGDSP'].forEach(function (d) {
+          var at = sig.indexOf(': ' + d + '.beatConfidence('),
+            call = at < 0 ? '' : sig.slice(at, sig.indexOf(');', at));
+          T.ok('derive-sigma-window hands `' + d + '.beatConfidence` the beat times', /\(s\) => t0 \+ s \* 1000\)\s*$/.test(call), call.length + ' characters read');
+        });
+      }
+      ['pat-feasibility.js', 'pat-classic-vs-fused.js'].forEach(function (f) {
+        var p = (env.sources && env.sources[f]) || '';
+        T.ok('`' + f + '` prints the beats it does not count', /nInHole \+ '/.test(p), p.length + ' B read');
+      });
     });
 
     group(

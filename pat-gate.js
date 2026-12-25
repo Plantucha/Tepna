@@ -363,7 +363,10 @@
      `conf` is `ECGDSP.hrConfidence(...)`'s Map(absoluteSecond → c), keyed exactly as `analyze` keys it.
      No `conf` (a DSP without the helper) ⇒ nothing is dropped and `applied: false` says so. */
   var ARTIFACT_CONF_MIN = 0.5; // ecgdex-dsp.js analyze(): `if (c >= 0.5)` keeps the beat — same number
-  function dropArtifactPeaks(peaks, conf, fs, t0Ms) {
+  /* `beatMs` (OPTIONAL, LAST) is the time of each peak, on the axis that keyed `conf`. A row count is not a
+     time after a hole: with a 10 min hole, `peaks[k] / fs` read the confidence of a second 10 min early.
+     Omitted, the keys are the row-count keys, as before. */
+  function dropArtifactPeaks(peaks, conf, fs, t0Ms, beatMs) {
     var n = peaks ? peaks.length : 0;
     /* `droppedSec` and `artifactSec` are `null` on the unapplied path, never an empty Set and a 0 — "the
        gate did not run" and "it ran and dropped nothing" are different facts, and the caller unions the
@@ -376,24 +379,74 @@
           : t0Ms != null && !isFinite(t0Ms)
             ? 'the start time is not finite, so no beat has a second to look up'
             : conf.size === 0
-              ? 'the beat-confidence map is empty (ECGDex gives one for a record of under 20 beats)'
-              : /* An UNCALIBRATED map reads 1 in every second because its quality cue found nothing to
+              ? conf.reason || 'the beat-confidence map is empty (ECGDex gives one for a record of under 20 beats)'
+              : beatMs != null && beatMs.length !== n
+                ? 'the beat times do not match the peaks: ' + beatMs.length + ' times for ' + n + ' peaks'
+                : /* An UNCALIBRATED map reads 1 in every second because its quality cue found nothing to
                    compare. ECGDex reports such a gate as not measured; a zero here would call the record
                    clean. A map with no `calibrated` mark comes from a caller that does not judge it. */
-                conf.calibrated === false
-                ? conf.reason || 'the beat-confidence map is not calibrated for this record'
-                : null;
+                  conf.calibrated === false
+                  ? conf.reason || 'the beat-confidence map is not calibrated for this record'
+                  : null;
     if (why) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: null, applied: false, droppedSec: null, reason: why };
     var t0 = t0Ms || 0,
       kept = [],
       dropped = new Set();
     for (var k = 0; k < n; k++) {
-      var sec = Math.floor((t0 + (peaks[k] / fs) * 1000) / 1000);
+      var sec = Math.floor((beatMs != null ? beatMs[k] : t0 + (peaks[k] / fs) * 1000) / 1000);
       var c = conf.has(sec) ? conf.get(sec) : 1;
       if (c >= ARTIFACT_CONF_MIN) kept.push(peaks[k]);
       else dropped.add(sec);
     }
     return { kept: kept, nRaw: n, nDropped: n - kept.length, artifactSec: dropped.size, applied: true, droppedSec: dropped, reason: null };
+  }
+
+  /* ── A HOLE IS TIME THE ROWS DO NOT COUNT ────────────────────────────────────────────────────────
+     `durSec` is a number of rows over a rate. After a hole the file ends later on the clock than
+     `t0Ms + durSec` says, so the overlap read "NO OVERLAP" for two files that share 15 min.
+     `timeHoles` finds each step of the time axis above `HOLE_STEPS` sample steps. `timeAt(i)` is the time
+     of row i, `n` the row count, `stepMs` the sample step. `rows` (OPTIONAL) names the rows to look at,
+     each the FIRST ROW AFTER a hole (the `gaps[].idx` rule of ECGDex); omitted, every row is read. */
+  var HOLE_STEPS = 2; // the same bound as `TIME_GAP_STEPS` in ppgdex-dsp.js
+  function timeHoles(timeAt, n, stepMs, rows) {
+    var out = [],
+      m = rows ? rows.length : n;
+    for (var k = 0; k < m; k++) {
+      var i = rows ? rows[k] : k;
+      if (!(i >= 1 && i < n)) continue;
+      var a = timeAt(i - 1),
+        b = timeAt(i);
+      if (Number.isFinite(a) && Number.isFinite(b) && b - a > HOLE_STEPS * stepMs) out.push({ fromMs: a, toMs: b, idx: i });
+    }
+    return out;
+  }
+  /* TWO ANSWERS, AND THEY ARE NOT ONE NUMBER. `start`, `end` and `spanMin` are the shared window on the
+     clock. `min` is the part of it that both files measured: the span without the holes of either file.
+     Each limit on overlap reads `min`, so a long hole cannot pass as data. A leg with no `endMs` ends at
+     `t0Ms + durSec`, and a leg with no `holes` has none to remove, as before. With no shared window, `min`
+     is the negative span. */
+  function overlapOf(a, b) {
+    var endOf = function (leg) {
+      return Number.isFinite(leg.endMs) ? leg.endMs : leg.t0Ms + leg.durSec * 1000;
+    };
+    var s = Math.max(a.t0Ms, b.t0Ms),
+      e = Math.min(endOf(a), endOf(b)),
+      hole = 0,
+      reach = s;
+    (a.holes || [])
+      .concat(b.holes || [])
+      .sort(function (x, y) {
+        return x.fromMs - y.fromMs;
+      })
+      .forEach(function (h) {
+        var lo = Math.max(h.fromMs, reach),
+          hi = Math.min(h.toMs, e);
+        if (hi > lo) {
+          hole += hi - lo;
+          reach = hi;
+        }
+      });
+    return { start: s, end: e, spanMin: (e - s) / 60000, min: (e - s - hole) / 60000 };
   }
 
   function sharedClock(ecg, ppg, ov) {
@@ -419,9 +472,8 @@
     var ecgHz = ecg.durSec > 0 ? ecg.n / measured(ecg) : NaN,
       ppgHz = ppg.durSec > 0 ? ppg.n / measured(ppg) : NaN;
     var rateRatio = isFinite(ecgHz) && isFinite(ppgHz) && Math.max(ecgHz, ppgHz) > 0 ? Math.abs(ecgHz - ppgHz) / Math.max(ecgHz, ppgHz) : Infinity;
-    /* No `ov` ⇒ derive the common interval here. pat-gate deliberately does not import the worker's
-       `overlap()`; duplicating three lines is cheaper than a dependency in the other direction. */
-    var overlapMin = ov && isFinite(ov.min) ? ov.min : (Math.min(ecg.t0Ms + ecg.durSec * 1000, ppg.t0Ms + ppg.durSec * 1000) - Math.max(ecg.t0Ms, ppg.t0Ms)) / 60000;
+    // No `ov` ⇒ the same measured minutes, from the one function the worker also calls.
+    var overlapMin = ov && isFinite(ov.min) ? ov.min : overlapOf(ecg, ppg).min;
     return {
       dT0: dT0,
       beatRatio: beatRatio, // diagnostic only — see the note above
@@ -678,8 +730,10 @@
   }
   /* The whole seconds the runs cover, keyed EXACTLY as `dropArtifactPeaks` keys its own set
      (absolute second from `t0Ms`), so the two can be unioned. Any other key makes the union a
-     concatenation that double-counts. */
-  function runSeconds(ranges, fs, t0Ms) {
+     concatenation that double-counts.
+     `timeAt` (OPTIONAL, LAST) gives the time of a row on the axis the beats use. The runs are then read
+     row by row, so a hole inside a run adds no second: `durSec` counts no row there either. */
+  function runSeconds(ranges, fs, t0Ms, timeAt) {
     var out = new Set();
     if (!ranges || !ranges.length || !(fs > 0)) return out;
     /* A start or an edge that is not finite makes the loop below endless (Infinity) or empty (NaN), and an
@@ -688,6 +742,14 @@
     var t0 = t0Ms || 0;
     for (var i = 0; i < ranges.length; i++) {
       if (!isFinite(ranges[i][0]) || !isFinite(ranges[i][1])) throw new Error('runSeconds: run ' + i + ' has an edge that is not finite');
+      if (timeAt) {
+        for (var p = ranges[i][0]; p <= ranges[i][1]; p++) {
+          var at = timeAt(p);
+          if (!isFinite(at)) throw new Error('runSeconds: row ' + p + ' has a time that is not finite');
+          out.add(Math.floor(at / 1000));
+        }
+        continue;
+      }
       var a = Math.floor((t0 + (ranges[i][0] / fs) * 1000) / 1000),
         b = Math.floor((t0 + (ranges[i][1] / fs) * 1000) / 1000);
       for (var sec = a; sec <= b; sec++) out.add(sec);
@@ -701,6 +763,8 @@
     verdictCell: verdictCell,
     worstAxis: worstAxis,
     sharedClock: sharedClock,
+    overlapOf: overlapOf,
+    timeHoles: timeHoles,
     simultaneityWhy: simultaneityWhy,
     dropArtifactPeaks: dropArtifactPeaks,
     runRanges: runRanges,

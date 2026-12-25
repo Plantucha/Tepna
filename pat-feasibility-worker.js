@@ -182,11 +182,26 @@ function ecgRpeakTimes(text, runsText, opts) {
   var blankRanges = typeof PATGate !== 'undefined' && PATGate.runRanges ? PATGate.runRanges(rec.blankingSpans) : [];
   var blanked = typeof PATGate !== 'undefined' && PATGate.dropInRuns ? PATGate.dropInRuns(raw, blankRanges) : { kept: raw, nDropped: 0, applied: false };
   raw = blanked.kept;
+  /* P-1 · The axis the beats were TIMED ON, decided before the loop so the whole train sits on one
+     clock, and a record that cannot carry the request is timed by the mean rate under its own name. */
+  var axisUsed = ecgAxisAvailable(rec, axis) ? axis : 'linear',
+    axisReason =
+      axisUsed === axis ? null : 'ECG axis ' + axis + ' not available: the record carries no ' + (axis === 'counter' ? 'device counter' : 'host map') + ', so the mean rate timed these beats';
+  /* ONE AXIS FOR EVERY SECOND BELOW. The confidence map, the artifact gate and the blanked seconds are
+     joined by the second, and `legWeights` joins that map to the published beat times. Row count over rate
+     is not a time after a hole, so all four read the axis and the sub-sample position that time the beats. */
+  var rowMsAt = function (i) {
+      return ecgAxisTimeMs(rec, i, axisUsed);
+    },
+    rawPos = typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, raw, rec.fs).refIdx : null,
+    rawMs = Float64Array.from(raw, function (p, k) {
+      return rowMsAt(rawPos && isFinite(rawPos[k]) ? rawPos[k] : p);
+    });
   /* artifact seconds out BEFORE refinement — ECGDex's own rule (pat-gate.js dropArtifactPeaks) */
-  var conf = typeof ECGDSP.hrConfidence === 'function' ? ECGDSP.hrConfidence(rec.int16, bp, raw, rec.fs, rec.t0Ms) : null;
+  var conf = typeof ECGDSP.hrConfidence === 'function' ? ECGDSP.hrConfidence(rec.int16, bp, raw, rec.fs, rec.t0Ms, rawMs) : null;
   var gated =
     typeof PATGate !== 'undefined' && PATGate.dropArtifactPeaks
-      ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms)
+      ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms, rawMs)
       : { kept: raw, nRaw: raw.length, nDropped: 0, artifactSec: null, applied: false, reason: 'the artifact gate is not loaded' };
   var peaks = gated.kept;
   /* The UNION of the two unmeasured-second sets, so `sharedClock` divides by the time this leg really
@@ -200,7 +215,7 @@ function ecgRpeakTimes(text, runsText, opts) {
      evidence supports. It stays `null`, and `validity.unplacedReason` below carries the parser's own
      sentence. */
   if (rec.runsSidecar && !rec.blankingSpansReason) {
-    var _u = PATGate.runSeconds(blankRanges, rec.fs, rec.t0Ms);
+    var _u = PATGate.runSeconds(blankRanges, rec.fs, rec.t0Ms, rowMsAt);
     if (gated.droppedSec)
       gated.droppedSec.forEach(function (sec) {
         _u.add(sec);
@@ -230,11 +245,6 @@ function ecgRpeakTimes(text, runsText, opts) {
     var p = refined && isFinite(refined[k]) ? refined[k] : peaks[k];
     return p;
   };
-  /* P-1 · The axis the beats were TIMED ON, decided before the loop so the whole train sits on one
-     clock, and a record that cannot carry the request is timed by the mean rate under its own name. */
-  var axisUsed = ecgAxisAvailable(rec, axis) ? axis : 'linear',
-    axisReason =
-      axisUsed === axis ? null : 'ECG axis ' + axis + ' not available: the record carries no ' + (axis === 'counter' ? 'device counter' : 'host map') + ', so the mean rate timed these beats';
   /* AND THE BEATS THE COUNTER ITSELF COULD NOT PLACE. `devMsAt` may answer for the record and still
      return nothing at a position, and that beat falls to the mean rate inside `ecgAxisTimeMs`. A
      mixed train is reported as a COUNT beside the axis rather than hidden under its name. */
@@ -264,6 +274,8 @@ function ecgRpeakTimes(text, runsText, opts) {
     ecgAxisReason: axisReason,
     ecgAxisBeatsOffAxis: axisUsed === 'counter' ? offAxis : null,
     durSec: rec.durSec,
+    // the time of the last row, which `t0Ms + durSec` is not after a hole
+    endMs: rowMsAt(rec.int16.length - 1),
     times: t,
     n: peaks.length,
     nRaw: nDetected,
@@ -283,6 +295,14 @@ function ecgRpeakTimes(text, runsText, opts) {
       return posAt(k);
     }),
     nSamples: rec.int16.length,
+    holes: PATGate.timeHoles(
+      rowMsAt,
+      rec.int16.length,
+      1000 / rec.fs,
+      (rec.gaps || []).map(function (g) {
+        return g.idx;
+      })
+    ),
     /* ⚠️ LAST IN THE OBJECT DELIBERATELY. The PAT-slip group derives its population with
        `/return \{[^}]*\btimes:[^}]*\}/`, which stops at the FIRST brace — a nested object placed
        ahead of `hostAxis` cuts the axis out of the scanned chunk and reds a forward that is there.
@@ -601,8 +621,7 @@ function ppgFootTimes(text, runsText, opts) {
      where `relSec` genuinely cannot answer — a stampless or synthetic record — so the synthetic axis
      remains reachable but is no longer the default by accident. */
   var relN = rel ? rel.length : 0;
-  for (var i = 0; i < cons.feet.length; i++) {
-    var idx = cons.feet[i];
+  var rowMsAt = function (idx) {
     var sec;
     var i0 = Math.floor(idx);
     if (relN > 1 && i0 >= 0 && i0 < relN) {
@@ -612,8 +631,9 @@ function ppgFootTimes(text, runsText, opts) {
         b = rel[i1];
       sec = isFinite(a) && isFinite(b) ? a * (1 - fr) + b * fr : isFinite(a) ? a : idx / fs;
     } else sec = idx / fs;
-    t[i] = t0 + sec * 1000;
-  }
+    return t0 + sec * 1000;
+  };
+  for (var i = 0; i < cons.feet.length; i++) t[i] = rowMsAt(cons.feet[i]);
   /* ADDITIVE 2026-09-26 (PAT classic-vs-fused): the optical leg's per-second confidence, in the call
      shape `sensor-trio-worker.js ppgHrMapReal` already uses — `beatSQI` over the SELECTED channel's
      bandpassed signal and the consensus feet, then `beatConfidence` keyed on the same second floor.
@@ -631,7 +651,9 @@ function ppgFootTimes(text, runsText, opts) {
           }),
           _sqi,
           rec.fs,
-          rec.t0Ms
+          rec.t0Ms,
+          undefined,
+          t // the foot times: a row count is not a time after a hole
         )
       : null;
   // Forwarded for the same reason as the ECG leg above — this is the leg that can actually be DRAWN.
@@ -646,7 +668,7 @@ function ppgFootTimes(text, runsText, opts) {
           return PATGate.intersectRuns(a, b);
         })
       : [];
-    _unmeasured = PATGate.runSeconds(_allPinned, rec.fs, rec.t0Ms).size;
+    _unmeasured = PATGate.runSeconds(_allPinned, rec.fs, rec.t0Ms, rowMsAt).size;
   } else if (_fromRecompute && chRanges.length) {
     /* THE RECOMPUTE LEG COMPUTES THE SAME SECONDS AND IS KEPT OUT OF THE BRANCH ABOVE ON PURPOSE: the
        sidecar branch keeps its own arithmetic to the byte, so a file with a sidecar reads exactly what
@@ -655,7 +677,7 @@ function ppgFootTimes(text, runsText, opts) {
     var _allRecomp = chRanges.reduce(function (a, b) {
       return PATGate.intersectRuns(a, b);
     });
-    _unmeasured = PATGate.runSeconds(_allRecomp, rec.fs, rec.t0Ms).size;
+    _unmeasured = PATGate.runSeconds(_allRecomp, rec.fs, rec.t0Ms, rowMsAt).size;
   }
   /* The same seconds the counting path would have refused, kept apart from `_unmeasured` because
      nothing was refused here. ∅ `null` where no channel range was built, a number where the
@@ -665,12 +687,14 @@ function ppgFootTimes(text, runsText, opts) {
     var _allWould = chRanges.reduce(function (a, b) {
       return PATGate.intersectRuns(a, b);
     });
-    _wouldUnmeasured = PATGate.runSeconds(_allWould, rec.fs, rec.t0Ms).size;
+    _wouldUnmeasured = PATGate.runSeconds(_allWould, rec.fs, rec.t0Ms, rowMsAt).size;
   }
   return {
     t0Ms: rec.t0Ms,
     fs: rec.fs,
     durSec: rec.durSec,
+    endMs: rowMsAt(rec.n - 1),
+    holes: PATGate.timeHoles(rowMsAt, rec.n, 1000 / rec.fs),
     times: t,
     n: cons.feet.length,
     hostAxis: rec.hostAxis || null,
@@ -729,9 +753,7 @@ function ppgFootTimes(text, runsText, opts) {
   };
 }
 function overlap(ecg, ppg) {
-  var s = Math.max(ecg.t0Ms, ppg.t0Ms),
-    e = Math.min(ecg.t0Ms + ecg.durSec * 1000, ppg.t0Ms + ppg.durSec * 1000);
-  return { start: s, end: e, min: (e - s) / 60000 };
+  return PATGate.overlapOf(ecg, ppg);
 }
 /* `sharedClock` moved to pat-gate.js on 2026-08-10, for the reason `verdict()` moved there before it
    (ENGINE-VERIFICATION-FINDINGS §1.5): a gate criterion living in a WORKER cannot be executed by a
@@ -776,7 +798,9 @@ function orderFault(t, what) {
 }
 /* `names` (optional, { start, end }): what the two time lists ARE, for the refusal's wording. Omitted ⇒ R-peak →
    pulse-foot; the finger → ankle leg passes its own, because its first list is finger feet, not R-peaks. */
-function coupledPAT(rTimes, fTimes, band, names) {
+/* `holes` (optional, `[{ fromMs, toMs }]`): the holes of the SECOND file. A beat whose whole window lies in one
+   could not pair, so it leaves the denominator of `matchRate` and is counted in `nInHole`. */
+function coupledPAT(rTimes, fTimes, band, names, holes) {
   var fault = orderFault(rTimes, (names && names.start) || 'R-peak') || orderFault(fTimes, (names && names.end) || 'pulse-foot');
   if (fault) return { ok: false, reason: fault };
   var PLO = band ? band.lo : PHYS_LO,
@@ -880,12 +904,8 @@ function coupledPAT(rTimes, fTimes, band, names) {
      already reports the shared span as its own gate leg, so that fact was counted twice while
      coupling was not measured at all. Mirrors the fix in `pat-align.js coupleRtoFoot`; see the long
      note there. `matchRateRaw` keeps the pre-2026-08-04 value. */
-  var nCoverable = 0;
-  if (nf) {
-    var covLo = fTimes[0] - PHI,
-      covHi = fTimes[nf - 1] - PLO;
-    for (var ci = 0; ci < rTimes.length; ci++) if (rTimes[ci] >= covLo && rTimes[ci] <= covHi) nCoverable++;
-  }
+  var cov = PATAlign.coverableBeats(rTimes, fTimes, PLO, PHI, holes),
+    nCoverable = cov.n;
   /* PAT-1 (Shrike 336 A1) — A PAIRED ARRIVAL WAS DISCARDED WITH NO COUNT. The local-median filter
      above admits a pair inside `[PHYS_LO, PHYS_HI]` and then drops it when it sits more than
      `LAG_TOL_MS` from the 30 s local median. Nothing counted that drop, and `matchRate` divides the
@@ -1016,6 +1036,7 @@ function coupledPAT(rTimes, fTimes, band, names) {
     localTolMs: LAG_TOL_MS,
     nAdmitted: lagAtR.length,
     nCoverable: nCoverable,
+    nInHole: cov.nInHole,
     nCoupled: pat.length,
     residIQR: residIQR,
     residIQRReason: residIQRReason,
@@ -1575,6 +1596,16 @@ function floorTimes(devCol, positions, fmap) {
   });
   return { hostMs: Float64Array.from(out), unmapped: unmapped };
 }
+/* The holes of a foot file on the floor axis, for the denominator of the corrected legs. A hole with an edge
+   that has no floor anchor is left out, and its beats stay counted. */
+function floorHoles(devCol, holes, fmap) {
+  var out = [];
+  holes.forEach(function (h) {
+    var e = floorTimes(devCol, [h.idx - 1, h.idx], fmap).hostMs;
+    if (e.length === 2) out.push({ fromMs: e[0], toMs: e[1], idx: h.idx });
+  });
+  return out;
+}
 /* THE PER-BEAT FLOOR SHIFT, for the "all sidecars" chart (owner 2026-10-18). `floorTimes` sorts and drops,
    so its output no longer lines up beat for beat with `times`. This keeps the alignment: `d[i]` is beat i's
    floor-axis time minus its raw time, or NaN where the floor map has no anchor (§∅ — never 0). */
@@ -1762,12 +1793,12 @@ function foreheadCorner(o) {
     names = four ? ['chest', 'forehead', 'finger', 'ankle'] : ['chest', 'forehead', 'ankle'],
     pairs = {};
   pairs['chest|ankle'] = o.cp;
-  pairs['chest|forehead'] = coupledPAT(o.ecg.times, fo.times, CHEST_FOREHEAD_BAND, { start: 'chest-R', end: 'forehead-foot' });
-  pairs['forehead|ankle'] = coupledPAT(fo.times, o.ppg.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'ankle-foot' });
+  pairs['chest|forehead'] = coupledPAT(o.ecg.times, fo.times, CHEST_FOREHEAD_BAND, { start: 'chest-R', end: 'forehead-foot' }, fo.holes);
+  pairs['forehead|ankle'] = coupledPAT(fo.times, o.ppg.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'ankle-foot' }, o.ppg.holes);
   if (four) {
     pairs['chest|finger'] = o.cpF;
     pairs['finger|ankle'] = o.cpFA;
-    pairs['forehead|finger'] = coupledPAT(fo.times, o.fin.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'finger-foot' });
+    pairs['forehead|finger'] = coupledPAT(fo.times, o.fin.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'finger-foot' }, o.fin.holes);
   }
   /* THE OBSERVED LAG OF EVERY PAIR, whether or not the hat ran. This is what narrows the stated
      bands later, so it travels even from a refused night — a band is read off this, never fitted. */
@@ -1904,7 +1935,7 @@ self.onmessage = function (e) {
         var ecg = ecgRpeakTimes(t[0], iRunsE >= 0 ? t[iRunsE] : null, m.ecgAxis ? { axis: m.ecgAxis } : null),
           ppg = ppgFootTimes(t[1], iRunsP >= 0 ? t[iRunsP] : null);
         var ov = overlap(ecg, ppg),
-          cp = coupledPAT(ecg.times, ppg.times),
+          cp = coupledPAT(ecg.times, ppg.times, null, null, ppg.holes),
           sc = sharedClock(ecg, ppg, ov),
           /* THE AXIS THE GATE JUDGES ON. Both parsers now forward theirs; `worstAxis` picks the leg that
              decides (drawn > non-independent > either), because a PAT number is only as good as the
@@ -1929,6 +1960,7 @@ self.onmessage = function (e) {
             matchRate: c.matchRate,
             nCoupled: c.nCoupled,
             residIQR: c.residIQR,
+            nInHole: c.nInHole,
             censoredPct: c.censoredPct,
             censoredPctReason: c.censoredPctReason,
             censoredN: c.censoredN,
@@ -2002,8 +2034,8 @@ self.onmessage = function (e) {
             var fin = ppgFootTimes(t[iFinger], iRunsF >= 0 ? t[iRunsF] : null),
               ovF = overlap(ecg, fin),
               scF = sharedClock(ecg, fin, ovF);
-            cpF = coupledPAT(ecg.times, fin.times);
-            cpFA = coupledPAT(fin.times, ppg.times, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' });
+            cpF = coupledPAT(ecg.times, fin.times, null, null, fin.holes);
+            cpFA = coupledPAT(fin.times, ppg.times, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, ppg.holes);
             var ovFA = overlap(fin, ppg); // the finger→ankle leg's OWN span — neither end of it is the chest
             /* `fin.polarity` is NOT sent. The finger panel renders no provenance line, so the stamp
                would cross the boundary unread — the `detailCorr` defect the comment at the payload's
@@ -2079,7 +2111,7 @@ self.onmessage = function (e) {
           else {
             var R = floorTimes(devE, ecg.pos, fE),
               F = floorTimes(devP, ppg.feetIdx, fP);
-            cpCorr = coupledPAT(R.hostMs, F.hostMs);
+            cpCorr = coupledPAT(R.hostMs, F.hostMs, null, null, floorHoles(devP, ppg.holes, fP));
             out.cpCorr = packCp(cpCorr, ov);
             // the same gate, on the corrected coupling; the primary `vd` stays on the raw legs (an owner call)
             out.vdCorr = PATGate.verdict(ov, cpCorr, sc, ax);
@@ -2123,8 +2155,8 @@ self.onmessage = function (e) {
                 if (ringBad) ringLeg = ringBad;
                 else {
                   var FR = floorTimes(devR.dev, fin.feetIdx, fR),
-                    cpFCorr = coupledPAT(R.hostMs, FR.hostMs),
-                    cpFACorr = coupledPAT(FR.hostMs, F.hostMs, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' });
+                    cpFCorr = coupledPAT(R.hostMs, FR.hostMs, null, null, floorHoles(devR.dev, fin.holes, fR)),
+                    cpFACorr = coupledPAT(FR.hostMs, F.hostMs, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, floorHoles(devP, ppg.holes, fP));
                   out.cpFCorr = packCp(cpFCorr, ovF);
                   out.cpFACorr = packCp(cpFACorr, ovFA);
                   // The hat on three floor axes — the thing none of this could produce before.

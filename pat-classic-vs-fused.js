@@ -323,6 +323,10 @@
     var r = Math.round(x);
     return r > 0 ? '+' + r : r < 0 ? String(r) : '0';
   }
+  // The beats the rate leaves out, because their whole window lies in a gap of the foot file.
+  function holeNote(c) {
+    return c.nInHole ? ' · ' + c.nInHole + ' in a gap of the foot file not counted' : '';
+  }
   function pct(x) {
     return typeof x === 'number' && isFinite(x) ? (100 * x).toFixed(0) : '—';
   }
@@ -407,7 +411,7 @@
       ) +
       card('buffering removed', num(fsy.bufferingDiffMs), 'ms', 'raw − corrected median: the Verity’s link buffering minus the H10’s', C.ink, 'buffer') +
       card('gate (corrected)', m.vdCorr ? m.vdCorr.label : '—', '', m.vdCorr ? gateWhy(m.vdCorr) : 'not run', m.vdCorr && m.vdCorr.tier === 'go' ? C.green : C.amber, 'verdict') +
-      card('coupled', pct(cc.matchRate), '%', 'of the beats that could couple', C.ink, 'match') +
+      card('coupled', pct(cc.matchRate), '%', 'of the beats that could couple' + holeNote(cc), C.ink, 'match') +
       (ck && ck.ok
         ? card(
             'motion check',
@@ -798,7 +802,7 @@
         out.push(
           card('gate', vd ? vd.label : 'NOT GATED', '', vd ? gateWhy(vd) : 'not gated — finger → ankle is pulse-to-pulse, not a PAT', vd ? (vd.tier === 'go' ? C.green : C.amber) : C.mut, 'verdict')
         );
-        out.push(card('coupled', pct(c.matchRate), '%', 'of the beats that could couple', C.ink, 'match'));
+        out.push(card('coupled', pct(c.matchRate), '%', 'of the beats that could couple' + holeNote(c), C.ink, 'match'));
         out.push(card('beat-to-beat spread', num(c.residIQR), 'ms', 'IQR of each lag minus its local median', C.ink, 'resid'));
         out.push(card('drift, p95 step (gated)', num(c.stepP95), 'ms', 'p95 step between 5-min bins, which the gate reads · range ' + num(c.driftRange) + ' ms', C.ink, 'drift'));
         out.push(
