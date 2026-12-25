@@ -139487,6 +139487,165 @@
       T.eq('export · …and a refused level carries its reason', blk(N).confirmedApnea.chanceReason, 'no-shared-window');
     });
 
+    group('OxyDex fusion · an absent list gives no count, and a scored desaturation is not a placed one (Lark #26380, Tern #26385)', 'oxydex-fusion · absence · confirmed-apnea', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var pick = function (k) {
+        return typeof env[k] === 'function' ? env[k] : W[k];
+      };
+      var cf = pick('oxyComputeFusion'),
+        blk = pick('oxyEcgFusionBlock'),
+        csv = pick('oxyConfirmedApneaCsv'),
+        sec = pick('oxyEcgFusionSection'),
+        tbl = pick('buildFullMetricsTable');
+      if (!env.nodeFs && typeof cf !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      var all = [cf, blk, csv, sec, tbl].every(function (f) {
+        return typeof f === 'function';
+      });
+      T.ok('fusion · the five functions are reachable', all);
+      if (!all) return;
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var night = function (o) {
+        var n = {
+          t0Ms: t0,
+          date: '2026-06-10',
+          stats: { durationMin: 480 },
+          hrv: {},
+          desat: {
+            events: [1, 2, 3, 4].map(function (i) {
+              return { tMs: t0 + i * 600000, depth: 4 };
+            })
+          }
+        };
+        Object.keys(o || {}).forEach(function (k) {
+          n[k] = o[k];
+        });
+        return n;
+      };
+      var ecg = function (o) {
+        var e = { recording: { startEpochMs: t0, durationMin: 480 }, hrv: { time: {} }, cardiorespiratory: {} };
+        Object.keys(o || {}).forEach(function (k) {
+          e[k] = o[k];
+        });
+        return e;
+      };
+      var surge = function (ms) {
+        return { impulse: 'autonomic_surge', tMs: ms };
+      };
+      var tile = function (n, e) {
+        var m = sec(n, e).match(/<div class="efz-val ([a-z]*)">([^<]*)<\/div><div class="efz-lbl">(?:<[^>]*>)*Confirmed apnea<\/div><div class="efz-sub">([^<]*)/);
+        return m ? [m[1], m[2], m[3]] : null;
+      };
+      // 1 · F1 — an EMPTY list is a true 0; an ABSENT list is no count.
+      var E = cf(night(), ecg({ ganglior_events: [] }));
+      T.eq('F1 · an empty surge list is a measured 0, with no reason', [E.confirmed, E.confirmReason, E.surgesSeen, E.surgesNoTime], [0, null, 0, 0]);
+      T.eq('F1 · …and its tile keeps the 0 of 4', tile(night(), ecg({ ganglior_events: [] })).slice(0, 2), ['ok', '0/4']);
+      var A = cf(night(), ecg());
+      T.eq('F1 · an absent surge list gives a null count and a named reason', [A.confirmed, A.confirmReason, A.confPct, A.surgesSeen], [null, 'no-surge-list', null, null]);
+      T.eq('F1 · …the count is not asserted', A.belowChance, true);
+      var why = 'the paired ECG file has no event list';
+      T.eq('F1 · …the tile gives the reason and no fraction', tile(night(), ecg()), ['blue', '—', why + ' — no cross-confirmation is asserted']);
+      T.eq('F1 · …the CSV cell gives the same reason', csv(A)[0], '  Confirmed Apnea,not asserted: ' + why);
+      T.ok('F1 · …the story gives the same reason', sec(night(), ecg()).indexOf('no cross-confirmation is asserted this night: ' + why + '.') >= 0);
+      var JA = blk(A).confirmedApnea;
+      T.eq('F1 · …the export carries null, the reason, and no percent', [JA.confirmed, JA.confirmReason, JA.pct, JA.surgesWithNoTime], [null, 'no-surge-list', null, null]);
+      // 2 · F1 — surges with no readable time: all dropped ⇒ no count; some dropped ⇒ the value and the dropped count.
+      var none = ecg({ ganglior_events: [{ impulse: 'autonomic_surge', t: 'xx' }, { impulse: 'autonomic_surge' }] });
+      var U = cf(night(), none);
+      T.eq('F1 · 2 surges and none with a time: null, the reason, 2 seen, 2 left out', [U.confirmed, U.confirmReason, U.surgesSeen, U.surgesNoTime], [null, 'no-surge-time', 2, 2]);
+      T.eq('F1 · …the CSV cell names the 2 surges', csv(U)[0], '  Confirmed Apnea,not asserted: none of the 2 surges of the paired ECG has a readable time');
+      var some = ecg({ ganglior_events: [surge(t0 + 605000), { impulse: 'autonomic_surge', t: 'xx' }] });
+      var P = cf(night(), some);
+      T.eq('F1 · 1 of 2 surges has a time: the count stays, and 1 is counted as left out', [P.confirmed, P.confirmReason, P.surgesNoTime], [1, null, 1]);
+      T.ok('F1 · …the tile shows the left-out surge beside the fraction', /1 ECG surge with no readable time, left out/.test(sec(night(), some)), String(tile(night(), some)));
+      T.eq('F1 · …the CSV has a line for it', csv(P)[4], '  ECG Surges With No Time,1');
+      // 3 · F2 — scored, placed and covered are three counts.
+      var linked = ecg({ ganglior_events: [surge(t0 + 605000)] });
+      var noT0 = night({
+        t0Ms: null,
+        desat: {
+          events: [1, 2].map(function (i) {
+            return { nadirIdx: i * 600, depth: 4 };
+          })
+        }
+      });
+      var Z = cf(noT0, linked);
+      T.eq('F2 · 2 scored desaturations with no time: scored 2, placed 0, a null count and its reason', [Z.desScored, Z.desN, Z.confirmed, Z.confirmReason], [2, 0, null, 'no-desat-time']);
+      var whyD = 'none of the 2 scored desaturations has a time';
+      T.eq('F2 · …the tile gives the reason, not "no scored desaturations"', tile(noT0, linked), ['blue', '—', whyD + ' — no cross-confirmation is asserted']);
+      var LZ = csv(Z);
+      T.eq('F2 · …the CSV gives the reason and the three counts apart', LZ, [
+        '  Confirmed Apnea,not asserted: ' + whyD,
+        '  ECG-Covered Desaturations,0',
+        '  Desaturations (whole night),2',
+        '  Desaturations With A Time,0',
+        '  ECG Surges With No Time,0'
+      ]);
+      T.ok(
+        'F2 · …and each CSV line is two cells',
+        LZ.every(function (l) {
+          return l.split(',').length === 2;
+        }),
+        LZ.join(' | ')
+      );
+      var JZ = blk(Z).confirmedApnea;
+      T.eq('F2 · …the export says 2 scored and 0 placed', [JZ.desaturations, JZ.placedDesaturations, JZ.confirmed, JZ.confirmReason], [2, 0, null, 'no-desat-time']);
+      T.eq('F2 · …and no burden share or dose is given', [Z.hbCov, Z.dosePerEv], [null, null]);
+      // an untimed night whose events carry their OWN stamp is placed (the stamp needs no t0Ms)
+      var own = cf(night({ t0Ms: null }), linked);
+      T.eq('F2 · a night with no t0Ms places the events that have their own stamp', [own.desScored, own.desN, own.confirmed], [4, 4, 1]);
+      // partial: 4 scored, 1 with no stamp and no index
+      var part = night();
+      part.desat.events.push({ depth: 3 });
+      var Q = cf(part, linked);
+      T.eq('F2 · 5 scored and 4 placed: the count stays, and the share divides by the placed', [Q.desScored, Q.desN, Q.coveredDesats, Q.confirmed, Q.coveragePct], [5, 4, 4, 1, 100]);
+      T.ok('F2 · …the tile counts the 1 left out', /1 more scored with no time, left out/.test(sec(part, linked)));
+      T.eq('F2 · a night with an empty desaturation list still says so', csv(cf(night({ desat: { events: [] } }), linked))[0], '  Confirmed Apnea,no scored desaturations this night');
+      // 4 · F3 — an unscored readiness has no status.
+      var row = function (karv) {
+        var m = tbl(night({ karv: karv })).match(/Recovery readiness<\/td>[\s\S]*?<\/tr>/);
+        return m ? m[0] : '';
+      };
+      var un = row({ readiness: null, readinessTier: null, readinessColor: 'neutral' });
+      T.ok('F3 · an unscored readiness shows no FLAG', un.length > 0 && un.indexOf('pill-red') < 0 && un.indexOf('Not scored') >= 0, un);
+      T.ok('F3 · a readiness in the bad band keeps its FLAG', row({ readiness: 30, readinessTier: 'Rest Day', readinessColor: 'bad' }).indexOf('pill-red') >= 0);
+      T.ok('F3 · a good readiness keeps its OK', row({ readiness: 90, readinessTier: 'Peak', readinessColor: 'good' }).indexOf('pill-green') >= 0);
+      // 5 · N1 + N2 — no text of the dropped file reaches the page.
+      var TAG = '<img src=x>';
+      var dirty = ecg({
+        ganglior_events: [surge(t0 + 605000)],
+        apnea: { riskCategory: TAG },
+        hrv: { time: { rmssd: TAG, sdnn: TAG, hr: TAG }, frequency: { respRateEpochStats: { sd: TAG, median: TAG } } },
+        cardiorespiratory: { plvBaseline: TAG, plvDuringSurges: TAG, crcPLV: TAG },
+        personalization: { restingHRNocturnalFloor: TAG, restingHR: TAG }
+      });
+      var dn = night({ hrv: { hrFloor: 50 }, stats: { durationMin: 480, meanHr: 60 } });
+      var H = '';
+      var threw = null;
+      try {
+        H = sec(dn, dirty);
+      } catch (e) {
+        threw = String(e && e.message);
+      }
+      T.eq('N2 · a text in each printed field does not throw', threw, null);
+      T.ok('N1 + N2 · no tag of the file reaches the HTML', H.length > 0 && H.indexOf('<img') < 0, H.slice(0, 200));
+      T.ok('N1 · the sentence "ECG apnea read" is gone', sec(dn, ecg({ ganglior_events: [], apnea: { riskCategory: 'High' } })).indexOf('ECG apnea read') < 0);
+      T.ok('N1 · the story names CVHR, not AHI', sec(dn, ecg({ ganglior_events: [] })).indexOf('CVHR/AHI') < 0);
+      var D = cf(dn, dirty);
+      T.eq('N2 · a text is an absent number in the computation', [D.plvB, D.plvS, D.ecgMeanHr, D.hrDelta, D.ecgFloor], [null, null, null, null, null]);
+      var clean = ecg({
+        ganglior_events: [],
+        hrv: { time: { rmssd: 41.5, sdnn: 60, hr: 58 } },
+        cardiorespiratory: { plvBaseline: 0.5, plvDuringSurges: 0.3, crcPLV: 0.42 },
+        personalization: { restingHR: 49 }
+      });
+      var C = cf(dn, clean);
+      T.eq('N2 · a number passes through unchanged', [C.plvB, C.plvS, C.ecgMeanHr, C.hrDelta, C.ecgFloor], [0.5, 0.3, 58, 2, 49]);
+      T.ok('N2 · …and the page prints it', /Real rMSSD \(ECG\)/.test(sec(dn, clean)) && sec(dn, clean).indexOf('rMSSD 41.5 ms · SDNN 60 ms · mean HR 58 bpm') >= 0);
+    });
+
     group('OxyDex fusion · a sample rate the DSP assumed prints the em dash (Lark #25664 F1)', 'oxydex-fusion · absence · sample-rate', function (T) {
       var W = typeof globalThis !== 'undefined' ? globalThis : {};
       var tbl = typeof env.buildFullMetricsTable === 'function' ? env.buildFullMetricsTable : W.buildFullMetricsTable;
@@ -139564,17 +139723,22 @@
       };
       var ALLNIGHT = { startEpochMs: t0, durationMin: 600 };
       // 02ff987f1a3b — an unreadable or out-of-range stamp places no surge (it used to land at midnight / roll a day)
+      // Lark #26380 F1 (Tern #26385): the ONE surge of the file is placed nowhere, so no count exists — null with its
+      // reason, where these legs pinned a 0. `surges.length` 0 is the leg's first meaning: the stamp placed no surge.
+      var unread = function (F) {
+        return [F.confirmed, F.surges.length, F.confirmReason];
+      };
       var mid = nightAt([{ tMs: t0 + 2 * 3600000, depth: 6 }]); // a desat at 00:00 the next day
-      T.eq('fusion · a surge stamped "xx:yy" confirms nothing (it read as 00:00)', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['xx:yy'])).confirmed, 0);
+      T.eq('fusion · a surge stamped "xx:yy" confirms nothing (it read as 00:00)', unread(G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['xx:yy']))), [null, 0, 'no-surge-time']);
       var one = nightAt([{ tMs: t0 + 3 * 3600000, depth: 6 }]); // 01:00 the next day
-      T.eq('fusion · a surge stamped "25:00:00" confirms nothing (Date.UTC rolled it to 01:00)', G.oxyComputeFusion(one, ecg(ALLNIGHT, ['25:00:00'])).confirmed, 0);
+      T.eq('fusion · a surge stamped "25:00:00" confirms nothing (Date.UTC rolled it to 01:00)', unread(G.oxyComputeFusion(one, ecg(ALLNIGHT, ['25:00:00']))), [null, 0, 'no-surge-time']);
       T.eq('fusion · CONTROL · a surge stamped "00:00:00" confirms the 00:00 desat', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['00:00:00'])).confirmed, 1);
       // the range edges: 23 / 59 / 59 are legal, 60 is not (each bound on its own)
       var edge = nightAt([{ tMs: t0 + 7199000, depth: 6 }]); // 23:59:59
       T.eq('fusion · "23:59:59" is a legal stamp ⇒ confirms the 23:59:59 desat', G.oxyComputeFusion(edge, ecg(ALLNIGHT, ['23:59:59'])).confirmed, 1);
-      T.eq('fusion · "23:60:00" ⇒ null (minute 60), not rolled onto 00:00', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['23:60:00'])).confirmed, 0);
+      T.eq('fusion · "23:60:00" ⇒ null (minute 60), not rolled onto 00:00', unread(G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['23:60:00']))), [null, 0, 'no-surge-time']);
       var m1 = nightAt([{ tMs: t0 + 3660000, depth: 6 }]); // 23:01:00
-      T.eq('fusion · "23:00:60" ⇒ null (second 60), not rolled onto 23:01', G.oxyComputeFusion(m1, ecg(ALLNIGHT, ['23:00:60'])).confirmed, 0);
+      T.eq('fusion · "23:00:60" ⇒ null (second 60), not rolled onto 23:01', unread(G.oxyComputeFusion(m1, ecg(ALLNIGHT, ['23:00:60']))), [null, 0, 'no-surge-time']);
       // 7fe93fab700e — an ECG with no recorded duration has no window: coverage unknown, not a 0-minute window
       var desats = [];
       for (var i = 0; i < 10; i++) desats.push({ tMs: t0 + (30 + i * 30) * 60000, depth: 6 });

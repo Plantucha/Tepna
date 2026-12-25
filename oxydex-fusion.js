@@ -360,6 +360,21 @@ function _oxyChanceText(expected, p, reason, sep) {
   if (expected == null || p == null) return 'no chance level: ' + (reason || 'unknown');
   return 'expected ' + (sep ? '' : '≈') + expected + (sep ? '; p ' : ', p=') + p;
 }
+/* §∅ (Lark #26380 N2, Tern #26385) — ONE NUMBER TEST for each value of the dropped ECG file that the page
+   prints or computes with. The file is input from outside: a text in `hrv.time.rmssd` went into the page as
+   HTML, and a text in `plvBaseline` made `toFixed` throw. A value that is not a finite number is absent. */
+function _oxyNum(v) {
+  return typeof v === 'number' && isFinite(v) ? v : null;
+}
+/* §∅ (Lark #26380 F1 + F2, Tern #26385) — why the confirmed count is null, as ONE text for the tile, the
+   story, the CSV cell and the reader of the export. No text holds a comma (the CSV cell is one cell). */
+function _oxyConfirmReasonText(F) {
+  if (!F || !F.confirmReason) return '';
+  if (F.confirmReason === 'no-desat-time') return 'none of the ' + F.desScored + ' scored desaturations has a time';
+  if (F.confirmReason === 'no-surge-list') return 'the paired ECG file has no event list';
+  if (F.confirmReason === 'no-surge-time') return 'none of the ' + F.surgesSeen + ' surges of the paired ECG has a readable time';
+  return String(F.confirmReason);
+}
 function oxyComputeFusion(n, ecg) {
   if (!n || !ecg) return null;
   var s = n.stats || {},
@@ -375,11 +390,19 @@ function oxyComputeFusion(n, ecg) {
   // Keep these two numbers identical in both files (R4 consistency).
   var LEAD = 15,
     TRAIL = 60;
-  var surges = [];
-  if (Array.isArray(ecg.ganglior_events) && rec.startEpochMs != null) {
+  /* §∅ F1 — AN ABSENT SURGE LIST IS NOT AN EMPTY ONE. The block ran only for an array and said nothing
+     otherwise, so a file with no `ganglior_events` read as 0 confirmed apnea in green, the same as a file
+     whose list is empty. A surge with no readable time was dropped with no count, so a list of surges that
+     all lack a time read the same way. `surgesSeen` counts the surges the file names, `surges` holds the
+     placed ones, and the difference is published. An empty list stays a true 0. */
+  var surges = [],
+    surgeListed = Array.isArray(ecg.ganglior_events),
+    surgesSeen = surgeListed ? 0 : null;
+  if (surgeListed) {
     var prev = null;
     ecg.ganglior_events.forEach(function (ev) {
       if (!ev || ev.impulse !== 'autonomic_surge') return;
+      surgesSeen++;
       // Clock §6 — a modern emitter writes absolute floating `tMs`; use it verbatim before any
       // reconstruction from the date-less `t` (F9: this site ignored it, cpapdex-coimport did not).
       var ms = typeof ev.tMs === 'number' && isFinite(ev.tMs) ? ev.tMs : _oxyHHMMSStoMs(rec.startEpochMs, ev.t, prev);
@@ -395,14 +418,19 @@ function oxyComputeFusion(n, ecg) {
   var desatMs = [],
     desatDepth = [],
     desIdxTimed = 0; // OXF-1 · desats placed on the assumed 1 Hz row index, not on a stamp of their own
-  if (n.desat && Array.isArray(n.desat.events) && n.t0Ms != null) {
+  /* §∅ F2 — SCORED IS NOT PLACED. `desN` counts the desaturations that have a TIME. A night with no `t0Ms`
+     skipped this block, and an event with no stamp and no index was dropped, so 4 scored desaturations read
+     as "no scored desaturations this night" and the export said 0. `desScored` is the count the night
+     scored. An event's own stamp needs no `t0Ms`; only the index fallback does. */
+  var desScored = n.desat && Array.isArray(n.desat.events) ? n.desat.events.length : null;
+  if (n.desat && Array.isArray(n.desat.events)) {
     // §8 (DEEP-AUDIT-2026-07-11): use the event's OWN parsed row stamp. `t0Ms + idx*1000` hard-codes
     // 1 Hz and ignores the rows parseCSV dropped, so on a real lossy night a desat landed up to 849 s
     // from its true time — while the coincidence gate below is LEAD 15 s / TRAIL 60 s, making the
     // desat↔surge "confirmed %" pure noise. The index fallback survives only for a legacy stamp-less event.
     n.desat.events.forEach(function (e) {
       var idx = e.nadirIdx != null ? e.nadirIdx : e.startIdx;
-      var tMs = e.tMs != null ? e.tMs : idx != null ? n.t0Ms + idx * 1000 : null;
+      var tMs = e.tMs != null ? e.tMs : idx != null && n.t0Ms != null ? n.t0Ms + idx * 1000 : null;
       if (tMs != null && e.tMs == null) desIdxTimed++; // counted, so a confirmed % over them is never unflagged
       if (tMs != null) {
         desatMs.push(tMs);
@@ -412,9 +440,13 @@ function oxyComputeFusion(n, ecg) {
     });
   }
   // One matching (`_oxyMatchSurges`) scores the real surges here and every shifted copy in the chance level below.
-  var latencies = _oxyMatchSurges(desatMs, surges, LEAD, TRAIL),
-    confirmed = latencies.length;
+  var latencies = _oxyMatchSurges(desatMs, surges, LEAD, TRAIL);
   var desN = desatMs.length;
+  /* The confirmed count exists only if both lists could give one. With scored desaturations and none
+     placed, with no surge list, or with surges and none placed, it is null with a named reason — never a 0
+     that reads as "examined, none found". Each reader below takes null as "not asserted". */
+  var confirmReason = desScored > 0 && desN === 0 ? 'no-desat-time' : !surgeListed ? 'no-surge-list' : surgesSeen > 0 && surges.length === 0 ? 'no-surge-time' : null;
+  var confirmed = confirmReason ? null : latencies.length;
   // DEEP-AUDIT-II §11.1/§11.2 — coverage-aware. The paired ECG records only its OWN
   // window; desats outside it CANNOT be confirmed, so they must not be counted as misses.
   // confPct = confirmed / the desats the ECG could actually see. When the ECG does not
@@ -427,14 +459,14 @@ function oxyComputeFusion(n, ecg) {
   // confirmations by the whole night, the very understatement §11.1 removed). Unknown ⇒ null, no percentages.
   var coveredDesats = _cov
     ? Math.max(
-        confirmed,
+        latencies.length,
         desatMs.reduce(function (c, m) {
           return c + (m >= _cov.a && m <= _cov.b ? 1 : 0);
         }, 0)
       )
     : null;
   var coveragePct = desN > 0 && coveredDesats != null ? Math.round((coveredDesats / desN) * 100) : null;
-  var confPct = coveredDesats != null && coveredDesats > 0 ? Math.round((confirmed / coveredDesats) * 100) : null;
+  var confPct = confirmed != null && coveredDesats != null && coveredDesats > 0 ? Math.round((confirmed / coveredDesats) * 100) : null;
   /* ── chance level (Tern #25970 §5, Lark #26004) ── The old model here (rate × window, capped at 1) was
      the Integrator's until 2026-09-02; at 50 surges/h it expected 40 matches of 40, so a true confirmation
      read "at/below chance". The chance level is now the Integrator's method: circular shifts of the real
@@ -445,7 +477,7 @@ function oxyComputeFusion(n, ecg) {
   var _chance = confirmed > 0 ? _oxyShiftChance(desatMs, surges, _shared, LEAD, TRAIL, confirmed) : { expected: null, p: null, shifts: 0, reason: null };
   var expectedConfirmed = _chance.expected,
     pSpurious = _chance.p;
-  var belowChance = confirmed === 0 || pSpurious == null || pSpurious >= 0.05 || confirmed <= expectedConfirmed;
+  var belowChance = !confirmed || pSpurious == null || pSpurious >= 0.05 || confirmed <= expectedConfirmed;
   var medLat = null,
     apneaType = null,
     latType = null;
@@ -471,6 +503,7 @@ function oxyComputeFusion(n, ecg) {
   var cvhrEv = ap && ap.cvhrEvents != null ? ap.cvhrEvents : null;
   // MSX-30 (Tern #17067) — an export with no `cvhrEvents` has no denominator: null, never a measured 0.
   // The dose guard below reads `doseDenom > 0`, which is false for null as it is for 0.
+  // A null `confirmed` (no count, F1 + F2) takes the CVHR count as a 0 does, and `doseBasis` names that basis on the tile.
   var doseDenom = confirmed > 0 ? confirmed : cvhrEv;
   var doseBasis = confirmed > 0 ? 'confirmed desat' : cvhrEv ? 'ECG CVHR' : null;
   // DEEP-AUDIT-II §11.3 — the burden numerator is WHOLE-NIGHT while the event denominator
@@ -515,15 +548,15 @@ function oxyComputeFusion(n, ecg) {
 
   // ── chip 8: cardiorespiratory phase-locking drop during surges ──
   var cr = ecg.cardiorespiratory || {};
-  var plvB = cr.plvBaseline != null ? cr.plvBaseline : null,
-    plvS = cr.plvDuringSurges != null ? cr.plvDuringSurges : null;
+  var plvB = _oxyNum(cr.plvBaseline),
+    plvS = _oxyNum(cr.plvDuringSurges);
 
   // ── HR cross-check ──
   var oxyMeanHr = s.meanHr,
-    ecgMeanHr = t.hr != null ? t.hr : null;
+    ecgMeanHr = _oxyNum(t.hr);
   var hrDelta = oxyMeanHr != null && ecgMeanHr != null ? +(oxyMeanHr - ecgMeanHr).toFixed(1) : null;
   var oxyFloor = hrv.hrFloor,
-    ecgFloor = (ecg.personalization && (ecg.personalization.restingHRNocturnalFloor || ecg.personalization.restingHR)) || null;
+    ecgFloor = (ecg.personalization && (_oxyNum(ecg.personalization.restingHRNocturnalFloor) || _oxyNum(ecg.personalization.restingHR))) || null;
 
   // ── resp-rate instability (metric 6) ──
   var rstat = (ecg.hrv && ecg.hrv.frequency && ecg.hrv.frequency.respRateEpochStats) || (ecg.hrv && ecg.hrv.respRateEpochStats) || null;
@@ -535,7 +568,11 @@ function oxyComputeFusion(n, ecg) {
     cr: cr,
     surges: surges,
     confirmed: confirmed,
+    confirmReason: confirmReason,
     desN: desN,
+    desScored: desScored,
+    surgesSeen: surgesSeen,
+    surgesNoTime: surgesSeen == null ? null : surgesSeen - surges.length,
     desIdxTimed: desIdxTimed,
     coveredDesats: coveredDesats,
     coveragePct: coveragePct,
@@ -611,6 +648,15 @@ function oxyEcgFusionSection(n, ecg) {
     oxyFloor = F.oxyFloor,
     ecgFloor = F.ecgFloor;
   var rstat = F.rstat;
+  // §∅ N2 — the values of the dropped file that this section prints, each through the one number test
+  var tRmssd = _oxyNum(t.rmssd),
+    tSdnn = _oxyNum(t.sdnn),
+    tHr = _oxyNum(t.hr),
+    crPlv = _oxyNum(cr.crcPLV),
+    rSd = rstat ? _oxyNum(rstat.sd) : null,
+    rMed = rstat ? _oxyNum(rstat.median) : null;
+  var desScored = F.desScored != null ? F.desScored : desN,
+    whyNull = _oxyConfirmReasonText(F);
 
   /* ROW O-3: this helper took no badge, so all six tiles of the section surfaced a number with no
      tier — the severity CLAUDE.md §🎫 gives a wrong unit. The disc leads the label, which is the
@@ -660,16 +706,27 @@ function oxyEcgFusionSection(n, ecg) {
       (plvOk ? ' (−' + plvDrop.toFixed(3) + ')' : '') +
       '</span><span class="efz-chip-note">' +
       (plvOk ? 'cardiorespiratory coupling weakens during autonomic surges — consistent with arousal-driven events' : 'coupling held through surges — surges look non-respiratory') +
-      (cr.crcPLV != null ? ' · whole-night CRC-PLV ' + cr.crcPLV : '') +
+      (crPlv != null ? ' · whole-night CRC-PLV ' + crPlv : '') +
       '</span></div>';
   }
   html += '<div class="efz-grid">';
 
   // apnea confirmation tile
-  if (desN) {
+  if (desScored) {
     var gateTxt = '−' + GATE.leadMaxSec + 's…+' + GATE.trailMaxSec + 's';
-    var covTxt = coveredDesats + ' of ' + desN + ' desats within ECG coverage' + (desIdxTimed ? '; ' + desIdxTimed + ' placed on the 1 Hz row index, no stamp of their own' : '');
-    if (coveredDesats == null) {
+    // the dropped items of the two lists are counted beside the fraction (Tern #26385 §2)
+    var covTxt =
+      coveredDesats +
+      ' of ' +
+      desN +
+      ' desats within ECG coverage' +
+      (desIdxTimed ? '; ' + desIdxTimed + ' placed on the 1 Hz row index, no stamp of their own' : '') +
+      (desScored > desN ? '; ' + (desScored - desN) + ' more scored with no time, left out' : '') +
+      (F.surgesNoTime ? '; ' + F.surgesNoTime + ' ECG surge' + (F.surgesNoTime > 1 ? 's' : '') + ' with no readable time, left out' : '');
+    if (whyNull) {
+      // ∅ F1 + F2 — one of the two lists gave nothing to match: no count, and the reason
+      html += tile('—', 'blue', 'Confirmed apnea', whyNull + ' — no cross-confirmation is asserted');
+    } else if (coveredDesats == null) {
       // ∅ no usable ECG window — what it covered is unknown, so no confirmed fraction is asserted
       html += tile('—', 'blue', 'Confirmed apnea', 'the paired ECG has no usable recording window — its coverage of the ' + desN + ' scored desats is unknown, so no cross-confirmation is asserted');
     } else if (coveredDesats === 0) {
@@ -712,8 +769,8 @@ function oxyEcgFusionSection(n, ecg) {
     );
   }
   // real HRV vs proxy
-  if (t.rmssd != null) {
-    html += tile(t.rmssd + '<span style="font-size:13px;color:var(--text3)"> ms</span>', 'blue', 'Real rMSSD (ECG)', 'OxyDex carries only a pulse-rate proxy');
+  if (tRmssd != null) {
+    html += tile(tRmssd + '<span style="font-size:13px;color:var(--text3)"> ms</span>', 'blue', 'Real rMSSD (ECG)', 'OxyDex carries only a pulse-rate proxy');
   }
   // metric 1 — desat→arousal latency (apnea typing)
   if (medLat != null) {
@@ -723,7 +780,7 @@ function oxyEcgFusionSection(n, ecg) {
       'Desat→arousal latency',
       apneaType + ' · ' + latencies.length + ' paired event' + (latencies.length > 1 ? 's' : '') + ' (median surge−nadir)'
     );
-  } else if (desN) {
+  } else if (desN && !whyNull) {
     html += tile('—', 'blue', 'Desat→arousal latency', 'no desat aligned to a surge — typing needs a confirmed pair');
   }
   // metric 2 — hypoxic dose per confirmed CVHR event
@@ -794,7 +851,9 @@ function oxyEcgFusionSection(n, ecg) {
   } else if (stageProxyCtx && stageProxyCtx.remProxyPct != null) {
     html +=
       '<div class="efz-stagewrap"><div class="efz-stagehd">Sleep-stage context</div>' +
-      '<div class="efz-stagectx">No scored desaturations to stage this night. OxyDex stage proxy: REM ≈ ' +
+      '<div class="efz-stagectx">' +
+      (desScored ? 'None of the ' + desScored + ' scored desaturations has a time, so none is staged.' : 'No scored desaturations to stage this night.') +
+      ' OxyDex stage proxy: REM ≈ ' +
       stageProxyCtx.remProxyPct +
       '% · deep ≈ ' +
       (stageProxyCtx.nremDeepProxyPct != null ? stageProxyCtx.nremDeepProxyPct : '—') +
@@ -803,7 +862,9 @@ function oxyEcgFusionSection(n, ecg) {
 
   // narrative
   var story = 'The fusion layer (Ganglior) correlates ECGDex <code>autonomic_surge</code> events against ' + 'OxyDex desaturations on the shared timeline — ';
-  if (desN && surges.length) {
+  if (whyNull) {
+    story += 'no cross-confirmation is asserted this night: ' + whyNull + '.';
+  } else if (desN && surges.length) {
     story +=
       confirmed > 0
         ? belowChance
@@ -829,22 +890,23 @@ function oxyEcgFusionSection(n, ecg) {
             'the cardiac fingerprint of obstructive events. Neither node can claim apnea alone; together they confirm it.'
         : 'none of this night\u2019s desaturations align with an ECG surge in the directional window — desats here look non-apneic (e.g. positional / artefact).';
   } else {
-    story += 'this pairing adds the ECG view (real HRV, CVHR/AHI, autonomic surges) to the oximetry record.';
+    story += 'this pairing adds the ECG view (real HRV, CVHR, autonomic surges) to the oximetry record.';
   }
-  if (ap && ap.riskCategory) story += ' ECG apnea read: <b style="color:var(--text)">' + ap.riskCategory + '</b>.';
+  /* N1 — the sentence "ECG apnea read: <riskCategory>" is REMOVED. ECGDex retired the field (§10), so only a
+     legacy file carries it, and its text went into the page with no escape. */
   if (apneaType)
     story += ' The desat→arousal latency (<b style="color:var(--text)">' + (medLat > 0 ? '+' : '') + Math.round(medLat) + ' s</b>) reads <b style="color:var(--text)">' + apneaType + '</b>.';
   html += '<div class="efz-note">' + story + '</div>';
 
   // metric 6 — respiratory-rate instability cross-validation
-  if (rstat && rstat.sd != null) {
-    var unstable = rstat.sd >= 3;
+  if (rSd != null) {
+    var unstable = rSd >= 3;
     html +=
       '<div class="efz-note" style="margin-top:8px"><b style="color:var(--text)">Resp-rate instability (ECG-derived):</b> ' +
       'SD ' +
-      rstat.sd +
+      rSd +
       ' br/min' +
-      (rstat.median != null ? ' around ' + rstat.median + ' br/min' : '') +
+      (rMed != null ? ' around ' + rMed + ' br/min' : '') +
       ' — ' +
       (unstable ? '<b style="color:var(--amber)">unstable</b>, consistent with periodic breathing' : 'stable') +
       (n.osc && n.osc.episodeCount != null
@@ -863,12 +925,12 @@ function oxyEcgFusionSection(n, ecg) {
   html +=
     '<div class="efz-note" style="margin-top:8px"><b style="color:var(--text)">Real HRV (from ECG):</b> ' +
     'rMSSD ' +
-    (t.rmssd != null ? t.rmssd : '—') +
+    (tRmssd != null ? tRmssd : '—') +
     ' ms · SDNN ' +
-    (t.sdnn != null ? t.sdnn : '—') +
+    (tSdnn != null ? tSdnn : '—') +
     ' ms · ' +
     'mean HR ' +
-    (t.hr != null ? t.hr : '—') +
+    (tHr != null ? tHr : '—') +
     ' bpm' +
     (oxyFloor != null && ecgFloor != null ? ' &nbsp;·&nbsp; resting floor: OxyDex ' + oxyFloor + ' vs ECG ' + ecgFloor + ' bpm' : '') +
     '. OxyDex\u2019s own HRV (SD ' +
@@ -1062,7 +1124,8 @@ function buildFullMetricsTable(n) {
         _oxyFmt(n.karv.readiness),
         '/100',
         '≥70',
-        n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : 'bad',
+        // §∅ F3 — an unscored night has the colour `neutral`: no status, as `_oxySev` gives for an absent value (it read FLAG)
+        n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : n.karv.readinessColor === 'bad' ? 'bad' : '',
         (n.karv.readinessTier || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
       );
     if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
@@ -1329,16 +1392,26 @@ function _ecgApneaScreen(ap) {
 function oxyConfirmedApneaCsv(F) {
   if (!F) return [];
   var desN = F.desN,
+    scored = F.desScored != null ? F.desScored : desN,
     cov = F.coveredDesats,
+    why = _oxyConfirmReasonText(F),
     cell;
-  if (!desN) cell = 'no scored desaturations this night';
+  if (!scored) cell = 'no scored desaturations this night';
+  else if (why) cell = 'not asserted: ' + why;
   else if (cov == null) cell = 'not asserted: the paired ECG has no usable recording window';
   else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
   else {
     cell = F.confirmed + ' / ' + cov + (F.confPct != null ? ' (' + F.confPct + '%)' : '');
     if (F.confirmed > 0 && F.belowChance) cell += ' at or below chance (' + _oxyChanceText(F.expectedConfirmed, F.pSpurious, F.chanceReason, true) + '): not asserted';
   }
-  return ['  Confirmed Apnea,' + cell, '  ECG-Covered Desaturations,' + (cov != null ? cov : ''), '  Desaturations (whole night),' + (desN != null ? desN : '')];
+  // F2: three counts, each on its own line — scored (whole night), with a time, and covered. F1: the surges left out.
+  return [
+    '  Confirmed Apnea,' + cell,
+    '  ECG-Covered Desaturations,' + (cov != null ? cov : ''),
+    '  Desaturations (whole night),' + (scored != null ? scored : ''),
+    '  Desaturations With A Time,' + (desN != null ? desN : ''),
+    '  ECG Surges With No Time,' + (F.surgesNoTime != null ? F.surgesNoTime : '')
+  ];
 }
 
 function oxyEcgFusionBlock(F) {
@@ -1347,7 +1420,12 @@ function oxyEcgFusionBlock(F) {
     pairedEcgDate: typeof _oxyEcgDate === 'function' && F.rec ? _oxyEcgDate(F.rec.startEpochMs) : null,
     confirmedApnea: {
       confirmed: F.confirmed,
-      desaturations: F.desN,
+      // F1 + F2: null with its reason when one of the two lists gave nothing to match
+      confirmReason: F.confirmReason != null ? F.confirmReason : null,
+      // F2: `desaturations` is the count the night SCORED; `placedDesaturations` is the count with a time
+      desaturations: F.desScored != null ? F.desScored : F.desN,
+      placedDesaturations: F.desN,
+      surgesWithNoTime: F.surgesNoTime != null ? F.surgesNoTime : null,
       coveredDesaturations: F.coveredDesats != null ? F.coveredDesats : null,
       pct: F.confPct,
       indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null,
