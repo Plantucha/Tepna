@@ -10,6 +10,7 @@ success, and the night reads as complete while its tail is missing.
 
 import errno
 import os
+import types
 
 import pytest
 
@@ -320,3 +321,229 @@ def test_every_writer_a_runner_opens_is_also_closed():
         f"2026-09-18) — a drop means the scan stopped seeing writers, not that writers stopped "
         f"existing. Per function: {per_class}"
     )
+
+
+# ── A BARRIER THE DISK REFUSED ────────────────────────────────────────────────────────────────────────
+# `flush` succeeds into the page cache, and the disk refuses the pages later. The system reports that on
+# ONE `fsync` per open file, and the worker threw it away.
+
+
+@pytest.fixture
+def barriers(monkeypatch):
+    """Hold each barrier until the test runs it. `held` is the queue: (dup, health) in the order asked."""
+    held = []
+    monkeypatch.setattr(writers, "_submit_fsync", lambda dup, health: held.append((dup, health)))
+    yield held
+    for dup, _health in held:
+        os.close(dup)
+
+
+def _file(tmp_path, name="f.txt"):
+    return open(tmp_path / name, "w"), writers._FlushHealth(str(tmp_path / name))
+
+
+def _raises(num):
+    def fsync(_fd):
+        raise OSError(num, os.strerror(num))
+
+    return fsync
+
+
+def test_a_failed_barrier_is_counted_and_no_good_flush_clears_it(tmp_path, monkeypatch, caplog, barriers):
+    fh, h = _file(tmp_path)
+    monkeypatch.setattr(writers.os, "fsync", _raises(errno.EIO))
+    with caplog.at_level("INFO"):
+        for _ in range(3):
+            h.fsync(fh)
+            writers._do_fsync(*barriers.pop())
+            h.ok()  # what `flush` says a moment later: the page cache took the rows
+    assert h.fsync_failures == 3 and h.failures == 0
+    assert [r.getMessage() for r in caplog.records] == [
+        f"{tmp_path / 'f.txt'}: DISK BARRIER FAILED (EIO) — rows of this file may NOT be on disk, and the "
+        "system reports such an error one time only"
+    ], "one line for the file, with the errno, and no line that says `writing again`"
+    assert h.fsync_last_ms is None and h.fsync_max_ms is None, "a refusal is not a fast barrier"
+    assert h._fsync_pending is False
+    fh.close()
+
+
+def test_a_failed_barrier_keeps_the_time_of_the_good_one_before_it(tmp_path, monkeypatch, barriers):
+    fh, h = _file(tmp_path)
+    h.note_fsync(12.0)
+    monkeypatch.setattr(writers.os, "fsync", _raises(errno.ENOSPC))
+    h.fsync(fh)
+    writers._do_fsync(*barriers.pop())
+    assert (h.fsync_last_ms, h.fsync_max_ms, h.fsync_failures) == (12.0, 12.0, 1)
+    fh.close()
+
+
+def test_a_closed_descriptor_stays_quiet_and_still_ends_its_barrier(tmp_path, monkeypatch, caplog, barriers):
+    """`EBADF` alone: no file was there to sync. It is not a time either."""
+    fh, h = _file(tmp_path)
+    monkeypatch.setattr(writers.os, "fsync", _raises(errno.EBADF))
+    h.fsync(fh)
+    writers._do_fsync(*barriers.pop())
+    assert h.fsync_failures == 0 and caplog.records == [] and h.fsync_last_ms is None
+    assert h._fsync_pending is False, "the next flush can ask again"
+    fh.close()
+
+
+def test_a_barrier_that_could_not_start_is_a_failed_one(tmp_path, monkeypatch, caplog, barriers):
+    """No free descriptor (`EMFILE`) means that no barrier ran. A closed handle is the quiet case."""
+    fh, h = _file(tmp_path)
+    with monkeypatch.context() as m:
+        m.setattr(writers.os, "dup", _raises(errno.EMFILE))
+        h.fsync(fh)
+    assert h.fsync_failures == 1 and "DISK BARRIER FAILED (EMFILE)" in caplog.text
+    assert barriers == [] and h._fsync_pending is False
+    h.fsync(fh)
+    assert len(barriers) == 1, "the next flush starts one"
+    fh.close()
+    h2 = writers._FlushHealth("closed")
+    h2.fsync(fh)
+    assert h2.fsync_failures == 0 and len(barriers) == 1
+
+
+def test_the_worker_publishes_the_time_of_a_good_barrier_and_no_failure(tmp_path, barriers):
+    fh, h = _file(tmp_path)
+    h.fsync(fh)
+    writers._do_fsync(*barriers.pop())
+    assert h.fsync_failures == 0 and h.fsync_last_ms is not None and h.fsync_max_ms == h.fsync_last_ms
+    fh.close()
+
+
+# ── TWO FILES, AND A REQUEST THAT ARRIVES WHILE A BARRIER RUNS ────────────────────────────────────────
+
+
+def _target(dup):
+    return os.readlink(f"/proc/self/fd/{dup}")
+
+
+def test_the_RR_file_gets_its_own_barrier(tmp_path, barriers):
+    """The HR and the RR file shared one flag. The HR request took it, so the RR request returned at
+    once, on each flush of the night: the RR file never had a barrier."""
+    p = tmp_path / "Polar_H10_X_20260719000000_HR.txt"
+    w = writers.StreamWriter(str(p), "hr", flush_interval=1e9)
+    w.flush()
+    assert [os.path.basename(_target(d)) for d, _h in barriers] == [p.name, p.name.replace("_HR.", "_RR.")]
+    (_, hr), (_, rr) = barriers
+    assert w.fsync_max_ms is None and w.fsync_failures == 0
+    hr.note_fsync(3.0)
+    assert w.fsync_max_ms == 3.0, "one file timed, the other not yet"
+    rr.note_fsync(9.0)
+    assert w.fsync_max_ms == 9.0
+    rr.note_fsync_failed(OSError(errno.EIO, "x"))
+    assert w.fsync_failures == 1
+    hr.note_fsync_failed(OSError(errno.EIO, "x"))
+    assert w.fsync_failures == 2, "the count is over both files"
+    assert rr.path.endswith("_RR.txt"), "the line in the log names the RR file"
+    w._fsync = False
+    n = len(barriers)
+    w.close()
+    assert len(barriers) == n, "a writer without a barrier asks for none, on either file"
+
+
+def test_a_stream_with_one_file_has_one_barrier_state(tmp_path, barriers):
+    w = writers.StreamWriter(str(tmp_path / "x_ECG.txt"), "ecg", flush_interval=1e9)
+    w.flush()
+    assert len(barriers) == 1
+    barriers[0][1].note_fsync_failed(OSError(errno.EIO, "x"))
+    assert w.fsync_failures == 1 and w.fsync_max_ms is None
+    w.close()
+
+
+def test_requests_during_a_barrier_start_ONE_more_after_it(tmp_path, monkeypatch, barriers):
+    fh, h = _file(tmp_path)
+    real, dups = os.dup, []
+    monkeypatch.setattr(writers.os, "dup", lambda fd: dups.append(real(fd)) or dups[-1])
+    h.fsync(fh)
+    for _ in range(5):
+        h.fsync(fh)
+    assert len(barriers) == 1, "nothing is on the queue twice"
+    assert len(dups) == 2, "one descriptor for the barrier that runs and one for the next, never one per flush"
+    writers._do_fsync(*barriers.pop())
+    assert len(barriers) == 1 and h._fsync_pending is True, "and one follows, not five"
+    writers._do_fsync(*barriers.pop())
+    assert barriers == [] and h._fsync_pending is False
+    fh.close()
+
+
+def test_a_close_during_a_barrier_still_syncs_the_tail(tmp_path, barriers):
+    """The last flush of a file. No later flush comes to cover its rows, so the request may not be lost.
+    The barrier runs on a descriptor of its own, after the writer closed the file."""
+    p = tmp_path / "x_ECG.txt"
+    w = writers.StreamWriter(str(p), "ecg", flush_interval=1e9)
+    w.flush()
+    (first,) = barriers
+    barriers.clear()
+    w.close()
+    assert barriers == []
+    writers._do_fsync(*first)
+    ((dup, health),) = barriers
+    assert _target(dup) == str(p) and health is w._health
+    writers._do_fsync(*barriers.pop())
+    assert w._health.fsync_failures == 0 and w._health._fsync_pending is False
+
+
+def test_the_worker_runs_what_a_barrier_put_behind_the_sentinel(tmp_path, monkeypatch):
+    """At exit the sentinel is on the queue before the last barrier ends. The barrier that follows it
+    lands behind the sentinel, and it holds the tail of the night."""
+    q = writers._queue.Queue()
+    monkeypatch.setattr(writers, "_FSYNC_Q", q)
+    monkeypatch.setattr(writers, "_submit_fsync", lambda dup, health: q.put((dup, health)))
+    synced = []
+    monkeypatch.setattr(writers.os, "fsync", lambda fd: synced.append(_target(fd)))
+    (a, ha), (b, hb) = _file(tmp_path, "a"), _file(tmp_path, "b")
+    ha.fsync(a)
+    ha.fsync(a)
+    hb.fsync(b)
+    q.put(None)
+    q.put(None)  # a second drain, after the first one timed out
+    writers._fsync_worker()
+    assert [os.path.basename(p) for p in synced] == ["a", "b", "a"]
+    assert q.empty() and not ha._fsync_pending and not hb._fsync_pending
+    a.close()
+    b.close()
+
+
+def _counted(flush=0, lost=0, slowest=None, fsync=0):
+    return types.SimpleNamespace(flush_failures=flush, rows_lost=lost, fsync_max_ms=slowest, fsync_failures=fsync)
+
+
+def test_the_write_health_of_a_device_is_the_sum_of_its_files_and_the_slowest_barrier():
+    files = [_counted(1, 20, 3.0, 5), None, _counted(2, 30, 9.0, 6), _counted(4, 40, None, 7)]
+    want = {"flush_failures": 7, "rows_lost": 90, "fsync_max_ms": 9.0, "fsync_failures": 18}
+    assert writers.write_health(files) == want
+    assert writers.write_health(f for f in files) == want, "a generator is read one time"
+
+
+def test_a_device_with_no_timed_barrier_has_no_slowest_one_and_a_device_with_no_file_has_no_count():
+    assert writers.write_health([_counted(), _counted()]) == {
+        "flush_failures": 0,
+        "rows_lost": 0,
+        "fsync_max_ms": None,
+        "fsync_failures": 0,
+    }, "zero is a measured count; no barrier completed, so no time"
+    for none_open in ([], [None, None]):
+        assert set(writers.write_health(none_open).values()) == {None}, none_open
+        assert set(writers.write_health(none_open)) == {"flush_failures", "rows_lost", "fsync_max_ms", "fsync_failures"}
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda d: writers.OxyFrameLogWriter(str(d / "X_OXYFRAME.csv")),
+        lambda d: writers.RingClockLogWriter(str(d / "X_RTC.csv")),
+        lambda d: writers.PmdArrivalLogWriter(str(d / "X_PMDARRIVAL.csv")),
+    ],
+    ids=["oxyframe", "ringclock", "arrival"],
+)
+def test_each_sidecar_of_a_link_counts_its_failed_barriers(tmp_path, make):
+    w = make(tmp_path)
+    try:
+        assert w.fsync_failures == 0
+        w._health.fsync_failures = 3
+        assert w.fsync_failures == 3
+        assert writers.write_health([w])["fsync_failures"] == 3
+    finally:
+        w.close()

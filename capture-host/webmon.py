@@ -599,10 +599,13 @@ def make_app(
                     # Two sibling counters (RESOURCE-ORCHESTRATION-AUDIT S1/S2). `rows_lost` is
                     # the number of ROWS a write refused (ENOSPC, EIO, closed handle) — the raw
                     # data that did not land, counted per row, never folded into `rows`.
-                    # `fsync_max_ms` is the slowest fsync this stream has paid ON THE EVENT LOOP;
-                    # every live stream's host stamps waited behind it. Absent until reported.
+                    # `fsync_max_ms` is the slowest disk barrier. It runs on a worker, so no stream
+                    # waited behind it. `fsync_failures` counts the barriers the disk REFUSED: the
+                    # rows are in the file as the system sees it and may not be on the disk, and the
+                    # system says so one time only. Both absent until reported.
                     "rows_lost": st.get("rows_lost"),
                     "fsync_max_ms": st.get("fsync_max_ms"),
+                    "fsync_failures": st.get("fsync_failures"),
                     # The runner's CURRENT wait, while it waits: {attempt, why, wait_s, next_at_ms}.
                     # Null outside a wait. Before this a runner in its 180 s backoff was
                     # indistinguishable here from a dead one.

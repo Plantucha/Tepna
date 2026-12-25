@@ -666,3 +666,25 @@ def test_PLANT_a_block_closes_when_its_time_is_exactly_due(tmp_path, monkeypatch
     monkeypatch.setattr(capture._time, "monotonic", lambda: 5.0)
     asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
     assert fake.closed == 2 and rec[-1][3] is True
+
+
+def test_a_write_fault_of_any_file_of_the_headband_is_in_its_status(tmp_path, monkeypatch):
+    """The headband published no write counter, so a full disk left a healthy card over an empty night."""
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    n_start = len(M.start_sequence("p1045"))
+    lost = {"muse": 1, "musemotion": 20}
+    monkeypatch.setattr(capture.StreamWriter, "rows_lost", property(lambda self: lost[self.stream]))
+    monkeypatch.setattr(capture.PmdArrivalLogWriter, "rows_lost", property(lambda self: 300))
+
+    def on_sleep(n, _secs):
+        if n == n_start:
+            c.cbs[M.DATA_CHAR](M.DATA_CHAR, bytearray(b"\x03\x06\x00"))  # a refused frame is written too
+        if n == n_start + 1:
+            capture._STOP.set()
+
+    _sleeps(monkeypatch, on_sleep)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    assert st["rows_lost"] == 321
+    assert (st["flush_failures"], st["fsync_failures"]) == (0, 0), "measured, and none failed"

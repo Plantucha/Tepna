@@ -170,7 +170,9 @@ def test_A_SLOW_FSYNC_IS_A_NUMBER_IN_THE_WRITER_AND_ONE_WARNING(cls, tmp_path, m
         w.flush()
         w.flush()
     assert w.fsync_max_ms >= 20, (cls, w.fsync_max_ms)
-    assert caplog.text.count("SLOW fsync") == 1, "once per file — the max lives in STATUS"
+    # A strap's HR stream owns TWO files, and each has its own barrier: the HR rows and the RR rows.
+    files = 2 if cls == "StreamWriter" else 1
+    assert caplog.text.count("SLOW fsync") == files, "once per file — the max lives in STATUS"
     w.close()
 
 
@@ -519,30 +521,26 @@ def test_THE_DRAIN_IS_A_NO_OP_WHEN_NOTHING_EVER_STARTED():
     writers._drain_fsync(timeout=0.1)
 
 
-def test_THE_RUNNERS_PUBLISH_THE_TWO_NEW_COUNTERS_BESIDE_FLUSH_FAILURES():
-    """The counters are only evidence if they reach status.json — and both row-count publish sites (the
-    Polar PMD handler and the Viatom packet handler) must carry them, not just the one I tested.
+def _status_calls_with_a_counter_of_one_file(src: str) -> list[int]:
+    """The lines of each `_set(…)` call that reads a write counter off one object."""
+    import ast
 
-    ⚠️ MEASURES ADJACENCY, NOT A MODULE-WIDE COUNT, and the difference is a measured defect rather than
-    a preference. This asserted `src.count("rows_lost=wr.rows_lost") == 2` over the whole of
-    `capture.py`, so the claim it actually tested was "this expression appears exactly twice in the
-    module" — which an honest third reader of the same counter breaks. On 2026-10-21
-    `_emit_polar_live_evidence` became that third reader (the acquisition envelope carries the
-    write-side counters in `provenance`) and this test reded on a change that satisfied every word of
-    its docstring. The docstring says BESIDE `flush_failures`, so the scan now measures that: the trio
-    must appear adjacent, twice, in either the dict-literal or the keyword spelling. A fourth publish
-    site still reds it; an unrelated use of one counter no longer does."""
-    import re
+    names = {"flush_failures", "rows_lost", "fsync_max_ms", "fsync_failures"}
+    return [
+        call.lineno
+        for call in ast.walk(ast.parse(src))
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_set"
+        if any(isinstance(n, ast.Attribute) and n.attr in names for n in ast.walk(call))
+    ]
 
-    src = module_source("capture.py")
-    trio = re.compile(
-        r"""["']?flush_failures["']?[=:]\s*wr\.flush_failures,\s*"""
-        r"""["']?rows_lost["']?[=:]\s*wr\.rows_lost,\s*"""
-        r"""["']?fsync_max_ms["']?[=:]\s*wr\.fsync_max_ms""",
-    )
-    assert len(trio.findall(src)) == 2, (
-        "rows_lost and fsync_max_ms must ride BESIDE flush_failures at BOTH publish sites"
-    )
+
+def test_NO_RUNNER_PUBLISHES_A_WRITE_COUNTER_OF_ONE_FILE():
+    """A status row is per device and a counter is per file, so each runner publishes `write_health` over all
+    its files. The runner tests drive each site that exists; this one holds the rule for the next one."""
+    found = _status_calls_with_a_counter_of_one_file
+    assert found(module_source("capture.py")) == [], "use writers.write_health"
+    assert found("_set(name, rows_lost=wr.rows_lost)") == [1], "the scan finds the form it forbids"
+    assert found("_set(name, **write_health([wr]))\nemit(rows_lost=wr.rows_lost)") == []
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════

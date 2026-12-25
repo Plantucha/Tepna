@@ -156,6 +156,14 @@ def _write_dat_sidecar(final, meta_j):
         print(f"  ⚠ sidecar write FAILED for {os.path.basename(final)} ({e!r}) — the bytes are unaffected", flush=True)
 
 
+def stored_dat_name(session: str) -> str:
+    """The name of the file that holds the ring's stored `session` (its own start stamp).
+
+    No device id: the ring does not state one over this path, so a reader that asks the name for it
+    finds none. `nightqc` pairs these files with the live ones by the stamp and a fit."""
+    return f"Wellue_O2Ring-S_{session}_STORED.dat"
+
+
 async def _pull_once(
     address, out_dir, which, resume, adapter, serial, on_progress=None, lifecycle=None, device_id=None, report=None
 ):
@@ -352,7 +360,7 @@ async def _pull_once(
             # path must stay INSIDE out_dir, so a traversal id such as `../..` can never make the pull read
             # or write outside it (py/path-injection). This standalone abspath+startswith check is the
             # sanitizer the flow analysis recognizes; the stamp-shape check is a second, cheaper reject.
-            path = os.path.abspath(os.path.join(out_dir, f"Wellue_O2Ring-S_{ts}_STORED.dat"))
+            path = os.path.abspath(os.path.join(out_dir, stored_dat_name(ts)))
             if not path.startswith(safe_root):
                 print(f"  ⚠ session id {ts!r} escapes the output dir — skipping.", flush=True)
                 _lose(report, "refused-id", f"session id {ts!r} was refused")

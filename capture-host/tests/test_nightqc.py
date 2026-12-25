@@ -1,9 +1,12 @@
 # tepna-capture — tests/test_nightqc.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+import functools
 import gc
 import json
 import logging
 import os
+import random
+import shutil
 import time
 
 import math
@@ -12,6 +15,7 @@ from datetime import datetime, timedelta
 
 import pytest
 import nightqc
+import pull_session
 import writers
 import datetime as _wrapdt
 
@@ -2503,10 +2507,11 @@ def test_dat_timefit_summary_absent_when_node_missing(tmp_path):
 def test_dat_timefit_summary_parses_a_json_run(tmp_path, monkeypatch):
     """When the subprocess returns exit 0 with parseable JSON, `dat_timefit_summary` returns a trimmed
     verdict — `lag_s` comes off `chosenLagS`, `ok`/`reason`/`agree` are carried through, and the tool's
-    own input sizes travel too."""
+    own input sizes travel too. `offset_s` is the stamp in the name minus the fitted start: here the ring
+    runs 45 s ahead, and the lag of 37 s is no part of it."""
     import subprocess as _sp
 
-    dat = tmp_path / "d.dat"
+    dat = tmp_path / pull_session.stored_dat_name("20260719220045")
     dat.write_bytes(b"\x00" * 100)
     csv = tmp_path / "s.csv"
     csv.write_text("Time,Oxygen Level\n", encoding="utf-8")
@@ -2515,20 +2520,41 @@ def test_dat_timefit_summary_parses_a_json_run(tmp_path, monkeypatch):
     fake = _sp.CompletedProcess(
         args=[],
         returncode=0,
-        stdout='{"ok":true,"converged":true,"reason":null,"chosenLagS":37,"agree":true,"datSec":900,"csvSec":900}\n',
+        stdout=json.dumps(
+            {
+                "ok": True,
+                "converged": True,
+                "reason": None,
+                "chosenLagS": 37,
+                "agree": True,
+                "datSec": 900,
+                "csvSec": 900,
+                "datStartHostMs": round(nightqc.floating_stamp_s("20260719220000") * 1000),
+                "pulse": {"lagS": 37, "meanAbsErr": 0.25, "n": 863},
+            }
+        ),
         stderr="",
     )
-    monkeypatch.setattr(nightqc.subprocess, "run", lambda *a, **k: fake)
+    argv = []
+    monkeypatch.setattr(nightqc.subprocess, "run", lambda a, **k: argv.append(a) or fake)
     out = nightqc.dat_timefit_summary(str(dat), str(csv), tool_path=str(tool))
-    assert out == {
+    want = {
         "ok": True,
         "converged": True,
         "reason": None,
         "lag_s": 37,
+        "offset_s": 45,
+        "pulse_err": 0.25,
         "agree": True,
         "dat_sec": 900,
         "csv_sec": 900,
     }
+    assert out == want
+    assert argv == [["node", str(tool), "--dat", str(dat), "--spo2", str(csv), "--maxlag", "1800", "--json"]]
+    # A name with no whole stamp gives no clock error. The rest of the verdict stands.
+    unnamed = tmp_path / "d.dat"
+    unnamed.write_bytes(b"\x00" * 100)
+    assert nightqc.dat_timefit_summary(str(unnamed), str(csv), tool_path=str(tool)) == dict(want, offset_s=None)
 
 
 def test_dat_timefit_summary_carries_refusal_reason(tmp_path, monkeypatch):
@@ -2585,32 +2611,239 @@ def test_dat_timefit_summary_returns_none_on_timeout(tmp_path, monkeypatch):
     assert nightqc.dat_timefit_summary(str(dat), str(csv), tool_path=str(tool)) is None
 
 
-def test_summarize_attaches_the_dat_fit_when_both_sidecars_land(tmp_path, monkeypatch, _tz):
-    """The discovery path inside summarize: a `_STORED.dat` (onboard pull) AND a `_SPO2.csv` (live)
-    for the same ring → `datfit` attached to that device's entry. `dat_timefit_summary` itself is
-    stubbed — the DISCOVERY is under test, and stubbing one level down (subprocess) left the test
-    coupled to `../tools/o2ring-dat-timefit.mjs` existing on disk, which is false inside mutmut's
-    `mutants/` copy: the default-derivation exists() check returned None before the subprocess stub
-    was ever reached, and the mutation gate's baseline run failed on a test that passes everywhere
-    else (found via #1929, pre-existing)."""
+# ── THE RING'S CLOCK ERROR, FROM ITS STORED `.dat` (Tern #23997) ─────────────────────────────────────
+_RING = {"name": "Wellue O2Ring-S", "model": "O2Ring-S", "device_id": "S8AW", "streams": ["spo2"]}
+
+
+def _live(night, stamp, rows=900):
+    """One judged live file, as `summarize` hands it to the pairing."""
+    return {"dir": str(night), "file": f"Wellue_O2Ring-S_S8AW_{stamp}_SPO2.csv", "rows": rows}
+
+
+def _stored(captures, *stamps):
+    """Empty stored sessions, under the name the pull itself gives them."""
+    d = captures / "stored"
+    d.mkdir(exist_ok=True)
+    for t in stamps:
+        (d / pull_session.stored_dat_name(t)).write_bytes(b"")
+    return str(d)
+
+
+def _fits(monkeypatch, table, seen=None):
+    """Stub the fit: `{session stamp: (converged, pulse_err) | None}`; a stamp outside it fails the test."""
+
+    def _fit(dat_path, spo2_path, **k):
+        stamp = nightqc.writers.file_start_stamp(os.path.basename(dat_path))
+        if seen is not None:
+            seen.append((stamp, os.path.basename(spo2_path)))
+        if table[stamp] is None:
+            return None
+        converged, err = table[stamp]
+        return {"ok": True, "converged": converged, "lag_s": 120, "offset_s": 45, "pulse_err": err}
+
+    monkeypatch.setattr(nightqc, "dat_timefit_summary", _fit)
+
+
+def test_summarize_finds_the_ring_dat_where_the_pull_writes_it(tmp_path, monkeypatch, _tz):
+    """The `.dat` sits in `stored/` beside the night folder, and its name holds no device id. The old
+    search asked the night folder for a name with the id in it, so no real night ever had a fit."""
+    night = str(tmp_path / "2026-07-19")
+    os.makedirs(night)
+    # The fullest file of the night and the first name in the folder are both no live SpO₂ file.
+    _cap(night, "Polar_H10_02849638_20260719220000_HR.txt", 60)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_PPG.txt", 8000)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv", 900)
+    _stored(tmp_path, "20260719215800")
+    seen = []
+    _fits(monkeypatch, {"20260719215800": (True, 0.2)}, seen)
+    s = nightqc.summarize(night, [_devices()[0], _RING])
+    by = {d["name"]: d["datfit"] for d in s["devices"]}
+    assert seen == [("20260719215800", "Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv")]
+    fit = by["Wellue O2Ring-S"]
+    assert fit["offset_s"] == 45 and fit["dat"] == pull_session.stored_dat_name("20260719215800")
+    assert fit["spo2"] == "Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv"
+    assert (fit["rtc_gap_s"], fit["rtc_gap_reason"]) == (None, "no-readback"), "this night has no sidecar"
+    assert by["H10"] is None, "a strap has no stored `.dat`"
+
+
+def test_summarize_takes_no_dat_when_two_rings_could_own_it(tmp_path, monkeypatch, _tz):
     night = str(tmp_path / "2026-07-19")
     os.makedirs(night)
     _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv", 900)
-    (tmp_path / "2026-07-19" / "Wellue_O2Ring-S_S8AW_20260719220000_STORED.dat").write_bytes(b"\x00" * 100)
-    seen = {}
+    _stored(tmp_path, "20260719215800")
+    _fits(monkeypatch, {})
+    s = nightqc.summarize(night, [_RING, dict(_RING, name="Second O2Ring", device_id="S8AX")])
+    assert [d["datfit"]["reason"] for d in s["devices"]] == ["more-than-one-ring"] * 2
+    assert [d["datfit"]["ok"] for d in s["devices"]] == [False, False]
 
-    def _fit(dat_path, spo2_path, **k):
-        seen["dat"], seen["spo2"] = dat_path, spo2_path
-        return {"ok": True, "lag_s": 3, "agree": True}
 
-    monkeypatch.setattr(nightqc, "dat_timefit_summary", _fit)
-    s = nightqc.summarize(night, _devices())
-    ring = next(d for d in s["devices"] if d["name"] == "Ring")
-    assert ring["datfit"] is not None and ring["datfit"]["ok"] is True and ring["datfit"]["lag_s"] == 3
-    # the discovery handed the REAL pair to the fit — both paths, not just a truthy call
-    assert seen["dat"].endswith("_STORED.dat") and seen["spo2"].endswith("_SPO2.csv")
-    # devices without the pair carry None — the ordinary case is unchanged
-    assert all(d["datfit"] is None for d in s["devices"] if d["name"] != "Ring")
+def test_summarize_hands_the_ring_only_its_own_live_files(tmp_path, monkeypatch, _tz):
+    """Another oximeter's `_SPO2.csv` in the same night is not a live file of this ring."""
+    night = str(tmp_path / "2026-07-19")
+    os.makedirs(night)
+    _cap(night, "Wellue_O2Ring-S_S8AX_20260719220000_SPO2.csv", 900)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_PPG.txt", 900)
+    _stored(tmp_path, "20260719215800")
+    _fits(monkeypatch, {})
+    s = nightqc.summarize(night, [_RING])
+    assert s["devices"][0]["datfit"]["reason"] == "no-live-file"
+
+
+def test_the_dat_live_file_is_the_fullest_one_near_the_first_connect(tmp_path):
+    """A ring opens one live file per connect. The first can hold seconds; a late one sits outside the
+    lag search, however full it is."""
+    first, full = _live("/n", "20260719220000", 40), _live("/p", "20260719223000", 9000)
+    late = _live("/n", "20260719223001", 20000)
+    path, start = nightqc._dat_live_file([late, first, full])
+    assert path == os.path.join("/p", full["file"]), "30 min after the first one is still inside the search"
+    assert start == nightqc.floating_stamp_s("20260719223000")
+    # Equal row counts: the earlier file, whatever the order of the list.
+    twin = _live("/n", "20260719221000", 40)
+    assert nightqc._dat_live_file([twin, first])[0].endswith(first["file"])
+    # A name with no start stamp says nothing about when it began.
+    nameless = {"dir": "/n", "file": "x_SPO2.csv", "rows": 99999}
+    assert nightqc._dat_live_file([nameless]) is None
+    assert nightqc._dat_live_file([nameless, first])[0].endswith(first["file"])
+
+
+def test_the_dat_short_list_holds_four_files_within_twelve_hours(tmp_path):
+    """The stamp comes from the ring's own clock, so it makes a short list, 12 h wide on both sides."""
+    live = nightqc.floating_stamp_s("20260719220000")
+    both_edges = _stored(tmp_path, "20260719100000", "20260720100000", "20260719095959", "20260720100001")
+    (tmp_path / "stored" / "inventory.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "stored" / (pull_session.stored_dat_name("20260719220000") + ".part")).write_bytes(b"")
+    (tmp_path / "stored" / "Wellue_O2Ring-S_nostamp_STORED.dat").write_bytes(b"")
+
+    def stamps():
+        got = nightqc._dat_candidates(both_edges, live)
+        assert all(os.path.dirname(p) == both_edges for p in got)
+        return [nightqc.writers.file_start_stamp(os.path.basename(p)) for p in got]
+
+    assert stamps() == ["20260719100000", "20260720100000"]
+    _stored(tmp_path, "20260719215000", "20260719220500", "20260719230000")
+    assert stamps() == ["20260719220500", "20260719215000", "20260719230000", "20260719100000"], "the four nearest"
+    assert nightqc._dat_candidates(str(tmp_path / "none"), live) == []
+
+
+def test_the_fit_and_not_the_stamp_selects_the_dat(tmp_path, monkeypatch):
+    """The nearest name is the wrong session here. Its fit has the LOWEST error and did not converge."""
+    stored = _stored(tmp_path, "20260719220001", "20260719214000", "20260719210000")
+    live = [_live(tmp_path, "20260719220000")]
+    table = {"20260719220001": (False, 0.01), "20260719214000": (True, 0.9), "20260719210000": (True, 0.3)}
+    _fits(monkeypatch, table)
+    got = nightqc.ring_dat_fit(stored, live)
+    assert got["dat"] == pull_session.stored_dat_name("20260719210000") and got["pulse_err"] == 0.3
+    assert got["spo2"] == live[0]["file"]
+
+
+@pytest.mark.parametrize(
+    "first, second, reason",
+    [
+        ((True, 0.3), (True, 0.3), "two-dats-fit-equally"),
+        ((False, 0.3), (None, 0.1), "no-converged-fit"),
+        ((True, None), (False, 0.1), "no-converged-fit"),
+        (None, None, "fit-tool-gave-no-answer"),
+        (None, (False, 0.3), "no-converged-fit"),
+    ],
+)
+def test_a_ring_night_with_no_pair_names_why(tmp_path, monkeypatch, first, second, reason):
+    stored = _stored(tmp_path, "20260719215000", "20260719220500")
+    _fits(monkeypatch, {"20260719215000": first, "20260719220500": second})
+    got = nightqc.ring_dat_fit(stored, [_live(tmp_path, "20260719220000")])
+    assert got == {"ok": False, "reason": reason}
+
+
+def test_a_ring_night_with_nothing_to_fit_names_why(tmp_path, monkeypatch):
+    _fits(monkeypatch, {})
+    stored = _stored(tmp_path, "20260101220000")
+    assert nightqc.ring_dat_fit(stored, []) == {"ok": False, "reason": "no-live-file"}
+    got = nightqc.ring_dat_fit(stored, [_live(tmp_path, "20260719220000")])
+    assert got == {"ok": False, "reason": "no-stored-dat-near"}
+
+
+def test_the_dat_gap_is_the_distance_to_the_readback_span():
+    rtc = {"first_offset_s": 4.0, "last_offset_s": 1.0, "resets": 0, "pushes": 0}
+    assert [nightqc.dat_rtc_gap(x, rtc)[0] for x in (-7, 1, 2, 4, 6)] == [8.0, 0, 0, 0, 2.0]
+    assert nightqc.dat_rtc_gap(2, rtc) == (0, None)
+    assert nightqc.dat_rtc_gap(None, rtc) == (None, "no-offset")
+    assert nightqc.dat_rtc_gap(2, None) == (None, "no-readback")
+    for moved in ({"resets": 1}, {"pushes": 1}):
+        assert nightqc.dat_rtc_gap(2, dict(rtc, **moved)) == (None, "clock-set-in-the-night")
+    assert nightqc.dat_rtc_gap(6, dict(rtc, first_offset_s=4.26)) == (1.7, None), "one decimal"
+
+
+def test_summarize_states_the_gap_between_the_fit_and_the_readbacks(tmp_path, monkeypatch, _tz):
+    night = str(tmp_path / "2026-07-19")
+    os.makedirs(night)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv", 900)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260719220000_RTCLOG.csv", 1)
+    _stored(tmp_path, "20260719215800")
+    _fits(monkeypatch, {"20260719215800": (True, 0.2)})
+    rtc = {"first_offset_s": 4.0, "last_offset_s": 1.0, "resets": 0, "pushes": 0}
+    monkeypatch.setattr(nightqc, "rtc_drift_summary", lambda paths: rtc)
+    fit = nightqc.summarize(night, [_RING])["devices"][0]["datfit"]
+    assert (fit["rtc_gap_s"], fit["rtc_gap_reason"]) == (41.0, None)
+
+
+def test_the_fit_tool_runs_from_the_folder_beside_this_one_with_a_time_limit(tmp_path, monkeypatch):
+    import subprocess as _sp
+
+    dat, csv = tmp_path / "d.dat", tmp_path / "s.csv"
+    csv.write_text("Time,Oxygen Level\n", encoding="utf-8")
+    seen = []
+
+    def _spy(args, **k):
+        seen.append((args[1], k))
+        return _sp.CompletedProcess(args=args, returncode=0, stdout='{"ok":true}', stderr="")
+
+    monkeypatch.setattr(nightqc.subprocess, "run", _spy)
+    real = os.path.exists
+    monkeypatch.setattr(nightqc.os.path, "exists", lambda p: str(p).endswith(".mjs") or real(p))
+    assert nightqc.dat_timefit_summary(str(dat), str(csv)) is None and seen == [], "no `.dat`, so no run"
+    dat.write_bytes(bytes(100))
+    assert nightqc.dat_timefit_summary(str(dat), str(csv))["ok"] is True
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    limits = {"capture_output": True, "text": True, "timeout": 30.0, "check": False}
+    assert seen == [(os.path.join(root, "tools", "o2ring-dat-timefit.mjs"), limits)]
+
+
+@pytest.mark.parametrize("ring_ahead", [45, -45, 0])
+def test_the_real_fit_tool_gives_the_ring_clock_error_with_its_sign(tmp_path, monkeypatch, ring_ahead):
+    """The real tool on a made-up pair. The `.dat` starts 700 s before the live file, past the tool's
+    default search of 600 s, and that start delay must not reach the clock error."""
+    node = shutil.which("node")
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "o2ring-dat-timefit.mjs")
+    if not node or not os.path.exists(tool):
+        pytest.skip("no node, or no tools/ beside this tree (the mutation copy)")
+    rnd = random.Random(5)
+    lead, n, spo2, pulse = 700, 2200, 96, 60
+    rows = []
+    for _ in range(n):
+        if rnd.random() < 0.08:
+            spo2 = min(99, max(90, spo2 + rnd.choice([-1, 1])))
+        if rnd.random() < 0.3:
+            pulse = min(80, max(50, pulse + rnd.choice([-2, -1, 1, 2])))
+        rows.append((spo2, pulse))
+    on = datetime(2026, 7, 19, 21, 48, 20)  # host time of the ring's first sample
+    stamp = (on + timedelta(seconds=ring_ahead)).strftime("%Y%m%d%H%M%S")
+    stored = _stored(tmp_path, stamp)
+    body = b"".join(bytes([a, b, 0]) for a, b in rows)
+    with open(os.path.join(stored, pull_session.stored_dat_name(stamp)), "wb") as fh:
+        fh.write(bytes(10) + body + b"\xff\xff")
+    live = _live(tmp_path, (on + timedelta(seconds=lead)).strftime("%Y%m%d%H%M%S"), n - lead)
+    with open(tmp_path / live["file"], "w", encoding="utf-8") as fh:
+        fh.write("Time,Oxygen Level,Pulse Rate,Motion\n")
+        for i in range(lead, n):
+            fh.write(f"{on + timedelta(seconds=i):%H:%M:%S %d/%m/%Y},{rows[i][0]},{rows[i][1]},0\n")
+    monkeypatch.setattr(
+        nightqc,
+        "dat_timefit_summary",
+        functools.partial(nightqc.dat_timefit_summary, node_bin=node, tool_path=tool),
+    )
+    got = nightqc.ring_dat_fit(stored, [live])
+    assert got["converged"] is True and got["lag_s"] == lead and got["pulse_err"] == 0, got
+    assert got["offset_s"] == ring_ahead
+    assert (got["dat_sec"], got["csv_sec"]) == (n, n - lead)
 
 
 def test_dat_timefit_summary_derives_the_default_tool_path(tmp_path, monkeypatch):
@@ -2655,65 +2888,36 @@ def test_dat_timefit_summary_returns_none_on_unparseable_stdout(tmp_path, monkey
     assert nightqc.dat_timefit_summary(str(dat), str(csv), tool_path=str(tool)) is None
 
 
-def test_qc_digest_appends_the_dat_fit_line():
-    """When a device carries a `datfit` alongside `rtc`, the digest gains a `.dat +Ns` note. On a
-    well-behaved night the two agree within the .dat's 1 s quantum — no warning; when they disagree by
-    more than that, a `⚠±Ns` flag surfaces on the same line so a reader cannot miss it."""
-    # AGREE within 1 s — no warning
-    ring_ok = {
-        "name": "Ring",
-        "coverage": {"spo2": 0.99},
-        "rtc": {"reads": 3, "drift_s": 2.4, "span_h": 7.3, "resets": 0, "pushes": 1},
-        "datfit": {"ok": True, "lag_s": 2, "agree": True},
-    }
-    line = nightqc.qc_digest({"night": "n", "devices": [ring_ok]})
-    assert ".dat +2s" in line and "⚠" not in line
-    # DISAGREE by >1 s — the flag surfaces beside the fit
-    ring_bad = {
-        "name": "Ring",
-        "coverage": {"spo2": 0.99},
-        "rtc": {"reads": 3, "drift_s": 0.0, "span_h": 7.3, "resets": 0, "pushes": 1},
-        "datfit": {"ok": True, "lag_s": 5, "agree": True},
-    }
-    line = nightqc.qc_digest({"night": "n", "devices": [ring_bad]})
-    assert ".dat +5s" in line and "⚠" in line
-
-
-def test_qc_digest_dat_fit_without_a_readback_prints_plain():
-    """A night can carry the .dat fit WITHOUT an RTC readback (old firmware, or the sidecar predates
-    the readback). The fit still prints — it is a measurement on its own — but no disagreement flag
-    can be computed, so none appears."""
-    ring = {"name": "Ring", "coverage": {"spo2": 0.99}, "rtc": None, "datfit": {"ok": True, "lag_s": 4, "agree": True}}
-    line = nightqc.qc_digest({"night": "n", "devices": [ring]})
-    assert ".dat +4s" in line and "⚠" not in line and "RTC" not in line
-
-
-def test_qc_digest_suppresses_an_unconverged_fit():
-    """The tool's own #1657 rule, applied one level up: `ok` without `converged` is a single-legged
-    lag — the two columns did not confirm each other — and printing it as `.dat +Ns` would hand the
-    reader a number the tool itself refuses to call a measurement."""
+def _dat_line(**fit):
     ring = {
         "name": "Ring",
         "coverage": {"spo2": 0.99},
-        "rtc": None,
-        "datfit": {"ok": True, "converged": False, "lag_s": 37, "agree": False},
+        "rtc": {"reads": 3, "drift_s": 2.4, "span_h": 7.3, "resets": 0, "pushes": 0},
+        "datfit": {"ok": True, "converged": True, "lag_s": 700, "agree": True, **fit},
     }
-    line = nightqc.qc_digest({"night": "n", "devices": [ring]})
-    assert ".dat" not in line
+    return nightqc.qc_digest({"night": "n", "devices": [ring]})
 
 
-def test_qc_digest_trusts_ok_when_converged_is_absent():
-    """An OLDER tool (before the converged flag) emits no such key; the parser carries None and the
-    digest falls back to trusting `ok` — the pre-#1657 behaviour, rather than silently dropping every
-    fit from a box with an older checkout."""
-    ring = {
-        "name": "Ring",
-        "coverage": {"spo2": 0.99},
-        "rtc": None,
-        "datfit": {"ok": True, "converged": None, "lag_s": 4, "agree": True},
-    }
-    line = nightqc.qc_digest({"night": "n", "devices": [ring]})
-    assert ".dat +4s" in line
+def test_qc_digest_prints_the_ring_clock_error_and_its_gap():
+    """The digest printed `lag_s`, which says how long the ring recorded before the host connected, and
+    set a warning when that differed from a DRIFT. It now prints the clock error, and the distance from
+    the readbacks, with a warning only past the 8 s that the two columns of one true pair can differ by."""
+    assert "(.dat +45s, ⚠41.5s off RTC)" in _dat_line(offset_s=45, rtc_gap_s=41.5)
+    assert "(.dat -12s, 8s off RTC)" in _dat_line(offset_s=-12, rtc_gap_s=8.0)
+    assert "(.dat +2s, 0s off RTC)" in _dat_line(offset_s=2, rtc_gap_s=0)
+
+
+def test_qc_digest_dat_fit_without_a_comparison_prints_plain():
+    """A reset, a push or no readback leaves nothing to compare with. The fit is a measurement on its own."""
+    line = _dat_line(offset_s=4, rtc_gap_s=None, rtc_gap_reason="clock-set-in-the-night")
+    assert "(.dat +4s)" in line and "⚠" not in line and "off RTC" not in line
+
+
+@pytest.mark.parametrize("fit", [{"converged": False}, {"converged": None}, {"offset_s": None}])
+def test_qc_digest_suppresses_a_fit_that_is_no_measurement(fit):
+    """The tool's own #1657 rule: without `converged` the two columns did not confirm each other. A lag
+    with no clock error beside it is not printed either."""
+    assert ".dat" not in _dat_line(**{"offset_s": 37, "rtc_gap_s": 0, **fit})
 
 
 def test_qc_digest_omits_dat_fit_when_absent():
@@ -3473,66 +3677,6 @@ def test_undecodable_bytes_do_not_kill_the_ring_clock_verdict(tmp_path):
     assert r is not None and r["reads"] == 2 and r["drift_s"] == 4.0
 
 
-# ── the .dat/SpO2 pairing is called correctly, or not at all (2026-09-05) ────────────────────────────
-def _spy_timefit(monkeypatch):
-    """Capture how `summarize` CALLS the cross-correlation, rather than what it returns. The tool needs
-    Node and a real binary .dat, so its return is None in a test either way — which makes the return
-    value useless as an observation and the ARGUMENTS the only thing that can be checked."""
-    calls = []
-
-    def _fake(dat_path, spo2_path, **kw):
-        calls.append((dat_path, spo2_path))
-        return {"lag_s": 1}
-
-    monkeypatch.setattr(nightqc, "dat_timefit_summary", _fake)
-    return calls
-
-
-def test_the_timefit_is_called_with_ABSOLUTE_paths(tmp_path, monkeypatch):
-    """`os.path.join(night_dir, fn)` builds the path the tool will open. Dropping `night_dir` yields a
-    bare filename that only resolves if the daemon's CWD happens to be the night folder — the same
-    CWD-dependence that wrote real AS11 spool data into the checkout on 2026-09-01."""
-    calls = _spy_timefit(monkeypatch)
-    night = str(tmp_path / "2026-09-05")
-    os.makedirs(night)
-    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_SPO2.csv", 900), 1_000_000)
-    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_STORED.dat", 10)
-    s = nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
-    assert len(calls) == 1, "both sidecars present — the fit must be attempted exactly once"
-    dat, spo2 = calls[0]
-    assert os.path.isabs(dat) and os.path.isabs(spo2), f"paths must be absolute, got {dat!r} {spo2!r}"
-    assert dat.endswith("_STORED.dat") and spo2.endswith("_SPO2.csv"), "and the right file in each slot"
-    assert s["devices"][0]["datfit"] == {"lag_s": 1}
-
-
-def test_the_timefit_is_NOT_attempted_when_only_one_of_the_pair_is_present(tmp_path, monkeypatch):
-    """It cross-correlates two series. With one of them missing there is nothing to correlate, and
-    calling the tool with a missing path would spend a 30 s Node timeout per night to learn that."""
-    calls = _spy_timefit(monkeypatch)
-    night = str(tmp_path / "2026-09-05")
-    os.makedirs(night)
-    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_SPO2.csv", 900), 1_000_000)
-    # no _STORED.dat
-    s = nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
-    assert calls == [], "one sidecar is not a pair"
-    assert s["devices"][0]["datfit"] is None
-
-
-def test_a_NON_spo2_file_is_never_mistaken_for_the_spo2_half(tmp_path, monkeypatch):
-    """The elif guards `fn.endswith("_SPO2.csv") and spo2_path is None`. Loosened to `or`, the FIRST
-    file of any kind claims the SpO2 slot — here the PPG — and the fit then correlates the wrong
-    series while still returning a confident-looking lag."""
-    calls = _spy_timefit(monkeypatch)
-    night = str(tmp_path / "2026-09-05")
-    os.makedirs(night)
-    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_PPG.txt", 8000)  # sorts before SPO2
-    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_SPO2.csv", 900), 1_000_000)
-    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_STORED.dat", 10)
-    nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
-    assert len(calls) == 1
-    assert calls[0][1].endswith("_SPO2.csv"), f"the SpO2 slot must hold the SpO2 file, got {calls[0][1]}"
-
-
 def test_the_cross_midnight_pool_is_EXCLUSIVE_at_exactly_the_gap(tmp_path, _tz):
     """The boundary of the pooling guard, which its own comment records getting wrong three times
     (`0 <=` read a −190 s overlap as non-contiguous, and a 17-file night went unjudged). `< gap` and
@@ -3603,20 +3747,6 @@ def test_drift_is_reported_to_a_TENTH_of_a_second(tmp_path):
         name="Wellue_O2Ring-S_S8AW_20260905045322_RTCLOG.csv",
     )
     assert nightqc.rtc_drift_summary(p)["drift_s"] == 1.2, "0.1 s resolution, not 0.01"
-
-
-def test_no_SPO2_means_no_fit_even_when_another_file_could_fill_the_slot(tmp_path, monkeypatch):
-    """The elif's `and spo2_path is None` is what stops a non-SpO2 file claiming the SpO2 half. With
-    a `.dat` present and NO `_SPO2.csv`, a loosened guard hands the PPG to the correlator and the fit
-    returns a confident lag computed from the wrong series — worse than no answer."""
-    calls = _spy_timefit(monkeypatch)
-    night = str(tmp_path / "2026-09-05")
-    os.makedirs(night)
-    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_PPG.txt", 8000), 1_000_000)
-    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_STORED.dat", 10)
-    s = nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["ppg"]}])
-    assert calls == [], "no SpO2 series exists — nothing may be correlated against the .dat"
-    assert s["devices"][0]["datfit"] is None
 
 
 def test_the_sidecar_reader_does_not_depend_on_the_BOXES_locale(tmp_path):
@@ -3813,19 +3943,6 @@ def test_summarize_names_a_slash_terminated_night_folder_by_its_basename(tmp_pat
     s = nightqc.summarize(night + "/", [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
     assert s["night"] == "bench-X" and s["judged_dir"] == "bench-X", (s["night"], s["judged_dir"])
     assert s["searched_dirs"] == ["bench-X"], s["searched_dirs"]
-
-
-def test_the_timefit_pair_is_found_past_another_devices_files(tmp_path, monkeypatch):
-    """The listing that finds the `_STORED.dat` and `_SPO2.csv` pair skips each file of another device
-    and goes on. An H10 file sorts ahead of every Wellue file, so the pair sits after it."""
-    calls = _spy_timefit(monkeypatch)
-    night = str(tmp_path / "2026-09-05")
-    os.makedirs(night)
-    _cap(night, "Polar_H10_02849638_20260905045318_HR.txt", 60)
-    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_SPO2.csv", 900), 1_000_000)
-    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_STORED.dat", 10)
-    nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
-    assert len(calls) == 1, calls
 
 
 # ── Class-B quality signatures: `clip` (pinned at an observed extreme) and `held` ────────────────
@@ -5520,35 +5637,6 @@ def test_the_digest_keeps_the_DRIFT_when_it_appends_a_reset(tmp_path):
     assert "RTC +2.4s" in line and "2⚠reset" in line, line
 
 
-def test_the_dat_vs_rtc_disagreement_fires_ABOVE_one_second_and_not_AT_it(tmp_path):
-    """Kills `gap > 1` → `gap >= 1` (mutmut_124) and `> 2` (mutmut_125) together, by pinning both sides of
-    the boundary: the .dat's own quantum is 1 s, so a 1 s disagreement is agreement and 2 s is not.
-
-    ⚠️ The `datfit` fixture carries `ok` and `converged` because the renderer requires both — my first
-    version omitted them, the `.dat` segment never rendered at all, and the "no flag at 1 s" half passed
-    VACUOUSLY while the "flag at 2 s" half failed and said so. A fixture that omits what production
-    supplies is the recurring defect, and here it made one assertion hollow and one honest."""
-
-    def line(lag, drift):
-        return nightqc.qc_digest(
-            {
-                "night": "n",
-                "devices": [
-                    _digest_dev(
-                        rtc={"reads": 2, "drift_s": drift, "span_h": 6.0, "resets": 0, "pushes": 1},
-                        datfit={"ok": True, "lag_s": lag, "converged": True},
-                    )
-                ],
-            }
-        )
-
-    assert "⚠±" not in line(3.4, 2.4), "a 1 s gap is the .dat's quantum, not a disagreement"
-    # ⚠️ 1.5, NOT 2.0. My first fixture used lag 4.4 / drift 2.4, whose float gap is 2.0000000000000004 —
-    # so `gap > 2` was STILL true and the `> 2` mutant survived a test written to kill it. A boundary
-    # fixture must sit strictly BETWEEN the true threshold and the mutant's, never on either.
-    assert "⚠±2s" in line(3.9, 2.4), "a 1.5 s gap is above the 1 s quantum and must be flagged"
-
-
 def test_the_digest_omits_the_device_segment_ENTIRELY_when_no_device_reported(tmp_path):
     """Kills `if parts` → `if (parts) or True` (mutmut_137): with no device segment the mutant joins an
     EMPTY string into the line, so the digest reads "night n — · no data: X" with a dangling separator."""
@@ -5598,7 +5686,7 @@ def test_the_digest_line_is_EXACTLY_this_for_a_known_summary(tmp_path):
                 coverage={"ecg": 0.99, "acc": 0.98},
                 span_basis={"ecg": "device", "acc": "device"},
                 rtc={"reads": 3, "drift_s": 2.4, "span_h": 7.3, "resets": 1, "pushes": 1},
-                datfit={"ok": True, "lag_s": 3.9, "converged": True},
+                datfit={"ok": True, "lag_s": 700, "offset_s": 45, "rtc_gap_s": 41.5, "converged": True},
             ),
             _digest_dev(
                 name="Verity",
@@ -5612,10 +5700,10 @@ def test_the_digest_line_is_EXACTLY_this_for_a_known_summary(tmp_path):
     }
     # Read off the real renderer and then checked element by element rather than assumed: H10's 0.98/0.99
     # agree within 0.05 so one number (the LO, 98 %) · the RTC group and the .dat group are SEPARATE
-    # parenthesised suffixes · a 1.5 s gap renders "±2s" at `.0f` · the Verity's session basis is marked ·
+    # parenthesised suffixes · a gap past 8 s carries the mark · the Verity's session basis is marked ·
     # the ring has no numeric coverage so it is "no data" · and the fifth missing stream is dropped.
     assert nightqc.qc_digest(summ) == (
-        "night 2026-09-24 — H10 98% (RTC +2.4s/1⚠reset) (.dat +3.9s ⚠±2s),"
+        "night 2026-09-24 — H10 98% (RTC +2.4s/1⚠reset) (.dat +45s, ⚠41.5s off RTC),"
         " Verity 41–95%~session · no data: Ring · missing: a:1, b:2, c:3, d:4"
     )
 
@@ -8207,39 +8295,6 @@ def test_qc_digest_PRINTS_THE_REASON_NOT_A_ZERO_AND_KEEPS_THE_RESET_FLAG():
     assert "+0s" not in line, "the free run was never measured, so no number stands for it"
     assert "1⚠reset" in line, "the one finding a single read can still carry"
     assert "O2Ring 90%" in line, "the segment itself stays"
-
-
-def test_qc_digest_RAISES_NO_DAT_DISAGREEMENT_FLAG_AGAINST_AN_UNMEASURED_DRIFT():
-    """The `.dat` cross-check compares two measurements of the same clock error. One readback
-    measures neither end of the free run, so there is nothing to compare the lag against.
-
-    This is the site Shrike read and nobody judged (Tern batch 46, board #11284). The guard at
-    `nightqc.py:5171` was already right; what it guarded was wrong. Before #6603 a single readback
-    gave `drift_s` of 0.0, so the guard held and the digest compared a real lag against a
-    manufactured zero: a 7 s lag printed `⚠±7s` over a night nothing watched, and a 0.5 s lag
-    printed agreement with the same nothing. The null closes both arms, and this test holds it
-    closed."""
-
-    def summ_for(rtc):
-        return {
-            "night": "n",
-            "devices": [
-                {
-                    "name": "O2Ring",
-                    "coverage": {"spo2": 0.9},
-                    "rtc": rtc,
-                    "datfit": {"ok": True, "lag_s": 7.0, "converged": True},
-                }
-            ],
-        }
-
-    one = nightqc.qc_digest(summ_for({"reads": 1, "drift_s": None, "drift_s_reason": "single-read", "resets": 0}))
-    assert ".dat +7s" in one, "the lag is a measurement of its own and stays"
-    assert "⚠±" not in one, "no disagreement, because one side of it was never measured"
-    assert "RTC single-read" in one, "and the digest names why the comparison is absent"
-
-    two = nightqc.qc_digest(summ_for({"reads": 2, "drift_s": 0.0, "resets": 0}))
-    assert ".dat +7s ⚠±7s" in two, "two reads MEASURE a 0 s free run, so the same lag now disagrees"
 
 
 def test_qc_digest_SEPARATES_TWO_ABSENT_DEVICES_WITH_ONE_COMMA():

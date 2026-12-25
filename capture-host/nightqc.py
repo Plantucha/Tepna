@@ -3842,25 +3842,34 @@ def _rtc_span_h(
     return span_h, None
 
 
+# The pairing of a stored `.dat` with a live file (Tern #23997). The name stamp comes from the RING's
+# clock, which a battery event resets by any amount, so 12 h makes the short list: the same slop as
+# `DAT_STAMP_SLOP_MS` in `trio-batch.mjs`. Four fits bound the cost of one poll.
+_DAT_STAMP_SLOP_S = 12 * 3600
+_DAT_MAX_FITS = 4
+# The tool's own default is 600 s. A ring that goes on 11 min before the host connects then gets no fit.
+_DAT_MAXLAG_S = 1800
+# The two columns of one true pair differ by up to this much (`AGREE_TOL_S` in the tool), so a smaller
+# distance from the readback is inside the error of the fit itself.
+_DAT_GAP_WARN_S = 8
+
+
 def dat_timefit_summary(
     dat_path: str, spo2_path: str, *, node_bin: str = "node", tool_path: str | None = None, timeout_s: float = 30.0
 ) -> dict | None:
-    """Fit the O2Ring's onboard `.dat` clock against a same-night live `_SPO2.csv` and return the
-    lag verdict, or None when the tool cannot be run.
+    """Fit the O2Ring's onboard `.dat` against a same-night live `_SPO2.csv` and return the verdict, or
+    None when the tool cannot be run.
 
     FINISHED-WORK-IMPROVEMENTS §B4. `tools/o2ring-dat-timefit.mjs` cross-correlates the two 1 Hz series
-    (both record the SAME session — one stored on the ring, one delivered live and host-stamped) and
-    returns the integer-second offset that puts the .dat's own axis on host time. That is an
-    INDEPENDENT measurement of the same clock error `rtc_drift_summary` reports: they measure the ring
-    RTC from opposite ends (readback vs waveform correlation), so if they disagree by more than the .dat
-    quantum (1 s) the 0xC0 push isn't landing where the readback says it is.
+    (both record the SAME session — one stored on the ring, one delivered live and host-stamped).
 
-    Absent from the box's live status because the tool ships as a Node CLI; folded in here via
-    subprocess-out so the digest carries both numbers on the same line.
+    ⚠️ `lag_s` IS NOT A CLOCK ERROR. It is how many samples the `.dat` started before the live file, and
+    the tool never reads the name stamp. The clock error of the ring is `offset_s`: the instant its RTC
+    wrote into the name, minus the host instant the fit puts sample 0 at. Positive means the ring runs
+    ahead, the sign of the readback in `_RTCLOG.csv`. A name with no whole stamp gives no offset.
 
-    Returns `{lagS, ok, reason, agree, spo2, pulse}` on success (the tool's own `--json` shape,
-    trimmed), or None when Node/tooling is unavailable or refuses. `None` is the ORDINARY case: a box
-    without Node, or a fixture without a paired .dat/CSV."""
+    Returns the tool's own `--json` shape, trimmed, or None when Node or the tool is unavailable, runs
+    past `timeout_s`, or prints no verdict."""
     if not (dat_path and spo2_path and os.path.exists(dat_path) and os.path.exists(spo2_path)):
         return None
     if tool_path is None:
@@ -3871,7 +3880,7 @@ def dat_timefit_summary(
         return None
     try:
         proc = subprocess.run(
-            [node_bin, tool_path, "--dat", dat_path, "--spo2", spo2_path, "--json"],
+            [node_bin, tool_path, "--dat", dat_path, "--spo2", spo2_path, "--maxlag", str(_DAT_MAXLAG_S), "--json"],
             capture_output=True,
             text=True,
             timeout=timeout_s,
@@ -3887,6 +3896,8 @@ def dat_timefit_summary(
         raw = json.loads(proc.stdout or "{}")
     except (ValueError, TypeError):
         return None
+    start_ms = raw.get("datStartHostMs")
+    ring_s = floating_stamp_s(writers.file_start_stamp(os.path.basename(dat_path)) or "")
     return {
         "ok": bool(raw.get("ok")),
         # `converged` (tool #1657/#1658): ok means A lag was chosen; converged means the two columns
@@ -3896,10 +3907,88 @@ def dat_timefit_summary(
         "converged": raw.get("converged"),
         "reason": raw.get("reason"),
         "lag_s": raw.get("chosenLagS"),
+        "offset_s": None if start_ms is None or ring_s is None else round(ring_s - start_ms / 1000),
+        "pulse_err": (raw.get("pulse") or {}).get("meanAbsErr"),
         "agree": raw.get("agree"),
         "dat_sec": raw.get("datSec"),
         "csv_sec": raw.get("csvSec"),
     }
+
+
+def _dat_live_file(live: Sequence[dict]) -> tuple[str, float] | None:
+    """`(path, start)` of the live `_SPO2.csv` to fit, out of the night's judged ones, or None.
+
+    The ring opens one live file for each connect, and the first one of a night can hold a few seconds.
+    The `.dat` starts when the ring goes on, so a late file sits outside the lag search. This takes the
+    file with the most rows among those that start within that search of the first one. PURE."""
+    known = [(t, f) for f in live if (t := floating_stamp_s(writers.file_start_stamp(f["file"]) or "")) is not None]
+    if not known:
+        return None
+    first = min(t for t, _ in known)
+    t, f = max((k for k in known if k[0] - first <= _DAT_MAXLAG_S), key=lambda k: (k[1]["rows"], -k[0]))
+    return os.path.join(f["dir"], f["file"]), t
+
+
+def _dat_candidates(stored_dir: str, live_s: float) -> list[str]:
+    """The `_STORED.dat` files worth a fit against a live file that starts at `live_s`, nearest first.
+
+    `pull_session.pull_once` writes them all into `stored/` beside the night folders, and the name holds
+    the ring's own session stamp and NO device id. That stamp comes from the clock under measurement, so
+    it makes the short list and never the choice."""
+    try:
+        names = os.listdir(stored_dir)
+    except OSError:
+        return []
+    near = []
+    for n in names:
+        t = floating_stamp_s(writers.file_start_stamp(n) or "") if n.endswith("_STORED.dat") else None
+        if t is not None and abs(t - live_s) <= _DAT_STAMP_SLOP_S:
+            near.append((abs(t - live_s), n))
+    return [os.path.join(stored_dir, n) for _, n in sorted(near)[:_DAT_MAX_FITS]]
+
+
+def ring_dat_fit(stored_dir: str, live: Sequence[dict]) -> dict:
+    """The one `.dat` that the night's live ring file confirms, as `dat_timefit_summary` states it, or
+    `{"ok": False, "reason": …}` naming what refused the pair.
+
+    THE FIT SELECTS. Only `converged: true` counts, and the lowest pulse error wins: SpO₂ barely moves
+    overnight, so its error does not tell one session from another (`trio-batch.mjs`, the same rule over
+    the same files). Two files that fit equally well give no pair."""
+    pick = _dat_live_file(live)
+    if pick is None:
+        return {"ok": False, "reason": "no-live-file"}
+    path, live_s = pick
+    candidates = _dat_candidates(stored_dir, live_s)
+    if not candidates:
+        return {"ok": False, "reason": "no-stored-dat-near"}
+    fits = [(p, fit) for p in candidates if (fit := dat_timefit_summary(p, path)) is not None]
+    if not fits:
+        return {"ok": False, "reason": "fit-tool-gave-no-answer"}
+    good = [(p, f) for p, f in fits if f["converged"] is True and f["pulse_err"] is not None]
+    if not good:
+        return {"ok": False, "reason": "no-converged-fit"}
+    best = min(f["pulse_err"] for _, f in good)
+    won = [(p, f) for p, f in good if f["pulse_err"] == best]
+    if len(won) > 1:
+        return {"ok": False, "reason": "two-dats-fit-equally"}
+    return dict(won[0][1], dat=os.path.basename(won[0][0]), spo2=os.path.basename(path))
+
+
+def dat_rtc_gap(offset_s: float | None, rtc: dict | None) -> tuple[float | None, str | None]:
+    """`(gap, None)`: how far the fitted clock error lies outside the errors the ring reported, 0 inside
+    them, or `(None, reason)`.
+
+    The fit states the error at the START of the `.dat` and the readbacks state it through the night, so
+    the comparison is with the span from the first to the last one. A reset or a push inside that span
+    moved the clock, and then no span joins the two. PURE."""
+    if offset_s is None:
+        return None, "no-offset"
+    if not rtc:
+        return None, "no-readback"
+    if rtc["resets"] or rtc["pushes"]:
+        return None, "clock-set-in-the-night"
+    lo, hi = sorted((rtc["first_offset_s"], rtc["last_offset_s"]))
+    return round(max(lo - offset_s, offset_s - hi, 0), 1), None
 
 
 def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, writer_offset: dict | None = None) -> dict:
@@ -4454,6 +4543,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             _rate_rows.append(_row)
             if _row["measured_hz"]:
                 _measured_hz_of[(_dir, _row["device"], _row["stream"])] = _row["measured_hz"]
+    _n_rings = sum(_recognised_model(d) == "O2Ring" for d in devices)
     for d in devices:
         did = d.get("device_id")
         # Every id this device's files may carry — the current one plus any corrected-away
@@ -4664,33 +4754,34 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
         rtc = None
         # FINISHED-WORK-IMPROVEMENTS §B4 — the independent measurement of the same ring-RTC error, from
         # the OTHER end. If a `_STORED.dat` (onboard pull, ring's own clock) and a `_SPO2.csv` (live BLE,
-        # host-stamped) both landed for this device, the JS tool cross-correlates their SpO2 series and
-        # returns the integer-second offset that puts the .dat on host time. `qc_digest` flags a
-        # disagreement with `rtc.drift_s` (see below); on a well-behaved night the two agree within the
-        # .dat's 1 s quantum. None means either sidecar is absent or Node/tool are.
-        datfit = None
-        dat_path = spo2_path = None
+        # host-stamped) hold one session, the JS tool cross-correlates them and `ring_dat_fit` reads the
+        # ring's clock error off the pair. The `.dat` is NOT in the night folder and its name holds no
+        # device id: until 2026-12-24 this loop asked for both, so `datfit` was None on every real night.
+        # With two rings in the config nothing says whose `.dat` it is, so none is taken.
+        # None means that the device is no ring. A ring with no pair says why in `reason`.
+        datfit: dict[str, Any] | None = None
+        if _recognised_model(d) == "O2Ring":
+            if _n_rings > 1:
+                datfit = {"ok": False, "reason": "more-than-one-ring"}
+            else:
+                _live = [
+                    f for f in current if f["file"].endswith("_SPO2.csv") and writers.file_device_id(f["file"]) in dids
+                ]
+                datfit = ring_dat_fit(os.path.join(os.path.dirname(os.path.abspath(night_dir)), "stored"), _live)
         rtc_paths: list[str] = []
-        for fn in sorted(os.listdir(night_dir)) if os.path.isdir(night_dir) else []:
-            if writers.file_device_id(fn) not in dids:
-                continue
-            # ⚠️ UPPERCASE. `capture_filename` upper-cases every stream tag, so the writer emits
-            # `..._RTCLOG.csv` — this matched `_rtclog.csv` and therefore matched NOTHING. Measured on
-            # vigil 2026-09-05: 29 RTCLOG files on disk that day and `rtc: null` for every device,
-            # including the ring that wrote them. The ring-clock verdict this function exists to
-            # produce — drift_s, resets, pushes — has never been computed from a real night.
-            # Same class as the ACCRAW mismatch above: the reader's filename expectation did not
-            # match the writer's output, and nothing compared the two.
-            # ⚠️ EVERY sidecar, not the first. The ring writes one `_RTCLOG.csv` per CONNECT SESSION,
-            # and `and rtc is None` here summarised the night from its earliest one. Measured on vigil
-            # 2026-09-05, the first night the case fix above reached: 29 sidecars, verdict
-            # `reads 1 · pushes 11 · resets 0 · span_h 0.0` against 15 reads, 63 pushes and TWO
-            # reset-suspect events on disk. The pooled roll-up is `rtc_drift_summary`'s job; this
-            # loop only collects.
-            if fn.endswith("_STORED.dat") and dat_path is None:
-                dat_path = os.path.join(night_dir, fn)
-            elif fn.endswith("_SPO2.csv") and spo2_path is None:
-                spo2_path = os.path.join(night_dir, fn)
+        # ⚠️ UPPERCASE. `capture_filename` upper-cases every stream tag, so the writer emits
+        # `..._RTCLOG.csv` — this matched `_rtclog.csv` and therefore matched NOTHING. Measured on
+        # vigil 2026-09-05: 29 RTCLOG files on disk that day and `rtc: null` for every device,
+        # including the ring that wrote them. The ring-clock verdict this function exists to
+        # produce — drift_s, resets, pushes — has never been computed from a real night.
+        # Same class as the ACCRAW mismatch above: the reader's filename expectation did not
+        # match the writer's output, and nothing compared the two.
+        # ⚠️ EVERY sidecar, not the first. The ring writes one `_RTCLOG.csv` per CONNECT SESSION,
+        # and `and rtc is None` here summarised the night from its earliest one. Measured on vigil
+        # 2026-09-05, the first night the case fix above reached: 29 sidecars, verdict
+        # `reads 1 · pushes 11 · resets 0 · span_h 0.0` against 15 reads, 63 pushes and TWO
+        # reset-suspect events on disk. The pooled roll-up is `rtc_drift_summary`'s job; this
+        # loop only collects.
         # ⚠️ THE SIDECARS OF THE JUDGED SESSION, IN EVERY FOLDER IT SPANS. This loop listed `night_dir`
         # alone, while the streams above pool the previous folder. Measured on vigil 2026-12-12: the night
         # ran 21:03 → 05:49 with every file named into 12-11, and QC judged 12-12. Its ring verdict came
@@ -4711,8 +4802,9 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # with a `device_id_aliases` entry it put the later id's reads ahead of the earlier id's.
             rtc_paths.sort(key=lambda p: str(writers.file_stamp(os.path.basename(p))))
             rtc = rtc_drift_summary(rtc_paths)
-        if dat_path and spo2_path:
-            datfit = dat_timefit_summary(dat_path, spo2_path)
+        if datfit is not None:
+            _gap, _gap_reason = dat_rtc_gap(datfit.get("offset_s"), rtc)
+            datfit = dict(datfit, rtc_gap_s=_gap, rtc_gap_reason=_gap_reason)
         per_device.append(
             {
                 "name": name,
@@ -5671,26 +5763,17 @@ def qc_digest(summ) -> str | None:
             if rtc.get("resets"):
                 extra += f"/{rtc['resets']}⚠reset"
             seg_dev += f" ({extra})"
-        # FINISHED-WORK-IMPROVEMENTS §B4 — the .dat<->live cross-correlation, appended after the RTC
-        # readback. Two independent measurements of the SAME clock error (RTC's `drift_s` is
-        # last-minus-first read; `datfit`'s `lag_s` is the offset needed to put the .dat on host time).
-        # If they disagree by more than the .dat's 1 s quantum, the 0xC0 push isn't landing where the
-        # readback says it is — a signal worth flagging even when either one alone reads clean.
+        # FINISHED-WORK-IMPROVEMENTS §B4 — the ring's clock error as its stored `.dat` shows it, after the
+        # RTC readback. `offset_s`, never `lag_s`: a lag says which file started first (Tern #23997).
+        # A fit whose two columns did not confirm each other is not a measurement (the tool's own #1657
+        # rule), so the digest omits it. A gap over the fit's own tolerance means that the ring does not
+        # keep the time it reports.
         fit = d.get("datfit")
-        # `converged is False` = the two columns did not confirm each other — a single-legged lag is
-        # not a measurement (the tool's own #1657 rule), so the digest omits it rather than printing a
-        # number a reader will trust. None (older tool without the flag) falls back to trusting `ok`.
-        if (
-            isinstance(fit, dict)
-            and fit.get("ok")
-            and fit.get("lag_s") is not None
-            and fit.get("converged") is not False
-        ):
-            seg_dev += f" (.dat {fit['lag_s']:+g}s"
-            if isinstance(rtc, dict) and rtc.get("reads") and rtc.get("drift_s") is not None:
-                gap = abs(fit["lag_s"] - rtc["drift_s"])
-                if gap > 1:
-                    seg_dev += f" ⚠±{gap:.0f}s"
+        if isinstance(fit, dict) and fit.get("converged") is True and fit.get("offset_s") is not None:
+            seg_dev += f" (.dat {fit['offset_s']:+g}s"
+            gap = fit.get("rtc_gap_s")
+            if gap is not None:
+                seg_dev += f", {'⚠' if gap > _DAT_GAP_WARN_S else ''}{gap:g}s off RTC"
             seg_dev += ")"
         parts.append(seg_dev)
     if not parts and not absent and not unmeasured:

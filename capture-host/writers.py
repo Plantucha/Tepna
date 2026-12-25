@@ -38,7 +38,7 @@
 
 from __future__ import annotations
 import atexit as _atexit, calendar as _calendar, collections as _collections, itertools as _itertools, errno as _errno, logging, os, queue as _queue, re as _re, threading as _threading, datetime as _dt, time as _time
-from typing import Iterable, TextIO, cast
+from typing import Any, Iterable, TextIO, cast
 
 # The annotation values a device INSERTS into a stream live with the device, not here — the merge
 # rule takes them as a parameter so it never carries a marker literal. `oxyii` imports nothing local,
@@ -414,25 +414,34 @@ _FSYNC_LOCK = _threading.Lock()
 def _do_fsync(dup: int, health) -> None:
     """One barrier, on the worker. Owns `dup` and ALWAYS closes it — a leaked descriptor per flush
     would exhaust the daemon's fd budget over a night far faster than any capture bug."""
+    failure: OSError | None = None
     t0 = _time.monotonic()
     try:
         os.fsync(dup)
+    except OSError as e:
+        failure = e  # the health object decides: the system says this ONE time, so it is said here or never
+    try:
+        os.close(dup)
     except OSError:
-        pass  # the description went away under us; the rows are still in the kernel
-    finally:
-        try:
-            os.close(dup)
-        except OSError:
-            pass  # already closed (a drain raced us): the barrier still ran, nothing owed
-        health.note_fsync((_time.monotonic() - t0) * 1000.0)
+        pass  # already closed (a drain raced us): the barrier still ran, nothing owed
+    ms = (_time.monotonic() - t0) * 1000.0
+    if failure is None:
+        health.note_fsync(ms)
+    else:
+        health.note_fsync_failed(failure)  # and no time: a refusal is not a fast barrier
 
 
 def _fsync_worker() -> None:
     while True:
         item = _FSYNC_Q.get()
         if item is None:
-            return  # shutdown sentinel from `_drain_fsync`
+            break  # shutdown sentinel from `_drain_fsync`
         _do_fsync(item[0], item[1])
+    # A barrier that ran while its file was flushed again put one more behind the sentinel
+    # (`_FlushHealth._fsync_finished`). That one holds the tail that `close` wrote, so it runs too.
+    for item in [_FSYNC_Q.get_nowait() for _ in range(_FSYNC_Q.qsize())]:
+        if item is not None:
+            _do_fsync(item[0], item[1])
 
 
 def _submit_fsync(dup: int, health) -> None:
@@ -491,7 +500,15 @@ class _FlushHealth:
         self.fsync_last_ms: float | None = None
         self._failing = False
         self._slow_said = False
-        self._fsync_pending = False
+        # ⚠️ A FAILED BARRIER HAS ITS OWN FIELD, and `_failing` is not it. `flush` succeeds into the page
+        # cache and calls `ok()` a moment later, which would report "writing again" over the error. The
+        # system gives a writeback error ONE time per open file, so nothing would ever say it again.
+        self.fsync_failures = 0
+        self._fsync_failure_said = False
+        # The loop asks and the worker answers, so the two fields below change under one lock.
+        self._fsync_lock = _threading.Lock()
+        self._fsync_pending = False  # a barrier is on the queue or runs now
+        self._fsync_next: int | None = None  # the dup of the ONE barrier that follows it
 
     def failed(self, exc: BaseException) -> None:
         self.failures += 1
@@ -553,18 +570,60 @@ class _FlushHealth:
 
     def fsync(self, fh) -> None:
         """Queue this file's disk barrier. Returns immediately; the stall happens on the worker."""
-        if self._fsync_pending:
-            return  # coalesce: one outstanding barrier per file is enough
-        try:
-            dup = os.dup(fh.fileno())
-        except (OSError, ValueError):
-            return  # handle already gone: nothing to sync, and not an error
-        self._fsync_pending = True
-        _submit_fsync(dup, self)
+        failure: OSError | None = None
+        with self._fsync_lock:
+            if self._fsync_next is not None:
+                return  # coalesce: a barrier that has not started covers these rows too
+            try:
+                dup = os.dup(fh.fileno())
+            except ValueError:
+                return  # handle already gone: nothing to sync, and not an error
+            except OSError as e:
+                failure = e
+            else:
+                if self._fsync_pending:
+                    # The barrier in progress can have passed these rows, and at `close` no later flush
+                    # comes to cover them. So ONE more follows it, however many requests arrive.
+                    self._fsync_next = dup
+                    return
+                self._fsync_pending = True
+        if failure is None:
+            _submit_fsync(dup, self)
+        else:
+            self._barrier_failed(failure)  # no barrier started, so none ends: `_fsync_pending` stays
+
+    def _barrier_failed(self, exc: OSError) -> None:
+        """Count one barrier that did not reach the disk, and say the first one.
+
+        `EBADF` alone stays quiet: the descriptor is closed, so there was no file to sync."""
+        if exc.errno == _errno.EBADF:
+            return
+        self.fsync_failures += 1
+        if self._fsync_failure_said:
+            return  # once per file: the onset is the fact, the count is in STATUS
+        self._fsync_failure_said = True
+        _log.warning(
+            "%s: DISK BARRIER FAILED (%s) — rows of this file may NOT be on disk, and the system reports "
+            "such an error one time only",
+            self.path,
+            _write_error_name(exc),
+        )
+
+    def note_fsync_failed(self, exc: OSError) -> None:
+        """Record one barrier the disk refused. Called FROM THE WORKER THREAD, and it takes no time."""
+        self._barrier_failed(exc)
+        self._fsync_finished()
+
+    def _fsync_finished(self) -> None:
+        """The barrier in progress ended. Start the one that waited for it, if a flush asked for one."""
+        with self._fsync_lock:
+            dup, self._fsync_next = self._fsync_next, None
+            self._fsync_pending = dup is not None
+        if dup is not None:
+            _submit_fsync(dup, self)
 
     def note_fsync(self, ms: float) -> None:
-        """Record one completed barrier. Called FROM THE WORKER THREAD — assignments only, no I/O."""
-        self._fsync_pending = False
+        """Record one completed barrier. Called FROM THE WORKER THREAD."""
         self.fsync_last_ms = ms
         self.fsync_max_ms = ms if self.fsync_max_ms is None else max(self.fsync_max_ms, ms)
         if ms >= self.SLOW_FSYNC_MS and not self._slow_said:
@@ -579,6 +638,7 @@ class _FlushHealth:
                 self.path,
                 ms,
             )
+        self._fsync_finished()
 
     def ok(self) -> None:
         """Called ONLY from `flush`, never from `close`.
@@ -1066,6 +1126,27 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
             return None
         return int(cols[1]), _phone_ms(when)
     return None
+
+
+_SPO2_STAMP = "%H:%M:%S %d/%m/%Y"  # the O2Ring / ViHealth layout, written and read back here
+_SPO2_TAIL = 4096  # bytes read for the last row, which is under 40
+
+
+def _last_spo2_ms(path: str) -> "float | None":
+    """The stamp of the last row of a ring SpO2 CSV, as floating wall-clock ms, or None.
+
+    `_ClockGapSidecar` takes it as its seed, so the step over a reconnect is judged. None (§∅) when the
+    file is absent, holds no row, or ends in a TORN row. A torn row is a second that the ring measured
+    and the file lost, so the step over it is not the step the ring made. Call it BEFORE the cut of the
+    torn tail: after the cut the two cases look the same."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(max(0, os.path.getsize(path) - _SPO2_TAIL))
+            whole, _, torn = fh.read().rpartition(b"\n")
+        stamp = whole.rpartition(b"\n")[2].partition(b",")[0].decode()
+        return None if torn else _phone_ms(_dt.datetime.strptime(stamp, _SPO2_STAMP))
+    except (OSError, ValueError):
+        return None  # no file, or a last line that is the header or carries no stamp
 
 
 # The resumed-file row scan, in three bounds. They are module constants so a test can shrink them and
@@ -1742,10 +1823,11 @@ class _RunSidecar:
         difference at this threshold: two 150-sample halves of a 301-sample stuck span are BOTH below
         T_STUCK, so the span disappears entirely.
 
-        The merge is VALUE-AGNOSTIC, exactly like the rule it feeds: it joins two runs of the SAME
-        value separated by a SHORT run of any other value. It never asks what the interrupting value
-        is, so it does not need updating when the device changes its marker — and it cannot be fooled
-        into merging across a genuine change of level, because the values either side must match.
+        The merge is keyed to the ANNOTATION SET of the stream (`ANNOTATIONS_BY_STREAM`). It joins two
+        runs of the SAME value separated by a SHORT run of a declared annotation value, and of no other
+        value: a real sample inside the span WAS measured (see `_ANNOTATION_GAP_MAX`). A device that
+        changes its marker changes that one declared constant. The values either side must match, so a
+        genuine change of level is never merged over.
         Two same-valued runs of 150 separated by one differing sample are already three times the
         p99.99 of legitimate plateaus; this cannot manufacture a span out of real signal."""
         held = self._held.get(channel)
@@ -2115,7 +2197,14 @@ class _ClockGapSidecar(_RunSidecar):
     It judges the FILE a consumer opens, so it steps on landed rows only. A row the health object could
     not persist leaves a gap in the file, and `Spo2CsvWriter.rows_lost` is where that row is counted."""
 
-    def __init__(self, path: str, stream: str, min_gap_s: int = CLOCK_GAP_MIN_S) -> None:
+    def __init__(
+        self, path: str, stream: str, min_gap_s: int = CLOCK_GAP_MIN_S, seed_ms: "float | None" = None
+    ) -> None:
+        """`seed_ms` is the stamp of the last whole row of the data file, when a writer resumes it.
+
+        The time between two links is the longest gap a night holds. Without the seed the first row of
+        the new link had no row to step from, and that one gap was never written. The caller gives None
+        for a new file and for a torn last row, and then the first step stays `unexamined`."""
         base, dot, ext = path.rpartition(".")
         self.path = f"{base}RUNS.{ext}" if dot else path + "RUNS"
         self.stream = stream
@@ -2123,9 +2212,9 @@ class _ClockGapSidecar(_RunSidecar):
         self.runs = 0  # rows written
         self.errors = 0  # swallowed exceptions, named on the final line
         self.steps = 0  # stamp steps examined
-        self.unexamined = 0  # rows with no previous stamp to step from (the first row, a resume)
+        self.unexamined = 0  # rows with no previous stamp to step from (the first row, a torn resume)
         self.backward = 0  # a stamp earlier than the one before it: never a gap, and never nothing
-        self._prev_ms: float | None = None
+        self._prev_ms = seed_ms
         try:
             resumed = torn_tail.cut_torn_tail(self.path)  # the file's own lines decide
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
@@ -2305,6 +2394,7 @@ class StreamWriter:
         # it exists solely as this sibling of `hr`.
         self._rr_fh = None
         self._rr_path: str | None = None
+        self._rr_health: _FlushHealth | None = None
         if stream == "hr":
             rr_path = "_RR.".join(path.rsplit("_HR.", 1))
             if rr_path == path:  # path lacks the "_HR." token — never collide with it
@@ -2315,6 +2405,9 @@ class StreamWriter:
             if not _rr_resume:
                 self._rr_fh.write(self.HEADERS["rr"] + "\n")
             self._rr_path = rr_path  # remembered so `paths`/`discard` can see it
+            # The RR file has its OWN barrier state. With the one of the HR file, each request found the
+            # HR barrier outstanding and returned, so the RR file never had a barrier at all.
+            self._rr_health = _FlushHealth(rr_path)
         self._n = 0
         # THE HOST ARRIVAL STAMP OF THE FIRST ROW THIS WRITER LANDED — what dates the artifact. `None`
         # until a row lands, and it stays `None` for a file that only ever got a header: the session
@@ -2680,8 +2773,8 @@ class StreamWriter:
                 self._health.fsync(self._fh)
             if self._rr_fh is not None:
                 self._rr_fh.flush()
-                if self._fsync:
-                    self._health.fsync(self._rr_fh)
+                if self._fsync and self._rr_health is not None:
+                    self._rr_health.fsync(self._rr_fh)
         except Exception as _e:
             self._health.failed(_e)
         else:
@@ -2776,8 +2869,36 @@ class StreamWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
-        return self._health.fsync_max_ms
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
+        slowest = [h.fsync_max_ms for h in (self._health, self._rr_health) if h and h.fsync_max_ms is not None]
+        return max(slowest, default=None)
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed, over the files of this writer: the stream file and the RR file."""
+        return sum(h.fsync_failures for h in (self._health, self._rr_health) if h)
+
+
+def write_health(files: Iterable[Any]) -> dict[str, float | None]:
+    """The four write counters of ONE DEVICE, over all the files that its link has open.
+
+    The counters are per file, and a status row is per device. A row that took them from the file of the
+    last packet showed a full gyro disk error for the time of one packet, until the next ECG packet put
+    that file's zeros over it. So the counts are sums, and the slowest barrier is the slowest of any file.
+
+    `None` in `files` is a stream that is not open, and it counts for nothing. With no file at all, each
+    value is `None`: nothing was written here, so nothing measured that no write failed (§∅)."""
+    open_files = [f for f in files if f is not None]
+    if not open_files:
+        return {"flush_failures": None, "rows_lost": None, "fsync_max_ms": None, "fsync_failures": None}
+    return {
+        "flush_failures": sum(f.flush_failures for f in open_files),
+        "rows_lost": sum(f.rows_lost for f in open_files),
+        "fsync_max_ms": max((f.fsync_max_ms for f in open_files if f.fsync_max_ms is not None), default=None),
+        "fsync_failures": sum(f.fsync_failures for f in open_files),
+    }
 
 
 # ── OXYFRAME column order — ONE definition, because two copies is how it went stale ──────────────────
@@ -2964,8 +3085,15 @@ class OxyFrameLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
 
 
 class HostClockLogWriter:
@@ -3109,7 +3237,9 @@ class HostClockLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
 
 
@@ -3649,8 +3779,15 @@ class RingClockLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
 
 
 # ── Which sidecars are the BOX's, and the note that says so inside the night ───────────────────────
@@ -3911,7 +4048,9 @@ class LinkLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
 
 
@@ -4007,7 +4146,9 @@ class OxyLifeLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
 
 
@@ -4163,8 +4304,15 @@ class PmdArrivalLogWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
 
 
 def _unlink_owned(paths: list[str]) -> None:
@@ -4190,6 +4338,7 @@ class Spo2CsvWriter:
         # way. Self-detecting like StreamWriter: a non-empty file means resume, append, and do
         # not re-emit the header. A torn last row goes first, as it does there: an append would fuse
         # two rows into one.
+        _seed_ms = _last_spo2_ms(path)  # BEFORE the cut: a torn last row gives no seed
         _resumed = torn_tail.cut_torn_tail(path)
         # EXPOSED (2026-09-12): the teardown pruners consult `resumed` before `os.remove` — a resumed
         # file holds EARLIER episodes' rows that this writer's `rows` cannot see, and two files of a
@@ -4202,7 +4351,7 @@ class Spo2CsvWriter:
         # Before this the ring's SpO2 was the fleet's one stream with no file beside it, so a reader
         # could only count rows and could never tell an unmeasured second from a covered one. The rule
         # is the CLOCK, not the value, and the table beside `CLOCK_GAP_MIN_S` measures why.
-        self._runs = _ClockGapSidecar(path, "spo2")
+        self._runs = _ClockGapSidecar(path, "spo2", seed_ms=_seed_ms)
         self._n = 0
         # WHAT DATES THIS FILE (row `2026-09-22-filename-stamp-still-wrong-for-other-consumers`, part
         # (a)). The session start does not: the ring's name and its envelope both carry the moment the
@@ -4235,7 +4384,7 @@ class Spo2CsvWriter:
         same NaN by luck rather than by design. Both call sites in capture.py guard with
         `if spo2 is not None`, so this was never reached; the writer is where the rule is DOCUMENTED, so
         it is where it has to hold — the next caller does not read this docstring first."""
-        stamp = when.strftime("%H:%M:%S %d/%m/%Y")  # LOCAL civil (Clock Contract) — O2Ring/ViHealth format
+        stamp = when.strftime(_SPO2_STAMP)  # LOCAL civil (Clock Contract) — O2Ring/ViHealth format
         landed = self._health.put(
             self._fh, f"{stamp},{'' if spo2 is None else spo2},{'' if pr is None else pr},{motion}\n"
         )
@@ -4330,8 +4479,15 @@ class Spo2CsvWriter:
 
     @property
     def fsync_max_ms(self) -> float | None:
-        """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
+        """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
+
+        `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. The system says each one time only."""
+        return self._health.fsync_failures
 
 
 # Polar's sensor clock is nanoseconds since 2000-01-01T00:00:00Z, carried verbatim as the secondary

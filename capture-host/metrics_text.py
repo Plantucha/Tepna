@@ -22,7 +22,8 @@ FAMILIES = {
     "tepna_device_connected": ("gauge", "1 when the device has a live link."),
     "tepna_device_battery_percent": ("gauge", "Battery level the device last reported, percent."),
     "tepna_device_rows_lost": ("gauge", "Rows the writer lost on the current link."),
-    "tepna_device_fsync_max_ms": ("gauge", "Slowest fsync paid on the event loop for this device, ms."),
+    "tepna_device_fsync_max_ms": ("gauge", "Slowest disk barrier for this device, ms. It runs off the event loop."),
+    "tepna_device_fsync_failures": ("gauge", "Disk barriers that failed on the current link."),
     "tepna_device_retry_attempt": ("gauge", "Reconnect attempt number while the runner waits."),
     "tepna_device_retry_wait_seconds": ("gauge", "Length of the current reconnect wait, seconds."),
     "tepna_stream_active": ("gauge", "1 when the stream is carrying samples."),
@@ -82,6 +83,7 @@ def samples(state: dict) -> list:
         put("tepna_device_battery_percent", d.get("battery"), who)
         put("tepna_device_rows_lost", d.get("rows_lost"), who)
         put("tepna_device_fsync_max_ms", d.get("fsync_max_ms"), who)
+        put("tepna_device_fsync_failures", d.get("fsync_failures"), who)
         retry = _obj(d.get("retry"))
         put("tepna_device_retry_attempt", retry.get("attempt"), who)
         put("tepna_device_retry_wait_seconds", retry.get("wait_s"), who)
