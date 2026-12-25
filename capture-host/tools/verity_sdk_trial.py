@@ -107,6 +107,7 @@ def main() -> int:
     if a.verb == "revert":
         return revert(a.from_backup)
 
+    load = loader()
     before = read(CONFIG)
     try:
         after, notes = VT.edit(before, a.ppg)
@@ -124,7 +125,7 @@ def main() -> int:
     print("\n── diff ──")
     print(VT.diff_text(before, after) or "  (nothing to change)")
     print("\n── read this before you apply ──")
-    for w in VT.warn_about(after):
+    for w in VT.warn_about(after, load):
         print(f"  ⚠ {w}")
 
     if a.verb == "check":
@@ -134,7 +135,7 @@ def main() -> int:
         print("\nnothing to write — the live config already asks for this.")
         return 0
 
-    problems = VT.only_two_keys_moved("".join(before), "".join(after), a.ppg, loader())
+    problems = VT.only_two_keys_moved("".join(before), "".join(after), a.ppg, load)
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
@@ -147,7 +148,7 @@ def main() -> int:
         f.writelines(after)
     print(f"\nwrote {CONFIG}")
     print(f"backup: {bak}")
-    problems = VT.read_back_problems("".join(after), "".join(read(CONFIG)), "".join(read(bak)), a.ppg, loader())
+    problems = VT.read_back_problems("".join(after), "".join(read(CONFIG)), "".join(read(bak)), a.ppg, load)
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
