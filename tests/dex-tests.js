@@ -45851,7 +45851,7 @@
         );
         T.ok('with no engine, the helper says that no tier is stated', /tier not stated/.test(mk({}).disc()));
       }
-      T.ok('the event list carries the disc beside the word conf', /class="gang-pill">\$\{_ecConfDisc\(\)\}conf: an event likelihood, not measured</.test(app));
+      T.ok('the event list carries the disc beside the word conf', /class="q-note"[^>]*>\$\{_ecConfDisc\(\)\}conf: an event likelihood, not measured<\/div>\s*<div class="gang-stream">/.test(app));
       T.ok('the review timeline has a head row with the disc', /class="tl-conf">' \+\s*_ecConfDisc\(\) \+\s*'conf<\/span><\/div>'/.test(app));
       T.eq('the helper is called in two places', (app.match(/_ecConfDisc\(\)/g) || []).length - 1, 2);
       /* CONTROL — the code that the texts describe. Each event takes a prior or the surge rule. */

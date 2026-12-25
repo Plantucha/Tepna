@@ -2138,8 +2138,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${nStage ? `<div class="gang-pill"><b>${nStage}</b> stage transitions</div>` : ''}
       ${nMove ? `<div class="gang-pill"><b>${nMove}</b> movement_onset</div>` : ''}
       <div class="gang-pill">node <b>ECGDex</b></div>
-      <div class="gang-pill">${_ecConfDisc()}conf: an event likelihood, not measured</div>
     </div>
+    <div class="q-note" style="margin-bottom:8px">${_ecConfDisc()}conf: an event likelihood, not measured</div>
     <div class="gang-stream">${ev
       .slice(0, 160)
       .map((e) => {
