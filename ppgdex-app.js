@@ -1317,6 +1317,8 @@ import { PPGUI } from './ppgdex-render.js';
     const fq = r.freq || {};
     const us = r.tier === 'ultra-short';
     const hold = window.PPGProfile.gradeHold(r);
+    // ∅ With no beat the row names the absent beats, before the hold and the flag (Tern #24191, finding G).
+    const rmNote = !r.nPulses ? ' · no beats found' : hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : '';
     const sdG = window.PPGProfile.sdnnGrade(r);
     const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
@@ -1349,13 +1351,7 @@ import { PPGUI } from './ppgdex-render.js';
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
-      [
-        'rMSSD',
-        r.rmssd,
-        'ms',
-        'parasympathetic · ≥30 good' + (!r.nPulses ? ' · no beats found' : hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''),
-        hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)
-      ],
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + rmNote, hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
