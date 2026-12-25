@@ -153,6 +153,9 @@
     if ((mo = n.match(/_(\d{8})_?(\d{6})_RAWSEAMS\.txt$/i))) return /^Muse_/i.test(n) ? { role: 'foreheadseams', stamp: mo[1] + mo[2] } : null;
     if ((mo = n.match(/_(\d{8})_?(\d{6})_ECGRUNS\.txt$/i))) return { role: 'ecgruns', stamp: mo[1] + mo[2] };
     if ((mo = n.match(/_(\d{8})_?(\d{6})_PPGRUNS\.txt$/i))) return { role: /O2Ring/i.test(n) ? 'fingerruns' : 'ppgruns', stamp: mo[1] + mo[2] };
+    /* the CLOCK-SEAM sidecars of the same three waveforms, with the same ring split */
+    if ((mo = n.match(/_(\d{8})_?(\d{6})_ECGSEAMS\.txt$/i))) return { role: 'ecgseams', stamp: mo[1] + mo[2] };
+    if ((mo = n.match(/_(\d{8})_?(\d{6})_PPGSEAMS\.txt$/i))) return { role: /O2Ring/i.test(n) ? 'fingerseams' : 'ppgseams', stamp: mo[1] + mo[2] };
     // ACC on BOTH devices → the cross-device drift anchor (H10 chest vs Verity arm)
     if ((mo = n.match(/_(\d{8})_?(\d{6})_ACC\.txt$/i))) return { role: /Polar_H10/i.test(n) ? 'ecgacc' : 'ppgacc', stamp: mo[1] + mo[2] };
     /* the packet-arrival sidecar: the corrected path's anchor, one per device. The ring's used to classify
@@ -341,6 +344,9 @@
       eru = sameStamp(nt.cand.ecgruns, e),
       pru = sameStamp(nt.cand.ppgruns, p),
       fru = sameStamp(nt.cand.fingerruns, fg),
+      ese = sameStamp(nt.cand.ecgseams, e),
+      pse = sameStamp(nt.cand.ppgseams, p),
+      fse = sameStamp(nt.cand.fingerseams, fg),
       /* the headband runs its own file-set, so its sidecars share a stamp with ITS session, never with the
          ECG anchor — the same rule the ring's sidecar follows two lines above. */
       fh = nearestTo(nt.cand.forehead, eMs),
@@ -358,6 +364,9 @@
     nt.ecgRuns = eru ? eru.file : null;
     nt.ppgRuns = pru ? pru.file : null;
     nt.fingerRuns = fru ? fru.file : null;
+    nt.ecgSeams = ese ? ese.file : null;
+    nt.ppgSeams = pse ? pse.file : null;
+    nt.fingerSeams = fse ? fse.file : null;
     nt.forehead = fh ? fh.file : null;
     nt.foreheadArr = fhr ? fhr.file : null;
     nt.foreheadRuns = fhru ? fhru.file : null;
@@ -406,7 +415,10 @@
             ppgruns: [],
             fingerruns: [],
             foreheadruns: [],
-            foreheadseams: []
+            foreheadseams: [],
+            ecgseams: [],
+            ppgseams: [],
+            fingerseams: []
           }
         });
       nt.cand[c.role].push({ file: f, stamp: c.stamp, ms: rowMs == null ? stampMs(c.stamp) : rowMs, stampSource: rowMs == null ? 'filename' : 'first-row' });
@@ -596,6 +608,9 @@
         foreheadFile: nt.forehead || null,
         foreheadRunsFile: nt.foreheadRuns || null,
         foreheadSeamsFile: nt.foreheadSeams || null,
+        ecgSeamsFile: nt.ecgSeams || null,
+        ppgSeamsFile: nt.ppgSeams || null,
+        fingerSeamsFile: nt.fingerSeams || null,
         detail: false
       });
     }
@@ -1036,6 +1051,9 @@
       foreheadFile: nt.forehead || null,
       foreheadRunsFile: nt.foreheadRuns || null,
       foreheadSeamsFile: nt.foreheadSeams || null,
+      ecgSeamsFile: nt.ecgSeams || null,
+      ppgSeamsFile: nt.ppgSeams || null,
+      fingerSeamsFile: nt.fingerSeams || null,
       detail: true
     });
   }
@@ -1073,6 +1091,16 @@
     var found = e.nRaw > e.n ? e.nRaw + ' detected' : '';
     if (e.artifactGate === false) return ' (' + (found ? 'of ' + found + ' · ' : '') + 'artifact seconds not measured: ' + escHtml(e.artifactGateReason || 'no reason given') + ')';
     return found ? ' (of ' + found + ' · ' + (e.artifactSec / 60).toFixed(0) + ' min of artifact dropped)' : '';
+  }
+  function seamNote(m) {
+    if (!m.seams) return '';
+    var n = m.cp && m.cp.ok ? m.cp.binsRefusedAtSeam : null;
+    return (
+      ' &nbsp;|&nbsp; <span class="muted">recorded clock seams: ' +
+      escHtml(m.seams.text) +
+      (n ? ' · ' + n + ' of ' + (n + m.cp.binMed.length) + ' five-minute bins refused; the night median and the match rate keep all beats' : '') +
+      '</span>'
+    );
   }
   function validityNote(v) {
     if (!v) return '';
@@ -1188,7 +1216,8 @@
       polarityNote(m.ppg.polarity) +
       ' @ ' +
       fmtHz(m.ppg.fs) +
-      ' Hz';
+      ' Hz' +
+      seamNote(m);
     var vc = el('focusVerdict');
     vc.className = 'verdict ' + m.vd.tier;
     vc.innerHTML = '<div class="vlabel" style="color:' + tierColor(m.vd.tier) + '">' + evb('verdict') + ' ' + escHtml(m.vd.label) + '</div>' + notCertifiedSig(m);
@@ -1461,7 +1490,16 @@
           'hat'
         )
       );
-      hc.push(hcard('windows solved', String(h.n), '', 'all three legs ≥ 50 beats in the same ' + h.winMin + ' min', C.ink, 'count'));
+      hc.push(
+        hcard(
+          'windows solved',
+          String(h.n),
+          '',
+          'all three legs ≥ 50 beats in the same ' + h.winMin + ' min' + (h.windowsRefusedAtSeam ? ' · ' + h.windowsRefusedAtSeam + ' refused at a clock seam' : ''),
+          C.ink,
+          'count'
+        )
+      );
       /* ── THE AXES, AND BOTH σ SETS WHEN THERE ARE TWO ────────────────────────────────────────────────
          This card used to read "RAW … a corrected hat needs the ring on an arrival-floor axis, which is
          not recorded", which stopped being true with E11 (#3267). Now: when the three-floor hat solved,
@@ -1532,7 +1570,7 @@
       else fhc.push(hcard('n-cornered hat', '—', '', fh4.reason || 'not solved', C.mut, 'nhat'));
       /* THE WINDOWS, AND WHAT A SEAM TOOK. A refused window is a DISCONTINUITY (owner ruling
          2026-09-17), so it is removed before the solve and counted here. `recorded: null` is a
-         sidecar whose rows could not be placed — never a seam-free stream (§∅). */
+         sidecar that could not be read — never a seam-free stream (§∅). */
       var sm = fh4.seams;
       fhc.push(
         hcard(
@@ -1540,9 +1578,7 @@
           String(fh4.windows),
           '',
           sm
-            ? sm.recorded == null
-              ? 'no placed seam sidecar: ' + sm.reason + ' — nothing was refused'
-              : sm.recorded + ' recorded seam(s), ' + sm.refusedWindows + ' window(s) refused before the solve'
+            ? 'recorded clock seams: ' + escHtml(sm.text) + (sm.refusedWindows == null ? ' — nothing was refused' : ' — ' + sm.refusedWindows + ' window(s) refused before the solve')
             : 'no window set was built',
           C.ink,
           'count'
@@ -1976,7 +2012,8 @@
     cp.binMed.forEach(function (b, i) {
       var x = X(t0 + b.min * 60000),
         y = Y(b.med);
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      // no line over a bin that is not there: a refused bin and a bin with no pairs are both a gap
+      i && b.bin === cp.binMed[i - 1].bin + 1 ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     });
     ctx.stroke();
   }
@@ -2188,6 +2225,7 @@
               ? {
                   matchRatePct: +(m.cp.matchRate * 100).toFixed(1),
                   beatsInFootGap: m.cp.nInHole,
+                  binsRefusedAtSeam: m.cp.binsRefusedAtSeam,
                   medianLagMs: +m.cp.med.toFixed(1),
                   beatToBeatIQRms: +(+m.cp.residIQR).toFixed(1),
                   beatToBeatIQRmsReason: m.cp.residIQRReason || null,
@@ -2201,6 +2239,7 @@
                   linR2Reason: m.cp.linR2Reason || null
                 }
               : null,
+            clockSeams: m.seams ? m.seams.streams : null,
             floorSync: m.floorSync || null,
             correctedCoupling:
               m.cpCorr && m.cpCorr.ok

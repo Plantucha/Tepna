@@ -734,6 +734,20 @@
           ['fused', C.green, 'lagF']
         ])
       );
+      if (m.seams)
+        out.push(
+          '<div class="note"><b>Recorded clock seams.</b> ' +
+            esc(m.seams.text) +
+            '. ' +
+            (m.three && m.three.windowsRefusedAtSeam != null
+              ? m.three.windowsRefusedAtSeam + ' window(s) refused before the classic solve.'
+              : Object.keys(m.seams.streams || {}).some(function (k) {
+                    return m.seams.streams[k].recorded != null;
+                  })
+                ? 'The three-site solve did not reach its windows, so it has no refused count.'
+                : 'No seam list was read, so no window was refused.') +
+            ' The lag medians and the coupling below keep all beats.</div>'
+        );
       out.push(hatAxesNote(m));
       /* ── THE THREE-FLOOR HAT: ITS OWN ROW, BOTH σ SETS, NEVER A DELTA ────────────────────────────
        The same rule the drift-removed row below states, for the same reason: re-timing every leg onto its
@@ -877,7 +891,22 @@
      question about one night, and the monitor's night-derived link hands it exactly one night's files
      (`NIGHT_INPUT` → `#fileInput`, `NIGHT_RUN` → `#run`). A second copy of that page's night grouping
      would be a second copy of its ingest, which is the thing this page exists NOT to do. */
-  var PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
+  var PICK = {
+    ecg: null,
+    verity: null,
+    ring: null,
+    ecgArr: null,
+    ppgArr: null,
+    ringArr: null,
+    ecgAcc: null,
+    ppgAcc: null,
+    forehead: null,
+    foreheadRuns: null,
+    foreheadSeams: null,
+    ecgSeams: null,
+    veritySeams: null,
+    ringSeams: null
+  };
   function classify(f) {
     var n = String(f.name || '');
     if (/_ECG\.txt$/i.test(n)) return 'ecg';
@@ -891,6 +920,9 @@
     if (/_PMDARRIVAL\.csv$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgArr' : /VeritySense/i.test(n) ? 'ppgArr' : /O2Ring/i.test(n) ? 'ringArr' : null;
     if (/_ACC\.txt$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgAcc' : /VeritySense/i.test(n) ? 'ppgAcc' : null;
     if (/_PPG\.txt$/i.test(n)) return /wellue|o2ring|viatom|checkme/i.test(n) ? 'ring' : 'verity';
+    // the clock-seam sidecars of the three waveforms, with the same vendor rule
+    if (/_ECGSEAMS\.txt$/i.test(n)) return 'ecgSeams';
+    if (/_PPGSEAMS\.txt$/i.test(n)) return /wellue|o2ring|viatom|checkme/i.test(n) ? 'ringSeams' : 'veritySeams';
     /* THE FOURTH CORNER, OPTIONAL (owner, 2026-11-29: "Introduce 4th corner"). The Muse headband's raw
        optical stream and its two sidecars, told apart by VENDOR as PAT Feasibility does (`roleOf`). This
        page ignored them before, so a four-device night drew three corners and said nothing of the fourth. */
@@ -924,8 +956,35 @@
       return x.t != null && (b.t == null || Math.abs(x.t - anchor) < Math.abs(b.t - anchor)) ? x : b;
     }).file;
   }
+  /* A SEAM FILE BELONGS TO ONE SESSION, so it pairs by the same stamp or not at all: the seams of a different
+     session would refuse good windows and pass the bad ones. */
+  function sameSession(c, wave) {
+    var t = wave ? stampOf(wave.name) : null,
+      hit =
+        t == null
+          ? []
+          : (c || []).filter(function (x) {
+              return x.t === t;
+            });
+    return hit.length ? hit[0].file : null;
+  }
   function onPick(files) {
-    PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
+    PICK = {
+      ecg: null,
+      verity: null,
+      ring: null,
+      ecgArr: null,
+      ppgArr: null,
+      ringArr: null,
+      ecgAcc: null,
+      ppgAcc: null,
+      forehead: null,
+      foreheadRuns: null,
+      foreheadSeams: null,
+      ecgSeams: null,
+      veritySeams: null,
+      ringSeams: null
+    };
     var cand = {};
     for (var i = 0; i < files.length; i++) {
       var k = classify(files[i]);
@@ -952,7 +1011,10 @@
     PICK.forehead = nearest(cand.forehead, tE);
     var tF = PICK.forehead ? stampOf(PICK.forehead.name) : tE;
     PICK.foreheadRuns = nearest(cand.foreheadRuns, tF);
-    PICK.foreheadSeams = nearest(cand.foreheadSeams, tF);
+    PICK.foreheadSeams = sameSession(cand.foreheadSeams, PICK.forehead);
+    PICK.ecgSeams = sameSession(cand.ecgSeams, PICK.ecg);
+    PICK.veritySeams = sameSession(cand.veritySeams, PICK.verity);
+    PICK.ringSeams = sameSession(cand.ringSeams, PICK.ring);
     var have = Object.keys(PICK).filter(function (k) {
       return PICK[k];
     });
@@ -1009,6 +1071,9 @@
       job.foreheadRunsFile = PICK.foreheadRuns;
       job.foreheadSeamsFile = PICK.foreheadSeams;
     }
+    if (PICK.ecgSeams) job.ecgSeamsFile = PICK.ecgSeams;
+    if (PICK.veritySeams) job.ppgSeamsFile = PICK.veritySeams;
+    if (PICK.ringSeams) job.fingerSeamsFile = PICK.ringSeams;
     worker.postMessage(job);
   }
   if (el('fileInput'))
