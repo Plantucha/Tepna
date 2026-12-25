@@ -161283,7 +161283,7 @@
       T.eq('…yet NOT ONE of the eleven rows publishes a number', JSON.stringify(allRefuse), '[]');
       T.eq('BMI · the caption names both absent inputs', bare.row('BMI').formula, 'no height or weight entered');
       T.eq('IBW · Devine needs the height alone, so the caption names that one', bare.row('IBW').formula, 'no height entered');
-      T.eq('BSA · DuBois needs both', bare.row('BSA').formula, 'no height or weight entered');
+      T.eq('BSA · Mosteller needs both', bare.row('BSA').formula, 'no height or weight entered');
       T.eq('BMR · Mifflin reads a third term, and the caption names all three', bare.row('BMR').formula, 'no height, weight or age entered');
       T.eq('HRmax · Tanaka is a function of the age alone', bare.row('HRmax').formula, 'no age entered');
       T.eq('MAP · the blood pressure is one entry, named once', bare.row('MAP').formula, 'no blood pressure entered');
@@ -161312,7 +161312,7 @@
       );
       T.eq('BMI · kg ÷ m² = 80 ÷ 1.80²', full.row('BMI').formula, 'kg ÷ m² = 80 ÷ 1.80²');
       T.eq('IBW · Devine over the height in inches', full.row('IBW').formula, 'Devine: 50 + 2.3·(71in−60)');
-      T.eq('BSA · DuBois', full.row('BSA').formula, 'DuBois: √(180·80/3600)');
+      T.eq('BSA · Mosteller', full.row('BSA').formula, 'Mosteller: √(180·80/3600)');
       T.eq('BMR · Mifflin–St Jeor', full.row('BMR').formula, 'Mifflin: 10·w+6.25·h−5·a+5');
       T.eq('HRmax · Tanaka names the age it used', full.row('HRmax').formula, 'Tanaka: 208−0.7·49');
       T.eq('MAP · diastolic plus a third of the pulse pressure', full.row('MAP').formula, 'DBP + ⅓(SBP−DBP)');
