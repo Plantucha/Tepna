@@ -133,16 +133,58 @@ import { EEGUI } from './eegdex-render.js';
   /* A NET IS TRIED BEFORE THE PAGE SAYS THAT IT SCORES. The schema names the format and says nothing
      about the weights, so a file with no tensor was announced as the model of the night and then gave
      no epoch a class. One epoch of zeros goes through the evaluator, so its own checks answer and this
-     file holds no second list of them. Returns the evaluator's reason, or null for a net that runs. */
+     file holds no second list of them. Returns the reason, or null for a net that runs.
+
+     §∅ · THE RUN ALONE DOES NOT SEE AN ABSENT WEIGHT: `null` multiplies as 0, so a net with holes gives
+     four finite probabilities. So each number that the evaluator reads must be a finite number, by type.
+     The evaluator reads a tensor by its key, and `used` records those keys, so a tensor that the
+     evaluator never reads refuses no file. The last test is the posterior: finite weights can overflow. */
   function netFault(m) {
     var N = window.EEGNET;
     if (!(N && typeof N.runPrepared === 'function')) return 'this build publishes no EEGNET.runPrepared';
+    var used = [];
+    var post;
     try {
-      N.runPrepared(m, { n: 1, m: N.NIN, d: new Float64Array(N.NIN) });
-      return null;
+      var tried = Object.assign({}, m);
+      if (Array.isArray(m.nets)) {
+        tried.nets = m.nets.map(function (net, i) {
+          used[i] = {};
+          if (!net || typeof net !== 'object') return net;
+          return new Proxy(net, {
+            get: function (t, k) {
+              used[i][k] = true;
+              return t[k];
+            }
+          });
+        });
+      }
+      post = N.runPrepared(tried, { n: 1, m: N.NIN, d: new Float64Array(N.NIN) });
     } catch (e) {
       return (e && e.message) || String(e);
     }
+    var bad = notFinite('mu', m.mu) || notFinite('sd', m.sd);
+    used.forEach(function (keys, i) {
+      Object.keys(keys).forEach(function (k) {
+        if (!bad) bad = notFinite('tensor ' + k + ' of net ' + (i + 1), m.nets[i][k].data);
+      });
+    });
+    if (bad) return bad;
+    return post.posterior[0].every(Number.isFinite) ? null : 'its weights give a probability that is not a finite number';
+  }
+
+  /* The first value of a list that is not a finite number, by its place, or null. */
+  function notFinite(what, list) {
+    for (var i = 0; i < list.length; i++) {
+      if (!Number.isFinite(list[i])) return what + ' holds ' + JSON.stringify(list[i]) + ' at place ' + (i + 1) + ', and that is not a finite number';
+    }
+    return null;
+  }
+
+  /* A REFUSED NET LEAVES THE MODEL OF THE PAGE IN PLACE, so the line names that model (Tern #24493). */
+  function modelInPlace() {
+    var a = activeModel();
+    if (!a) return ' · the page has no model: ' + (activeWhy() || 'no reason given');
+    return ' · the ' + (MODEL ? 'model file loaded before' : 'built-in net') + ' stays in place: ' + (a.id || 'unnamed');
   }
 
   /* THE MODEL IS RECOGNISED BY ITS OWN SCHEMA, never by its name. A filename is a claim about the
@@ -184,7 +226,7 @@ import { EEGUI } from './eegdex-render.js';
         };
       }
       var bad = netFault(m);
-      if (bad) return { ok: false, why: file.name + ' — the net cannot score a night: ' + bad };
+      if (bad) return { ok: false, refusedNet: true, why: file.name + ' — the net cannot score a night: ' + bad };
       /* The caller loads it: only the caller knows whether the drop is still the newest one. */
       return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
@@ -255,6 +297,7 @@ import { EEGUI } from './eegdex-render.js';
           MODEL = r.model;
           MODEL_SEQ = seq;
         }
+        if (r.refusedNet) r.why += modelInPlace();
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
            frame and result are dropped, and the export button is disarmed, because a review holds
            no live result to write and a second export of a view would re-stamp a past computation. */
