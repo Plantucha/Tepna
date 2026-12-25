@@ -114,7 +114,14 @@ def size_kb(s: str) -> float:
     digits = "".join(c for c in (s or "") if c.isdigit() or c == ".")
     if not digits:
         return 0.0
-    v, u = float(digits), (s or "").upper()
+    try:
+        v = float(digits)
+    except ValueError:
+        # `_ROW` accepts `[\d.]+`, so `1.2.3KB` and `.KB` give a row. A number that does not read is
+        # no size, and `should_fetch` and `short_read` have an arm for that. Before, the raise left
+        # `harvest` and ended the whole walk (Rook H2, Tern #24912).
+        return 0.0
+    u = (s or "").upper()
     if "G" in u:
         return v * 1024 * 1024
     if "M" in u:
@@ -129,6 +136,21 @@ def local_name(name: str) -> str:
     OSCAR and the `resmed-edf` adapter expect lowercase. On a case-sensitive filesystem the wrong case
     yields a night with per-session EDFs and NO summary — which reads as partial data, not as a bug."""
     return "STR.edf" if name.upper() == "STR.EDF" else name
+
+
+# A separator or a control character in a listed file name. `\x00-\x1f` and `\x7f` are the C0 set and DEL.
+_NOT_ONE_SEGMENT = re.compile(r"[/\\\x00-\x1f\x7f]")
+
+
+def name_refusal(name: str) -> str | None:
+    """Why the listed file name `name` must not reach the disk, or None when it is one path segment.
+
+    PURE. The harvest joins the listed name under its destination, so a file name must be one
+    path segment and nothing else (Tern #24912). The ROW stays in the listing: a row that went
+    away with no error would read as a complete night. The caller names the refusal in `errors`."""
+    if name in ("", ".", "..") or _NOT_ONE_SEGMENT.search(name):
+        return f"{name!r}: not one path segment, so nothing was written"
+    return None
 
 
 def size_tolerance_kb(s: str) -> float:
@@ -436,6 +458,10 @@ class EzShare:
         AFTER `os.replace` had already promoted the truncated body to its final name, at which point
         skip-if-present saw a plausible file and never came back for it (CAPTURE-HOST-DEEP-AUDIT §C5).
         Leaving the `.part` behind means the destination stays absent, so the next run re-fetches."""
+        # The same check as `pull_into`, because this method joins the name again for any caller.
+        why = name_refusal(entry["name"])
+        if why is not None:
+            raise ValueError(why)
         dest = os.path.join(dest_dir, local_name(entry["name"]))
         os.makedirs(dest_dir, exist_ok=True)
         url = urllib.parse.urljoin(self.base + "/", entry["href"])
@@ -1102,6 +1128,11 @@ def harvest(
             if expired():
                 return
             if e["isdir"]:
+                continue
+            # BEFORE `should_fetch`, which already reads the joined path: no bad name reaches the disk.
+            why = name_refusal(e["name"])
+            if why is not None:
+                st["errors"].append(why)
                 continue
             dest = os.path.join(subdir, local_name(e["name"]))
             if not should_fetch(e, dest):

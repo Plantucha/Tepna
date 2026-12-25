@@ -1344,3 +1344,55 @@ def test_escapes_root_strips_only_the_separator_from_the_root(tmp_path):
     root = tmp_path / "rootX"
     (root / "cpap").mkdir(parents=True)
     assert ch.escapes_root(str(root), str(root / "cpap")) is False
+
+
+# ── Rook H1 and H2 (Tern #24912): a listed name or size that the walk must not trust ─────────────────
+@pytest.mark.parametrize(
+    "name",
+    ["", ".", "..", "../../outside.edf", "/tmp/abs.edf", "a/b.edf", "a\\b.edf", "a\x00b", "a\x1fb", "a\x7fb"],
+)
+def test_a_name_that_is_not_one_path_segment_is_refused_by_name(name):
+    assert ch.name_refusal(name) == f"{name!r}: not one path segment, so nothing was written"
+
+
+@pytest.mark.parametrize("name", ["STR.EDF", "20260725_225050_CSL.edf", "a b.edf", "..a", "a..edf", "~a", "a\x80b"])
+def test_a_name_of_one_path_segment_passes(name):
+    # The edges of the refused set: a space (0x20) and `~` (0x7e) sit next to it, and 0x80 is past DEL.
+    assert ch.name_refusal(name) is None
+
+
+def test_the_walk_refuses_a_climbing_name_and_still_fetches_the_good_one(tmp_path, monkeypatch):
+    calls = []
+    page = _row("../../outside.edf", "f/bad") + _row("STR.EDF", "f/str")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/str": b"S" * 900, "f/bad": b"X" * 900}, calls)
+    dest = tmp_path / "box" / "cpap"
+    st = ch.harvest(str(dest))
+    assert st["errors"] == ["'../../outside.edf': not one path segment, so nothing was written"]
+    assert st["files"] == 1 and st["skipped"] == 0 and st["bytes"] == 900
+    assert (dest / "STR.edf").read_bytes() == b"S" * 900, "the good file still arrives"
+    assert not any(u.endswith("f/bad") for u in calls), "a refused name costs no request"
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["STR.edf"], "the bad name wrote nothing"
+    assert ch.outcome(st) == "error", "a refused file keeps the job owed"
+
+
+def test_fetch_refuses_a_climbing_name_before_it_makes_a_folder(tmp_path, monkeypatch):
+    calls = []
+    _serve(monkeypatch, {"f/bad": b"X" * 900}, calls)
+    ez = ch.EzShare("http://card")
+    target = tmp_path / "new"
+    with pytest.raises(ValueError, match=r"^'\.\./x\.edf': not one path segment, so nothing was written$"):
+        ez.fetch({"name": "../x.edf", "href": "f/bad", "size": "1KB"}, str(target))
+    assert not target.exists() and calls == []
+
+
+@pytest.mark.parametrize("size", ["1.2.3KB", ".KB", "1..2MB"])
+def test_a_size_number_that_does_not_read_is_no_size(size):
+    assert ch.size_kb(size) == 0.0
+
+
+def test_a_size_with_two_dots_no_longer_ends_the_walk(tmp_path, monkeypatch):
+    page = _row("A.edf", "f/a", size="1.2.3KB") + _row("B.edf", "f/b")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/a": b"A" * 900, "f/b": b"B" * 900})
+    st = ch.harvest(str(tmp_path))
+    assert st["errors"] == [] and st["files"] == 2, "both files arrive, by the declared length"
+    assert (tmp_path / "A.edf").read_bytes() == b"A" * 900
