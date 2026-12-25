@@ -14,6 +14,8 @@
 
 import cpap_harvest
 
+import pytest
+
 
 def test_reachable_is_false_when_nothing_answers():
     """A closed port is 'no', not an exception. The probe is a routing question, and a harvest must
@@ -102,13 +104,16 @@ def _at(hour=13):
     return _DT
 
 
+_UP = {"joins": True}  # what the fake `wifi_up` answers
+
+
 def _drive(monkeypatch, tmp_path, *, reachable, ticks=2):
     """Run one due cycle of the real poller with the card either already reachable or not."""
     seen = {"up": 0, "down": 0, "harvest": 0}
 
     def _up(profile, timeout=45.0, guard_dev=None, ssid="ez Share", psk="88888888", iface=None, addr=None, root=None):
         seen["up"] += 1
-        return True
+        return _UP["joins"]
 
     def _down(profile, timeout=30.0, iface=None, root=None):
         seen["down"] += 1
@@ -242,3 +247,33 @@ def test_no_carrier_but_a_live_operstate_is_UNKNOWN_not_a_no(tmp_path):
     `unknown` with no carrier file has told us nothing, so the answer is None and wpa_cli gets its
     turn — reading "not down" as "associated" would fabricate a success."""
     assert cpap_harvest.associated("wlan9", _sysfs(tmp_path, carrier=None, operstate="dormant")) is None
+
+
+@pytest.mark.parametrize(
+    "reachable, card_joins, want", [(True, True, [None]), (False, True, [False]), (False, False, [False])]
+)
+def test_each_harvest_gives_the_radio_back_only_if_it_took_it(tmp_path, monkeypatch, reachable, card_joins, want):
+    """The join at the start of the daemon stays away while the count is not 0. A harvest that takes the
+    radio and does not give it back would keep the uplink down until the next restart."""
+    import wifi_uplink
+
+    monkeypatch.setattr(wifi_uplink, "_harvests", 0)
+    monkeypatch.setattr(wifi_uplink, "_RADIO", asyncio.Lock())
+    given = []
+    real = wifi_uplink.resume_after_harvest
+
+    async def down(runner=None):
+        return {"ok": True, "state": "down"}
+
+    async def resume(root, suspended, harvest_ok=None, runner=None):
+        given.append((suspended, wifi_uplink._harvests))
+        return await real(root, suspended, harvest_ok, runner)
+
+    monkeypatch.setattr(wifi_uplink, "status", down)
+    monkeypatch.setattr(wifi_uplink, "resume_after_harvest", resume)
+    if not card_joins:
+        monkeypatch.setitem(_UP, "joins", False)
+    _drive(monkeypatch, tmp_path, reachable=reachable)
+    assert [s for s, _n in given] == want
+    assert [n for _s, n in given] == [0 if reachable else 1]
+    assert wifi_uplink._harvests == 0

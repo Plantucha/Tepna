@@ -7,8 +7,11 @@ can reach the port. Every response shape below is asserted for the ABSENCE of th
 merely for the presence of the right fields.
 """
 
+import asyncio
 import os
 import sys
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import wifi_join  # noqa: E402
@@ -198,6 +201,52 @@ def test_DISCONNECT_BRINGS_THE_UPLINK_DOWN(tmp_path, monkeypatch):
     assert st == 200 and body["ok"] is True
 
 
+def test_A_DISCONNECT_HOLDS_AFTER_A_RESTART_AND_A_CONNECT_ENDS_THAT(tmp_path, monkeypatch):
+    _stub(monkeypatch)
+    app, *_ = _mk(tmp_path)
+
+    async def go(c):
+        wishes = []
+        for path, body in (
+            ("connect", {"ssid": SSID, "passphrase": PW}),
+            ("disconnect", {}),
+            ("connect", {"ssid": SSID}),  # with the stored key
+            ("connect", {"ssid": "Other", "passphrase": PW, "remember": False}),
+        ):
+            assert (await c.post(f"/api/wifi/{path}", json=body)).status == 200
+            wishes.append(wifi_uplink.load_saved(str(tmp_path))["autojoin"])
+        return wishes
+
+    assert _serve(app, go) == [True, False, True, False]
+
+
+def test_A_FAILED_CONNECT_LEAVES_THE_WISH_ALONE(tmp_path, monkeypatch):
+    _stub(monkeypatch, join={"ok": False, "error": "did not associate"})
+    app, *_ = _mk(tmp_path)
+    wifi_uplink.save_network(str(tmp_path), SSID, PW)
+    body = {"ssid": "Other", "passphrase": PW, "remember": False}
+    assert _call(app, "POST", "/api/wifi/connect", body)[0] == 400
+    assert wifi_uplink.load_saved(str(tmp_path))["autojoin"] is True
+
+
+@pytest.mark.parametrize("path, body", [("connect", {"ssid": SSID, "passphrase": PW}), ("disconnect", {})])
+def test_A_BUTTON_WAITS_FOR_THE_RADIO(tmp_path, monkeypatch, path, body):
+    """Two joins at one time stop each other's supplicant."""
+    _stub(monkeypatch)
+    lock = asyncio.Lock()
+    monkeypatch.setattr(wifi_uplink, "_RADIO", lock)
+    app, *_ = _mk(tmp_path)
+
+    async def go(c):
+        async with lock:
+            asked = asyncio.create_task(c.post(f"/api/wifi/{path}", json=body))
+            done, _ = await asyncio.wait({asked}, timeout=0.3)
+            early = bool(done)
+        return early, (await asked).status
+
+    assert _serve(app, go) == (False, 200)
+
+
 def test_FORGET_ERASES_THE_KEY_AND_SAYS_WHETHER_THERE_WAS_ONE(tmp_path, monkeypatch):
     _stub(monkeypatch)
     app, *_ = _mk(tmp_path)
@@ -276,6 +325,7 @@ def test_A_DIRECTLY_REACHABLE_CARD_LEAVES_THE_UPLINK_ALONE(tmp_path, monkeypatch
     st, _body = _call(app, "POST", "/api/cpap/pull", {"scope": "last"})
     assert st == 200
     assert "suspend" not in moves, "the uplink was dropped for a harvest that never needed the radio"
+    assert "resume" not in moves, "a pull that never took the radio gave it back"
     assert "card-up" not in moves
 
 

@@ -535,3 +535,190 @@ def test_THE_REJOIN_AFTER_A_HARVEST_NAMES_A_LINK_WITH_NO_ADDRESS(tmp_path):
     assert ok is True and said.endswith(f" — joined {SSID}, but the link has no address from that network yet")
     ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP 192.0.2.7/24\n")))
     assert ok is True and "no address" not in said
+
+
+# ── the join at the start of the daemon ───────────────────────────────────────────────────────────
+class Radio:
+    """The helper with a state: `status` tells what the last `join` or `leave` did."""
+
+    def __init__(self, up=False, join_rcs=()):
+        self.up, self.join_rcs, self.calls = up, list(join_rcs), []
+
+    async def __call__(self, action, args, stdin_text):
+        self.calls.append(action)
+        if action == "status":
+            return 0, "wpa_state=COMPLETED\n" if self.up else "wpa_state=INTERFACE_DISABLED\n", ""
+        if action == "join":
+            self.args, self.stdin = list(args), stdin_text
+            rc = self.join_rcs.pop(0) if self.join_rcs else 0
+            self.up = rc == 0
+            return rc, "", "" if rc == 0 else "did not associate"
+        self.up = False
+        return 0, "down", ""
+
+
+@pytest.fixture
+def free_radio(monkeypatch):
+    """The lock and the count are of the process, so each test gets its own."""
+    monkeypatch.setattr(U, "_harvests", 0)
+    monkeypatch.setattr(U, "_RADIO", asyncio.Lock())
+
+
+def _start(root, radio, between=None):
+    """Run the start join with no real wait. `between(n)` runs in the wait before try `n`."""
+    waits = []
+
+    async def sleep(s):
+        waits.append(s)
+        if between:
+            got = between(len(waits) - 1)
+            if got is not None:
+                await got
+
+    return asyncio.run(U.rejoin_at_start(str(root), sleep=sleep, runner=radio)), waits
+
+
+def test_THE_START_JOINS_THE_NETWORK_THAT_A_PERSON_CONNECTED(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), CAFE_TEXT, PW, ssid_hex=CAFE_HEX)
+    radio = Radio()
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, radio) == ((True, None), [0])
+    assert radio.calls == ["status", "join"]
+    assert radio.args == [CAFE_TEXT, CAFE_HEX] and radio.stdin == W.derive_psk("Café", PW) + "\n"
+    assert "joined" in caplog.text and "WARNING" not in caplog.text
+
+
+@pytest.mark.parametrize("wish", [None, False, "yes", 1])
+def test_ONLY_A_STORED_TRUE_IS_A_WISH(tmp_path, free_radio, wish):
+    U.save_network(str(tmp_path), SSID, PW)
+    path = tmp_path / "wifi-uplink.json"
+    rec = json.loads(path.read_text())
+    assert rec.pop("autojoin") is True
+    path.write_text(json.dumps(rec if wish is None else {**rec, "autojoin": wish}))
+    radio = Radio()
+    assert _start(tmp_path, radio) == ((False, None), [0])
+    assert radio.calls == []
+
+
+def test_NOTHING_SAVED_TOUCHES_NO_RADIO(tmp_path, free_radio):
+    radio = Radio()
+    assert _start(tmp_path, radio) == ((False, None), [0])
+    assert radio.calls == []
+
+
+def test_AN_UPLINK_THAT_IS_UP_IS_LEFT_ALONE(tmp_path, free_radio):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio(up=True)
+    assert _start(tmp_path, radio) == ((False, "the uplink is up"), [0])
+    assert radio.calls == ["status"]
+
+
+def test_A_ROUTER_THAT_COMES_BACK_LATE_IS_TRIED_AGAIN(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, Radio(join_rcs=[6, 6, 0])) == ((True, None), [0, 60, 300])
+    assert caplog.text.count("did not come back yet: did not associate") == 2
+
+
+def test_A_NETWORK_THAT_STAYS_AWAY_ENDS_WITH_ONE_WARNING(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("WARNING"):
+        assert _start(tmp_path, Radio(join_rcs=[6] * 9)) == ((False, "did not associate"), [0, 60, 300, 900])
+    assert [r.message for r in caplog.records] == [
+        "wifi: the saved network did not come back after the start (did not associate) — press Connect to try again"
+    ]
+
+
+def test_A_DISCONNECT_BETWEEN_TWO_TRIES_ENDS_THE_JOIN(tmp_path, free_radio):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio(join_rcs=[6])
+    got = _start(tmp_path, radio, lambda n: U.set_autojoin(str(tmp_path), False) and None if n == 1 else None)
+    assert got == ((False, "did not associate"), [0, 60])
+    assert radio.calls == ["status", "join"]
+
+
+def test_NO_JOIN_WHILE_A_HARVEST_HAS_THE_RADIO_AND_ONE_AFTER_IT(tmp_path, free_radio):
+    """The uplink was down when the harvest took the radio, so its resume restores nothing. The next try
+    of the start does."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio()
+    took = []
+
+    async def take():
+        took.append(await U.suspend_for_harvest(str(tmp_path), runner=radio))
+
+    async def give_back():
+        took.append(await U.resume_after_harvest(str(tmp_path), took[0][0], runner=radio))
+
+    got = _start(tmp_path, radio, lambda n: {0: take, 2: give_back}[n]() if n in (0, 2) else None)
+    assert got == ((True, None), [0, 60, 300])
+    assert [t[0] for t in took] == [False, False]
+    assert radio.calls == ["status", "status", "join"], "one status of the harvest, then the one try after it"
+
+
+def test_A_HARVEST_WAITS_FOR_A_JOIN_IN_PROGRESS_AND_THEN_SUSPENDS_IT(tmp_path, free_radio):
+    """Without the wait, the harvest reads "down", takes the radio, and the join then lands on top of the
+    card."""
+    U.save_network(str(tmp_path), SSID, PW)
+
+    async def go():
+        in_join, release = asyncio.Event(), asyncio.Event()
+
+        class Slow(Radio):
+            async def __call__(self, action, args, stdin_text):
+                if action == "join":
+                    in_join.set()
+                    await release.wait()
+                return await super().__call__(action, args, stdin_text)
+
+        radio = Slow()
+        start = asyncio.create_task(U.rejoin_at_start(str(tmp_path), runner=radio))
+        await in_join.wait()
+        harvest = asyncio.create_task(U.suspend_for_harvest(str(tmp_path), runner=radio))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert radio.calls == ["status"], "the harvest asked before the join ended"
+        release.set()
+        return await start, await harvest, radio.calls
+
+    start, harvest, calls = asyncio.run(go())
+    assert start == (True, None) and harvest[0] is True
+    assert calls == ["status", "join", "status", "leave"]
+
+
+def test_A_HARVEST_THAT_NEVER_TOOK_THE_RADIO_GIVES_NOTHING_BACK(tmp_path, free_radio):
+    """A direct read of the card ends while another harvest holds the radio. The count must stay."""
+    radio = Radio()
+
+    async def go():
+        await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        direct = await U.resume_after_harvest(str(tmp_path), None, runner=radio)
+        held = U._harvests
+        for _ in range(2):
+            await U.resume_after_harvest(str(tmp_path), False, runner=radio)
+        return direct, held, U._harvests
+
+    assert asyncio.run(go()) == ((False, "the harvest did not take the radio"), 1, 0)
+
+
+def test_THE_WISH_IS_STORED_BESIDE_THE_KEY_AND_THE_FILE_STAYS_PRIVATE(tmp_path):
+    root = str(tmp_path)
+    assert U.set_autojoin(root, False) is False and not (tmp_path / "wifi-uplink.json").exists()
+    U.save_network(root, SSID, PW)
+    before = U.load_saved(root)
+    assert U.set_autojoin(root, False) is True
+    assert U.load_saved(root) == {**before, "autojoin": False}
+    assert stat.S_IMODE(os.stat(tmp_path / "wifi-uplink.json").st_mode) == 0o600
+    assert U.set_autojoin(root, True) is True and U.load_saved(root) == before
+
+
+def test_A_WISH_THAT_CANNOT_BE_STORED_IS_A_WARNING_AND_NO_CRASH(tmp_path, monkeypatch, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+
+    def refuse(*_a):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(U, "_write_saved", refuse)
+    assert U.set_autojoin(str(tmp_path), False) is False
+    assert "could not store that the start joins 'HotelWifi': False" in caplog.text
+    assert "read-only file system" in caplog.text

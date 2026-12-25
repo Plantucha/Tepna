@@ -14659,7 +14659,7 @@ async def _cpap_loop(
         # deployments and the privileged branch is simply never entered on the sudo-free one.
         direct = await asyncio.to_thread(cpap_harvest.reachable, base, 5.0)
         guard = None
-        uplink_suspended = False  # set in the associating branch only; the `finally` reads it on both
+        uplink_suspended = None  # None: this run never asked for the radio. The `finally` reads it on both
         if direct:
             log.info("cpap: %s already reachable — harvesting directly, no Wi-Fi association needed", base)
         else:
@@ -19229,6 +19229,8 @@ async def main():
         ("seal_poller", lambda: seal_poller(cfg, root)),
         ("loss_poller", lambda: loss_poller(cfg, root, notifier)),
         ("autopull_poller", lambda: autopull_poller(cfg, root)),
+        # BEFORE the harvest poller: its first card read then waits for a join that is in progress.
+        ("wifi_rejoin", lambda: wifi_uplink.rejoin_at_start(root)),
         ("cpap_poller", lambda: cpap_poller(cfg, root, notifier)),
         ("charger_pull_poller", lambda: charger_pull_poller(cfg, root)),
         ("sd_watchdog", sd_watchdog),

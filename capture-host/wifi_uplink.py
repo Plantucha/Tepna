@@ -31,12 +31,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 
 import helper_path
 import proc_util
 import wifi_join
+
+log = logging.getLogger("tepna-capture")
 
 __all__ = [
     "HELPER",
@@ -48,6 +51,9 @@ __all__ = [
     "save_network",
     "saved_for",
     "forget_network",
+    "set_autojoin",
+    "rejoin_at_start",
+    "radio",
     "public_view",
 ]
 
@@ -62,6 +68,9 @@ SUDO = ("sudo", "-n")
 # working one. The helper prints `ip -br addr show` for exactly this reason.
 _IPV4_CIDR = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})/\d{1,2}\b")
 SCAN_TIMEOUT = 25.0
+#: Waits before each try of the join at the start of the daemon. A box and a router that come back from one
+#: power cut do not come back together, so one try at second 0 is not enough.
+START_JOIN_WAITS_S = (0, 60, 300, 900)
 JOIN_TIMEOUT = 75.0  # association can take ~30 s, then DHCP on top
 LEAVE_TIMEOUT = 20.0
 STATUS_TIMEOUT = 10.0
@@ -198,14 +207,33 @@ def save_network(root, ssid, passphrase, security=wifi_join.SECURED, ssid_hex=No
         "ssid_hex": raw.hex(),  # the rejoin after a harvest needs the name, not its printed text
         "security": security,
         "psk": None if security == wifi_join.OPEN else wifi_join.derive_psk(raw, passphrase),
+        "autojoin": True,  # a person joined it, so the box joins it again after a restart
     }
+    _write_saved(root, rec)
+    return public_view(rec)
+
+
+def set_autojoin(root, wanted):
+    """Store if the start of the daemon joins the saved network. False when nothing is saved."""
+    rec = load_saved(root)
+    if rec is None:
+        return False
+    try:
+        _write_saved(root, {**rec, "autojoin": bool(wanted)})
+    except OSError as e:
+        # A Disconnect must still take the box off the network, so this never raises.
+        log.warning("wifi: could not store that the start joins '%s': %s (%r)", rec["ssid"], bool(wanted), e)
+        return False
+    return True
+
+
+def _write_saved(root, rec):
     path = _store_path(root)
     # 0600 BEFORE the write, not after: a file created world-readable and chmod'd afterwards is
     # readable for the window in between, and that window is all an attacker needs.
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(rec, fh)
-    return public_view(rec)
 
 
 def saved_for(root, ssid, ssid_hex=None):
@@ -242,7 +270,65 @@ def public_view(rec):
 # One radio cannot hold two associations, so the uplink must let go before `cpap_harvest` joins the SD
 # card's AP. Both harvest callers (the nightly loop in capture.py and the manual pull in webmon.py) go
 # through these, so the handover cannot be implemented in one and forgotten in the other.
+#
+# The join at the start is a third user of that radio. `_RADIO` makes one step of it: a harvest waits for a
+# join in progress, and a join never starts while a harvest has the radio. A harvest never waits for
+# another harvest, so a harvest that died between the two calls below blocks the join only, and no card.
+_RADIO = asyncio.Lock()
+_harvests = 0
+
+
+def radio():
+    """Hold the radio for one change that a person asks for: `async with radio(): …`."""
+    return _RADIO
+
+
+async def rejoin_at_start(root, sleep=asyncio.sleep, runner=None):
+    """Join the saved network again after a restart. `(joined, detail)`; `detail` is None with no wish.
+
+    Only a stored `autojoin: true` is a wish: a person pressed Connect, and no Disconnect came after it. A
+    file from before that key does not say it, so the box waits for the next Connect."""
+    detail = None
+    for wait in START_JOIN_WAITS_S:
+        await sleep(wait)
+        async with _RADIO:
+            saved = load_saved(root)  # read at each try: a person can change it between two tries
+            if saved is None or saved.get("autojoin") is not True:
+                return False, detail
+            if _harvests:
+                detail = "a card harvest has the radio"
+                continue
+            if (await status(runner=runner)).get("state") == "up":
+                return False, "the uplink is up"
+            r = await _join_saved(saved, runner)
+        if r.get("ok"):
+            log.info("wifi: joined '%s' again after the start", saved["ssid"])
+            return True, None
+        detail = r.get("error")
+        log.info("wifi: '%s' did not come back yet: %s", saved["ssid"], detail)
+    log.warning("wifi: the saved network did not come back after the start (%s) — press Connect to try again", detail)
+    return False, detail
+
+
+async def _join_saved(saved, runner):
+    return await join(
+        saved["ssid"],
+        saved.get("psk") or "",
+        saved.get("security", wifi_join.SECURED),
+        runner=runner,
+        ssid_hex=saved.get("ssid_hex"),  # absent in a file from before this key: the text is the name
+    )
+
+
 async def suspend_for_harvest(root, runner=None):
+    """Take the radio for a harvest: `(suspended, detail)`. Each call owes one `resume_after_harvest`."""
+    global _harvests
+    async with _RADIO:
+        _harvests += 1
+        return await _suspend(root, runner)
+
+
+async def _suspend(root, runner):
     """`(suspended, detail)` — drop the uplink so the harvest can take the radio.
 
     ⚠️ A joined uplink with NO saved credential is deliberately left alone. Dropping it would be
@@ -263,20 +349,20 @@ async def suspend_for_harvest(root, runner=None):
 async def resume_after_harvest(root, suspended, harvest_ok=None, runner=None):
     """`(resumed, detail)` — put the uplink back. Call from a `finally`.
 
+    `suspended` is what `suspend_for_harvest` answered, or None when the harvest never asked for the radio.
+
     ⚠️ `harvest_ok` does not gate the decision — see `wifi_join.should_resume`. A harvest that crashed
     is precisely when the box most needs to be reachable again."""
+    global _harvests
+    if suspended is None:
+        return False, "the harvest did not take the radio"
+    _harvests = max(0, _harvests - 1)
     saved = load_saved(root)
     state = wifi_join.SUSPENDED if suspended else wifi_join.IDLE
     act, detail = wifi_join.should_resume(state, (saved or {}).get("ssid"), harvest_ok)
     if not act:
         return False, detail
-    r = await join(
-        saved["ssid"],
-        saved.get("psk") or "",
-        saved.get("security", wifi_join.SECURED),
-        runner=runner,
-        ssid_hex=saved.get("ssid_hex"),  # absent in a file from before this key: the text is the name
-    )
+    r = await _join_saved(saved, runner)
     if not r.get("ok"):
         return False, f"could not restore the uplink: {r.get('error')}"
     return True, f"{detail} — {r['warning']}" if r.get("warning") else detail

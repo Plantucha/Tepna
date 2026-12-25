@@ -4017,6 +4017,25 @@ def test_web_host_wins_over_the_config_and_every_other_path_keeps_the_real_confi
     assert seen["pairing"] == str(tmp_path / "as11_creds.json")
 
 
+def test_the_start_asks_for_the_saved_uplink_before_the_first_card_read(tmp_path, monkeypatch):
+    """The order counts: a first card read then waits for the join, and does not take the radio under it."""
+    order = []
+
+    async def rejoin(root):
+        order.append(("uplink", root))
+
+    async def harvest(*_a, **_k):
+        order.append(("card", None))
+
+    monkeypatch.setattr(capture.wifi_uplink, "rejoin_at_start", rejoin)
+    monkeypatch.setattr(capture, "cpap_poller", harvest)
+    # `_STOP` is set for the whole start here, and a supervised task then does not begin.
+    monkeypatch.setattr(capture, "keep_running", lambda make, label, *_a, **_k: make())
+    cfg = {"root": str(tmp_path / "data"), "web": {"enabled": False}, "devices": []}
+    _main_with_cfg(tmp_path, monkeypatch, cfg)
+    assert order == [("uplink", str(tmp_path / "data")), ("card", None)]
+
+
 def test_the_startup_build_probe_runs_OFF_the_event_loop(tmp_path, monkeypatch):
     """`build_id.probe` spawns two `git` children over the deployed tree, and `main()` used to call it
     twice on the event loop: once here, once inside `webmon.make_app`. The box's stall sampler filed a

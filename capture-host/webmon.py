@@ -935,7 +935,7 @@ def make_app(
         # suspending here regardless would take the box off Wi-Fi on every manual pull, for nothing.
         # (That is the current vigil deployment — `reachable` is true and the association path is never
         # entered — so an unconditional suspend would be wrong on the only box this runs on.)
-        uplink_suspended = False
+        uplink_suspended = None  # None: this pull never asked for the radio
         harvest_ok = False
         try:
             # INSIDE the try, deliberately. `reachable` does network I/O and can raise, and this
@@ -954,7 +954,7 @@ def make_app(
             _cpap_busy["running"] = False
             # In the `finally` so it runs on the exception path too — that early `return` is exactly
             # the door through which a suspended uplink would otherwise never be restored.
-            if uplink_suspended:
+            if uplink_suspended is not None:
                 _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok)
                 _log.info("cpap/pull: %s", rwhy)
         st = status.setdefault("cpap", {})
@@ -2602,8 +2602,11 @@ def make_app(
                     {"ok": False, "error": f"no saved password for {ssid!r} — enter it once"}, status=400
                 )
             passphrase, security = saved.get("psk") or "", saved.get("security", wifi_join.SECURED)
-        r = await wifi_uplink.join(ssid, passphrase, security, ssid_hex=ssid_hex)
-        if r.get("ok") and body.get("remember", True):
+        async with wifi_uplink.radio():
+            r = await wifi_uplink.join(ssid, passphrase, security, ssid_hex=ssid_hex)
+        if r.get("ok") and not body.get("remember", True):
+            wifi_uplink.set_autojoin(root, False)  # the box left the saved network for this one
+        elif r.get("ok"):
             try:
                 r["saved"] = wifi_uplink.save_network(root, ssid, passphrase, security, ssid_hex)
             except (ValueError, OSError) as e:
@@ -2614,7 +2617,10 @@ def make_app(
         return web.json_response(r, status=200 if r.get("ok") else 400)
 
     async def wifi_disconnect_h(_req):
-        return web.json_response(await wifi_uplink.leave())
+        # The wish goes first, so a join of the start that waits for its next try finds it gone.
+        wifi_uplink.set_autojoin(cfg.get("root", "/srv/tepna"), False)
+        async with wifi_uplink.radio():
+            return web.json_response(await wifi_uplink.leave())
 
     async def wifi_forget_h(_req):
         root = cfg.get("root", "/srv/tepna")
