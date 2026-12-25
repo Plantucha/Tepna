@@ -51,6 +51,40 @@ def test_security_is_read_from_the_FLAGS_not_guessed():
     assert nets["OpenCafe"]["security"] == W.OPEN
 
 
+@pytest.mark.parametrize(
+    "flags, kind",
+    [
+        ("[WPA2-EAP-CCMP][ESS]", W.COMPANY),
+        ("[WPA2-EAP-SHA256-CCMP][ESS]", W.COMPANY),
+        ("[WPA2-PSK+EAP-CCMP][ESS]", W.SECURED),
+        ("[WPA2-SAE+EAP-CCMP][ESS]", W.SECURED),
+        ("[WPA2-PSK-CCMP][ESS]", W.SECURED),
+        ("[wpa2-eap-ccmp][ess]", W.COMPANY),
+        ("[wpa2-psk+eap-ccmp][ess]", W.SECURED),
+    ],
+)
+def test_a_network_with_only_a_company_login_has_its_own_kind(flags, kind):
+    """A password joins a network that offers PSK or SAE beside the company login."""
+    [net] = W.parse_scan_results(f"aa:bb:cc:dd:ee:01\t2437\t-50\t{flags}\tOffice")
+    assert net["security"] == kind
+
+
+def test_a_sighting_that_a_password_can_join_wins_over_a_stronger_company_one():
+    psk, eap = "\t2437\t-70\t[WPA2-PSK-CCMP][ESS]\tOffice", "\t2437\t-40\t[WPA2-EAP-CCMP][ESS]\tOffice"
+    for rows in ((psk, eap), (eap, psk)):
+        [net] = W.parse_scan_results("\n".join(f"aa:bb:cc:dd:ee:0{i}{r}" for i, r in enumerate(rows, 1)))
+        assert (net["security"], net["signal"]) == (W.SECURED, -70)
+    [net] = W.parse_scan_results(f"aa:bb:cc:dd:ee:01{eap}\naa:bb:cc:dd:ee:02{eap.replace('-40', '-30')}")
+    assert (net["security"], net["signal"]) == (W.COMPANY, -30), "the strongest one of the same kind"
+
+
+def test_a_company_network_is_refused_with_a_sentence():
+    for typed in ("", "a good password", None):
+        ok, err = W.validate_passphrase("Office", typed, W.COMPANY)
+        assert ok is False
+        assert err == "that network takes a company login with a user name — a password alone cannot join it"
+
+
 def test_malformed_rows_and_headers_are_skipped_not_counted():
     nets = W.parse_scan_results(SCAN)
     assert "Junk" not in [n["ssid"] for n in nets]  # unparseable signal
