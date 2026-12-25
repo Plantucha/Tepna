@@ -4256,7 +4256,7 @@
       );
       var m2s = mk(two, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ slot: 'accRuns', reason: 'sidecar-outside-record' }] }]);
       drop(m2s, 'n1_ACC.csv', 'n1_ACCRUNS.csv');
-      T.ok('M2 · a runs sidecar with no row inside is named with its reason', /n1_ACCRUNS\.csv \(sidecar-outside-record/.test(status(m2s)), status(m2s));
+      T.ok('M2 · a runs sidecar with no row inside is named with its reason', /n1_ACCRUNS\.csv \(sidecar-outside-record: each row lies outside its ACC file/.test(status(m2s)), status(m2s));
       var m2u = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
       drop(m2u, 'V_ACC.csv', 'V_GYRO.csv');
       T.ok('M2 · a file with no stamp is read, and the line says that its time is unknown', /^2 of 2 file/.test(status(m2u)) && /time unknown[^:]*: V_GYRO\.csv/.test(status(m2u)), status(m2u));
