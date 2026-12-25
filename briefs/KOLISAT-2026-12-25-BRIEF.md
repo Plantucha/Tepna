@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`; the cause of each fail is open) · **Created:** 2026-12-25
+**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`; HF, TP, VLF and LF have no row yet) · **Created:** 2026-12-25
 
 # Kolisat: PulseDex and HRVDex against public HRV tools
 
@@ -155,17 +155,43 @@ The refused file has the reason `not-an-interval`: it holds a value that is no p
 | L7 | HF | 54.45 | -999 to 1108 |
 | L7 | LF/HF | -0.0219 | -3.50 to 3.45 |
 
-## A probable cause for L1
+## The causes
 
-**Found after the read, tested on made-up windows only.**
+**Code read, tested on made-up windows only.** Swift read the code of PulseDex and of the two references after the read. No bird opened a window of a set for this.
 
-- PulseDex leaves out each difference that touches a beat of its cleaner, and each difference beside a premature beat. The references use all differences of the cleaned series.
-- On 200 made-up windows, PulseDex was equal to the plain formula in 100 of 100 windows with no cleaned beat. It was equal in 7 of 100 windows with cleaned beats.
-- Section 7 of the text did not see this. The two sides read one series, but not the same differences.
-- SD2 comes from SDNN and SD1, so the same cause can explain SD2.
+| Figure | Row | What follows |
+|---|---|---|
+| RMSSD, SDSD, pNN50, pNN20, SD1, Porta index | definition | the guide names the premature rule and its cost |
+| SD2 | definition | it comes from SDNN and SD1 |
+| DFA α1 | definition, on the side of the reference | the guide says that PulseDex keeps flat boxes. No code change |
+| HF | open | three possible causes, and no share of each is known |
+| TP, VLF, LF | open | nobody read them yet |
+
+### RMSSD and the figures of L1
+
+- PulseDex has a rule for premature beats. The rule reads the raw intervals, not the flags of the cleaner.
+- The rule marks an interval that is 10 % below the local median and 10 % below the interval before it. PulseDex leaves out the differences at that interval.
+- The references use all differences of the cleaned series. So the two sides read one series, but not the same differences.
+- A beat that the cleaner changed does not lose its differences for that reason alone. With 4 long intervals, the cleaner changed all 4, and RMSSD was equal in 8 of 8 windows.
+- A beat that the cleaner did not change can lose its differences. With 4 dips of 15 %, PulseDex gave 0.58 of the reference in 8 of 8 windows.
+- **The cost is a true limit.** The rule can drop differences of a beat that a label calls normal.
+- An earlier test had 200 made-up windows. PulseDex was equal to the plain formula in 100 of 100 windows with no planted short beat. It was equal in 7 of 100 windows with four short beats.
+- Section 7 of the text did not see this difference.
 - This does not show which value is better.
 
-No cause is known for HF, DFA α1, TP, VLF and LF.
+### DFA α1
+
+- NeuroKit2 leaves out each box with almost no variance. PulseDex takes the mean over all boxes, as Peng 1995 does.
+- A box of 4 beats is flat when 3 intervals in a row are equal. That occurs often when the intervals move in steps of 1/128 s and the variability is low.
+- With such steps and low variability, 0 of 16 windows were inside 2 %. With smooth input, 56 of 56 were inside.
+- A copy of the PulseDex formula without the flat boxes was equal to NeuroKit2 to 3 decimals in all cases.
+
+### HF, still open
+
+- **Cause A, in the references:** they interpolate the series, and that loses power at the top of the band. The test was a tone of 450 ms² at 0.36 Hz. PulseDex gives 449, and the two tools give 379 and 407.
+- **Cause B, in PulseDex:** it removes only a straight line and uses no taper. A curved trend then leaks into HF. The test was a tone of 50 ms² on a curved trend. PulseDex gives 59, and the two tools give 50 and 51. This is a fault of accuracy.
+- **Cause C, in PulseDex:** it prints a band of 1 ms² or more as a whole number. Near 3 ms² that step is large.
+- The share of each cause on real records is not known.
 
 ## What the author expected
 
@@ -308,6 +334,6 @@ Section 6 of the text gives the reason: the paper uses squared distances, and R1
 
 - [x] The text and note 1 have their stamps, and one read is complete.
 - [x] This brief holds all 35 judged figures.
-- [ ] Each of the eight fails has a row: definition or error.
-- [ ] TP, VLF, LF and SD2 have the same row.
+- [ ] Each of the eight fails has a row: definition or error. Seven have one, and HF is open.
+- [ ] TP, VLF, LF and SD2 have the same row. SD2 has one, and TP, VLF and LF are open.
 - [ ] Each definition is in the guide, and each error has a repair in its own pull request.
