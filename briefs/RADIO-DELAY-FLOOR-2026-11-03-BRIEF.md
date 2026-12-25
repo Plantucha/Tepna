@@ -567,3 +567,6 @@ of the owner.
 - [x] The first nights from 2026-12-20 on judge that band: `tools/pat-floor-delay.mjs` prints the
       verdict `pat-floor-band`, and it needs four fit units. **MET 2026-12-25 (§5j): PASS, on the least
       count that the rule accepts.**
+
+VERIFIED-BY tests/dex-tests.js#radio-clock floor band — a steady floor reads fit beside a tail band that refuses
+VERIFIED-BY tools/pat-floor-delay.mjs#three units decide nothing
