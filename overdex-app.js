@@ -114,7 +114,78 @@
           '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
+    /* A shift that no rate confirmed says so, also when a finding already names the node. */
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || a.confirmed !== false) return;
+      var why = {
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+        'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
+      };
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
+    });
     return out;
+  }
+
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+      'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
+      'heart-rate-cannot-tell': 'the heart rates cannot decide',
+      'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
+  /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      // A clock error belongs to a file, so the line names the file too.
+      var files = (f.files || []).filter(Boolean);
+      var others = (f.nodes || []).filter(function (n) {
+        return n !== f.node;
+      });
+      return (
+        (f.node
+          ? '⏱ The clock of ' +
+            f.node +
+            ' can be wrong' +
+            (files.length ? ' in ' + files.join(' and ') : '') +
+            '. Its heart rate fits ' +
+            (others.length ? others.join(' and ') : 'each other device') +
+            ' better after a shift of about ' +
+            min +
+            (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' +
+            f.nodes.join(' or ') +
+            ' can be wrong' +
+            (files.length ? ' (' + files.join(', ') + ')' : '') +
+            (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
+            ' after a shift of about ' +
+            min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
+      );
+    });
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -1041,7 +1112,7 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {

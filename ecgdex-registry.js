@@ -260,6 +260,15 @@
       evidence: 'experimental',
       cite: 'Median difference between the ECG and firmware beat intervals of 5 minutes, each minute at the match with the smallest difference. No published method supports it, and a wrong match also gives a small value.'
     },
+    /* The floor of `absMs`: the key beside it in the same export points. */
+    wrongAbsMs: {
+      label: 'Beat interval difference, ECG against other firmware beats',
+      unit: 'ms',
+      depth: 'research',
+      goodDirection: 'neutral',
+      evidence: 'experimental',
+      cite: 'The fit of the beat interval difference, against firmware intervals from 5 minutes before and after. Those are other beats, so this is the value that a wrong match gives.'
+    },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
        inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both
@@ -317,6 +326,16 @@
       depth: 'basic',
       evidence: 'experimental',
       cite: 'Gravity-vector body position from the chest-strap accelerometer — UNCALIBRATED device frame, mount-orientation dependent; the named posture is a convention. Fleet sibling: MotionDex supineFrac, same quantity, same tier'
+    },
+    /* The id is the key in the epochs of the export. The Integrator prints it, and CLS_EV in
+       integrator-render.js holds a copy of the tier. */
+    motionVote: {
+      label: 'Chest motion vote',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'The motion of the chest accelerometer votes wake or still for each window, with two fixed limits on the scale of the night. It marks the windows that move most, so from about 5 % to 50 % of the windows read wake on every night. It is not a sleep stager.'
     },
     stageConsensus: {
       label: 'Stage Consensus',
