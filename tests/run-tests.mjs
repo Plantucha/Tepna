@@ -129,11 +129,11 @@ import { attenuateAndRecover, buildTemplate as beatBuildTemplate } from '../tool
 import * as deviceStability from '../tools/device-stability.mjs';
 import * as beatCorrespondence from '../tools/beat-correspondence.mjs';
 import * as circularStats from '../tools/circular-stats.mjs';
-import { lateDeclarationCount, suiteVerdict, undecidedChildren, undeclaredSkipCount, unionVerdict } from '../tools/run-tests-verdict.mjs';
+import { captureChild, lateDeclarationCount, suiteVerdict, undecidedChildren, undeclaredSkipCount, unionVerdict } from '../tools/run-tests-verdict.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
-import { spawn, spawnSync, execSync } from 'node:child_process';
+import { spawnSync, execSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { autoJobsHere } from './auto-jobs.mjs';
 /* Node-only handles for the `tools · wt-done · self-match` gate: it drives `usersOfPath`
@@ -3313,15 +3313,7 @@ async function runForked(jobs) {
   const say = AS_JSON ? (m) => console.error(m) : (m) => console.log(m); // --json: stdout carries ONE payload
   say(paint(`▸ --jobs=${jobs}`, C.cyan) + paint(`  forking ${jobs} shard(s) over the same partition CI uses…`, C.dim));
 
-  const child = (i) =>
-    new Promise((res) => {
-      const c = spawn(process.execPath, [self, `--shard=${i}/${jobs}`, '--json', ...passthru], { encoding: 'utf8' });
-      let out = '',
-        err = '';
-      c.stdout.on('data', (d) => (out += d));
-      c.stderr.on('data', (d) => (err += d));
-      c.on('close', (code) => res({ i, code, out, err }));
-    });
+  const child = (i) => captureChild([self, `--shard=${i}/${jobs}`, '--json', ...passthru]).then((r) => ({ i, ...r }));
 
   const results = await Promise.all(Array.from({ length: jobs }, (_, k) => child(k + 1)));
   const groups = [];
