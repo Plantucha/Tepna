@@ -49119,34 +49119,6 @@
         null
       );
       T.eq('a 1000 s pulse hole is no deceleration run', decel && decel.hrDecelRuns, 0);
-      var decoup = B.computeRollingMetrics(
-        mk(
-          3600,
-          function (i) {
-            return i >= 1000 && i < 2000 ? null : 96;
-          },
-          function (i) {
-            return 58 + (i % 7);
-          }
-        ),
-        null,
-        null,
-        null,
-        null
-      );
-      T.eq('and no decoupling share is read out of a hole', decoup && decoup.spo2HrDecouplingPct, null);
-      /* Grebe #19314 F1 — a pulse that RISES while SpO₂ falls is the normal answer. It read 100 % decoupled. */
-      var tri = function (lo, up) {
-        return function (i) {
-          var p = i % 240,
-            f = p < 120 ? p / 120 : (240 - p) / 120;
-          return up ? lo + f * 10 : lo + 10 - f * 10;
-        };
-      };
-      var inverse = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, true)), null, null, null, null),
-        together = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, false)), null, null, null, null);
-      T.eq('F1 · the pulse rises as SpO₂ falls: 0 % decoupled', inverse && inverse.spo2HrDecouplingPct, 0);
-      T.eq('F1 · the pulse falls with SpO₂: 100 % decoupled', together && together.spo2HrDecouplingPct, 100);
       var decelCtl = B.computeRollingMetrics(
         mk(3600, flat96, function (i) {
           /* 39 STRICTLY decreasing seconds. An equal pair breaks the run as surely as a hole does,
@@ -50167,7 +50139,7 @@
       ['sp.baseline', 'sp.peak', 'sp.duration', 'sp.spo2'].forEach(function (f) {
         T.ok('spike cell ' + f + ' is routed through csvNum', app.indexOf('csvNum(' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
-      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'cdi', 'hrDecelRuns', 'spo2HrDecouplingPct'].forEach(function (f) {
+      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'cdi', 'hrDecelRuns'].forEach(function (f) {
         T.ok('rolling field ' + f + ' is routed through csvNum', app.indexOf('csvNum(ro.' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
       /* CONTROL · the two fields that ALREADY guarded must keep their guard — this unit extended a
@@ -105344,7 +105316,8 @@
            denominator. Now null.
        §B3 the `||0` siblings of the HRV Score. `_stress` is RENDERED as a readiness subscore, so a file
            with no Stress column showed a fabricated "0 · ok" — green, reassuring, invented.
-       §B4 `spo2HrDecouplingPct` kept the 0-for-undefined shape §18 removed from its coupling sibling. */
+       §B4 `spo2HrDecouplingPct` kept the 0-for-undefined shape §18 removed from its coupling sibling.
+           The field itself left on 2026-12-25 (#25122 card 24), and its leg with it. */
     group('§B — fail-open layers: an interval must conserve time; absence is not zero', 'pulsedex-dsp · hrvdex-dsp · oxydex-dsp · fabricated-absence · ingest', function (T) {
       // ── §B1 · a non-beat channel cannot masquerade as RR ──────────────────────────────────────────
       var PD = env.PulseDex;
@@ -105471,13 +105444,6 @@
           T.ok('§B2 · absent subjective scores seed to null too', seed._stress === null && seed._coherence === null);
           T.ok('§B2 · a PRESENT band still seeds to its number', seed._lf === 400 && seed._hf === 200);
         }
-      }
-
-      // ── §B4 · 0/0 decoupling is undefined, not "0 % decoupled" ────────────────────────────────────
-      var OD4 = env.OxyDex;
-      if (OD4 && typeof OD4.compute === 'function') {
-        var src = (env.sources || {})['oxydex-dsp.js'] || '';
-        T.ok('§B4 · spo2HrDecouplingPct is null when no window is comparable (0/0 is undefined)', /spo2HrDecouplingPct\s*=\s*dcTotal\s*>\s*0\s*\?[^:]*:\s*null/.test(src), 'still coerces to 0');
       }
     });
 
