@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="24e3f8e35a93" data-compute-hash="8a584b079b30">
+<html lang="en" data-manifest-hash="450280505745" data-compute-hash="d8998c1cae83">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-C5KOIZ/M2MTl2LAhiYd75Vgia9RJOd0wpIMUJgaIhu4=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-YFTq3vSi9HVy4H867i45hLDrTBGwrLbk1mdLvBl5zqY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dywdqokSPxRizpg+cztObAsQe81WfcU81wDaEnronWw=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yhV6PXMcy7ZseIPkpVKwE3aWrUOnRzOvpkg9tkkoVNA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q2mjDLAMaTgXBkhM3sTOQLZOfqF+BqVZXj+cOLx30vQ=' 'sha256-QOsKVtQJ9sGvXYU9oGuQWdu4yr+QuVdDET1448uXxlM=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dywdqokSPxRizpg+cztObAsQe81WfcU81wDaEnronWw=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8=' 'sha256-yhV6PXMcy7ZseIPkpVKwE3aWrUOnRzOvpkg9tkkoVNA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v4.0.0</title>
@@ -8405,6 +8405,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       evidence: 'experimental',
       cite: 'Median difference between the ECG and firmware beat intervals of 5 minutes, each minute at the match with the smallest difference. No published method supports it, and a wrong match also gives a small value.'
     },
+    /* The floor of `absMs`: the key beside it in the same export points. */
+    wrongAbsMs: {
+      label: 'Beat interval difference, ECG against other firmware beats',
+      unit: 'ms',
+      depth: 'research',
+      goodDirection: 'neutral',
+      evidence: 'experimental',
+      cite: 'The fit of the beat interval difference, against firmware intervals from 5 minutes before and after. Those are other beats, so this is the value that a wrong match gives.'
+    },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
        inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both
@@ -8462,6 +8471,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       depth: 'basic',
       evidence: 'experimental',
       cite: 'Gravity-vector body position from the chest-strap accelerometer — UNCALIBRATED device frame, mount-orientation dependent; the named posture is a convention. Fleet sibling: MotionDex supineFrac, same quantity, same tier'
+    },
+    /* The id is the key in the epochs of the export. The Integrator prints it, and CLS_EV in
+       integrator-render.js holds a copy of the tier. */
+    motionVote: {
+      label: 'Chest motion vote',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'The motion of the chest accelerometer votes wake or still for each window, with two fixed limits on the scale of the night. It marks the windows that move most, so from about 5 % to 50 % of the windows read wake on every night. It is not a sleep stager.'
     },
     stageConsensus: {
       label: 'Stage Consensus',
@@ -18803,9 +18822,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const floor = qOf(0.5),
       span = Math.max(qOf(0.95) - floor, 1e-6); // typical-sleep median → 0, p95 → 100
     const out = new Map();
+    /** @type {any} */ (out)._hasRange = motionHasRange(floor, qOf(0.95));
     for (const m of rawMot) {
       if (m.act == null) continue;
-      out.set(m.tMin.toFixed(1), +Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)).toFixed(1));
+      out.set(m.tMin.toFixed(1), Math.max(0, Math.min(100, ((m.act - floor) / span) * 100))); // the export rounds it
     }
     return out;
   }
@@ -21169,7 +21189,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      ∅ An epoch with too few pairs has null differences and a reason, and it keeps both beat counts.
      An epoch that the epoch engine refused keeps its place, with null values and the engine's reason.
      A mask that is absent or has another length cannot say which intervals are measurements, so the
-     comparison refuses: `interval-mask-absent`. */
+     comparison refuses: `interval-mask-absent`.
+     `wrongAbsMs` is THE FLOOR: the same fit against the firmware rows from 5 minutes before and after,
+     which hold other beats. It says what the fit gives when no beat matches, so `absMs` shows agreement
+     only when it is far below it. A side counts when it pairs 60 % of the measured intervals of the epoch.
+     `nWrongPair` is the count behind it. ∅ null when neither side has enough pairs. */
+  const RR_EPOCH_WRONG_SEC = 300;
   const RR_EPOCH_PIECE_SEC = 60;
   const RR_EPOCH_PAD_MS = 8000; // the strap delivers a row about 2.5 s late, and the lag steps by seconds
   const RR_EPOCH_CAP_MS = 100; // in the fit only: one wild pair must not choose the offset
@@ -21207,7 +21232,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const pts = r.epochs.map((e) => {
       const tMs = ecgEpochMs(r, e);
       let nSelf = 0,
-        d = [];
+        d = [],
+        before = [],
+        after = [];
       for (let s = e.startSec; s < e.startSec + epochSec; s += RR_EPOCH_PIECE_SEC) {
         const self = [];
         for (let i = 0; i < r.tt.length; i++) {
@@ -21217,15 +21244,32 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         }
         nSelf += self.filter((v) => v != null).length;
         const lo = r.t0Ms + s * 1000;
-        const got = _rrPieceDiffs(self, inside(lo - RR_EPOCH_PAD_MS, lo + RR_EPOCH_PIECE_SEC * 1000 + RR_EPOCH_PAD_MS));
-        if (got) d = d.concat(got);
+        const near = (shiftSec) => _rrPieceDiffs(self, inside(lo + shiftSec * 1000 - RR_EPOCH_PAD_MS, lo + (shiftSec + RR_EPOCH_PIECE_SEC) * 1000 + RR_EPOCH_PAD_MS)) || [];
+        d = d.concat(near(0));
+        before = before.concat(near(-RR_EPOCH_WRONG_SEC));
+        after = after.concat(near(RR_EPOCH_WRONG_SEC));
       }
+      const enough = (s) => (s.length && s.length >= RR_EPOCH_MIN_SHARE * nSelf ? s : []);
+      const wrong = enough(before).concat(enough(after));
       const open = r.t0Ms + e.startSec * 1000;
       const nDev = inside(open, open + epochSec * 1000).length;
       const reason = !nDev && !nSelf ? 'no-interval-on-either-side' : !nDev ? 'no-firmware-interval' : !nSelf ? 'no-measured-interval' : d.length < RR_EPOCH_MIN_SHARE * nSelf ? 'too-few-pairs' : null;
-      return Object.assign({ tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)) }, reason ? { reason } : {});
+      return Object.assign(
+        {
+          tMs,
+          nSelf,
+          nDev,
+          nPair: d.length,
+          diffMs: reason ? null : mid(d),
+          absMs: reason ? null : mid(d.map(Math.abs)),
+          wrongAbsMs: reason || !wrong.length ? null : mid(wrong.map(Math.abs)),
+          nWrongPair: reason ? null : wrong.length
+        },
+        reason ? { reason } : {}
+      );
     });
-    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: e.reason });
+    for (const e of r.epochsRefused || [])
+      pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, nWrongPair: null, reason: e.reason });
     pts.sort((a, b) => a.tMs - b.tMs);
     return { epochSec, sampleMs, pts };
   }
@@ -22468,6 +22512,33 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      speaks. Rule posted before the runs (board #19863): 1 + 2 × (M − 1), rounded up to one decimal,
      where M is the highest ratio of 240 made-up nights with no body movement. M = 1.0555. */
   const MOTION_VOTE_MIN_RANGE = 1.2;
+  /* The one test for a night with a range. `accExtras` asks it for the vote beside the stages, and
+     `epochMotion` asks it for the vote that leaves with each epoch. */
+  function motionHasRange(floor, top) {
+    return top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE;
+  }
+  /* INTEGRATOR-COMPARATORS A4 — THE MOTION VOTE HAS ONE RULE, and the export carries the answer. The
+     Integrator compares this vote with the stage sources of the night, so it reads the vote and holds no
+     copy of the two limits. `idx` is the motion index of the epoch, 0 to 100 on the scale of the night.
+     Between the limits the accelerometer declines to vote, and that is not a vote for sleep.
+     The rule reads the index BEFORE rounding in the two places, the consensus of the node and the export.
+     A rounded 4.96 is 5.0 and 20.04 is 20.0, and each one then loses its vote.
+     The index puts the median of the night at 0 and the 95th percentile at 100. So the vote RANKS the windows
+     of one night: from about 5 % to 50 % of them read wake on every night that votes, and no share of it is time awake. */
+  const MOTION_VOTE_WAKE = 20;
+  const MOTION_VOTE_STILL = 5;
+  const MOTION_VOTE_LABEL = { wake: 'Wake (motion)', ambiguous: 'Ambiguous', sleep: 'Sleep (still)' };
+  function accMotionVote(idx) {
+    if (idx == null || !isFinite(idx)) return null;
+    return idx > MOTION_VOTE_WAKE ? 'wake' : idx >= MOTION_VOTE_STILL ? 'ambiguous' : 'sleep';
+  }
+  /* The vote of one epoch as it leaves the node. A night with no range gives no vote and says why: its
+     index stretches the sensor noise over 0 to 100, so a vote from it would be a vote about noise. */
+  function epochMotionVote(idx, voteReason) {
+    if (idx != null && voteReason) return { motionVote: null, motionVoteReason: voteReason };
+    return { motionVote: accMotionVote(idx) };
+  }
+
   function accExtras(deviceACC, accFs, ecgT0Ms, durSec, epochs, stages) {
     // Declared at function scope so the epoch motion series survives the staging block it is built in
     // (that block is conditional; a night with no HRV stages still has ACC observations worth exporting).
@@ -22646,7 +22717,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            of them do, both numbers sit on one level and the index stretches the sensor noise over
            0–100: a night with no motion then voted Wake in a third of its epochs.
            A median of 0 under a positive 95th percentile is a range; two zeros are not. */
-        hasRange = top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE,
+        hasRange = motionHasRange(floor, top),
         span = Math.max(top - floor, 1e-6); // typical-sleep median → 0, p95 → 100
       let agreed = 0,
         total = 0,
@@ -22668,7 +22739,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         const hrv = stageBy[m.tMin.toFixed(1)];
         if (!hrv) continue;
         const idx = Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)),
-          vote = idx > 20 ? 'Wake (motion)' : idx >= 5 ? 'Ambiguous' : 'Sleep (still)',
+          vote = MOTION_VOTE_LABEL[accMotionVote(idx)],
           hrvWake = hrv === 'Wake';
         total++;
         let status;
@@ -22722,6 +22793,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       offReason: _pl.reason,
       accFs: fs,
       motionByTMin: _placed ? motionByTMin : null,
+      // Why no epoch votes although each one has an index. Null when the epochs can vote.
+      motionVoteReason: _placed && motionByTMin && /** @type {any} */ (motionByTMin)._hasRange === false ? 'no-motion-range' : null,
       motionCoverage: _placed ? motionCoverage : null,
       movementOnsets: _placed ? movementOnsets : [],
       durMin: +(nRows / fs / 60).toFixed(1)
@@ -23515,6 +23588,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     _alignDevSeconds,
     accAnalyze,
     accExtras,
+    accMotionVote,
+    epochMotionVote,
     movementOnsets: _movementOnsets, // exported for `movement-onset-parity` — the gate on the duplication
     /* Exposed for the `ecgdex-hrv-geometry` known-answer gate. Both were measured PSEUDO-TESTED
        2026-08-12 — covered by `analyze`, asserted by nobody — and the only route to them was a full
@@ -27572,9 +27647,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
-            motionIndex: _mot == null ? null : _mot,
+            motionIndex: _mot == null ? null : +_mot.toFixed(1),
             // Present only where absent strap rows cost this epoch its motion value.
             ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
+            ...epochMotionVote(_mot, _ax && _ax.motionVoteReason),
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
                from the internal one and a field added only to the builder never leaves the node —
@@ -31577,7 +31653,13 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -31658,7 +31740,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -31689,7 +31773,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -31702,7 +31786,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps

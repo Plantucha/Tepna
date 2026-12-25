@@ -1235,7 +1235,7 @@ def test_the_default_recording_is_twenty_five_seconds(monkeypatch, capsys):
 
     async def fake(address, adapter, meas, seconds, pull_dir, do_write):
         seen["seconds"] = seconds
-        return {"ok": True}
+        return {"left_clean": {"still_active": []}}
 
     monkeypatch.setattr(psv, "survey", fake)
     assert psv.main(["--address", "AA:BB"]) == 0
@@ -1590,3 +1590,103 @@ def test_a_late_stamp_inside_an_earlier_payload_is_not_a_frame_after_the_gap(tmp
     path, _, _ = _rec_at(tmp_path, [1, 2], payloads=[hidden])
     got = psv.decode_rec(path)
     assert (got["n_frames"], got["frames_after_gap"]) == (2, 0)
+
+
+# ── the exit code says whether the sensor was left clean ─────────────────────────────────────────────
+
+_CLEAN: dict = {"left_clean": {"was_active": [], "still_active": []}}
+
+
+@pytest.mark.parametrize(
+    "res, write, code",
+    [
+        (_CLEAN, True, 0),
+        ({"left_clean": {"still_active": ["ppg"]}}, True, 1),
+        ({"left_clean": {"still_active": None}}, True, 1),
+        ({"left_clean": {"error": "COULD NOT VERIFY: x"}}, True, 1),
+        ({}, True, 1),
+        ({}, False, 0),
+        ({"precondition": "the daemon holds the link"}, True, 2),
+        ({"precondition": "the daemon holds the link"}, False, 2),
+        ({**_CLEAN, "phase_errors": {"decode": "x"}}, True, 1),
+        ({**_CLEAN, "error": "x"}, True, 1),
+        ({**_CLEAN, "flash": {"error": "list failed: x"}}, True, 1),
+        ({**_CLEAN, "flash": {"n_recordings": 0}}, True, 0),
+        ({"flash": {"pulled": [{"session": "s", "error": "x"}]}}, False, 1),
+        ({"flash": {"pulled": [{"files": [{"ok": True}, {"ok": False}]}]}}, False, 1),
+        ({"flash": {"pulled": [{"files": [{"ok": True}]}]}}, False, 0),
+    ],
+)
+def test_the_exit_code_of_the_survey(monkeypatch, capsys, res, write, code):
+    async def fake(*a):
+        return res
+
+    monkeypatch.setattr(psv, "survey", fake)
+    assert psv.main(["--address", "AA:BB", *([] if write else ["--no-write"])]) == code
+    assert json.loads(capsys.readouterr().out) == res
+
+
+def test_a_survey_cancelled_in_the_record_phase_still_stands_the_sensor_down(monkeypatch):
+    """An interrupt arrives as a cancel, and `except Exception` does not catch a cancel."""
+    seen = _stub_phases(monkeypatch)
+    recording = asyncio.Event()
+
+    async def record(*a):
+        recording.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(psv, "phase_record", record)
+
+    async def go():
+        task = asyncio.create_task(psv.survey("AA:BB", "hci1", PPG, 1.0, None, True))
+        await recording.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    _run(go())
+    assert seen["stop"][:2] == ("AA:BB", "hci1")
+    assert "flash" not in seen and "decode" not in seen
+    assert psv.PARTIAL["identity"] == "ran" and psv.PARTIAL["left_clean"] == {"was_active": []}
+
+
+def test_a_decode_that_raises_comes_after_the_stop_and_is_named(monkeypatch):
+    seen = _stub_phases(monkeypatch)
+
+    def decode(*a):
+        assert "stop" in seen
+        raise ValueError("bad bytes")
+
+    monkeypatch.setattr(psv, "phase_decode", decode)
+    out = _run(psv.survey("AA:BB", None, PPG, 1.0, None, True))
+    assert out["phase_errors"] == {"decode": "ValueError: bad bytes"}
+
+
+def test_a_second_survey_starts_with_an_empty_report(monkeypatch):
+    _stub_phases(monkeypatch)
+    psv.PARTIAL["left_clean"] = "of an earlier run"
+    assert "left_clean" not in _run(psv.survey("AA:BB", None, PPG, 1.0, None, False))
+
+
+@pytest.mark.parametrize("exc", [KeyboardInterrupt(), RuntimeError("bus gone")])
+def test_an_interrupted_survey_prints_the_report_of_the_phases_that_ran(monkeypatch, capsys, exc):
+    async def stopped(*a):
+        psv.PARTIAL.clear()
+        psv.PARTIAL.update(_CLEAN, identity="ran")
+        raise exc
+
+    monkeypatch.setattr(psv, "survey", stopped)
+    assert psv.main(["--address", "AA:BB"]) == 1
+    got = json.loads(capsys.readouterr().out)
+    assert got == {**_CLEAN, "identity": "ran", "error": f"{type(exc).__name__}: {exc}"}
+
+
+def test_a_file_that_cannot_be_written_does_not_cost_the_survey(monkeypatch, capsys, tmp_path):
+    async def fake(*a):
+        return _CLEAN
+
+    monkeypatch.setattr(psv, "survey", fake)
+    assert psv.main(["--address", "AA:BB", "--json", str(tmp_path)]) == 1
+    got = capsys.readouterr()
+    assert json.loads(got.out) == _CLEAN
+    assert got.err.startswith(f"could not write {tmp_path}: ")

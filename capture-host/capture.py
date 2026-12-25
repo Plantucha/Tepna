@@ -17510,7 +17510,11 @@ async def _cpap_autostart_loop(
             res = await op("start")
         except Exception as e:  # noqa: BLE001 — a failed start must not kill the loop
             res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        if res.get("ok"):
+        if res.get("already"):
+            # NOT OURS. A person's start holds the link, or their stream runs. A claim on it judged a start
+            # that was still connecting as a false start, and the discard then deleted recorded files.
+            log.info("CPAP auto-start: another start has the stream — not counted, not judged")
+        elif res.get("ok"):
             watch = cpap_live.note_started(watch)
             streaming_since_ms = now_ms()
             log.info("CPAP auto-start: stream started")
@@ -17543,23 +17547,39 @@ async def _cpap_autostart_loop(
 _CPAP_AUTOSTART: dict[str, Any] = {"watch": None, "root": None}
 
 
+def _cpap_note_hand_stop(root) -> bool:
+    """Record that a person stopped this therapy session, in the watch and on disk. False when no session is open."""
+    import cpap_live
+
+    w = _CPAP_AUTOSTART.get("watch")
+    if w is None or w.began_at_ms is None:
+        return False
+    w = cpap_live.note_manual_stop(w)
+    _CPAP_AUTOSTART["watch"] = w
+    _cpap_autostart_save(root, w.began_at_ms, manual_stop=True, attempts=w.attempts)
+    return True
+
+
 def _cpap_autostart_wrap_op(op, root):
     """Wrap the monitor's stream op so a HAND stop records manual intent for this session.
 
     This is the only place manual intent can honestly come from: the operator pressed stop. Deriving
-    it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`)."""
-    import cpap_live
+    it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`).
+
+    THE INTENT GOES ON RECORD TWICE. Before the stop, because the loop polls while the stop runs: it saw
+    "ended" with no intent, judged a false start, and deleted the recording that the person had just ended.
+    After it, because a stop can wait behind a start of the loop, and the loop then writes its own watch
+    over the first record. The second is in a `finally`: a stop that failed was still asked for."""
 
     async def wrapped(action, **rate):
-        res = await op(action, **rate)
-        if action == "stop":
-            w = _CPAP_AUTOSTART.get("watch")
-            if w is not None and w.began_at_ms is not None:
-                w = cpap_live.note_manual_stop(w)
-                _CPAP_AUTOSTART["watch"] = w
-                _cpap_autostart_save(root, w.began_at_ms, manual_stop=True, attempts=w.attempts)
+        if action != "stop":
+            return await op(action, **rate)
+        _cpap_note_hand_stop(root)
+        try:
+            return await op(action, **rate)
+        finally:
+            if _cpap_note_hand_stop(root):
                 log.info("CPAP auto-start: manual stop recorded — no auto-restart until the next session")
-        return res
 
     return wrapped
 

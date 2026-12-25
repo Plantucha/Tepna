@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # tepna-capture — deploy/flash-nrf52840-hci.sh
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
-# flash-nrf52840-hci.sh — build + DFU-flash Zephyr `hci_usb` onto an nRF52840 dongle, tuned for Vigil.
+# flash-nrf52840-hci.sh — build + DFU-flash the OLD image, Zephyr `hci_usb`, onto an nRF52840 dongle.
 #
-# WHY THIS FIRMWARE AND NO OTHER (CAPTURE-HOST-2026-06-29-BRIEF §5, VIGIL-DEEP-ANALYSIS-2026-07-22 §5):
+# 🔴 READ briefs/NRF52840-DONGLE-FLASHING-2026-09-07-BRIEF.md FIRST. It holds the CURRENT image: `hci_uart`,
+# with the overlay for the amplifier and a fixed address. This script has none of the three. Its image
+# wedges when two links start at the same time. Use this script only when the NCS workspace is gone. A
+# flash needs the option `--old-image`, so nobody writes this image by accident.
+#
+# WHY IT WAS `hci_usb` IN 2026-07 (CAPTURE-HOST-2026-06-29-BRIEF §5, VIGIL-DEEP-ANALYSIS-2026-07-22 §5). This
+# is history: `hci_uart` through btattach meets the same need, and "the only firmware" below is out of date.
 # Vigil is bleak → BlueZ → HCI. The dongle must therefore present as a STANDARD Bluetooth USB controller
 # that `btusb` binds into a new `hciN`. Zephyr's `hci_usb` sample is the only firmware that does that, and
 # with it `capture.py` needs ZERO changes — the nRF just shows up as another adapter to pin.
@@ -60,15 +66,32 @@
 # NOTE it is an LE-ONLY controller (no BR/EDR) — fine for Vigil, every sensor is BLE.
 #
 # Usage:
-#   bash flash-nrf52840-hci.sh            # build + flash (prompts before the DFU write)
-#   bash flash-nrf52840-hci.sh --build    # build only, no flash
-#   bash flash-nrf52840-hci.sh --verify   # just report what is currently on the dongle
+#   bash flash-nrf52840-hci.sh --old-image  # build + flash (prompts before the DFU write)
+#   bash flash-nrf52840-hci.sh --build      # build only, no flash
+#   bash flash-nrf52840-hci.sh --verify     # just report what is currently on the dongle
+# Any other option gives exit 2. PORT=/dev/… names the port by hand; without it the script takes the one
+# Nordic bootloader that udev names under /dev/serial/by-id, and refuses none or more than one.
 #
 # Prereqs (this script checks and tells you what is missing; it installs nothing behind your back):
 #   • west + a Zephyr workspace + the Zephyr SDK   → https://docs.zephyrproject.org/latest/develop/getting_started/
 #   • nrfutil with the nrf5sdk-tools command       → see NRFUTIL_HINT below
 #   • membership of `dialout` for /dev/ttyACM*     → sudo usermod -aG dialout "$USER"  (then log out/in)
 set -uo pipefail
+
+MODE=flash OLD=0
+for a in "$@"; do
+  case "$a" in
+    --old-image) OLD=1 ;;
+    --build|--verify) [ "$MODE" = flash ] || { echo "one of --build and --verify, not both" >&2; exit 2; }; MODE="${a#--}" ;;
+    *) echo "unknown argument: $a — usage: $0 --old-image | --build | --verify" >&2; exit 2 ;;
+  esac
+done
+if [ "$MODE" = flash ] && [ "$OLD" = 0 ]; then
+  echo "✗ refusing: this script flashes the OLD image (hci_usb), which wedges when two links start together." >&2
+  echo "  The current image and its steps: briefs/NRF52840-DONGLE-FLASHING-2026-09-07-BRIEF.md" >&2
+  echo "  When the NCS workspace is gone and you want the old image, add --old-image." >&2
+  exit 1
+fi
 
 # Toolchain bootstrap — the layout provisioned on rig-x870 2026-07-26. All three are overridable, and
 # anything already on PATH/in the environment wins, so a system-wide Zephyr install is not disturbed.
@@ -173,7 +196,7 @@ verify() {
   fi
 }
 
-case "${1:-}" in --verify) verify; exit 0 ;; esac
+[ "$MODE" = verify ] && { verify; exit 0; }
 
 # ── prereqs ────────────────────────────────────────────────────────────────────────────────────────
 say "1/5  prerequisites"
@@ -209,7 +232,7 @@ for sym in BT_MAX_CONN=6 BT_CTLR_DATA_LENGTH_MAX=251 BT_CTLR_PHY_2M=y BT_CTLR_CO
 done
 [ "$tune_fail" = 0 ] || warn "build is flashable but NOT fully tuned — expect the stock multi-link behaviour"
 
-case "${1:-}" in --build) echo; ok "build-only: stopping before DFU. Package+flash with step 5 below."; exit 0 ;; esac
+[ "$MODE" = build ] && { echo; ok "build-only: nothing was written to a dongle. A flash needs --old-image."; exit 0; }
 
 # ── flash ──────────────────────────────────────────────────────────────────────────────────────────
 say "5/5  DFU flash"
@@ -223,27 +246,51 @@ echo
 read -r -p "  Dongle in DFU mode and ready to flash? [y/N] " reply
 case "$reply" in [yY]*) ;; *) echo "  aborted — nothing was written."; exit 0 ;; esac
 
-# shellcheck disable=SC2012  # kernel-generated /dev/ttyACM[0-9]+ names; no whitespace is possible.
-PORT="${PORT:-$(ls /dev/ttyACM* 2>/dev/null | head -1)}"
-[ -n "$PORT" ] || die "no /dev/ttyACM* found — the dongle is not in DFU mode (or you lack dialout)"
+# NEVER THE FIRST /dev/ttyACM*: a flashed radio and a GNSS receiver have that name too. The bootloader is
+# the only device that udev names like this.
+if [ -z "${PORT:-}" ]; then
+  shopt -s nullglob
+  boot=("${TEPNA_SERIAL_BY_ID:-/dev/serial/by-id}"/usb-Nordic_Semiconductor_Open_DFU_Bootloader_*)
+  shopt -u nullglob
+  [ "${#boot[@]}" -gt 0 ] || die "no Nordic bootloader under /dev/serial/by-id — the dongle is not in DFU mode"
+  [ "${#boot[@]}" -eq 1 ] || die "${#boot[@]} dongles are in DFU mode — leave one, or name it with PORT=: ${boot[*]}"
+  PORT="${boot[0]}"
+fi
 [ -w "$PORT" ] || die "$PORT is not writable — you are not in \`dialout\`. sudo usermod -aG dialout $USER, then log out/in."
 
 nrfutil nrf5sdk-tools pkg generate --hw-version 52 --sd-req 0x00 \
   --application "$HEX" --application-version 1 "$PKG_OUT" || die "pkg generate failed"
 ok "packaged $PKG_OUT"
 
+# One line for each Zephyr device, with its bus and device number. A radio that was there before the write
+# keeps its line, so only a line that is new afterwards is the dongle that just started.
+radios() { lsusb | grep -E 'ID 2fe3:' | sort; }
+BEFORE="$(radios)"
 nrfutil nrf5sdk-tools dfu usb-serial -pkg "$PKG_OUT" -p "$PORT" || die "DFU failed — still in DFU mode? try the RESET button again"
-ok "flashed"
+ok "written"
 
 say "post-flash check"
-sleep 3
+NEW=""
+for _ in $(seq 15); do
+  sleep 1
+  NEW="$(comm -13 <(printf '%s\n' "$BEFORE") <(radios))"
+  [ -n "$NEW" ] && break
+done
 verify
-cat <<'EOS'
+if [ -z "$NEW" ]; then
+  cat >&2 <<'EOS'
 
-  Expected: USB ID moves 1915:* → 2fe3:000b, and a NEW hciN appears.
+  ✗ No new 2fe3:* device came back in 15 s. The write ended, and the radio did not start.
   If the dongle goes SILENT on USB instead (no app AND no bootloader), you almost certainly built for
   the wrong BOARD — see the regulator/DCDC warning at the top of this file. It is not bricked; press
   RESET to get 1915:521f back and rebuild with BOARD=raytac_mdbt50q_cx_40_dongle/nrf52840.
+EOS
+  exit 1
+fi
+ok "the new radio: $NEW"
+cat <<'EOS'
+
+  Expected: a NEW hciN beside the USB ID 2fe3:000b.
 
   Next, to actually USE it:
     1. udev already covers it — systemd/99-tepna-btdongle.rules matches 1915:* AND 2fe3:* vendor-wide,

@@ -309,7 +309,17 @@
      DOES NOT PARSE IT: the Clock Contract has one parser, so the row carries the stamp
      out as text and the node delegates to `DexClock.parseTimestamp`. The device-ns and
      counter columns are written EMPTY when absent, never as `0`, so an empty column
-     becomes `null` here and the caller sees the absence it was given. */
+     becomes `null` here and the caller sees the absence it was given.
+
+     THE FIRST LINE OF EACH FILE IS A HEADER, and it is no row. `StreamWriter` writes `RAW_HEADER` there
+     (`writers.py`, `HEADERS["muse"]`). It has five columns, so `parseRawRow` alone refuses it as a payload
+     that is not hex, and each complete night then counted one damaged row. Both readers of a whole file
+     know the exact text, and only as the first line: the same text in a later line stays a refused row. */
+  var RAW_HEADER = 'Phone timestamp;sensor timestamp [ns];counter;bytes;hex';
+  function isRawHeader(line) {
+    return line.trim() === RAW_HEADER;
+  }
+
   function hexToBytes(hex) {
     // `parseInt` reads '1z' as 1, so the whole payload is tested and a damaged row refuses.
     if (typeof hex !== 'string' || hex.length % 2 || !/^[0-9a-f]*$/i.test(hex)) return null;
@@ -341,7 +351,7 @@
   }
 
   /* Every row of a `<base>_RAW.txt`, with the refused ones counted BY REASON rather than
-     dropped quietly. A blank line is not a row and is not a fault. */
+     dropped quietly. A blank line and the header are not rows and are not faults. */
   function parseRawRows(text) {
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       rows = [],
@@ -349,7 +359,7 @@
       i,
       r;
     for (i = 0; i < lines.length; i++) {
-      if (lines[i].trim() === '') continue;
+      if (lines[i].trim() === '' || (i === 0 && isRawHeader(lines[i]))) continue;
       r = parseRawRow(lines[i]);
       if (r.row === null) refused[r.reason] = (refused[r.reason] || 0) + 1;
       else rows.push(r.row);
@@ -382,6 +392,7 @@
     this.chunks = [];
     this.buf = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;optic 4'];
     this.tail = '';
+    this.atStart = true; // no line of the file is read yet, so the next one can be its header
     this.rows = 0;
     this.records = 0;
     this.lostRecords = 0;
@@ -434,7 +445,9 @@
     for (i = 0; i < parts.length; i++) this.line(parts[i]);
   };
   OpticsPpg.prototype.line = function (line) {
-    if (line.trim() === '') return;
+    var first = this.atStart;
+    this.atStart = false;
+    if (line.trim() === '' || (first && isRawHeader(line))) return;
     this.rows++;
     var r = parseRawRow(line);
     if (r.row === null) {
@@ -531,6 +544,7 @@
     motion: motion,
     batteryPct: batteryPct,
     hexToBytes: hexToBytes,
+    RAW_HEADER: RAW_HEADER,
     parseRawRow: parseRawRow,
     parseRawRows: parseRawRows
   };

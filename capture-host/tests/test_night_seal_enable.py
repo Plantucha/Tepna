@@ -220,12 +220,30 @@ def _stub(bin_dir, name, body):
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _box(tmp_path, *, journal="seal: ARMED — box vigil, keyId 1", poller=True, config="seal:\n  enabled: false\n"):
+def _box(
+    tmp_path,
+    *,
+    journal="seal: ARMED — box vigil, keyId 1",
+    poller=True,
+    config="seal:\n  enabled: false\n",
+    active="active",
+    run="f00d",
+):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     calls = tmp_path / "calls.log"
-    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\necho enabled\n')
-    _stub(bin_dir, "journalctl", f"printf '%s\\n' 'tepna: starting' '{journal}'\n")
+    _stub(
+        bin_dir,
+        "systemctl",
+        f'echo "systemctl $*" >> "{calls}"\n'
+        f'case "$1" in is-active) echo {active} ;; show) echo {run} ;; *) echo enabled ;; esac\n',
+    )
+    lines = [journal] if isinstance(journal, str) else journal
+    _stub(
+        bin_dir,
+        "journalctl",
+        f'echo "journalctl $*" >> "{calls}"\n' + "".join(f"echo '{x}'\n" for x in ("tepna: starting", *lines)),
+    )
     _stub(bin_dir, "sleep", "exit 0\n")
 
     root = tmp_path / "opt-tepna"
@@ -345,10 +363,37 @@ def test_an_already_enabled_config_skips_the_restart_unless_asked(tmp_path):
     r = _enable(env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "systemctl restart tepna-capture.service" not in calls.read_text()
-    assert "no restart" in r.stdout
+    assert "no restart" in r.stdout and "✓ seal: ARMED" in r.stdout
+    assert "journalctl _SYSTEMD_INVOCATION_ID=f00d -o cat --no-pager" in calls.read_text().splitlines()
     r = _enable(env, "--restart")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "systemctl restart tepna-capture.service" in calls.read_text()
+
+
+ON = "seal:\n  enabled: true\n  research_consent: null\n"
+
+
+@pytest.mark.parametrize(
+    "box,rc,said",
+    [
+        ({"journal": "seal: OFF — seal.enabled is false"}, 6, "✗ seal: OFF"),
+        ({"journal": "seal: REFUSED — no key"}, 6, "✗ seal: REFUSED"),
+        ({"journal": ["seal: OFF — off", "seal: ARMED — on"]}, 0, "✓ seal: ARMED"),
+        ({"journal": ["seal: ARMED — on", "seal: REFUSED — no key"]}, 6, "✗ seal: REFUSED"),
+        ({"journal": "seal: poll failed"}, 7, "UNCONFIRMED"),
+        ({"active": "failed"}, 7, "is 'failed'"),
+        ({"run": ""}, 7, "UNCONFIRMED"),
+    ],
+)
+def test_an_enabled_config_passes_only_on_the_last_answer_of_the_running_daemon(tmp_path, box, rc, said):
+    """A first run whose restart failed leaves the config on. The second run then gave exit 0, over a daemon
+    that had not armed."""
+    env, calls, _cfg = _box(tmp_path, config=ON, **box)
+    r = _enable(env)
+    assert r.returncode == rc, r.stdout + r.stderr
+    assert said in r.stdout
+    assert ("✓ seal: ARMED" in r.stdout) is (rc == 0)
+    assert "systemctl restart tepna-capture.service" not in calls.read_text()
 
 
 def test_a_daemon_that_refuses_to_arm_is_exit_6(tmp_path):

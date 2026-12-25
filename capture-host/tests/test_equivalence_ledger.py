@@ -335,7 +335,7 @@ RATCHET = {
     # update run, so the two initialisers that two rows named are gone and those rows excused nothing.
     "nightcheck.py": 2,
     "nights_index.py": 7,
-    "oxy_inventory.py": 4,
+    "oxy_inventory.py": 2,
     "oxy_transfer.py": 1,
     "o2ring.py": 3,
     "oxyii.py": 3,

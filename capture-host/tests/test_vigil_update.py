@@ -420,6 +420,16 @@ def test_a_sysfiles_helper_that_does_not_clear_the_drift_fails_the_run_and_shows
     assert "tepna-clock.sh STALE" in r.stderr and "SYSFILES:[install]" in r.stderr
 
 
+def test_a_failed_reload_fails_the_run_and_does_not_ask_for_another_install(box):
+    """The files agree after the install, so a second `--install` has nothing to do and reloads nothing."""
+    _upstream_checker(box, '#!/usr/bin/env bash\necho "tepna-fold.timer STALE"\nexit 1\n')
+    _sysfiles(box, 3)
+    r = _run(box)
+    assert r.returncode == 1
+    assert "a reload FAILED" in r.stderr and "SYSFILES:[install]" in r.stderr
+    assert "did not clear it" not in r.stderr and "--install" not in r.stderr
+
+
 def test_no_drift_never_calls_the_sysfiles_helper(box):
     _upstream_checker(box, "#!/usr/bin/env bash\nexit 0\n")
     _sysfiles(box, 0)

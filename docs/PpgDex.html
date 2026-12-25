@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9f01b4a8e059" data-compute-hash="d629f1b79c68">
+<html lang="en" data-manifest-hash="86f678b9909e" data-compute-hash="e2fdb121601f">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4XijiNPzZ/KweN9Lwa8uA+ABxryW/Thmtg6vLecyuM8=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EjA6+gNgxGcjBmDmMFqduZ5SOCC9oKcjiHANeF3d8TY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-HWk5+bsUAVjznoyptXz8S30zJ/wgpYGB88434/iBpiU=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-1pDrellByiwJys4V527OEjK+fUc3A3cF8iXqvSTrI94=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WCA0n6dMqUrO5Jr6Rdm6efk1pVj88Ze0oGdxzVaL+Fs=' 'sha256-YorIjUctaYSLHkxFOjGdPNcet2DWIjESlky4+pnUW78=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-m5nvZ6yxT8xzBZEcG97ptgLBqBct5w8owbk13pfVttk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xGt/Kw8IrBIW6emMKAv8xBgk321gAuzZ4shDkSIxt0g=' 'sha256-z0+JxQ/cPxHjkrLQInFTQi3AEhER1XB2r5jq3DlONbA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v4.0.0</title>
@@ -2817,6 +2817,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 .q-stat{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:var(--r-sm);padding:13px 15px}
 .q-val{font-size:26px;font-weight:700;line-height:1;font-family:'IBM Plex Mono',monospace;letter-spacing:-.02em}
 .q-val.ok{color:var(--green)}.q-val.warn{color:var(--amber)}.q-val.bad{color:var(--red)}.q-val.neutral{color:var(--blue)}
+/* A chip that states a fact and gives no grade. `ans-design.css` has ok, warn and bad only. */
+.readiness-zone-chip.neutral{background:var(--surface2);color:var(--text2);border:var(--b)}
 .q-lbl{font-size:11px;color:var(--text2);font-weight:600;margin-top:6px;text-transform:uppercase;letter-spacing:.05em}
 .q-sub{font-size:10.5px;color:var(--text3);margin-top:3px}
 .q-note{font-size:11.5px;color:var(--text3);line-height:1.6}
@@ -9366,6 +9368,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       cite: 'Ratio of the foot-timed and peak-timed median intervals — direct quality statistic, as LED agreement'
     },
 
+    cadenceDoubtPct: {
+      label: 'Cadence doubt',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Share of the 30 s cadence windows where a division by 2 ran, on any pass, at 0.95 of the peak autocorrelation or less, so the rate can be two times the true one. The low edge is the bar of the pass (SUBH_FRAC 0.4, then SUBH_REPEAT_FRAC 0.8). The band is set on made-up pulses only'
+    },
+
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
@@ -15451,8 +15462,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
    * refractory. TERMA still finds every peak; the cadence only says how close two peaks may legitimately be.
    */
   // How strong a sub-multiple lag must be, relative to the winning lag, before the cadence is divided
-  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — the two populations are
-  // cleanly separated, and by SIGN as much as by size:
+  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — but ONLY on the sine model
+  // (sin + a notch sine), where the two populations separate by SIGN as much as by size:
   //
   //   pulsus alternans   corr[T]/corr[2T]   15% → 0.95 · 25% → 0.88 · 35% → 0.78 · 50% → 0.60 · 60% → 0.47
   //   dicrotic notch     corr[T/2]/corr[T]  0.3 → −0.83 · 0.45 → −0.66 · 0.6 → −0.47 · 0.9 → −0.10 · 1.2 → +0.18
@@ -15462,7 +15473,36 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   // keeping better than 2× margin above the worst (most extreme-notch) false-positive case.
   // Raise it and the halving comes back; lower it toward 0.18 and a monstrous notch could DOUBLE the
   // HR, which is the worse error — that is the failure PPGDEX-OPTICAL-DETECTOR §1 was written about.
+  //
+  // ⚠️ THE SEPARATION IS A PROPERTY OF THE SINE MODEL, NOT OF A PULSE (triage #22734). A diastolic
+  // wave on a Gaussian pulse is NOT in antiphase: at 48 bpm a wave of 0.25–0.42 × systole at phase
+  // 0.7 scores 0.41–0.93 at T/2, the division passes, and the HR reads 2× (94–96 for 48) with every
+  // quality row at 100 %. Alternans of 50 % scores 0.49–0.74. No fraction separates the two, so no
+  // value of SUBH_FRAC is right; the windows where both rates are possible are COUNTED instead
+  // (SUBH_DOUBT_HI below, `cadenceDoubtPct`), and the rate keeps its value.
   const SUBH_FRAC = 0.4;
+  // THE REPEATED DIVISION (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under lagMax,
+  // and the ACF can win at any of them; one division left 4T at 2T and 5T at 2.5T/1.67T (no division
+  // at all). So the division repeats, and 5 joins the divisors after 3 and 2 (largest-first over 2–6
+  // lands on lags that are no period). A pass AFTER the first is held to SUBH_REPEAT_FRAC of the same
+  // winning correlation: at 60 bpm a diastolic wave of 0.42–0.53 scores 0.4–0.6 at T/2, so the old bar
+  // took 2T → T → T/2 and doubled a rate main read right. Made-up pulses, 350 cases + clean 40–180 bpm
+  // at 55/125/176 Hz + jitter: every bar from 0.65 to 0.9 broke nothing and fixed the same 16; 0.6
+  // doubled one wave, 0.95 lost one fix. 0.8 sits mid-plateau.
+  // ⚠️ KNOWN FAULT OF THE REPEAT (triage #22786, 1,467 made-up cases: 268 repaired, 4 broken). The 4 have
+  // one shape: 70 or 80 bpm, a diastolic wave of 0.5 × systole, width 0.2. The first pass scores
+  // 0.96–1.00 and the second 0.81–0.83, so the second pass divides onto the wave and the rate reads 2×.
+  // The doubt count below names those windows; a higher bar (0.85, 0.9) lost fixes and was rejected.
+  const SUBH_REPEAT_FRAC = 0.8;
+  const SUBH_DIVISORS = [3, 2, 5];
+  // CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triages #22734,
+  // #22763, #22786). A window is COUNTED when any division by 2 that ran, on any pass, scored a ratio of
+  // SUBH_DOUBT_HI or less. The low edge is the bar of that pass (SUBH_FRAC, then SUBH_REPEAT_FRAC): under
+  // it the division does not run, so the rate cannot be a doubled one. Above 0.95 the two lags are
+  // equal, which is a clean pulse whose ACF peaked at 2T by a rounding margin, and the division is sure.
+  // The doubt names a DOUBLED rate only; a half rate that the division missed is not counted. The window
+  // keeps its rate.
+  const SUBH_DOUBT_HI = 0.95;
   function cadenceSamples(bp, fs) {
     const n = bp.length;
     const WIN = Math.round(fs * 30),
@@ -15483,6 +15523,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       hd = Math.round(HOP / D);
     const ts = [],
       ws = [];
+    let nDoubt = 0;
     for (let s = 0; s + wd <= m; s += hd) {
       let mu = 0;
       for (let i = s; i < s + wd; i++) mu += x[i];
@@ -15521,11 +15562,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // The test is deliberately asymmetric. Dividing is only allowed when the shorter lag is
       // NEARLY AS STRONG (≥ SUBH_FRAC), because the opposite error is the one this whole ACF exists
       // to prevent: a dicrotic notch is a harmonic at T/2, and dividing onto it would DOUBLE the HR
-      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A notch harmonic
-      // scores far below its fundamental, so a strict fraction separates the two cleanly; the gate
-      // pins both directions.
-      if (bl && best > 0) {
-        for (let k = 3; k >= 2; k--) {
+      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A sine-model notch
+      // scores far below its fundamental, and the gate pins both directions on that model. A real
+      // diastolic wave can score as high as alternans does (see SUBH_FRAC), so the fraction does NOT
+      // separate them; the doubt count (SUBH_DOUBT_HI) reports the windows where it cannot.
+      // REPEAT the division until no shorter lag passes (see SUBH_REPEAT_FRAC). On main one division
+      // took 4T to 2T and stopped, so a clean 120 bpm read 60, 140 read 70 and 160 read 32.
+      let divided = bl > 0 && best > 0;
+      let pass = 0;
+      let doubtful = false;
+      while (divided) {
+        divided = false;
+        const bar = pass === 0 ? SUBH_FRAC : SUBH_REPEAT_FRAC;
+        pass++;
+        for (const k of SUBH_DIVISORS) {
           const cand = Math.round(bl / k);
           if (cand < lagMin) continue;
           // Search a ±1-lag neighbourhood, not the exact quotient. The ACF runs on a ~25 Hz decimated
@@ -15542,12 +15592,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
               bc = c2;
             }
           }
-          if (bv >= SUBH_FRAC * best) {
+          // `bc < bl`: the ±1 search may not land back on the lag it divides, or the loop never ends.
+          if (bc < bl && bv >= bar * best) {
+            if (k === 2 && bv <= SUBH_DOUBT_HI * best) doubtful = true;
             bl = bc;
-            break; // smallest passing divisor wins: 3T→T directly, never 3T→1.5T (not a period)
+            divided = true;
+            break; // first passing divisor in SUBH_DIVISORS order wins: 3T→T directly, never 3T→1.5T (not a period)
           }
         }
       }
+      if (doubtful) nDoubt++;
       if (bl) {
         ts.push(bl * D);
         ws.push(s * D + WIN / 2);
@@ -15555,7 +15609,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     if (!ts.length) return null;
     // Piecewise-linear across window centres (HR drifts smoothly); flat outside the first/last centre.
-    const out = new Float32Array(n);
+    const out = /** @type {Float32Array & { cadWindows: number, cadDoubt: number }} */ (new Float32Array(n));
     let k = 0;
     for (let i = 0; i < n; i++) {
       while (k < ws.length - 2 && i > ws[k + 1]) k++;
@@ -15566,6 +15620,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         out[i] = ts[k] * (1 - f) + ts[k + 1] * f;
       }
     }
+    // The census of the doubt, carried on the array so every caller keeps its Float32Array contract.
+    out.cadWindows = ts.length;
+    out.cadDoubt = nDoubt;
     return out;
   }
   // A systolic peak cannot follow the previous one sooner than this fraction of a beat — an interval
@@ -15576,7 +15633,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   function detectBeats(bp, fs) {
     const n = bp.length;
     const peaks = [];
-    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85) };
+    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85), cadWindows: 0, cadDoubt: 0 };
     // FEATURE = positive-slope (systolic-upstroke) energy. The derivative removes any DC
     // offset AND slow baseline wander (≈0 slope), so — unlike a clipped-amplitude square —
     // it is robust to the large baseline drift + supra-physiologic transients real optical
@@ -15641,7 +15698,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (md > 0) T = Math.round(md);
     }
     const feet = refineFeet(bp, peaks, T);
-    return { peaks, feet, T };
+    return { peaks, feet, T, cadWindows: cad ? cad.cadWindows : 0, cadDoubt: cad ? cad.cadDoubt : 0 };
   }
   /* PF-1 — A PULSE-LESS SPAN IS FOUND IN THE RAW CHANNEL, WHERE NO FILTER HAS TOUCHED IT
      (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). A sample is quiet when the raw range
@@ -15785,7 +15842,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const sign = forceSign === 1 || forceSign === -1 ? forceSign : orientByRise(bp0, fs);
     const bp = sign === 1 ? bp0 : negate(bp0);
     const det = detectBeats(bp, fs);
-    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T };
+    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T, cadWindows: det.cadWindows, cadDoubt: det.cadDoubt };
   }
   // ════════════════════════════════════════════════════════════════════════
   //  3-LED CONSENSUS (PPGDEX-BEAT-DETECTION-PERF §1/§5) — optical bSQI
@@ -18304,11 +18361,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       _magHz = _nativeHz(magRows, _magBaseMs);
     let accMag = [];
     if (accRows && accRows.length > 5) {
-      const mags = accRows.map((r) => Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z));
       // gravity baseline via slow moving average — sized off the NATIVE rate (see _nativeHz above);
       // count/durSec under-states it under packet loss, which shortens this window in real time.
       const w = Math.max(3, Math.round(_accHz != null ? _accHz : accRows.length / durSec)); // ~1s
-      const base = movavg(Float32Array.from(mags), w);
+      /* THE GATE READS THE VECTOR, NOT ITS SIZE (residue
+         `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`, board #19528 L2). The
+         dynamic part was |‖a‖ − movavg(‖a‖)|. A shake across gravity hardly moves the size: 300 mg on X
+         with 1000 mg on Z moves ‖a‖ by about 44 mg at the peak, and the gate rejected 0 % of the beats.
+         So each axis keeps its own slow baseline, and the dynamic part is the size of the three-axis
+         difference from it. A shake along gravity reads the same as before.
+         This is the candidate that Swift read on three still nights before it went in the node (#20605,
+         word KEEPS in #20699): on each night `motionRejectedPct` stayed inside the line that the test set
+         before the read. That test bounds no other output. The motion index of an epoch and the
+         confidence of a beat also move, because sensor noise on three axes now adds where one size
+         difference cancelled part of it. So `hfRobustLowMotion` (epoch motion ≤ `MOT_STRICT`) closes at
+         a lower noise on a still wrist; the limit is unchanged (Tern #22941, LOG low). */
+      const _bx = movavg(Float32Array.from(accRows.map((r) => r.x)), w),
+        _by = movavg(Float32Array.from(accRows.map((r) => r.y)), w),
+        _bz = movavg(Float32Array.from(accRows.map((r) => r.z)), w);
       /* §∅ — A HELD ACC READS AS STILLNESS. A recorded blanking run repeats one value, so its dynamic
          magnitude is ~0 and every cell it lands in would score "not moving", which is a reading nobody
          took. A sample inside a span from the box's `_ACCRUNS.txt` therefore reaches no cell: the cell
@@ -18319,10 +18389,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         for (const sp of _blank) if (tMs >= sp.t0Ms && tMs < sp.t1Ms) return true;
         return false;
       };
-      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.abs(mags[i] - base[i]) }));
+      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
-       ACC is de-gravitated three lines up — `|mag - movavg(mag, ~1s)|` — because a raw accelerometer
+       ACC is de-gravitated above — `‖a − movavg(a, ~1s)‖`, each axis against its own baseline — because a raw accelerometer
        magnitude is dominated by a constant it must not be credited for. The gyroscope had no such
        treatment and has exactly the same problem: a MEMS gyro at rest does not read zero.
 
@@ -19971,6 +20041,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);
     const refIdxUsed = _voted.idx;
     const bp = perChannel[refIdxUsed].bp; // reference-channel band-passed waveform
+    /* CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triage #22734) —
+       the share of the reference channel's cadence windows whose ACF permits two rates. The rate keeps
+       its value: the share only says that the ACF could not choose. No window ran ⇒ null, never 0. */
+    const _cadW = perChannel[refIdxUsed].cadWindows > 0 ? perChannel[refIdxUsed].cadWindows : 0;
+    const cadenceDoubtWindows = _cadW > 0 ? _cadW : null;
+    // A count that did not arrive (a worker path that lost the field) is absent, never a zero share.
+    const _cadD = perChannel[refIdxUsed].cadDoubt;
+    const cadenceDoubtPct = _cadW > 0 && Number.isFinite(_cadD) ? Math.round((100 * _cadD) / _cadW) : null;
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
     // voted beats in a narrower band. Absent ⇒ the consensus feet stand, byte-identical.
@@ -20449,6 +20527,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* §∅ — `null` when there is no kept series at all, because `[]` over an empty series would
        claim "no interval spans a gap" about a series that does not exist. */
     const _spansGapRuns = kIdx && kIdx.length ? runsFromMask(_spansGap) : null;
+    /* THE MARK OF A DROPPED INTERVAL SURVIVES FOR THE CHART (Tern #23058, Lark #23053). The projection
+       above keeps the mark of a KEPT interval only. `correctRR` drops an interval that spans a hole of
+       1 s or more, so its mark went with it, and the tachogram drew one line across the hole. Kept
+       interval `j` is marked when any input interval from `keptIdx[j-1] + 1` to `keptIdx[j]` spans a
+       gap. Interval 0 has no line before it, so it takes no mark. A dropped artefact with no gap marks
+       nothing. The field rides on `r` for the page only; the export does not carry it. */
+    const _gapBefore = kIdx.map((ki, j) => {
+      if (j === 0) return false;
+      for (let i = kIdx[j - 1] + 1; i <= ki; i++) if (spansGapIn[i]) return true;
+      return false;
+    });
+    const _gapBeforeRuns = kIdx && kIdx.length ? runsFromMask(_gapBefore) : null;
     const _spansPin = kIdx.map((i) => spansPinIn[i]);
     /* ⚠️ BOTH CONSUMERS, because `timeDomain` excludes through TWO separate channels and they feed
        different metrics: `omit` filters the base that SDNN/meanRR/HR are computed over, while
@@ -21197,7 +21287,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       morphReason = /** @type {string | null} */ ('ppgdex-morph.js is not co-loaded in this realm — no morphology builder ran');
     if (global.PPGMorph) {
       try {
-        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef);
+        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec);
         morphReason = null;
       } catch (_e) {
         morph = null;
@@ -21378,6 +21468,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          refusal paths too: the mask describes the series whether or not the detector consumed it,
          and `cvhrReason` already names a refusal. */
       spansGapRuns: _spansGapRuns,
+      /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
+         (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
+      gapBeforeRuns: _gapBeforeRuns,
+      epochSec: _PPG_EPOCH_SEC,
       /* The O2Ring's two-channel raw file, not its 125 Hz pleth. The app set this flag on the
          session AFTER `analyze`, and `ppgBuildSummaryExport` reads it for the device string. It
          belongs to the session, so `analyze` declares it once and both roads read one value. A
@@ -21506,6 +21600,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       refFlatReason,
       refSettleBeats,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
+      cadenceDoubtPct,
+      cadenceDoubtWindows,
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
       ledAgreementPct,
@@ -21870,7 +21966,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     // every FUNCTION it calls is shipped. (That is the second half of the same drift, and the static
     // call-graph check alone did not see it — only running the worker realm did.) Still single-sourced:
     // the VALUE is read from the live module here, never retyped.
-    var consts = { REFR_CADENCE_FRAC: REFR_CADENCE_FRAC, SUBH_FRAC: SUBH_FRAC, ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC, ORIENT_MIN_BEATS: ORIENT_MIN_BEATS };
+    var consts = {
+      REFR_CADENCE_FRAC: REFR_CADENCE_FRAC,
+      SUBH_FRAC: SUBH_FRAC,
+      SUBH_REPEAT_FRAC: SUBH_REPEAT_FRAC,
+      SUBH_DIVISORS: SUBH_DIVISORS,
+      SUBH_DOUBT_HI: SUBH_DOUBT_HI,
+      ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC,
+      ORIENT_MIN_BEATS: ORIENT_MIN_BEATS
+    };
     var constSrc = Object.keys(consts)
       .map(function (k) {
         return 'const ' + k + '=' + JSON.stringify(consts[k]) + ';';
@@ -21886,7 +21990,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         .join('\n') +
       '\nself.onmessage=function(e){var d=e.data;var chan=new Float32Array(d.buf);' +
       'var r=detectChannel(chan,d.fs);' +
-      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,bp:r.bp.buffer},[r.bp.buffer]);};';
+      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,cadWindows:r.cadWindows,cadDoubt:r.cadDoubt,bp:r.bp.buffer},[r.bp.buffer]);};';
     try {
       _ppgWorkerURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     } catch (_e) {
@@ -21929,7 +22033,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             workers.push(w);
             w.onmessage = function (e) {
               var m = e.data;
-              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T };
+              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T, cadWindows: m.cadWindows, cadDoubt: m.cadDoubt };
               try {
                 w.terminate();
               } catch (_) {}
@@ -23432,6 +23536,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
+        // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
+        cadenceDoubtPct: nz(r.cadenceDoubtPct),
+        cadenceDoubtWindows: nz(r.cadenceDoubtWindows),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
         ppiCorrPeakPct: nz(r.ppiCorrPeakPct),
         /* §∅ PINNED COVERAGE — how much of each optical channel was a rail reporting NOTHING.
@@ -24206,7 +24313,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
                 }
               : null,
-            perWindow: m.perWindow || []
+            perWindow: m.perWindow || [],
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,
@@ -24761,11 +24869,145 @@ __exports.PpgDex = window.PpgDex;
     };
   }
 
+  /* The AC ÷ DC of one window over samples [s0, s1). The comment inside is the one the
+     sample-count loop carried; the clock loop reads the same arithmetic. */
+  function _windowPI(bp, raw, amb, fs, s0, s1) {
+    let pi = null;
+    /* ∅ THE SIBLING OF THIS BLOCK ALREADY CARRIED THE RULE, AND THIS ONE DID NOT.
+       `ppgdex-dsp.js`'s `perfWindow` computes the same AC ÷ DC over a span. It bounds the span by
+       `Math.min(raw.length, bp.length)`, it guards every `bp` read with `Number.isFinite`, it counts
+       the covered samples, and it divides by that count — under its own comment, that a span with
+       nothing finite in it reports nothing. This block bounded the span by `raw.length` alone and
+       divided by the WHOLE span. So a `bp` shorter than `raw`, or one non-finite cell anywhere in
+       the window, made `m` and `ac` NaN. `r2(NaN)` is NaN, the app's `w.pi != null` filter passes a
+       NaN, and the surfaced trend then voided its path from that window on.
+       Measured on the builder at `fs = 176.26` over 180 s, where every window reads 2.83: a `bp` 30 s
+       shorter than `raw` gave NaN in window 2, and one NaN cell gave NaN in its own window.
+       THE DIVISOR IS THE SECOND HALF OF THE DEFECT. Dividing a half-covered window by the whole span
+       averages the absence into the cells the device did send, which reads the amplitude 1/√2 low.
+       A guard alone would have left that, because under full coverage the two divisors are equal. */
+    if (s1 - s0 > fs) {
+      let acc = 0,
+        c = 0;
+      for (let i = s0; i < s1; i++) {
+        // DC is referenced to the detector's zero-light (ambient) phase — see `perfusionIndex`
+        const d = amb ? raw[i] - amb[i] : raw[i];
+        if (!Number.isFinite(d)) continue;
+        acc += d < 0 ? -d : d;
+        c++;
+      }
+      let acSum = 0,
+        acN = 0;
+      for (let i = s0; i < s1; i++) {
+        if (Number.isFinite(bp[i])) {
+          acSum += bp[i];
+          acN++;
+        }
+      }
+      if (c && acN >= 2) {
+        const dc = acc / c;
+        const m = acSum / acN;
+        let v = 0;
+        for (let i = s0; i < s1; i++) {
+          if (Number.isFinite(bp[i])) {
+            const dd = bp[i] - m;
+            v += dd * dd;
+          }
+        }
+        const ac = Math.sqrt(v / acN);
+        if (dc > 0) pi = r2((100 * ac) / dc);
+      }
+    }
+    return pi;
+  }
+
+  /* THE SPAN IS REFUSED BEFORE THE LOOP SIZES ITSELF ON IT (Tern #23026). The clock loop makes one
+     row for each window of the CLOCK, so a device clock that jumps by days makes millions of rows and
+     the page stops: `ppgdex-dsp.js` names one file whose clock moved 2,792 days. The limit is the
+     DSP's own `PPG_MAX_SPAN_S` (48 h); the morph module loads apart from it and keeps the same number. */
+  const MORPH_MAX_SPAN_S = 48 * 3600;
+
+  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
+    const { peaks } = det;
+    const n = relSec.length,
+      base = relSec[0];
+    const span = relSec[n - 1] - base;
+    if (!Number.isFinite(span) || span > MORPH_MAX_SPAN_S) {
+      if (pop) pop.reason = 'implausible-span';
+      return [];
+    }
+    const tOf = (samp) => relSec[Math.max(0, Math.min(n - 1, Math.round(samp)))] - base;
+    // The first sample at or after `t` seconds on the record's clock; `n` when none is.
+    const firstAt = (t) => {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (relSec[mid] - base < t) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const nSpan = Math.min(raw.length, bp.length, n);
+    const tEnd = tOf(peaks[peaks.length - 1]);
+    /* ONE PASS OVER THE BEATS: each beat goes to the window that its clock time falls in. A scan of
+       every beat for every window cost beats × windows. */
+    const nWin = Math.max(0, Math.ceil(tEnd / winSec));
+    const byWin = Array.from({ length: nWin }, () => []);
+    for (let k = 0; k < peaks.length; k++) {
+      const w = Math.floor(tOf(peaks[k]) / winSec);
+      if (w >= 0 && w < nWin) byWin[w].push(k);
+    }
+    const out = [];
+    for (let wi = 0; wi < nWin; wi++) {
+      const t0 = wi * winSec,
+        t1 = t0 + winSec;
+      const idx = byWin[wi];
+      const s0 = firstAt(t0),
+        s1 = firstAt(t1);
+      const coveredSec = r1((s1 - s0) / fs);
+      if (idx.length < 4) {
+        const reason = s1 === s0 ? 'window-in-a-hole' : 'under-four-beats';
+        out.push({ tMin: r1(t0 / 60), beats: idx.length, riseTimeMs: null, ai: null, ri: null, pi: null, notch: null, notchReason: reason, coveredSec, reason });
+        continue;
+      }
+      const sub = { peaks: idx.map((k) => peaks[k]), feet: idx.map((k) => det.feet[k]) };
+      const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
+      const mp = medianPulse(bp, sub, fs, subSqi);
+      const d = mp ? delineate(mp) : null;
+      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1));
+      const valid = !!(d && d.valid);
+      out.push({
+        tMin: r1(t0 / 60),
+        beats: idx.length,
+        riseTimeMs: valid ? d.riseTimeMs : null,
+        ai: valid ? d.augmentationIndexPct : null,
+        ri: valid ? d.reflectionIndex : null,
+        pi,
+        notch: valid ? d.dicroticNotchPresent : null,
+        notchReason: valid ? null : (d && d.reason) || 'no-median-template',
+        coveredSec,
+        reason: valid || pi != null ? null : (d && d.reason) || 'no-median-template'
+      });
+    }
+    return out;
+  }
+
   // ── per-window AI/PI trend (stiffness/tone drift) ──────────────────────────
-  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb) {
+  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     winSec = winSec || 60;
     const { peaks } = det;
     if (peaks.length < 8) return [];
+    /* THE WINDOWS RIDE THE CLOCK, NOT THE SAMPLE COUNT (Tern #22992, Lark #22987). The loop below
+       cuts each window at `w0 += winSec * fs` and stamps `tMin` from that count. That holds only while
+       `relSec[i]` equals `i / fs`. A BLE loss adds no samples, so after a 120 s hole every later
+       window read 2 min early, and the epochs and the LED ribbon of the same record read the true
+       minute. A window with under four beats also left no row, so the drift chart drew a line across
+       it. `relSec` is a NEW LAST OPTIONAL parameter: with it, the windows cut on `relSec`, a window
+       that a hole takes part of keeps its value with `coveredSec` beside it (reduced coverage
+       annotates, owner ruling 2026-09-17), and a window with no value keeps a row with null values
+       and a `reason`. Without it, the result is the one of the sample-count loop. */
+    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop);
     const out = [];
     const tEndSamp = peaks[peaks.length - 1];
     const winSamp = winSec * fs;
@@ -24787,55 +25029,8 @@ __exports.PpgDex = window.PpgDex;
       // to land on an integer (2 of 18 on a real night). Round ONLY the sample bounds: w0 stays a float
       // for the peak-assignment comparisons above, so beat→window assignment (and ai/ri/beats) is
       // untouched and pi is the only value that moves. (EFFICIENCY-AUDIT-FINDINGS-2026-07-12 §C1.)
-      let pi = null;
-      /* ∅ THE SIBLING OF THIS BLOCK ALREADY CARRIED THE RULE, AND THIS ONE DID NOT.
-         `ppgdex-dsp.js`'s `perfWindow` computes the same AC ÷ DC over a span. It bounds the span by
-         `Math.min(raw.length, bp.length)`, it guards every `bp` read with `Number.isFinite`, it counts
-         the covered samples, and it divides by that count — under its own comment, that a span with
-         nothing finite in it reports nothing. This block bounded the span by `raw.length` alone and
-         divided by the WHOLE span. So a `bp` shorter than `raw`, or one non-finite cell anywhere in
-         the window, made `m` and `ac` NaN. `r2(NaN)` is NaN, the app's `w.pi != null` filter passes a
-         NaN, and the surfaced trend then voided its path from that window on.
-         Measured on the builder at `fs = 176.26` over 180 s, where every window reads 2.83: a `bp` 30 s
-         shorter than `raw` gave NaN in window 2, and one NaN cell gave NaN in its own window.
-         THE DIVISOR IS THE SECOND HALF OF THE DEFECT. Dividing a half-covered window by the whole span
-         averages the absence into the cells the device did send, which reads the amplitude 1/√2 low.
-         A guard alone would have left that, because under full coverage the two divisors are equal. */
       const nSpan = Math.min(raw.length, bp.length);
-      const s0 = Math.min(nSpan, Math.round(w0)),
-        s1 = Math.min(nSpan, Math.round(w0 + winSamp));
-      if (s1 - s0 > fs) {
-        let acc = 0,
-          c = 0;
-        for (let i = s0; i < s1; i++) {
-          // DC is referenced to the detector's zero-light (ambient) phase — see `perfusionIndex`
-          const d = amb ? raw[i] - amb[i] : raw[i];
-          if (!Number.isFinite(d)) continue;
-          acc += d < 0 ? -d : d;
-          c++;
-        }
-        let acSum = 0,
-          acN = 0;
-        for (let i = s0; i < s1; i++) {
-          if (Number.isFinite(bp[i])) {
-            acSum += bp[i];
-            acN++;
-          }
-        }
-        if (c && acN >= 2) {
-          const dc = acc / c;
-          const m = acSum / acN;
-          let v = 0;
-          for (let i = s0; i < s1; i++) {
-            if (Number.isFinite(bp[i])) {
-              const dd = bp[i] - m;
-              v += dd * dd;
-            }
-          }
-          const ac = Math.sqrt(v / acN);
-          if (dc > 0) pi = r2((100 * ac) / dc);
-        }
-      }
+      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, Math.round(w0)), Math.min(nSpan, Math.round(w0 + winSamp)));
       out.push({
         tMin: r1(w0 / fs / 60),
         beats: idx.length,
@@ -24873,7 +25068,8 @@ __exports.PpgDex = window.PpgDex;
     const nSpan = Math.min(raw.length, bp.length);
     let acc = 0,
       c = 0;
-    for (let i = 0; i < raw.length; i++) {
+    // DC and AC read one span: a raw tail that `bp` does not cover has no pulse to divide.
+    for (let i = 0; i < nSpan; i++) {
       const d = amb ? raw[i] - amb[i] : raw[i];
       if (!Number.isFinite(d)) continue;
       acc += d < 0 ? -d : d;
@@ -24921,11 +25117,12 @@ __exports.PpgDex = window.PpgDex;
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
-  function analyze(bp, raw, det, fs, sqi, amb) {
+  function analyze(bp, raw, det, fs, sqi, amb, relSec) {
     const mpPop = {};
     const mp = medianPulse(bp, det, fs, sqi, mpPop);
     const del = mp ? delineate(mp) : { valid: false, reason: mpPop.reason || 'no-median-template' };
-    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb);
+    const pwPop = {};
+    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec, pwPop);
     const piPop = {};
     const pi = perfusionIndex(bp, raw, amb, piPop);
     return {
@@ -24964,7 +25161,9 @@ __exports.PpgDex = window.PpgDex;
       perfusionIndexCoveredAc: piPop.nCoveredAc,
       perfusionIndexCoveredDc: piPop.nCoveredDc,
       perfusionIndexReason: piPop.reason,
-      perWindow
+      perWindow,
+      // Why `perWindow` is empty when the windows were refused (`implausible-span`); null otherwise.
+      perWindowReason: pwPop.reason || null
     };
   }
 
@@ -25635,7 +25834,13 @@ __exports.PpgDex = window.PpgDex;
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -25716,7 +25921,9 @@ __exports.PpgDex = window.PpgDex;
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -25747,7 +25954,7 @@ __exports.PpgDex = window.PpgDex;
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -25760,7 +25967,8 @@ __exports.PpgDex = window.PpgDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -26658,6 +26866,45 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  SVG CHARTS
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ THE CHART POINTS BREAK AT A HOLE (Tern #23058, Lark #23053). `lineChart` breaks a line only at a
+     non-finite point, and these two series held none at a hole, so each drew one line across it.
+     `tachoPoints` draws every `stepT`-th interval, so it looks for a gap mark on EVERY interval after
+     the last drawn point, up to and including the next one, and puts a null point there.
+     `gapBeforeRuns` is the DSP's kept-frame mark, which keeps the mark of a DROPPED gap interval. A
+     dropped artefact with no gap marks nothing and does not break the line. */
+  function tachoPoints(nn, tt, gapBeforeRuns, maxPts) {
+    const n = nn ? nn.length : 0;
+    const stepT = Math.max(1, Math.floor(n / (maxPts || 1600)));
+    const mark = new Uint8Array(n);
+    for (const run of gapBeforeRuns || []) for (let i = Math.max(0, run[0]); i < Math.min(n, run[0] + run[1]); i++) mark[i] = 1;
+    const out = [];
+    let last = -1;
+    for (let i = 0; i < n; i += stepT) {
+      if (last >= 0) {
+        for (let k = last + 1; k <= i; k++)
+          if (mark[k]) {
+            out.push({ x: tt[i] / 60, y: null });
+            break;
+          }
+      }
+      out.push({ x: tt[i] / 60, y: nn[i] });
+      last = i;
+    }
+    return out;
+  }
+  /* The epoch trend breaks where two rows lie more than one epoch apart: the DSP gives no row for an
+     epoch in a hole. `epochSec` is the DSP's own epoch length; without it the series draws as before. */
+  function epochPoints(epochs, key, epochSec) {
+    const out = [];
+    let prev = null;
+    for (const e of epochs || []) {
+      if (prev && Number.isFinite(epochSec) && (e.tMin - prev.tMin) * 60 > epochSec + 1e-6) out.push({ x: e.tMin, y: null });
+      out.push({ x: e.tMin, y: e[key] });
+      prev = e;
+    }
+    return out;
+  }
+
   function lineChart(pts, color, opts) {
     opts = opts || {};
     /* ∅ — A POINT NOBODY MEASURED IS NOT A POINT AT ZERO, AND IT MUST NOT TAKE THE CHART DOWN WITH IT.
@@ -26929,6 +27176,8 @@ window.evBadge = evBadge;
     PPGScope,
     scopeHoles,
     lineChart,
+    tachoPoints,
+    epochPoints,
     poincare,
     medianPulseChart,
     ledRibbon,
@@ -27274,8 +27523,9 @@ __exports.PPGUI = window.PPGUI;
   function durText(r) {
     const span = (sec) => (sec >= 5400 ? hoursText(sec) : +(sec / 60).toFixed(1) + ' min');
     const cut = settleCut(r);
-    const long = Number.isFinite(r.durSec) ? r.durSec >= 5400 : r.durMin >= 90;
-    if (!cut) return long ? hoursText(r.durSec) : durMinText(r) + ' min';
+    // A record with `durMin` and no `durSec` is one length in minutes, not an absent length.
+    const lenSec = Number.isFinite(r.durSec) ? r.durSec : r.durMin * 60;
+    if (!cut) return lenSec >= 5400 ? hoursText(lenSec) : durMinText(r) + ' min';
     const both = cut.recordedSec >= 5400;
     return both ? hoursText(r.durSec).slice(0, -2) + ' of ' + span(cut.recordedSec) + ' analysed' : durMinText(r) + ' of ' + span(cut.recordedSec) + ' analysed';
   }
@@ -30504,6 +30754,16 @@ const { PPGUI } = __require('ppgdex-render.js');
            optical waveform is ambiguous enough that foot and peak found different beats. */
         s: r.ppiAgreementPct >= 97 ? 'ok' : r.ppiAgreementPct >= 90 ? 'warn' : 'bad'
       });
+    /* CADENCE DOUBT (triage #22734) — the ACF that sizes the refractory permitted two rates in this
+       share of its windows. Over half, the card says so in words. The rate keeps its value: the card
+       names the doubt and does not refuse the number. */
+    if (r.cadenceDoubtPct != null)
+      items.push({
+        l: 'Cadence doubt',
+        v: r.cadenceDoubtPct + '%',
+        sub: r.cadenceDoubtPct > 50 ? 'the rate can be two times the true one · ' + r.cadenceDoubtWindows + ' windows' : 'of ' + r.cadenceDoubtWindows + ' cadence windows',
+        s: r.cadenceDoubtPct > 50 ? 'warn' : 'ok'
+      });
     if (r.ledAgreementPct != null)
       items.push({
         l: ledLabel(r) + ' agree',
@@ -30575,11 +30835,10 @@ const { PPGUI } = __require('ppgdex-render.js');
   }
 
   function renderCharts(r) {
-    const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
-    const tach = [];
-    for (let i = 0; i < r.nn.length; i += stepT) tach.push({ x: r.tt[i] / 60, y: r.nn[i] });
+    // A hole breaks the line: `gapBeforeRuns` keeps the mark of a dropped gap interval (Tern #23058).
+    const tach = UI.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, 1600);
     $('tachoBody').innerHTML =
-      tach.length > 2
+      tach.filter((p) => Number.isFinite(p.y)).length > 2
         ? UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.meanRR, xfmt: (x) => x.toFixed(1) + 'm' })
         : `<div class="q-note" style="padding:24px 8px;text-align:center">Too few pulse intervals to plot a tachogram.</div>`;
     /* ∅ — AN ABSENT POINCARE AXIS IS NAMED, NEVER "null ms" AND NEVER A MEASURED 0 ms².
@@ -30600,8 +30859,9 @@ const { PPGUI } = __require('ppgdex-render.js');
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} pulse interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`);
     if (r.epochs.length >= 3) {
-      const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd })),
-        hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
+      // Two rows more than one epoch apart break the line: an epoch in a hole has no row (Tern #23058).
+      const rmPts = UI.epochPoints(r.epochs, 'rmssd', r.epochSec),
+        hrPts = UI.epochPoints(r.epochs, 'hr', r.epochSec);
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.rmssd} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +
@@ -30662,7 +30922,10 @@ const { PPGUI } = __require('ppgdex-render.js');
       )
       .join('');
     // per-window AI / PI drift
-    if (m.perWindow && m.perWindow.length >= 3) {
+    /* The floor counts rows WITH A VALUE (Tern #22992). On the clock loop a window with no value keeps
+       a row with nulls, so the chart can break there, and a row count would let three empty rows in. */
+    const _pwMeasured = m.perWindow ? m.perWindow.filter((w) => Number.isFinite(w.ai) || Number.isFinite(w.pi)).length : 0;
+    if (m.perWindow && _pwMeasured >= 3) {
       /* ∅ EVERY WINDOW GOES TO THE CHART, WITH ITS NULL (Tern batch 72 A3). A filter here removed each
          refused window first, so `lineChart` never saw the hole and ruled one line across it.
          `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
@@ -30681,6 +30944,10 @@ const { PPGUI } = __require('ppgdex-render.js');
           UI.lineChart(piPts, UI.COLORS.green, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
       $('morphTrendBody').innerHTML = html;
       $('morphTrendCard').style.display = html ? 'block' : 'none';
+    } else if (m.perWindowReason === 'implausible-span') {
+      // The windows were refused, so the card says why instead of hiding (Tern #23026).
+      $('morphTrendBody').innerHTML = '<div class="q-note">No drift windows: the record clock spans more than 48 h, the limit for one record, so the clock jumped.</div>';
+      $('morphTrendCard').style.display = 'block';
     } else $('morphTrendCard').style.display = 'none';
     $('morphSection').style.display = 'block';
   }
@@ -31221,7 +31488,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
       <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
-      <td class="mono">${st.cv}%</td>
+      <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${st.trendLabel}</span></td>

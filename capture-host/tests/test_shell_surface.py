@@ -42,6 +42,7 @@ COVERED = {
     "tepna-btreset.sh": "test_tepna_btreset_sh.py",
     "tepna-wifi.sh": "test_tepna_wifi_sh.py",
     "tepna-btmon.sh": "test_tepna_btmon_sh.py",
+    "tepna-cpap-wifi.sh": "test_tepna_cpap_wifi_sh.py",
     "tepna-update.sh": "test_vigil_update.py",
     "tepna-sniff.sh": "test_tepna_sniff_sh.py",
     "deploy/tepna-fold.sh": "test_fold_unit.py",
@@ -54,7 +55,7 @@ COVERED = {
     "deploy/sync-apps.sh": "test_deploy_sync_apps.py",
     "deploy/check-system-files.sh": "test_deploy_sync_apps.py",
     "deploy/deploy-vigil.sh": "test_deploy_sync_apps.py",
-    "deploy/install-services.sh": "test_deploy_sync_apps.py",
+    "deploy/install-services.sh": "test_deploy_installers_run.py",
     "deploy/expose-monitor.sh": "test_deploy_caddyfile.py",
     "deploy/sse-frames.sh": "test_deploy_sse_frames.py",
     "deploy/enable-cpap-wifi.sh": "test_enable_cpap_wifi.py",
@@ -62,13 +63,11 @@ COVERED = {
     "systemd/tepna-usb-autosuspend.sh": "test_usb_autosuspend_unit.py",
     "systemd/tepna-btattach.sh": "test_btattach_unit.py",
     # asserted below, in this module, against their source — see the docstrings for why each cannot run
-    "deploy/enable-clock-control.sh": "test_shell_surface.py",
+    "deploy/enable-clock-control.sh": "test_deploy_installers_run.py",
     "deploy/enable-gps-stratum1.sh": "test_gps_stratum1_sh.py",
     "tepna-m10-tune.sh": "test_gps_stratum1_sh.py",
-    "deploy/enable-restart-control.sh": "test_shell_surface.py",
-    "deploy/fix-clock-write.sh": "test_shell_surface.py",
-    "deploy/fix-web-origin.sh": "test_shell_surface.py",
-    "deploy/flash-nrf52840-hci.sh": "test_shell_surface.py",
+    "deploy/enable-restart-control.sh": "test_deploy_installers_run.py",
+    "deploy/flash-nrf52840-hci.sh": "test_flash_nrf52840_sh.py",
     "unwedge.sh": "test_shell_surface.py",
     "tools/relevance.sh": "test_relevance_filter.py",
 }
@@ -203,8 +202,8 @@ def test_every_untested_entry_states_a_reason():
 # ── 2 · the sudoers installers — root-only, so their invariants are asserted against the source ──────
 #
 # enable-clock-control.sh / enable-restart-control.sh install /etc/sudoers.d files and root-owned copies
-# of the helpers. They cannot be executed here (they require uid 0 and write to real system paths), but
-# the property that makes them safe is textual and one careless edit from being wrong.
+# of the helpers. test_deploy_installers_run.py runs them with every privileged command stubbed. The
+# property that makes the GRANT safe is textual and one careless edit from being wrong, so it is read here.
 
 CLOCK_INSTALLER = "deploy/enable-clock-control.sh"
 RESTART_INSTALLER = "deploy/enable-restart-control.sh"
@@ -269,6 +268,21 @@ def test_no_installer_grants_a_general_purpose_tool():
                 assert tool not in line.split("NOPASSWD:")[1], f"{rel}: broad grant — {line.strip()!r}"
 
 
+def test_the_two_installers_grant_every_helper_the_code_calls_with_sudo():
+    """`tepna-usbreset.sh`, `tepna-btmon.sh` and `tepna-cpap-wifi.sh` had no grant line in any script. A box
+    set up from this repository alone could not re-bind a wedged adapter, and nothing said so."""
+    granted, installed = [], set()
+    for rel in (CLOCK_INSTALLER, RESTART_INSTALLER):
+        body = _body(rel)
+        granted += re.findall(r"^\$USER_ ALL=\(root\) NOPASSWD: \$DST/(\S+)$", body, re.M)
+        row = re.search(r"^(?:for h in |HELPERS=\()([^;)]+)", body, re.M)
+        assert row, f"{rel}: no list of the helpers that it installs"
+        installed |= set(row.group(1).split())
+    assert len(granted) == len(set(granted)), f"a helper is granted two times: {sorted(granted)}"
+    assert set(granted) == set(helper_path.SUDO_HELPERS) | {"tepna-sysfiles.sh"}
+    assert installed == set(granted), "a grant on a file that the same scripts do not install"
+
+
 def test_the_two_installers_write_separate_sudoers_files():
     """enable-clock-control.sh writes /etc/sudoers.d/tepna WHOLE. If the restart grant appended to that
     file it would be silently erased the next time the clock installer ran."""
@@ -284,7 +298,7 @@ def test_the_two_installers_write_separate_sudoers_files():
 def test_the_readwritepaths_dropin_tolerates_absent_paths():
     """`ReadWritePaths=` without the `-` prefix makes systemd REFUSE TO START the unit when a listed path
     does not exist on this box — turning a permissions fix into a dead capture daemon."""
-    body = _body("deploy/fix-clock-write.sh")
+    body = _body(CLOCK_INSTALLER)
     m = re.search(r"^ReadWritePaths=(.+)$", body, re.M)
     assert m, "no ReadWritePaths line"
     for path in m.group(1).split():
@@ -292,135 +306,6 @@ def test_the_readwritepaths_dropin_tolerates_absent_paths():
     assert "/run/chrony" in m.group(1), (
         "chronyc creates its REPLY socket there; without it `chronyc reload sources` cannot reach chronyd"
     )
-
-
-def test_fix_web_origin_validates_a_candidate_before_replacing_the_live_config():
-    """Regression, fixed 2026-08-01: it used to `cat > /etc/caddy/Caddyfile` and validate afterwards, so
-    an invalid config left the box unable to reload while the script claimed it had reverted. Same bug
-    expose-monitor.sh's header records fixing; this file kept it."""
-    body = _body("deploy/fix-web-origin.sh")
-    assert "cat > /etc/caddy/Caddyfile" not in body, "the live config must never be the compose target"
-    assert re.search(r'cat > "\$TMP"', body), "compose to a temp file"
-    validate = body.index('caddy validate --config "$TMP"')
-    install = body.index("/etc/caddy/Caddyfile", validate)
-    assert validate < install, "validate the candidate BEFORE it becomes the live config"
-
-
-def test_fix_web_origin_and_the_committed_caddyfile_agree_on_pinning_one_origin():
-    """Per-origin localStorage: reaching the box by IP one day and by name the next splits a subject's
-    longitudinal history in half, and a DHCP change orphans the IP-keyed half permanently."""
-    body = _body("deploy/fix-web-origin.sh")
-    assert "redir http://vigil.local{uri} permanent" in body, "the bare IP must redirect, not serve"
-    assert "root * /srv/tepna/app" in body
-
-
-def _web_origin(
-    tmp_path,
-    *,
-    mktemp="echo {tmp}",
-    install_rc=0,
-    reload_rc=0,
-    restart_rc=0,
-    state="active",
-    by_name="200",
-    by_ip="301",
-):
-    """Run fix-web-origin.sh with every privileged command stubbed. `id` says root, `caddy` accepts.
-    `curl` answers `by_name` for the request that carries the pinned Host header, `by_ip` otherwise."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(parents=True, exist_ok=True)
-    log = tmp_path / "calls.log"
-    log.write_text("")
-    stubs = {
-        "id": "echo 0\n",
-        "mktemp": mktemp.format(tmp=tmp_path / "cand") + "\n",
-        "caddy": "exit 0\n",
-        "install": f"exit {install_rc}\n",
-        "systemctl": f'case "$1" in reload) exit {reload_rc};; restart) exit {restart_rc};; is-active) echo {state};; esac\n',
-        "curl": f'case "$*" in *Host:*) echo {by_name};; *) echo {by_ip};; esac\n',
-        "sleep": "exit 0\n",
-    }
-    for name, body in stubs.items():
-        f = bin_dir / name
-        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n' + body)
-        f.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-    r = subprocess.run(
-        ["bash", os.path.join(HERE, "deploy/fix-web-origin.sh")], capture_output=True, text=True, env=env
-    )
-    return r, log.read_text()
-
-
-def test_fix_web_origin_installs_and_reloads_when_every_step_succeeds(tmp_path):
-    r, calls = _web_origin(tmp_path)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "✓ Caddyfile valid — installed" in r.stdout
-    # the STUB received the live path: no real install can have run
-    assert f"install -o root -g root -m 0644 {tmp_path / 'cand'} /etc/caddy/Caddyfile" in calls
-    assert "systemctl reload caddy" in calls
-
-
-def test_fix_web_origin_names_a_failed_install_and_never_reloads(tmp_path):
-    """A failed `install` used to print "installed" and reload the old config."""
-    r, calls = _web_origin(tmp_path, install_rc=1)
-    assert r.returncode == 1
-    assert "install failed — not reloading" in r.stdout
-    assert "installed\n" not in r.stdout
-    assert "systemctl" not in calls
-
-
-def test_fix_web_origin_names_a_failed_mktemp_and_validates_nothing(tmp_path):
-    r, calls = _web_origin(tmp_path, mktemp="exit 1")
-    assert r.returncode == 1
-    assert "mktemp failed" in r.stdout
-    assert "caddy" not in calls and "install" not in calls
-
-
-def test_fix_web_origin_names_a_candidate_it_could_not_write(tmp_path):
-    r, calls = _web_origin(tmp_path, mktemp="echo {tmp}/no-such-dir/cand")
-    assert r.returncode == 1
-    assert "could not write" in r.stdout
-    assert "caddy" not in calls and "install" not in calls
-
-
-def test_fix_web_origin_falls_back_to_a_restart_when_the_reload_fails(tmp_path):
-    r, calls = _web_origin(tmp_path, reload_rc=1)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "systemctl reload caddy" in calls and "systemctl restart caddy" in calls
-
-
-def test_fix_web_origin_exits_1_when_the_reload_and_the_restart_both_fail(tmp_path):
-    """Tern HXT-31: a failed restart used to fall through to the probes and exit 0."""
-    r, calls = _web_origin(tmp_path, reload_rc=1, restart_rc=1)
-    assert r.returncode == 1
-    assert "reload and restart both failed" in r.stdout
-    assert "curl" not in calls, "a config that is not live has nothing to probe"
-
-
-def test_fix_web_origin_exits_0_only_when_caddy_is_active_and_both_origins_answer(tmp_path):
-    r, _ = _web_origin(tmp_path)
-    assert r.returncode == 0
-    assert "  caddy: active\n  by name: HTTP 200\n  by IP  : HTTP 301 (loopback" in r.stdout
-    assert "✗" not in r.stdout
-
-
-def test_fix_web_origin_names_each_probe_that_answered_wrong_and_exits_1(tmp_path):
-    """Tern HXT-31: a probe that answered wrong used to print its code and exit 0."""
-    cases = [
-        ({"state": "failed"}, ["caddy is not active"]),
-        ({"by_name": "000"}, ["the pinned name did not answer 200"]),
-        ({"by_ip": "200"}, ["the bare IP did not redirect"]),
-        (
-            {"state": "inactive", "by_name": "502", "by_ip": "000"},
-            ["caddy is not active", "the pinned name did not answer 200", "the bare IP did not redirect"],
-        ),
-    ]
-    for i, (kw, named) in enumerate(cases):
-        r, _ = _web_origin(tmp_path / str(i), **kw)
-        assert r.returncode == 1, kw
-        assert [ln.strip()[2:] for ln in r.stdout.splitlines() if "✗" in ln] == [
-            n + (" (expected 301)" if "redirect" in n else "") for n in named
-        ], kw
 
 
 def _unwedge(tmp_path, *, args=("AA:BB:CC:DD:E0:10",), stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, start_rc=0):

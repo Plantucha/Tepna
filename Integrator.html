@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e2f504c93dd1" data-compute-hash="c24145d967e0"><head>
+<html lang="en" data-manifest-hash="b0b975c65e31" data-compute-hash="ac7ea238ae0c"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JKF33R5rWZXzA+sZxdDkCuf4L7rGY4wVtC4QVAbBztA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-18oyGpevCtytYZFxna5PVoggkTjC+i8m50KoV8gWDz4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QO1ngaXnAkHd83IzmLPidzuZoGRBlJozbJEtCGCexGc=' 'sha256-fFBgXmrBUp6h6TewIn3J0HCqSnM8nJRqFLC5F2zGyhY=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sf3ROkC5GAO+EUz3Let5c5bnS/QqhWkcBFSduQOgGBA='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v4.0.0</title>
@@ -3009,6 +3009,14 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       <div class="section-block">
         <h3>Beat intervals, ECG against strap firmware</h3>
         <div id="beatIntervals"></div>
+      </div>
+      <div class="section-block">
+        <h3>Asleep or awake, source against source</h3>
+        <div id="sleepSources"></div>
+      </div>
+      <div class="section-block">
+        <h3>Body posture, ECGDex against MotionDex</h3>
+        <div id="postureCompare"></div>
       </div>
       <div class="section-block">
         <h3>Breathing rate, source by source</h3>
@@ -9275,6 +9283,12 @@ function adaptEnvelopeNode(json, node, filename) {
   if (_bis.reason) summary.beatDiffReason = _bis.reason;
   if (_bis.night) summary.beatIntervals = _bis.night;
   var _clk = _nodeClockFields(json, false);
+  var _sts = _stageSeries(json, node, t0Ms);
+  ['stage', 'motionVote', 'posture'].forEach(function (key) {
+    if (!_sts[key]) return;
+    if (_sts[key].pts) seriesOut[key] = _sts[key];
+    else (summary.stageSeriesReasons = summary.stageSeriesReasons || {})[key] = _sts[key].reason;
+  });
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
   var _span =
@@ -9462,11 +9476,147 @@ function _beatIntervalSeries(json, node) {
       return p && num(p.tMs) != null;
     })
     .map(function (p) {
-      return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), reason: p.reason || null };
+      return {
+        tMs: p.tMs,
+        nSelf: num(p.nSelf),
+        nDev: num(p.nDev),
+        nPair: num(p.nPair),
+        diffMs: num(p.diffMs),
+        absMs: num(p.absMs),
+        wrongAbsMs: num(p.wrongAbsMs),
+        reason: p.reason || null
+      };
     });
   if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
   // A window with no date has no place on the graph, but it stays in the count of windows.
   return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts, undated: ep.pts.length - pts.length } };
+}
+
+/* INTEGRATOR-COMPARATORS A4 — SLEEP AND POSTURE OVER THE NIGHT. Each reader gives `{ epochSec, pts }`, where a
+   point holds one class, or null with a reason. A record that gives none holds the reason alone.
+     stage       sleep stage of the node: `cls` is wake, nrem or rem; the ring knows only wake and sleep
+     motionVote  the vote of the chest accelerometer, taken by ECGDex: wake, sleep, or null when it abstains
+     posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
+var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
+var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+/* The reason of a source with no answer at all: the reason that most of its windows give, and the first
+   one on a tie. One odd window at the start of a night does not speak for the night. */
+function _topReason(pts) {
+  var n = new Map(),
+    top = null;
+  pts.forEach(function (p) {
+    var why = p.reason || 'no-window-with-a-class';
+    n.set(why, (n.get(why) || 0) + 1); // absence-ok: a tally of windows per reason
+  });
+  n.forEach(function (count, why) {
+    if (top == null || count > n.get(top)) top = why;
+  });
+  return top;
+}
+function _clsSeries(epochSec, pts, noneReason) {
+  var dated = pts.filter(function (p) {
+    return p.tMs != null && isFinite(p.tMs);
+  });
+  if (!dated.length) return { reason: pts.length ? 'no-dated-window' : noneReason };
+  var any = dated.some(function (p) {
+    return p.cls != null;
+  });
+  return any ? { epochSec: epochSec, pts: dated } : { reason: _topReason(dated) };
+}
+function _runPts(runs, stepMs) {
+  var out = [];
+  runs.forEach(function (r) {
+    // Each point sits at the start of its step. A run is a whole number of steps long.
+    for (var k = 0; k < Math.round((r.endMs - r.startMs) / stepMs); k++) out.push({ tMs: r.startMs + k * stepMs, cls: r.cls, reason: r.reason });
+  });
+  return out;
+}
+function _ringSleepSeries(night, t0Ms) {
+  var sw = night && night.newMetrics && night.newMetrics.sleepWake;
+  if (!sw || !Array.isArray(sw.segments) || !(sw.epochSec > 0) || !(sw.nEpochs > 0)) return { reason: 'no-stage-series-in-export' };
+  if (t0Ms == null) return { reason: 'no-dated-window' };
+  var runs = sw.segments.map(function (g, i) {
+    var next = sw.segments[i + 1],
+      cls = STAGE_CLS[String(g.stage).toLowerCase()] || null;
+    return {
+      startMs: t0Ms + g.tMin * 60000,
+      endMs: t0Ms + (next ? next.tMin * 60000 : sw.nEpochs * sw.epochSec * 1000),
+      cls: cls,
+      reason: cls ? null : 'no-pulse-and-no-motion'
+    };
+  });
+  return _clsSeries(sw.epochSec, _runPts(runs, sw.epochSec * 1000), 'no-stage-series-in-export');
+}
+function _stageSeries(json, node, t0Ms) {
+  var ts = (json && json.timeseries) || {},
+    out = /** @type {Record<string, any>} */ ({});
+  if (node === 'EEGDex') {
+    var hyp = json.sleep && json.sleep.hypnogram;
+    out.stage = Array.isArray(hyp)
+      ? _clsSeries(
+          30,
+          hyp.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: e.tMs, cls: c, reason: c ? null : e.absentReason || 'no-stage' };
+          }),
+          'no-stage-series-in-export'
+        )
+      : { reason: 'no-stage-series-in-export' };
+  }
+  if (node === 'ECGDex') {
+    var at = function (tMin) {
+      return t0Ms == null || tMin == null ? null : t0Ms + tMin * 60000;
+    };
+    var stg = Array.isArray(ts.sleepStages) ? ts.sleepStages : null,
+      eps = Array.isArray(ts.epochs) ? ts.epochs : [];
+    out.stage = stg
+      ? _clsSeries(
+          300,
+          stg.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: at(e.tMin), cls: c, reason: c ? null : 'no-stage' };
+          }),
+          (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export'
+        )
+      : { reason: (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export' };
+    var voted = eps.filter(function (e) {
+      return e && e.motionVote !== undefined;
+    });
+    out.motionVote = _clsSeries(
+      300,
+      voted.map(function (e) {
+        var c = e.motionVote === 'wake' || e.motionVote === 'sleep' ? e.motionVote : null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.motionVote === 'ambiguous' ? 'ambiguous-motion' : e.motionVoteReason || e.motionIndexReason || 'no-accelerometer' };
+      }),
+      'no-motion-vote-in-export'
+    );
+    out.posture = _clsSeries(
+      300,
+      eps.map(function (e) {
+        var c = POSTURE_CLS[e.position] || null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.positionReason || 'no-accelerometer' };
+      }),
+      'no-posture-series-in-export'
+    );
+  }
+  if (node === 'MotionDex') {
+    var mo = json.motion || {},
+      runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
+    out.posture = runs
+      ? _clsSeries(
+          30,
+          _runPts(
+            runs.map(function (r) {
+              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+            }),
+            30000
+          ),
+          'no-posture-series-in-export'
+        )
+      : { reason: 'no-posture-series-in-export' };
+    if (out.posture.pts) out.posture.stream = mo.postureStream || null;
+  }
+  return out;
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -10123,6 +10273,10 @@ function adaptOxyDex(json, filename) {
        night can give them. */
     var _hatEps = nights.length > 1 ? null : _hatEpochs(json, t0Ms);
     if (_hatEps) recs[recs.length - 1].series.hrvEpochs = _hatEps;
+    // INTEGRATOR-COMPARATORS A4 — asleep or awake from the ring. It sits inside the night, so each night has its own.
+    var _sw = _ringSleepSeries(n, t0Ms);
+    if (_sw.pts) recs[recs.length - 1].series.stage = _sw;
+    else summary.stageSeriesReasons = { stage: _sw.reason };
     if (_meas) recs[recs.length - 1].measurements = _meas; // conditional — absent on a legacy export, so nothing downstream moves
   });
   return recs;
@@ -13371,6 +13525,238 @@ function fuseRespirationRate(recs) {
 
 /* INTEGRATOR-COMPARATORS A3 — one row for each ECG record. No reference: the firmware runs its own
    detector on the same lead, so a small difference is agreement and not accuracy. */
+/* INTEGRATOR-COMPARATORS A4 — CLASS AGAINST CLASS, over 5-minute windows. The windows start where the windows of
+   ECGDex start, because that node publishes 5-minute epochs and a shorter epoch fits any grid. A window of a
+   30 s source holds the class of more than half of its epochs, and otherwise null with a reason. */
+var CLS_CELL_MS = 300000;
+function _clsCells(ser, phaseMs, classOf) {
+  var need = CLS_CELL_MS / (ser.epochSec * 1000),
+    by = /** @type {Record<string, any>} */ ({});
+  ser.pts.forEach(function (p) {
+    // A 5-minute epoch that a clock shift moved goes to the window that it covers most.
+    var k = need > 1 ? Math.floor((p.tMs - phaseMs) / CLS_CELL_MS) : Math.round((p.tMs - phaseMs) / CLS_CELL_MS),
+      c = by[k] || (by[k] = { n: {}, why: {} }),
+      v = p.cls == null ? null : classOf(p.cls);
+    if (v != null)
+      c.n[v] = (c.n[v] || 0) + 1; // absence-ok: a tally of epochs per class
+    else c.why[p.reason || 'no-reason'] = (c.why[p.reason || 'no-reason'] || 0) + 1; // absence-ok: a tally of refusals
+  });
+  var top = function (o) {
+    return Object.keys(o).sort(function (a, b) {
+      return o[b] - o[a];
+    })[0];
+  };
+  return Object.keys(by)
+    .map(Number)
+    .sort(function (a, b) {
+      return a - b;
+    })
+    .map(function (k) {
+      var c = by[k],
+        t = top(c.n);
+      var ok = t != null && c.n[t] > need / 2;
+      return { k: k, tMs: phaseMs + k * CLS_CELL_MS, cls: ok ? t : null, reason: ok ? null : top(c.why) || 'no-class-in-most-of-the-window' };
+    });
+}
+/* Agreement beyond chance (Cohen's kappa) stands beside the plain share. A night is mostly sleep, so two sources
+   that both say "asleep" all night agree often and show nothing. Kappa refuses when either source names one class.
+   Below 48 shared windows (4 h) it stands with a flag, and the card says "few windows". Two made-up sources, each correct in 90 % of the windows of a night
+   with 10 % wake, have a true kappa of 0.39. From 12 windows, 5 % to 95 % of the draws lie between -0.14 and 1.00, and
+   from 48 windows between 0.08 and 0.65 (review of A4, 20,000 draws for each count). The share keeps the floor of 12. */
+var CLS_KAPPA_FEW = 48;
+function _clsPair(a, b) {
+  var byK = {},
+    n = 0,
+    same = 0,
+    ca = {},
+    cb = {},
+    table = {};
+  b.forEach(function (c) {
+    if (c.cls != null) byK[c.k] = c.cls;
+  });
+  a.forEach(function (c) {
+    var y = byK[c.k];
+    if (c.cls == null || y == null) return;
+    n++;
+    if (c.cls === y) same++;
+    ca[c.cls] = (ca[c.cls] || 0) + 1; // absence-ok: a tally
+    cb[y] = (cb[y] || 0) + 1; // absence-ok: a tally
+    table[c.cls + '|' + y] = (table[c.cls + '|' + y] || 0) + 1; // absence-ok: a tally
+  });
+  var few = n < RESP_PAIR_MIN,
+    one = Object.keys(ca).length < 2 || Object.keys(cb).length < 2,
+    pe = 0;
+  Object.keys(ca).forEach(function (c) {
+    if (cb[c]) pe += (ca[c] / n) * (cb[c] / n);
+  });
+  return {
+    n: n,
+    agreePct: few ? null : +((100 * same) / n).toFixed(1),
+    reason: few ? 'too-few-windows' : null,
+    kappa: few || one ? null : +((same / n - pe) / (1 - pe)).toFixed(2),
+    kappaReason: few ? 'too-few-windows' : one ? 'one-class-only' : null,
+    kappaFew: few || one ? null : n < CLS_KAPPA_FEW,
+    table: Object.keys(table).map(function (key) {
+      var p = key.split('|');
+      return { a: p[0], b: p[1], n: table[key] };
+    })
+  };
+}
+/* The records of one night: the largest set that overlaps one seed, as `fuseHeartRate` takes it. */
+function _oneNight(cand) {
+  var best = /** @type {any[]} */ ([]);
+  cand.forEach(function (seed) {
+    var grp = cand.filter(function (r) {
+      return r === seed || _mayOverlap(seed, r);
+    });
+    if (grp.length > best.length) best = grp;
+  });
+  return best;
+}
+function _clsSources(recs, spec) {
+  var has = function (r, key) {
+    return !r.dateUnknown && r.series && r.series[key];
+  };
+  var night = _oneNight(
+    recs.filter(function (r) {
+      return spec.some(function (s) {
+        return r.node === s.node && has(r, s.key);
+      });
+    })
+  );
+  var src = /** @type {any[]} */ ([]),
+    absent = /** @type {any[]} */ ([]);
+  spec.forEach(function (s) {
+    var rec = night.filter(function (r) {
+      return r.node === s.node && has(r, s.key);
+    })[0];
+    if (rec) {
+      src.push({ id: s.id, node: s.node, rec: rec, ser: rec.series[s.key] });
+      return;
+    }
+    // ∅ An absent source keeps its name. The reason is that of its own record, or that no record is loaded.
+    var other = recs.filter(function (r) {
+      return r.node === s.node;
+    })[0];
+    var why = other && other.summary && other.summary.stageSeriesReasons && other.summary.stageSeriesReasons[s.key];
+    absent.push({ id: s.id, node: s.node, reason: !other ? 'node-not-loaded' : other.dateUnknown ? 'no-date' : has(other, s.key) ? 'another-night' : why || 'no-series-in-export' });
+  });
+  var ecg = src.filter(function (s) {
+    return s.node === 'ECGDex';
+  })[0];
+  var phase = ecg ? ((ecg.ser.pts[0].tMs % CLS_CELL_MS) + CLS_CELL_MS) % CLS_CELL_MS : 0;
+  src.forEach(function (s) {
+    s.phase = phase;
+  });
+  return { src: src, absent: absent };
+}
+function _clsShares(cells) {
+  var n = {},
+    tot = 0;
+  cells.forEach(function (c) {
+    if (c.cls == null) return;
+    tot++;
+    n[c.cls] = (n[c.cls] || 0) + 1; // absence-ok: a tally
+  });
+  return { windows: cells.length, scored: tot, counts: n };
+}
+function _clsPairs(src, key) {
+  var out = /** @type {any[]} */ ([]);
+  src.forEach(function (a, i) {
+    src.slice(i + 1).forEach(function (b) {
+      if (!a[key] || !b[key]) return;
+      out.push(Object.assign({ a: a.id, b: b.id, overlapVerified: _overlapVerified(a.rec, b.rec) }, _clsPair(a[key], b[key])));
+    });
+  });
+  return out;
+}
+var SLEEP_SOURCES = [
+  { id: 'ecg-network', node: 'ECGDex', key: 'stage' },
+  { id: 'eeg-network', node: 'EEGDex', key: 'stage' },
+  { id: 'ring', node: 'OxyDex', key: 'stage' },
+  { id: 'chest-motion', node: 'ECGDex', key: 'motionVote' }
+];
+function _sleepOrWake(c) {
+  return c === 'wake' ? 'wake' : 'sleep';
+}
+function compareSleepSources(recs) {
+  var g = _clsSources(recs || [], SLEEP_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.two = _clsCells(s.ser, s.phase, _sleepOrWake);
+    // Only the two networks name REM, so only they meet on three classes.
+    s.three =
+      s.id === 'ecg-network' || s.id === 'eeg-network'
+        ? _clsCells(s.ser, s.phase, function (c) {
+            return c;
+          })
+        : null;
+  });
+  /* The windows that every present source scored, and the share of them where all sources say the same. The chest
+     motion vote stays out: it ranks the windows of one night (accMotionVote in ecgdex-dsp.js), so its count of wake
+     windows is not time awake, and it would set a ceiling on this share. Its pairs stay. */
+  var states = g.src.filter(function (s) {
+    return s.id !== 'chest-motion';
+  });
+  var seen = {};
+  states.forEach(function (s) {
+    s.two.forEach(function (c) {
+      if (c.cls != null) (seen[c.k] = seen[c.k] || []).push(c.cls);
+    });
+  });
+  var full = Object.keys(seen).filter(function (k) {
+      return seen[k].length === states.length;
+    }),
+    one = full.filter(function (k) {
+      return seen[k].every(function (c) {
+        return c === seen[k][0];
+      });
+    }),
+    enough = states.length > 1 && full.length >= RESP_PAIR_MIN;
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, cells: s.two }, _clsShares(s.two));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'two'),
+    stagePairs: _clsPairs(g.src, 'three'),
+    together: {
+      sources: states.length,
+      ids: states.map(function (s) {
+        return s.id;
+      }),
+      n: full.length,
+      same: one.length,
+      pct: enough ? +((100 * one.length) / full.length).toFixed(1) : null,
+      reason: enough ? null : states.length > 1 ? 'too-few-windows' : 'one-source'
+    }
+  };
+}
+var POSTURE_SOURCES = [
+  { id: 'ecg-posture', node: 'ECGDex', key: 'posture' },
+  { id: 'motion-posture', node: 'MotionDex', key: 'posture' }
+];
+function comparePosture(recs) {
+  var g = _clsSources(recs || [], POSTURE_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.cells = _clsCells(s.ser, s.phase, function (c) {
+      return c;
+    });
+  });
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, stream: s.ser.stream || null, cells: s.cells }, _clsShares(s.cells));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'cells')
+  };
+}
+
 function compareBeatIntervals(recs) {
   var rows = (recs || [])
     .filter(function (r) {
@@ -13390,7 +13776,8 @@ function compareBeatIntervals(recs) {
           });
       };
       var abs = of('absMs'),
-        diff = of('diffMs');
+        diff = of('diffMs'),
+        wrong = of('wrongAbsMs');
       var refused = /** @type {Record<string, number>} */ ({});
       pts.forEach(function (p) {
         if (p.absMs != null) return;
@@ -13412,6 +13799,9 @@ function compareBeatIntervals(recs) {
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
         worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        // the same fit against other beats, with the count of windows that could give it
+        wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
+        nWrong: wrong.length,
         cellSec: ser ? ser.epochSec : null,
         cells: pts
       };
@@ -13428,7 +13818,8 @@ function compareBeatIntervals(recs) {
    window away (`maxShiftSec` holds the largest shift used). Two different statistics of the same beats can
    differ by about 0.3 bpm with no fault in either sensor, and `sameStat: false` says that they do. */
 var HR_NODE_ORDER = ['ECGDex', 'PpgDex', 'OxyDex', 'CPAPDex'];
-function _hrPairPts(a, b) {
+function _hrPairPts(a, b, spec) {
+  spec = spec || HR_SPEC;
   var out = [],
     maxShift = 0,
     half = (RESP_CELL_SEC * 1000) / 2,
@@ -13438,25 +13829,422 @@ function _hrPairPts(a, b) {
     other = bLeads ? a : b,
     bothCoarse = a.ser.winSec >= RESP_CELL_SEC && b.ser.winSec >= RESP_CELL_SEC;
   lead.night.cells.forEach(function (c) {
-    if (c.bpm == null) return;
+    var cv = c[spec.key];
+    if (cv == null) return;
     var v = null;
-    if (!bothCoarse) v = _rateCell(other.ser, c.tMs, HR_SPEC);
+    if (!bothCoarse) v = other.at ? other.at(c.tMs) : _rateCell(other.ser, c.tMs, spec);
     else {
       // The half-open band gives each window of `other` to one window of `lead` at most.
       var hit = other.night.cells.filter(function (o) {
         return o.tMs - c.tMs > -half && o.tMs - c.tMs <= half;
       })[0];
-      if (hit && hit.bpm != null) {
-        v = hit.bpm;
+      if (hit && hit[spec.key] != null) {
+        v = hit[spec.key];
         maxShift = Math.max(maxShift, Math.abs(hit.tMs - c.tMs));
       }
     }
     if (v == null) return;
-    var va = bLeads ? v : c.bpm,
-      vb = bLeads ? c.bpm : v;
+    var va = bLeads ? v : cv,
+      vb = bLeads ? cv : v;
     out.push({ tMs: c.tMs, ref: vb, diff: +(va - vb).toFixed(2) });
   });
   return { pts: out, maxShiftSec: Math.round(maxShift / 1000) };
+}
+/* CLOCK-SHIFT VETO — A RATE THAT THE EVENT FIT NEVER READ TESTS ITS SHIFT. `detectClockSkew` fits an offset on
+   event times alone. On nights where two heart rates agreed at no shift, that fit moved a correct ring by
+   minutes. So the heart rate decides, and CPAPDex, which has no heart rate on most nights, uses the breathing
+   rate. Every number here was fixed before the first run. */
+var SHIFT_MIN_WINDOWS = 12;
+var SHIFT_R_STEP = 0.1;
+var SHIFT_R_FLOOR = 0.5;
+var SHIFT_STEP_SEC = 300;
+var SHIFT_SEARCH_SEC = 7200;
+function _movedSeries(ser, shiftMs) {
+  return Object.assign({}, ser, {
+    pts: ser.pts.map(function (p) {
+      return Object.assign({}, p, { tMs: p.tMs + shiftMs });
+    })
+  });
+}
+/* A series with its cells made one time. `at` keeps each cell that it reads, so a second read costs nothing. */
+function _rateLeg(ser, spec) {
+  var kept = /** @type {any} */ ({});
+  return {
+    ser: ser,
+    night: { cells: _rateCells(ser, spec) },
+    at: function (tMs) {
+      if (!Object.prototype.hasOwnProperty.call(kept, tMs)) kept[tMs] = _rateCell(ser, tMs, spec);
+      return kept[tMs];
+    }
+  };
+}
+/* The same leg on a moved clock. It moves the cells and not the points, so `shiftMs` must be a multiple of one
+   cell: the grid of the cells is then the same grid. `_movedSeries` serves each other shift. */
+function _movedLeg(leg, shiftMs) {
+  return {
+    ser: leg.ser,
+    night: {
+      cells: leg.night.cells.map(function (c) {
+        return Object.assign({}, c, { tMs: c.tMs + shiftMs });
+      })
+    },
+    at: function (tMs) {
+      return leg.at(tMs - shiftMs);
+    }
+  };
+}
+function _rateCorr(serA, serB, spec) {
+  return _legCorr(_rateLeg(serA, spec), _rateLeg(serB, spec), spec);
+}
+function _legCorr(legA, legB, spec) {
+  var pts = _hrPairPts(legA, legB, spec).pts,
+    n = pts.length;
+  if (n < SHIFT_MIN_WINDOWS) return { n: n, r: null };
+  var ma = 0,
+    mb = 0;
+  pts.forEach(function (p) {
+    ma += (p.ref + p.diff) / n;
+    mb += p.ref / n;
+  });
+  var sab = 0,
+    saa = 0,
+    sbb = 0;
+  pts.forEach(function (p) {
+    var a = p.ref + p.diff - ma,
+      b = p.ref - mb;
+    sab += a * b;
+    saa += a * a;
+    sbb += b * b;
+  });
+  // A flat series has no correlation. It is null, not 0.
+  return { n: n, r: saa > 1e-9 && sbb > 1e-9 ? sab / Math.sqrt(saa * sbb) : null };
+}
+/* The shift that the rate itself likes best, in steps of one window. "Better than no shift" is not "right": a
+   wrong shift of 54 min also improves a clock that is 40 min wrong. The true best can lie outside the steps that
+   have a reading. The range ends at 120 min, and two records with a short overlap end it before that. So `edge`
+   is true when a step beside the best has no reading, and it says that the search found no answer. A step with
+   fewer than `minWindows` shared windows has no reading. */
+function _ownBestShift(serA, serB, spec) {
+  return _legBestShift(_rateLeg(serA, spec), _rateLeg(serB, spec), spec, SHIFT_MIN_WINDOWS);
+}
+function _legBestShift(legA, legB, spec, minWindows) {
+  var best = /** @type {any} */ (null),
+    read = /** @type {any} */ ({});
+  for (var s = -SHIFT_SEARCH_SEC; s <= SHIFT_SEARCH_SEC; s += SHIFT_STEP_SEC) {
+    var c = _legCorr(_movedLeg(legA, s * 1000), legB, spec),
+      r = c.r;
+    if (r == null || c.n < minWindows) continue;
+    read[s] = true;
+    if (!best || r > best.r || (r === best.r && Math.abs(s) < Math.abs(best.sec))) best = { sec: s, r: r };
+  }
+  return best ? { sec: best.sec, edge: !read[best.sec - SHIFT_STEP_SEC] || !read[best.sec + SHIFT_STEP_SEC] } : null;
+}
+/* The host read the clock of this record, so a comparison of signals does not move it. */
+function _hasReadback(r) {
+  return !!r && r.rtcResetSuspect !== true && r.rtcOffsetS != null && isFinite(r.rtcOffsetS);
+}
+/* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
+   have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
+   reset or a recorded seam cannot judge either: `detectClockSkew` leaves the same records out of the fit. */
+function testClockShift(recs, node, offsetSec, skip) {
+  var tests = /** @type {any[]} */ ([]);
+  var usable = function (r) {
+    return r && !r.dateUnknown && r.series;
+  };
+  (recs || []).forEach(function (r) {
+    if (!usable(r) || r.node !== node || _hasReadback(r)) return; // a read record does not move, so it tests no move
+    recs.forEach(function (o) {
+      if (!usable(o) || o.node === node || (skip && skip[o.node]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
+      [
+        { key: 'hr', spec: HR_SPEC },
+        { key: 'resp', spec: RESP_SPEC }
+      ].forEach(function (k) {
+        var a = r.series[k.key],
+          b = o.series[k.key];
+        // The breathing rate speaks only for a node that has no heart rate.
+        if (!a || !b || !a.pts || !b.pts || !a.pts.length || !b.pts.length || (k.key === 'resp' && r.series.hr)) return;
+        var c0 = _rateCorr(a, b, k.spec),
+          c1 = _rateCorr(_movedSeries(a, offsetSec * 1000), b, k.spec);
+        if (c0.r == null || c1.r == null) return;
+        var gain = c1.r - c0.r,
+          says = 'cannot-tell',
+          own = _ownBestShift(a, b, k.spec);
+        if (-gain >= SHIFT_R_STEP && c0.r >= SHIFT_R_FLOOR) says = 'contradicts';
+        else if (gain >= SHIFT_R_STEP && c1.r >= SHIFT_R_FLOOR && own && !own.edge) says = Math.abs(own.sec - offsetSec) <= SHIFT_STEP_SEC ? 'confirms' : 'finds-another-shift';
+        tests.push({
+          partner: o.node,
+          rate: k.key === 'hr' ? 'heart' : 'breathing',
+          windowsBefore: c0.n,
+          windowsAfter: c1.n,
+          rBefore: +c0.r.toFixed(2),
+          rAfter: +c1.r.toFixed(2),
+          ownBestSec: own ? own.sec : null,
+          says: says
+        });
+      });
+    });
+  });
+  var said = function (w) {
+    return tests.filter(function (t) {
+      return t.says === w;
+    });
+  };
+  var heart = function (list) {
+    return list.some(function (t) {
+      return t.rate === 'heart';
+    })
+      ? 'heart-rate-'
+      : 'breathing-rate-';
+  };
+  var no = said('contradicts'),
+    other = said('finds-another-shift'),
+    reason = null;
+  if (no.length) reason = heart(no) + 'contradicts-the-shift';
+  else if (!tests.length) reason = 'nothing-can-test-the-shift';
+  // A best shift of 0 is also within one window of a small shift, so the rate cannot judge one.
+  else if (Math.abs(offsetSec) <= SHIFT_STEP_SEC) reason = heart(tests) + 'cannot-tell';
+  else if (other.length) reason = heart(other) + 'finds-another-shift';
+  else if (!said('confirms').length) reason = heart(tests) + 'cannot-tell';
+  return { confirmed: reason === null, contradicted: no.length > 0, reason: reason, tests: tests };
+}
+/* CLOCK-SHIFT SEARCH — THE EVENT FIT IS SILENT ON MOST CLOCK ERRORS. It made no proposal for most planted shifts of
+   40 min, and a clock error then stayed in the fusion with no warning. So each pair of heart rates is searched
+   too, with the limits of the veto on the correlation. A finding here MOVES NOTHING: it is one statistic of two
+   series, and a pair cannot say which of its two clocks is wrong.
+   A clock error belongs to a FILE, because a device can lose its clock between two sessions. So each pair of
+   records has its own row, and a long file cannot hide a short one.
+   `node` is named when the record disagrees by one shift with each other node, and those nodes agree with each
+   other at no shift. It is also named when it disagrees with a record whose clock the box measured: the fusion moved
+   that record before this search (`clockAlignmentApplied`), so it is a partner and not the suspect. The mark is on
+   the record, because a second file of the same node can have no measurement. When two nodes or more disagree with
+   the measured clock by one shift, two late devices and one wrong measurement look the same. The finding then
+   names no culprit: `node` is null, and `offsetSec` is the shift of the first node in `nodes`. `skip` holds the nodes
+   with a proposed shift, which the veto tests.
+   The search reads the heart rate only. A CPAP with no heart rate gets no search. */
+var SHIFT_SEARCH_MIN_WINDOWS = 48;
+/* 48 windows is 4 h. The search takes the best of 49 steps, and the veto tests one shift, so the 12 windows of the
+   veto are too few here. The number is our own choice from a model of two made-up heart rates with no clock error,
+   not from a night, and it came after the one run of the search on nights. It can only remove a finding. A pair
+   under it has no answer, which is not "the clock is correct". */
+function searchClockShifts(recs, skip) {
+  var usable = (recs || [])
+    .filter(function (r) {
+      return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
+    })
+    .map(function (r) {
+      return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied || _hasReadback(r), leg: _rateLeg(r.series.hr, HR_SPEC) };
+    });
+  var rows = /** @type {any[]} */ ([]),
+    twoNodes = false;
+  usable.forEach(function (a, i) {
+    usable.slice(i + 1).forEach(function (b) {
+      if (a.node === b.node) return;
+      twoNodes = true;
+      var x = a.node < b.node ? a : b,
+        y = x === a ? b : a,
+        c0 = _legCorr(x.leg, y.leg, HR_SPEC);
+      // Two records with no window in common are two nights, not a pair.
+      if (!c0.n) return;
+      var out = /** @type {any} */ ({
+        nodes: [x.node, y.node],
+        files: [x.file, y.file],
+        offsetSec: null,
+        windowsBefore: c0.n,
+        windowsAfter: null,
+        rBefore: c0.r == null ? null : +c0.r.toFixed(2),
+        rAfter: null,
+        edge: false,
+        shifted: false,
+        reason: null
+      });
+      rows.push({ x: x, y: y, out: out });
+      if (c0.n < SHIFT_SEARCH_MIN_WINDOWS) {
+        out.reason = 'overlap-too-short-to-search';
+        return;
+      }
+      var own = _legBestShift(x.leg, y.leg, HR_SPEC, SHIFT_SEARCH_MIN_WINDOWS),
+        c1 = own ? _legCorr(_movedLeg(x.leg, own.sec * 1000), y.leg, HR_SPEC) : null;
+      if (c0.r == null || !own || !c1 || c1.r == null) {
+        out.reason = 'a-heart-rate-is-flat';
+        return;
+      }
+      out.offsetSec = own.sec;
+      out.windowsAfter = c1.n;
+      out.rAfter = +c1.r.toFixed(2);
+      out.edge = own.edge;
+      out.shifted = !own.edge && Math.abs(own.sec) > SHIFT_STEP_SEC && c1.r >= SHIFT_R_FLOOR && c1.r - c0.r >= SHIFT_R_STEP;
+    });
+  });
+  var pairs = rows.map(function (w) {
+    return w.out;
+  });
+  var read = rows.filter(function (w) {
+    return w.out.reason === null;
+  });
+  if (!read.length) {
+    var why0 = twoNodes ? 'no-common-window' : 'no-two-heart-rates-to-compare';
+    if (pairs.length)
+      why0 = pairs.every(function (p) {
+        return p.reason === pairs[0].reason;
+      })
+        ? pairs[0].reason
+        : 'no-pair-could-be-searched';
+    return { findings: [], pairs: pairs, reason: why0 };
+  }
+  var nodes = /** @type {any[]} */ ([]);
+  read.forEach(function (w) {
+    w.out.nodes.forEach(function (n) {
+      if (nodes.indexOf(n) < 0) nodes.push(n);
+    });
+  });
+  // The shift that corrects `u`, and the record on the other side of the row.
+  var shiftOf = function (w, u) {
+    return w.x === u ? w.out.offsetSec : -w.out.offsetSec;
+  };
+  var otherOf = function (w, u) {
+    return w.x === u ? w.y : w.x;
+  };
+  var oneShift = function (list, u) {
+    var off = list.map(function (w) {
+      return shiftOf(w, u);
+    });
+    return (
+      list.every(function (w) {
+        return w.out.shifted;
+      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+    );
+  };
+  // The rows that name `u` as the wrong clock, or null.
+  var against = function (u) {
+    if (u.measured) return null;
+    var mine = read.filter(function (w) {
+      return w.x === u || w.y === u;
+    });
+    var fixed = mine.filter(function (w) {
+      return otherOf(w, u).measured;
+    });
+    if (fixed.length) return oneShift(fixed, u) ? fixed : null;
+    // A node with no window in common with `u` has no evidence for or against this file.
+    var others = nodes.filter(function (n) {
+      return (
+        n !== u.node &&
+        rows.some(function (w) {
+          return (w.x === u || w.y === u) && otherOf(w, u).node === n;
+        })
+      );
+    });
+    var partners = mine.map(function (w) {
+      return otherOf(w, u);
+    });
+    if (others.length < 2 || !oneShift(mine, u)) return null;
+    var rest = read.filter(function (w) {
+      return partners.indexOf(w.x) >= 0 && partners.indexOf(w.y) >= 0;
+    });
+    // Each two of the other nodes need a reading of their own, and each reading must agree at no shift. A node with
+    // too few windows against `u` is not a partner, so it fails here too.
+    var agree = others.every(function (p, i) {
+      return others.slice(i + 1).every(function (q) {
+        return rest.some(function (w) {
+          return w.out.nodes.indexOf(p) >= 0 && w.out.nodes.indexOf(q) >= 0;
+        });
+      });
+    });
+    return agree &&
+      rest.every(function (w) {
+        return !w.out.shifted && w.out.rBefore >= SHIFT_R_FLOOR;
+      })
+      ? mine
+      : null;
+  };
+  var findings = /** @type {any[]} */ ([]),
+    named = /** @type {any[]} */ ([]);
+  // Two files with one shift are one clock error, so they share a finding.
+  var add = function (f) {
+    var same = findings.filter(function (g) {
+      return g.node === f.node && g.nodes.join('|') === f.nodes.join('|') && Math.abs(g.offsetSec - f.offsetSec) <= SHIFT_STEP_SEC;
+    })[0];
+    if (!same) findings.push(f);
+    else
+      f.files.forEach(function (n) {
+        if (same.files.indexOf(n) < 0) same.files.push(n);
+      });
+  };
+  var suspects = usable
+    .map(function (u) {
+      var why = /** @type {any} */ (against(u));
+      if (!why) return null;
+      // The pair with the best agreement gives the size.
+      var top = why.slice().sort(function (p, q) {
+        return q.out.rAfter - p.out.rAfter;
+      })[0];
+      var by = why
+        .map(function (w) {
+          return otherOf(w, u);
+        })
+        .filter(function (o) {
+          return o.measured;
+        });
+      return { u: u, why: why, sec: shiftOf(top, u), by: by };
+    })
+    .filter(Boolean);
+  // Records of two nodes that disagree with one measured clock by one shift, and not with each other.
+  var sameSide = function (p, q) {
+    return (
+      Math.abs(p.sec - q.sec) <= SHIFT_STEP_SEC &&
+      p.by.some(function (o) {
+        return q.by.indexOf(o) >= 0;
+      }) &&
+      !read.some(function (w) {
+        return w.out.shifted && ((w.x === p.u && w.y === q.u) || (w.x === q.u && w.y === p.u));
+      })
+    );
+  };
+  suspects.forEach(function (sus) {
+    var u = sus.u,
+      why = sus.why;
+    if (named.indexOf(u) >= 0) return;
+    named.push(u);
+    var side = suspects.filter(function (q) {
+      return q === sus || sameSide(sus, q);
+    });
+    if (
+      side.some(function (q) {
+        return q.u.node !== u.node;
+      })
+    ) {
+      var tied = /** @type {any} */ ({ node: null, nodes: [], files: [], offsetSec: -sus.sec });
+      sus.by
+        .concat(
+          side.map(function (q) {
+            return q.u;
+          })
+        )
+        .forEach(function (o) {
+          if (tied.nodes.indexOf(o.node) < 0) tied.nodes.push(o.node);
+          if (tied.files.indexOf(o.file) < 0) tied.files.push(o.file);
+        });
+      side.forEach(function (q) {
+        named.push(q.u);
+      });
+      add(tied);
+      return;
+    }
+    var seenIn = nodes.filter(function (n) {
+      return (
+        n === u.node ||
+        why.some(function (w) {
+          return otherOf(w, u).node === n;
+        })
+      );
+    });
+    add({ node: u.node, nodes: seenIn, files: [u.file], offsetSec: sus.sec });
+  });
+  read.forEach(function (w) {
+    // A named record explains its rows. Two measured clocks give no suspect, and their row stays in `pairs`.
+    if (!w.out.shifted || named.indexOf(w.x) >= 0 || named.indexOf(w.y) >= 0 || (w.x.measured && w.y.measured)) return;
+    add({ node: null, nodes: w.out.nodes, files: w.out.files.slice(), offsetSec: w.out.offsetSec });
+  });
+  return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
   var cand = recs.filter(function (r) {
@@ -17254,7 +18042,11 @@ function detectClockSkew(recs, opts) {
   };
   var findings = [];
   Object.keys(byNode).forEach(function (node) {
-    var rel = byNode[node];
+    /* The pair of two records of this node is not a partner of it: both halves of a late node share its
+       clock, so that pair shows no lag and `every` below refused the finding (Petrel #21029, P3). */
+    var rel = byNode[node].filter(function (r) {
+      return r.other !== node;
+    });
     if (
       _partners(node) < 2 ||
       !rel.every(function (r) {
@@ -17295,9 +18087,13 @@ function detectClockSkew(recs, opts) {
       node: node,
       // The correction to ADD to this node's timestamps to align it with the rest.
       offsetSec: medLag,
-      againstNodes: rel.map(function (r) {
-        return r.other;
-      }),
+      againstNodes: rel
+        .map(function (r) {
+          return r.other;
+        })
+        .filter(function (n, k, all) {
+          return all.indexOf(n) === k;
+        }),
       peakOverFloor: Math.min.apply(
         null,
         rel.map(function (r) {
@@ -17352,22 +18148,31 @@ function detectClockSkew(recs, opts) {
      number came from. Reset-suspect recs are excluded above; their placement is unmeasured, not
      off by a knowable amount. */
   (recs || []).forEach(function (r) {
-    if (!r || r.rtcResetSuspect === true) return;
-    var o = r.rtcOffsetS;
-    if (o == null || !isFinite(o)) return;
-    if (Math.abs(o) <= tolSec) return;
+    var o = _readbackShiftSec(r, tolSec);
+    if (o == null) return;
     findings.push({
       node: r.node,
       offsetSec: o,
       againstNodes: [],
       peakOverFloor: null,
-      method: 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)',
+      method: RTC_READBACK_METHOD,
       source: 'rtc-readback',
       rtcVerifiedAtMs: r.rtcVerifiedAtMs != null && isFinite(r.rtcVerifiedAtMs) ? r.rtcVerifiedAtMs : null,
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
   return { pairs: pairs, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+}
+
+var RTC_READBACK_METHOD = 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)';
+
+/* The seconds to ADD to a record so that it agrees with the host that read its clock, or null when
+   nothing measured that, when the clock may have reset, or when the offset is inside the match
+   tolerance. The detector declares this number and `runFusion` applies it, so both read it here. */
+function _readbackShiftSec(r, tolSec) {
+  if (!r || r.rtcResetSuspect === true) return null;
+  var o = r.rtcOffsetS;
+  return o != null && isFinite(o) && Math.abs(o) > tolSec ? o : null;
 }
 
 /* ── BEAT-LEVEL CORROBORATION OF THE EVENT-DERIVED SKEW (§F6) ──────────────────────────────────────
@@ -17513,10 +18318,10 @@ function auditNodeKernels(recs) {
    coverage segments, the compute span, the beat times and each series. A part left on the old axis
    makes one record hold two clocks: `recSegments` read an unmoved segment beside a moved window.
    `seams` is a count and `rtcVerifiedAtMs` is an instant of the verifying host, so both stay.
-   A FITTED shift passes `keepHeartRate`: the beats and the heart-rate and SpO2 series stay, and
-   `clockAxisKept` names each one that stayed. On the trio folds the heart rate contradicted most
-   pairwise fits, so a fit alone may not move a correct heart rate. Remove this argument when the fit
-   carries a heart-rate check. A measured shift moves the whole record. */
+   A FITTED shift that no rate confirmed passes `keepHeartRate`: the beats and the heart-rate and SpO2
+   series stay, and `clockAxisKept` names each one that stayed. On the trio folds the heart rate
+   contradicted most pairwise fits, so a fit alone may not move a correct heart rate. A measured shift
+   (an RTC readback is one) and a fit that `testClockShift` confirmed move the whole record. */
 function _shiftRec(r, shift, keepHeartRate) {
   var copy = {};
   for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
@@ -17552,7 +18357,7 @@ function _shiftRec(r, shift, keepHeartRate) {
   }
   /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
      them. A fitted shift does not, by the rule for the heart rate. */
-  var _comparatorSeries = ['beatDiff'];
+  var _comparatorSeries = ['beatDiff', 'motionVote', 'posture', 'stage'];
   if (keepHeartRate) {
     var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
@@ -17652,7 +18457,46 @@ function runFusion(recs, opts) {
       return copy;
     });
   }
-  var skew = detectClockSkew(recs, { toleranceSec: opts.toleranceSec != null ? opts.toleranceSec : 120, minPeakOverFloor: opts.minPeakOverFloor });
+  var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
+  var skewApplied = [];
+  /* Each entry is a shift that was NOT made, with its reason. A held finding stays in `findings`. */
+  var skewNotApplied = [];
+  var _heldFindings = {};
+  /* THE READBACK MOVES FIRST (board #21065, P2). A readback measures one clock, as a companion file does,
+     so it moves its record before any detector or fit runs. Applied after them, it left the fits to read
+     the unmoved events: the pooled fit then moved the correct partner by the same delay, the other way,
+     and no event fused. What a fit finds after this step is the RESIDUAL.
+     Each record moves by its OWN readback. A second record of the node can be of another night, or can
+     follow a clock set, so the offset of its neighbour says nothing about it. */
+  if (opts.applyClockSkew !== false) {
+    recs = (recs || []).map(function (r) {
+      var o = _readbackShiftSec(r, _tolSec);
+      if (o == null || !_movesByReadback(r)) return r;
+      var copy = _shiftRec(r, o * 1000);
+      copy.clockSkewApplied = { offsetSec: o, peakOverFloor: null, method: RTC_READBACK_METHOD, source: 'rtc-readback', z: null, pValue: null, spreadSec: null };
+      skewApplied.push({ node: r.node, offsetSec: o, source: 'rtc-readback', spreadSec: null, rateTests: [], confirmed: null, notConfirmedReason: null });
+      return copy;
+    });
+  }
+  /* A record that has its own readback, with a value over the tolerance (it moved) or inside it (its
+     clock is right). A comparison of events has no authority to move such a record, however many partners
+     agree (V1, board #21125). It says nothing about another record of the same node (M1, #21159). */
+  function _ownReadback(r) {
+    return _hasReadback(r) && !_measuredNodes[r.node] && !!r.events && r.events.length > 0;
+  }
+  /* A quiet night has a heart rate and no event. Its readback moves it too: the search for a clock shift
+     reads it as measured, and a late heart rate would then put the blame on the correct partner (#24627). */
+  function _movesByReadback(r) {
+    var hr = r && r.series && r.series.hr;
+    return _ownReadback(r) || (_hasReadback(r) && !_measuredNodes[r.node] && !!(hr && hr.pts && hr.pts.length));
+  }
+  var _heldNodes = {};
+  if (opts.applyClockSkew !== false) {
+    (recs || []).forEach(function (r) {
+      if (_ownReadback(r)) _heldNodes[r.node] = true;
+    });
+  }
+  var skew = detectClockSkew(recs, { toleranceSec: _tolSec, minPeakOverFloor: opts.minPeakOverFloor });
   /* REFINE the coarse skew to seconds, and ATTRIBUTE it per contributing sensor.
      `detectClockSkew` scans a 30 s grid with a ±60 s match window, so its lag cannot honestly be
      quoted finer than that. Each partner node is split BY IMPULSE so every contribution is
@@ -17768,7 +18612,6 @@ function runFusion(recs, opts) {
      detector's own attribution — so this widens what gets corrected without inventing a side for any
      node the evidence cannot place. */
   var UNDISCIPLINED_NODES = { CPAPDex: 'no user-settable clock, no NTP — its offset is permanent and must be measured' };
-  var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
   /* P1 (Tern #21065) — A PAIR IS STATED AS A FAULT ONLY WHEN A FIT CONFIRMS IT. The pooled fit has its
      own null test, so a confident fit of either node whose shift agrees with the lag of the pair is
      the evidence that the lag is not chance. A fit states the shift to ADD to its own node: the lag
@@ -17791,7 +18634,7 @@ function runFusion(recs, opts) {
   });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
-      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
+      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n] && !_heldNodes[n];
     })
     .map(function (n) {
       return { node: n, fit: skewFits[n] };
@@ -17832,9 +18675,14 @@ function runFusion(recs, opts) {
     skew = _skew2;
   }
 
-  var skewApplied = [];
-  /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
-  var skewNotApplied = [];
+  var skewRefused = /** @type {any[]} */ ([]);
+  /* A readback moved its record before this point, so its finding proposes no shift. */
+  var _searchSkip = {};
+  skew.findings.forEach(function (f) {
+    if (f.source !== 'rtc-readback') _searchSkip[f.node] = true;
+  });
+  if (_pooledPick) _searchSkip[_pooledPick.node] = true;
+  var rateSearch = searchClockShifts(recs, _searchSkip);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
@@ -17843,11 +18691,31 @@ function runFusion(recs, opts) {
          nor shifted by the blunter estimate. */
       /* ONE relative shift, ONE node moved (#20964, OV-1 rule 4). The pooled fit already lines its
          node up with the others, so a pairwise move of a SECOND node counts the same shift twice. An
-         `rtc-readback` finding is a measurement of that node's own clock and still applies. */
-      if (_pooledPick && f.node !== _pooledPick.node && f.source !== 'rtc-readback') {
+         `rtc-readback` finding already moved its record, before the fits ran. A pairwise finding on
+         that node is what is left over: it disagrees with a measurement, so it is listed, not applied. */
+      if (f.source === 'rtc-readback') return;
+      /* M1 (Tern #21181): a readback is a fact about ONE record. When a read record of this node made a
+         pair of the finding, its good clock shows that the partners are the late ones, so no record moves.
+         When none did, the finding is about the records that nothing read, and those move. */
+      var _listRead = function () {
+        recs.forEach(function (r) {
+          if (!_ownReadback(r) || r.node !== f.node) return;
+          skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: Math.abs(r.rtcOffsetS) > _tolSec ? 'readback-moved-this-node' : 'readback-found-this-clock-right' });
+        });
+      };
+      var _readMadeIt = skew.pairs.some(function (p) {
+        return p.a !== p.b && ((p.a === f.node && _ownReadback(recs[p.aRec])) || (p.b === f.node && _ownReadback(recs[p.bRec])));
+      });
+      if (_readMadeIt) {
+        _listRead();
+        _heldFindings[f.node] = true;
+        return;
+      }
+      if (_pooledPick && f.node !== _pooledPick.node) {
         skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
         return;
       }
+      _listRead();
       byNode[f.node] = f;
     });
     if (_pooledPick) {
@@ -17866,10 +18734,55 @@ function runFusion(recs, opts) {
         note: _pooledPick.fit.reason || null
       };
     }
+    /* THE VETO. A pairwise shift needs a rate that confirms it. A pooled shift reads many channels against its
+       own null, so it applies until a rate contradicts it. Only a node of UNDISCIPLINED_NODES gets a pooled
+       shift: the CPAP runs on its own clock and nothing sets it, so a real offset is likely there. No other
+       device gets this exception. A pooled shift that no rate confirmed carries `confirmed: false` and why. An RTC readback is a measurement of the device
+       clock, so no rate judges it. A refused shift leaves `findings`, because the banner says "realigned" for
+       each one, and it stays in `refused` with its reason and its tests. */
+    var _proposed = Object.assign({}, byNode);
+    Object.keys(_proposed).forEach(function (n) {
+      var f = _proposed[n];
+      var w = testClockShift(recs, n, f.offsetSec, _proposed);
+      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
+      if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
+      delete byNode[n];
+      skewRefused.push({
+        node: n,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        reason: w.reason,
+        rateTests: w.tests
+      });
+    });
+    /* The rate refused the pooled shift, so the outranked finding was held back for a move that did not happen.
+       Its reason says so: neither clock moved (Tern #22957). */
+    if (_pooledPick && !byNode[_pooledPick.node]) {
+      var _refusedNode = _pooledPick.node;
+      skewNotApplied = skewNotApplied.map(function (m) {
+        if (m.reason !== 'pooled-fit-moved-another-node') return m; // a readback held this one, and it still does
+        return { node: m.node, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: _refusedNode };
+      });
+    }
+    if (skewRefused.length) {
+      skew = Object.assign({}, skew, {
+        /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). A readback
+           already moved its record, so a refusal of a fit on that node does not remove its finding. */
+        findings: skew.findings.filter(function (f) {
+          return (
+            f.source === 'rtc-readback' ||
+            !skewRefused.some(function (x) {
+              return x.node === f.node;
+            })
+          );
+        })
+      });
+    }
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000, true);
+      if (_ownReadback(r)) return r;
+      var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true);
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -17882,10 +18795,27 @@ function runFusion(recs, opts) {
         pValue: f.pValue != null ? f.pValue : null,
         spreadSec: f.spreadSec != null ? f.spreadSec : null
       };
-      skewApplied.push({ node: r.node, offsetSec: f.offsetSec, source: f.source || 'pairwise', spreadSec: f.spreadSec != null ? f.spreadSec : null });
+      skewApplied.push({
+        node: r.node,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        spreadSec: f.spreadSec != null ? f.spreadSec : null,
+        rateTests: f.rateTests || [],
+        confirmed: f.confirmed != null ? f.confirmed : null,
+        notConfirmedReason: f.notConfirmedReason || null
+      });
       return copy;
     });
   }
+  /* A record that nothing read, beside a record of its node that a readback moved or that held a finding.
+     It is listed when it stayed. */
+  (recs || []).forEach(function (r) {
+    if (!r || !r.events || !r.events.length || r.rtcResetSuspect === true || r.clockSkewApplied || _ownReadback(r)) return;
+    var beside = skewApplied.some(function (a) {
+      return a.node === r.node && a.source === 'rtc-readback';
+    });
+    if (beside || _heldFindings[r.node]) skewNotApplied.push({ node: r.node, offsetSec: null, reason: 'no-readback-on-this-record' });
+  });
   /* THE CHECK ON THE MEASUREMENT (CPAP-CLOCK-CONSUMER §5). The pooled fit on a measured node ran on
      the shifted events, so its offset is the RESIDUAL. Both numbers are shown when the fit is
      confident; a residual over CLOCK_ALIGN_FLAG_SEC (one scoreable event, #9603 rule 3) flags. No
@@ -18064,6 +18994,8 @@ function runFusion(recs, opts) {
   var heartRate = fuseHeartRate(recs);
   // INTEGRATOR-COMPARATORS A3 — the chest strap against its own firmware, null with no ECG record.
   var beatIntervals = compareBeatIntervals(recs);
+  var sleepSources = compareSleepSources(recs);
+  var posture = comparePosture(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -18281,6 +19213,8 @@ function runFusion(recs, opts) {
          too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
       notApplied: skewNotApplied,
       unattributed: skew.unattributed || [],
+      refused: skewRefused,
+      rateSearch: rateSearch,
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
@@ -18301,6 +19235,8 @@ function runFusion(recs, opts) {
     respiration: respiration,
     heartRate: heartRate,
     beatIntervals: beatIntervals,
+    sleepSources: sleepSources,
+    posture: posture,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -18424,6 +19360,8 @@ function buildFusionExport(recs, fusion) {
     // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
     heartRate: fusion.heartRate || null,
     beatIntervals: fusion.beatIntervals || null,
+    sleepSources: fusion.sleepSources || null,
+    posture: fusion.posture || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -18656,6 +19594,8 @@ window.IntegratorDSP = {
   respirationNight,
   fuseHeartRate,
   compareBeatIntervals,
+  compareSleepSources,
+  comparePosture,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,
@@ -20589,9 +21529,9 @@ window.IntegratorDSP = {
     _rows = {},
     _defs = {},
     _meta = {}, // in-memory mirror (id→record)
-    /* IC-1 F4 (Tern batch 205, report 246) — every night a same-key write replaced in THIS session.
-       A reload clears it: the store keeps the surviving row only, so the loss is stated for the
-       session that saw it and is not claimed for a past one. */
+    /* IC-1 F4 (Tern batch 205, report 246) — every reading a same-key write left out in THIS session.
+       A reload clears it: the store keeps the row that stayed and its count (`dropped`), but not the
+       start and file of the reading left out, so those are named only in the session that saw them. */
     _replaced = [];
 
   function _openDB() {
@@ -20715,15 +21655,43 @@ window.IntegratorDSP = {
     if (!def || def.unit == null) return ' (unit not declared)';
     return def.unit === '' ? '' : ' ' + _esc(def.unit);
   }
+  /* XL-1 — the starts a stored row has seen. A row from before the field knows its own start only. */
+  function _startsOf(r) {
+    return Array.isArray(r.starts) ? r.starts : r.t0Ms != null ? [r.t0Ms] : [];
+  }
+  function _droppedOf(r) {
+    return typeof r.dropped === 'number' ? r.dropped : 0;
+  }
+  /* The nearest start less than a minute away, or -1. A node can repair the start it states. */
+  var SAME_START_MS = 60000;
+  function _sameStart(starts, t) {
+    var at = -1;
+    starts.forEach(function (x, i) {
+      var d = Math.abs(x - t);
+      if (d < SAME_START_MS && (at < 0 || d < Math.abs(starts[at] - t))) at = i;
+    });
+    return at;
+  }
+  /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
+  function _otherText(n, unit) {
+    return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
+  }
   function ingest(json, filename) {
     var envs = _findEnvelopes(json);
     if (!envs.length) return { count: 0 };
     var rowRecs = [],
       collisions = [],
       defRecs = [],
+      undated = 0,
+      mine = [], // the rows of this import, kept or left out
+      units = {},
       nodes = {};
     envs.forEach(function (env) {
       var node = (env.schema && env.schema.node) || 'Unknown';
+      var win = env.window || {};
+      var unit = typeof win.unit === 'string' && win.unit ? win.unit : null;
+      units[unit || 'item'] = 1;
+      var onDate = {}; // row id → the readings of THIS envelope on that date
       var eng = (env.schema && env.schema.engineVersion) || null;
       nodes[node] = 1;
       // metric defs (label/unit/goodDirection) — self-describing per the spec
@@ -20747,7 +21715,10 @@ window.IntegratorDSP = {
       });
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
-        if (it.t0Ms == null && it.date == null) return; // undated → cannot place on axis (never fabricate)
+        if (it.t0Ms == null && it.date == null) {
+          undated++; // XL-2 — no place on the axis (never fabricate), so the caller gets the count
+          return;
+        }
         /* ∅ THIS IS AN IMPORT BOUNDARY, AND A STAMP THAT IS NOT A NUMBER IS NOT A STAMP. The only
            gate above is `_findEnvelopes`, which tests `schema.name` and two shapes, so a foreign or
            hand-edited `ganglior.crossnight` file carries whatever `t0Ms` it likes. `!= null` passed
@@ -20758,7 +21729,10 @@ window.IntegratorDSP = {
            is what the line above already decided for an undated item. */
         var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
         var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
-        if (!date) return;
+        if (!date) {
+          undated++;
+          return;
+        }
         var id = node + '|' + date;
         var rec = {
           id: id,
@@ -20776,6 +21750,11 @@ window.IntegratorDSP = {
              not low. */
           weight: it.weight != null ? it.weight : null,
           weightAbsent: it.weightAbsent === true,
+          /* XL-3 — `false`: the node declares no coverage weighting, so an absent weight says "no beat
+             count stated" and not "coverage unknown". null: the envelope does not say, and a row
+             stored before this field reads the same. */
+          coverageWeighted: typeof win.coverageWeighted === 'boolean' ? win.coverageWeighted : null,
+          unit: unit,
           /* Tern batch 77 A4 — a metric measured over part of the item (CPAPDex ODI over its
              oximetry hours) carries its own weight. `seriesFor` reads it before `weight`. */
           metricWeights: it.metricWeights && typeof it.metricWeights === 'object' ? it.metricWeights : null,
@@ -20795,12 +21774,45 @@ window.IntegratorDSP = {
         // The date convention needs a SCOPED post-midnight shift (a blanket noon anchor would
         // re-date ambulatory sessions) plus an IndexedDB re-key; that is deferred to the brief.
         // What lands here is what makes the loss visible instead of silent.
+        /* XL-1 (Tern #19680) — ONE ROW FOR A DATE, AND THE ROW COUNTS THE READINGS IT DROPPED. A node
+           whose unit is one reading gives two or more on one date. The key stays, because the couplings
+           join on it. The reading with the later start stays, whatever the order. `starts` holds each
+           start seen, so a second import of one file adds nothing. A reading with no start is counted
+           inside its own envelope only: two files can state the same one, and nothing tells them apart.
+           Two starts less than a minute apart are one reading, stated again: the last write wins (#20903).
+           A generated row is not a reading of the day. A real row stays over it, in each order. */
         var _prev = _rows[id];
-        if (_prev && _prev.t0Ms != null && rec.t0Ms != null && _prev.t0Ms !== rec.t0Ms) {
-          collisions.push({ id: id, node: node, date: date, keptT0Ms: rec.t0Ms, lostT0Ms: _prev.t0Ms, lostSrc: _prev.src || null, src: rec.src || null });
+        var same = _prev && !!_prev.synthetic === rec.synthetic ? _prev : null;
+        var starts = same ? _startsOf(same).slice() : [];
+        var at = t0Ms == null ? -1 : _sameStart(starts, t0Ms);
+        var isNew = t0Ms != null && at < 0;
+        var again = at >= 0 && same.t0Ms === starts[at]; // the reading that holds the row, stated again
+        if (isNew) starts.push(t0Ms);
+        else if (at >= 0) starts[at] = t0Ms;
+        if (!onDate[id]) onDate[id] = { starts: [], noStart: 0 };
+        var here = onDate[id];
+        if (t0Ms == null) here.noStart++;
+        else {
+          var h = _sameStart(here.starts, t0Ms);
+          if (h < 0) here.starts.push(t0Ms);
+          else here.starts[h] = t0Ms;
         }
-        _rows[id] = rec;
-        rowRecs.push(rec);
+        var stays;
+        if (_prev && !same) stays = rec.synthetic;
+        else stays = !!same && !again && same.t0Ms != null && (t0Ms == null || same.t0Ms > t0Ms);
+        var keep = stays ? _prev : rec;
+        var lost = stays ? rec : _prev;
+        /* A loss is named when it is a new one: another start, a side with no start, or the other class. */
+        if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
+          collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
+        }
+        if (same || !stays) {
+          keep.starts = starts;
+          keep.dropped = Math.max(same ? _droppedOf(same) : 0, starts.length - 1, here.starts.length + here.noStart - 1);
+        }
+        mine.push(rec);
+        _rows[id] = keep;
+        rowRecs.push(keep);
       });
     });
     // write-through to IndexedDB (best-effort; in-memory mirror already updated)
@@ -20808,20 +21820,19 @@ window.IntegratorDSP = {
       _put(STORE, rowRecs);
       _put(DEFS, defRecs);
     }
-    // `rows` is what the store actually holds for this batch, not what was handed in — the two
-    // differ exactly when a key collided, which is the case worth surfacing. `supplied` keeps the
-    // old number so a caller can show both, and `collisions` names every night overwritten.
-    var _storedIds = {};
-    rowRecs.forEach(function (r) {
-      _storedIds[r.id] = 1;
-    });
+    // `rows` counts the rows of this import that hold their date now, not what was handed in: a
+    // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
+    // can show both, and `collisions` names every new reading left out.
+    var nStayed = mine.filter(function (r) {
+      return _rows[r.id] === r;
+    }).length;
     if (collisions.length && typeof console !== 'undefined' && console.warn) {
-      console.warn('[longitudinal] ' + collisions.length + ' night(s) overwritten by a same-key collision — a post-midnight start keys to the following date (DEEP-AUDIT-V F7):', collisions);
+      console.warn('[longitudinal] ' + collisions.length + ' reading(s) left out by a same-key collision: the store holds one for each node and date (DEEP-AUDIT-V F7):', collisions);
     }
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: Object.keys(_storedIds).length, supplied: rowRecs.length, collisions: collisions };
+    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
   }
 
   function clear() {
@@ -20973,6 +21984,10 @@ window.IntegratorDSP = {
   function _placed(r) {
     return _sortKey(r) != null;
   }
+  /* XL-3 — an absent weight says "coverage unknown" only where the node weighs by coverage. */
+  function _coverageUnknown(r) {
+    return !!r.weightAbsent && r.coverageWeighted !== false;
+  }
   function seriesFor(node, mid, includeSynthetic) {
     return _allRows(includeSynthetic)
       .filter(function (r) {
@@ -20994,7 +22009,9 @@ window.IntegratorDSP = {
           t0Ms: r.t0Ms,
           v: r.values[mid],
           w: own ? r.metricWeights[mid] : r.weight,
-          weightAbsent: own ? ownAbsent : !!r.weightAbsent,
+          weightAbsent: own ? ownAbsent : _coverageUnknown(r),
+          dropped: _droppedOf(r),
+          unit: r.unit || null,
           lowQuality: r.lowQuality,
           synthetic: !!r.synthetic,
           /* MSX-14 (Shrike report 937) — the code that produced the value, or null when the envelope named none. */
@@ -21176,7 +22193,7 @@ window.IntegratorDSP = {
       seriesFor(node, mid, includeSynthetic).forEach(function (p) {
         /* IL-2 F1 — the weight facts stay beside the value. A floor-weighted night still carries a
            measured value, and only its weight is unknown, so the pair is annotated and never dropped. */
-        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality, t0: typeof p.t0Ms === 'number' && isFinite(p.t0Ms) ? p.t0Ms : null, syn: !!p.synthetic };
+        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality, more: p.dropped > 0, t0: typeof p.t0Ms === 'number' && isFinite(p.t0Ms) ? p.t0Ms : null, syn: !!p.synthetic };
       });
       idx[k] = { node: node, mid: mid, map: map };
     });
@@ -21195,6 +22212,7 @@ window.IntegratorDSP = {
           nFloor = 0,
           nLow = 0,
           nSyn = 0,
+          nMore = 0,
           nSkewRefused = 0,
           skewMax = null,
           skewKnown = 0;
@@ -21217,6 +22235,7 @@ window.IntegratorDSP = {
               if (skewMax == null || sk > skewMax) skewMax = sk;
             }
             if (A.map[dt].syn || B.map[dt].syn) nSyn++;
+            if (A.map[dt].more || B.map[dt].more) nMore++;
             xs.push(A.map[dt].v);
             ys.push(B.map[dt].v);
             dts.push(dt);
@@ -21255,6 +22274,8 @@ window.IntegratorDSP = {
           nMeasured: _nMeasured(A.map, B.map, dts),
           /* IC-1 F5 — shared days where a side is a generated (synthetic) row. */
           syntheticDays: nSyn,
+          /* XL-1 — shared days where a side holds one reading of two or more. */
+          droppedDays: nMore,
           /* IC-1 F2 — the widest start gap among the shared days with both starts known, in
              minutes, and how many days that covers. null when no shared day has both starts. */
           startSkewMaxMin: skewMax == null ? null : Math.round(skewMax / 60000),
@@ -21474,13 +22495,13 @@ window.IntegratorDSP = {
       var repNote = full.replaced
         ? ' · <span class="long-warn">⚠ ' +
           full.replaced +
-          ' night(s) replaced this session by a same-key write' +
+          ' reading(s) left out this session: one stays for each node and date' +
           (full.replacedSources.length ? ' (lost: ' + full.replacedSources.map(escapeHTML).join(', ') + ')' : '') +
           '</span>'
         : '';
       var synNote = nSyn ? ' · <b>' + nSyn + '</b> synthetic' + (inc ? '' : ' <span class="long-warn">hidden</span>') : '';
       var synCtl = nSyn
-        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design (last write wins).">' +
+        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design: the real row stays.">' +
           (inc ? 'Hide synthetic' : 'Show synthetic') +
           '</button>' +
           '<button class="btn btn-destructive" id="longSynthClear" title="Delete only generated (synthetic) day-summaries; keeps real data.">Clear synthetic</button>'
@@ -21578,6 +22599,11 @@ window.IntegratorDSP = {
           return !!(p.weightAbsent || p.lowQuality);
         });
         var nMarked = marks.filter(Boolean).length;
+        /* Over ALL rows of the node: the reading that stays can have no value for this metric, and then
+           its date is not on this card at all. */
+        var nDropped = _allRows(inc).reduce(function (n, r) {
+          return n + (r.node === node ? _droppedOf(r) : 0);
+        }, 0);
         var breaks = placed.map(function (p, i) {
           return i > 0 && _sortKey(p) - _sortKey(placed[i - 1]) > 1.5 * 86400000;
         });
@@ -21645,6 +22671,15 @@ window.IntegratorDSP = {
             : '') +
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
+            : '') +
+          (nDropped
+            ? '<span class="ltc-offaxis" title="' +
+              _esc(
+                'The view holds one reading for each date, the one with the latest start. The count is over all dates of this node. A date is not on this card when the reading that stays has no value for this metric. A file that comes again with a start moved by a minute or more counts as another reading: clear the store and import again.'
+              ) +
+              '">' +
+              _esc(_otherText(nDropped, lastP.unit)) +
+              ' on the same dates left out</span>'
             : '') +
           _engineChip(placed) +
           '</div></div>';
@@ -21746,7 +22781,7 @@ window.IntegratorDSP = {
             if (!r) return '<td class="cg-cell"></td>';
             var lq = r.lowQuality ? ' cg-lq' : '';
             var sy = r.synthetic ? ' cg-synth' : '';
-            var wu = r.weightAbsent ? ' cg-wunk' : ''; // coverage nobody measured — stated, never shown as full
+            var wu = _coverageUnknown(r) ? ' cg-wunk' : ''; // coverage nobody measured — stated, never shown as full
             return (
               '<td class="cg-cell cg-on' +
               lq +
@@ -21755,7 +22790,15 @@ window.IntegratorDSP = {
               '" style="--c:' +
               col +
               '" title="' +
-              _esc(node + ' · ' + d + (r.lowQuality ? ' · low quality' : '') + (r.weightAbsent ? ' · coverage unknown' : '') + (r.synthetic ? ' · synthetic' : '')) +
+              _esc(
+                node +
+                  ' · ' +
+                  d +
+                  (r.lowQuality ? ' · low quality' : '') +
+                  (_coverageUnknown(r) ? ' · coverage unknown' : '') +
+                  (_droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (r.synthetic ? ' · synthetic' : '')
+              ) +
               '"></td>'
             );
           })
@@ -21789,6 +22832,11 @@ window.IntegratorDSP = {
     }
     if (c.skewRefused) out += '<span class="cor-n cor-q">' + c.skewRefused + ' day(s) left out: starts over 12 h apart</span>';
     if (c.syntheticDays) out += '<span class="cor-n cor-q" title="A shared day holds a generated row, so part of this r comes from demo data.">' + c.syntheticDays + ' synthetic day(s)</span>';
+    if (c.droppedDays)
+      out +=
+        '<span class="cor-n cor-q" title="On these days a side has two readings or more. The pair uses the one with the latest start.">' +
+        c.droppedDays +
+        ' day(s) with other readings left out</span>';
     return out;
   }
 
@@ -23899,9 +24947,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     );
   }
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
-  function _respScale(vals) {
+  function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = Math.floor(Math.min.apply(null, vals)) - 1,
+    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
       hi = Math.ceil(Math.max.apply(null, vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
@@ -23929,7 +24977,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
   /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
-  function _rateNightSvg(night, key, label) {
+  /* `low` is the low end of the axis for a value that cannot be under it, such as the size of a difference. */
+  function _rateNightSvg(night, key, label, low) {
     var ser = (night && night.series) || [],
       vals = [],
       t0 = Infinity,
@@ -23942,7 +24991,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (c.tMs > t1) t1 = c.tMs;
       });
     });
-    var sc = _respScale(vals);
+    var sc = _respScale(vals, low);
     if (!sc) return '';
     var W = 960,
       H = 220,
@@ -24282,7 +25331,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         return v == null ? null : _signed(v) + ' %';
       };
     var svg = b.scored
-      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds')
+      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds', 0)
       : '';
     var gone = Object.keys(b.refused).map(function (k) {
       return b.refused[k] + ' \u00D7 ' + _biWhy(k);
@@ -24293,6 +25342,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ? '<div class="tl-scroll"><table class="data-table"><thead><tr><th>ECG against firmware</th><th>Value</th></tr></thead><tbody>' +
           _biRow('Typical difference of one interval', ms(b.medianAbsMs)) +
           _biRow('Worst 5-minute window', ms(b.worstAbsMs)) +
+          _biRow('The same fit against other beats', b.wrongAbsMs == null ? null : ms(b.wrongAbsMs) + (b.nWrong < b.scored ? ' (' + b.nWrong + ' of ' + b.scored + ' windows)' : '')) +
           _biRow('Signed difference', b.medianDiffMs == null ? null : _signed(b.medianDiffMs) + ' ms') +
           _biRow('Mean interval', pct(n.dMeanPct), 'night') +
           _biRow('RMSSD', pct(n.dRmssdPct), 'night') +
@@ -24303,6 +25353,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         : '') +
       (gone.length ? '<p class="fc-note">Windows with no value: ' + esc(gone.join('. ')) + '.</p>' : '') +
       (svg ? '<h4>Typical difference over the night, 5-minute windows</h4>' + _respLegend([b.node], BI_EV) + svg : '') +
+      (b.scored
+        ? '<p class="fc-note">' +
+          (b.wrongAbsMs == null
+            ? 'No window had enough matched firmware intervals from 5 minutes away, or the file holds none there. The card cannot say what a wrong match gives.'
+            : 'The same fit against firmware intervals from 5 minutes away gives ' + esc(ms(b.wrongAbsMs)) + '. Those are other beats, so a typical difference near that value shows no agreement.') +
+          '</p>'
+        : '') +
       (n.sampleMs ? '<p class="fc-note">One ECG sample lasts ' + esc(n.sampleMs.toFixed(1)) + ' ms. A difference under one sample is not a disagreement.</p>' : '')
     );
   }
@@ -24321,6 +25378,279 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (box) box.innerHTML = beatIntervalHtml(fusion && fusion.beatIntervals);
   }
 
+  /* ── INTEGRATOR-COMPARATORS A4: sleep and posture, source against source ──
+     Each tier is the one that the node gives its own answer. An agreement takes the weaker tier of its two. */
+  var CLS_EV = {
+    'ecg-network': { evidence: 'experimental', cite: 'ECGDex: the built-in stage network over the beat series.' },
+    'eeg-network': { evidence: 'experimental', cite: 'EEGDex: the built-in stage network over the EEG.' },
+    ring: { evidence: 'heuristic', cite: 'OxyDex: motion and pulse rate, two states. It reads still wake as asleep.' },
+    'chest-motion': { evidence: 'heuristic', cite: 'ECGDex: the motion of the chest accelerometer votes wake or still. The vote ranks the windows of one night. It is not a sleep stager.' },
+    'ecg-posture': { evidence: 'experimental', cite: 'ECGDex: gravity direction on the chest strap. The posture name is a convention.' },
+    'motion-posture': { evidence: 'experimental', cite: 'MotionDex: gravity direction on the accelerometer. The posture name is a convention.' }
+  };
+  var CLS_NAME = {
+    'ecg-network': 'ECG stage network',
+    'eeg-network': 'EEG stage network',
+    ring: 'Ring motion and pulse',
+    'chest-motion': 'Chest motion vote',
+    'ecg-posture': 'ECGDex posture',
+    'motion-posture': 'MotionDex posture'
+  };
+  var CLS_WHY = {
+    'node-not-loaded': 'no export of this app is loaded',
+    'no-date': 'its export has no date',
+    'another-night': 'its export is from another night',
+    'no-series-in-export': 'its export has no series over the night',
+    'no-stage-series-in-export': 'its export has no sleep series. Export the night again.',
+    'no-motion-vote-in-export': 'its export has no motion vote. Export the night again.',
+    'no-posture-series-in-export': 'its export has no posture series. Export the night again.',
+    'no-dated-window': 'its windows have no date',
+    'no-window-with-a-class': 'no window has an answer',
+    'no-accelerometer': 'the ECG file came with no accelerometer data',
+    'no-motion-range': 'too few windows moved, or most of them did, so the accelerometer cannot vote',
+    'low-acc-coverage': 'too few accelerometer rows',
+    'stage-net-refused': 'the network gave no stage',
+    'too-few-windows': 'too few shared windows',
+    'one-class-only': 'one source gave the same answer all night',
+    'one-source': 'only one source is loaded'
+  };
+  var CLS_ORDER = { sleep: ['wake', 'sleep'], posture: ['upright', 'lateral', 'prone', 'supine'] };
+  var CLS_LABEL = { wake: 'Awake', sleep: 'Asleep', upright: 'Upright', lateral: 'Side', prone: 'Front', supine: 'Back' };
+  function _clsWhy(k) {
+    return CLS_WHY[k] || k;
+  }
+  function _clsNamed(id) {
+    return _evBadge(CLS_EV, id) + esc(CLS_NAME[id] || id);
+  }
+  function _clsWeakest(ids) {
+    return (
+      ids.filter(function (id) {
+        return CLS_EV[id] && CLS_EV[id].evidence === 'heuristic';
+      })[0] || ids[0]
+    );
+  }
+  function _clsPairNamed(p) {
+    return _evBadge(CLS_EV, _clsWeakest([p.a, p.b])) + esc(CLS_NAME[p.a] || p.a) + ' and ' + esc(CLS_NAME[p.b] || p.b);
+  }
+  /* One lane for each source, one row in the lane for each class. A window with no answer stays empty. */
+  function _clsLanes(sources, order, cellSec, label) {
+    var W = 900,
+      L = 200,
+      R = 12,
+      ROW = 9,
+      GAP = 16,
+      laneH = order.length * ROW,
+      H = 8 + sources.length * (laneH + GAP) + 16,
+      cellMs = cellSec * 1000,
+      ts = [];
+    sources.forEach(function (s) {
+      s.cells.forEach(function (c) {
+        ts.push(c.tMs);
+      });
+    });
+    var t0 = ts.reduce(function (a, b) {
+        return Math.min(a, b);
+      }, Infinity),
+      t1 =
+        ts.reduce(function (a, b) {
+          return Math.max(a, b);
+        }, -Infinity) + cellMs;
+    var xAt = function (t) {
+      return L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    };
+    var body = sources
+      .map(function (s, i) {
+        var y0 = 8 + i * (laneH + GAP),
+          col = D.nodeColor(s.node);
+        return (
+          '<rect x="' +
+          L +
+          '" y="' +
+          y0 +
+          '" width="' +
+          (W - L - R) +
+          '" height="' +
+          laneH +
+          '" fill="currentColor" fill-opacity="0.05"/>' +
+          order
+            .map(function (c, j) {
+              return '<text class="tl-axis-lbl" x="' + (L - 6) + '" y="' + (y0 + j * ROW + 8) + '" text-anchor="end">' + esc(CLS_LABEL[c]) + '</text>';
+            })
+            .join('') +
+          '<text class="tl-axis-lbl" x="2" y="' +
+          (y0 + laneH / 2 + 4) +
+          '">' +
+          esc(CLS_NAME[s.id]) +
+          '</text>' +
+          s.cells
+            .map(function (c) {
+              var j = order.indexOf(c.cls);
+              if (j < 0) return '';
+              return (
+                '<rect x="' +
+                xAt(c.tMs).toFixed(1) +
+                '" y="' +
+                (y0 + j * ROW) +
+                '" width="' +
+                Math.max(1, xAt(c.tMs + cellMs) - xAt(c.tMs)).toFixed(1) +
+                '" height="' +
+                (ROW - 1) +
+                '" fill="' +
+                col +
+                '"/>'
+              );
+            })
+            .join('')
+        );
+      })
+      .join('');
+    var hours = '',
+      step = 3600000 * Math.max(1, Math.ceil((t1 - t0) / 3600000 / 10));
+    for (var h = Math.ceil(t0 / step) * step; h <= t1; h += step)
+      hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
+    return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + body + hours + '</svg></div>';
+  }
+  function _clsSourceTable(c, order) {
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th>' +
+      order
+        .map(function (k) {
+          return '<th>' + esc(CLS_LABEL[k]) + '</th>';
+        })
+        .join('') +
+      '<th>5-minute windows</th></tr></thead><tbody>' +
+      c.sources
+        .map(function (s) {
+          return (
+            '<tr><td style="white-space:nowrap">' +
+            _clsNamed(s.id) +
+            '</td>' +
+            order
+              .map(function (k) {
+                var had = s.counts[k] || 0; // absence-ok: a class that a scored source never named is a measured zero
+                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / s.scored) + ' %' : '\u2014') + '</td>';
+              })
+              .join('') +
+            '<td class="mono">' +
+            esc(s.scored + ' of ' + s.windows) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      c.absentSources
+        .map(function (s) {
+          return '<tr><td style="white-space:nowrap">' + esc(CLS_NAME[s.id]) + '</td><td colspan="' + (order.length + 1) + '">\u2014 ' + esc(_clsWhy(s.reason)) + '</td></tr>';
+        })
+        .join('') +
+      '</tbody></table></div>'
+    );
+  }
+  function _clsPairTable(pairs, head) {
+    if (!pairs.length) return '';
+    return (
+      '<div class="tl-scroll"><table class="data-table"><thead><tr><th>' +
+      esc(head) +
+      '</th><th>Same answer</th><th>Beyond chance (\u03BA)</th><th>Shared windows</th></tr></thead><tbody>' +
+      pairs
+        .map(function (p) {
+          return (
+            '<tr><td>' +
+            _clsPairNamed(p) +
+            (p.overlapVerified ? '' : ' (overlap not verified)') +
+            '</td><td class="mono">' +
+            esc(p.agreePct == null ? '\u2014 ' + _clsWhy(p.reason) : p.agreePct + ' %') +
+            '</td><td class="mono">' +
+            esc(p.kappa == null ? '\u2014 ' + _clsWhy(p.kappaReason) : p.kappa.toFixed(2) + (p.kappaFew ? ' (few windows)' : '')) +
+            '</td><td class="mono">' +
+            esc(p.n) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</tbody></table></div>'
+    );
+  }
+  function sleepSourcesHtml(c) {
+    if (!c || !c.sources.length) return emptyState('\u263E', 'No sleep sources to compare', 'Load ECGDex, EEGDex or OxyDex exports of one night.');
+    var t = c.together;
+    return (
+      '<div class="chart-card pair-card">' +
+      _clsSourceTable(c, CLS_ORDER.sleep) +
+      _clsPairTable(c.pairs, 'Asleep or awake') +
+      _clsPairTable(c.stagePairs, 'Awake, REM or non-REM') +
+      (t.pct == null
+        ? ''
+        : '<p class="fc-note">' +
+          _evBadge(CLS_EV, _clsWeakest(t.ids)) +
+          esc(
+            t.ids
+              .map(function (id) {
+                return CLS_NAME[id];
+              })
+              .join(', ')
+          ) +
+          ' give the same answer in ' +
+          esc(t.pct) +
+          ' % of the ' +
+          esc(t.n) +
+          ' windows that all of them scored. The chest motion vote is not in this share.</p>') +
+      '<h4>Asleep or awake over the night, 5-minute windows</h4>' +
+      _clsSourceLegend(c.sources) +
+      _clsLanes(c.sources, CLS_ORDER.sleep, c.cellSec, 'Asleep or awake over the night, one lane for each source') +
+      '<p class="fc-note">A night is mostly sleep, so two sources can agree often by chance. The \u03BA value takes that chance out: 0 is chance, and 1 is full agreement. Below 48 shared windows (4 h) the table says "few windows", because the value can then change much by chance.</p>' +
+      '<p class="fc-note">No source here is a sleep laboratory. Agreement does not show that a source is right. The ring and the motion vote both read still wake as sleep.</p>' +
+      (c.sources.some(function (s) {
+        return s.id === 'chest-motion';
+      })
+        ? '<p class="fc-note">The chest motion vote marks the windows that move most in this night. From about 5 % to 50 % of the windows read awake on every night, so its count is not time awake. A window between the two limits has no vote, so its pairs hold only the windows with a clear vote.</p>'
+        : '') +
+      '</div>'
+    );
+  }
+  function _clsSourceLegend(sources) {
+    return (
+      '<div class="tl-legend">' +
+      sources
+        .map(function (s) {
+          return '<span class="tl-leg">' + _evBadge(CLS_EV, s.id) + '<i class="tl-leg-dot" style="background:' + D.nodeColor(s.node) + '"></i>' + esc(CLS_NAME[s.id]) + '</span>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function postureHtml(c) {
+    if (!c || !c.sources.length) return emptyState('\u21BB', 'No posture to compare', 'Load an ECGDex export with accelerometer data and a MotionDex export of the same night.');
+    var mo = c.sources.filter(function (s) {
+      return s.id === 'motion-posture';
+    })[0];
+    var where = !mo
+      ? ''
+      : mo.stream === 'chestAcc'
+        ? 'Both apps read the accelerometer of the chest strap. Agreement compares two methods, not two sensors.'
+        : mo.stream === 'acc'
+          ? 'MotionDex read the accelerometer of the arm. An arm can turn when the body does not.'
+          : 'The MotionDex export does not say which accelerometer it read.';
+    return (
+      '<div class="chart-card pair-card">' +
+      _clsSourceTable(c, CLS_ORDER.posture) +
+      _clsPairTable(c.pairs, 'Posture') +
+      '<h4>Posture over the night, 5-minute windows</h4>' +
+      _clsSourceLegend(c.sources) +
+      _clsLanes(c.sources, CLS_ORDER.posture, c.cellSec, 'Posture over the night, one lane for each source') +
+      (where ? '<p class="fc-note">' + esc(where) + '</p>' : '') +
+      '<p class="fc-note">ECGDex does not tell the left side from the right side, so both count as one posture here.</p>' +
+      '</div>'
+    );
+  }
+  function renderSleepSources(fusion) {
+    var box = $('sleepSources');
+    if (box) box.innerHTML = sleepSourcesHtml(fusion && fusion.sleepSources);
+  }
+  function renderPosture(fusion) {
+    var box = $('postureCompare');
+    if (box) box.innerHTML = postureHtml(fusion && fusion.posture);
+  }
+
   function renderRespCompare(fusion) {
     var box = $('respCompare');
     if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
@@ -24336,6 +25666,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderPairs(fusion);
     renderHrCompare(fusion);
     renderBeatIntervals(fusion);
+    renderSleepSources(fusion);
+    renderPosture(fusion);
     renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
@@ -24363,6 +25695,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     hrCompareHtml,
     HR_EV,
     beatIntervalHtml,
+    sleepSourcesHtml,
+    postureHtml,
+    CLS_EV,
     BI_EV,
     respNightSvg,
     respBlandAltmanSvg,
@@ -24433,8 +25768,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     /* The one line a reader needs when NOTHING came back: the pass ran, it refused, and the quiet
        above is refusal rather than agreement. Only when no finding survived, because a night with
-       both a finding and a veto already shows the reader that the pass spoke. */
-    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length)) {
+       both a finding and a veto already shows the reader that the pass spoke. A refused shift is a
+       finding of the pass too, and `skewRefusedLines` names it. */
+    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length) && !(cs.refused && cs.refused.length)) {
       out.push('\u23f1 The clock-skew pass compared nothing after excluding ' + vetoes.length + ' recording(s), so the absence of a correction above is NOT agreement between the clocks.');
     }
     return out;
@@ -24475,6 +25811,18 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           (_pairSpoke ? 'The pairwise check did not name this node.' : 'The pairwise check named no node, so this line is the only notice of the correction.') +
           ' Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
+    });
+    /* A shift that no rate confirmed says so, also when a finding already names the node. */
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || a.confirmed !== false) return;
+      var why = {
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+        'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
+      };
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
     });
     return out;
   }
@@ -24545,6 +25893,65 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
   }
 
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+      'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
+      'heart-rate-cannot-tell': 'the heart rates cannot decide',
+      'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
+  /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      // A clock error belongs to a file, so the line names the file too.
+      var files = (f.files || []).filter(Boolean);
+      var others = (f.nodes || []).filter(function (n) {
+        return n !== f.node;
+      });
+      return (
+        (f.node
+          ? '⏱ The clock of ' +
+            f.node +
+            ' can be wrong' +
+            (files.length ? ' in ' + files.join(' and ') : '') +
+            '. Its heart rate fits ' +
+            (others.length ? others.join(' and ') : 'each other device') +
+            ' better after a shift of about ' +
+            min +
+            (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' +
+            f.nodes.join(' or ') +
+            ' can be wrong' +
+            (files.length ? ' (' + files.join(', ') + ')' : '') +
+            (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
+            ' after a shift of about ' +
+            min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
+      );
+    });
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -24591,6 +25998,60 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
 
+  /* ── A READBACK OF THE DEVICE'S OWN CLOCK (board #21065) ─────────────────────────────────────────
+     An `rtc-readback` finding has no partner node and no chance ratio, so the sentence of a pairwise
+     finding printed an empty list and `null×`. This line names the evidence that the finding has. */
+  function readbackLine(cs, f) {
+    var abs = Math.abs(f.offsetSec);
+    var moved = (cs.applied || []).some(function (a) {
+      return a.node === f.node && a.source === 'rtc-readback' && a.offsetSec === f.offsetSec;
+    });
+    var rest = (cs.notApplied || []).filter(function (n) {
+      return n.node === f.node && n.reason === 'no-readback-on-this-record';
+    }).length;
+    var fit = cs.fits && cs.fits[f.node];
+    return (
+      '⏱ ' +
+      f.node +
+      "'s internal clock is WRONG — its timestamps run " +
+      (abs >= 60 ? (abs / 60).toFixed(abs < 600 ? 1 : 0) + ' min' : Math.round(abs) + ' s') +
+      ' ' +
+      (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+      ' the capture host. The readback of its own clock gave this shift. ' +
+      (moved ? 'Events were realigned by that amount before fusing.' : 'No events moved.') +
+      (rest ? ' ' + rest + ' other record' + (rest === 1 ? '' : 's') + ' of ' + f.node + (rest === 1 ? ' has no readback, so it' : ' have no readback, so they') + ' did not move.' : '') +
+      (moved && fit && fit.confident && fit.offsetSec != null ? ' As a check after that move, the fit finds ' + Math.round(fit.offsetSec) + ' s left.' : '') +
+      ' Set the device clock.'
+    );
+  }
+
+  /* A pairwise finding on a node whose own clock was read. The readback is the measurement, so this line
+     never says that the clock of the node is WRONG: it points the reader at the partners (#21125, V1). */
+  function heldByReadbackLine(cs, f, reason) {
+    var abs = Math.abs(f.offsetSec);
+    var rest = cs.notApplied.filter(function (n) {
+      return n.node === f.node && n.reason === 'no-readback-on-this-record';
+    }).length;
+    return (
+      '⏱ A comparison of events puts ' +
+      f.node +
+      ' ' +
+      (abs >= 60 ? (abs / 60).toFixed(abs < 600 ? 1 : 0) + ' min' : Math.round(abs) + ' s') +
+      ' ' +
+      (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+      ' ' +
+      f.againstNodes.join(' + ') +
+      '. This finding was NOT applied, because the readback of its own clock ' +
+      (reason === 'readback-moved-this-node' ? 'already moved ' + f.node : 'agrees with the capture host') +
+      ' (evidence: ' +
+      f.peakOverFloor +
+      '× over chance). Compare the clock of ' +
+      f.againstNodes.join(' + ') +
+      ' with the capture host.' +
+      (rest ? ' ' + rest + ' other record' + (rest === 1 ? '' : 's') + ' of ' + f.node + (rest === 1 ? ' has' : ' have') + ' no readback, and did not move.' : '')
+    );
+  }
+
   function recompute() {
     FUSION = D.runFusion(RECS, { toleranceSec: TOL });
     _syncExportButtons();
@@ -24612,10 +26073,30 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var cs = FUSION && FUSION.clockSkew;
     if (cs && cs.findings && cs.findings.length) {
       cs.findings.forEach(function (f) {
+        if (f.source === 'rtc-readback') {
+          warnAll.push(readbackLine(cs, f));
+          return;
+        }
         var mins = Math.abs(f.offsetSec) / 60;
         var held = (cs.notApplied || []).filter(function (n) {
-          return n.node === f.node && f.source !== 'rtc-readback';
+          return n.node === f.node && n.reason !== 'no-readback-on-this-record';
         })[0];
+        var byReadback = held && (held.reason === 'readback-moved-this-node' || held.reason === 'readback-found-this-clock-right');
+        /* The finding moved the records that nothing read. The records with a readback stayed. */
+        var partly =
+          byReadback &&
+          (cs.applied || []).some(function (a) {
+            return a.node === f.node && a.source !== 'rtc-readback';
+          });
+        var own = partly
+          ? cs.notApplied.filter(function (n) {
+              return n.node === f.node && n.reason !== 'no-readback-on-this-record';
+            }).length
+          : 0;
+        if (byReadback && !partly) {
+          warnAll.push(heldByReadbackLine(cs, f, held.reason));
+          return;
+        }
         warnAll.push(
           '⏱ ' +
             f.node +
@@ -24625,9 +26106,23 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            (held ? '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ' : '. Events were realigned by that amount before fusing (evidence: ') +
+            (!held || partly
+              ? '. Events were realigned by that amount before fusing'
+              : held.reason === 'pooled-fit-refused'
+                ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved'
+                : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode) +
+            ' (evidence: ' +
             f.peakOverFloor +
-            '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
+            '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.' +
+            (own
+              ? ' ' +
+                own +
+                ' other record' +
+                (own === 1 ? '' : 's') +
+                ' of ' +
+                f.node +
+                (own === 1 ? ' has its own readback, so this finding did not move it.' : ' have their own readback, so this finding did not move them.')
+              : '')
         );
         /* WHICH SENSOR FOUND IT, AND WHAT EACH ONE SAID.
            The coarse finding above is scanned on a 30 s grid, so it cannot honestly be quoted finer
@@ -24679,6 +26174,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
        that guard is false because every rec was vetoed. */
     var _silence = skewSilenceLines(cs);
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
+    var _refused = skewRefusedLines(cs);
+    for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
+    var _search = rateSearchLines(cs);
+    for (var _q = 0; _q < _search.length; _q++) warnAll.push(_search[_q]);
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;
@@ -24763,12 +26262,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         var li = L.ingest(json, filename);
         if (li && li.count) {
           WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          /* An earlier reading also absorbs no row, but it raises the left-out count, so the view changed. */
+          if (!li.rows && li.supplied && !(li.collisions && li.collisions.length)) WARN.push('⚠ Longitudinal: the view already holds a reading for each date of this file, so nothing changed.');
+          /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
+          if (li.undated) {
+            var one = li.undated === 1;
+            var word = (li.units.length === 1 ? li.units[0] : 'item') + (one ? '' : 's');
+            WARN.push('⚠ Longitudinal: ' + li.undated + ' ' + word + (one ? ' has' : ' have') + ' no usable date, so the view leaves ' + (one ? 'it' : 'them') + ' out.');
+          }
           /* IC-1 F4 — a night the store replaced is named on the app line, never left to the console. */
           if (li.collisions && li.collisions.length)
             WARN.push(
               '⚠ Longitudinal: ' +
                 li.collisions.length +
-                ' night(s) replaced by a same-key write (lost: ' +
+                ' reading(s) left out, because the view holds one for each node and date (from: ' +
                 (li.collisions
                   .map(function (c) {
                     return c.lostSrc;
