@@ -278,7 +278,7 @@
     <div class="mh">
       <div class="mi">
         <span class="ma">% Analyzable</span>
-        <span class="mf">Fraction of the recording usable after artifact rejection</span>
+        <span class="mf">Share of the epochs to which the stager gave a stage</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
@@ -289,7 +289,7 @@
       
     </div>
     
-    <span class="ev-corner ev-measured" title="% Analyzable — Analyzable coverage after artifact rejection — direct"></span>
+    <span class="ev-corner ev-measured" title="% Analyzable — Epochs with a stage over all epochs, counted directly. A model decides which epochs get a stage, so this is not a measure of artifacts"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -517,7 +517,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier"></span>
+    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the fitted stage model, a small recurrent net over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc" data-tier="research">
@@ -560,18 +560,18 @@
     <div class="mh">
       <div class="mi">
         <span class="ma">Hypnogram</span>
-        <span class="mf">Per-epoch stage series from the fitted stage formula over one EEG channel</span>
+        <span class="mf">Per-epoch stage series from a fitted recurrent net over one EEG channel</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">35 feature columns per 30 s epoch, evaluated by the coefficients of the model file the page carries or the reader drops</div>
+      <div class="ft">38 inputs per 30 s epoch (35 features, the time of night, the missing share and a presence flag), run through a recurrent net in both directions over the whole night, with the weights of the model file the page carries or the reader drops</div>
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Hypnogram — The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. Three of the fit's own thresholds carry no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported, the width of its short running mean and the width of its long one. the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier"></span>
+    <span class="ev-corner ev-experimental" title="Hypnogram — The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. One of its own thresholds carries no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported. The series comes from the fitted stage model, a small recurrent net over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc">
@@ -625,7 +625,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
+    <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage model, a small recurrent net over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
   </div>
 
   <div class="mc">
@@ -643,7 +643,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
+    <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage model, a small recurrent net over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -805,7 +805,7 @@
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM Per — REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so"></span>
+    <span class="ev-corner ev-heuristic" title="REM Per — REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so. The merge gap of 5 minutes is a rule of this suite that nothing measured, so the count carries the suite's own tier"></span>
   </div>
 
   <div class="mc" data-tier="research">

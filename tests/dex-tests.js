@@ -57516,7 +57516,7 @@
           var absentOnPage = CORPORA.filter(function (c) {
             return flat.indexOf(c) < 0;
           });
-          T.eq('the shell names every corpus the three stage models were fitted on', absentOnPage.join(' · '), '');
+          T.eq('the shell names every corpus the stage model was fitted on', absentOnPage.join(' · '), '');
           var LICENCES = ['CC0 1.0', 'CC BY 4.0', 'Open Data Commons Attribution License v1.0'];
           T.eq(
             '…and every licence those corpora carry',
@@ -58011,14 +58011,15 @@
          hash of the rounded copy in this page stays on the answer, under `stageSource.sha16`. */
       T.ok('…with 16 characters of the hash of the released file', /released file [0-9a-f]{16}\b/.test(card), 'the strip names no released file hash');
       T.eq('…and the answer keeps the hash of the file that this page carries', String(cres.stageSource.sha16).length, 16);
-      /* THE THREE UNCITED THRESHOLDS ARE NAMED IN WORDS (rule 6), because residue #5752 is open and
-         a reader may not learn of them from a citation that does not exist. */
+      /* THE UNCITED THRESHOLD IS NAMED IN WORDS (rule 6), because a reader may not learn of it from a
+         citation that does not exist. The two running means belonged to the second pass of the
+         fitted formula, which left on 2026-12-10, and the net holds neither. */
       T.ok(
-        '…and the three thresholds no citation covers are named in words',
-        /share of an epoch’s inputs/.test(card) && /short and long running means/.test(card),
-        'the limits paragraph names fewer than three uncited thresholds'
+        '…and the one threshold no citation covers is named in words, and no running mean of the old formula',
+        /share of an epoch’s inputs/.test(card) && !/running mean/.test(card),
+        'the limits paragraph names no uncited threshold, or names one that the net does not hold'
       );
-      T.ok('…and the grade of every number from the series is stated', /graded experimental/.test(card) && /no agreement figure stands beside it/.test(card), 'the paragraph states no grade');
+      T.ok('…and the grade of every number from the series is stated', /is graded above experimental/.test(card) && /no agreement figure stands beside it/.test(card), 'the paragraph states no grade');
       T.ok('…and `light` is said to be neither N1 nor N2', /neither N1 nor N2/.test(card), 'the note maps light onto an AASM stage or says nothing');
       T.ok('a summary with no epochs says so instead of drawing an empty strip', U.hypnoHtml({}).indexOf('No epochs to draw') >= 0);
       /* §∅ · WITH NO MODEL THE STRIP SAYS NOTHING SCORED IT, and it never reads as a night of wake. */
@@ -58980,6 +58981,28 @@
       else {
         T.ok('CONTROL · the registry names % Contact', !!env.EegRegistry.REGISTRY.contactPct && env.EegRegistry.idForLabel('% Contact') === 'contactPct');
         T.ok('the registry names no calm score', !env.EegRegistry.REGISTRY.calmScore && !env.EegRegistry.idForLabel('Calm'));
+        /* The texts of the registry name the one model of the page, and the counts of runs share a tier (Tern #25706). */
+        var eReg = env.EegRegistry.REGISTRY;
+        T.eq(
+          'no registry entry describes the fitted formula that left on 2026-12-10',
+          Object.keys(eReg)
+            .filter(function (k) {
+              return /fitted stage formula|running mean/i.test(String(eReg[k].cite));
+            })
+            .join(','),
+          ''
+        );
+        T.ok('CONTROL · the hypnogram entry names the net', /recurrent net/.test(String(eReg.hypnogram.cite)));
+        T.ok('the analyzable share claims no artifact rejection', !!eReg.analyzablePct && !/after artifact rejection/.test(String(eReg.analyzablePct.cite)));
+        T.eq(
+          'the four counts of runs carry one tier',
+          ['awakenings', 'stageShifts', 'stageTransitions', 'remPeriods']
+            .map(function (k) {
+              return eReg[k] && eReg[k].evidence;
+            })
+            .join(','),
+          'heuristic,heuristic,heuristic,heuristic'
+        );
       }
       for (i = 0; i < keys.length; i++) {
         T.eq('refused ' + keys[i] + ' is null, never 0', ref[keys[i]].value, null);
