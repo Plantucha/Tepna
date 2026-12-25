@@ -29202,6 +29202,87 @@
       });
     });
 
+    group('ECGDex ACC overlap — two spans that overlap are placed, and the axis ends at the last beat', 'ecgdex-dsp · Tern #25222 points 4 and 15 · the 2 s question', function (T) {
+      var D = env.ECGDSP,
+        FS = 25,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        ECG = 1200;
+      var epochs = [{ tMin: 0 }, { tMin: 5 }, { tMin: 10 }, { tMin: 15 }];
+      // `sec` seconds of motion from `off`, with one jolt at each ECG second of `jolts`.
+      var stream = function (off, sec, jolts) {
+        var acc = [];
+        for (var i = 0; i < sec * FS; i++) {
+          var t = off + i / FS,
+            z = 1000 + 8 * Math.sin(2 * Math.PI * 0.25 * t);
+          for (var j = 0; j < jolts.length; j++) if (t >= jolts[j] && t < jolts[j] + 0.4) z += i % 2 ? 400 : -400;
+          acc.push({ tsMs: T0 + Math.round(t * 1000), x: 0, y: 0, z: z });
+        }
+        return acc;
+      };
+      var place = function (acc) {
+        var ex = D.accExtras(acc, FS, T0, ECG, epochs, []);
+        return ex.off + ' ' + ex.offReason;
+      };
+      T.eq('a stream that starts 5 s before the ECG is placed', place(stream(-5, 1205, [])), '-5 null');
+      T.eq('a stream that starts 10 min before the ECG is placed', place(stream(-600, 1800, [])), '-600 null');
+      T.eq('a stream that ends before the ECG starts is no overlap', place(stream(-600, 590, [])), 'null acc-ecg-disjoint');
+      T.eq('a stream that starts after the ECG ends is no overlap', place(stream(1201, 600, [])), 'null acc-ecg-disjoint');
+      var early = D.accExtras(stream(-600, 1800, [-300, 300, 900]), FS, T0, ECG, epochs, []);
+      T.eq('the jolts after the ECG start keep their ECG second, the one before it is not on the axis', JSON.stringify(early.movementOnsets), '[300,900]');
+      T.eq('each epoch of the ECG has a motion index', early.motionByTMin ? early.motionByTMin.size : null, 4);
+      var pos = D.stampEpochPositions(
+        epochs.map(function (e) {
+          return { tMin: e.tMin };
+        }),
+        stream(-600, 1800, []),
+        FS,
+        T0,
+        ECG
+      );
+      T.eq(
+        'each epoch of the ECG has a posture',
+        pos.filter(function (e) {
+          return e.position !== 'unknown';
+        }).length,
+        4
+      );
+
+      /* The end of a stream whose later rows carry no stamp comes from its rows over its rate. */
+      var firstOnly = function (off, sec) {
+        return stream(off, sec, []).map(function (r, i) {
+          return i ? { tsMs: null, x: r.x, y: r.y, z: r.z } : r;
+        });
+      };
+      T.eq('one stamp and 20 min of rows from 10 min before: placed', place(firstOnly(-600, 1200)), '-600 null');
+      T.eq('one stamp and 9 min of rows from 10 min before: no overlap', place(firstOnly(-600, 540)), 'null acc-ecg-disjoint');
+
+      /* POINT 4 · the axis ends at the last beat. The active seconds leave a hole of 1 h out, so they end
+         the axis 1 h early, and no movement after that point reached the bus. */
+      var rec = D.genSynthetic({ durSec: 7200, scenario: 'osa' }),
+        jolts = [1000, 3000, 5000, 7000, 9000, 10500];
+      var acc = stream(0, 10800, jolts).map(function (r) {
+        return { tsMs: r.tsMs - T0 + rec.t0Ms, x: r.x, y: r.y, z: r.z };
+      });
+      var r = D.analyze(Object.assign({}, rec, { deviceACC: acc, accFs: FS, gaps: [{ idx: rec.int16.length >> 1, ms: 3600000 }] }), function () {});
+      T.ok('ANTI-VACUITY · the active time holds no hole', r.durSec < 7201, r.durSec);
+      T.eq('the axis ends at the last beat', D.axisEndSec(r), r.times[r.times.length - 1]);
+      T.eq('each movement after the hole is kept', JSON.stringify(r._accEx.movementOnsets), JSON.stringify(jolts));
+      T.eq('a result with no beat time falls back on the active seconds and the settle base', D.axisEndSec({ times: [], durSec: 100, settle: { applied: true, baseSec: 7 } }), 107);
+      T.eq('a result with no duration has no end', D.axisEndSec({ times: [], durSec: null }), null);
+
+      /* POINT 15 · the summary names the cause. */
+      var exp = function (list) {
+        return env.ECGDex.buildSummaryExport(D.analyze(Object.assign({}, rec, { deviceACC: list, accFs: FS }), function () {})).acc;
+      };
+      var far = exp(
+        acc.slice(0, 600 * FS).map(function (r) {
+          return { tsMs: r.tsMs - 3600000, x: r.x, y: r.y, z: r.z };
+        })
+      );
+      T.eq('a refused placement: the breathing rate is null and the cause stands beside it', far.respiratoryRate + ' ' + far.offReason, 'null acc-ecg-disjoint');
+      T.eq('a placed stream carries no such key', 'offReason' in exp(acc), false);
+    });
+
     group('ECGDex ACC placement — an alignment is measured or it is absent (∅)', 'ecgdex-dsp · acc · placement · fabricated-absence', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.accExtras === 'function' && typeof D.accAnalyze === 'function')) {
