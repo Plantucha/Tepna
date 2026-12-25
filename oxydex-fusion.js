@@ -274,6 +274,90 @@ function oxyHeroBenchCard(n, ecg) {
 /* ════════════════════════════════════════════════════════════════════════
    ECG CROSS-CONFIRMATION (fusion) — COMPUTE (data only; shared by render + export)
    ════════════════════════════════════════════════════════════════════════ */
+/* The desat ↔ surge matching: each desat takes the nearest UNUSED surge inside the directionality gate
+   (surge may lead by ≤ lead s and trail by ≤ trail s), greedy in desat order. Returns the latency in s of
+   each matched pair. ONE function, so the chance level scores the statistic the card publishes
+   (integrator-dsp.js `_matchDesatsToSurges` is the same rule). */
+function _oxyMatchSurges(desatMs, surges, lead, trail) {
+  var lats = [],
+    used = {};
+  if (!surges.length || !desatMs.length) return lats;
+  desatMs.forEach(function (dm) {
+    var best = null,
+      bestAbs = Infinity,
+      bestI = -1;
+    for (var i = 0; i < surges.length; i++) {
+      if (used[i]) continue;
+      var d = surges[i] - dm;
+      if (d / 1000 < -lead || d / 1000 > trail) continue; // directionality gate
+      if (Math.abs(d) < bestAbs) {
+        bestAbs = Math.abs(d);
+        best = d;
+        bestI = i;
+      }
+    }
+    if (best != null) {
+      used[bestI] = 1;
+      lats.push(best / 1000);
+    }
+  });
+  return lats;
+}
+/* The fixed shift set: the first 40 primes from 307 s, each in both directions — 80 shifts, so p can
+   reach below 0.05 ((1 + 0) / 81). Prime seconds re-phase no round-periodic structure, as in
+   event-coupling.js `_PRIME_SEC` (not carried by this bundle, so the set is local). */
+var _OXY_SHIFT_SEC = (function () {
+  var out = [];
+  for (var v = 307; out.length < 40; v++) {
+    var prime = true;
+    for (var q = 2; q * q <= v; q++)
+      if (v % q === 0) {
+        prime = false;
+        break;
+      }
+    if (prime) out.push(v);
+  }
+  return out;
+})();
+var _OXY_SHIFT_MIN_MS = 90000; // a shift that lands within 90 s of no shift leaves the train in place
+/* The chance level of `observed` confirmations: shift the surges circularly INSIDE the shared window
+   `win`, match each shifted train with the same rule, and read the mean count and the share at or above
+   `observed`. p = (1 + k) / (1 + B) — a finite shift set cannot license p = 0. */
+function _oxyShiftChance(desatMs, surges, win, lead, trail, observed) {
+  if (!win || !(win.b > win.a)) return { expected: null, p: null, shifts: 0, reason: 'no-shared-window' };
+  var L = win.b - win.a,
+    inWin = surges.filter(function (t) {
+      return t >= win.a && t < win.b;
+    }),
+    counts = [];
+  _OXY_SHIFT_SEC.forEach(function (sec) {
+    [sec, -sec].forEach(function (sh) {
+      var d = (((sh * 1000) % L) + L) % L;
+      if (Math.min(d, L - d) < _OXY_SHIFT_MIN_MS) return;
+      var moved = inWin
+        .map(function (t) {
+          return win.a + ((t - win.a + d) % L);
+        })
+        .sort(function (x, y) {
+          return x - y;
+        });
+      counts.push(_oxyMatchSurges(desatMs, moved, lead, trail).length);
+    });
+  });
+  if (!counts.length) return { expected: null, p: null, shifts: 0, reason: 'no-usable-shift' };
+  var sum = 0,
+    ge = 0;
+  counts.forEach(function (c) {
+    sum += c;
+    if (c >= observed) ge++;
+  });
+  return { expected: sum / counts.length, p: (1 + ge) / (1 + counts.length), shifts: counts.length, reason: null };
+}
+/* The chance clause a surface prints: the expected count and p, or the reason there is none. */
+function _oxyChanceText(expected, p, reason, sep) {
+  if (expected == null || p == null) return 'no chance level: ' + (reason || 'unknown');
+  return 'expected ' + (sep ? '' : '≈') + expected + (sep ? '; p ' : ', p=') + p;
+}
 function oxyComputeFusion(n, ecg) {
   if (!n || !ecg) return null;
   var s = n.stats || {},
@@ -325,33 +409,9 @@ function oxyComputeFusion(n, ecg) {
       }
     });
   }
-  var confirmed = 0,
-    latencies = [],
-    usedSurge = {};
-  if (surges.length && desatMs.length) {
-    desatMs.forEach(function (dm) {
-      var best = null,
-        bestAbs = Infinity,
-        bestI = -1;
-      for (var i = 0; i < surges.length; i++) {
-        if (usedSurge[i]) continue;
-        var d = surges[i] - dm,
-          lat = d / 1000;
-        if (lat < -LEAD || lat > TRAIL) continue; // directionality gate
-        var a = Math.abs(d);
-        if (a < bestAbs) {
-          bestAbs = a;
-          best = d;
-          bestI = i;
-        }
-      }
-      if (best != null) {
-        usedSurge[bestI] = 1;
-        confirmed++;
-        latencies.push(best / 1000);
-      }
-    });
-  }
+  // One matching (`_oxyMatchSurges`) scores the real surges here and every shifted copy in the chance level below.
+  var latencies = _oxyMatchSurges(desatMs, surges, LEAD, TRAIL),
+    confirmed = latencies.length;
   var desN = desatMs.length;
   // DEEP-AUDIT-II §11.1/§11.2 — coverage-aware. The paired ECG records only its OWN
   // window; desats outside it CANNOT be confirmed, so they must not be counted as misses.
@@ -373,20 +433,17 @@ function oxyComputeFusion(n, ecg) {
     : null;
   var coveragePct = desN > 0 && coveredDesats != null ? Math.round((coveredDesats / desN) * 100) : null;
   var confPct = coveredDesats != null && coveredDesats > 0 ? Math.round((confirmed / coveredDesats) * 100) : null;
-  // ── null model (mirror of Integrator): expected confirmations by chance ──
-  var _w0 = Math.min.apply(null, [].concat(surges, desatMs)),
-    _w1 = Math.max.apply(null, [].concat(surges, desatMs));
-  var _unionSec = surges.length && desatMs.length && isFinite(_w0) && isFinite(_w1) ? Math.max(1, (_w1 - _w0) / 1000) : 0;
-  var _rate = _unionSec > 0 ? surges.length / _unionSec : 0;
-  var _lambda = desN * Math.min(1, _rate * (LEAD + TRAIL));
-  var _term = Math.exp(-_lambda),
-    _cum = 0;
-  for (var _k = 0; _k < confirmed; _k++) {
-    _cum += _term;
-    _term *= _lambda / (_k + 1);
-  }
-  var pSpurious = Math.max(0, Math.min(1, 1 - _cum));
-  var belowChance = confirmed === 0 || confirmed <= _lambda || pSpurious >= 0.05;
+  /* ── chance level (Tern #25970 §5, Lark #26004) ── The old model here (rate × window, capped at 1) was
+     the Integrator's until 2026-09-02; at 50 surges/h it expected 40 matches of 40, so a true confirmation
+     read "at/below chance". The chance level is now the Integrator's method: circular shifts of the real
+     surge train inside the SHARED window, each scored by the same matching. With no shared window, or no
+     usable shift, the chance level is unknown — null with a reason — and the count is not asserted. */
+  var _nw = n.t0Ms != null && s.durationMin != null && isFinite(s.durationMin) ? { a: n.t0Ms, b: n.t0Ms + s.durationMin * 60000 } : null;
+  var _shared = _cov && _nw ? { a: Math.max(_cov.a, _nw.a), b: Math.min(_cov.b, _nw.b) } : _cov;
+  var _chance = confirmed > 0 ? _oxyShiftChance(desatMs, surges, _shared, LEAD, TRAIL, confirmed) : { expected: null, p: null, shifts: 0, reason: null };
+  var expectedConfirmed = _chance.expected,
+    pSpurious = _chance.p;
+  var belowChance = confirmed === 0 || pSpurious == null || pSpurious >= 0.05 || confirmed <= expectedConfirmed;
   var medLat = null,
     apneaType = null,
     latType = null;
@@ -483,8 +540,10 @@ function oxyComputeFusion(n, ecg) {
     confPct: confPct,
     latencies: latencies,
     belowChance: belowChance,
-    pSpurious: +pSpurious.toFixed(3),
-    expectedConfirmed: +_lambda.toFixed(2),
+    pSpurious: pSpurious == null ? null : +pSpurious.toFixed(3),
+    expectedConfirmed: expectedConfirmed == null ? null : +expectedConfirmed.toFixed(2),
+    chanceShifts: _chance.shifts,
+    chanceReason: _chance.reason,
     gate: { leadMaxSec: LEAD, trailMaxSec: TRAIL },
     medLat: medLat,
     apneaType: apneaType,
@@ -619,7 +678,7 @@ function oxyEcgFusionSection(n, ecg) {
       var apCls = confPct >= 50 ? 'bad' : confPct >= 25 ? 'warn' : 'ok';
       html += tile(confirmed + '/' + coveredDesats, apCls, 'Confirmed apnea', confPct + '% of ECG-covered desats co-occur with a directionally-consistent surge (' + gateTxt + '; ' + covTxt + ')');
     } else if (confirmed > 0 && belowChance) {
-      html += tile(confirmed + '/' + coveredDesats, 'warn', 'Confirmed apnea', 'at/below chance (expected ≈' + expectedConfirmed + ', p=' + pSpurious + ') — not asserted');
+      html += tile(confirmed + '/' + coveredDesats, 'warn', 'Confirmed apnea', 'at/below chance (' + _oxyChanceText(expectedConfirmed, pSpurious, F.chanceReason) + ') — not asserted');
     } else {
       html += tile('0/' + coveredDesats, 'ok', 'Confirmed apnea', 'no ECG-covered desat had a directionally-consistent surge (' + gateTxt + '; ' + covTxt + ')');
     }
@@ -753,9 +812,9 @@ function oxyEcgFusionSection(n, ecg) {
             '</b> desaturation' +
             (confirmed > 1 ? 's' : '') +
             ' fell within the directional window of an ECG surge, ' +
-            'but that is at or below what chance alone would produce here (expected \u2248' +
-            expectedConfirmed +
-            '), so it is <b>not asserted</b> as confirmed apnea.'
+            (expectedConfirmed == null
+              ? 'but no chance level exists here (' + F.chanceReason + '), so it is <b>not asserted</b> as confirmed apnea.'
+              : 'but that is at or below what chance alone would produce here (expected \u2248' + expectedConfirmed + ', p ' + pSpurious + '), so it is <b>not asserted</b> as confirmed apnea.')
           : '<b style="color:var(--text)">' +
             confirmed +
             ' of ' +
@@ -1289,7 +1348,7 @@ function oxyConfirmedApneaCsv(F) {
   else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
   else {
     cell = F.confirmed + ' / ' + cov + (F.confPct != null ? ' (' + F.confPct + '%)' : '');
-    if (F.confirmed > 0 && F.belowChance) cell += ' at or below chance (expected ' + F.expectedConfirmed + '; p ' + F.pSpurious + '): not asserted';
+    if (F.confirmed > 0 && F.belowChance) cell += ' at or below chance (' + _oxyChanceText(F.expectedConfirmed, F.pSpurious, F.chanceReason, true) + '): not asserted';
   }
   return ['  Confirmed Apnea,' + cell, '  ECG-Covered Desaturations,' + (cov != null ? cov : ''), '  Desaturations (whole night),' + (desN != null ? desN : '')];
 }
@@ -1303,7 +1362,11 @@ function oxyEcgFusionBlock(F) {
       desaturations: F.desN,
       coveredDesaturations: F.coveredDesats != null ? F.coveredDesats : null,
       pct: F.confPct,
-      indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null
+      indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null,
+      // Tern #25970 §5: the chance level beside the count — null with its reason when none exists
+      expectedByChance: F.expectedConfirmed != null ? F.expectedConfirmed : null,
+      pChance: F.pSpurious != null ? F.pSpurious : null,
+      chanceReason: F.chanceReason != null ? F.chanceReason : null
     },
     desatArousalLatencySec: F.medLat,
     apneaType: F.apneaType,
