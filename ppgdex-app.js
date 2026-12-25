@@ -985,7 +985,12 @@ import { PPGUI } from './ppgdex-render.js';
     }
     const rows = [
       ['Rise time', m.riseTimeMs, 'ms', 'foot → systolic peak (intersecting-tangent)'],
-      ['Pulse width', m.pulseWidthMs, 'ms', 'at half systolic amplitude'],
+      [
+        'Pulse width',
+        m.pulseWidthMs,
+        'ms',
+        m.pulseWidthMs == null && m.pulseWidthReason === 'no-half-crossing-after-the-peak' ? 'the pulse does not fall to half amplitude after the peak' : 'at half systolic amplitude'
+      ],
       [
         'Dicrotic notch',
         m.dicroticNotchPresent === true ? 'present' : m.dicroticNotchPresent === false ? 'absent' : '—',
