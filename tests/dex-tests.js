@@ -4735,7 +4735,7 @@
          asserted, so a moved await cannot turn this into a silent no-op. */
       var hf = sl('handleFiles', 'async ');
       T.eq('handleFiles awaits exactly twice (the rewrite below assumes it)', (hf.match(/\bawait /g) || []).length, 2);
-      var hfSync = hf.replace('async function', 'function').replace(/\bawait /g, '');
+      var hfSync = 'var SEQ = 0;\n' + hf.replace('async function', 'function').replace(/\bawait /g, '');
       var st = { statuses: [], ctx: null, resultsHTML: [], routes: {}, frames: {}, valids: {}, hosts: [], emit: false };
       function el() {
         var e = {
@@ -4895,7 +4895,7 @@
         };
         var hf = sl('handleFiles', 'async ');
         T.eq('handleFiles awaits exactly twice (the rewrite below assumes it)', (hf.match(/\bawait /g) || []).length, 2);
-        var hfSync = hf.replace('async function', 'function').replace(/\bawait /g, '');
+        var hfSync = 'var SEQ = 0;\n' + hf.replace('async function', 'function').replace(/\bawait /g, '');
         var st = { statuses: [], ctx: null, routes: {}, frames: {}, valids: {}, hosts: [], emit: false, kinds: [], paired: null };
         function el() {
           var e = {
@@ -62194,6 +62194,278 @@
       s.end('b_RAW.txt');
       T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
       T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+    });
+
+    /* THE NEWEST DROP KEEPS THE VIEW ON FIVE MORE PAGES (#25869, #25886). A leg holds each file read
+       and ends it by name, so the leg chooses the order. `SP` is a synchronous promise. It also runs a
+       generator, and each leg rewrites `async`/`await` of the page source to a generator, so every wait
+       of the page stays a wait here. */
+    function _dropRig() {
+      var held = [],
+        timers = [];
+      function SP(run) {
+        var s = this;
+        s.done = false;
+        s.cbs = [];
+        var end = function (bad, v) {
+          if (s.done) return;
+          s.done = true;
+          s.bad = bad;
+          s.v = v;
+          s.cbs.splice(0).forEach(function (f) {
+            f();
+          });
+        };
+        var no = function (e) {
+          end(true, e);
+        };
+        var ok = function (v) {
+          if (v && typeof v.next === 'function' && typeof v.throw === 'function') v = SP.co(v);
+          if (v && typeof v.then === 'function') v.then(ok, no);
+          else end(false, v);
+        };
+        try {
+          run(ok, no);
+        } catch (e) {
+          no(e);
+        }
+      }
+      SP.prototype.then = function (f, g) {
+        var s = this;
+        return new SP(function (ok, no) {
+          var go = function () {
+            try {
+              if (!s.bad) ok(f ? f(s.v) : s.v);
+              else if (g) ok(g(s.v));
+              else no(s.v);
+            } catch (e) {
+              no(e);
+            }
+          };
+          if (s.done) go();
+          else s.cbs.push(go);
+        });
+      };
+      SP.prototype.catch = function (g) {
+        return this.then(null, g);
+      };
+      SP.resolve = function (v) {
+        return new SP(function (ok) {
+          ok(v);
+        });
+      };
+      SP.all = function (list) {
+        return new SP(function (ok, no) {
+          var out = [],
+            left = list.length;
+          if (!left) ok(out);
+          list.forEach(function (p, i) {
+            SP.resolve(p).then(function (v) {
+              out[i] = v;
+              if (!--left) ok(out);
+            }, no);
+          });
+        });
+      };
+      SP.co = function (it) {
+        return new SP(function (ok, no) {
+          var step = function (how, v) {
+            var r;
+            try {
+              r = it[how](v);
+            } catch (e) {
+              no(e);
+              return;
+            }
+            if (r.done) ok(r.value);
+            else
+              SP.resolve(r.value).then(
+                function (x) {
+                  step('next', x);
+                },
+                function (e) {
+                  step('throw', e);
+                }
+              );
+          };
+          step('next');
+        });
+      };
+      var hold = function (name, ok, no) {
+        held.push({ name: name, ok: ok, no: no });
+      };
+      function Reader() {}
+      Reader.prototype.readAsText = function (f) {
+        var me = this;
+        hold(
+          f.name,
+          function () {
+            me.result = f.data;
+            me.onload({ target: me });
+          },
+          function () {
+            me.error = { message: 'read refused' };
+            me.onerror();
+          }
+        );
+      };
+      var take = function (name) {
+        for (var i = 0; i < held.length; i++) if (held[i].name === name) return held.splice(i, 1)[0];
+        throw new Error('no read of that name is held: ' + name);
+      };
+      var tick = function () {
+        for (var n = 0; timers.length && n < 200; n++) timers.shift()();
+      };
+      var els = {};
+      return {
+        SP: SP,
+        Reader: Reader,
+        file: function (name, data) {
+          return {
+            name: name,
+            size: 9,
+            data: data,
+            text: function () {
+              return new SP(function (ok, no) {
+                hold(
+                  name,
+                  function () {
+                    ok(data);
+                  },
+                  function () {
+                    no(new Error('read refused'));
+                  }
+                );
+              });
+            }
+          };
+        },
+        end: function (name) {
+          take(name).ok();
+          tick();
+        },
+        fail: function (name) {
+          take(name).no();
+          tick();
+        },
+        tick: tick,
+        timer: function (f) {
+          timers.push(f);
+        },
+        el: function (id) {
+          if (!els[id])
+            els[id] = {
+              style: {},
+              on: {},
+              value: '',
+              textContent: '',
+              innerHTML: '',
+              classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+              addEventListener: function (k, f) {
+                this.on[k] = f;
+              }
+            };
+          return els[id];
+        },
+        /* the page source with each wait kept, as generators that `SP` runs */
+        gen: function (src) {
+          return src
+            .replace(/async function (\w+)/g, 'function* $1')
+            .replace(/\.then\(async \((\w+)\) => \{/g, '.then(function* ($1) {')
+            .replace(/\bawait /g, 'yield ');
+        }
+      };
+    }
+
+    group('Data Unifier app — the newest drop owns the result list', 'data-unifier-app · drop-order', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('data-unifier-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { list: null, status: '', boots: [] };
+        var handle = new Function(
+          'ORCH',
+          'readText',
+          'processOne',
+          'rerender',
+          'statusLine',
+          'setStatus',
+          'var SEQ = 0, _hostFail = {};\n' + rig.gen(_appSlice(T, src, 'handleFiles', 'async ')) + '\nreturn handleFiles;'
+        )(
+          {
+            emittableTypes: function () {
+              return [];
+            },
+            bootHosts: function () {
+              return st.slowBoot
+                ? new rig.SP(function (ok) {
+                    st.boots.push(function () {
+                      ok(st.bootAnswer || []);
+                    });
+                  })
+                : [];
+            }
+          },
+          function (f) {
+            return f.text();
+          },
+          function (f) {
+            return f.name;
+          },
+          function (r) {
+            st.list = r.join(',');
+          },
+          function (r) {
+            return { text: 'done ' + r.join(','), cls: 'ok' };
+          },
+          function (t) {
+            st.status = t;
+          }
+        );
+        st.rig = rig;
+        st.drop = function () {
+          rig.SP.co(handle(Array.prototype.slice.call(arguments)));
+        };
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('old1', 'x'), r.file('old2', 'x'));
+      r.end('old1');
+      r.end('old2');
+      T.eq('CONTROL · one drop shows its own list', s.list, 'old1,old2');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow', 'x'));
+      s.drop(r.file('fast', 'x'));
+      r.end('fast');
+      T.eq('the fast newer drop is on the page', s.list, 'fast');
+      r.end('slow');
+      T.eq('a slow older drop does not replace the newer list', s.list, 'fast');
+      T.eq('…and the status line stays with the newer drop', s.status, 'done fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow', 'x'));
+      s.drop(r.file('fast', 'x'));
+      r.end('slow');
+      T.eq('an older drop that ends first shows nothing under a newer one', s.list, null);
+      r.end('fast');
+      T.eq('…and the newer drop then shows its list', s.list, 'fast');
+
+      s = mk();
+      s.slowBoot = true;
+      s.bootAnswer = [{ type: 'rr', ok: false, error: 'no host' }];
+      s.drop(s.rig.file('slow', 'x'));
+      s.slowBoot = false;
+      s.drop(s.rig.file('fast', 'x'));
+      s.rig.end('fast');
+      s.boots[0]();
+      T.eq('an older drop still in its host boot writes no status line', s.status, 'done fast');
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
