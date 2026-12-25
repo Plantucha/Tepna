@@ -15,3 +15,4 @@ The ECG cross-confirmation of OxyDex gives no count when one of its two lists is
 - A Recovery Readiness with no score showed FLAG in the table of all metrics. It now shows no status.
 - The sentence "ECG apnea read" is removed, because ECGDex retired `riskCategory`. The story says CVHR, not CVHR/AHI.
 - A value of the ECG file that is not a number is absent on the page and in the computation: rMSSD, SDNN, mean HR, the three PLV values, the resting floor and the two breathing-rate values.
+- The story below the tiles gives the same coverage reason as the tile. It said "desats here look non-apneic" for a night whose desaturations the ECG did not cover. It also does not say so when some ECG surges have no readable time.

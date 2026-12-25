@@ -657,6 +657,16 @@ function oxyEcgFusionSection(n, ecg) {
     rMed = rstat ? _oxyNum(rstat.median) : null;
   var desScored = F.desScored != null ? F.desScored : desN,
     whyNull = _oxyConfirmReasonText(F);
+  /* FU-1 (Tern #26448) — the coverage reason is ONE text for the tile and the story. The story said "desats
+     here look non-apneic" for a night whose desaturations the ECG did not see. */
+  var covWhy =
+    !desN || whyNull
+      ? ''
+      : coveredDesats == null
+        ? 'the paired ECG has no usable recording window — its coverage of the ' + desN + ' scored desats is unknown, so no cross-confirmation is asserted'
+        : coveredDesats === 0
+          ? 'the paired ECG did not overlap any of the ' + desN + ' scored desats — no cross-confirmation coverage this night'
+          : '';
 
   /* ROW O-3: this helper took no badge, so all six tiles of the section surfaced a number with no
      tier — the severity CLAUDE.md §🎫 gives a wrong unit. The disc leads the label, which is the
@@ -728,11 +738,11 @@ function oxyEcgFusionSection(n, ecg) {
       html += tile('—', 'blue', 'Confirmed apnea', whyNull + ' — no cross-confirmation is asserted');
     } else if (coveredDesats == null) {
       // ∅ no usable ECG window — what it covered is unknown, so no confirmed fraction is asserted
-      html += tile('—', 'blue', 'Confirmed apnea', 'the paired ECG has no usable recording window — its coverage of the ' + desN + ' scored desats is unknown, so no cross-confirmation is asserted');
+      html += tile('—', 'blue', 'Confirmed apnea', covWhy);
     } else if (coveredDesats === 0) {
       // §11.2 — the paired ECG (a device-offset/near-date pairing) did not overlap ANY of
       // the night's desats: report no coverage, NOT a green "0 confirmed" (fabricated absence).
-      html += tile('—', 'blue', 'Confirmed apnea', 'the paired ECG did not overlap any of the ' + desN + ' scored desats — no cross-confirmation coverage this night');
+      html += tile('—', 'blue', 'Confirmed apnea', covWhy);
     } else if (confirmed > 0 && !belowChance) {
       var apCls = confPct >= 50 ? 'bad' : confPct >= 25 ? 'warn' : 'ok';
       html += tile(confirmed + '/' + coveredDesats, apCls, 'Confirmed apnea', confPct + '% of ECG-covered desats co-occur with a directionally-consistent surge (' + gateTxt + '; ' + covTxt + ')');
@@ -864,6 +874,8 @@ function oxyEcgFusionSection(n, ecg) {
   var story = 'The fusion layer (Ganglior) correlates ECGDex <code>autonomic_surge</code> events against ' + 'OxyDex desaturations on the shared timeline — ';
   if (whyNull) {
     story += 'no cross-confirmation is asserted this night: ' + whyNull + '.';
+  } else if (covWhy) {
+    story += covWhy + '.';
   } else if (desN && surges.length) {
     story +=
       confirmed > 0
@@ -888,7 +900,13 @@ function oxyEcgFusionSection(n, ecg) {
             GATE.trailMaxSec +
             's), ' +
             'the cardiac fingerprint of obstructive events. Neither node can claim apnea alone; together they confirm it.'
-        : 'none of this night\u2019s desaturations align with an ECG surge in the directional window — desats here look non-apneic (e.g. positional / artefact).';
+        : F.surgesNoTime
+          ? 'none of this night\u2019s desaturations align with an ECG surge that has a time. ' +
+            F.surgesNoTime +
+            ' ECG surge' +
+            (F.surgesNoTime > 1 ? 's have' : ' has') +
+            ' no readable time, so the desaturations are not read as non-apneic.'
+          : 'none of this night\u2019s desaturations align with an ECG surge in the directional window — desats here look non-apneic (e.g. positional / artefact).';
   } else {
     story += 'this pairing adds the ECG view (real HRV, CVHR, autonomic surges) to the oximetry record.';
   }
