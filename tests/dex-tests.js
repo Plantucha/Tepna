@@ -106345,6 +106345,16 @@
       ONS.forEach((st) => gap.fill(-1, st + 50, st + 90));
       var gapLane = DC.oximetryLane({ signals: { SpO2: { data: gap }, Pulse: { data: Float32Array.from(gap, (v) => (v < 0 ? 0 : 60)) } } }, N);
       T.ok('∅ the zeros of rows with no SpO2 do not enter the pulse window', gapLane.artifactCount === 0 && gapLane.events.every((e) => e.pulseValid === 1), JSON.stringify(gapLane.events));
+      // The kinetics half: the device's -1 in the SpO2 lane is no fall of 97 %.
+      [-1, NaN].forEach(function (v) {
+        var cut = spo2.slice();
+        ONS.forEach((st) => cut.fill(v, st + 5, st + 6));
+        var cl = lane(null, cut);
+        T.eq('∅ one ' + v + ' in SpO2 near each onset is not a fast fall', [cl.desatCount, cl.artifactCount], [6, 0]);
+      });
+      var cliff = new Float32Array(N).fill(96);
+      ONS.forEach((st) => cliff.fill(88, st, st + 30));
+      T.eq('CONTROL · a measured cliff of 8 % is still not physiologic', got(lane(null, cliff)), [0, 6, 'present']);
       var CR = env.CpapRender;
       var card = (l) => CR.oximetryCard({ sessions: [{ oximetry: l }] });
       T.ok(

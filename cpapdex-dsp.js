@@ -1371,7 +1371,7 @@
            absent middle row does not stop a fall between two present ends. */
         var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
-        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        if (!_spo2Valid(s0) || !_spo2Valid(s1)) continue; // the device's -1 is absent too
         var d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
       }
