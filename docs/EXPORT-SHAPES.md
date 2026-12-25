@@ -37,7 +37,7 @@
 | **ECGDex** | ECG | `ecgBuildNodeExport` — **LIGHT** (recording + events; `opts.rich` adds hrv/quality/timeseries, **orchestrate-only**) | **`buildV2`/`exportSummary`** — RICH (recording + `quality` + full `hrv` + `epochs` + `timeseries`) | **`recordings[]`** | rich `buildV2` **or** light — reads whatever's present |
 | **HRVDex** | HRV summaries | `hrvBuildNodeExport` — was **LIGHT** (`recording.measurements:N` + events) → **ENRICHED 2026-07-04** with a per-measurement `measurements[]` table | the enriched ganglior export | (ledger; single obj) | single obj (`measurements[]`) |
 | **PpgDex** | Wrist PPG | `ppgBuildNodeExport` — **LIGHT** (recording + events; `opts.rich` orchestrate-only) | **`buildV2`/`exportSummary`** — RICH (recording + `hrv{time,frequency,nonlinear}` + `personalization` + `apnea`) | **`sessions[]`** | rich `buildV2` **or** light — reads whatever's present |
-| **EEGDex** *(planned)* | EEG | — decide at build time — | — decide at build time — | — | — |
+| **EEGDex** *(row added 2026-12-25)* | EEG | `EEGDSP.buildNodeExport` — **single-record + already rich** (`recording` + `sleep` with the hypnogram + `quality` + events) | same builder | none: one night per export | single obj (`recording` + `sleep`) |
 
 ## The `measurement` block — per-instance lineage (additive, MINOR; OxyDex emits it since 2026-09-21, ECGDex and PpgDex since 2026-09-22)
 
