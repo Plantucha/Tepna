@@ -518,7 +518,7 @@
        number hits nothing. The legs before the live leg test the match on made-up events, one for
        each title shape that Mergify wrote on 2026-12-24 and 2026-12-25 (#8844, #8847, #8850, #8901). */
     group('Queue probe — a Mergify batch that checks the probe PR reds, and no other run does', 'queue-probe · mergify · known-answer', function (T) {
-      var PROBE_PR = null;
+      var PROBE_PR = 8964;
       var probeHit = function (ev, p) {
         if (!p || !ev || typeof ev !== 'object') return false;
         var pr = ev.pull_request;
