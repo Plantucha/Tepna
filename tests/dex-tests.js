@@ -27310,8 +27310,23 @@
       T.ok('ppgdex-app.js is readable in this lane', !!app, 'not in env.sources — list it in BOTH lanes');
       T.ok(
         'the app still hands the chart EVERY epoch — which is why the filter belongs in the chart',
-        /r\.epochs\.map\(\(e\) => \(\{ x: e\.tMin, y: e\.rmssd \}\)\)/.test(app) && /r\.epochs\.map\(\(e\) => \(\{ x: e\.tMin, y: e\.hr \}\)\)/.test(app),
-        'the unfiltered epoch maps moved out of the app'
+        /* Since Tern #23058 the app hands the epochs through `UI.epochPoints`, which keeps EVERY row and
+           adds a null point only where a hole lies between two rows. Pinned in the group "PpgDex
+           tachogram and epoch trend break the line at a hole". */
+        /UI\.epochPoints\(r\.epochs, 'rmssd', r\.epochSec\)/.test(app) &&
+          /UI\.epochPoints\(r\.epochs, 'hr', r\.epochSec\)/.test(app) &&
+          !/r\.epochs\.filter\(/.test(app) &&
+          typeof U.epochPoints === 'function' &&
+          U.epochPoints(
+            [
+              { tMin: 0, hr: 60 },
+              { tMin: 5, hr: null },
+              { tMin: 10, hr: 62 }
+            ],
+            'hr',
+            300
+          ).length === 3,
+        'the app does not hand every epoch to the chart through UI.epochPoints'
       );
 
       /* ── THE APP'S ONE ABSENT-VALUE VOCABULARY, EXTRACTED AND RUN ────────────────────────────────
@@ -46087,6 +46102,28 @@
       );
     });
 
+    /* A chip class with no rule has no background and no border (Tern #22490). The classes come from the
+       source of the overview, so a new class with no rule fails here. */
+    group('PpgDex gives each readiness chip a style', 'ppgdex · overview · chip', function (T) {
+      var src = env.sources || {},
+        prof = src['ppgdex-profile.js'] || '',
+        css = (src['ans-design.css'] || '') + ((env.srcHtml && env.srcHtml['PpgDex.src.html']) || '');
+      if (!prof || !css) {
+        T.skip('the overview source and the page styles are readable', 'this lane does not carry them');
+        return;
+      }
+      var seen = {};
+      (prof.match(/readiness-zone-chip [a-z]+(?=")|sev: '[a-z]+'/g) || []).forEach(function (m) {
+        seen[m.replace(/^readiness-zone-chip |^sev: '|'$/g, '')] = 1;
+      });
+      ['ok', 'warn', 'bad', 'neutral'].forEach(function (k) {
+        T.ok('CONTROL · the overview uses the class ' + k, seen[k] === 1, Object.keys(seen).join());
+      });
+      Object.keys(seen).forEach(function (k) {
+        var rule = (new RegExp('\\.readiness-zone-chip\\.' + k + '\\s*\\{([^}]*)\\}').exec(css) || [])[1] || '';
+        T.ok('the chip ' + k + ' has a background, a colour and a border', /background:/.test(rule) && /(^|[;\s])color:/.test(rule) && /border:/.test(rule), rule || 'no rule');
+      });
+    });
     /* ── #9465 / #9466 · PpgDex NAMES ITS SOURCE DEVICE, ONCE ─────────────────────────────────────
        @kestrel read the page against the owner's complaint that PpgDex does not say clearly or
        visibly what recorded a session, and named four defects. Every one of them is a surface
@@ -90153,6 +90190,583 @@
         hi != null && Math.abs(hi - 2) < 0.1,
         'ratio=' + (hi == null ? 'null' : hi.toFixed(2)) + ' — if this is ~1 the residual is fixed: delete this assert and extend the range above'
       );
+    });
+
+    /* THE DIVISION REPEATS (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under the
+       2.0 s lag ceiling, and the ACF can win at any of them. One division took 4T to 2T and stopped; 5T
+       has no divisor of 2 or 3 at all. Measured on main with these pulses: 120 bpm at 55 Hz read 59,
+       140 read 69 at both rates, 160 at 125 Hz read 32, and the beat count dropped with the cadence.
+       Made-up input only. */
+    group('PpgDex cadence divides again until no shorter lag passes (#22763)', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.cadenceSamples === 'function' && typeof D.detectChannel === 'function')) {
+        T.ok('PPGDSP.cadenceSamples + detectChannel exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      // Gaussian systole at phase 0.2 (width 0.09) + a diastolic wave of height h at phase 0.65; no jitter.
+      var pulse = function (hr, fs, h, secs) {
+        var N = Math.round(fs * (secs || 90)),
+          a = new Float32Array(N),
+          T0 = 60 / hr;
+        for (var i = 0; i < N; i++) {
+          var x = (i / fs / T0) % 1;
+          a[i] = Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + (h || 0) * Math.exp(-Math.pow((x - 0.65) / 0.12, 2));
+        }
+        return a;
+      };
+      var bpmOf = function (hr, fs, h) {
+        var c = D.cadenceSamples(pulse(hr, fs, h), fs);
+        return c ? (60 * fs) / c[Math.floor(c.length / 2)] : null;
+      };
+      var show = function (v) {
+        return v == null ? 'null' : v.toFixed(1) + ' bpm';
+      };
+      [
+        [120, 55],
+        [140, 55],
+        [140, 125],
+        [180, 55]
+      ].forEach(function (c) {
+        var v = bpmOf(c[0], c[1], 0);
+        T.ok('a clean ' + c[0] + ' bpm pulse at ' + c[1] + ' Hz ⇒ the cadence is the beat, not a multiple', v != null && Math.abs(v / c[0] - 1) < 0.08, show(v));
+      });
+      // 5T: no division by 2 or 3 reaches T from it, so this leg is the one that needs the divisor 5
+      [
+        [160, 125],
+        [180, 176]
+      ].forEach(function (c) {
+        var v = bpmOf(c[0], c[1], 0);
+        T.ok('a clean ' + c[0] + ' bpm pulse at ' + c[1] + ' Hz (the ACF wins at 5T) ⇒ the cadence is the beat', v != null && Math.abs(v / c[0] - 1) < 0.08, show(v));
+      });
+      // the beats follow the cadence: the refractory no longer drops every second beat
+      var det = D.detectChannel(pulse(140, 55, 0, 120), 55);
+      var perMin = det && det.peaks ? det.peaks.length / 2 : null;
+      T.ok('a clean 140 bpm pulse at 55 Hz ⇒ detectChannel finds ~140 beats a minute', perMin != null && Math.abs(perMin / 140 - 1) < 0.05, perMin == null ? 'null' : perMin + ' beats/min');
+      // THE OPPOSITE ERROR: a second pass can halve T onto a diastolic wave. At 60 bpm a wave of 0.42–0.53
+      // scores 0.4–0.6 at T/2; under the first pass's bar the division took 2T → T → T/2 and read 120.
+      [0.42, 0.525].forEach(function (h) {
+        var v = bpmOf(60, 125, h);
+        T.ok('60 bpm + a diastolic wave of ' + h + ' ⇒ the repeated division stops at the beat, never doubles it', v != null && Math.abs(v / 60 - 1) < 0.08, show(v));
+      });
+    });
+
+    /* CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triage #22734).
+       On a Gaussian pulse a diastolic wave is NOT in antiphase with systole, so it scores as high at T/2
+       as alternans does at T. No SUBH_FRAC separates the two: at 48 bpm a 0.25–0.42 wave doubles the
+       HR while every quality row reads 100 %. The node cannot choose, so it COUNTS the windows where
+       both rates are possible and exports the share beside its window count. Made-up input only. */
+    group('PpgDex cadence doubt — the windows where two rates are possible are counted', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.cadenceSamples === 'function' && typeof D.compute === 'function')) {
+        T.ok('PPGDSP.cadenceSamples + compute exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      var FS = 125;
+      // Gaussian systole at phase 0.2 (width 0.09) + a diastolic wave of height h at phase p (width w,
+      // default 0.12); every other beat scaled by 1±alt.
+      var gauss = function (hr, h, p, alt, w) {
+        var N = FS * 90,
+          a = new Float32Array(N),
+          T0 = 60 / hr;
+        for (var i = 0; i < N; i++) {
+          var t = i / FS,
+            b = Math.floor(t / T0),
+            x = t / T0 - b,
+            amp = 1 + (alt || 0) * (b % 2 ? -1 : 1);
+          a[i] = amp * (Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + h * Math.exp(-Math.pow((x - p) / (w || 0.12), 2)));
+        }
+        return a;
+      };
+      var share = function (sig) {
+        var c = D.cadenceSamples(sig, FS);
+        return c && c.cadWindows > 0 ? { pct: Math.round((100 * c.cadDoubt) / c.cadWindows), n: c.cadWindows } : null;
+      };
+      var txt = function (v) {
+        return v == null ? 'null' : v.pct + '% of ' + v.n;
+      };
+      // the finding of #22728: each of these doubles the cadence on main, and each must carry the doubt.
+      // ANTI-VACUITY first: the cadence really is halved here (ratio ~0.5), or the leg is about nothing.
+      [
+        [48, 0.3, 0.7],
+        [48, 0.42, 0.75],
+        [40, 0.31, 0.65]
+      ].forEach(function (c) {
+        var sg = gauss(c[0], c[1], c[2], 0),
+          cad = D.cadenceSamples(sg, FS),
+          r = cad ? cad[Math.floor(cad.length / 2)] / ((FS * 60) / c[0]) : null;
+        T.ok(c[0] + ' bpm + a wave of ' + c[1] + ' ⇒ the cadence IS halved here (the HR reads 2×)', r != null && Math.abs(r - 0.5) < 0.05, 'ratio=' + (r == null ? 'null' : r.toFixed(2)));
+        var v = share(sg);
+        T.ok(c[0] + ' bpm + a diastolic wave of ' + c[1] + ' at phase ' + c[2] + ' ⇒ over half the windows carry the doubt', v != null && v.pct > 50, txt(v));
+      });
+      // #22763: a 0.20 wave scores under SUBH_FRAC at T/2, so the division does not run and the rate is
+      // right — the doubt must NOT fire there (a band from 0.2 warned on it).
+      // 0.25 at 48 bpm sits between 0.2 and SUBH_FRAC in this generator, so it is the leg that reds when the
+      // low edge falls back under SUBH_FRAC; 0.20 is the case #22763 named.
+      [0.2, 0.25].forEach(function (h) {
+        var low = share(gauss(48, h, 0.7, 0));
+        T.ok('48 bpm + a wave of ' + h + ' (rate right, no division) ⇒ no window carries the doubt', low != null && low.pct === 0 && low.n > 0, txt(low));
+      });
+      // #22786: the 4 faults of the repeated division have one shape — 70 or 80 bpm, a wave of 0.5, width
+      // 0.2. The first division by 2 scores ≥ 0.96 (no doubt), the SECOND 0.81–0.83 and doubles the rate.
+      // The doubt must count a division by 2 on any pass, or this leg reds.
+      var w70 = gauss(70, 0.5, 0.7, 0, 0.2),
+        c70 = D.cadenceSamples(w70, FS),
+        r70 = c70 ? c70[Math.floor(c70.length / 2)] / ((FS * 60) / 70) : null;
+      T.ok('70 bpm + a wave of 0.5, width 0.2 ⇒ the cadence IS halved here (the HR reads 2×)', r70 != null && Math.abs(r70 - 0.5) < 0.05, 'ratio=' + (r70 == null ? 'null' : r70.toFixed(2)));
+      var v70 = share(w70);
+      T.ok('70 bpm + a wave of 0.5, width 0.2 ⇒ over half the windows carry the doubt (the second pass doubled it)', v70 != null && v70.pct > 50, txt(v70));
+      // A division by 3 or 5 names no doubled rate: at 145 bpm the same wave lets 3T → T pass at a ratio
+      // under 0.95, and the rate is right. Only a division by 2 counts, or this leg reds.
+      var w145 = gauss(145, 0.5, 0.7, 0, 0.2),
+        c145 = D.cadenceSamples(w145, FS),
+        r145 = c145 ? c145[Math.floor(c145.length / 2)] / ((FS * 60) / 145) : null,
+        v145 = share(w145);
+      T.ok(
+        '145 bpm + a wave of 0.5, width 0.2 ⇒ the rate is right and at most half the windows carry the doubt',
+        r145 != null && Math.abs(r145 - 1) < 0.05 && v145 != null && v145.pct <= 50,
+        'ratio=' + (r145 == null ? 'null' : r145.toFixed(2)) + ' · ' + txt(v145)
+      );
+      // alternating beats: the division is right there, and the signal still permits two rates
+      var alt = share(gauss(75, 0, 0.6, 0.5));
+      T.ok('75 bpm + 50 % alternating beats ⇒ over half the windows carry the doubt', alt != null && alt.pct > 50, txt(alt));
+      // BOTH DIRECTIONS: a clean pulse carries none, or the legs above pass on a count that is always 100
+      [48, 75, 100].forEach(function (hr) {
+        var v = share(gauss(hr, 0, 0.6, 0));
+        T.ok('a clean ' + hr + ' bpm pulse ⇒ no window carries the doubt', v != null && v.pct === 0 && v.n > 0, txt(v));
+      });
+
+      // THE EXPORT: the share travels with its window count, and a clip too short for one window is null
+      var p2 = function (n) {
+          return String(n).padStart(2, '0');
+        },
+        p3 = function (n) {
+          return String(n).padStart(3, '0');
+        };
+      var rows = function (secs, hr, h) {
+        var base = Date.UTC(2026, 0, 5, 23, 0, 0),
+          fz = 55,
+          L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < secs * fz; i++) {
+          var t = i / fz,
+            x = (t * hr) / 60 - Math.floor((t * hr) / 60),
+            pulse = Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + h * Math.exp(-Math.pow((x - 0.7) / 0.12, 2)),
+            d = new Date(base + Math.round(t * 1000));
+          var v = function (g, off) {
+            return Math.round(250000 + off - g * 4000 * pulse + 300 * Math.sin(2 * Math.PI * 0.05 * t));
+          };
+          L.push(
+            d.getUTCFullYear() +
+              '-' +
+              p2(d.getUTCMonth() + 1) +
+              '-' +
+              p2(d.getUTCDate()) +
+              'T' +
+              p2(d.getUTCHours()) +
+              ':' +
+              p2(d.getUTCMinutes()) +
+              ':' +
+              p2(d.getUTCSeconds()) +
+              '.' +
+              p3(d.getUTCMilliseconds()) +
+              ';' +
+              (600000000000000 + Math.round(t * 1e6)) +
+              '000;' +
+              v(1, 0) +
+              ';' +
+              v(0.9, 5000) +
+              ';' +
+              v(1.1, -4000) +
+              ';2000'
+          );
+        }
+        return L.join('\n');
+      };
+      var qOf = function (text) {
+        var ex = D.compute({ text: text }, { rich: true });
+        return (ex && ex.quality) || {};
+      };
+      var qd = qOf(rows(120, 48, 0.42));
+      T.ok('the export carries the share beside its window count', qd.cadenceDoubtPct > 50 && qd.cadenceDoubtWindows > 0, JSON.stringify([qd.cadenceDoubtPct, qd.cadenceDoubtWindows]));
+      var qc = qOf(rows(120, 48, 0));
+      T.eq('…and a clean pulse exports 0 of its windows, not null', JSON.stringify([qc.cadenceDoubtPct, qc.cadenceDoubtWindows > 0]), '[0,true]');
+      var qs = qOf(rows(30, 48, 0.42));
+      T.eq('a 30 s clip runs no window ⇒ the share and its count export null, never 0', JSON.stringify([qs.cadenceDoubtPct, qs.cadenceDoubtWindows]), '[null,null]');
+
+      // THE PAGE names the doubt in words over half, and keeps the rate
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('the page source is loaded', app.length > 0, 'ppgdex-app.js not in env.sources');
+      if (app) T.ok('the page names the doubt in words when over half the windows carry it', /cadenceDoubtPct > 50\s*\?\s*'the rate can be two times the true one/.test(app), 'card text missing');
+    });
+
+    /* THE MOTION GATE READS THE VECTOR (residue `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`,
+       board #19528 L2, Swift #20605 and #20699). The gate read |‖a‖ − movavg(‖a‖)|, so a shake across gravity
+       hardly moved it: 300 mg on X with 1000 mg on Z rejected 0 % of the beats. Made-up rows only. */
+    group('PpgDex tachogram and epoch trend break the line at a hole', 'ppgdex-render', function (T) {
+      /* Tern #23058, Lark #23053. `lineChart` breaks a line only at a non-finite point, and neither
+         series put one at a hole. The kept `spansGap` mask loses the mark of an interval that
+         `correctRR` drops, and it drops each interval across a hole of 1 s or more. */
+      var D = env.PPGDSP,
+        U = env.PPGUI;
+      if (!(D && typeof D.analyze === 'function' && U && typeof U.tachoPoints === 'function' && typeof U.epochPoints === 'function')) {
+        T.ok('PPGDSP.analyze and PPGUI.tachoPoints + epochPoints exposed', false, 'load ppgdex-dsp.js and ppgdex-render.js');
+        return;
+      }
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      // 600 s at 55 Hz. `gap`: both stamps jump by `gap` s at 150 s. `miss`: the pulse at 400 s is flat.
+      var run = function (gap, miss) {
+        var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 600 * 55; i++) {
+          var t = i / 55;
+          if (gap && t >= 150) t += gap;
+          var ph = t % 1;
+          var p = Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012);
+          if (miss && t >= 400 && t < 401) p = 0.05;
+          var v = Math.round(300000 - 6000 * p);
+          o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+        }
+        return D.analyze(D.parsePPG(o.join('\n') + '\n'));
+      };
+      var nulls = function (pts) {
+        return pts.filter(function (q) {
+          return !Number.isFinite(q.y);
+        }).length;
+      };
+      var keptJumps = function (r) {
+        var k = r.ppiKeptIdx || [],
+          out = [];
+        for (var j = 1; j < k.length; j++) if (k[j] - k[j - 1] > 1) out.push(j);
+        return out;
+      };
+      // 85 points over ~600 intervals: the chart draws every 7th interval, and no mark here falls on one.
+      var MAXP = 85;
+      [0.5, 1, 120].forEach(function (gap) {
+        var r = run(gap, false);
+        var runs = r.gapBeforeRuns || [];
+        var stepT = Math.max(1, Math.floor(r.nn.length / MAXP));
+        var pts = U.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, MAXP);
+        T.ok('a hole of ' + gap + ' s marks one interval in gapBeforeRuns', runs.length === 1 && runs[0][1] === 1, JSON.stringify(runs) + ' · spansGapRuns ' + JSON.stringify(r.spansGapRuns));
+        T.ok(
+          '...the mark falls on an interval the chart does not draw, and the tachogram still breaks once',
+          runs.length === 1 && runs[0][0] % stepT !== 0 && nulls(pts) === 1,
+          'mark at ' + (runs[0] && runs[0][0]) + ', stepT ' + stepT + ', null points ' + nulls(pts)
+        );
+      });
+      var r120 = run(120, false);
+      T.ok(
+        'ANTI-VACUITY · at 120 s the kept spansGap mask is empty: only gapBeforeRuns sees the hole',
+        (r120.spansGapRuns || []).length === 0 && keptJumps(r120).length === 1,
+        'spansGapRuns ' + JSON.stringify(r120.spansGapRuns) + ' · kept jumps ' + JSON.stringify(keptJumps(r120))
+      );
+      var rMiss = run(0, true);
+      T.ok(
+        'a dropped artefact with no hole marks nothing and does not break the tachogram',
+        keptJumps(rMiss).length >= 1 && (rMiss.gapBeforeRuns || []).length === 0 && nulls(U.tachoPoints(rMiss.nn, rMiss.tt, rMiss.gapBeforeRuns, MAXP)) === 0,
+        'kept jumps ' + JSON.stringify(keptJumps(rMiss)) + ' · gapBeforeRuns ' + JSON.stringify(rMiss.gapBeforeRuns)
+      );
+      var r0 = run(0, false);
+      T.ok(
+        'CONTROL · with no hole the tachogram has no null point',
+        nulls(U.tachoPoints(r0.nn, r0.tt, r0.gapBeforeRuns, MAXP)) === 0 && (r0.gapBeforeRuns || []).length === 0,
+        'gapBeforeRuns ' + JSON.stringify(r0.gapBeforeRuns)
+      );
+      // The epoch trend: the DSP gives no row for an epoch in a hole.
+      var r1200 = run(1200, false);
+      var ep = U.epochPoints(r1200.epochs, 'beats', r1200.epochSec);
+      T.ok('epochSec reads the DSP epoch length, 300 s', r1200.epochSec === 300, 'epochSec ' + r1200.epochSec);
+      T.ok(
+        'a 20 min hole: the rows at minutes 0 and 20 have one null point between them',
+        nulls(ep) === 1 && ep.length === 4 && ep[1].x === 20 && !Number.isFinite(ep[1].y) && Number.isFinite(ep[0].y) && Number.isFinite(ep[2].y),
+        'rows ' +
+          JSON.stringify(
+            r1200.epochs.map(function (e) {
+              return e.tMin;
+            })
+          ) +
+          ' · points ' +
+          JSON.stringify(ep)
+      );
+      var ep120 = U.epochPoints(r120.epochs, 'beats', r120.epochSec);
+      T.ok('...and adjacent epochs do not break: the 120 s hole leaves rows 0, 5 and 10', ep120.length === 3 && nulls(ep120) === 0, JSON.stringify(ep120));
+      // Neither field goes into the export.
+      var ex = D.buildNodeExport(r120, { rich: true });
+      var txt = JSON.stringify(ex);
+      T.ok(
+        'the node export carries neither gapBeforeRuns nor a top-level epochSec',
+        txt.indexOf('gapBeforeRuns') < 0 && !('epochSec' in ex),
+        'gapBeforeRuns in export: ' + (txt.indexOf('gapBeforeRuns') >= 0) + ' · top-level epochSec: ' + ('epochSec' in ex)
+      );
+    });
+    group('PpgDex drift windows ride the clock across a gap', 'ppgdex-morph', function (T) {
+      /* Tern #22992, Lark #22987. `perWindowMorph` cut its windows on the sample count, so a BLE hole
+         moved every later window early by the hole, and a window with under four beats left no row. */
+      var D = env.PPGDSP,
+        PM = env.PPGMorph;
+      if (!(D && typeof D.parsePPG === 'function' && typeof D.analyze === 'function' && PM && typeof PM.perWindowMorph === 'function')) {
+        T.ok('PPGDSP.parsePPG + analyze and PPGMorph.perWindowMorph exposed', false, 'load ppgdex-dsp.js and ppgdex-morph.js');
+        return;
+      }
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      var pulse = function (t) {
+        var ph = t % 1;
+        return Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012);
+      };
+      // 600 s of samples at 55 Hz; with `gap`, both stamps jump by `gap` s at 150 s and no row is lost.
+      var file = function (gap) {
+        var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 600 * 55; i++) {
+          var t = i / 55;
+          if (gap && t >= 150) t += gap;
+          var v = Math.round(300000 - 6000 * pulse(t));
+          o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+        }
+        return o.join('\n') + '\n';
+      };
+      var rowAt = function (pw, m) {
+        return pw.filter(function (w) {
+          return w.tMin === m;
+        })[0];
+      };
+      var rG = D.analyze(D.parsePPG(file(120)));
+      var pwG = rG.morph && rG.morph.perWindow;
+      T.ok('the record with the hole carries drift windows', Array.isArray(pwG) && pwG.length > 0, 'morph ' + (rG.morph ? 'has no perWindow' : 'is null: ' + rG.morphReason));
+      if (!Array.isArray(pwG) || !pwG.length) return;
+      var last = pwG[pwG.length - 1];
+      T.ok('the last window reads minute 11, the last minute of signal on the clock', last.tMin === 11, 'last tMin ' + last.tMin + ' — the windows ride the sample count');
+      var w2 = rowAt(pwG, 2),
+        w3 = rowAt(pwG, 3),
+        w4 = rowAt(pwG, 4);
+      T.ok('minute 2 keeps a value, and 30 s of it is covered', !!w2 && Number.isFinite(w2.ai) && w2.coveredSec === 30, w2 ? 'ai ' + w2.ai + ', coveredSec ' + w2.coveredSec : 'no row at minute 2');
+      T.ok(
+        'minute 3 sits in the hole: a row with null values and the reason',
+        !!w3 && w3.ai === null && w3.pi === null && w3.notch === null && w3.reason === 'window-in-a-hole' && w3.coveredSec === 0,
+        w3 ? JSON.stringify(w3) : 'no row at minute 3 — the chart draws a line across the hole'
+      );
+      T.ok('minute 4 starts 30 s into its window: 30 s covered', !!w4 && Number.isFinite(w4.ai) && w4.coveredSec === 30, w4 ? 'coveredSec ' + w4.coveredSec : 'no row at minute 4');
+      var rC = D.analyze(D.parsePPG(file(0)));
+      var pwC = (rC.morph && rC.morph.perWindow) || [];
+      T.ok(
+        'CONTROL · with no hole: minutes 0 to 9, each window covered for 60 s',
+        pwC.length === 10 &&
+          pwC.every(function (w, k) {
+            return w.tMin === k && w.coveredSec === 60 && w.reason === null;
+          }),
+        JSON.stringify(
+          pwC.map(function (w) {
+            return [w.tMin, w.coveredSec, w.reason];
+          })
+        )
+      );
+      // The module itself: on a contiguous clock the two loops give the same values.
+      var FS = 55,
+        N = 600 * FS,
+        bp = new Float32Array(N),
+        raw = new Float32Array(N),
+        rel = new Float64Array(N);
+      for (var i = 0; i < N; i++) {
+        var pu = pulse(i / FS);
+        raw[i] = 1000 + 40 * pu;
+        bp[i] = 40 * (pu - 0.2);
+        rel[i] = i / FS;
+      }
+      var peaks = [],
+        feet = [];
+      for (var b = 1; b < 599; b++) {
+        var pk = Math.round((b + 0.25) * FS);
+        peaks.push(pk);
+        feet.push(pk - 8);
+      }
+      var ones = peaks.map(function () {
+        return 1;
+      });
+      var det = { peaks: peaks, feet: feet };
+      var oldW = PM.perWindowMorph(bp, raw, det, FS, ones, 60),
+        newW = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, rel);
+      var keys = ['tMin', 'beats', 'riseTimeMs', 'ai', 'ri', 'pi', 'notch', 'notchReason'];
+      var same =
+        oldW.length === newW.length &&
+        oldW.every(function (w, k) {
+          return keys.every(function (key) {
+            return w[key] === newW[k][key];
+          });
+        });
+      T.ok('the clock loop on a contiguous clock gives the values of the sample-count loop', same && oldW.length === 10, 'old ' + oldW.length + ' rows, new ' + newW.length + ' rows');
+      T.ok(
+        '...and with no relSec the rows carry no new field',
+        oldW.every(function (w) {
+          return !('coveredSec' in w) && !('reason' in w);
+        }),
+        'the old path changed its shape'
+      );
+      // A window with two beats keeps a row on the clock loop, with nulls and its reason.
+      var det2 = {
+        peaks: peaks.filter(function (p) {
+          var t = p / FS;
+          return t < 300 || t >= 360 || t < 302;
+        }),
+        feet: []
+      };
+      det2.feet = det2.peaks.map(function (p) {
+        return p - 8;
+      });
+      var ones2 = det2.peaks.map(function () {
+        return 1;
+      });
+      var w5 = rowAt(PM.perWindowMorph(bp, raw, det2, FS, ones2, 60, null, rel), 5);
+      T.ok(
+        'a window with two beats keeps a row with null values and the reason',
+        !!w5 && w5.beats === 2 && w5.ai === null && w5.pi === null && w5.reason === 'under-four-beats',
+        w5 ? JSON.stringify(w5) : 'no row at minute 5'
+      );
+      // Tern #23026: the clock loop made one row for each minute of the CLOCK, with no limit.
+      var jumpRel = function (jumpSec) {
+        var r = new Float64Array(N);
+        for (var q = 0; q < N; q++) r[q] = q / FS + (q / FS >= 300 ? jumpSec : 0);
+        return r;
+      };
+      var popJ = {},
+        tJ = Date.now(),
+        pwJ = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, jumpRel(30 * 86400), popJ);
+      T.ok(
+        'a clock jump of 30 days gives no windows and the reason implausible-span',
+        Array.isArray(pwJ) && pwJ.length === 0 && popJ.reason === 'implausible-span',
+        pwJ.length + ' rows, reason ' + popJ.reason + ', ' + (Date.now() - tJ) + ' ms'
+      );
+      var popOk = {};
+      PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, rel, popOk);
+      T.ok('...and a record inside the limit sets no reason', popOk.reason === undefined, 'reason ' + popOk.reason);
+      var hole47 = 47 * 3600 - 600,
+        pw47 = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, jumpRel(hole47));
+      var last47 = pw47[pw47.length - 1];
+      T.ok(
+        'a record of 47 h with a hole gives its rows, up to the last minute on the clock',
+        pw47.length === 47 * 60 && last47.tMin === 47 * 60 - 1 && Number.isFinite(pw47[0].ai) && pw47[5].reason === 'window-in-a-hole' && Number.isFinite(last47.ai),
+        pw47.length + ' rows, last tMin ' + (last47 && last47.tMin)
+      );
+      var aJ = PM.analyze(bp, raw, det, FS, ones, null, jumpRel(30 * 86400)),
+        aOk = PM.analyze(bp, raw, det, FS, ones, null, rel);
+      T.ok(
+        'analyze carries the reason beside an empty perWindow, and null when the windows ran',
+        aJ.perWindowReason === 'implausible-span' && aJ.perWindow.length === 0 && aOk.perWindowReason === null && aOk.perWindow.length === 10,
+        'jump: ' + aJ.perWindowReason + ' · clean: ' + aOk.perWindowReason
+      );
+    });
+    group('PpgDex motion gate sees a shake across gravity', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.parsePPG === 'function' && typeof D.parseSensorXYZ === 'function' && typeof D.analyze === 'function')) {
+        T.ok('PPGDSP.parsePPG + parseSensorXYZ + analyze exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      var SEC = 360;
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < SEC * 55; i++) {
+        var t = i / 55,
+          ph = t % 1,
+          pu = Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012),
+          v = Math.round(300000 - 6000 * pu);
+        o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+      }
+      var PPG = o.join('\n') + '\n';
+      // ACC at 52 Hz in mg: gravity g, a sine shake { axis, mg, hz } or null, uniform noise ± per axis
+      var acc = function (shake, noise, g) {
+        var seed = 7,
+          rnd = function () {
+            seed = (seed * 16807) % 2147483647;
+            return seed / 2147483647;
+          },
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var j = 0; j < SEC * 52; j++) {
+          var tt = j / 52,
+            a = (g || [0, 0, 1000]).slice();
+          if (shake) a[shake.axis] += shake.mg * Math.sin(2 * Math.PI * shake.hz * tt);
+          for (var k = 0; k < 3; k++) a[k] += noise ? (2 * rnd() - 1) * noise : 0;
+          rows.push(stamp(tt * 1000) + ';' + Math.round(tt * 1e9) + ';' + a.map(Math.round).join(';'));
+        }
+        return rows.join('\n') + '\n';
+      };
+      var rejected = function (accText) {
+        var rec = D.parsePPG(PPG);
+        rec.acc = D.parseSensorXYZ(accText);
+        rec.gyro = null;
+        rec.magn = null;
+        return D.analyze(rec).motionRejectedPct;
+      };
+      // the finding of #19528 L2: the gate of main rejected 0 % here
+      var across = rejected(acc({ axis: 0, mg: 300, hz: 3 }, 0));
+      T.ok('a shake of 300 mg at 3 Hz on X, across gravity on Z ⇒ the gate rejects at least 90 % of the beats', across != null && across >= 90, String(across));
+      var acrossY = rejected(acc({ axis: 1, mg: 100, hz: 2 }, 0));
+      T.ok('a shake of 100 mg at 2 Hz on Y, across gravity ⇒ the gate rejects at least 90 %', acrossY != null && acrossY >= 90, String(acrossY));
+      // BOTH DIRECTIONS: along gravity the gate saw the shake before, and it still does
+      var along = rejected(acc({ axis: 2, mg: 300, hz: 3 }, 0));
+      T.ok('the same shake along gravity ⇒ the gate still rejects at least 90 %', along != null && along >= 90, String(along));
+      // a still arm keeps its beats: noise on three axes adds, but stays under the gate
+      [
+        ['level', null],
+        ['tilted, with each axis at its own gravity', [800, 0, 600]]
+      ].forEach(function (c) {
+        var still = rejected(acc(null, 15, c[1]));
+        T.ok('a still record, ' + c[0] + ', with noise of ±15 mg on each axis ⇒ the gate rejects at most 1 %', still != null && still <= 1, String(still));
+      });
     });
 
     group('PpgDex harmonic-outlier reference guard (OPTICAL-DETECTOR-AND-SIGMA-REDERIVE §1 residual)', 'ppgdex-dsp', function (T) {

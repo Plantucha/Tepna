@@ -218,6 +218,15 @@
       cite: 'Ratio of the foot-timed and peak-timed median intervals — direct quality statistic, as LED agreement'
     },
 
+    cadenceDoubtPct: {
+      label: 'Cadence doubt',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Share of the 30 s cadence windows where a division by 2 ran, on any pass, at 0.95 of the peak autocorrelation or less, so the rate can be two times the true one. The low edge is the bar of the pass (SUBH_FRAC 0.4, then SUBH_REPEAT_FRAC 0.8). The band is set on made-up pulses only'
+    },
+
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
