@@ -10,8 +10,8 @@
 It edits the live config and NOTHING else: it never restarts the daemon, never touches the BLE
 device, and never prints a MAC address. The runbook is `docs/VERITY-SDK-TRIAL.md`.
 
-Plumbing only — argparse, the config read and write, the timestamped backup, the free-space call and
-the printing. Every decision lives in `verity_sdk_config.py`, which is inside the coverage floor:
+Plumbing only — argparse, the config read, the order of the writes, the free-space call and the
+printing. Every decision lives in `verity_sdk_config.py`, which is inside the coverage floor:
 which block is the Verity, which keys may move, the two-key parse proof and the operator warnings.
 Same split as `find_blindspots.py` / `blind_spots.py`.
 
@@ -20,6 +20,7 @@ THE EXIT-CODE CONTRACT:
     1  REFUSED — a missing config, no Verity block, or a parse proof that found a third moved value.
        The proof runs twice: over the strings before the write, and over the two files read back
        after it. A read-back refusal restores the config from the backup and names both files.
+       `revert` refuses when the config holds a change that the trial did not make.
 
 PyYAML IS REQUIRED, and its absence is a refusal rather than a skipped check: without a parser this
 cannot prove the write moved only two keys, and a write it cannot prove is a write it must not make.
@@ -31,7 +32,6 @@ import argparse
 import datetime as _dt
 import glob
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -52,7 +52,7 @@ CONFIG = os.environ.get("TEPNA_CONFIG", "/opt/tepna/capture-host/config.yaml")
 
 
 def read(path: str) -> list[str]:
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8", newline="") as f:  # each line end stays as it is on disk
         return f.read().splitlines(keepends=True)
 
 
@@ -89,7 +89,20 @@ def revert(from_backup: str | None) -> int:
     src = from_backup or (backups()[-1] if backups() else None)
     if not src:
         raise SystemExit(f"REFUSING: no {CONFIG}.{VT.BAK_TAG}.bak-* to revert from")
-    shutil.copyfile(src, CONFIG)
+    try:
+        kept, now = read(src), read(CONFIG)
+        if kept == now:
+            print(f"nothing to revert — {CONFIG} already equals {src}")
+            return 0
+        problem = VT.revert_problem(kept, now)
+        if problem:
+            raise SystemExit(
+                f"REFUSING: {problem}. A revert would remove the other change.\n"
+                f"  The backup is {src}. Compare the two files, then change `sdk_mode` and `rates.ppg` by hand."
+            )
+        VT.write_like(CONFIG, "".join(kept), CONFIG)
+    except (OSError, UnicodeDecodeError) as e:
+        raise SystemExit(f"REFUSING: {type(e).__name__} — {CONFIG} is as it was") from None
     print(f"reverted {CONFIG} from {src}")
     print(f"the daemon still runs the trial config until you restart it: {VT.RESTART}")
     return 0
@@ -111,6 +124,7 @@ def main() -> int:
     before = read(CONFIG)
     try:
         after, notes = VT.edit(before, a.ppg)
+        warnings = VT.warn_about(after, load)
     except VT.Refusal as e:
         raise SystemExit(f"REFUSING: {e}") from None
 
@@ -125,7 +139,7 @@ def main() -> int:
     print("\n── diff ──")
     print(VT.diff_text(before, after) or "  (nothing to change)")
     print("\n── read this before you apply ──")
-    for w in VT.warn_about(after, load):
+    for w in warnings:
         print(f"  ⚠ {w}")
 
     if a.verb == "check":
@@ -135,7 +149,8 @@ def main() -> int:
         print("\nnothing to write — the live config already asks for this.")
         return 0
 
-    problems = VT.only_two_keys_moved("".join(before), "".join(after), a.ppg, load)
+    was, want = "".join(before), "".join(after)
+    problems = VT.read_back_problems(want, want, was, a.ppg, load)
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
@@ -143,17 +158,28 @@ def main() -> int:
 
     stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     bak = f"{CONFIG}.{VT.BAK_TAG}.bak-{stamp}"
-    shutil.copyfile(CONFIG, bak)
-    with open(CONFIG, "w", encoding="utf-8") as f:
-        f.writelines(after)
+    try:
+        VT.write_like(bak, was, CONFIG)
+        VT.write_like(CONFIG, want, CONFIG)
+    except OSError as e:
+        raise SystemExit(f"REFUSING: the write failed ({type(e).__name__}) — {CONFIG} is as it was") from None
     print(f"\nwrote {CONFIG}")
     print(f"backup: {bak}")
-    problems = VT.read_back_problems("".join(after), "".join(read(CONFIG)), "".join(read(bak)), a.ppg, load)
+    try:
+        problems = VT.read_back_problems(want, "".join(read(CONFIG)), "".join(read(bak)), a.ppg, load)
+    except (OSError, UnicodeDecodeError) as e:
+        problems = [f"the read-back could not read a file ({type(e).__name__})"]
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
-        shutil.copyfile(bak, CONFIG)
-        raise SystemExit(f"REFUSING: the read-back did not come back clean — restored {CONFIG} from {bak}")
+        try:
+            VT.write_like(CONFIG, was, bak)
+        except OSError as e:
+            raise SystemExit(
+                f"REFUSING: the read-back did not come back clean, and the restore failed ({type(e).__name__}). "
+                f"Copy {bak} over {CONFIG} by hand before a restart."
+            ) from None
+        raise SystemExit(f"REFUSING: the read-back did not come back clean — restored {CONFIG}, and {bak} stays")
     print("The parse check read the written file and the backup back from disk, and found only the two keys moved.")
     print(f"\nNOT restarted. The trial starts when you run: {VT.RESTART}")
     print("Revert with: this script, verb `revert`.")
