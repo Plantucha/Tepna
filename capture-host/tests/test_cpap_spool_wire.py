@@ -1053,7 +1053,7 @@ def test_a_pull_WAITS_WHILE_a_live_stream_is_only_starting(tmp_path, monkeypatch
 
     rec = _record_supervised_wiring(monkeypatch)
     ctl = cpap_stream.LiveStreamController.__new__(cpap_stream.LiveStreamController)
-    ctl._task, ctl._starting = None, False
+    ctl._task, ctl._starting, ctl._stopping = None, False, False
     before = capture.STATUS.get("cpap")
     try:
         capture._maybe_start_cpap_spool_pull(
@@ -1066,4 +1066,6 @@ def test_a_pull_WAITS_WHILE_a_live_stream_is_only_starting(tmp_path, monkeypatch
     held = rec["loop_kwargs"]["is_capturing"]
     assert held() is False
     ctl._starting = True
+    assert (ctl._running(), held()) == (False, True)
+    ctl._starting, ctl._stopping = False, True  # a stop holds the link too
     assert (ctl._running(), held()) == (False, True)

@@ -6857,6 +6857,5 @@
       "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
       "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
     }
-  ],
-  "stallsampler.py": []
+  ]
 }
