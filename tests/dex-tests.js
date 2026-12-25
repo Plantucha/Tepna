@@ -72500,6 +72500,113 @@
       T.eq('B.pdBuildNodeExport().schema.provenance → "null" (absent provenance is an explicit null, never a dropped key)', JSON.stringify(out.schema.provenance), 'null');
     });
 
+    /* The BD-1 leg read the TEXT `tierBadge('measured', 'Counted beats` and stayed green while the card
+       threw: `tierBadge` was private to the render module, and the app module calls it by its bare name.
+       So this group RUNS the card, and hands it only the names that the render module publishes. */
+    group('PulseDex compare card — every name it calls is a name the page publishes', 'pulsedex-app · pulsedex-render · badges · runs the card', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '',
+        ren = (env.sources || {})['pulsedex-render.js'] || '',
+        B = (env.PulseDex && env.PulseDex._bare) || null;
+      var from = app.indexOf('const _CMP_COL = '),
+        head = app.indexOf('function renderComparison('),
+        to = app.indexOf('\n}\n', head);
+      var pub = (ren.match(/\nObject\.assign\(window, \{([\s\S]*?)\n\}\);/) || [])[1] || '';
+      T.ok('the card and the published list are both readable', from >= 0 && head > from && to > head && !!pub, 'an anchor moved');
+      if (!(from >= 0 && head > from && to > head && pub)) return;
+      if (!B || typeof B.compareIntervalSeries !== 'function') {
+        T.skip('PulseDex._bare.compareIntervalSeries available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var names = pub
+        .replace(/\/\/[^\n]*/g, '')
+        .split(',')
+        .map(function (s) {
+          return s.trim();
+        })
+        .filter(function (s) {
+          return /^[A-Za-z_$][\w$]*$/.test(s);
+        });
+      var draw = function (published, reason) {
+        var els = { cmpCard: { style: {}, innerHTML: '' }, slCmp: { style: {} } };
+        var doc = {
+          getElementById: function (id) {
+            return els[id] || null;
+          }
+        };
+        var ts = [],
+          a = [],
+          b = [],
+          t = Date.UTC(2026, 5, 1, 7);
+        for (var i = 0; i < 300; i++) {
+          a.push(950 + 20 * ((i * 3) % 7));
+          b.push(a[i] + 4);
+          t += a[i];
+          ts.push(t);
+        }
+        var mark = function () {
+          return '<i class="ev-probe"></i>';
+        };
+        var args = ['document', 'lastResult', 'cmpData', 'compareIntervalSeries', 'escapeHTML', 'window'].concat(published);
+        var vals = [
+          doc,
+          { fname: 'a.txt', hrvReason: reason || null, _series: { vals: a, tsMs: ts, kind: 'rr' } },
+          { vals: b, tsMs: ts, kind: 'ppi', label: 'b.txt' },
+          B.compareIntervalSeries,
+          String,
+          {}
+        ];
+        var err = null;
+        try {
+          new Function(args.join(','), app.slice(from, to + 3) + '\nrenderComparison();').apply(
+            null,
+            vals.concat(
+              published.map(function () {
+                return mark;
+              })
+            )
+          );
+        } catch (e) {
+          err = String((e && e.message) || e);
+        }
+        return { err: err, html: els.cmpCard.innerHTML };
+      };
+      var out = draw(names);
+      T.eq('the card draws with the published names alone', out.err, null);
+      T.ok('…and it states the matched beats behind a badge', /ev-probe"><\/i> <b>300<\/b> beats matched/.test(out.html), out.html.slice(0, 300));
+      T.ok('…with the table and the agreement tiles', out.html.indexOf('whole series') >= 0 && /Bias/i.test(out.html), out.html.slice(0, 300));
+      var without = draw(
+        names.filter(function (n) {
+          return n !== 'tierBadge';
+        })
+      );
+      T.ok('CONTROL · without the published name the card throws, as it did on main', /tierBadge is not defined/.test(String(without.err)), String(without.err));
+
+      /* ∅ The page refuses the whole-record spread of a record with a clock seam. The card beside it
+         computed the same three figures again from the whole series, and printed them. */
+      var cells = function (html, name) {
+        var row = html.split('<tr ').filter(function (h) {
+          return h.indexOf('>' + name + '<span') >= 0 || h.indexOf('</i>' + name + '<span') >= 0;
+        })[0];
+        return (row || '')
+          .split('<td ')
+          .slice(2)
+          .map(function (c) {
+            return c.replace(/^[^>]*>/, '').replace(/<[\s\S]*$/, '');
+          });
+      };
+      var seam = draw(names, 'clock-seam');
+      T.eq('a refused record draws its card too', seam.err, null);
+      ['SDNN', 'rMSSD', 'pNN50'].forEach(function (n) {
+        var ok = cells(out.html, n),
+          no = cells(seam.html, n);
+        T.ok('CONTROL · ' + n + ' of a clean record is a number in all three columns', ok.length === 3 && ok.every((v) => v !== '—' && isFinite(+v)), JSON.stringify(ok));
+        T.eq(n + ' of a refused record is a dash, and so is its difference; the reference keeps its own', JSON.stringify(no), JSON.stringify(['—', ok[1], '—']));
+      });
+      T.eq('the mean interval compares beats and stays', JSON.stringify(cells(seam.html, 'Mean interval')), JSON.stringify(cells(out.html, 'Mean interval')));
+      T.eq('the three spread tiles name the refusal', (seam.html.match(/refused — clock-seam/g) || []).length, 3);
+      T.ok('…the table names it once, and a clean card names none', /are refused — <code>clock-seam<\/code>/.test(seam.html) && !/refused/.test(out.html), seam.html.slice(0, 200));
+    });
+
     group('PulseDex compareIntervalSeries — two signals, one heart (mutation bootstrap)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
       var B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!B || typeof B.compareIntervalSeries !== 'function') {
