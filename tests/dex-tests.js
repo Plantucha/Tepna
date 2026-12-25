@@ -49086,6 +49086,93 @@
       }
     });
 
+    /* U1–U3 (Tern #24493 §3) — oxydex-util.js absence read. U1: the trend smoother kept the
+       neighbours' mean at an absent night. U2: the full-window test read `i > WIN`, but the window is
+       full at i === WIN. U3: a gap INSIDE the first window had no fill rule, so 40 samples before a
+       200-sample gap set the ceiling for a dip after it (1 ODI-4 event on made-up rows, 0 after). */
+    group('OxyDex ceiling — a gap inside the first window sets no ceiling, and a late start still does', 'oxydex-util · ceiling · absence', function (T) {
+      var CB = env.computeCeilingBaselineArr;
+      if (typeof CB !== 'function') {
+        T.skip('env.computeCeilingBaselineArr available', 'Node lane only — oxydex-util.js is not wired into the browser lane');
+        return;
+      }
+      function S(parts) {
+        var a = [];
+        parts.forEach(function (p) {
+          for (var k = 0; k < p[0]; k++) a.push(p[1]);
+        });
+        return a;
+      }
+      var gap = S([
+        [40, 97],
+        [200, null],
+        [30, 91],
+        [300, 97]
+      ]);
+      var bl = CB(gap, 300, 90);
+      T.eq('U3 · the first sample after a gap in the first window has no ceiling (was 97 from 40 samples)', bl[240], null);
+      T.eq('U3 · 59 measured samples are still below the fill floor', bl[258], null);
+      T.eq('U3 · 60 measured samples give a ceiling again (p90 of 40 at 97 and 20 at 91)', bl[260], 97);
+      T.eq('U3 · the null span is counted (indices 41 to 259)', bl.underfilled, 219);
+      var late = CB(
+        S([
+          [200, null],
+          [40, 97],
+          [30, 91],
+          [300, 97]
+        ]),
+        300,
+        90
+      );
+      T.eq('control · a late start keeps its ceiling from its first measured sample', late[201], 97);
+      T.eq('control · a late start counts nothing as underfilled', late.underfilled, 0);
+      var edge = CB(
+        S([
+          [40, 97],
+          [260, null],
+          [30, 91],
+          [300, 97]
+        ]),
+        300,
+        90
+      );
+      T.eq('U2 · index WIN holds a full window, so the gap rule judges it (was 97)', edge[300], null);
+      T.eq('U2 · the index after it stays null too', edge[301], null);
+      var OD = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
+      if (!OD || typeof OD.detectDesatEvents !== 'function') {
+        T.ok('OxyDex.detectDesatEvents is reachable', false, 'not loaded — the ODI-4 leg cannot run and must not read as a pass');
+        return;
+      }
+      T.eq('U3 · ODI-4 counts no event against the 40-sample ceiling (was 1)', OD.detectDesatEvents(gap, { dropPct: 4, exitPct: 4, blArr: bl }).length, 0);
+      T.eq(
+        'control · the late start keeps its one ODI-4 event',
+        OD.detectDesatEvents(
+          S([
+            [200, null],
+            [40, 97],
+            [30, 91],
+            [300, 97]
+          ]),
+          { dropPct: 4, exitPct: 4, blArr: late }
+        ).length,
+        1
+      );
+    });
+
+    group('OxyDex trend smoother — an absent night stays null', 'oxydex-util · smoothVals · absence', function (T) {
+      var SV = env.smoothVals;
+      if (typeof SV !== 'function') {
+        T.skip('env.smoothVals available', 'Node lane only — oxydex-util.js is not wired into the browser lane');
+        return;
+      }
+      var out = SV([90, null, 92, 93, null, null, null, 95], 1);
+      T.eq('U1 · an absent night between two measured nights stays null (was 91)', out[1], null);
+      T.eq('U1 · an absent night beside one measured night stays null (was 93)', out[4], null);
+      T.eq('U1 · a non-finite night is absent too', SV([90, NaN, 92], 1)[1], null);
+      T.eq('control · a measured night takes the mean of its measured neighbours', out[2], 92.5);
+      T.eq('control · the output keeps the input length', out.length, 8);
+    });
+
     /* B7 (Tern batch 56; Kestrel decision #11476) — the motion overlap is an ANNOTATION beside T90, CT90
        and the nadir. No SpO2 metric drops a moving sample. 1200 rows at 1 Hz: 96 % with 100 rows at 85 %
        (rows 300-399). Of those 100, rows 300-324 move and rows 380-399 carry NO motion reading. */

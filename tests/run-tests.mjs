@@ -4166,6 +4166,7 @@ async function main() {
     // §∅ behavioural handle: the ceiling baseline, so a DROPOUT can be tested for real and not
     // merely regex-matched in the source. Additive — a new key, no existing one touched.
     computeCeilingBaselineArr: ctx.computeCeilingBaselineArr,
+    smoothVals: ctx.smoothVals, // §∅ U1 — the trend smoother, so an absent night can be tested for real
     reconstructEventTMs: ctx.reconstructEventTMs,
     pearson: ctx.pearson,
     labelPositionalApnea: ctx.labelPositionalApnea,

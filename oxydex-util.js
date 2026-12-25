@@ -77,7 +77,11 @@ function smoothVals(arr, k) {
         cnt++;
       }
     }
-    return cnt ? +(sum / cnt).toFixed(4) : arr[i];
+    /* §∅ U1 — AN ABSENT NIGHT STAYS ABSENT. The neighbours' mean at an absent index draws a value the
+       night never held. Only a measured index takes the mean; an absent one stays null. */
+    var own = arr[i];
+    if (own == null || !isFinite(own)) return null;
+    return cnt ? +(sum / cnt).toFixed(4) : own;
   });
 }
 // ── getBaseline: shared baseline computation (replaces 11x duplication) ──
@@ -151,8 +155,16 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      the night never held. Such an index has NO ceiling, and `underfilled` counts it so the span is
      named rather than silent. 60 is this file's own support floor for a published statistic over this
      column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
-     and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
+     and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes.
+     U2 — the window is FULL at i === WIN (it holds spo2[0..WIN-1]), so the full-window test is
+     `i >= WIN`. The old `i > WIN` let index WIN alone through on a p90 from the returned signal.
+     U3 — A GAP INSIDE THE FIRST WINDOW IS A GAP, NOT A LATE START. Before the window is full, an index
+     has no ceiling when an absent sample follows the first measured sample and fewer than 60 samples
+     have a value. Absent samples before the first measured one are a late start, and they change
+     nothing. `gapSeen` latches: nothing leaves the window before i === WIN. */
   var MIN_FILL = 60;
+  var measuredSeen = false,
+    gapSeen = false;
   /* §∅ SPN-1 — A SAMPLE THE HISTOGRAM CANNOT HOLD IS ABSENT, NEVER A BIN. `Math.round` of a
      non-finite sample is NaN, so `hist[NaN]++` wrote nothing while `cnt++` still counted the sample as
      support: the percentile rank then came from a denominator the window never held. A sample below 0
@@ -175,9 +187,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (pb >= 0) {
         hist[pb]++;
         cnt++;
+        measuredSeen = true;
       } else {
         nul++;
         if (prev != null) refused++;
+        if (measuredSeen) gapSeen = true;
       }
     }
     /* The DROP arm mirrors the ADD arm sample for sample. A guard on one arm alone makes `cnt` drift
@@ -190,7 +204,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         cnt--;
       } else nul--;
     }
-    if (cnt > 0 && nul > 0 && i > WIN && cnt < MIN_FILL) {
+    if (cnt > 0 && cnt < MIN_FILL && (i >= WIN ? nul > 0 : gapSeen)) {
       bl[i] = null;
       underfilled++;
     } else if (cnt > 0) {
