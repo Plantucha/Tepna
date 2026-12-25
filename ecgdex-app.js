@@ -2804,7 +2804,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* A sidecar that will not read is NOT a reason to lose the night, so the ECG still loads. It is a
        reason to say so: the gap rows it held are not in the result. */
     const sidecarLost = (name) => {
-      _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
+      // a reset takes the drop off the queue, and its late failure belongs to no recording on the page
+      if (_loadQueue.some((j) => j.drop === drop)) _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
       return null;
     };
     const _readLane = (groups) =>
