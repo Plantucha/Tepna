@@ -92097,6 +92097,16 @@
       var wrong = parse('foo,bar\n1,2\n3,4\n');
       T.ok('a text file with no Date or Time column is refused', !!wrong.reason && wrong.rows.length === 0, JSON.stringify(wrong));
       T.ok('a Time column alone is enough to date a row', parse('Time,SDNN\n2026-06-10 22:40,50\n').reason === null);
+      /* #24799 condition 3 · the split and the count rule of HRVDex. */
+      var row1 = function (line) {
+        return JSON.stringify(parse('Date,Time,Tags,rMSSD\n' + line + '\n').rows[0]);
+      };
+      T.eq('#24799 · a quoted cell keeps its comma and moves no column', row1('2026-06-10,22:40,"calm, rested",41'), '["2026-06-10","22:40","calm, rested","41"]');
+      T.eq('#24799 · a doubled quote is one quote, and an empty quoted cell is empty', row1('2026-06-10,"","a ""b"", c",41'), '["2026-06-10","","a \\"b\\", c","41"]');
+      T.eq('#24799 · a row with more cells than the header keeps its stamp and gives no number', row1('2026-06-10,22:40,calm, rested,41'), '["2026-06-10","22:40","",""]');
+      T.eq('#24799 · a row with fewer cells than the header gives no number', row1('2026-06-10,22:40,41'), '["2026-06-10","22:40","",""]');
+      T.eq('#24799 · an empty cell past the header is a trailing comma, and the row stands', row1('2026-06-10,22:40,calm,41,,'), '["2026-06-10","22:40","calm","41"]');
+      T.eq('#24799 · a quoted header cell is read as its name', parse('"Date","rMSSD"\n2026-06-10,41\n').header.join('|'), 'Date|rMSSD');
       // ── the wiring ──
       var wt = (app.match(/wtInput\.addEventListener\('change'[\s\S]*?\n\}\);/) || [''])[0];
       T.ok('ANTI-VACUITY · the Welltory handler was extracted', wt.length > 0, 'extracted ' + wt.length + ' chars');
@@ -92123,7 +92133,12 @@
       T.ok('ANTI-VACUITY · findWTRow was extracted from pulsedex-app.js, so the value legs run on real code', findSrc.length > 0, 'extracted ' + findSrc.length + ' chars');
       T.ok('ANTI-VACUITY · wtRefLabel was extracted from pulsedex-render.js', labelSrc.length > 0, 'extracted ' + labelSrc.length + ' chars');
       if (!findSrc || !labelSrc) return;
-      var mkFind = new Function('welltoryData', findSrc + '\nreturn findWTRow;');
+      var stampSrc = ((src['pulsedex-overview.js'] || '').match(/function pxRowStamps\(log\) \{[\s\S]*?\n\}/) || [''])[0];
+      T.ok('ANTI-VACUITY · pxRowStamps was extracted from pulsedex-overview.js', stampSrc.length > 0, 'extracted ' + stampSrc.length + ' chars');
+      var pxStamps = new Function('DexClock', 'parseTimestamp', stampSrc + '\nreturn pxRowStamps;')(env.DexClock, env.DexClock.parseTimestamp);
+      var mkFind = function (log) {
+        return new Function('welltoryData', 'PXKPI', findSrc + '\nreturn findWTRow;')(log, { pxRowStamps: pxStamps });
+      };
       var wtRefLabel = new Function(labelSrc + '\nreturn wtRefLabel;')();
       var WT = {
         header: ['Date', 'RMSSD'],
@@ -92140,6 +92155,32 @@
       T.eq('an unstamped recording returns null, not the first row', mkFind(WT)(''), null);
       T.eq('an empty export returns null', mkFind({ header: [], rows: [] })('2026-06-20'), null);
       T.eq('an absent export returns null', mkFind(null)('2026-06-20'), null);
+      /* #24799 · the parsed date decides, never the text of the first column. */
+      var hit = function (header, cells, day) {
+        var m = mkFind({ header: header, rows: [cells] })(day);
+        return m ? m[m.length - 1] : null;
+      };
+      T.eq('#24799 · a day-first stamp is found by its day', hit(['Date', 'rMSSD'], ['13/05/2026 07:00', '41'], '2026-05-13'), '41');
+      T.eq('#24799 · a log whose first column is the time is found', hit(['Time', 'rMSSD'], ['2026-05-13 07:00', '41'], '2026-05-13'), '41');
+      T.eq('#24799 · a log whose first column is a tag is found', hit(['Tags', 'Date', 'Time', 'rMSSD'], ['calm', '2026-05-13', '07:00', '41'], '2026-05-13'), '41');
+      T.eq('#24799 · an unstamped recording takes no row with an empty date', hit(['Date', 'rMSSD'], ['', '41'], ''), null);
+      T.eq(
+        '#24799 · `Time` joins a `Date` with no clock time, and a day alone says so',
+        JSON.stringify(
+          pxStamps({
+            header: ['Date', 'Time'],
+            rows: [
+              ['2026-05-13', '07:05'],
+              ['2026-05-13', ''],
+              ['2026-05-13', '2026-05-13T07:05'],
+              ['n/a', '']
+            ]
+          }).map(function (x) {
+            return x && [(x.tMs - Date.UTC(2026, 4, 13)) / 60000, x.dayOnly];
+          })
+        ),
+        '[[425,false],[0,true],[425,false],null]'
+      );
       // ── the caption, run ──
       T.ok('a matched caption names the day it matched', wtRefLabel('2026-06-20', true).indexOf('2026-06-20') >= 0, wtRefLabel('2026-06-20', true));
       T.ok('an unmatched caption names the day that has no row', wtRefLabel('2026-07-01', false).indexOf('2026-07-01') >= 0, wtRefLabel('2026-07-01', false));
@@ -92734,10 +92775,10 @@
       // ── the shipped text ──
       T.ok(
         'ANTI-VACUITY · the overview still renders a recovery-debt chip and a SDNN Z sublabel',
-        /rMSSD under 90 % of the log mean /.test(ov) && /sdzSub = /.test(ov),
+        /rMSSD under 90 % of the mean of /.test(ov) && /sdzSub = /.test(ov),
         'chip: ' + (ov.match(/rMSSD under 90 %[^\n]*/) || ['absent'])[0].slice(0, 90)
       );
-      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">rMSSD under 90 % of the log mean[^\n]*/);
+      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">rMSSD under 90 % of the mean of [^\n]*/);
       T.ok('the recovery-debt chip line survives', !!mChip, mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('no nominal 14-day denominator stands on the chip line', !!mChip && !/14d/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('the chip asks the span helper for its denominator', !!mChip && /pxSpanTxt\(last14\)/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
@@ -93300,7 +93341,7 @@
       // and the three call sites must actually thread it — a bare {preferDMY:true} is the defect
       var SITES = [
         { file: 'hrvdex-dsp.js', fn: '_hrvParseSummaryRows' },
-        { file: 'pulsedex-overview.js', fn: 'pxHistory' },
+        { file: 'pulsedex-overview.js', fn: 'pxRowStamps' },
         { file: 'integrator-dsp.js', fn: 'hr_spikes' }
       ];
       SITES.forEach(function (s) {
@@ -190405,7 +190446,7 @@
             };
             var withLog = function (rms, o) {
               Q.sb.welltoryData = LOG(rms);
-              var p = page(o || {});
+              var p = page(Object.assign({ t0Ms: Date.UTC(2026, 5, 20, 7) }, o));
               Q.sb.welltoryData = null;
               return p;
             };
@@ -190429,11 +190470,146 @@
             var r9 = withLog([60, 60, 60, 60, 20], { dispRm: 58 });
             T.ok(
               '#20029 F6 · the chip names what it counts, and names no recovery state',
-              />rMSSD under 90 % of the log mean 1\//.test(r9.hero) && !/Recovery debt/.test(r9.hero),
+              />rMSSD under 90 % of the mean of 5 earlier rows: 1 of 5 · 5d</.test(r9.hero) && !/Recovery debt/.test(r9.hero),
               r9.hero.slice(-500)
             );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');
+            // ── #24799 · the log comparison reads the earlier rows only ──
+            var srcs = env.sources || {};
+            var T0 = Date.UTC(2026, 4, 1, 7);
+            var DAY = 86400000;
+            var stampOf = function (d) {
+              return new Date(T0 + d * DAY).toISOString().slice(0, 16).replace('T', ' ');
+            };
+            var grow = []; // 14 days, one row each day at 07:00, rMSSD 30, 32 … 56 and SDNN 10 above it
+            for (var gd = 0; gd < 14; gd++) grow.push([stampOf(gd), 30 + 2 * gd, 40 + 2 * gd, 50]);
+            var HD = ['Date', 'rMSSD', 'SDNN', 'Energy(HRV)'];
+            var vsLog = function (log, o) {
+              Q.sb.welltoryData = log.rows ? log : { header: HD, rows: log };
+              var p = page(o);
+              Q.sb.welltoryData = null;
+              var card = function (l) {
+                var i = p.kpi.indexOf(l + '</div>');
+                return i < 0
+                  ? ''
+                  : p.kpi
+                      .slice(i)
+                      .split('<div class="kpi ')[0]
+                      .replace(/<[^>]+>/g, ' ')
+                      .replace(/\s+/g, ' ');
+              };
+              p.ratio = ratio(p);
+              p.card = card;
+              p.prev = (/([▲▼↑↓→+−-]?\s*[\d.]+)[^\d]*vs prev/.exec(card('rMSSD')) || [])[1] || 'none';
+              p.chips = (p.hero.match(/readiness-zone-chip[^<]*</g) || []).join(' ');
+              return p;
+            };
+            var at = function (d, rm) {
+              return { t0Ms: T0 + d * DAY + 42000, dispRm: rm, dispSd: rm + 10, energy: 50 };
+            };
+            var last = vsLog(grow, at(14, 58));
+            var third = vsLog(grow, at(3, 36));
+            var own = vsLog(grow, at(13, 56));
+            T.eq('#24799 control · a reading after the whole log compares with its last 7 rows', last.ratio, '1.16');
+            T.eq('#24799 · a reading of day 3 compares with days 0 to 2, not with the end of the log', third.ratio, '1.13');
+            T.eq('#24799 · a log row of the same minute is the recording itself, so day 12 is the previous row', own.ratio, '1.17');
+            T.eq(
+              '#24799 · "vs prev" reads the same earlier rows',
+              [last, third, own]
+                .map(function (p) {
+                  return p.prev.replace(/[^\d.]/g, '');
+                })
+                .join(' '),
+              '2.0 2.0 2.0'
+            );
+            T.ok(
+              '#24799 · the SDNN Z and the ratio cover the same 3 days',
+              /vs 3d baseline/.test(third.card('SDNN Z')) && /above 3d base/.test(third.card('rMSSD vs baseline')),
+              third.card('SDNN Z') + third.card('rMSSD vs baseline')
+            );
+            T.ok('#24799 · both hero chips count the earlier rows', /meas\/13d/.test(own.chips) && /13 earlier rows: \d+ of 13 · 13d/.test(own.chips), own.chips);
+            var undated = vsLog([['n/a', 90, 99, 50]].concat(grow), at(14, 58));
+            T.eq('#24799 · a row with no readable date is no earlier row', [undated.ratio, undated.prev === last.prev].join(' '), '1.16 true');
+            var oneDay = vsLog(
+              [20, 20, 20, 100].map(function (v, i) {
+                return ['2026-05-01 07:0' + i, v, 40, 50];
+              }),
+              at(1, 58)
+            );
+            T.ok('#24799 · four rows on one day are counted as rows', /4 earlier rows: 3 of 4 · 1d/.test(oneDay.chips), oneDay.chips);
+            var dayRow = [
+              ['2026-05-01', 30, 40, 50],
+              ['2026-05-02', 32, 42, 50],
+              ['2026-05-03', 34, 44, 50],
+              ['2026-05-04', 90, 99, 50]
+            ];
+            T.eq('#24799 · a row with a day and no time counts only after that day has ended', vsLog(dayRow, at(3, 36)).ratio, '1.13');
+            var comma = grow.map(function (g) {
+              return [g[0], '45,9', '55,9', '50'];
+            });
+            T.eq('#24799 · a cell with a comma is no number, never its integer part', vsLog(comma, at(14, 45.5)).ratio, 'none');
+            var why = function (log, o) {
+              var p = vsLog(log, o);
+              return [
+                p.ratio,
+                p.prev,
+                (/No comparison with the log: ([^<]*)</.exec(p.hero) || [])[1],
+                (/this recording has no date|the log has no dated row before this recording/.exec(p.card('rMSSD vs baseline')) || [])[0]
+              ].join(' | ');
+            };
+            var noDate = 'this recording has no date';
+            var noRow = 'the log has no dated row before this recording';
+            T.eq('#24799 · a recording with no date states that reason in both places', why(grow, Object.assign(at(3, 36), { t0Ms: null })), ['none', 'none', noDate, noDate].join(' | '));
+            T.eq('#24799 · a recording before the whole log states that reason', why(grow, at(-1, 36)), ['none', 'none', noRow, noRow].join(' | '));
+            T.ok('#24799 control · with no log the hero makes no statement about one', !/No comparison/.test(page({}).hero));
+
+            // Condition 1 · export this recording into the log, load the file again, and compare.
+            var appSrc = srcs['pulsedex-app.js'] || '';
+            var takeSrc = function (re) {
+              return (appSrc.match(re) || [''])[0];
+            };
+            var parts = [/function csvCell\(v\) \{[\s\S]*?\n\}/, /function exportCSV\(\) \{[\s\S]*?\n\}/, /function parseWelltoryCSV\(txt\) \{[\s\S]*?\n\}/].map(takeSrc);
+            T.ok('#24799 ANTI-VACUITY · the export and the loader were extracted', parts.every(Boolean));
+            var tagged = {
+              header: ['Tags'].concat(HD),
+              rows: grow.slice(0, 13).map(function (g) {
+                return ['calm, rested'].concat(g.map(String));
+              })
+            };
+            var rec = Object.assign({}, GOOD, at(13, 56), { rmssd: 56, sdnn: 66, datetime: stampOf(13) });
+            Q.sb.__r = absent(rec);
+            var written = '';
+            var io = new Function('lastResult', 'welltoryData', 'wtRowObj', 'WT_COLS', 'EXTRA_COLS', 'dl', 'showOK', parts.join('\n') + '\nreturn { exportCSV: exportCSV, parse: parseWelltoryCSV };')(
+              rec,
+              tagged,
+              function () {
+                return Q.run('wtRowObj(__r)');
+              },
+              Q.run('WT_COLS'),
+              Q.run('EXTRA_COLS'),
+              function (txt) {
+                written = txt;
+              },
+              function () {}
+            );
+            io.exportCSV();
+            var again = io.parse(written);
+            var before = vsLog(tagged, at(13, 56));
+            var after = vsLog(again, at(13, 56));
+            T.eq('#24799 · the written log loads with one more row, and each tag keeps its comma', [again.rows.length, again.rows[13][0]].join(' '), '14 calm, rested');
+            T.eq(
+              '#24799 control · the first row of the written log is this recording',
+              [again.rows[0][again.header.indexOf('Date')], again.rows[0][again.header.indexOf('rMSSD')]].join(' '),
+              '2026-05-14T07:00 56'
+            );
+            T.eq(
+              '#24799 · a recording that the log now holds compares as it did before the export',
+              [after.ratio, after.prev, after.chips === before.chips].join(' '),
+              [before.ratio, before.prev, 'true'].join(' ')
+            );
+            T.eq('#24799 · and that comparison is with the 13 earlier days', after.ratio, '1.17');
+
             var windows = [];
             for (var wj = 0; wj < 9; wj++) windows.push({ tMin: wj * 5, rmssd: wj < 3 ? 40 : 60, sdnn: 50, hr: 60 });
             T.eq('#19919 · a late/early ratio of one recording does not stand under this name', page({ windows: windows }).tile('rMSSD vs baseline'), 'neutral');

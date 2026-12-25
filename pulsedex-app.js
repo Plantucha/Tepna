@@ -678,15 +678,54 @@ function parseWelltoryCSV(txt) {
   // A refusal carries a `reason` and no rows. Every reader keys on `rows`, and the date column is
   // the one field each of them needs: `findWTRow` and the overview both date a row by it.
   if (lines.length < 2) return { header: [], rows: [], reason: 'it holds no header with a row under it' };
-  const header = lines[0].split(',');
+  /* ∅ — A QUOTED CELL KEEPS ITS COMMA (Tern #24799). A bare `split(',')` cut a tag such as `"calm, rested"`
+     in two. Every later cell then moved one column right, the page read SDNN as rMSSD, and `exportCSV`
+     wrote the moved cells into the new log. The split and the count rule are those of `_hrvSplitCsv` and
+     `_hrvFieldCount` in hrvdex-dsp.js. They stay node-local, because a spine move shifts a shared hash. */
+  const split = (line) => {
+    const out = [];
+    let cur = '',
+      inQ = false,
+      held = false;
+    for (const ch of line) {
+      if (inQ && ch === '"') {
+        inQ = false;
+        held = true;
+      } else if (ch === '"') {
+        if (held) cur += '"'; // `""` inside a quoted cell is one quote
+        inQ = true;
+        held = false;
+      } else if (ch === ',' && !inQ) {
+        out.push(cur);
+        cur = '';
+        held = false;
+      } else {
+        cur += ch;
+        held = false;
+      }
+    }
+    out.push(cur);
+    return out;
+  };
+  const header = split(lines[0]);
   if (!header.includes('Date') && !header.includes('Time')) return { header: [], rows: [], reason: 'its header has no Date or Time column, so it is not a Welltory export' };
-  const rows = lines.slice(1).map((l) => l.split(','));
+  /* ∅ — a row whose cell count differs from the header has lost its columns, so no cell of it is a number
+     of a known column. The row keeps its stamp and gives no number. Empty cells past the header are a
+     trailing comma, so they do not count. */
+  const rows = lines.slice(1).map((l) => {
+    const cells = split(l);
+    const same = cells.length >= header.length && cells.slice(header.length).every((c) => !c.trim());
+    return same ? cells.slice(0, header.length) : header.map((h, i) => ((h === 'Date' || h === 'Time') && cells[i]) || '');
+  });
   return { header, rows, reason: null };
 }
 
 function findWTRow(dateStr) {
   if (!welltoryData || !welltoryData.rows.length) return null;
-  const match = welltoryData.rows.find((r) => (r[0] || '').slice(0, 10) === dateStr);
+  /* The parsed date decides, never the text of the first column: `13/05/2026 07:00` and a log whose first
+     column is not the date hold the same day. `pxRowStamps` is the one reader of a row's stamp. */
+  const stamps = PXKPI.pxRowStamps(welltoryData);
+  const match = welltoryData.rows.find((r, i) => stamps[i] && new Date(stamps[i].tMs).toISOString().slice(0, 10) === dateStr);
   /* ∅ — NO ROW FOR THIS DATE IS NULL, NEVER ANOTHER DAY'S ROW. The fallback returned
      `welltoryData.rows[0]`, so a recording with no same-day reference was drawn beside the FIRST
      row of the log, under a caption reading "same day". Nothing distinguished it from a match. */

@@ -106,36 +106,57 @@ function pxProfile() {
 //    tile + its pxAnsAge() composite are deleted; VO₂ remains at research depth. Do not reinstate.
 
 // ── Welltory history (the loaded CSV) → arrays + previous measurement ─────────
-function pxHistory() {
-  if (!welltoryData || !welltoryData.header || !welltoryData.rows.length) return null;
-  const H = welltoryData.header;
-  const idx = (n) => H.indexOf(n);
-  const iRm = idx('rMSSD'),
-    iSd = idx('SDNN'),
-    iEn = idx('Energy(HRV)'),
-    iDt = idx('Date') >= 0 ? idx('Date') : idx('Time');
+/* The stamp of each log row, in row order: `{ tMs, dayOnly }`, or null when no date reads. `Time` joins
+   `Date` when `Date` holds no clock time, the rule of `_hrvParseSummaryRows`. `dayOnly` marks a row
+   whose text gives a day and no time. */
+function pxRowStamps(log) {
+  const iD = log.header.indexOf('Date'),
+    iT = log.header.indexOf('Time');
+  const hasClock = (s) => /\d{1,2}:\d{2}|^\d{10,}$/.test(s);
+  const txt = log.rows.map((r) => {
+    const d = String((iD >= 0 && r[iD]) || '').trim(),
+      t = String((iT >= 0 && r[iT]) || '').trim();
+    if (!d || !t || hasClock(d)) return d || t;
+    return /^\d{1,2}:\d{2}/.test(t) ? d + ' ' + t : hasClock(t) ? t : d;
+  });
   // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (DEEP-AUDIT-II
   // §1.10). `{ preferDMY: true }` is a PREFERENCE, not the lock: it only breaks GENUINELY ambiguous
   // rows, so an unambiguous row (day > 12) still decides for itself and the order can FLIP MID-FILE.
   // Welltory ships both D/M/Y and M/D/Y. Same defect + same fix as oxydex-dsp.js:552-556.
-  const _order =
-    typeof DexClock !== 'undefined' && DexClock.resolveDMY
-      ? DexClock.resolveDMY(
-          welltoryData.rows.map((r) => r[iDt] || ''),
-          true
-        )
-      : { dmy: true, locked: false };
+  const _order = typeof DexClock !== 'undefined' && DexClock.resolveDMY ? DexClock.resolveDMY(txt, true) : { dmy: true, locked: false };
   // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
   const _tsOpts = { preferDMY: _order.dmy, dmyLocked: _order.locked, dmyContradictory: _order.contradictory === true };
+  return txt.map((s) => {
+    const dayOnly = !hasClock(s); // the shared parser refuses a bare day, so the day reads at its midnight
+    const p = s ? parseTimestamp(dayOnly ? s + ' 00:00' : s, _tsOpts) : null; // CLOCK-UNIFY floating wall-clock
+    return p ? { tMs: p.tMs, dayOnly } : null;
+  });
+}
+
+/* ∅ ONE CELL HOLDS ONE NUMBER, the rule of `numOrNull` in hrvdex-dsp.js. A quoted `45,9` is a decimal
+   comma or a thousands mark, and `parseFloat` read 45. The file does not say which, so the cell refuses. */
+const pxCellNum = (cell) => {
+  const s = String(cell == null ? '' : cell).trim();
+  const m = s.includes(',') ? null : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(s);
+  return m && !/\d/.test(s.slice(m[0].length)) ? parseFloat(m[0]) : NaN;
+};
+
+function pxHistory() {
+  if (!welltoryData || !welltoryData.header || !welltoryData.rows.length) return null;
+  const idx = (n) => welltoryData.header.indexOf(n);
+  const iRm = idx('rMSSD'),
+    iSd = idx('SDNN'),
+    iEn = idx('Energy(HRV)');
+  const stamps = pxRowStamps(welltoryData);
   const _rowsParsed = welltoryData.rows
-    .map((r) => {
-      const p = parseTimestamp(r[iDt] || '', _tsOpts); // CLOCK-UNIFY floating wall-clock
+    .map((r, i) => {
+      const p = stamps[i];
       return {
         tMs: p ? p.tMs : NaN,
-        date: p ? new Date(p.tMs) : null,
-        rmssd: parseFloat(r[iRm]),
-        sdnn: parseFloat(r[iSd]),
-        energy: parseFloat(r[iEn])
+        dayOnly: !!p && p.dayOnly,
+        rmssd: pxCellNum(r[iRm]),
+        sdnn: pxCellNum(r[iSd]),
+        energy: pxCellNum(r[iEn])
       };
     })
     .filter((r) => isFinite(r.rmssd));
@@ -144,9 +165,22 @@ function pxHistory() {
      oldest-first series and became the earliest point on every overview chart. The shared key sorts
      an unplaceable row last and leaves the placeable order unchanged. */
   const rows = DexClock.sortEventsByClock(_rowsParsed, null); // oldest→newest
-  if (!rows.length) return null;
-  return { rows, prev: rows[rows.length - 1] };
+  return rows.length ? { rows } : null;
 }
+
+/* ONE SET OF ROWS FOR EVERY COMPARISON (Tern #24799). The ratio, "vs prev", the SDNN Z, the trend chip and
+   the count chip compare this recording with the log. They read the last rows of the log, at any date, so
+   an old recording was compared with later days, and a recording that the log already holds with itself.
+   Only a dated row before this recording counts. `exportCSV` writes the stamp to the minute, so the limit
+   is the START OF THE MINUTE of `t0Ms`. A row with a day and no time counts only when its whole day is
+   before that. ∅ With no such row there is no comparison, and `reason` names why. */
+const pxEarlier = (r, hist) => {
+  if (!hist) return { rows: [], prev: null, reason: null };
+  if (r.t0Ms == null || !isFinite(r.t0Ms)) return { rows: [], prev: null, reason: 'this recording has no date' };
+  const lim = Math.floor(r.t0Ms / 60000) * 60000;
+  const rows = hist.rows.filter((x) => (x.dayOnly ? x.tMs + 86400000 <= lim : x.tMs < lim));
+  return { rows, prev: rows.length ? rows[rows.length - 1] : null, reason: rows.length ? null : 'the log has no dated row before this recording' };
+};
 
 const pxMean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const pxStd = (a) => {
@@ -218,15 +252,15 @@ const pxMomentum = (rws) => {
 
 /* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
    Index", over two copies of the arithmetic. It is the rMSSD of this reading over the mean rMSSD of the
-   last 7 rows of the loaded log. With no log there is no baseline, so there is no value. The late/early
+   last 7 log rows before this recording (`pxEarlier`). With no log there is no baseline, so there is no value. The late/early
    ratio of one recording is a different quantity, and it no longer stands under this name.
    ∅ A row that measured no rMSSD is not a row of 0 ms: only the measured rows count, at least 3 of them,
    and `short` names the count when a row dropped out. */
-const pxVsBaseline = (r, hist) => {
-  const r7 = hist ? hist.rows.slice(-7) : [];
+const pxVsBaseline = (r, earlier) => {
+  const r7 = earlier.rows.slice(-7);
   const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
   const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
-  if (r.dispRm == null || !(rm7m > 0)) return { rmssdVsBaseline: null, sub: 'needs 3 measurements in the log' };
+  if (r.dispRm == null || !(rm7m > 0)) return { rmssdVsBaseline: null, sub: earlier.reason || 'needs 3 earlier measurements in the log' };
   return { rmssdVsBaseline: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
@@ -250,8 +284,8 @@ function renderHeroPx(r) {
   const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
   const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 
-  const hist = pxHistory();
-  const vsBase = pxVsBaseline(r, hist);
+  const earlier = pxEarlier(r, pxHistory());
+  const vsBase = pxVsBaseline(r, earlier);
 
   const note = refusal
     ? refusal.note
@@ -271,21 +305,23 @@ function renderHeroPx(r) {
 
   // trend chips from history
   let chips = '';
-  if (hist && hist.rows.length >= 4) {
-    const mo = pxMomentum(hist.rows.slice(-14));
+  if (earlier.reason) chips += `<div class="readiness-zone-chip neutral">No comparison with the log: ${escapeHTML(earlier.reason)}</div>`;
+  if (earlier.rows.length >= 4) {
+    const mo = pxMomentum(earlier.rows.slice(-14));
     if (mo) {
       const c = mo.dir === 1 ? 'ok' : mo.dir === -1 ? 'bad' : 'neutral';
       const a = mo.dir === 1 ? '↗' : mo.dir === -1 ? '↘' : '→';
       const t = mo.dir === 1 ? 'HRV trending up' : mo.dir === -1 ? 'HRV trending down' : 'No clear HRV trend';
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
-    /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
-       cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
-    const last14 = hist.rows.slice(-14);
-    const base = pxMean(hist.rows.map((x) => x.rmssd));
+    /* Measurements in the last 14 earlier rows under 90 % of the mean of all earlier rows. Both figures
+       count ROWS, and the covered span stands beside them: rows over days gave "3/1d" for four rows on one
+       day. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
+    const last14 = earlier.rows.slice(-14);
+    const base = pxMean(earlier.rows.map((x) => x.rmssd));
     const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
     const dc = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
+    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the mean of ${earlier.rows.length} earlier rows: ${debt} of ${last14.length} · ${pxSpanTxt(last14)}</div>`;
   }
 
   const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -543,22 +579,20 @@ function renderProfileDerivedPx() {
 function renderKpiGridPx(r) {
   const g = document.getElementById('kpiGrid');
   if (!g || !r) return;
-  const hist = pxHistory();
-  const prev = hist ? hist.prev : null;
-  const vsBase = pxVsBaseline(r, hist);
+  const earlier = pxEarlier(r, pxHistory());
+  const prev = earlier.prev;
+  const vsBase = pxVsBaseline(r, earlier);
   let sdz = null,
     sdzSub = 'vs rolling baseline';
-  if (hist) {
-    const r7 = hist.rows.slice(-7);
-    if (r7.length >= 3) {
-      const r7txt = pxSpanTxt(r7);
-      /* ∅ Only the rows that measured an SDNN count, at least 3, and the tile names the covered count
-         when a row dropped out (§∅: reduced COVERAGE annotates). `pxVsBaseline` does the same. */
-      const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
-      const sg = sd7.length >= 3 ? pxStd(sd7) : null;
-      sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
-      sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
-    }
+  const r7 = earlier.rows.slice(-7);
+  if (r7.length >= 3) {
+    const r7txt = pxSpanTxt(r7);
+    /* ∅ Only the rows that measured an SDNN count, at least 3, and the tile names the covered count
+       when a row dropped out (§∅: reduced COVERAGE annotates). `pxVsBaseline` does the same. */
+    const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
+    const sg = sd7.length >= 3 ? pxStd(sd7) : null;
+    sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
+    sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
   }
   if (sdz == null) {
     // population z-score: adult SDNN norm ≈ 50 ms, SD ≈ 16 (Task Force / Nunan 2010)
@@ -759,7 +793,7 @@ function toggleProfilePanel() {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kn, pdBand, pxMomentum },
+  PXKPI: { _kc, _kn, pdBand, pxMomentum, pxRowStamps },
   onProfileInput,
   toggleProfilePanel,
   loadProfile,
