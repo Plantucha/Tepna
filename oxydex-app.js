@@ -702,7 +702,8 @@ function exportCSV() {
         '',
         'ECG CROSS-CONFIRMATION (paired ECGDex)',
         '  Paired ECG Date,' + (typeof _oxyEcgDate === 'function' && _F.rec ? _oxyEcgDate(_F.rec.startEpochMs) || '' : ''),
-        '  Confirmed Apnea,' + _F.confirmed + ' / ' + _F.desN + (_F.confPct != null ? ' (' + _F.confPct + '%)' : ''),
+        // §∅ (Tern #23957) — the covered count is the denominator, as on the card; oxydex-fusion.js owns the text.
+        ...oxyConfirmedApneaCsv(_F),
         '  Desat→Arousal Latency (s),' + (_F.medLat != null ? _F.medLat : ''),
         '  Apnea Type,' + (_F.apneaType || ''),
         '  Hypoxic Dose / Event (%-min),' + (_F.dosePerEv != null ? _F.dosePerEv : ''),
