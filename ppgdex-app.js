@@ -727,9 +727,10 @@ import { PPGUI } from './ppgdex-render.js';
           : r.rhrBasis === 'session-mean'
             ? 'from the session mean · ' + r.rhrHoldReason
             : r.rhrBasis === 'detected'
-              ? 'from the rate of an earlier recording'
+              ? 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason
               : 'ml/kg/min · HR-ratio',
-        s: !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        /* NO COLOUR (Tern #26005): the limits 45 and 38 have no source and read no age and no sex. */
+        s: 'neutral'
       },
       {
         l: 'rMSSD',

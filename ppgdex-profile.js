@@ -247,8 +247,10 @@
      record at 180 bpm, a record with the low-confidence flag. The other apps then read it as the
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
-     the reason, the record publishes nothing, and the surfaces say "session mean". */
+     the reason, the record publishes nothing, and the surfaces say "session mean".
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
   function restingHold(r) {
+    if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
@@ -358,7 +360,7 @@
     const hrOk = Number.isFinite(r.dispHr),
       rmOk = Number.isFinite(r.dispRm);
     let autoRHR = hrOk ? Math.round(r.dispHr) : null;
-    const rhrHold = autoRHR == null ? null : restingHold(r);
+    const rhrHold = restingHold(r);
     /* THE ORDER OF THE RATE: the entry, then this record, then a detected rate, then the mean of this
        record. The last one is a session mean, and `rhrBasis` says so to each surface. */
     const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;

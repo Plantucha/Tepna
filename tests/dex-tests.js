@@ -67824,10 +67824,14 @@
         T.eq('3 · it keeps the reason of its own refusal', after.rhrHoldReason, 'rate outside 40 to 100 bpm');
         T.eq('3 · the held record leaves the saved rate as it was', rec.detected.hrRest, 52);
         const none = run(undefined);
-        T.eq('🔴 3 · a record with no rate and an earlier rate says where its rate is from', [none.rhrEff, none.rhrBasis, none.rhrHoldReason], [52, 'detected', null]);
+        T.eq('🔴 3 · a record with no rate and an earlier rate says where its rate is from', [none.rhrEff, none.rhrBasis, none.rhrHoldReason], [52, 'detected', 'no pulse rate']);
         clean();
         const bare = run(undefined);
         T.eq('no rate at all has no basis', [bare.rhrEff, bare.rhrBasis, bare.vo2adj], [null, null, null]);
+        T.eq('🔴 ...and it names the reason (Tern #26005)', bare.rhrHoldReason, 'no pulse rate');
+        T.eq('🔴 the rule itself names it, before the length', P.restingHold({ durSec: 3 }), 'no pulse rate');
+        rec.manual = { hrRest: 52 };
+        T.eq('CONTROL · an entry needs no reason, also with no rate', run(undefined).rhrHoldReason, null);
       } finally {
         const k = JSON.parse(keep);
         rec.manual = k.manual;
@@ -67845,7 +67849,11 @@
       const prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
       T.ok('🔴 the hero names a rate that this record did not give', /r\.rhrBasis === 'detected' \? 'Rest HR · earlier recording' : 'Pulse HR'/.test(prof), String(prof.length));
       const app = (env.sources && env.sources['ppgdex-app.js']) || '';
-      T.ok('🔴 the VO₂max tile names a rate from an earlier recording', /r\.rhrBasis === 'detected'\s*\? 'from the rate of an earlier recording'/.test(app), String(app.length));
+      T.ok(
+        '🔴 the VO₂max tile names a rate from an earlier recording',
+        /r\.rhrBasis === 'detected'\s*\? 'from the rate of an earlier recording · this one: ' \+ r\.rhrHoldReason/.test(app),
+        String(app.length)
+      );
     });
     group(
       'PpgDex — a short record, a session mean and refused beats take no grade, and a lost run leaves the perfusion index (Jay PPG-1 to PPG-5)',
@@ -68099,7 +68107,9 @@
         pin('bench card · SD1 takes no colour', pSrc, /f\('SD1', 'Poincaré short-axis', sd1 != null \? sd1\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
         pin('bench card · SD2 takes no colour', pSrc, /sd2 != null \? sd2\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
         pin('tiles · the rMSSD tile is neutral on each arm of the one rule', aSrc, /sub: hrvVerdictSub \|\| rmG\.text,\n\s*s: 'neutral'\n/g);
-        pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
+        /* DELIBERATE UPDATE (Tern #26005): the VO₂max tile takes no colour on any arm. */
+        pin('tile · the VO₂max tile takes no grade', aSrc, /: 'ml\/kg\/min · HR-ratio',\n[^\n]*\n\s*s: 'neutral'\n/g);
+        T.eq('tile · no VO₂max limit is left in the app file', (aSrc.match(/vo2adj >= \d+/g) || []).length, 0);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
         pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic · ' \+ rmG\.text, ''\],/g);
