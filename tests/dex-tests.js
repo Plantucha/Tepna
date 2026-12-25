@@ -112133,22 +112133,22 @@
           T.eq(
             'placeRecordedPpgSeams · a seam lands on the FIRST SAMPLE AT OR AFTER its host stamp',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(400) }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0, beforeStart: 0 })
           );
           T.eq(
             'CONTROL · a seam after the last sample is UNPLACED, never clamped onto `n - 1`',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(N - 1) + 1000 }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a stampless recording has no axis to place on, and the row is COUNTED rather than guessed',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(400) }], null, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a non-finite stamp is unplaced too — never `0`, which is a legal instant',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: Number.NaN }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           /* ONE MERGED PASS, not a scan per row — a real night's `_ECGSEAMS.txt` carried 178 rows and a
              per-row scan over a 3 M-sample night is half a billion comparisons. Out-of-order rows are
@@ -112156,7 +112156,7 @@
           T.eq(
             'placeRecordedPpgSeams · several seams place in ONE pass, in axis order whatever the row order',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(900) }, { tMs: at(400) }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0, beforeStart: 0 })
           );
         } else T.skip('PPGDSP.placeRecordedPpgSeams unavailable');
         // ── THE ANNOTATION AND THE REFUSAL, on a real parsed recording ────────────────────────────
@@ -119858,8 +119858,8 @@
           'PPG · a recorded seam inside either floor is placed and indexes no scored sample',
           JSON.stringify([seamIdx(30), seamIdx(1400)]),
           JSON.stringify([
-            { seamIdx: [], placed: 1, unplaced: 0 },
-            { seamIdx: [], placed: 1, unplaced: 0 }
+            { seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 },
+            { seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }
           ])
         );
         T.eq('PPG · CONTROL · a seam inside the scored span is indexed, and one past the file is unplaced', JSON.stringify([seamIdx(700).seamIdx.length, seamIdx(1600).unplaced]), '[1,1]');
@@ -138634,6 +138634,121 @@
        record of 300 s, the gate examined 5 of 330 beats and the page drew "100 %" for the analyzable
        share with nothing beside it. Reduced coverage annotates: the value stays, and the count goes
        beside it through one helper. All the records below are made up. */
+    /* Tern #25055 · D17, D18, D19. Made-up input only.
+       D17: `+''` is 0, so a runs row with an empty start field became a run from sample 0.
+       D18: a seam stamp from before the record landed on sample 0 and refused a good record.
+       D19: one unreadable host stamp ended the stamp list, so a dead-counter file lost its gap check. */
+    group(
+      'PpgDex ∅ — an empty sidecar field, a seam from before the record and one unreadable host stamp (D17, D18, D19)',
+      'ppgdex-dsp · oxydex-dsp · ecgdex-dsp · absence · sidecar · clock-seam',
+      function (T) {
+        var P = env.PPGDSP;
+        if (!P || typeof P.parsePinnedRuns !== 'function' || typeof P.placeRecordedPpgSeams !== 'function' || typeof P.parsePPG !== 'function') {
+          T.ok('PPGDSP.parsePinnedRuns, placeRecordedPpgSeams and parsePPG present', false, 'not exported');
+          return;
+        }
+        // ── D17 · the three readers of a runs sidecar ───────────────────────────────────────────────
+        var readers = [['PpgDex', P.parsePinnedRuns, 'PA']];
+        var O = env.OxyDex || env.OxyDSP || env.OXYDSP;
+        if (O && typeof O._parsePinnedRuns === 'function') readers.push(['OxyDex', O._parsePinnedRuns, 'PA']);
+        else T.skip('OxyDex reader of the runs sidecar', '_parsePinnedRuns not loaded');
+        var E = env.ECGDSP;
+        if (E && typeof E.parseEcgRuns === 'function') readers.push(['ECGDex', E.parseEcgRuns, 'ecg']);
+        else T.skip('ECGDex reader of the runs sidecar', 'parseEcgRuns not loaded');
+        readers.forEach(function (rd) {
+          var read = function (row) {
+            var o = rd[1]('# stream=' + rd[2] + ' min_run=5\n' + row);
+            return JSON.stringify([o.rows.length, !!o.malformed]);
+          };
+          T.eq(rd[0] + ' · CONTROL · a full row is one run', read('PA;ch0;1;1000;20;;;'), '[1,false]');
+          T.eq(rd[0] + ' · a start of 0 is a legal run', read('PA;ch0;1;0;20;;;'), '[1,false]');
+          T.eq(rd[0] + ' · an EMPTY start field is malformed, never a run from sample 0', read('PA;ch0;1;;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · an empty count field is malformed', read('PA;ch0;1;1000;;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a negative start is malformed', read('PA;ch0;1;-5;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a start with a fraction is malformed', read('PA;ch0;1;10.5;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a count with a fraction is malformed', read('PA;ch0;1;1000;2.5;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a count of 0 is malformed', read('PA;ch0;1;1000;0;;;'), '[0,true]');
+        });
+        // ── D18 · the seam placer ───────────────────────────────────────────────────────────────────
+        var N = 600,
+          relSec = new Float64Array(N);
+        for (var i = 0; i < N; i++) relSec[i] = i * 0.5;
+        var t0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+        var place = function (ms, edge) {
+          return JSON.stringify(P.placeRecordedPpgSeams([{ tMs: ms }], t0, relSec, N, edge));
+        };
+        T.eq('CONTROL · a seam inside the record lands on its sample', place(t0 + 100000), JSON.stringify({ seamIdx: [200], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('a seam from 2 h before the record is unplaced and counted apart, never put on sample 0', place(t0 - 7200000), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq('a seam 1 ms before the first sample is unplaced too', place(t0 - 1), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq('a seam at the first sample is placed and gives no index', place(t0), JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('a seam 1 ms after the first sample lands on sample 1', place(t0 + 1), JSON.stringify({ seamIdx: [1], placed: 1, unplaced: 0, beforeStart: 0 }));
+        // a record with a cut settle edge: samples 20..579 kept, the whole record starts at t0
+        var edge = { startMs: t0, fromMs: t0 + 10000, toMs: t0 + 289500, endMs: t0 + 299500 };
+        T.eq('with a cut edge · a seam inside the cut start is placed with no index, as before', place(t0 + 5000, edge), JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('with a cut edge · a seam from before the whole record is unplaced', place(t0 - 7200000, edge), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq(
+          'an edge object of an older build has no start and keeps its former reading',
+          place(t0 - 7200000, { fromMs: edge.fromMs, toMs: edge.toMs, endMs: edge.endMs }),
+          JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 })
+        );
+        // ── D19 · a dead-counter file with rows whose host stamp does not parse ─────────────────────
+        var iso = function (ms) {
+          return new Date(ms).toISOString().replace('Z', '');
+        };
+        /* 55 Hz, 600 s, no device counter. The hole removes the rows of a time range. `bad(k)` says
+         whether accepted row k carries an unreadable stamp. */
+        var build = function (holeFrom, holeTo, bad) {
+          var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+            k = 0;
+          for (var q = 0; q < 55 * 600; q++) {
+            var t = q / 55;
+            if (t >= holeFrom && t < holeTo) continue;
+            var ph = t % 1,
+              pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2));
+            var v = function (g) {
+              return Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(q * 1.7 + g));
+            };
+            L.push((bad(k) ? 'not a stamp' : iso(t0 + t * 1000)) + ';;' + v(1) + ';' + v(1.1) + ';' + v(0.9) + ';650500');
+            k++;
+          }
+          return L.join('\n');
+        };
+        var run = function (a, b, bad) {
+          try {
+            var rec = P.parsePPG(build(a, b, bad));
+            return JSON.stringify([rec.fsBasis, Math.round(rec.fs), rec.hostStampAbsentRows, rec.hostSpan ? Math.round(rec.hostSpan.maxGapMs / 1000) : null]);
+          } catch (e) {
+            return 'REFUSED ' + (e && e.reason);
+          }
+        };
+        var none = function () {
+          return false;
+        };
+        var row7 = function (k) {
+          return k === 7;
+        };
+        var block = function (k) {
+          return k >= 5000 && k < 5300;
+        };
+        T.eq('CONTROL · every row stamped, no hole: the rate is 55 Hz and the count is 0', run(0, 0, none), '["host-span-rows",55,0,0]');
+        T.eq('CONTROL · every row stamped, a hole of 400 s refuses', run(100, 500, none), 'REFUSED host-span-split');
+        T.eq('one unreadable stamp does not remove the refusal of a hole of 400 s', run(100, 500, row7), 'REFUSED host-span-split');
+        T.eq('one unreadable stamp and no hole: the gap check runs and the count is 1', run(0, 0, row7), '["host-span-rows",55,1,0]');
+        T.eq('a run of 300 rows with no stamp is not a hole: the largest gap stays under 1 s', run(0, 0, block), '["host-span-rows",55,300,0]');
+        T.eq('a hole of 120 s keeps its rate and publishes the hole, with one stamp unreadable', run(120, 240, row7), '["host-span-rows",44,1,120]');
+        var live = P.parsePPG(
+          build(0, 0, none)
+            .split('\n')
+            .slice(0, 3000)
+            .map(function (l, k) {
+              return k === 0 ? l : l.replace(';;', ';' + Math.round(((k - 1) / 55) * 1e9 + 5e12) + ';');
+            })
+            .join('\n')
+        );
+        T.eq('∅ · a file with a live counter collects no stamps, so the count is null and not 0', live.hostStampAbsentRows, null);
+      }
+    );
+
     group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
       var PF = env.PPGProfile;
       if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
