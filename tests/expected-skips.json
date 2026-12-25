@@ -280,7 +280,6 @@
       "CQC-1 — cpap-corpus reads the CPAP clock companion and declares the rung the app declares :: the CQC-1 legs",
       "WK-1 — the walker keeps its merged window by merge time, not by creation order :: pr-walker newestMerges is wired into this lane",
       "HRVDex render — an absent score, an empty scope and a Clear that clears (Shrike A1/A2/A6/A9/A12) :: render-harness HRVDex hero/scope/clear helpers wired (env.HrvHeroTier)",
-      "HRVDex render — one OTR ladder, and all three sites read it :: render-harness HRVDex chart fill helper wired (env.HrvFillFor)",
       "∅ HRVDex KPI deltas and heatmap coverage — an uncomputable delta is absent :: render-harness HRVDex diagonal count helper wired (env.HrvPatDiagonal)",
       "HRVDex surfaces — a graded review card, a named cap, a refusing diagonal and a transparent absence (Shrike A3/A4/A7/A8/A10) :: render-harness HRVDex surface helpers wired (env.HrvPatDiagonal)",
       "HRVDex summary reader — a quoted comma stays in its cell, and the day-to-day gap counts calendar days (HS-1) :: HRVDex render helpers reachable",
