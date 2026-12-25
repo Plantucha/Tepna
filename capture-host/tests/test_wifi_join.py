@@ -59,6 +59,8 @@ def test_security_is_read_from_the_FLAGS_not_guessed():
         ("[WPA2-PSK+EAP-CCMP][ESS]", W.SECURED),
         ("[WPA2-SAE+EAP-CCMP][ESS]", W.SECURED),
         ("[WPA2-PSK-CCMP][ESS]", W.SECURED),
+        ("[wpa2-eap-ccmp][ess]", W.COMPANY),
+        ("[wpa2-psk+eap-ccmp][ess]", W.SECURED),
     ],
 )
 def test_a_network_with_only_a_company_login_has_its_own_kind(flags, kind):

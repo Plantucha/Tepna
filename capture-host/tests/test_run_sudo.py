@@ -46,7 +46,7 @@ class _AfterReady(subprocess.Popen):
     ready = None
 
     def communicate(self, input=None, timeout=None):
-        assert _when(self.ready)
+        assert timeout is not None and _when(self.ready)  # with no limit the test would wait for the command
         return super().communicate(input, timeout)
 
 
@@ -69,6 +69,10 @@ def child(monkeypatch):
         def __init__(self, *a, **k):
             super().__init__(*a, **k)
             made.append(self)
+
+        def communicate(self, input=None, timeout=None):
+            assert timeout is not None, "with no limit the test would wait for a command that never ends"
+            return super().communicate(input, timeout)
 
     monkeypatch.setattr(proc_util.subprocess, "Popen", Kept)
     return made
@@ -124,6 +128,26 @@ def test_a_good_run_gives_what_subprocess_run_gives():
 def test_without_input_the_command_gets_the_stdin_of_the_caller(child):
     proc_util.run_sudo(["true"], timeout=20)
     assert child[0].stdin is None
+
+
+def test_a_pipe_that_refuses_its_close_does_not_hide_the_result(monkeypatch):
+    """A command can end before it read its input. The close of that pipe then gives an error."""
+    closed = []
+
+    class Broken:
+        def close(self):
+            closed.append(1)
+            raise BrokenPipeError("the reader is gone")
+
+    class Early(subprocess.Popen):
+        def communicate(self, input=None, timeout=None):
+            got = super().communicate(input, timeout)
+            self.stdin = Broken()
+            return got
+
+    monkeypatch.setattr(proc_util.subprocess, "Popen", Early)
+    assert proc_util.run_sudo(["true"], timeout=20).returncode == 0
+    assert closed == [1]
 
 
 # ── the callers ───────────────────────────────────────────────────────────────────────────────────
