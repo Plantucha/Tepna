@@ -155,10 +155,6 @@ class ContinuityTracker:
         comparison across it would report them as lost."""
         start = parse_device_stamp_ms(start_time)
         nf, ivf = _finite_real(n_samples), _finite_real(interval_ms)
-        if nf is None or ivf is None:
-            n, iv = 0, 0.0  # a span that nobody can read: the `iv <= 0` arm below clears the owed time
-        else:
-            n, iv = int(nf), ivf
         if self._armed and start is not None:
             self._verify(start)
             self._armed = False
@@ -179,9 +175,10 @@ class ContinuityTracker:
             self.stalls = (self.stalls or 0) + (
                 1 if abs(start - self._expected_next_ms) > TOLERANCE_INTERVALS * self._interval_ms else 0
             )
-        if iv <= 0:
-            self._expected_next_ms = None
+        if nf is None or ivf is None or ivf <= 0:
+            self._expected_next_ms = None  # a span that nobody can read clears the owed time
             return
+        n, iv = int(nf), ivf
         if start is None:
             if self._expected_next_ms is not None:
                 self._expected_next_ms += n * iv
