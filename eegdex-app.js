@@ -115,11 +115,13 @@ import { EEGUI } from './eegdex-render.js';
     });
   }
 
+  /* ONLY A FAILED READ IS NULL. A file of zero bytes gives an empty text, and that is an answer: it was
+     null here once, so an empty part refused a whole night as a file that nobody could read. */
   function readText(file) {
     return new Promise(function (resolve) {
       var fr = new FileReader();
       fr.onload = function () {
-        resolve(fr.result || null);
+        resolve(typeof fr.result === 'string' ? fr.result : null);
       };
       fr.onerror = function () {
         resolve(null);
@@ -128,11 +130,29 @@ import { EEGUI } from './eegdex-render.js';
     });
   }
 
+  /* A NET IS TRIED BEFORE THE PAGE SAYS THAT IT SCORES. The schema names the format and says nothing
+     about the weights, so a file with no tensor was announced as the model of the night and then gave
+     no epoch a class. One epoch of zeros goes through the evaluator, so its own checks answer and this
+     file holds no second list of them. Returns the evaluator's reason, or null for a net that runs. */
+  function netFault(m) {
+    var N = window.EEGNET;
+    if (!(N && typeof N.runPrepared === 'function')) return 'this build publishes no EEGNET.runPrepared';
+    try {
+      N.runPrepared(m, { n: 1, m: N.NIN, d: new Float64Array(N.NIN) });
+      return null;
+    } catch (e) {
+      return (e && e.message) || String(e);
+    }
+  }
+
   /* THE MODEL IS RECOGNISED BY ITS OWN SCHEMA, never by its name. A filename is a claim about the
      writer, so `.json` only makes a file a CANDIDATE here; the `schema` field inside it decides. A
      JSON that is not a stage formula is reported and dropped, and it never reaches the EDF reader. */
   function takeModel(file) {
     return readText(file).then(function (txt) {
+      /* A read that failed and a file with no text hold no schema to name, so each has its own reason. */
+      if (txt == null) return { ok: false, why: file.name + ' — the browser could not read the file' };
+      if (txt === '') return { ok: false, why: file.name + ' — the file is empty' };
       var m = null;
       try {
         m = JSON.parse(txt);
@@ -163,6 +183,8 @@ import { EEGUI } from './eegdex-render.js';
             (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
+      var bad = netFault(m);
+      if (bad) return { ok: false, why: file.name + ' — the net cannot score a night: ' + bad };
       /* The caller loads it: only the caller knows whether the drop is still the newest one. */
       return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
@@ -390,12 +412,16 @@ import { EEGUI } from './eegdex-render.js';
 
      A PART WITH THE SAME TEXT AS AN EARLIER PART LEAVES, and the line names it (E4). A clock correction
      can step the host stamps backward, but it cannot write two equal parts, so the second one is a copy
-     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams. */
+     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams.
+
+     A PART OF ZERO BYTES LEAVES TOO, and the line names it. It was read and it holds no signal, so it is
+     neither a failed read nor a copy of another empty part. */
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
     var texts = [],
       copies = [],
+      empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
@@ -405,7 +431,9 @@ import { EEGUI } from './eegdex-render.js';
           seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
           note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
         if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
-        showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
+        var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
+        if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
+        showFrame(frame, label, 'muse-unreadable', note, left + ignored);
         return;
       }
       var file = raws[k++];
@@ -415,7 +443,8 @@ import { EEGUI } from './eegdex-render.js';
           showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
-        if (texts.indexOf(txt) >= 0) copies.push(file);
+        if (txt === '') empties.push(file);
+        else if (texts.indexOf(txt) >= 0) copies.push(file);
         else texts.push(txt);
         next();
       });
