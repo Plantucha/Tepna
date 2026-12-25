@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`; HF, TP, VLF and LF have no row yet) · **Created:** 2026-12-25
+**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`; only HF has no row yet) · **Created:** 2026-12-25
 
 # Kolisat: PulseDex and HRVDex against public HRV tools
 
@@ -165,7 +165,11 @@ The refused file has the reason `not-an-interval`: it holds a value that is no p
 | SD2 | definition | it comes from SDNN and SD1 |
 | DFA α1 | definition, on the side of the reference | the guide says that PulseDex keeps flat boxes. No code change |
 | HF | open | three possible causes, and no share of each is known |
-| TP, VLF, LF | open | nobody read them yet |
+| VLF | definition, on the side of the references | their segments are too short for the slow part of the band |
+| TP | definition, on the side of the references | it follows VLF |
+| LF | definition, on the side of the references | the 64 s segment of hrv-analysis moves power across the band edges |
+
+The guide can say that PulseDex reads slow power that the two tools leave out. It cannot say that PulseDex is better.
 
 ### RMSSD and the figures of L1
 
@@ -185,6 +189,23 @@ The refused file has the reason `not-an-interval`: it holds a value that is no p
 - A box of 4 beats is flat when 3 intervals in a row are equal. That occurs often when the intervals move in steps of 1/128 s and the variability is low.
 - With such steps and low variability, 0 of 16 windows were inside 2 %. With smooth input, 56 of 56 were inside.
 - A copy of the PulseDex formula without the flat boxes was equal to NeuroKit2 to 3 decimals in all cases.
+
+### VLF, TP and LF
+
+- PulseDex reads the 300 s as one piece, from 0.003 Hz. NeuroKit2 uses segments of 150 s and drops each row below 0.0133 Hz.
+- hrv-analysis uses segments of 64 s. Such a segment loses slow waves, and it spreads a tone across the band edges.
+- The test used tones of 450 ms² at a known frequency:
+
+| Tone at | Band | PulseDex | NeuroKit2 | hrv-analysis |
+|---|---|---|---|---|
+| 0.010 Hz | VLF | 418 | 96 | 179 |
+| 0.020 Hz | VLF | 444 | 429 | 514 |
+| 0.033 Hz | VLF | 443 | 366 | 328 |
+| 0.050 Hz | LF | 440 | 449 | 389 |
+| 0.100 Hz | LF | 446 | 451 | 448 |
+| 0.140 Hz | LF | 446 | 430 | 383 |
+
+- **Cause B of HF also touches VLF and LF** on a record with a curved trend. The test was an LF tone of 200 ms² on such a trend. PulseDex gives 220, and the two tools give 201 and 202. The VLF of that test has no known power.
 
 ### HF, still open
 
@@ -335,5 +356,5 @@ Section 6 of the text gives the reason: the paper uses squared distances, and R1
 - [x] The text and note 1 have their stamps, and one read is complete.
 - [x] This brief holds all 35 judged figures.
 - [ ] Each of the eight fails has a row: definition or error. Seven have one, and HF is open.
-- [ ] TP, VLF, LF and SD2 have the same row. SD2 has one, and TP, VLF and LF are open.
+- [x] TP, VLF, LF and SD2 have the same row.
 - [ ] Each definition is in the guide, and each error has a repair in its own pull request.
