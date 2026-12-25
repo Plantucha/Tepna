@@ -500,59 +500,23 @@ def test_A_REFUSED_NAME_NEVER_MATCHES_A_SAVED_NAME_THAT_IS_REFUSED_TOO(tmp_path)
     assert U.saved_for(str(tmp_path), "c\nd") is None
 
 
-def test_NO_BYTE_OF_THE_NAME_REACHES_THE_HELPER_AS_TEXT():
-    """Root writes the name into the config of its supplicant. As hex, no name can add a line to it."""
-    name = 'a"\n}\nnetwork={ é'
-    r = Recorder()
-    assert asyncio.run(U.join("as shown", PW, runner=r, ssid_hex=name.encode().hex()))["ok"]
-    first, key, end = r.calls[0]["stdin"].split("\n")
-    assert bytes.fromhex(first).decode("utf-8") == name and len(key) == 64 and end == ""
-
-
-@pytest.mark.parametrize("err, said", [("did not associate\n", "did not associate"), ("", "rc=6")])
-def test_A_REFUSED_JOIN_NAMES_THE_NETWORK_AND_THE_REASON(err, said):
-    out = asyncio.run(U.join(SSID, PW, runner=Recorder(rc=6, err=err)))
-    assert out == {"ok": False, "error": f"could not join {SSID}: {said}"}
-
-
-# ── joined, and no address (H3) ───────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("out", ["", "wlan0 UP\n", "wlan0 UP fe80::1/64\n", "wlan0 UP 169.254.7.9/16\n"])
-def test_A_JOIN_WITH_NO_ADDRESS_SAYS_SO_AND_STAYS_A_JOIN(out):
-    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
-    assert got["ok"] is True, "the key is right, so the caller must keep it"
-    assert got["warning"] == f"joined {SSID}, but the link has no address from that network yet"
-
-
-@pytest.mark.parametrize("out", ["wlan0 UP 192.0.2.7/24\n", "wlan0 UP 169.254.7.9/16 192.0.2.7/24 fe80::1/64\n"])
-def test_A_JOIN_WITH_AN_ADDRESS_CARRIES_NO_WARNING(out):
-    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
-    assert got == {"ok": True, "ssid": SSID, "detail": out.strip()}
-
-
-def test_THE_REJOIN_AFTER_A_HARVEST_NAMES_A_LINK_WITH_NO_ADDRESS(tmp_path):
-    U.save_network(str(tmp_path), SSID, PW)
-    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP\n")))
-    assert ok is True and said.endswith(f" — joined {SSID}, but the link has no address from that network yet")
-    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP 192.0.2.7/24\n")))
-    assert ok is True and "no address" not in said
-
-
 # ── the join at the start of the daemon ───────────────────────────────────────────────────────────
 class Radio:
     """The helper with a state: `status` tells what the last `join` or `leave` did."""
 
-    def __init__(self, up=False, join_rcs=()):
-        self.up, self.join_rcs, self.calls = up, list(join_rcs), []
+    def __init__(self, up=False, join_rcs=(), addr="192.0.2.7/24"):
+        self.up, self.join_rcs, self.calls, self.addr = up, list(join_rcs), [], addr
 
     async def __call__(self, action, args, stdin_text):
         self.calls.append(action)
         if action == "status":
             return 0, "wpa_state=COMPLETED\n" if self.up else "wpa_state=INTERFACE_DISABLED\n", ""
         if action == "join":
-            self.args, self.stdin = list(args), stdin_text
+            self.args = list(args)
+            self.name_hex, self.key, _end = stdin_text.split("\n")
             rc = self.join_rcs.pop(0) if self.join_rcs else 0
             self.up = rc == 0
-            return rc, "", "" if rc == 0 else "did not associate"
+            return rc, f"wlan0 UP {self.addr}\n", "" if rc == 0 else "did not associate"
         self.up = False
         return 0, "down", ""
 
@@ -586,8 +550,16 @@ def test_THE_START_JOINS_THE_NETWORK_THAT_A_PERSON_CONNECTED(tmp_path, free_radi
     with caplog.at_level("INFO"):
         assert _start(tmp_path, radio) == ((True, None), [0])
     assert radio.calls == ["status", "join"]
-    assert radio.args == [CAFE_TEXT, CAFE_HEX] and radio.stdin == W.derive_psk("Café", PW) + "\n"
+    assert (radio.args, radio.name_hex, radio.key) == ([], CAFE_HEX, W.derive_psk("Café", PW))
     assert "joined" in caplog.text and "WARNING" not in caplog.text
+
+
+def test_A_START_JOIN_WITH_NO_ADDRESS_IS_A_JOIN_WITH_A_WARNING(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, Radio(addr="169.254.7.9/16")) == ((True, None), [0])
+    warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warned == [f"wifi: joined {SSID}, but the link has no address from that network yet"]
 
 
 @pytest.mark.parametrize("wish", [None, False, "yes", 1])
@@ -619,15 +591,18 @@ def test_A_ROUTER_THAT_COMES_BACK_LATE_IS_TRIED_AGAIN(tmp_path, free_radio, capl
     U.save_network(str(tmp_path), SSID, PW)
     with caplog.at_level("INFO"):
         assert _start(tmp_path, Radio(join_rcs=[6, 6, 0])) == ((True, None), [0, 60, 300])
-    assert caplog.text.count("did not come back yet: did not associate") == 2
+    assert caplog.text.count(f"did not come back yet: could not join {SSID}: did not associate") == 2
 
 
 def test_A_NETWORK_THAT_STAYS_AWAY_ENDS_WITH_ONE_WARNING(tmp_path, free_radio, caplog):
     U.save_network(str(tmp_path), SSID, PW)
     with caplog.at_level("WARNING"):
-        assert _start(tmp_path, Radio(join_rcs=[6] * 9)) == ((False, "did not associate"), [0, 60, 300, 900])
+        assert _start(tmp_path, Radio(join_rcs=[6] * 9)) == (
+            (False, f"could not join {SSID}: did not associate"),
+            [0, 60, 300, 900],
+        )
     assert [r.message for r in caplog.records] == [
-        "wifi: the saved network did not come back after the start (did not associate) — press Connect to try again"
+        "wifi: the saved network did not come back after the start (could not join HotelWifi: did not associate) — press Connect to try again"
     ]
 
 
@@ -635,7 +610,7 @@ def test_A_DISCONNECT_BETWEEN_TWO_TRIES_ENDS_THE_JOIN(tmp_path, free_radio):
     U.save_network(str(tmp_path), SSID, PW)
     radio = Radio(join_rcs=[6])
     got = _start(tmp_path, radio, lambda n: U.set_autojoin(str(tmp_path), False) and None if n == 1 else None)
-    assert got == ((False, "did not associate"), [0, 60])
+    assert got == ((False, f"could not join {SSID}: did not associate"), [0, 60])
     assert radio.calls == ["status", "join"]
 
 
@@ -739,7 +714,8 @@ class Named(Radio):
 
     async def __call__(self, action, args, stdin_text):
         if action == "join":
-            self.joined.append((args[0], stdin_text))
+            name, key, _end = stdin_text.split("\n")
+            self.joined.append((bytes.fromhex(name).decode(), key))
         return await super().__call__(action, args, stdin_text)
 
 
@@ -779,7 +755,7 @@ def test_A_DISCONNECT_IS_OVER_WHEN_A_LATER_HARVEST_FINDS_THE_UPLINK_UP(tmp_path,
         return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
 
     assert asyncio.run(go())[0] is True
-    assert radio.joined == [(SSID, PSK + "\n")]
+    assert radio.joined == [(SSID, PSK)]
 
 
 def test_A_DISCONNECT_BEFORE_THE_SECOND_OF_TWO_HARVESTS_HOLDS_FOR_BOTH(tmp_path, free_radio):
@@ -807,9 +783,7 @@ def test_A_CONNECT_DURING_A_HARVEST_IS_THE_NETWORK_THAT_COMES_BACK(tmp_path, fre
     word = "" if security == W.OPEN else "guest word"
     got = _harvest(tmp_path, radio, lambda: U.connect(GUEST, word, security, runner=radio))
     assert got[0] is True
-    ((name, stdin),) = radio.joined
-    assert name == GUEST
-    assert stdin == ("OPEN" if security == W.OPEN else W.derive_psk(GUEST, word)) + "\n"
+    assert radio.joined == [(GUEST, "OPEN" if security == W.OPEN else W.derive_psk(GUEST, word))]
 
 
 def test_A_CONNECT_DURING_A_HARVEST_THAT_STILL_HOLDS_IS_LEFT_ALONE(tmp_path, free_radio):
@@ -823,7 +797,7 @@ def test_A_CONNECT_THAT_FAILED_DURING_A_HARVEST_CHOOSES_NOTHING(tmp_path, free_r
     radio = Named(up=True, join_rcs=[1])
     got = _harvest(tmp_path, radio, lambda: U.connect(GUEST, "guest word", runner=radio))
     assert got[0] is True
-    assert radio.joined == [(SSID, PSK + "\n")]
+    assert radio.joined == [(SSID, PSK)]
 
 
 def test_A_FORGET_DURING_A_HARVEST_ALSO_REMOVES_THE_KEY_IN_MEMORY(tmp_path, free_radio):
@@ -952,3 +926,40 @@ def test_A_HARVEST_THAT_COULD_NOT_ASK_FOR_THE_RADIO_HOLDS_NOTHING(tmp_path, free
     with pytest.raises(RuntimeError, match="no helper"):
         asyncio.run(U.suspend_for_harvest(str(tmp_path), runner=broken))
     assert (U._harvests, U._owed) == (0, False)
+
+
+def test_NO_BYTE_OF_THE_NAME_REACHES_THE_HELPER_AS_TEXT():
+    """Root writes the name into the config of its supplicant. As hex, no name can add a line to it."""
+    name = 'a"\n}\nnetwork={ é'
+    r = Recorder()
+    assert asyncio.run(U.join("as shown", PW, runner=r, ssid_hex=name.encode().hex()))["ok"]
+    first, key, end = r.calls[0]["stdin"].split("\n")
+    assert bytes.fromhex(first).decode("utf-8") == name and len(key) == 64 and end == ""
+
+
+@pytest.mark.parametrize("err, said", [("did not associate\n", "did not associate"), ("", "rc=6")])
+def test_A_REFUSED_JOIN_NAMES_THE_NETWORK_AND_THE_REASON(err, said):
+    out = asyncio.run(U.join(SSID, PW, runner=Recorder(rc=6, err=err)))
+    assert out == {"ok": False, "error": f"could not join {SSID}: {said}"}
+
+
+# ── joined, and no address (H3) ───────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("out", ["", "wlan0 UP\n", "wlan0 UP fe80::1/64\n", "wlan0 UP 169.254.7.9/16\n"])
+def test_A_JOIN_WITH_NO_ADDRESS_SAYS_SO_AND_STAYS_A_JOIN(out):
+    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
+    assert got["ok"] is True, "the key is right, so the caller must keep it"
+    assert got["warning"] == f"joined {SSID}, but the link has no address from that network yet"
+
+
+@pytest.mark.parametrize("out", ["wlan0 UP 192.0.2.7/24\n", "wlan0 UP 169.254.7.9/16 192.0.2.7/24 fe80::1/64\n"])
+def test_A_JOIN_WITH_AN_ADDRESS_CARRIES_NO_WARNING(out):
+    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
+    assert got == {"ok": True, "ssid": SSID, "detail": out.strip()}
+
+
+def test_THE_REJOIN_AFTER_A_HARVEST_NAMES_A_LINK_WITH_NO_ADDRESS(tmp_path):
+    U.save_network(str(tmp_path), SSID, PW)
+    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP\n")))
+    assert ok is True and said.endswith(f" — joined {SSID}, but the link has no address from that network yet")
+    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP 192.0.2.7/24\n")))
+    assert ok is True and "no address" not in said

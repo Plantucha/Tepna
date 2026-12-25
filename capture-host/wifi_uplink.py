@@ -330,6 +330,8 @@ async def rejoin_at_start(root, sleep=asyncio.sleep, runner=None):
             r = await _join_saved(saved, runner)
         if r.get("ok"):
             log.info("wifi: joined '%s' again after the start", saved["ssid"])
+            if r.get("warning"):
+                log.warning("wifi: %s", r["warning"])
             return True, None
         detail = r.get("error")
         log.info("wifi: '%s' did not come back yet: %s", saved["ssid"], detail)
