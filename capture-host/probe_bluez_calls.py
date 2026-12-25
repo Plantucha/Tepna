@@ -20,7 +20,8 @@ then paste them:
 WHAT IT STORES: the time, the method name, the radio, the sensor label and the error name. The bus also
 carries the replies to signal reads. They pass through the memory of the probe and are dropped: a reply is
 kept only when it answers a call of the list below, and then only its time and its error name. No address
-is stored. Another device of BlueZ is stored as `other`.
+is stored. Another device of BlueZ is stored as `other`. The journal lines hold addresses, so the report reads
+them through a pipe and prints only their labels.
 
 IT CANNOT SEE THE LOCK. P2 is the delay from the planned retry to the connect call. That holds the wait for
 the lock, and also each other pause of the runner. So it is an upper limit. The report gives the part of the
@@ -154,7 +155,7 @@ def record(fd: int, status_path: str, out) -> None:
 def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> str:
     """The commands for the owner. Only `busctl` runs as root; the probe runs as the user of the box."""
     q = shlex.quote
-    rows, log = f"{out_dir}/calls.jsonl", f"{out_dir}/journal.txt"
+    rows = f"{out_dir}/calls.jsonl"
     match = " ".join(q(f"--match={m}") for m in MATCHES)
     probe = f"{q(python)} {q(here + '/probe_bluez_calls.py')}"
     secs = int(hours * 3600)
@@ -175,8 +176,7 @@ def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> s
             "",
             "# 3 · after the end: the report",
             f"journalctl -u tepna-capture -o short-unix --no-pager --since '-{int(hours) + 24} hours'"
-            f" | grep -E {q(keep)} > {q(log)}",
-            f"{probe} report --rows {q(rows)} --journal {q(log)}",
+            f" | grep -E {q(keep)} | {probe} report --rows {q(rows)}",
         ]
     )
 
@@ -361,7 +361,6 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--status", default=box.STATUS_PATH)
     p = sub.add_parser("report")
     p.add_argument("--rows", required=True)
-    p.add_argument("--journal", required=True)
     p.add_argument("--status", default=box.STATUS_PATH)
     a = ap.parse_args(argv)
     if a.verb == "commands":
@@ -375,8 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     with open(a.rows, encoding="utf-8") as f:
         # A killed recorder can leave one torn line at the end.
         rows = [json.loads(x) for x in f if x.endswith("}\n")]
-    with open(a.journal, encoding="utf-8", errors="replace") as f:
-        log = f.readlines()
+    log = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()  # a pipe: the lines hold addresses
     with open(a.status, encoding="utf-8") as f:
         names = {s.address: s.label for s in box.sensors(json.load(f))}
     print(json.dumps(report(rows, log, names), indent=2))

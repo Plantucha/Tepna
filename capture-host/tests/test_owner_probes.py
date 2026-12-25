@@ -276,7 +276,8 @@ def test_p3_passes_with_one_failed_pair_and_fails_with_two(free, monkeypatch, tm
     assert rc == 0 and v["status"] == "PASS" and v["result"]["failed_pairs"] == 1
     assert v["population"] == {"eligible": 20, "checked": 20, "excluded": 0}
     assert radio.most == 2 and radio.open == 0 and radio.closed == 80  # both at one time; each one let go
-    assert "failed pairs: 1" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "failed pairs: 1" in said and "up to 21.6 %" in said
     _, v = _p3(monkeypatch, tmp_path, status_file, _Radio(pairs_fail=[3, 4]))
     assert v["status"] == "FAIL"
 
@@ -538,10 +539,12 @@ def test_commands_prints_and_runs_nothing(capsys, monkeypatch):
     assert "timeout 7200 busctl --system" in said and "RuntimeMaxSec=7260" in said
     assert "runuser -u vigil" in said and "'/tmp/a b'" in said
     assert "tepna-restart" not in said  # the daemon is not touched
+    step3 = said.split("# 3")[1]
+    assert ">" not in step3 and "| /" in step3.replace("| '", "| ")  # no journal line goes to a file
 
 
 def test_record_and_report_from_the_command_line(tmp_path, monkeypatch, status_file, capsys):
-    rows, log = tmp_path / "calls.jsonl", tmp_path / "journal.txt"
+    rows = tmp_path / "calls.jsonl"
     r, w = os.pipe()
     os.write(w, (bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE) + "\n").encode())
     os.close(w)
@@ -553,9 +556,12 @@ def test_record_and_report_from_the_command_line(tmp_path, monkeypatch, status_f
             calls.main(args)
     with open(rows, "a", encoding="utf-8") as f:
         f.write('{"k": "ca')
-    log.write_text("")
-    assert calls.main(["report", "--rows", str(rows), "--journal", str(log), "--status", status_file]) == 0
-    got = json.loads(capsys.readouterr().out)
+    line = f"1766600000.000 vigil python[1]: Polar {H10}: offline-recording op\n"
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(line.encode() + b"\xff\n")))
+    assert calls.main(["report", "--rows", str(rows), "--status", status_file]) == 0
+    said = capsys.readouterr().out
+    assert H10 not in said  # the journal line holds the address, the report does not
+    got = json.loads(said)
     assert got["connects"] == 1 and got["ended_cleanly"] is True
 
 
@@ -581,3 +587,8 @@ def test_p3_nineteen_good_rounds_are_one_too_few():
     good = {"a": [ok], "b": [ok], "pair": [ok, ok]}
     v = p3.verdict_object([good] * (p3.ROUNDS_WANTED - 1), "the time limit")
     assert v["status"] == "UNDERPOWERED" and "19 of 20 rounds count: the time limit" in v["reason"]
+
+
+@pytest.mark.parametrize("failed, n, pct", [(0, 20, 13.9), (1, 20, 21.6), (20, 20, 100.0)])
+def test_p3_the_limit_of_the_failure_rate(failed, n, pct):
+    assert p3.rate_limit_pct(failed, n) == pct

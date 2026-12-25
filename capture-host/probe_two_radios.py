@@ -17,8 +17,8 @@ THE OWNER RUNS THIS, between 10:00 and 17:30, with both sensors worn and a spare
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 
 READING IT. A round counts only when BOTH single connects worked, because only then does a failed pair say
-something about the pair. PASS is at most 1 failed pair in 20 counted rounds. 20 rounds with no failure still
-allow a true failure rate of about 14 %. The probe finds each sensor first, and then it times the
+something about the pair. PASS is at most 1 failed pair in 20 counted rounds. That still allows a true failure
+rate of about 14 % with no failed pair, and of about 22 % with one. The output gives the limit. The probe finds each sensor first, and then it times the
 connect. So it does not test a scan on one radio during a connect on the other.
 """
 
@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import statistics
 import sys
 import time
@@ -119,6 +120,16 @@ def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 2) if values else None
 
 
+def rate_limit_pct(failed: int, n: int) -> float:
+    """The highest true failure rate that still gives `failed` or fewer in `n`, at 95 %, one side (exact)."""
+    low, high = failed / n, 1.0
+    for _ in range(40):
+        p = (low + high) / 2
+        chance = sum(math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(failed + 1))
+        low, high = (p, high) if chance > 0.05 else (low, p)
+    return round(100 * high, 1)
+
+
 def verdict_object(rounds: list[dict], early: str | None, commit: str | None = None) -> dict:
     good = [r for r in rounds if counted(r)]
     failed = sum(pair_failed(r) for r in good)
@@ -141,6 +152,7 @@ def verdict_object(rounds: list[dict], early: str | None, commit: str | None = N
         if not good  # a NOT_RUN carries no result
         else {
             "failed_pairs": failed,
+            "failure_rate_upper_95_pct": rate_limit_pct(failed, len(good)),
             "median_single_a_s": _median([r["a"][0]["s"] for r in good]),
             "median_single_b_s": _median([r["b"][0]["s"] for r in good]),
             "median_pair_a_s": _median([p[0]["s"] for p in ok_pairs]),
@@ -160,6 +172,7 @@ def prose(obj: dict) -> str:
         return f"{obj['status']}: {obj['reason']}"
     return (
         f"rounds: {p['eligible']}, counted: {p['checked']}, failed pairs: {r['failed_pairs']}\n"
+        f"the true failure rate can be up to {r['failure_rate_upper_95_pct']} % (95 % limit)\n"
         f"median connect, sensor A: {r['median_single_a_s']} s alone, {r['median_pair_a_s']} s in a pair\n"
         f"median connect, sensor B: {r['median_single_b_s']} s alone, {r['median_pair_b_s']} s in a pair\n"
         f"{obj['status']}: {obj['reason'] or 'two connects at one time worked'}"
