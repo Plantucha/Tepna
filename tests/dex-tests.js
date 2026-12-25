@@ -101451,7 +101451,7 @@
           pred3p: { pred3p: 0, pred3pQ: 'low' },
           desSev: { desSev: 0 },
           spo2Adv: { wtdsi: 0 },
-          patScore: { csScore: 0, csLabel: 'none', uarsScore: 0, uarsLabel: 'none' }
+          patScore: { csScore: 0, csLabel: 'none' }
         };
         if (patch) patch(n);
         return n;
@@ -101784,7 +101784,7 @@
       T.eq('score 7 is RED — past the < 6 boundary', sevOf('minSpo2', setMin(86)), 'r');
       T.eq('score 10 is red', sevOf('minSpo2', setMin(80)), 'r');
 
-      /* ── cs / uars are NOT ladders — the score is score*3 and the severity is pinned by ===1 ──
+      /* ── cs is NOT a ladder — the score is score*3 and the severity is pinned by ===1 ──
          `csScore * 3` with `sev = csScore === 1 ? 'w' : 'r'`, and the push is guarded by `> 0`, so
          zero must emit NOTHING while 1 and 2 emit different severities from the same formula. */
       var csSet = setter('patScore.csScore');
@@ -101794,10 +101794,8 @@
       T.eq('csScore 3 scores 9', scoreOf('cs', csSet(3)), 9);
       T.eq('csScore 1 is WARN', sevOf('cs', csSet(1)), 'w');
       T.eq('csScore 2 is RED — the === 1 pin, not a threshold', sevOf('cs', csSet(2)), 'r');
-      var uSet = setter('patScore.uarsScore');
-      T.eq('uarsScore 0 emits no card', scoreOf('uars', uSet(0)), '(metric uars absent)');
-      T.eq('uarsScore 1 scores 3 and warns', scoreOf('uars', uSet(1)), 3);
-      T.eq('uarsScore 2 is red', sevOf('uars', uSet(2)), 'r');
+      // The UARS count left with #25122 card 8: no ranked item may carry its key.
+      T.eq('uars emits no card (the score left)', scoreOf('uars', setter('patScore.uarsScore')(2)), '(metric uars absent)');
 
       /* ── push() DROPS null AND undefined, and that is not the same as scoring 0 ─────────────── */
       T.eq('a null metric value is not pushed at all', scoreOf('minSpo2', setMin(null)), '(metric minSpo2 absent)');
@@ -104907,8 +104905,7 @@
       }
       /* Drive the real function across its whole 0-3 range rather than asserting on the array: a
          future edit could keep the array and reindex it, and this must still catch that. */
-      var seen = {},
-        seenU = {};
+      var seen = {};
       /* Drive the REAL criteria, read from the function rather than guessed — the first version of
          this driver invented an input shape, every score came back 0, and the ANTI-VACUITY assertion
          below is what caught it. CS climbs on: a PB cycle in the 40-130 s CSR window, a
@@ -104923,28 +104920,16 @@
           { sfi: 0 }
         );
       };
-      /* The UARS ladder is a different set of criteria (short PB cycle, high AAI, low ODI with >= 3
-         episodes, sfi >= 2) and must be exercised on its own or it passes by never moving. */
-      var mkU = function (n) {
-        return cps({ pbCycleLen: n >= 1 ? 20 : null }, { episodeCount: n >= 3 ? 10 : 0 }, { crcIdx: 0.9, autoArousalIdx: n >= 2 ? 5 : 0 }, [], { rate: n >= 3 ? 1 : 20 }, { sfi: n >= 4 ? 5 : 0 });
-      };
       for (var i = 0; i <= 4; i++) {
         var r = mk(i);
         if (r && r.csLabel != null) seen[r.csScore] = r.csLabel;
-        var ru = mkU(i);
-        if (ru && ru.uarsLabel != null) seenU[ru.uarsScore] = ru.uarsLabel;
       }
-      var labels = Object.keys(seen)
-        .map(function (k) {
-          return seen[k];
-        })
-        .concat(
-          Object.keys(seenU).map(function (k) {
-            return seenU[k];
-          })
-        );
+      var labels = Object.keys(seen).map(function (k) {
+        return seen[k];
+      });
       T.ok('ANTI-VACUITY · the driver moved csScore across at least three values', Object.keys(seen).length >= 3, JSON.stringify(seen));
-      T.ok('ANTI-VACUITY · …and uarsScore too, on its own criteria', Object.keys(seenU).length >= 3, JSON.stringify(seenU));
+      // The UARS count left with #25122 card 8, so the function returns no UARS field.
+      T.ok('the UARS fields left the result', !('uarsScore' in mk(4)) && !('uarsLabel' in mk(4)), JSON.stringify(mk(4)));
 
       var LIKELIHOOD = /\b(unlikely|possible|probable|likely|certain|definite)\b/i;
       /* THE ASSERTION THAT FAILS ON THE REVERT. Every label the function can emit must be free of a
@@ -104962,15 +104947,9 @@
       );
       /* The label must AGREE with the score it indexes — a reindexed ladder would show up here even
          though every label individually looked honest. */
-      var mismatched = Object.keys(seen)
-        .filter(function (k) {
-          return String(seen[k]).indexOf(k + '/3') !== 0;
-        })
-        .concat(
-          Object.keys(seenU).filter(function (k) {
-            return String(seenU[k]).indexOf(k + '/3') !== 0;
-          })
-        );
+      var mismatched = Object.keys(seen).filter(function (k) {
+        return String(seen[k]).indexOf(k + '/3') !== 0;
+      });
       T.ok('…and the count in the label IS the score, not an offset into a ladder', mismatched.length === 0, 'mismatched scores: ' + JSON.stringify(mismatched));
 
       /* THE SOURCE SCAN — rewording-proof, the same shape the parent's gate uses. The lead strings
@@ -104987,7 +104966,7 @@
              rewording, which is the whole point of having a source leg. */
           return /return n\.patScore \?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
         });
-        T.ok('ANTI-VACUITY · both lead strings found by the scan', leadLines.length === 2, leadLines.length + ' found');
+        T.ok('ANTI-VACUITY · the CS lead string is found by the scan (the UARS lead left with #25122 card 8)', leadLines.length === 1, leadLines.length + ' found');
         T.ok(
           'neither lead string asserts a likelihood (it read "CS pattern probable (Likely)")',
           leadLines.every(function (l) {
@@ -105022,11 +105001,10 @@
         // …and it now SURFACES the score it is asserting from, rather than a bare adjective
         T.ok('the CS qualifier names the score out of 3, so the reader sees it is a 0-3 heuristic', /CS pattern indicators 2\/3/.test(imp(2, 0)) && /CS pattern indicators 3\/3/.test(imp(3, 0)));
         T.ok('…and says explicitly that no periodicity test backs it', /no periodicity test/.test(imp(2, 0)));
-        T.ok('the UARS branch is the same shape', /UARS pattern indicators 2\/3/.test(imp(0, 2)) && /screening signal/.test(imp(0, 2)));
+        T.ok('a UARS count gives no qualifier (the UARS score left with #25122 card 8)', !/UARS/.test(imp(0, 2)), imp(0, 2));
         // THE INVARIANT — no instruction reaches the user from this surface
         var prescriptive = /review CPAP|consider .*protocol|adjust (your )?(pressure|therapy)|see your (doctor|clinician)|titrat/i;
         T.ok('no CS qualifier prescribes a therapy action', !prescriptive.test(imp(2, 0)) && !prescriptive.test(imp(3, 0)), imp(2, 0));
-        T.ok('no UARS qualifier prescribes a therapy action', !prescriptive.test(imp(0, 2)), imp(0, 2));
         T.ok('…and "likely" is gone — the qualifier no longer asserts a determination it cannot make', !/CS pattern likely/.test(imp(3, 0)));
       }
       /* The source scan: the two qualifier lines must stay free of the imperative, whatever they say.

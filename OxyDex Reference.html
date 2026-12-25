@@ -807,7 +807,7 @@ body.light .ev-measured { border-color:var(--surface); }
           <a href="#cross" class="qj-sec">Cross-Signal</a>
         </div>
         <div class="qj-metrics">
-          <a href="#composite" class="qm">NSI</a><a href="#composite" class="qm">CS Score</a><a href="#composite" class="qm">UARS Score</a><a href="#composite" class="qm">SFI</a>
+          <a href="#composite" class="qm">NSI</a><a href="#composite" class="qm">CS Score</a><a href="#composite" class="qm">SFI</a>
           <a href="#cross" class="qm">CRC Index</a><a href="#cross" class="qm">Coupling Score</a><a href="#cross" class="qm">SpO&#x2082;-HR Lag</a><a href="#cross" class="qm">PB Diverge%</a><a href="#cross" class="qm">BLUNTED AROUSAL</a>
         </div>
       </div>
@@ -1715,12 +1715,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">CS Score</span><span class="mf">Cheyne-Stokes indicator count (0&#x202F;&#x2013;&#x202F;3) &#x2014; a screening tally, not a probability; no periodicity test</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Constructed, non-validated heuristic for periodic/CSR-like breathing &#x2014; a directional flag, not a diagnosis. High scores warrant discussion with a physician regarding central sleep apnea or heart failure.</p>
   <div class="fb"><div class="fl">Scoring (1 point each, capped at 3)</div><div class="ft">+1: PB cycle length 40&#x2013;130&#x202F;s (clinical CSR window)&#x0A;+1: BLUNTED_AROUSAL flag present&#x0A;+1: cardiorespiratory coupling (CRC) index &lt;&#x202F;0.2&#x0A;+1: ODI-4 &lt;&#x202F;3/hr AND &#x2265;&#x202F;5 oscillation episodes&#x0A;(central pattern: many cycles, little desaturation)</div><div class="fn">&#x26A0; Constructed index, not a validated clinical score.</div></div>
-<span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
-
-<div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">UARS Score</span><span class="mf">UARS Pattern Probability (0&#x202F;&#x2013;&#x202F;3)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">UARS produces frequent arousals (HR spikes) without significant desaturation &#x2014; a pattern that standard ODI-based screening entirely misses. Constructed, non-validated; score &#x2265;&#x202F;2 warrants upper-airway evaluation.</p>
-  <div class="fb"><div class="fl">Scoring (1 point each, capped at 3)</div><div class="ft">+1: PB cycle length &lt;&#x202F;40&#x202F;s (short, high-frequency)&#x0A;+1: autonomic arousal index &#x2265;&#x202F;3/hr&#x0A;+1: ODI-4 &lt;&#x202F;5/hr AND &#x2265;&#x202F;3 oscillation episodes&#x0A;+1: Sleep Fragmentation Index &#x2265;&#x202F;2</div><div class="fn">&#x26A0; Constructed index, not a validated clinical score.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
