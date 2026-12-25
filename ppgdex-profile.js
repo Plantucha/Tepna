@@ -265,6 +265,38 @@
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
   }
+  /* THE LABEL OF THE RATE NAMES ITS SOURCE (Tern #26204 P1). `rhrEff` is the entry of the user when
+     one exists, and the hero printed that entry as "Pulse HR", also on a record with no pulse
+     contact. A rate that this record gave keeps "Pulse HR". */
+  function rateLabel(r) {
+    return r.rhrBasis === 'profile' ? 'Rest HR · your entry' : r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR';
+  }
+  /* ∅ pNN50 TAKES NO GRADE WITH NO VALUE (Tern #26204 P2). `null >= 3` is false, so an absent value
+     read `bad` in red beside its own dash. A refused record, a short record and a low-confidence
+     record keep the value and take no grade, as each other cell of the bench card does. */
+  function pnn50Sev(r) {
+    const pn = r.dispPn;
+    if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
+    return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  }
+  /* THE SUB-LINE OF THE PULSE-RATE TILE (Tern #26204 A1). A record with no rate printed a dash above
+     "mean". The line now names the cause: the one the DSP gives, then the refusal, then the bare
+     fact. A record WITH a rate keeps its line, also under low confidence: its rate keeps its grade. */
+  function rateSub(r) {
+    if (!Number.isFinite(r.dispHr)) return r.nBeatsReason || (r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : 'no pulse rate');
+    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean';
+  }
+  /* THE SUB-LINE OF THE VO₂max TILE (Tern #26204 A2). With no estimate the line names the input
+     that is absent. "Enter your age or HRmax" stays only where that entry gives an estimate: a
+     record with no rate, or with no rMSSD, gets none from it. */
+  function vo2Sub(r) {
+    if (!(r.rhrEff > 0)) return 'no pulse rate in this record';
+    if (r.vo2adj == null) return 'no rMSSD in this record';
+    if (!r.vo2Personal) return 'enter your age or HRmax';
+    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason;
+    if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
+    return 'ml/kg/min · HR-ratio';
+  }
   /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
      tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
      is better than a grade from a limit that this file would have to repeat. */
@@ -465,8 +497,8 @@
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
         badge: 'Pulse HR',
-        // A rate that this record did not give names its source (Tern #25755 section 2).
-        label: r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR',
+        // A rate that this record did not give names its source (Tern #25755 section 2, #26204 P1).
+        label: rateLabel(r),
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
            with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
         cls: () => 'neutral'
@@ -491,7 +523,7 @@
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -568,7 +600,8 @@
     const st = (lbl, val, unit, cls, note) =>
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     const piBand = perfusionBand(pi, r.site);
-    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
+    /* ∅ AN ABSENT INDEX TAKES NO COLOUR (Tern #26204 P3). It read amber here and on the hero chip. */
+    const piSev = piBand.sev === 'ok' ? 'good' : piBand.sev;
     host.innerHTML =
       `<div class="proj-card ${sevShown}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -587,7 +620,7 @@
       f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', pnn50Sev(r)) +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
@@ -736,6 +769,10 @@
     renderHero,
     renderHrvBench,
     perfusionBand,
+    rateLabel,
+    pnn50Sev,
+    rateSub,
+    vo2Sub,
     rateBad,
     restingHold,
     gradeHold,

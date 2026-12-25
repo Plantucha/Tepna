@@ -715,20 +715,16 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
-        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash.
+           A refused record names the refusal (Tern #26204 A1). The rule is `PPGProfile.rateSub`. */
+        sub: window.PPGProfile.rateSub(r),
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: !r.vo2Personal
-          ? 'enter your age or HRmax'
-          : r.rhrBasis === 'session-mean'
-            ? 'from the session mean · ' + r.rhrHoldReason
-            : r.rhrBasis === 'detected'
-              ? 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason
-              : 'ml/kg/min · HR-ratio',
+        /* With no estimate the line names the absent input (Tern #26204 A2): `PPGProfile.vo2Sub`. */
+        sub: window.PPGProfile.vo2Sub(r),
         /* NO COLOUR (Tern #26005): the limits 45 and 38 have no source and read no age and no sex. */
         s: 'neutral'
       },

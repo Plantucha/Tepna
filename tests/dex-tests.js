@@ -67832,6 +67832,40 @@
         T.eq('🔴 the rule itself names it, before the length', P.restingHold({ durSec: 3 }), 'no pulse rate');
         rec.manual = { hrRest: 52 };
         T.eq('CONTROL · an entry needs no reason, also with no rate', run(undefined).rhrHoldReason, null);
+        /* Tern #26204, six points of the delta reads #26173 and #26179. Each rule is one function of
+           `ppgdex-profile.js`, and the hero, the bench card and the two tiles call it. */
+        const entNone = run(undefined, { hrvRefusal: 'no-pulse-contact' });
+        T.eq('🔴 P1 · an entry prints as an entry, also on a refused record', [entNone.rhrEff, P.rateLabel(entNone)], [52, 'Rest HR · your entry']);
+        T.eq('P1 · a rate of an earlier record keeps its label', P.rateLabel(none), 'Rest HR · earlier recording');
+        T.eq('CONTROL · P1 · a rate of this record is the pulse rate', [P.rateLabel(a), P.rateLabel(ex)], ['Pulse HR', 'Pulse HR']);
+        T.eq('🔴 P2 · an absent pNN50 takes no grade', [P.pnn50Sev({ dispPn: null }), P.pnn50Sev({}), P.pnn50Sev({ dispPn: NaN })], ['neutral', 'neutral', 'neutral']);
+        T.eq(
+          '🔴 P2 · a refused, a low-confidence and a short record take no grade',
+          [P.pnn50Sev({ dispPn: 20, hrvRefusal: 'no-pulse-contact' }), P.pnn50Sev({ dispPn: 20, hrvLowConfidence: true }), P.pnn50Sev({ dispPn: 20, tier: 'ultra-short' })],
+          ['neutral', 'neutral', 'neutral']
+        );
+        T.eq('CONTROL · P2 · a measured value keeps its grade, and 0 is a measured value', [P.pnn50Sev({ dispPn: 20 }), P.pnn50Sev({ dispPn: 3 }), P.pnn50Sev({ dispPn: 0 })], ['good', 'warn', 'bad']);
+        T.eq('🔴 A1 · a refused record with no rate names the refusal', P.rateSub(entNone), 'refused · no pulse contact');
+        T.eq('A1 · the cause of the DSP comes first', P.rateSub({ nBeatsReason: 'no beat found', hrvRefusal: 'no-pulse-contact' }), 'no beat found');
+        T.eq('🔴 A1 · no rate and no named cause is no "mean"', P.rateSub({}), 'no pulse rate');
+        T.eq(
+          'CONTROL · A1 · a record with a rate keeps its line, also under low confidence',
+          [P.rateSub({ dispHr: 60, hrvLowConfidence: true }), P.rateSub({ dispHr: 60, ageEntered: true, expRHR: 62 })],
+          ['mean', 'app estimate ~62 bpm']
+        );
+        clean();
+        T.eq('🔴 A2 · no rate: the line names the rate, not an entry that cannot help', P.vo2Sub(run(undefined)), 'no pulse rate in this record');
+        T.eq('🔴 A2 · no rMSSD: the line names it', P.vo2Sub({ rhrEff: 60, vo2adj: null, vo2Personal: false }), 'no rMSSD in this record');
+        T.eq('CONTROL · A2 · the entry is the remedy where it gives an estimate', P.vo2Sub({ rhrEff: 60, vo2adj: 41.2, vo2Personal: false }), 'enter your age or HRmax');
+        T.eq(
+          'CONTROL · A2 · an estimate keeps the line of its basis',
+          [P.vo2Sub(a), P.vo2Sub(ex), P.vo2Sub(after)],
+          ['ml/kg/min · HR-ratio', 'from the session mean · rate outside 40 to 100 bpm', 'from the rate of an earlier recording · this one: rate outside 40 to 100 bpm']
+        );
+        const pfSrc = (env.sources && env.sources['ppgdex-profile.js']) || '';
+        T.ok('the profile source is readable', pfSrc.length > 2000, String(pfSrc.length));
+        T.eq('🔴 P3 · an absent perfusion index takes no amber, on the chip and on the bench cell', (pfSrc.match(/=== 'neutral' (&& !pb\.why )?\? 'warn'/g) || []).length, 0);
+        T.eq('P3 · the table itself gives no grade to an absent index', P.perfusionBand(null, 'finger').sev, 'neutral');
       } finally {
         const k = JSON.parse(keep);
         rec.manual = k.manual;
@@ -68108,7 +68142,7 @@
         pin('bench card · SD2 takes no colour', pSrc, /sd2 != null \? sd2\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
         pin('tiles · the rMSSD tile is neutral on each arm of the one rule', aSrc, /sub: hrvVerdictSub \|\| rmG\.text,\n\s*s: 'neutral'\n/g);
         /* DELIBERATE UPDATE (Tern #26005): the VO₂max tile takes no colour on any arm. */
-        pin('tile · the VO₂max tile takes no grade', aSrc, /: 'ml\/kg\/min · HR-ratio',\n[^\n]*\n\s*s: 'neutral'\n/g);
+        pin('tile · the VO₂max tile takes no grade', aSrc, /sub: window\.PPGProfile\.vo2Sub\(r\),\n[^\n]*\n\s*s: 'neutral'\n/g);
         T.eq('tile · no VO₂max limit is left in the app file', (aSrc.match(/vo2adj >= \d+/g) || []).length, 0);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
