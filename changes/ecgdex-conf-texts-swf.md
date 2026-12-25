@@ -11,3 +11,5 @@ Four ECGDex texts said that event confidence comes from the signal quality. It d
 - The tooltip of the `conf` cell in the event list read "signal quality". It names an event likelihood.
 
 Two comments in `ecgdex-dsp.js` had the same claim, and they change too.
+
+The event list and the review timeline printed `conf` with no evidence disc. Each list now carries one heuristic disc. Its text names the surge rule and the two fixed priors, 0.7 and 0.6.

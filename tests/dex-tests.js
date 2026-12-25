@@ -45827,6 +45827,33 @@
       T.ok('the Signal Quality note says where the SQI goes', /per-beat SQI · goes beside each event as <code>sqi<\/code>/.test(shell));
       T.eq('the Mean SQI tile and the table row say the same', (app.match(/beside each event as sqi/g) || []).length, 2);
       T.ok('the tooltip of the conf cell names an event likelihood', /class="ge-conf" title="event likelihood: [^"]*not the signal quality">conf /.test(app));
+      /* 🎫 THE DISC (Tern #24804). Both lists printed `conf` with no badge. The helper runs alone here,
+         with a stand-in engine that records its two arguments. */
+      var hm = /  var _EC_CONF_CITE =[\s\S]*?\n  function _ecConfDisc\(\) \{[\s\S]*?\n  \}\n/.exec(app);
+      T.ok('the disc helper was found in the app', !!hm);
+      if (hm) {
+        var seen = [];
+        var mk = new Function('window', hm[0] + '\nreturn { disc: _ecConfDisc, cite: _EC_CONF_CITE };');
+        var withEngine = mk({
+          MetricRegistry: {
+            badge: function (tier, cite) {
+              seen.push([tier, cite]);
+              return '<i>disc</i>';
+            }
+          }
+        });
+        T.eq('with the engine, the helper returns the engine disc', withEngine.disc(), '<i>disc</i>');
+        T.eq('the tier that it asks for is heuristic', seen.length === 1 ? seen[0][0] : seen.length, 'heuristic');
+        T.ok(
+          'the cite names the surge rule and the two priors of the code',
+          /surgeConf/.test(withEngine.cite) && /0\.7/.test(withEngine.cite) && /0\.6/.test(withEngine.cite) && /not measured/.test(withEngine.cite),
+          withEngine.cite
+        );
+        T.ok('with no engine, the helper says that no tier is stated', /tier not stated/.test(mk({}).disc()));
+      }
+      T.ok('the event list carries the disc beside the word conf', /class="gang-pill">\$\{_ecConfDisc\(\)\}conf: an event likelihood, not measured</.test(app));
+      T.ok('the review timeline has a head row with the disc', /class="tl-conf">' \+\s*_ecConfDisc\(\) \+\s*'conf<\/span><\/div>'/.test(app));
+      T.eq('the helper is called in two places', (app.match(/_ecConfDisc\(\)/g) || []).length - 1, 2);
       /* CONTROL — the code that the texts describe. Each event takes a prior or the surge rule. */
       var at = dsp.indexOf('//  GANGLIOR EVENTS — emit canonical bus events.');
       T.ok('CONTROL · the event block was found', at > 0);

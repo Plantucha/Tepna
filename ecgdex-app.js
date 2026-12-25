@@ -2098,6 +2098,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   </section>`;
   }
 
+  /* 🎫 THE CONF CELLS CARRY A DISC (Tern #24804). The event list and the review timeline printed
+     `conf` with no badge. `conf` is not measured: `gangliorEvents` takes `surgeConf` for a surge and a
+     fixed prior for the other impulses. One heuristic disc goes on each list, through the engine, so
+     no registry row is necessary. */
+  var _EC_CONF_CITE =
+    'conf is a rule on the surge amplitude (surgeConf), or a fixed prior: 0.7 for a stage transition and 0.6 for a movement onset \u00b7 it is not measured \u00b7 the SQI goes beside it as sqi';
+  function _ecConfDisc() {
+    var R = window.MetricRegistry;
+    if (R && typeof R.badge === 'function') return R.badge('heuristic', _EC_CONF_CITE);
+    return '<span class="ev-none" title="The evidence engine did not load, so this number carries no tier.">tier not stated</span> ';
+  }
+
   function renderGanglior(r) {
     const ev = r.events;
     $('gangCount').textContent = ev.length;
@@ -2126,6 +2138,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${nStage ? `<div class="gang-pill"><b>${nStage}</b> stage transitions</div>` : ''}
       ${nMove ? `<div class="gang-pill"><b>${nMove}</b> movement_onset</div>` : ''}
       <div class="gang-pill">node <b>ECGDex</b></div>
+      <div class="gang-pill">${_ecConfDisc()}conf: an event likelihood, not measured</div>
     </div>
     <div class="gang-stream">${ev
       .slice(0, 160)
@@ -2902,6 +2915,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     };
     var h =
       '<div class="erv-tl">' +
+      '<div class="erv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-conf">' +
+      _ecConfDisc() +
+      'conf</span></div>' +
       shown
         .map(function (e) {
           var when = e.t || '\u2014';
