@@ -8120,3 +8120,15 @@ def test_the_band_states_the_two_absences_in_full(tmp_path):
         "RTC within 0.4 s of the host, drift null (no span between clear reads), read throughout — "
         "1 read(s) checked, 0 set aside within 60 s of a push"
     ), out["reason"]
+
+
+def test_a_last_rtc_row_cut_at_its_event_and_a_row_of_another_event_place_nothing(tmp_path):
+    """The cut row has no line end, so its event reads as a whole word and only the field count drops it.
+    The other row has all its fields, so only its event drops it."""
+    (tmp_path / f"{RING_BASE}_RTCLOG.csv").write_text(
+        "Phone timestamp;event;rtc_offset_s\n"
+        "2026-09-20T23:00:01;note;0.9\n"
+        "2026-09-20T23:00:02;read;0.4\n"
+        "2026-09-20T23:00:03;read"
+    )
+    assert [(k, v) for _t, k, v in si.rtc_events(str(tmp_path), "O2Ring-S")] == [("read", 0.4)]
