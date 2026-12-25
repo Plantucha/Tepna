@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, which it meets, and §5g shows that the index axis of the ECG loses it. §5h puts the floor band into `radio-clock.js`, and §5i measures the absolute level from shared movement. One item stays open: the first nights from 2026-12-20 on judge that band. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
+**Status:** DONE — 2026-12-25 (the floor map is BUILT and it holds. §5d measures the delay from R peak to pulse foot over the archive, and it holds between nights. §5f adds the hour rule, which it meets, and §5g shows that the index axis of the ECG loses it. §5h puts the floor band into `radio-clock.js`, and §5i measures the absolute level from shared movement. §5j holds the result of the first nights from 2026-12-20 on: PASS, on four units. §5a to §5c hold the earlier measurements.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -524,6 +524,30 @@ movements. It gives −11.9 ms, and this table holds the figures of the tool.
 ⚠️ **One movement places nothing, and one night places K to about 20 ms.** The figure is a pooled one. A
 night keeps its steady floor delay, and the pooled K then gives its level.
 
+### 5j · The first nights from 2026-12-20 on meet the band (2026-12-25, Heron)
+
+The owner allowed one read of these nights. It ran one time, on main at `dabbdbd91`, with the band and the
+criterion of §5h and no change to either. The verdict `pat-floor-band` reads **PASS**.
+
+| from 2026-12-20 on | count |
+|---|---|
+| nights in the read | 6 |
+| nights with no pair of ECG and PPG captures | 3 |
+| units that the rule can judge | 4 |
+| units that are fit, with a delay | 4 |
+| units that are unfit | 0 |
+
+Three facts limit this result, and each text that uses it must state them:
+
+- **Four units is the least count that the rule accepts.** The result has no reserve.
+- **The four units come from three nights at most.** They are not four separate nights.
+- **One of the four units was not new.** An earlier run (board entry 18329) already saw one unit of the
+  first night, with older beat detectors. So at most three units are new.
+
+The result supports the band on these units. It does not show how the band behaves on other nights. No unit
+was unfit, so the read also gives no information about the scatter limit. A larger read needs a new word
+of the owner.
+
 ### Acceptance
 
 - [x] The floor of the published residual reads as a statistic beside the band, never as a band input.
@@ -540,5 +564,6 @@ night keeps its steady floor delay, and the pooled K then gives its level.
       **MET 2026-12-19 (§5d): the floor earns a band. Its rule is a line of 30 min or more with a MAD of
       10 ms or less, pre-stated for nights from 2026-12-20 on.**
 - [x] `radio-clock.js` publishes that floor band beside the tail band. **MET 2026-12-19 (§5h).**
-- [ ] The first nights from 2026-12-20 on judge that band: `tools/pat-floor-delay.mjs` prints the
-      verdict `pat-floor-band`, and it needs four fit units.
+- [x] The first nights from 2026-12-20 on judge that band: `tools/pat-floor-delay.mjs` prints the
+      verdict `pat-floor-band`, and it needs four fit units. **MET 2026-12-25 (§5j): PASS, on the least
+      count that the rule accepts.**
