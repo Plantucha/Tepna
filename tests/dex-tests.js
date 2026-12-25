@@ -147177,6 +147177,7 @@
         T.eq('posture legend · the Side share is left plus right, under the lateralFrac grade', discBefore(bar, 'Side 30%</span>'), 'experimental');
         T.ok('posture legend · no left and no right on the page (ruling #25187, F3)', !/\b(left|right|Lateral [LR])\b/i.test(bar.replace(/<[^>]*>/g, ' ')), bar.replace(/<[^>]*>/g, ' ').slice(0, 300));
         T.ok('posture legend · one side alone still reads Side', MX.positionBar({ supine: 0.4, right: 0.6 }).indexOf('Side 60%</span>') > 0);
+        T.eq('posture legend · a record with no lateral share draws no Side', MX.positionBar({ supine: 1 }).indexOf('Side'), -1);
         T.eq('posture legend · Upright takes the re-adjudicated uprightFrac grade', discBefore(bar, 'Upright 10%</span>'), 'experimental');
         T.eq('posture legend · Prone, which had no registry row at all, now has one', discBefore(bar, 'Prone 10%</span>'), 'experimental');
         /* `measured` and NOT `experimental` on purpose: this share is not a posture claim. It counts
@@ -181448,10 +181449,20 @@
       if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
-        var gTwa = new Function('twa', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;')(60);
+        var gRead = new Function('twa', 'mo', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
+        var gTwa = gRead(60, { tWaveAlternans: { uv: 60, controlUv: 41 } });
+        T.eq('GlucoDex · the noise control of the export is carried', gTwa.controlUv, 41);
+        T.eq('GlucoDex · an older export has no control, and that reads null', [gRead(60, { tWaveAlternans: { uv: 60 } }).controlUv, gRead(60, {}).controlUv], [null, null]);
+        T.eq('GlucoDex · a control of 0 µV is a value', gRead(60, { tWaveAlternans: { controlUv: 0 } }).controlUv, 0);
         T.eq('GlucoDex · 60 µV is carried, and the node judges nothing', [gTwa.uv, gTwa.abnormal, /flags|instability/.test(gTwa.note)], [60, null, false]);
-        var gHtml = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;')({ uv: 60, abnormal: true }, { COLORS: { red: 'red', green: 'green' } });
-        T.eq('GlucoDex · the pill has the figure, no colour and no verdict word', gHtml, '<div class="gang-pill"><b>TWA 60 µV</b></div>');
+        var gDraw = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
+        var gUi = { COLORS: { red: 'red', green: 'green' } };
+        T.eq(
+          'GlucoDex · the pill has the figure and its control, no colour and no verdict word',
+          gDraw({ uv: 60, controlUv: 41, abnormal: true }, gUi),
+          '<div class="gang-pill"><b>TWA 60 µV</b> · noise control 41 µV</div>'
+        );
+        T.eq('GlucoDex · with no control the pill says so', gDraw({ uv: 60, controlUv: null, abnormal: null }, gUi), '<div class="gang-pill"><b>TWA 60 µV</b> · no noise control in this export</div>');
       }
     });
 
