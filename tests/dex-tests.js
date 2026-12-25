@@ -109183,6 +109183,56 @@
       T.eq('(e) BBBB PPG is eligible ONLY for the BBBB ACC', JSON.stringify(names(eB.acc)), JSON.stringify(['Polar_VS_BBBB_20260617_010001_ACC.txt']));
       T.eq('(e) CCCC PPG is eligible ONLY for the CCCC ACC', JSON.stringify(names(eC.acc)), JSON.stringify(['Polar_VS_CCCC_20260618_020002_ACC.txt']));
 
+      // (e2) A NAME WITH NO DEVICE KEY pairs by its session name, in both directions. The ring's pleth has
+      //      no key, so it had no anchor and took every file of the arm sensor. The ring's RUNS sidecar has
+      //      none either, so the arm sensor's `_PPG` took it.
+      var RG = 'Wellue_O2Ring_S8AW2100_20260905_223000_',
+        VS2 = 'Polar_VS_BBBB_20260905_223004_';
+      var pK = DI.planIngestPpg(
+        ['PPG', 'ACC', 'GYRO', 'MAGN', 'PPI', 'PPGRUNS', 'PPGSEAMS', 'ACCRUNS']
+          .map(function (k) {
+            return nm(VS2 + k + '.txt');
+          })
+          .concat([nm(RG + 'PPG.txt'), nm(RG + 'PPGRUNS.txt'), nm('Polar_H10_AAAA_20260905_223001_ACC.txt'), nm('MARKER_20260905_223010.txt')])
+      );
+      var all = function (e) {
+        return []
+          .concat(
+            ...Object.keys(e || {}).map(function (k) {
+              return names(e[k]);
+            })
+          )
+          .sort();
+      };
+      T.eq('(e2) the ring and the arm sensor are two primaries', pK.ppgPrimaries.length, 2);
+      T.eq(
+        '(e2) the ring takes its own RUNS sidecar and the device-less marker, no arm or chest file',
+        JSON.stringify(all(pK.eligibleByPrimary[RG + 'PPG.txt'])),
+        JSON.stringify(['MARKER_20260905_223010.txt', RG + 'PPGRUNS.txt'])
+      );
+      T.eq(
+        '(e2) the arm sensor takes its own files and the marker, never the ring RUNS sidecar',
+        JSON.stringify(all(pK.eligibleByPrimary[VS2 + 'PPG.txt'])),
+        JSON.stringify(
+          ['MARKER_20260905_223010.txt'].concat(
+            ['ACC', 'ACCRUNS', 'GYRO', 'MAGN', 'PPGRUNS', 'PPGSEAMS', 'PPI'].map(function (k) {
+              return VS2 + k + '.txt';
+            })
+          )
+        )
+      );
+      var pR2 = DI.planIngestPpg([nm(RG + 'PPG.txt'), nm(RG.replace('223000', '233000') + 'PPGRUNS.txt')]);
+      T.eq('(e2) a RUNS sidecar of another ring session is not eligible', JSON.stringify(all(pR2.eligibleByPrimary[RG + 'PPG.txt'])), '[]');
+      var pR3 = DI.planIngestPpg([nm(RG + 'PPG (2).txt'), nm(RG + 'PPGRUNS.txt')]);
+      T.eq('(e2) a browser copy mark does not separate a ring file from its sidecar', JSON.stringify(all(pR3.eligibleByPrimary[RG + 'PPG (2).txt'])), JSON.stringify([RG + 'PPGRUNS.txt']));
+      // Two bare names say nothing of their origin, so one companion beside one recording still pairs.
+      ['wave.txt', 'my_PPG.txt'].forEach(function (w) {
+        var pN = DI.planIngestPpg([nm(w), nm('arm_ACC.txt')]);
+        T.eq('(e2) bare ' + w + ' keeps its one bare companion', JSON.stringify(all(pN.eligibleByPrimary[w])), JSON.stringify(['arm_ACC.txt']));
+      });
+      var pM = DI.planIngestPpg([nm(VS2 + 'PPG.txt'), nm('arm_ACC.txt')]);
+      T.eq('(e2) a bare companion is not given to a recording that names its device', JSON.stringify(all(pM.eligibleByPrimary[VS2 + 'PPG.txt'])), '[]');
+
       // (f) the app CONSUMES planIngestPpg (single source, no drifting second copy of the orchestration).
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (app) {
@@ -120708,9 +120758,14 @@
         }),
         ['planIngest', 'planIngestPpg']
       );
+      var _pairBody = (src.match(/\n  function _pairsWithPrimary\([^)]*\) \{\n([\s\S]*?)\n  \}\n/) || ['', ''])[1];
+      T.ok('ANTI-VACUITY · the body of _pairsWithPrimary is extracted', _pairBody.length > 0);
       ['_dedupeBySession', '_isDeviceEligible'].forEach(function (prim) {
         var missing = _planners.filter(function (p) {
-          return p.body.indexOf(prim + '(') < 0;
+          /* planIngestPpg judges a pair of names through `_pairsWithPrimary`, which asks the shared device
+             predicate itself. The helper counts for a planner that calls it, and only by what its own body calls. */
+          var reach = p.body + (p.body.indexOf('_pairsWithPrimary(') >= 0 ? _pairBody : '');
+          return reach.indexOf(prim + '(') < 0;
         });
         T.eq(
           'every planner routes through ' + prim + ' rather than re-implementing it inline',
