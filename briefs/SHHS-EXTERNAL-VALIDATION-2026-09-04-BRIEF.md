@@ -203,5 +203,5 @@ owner's own device output. This ruling licenses aggregate DERIVED VALUES, never 
       because the *clustered* interval covered it and the naive per-epoch interval (+/-0.0223) would
       not have — epochs within a night are not independent observations.
 - [x] the owner rules on the derived-artifact commit policy — **RULED 2026-09-13, §5 above**
-- [ ] `PAPERS-ROADMAP` §3.2 and `REM-STAGING-FOLLOWUPS` §2b banners re-stamped — both now state
+- [x] `PAPERS-ROADMAP` §3.2 and `REM-STAGING-FOLLOWUPS` §2b banners re-stamped — both now state
       conditions that events have overtaken
