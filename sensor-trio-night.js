@@ -339,13 +339,15 @@
     let keyedByName = 0,
       impossibleStamp = 0;
     for (let i = 0; i < list.length; i++) {
-      const f = list[i],
-        c = classify(f);
-      if (!c) continue;
+      const f = list[i];
+      /* The validity companion comes first: `classify` gives it no role, so a role test above this
+         line drops each one and the corner reads as fully valid (∅). */
       if (RUNS_NAME.test(f.name)) {
         COMPANIONS.set(f.name, f);
         continue;
       }
+      const c = classify(f);
+      if (!c) continue;
       const rowMs = await firstRowTMs(f);
       if (rowMs == null) keyedByName++;
       /* §∅ — a file whose NAME carries an impossible stamp and whose ROWS carry none is not indexed,
