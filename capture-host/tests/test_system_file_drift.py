@@ -33,6 +33,7 @@ _GOOD = {
     "missing": 0,
     "sourceAbsent": 0,
     "notInstalled": 0,
+    "reloadOwed": 0,
 }
 
 

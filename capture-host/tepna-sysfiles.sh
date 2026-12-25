@@ -94,6 +94,6 @@ run_chk --install || put=$?
 echo "verify:"
 verdict=0
 verdict_chk || verdict=$?
-# 3 = the files are in place and a reload failed. The second check compares files, so it reads green here.
+# 3 = the files are in place and a reload failed. The second check is red too, for the mark of the owed reload.
 [ "$put" != 3 ] || exit 3
 exit "$verdict"

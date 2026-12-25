@@ -472,7 +472,9 @@ class Notifier:
         # board edge that reached nobody would leave no board-tier trace at all.
         self.board_fallback_delivered = 0  # BOARD alerts the PHONE topic took instead
         self.board_fallback_failed = 0  # the same stand-in route, and it did not arrive
-        self.cap_held = 0  # counted pages the daily cap rerouted to the board (or to the journal)
+        # ALERTS, not attempts: counted pages the daily cap rerouted, once each, when the board took the
+        # alert or the journal recorded it. An attempt the board refused is in `board_failed` instead.
+        self.cap_held = 0
 
     def _pages_on(self, day: _datetime.date) -> int:
         """Counted pages THIS PROCESS delivered on `day`. A day with no entry has none on record.
@@ -577,16 +579,19 @@ class Notifier:
         counted = not board and cap_counted and not cap_exempt
         today = self._today() if counted else None
         if counted and today is not None and self._pages_on(today) >= self._page_cap:
-            self.cap_held += 1
             if self.board_ready:
                 held_message = (
                     f"{message}\n\nHeld by the daily page cap ({self._page_cap} per day) — "
                     "sent to the board instead of the phone."
                 )
                 handled = await self.send(title, held_message, key=key, dedupe_sec=dedupe_sec, now=now, tier=TIER_BOARD)
+            elif self._in_repeat_window(key, dedupe_sec, now):
+                return False  # the journal has this alert, and each address has its email
             else:
                 _log.warning("alert %r held by the daily page cap; no board destination configured", title)
                 handled = True
+            if handled:
+                self.cap_held += 1
             if handled and email and self.emails:
                 # THE CAP LIMITS PAGES TO THE PHONE, NOT EMAILS (Tern ruling, board #23436). The critical
                 # battery alert is the one that carries the email, and the cap dropped it with the page.
@@ -596,16 +601,8 @@ class Notifier:
                 text = f"{message}\n\n{self.context}" if self.context else message
                 await self._email_the_rest(dest, {"title": title, "message": text}, skip=0)
             return handled
-        if key is not None and dedupe_sec > 0:
-            # ∅ An absent clock is refused, never read as t=0: a 0.0 stamp made every later repeat
-            # compute `0.0 - 0.0 < dedupe_sec` and stay suppressed for good, not for one window.
-            if now is None:
-                raise ValueError("send(): a dedupe window needs `now`; an absent clock is not t=0")
-            last = self._last.get(key)
-            if last is not None and (now - last) < dedupe_sec:
-                self.suppressed += 1  # counted: a suppressed alert is not a delivered one
-                return False  # too soon — suppress the repeat
-            self._last[key] = now  # before the post, so a second caller cannot send the same alert meanwhile
+        if self._in_repeat_window(key, dedupe_sec, now):
+            return False  # too soon — suppress the repeat
         self.last_title = title
         try:
             if self.context:
@@ -669,6 +666,23 @@ class Notifier:
         if email and not board:
             await self._email_the_rest(dest, payload)
         return True
+
+    def _in_repeat_window(self, key: str | None, dedupe_sec: float, now: float | None) -> bool:
+        """True when `key` alerted less than `dedupe_sec` ago; the repeat is counted as suppressed.
+        Otherwise the window opens at `now`, before the post, so a second caller cannot send the same
+        alert meanwhile. An alert with no key or no window never repeats."""
+        if key is None or dedupe_sec <= 0:
+            return False
+        # ∅ An absent clock is refused, never read as t=0: a 0.0 stamp made every later repeat
+        # compute `0.0 - 0.0 < dedupe_sec` and stay suppressed for good, not for one window.
+        if now is None:
+            raise ValueError("send(): a dedupe window needs `now`; an absent clock is not t=0")
+        last = self._last.get(key)
+        if last is not None and (now - last) < dedupe_sec:
+            self.suppressed += 1  # counted: a suppressed alert is not a delivered one
+            return True
+        self._last[key] = now
+        return False
 
     async def _email_the_rest(self, url: str, payload: dict, skip: int = 1) -> None:
         """Email the addresses after the first `skip` through the email-only topic. A failure here is
