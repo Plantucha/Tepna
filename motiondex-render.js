@@ -478,7 +478,7 @@
   // more than 10 ACC rows is the rule that `compute` uses to give the movement figures to the ACC slot
   function qualityLines(v, note) {
     var one = function (q, stream) {
-      return { val: q.conf == null ? '—' : num(q.conf, 2) + '×', sub: streamWords(stream) + ' · ' + note(q) };
+      return { val: q.conf == null ? '—' : num(q.conf, 2) + '×', sub: streamWords(stream) + ' · ' + note(q), measured: q.conf != null };
     };
     var out = [one(v.sqi || {}, v.positionStream)];
     if (v.positionStream === 'chestAcc' && v.streams && v.streams.acc > 10) out.push(one(v.sqiActivity || {}, 'acc'));
@@ -740,8 +740,7 @@
     }
     var pos = summary.position || {},
       act = summary.activity || {},
-      eff = summary.effort || {},
-      sqi = summary.sqi || {};
+      eff = summary.effort || {};
 
     // The sensor facts stand before every result of the session (owner, 2026-11-14).
     fillSensor(summary);
@@ -796,14 +795,24 @@
     }
 
     // ── quality ──
-    /* The node's refusals LEAD this card, because they qualify every figure above them. A card that
-       opened only on `sqi.conf` would hide a refusal on the very night that earned it, so the note
-       alone is enough to reveal the section. */
-    var prov = _mxProvenanceNote(summary);
-    if (sqi.conf != null || prov) {
+    var qCard = liveQualityCard(summary);
+    if (qCard) fill('mxQualityCard', 'mxQuality', qCard);
+  }
+
+  /* The node's refusals LEAD this card, because they qualify every figure above them. A card that
+     opened only on a quality figure would hide a refusal on the very night that earned it, so the note
+     alone is enough to reveal the section. The figures open when EITHER stream has one (Tern #26553
+     MT-1): a chest file with no unit hid the measured wrist, the stream rows and the span. */
+  function liveQualityCard(summary) {
+    var prov = _mxProvenanceNote(summary),
+      lines = qualityLines(summary, liveQualityNote),
+      graded = lines.some(function (l) {
+        return l.measured;
+      });
+    if (graded || prov) {
       var q = prov;
-      if (sqi.conf != null) {
-        qualityLines(summary, liveQualityNote).forEach(function (l) {
+      if (graded) {
+        lines.forEach(function (l) {
           q += row('Signal quality', l.val, l.sub);
         });
         /* A5 (Tern batch 62) — these two rows were hand-built `.mx-row` markup, so they carried no
@@ -817,8 +826,9 @@
         );
         q += row('Recording span', mxSpan(summary.durSec), 'first to last kept sample');
       }
-      fill('mxQualityCard', 'mxQuality', q);
+      return q;
     }
+    return '';
   }
 
   /* The helpers A1, A5, A6 and A7 added are EXPORTED, for the reason `positionPop` is: the node
@@ -845,6 +855,7 @@
     respKeptNote: respKeptNote,
     supineCaption: supineCaption,
     qualityLines: qualityLines,
+    liveQualityCard: liveQualityCard,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
     reviewKpiHtml: reviewKpiHtml,
