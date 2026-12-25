@@ -78,7 +78,7 @@ export function nearestFlag(tok, known) {
  * Pure: it neither prints nor exits, so a test can assert the REASON rather than a process code, and the
  * caller decides the exit. `refuseUnknownArgvOrExit` is the two-line adoption for a tool's main path.
  */
-export function checkArgv(argv, { valued = [], boolean: bools = [], positional = false, stdin = false } = {}) {
+export function checkArgv(argv, { valued = [], boolean: bools = [], positional = false, stdin = false, stdinValues = [] } = {}) {
   const known = [...valued, ...bools];
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i];
@@ -107,6 +107,12 @@ export function checkArgv(argv, { valued = [], boolean: bools = [], positional =
     if (bools.includes(tok)) continue;
     if (valued.includes(tok)) {
       const val = argv[i + 1];
+      /* `stdinValues` names the flags whose VALUE can be `-`. `stdin` alone speaks for a bare token: the
+         timing table of the box asked for `--journal -` each day, and this line refused it each day. */
+      if (val === '-' && stdinValues.includes(tok)) {
+        i++;
+        continue;
+      }
       if (val === undefined || val.startsWith('-')) {
         return { ok: false, reason: `${tok} needs a value, and none followed${val === undefined ? '' : ` (got ${val})`}` };
       }

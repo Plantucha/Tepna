@@ -419,6 +419,12 @@
       "anchored": true,
       "readBy": "Heron",
       "note": "READ 2026-12-19 (Heron), the day the tool entered the tree. `nightsOf` hands the whole basename to `DexClock.fileStamp`, which checks each component, and a name that it refuses enters no night. `nightOf` moves the instant back by twelve hours and keeps the date alone, as the key of the night folder and of the saved file. No beat and no window takes a time from a name: each engine reads the stamps of the rows. The file spells no 14-digit run, so it enters on the owner call alone."
+    },
+    "tools/trio-anchor.mjs": {
+      "reads": ["accept-test", "identifier"],
+      "anchored": null,
+      "readBy": "Heron",
+      "note": "READ 2026-12-25 (Heron), with the change that brought the read into the file. `storedRingStamp` accepts the name that `capture-host` gives a stored ring file, with or without a device id, and returns its 14-digit run as text; any other name gives null. The regex is anchored at both ends. The file computes no instant: `tools/trio-batch.mjs` hands the run to its own `parse14`, which asks `DexClock.fileStamp`, and its entry carries that time read."
     }
   }
 }
