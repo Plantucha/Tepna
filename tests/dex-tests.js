@@ -78097,7 +78097,7 @@
       var asrc = env.sources && env.sources['ecgdex-app.js'];
       if (typeof src === 'string') {
         T.ok('the engine hands poincareGeo the mask, never a filtered array', /poincareGeo\(poincareNN,\s*poincareSplice,/.test(src), 'ecgdex-dsp.js analyze');
-        T.ok('…and PRSA takes the per-interval mask', /prsaCapacity\(nn,\s*1,\s*nnSpansGap\)/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok('…and PRSA takes the per-interval mask', /prsaCapacity\(nn,\s*1,\s*_pairBad\)/.test(src), 'ecgdex-dsp.js analyze');
         T.ok('…and the row publishes the mask beside the plotted array', /poincareSplice,/.test(src) && /poincarePairsCut:\s*_pcCut/.test(src), 'ecgdex-dsp.js row');
         T.ok('…and the export names how many pairs the dropout cost', /pairsExcludedForGaps:\s*r\.poincarePairsCut/.test(src), 'ecgdex-dsp.js poincare block');
       }
@@ -78363,7 +78363,7 @@
         T.ok('the default segment is the gap-free `_rrOnly`, never the gap-carrying `nn`', /let repSeg = _rrOnly,/.test(src) && !/let repSeg = nn,/.test(src), 'ecgdex-dsp.js analyze');
         T.ok(
           '…on its own filtered axis, never `tt`',
-          /repT = _rrT,/.test(src) && /const _rrT = _dropIv\.some\(\(v\) => v\) \? tt\.filter\(\(_, i\) => !_dropIv\[i\]\) : tt;/.test(src),
+          /repT = _rrT,/.test(src) && /const _rrT = _cutAny \? tt\.filter\(\(_, i\) => !_pairBad\[i\]\) : tt;/.test(src),
           'ecgdex-dsp.js analyze'
         );
         T.ok('…and with the mask that names the adjacencies the filter made', /repSplice = _rrSplice,/.test(src), 'ecgdex-dsp.js analyze');
@@ -86982,7 +86982,7 @@
       T.eq(
         'accExtras([],[]) returns the full shape with empty arrays and explicit nulls, not null',
         JSON.stringify(E.accExtras([], [])),
-        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionVoteReason":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
+        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[],"zoneMinutes":null,"zoneMinutesCovered":null},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionVoteReason":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
       );
 
       /* The drafted projection is `out[0]`; the PROPERTY claims "an empty array". Those differ —
