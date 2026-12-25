@@ -5226,13 +5226,10 @@
       var one = CR.oximetryCard(night([noP(A)]));
       T.ok(
         '∅ one session with no pulse channel says that the pulse check did not run',
-        /The pulse check did not run: no pulse channel/.test(one) && !CLEAN.test(one) && /coverage · no pulse check/.test(one) && !/coverage · self-gated/.test(one)
+        /The pulse check did not run: no measured pulse/.test(one) && !CLEAN.test(one) && /coverage · no pulse check/.test(one) && !/coverage · self-gated/.test(one)
       );
       var half = CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 }), noP(B)]));
-      T.ok(
-        '∅ two sessions, one with no pulse channel, name the count',
-        /did not run in 1 of 2 sessions/.test(half) && /No artifact in the sessions with a pulse channel/.test(half) && !CLEAN.test(half)
-      );
+      T.ok('∅ two sessions, one with no pulse channel, name the count', /did not run in 1 of 2 sessions/.test(half) && /No artifact in the sessions with a pulse\./.test(half) && !CLEAN.test(half));
       var halfArt = CR.oximetryCard(night([A, noP(B)]));
       T.ok('∅ …and a counted artifact does not hide it', /1 desaturation self-gated/.test(halfArt) && /did not run in 1 of 2 sessions/.test(halfArt));
       T.ok('CONTROL · a pulse channel and no artifact keep the text', CLEAN.test(CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 })]))));
@@ -106295,6 +106292,67 @@
       var emptyP = DC.oximetryLane({ signals: { SpO2: { data: spo2 }, Pulse: { data: new Float32Array(0) } } }, N);
       T.eq('F7 · a zero-length Pulse channel is absent too', emptyP.pulseLane, 'absent');
       T.eq('F7 · …and keeps the five desats', emptyP.desatCount, 5);
+    });
+
+    /* Tern #24852 — six desaturations of 8 % in 20 s in one hour. An absent pulse cell (NaN, or the
+       device's -1) is not a dead pulse, so it cannot remove an event. A measured 0 still does. */
+    group('CPAPDex — an absent pulse cell does not remove a desaturation', 'cpapdex-dsp · oximetry · fabricated-absence', function (T) {
+      var DC = env.CpapDsp,
+        N = 3600,
+        ONS = [300, 850, 1400, 1950, 2500, 3050];
+      var spo2 = new Float32Array(N).fill(96);
+      ONS.forEach(function (st) {
+        for (var i = 0; i <= 20; i++) spo2[st + i] = Math.round(96 - 0.4 * i);
+        for (var j = 21; j < 30; j++) spo2[st + j] = 88;
+        for (var k = 0; k < 20; k++) spo2[st + 30 + k] = Math.round(88 + 0.4 * k);
+      });
+      var lane = function (paint, s) {
+        var p = new Float32Array(N).fill(60);
+        if (paint) paint(p);
+        return DC.oximetryLane({ signals: { SpO2: { data: s || spo2 }, Pulse: { data: p } } }, N);
+      };
+      var near = function (v) {
+        return function (p) {
+          ONS.forEach(function (st) {
+            p.fill(v, st - 30, st + 90);
+          });
+        };
+      };
+      var got = function (l) {
+        return [l.odi, l.artifactCount, l.pulseLane];
+      };
+      var base = lane();
+      T.eq('CONTROL · 60 bpm in each cell counts the six', got(base), [6, 0, 'present']);
+      var nadirs = base.events.map(function (e) {
+        return e.nadirIdx;
+      });
+      [NaN, -1].forEach(function (v) {
+        T.eq('∅ ' + v + ' in each cell keeps the six, and the lane has no pulse', got(lane((p) => p.fill(v))), [6, 0, 'absent']);
+        var nr = lane(near(v));
+        T.eq('∅ ' + v + ' near each event only keeps the six', got(nr), [6, 0, 'present']);
+        T.ok(
+          '∅ …and each event states no pulse verdict',
+          nr.events.every((e) => e.pulseValid === null)
+        );
+        T.eq('∅ ' + v + ' for 2 s at each nadir keeps the six', got(lane((p) => nadirs.forEach((x) => p.fill(v, x, x + 2)))), [6, 0, 'present']);
+      });
+      T.eq('CONTROL · a measured 0 in each cell is a dead pulse', got(lane((p) => p.fill(0))), [0, 6, 'present']);
+      T.eq('CONTROL · a measured 0 near each event is a dead pulse', got(lane(near(0))), [0, 6, 'present']);
+      T.eq('CONTROL · 250 bpm near each event is a dead pulse', got(lane(near(250))), [0, 6, 'present']);
+      T.eq('CONTROL · a measured 0 at each nadir is an edge collapse', got(lane((p) => nadirs.forEach((x) => p.fill(0, x, x + 2)))), [0, 6, 'present']);
+      // A row with no valid SpO2 takes no part: the pulse is dead only where the oximeter read no SpO2.
+      var gap = spo2.slice();
+      ONS.forEach((st) => gap.fill(-1, st + 50, st + 90));
+      var gapLane = DC.oximetryLane({ signals: { SpO2: { data: gap }, Pulse: { data: Float32Array.from(gap, (v) => (v < 0 ? 0 : 60)) } } }, N);
+      T.ok('∅ the zeros of rows with no SpO2 do not enter the pulse window', gapLane.artifactCount === 0 && gapLane.events.every((e) => e.pulseValid === 1), JSON.stringify(gapLane.events));
+      var CR = env.CpapRender;
+      var card = (l) => CR.oximetryCard({ sessions: [{ oximetry: l }] });
+      T.ok(
+        '∅ the card names the events with no pulse check',
+        /6 counted desaturations had no pulse check/.test(card(lane(near(-1)))) && !/every counted desat had a valid pulse/.test(card(lane(near(-1))))
+      );
+      T.ok('∅ …and a lane of -1 says that the check did not run', /did not run: no measured pulse/.test(card(lane((p) => p.fill(-1)))));
+      T.ok('CONTROL · a full pulse keeps the text', /every counted desat had a valid pulse/.test(card(base)) && !/no pulse check/.test(card(base)));
     });
 
     group('CPAPDex §7 — periodicBreathingPct is null, not 0, on a zero-duration session', 'cpapdex-dsp · fabricated-absence', function (T) {

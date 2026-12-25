@@ -1303,7 +1303,7 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════════
-   OXIMETER SELF-GATE · Part A  (MIRRORED VERBATIM from oxydex-dsp.js)
+   OXIMETER SELF-GATE · Part A  (mirrored from oxydex-dsp.js; here -1 is absent too)
    ────────────────────────────────────────────────────────────────────────
    A desat coincident with the oximeter's OWN perfusion/pulse-signal collapse,
    or with non-physiologic fall kinetics, is an optical/mechanical artifact —
@@ -1321,6 +1321,11 @@
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
+  /* SA2 writes -1 for "no oximeter", and the EDF reader writes NaN for a signal with no calibration.
+     Both are absent. A measured 0, or a value above PULSE_MAX, is a reading and stays a dead pulse. */
+  function _pulseMeasured(p) {
+    return p != null && isFinite(p) && p >= 0;
+  }
   function selfGateDesat(desat, pulseSeries, spo2Series) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
@@ -1332,15 +1337,23 @@
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
       hi = Math.min(N - 1, (endIdx != null ? endIdx : nadir) + W);
-    // (1) perfusion: fraction of the window with a present, in-band pulse
+    // (1) perfusion: fraction of the window's MEASURED pulse rows that sit in the band
+    /* ∅ (Tern #24852, the OX-3 and A2 rules of oxydex-dsp.js) — an absent pulse is not a dead pulse.
+       An absent cell used to enter `tot` and fail the band test, so each true desaturation read
+       `perfusion-collapse` and the lane published ODI 0. Only a row with a measured pulse counts now,
+       and a row with no valid SpO2 takes no part. With no measured row there is no verdict:
+       `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
       tot = 0;
+    var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
-      tot++;
+      if (haveS && !_spo2Valid(spo2Series[i])) continue;
       var p = pulseSeries[i];
-      if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
+      if (!_pulseMeasured(p)) continue;
+      tot++;
+      if (p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
-    var pulseValid = tot > 0 ? valid / tot : 0;
+    var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
     /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
        percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
@@ -1370,21 +1383,22 @@
     if (nadir != null && nadir < N) {
       var pBefore = pulseSeries[Math.max(0, onset - 2)];
       var pAt = pulseSeries[Math.min(N - 1, nadir)];
-      var beforeOk = pBefore != null && isFinite(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
-      var atBad = pAt == null || !isFinite(pAt) || pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP);
+      var beforeOk = _pulseMeasured(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
+      // An absent pulse at the nadir is no verdict, so it is not the bad half of a collapse.
+      var atBad = _pulseMeasured(pAt) && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
     if (fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
-    } else if (pulseValid < SELFGATE.PULSE_VALID_FLOOR || edgeCollapse) {
+    } else if ((pulseValid != null && pulseValid < SELFGATE.PULSE_VALID_FLOOR) || edgeCollapse) {
       desat.artifact = true;
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
     desat.fallRate = +fallRate.toFixed(3);
-    desat.pulseValid = +pulseValid.toFixed(2);
+    desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     return desat;
   }
 
@@ -1628,7 +1642,8 @@
        ungated detection; selfGateDesat already returns unflagged on a null series. Pass null, and
        say so (`pulseLane`) so the consumer can see the self-gate did not run. */
     var spo2 = spo2Ch.data,
-      pulse = pulseCh && pulseCh.data && pulseCh.data.length ? pulseCh.data : null;
+      // A channel with no measured cell is the same absence as no channel.
+      pulse = pulseCh && pulseCh.data && Array.prototype.some.call(pulseCh.data, _pulseMeasured) ? pulseCh.data : null;
     var n = spo2.length,
       valid = 0;
     for (var i = 0; i < n; i++) if (_spo2Valid(spo2[i])) valid++;
@@ -1683,7 +1698,7 @@
     }
     return {
       available: true,
-      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no Pulse channel, desats are
+      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no measured pulse, desats are
       // kinetics-ungated (F7). A consumer must not read artifactCount 0 as "no artifacts" when absent.
       pulseLane: pulse ? 'present' : 'absent',
       coverage: +coverage.toFixed(3),

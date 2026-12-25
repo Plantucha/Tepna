@@ -905,7 +905,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       pool = many && F ? F.poolSpo2(night.sessions) : null,
       nArt = pool ? pool.artifacts.v : oxiS.artifactCount,
       nLev = pool ? pool.levels.v : oxiS.levelChangeCount;
-    /* A session with no Pulse channel (`pulseLane: 'absent'`) had no pulse check, so an artifact count
+    /* A session with no measured pulse (`pulseLane: 'absent'`) had no pulse check, so an artifact count
        of 0 there is not "every desat had a valid pulse". */
     var nNoPulse = oxiLanes.filter(function (o) {
       return o.pulseLane === 'absent';
@@ -914,8 +914,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var noPulseTxt = !nNoPulse
       ? ''
       : many && !allNoPulse
-        ? 'The pulse check did not run in ' + nNoPulse + ' of ' + oxiLanes.length + ' sessions: no pulse channel.'
-        : 'The pulse check did not run: no pulse channel. No desaturation was tested as an artifact.';
+        ? 'The pulse check did not run in ' + nNoPulse + ' of ' + oxiLanes.length + ' sessions: no measured pulse.'
+        : 'The pulse check did not run: no measured pulse. No desaturation was tested as an artifact.';
+    // A counted event with no measured pulse near it was not tested, although its session has a pulse.
+    var nUntested = 0;
+    oxiLanes.forEach(function (o) {
+      if (o.pulseLane === 'absent') return;
+      (o.events || []).forEach(function (ev) {
+        if (!ev.artifact && ev.pulseValid === null) nUntested++;
+      });
+    });
     var tile = function (key, dec, nightVal) {
       var t = oxiNightVal(oxiLanes, key, dec, nightVal);
       return metricTile(key, t.val, t.sev, t.sub);
@@ -951,9 +959,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
           : nNoPulse
             ? allNoPulse
               ? ''
-              : 'No artifact in the sessions with a pulse channel. '
-            : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
+              : 'No artifact in the sessions with a pulse. '
+            : 'Self-gate active · no perfusion-collapse artifacts this night' + (nUntested ? '.' : ' — every counted desat had a valid pulse.')) +
       (noPulseTxt ? (nArt > 0 ? ' · ' : '') + noPulseTxt : '') +
+      (nUntested ? ' · <b>' + nUntested + ' counted desaturation' + (nUntested === 1 ? '' : 's') + ' had no pulse check</b>: no measured pulse near the event.' : '') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
       (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
