@@ -24,6 +24,7 @@ THREE INVARIANTS, each planted-control tested (spec §5/§6/§8):
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Final, Literal
 
@@ -126,9 +127,11 @@ def _refuse_unlisted(field_name: str, word: object, vocabulary: tuple[str, ...])
         raise ValueError(f"acq_evidence: {field_name}={word!r} is not a declared word; expected one of {vocabulary}")
 
 
-def _refuse_unlisted_count(field_name: str, value: int | str | None) -> None:
-    """A count field is an int, or UNKNOWN, or None — never another word (§8). `"0"`, `"none"` and
+def _refuse_unlisted_count(field_name: str, value: int | str | None, *, may_be_none: bool = False) -> None:
+    """A count field is a whole number of 0 or more, or UNKNOWN — never another word (§8). `"0"`, `"none"` and
     `"n/a"` are exactly the strings that read as a measured zero downstream, so they stop here.
+    A bool, a negative number and a float are no counts, and `json.dumps` writes a NaN as text that is not
+    JSON. `None` is legal for the expected count only (`may_be_none`): a gap count that nobody took is UNKNOWN.
 
     ⚠️ THE PARAMETER STAYS `int | str | None` ON PURPOSE, which is wider than the three fields it
     guards. The annotations above refuse a bad word at type-check time, and this refuses it at
@@ -136,8 +139,15 @@ def _refuse_unlisted_count(field_name: str, value: int | str | None) -> None:
     type (the suite's own refusal tests do exactly that), an `Any` from a `dict.get` satisfies any
     annotation, and nothing type-checks a caller outside this tree at all. Narrowing this parameter
     to match the fields would leave those three callers with no check anywhere."""
-    if isinstance(value, str) and value != UNKNOWN:
+    if value == UNKNOWN or (value is None and may_be_none):
+        return
+    # A `type` test and not `isinstance`, because a bool is an int for `isinstance`.
+    if type(value) is not int or value < 0:
         raise ValueError(f"acq_evidence: {field_name}={value!r} is a count or {UNKNOWN}, never another word")
+
+
+# The counter of the ring is quantized to 1 s, so two durations that differ by this much agree.
+DURATION_TOLERANCE_S = 1
 
 
 @dataclass(frozen=True)
@@ -171,7 +181,17 @@ class DurationCheck:
             src = DURATION_SOURCE_OBSERVED if observed_s is not None else DURATION_SOURCE_STORED
             return DurationCheck(stored_s, observed_s, src, None, None)
         delta = stored_s - observed_s
-        return DurationCheck(stored_s, observed_s, DURATION_SOURCE_OBSERVED, delta, abs(delta) <= 1)
+        return DurationCheck(stored_s, observed_s, DURATION_SOURCE_OBSERVED, delta, abs(delta) <= DURATION_TOLERANCE_S)
+
+    @property
+    def stored_is_short(self) -> bool:
+        """The artifact holds less time than somebody observed. A longer artifact also does not agree, and it
+        lost nothing: the live path saw only a part of the session."""
+        return self.delta_s is not None and self.delta_s < -DURATION_TOLERANCE_S
+
+
+def _is_finite(v: float | None) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 @dataclass(frozen=True)
@@ -204,8 +224,15 @@ class ClockOffset:
     @property
     def measured(self) -> bool:
         """True only when there is a number to apply. A consumer gates on this, never on truthiness —
-        `offset_sec == 0.0` is a legitimate MEASURED result (the clocks agreed) and is falsy."""
-        return self.offset_sec is not None
+        `offset_sec == 0.0` is a legitimate MEASURED result (the clocks agreed) and is falsy.
+
+        A NaN is not a number to apply. An offset with no time or no reference is one that nobody can judge:
+        the crystal drifts, and the sign needs a reference."""
+        return (
+            _is_finite(self.offset_sec)
+            and _is_finite(self.measured_at_ms)
+            and self.reference not in ("", UNKNOWN, None)
+        )
 
 
 @dataclass(frozen=True)
@@ -265,7 +292,7 @@ class AcquisitionEvidence:
         _refuse_unlisted("clock_status", self.clock_status, CLOCK_WORDS)
         _refuse_unlisted("validation", self.validation, VALIDATION_WORDS)
         _refuse_unlisted("completeness", self.completeness, COMPLETENESS_WORDS)
-        _refuse_unlisted_count("expected_sample_count", self.expected_sample_count)
+        _refuse_unlisted_count("expected_sample_count", self.expected_sample_count, may_be_none=True)
         _refuse_unlisted_count("transport_gaps", self.transport_gaps)
         _refuse_unlisted_count("decode_gaps", self.decode_gaps)
 

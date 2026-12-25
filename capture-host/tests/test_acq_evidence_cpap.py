@@ -19,12 +19,15 @@ import logging
 import collections
 import json
 import types
+import math
 
 import acq_evidence as ae
 import acq_evidence_cpap as cpap
 import as11_link as L
+import cpap_edf
 import cpap_record
 import cpap_stream as CS
+import pytest
 
 PAIR_KEY = b"K" * 32
 NONCE = bytes.fromhex("00112233445566778899aabbccddeeff")
@@ -779,6 +782,33 @@ def test_a_measured_ZERO_offset_is_measured():
     z = ae.ClockOffset(0.0, 1.0, "host-stratum1", "GetDateTime")
     assert z.measured is True
     assert bool(z.offset_sec) is False, "0.0 is falsy — which is exactly why callers must gate on .measured"
+
+
+@pytest.mark.parametrize(
+    "offset, at_ms, reference",
+    [
+        (None, 1.0, "host-wall"),
+        (math.nan, 1.0, "host-wall"),
+        (math.inf, 1.0, "host-wall"),
+        (True, 1.0, "host-wall"),
+        ("3.0", 1.0, "host-wall"),
+        (3.0, None, "host-wall"),
+        (3.0, math.nan, "host-wall"),
+        (3.0, 1.0, ae.UNKNOWN),
+        (3.0, 1.0, ""),
+        (3.0, 1.0, None),
+    ],
+)
+def test_an_offset_with_no_number_no_time_or_no_reference_is_NOT_measured(offset, at_ms, reference):
+    """`device_start_from_host` moves the start of a file by this offset, so it must refuse each of these."""
+    off = ae.ClockOffset(offset, at_ms, reference, "GetDateTime")
+    assert off.measured is False
+    with pytest.raises(ValueError, match="the clock offset is UNKNOWN"):
+        cpap_edf.device_start_from_host((2026, 12, 25, 1, 2, 3), off)
+
+
+def test_an_integer_offset_and_an_integer_time_are_measured():
+    assert ae.ClockOffset(-3, 1755000000000, "host-wall", "GetDateTime").measured is True
 
 
 def test_a_supplied_offset_rides_the_envelope_with_its_provenance():
