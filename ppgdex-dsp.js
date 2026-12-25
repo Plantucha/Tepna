@@ -543,12 +543,16 @@
         out.malformed = true;
         continue;
       }
-      const first = +c[3];
-      const n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample, under rule `sidecar`, and it blanked live signal.
+         The start is a whole number, 0 or more. The count is a whole number, 1 or more. A row that
+         states anything else is malformed: a damaged sidecar blanks less, it never invents a run. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      const first = +c[3];
+      const n = +c[4];
       const ch = (c[1] || '').trim();
       const row = { stream: ch, value: +c[2], first: first, n: n };
       out.rows.push(row);
@@ -1269,7 +1273,7 @@
   /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
   function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
-    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
     const stamps = [];
@@ -1279,7 +1283,23 @@
         out.unplaced++;
         continue;
       }
+      /* A SEAM FROM BEFORE THE RECORD IS NOT A SEAM OF THE RECORD (Tern #25055, D18). The walk below
+         puts each stamp on the first sample at or after it, so a stamp from 2 h before the file
+         landed on sample 0 and refused a good record. Such a stamp is unplaced and has its own
+         count. A stamp equal to the first sample is placed and gives no index: no sample is before
+         it, so the record is one stretch. `startMs` is the first sample of the WHOLE record; an
+         edge object of an older build has none and keeps its former reading. */
+      const startMs = edgeMs ? (isFinite(edgeMs.startMs) ? edgeMs.startMs : null) : t0Ms + relSec[0] * 1000;
+      if (startMs != null && tMs < startMs) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
+        continue;
+      }
+      if (!edgeMs && tMs === startMs) {
         out.placed++;
         continue;
       }
@@ -1321,7 +1341,7 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
-  function _ppgSeamState(rec, placed, unplaced) {
+  function _ppgSeamState(rec, placed, unplaced, beforeStart) {
     const sc = rec && rec.seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: (rec && rec.seamsSidecarErr) || 'no-seam-sidecar' };
     if (sc.placedNone) {
@@ -1363,6 +1383,9 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      /* Of the unplaced rows, those whose stamp is before the first sample of the record (D18). They
+         are seams of an earlier stretch of the stream. Null when the caller did not count them. */
+      unplacedBeforeStart: beforeStart != null ? beforeStart : null,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       /* A ROW THAT REACHED NO SAMPLE IS NOT A SEAM THAT REFUSED ANYTHING, and `reason: null` beside a
          non-zero `seams` would read as "the refusal ran". Named rather than left to `placed`, because
@@ -1433,14 +1456,21 @@
     const n = hostMs.length;
     const endI = [];
     let step = null;
-    for (let i = 1; i < n; i++) {
-      const d = hostMs[i] - hostMs[i - 1];
-      if (step !== null && Math.abs(d - step) >= RAW_SPLIT_MS) {
-        endI.push(i - 1);
-        step = null;
-      } else step = d;
+    /* A row with no stamp (NaN) ends no reply and starts none (D19): the step is read between
+       stamped rows, for each row between them. With every row stamped this is the former loop. */
+    let last = -1;
+    for (let i = 0; i < n; i++) {
+      if (!isFinite(hostMs[i])) continue;
+      if (last >= 0) {
+        const d = (hostMs[i] - hostMs[last]) / (i - last);
+        if (step !== null && Math.abs(d - step) >= RAW_SPLIT_MS) {
+          endI.push(last);
+          step = null;
+        } else step = d;
+      }
+      last = i;
     }
-    if (n) endI.push(n - 1);
+    if (last >= 0) endI.push(last);
     const m = endI.length;
     if (m < RAW_MIN_REPLIES) return { ok: false, reason: m + ' replies, below the ' + RAW_MIN_REPLIES + ' a running median needs' };
     /* The rate is the rows over the time of the replies whose spacing is near the median spacing: the
@@ -1522,6 +1552,7 @@
       ch2 = [],
       amb = [];
     const nsArr = []; // BigInt deltas avoided — store as Number of (ns - ns0)/1 via BigInt math
+    let rawHostNoStamp = 0; // rows of `rawHostMs` whose host stamp did not parse (D19)
     const rawHostMs = []; // one host stamp per row, kept for the ring's raw file alone (`ringRawAxis`)
     let rawSec = '',
       rawSecMs = NaN;
@@ -1716,7 +1747,16 @@
           rawSecMs = at ? at.tMs : NaN;
         }
         const frac = p[0].length === 19 ? 0 : p[0].charCodeAt(19) === 46 ? Number('0' + p[0].slice(19)) * 1000 : NaN;
-        if ((cell === '' || cell === '0') && isFinite(rawSecMs + frac)) rawHostMs.push(rawSecMs + frac);
+        /* ONE UNREADABLE STAMP DOES NOT END THE COLLECTION (Tern #25055, D19). The row keeps its
+           place with no stamp, and the count is published. Before, the list stopped at that row, so
+           the file lost the gap check of the host-span arm and the low-rate refusal of the ring. */
+        if (cell === '' || cell === '0') {
+          if (isFinite(rawSecMs + frac)) rawHostMs.push(rawSecMs + frac);
+          else {
+            rawHostMs.push(Number.NaN);
+            rawHostNoStamp++;
+          }
+        }
       }
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
@@ -2015,7 +2055,7 @@
         for (let i = 0; i < deltas.length; i++) if (deltas[i] === md) same++;
         quantizedShare = same / deltas.length;
       }
-    } else if (rawHostMs.length === n && n > 1) {
+    } else if (rawHostMs.length === n && n - rawHostNoStamp > 1) {
       /* ── F2 · A DEAD COUNTER SENT THE RATE TO THE HOST SPAN, AND THE AXIS WAS DRAWN OVER A HOLE ──
          Every device delta is zero here, so that column is not a clock and the host stamps are the
          only timing this file carries. The arm below spanned the FIRST and LAST stamp and published
@@ -2031,20 +2071,33 @@
          outweighs the rest of the span REFUSES, because the rows are then two stretches.
          The stamps are `rawHostMs`, collected in the row loop for exactly the rows this parse
          accepted, so the arm costs one pass and no second read of the file. */
-      const spanMs = rawHostMs[n - 1] - rawHostMs[0];
+      /* THE CHECK RUNS OVER THE STAMPED ROWS (Tern #25055, D19). `stamped` holds their row numbers.
+         Between two stamped rows the rows with no stamp take the median step for each row, so a
+         run of unstamped rows is not read as a hole and a real hole between them is. With every
+         row stamped each figure below is the former one. */
+      const stamped = [];
+      for (let i = 0; i < n; i++) if (isFinite(rawHostMs[i])) stamped.push(i);
+      const i0 = stamped[0],
+        iL = stamped[stamped.length - 1];
+      const spanMs = rawHostMs[iL] - rawHostMs[i0];
       if (spanMs > 0) {
-        const cand = ((n - 1) * 1000) / spanMs;
+        const cand = ((iL - i0) * 1000) / spanMs;
+        const steps = [];
+        for (let q = 1; q < stamped.length; q++) steps.push((rawHostMs[stamped[q]] - rawHostMs[stamped[q - 1]]) / (stamped[q] - stamped[q - 1]));
+        const medStep = rawHostNoStamp > 0 ? median(steps) : 0;
         let drawMaxMs = 0,
           drawAtRow = 0,
           maxGapMs = 0,
           gapAtRow = 0;
-        for (let i = 1; i < n; i++) {
-          const dev = Math.abs(rawHostMs[i] - rawHostMs[0] - (i * spanMs) / (n - 1));
+        for (let q = 1; q < stamped.length; q++) {
+          const i = stamped[q],
+            pv = stamped[q - 1];
+          const dev = Math.abs(rawHostMs[i] - rawHostMs[i0] - ((i - i0) * spanMs) / (iL - i0));
           if (dev > drawMaxMs) {
             drawMaxMs = dev;
             drawAtRow = i;
           }
-          const gap = rawHostMs[i] - rawHostMs[i - 1];
+          const gap = rawHostMs[i] - rawHostMs[pv] - (i - pv - 1) * medStep;
           if (gap > maxGapMs) {
             maxGapMs = gap;
             gapAtRow = i;
@@ -2647,6 +2700,9 @@
          and F3), `counterBadRows` a cell whose arithmetic failed. */
       counterAbsentRows: nsAbsentRows,
       counterBadRows: nsBadRows,
+      /* Rows whose host stamp did not parse, of the rows that had to give one (D19). Null where the
+         stamps were not collected: a file with a live counter needs none, so nobody counted. */
+      hostStampAbsentRows: rawHostMs.length === n ? rawHostNoStamp : null,
       // API sweep F012 — rows placed on the device axis from their counted neighbours, not read.
       relSecFilledRows,
       // WHICH ESTIMATOR PRODUCED `fs`, and the host-span arm's own measurement where it ran.
@@ -7952,7 +8008,8 @@
         : rec.spans,
       clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
       _preChannels: undefined,
-      settleEdgeMs: rec.t0Ms != null ? { fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
+      settleEdgeMs:
+        rec.t0Ms != null ? { startMs: rec.t0Ms + rec.relSec[0] * 1000, fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
       settle: plan,
       settleWhole: rec
     });
@@ -8354,7 +8411,7 @@
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
     const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
-    const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced);
+    const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced, _rsPlaced.beforeStart);
     const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
        the gap and the pulse-less drops above, on the reference band-passed waveform. NOT the window
