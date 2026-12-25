@@ -29084,7 +29084,7 @@
       T.ok('the app carries ONE absent-percentage vocabulary (dash value, neutral grade)', /const pctAbsent = /.test(app) && /const pctTxt = /.test(app) && /const pctCls = /.test(app));
       T.ok('the Analyzable KPI reads it', /l: '% Analyzable',\s*v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
       T.ok('both quality-card stats read it', /q-val \$\{pctCls\(r\.analyzablePct, 90, 75\)\}/.test(app) && /q-val \$\{pctCls\(r\.cleanBeatPct, 85, 65\)\}/.test(app));
-      T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\]/.test(app));
+      T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\s*\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\s*\]/.test(app));
       T.ok('the session switcher reads it', /const q = pctCls\(s\.analyzablePct, 90, 75\)/.test(app) && /pctTxt\(s\.analyzablePct\)/.test(app));
       T.ok('the sidebar sentence names the absence instead of printing "null%"', /analyzable not scored/.test(app));
       T.ok(
@@ -139676,6 +139676,49 @@
       T.eq('D10 · the covered part equals the stamped control', mBare.motionCoveredFrac, mStamped.motionCoveredFrac);
       T.ok('D10 · with no blanking run the same rows stay valid: cover at 15 s', mNoSpan.motionCoveredAtSec(15) === true, 'a row with no host stamp lost its cover with no span to hold it against');
       T.ok('D10 · …and the count is null, because no row was held against a span', mNoSpan.nAccUnplacedByBlanking === null, 'got ' + mNoSpan.nAccUnplacedByBlanking);
+    });
+
+    /* ∅ A SHARE OVER FEW BEATS CARRIES ITS COUNT (Tern #24953, D15). With 4 s of inertial rows in a
+       record of 300 s, the gate examined 5 of 330 beats and the page drew "100 %" for the analyzable
+       share with nothing beside it. Reduced coverage annotates: the value stays, and the count goes
+       beside it through one helper. All the records below are made up. */
+    group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
+      var PF = env.PPGProfile;
+      if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
+        T.ok('PPGProfile loaded with beatCountNote and withBeatCount', false, 'the module did not load, so nothing below was examined');
+        return;
+      }
+      var few = { nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 5 };
+      T.eq('5 scored beats of 330 read as a count', PF.beatCountNote(few), '5 of 330 beats scored');
+      T.eq('the motion share reads the examined count', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 4 }, 'examined'), '4 of 330 beats examined');
+      T.eq('the count goes behind the text', PF.withBeatCount('100% clean beats', few), '100% clean beats \u00b7 5 of 330 beats scored');
+      T.eq('an empty text gives the count alone', PF.withBeatCount('', few), '5 of 330 beats scored');
+      T.eq('the export names are read also', PF.beatCountNote({ beatsScored: 5, beatsMotionUncovered: 325, beatsMotionExamined: 5 }), '5 of 330 beats scored');
+      T.eq('a measured 0 scored beats is a count, not an absence', PF.beatCountNote({ nBeatsScored: 0, nBeatsMotionUncovered: 330 }), '0 of 330 beats scored');
+      T.eq('CONTROL · a fully covered record draws as before', PF.withBeatCount('SQI \u2265 0.5', { nBeatsScored: 330, nBeatsMotionUncovered: 0, nBeatsMotionExamined: 330 }), 'SQI \u2265 0.5');
+      T.eq('CONTROL · a record with no inertial file has no counts and draws as before', PF.withBeatCount('ACC+GYRO', {}, 'examined'), 'ACC+GYRO');
+      T.eq('an absent record gives no note', PF.beatCountNote(null), '');
+      T.eq('an examined count that is absent gives no note, and never "undefined of 330"', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325 }, 'examined'), '');
+      T.eq('a scored count that is absent gives no note', PF.beatCountNote({ nBeatsMotionUncovered: 325 }), '');
+      /* The page half. Each place that draws one of the four values calls the one helper. */
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('ANTI-VACUITY · the page source is loaded', app.length > 10000, 'length ' + app.length);
+      var calls = app.split('PPGProfile.withBeatCount(').length - 1;
+      T.eq('the page calls the helper at its 16 places', calls, 16);
+      T.eq('…4 of them with the examined count, for the motion-rejected share', app.split(", r, 'examined')").length - 1, 4);
+      [
+        ['the status line draws the analyzable share', "r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r)"],
+        ['the tile draws the clean-beat share', "withBeatCount(r.cleanBeatPct + '% clean beats', r)"],
+        ['the tile draws the mean SQI', "{ l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
+        ['the tile draws the motion-rejected share', "withBeatCount('ACC+GYRO gate', r, 'examined')"],
+        ['the quality card draws the analyzable share', "withBeatCount('clean-beat × motion gate', r)"],
+        ['the motion card draws the rejected share', "withBeatCount('idx &gt; 0.5', r, 'examined')"],
+        ['the table draws the mean SQI', "['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
+        ['the export review draws the analyzable share', "withBeatCount(q.analyzablePct + '%', q)"],
+        ['the session list draws the count of its session', 'withBeatCount(String(numTxt(s.rmssd)), s)']
+      ].forEach(function (c) {
+        T.ok(c[0] + ' through the helper', app.indexOf(c[1]) >= 0, 'not found: ' + c[1]);
+      });
     });
 
     group('PPGDex §3a — an inertial GAP is not stillness, and an absent driver is not a confidence', 'ppgdex-dsp · regression', function (T) {
