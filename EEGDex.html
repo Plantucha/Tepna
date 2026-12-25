@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="eeaca383cbb2" data-compute-hash="a05188ec133c">
+<html lang="en" data-manifest-hash="83184a87f5dc" data-compute-hash="a05188ec133c">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2aeb4RKKV7xl6o6N12QU5ke+HZm4yJDFI4OoojxnIRU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UOLJkaCARC2ik0MY/wxAOQOzfeptiJNudYZikyR+Q3I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cnriYFpol+oNsLh2etw8k1J/u4oLVeYGnQhdYb/W35M=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u2FclugDFBGlNRnGtaklXjjf+ebDqZehpukrYWfaB/Q=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2aeb4RKKV7xl6o6N12QU5ke+HZm4yJDFI4OoojxnIRU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IOqS7SHRVbAfNEFd3q10rSlFR+Oe+moNPPjaQizTUas=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UOLJkaCARC2ik0MY/wxAOQOzfeptiJNudYZikyR+Q3I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v4.0.0</title>
@@ -16104,7 +16104,7 @@ __exports.EEGDSP = window.EEGDSP;
       '</div><p class="chart-note">' +
       esc(
         'A hatched column is an epoch with no class, and its hover carries the reason. ' +
-          (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class, and a tie reads as unscored. ' : '') +
+          (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
           'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
           'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
       ) +
@@ -16244,7 +16244,7 @@ __exports.EEGDSP = window.EEGDSP;
        and `Duration` are measured registry entries (EGB-1 F1), so each number carries its disc. */
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
-    out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
+    out += row('Duration', summary.durSec == null ? '—' : summary.durSec < 120 ? num(summary.durSec, 0) + ' s' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
     out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
@@ -16307,7 +16307,21 @@ __exports.EEGDSP = window.EEGDSP;
     'signal-absent': 'every sample in the epoch is absent',
     'partial-hole': 'a hole inside an otherwise present epoch',
     'flat-signal': 'the epoch never moves, so it carries no spectrum',
-    'no-spectrum': 'the transform returned no power'
+    'no-spectrum': 'the transform returned no power',
+    'rail-run': 'the signal sits at the recorder limit for part of the epoch',
+    'flat-run': 'the signal holds one value for part of the epoch',
+    'clock-seam': 'the clock stepped back inside the epoch',
+    'mains-dominated': 'the mains tone holds most of the power, so the lead reads as open',
+    'ambiguous-posterior': 'the stage model named no class clearly enough',
+    'under-half-measured': 'the epoch measured half of the model inputs or fewer',
+    'no-measured-signal': 'the night gave the stage model no measured input',
+    'no-stage-model': 'no stage model read this record',
+    'stage-net-refused': 'the stage model refused this record',
+    'stage-model-refused': 'the stage model file is of a kind that this page does not evaluate',
+    'sample-rate-unsupported': 'the stage model cannot read this sample rate',
+    'bad-posterior-floor': 'the posterior floor is not a number between 0 and 1',
+    'not-in-given-series': 'the given stage series names no stage here',
+    unscorable: 'the engine gave no stage and no cause'
   };
   var ABSENCE_COLOR = {
     'no-samples': '#6F8096',
@@ -16316,7 +16330,21 @@ __exports.EEGDSP = window.EEGDSP;
     'signal-absent': '#FF6B7A',
     'partial-hole': '#F0A860',
     'flat-signal': '#FFD166',
-    'no-spectrum': '#58A6FF'
+    'no-spectrum': '#58A6FF',
+    'rail-run': '#E0527F',
+    'flat-run': '#C9B037',
+    'clock-seam': '#FF8C42',
+    'mains-dominated': '#B5E853',
+    'ambiguous-posterior': '#E58BE0',
+    'under-half-measured': '#4FA3A5',
+    'no-measured-signal': '#A65E4E',
+    'no-stage-model': '#7C93E8',
+    'stage-net-refused': '#D9A5B3',
+    'stage-model-refused': '#9C6ADE',
+    'sample-rate-unsupported': '#6BBF7B',
+    'bad-posterior-floor': '#C0C7D1',
+    'not-in-given-series': '#5C7A99',
+    unscorable: '#B08968'
   };
 
   /* Equal-width epoch groups. `cols <= n` makes every group hold at least one epoch, so no figure
@@ -16347,6 +16375,17 @@ __exports.EEGDSP = window.EEGDSP;
   }
 
   /* One subpath per contiguous run of finite points, so the line LIFTS across a gap. */
+  /* A point with no drawable neighbour makes a subpath of one point, and a stroke draws nothing for it.
+     The caller draws these as dots, so a measured group between two absent ones stays visible. */
+  function lonePoints(pts) {
+    var ok = function (p) {
+      return !!p && p.y != null && isFinite(p.y);
+    };
+    return pts.filter(function (p, i) {
+      return ok(p) && !ok(pts[i - 1]) && !ok(pts[i + 1]);
+    });
+  }
+
   function pathOf(pts) {
     var d = '',
       open = false,
@@ -16634,6 +16673,7 @@ __exports.EEGDSP = window.EEGDSP;
     var series = {},
       ymx = 0,
       refusedCols = 0,
+      dots = 0,
       drawn = 0;
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -16677,6 +16717,9 @@ __exports.EEGDSP = window.EEGDSP;
       if (!d) continue;
       drawn++;
       body += '<path d="' + d + '" fill="none" stroke="' + BAND_COLOR[k] + '" stroke-width="1.3" stroke-linejoin="round" opacity=".92"/>';
+      var alone = lonePoints(pp);
+      if (j === 0) dots = alone.length;
+      for (i = 0; i < alone.length; i++) body += '<circle cx="' + alone[i].x.toFixed(1) + '" cy="' + alone[i].y.toFixed(1) + '" r="1.6" fill="' + BAND_COLOR[k] + '"/>';
       /* THE SERIES CARRIES THE BADGE (owner 2026-08-16). Each legend entry is a registry abbr, so
          the grade on the line is the grade the registry gave that band. */
       legend += '<span class="eg-lg">' + evBadge(BAND_LABEL[k]) + '<span class="eg-dot" style="background:' + BAND_COLOR[k] + '"></span>' + esc(BAND_LABEL[k] + ' · ' + BAND_EDGE[k]) + '</span>';
@@ -16690,7 +16733,7 @@ __exports.EEGDSP = window.EEGDSP;
         drawn +
           ' of ' +
           BAND_ORDER.length +
-          ' bands drew a line, over ' +
+          ' bands are drawn, over ' +
           bks.length +
           ' groups of ' +
           (n / bks.length).toFixed(1) +
@@ -16702,7 +16745,9 @@ __exports.EEGDSP = window.EEGDSP;
           refusedCols +
           ' of ' +
           bks.length +
-          ' groups), because a segment drawn across it would claim a share this night never measured.'
+          ' groups), because a segment drawn across it would claim a share this night never measured. A group that stands alone between two such groups is a dot (' +
+          dots +
+          ' per band).'
       ) +
       '</p>'
     );
@@ -17195,6 +17240,14 @@ __exports.EEGDSP = window.EEGDSP;
     ['egSqTableCard', 'egSqTable', 'Signal-quality table', 'the per-channel census of the raw samples']
   ];
 
+  /* The stored view keeps `truncated` and the two record counts. The live page names a truncated night in
+     its status line, so the review names it too. `null` means that the export did not say. */
+  function reviewLossNote(v) {
+    if (!v || v.truncated !== true) return '';
+    var lost = v.numRecords != null && v.recordsRead != null ? v.numRecords - v.recordsRead : null;
+    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '');
+  }
+
   function renderReview(review) {
     var st = $('egStatus'),
       v = review && review.ok ? review.view : null,
@@ -17266,7 +17319,8 @@ __exports.EEGDSP = window.EEGDSP;
         (v.channel || 'channel label absent') +
         ' · ' +
         (v.nEpochs == null ? '—' : v.nEpochs) +
-        ' epochs';
+        ' epochs' +
+        reviewLossNote(v);
     }
   }
 
@@ -17323,6 +17377,8 @@ __exports.EEGDSP = window.EEGDSP;
     powerSub: powerSub,
     ARCH_ROWS: ARCH_ROWS,
     ABSENCE_WHY: ABSENCE_WHY,
+    ABSENCE_COLOR: ABSENCE_COLOR,
+    reviewLossNote: reviewLossNote,
     SPEC_LEVELS: SPEC_LEVELS,
     SPEC_COLS: SPEC_COLS,
     MAX_COLS: MAX_COLS
@@ -17379,6 +17435,18 @@ const { EEGUI } = __require('eegdex-render.js');
   var MODEL = null;
   var BUILTIN_NET = null;
   var BUILTIN_NET_WHY = null;
+
+  /* THE NEWEST ACT OF THE READER WINS, whichever read ends last (Tern #23360, E1 and E2). A file read
+     has no fixed length, so a slow earlier drop used to paint over a later one, and a night came back
+     after Clear all. `SEQ` counts each drop, Demo and Clear all, and a read keeps the count it began
+     under. `NIGHT_SEQ` is the count of the act that owns the night on the page: a night read or an own
+     export under an older count writes nothing. A drop of a model file alone does NOT move it, because
+     that model joins the night that is still in its read. `CLEAR_SEQ` is the count of the last Clear
+     all, and no older read of any kind writes after it. `MODEL_SEQ` is the count of the loaded model. */
+  var SEQ = 0,
+    NIGHT_SEQ = 0,
+    CLEAR_SEQ = 0,
+    MODEL_SEQ = 0;
 
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses
@@ -17488,8 +17556,8 @@ const { EEGUI } = __require('eegdex-render.js');
             (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
-      MODEL = m;
-      return { ok: true, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      /* The caller loads it: only the caller knows whether the drop is still the newest one. */
+      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
   }
 
@@ -17518,6 +17586,18 @@ const { EEGUI } = __require('eegdex-render.js');
     setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
   }
 
+  function fileNames(list) {
+    return list
+      .map(function (f) {
+        return f.name;
+      })
+      .join(', ');
+  }
+
+  function ignoredNote(list) {
+    return list.length ? ' · ' + list.length + ' other file(s) ignored: ' + fileNames(list) : '';
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
@@ -17532,27 +17612,25 @@ const { EEGUI } = __require('eegdex-render.js');
       return !/\.json$/i.test(f.name);
     });
     var withRecording = files.length > 0;
+    var seq = ++SEQ;
+    if (withRecording) NIGHT_SEQ = seq;
     MODEL_NOTE = '';
     NIGHT_NOTE = '';
     /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
-    var moreModels =
-      models.length > 1
-        ? ' · ' +
-          (models.length - 1) +
-          ' other .json file(s) ignored: ' +
-          models
-            .slice(1)
-            .map(function (f) {
-              return f.name;
-            })
-            .join(', ')
-        : '';
+    var moreModels = models.length > 1 ? ' · ' + (models.length - 1) + ' other .json file(s) ignored: ' + fileNames(models.slice(1)) : '';
     if (models.length) {
       takeModel(models[0]).then(function (r) {
+        if (seq < CLEAR_SEQ) return;
+        if (r.model) {
+          if (seq < MODEL_SEQ) return;
+          MODEL = r.model;
+          MODEL_SEQ = seq;
+        }
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
            frame and result are dropped, and the export button is disarmed, because a review holds
            no live result to write and a second export of a view would re-stamp a past computation. */
         if (r.review) {
+          if (seq < NIGHT_SEQ) return;
           /* A RECORDING IN THE SAME DROP WINS. The two reads finish in no fixed order, so a review
              painted here could land over the live night or under it; the recording is the richer
              answer, and the status line of that night is left alone. */
@@ -17563,6 +17641,7 @@ const { EEGUI } = __require('eegdex-render.js');
             if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
             return;
           }
+          NIGHT_SEQ = seq;
           FRAME = null;
           RESULT = null;
           setExportReady(false);
@@ -17596,26 +17675,21 @@ const { EEGUI } = __require('eegdex-render.js');
         return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
       });
     if (raws.length) {
-      ingestMuseFiles(raws);
+      /* Every other file is named, as beside an EDF (E3). The two sidecars of the recorder belong to
+         the Muse night and stay silent. */
+      var beside = files.filter(function (f) {
+        return !/_RAW(RUNS|SEAMS)?\.txt$/i.test(f.name);
+      });
+      ingestMuseFiles(raws, seq, ignoredNote(beside));
       return;
     }
     /* The ignore notice rides the final status line too: `showFrame` writes that line last, so a notice
        set here alone is overwritten before anyone reads it (Tern batch 65, A4). */
-    var ignored =
-      files.length > 1
-        ? ' · ' +
-          (files.length - 1) +
-          ' other file(s) ignored: ' +
-          files
-            .slice(1)
-            .map(function (f) {
-              return f.name;
-            })
-            .join(', ')
-        : '';
+    var ignored = ignoredNote(files.slice(1));
     if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
     readBuffer(file).then(function (buf) {
+      if (seq < NIGHT_SEQ) return;
       if (!buf) {
         /* A failed read keeps no night: the previous export must not stay armed over a surface that no
            longer shows it, as `showFrame` already guarantees for a refused frame. */
@@ -17705,28 +17779,37 @@ const { EEGUI } = __require('eegdex-render.js');
 
   /* The Muse frame files of one night, read one after another and handed to the ingest as one array.
      A file that cannot be read refuses the night by name: a night with a hole nobody measured is
-     not a night this node may stage. */
-  function ingestMuseFiles(raws) {
+     not a night this node may stage.
+
+     A PART WITH THE SAME TEXT AS AN EARLIER PART LEAVES, and the line names it (E4). A clock correction
+     can step the host stamps backward, but it cannot write two equal parts, so the second one is a copy
+     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams. */
+  function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
     var texts = [],
+      copies = [],
       k = 0;
     function next() {
       if (k === raws.length) {
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
+          seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
           note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
-        showFrame(frame, label, 'muse-unreadable', note);
+        if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
         return;
       }
       var file = raws[k++];
       readText(file).then(function (txt) {
+        if (seq < NIGHT_SEQ) return;
         if (txt == null) {
-          showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '');
+          showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
-        texts.push(txt);
+        if (texts.indexOf(txt) >= 0) copies.push(file);
+        else texts.push(txt);
         next();
       });
     }
@@ -17734,6 +17817,7 @@ const { EEGUI } = __require('eegdex-render.js');
   }
 
   function runDemo() {
+    NIGHT_SEQ = ++SEQ;
     /* THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256), not a recording. Eight hours of
        authored arithmetic: about 90 min per cycle, one spectrum per segment, spindles and
        K-complexes in spindle-rich light sleep, blinks in wake, movement bursts, electrode pops and
@@ -17880,6 +17964,7 @@ const { EEGUI } = __require('eegdex-render.js');
     // clear-all — drop the result and collapse every section back to its empty state
     if ($('egClear'))
       $('egClear').addEventListener('click', function () {
+        CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
         RESULT = null;
         FRAME = null;
         MODEL = null;

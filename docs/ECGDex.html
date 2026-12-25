@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4f6fda9558d1" data-compute-hash="b06edad0bbce">
+<html lang="en" data-manifest-hash="24e3f8e35a93" data-compute-hash="8a584b079b30">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-YFTq3vSi9HVy4H867i45hLDrTBGwrLbk1mdLvBl5zqY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dywdqokSPxRizpg+cztObAsQe81WfcU81wDaEnronWw=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-C5KOIZ/M2MTl2LAhiYd75Vgia9RJOd0wpIMUJgaIhu4=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-YFTq3vSi9HVy4H867i45hLDrTBGwrLbk1mdLvBl5zqY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dywdqokSPxRizpg+cztObAsQe81WfcU81wDaEnronWw=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yhV6PXMcy7ZseIPkpVKwE3aWrUOnRzOvpkg9tkkoVNA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v4.0.0</title>
@@ -16305,6 +16305,14 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     if (!rails.absent) for (let i = 0; i < int16.length; i++) if (rails.values.indexOf(int16[i]) >= 0) railSamples++;
     const n = peaks.length;
     const sqi = new Float32Array(n);
+    /* THE TYPE FLOOR READS NOISE, NOT RHYTHM (row 2026-12-20-ecgdex-types-a-real-pvc-as-a-pac, Tern #22957).
+       `rrPlaus` marks a beat down when its interval differs from the mean of the two beside it. A PVC
+       makes a short interval and a pause, so its own timing lowered its score and the score of the beat
+       after it, and `ECGMorph.classifyBeats` refused the PVC at its floor of 0.55. `sqiType` is the same
+       sum with `rrPlaus` set to 1, but only for a beat the second detector also found AND whose interval
+       is plausible (300 to 2000 ms). An unmatched detection keeps its `sqi`, so a false peak with a poor
+       interval still falls under the floor. `sqi` itself does not change. */
+    const sqiType = new Float32Array(n);
     // RR (ms) from refined times
     const rr = new Float64Array(n);
     for (let k = 1; k < n; k++) rr[k] = (times[k] - times[k - 1]) * 1000;
@@ -16382,6 +16390,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       let q = 0.3 * kSQI + 0.28 * matchB[k] + 0.24 * rrPlaus + 0.18 * ampOK;
       if (flatBad) q *= 0.15;
       sqi[k] = Math.max(0, Math.min(1, q));
+      if (matchB[k] === 1 && rrOK) {
+        let qType = 0.3 * kSQI + 0.28 + 0.24 + 0.18 * ampOK;
+        if (flatBad) qType *= 0.15;
+        sqiType[k] = Math.max(0, Math.min(1, qType));
+      } else sqiType[k] = sqi[k];
       sumK += kSQI;
       sumB += matchB[k];
       sumR += rrPlaus;
@@ -16413,7 +16426,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     };
     /* `matchB[k]` is 1 where the second detector found beat k too. `terms` holds only its mean, and
        the heart-rate line needs the mark of each beat (C5, see `detectCVHR`). */
-    return { sqi, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
+    return { sqi, sqiType, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -19661,7 +19674,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, sqiType, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
@@ -20517,12 +20530,15 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            map as `axis: 'device-offset'` rather than here. */
         const _t0c = rec.t0Ms || 0;
         const _sqiMorph = Array.from(sqi);
+        // the type floor reads `sqiType` (see `computeSQI`), under the same confidence mask
+        const _sqiTypeMorph = Array.from(sqiType);
         let _maskedBeats = 0;
         for (let k = 0; k < _sqiMorph.length && k < peaks.length; k++) {
           const _s = Math.floor((_t0c + (peaks[k] / fs) * 1000) / 1000);
           const _c = _conf.has(_s) ? _conf.get(_s) : 1;
           if (_c < 0.5) {
             _sqiMorph[k] = 0;
+            _sqiTypeMorph[k] = 0;
             _maskedBeats++;
           }
         }
@@ -20535,7 +20551,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            never measured. The runs go in as the box wrote them, in SAMPLES on the raw axis that
            `refIdx` indexes — never the folded beat-axis seconds the epoch engine reads, which sit a
            whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
-        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, { blankSpans: rec.blankingSpans });
+        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, {
+          blankSpans: rec.blankingSpans,
+          sqiType: _sqiTypeMorph
+        });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -29235,7 +29254,11 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      @param {{first:number,n:number}[]} [blankSpans]
      @param {number} [lobeFloorMs] the shortest plausible lobe width; 30 types the beats, 10 builds
      the template of the averaged beat (see `analyze`) */
-  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30) {
+  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30, sqiType) {
+    /* The type floor reads `sqiType` when the caller gives one (`ECGDSP.computeSQI`): the beat score
+       without the interval term, for a matched beat with a plausible interval. The rhythm of a PVC then
+       does not refuse the PVC. Without it the floor reads `sqi`, so an old caller gets the old types. */
+    const sqT = sqiType && sqiType.length === refIdx.length ? sqiType : sqi;
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -29408,7 +29431,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          burden DOWN, the reassuring direction: a real PVC inside a noisy stretch was counted as
          normal, AND it still inflated the denominator below. 'U' keeps the original refusal and
          drops the false claim. */
-      if (sqi[k] < SQI_TYPE_FLOOR) {
+      if (sqT[k] < SQI_TYPE_FLOOR) {
         types[k] = 'U';
         continue;
       }
@@ -29463,12 +29486,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         if (oneInterval && !wide && !_sameStrangeShape(k, k + 1) && !_sameStrangeShape(k, k - 1)) {
           types[k] = 'U';
           extra[k] = 1;
-        } else if (sqi[k - 1] < SQI_TYPE_FLOOR || sqi[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+        } else if (sqT[k - 1] < SQI_TYPE_FLOOR || sqT[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
       } else if (extra[k - 1]) {
         // measure this beat from the beat BEFORE the extra detection
-        if (k < 2 || sqi[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
+        if (k < 2 || sqT[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
         else if (rr[k - 1] + rr[k] >= 0.84 * lm) types[k] = 'N';
-      } else if (sqi[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+      } else if (sqT[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
     }
 
     // rhythm aggregation
@@ -30221,8 +30244,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     /* The published beat types and burdens read the floor of 30 ms. The averaged beat, the QTc trend
        and the alternans read the types of the 10 ms floor, so that a person with a narrow QRS keeps
        the intervals. See the floor in `classifyBeats`. */
-    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
-    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10).types;
+    const _sqT = opts && opts.sqiType ? opts.sqiType : undefined;
+    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 30, _sqT);
+    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10, _sqT).types;
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
