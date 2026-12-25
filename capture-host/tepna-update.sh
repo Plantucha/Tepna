@@ -110,6 +110,10 @@ FAIL_MARK="${TEPNA_FAIL_MARK:-/srv/tepna/.tepna-update-fails}"
 # so a failed send retries on the next run. Derived from FAIL_MARK, so a test that isolates one
 # isolates both.
 ALERT_MARK="${TEPNA_UPDATE_ALERT_MARK:-$FAIL_MARK.alerted}"
+# THE PACKAGES OF THE DAEMON (2026-12-25, board #25616). This script merges code and installs no package,
+# so a floor that moves in requirements.txt leaves the venv below it, and nothing on the box said so.
+# FLOORS_MARK holds the set of packages and floors that the last DELIVERED alert named.
+FLOORS_MARK="$FAIL_MARK.floors"
 ALERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ALERT_CONFIG="${TEPNA_CONFIG:-$ALERT_DIR/config.yaml}"
 # The interpreter seam, as in tepna-report.sh: a test substitutes a recorder, so no test reaches a topic.
@@ -263,11 +267,69 @@ _streak_finish() {
   fi
   return 0
 }
+
+# --- the packages of the daemon against their floors --------------------------------------------
+# It INSTALLS NOTHING: a package change under a daemon that records is the decision of the operator. It
+# reads, it logs, and it sends one alert for each set. It runs on every hourly tick, not after a merge
+# only: a box that is below a floor already gets no new merge that would report it. A `--pending-only`
+# tick leaves it alone, because that tick runs each 2 minutes and is silent when nothing is owed.
+# shellcheck disable=SC2329  # reached through the EXIT trap below
+_floors_check() {
+  [ "$FLOORS_DUE" = 1 ] || return 0
+  local out line rest rc=0 key="" detail="" met=0
+  out="$(timeout -k 5 20 "$ALERT_PY" "$ALERT_DIR/devfloors.py" --runtime </dev/null 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) ;;
+    124|137) warn "packages NOT COMPARED with requirements.txt — no answer in 20 s"; return 0 ;;
+    126|127) warn "packages NOT COMPARED with requirements.txt — cannot run $ALERT_PY"; return 0 ;;
+    *) warn "packages NOT COMPARED with requirements.txt — devfloors.py ended with exit ${rc}"; return 0 ;;
+  esac
+  while IFS= read -r line; do
+    case "$line" in
+      "runtime-floors=MET "*) met=1 ;;
+      "runtime-floors=NOT_COMPARED "*)
+        warn "packages NOT COMPARED with requirements.txt — ${line#runtime-floors=NOT_COMPARED }" ;;
+      "runtime-floors=BELOW "?*" "?*)
+        rest="${line#runtime-floors=BELOW }"
+        key="${rest%% *}"
+        detail="${rest#* }" ;;
+      *) warn "packages NOT COMPARED with requirements.txt — the answer does not parse"; return 0 ;;
+    esac
+  done <<< "$out"
+  if [ -z "$key" ]; then
+    # `NOT_COMPARED` alone keeps the latch: it is no evidence that somebody installed the packages.
+    [ "$met" = 0 ] || rm -f "$FLOORS_MARK" 2>/dev/null || true
+    return 0
+  fi
+  # Text for the operator, never run here. It is apart from its argument because a test bans the coreutils
+  # `install` with an option in this file: that one is a privileged write outside the seam.
+  local by_hand="$ALERT_PY -m pip install"
+  warn "packages below requirements.txt: ${detail}. This script installs none. With no recording open: ${by_hand} -r $ALERT_DIR/requirements.txt, then restart the daemon"
+  [ "$(cat "$FLOORS_MARK" 2>/dev/null)" != "$key" ] || return 0
+  # The latch text goes to disk BEFORE the send and gets its name AFTER the delivery. With no place to
+  # keep a latch, each hourly tick would send the alert again.
+  if ! ( printf '%s\n' "$key" > "$FLOORS_MARK.new" ) 2>/dev/null; then
+    warn "could not record the package-floor latch at $FLOORS_MARK — this run sends no alert"
+    return 0
+  fi
+  rc=0
+  timeout -k 5 30 "$ALERT_PY" "$ALERT_DIR/alerts.py" package-floors "$ALERT_CONFIG" "$detail" </dev/null >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) mv -f "$FLOORS_MARK.new" "$FLOORS_MARK" 2>/dev/null || warn "could not record the package-floor latch at $FLOORS_MARK" ;;
+    4) rm -f "$FLOORS_MARK.new" ;;   # no alerting on this box: nobody was told, so no latch
+    *) rm -f "$FLOORS_MARK.new"; warn "could not send the package-floor alert (exit ${rc})" ;;
+  esac
+  return 0
+}
+
 # Installed before the MODE check, so every nonzero exit counts — including a hand-typed usage error.
 # That can only ever OVER-count, and over-counting is the safe direction: the failure being fixed is an
 # outage that reported nothing at all, and the very next successful run clears the marker.
 FULL_RUN=0   # set to 1 only at the end of steps 1-4; see _streak_finish
-trap _streak_finish EXIT
+# `_streak_finish` stays first: it reads the exit status. The subshell and the `|| true` keep every fault
+# of the floor check, an unset variable included, away from the exit status of this script.
+FLOORS_DUE=0   # set to 1 once an hourly or an operator run holds the lock; see _floors_check
+trap '_streak_finish; ( _floors_check ) || true' EXIT
 
 # --- the DEFERRAL streak ------------------------------------------------------------------------
 # The same marker shape and the same failure-tolerance as the failure streak above: `<count> <epoch of
@@ -381,6 +443,7 @@ if command -v flock >/dev/null 2>&1 && ( : > "$LOCK_FILE" ) 2>/dev/null && exec 
     exit 0
   fi
 fi
+[ "$MODE" = --pending-only ] || FLOORS_DUE=1
 
 # --- the fold interlock ------------------------------------------------------------------------
 # 🔴 A PULL UNDER A RUNNING FOLD VOIDS THE NIGHTS IT ALREADY STAMPED (measured 2026-12-02).

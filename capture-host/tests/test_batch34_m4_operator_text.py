@@ -51,7 +51,7 @@ def test_row2_an_absent_tool_prints_the_absent_marker_in_its_column():
 def test_row3_an_ignored_argument_list_is_echoed_with_single_spaces(capsys, monkeypatch):
     monkeypatch.setattr(D, "survey", lambda text, lookup=None: ([], []))
     D.main(["--a", "--b"])
-    assert "  devfloors.py takes no arguments; ignored: --a --b\n" in capsys.readouterr().out
+    assert "  devfloors.py takes --runtime alone or no argument; ignored: --a --b\n" in capsys.readouterr().out
 
 
 # ── ble_series.py row 4 ───────────────────────────────────────────────────────────────────────────

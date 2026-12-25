@@ -127,12 +127,24 @@ def box(tmp_path):
         # recorder writes its argv and exits $FAKE_ALERT_EXIT (0 = delivered).
         "alert_py": _recorder(tmp_path / "alert-py", tmp_path / "alert-calls"),
         "alert_calls": tmp_path / "alert-calls",
+        # The package-floor question goes through the same interpreter. The recorder answers it from
+        # $FAKE_FLOORS (default: each floor is met) and keeps it out of `alert-calls`.
+        "floor_calls": tmp_path / "alert-calls.floors",
+        "floors_mark": tmp_path / "update-fails.floors",
         "alert_cfg": tmp_path / "absent-config.yaml",
     }
 
 
 def _recorder(path, calls):
-    path.write_text(f'#!/usr/bin/env bash\necho "$@" >> {calls}\nexit "${{FAKE_ALERT_EXIT:-0}}"\n')
+    path.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$1" in\n'
+        f'  */devfloors.py) echo "$@" >> {calls}.floors; printf "%b\\n" "${{FAKE_FLOORS-runtime-floors=MET 2 floor(s)}}"\n'
+        '    exit "${FAKE_FLOORS_EXIT:-0}" ;;\n'
+        "esac\n"
+        f'echo "$@" >> {calls}\n'
+        'exit "${FAKE_ALERT_EXIT:-0}"\n'
+    )
     path.chmod(0o755)
     return path
 

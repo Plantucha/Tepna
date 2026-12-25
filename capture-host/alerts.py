@@ -1821,6 +1821,54 @@ def update_streak_text(due: str, n: int, first_epoch: int, now: float) -> tuple[
     return "Tepna: box update recovered", "The box update ran clean after a failing streak."
 
 
+def _config_notifier(path: str, what: str, _post=None) -> "Notifier | int":
+    """The notifier that the config at `path` describes, for a run of this file from a script.
+
+    An absent file and an empty document describe one that is off. An `int` is the exit code of a
+    refusal: 3, the config is there and either the document or its `alerts` block does not read as a
+    mapping. `what` names the caller in the log."""
+    try:
+        import yaml
+
+        # Bytes in: YAML detects the encoding itself, so the host locale cannot change the read.
+        with open(path, "rb") as fh:
+            cfg = yaml.safe_load(fh)
+    except FileNotFoundError:
+        cfg = None  # no config file at all IS the configuration: this box runs no alerting
+    except Exception as exc:
+        # The file is there and it does not read. Whether it configured an alert is UNKNOWN, so this
+        # never answers "alerts off". It names the reason and refuses, which leaves the caller's latch
+        # clear and retries on the next run.
+        _log.warning("alerts: the %s config at %s does not read: %s", what, path, exc)
+        return 3
+    if cfg is not None and not isinstance(cfg, dict):
+        # A document that is not a mapping carries no alerts block it could have carried, so the alert
+        # state is unknown here too. Only an absent file and an empty document mean "none configured".
+        _log.warning("alerts: the %s config at %s holds %s, not a mapping", what, path, type(cfg).__name__)
+        return 3
+    raw = cfg.get("alerts") if cfg else None
+    if raw is not None and not isinstance(raw, dict):
+        # 🔴 THE NESTED BLOCK REPEATS THE HAZARD THE DOCUMENT-LEVEL CHECK ABOVE ANSWERS. Row
+        # `2026-11-08-update-streak-raises-on-a-nested-non-mapping-alerts-block`. `alerts: "on"` parses
+        # as a mapping document, so the check above passes it, and the old `or {}` then handed a
+        # truthy string to `.get` and raised `AttributeError` out of this function. A falsy
+        # non-mapping such as `alerts: []` took the other half of the same defect: `or {}` read a
+        # malformed block as "no alerting configured" and returned 0, which the caller LATCHES.
+        #
+        # Neither reading is available. A block that is not a mapping carries no `enabled` and no
+        # `webhook_url`, so whether this box alerts is UNKNOWN, never off (§∅). It refuses with the
+        # same exit 3 the document-level case uses, and the next run retries.
+        _log.warning(
+            "alerts: the %s config at %s holds an alerts block of %s, not a mapping",
+            what,
+            path,
+            type(raw).__name__,
+        )
+        return 3
+    acfg = raw or {}
+    return Notifier(acfg.get("webhook_url"), bool(acfg.get("enabled")), _post=_post)
+
+
 def update_streak_main(argv: list[str], _post=None, now: float | None = None) -> int:
     """`python alerts.py update-streak <config.yaml> lost|back <n> <first-epoch>`.
 
@@ -1838,53 +1886,56 @@ def update_streak_main(argv: list[str], _post=None, now: float | None = None) ->
     except ValueError:
         _log.warning("alerts: update-streak needs integer <n> and <first-epoch>")
         return 2
-    try:
-        import yaml
-
-        # Bytes in: YAML detects the encoding itself, so the host locale cannot change the read.
-        with open(argv[1], "rb") as fh:
-            cfg = yaml.safe_load(fh)
-    except FileNotFoundError:
-        return 0  # no config file at all IS the configuration: this box runs no alerting
-    except Exception as exc:
-        # The file is there and it does not read. Whether it configured an alert is UNKNOWN, so this
-        # never answers "alerts off". It names the reason and refuses, which leaves the caller's latch
-        # clear and retries on the next run.
-        _log.warning("alerts: the update-streak config at %s does not read: %s", argv[1], exc)
-        return 3
-    if cfg is not None and not isinstance(cfg, dict):
-        # A document that is not a mapping carries no alerts block it could have carried, so the alert
-        # state is unknown here too. Only an absent file and an empty document mean "none configured".
-        _log.warning("alerts: the update-streak config at %s holds %s, not a mapping", argv[1], type(cfg).__name__)
-        return 3
-    raw = cfg.get("alerts") if cfg else None
-    if raw is not None and not isinstance(raw, dict):
-        # 🔴 THE NESTED BLOCK REPEATS THE HAZARD THE DOCUMENT-LEVEL CHECK ABOVE ANSWERS. Row
-        # `2026-11-08-update-streak-raises-on-a-nested-non-mapping-alerts-block`. `alerts: "on"` parses
-        # as a mapping document, so the check above passes it, and the old `or {}` then handed a
-        # truthy string to `.get` and raised `AttributeError` out of this function. A falsy
-        # non-mapping such as `alerts: []` took the other half of the same defect: `or {}` read a
-        # malformed block as "no alerting configured" and returned 0, which the caller LATCHES.
-        #
-        # Neither reading is available. A block that is not a mapping carries no `enabled` and no
-        # `webhook_url`, so whether this box alerts is UNKNOWN, never off (§∅). It refuses with the
-        # same exit 3 the document-level case uses, and the next run retries.
-        _log.warning(
-            "alerts: the update-streak config at %s holds an alerts block of %s, not a mapping",
-            argv[1],
-            type(raw).__name__,
-        )
-        return 3
-    acfg = raw or {}
-    notifier = Notifier(acfg.get("webhook_url"), bool(acfg.get("enabled")), _post=_post)
+    notifier = _config_notifier(argv[1], "update-streak", _post)
+    if isinstance(notifier, int):
+        return notifier
     if not notifier.enabled:
         return 0
     title, msg = update_streak_text(argv[2], n, first, _time.time() if now is None else now)
     return 0 if asyncio.run(notifier.send(title, msg)) else 5
 
 
-if __name__ == "__main__":  # pragma: no cover - exercised via update_streak_main(argv)
+# ── PACKAGES OF THE BOX BELOW THEIR FLOOR (board #25616, #25641) ───────────────────────────────────
+# `tepna-update.sh` merges code and installs no package. `devfloors.py --runtime` makes the comparison;
+# the script sends this one alert for each set of packages and floors, and keeps the latch.
+def package_floors_text(detail: str) -> tuple[str, str]:
+    """PURE: the title and message for a venv that is below a declared floor."""
+    return (
+        "Tepna: packages below their floor",
+        f"The box runs packages that requirements.txt does not accept: {detail}. "
+        "The box update installs no package. Read journalctl -u tepna-update for the install command.",
+    )
+
+
+def package_floors_main(argv: list[str], _post=None) -> int:
+    """`python alerts.py package-floors <config.yaml> <detail>`.
+
+    Exit 0 ONLY when the alert was delivered, 4 when no alerting is configured, 3 when the config does
+    not read, 5 when a configured send failed, 2 on bad arguments. The state lasts until somebody
+    installs the packages, so "nobody was told" gets its own code and the caller does not latch on it."""
+    import asyncio
+
+    if len(argv) != 3 or argv[0] != "package-floors" or not argv[2].strip():
+        _log.warning("alerts: usage: package-floors <config> <detail>")
+        return 2
+    notifier = _config_notifier(argv[1], "package-floors", _post)
+    if isinstance(notifier, int):
+        return notifier
+    if not notifier.enabled:
+        return 4
+    title, msg = package_floors_text(argv[2])
+    return 0 if asyncio.run(notifier.send(title, msg)) else 5
+
+
+def script_main(argv: list[str], _post=None) -> int:
+    """The entry of a script: `package-floors …` or `update-streak …`."""
+    if argv[:1] == ["package-floors"]:
+        return package_floors_main(argv, _post)
+    return update_streak_main(argv, _post)
+
+
+if __name__ == "__main__":  # pragma: no cover - exercised via script_main(argv)
     import sys as _sys
 
     logging.basicConfig(level=logging.WARNING)
-    _sys.exit(update_streak_main(_sys.argv[1:]))
+    _sys.exit(script_main(_sys.argv[1:]))
