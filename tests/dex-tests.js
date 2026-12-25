@@ -82136,6 +82136,61 @@
         '<title>stretch 1 <title>stretch 3 <title>stretch 4'
       );
     });
+    group('EEGDex charts · the fit line stops at zero power, and the last time label is the end of the night', 'eegdex-render · charts · axis', function (T) {
+      var U = env.EEGUI;
+      if (!U || typeof U.swaHtml !== 'function' || typeof U.absenceHtml !== 'function') {
+        T.skip('EEGUI charts', 'eegdex-render not wired in this lane');
+        return;
+      }
+      /* Made-up stretches. `power` holds the delta power of each one. */
+      function chart(power, slope, intercept) {
+        var html = U.swaHtml({
+            swa: {
+              periods: power.map(function (p, i) {
+                return { period: i, fromEpoch: i * 40, toEpoch: i * 40 + 19, epochs: 20, deltaPower: p };
+              }),
+              fit: { slope: slope, intercept: intercept },
+              decayPctPerPeriod: -10,
+              population: { stretches: power.length, measured: power.length, excluded: 0 }
+            }
+          }),
+          m = html.match(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)" stroke="#FF6B7A"/),
+          bars = html.match(/<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+"/g).map(function (q) {
+            var n = q.match(/[\d.]+/g).map(Number);
+            return { mid: n[0] + n[2] / 2, foot: n[1] + n[3] };
+          });
+        return { html: html, line: m && m.slice(1).map(Number), bars: bars, note: html.indexOf('so the line stops at zero') >= 0 };
+      }
+      var steep = chart([100, 20, 5, 1], -40, 100),
+        foot = steep.bars[0].foot;
+      T.approx('a line that reaches zero ends on the zero line of the chart', steep.line[3], foot, 0.11);
+      T.approx('…at the place where the fit is zero, 2.5 stretches after the first', steep.line[2], steep.bars[0].mid + 2.5 * (steep.bars[1].mid - steep.bars[0].mid), 0.3);
+      T.approx('…and it starts at the first bar', steep.line[0], steep.bars[0].mid, 0.2);
+      T.ok('…and the note says why the line stops', steep.note);
+      var mild = chart([100, 90, 80, 70], -10, 100);
+      T.approx('CONTROL · a line that stays above zero runs to the last bar', mild.line[2], mild.bars[3].mid, 0.2);
+      T.ok('…and it ends above the zero line', mild.line[3] < foot - 10, String(mild.line[3]));
+      T.ok('…and its note says nothing of a stop', !mild.note);
+      var rise = chart([1, 5, 20, 100], 40, -20);
+      T.approx('a rising fit starts on the zero line', rise.line[1], foot, 0.11);
+      T.approx('…half a stretch after the first', rise.line[0], rise.bars[0].mid + 0.5 * (rise.bars[1].mid - rise.bars[0].mid), 0.3);
+      T.ok('a fit that is below zero at each stretch draws no line', chart([1, 1], -1, -5).line === null);
+
+      /* The six time labels, in order. */
+      function labels(n, t0Ms) {
+        var hyp = [];
+        for (var i = 0; i < n; i++) hyp.push({ stage: 'light', tMs: t0Ms == null ? null : t0Ms + i * 30000 });
+        return (U.absenceHtml({ hypnogram: hyp, epochSec: 30, t0Ms: t0Ms, quality: {} }).match(/text-anchor="middle"[^>]*>[^<]+</g) || []).map(function (q) {
+          return q.replace(/^.*>([^<]+)<$/, '$1');
+        });
+      }
+      var eight = labels(960, Date.UTC(2026, 0, 1, 22, 0, 0));
+      T.eq('six labels are read', eight.length, 6);
+      T.eq('a night of 8 h from 22:00 ends at 06:00', eight[5], '06:00:00');
+      T.eq('…and starts at 22:00', eight[0], '22:00:00');
+      T.eq('a record with no clock gives the hours, and 66 epochs are 0.55 h', labels(66, null)[5], '0.6 h');
+      T.eq('…and 8 h without a clock ends at 8.0 h', labels(960, null).join(' '), '0.0 h 1.6 h 3.2 h 4.8 h 6.4 h 8.0 h');
+    });
     group('EEGDex mains · an open lead carrying only a line tone is not staged as sleep', 'eegdex-dsp · absence · mains', function (T) {
       var D = env.EEGDSP || env.EegDex || env.EEGDex;
       if (!D || typeof D.analyze !== 'function' || typeof D.epochMainsShare !== 'function') {

@@ -778,7 +778,8 @@
   }
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
-     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter. */
+     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
+     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start. */
   function xTicks(H, n, epochSec, t0Ms) {
     var out = '',
       i,
@@ -787,7 +788,7 @@
       lab;
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
-      ep = Math.round(frac * (n > 1 ? n - 1 : 0));
+      ep = Math.round(frac * n);
       lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
@@ -1182,6 +1183,19 @@
     return k > 0 ? 'against stretch ' + (k + 1) + ', the first measured one; the line before it is an extrapolation' : 'against the first stretch';
   }
 
+  /* The part of the fit that the chart can show, from the first place to the place `last`. Delta power is never
+     negative, so a straight fit of a steep decay stops where it reaches zero. `null` when no part is above zero. */
+  function swaFitSpan(fit, last) {
+    var at = function (k) {
+        return fit.intercept + fit.slope * k;
+      },
+      zero = fit.slope ? -fit.intercept / fit.slope : 0,
+      a = at(0) < 0 ? zero : 0,
+      b = at(last) < 0 ? zero : last;
+    if (at(0) < 0 && at(last) < 0) return null;
+    return { from: a, to: b, y0: Math.max(0, at(a)), y1: Math.max(0, at(b)), cut: a > 0 || b < last };
+  }
+
   function swaHtml(summary) {
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
@@ -1236,16 +1250,17 @@
       labs += tx(cx(swaNumber(per, i)).toFixed(1), H - 6, String(swaNumber(per, i) + 1), 'middle');
     }
     body += bars + labs;
-    if (sw.fit) {
+    var line = sw.fit ? swaFitSpan(sw.fit, last) : null;
+    if (line) {
       body +=
         '<line x1="' +
-        cx(0).toFixed(1) +
+        cx(line.from).toFixed(1) +
         '" y1="' +
-        sy(sw.fit.intercept).toFixed(1) +
+        sy(line.y0).toFixed(1) +
         '" x2="' +
-        cx(last).toFixed(1) +
+        cx(line.to).toFixed(1) +
         '" y2="' +
-        sy(sw.fit.intercept + sw.fit.slope * last).toFixed(1) +
+        sy(line.y1).toFixed(1) +
         '" stroke="#FF6B7A" stroke-width="1.6" stroke-dasharray="5 3"/>';
     }
     var pop = sw.population || {};
@@ -1277,7 +1292,8 @@
               pow(sw.fit.slope) +
               ' a stretch from ' +
               pow(sw.fit.intercept) +
-              ' at stretch 1, which is the fit the percentage above reports. '
+              ' at stretch 1, which is the fit the percentage above reports. ' +
+              (line && line.cut ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. ' : '')
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
       esc(
