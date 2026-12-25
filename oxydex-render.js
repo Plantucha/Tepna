@@ -2577,7 +2577,6 @@ function renderSmartSummary(n) {
     var _hrRestSrc = _vo2RestIsEntry(UP) ? 'manual' : 'p5';
     html += ssKPI('HR Rest', '<span class="cv-neutral">' + _v.hrRest + ' bpm</span>', 'neutral', _hrRestSrc);
     html += ssKPI('HR Max', '<span class="cv-neutral">' + _v.hrMax + ' bpm</span>', 'neutral', _v.hrMaxSource || 'Tanaka');
-    if (_v.vo2Conf != null) html += ssKPI('Confidence', '<span class="cv-' + _vc + '">' + _v.vo2Conf + '%</span>', _vc);
     html += '</div>';
     html += '</div>'; // /.proj-card vo2max
   }
@@ -3079,10 +3078,8 @@ function renderProjectionCards(n) {
         '</span></div>';
     html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
     html += '</div>';
-    if (v.vo2Conf != null) {
-      html += '<div class="proj-conf"><div class="proj-conf-bar" style="width:' + v.vo2Conf + '%"></div></div>';
-      html += '<div class="proj-conf-label">' + _oxyBadgeById('vo2Conf') + 'Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
-    }
+    // The label keeps its own line after vo2Conf left (#25122 card 2): it carries the "(assumed)" note of the age.
+    if (v.label) html += '<div class="proj-note">' + v.label + '</div>';
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + v.disclaimer + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + v.formula + '</div>';
     html += '</div>';
