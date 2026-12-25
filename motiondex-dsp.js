@@ -608,7 +608,7 @@
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
   function _mdSeamState(rows, placed, unplaced, beforeStart, stream) {
     var sc = rows && rows._seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, stream: stream || null, reason: 'no-seam-sidecar' };
+    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, unplacedBeforeStart: null, boundMs: null, stream: stream || null, reason: 'no-seam-sidecar' };
     if (sc.placedNone) {
       return {
         seams: null,
@@ -616,6 +616,7 @@
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: sc.dataRows,
+        unplacedBeforeStart: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: stream || null,
         reason: 'seam-rows-unplaced'
@@ -638,24 +639,11 @@
         examined: null,
         placed: 0,
         unplaced: 0,
+        unplacedBeforeStart: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: stream || null,
         sidecarStream: sc.stream || null,
         reason: 'seam-foreign-stream'
-      };
-    }
-    /* Each row lies outside the stream, so the file is of another session (Tern #25744, M2). Its counts
-       are about that session, as with a foreign stream, and the seams of this one are unknown. */
-    if (rows._seamsOtherSession) {
-      return {
-        seams: null,
-        deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
-        examined: null,
-        placed: 0,
-        unplaced: sc.rows.length,
-        boundMs: sc.boundMs != null ? sc.boundMs : null,
-        stream: stream || null,
-        reason: 'sidecar-of-other-session'
       };
     }
     return {
@@ -3499,7 +3487,7 @@
      last. */
   function _mdRunsSidecarState(rows) {
     var rs = rows && rows._runsSidecar;
-    if (rs && rows._runsOtherSession) return { usable: false, reason: 'sidecar-of-other-session' };
+    if (rs && rows._runsOutside) return { usable: false, reason: 'sidecar-outside-record' };
     if (rs && rs.comparable) return { usable: true, reason: null };
     if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
     return { usable: false, reason: 'no-runs-sidecar' };
@@ -3535,10 +3523,10 @@
      permitted gap, because no source gives one. The input keeps the order of the drop.
      A stream with no stamp cannot be compared: it stays, and `timeUnknown` names it. When the first
      stream has no stamp, the first stream that has one is the reference.
-     A sidecar whose rows all lie outside its stream is of another session, so it is taken off the
-     stream. A sidecar with no row says nothing about its time, and it stays. */
+     A runs sidecar whose rows all lie outside its stream is set aside too. A sidecar with no row says
+     nothing about its time, and it stays. */
   function _mdOneSession(input, rows) {
-    var out = { rows: rows, setAside: /** @type {{input:string, reason:string}[]} */ ([]), timeUnknown: /** @type {string[]} */ ([]) };
+    var out = { rows: rows, setAside: /** @type {{slot:string, reason:string}[]} */ ([]), timeUnknown: /** @type {string[]} */ ([]) };
     var names = Object.keys(input).filter(function (k) {
       return rows[k] && rows[k].length;
     });
@@ -3553,46 +3541,30 @@
       if (sp.lo > ref.hi || sp.hi < ref.lo) {
         rows[k] = null;
         [k, k + 'Runs', k + 'Seams'].forEach(function (n) {
-          if (input[n]) out.setAside.push({ input: n, reason: 'no-shared-time' });
+          if (input[n]) out.setAside.push({ slot: n, reason: 'no-shared-time' });
         });
         return;
       }
-      _mdForeignSidecars(rows[k], sp).forEach(function (kind) {
-        out.setAside.push({ input: k + kind, reason: 'sidecar-of-other-session' });
-      });
+      if (_mdRunsOutside(rows[k], sp)) out.setAside.push({ slot: k + 'Runs', reason: 'sidecar-outside-record' });
     });
     return out;
   }
 
-  /* Takes a sidecar of another session off its rows, and returns which. `_mdRunsSidecarState` and
-     `_mdSeamState` read the two flags, so the export says why the channel is unknown. */
-  function _mdForeignSidecars(rows, sp) {
-    var gone = [];
+  /* A RUNS SIDECAR WITH NO ROW INSIDE THE RECORD says nothing about it (Tern #25744 and #25802). Its
+     spans go, and the state is not usable. The name states the fact and not a cause. A SEAM sidecar is
+     not judged so: it lists only discontinuities, and one early seam in a file of the same stream is an
+     ordinary row. `_mdSeamState` counts such a row as unplaced. */
+  function _mdRunsOutside(rows, sp) {
     var runs = rows._runsSidecar && rows._runsSidecar.spans;
-    rows._runsOtherSession = !!(
+    rows._runsOutside = !!(
       runs &&
       runs.length &&
       runs.every(function (r) {
         return r.t0Ms > sp.hi || r.t1Ms < sp.lo;
       })
     );
-    if (rows._runsOtherSession) {
-      rows._blankSpans = null;
-      gone.push('Runs');
-    }
-    var seams = rows._seamsSidecar && rows._seamsSidecar.rows;
-    rows._seamsOtherSession = !!(
-      seams &&
-      seams.length &&
-      seams.every(function (r) {
-        return r.tMs > sp.hi || r.tMs < sp.lo;
-      })
-    );
-    if (rows._seamsOtherSession) {
-      rows._recordedSeams = null;
-      gone.push('Seams');
-    }
-    return gone;
+    if (rows._runsOutside) rows._blankSpans = null;
+    return rows._runsOutside;
   }
 
   function compute(input) {
@@ -4524,6 +4496,11 @@
     /* See `_mdExportAxis`. Assigned rather than inlined above because the suite's seam gate reads the
        literal `out.recording.hostAxis` out of this source and compares its fields against ECGDex's. */
     if (summary.exportAxis) out.recording.hostAxis = summary.exportAxis;
+    /* A FILE THAT GAVE NO RESULT IS NAMED BY ITS SLOT (Tern #25802), and never by its file name. Without
+       it a reader sees an absent stream and cannot know that a file was there. Each key is present only
+       when its list holds something, so every other export keeps its bytes. */
+    if (summary.setAside && summary.setAside.length) out.recording.setAside = summary.setAside;
+    if (summary.timeUnknown && summary.timeUnknown.length) out.recording.timeUnknown = summary.timeUnknown;
     /* WHETHER A SEAM SIDECAR WAS READ AT ALL — UNCONDITIONALLY, the field set and the spelling
        ECGDex's `recording.validity` block established and PpgDex mirrors, so one reader folds three
        nodes. Owner ruling 2026-11-05: a night with no seam sidecar reads seams UNKNOWN, never as zero

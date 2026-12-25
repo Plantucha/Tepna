@@ -153,7 +153,7 @@ import { MOTIONUI } from './motiondex-render.js';
 
   function setAsideReason(why) {
     if (why === 'no-shared-time') return 'it shares no time with the first recording of the drop, so drop it alone';
-    if (why === 'sidecar-of-other-session') return 'sidecar-of-other-session: each row lies outside its ACC file';
+    if (why === 'sidecar-outside-record') return 'sidecar-outside-record: each row lies outside its ACC file';
     return why;
   }
 
@@ -287,7 +287,7 @@ import { MOTIONUI } from './motiondex-render.js';
     // a file of another session was read and then set aside, so the line must not count it as read
     ((result && result.setAside) || []).forEach(function (a) {
       placed = placed.filter(function (r) {
-        if (r.slot !== a.input) return true;
+        if (r.slot !== a.slot) return true;
         aside.push({ name: r.name, why: setAsideReason(a.reason) });
         return false;
       });
