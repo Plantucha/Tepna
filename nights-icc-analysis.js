@@ -664,39 +664,66 @@
       clearC(cv.getContext('2d'), cv.width, cv.height);
     });
   }
-  /* The ICC of a kernel answer, or null. The kernel divides 0 by 0 when an arm has no variance at
-     all (every value of every subject equal), and its clamp keeps the NaN. Such an arm has NO ICC:
-     the page printed "NaN" beside ∞, and the export named it `icc-not-positive`. */
+  /* The ICC of a kernel answer, or null. An arm where every value of every subject is equal has no
+     spread, and so NO ICC. The kernel divides 0 by 0 there and its clamp keeps the NaN: the page
+     printed "NaN" beside ∞, and the export named the arm `icc-not-positive`. */
   function iccOf(st) {
-    return st && isFinite(st.icc) ? st.icc : null;
+    return st && !st.noSpread && isFinite(st.icc) ? st.icc : null;
   }
+  /* Why an arm has no ICC, or null when it has one. No kernel answer means that fewer than two
+     subjects have two occasions. */
   function iccReason(st) {
-    return st && iccOf(st) == null ? 'no-variance' : null;
+    if (!st) return 'too-few-subjects';
+    return iccOf(st) == null ? 'no-spread' : null;
+  }
+  /* The test for "no spread" is on the VALUES, before the page reads the kernel answer. A test for
+     NaN does not find each case: for three subjects with 0.1, 0.1, 0.1 the mean rounds, the two sums
+     of squares are not zero, and the kernel gives an ICC of 0.786 from rounding error only. */
+  function noSpread(groups) {
+    var lo = Infinity,
+      hi = -Infinity;
+    groups.forEach(function (a) {
+      if (a.length < 2) return;
+      var r = rangeOf(a);
+      if (r.lo < lo) lo = r.lo;
+      if (r.hi > hi) hi = r.hi;
+    });
+    return lo === hi;
+  }
+  /* One arm of the run: the kernel answer, and the count of subjects that the kernel keeps. The
+     count is there also when the kernel gives no answer, so the export can name it. */
+  function armOf(key) {
+    var groups = SUBJ.map(function (s) {
+      return s[key];
+    }).filter(function (a) {
+      return a.length >= minNights;
+    });
+    var st = iccOneWay(groups);
+    if (st && noSpread(groups)) st.noSpread = true;
+    var kept = groups.filter(function (a) {
+      return a.length >= 2;
+    }).length;
+    return { st: st, subjects: kept };
   }
 
   // ── analyze ──
   function analyze() {
     var target = Math.max(0.5, Math.min(0.95, +$('tgt').value || 0.8));
     $('tgtEcho').textContent = target.toFixed(2);
-    var stats = {};
+    var stats = {},
+      kept = {};
     MET.forEach(function (m) {
-      var groups = SUBJ.map(function (s) {
-        return s[m];
-      }).filter(function (a) {
-        return a.length >= minNights;
-      });
-      stats[m] = iccOneWay(groups);
+      var arm = armOf(m);
+      stats[m] = arm.st;
+      kept[m] = arm.subjects;
     });
     // latent (planted) ICC for the two metrics with a clean latent target
-    var lat = {};
+    var lat = {},
+      latKept = {};
     ['odi', 'rmssd'].forEach(function (m) {
-      var key = m + 'Latent';
-      var groups = SUBJ.map(function (s) {
-        return s[key];
-      }).filter(function (a) {
-        return a.length >= minNights;
-      });
-      lat[m] = iccOneWay(groups);
+      var arm = armOf(m + 'Latent');
+      lat[m] = arm.st;
+      latKept[m] = arm.subjects;
     });
 
     // headline + table
@@ -724,7 +751,7 @@
         (icc != null ? icc.toFixed(3) : '—') +
         '</td>' +
         '<td class="num">' +
-        (st ? st.k : '—') +
+        kept[m] +
         '</td>' +
         '<td class="num">' +
         (st ? st.N : '—') +
@@ -796,28 +823,35 @@
       latent: {}
     };
     MET.forEach(function (m) {
+      /* Each arm keeps its key. An arm with no estimate has `icc1: null`, its count of subjects and
+         a reason. Before, the key was absent, and a reader could not tell "no estimate" from "no
+         such arm". */
       var st = stats[m];
-      if (!st) return;
-      var icc = iccOf(st);
+      var icc = iccOf(st),
+        why = iccReason(st);
+      var occ = function (t) {
+        return icc == null ? null : occTarget(icc, t);
+      };
       RESULT.metrics[m] = {
         node: META[m].node,
         occasion: META[m].occ,
         unit: META[m].unit,
         icc1: icc == null ? null : +icc.toFixed(4),
-        iccReason: iccReason(st),
-        subjects: st.k,
-        occasions: st.N,
-        medianOccPerSubject: st.medianOcc,
-        varBetween: +st.varB.toFixed(4),
-        varWithin: +st.varW.toFixed(4),
-        withinSD: +st.withinSD.toFixed(3),
-        withinCVpct: st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
-        minOcc: { 0.75: occTarget(st.icc, 0.75), '0.80': occTarget(st.icc, 0.8), '0.90': occTarget(st.icc, 0.9), target: occTarget(st.icc, target) },
-        minOccReason: icc == null ? 'no-variance' : st.icc > 0 ? null : 'icc-not-positive'
+        iccReason: why,
+        subjects: kept[m],
+        occasions: st ? st.N : null,
+        medianOccPerSubject: st ? st.medianOcc : null,
+        varBetween: st ? +st.varB.toFixed(4) : null,
+        varWithin: st ? +st.varW.toFixed(4) : null,
+        withinSD: st ? +st.withinSD.toFixed(3) : null,
+        withinCVpct: st && st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
+        minOcc: { 0.75: occ(0.75), '0.80': occ(0.8), '0.90': occ(0.9), target: occ(target) },
+        minOccReason: why || (icc > 0 ? null : 'icc-not-positive')
       };
     });
     ['odi', 'rmssd'].forEach(function (m) {
-      if (lat[m]) RESULT.latent[m] = { icc1: iccOf(lat[m]) == null ? null : +lat[m].icc.toFixed(4), iccReason: iccReason(lat[m]), subjects: lat[m].k };
+      var li = iccOf(lat[m]);
+      RESULT.latent[m] = { icc1: li == null ? null : +li.toFixed(4), iccReason: iccReason(lat[m]), subjects: latKept[m] };
     });
 
     drawCurves(stats, target);
@@ -1159,6 +1193,11 @@
       URL.revokeObjectURL(a.href);
     }, 1500);
   }
+  /* The rows of a cancelled run are a part of the planned subjects, and the file name says so. The
+     JSON says it in `cancelled`; a CSV has no place for that field. */
+  function csvName() {
+    return 'nights-icc-results' + (RUN && RUN.cancelled ? '-partial' : '') + '.csv';
+  }
   $('dlCsv').onclick = function () {
     var rows = [['seed', 'age', 'baseAHI', 'severity', 'metric', 'occasion_index', 'value']];
     SUBJ.forEach(function (s) {
@@ -1169,7 +1208,7 @@
       });
     });
     dl(
-      'nights-icc-results.csv',
+      csvName(),
       rows
         .map(function (r) {
           return r.join(',');

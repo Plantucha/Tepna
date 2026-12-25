@@ -164353,7 +164353,7 @@
         var occ = new Function('minOcc', cut(isrc, 'function occTarget(icc, target) {') + 'return occTarget;')(S.minOccForReliability);
         T.eq('§∅ · a target that no count reaches exports null', [occ(0, 0.8), occ(-0.1, 0.8)], [null, null]);
         T.eq('control · a target in reach keeps its count', occ(0.5, 0.75), 3);
-        T.ok('…and the reason is beside it (an arm with no variance has its own reason first)', /minOccReason: icc == null \? 'no-variance' : st\.icc > 0 \? null : 'icc-not-positive'/.test(isrc));
+        T.ok('…and the reason is beside it (an arm with no variance has its own reason first)', /minOccReason: why \|\| \(icc > 0 \? null : 'icc-not-positive'\)/.test(isrc));
       }
 
       // ── the ODI export ──
@@ -196481,7 +196481,7 @@
       hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       // each new name goes through `typeof`, so the hook also runs on a page without the repair
-      ni: "try { window.__T = { setState: function (s, mn) { SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.NIGHTS_ICC; }, drawRepro: drawRepro, icc: iccOneWay, pools: function () { return [oxyPool, iccPool]; }, rangeOf: typeof rangeOf === 'function' ? rangeOf : null, showRun: typeof showRun === 'function' ? showRun : null, runStart: typeof runStart === 'function' ? runStart : null, runBegin: typeof runBegin === 'function' ? runBegin : null, runEnd: typeof runEnd === 'function' ? runEnd : null, runFailed: typeof runFailed === 'function' ? runFailed : null, dropPools: typeof dropPools === 'function' ? dropPools : null, setRun: typeof setRun === 'function' ? setRun : null, resumable: typeof resumable === 'function' ? resumable : null, noProfile: typeof noProfile === 'function' ? noProfile : null, jobNote: jobNote, setNoProfile: function (n) { if (typeof NO_PROFILE_SUBJ !== 'undefined') NO_PROFILE_SUBJ = n; } }; } catch (e) { window.__T = { err: String(e) }; }"
+      ni: "try { window.__T = { setState: function (s, mn) { SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.NIGHTS_ICC; }, drawRepro: drawRepro, icc: iccOneWay, pools: function () { return [oxyPool, iccPool]; }, rangeOf: typeof rangeOf === 'function' ? rangeOf : null, showRun: typeof showRun === 'function' ? showRun : null, runStart: typeof runStart === 'function' ? runStart : null, runBegin: typeof runBegin === 'function' ? runBegin : null, runEnd: typeof runEnd === 'function' ? runEnd : null, runFailed: typeof runFailed === 'function' ? runFailed : null, dropPools: typeof dropPools === 'function' ? dropPools : null, setRun: typeof setRun === 'function' ? setRun : null, resumable: typeof resumable === 'function' ? resumable : null, noProfile: typeof noProfile === 'function' ? noProfile : null, jobNote: jobNote, csvName: typeof csvName === 'function' ? csvName : null, setNoProfile: function (n) { if (typeof NO_PROFILE_SUBJ !== 'undefined') NO_PROFILE_SUBJ = n; } }; } catch (e) { window.__T = { err: String(e) }; }"
     };
 
     group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
@@ -196848,8 +196848,8 @@
         )
       );
       T.eq('🔴 N2 · the export gives the ODI arm no ICC', flat.metrics.odi.icc1, null);
-      T.eq('🔴 N2 · ...with the reason `no-variance` beside it', flat.metrics.odi.iccReason, 'no-variance');
-      T.eq('🔴 N2 · ...and the occasion counts carry the same reason, not `icc-not-positive`', flat.metrics.odi.minOccReason, 'no-variance');
+      T.eq('🔴 N2 · ...with the reason `no-spread` beside it', flat.metrics.odi.iccReason, 'no-spread');
+      T.eq('🔴 N2 · ...and the occasion counts carry the same reason, not `icc-not-positive`', flat.metrics.odi.minOccReason, 'no-spread');
       T.eq(
         'N2 · ...the four counts are null',
         [flat.metrics.odi.minOcc['0.75'], flat.metrics.odi.minOcc['0.80'], flat.metrics.odi.minOcc['0.90'], flat.metrics.odi.minOcc.target],
@@ -196875,6 +196875,102 @@
       var cards = P.el('headline').innerHTML.split('<div class="hcard">');
       T.ok('🔴 N6 · the CGM-CV card prints ∞ for the count (it was a dash)', cards.length === 4 && cards[3].indexOf('>∞<') >= 0, (cards[3] || '').replace(/<[^>]+>/g, ' '));
       T.ok('N6 · CONTROL · the ODI card prints a count', cards.length === 4 && />\d+</.test(cards[1]), (cards[1] || '').replace(/<[^>]+>/g, ' '));
+
+      /* NI-A, second form (Tern #26677) — equal values that are not 0. The mean of 0.1, 0.1, 0.1 rounds,
+         so the kernel gives a number, and a test for NaN does not find the arm. */
+      var tenth = P.icc([
+        [0.1, 0.1, 0.1],
+        [0.1, 0.1, 0.1],
+        [0.1, 0.1, 0.1]
+      ]);
+      T.ok('NI-A · anti-vacuity · the kernel gives a NUMBER above 0 for three subjects of 0.1, 0.1, 0.1', !!tenth && isFinite(tenth.icc) && tenth.icc > 0, JSON.stringify(tenth && tenth.icc));
+      P.setState(cohort(3, { odi: [0.1, 0.1, 0.1] }), 3);
+      P.analyze();
+      var round = P.result();
+      T.eq(
+        '🔴 NI-A · the export gives that arm no ICC, and the reason `no-spread`',
+        [round.metrics.odi.icc1, round.metrics.odi.iccReason, round.metrics.odi.minOccReason],
+        [null, 'no-spread', 'no-spread']
+      );
+      T.eq(
+        'NI-A · ...the arm keeps its 3 subjects and its four null counts',
+        [round.metrics.odi.subjects, round.metrics.odi.minOcc['0.75'], round.metrics.odi.minOcc['0.80'], round.metrics.odi.minOcc['0.90'], round.metrics.odi.minOcc.target],
+        [3, null, null, null, null]
+      );
+      var roundRow = P.el('tblBody')
+        .innerHTML.split('</tr>')[0]
+        .replace(/<[^>]+>/g, '|');
+      T.ok('🔴 NI-A · the table row prints a dash for the ICC and for the three counts', roundRow.split('—').length === 5 && roundRow.indexOf('0.7') < 0 && roundRow.indexOf('∞') < 0, roundRow);
+      var roundCard = (P.el('headline').innerHTML.split('<div class="hcard">')[1] || '').replace(/<[^>]+>/g, '|');
+      T.ok('🔴 NI-A · the card prints a dash for the count and for the ICC', roundCard.split('—').length === 3 && roundCard.indexOf('∞') < 0, roundCard);
+      P.setState(
+        cohort(3, function (i) {
+          return { odi: i === 0 ? [0.1, 0.1, 0.2] : [0.1, 0.1, 0.1] };
+        }),
+        3
+      );
+      P.analyze();
+      var one = P.result();
+      T.ok(
+        'NI-A · CONTROL · one different value gives the arm a spread: it has an ICC and no reason',
+        typeof one.metrics.odi.icc1 === 'number' && one.metrics.odi.iccReason === null,
+        JSON.stringify(one.metrics.odi)
+      );
+
+      /* NI-C — an arm with no estimate keeps its key. One subject has five CGM days, so the kernel
+         gives no answer for that arm. */
+      var lone = analyse(
+        cohort(12, function (i) {
+          return i === 0 ? null : { cv: [12], odiLatent: [10, 10] };
+        })
+      );
+      T.ok('🔴 NI-C · the CGM-CV arm is in `metrics` (the key was absent)', !!lone.metrics.cv, Object.keys(lone.metrics).join(','));
+      if (lone.metrics.cv) {
+        T.eq('🔴 NI-C · ...with no ICC, a reason and its count of subjects', [lone.metrics.cv.icc1, lone.metrics.cv.iccReason, lone.metrics.cv.subjects], [null, 'too-few-subjects', 1]);
+        T.eq(
+          'NI-C · §∅ · ...and each number of that arm is null, never 0',
+          [
+            lone.metrics.cv.occasions,
+            lone.metrics.cv.medianOccPerSubject,
+            lone.metrics.cv.varBetween,
+            lone.metrics.cv.varWithin,
+            lone.metrics.cv.withinSD,
+            lone.metrics.cv.withinCVpct,
+            lone.metrics.cv.minOcc.target,
+            lone.metrics.cv.minOccReason
+          ],
+          [null, null, null, null, null, null, null, 'too-few-subjects']
+        );
+        T.eq('NI-C · ...the arm keeps its node, occasion and unit', [typeof lone.metrics.cv.node, typeof lone.metrics.cv.occasion, typeof lone.metrics.cv.unit], ['string', 'string', 'string']);
+      }
+      T.eq('🔴 NI-C · the latent ODI arm is in `latent` with the same three facts', lone.latent.odi, { icc1: null, iccReason: 'too-few-subjects', subjects: 1 });
+      T.ok(
+        'NI-C · CONTROL · the latent rMSSD arm of the same run keeps its ICC, 12 subjects and no reason',
+        lone.latent.rmssd.icc1 > 0.9 && lone.latent.rmssd.iccReason === null && lone.latent.rmssd.subjects === 12,
+        JSON.stringify(lone.latent.rmssd)
+      );
+      T.ok(
+        'NI-C · CONTROL · the ODI arm of the same run keeps its ICC and its 12 subjects',
+        lone.metrics.odi.icc1 > 0.9 && lone.metrics.odi.subjects === 12 && lone.metrics.odi.occasions === 60,
+        JSON.stringify(lone.metrics.odi)
+      );
+      var loneRow = P.el('tblBody')
+        .innerHTML.split('</tr>')[2]
+        .replace(/<[^>]+>/g, '|');
+      T.ok('NI-C · the table row of that arm prints 1 subject and no "NaN"', /\|1\|/.test(loneRow) && loneRow.indexOf('NaN') < 0 && loneRow.indexOf('undefined') < 0, loneRow);
+      var flatLat = analyse(cohort(12, { odiLatent: [7, 7, 7, 7, 7] }));
+      T.eq('🔴 NI-C · a latent arm of equal values has no ICC, the reason `no-spread` and its 12 subjects', flatLat.latent.odi, { icc1: null, iccReason: 'no-spread', subjects: 12 });
+
+      /* NI-D — the CSV of a cancelled run says `partial` in its file name. */
+      T.ok('NI-D · csvName is on the page', has('csvName'));
+      if (has('csvName') && has('setRun')) {
+        P.setRun({ cancelled: true, total: 40, finished: 17 });
+        T.eq('🔴 NI-D · a cancelled run gives the CSV a name with `partial`', P.csvName(), 'nights-icc-results-partial.csv');
+        P.setRun({ cancelled: false, total: 40, finished: 40 });
+        T.eq('NI-D · CONTROL · a full run keeps the name', P.csvName(), 'nights-icc-results.csv');
+        P.setRun(null);
+        T.eq('NI-D · with no run behind the rows the name is the plain one', P.csvName(), 'nights-icc-results.csv');
+      }
 
       /* N8 — the note compares two ICCs, and each one names its subjects. */
       analyse(
