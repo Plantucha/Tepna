@@ -109,6 +109,33 @@
     );
   }
 
+  /* THE CAUTION OF THE TWELVE SUMMARIES (board #25316, #25469; the words are Tern's). A study on a public pool
+     held each summary against a pre-stated agreement rule, and none met it. The line stands above the
+     figures and removes none of them. It prints only when a figure that it names is present: over a card of
+     dashes there is no value to read as an estimate. */
+  function archCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < ARCH_ROWS.length; i++) {
+      if (a[ARCH_ROWS[i][1]] != null) {
+        return '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>';
+      }
+    }
+    return '';
+  }
+
+  /* The short line below the tiles, for the five tiles that repeat a row of that card. It sits INSIDE the grid
+     and spans it, so the fill that clears the tiles also clears the line. */
+  var TILE_CAUTION_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct'];
+  function tileCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
+      if (a[TILE_CAUTION_KEYS[i]] != null) {
+        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.</p>';
+      }
+    }
+    return '';
+  }
+
   function num(v, d) {
     return v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 1 : d);
   }
@@ -562,7 +589,7 @@
       i,
       e,
       why;
-    out = longRecordNote(summary);
+    out = archCautionNote(summary) + longRecordNote(summary);
     for (i = 0; i < ARCH_ROWS.length; i++) {
       e = ARCH_ROWS[i];
       if (a[e[1]] == null) {
@@ -1576,7 +1603,7 @@
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(summary));
     var title = $('egKPI');
     if (title) title.style.display = '';
     var sn = synthNote(summary);
@@ -1743,7 +1770,7 @@
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(v));
     if (anchor) anchor.style.display = '';
     var sn = synthNote(v);
     fill('egHypnoCard', 'egHypno', sn + longRecordNote(v) + hypnoHtml(v, null));
@@ -1804,6 +1831,8 @@
     hypModal: hypModal,
     archHtml: archHtml,
     longRecordNote: longRecordNote,
+    archCautionNote: archCautionNote,
+    tileCautionNote: tileCautionNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
     sqTable: sqTable,
