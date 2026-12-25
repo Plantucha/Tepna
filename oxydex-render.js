@@ -1208,7 +1208,11 @@ function renderAll() {
       } catch (_rg) {}
     }
 
-    // ── READINESS HERO (Section 8 — most recent night) ──────────
+    // ── NIGHT HERO (Section 8 — most recent night) ──────────
+    /* The headline is ODI-4, a validated index at Core depth. Recovery Readiness is an experimental
+       composite of this suite, so its score, its driver and its training advice sit in one block at
+       the Advanced depth (owner ruling 2026-12-23). The block shows the Stability Score when no
+       readiness block answered. */
     // nights sorted DESC at line ~10275; [0] = most recent
     var last = nights[0];
     if (last) {
@@ -1216,17 +1220,21 @@ function renderAll() {
       var rColor = last.karv ? last.karv.readinessColor : stabGradeClass(last.stab);
       var rTier = last.karv ? last.karv.readinessTier : last.stab ? last.stab.grade : '';
       var rNote = last.karv ? last.karv.trainingNote || '' : '';
-      var rCls = rColor === 'good' ? 'var(--status-ok)' : rColor === 'warn' ? 'var(--status-caution)' : rColor === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
+      var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
+      var oRate = _oxyHeadOdi(last);
+      // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
+      var oBand = _oxyOdiBand(oRate);
+      var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
+      var oText = oBand === 'good' ? 'under 5 events an hour' : oBand === 'warn' ? '5 to 15 events an hour' : oBand === 'bad' ? '15 events an hour or more' : 'not scored on this night';
       var s0 = last.stats || {};
 
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
       html += '<div id="heroTop">';
-      html += '<div class="readiness-hero" id="sec-readiness" style="--readiness-color:' + rCls + '"' + (rColor === 'good' ? ' data-pulse="true"' : '') + '>';
-      html += '<div class="readiness-hero-label">' + (last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block') + ' · Last Night</div>';
+      html += '<div class="readiness-hero" id="sec-readiness" style="--readiness-color:' + oCls + '"' + (oBand === 'good' ? ' data-pulse="true"' : '') + '>';
+      html += '<div class="readiness-hero-label">ODI-4 · Last Night</div>';
       html += '<div class="readiness-date-badge">' + escHTML(last.date) + '</div>';
-      html += '<div class="readiness-score">' + (rScore != null ? rScore + '<span class="rs-unit">%</span>' : '—') + '</div>';
-      html += '<div class="readiness-tier">' + (rTier || 'Upload overnight data') + '</div>';
-      if (last.karv && last.karv.readinessDriver) html += '<div class="proj-range">' + escHTML(last.karv.readinessDriver) + '</div>';
+      html += '<div class="readiness-score">' + (oRate != null ? oRate + '<span class="rs-unit">/h</span>' : '—') + '</div>';
+      html += '<div class="readiness-tier">' + oText + '</div>';
 
       // Mini-metrics row
       html += '<div class="readiness-scores-grid">';
@@ -1267,9 +1275,6 @@ function renderAll() {
       }
       html += '</div>';
 
-      // Recommendation note
-      if (rNote) html += '<div class="readiness-note">' + rNote + '</div>';
-
       // Zone 2 chips (if karv available)
       if (last.karv && last.karv.zones && last.karv.zones.z2) {
         var z2 = last.karv.zones.z2;
@@ -1279,9 +1284,24 @@ function renderAll() {
         html += '</div>';
       }
 
-      // DEEP-AUDIT §21 — the hero (Recovery Readiness) was unbadged while every mini-metric beneath it
-      // was badged. Registry: `readiness` → experimental (alias 'Recovery Readiness' already resolves).
-      html += '<span class="ev-corner">' + evBadge('Recovery Readiness') + '</span>';
+      html += '<div class="readiness-lower" data-tier="secondary">';
+      html +=
+        '<div class="readiness-lower-score">' +
+        evBadge(last.karv || !last.stab ? 'Recovery Readiness' : 'Sleep Stability') +
+        rName +
+        ' <b class="' +
+        stsCls(rColor) +
+        '">' +
+        (rScore != null ? rScore + '%' : '—') +
+        '</b>' +
+        (rTier ? ' · ' + escHTML(rTier) : '') +
+        '</div>';
+      if (last.karv && last.karv.readinessDriver) html += '<div class="proj-range">' + escHTML(last.karv.readinessDriver) + '</div>';
+      if (rNote) html += '<div class="readiness-note">' + rNote + '</div>';
+      html += '</div>';
+
+      // The corner disc grades the headline value, which is ODI-4.
+      html += '<span class="ev-corner">' + evBadge('ODI-4') + '</span>';
       html += '</div>'; // .readiness-hero
       try {
         if (typeof oxyHeroBenchCard === 'function') html += oxyHeroBenchCard(last, _ecg);
@@ -1621,7 +1641,7 @@ function renderAll() {
         var kMAF = kNights.map(function (n) {
           return Math.round((n.karv.mafHR / n.karv.hrMax) * 100);
         });
-        html += '<div class="chart-wrap" id="sec-karv">';
+        html += '<div class="chart-wrap" id="sec-karv" data-tier="secondary">';
         html += chartTitle('Readiness &amp; Zone 2 Target per Night (% HRmax)', 'Recovery Readiness');
         html += lineChart(
           [
@@ -2485,7 +2505,7 @@ function renderSmartSummary(n) {
     html += ssKPI('SD1/SD2', cv(n.poincare && n.poincare.sd1sd2Ratio != null ? n.poincare.sd1sd2Ratio : null, null, null, ''), 'neutral');
   }
   if (n.karv && n.karv.zones && n.karv.zones.z2) {
-    html += ssKPI('Readiness', cv(n.karv.readiness, null, null, '%'), n.karv.readinessColor || 'neutral');
+    html += ssKPI('Readiness', cv(n.karv.readiness, null, null, '%'), n.karv.readinessColor || 'neutral', '', 'secondary');
     html += ssKPI('Z2 Window', '<span class="text-blue">' + (n.karv.zones.z2.low || '?') + '–' + (n.karv.zones.z2.high || '?') + ' bpm</span>', 'neutral');
     html += ssKPI('MAF HR', '<span class="text-yellow">' + (n.karv.mafHR || '?') + ' bpm</span>', 'neutral');
   }
@@ -2608,11 +2628,13 @@ function _vo2RestIsEntry(up) {
   return !!(e && e > 30 && e < 100);
 }
 
-function ssKPI(label, valHtml, cls, sublabel) {
+function ssKPI(label, valHtml, cls, sublabel, tier) {
   return (
     '<div class="ss-kpi ' +
     (cls || 'neutral') +
-    '">' +
+    '"' +
+    (tier ? ' data-tier="' + tier + '"' : '') +
+    '>' +
     '<div class="ss-kpi-label">' +
     evBadge(label) +
     label +
@@ -2760,7 +2782,7 @@ function nightRowInner(n) {
   var readCls = n.karv ? n.karv.readinessColor : stabGradeClass(n.stab);
   /* The pill prints one of two scores, so its disc is the grade of the score that it prints. */
   var readBadge = typeof evBadge === 'function' ? evBadge(n.karv ? 'Recovery Readiness' : 'Sleep Stability') : '';
-  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '">' + readBadge + '💪 ' + readScore + '</span>' : '';
+  var readPill = readScore != null ? '<span class="nr-readiness-pill ' + stsCls(readCls) + '" data-tier="secondary">' + readBadge + '💪 ' + readScore + '</span>' : '';
 
   /* ── LEFT: date + readiness ──
      The disc goes on the number and never on the em dash, because a badge beside `—` grades a value
@@ -3756,6 +3778,8 @@ function nightDetail(n, idx) {
     // Recommended zone color: derive from name or fall back to readiness color
     var _recColor = rColor;
 
+    // The full section is Advanced: its first card is Readiness, and Readiness selects the recommended zone.
+    html += '<div class="sec-section" data-tier="secondary">';
     html += '<div class="sec-label">🏋️ Next-Day Training Zones</div>';
     // Both cards live in one proj-grid so they sit side-by-side (matches
     // VO₂max Estimate / BP Projection layout above).
@@ -3900,6 +3924,7 @@ function nightDetail(n, idx) {
     html += '</div>'; // /.proj-card
 
     html += '</div>'; // /.proj-grid
+    html += '</div>'; // /.sec-section
   }
 
   try {
@@ -4741,6 +4766,17 @@ function renderResearchMetrics(n) {
    which quantity is being tested for absence. */
 function nzv(v, suffix) {
   return v == null ? '—' : v + (suffix || '');
+}
+/* The one ODI-4 value of the hero, the sidebar badge and the phone header. An index that is not a
+   finite number is absent. A measured 0 stays 0. */
+function _oxyHeadOdi(night) {
+  var r = night && night.odi4 ? night.odi4.rate : null;
+  return typeof r === 'number' && isFinite(r) ? r : null;
+}
+/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
+   events an hour or more. An absent index has no band. */
+function _oxyOdiBand(rate) {
+  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
 }
 function sev(v, fn) {
   return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class
