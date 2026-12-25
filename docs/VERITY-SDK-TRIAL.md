@@ -40,7 +40,7 @@ PyYAML:
 cd /opt/tepna/capture-host
 .venv/bin/python tools/verity_sdk_trial.py check     # read-only, prints the diff
 .venv/bin/python tools/verity_sdk_trial.py apply     # writes, then proves the write
-.venv/bin/python tools/verity_sdk_trial.py revert    # restores the newest backup
+.venv/bin/python tools/verity_sdk_trial.py revert    # restores the newest backup, or refuses
 ```
 
 The split is the repository's rule for `capture-host`, not a preference. `tools/` sits outside the
@@ -53,6 +53,13 @@ findings in its comments and a PyYAML dump drops every one of them. It then pars
 proves that only those two keys moved. A third value moving refuses the write.
 After the write it reads the config and the backup back from disk and runs the proof again. A
 problem there restores the config from the backup and refuses with exit 1.
+
+Each write goes to a temporary file first, and a rename puts it in place. So a full disk leaves the old
+config whole. The config and its backup keep the owner and the mode of the config.
+
+`revert` puts the whole backup back. It refuses when the config holds a change that the trial did not
+make, such as a new port or a new comment. It then names the backup. Change `sdk_mode` and `rates.ppg` by
+hand in that case.
 
 It refuses a config with no Verity block, and a config with two. It redacts every MAC from its own
 output. It names its backup `config.yaml.verity-sdk-trial.bak-<UTC stamp>`, which the monitor's own

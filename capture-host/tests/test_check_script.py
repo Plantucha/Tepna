@@ -255,6 +255,21 @@ def test_all_green_exits_zero_and_runs_every_observable_blocking_gate(tmp_path):
     assert "all gates green" in p.stdout
 
 
+@pytest.mark.parametrize("missing_tools", [False, True])
+def test_the_object_of_the_run_before_is_gone_before_the_first_child(tmp_path, missing_tools):
+    """A kill, or a writer that fails, left the PASS of the run before in place (read 49, C1). The writer
+    is a stub that writes nothing, so any object that stays is the old one."""
+    env, _ = _sandbox(tmp_path, ruff_mod=not missing_tools)
+    old = tmp_path / "check-verdict.json"
+    old.write_text('{"status": "PASS"}')
+    lane = tmp_path / "lane"
+    lane.mkdir()
+    shutil.copy(CHECK, lane / "check.sh")  # no checkverdict.py beside it, so the write fails
+    p = subprocess.run([str(lane / "check.sh")], env=env, capture_output=True, text=True, timeout=120)
+    assert "verdict: NOT WRITTEN" in p.stdout
+    assert not old.exists()
+
+
 def test_a_failing_ruff_does_not_stop_pytest_from_running(tmp_path):
     """THE regression. #852/#880 were 'ruff red, suite green' — if ruff aborted the run, the operator
     would fix ruff, re-run, and meet the suite's verdict only on the second pass."""
