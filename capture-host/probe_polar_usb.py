@@ -243,45 +243,71 @@ def reply_body(rep: bytes, initial: bool) -> bytes:
     return rep[off : off + reply_size(rep)]
 
 
+class _PipeError(Exception):
+    """A read or a write on the node failed after it was open. The text names which one."""
+
+
+def _read_report(fd: int) -> bytes:
+    try:
+        return os.read(fd, REPORT_BYTES)
+    except OSError as e:
+        raise _PipeError(f"read failed: {e.strerror}") from e
+
+
+def _write_report(fd: int, report: bytes) -> None:
+    try:
+        os.write(fd, report)
+    except OSError as e:
+        raise _PipeError(f"write failed: {e.strerror}") from e
+
+
 def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> dict:
     """Run one GET to completion, ACKing as the protocol requires. Returns a result dict.
 
     `idle` counts 1-byte filler replies. A run that is all idle is the "server not answering" state
     documented in the header, and is reported as such rather than as a transport failure — the
-    difference matters, because one is a dead protocol and the other is a closed window."""
+    difference matters, because one is a dead protocol and the other is a closed window.
+
+    `ended` says whether the END flag came. The loop also stops on the time limit, on a quiet pipe and
+    on `max_packets`, and a reply cut there at a record boundary parses clean — so `complete` needs
+    `ended` as well as an untruncated parse. `truncated` is None when the parser refused the payload:
+    no reader ran to the end of it, so nothing measured whether it was cut. `entries` is `[]` for a
+    payload that parsed and held no entry, and None for one that did not parse.
+
+    A read or a write that fails mid-reply returns the error WITH `bytes` and `head`, because on a pipe
+    that answers once per re-enumeration the bytes that came before the failure cannot be asked for
+    again."""
     try:
         fd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
     except PermissionError:
         return {"ok": False, "error": "permission denied — install the udev rule"}
     except OSError as e:
         return {"ok": False, "error": f"cannot open {dev}: {e.strerror}"}
+    body, pkt_num, initial, idle, real, ended = bytearray(), 0, True, 0, 0, False
     try:
         while select.select([fd], [], [], 0)[0]:  # drain anything stale
-            os.read(fd, REPORT_BYTES)
-        os.write(fd, build_request(path))
-        body, pkt_num, initial, idle, real = bytearray(), 0, True, 0, 0
+            _read_report(fd)
+        _write_report(fd, build_request(path))
         deadline = time.monotonic() + window
         while real + idle < max_packets and time.monotonic() < deadline:
             r, _, _ = select.select([fd], [], [], max(0.0, deadline - time.monotonic()))
             if not r:
                 break
-            try:
-                rep = os.read(fd, REPORT_BYTES)
-            except OSError as e:
-                return {"ok": False, "error": f"read failed: {e.strerror}", "idle": idle}
+            rep = _read_report(fd)
             if len(rep) < 2:
                 continue
             if reply_size(rep) <= IDLE_SIZE and not reply_is_end(rep):
                 idle += 1
-                os.write(fd, build_ack(pkt_num))
+                _write_report(fd, build_ack(pkt_num))
                 pkt_num = next_ack(pkt_num)
                 continue
             real += 1
             body += reply_body(rep, initial)
             initial = False
             if reply_is_end(rep):
+                ended = True
                 break
-            os.write(fd, build_ack(pkt_num))
+            _write_report(fd, build_ack(pkt_num))
             pkt_num = next_ack(pkt_num)
         if not real:
             return {
@@ -291,24 +317,76 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
                 "error": "device answered only 1-byte filler — the sync window is closed; "
                 "replug the dock (or re-enumerate as root) and retry immediately",
             }
+        entries: list[tuple[str, int]] | None
+        truncated: bool | None
         try:
             entries, truncated = ps._parse_directory_ex(bytes(body))
         except Exception:
             # A non-directory payload must be reported as raw hex, not raised: a crash here would
             # destroy the one piece of evidence that says what the device actually sent.
-            entries, truncated = [], False
+            entries, truncated = None, None
         return {
             "ok": bool(entries),
-            "complete": bool(entries) and not truncated,
+            "complete": bool(entries) and truncated is False and ended,
             "truncated": truncated,
+            "ended": ended,
+            "parsed": entries is not None,
             "idle": idle,
             "real": real,
             "bytes": len(body),
-            "entries": entries[:40] if entries else None,
+            "entries": entries[:40] if entries is not None else None,
             "head": None if entries else bytes(body)[:48].hex(),
+        }
+    except _PipeError as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "ended": ended,
+            "idle": idle,
+            "real": real,
+            "bytes": len(body),
+            "head": bytes(body)[:48].hex() if body else None,
         }
     finally:
         os.close(fd)
+
+
+EXIT_NO_ANSWER = 2  # the fetch ran and no answer came back; 1 stays "no device found"
+
+
+def verdict_of(result: dict) -> tuple[str, int]:
+    """`(verdict, exit code)` for one fetch result.
+
+    THE VERDICT LEADS WITH WHAT MAKES THE LISTING A SUBSET, because `ok` is true in those cases and
+    reading `ok` alone is exactly how a 4-of-6 listing was cited as the device's filesystem for a week.
+    A reply that never reached its END flag comes first: it names the cause, where "truncated" names
+    only the symptom. The exit code is 0 when the device answered, whatever it said, and
+    EXIT_NO_ANSWER when it did not — an error, or a result that carries no sign of a reply."""
+    n = len(result.get("entries") or [])
+    if "error" in result:
+        return result["error"], EXIT_NO_ANSWER
+    if result.get("ended") is False:
+        return (
+            f"⚠️ NOT ENDED — {n} complete entries came back and the reply stopped before its END flag "
+            "(time limit, quiet pipe or packet cap). This listing is a SUBSET at best. Use the BLE "
+            "mirror (polar_mirror.py) for a complete answer."
+        ), 0
+    if result.get("truncated"):
+        return (
+            f"⚠️ TRUNCATED — {n} complete entries came back and the payload "
+            "was cut mid-record. This listing is a SUBSET; the USB pipe caps a reply at one 64-byte report "
+            "and flags it END regardless. Use the BLE mirror (polar_mirror.py) for a complete answer."
+        ), 0
+    if result.get("ok"):
+        return "PS-FTP works over USB HID — polar_psftp's layer is reusable, only the framing changes", 0
+    if result.get("parsed") is False:
+        return "the device answered, and the reply is not a directory listing — read `head`", 0
+    if result.get("parsed"):
+        return (
+            "the device answered with no directory entry — an empty directory, or a reply that is "
+            "not a listing; read `head`"
+        ), 0
+    return "no answer", EXIT_NO_ANSWER
 
 
 def main(argv=None) -> int:
@@ -325,19 +403,9 @@ def main(argv=None) -> int:
     dev, uniq = found
     result = {"device": dev, "serial": uniq, "path": a.path}
     result.update(fetch(dev, a.path, window=a.window))
-    # THE VERDICT LEADS WITH THE TRUNCATION, because `ok` is true in that case and reading `ok` alone
-    # is exactly how a 4-of-6 listing was cited as the device's filesystem for a week.
-    result["verdict"] = (
-        f"⚠️ TRUNCATED — {len(result.get('entries') or [])} complete entries came back and the payload "
-        "was cut mid-record. This listing is a SUBSET; the USB pipe caps a reply at one 64-byte report "
-        "and flags it END regardless. Use the BLE mirror (polar_mirror.py) for a complete answer."
-        if result.get("truncated")
-        else "PS-FTP works over USB HID — polar_psftp's layer is reusable, only the framing changes"
-        if result.get("ok")
-        else result.get("error", "no answer")
-    )
+    result["verdict"], rc = verdict_of(result)
     print(json.dumps(result, indent=2))
-    return 0
+    return rc
 
 
 if __name__ == "__main__":
