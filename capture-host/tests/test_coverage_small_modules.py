@@ -110,7 +110,7 @@ def test_delta_decodes_for_gyro_mag_and_acc_and_is_refused_for_ecg():
 
     def frame(meas, ref_bits, ch, frame_type):
         ref = b"".join((0).to_bytes(ref_bits // 8, "little", signed=True) for _ in range(ch))
-        payload = ref + bytes([4, 1]) + b"\x00" * ch  # one block, deltaSize 4, count 1
+        payload = ref + bytes([4, 1]) + b"\x00" * ((4 * ch + 7) // 8)  # one block, deltaSize 4, count 1
         return bytes([meas]) + (1_000_000_000).to_bytes(8, "little") + bytes([frame_type]) + payload
 
     for meas, frame_type in ((pmd.GYRO, 0x80), (pmd.MAG, 0x80), (pmd.ACC, 0x81)):

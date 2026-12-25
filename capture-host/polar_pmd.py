@@ -776,7 +776,10 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
             if any(c < -limit or c >= limit for c in cur):
                 return out, True
             out.append(tuple(cur))
-    return out, False  # loop ended because the frame was fully consumed
+    # Up to 7 bits of padding end a whole frame. One whole byte left is the cut header of a block that did
+    # not arrive, and the frame stamp belongs to the last sample of that block. The four Verity frames
+    # recorded in tests/test_pmd_delta.py end 0, 0, 2 and 4 bits after their last block.
+    return out, nbits_total - pos >= 8
 
 
 def _whole_delta(meas: int, payload: bytes, channels: int, ref_bits: int) -> list[tuple]:
@@ -992,7 +995,7 @@ def probe_knobs(pcfg: dict, env: Mapping[str, str]) -> tuple[str | None, int]:
     where the environment form costs a tracked unit edit, a merge and a deploy wait.
 
     An absent, blank or non-string `path` reads as OFF, at both layers. A `max_frames` that is not a
-    positive number falls through to the environment and then to `PROBE_FRAMES_DEFAULT`: a cap nobody
+    finite number of 1 or more falls through to the environment and then to `PROBE_FRAMES_DEFAULT`: a cap nobody
     chose is worse than the shipped one. A blank environment value reads as absent, so a unit file
     that exports an empty string arms nothing.
 
@@ -1005,7 +1008,7 @@ def probe_knobs(pcfg: dict, env: Mapping[str, str]) -> tuple[str | None, int]:
             break
     frames = None
     cand = pcfg.get("max_frames")
-    if isinstance(cand, (int, float)) and not isinstance(cand, bool) and cand >= 1:
+    if isinstance(cand, (int, float)) and not isinstance(cand, bool) and 1 <= cand < math.inf:
         frames = int(cand)
     if frames is None:
         # No default on the `get`: `str(None)` is "None", which `int` refuses exactly as a typo does,

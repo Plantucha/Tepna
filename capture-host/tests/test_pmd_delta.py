@@ -172,6 +172,34 @@ def test_the_truncation_flag_is_set_only_when_samples_were_lost():
     assert trunc2 is True and len(out2) == 4, "reference + 3 deltas survived, then it stopped"
 
 
+def test_a_frame_that_ends_inside_a_block_header_is_dropped():
+    """A block header has two bytes. A frame cut after the first one read as whole, so its samples took
+    the stamp of a block that did not arrive."""
+    whole = _enc_delta(pmd.ACC, _LAST, 3, 16, (100, 200, 300), [(4, 4, [1, 1, 1] * 4), (4, 5, [1, 1, 1] * 5)])
+    kept = 10 + 6 + 2 + 6  # frame header, reference sample, first block header, 4 x 3 x 4 bits
+    out, trunc = pmd._decode_delta_ex(whole[10 : kept + 1], channels=3, ref_bits=16)
+    assert (len(out), trunc) == (5, True)
+    with pytest.raises(ValueError, match="truncated"):
+        pmd.decode_frame(whole[: kept + 1], _ARR, fs=_FS)
+    assert len(pmd.decode_frame(whole[:kept], _ARR, fs=_FS)[1]) == 5, "a cut between two blocks looks whole"
+
+
+@pytest.mark.parametrize("deltas, spare_bits", [(1, 5), (3, 7), (5, 1), (8, 0)])
+def test_the_padding_after_the_last_block_is_no_cut(deltas, spare_bits):
+    """Three channels of 1-bit deltas leave each count of spare bits below 8, and none of them is a loss."""
+    whole = _enc_delta(pmd.ACC, _LAST, 3, 16, (1, 2, 3), [(1, deltas, [0, 0, 0] * deltas)])[10:]
+    assert (-3 * deltas) % 8 == spare_bits
+    out, trunc = pmd._decode_delta_ex(whole, channels=3, ref_bits=16)
+    assert (len(out), trunc) == (deltas + 1, False)
+    assert pmd._decode_delta_ex(whole + b"\x04", channels=3, ref_bits=16)[1] is True
+
+
+@pytest.mark.parametrize("name, channels, ref_bits", [("GYRO", 3, 16), ("ACC", 3, 16), ("MAG", 3, 16), ("PPG", 4, 24)])
+def test_each_recorded_frame_ends_with_its_last_block(name, channels, ref_bits):
+    frame = globals()[f"{name}_FRAME"]
+    assert pmd._decode_delta_ex(frame[10:], channels=channels, ref_bits=ref_bits)[1] is False
+
+
 def test_a_frame_yielding_nothing_is_not_flagged_truncated():
     """Nothing decoded ⇒ nothing to mis-place ⇒ already a gap; it must not raise."""
     out, trunc = pmd._decode_delta_ex(b"\x01\x02", channels=3, ref_bits=16)

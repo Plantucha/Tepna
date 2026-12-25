@@ -594,19 +594,19 @@ def _delta_file(*frames):
 _T0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
 
 
-@pytest.mark.parametrize("pad", [0, 1, 2, 3, 4])
-def test_R4_a_delta_frame_with_up_to_four_stray_trailing_bytes_still_decodes_whole(tmp_path, pad):
+@pytest.mark.parametrize("pad", [0, 1, 2, 3])
+def test_R4_a_delta_frame_with_up_to_three_stray_trailing_bytes_still_decodes_whole(tmp_path, pad):
     """Stray bytes after a delta block read as a second block header, which the decoder refuses; the
-    converter then trims one byte at a time. Four stray bytes need three trims and leave one, which is
-    too short to be a header. Each frame is 5 samples; 0xab (171) is a delta size past the 16-bit reference."""
+    converter then trims one byte at a time, up to three. A `.REC` file has two such bytes for each frame.
+    Each frame is 5 samples; 0xab (171) is a delta size past the 16-bit reference."""
     data = _delta_file(_delta_acc_frame(_ns(_T0), pad=pad), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=pad))
     res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 10
     assert res["warnings"] == []
 
 
-def test_R4_five_stray_trailing_bytes_are_one_more_than_the_trims_can_remove_and_say_so(tmp_path):
-    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=5))
+def test_R4_four_stray_trailing_bytes_are_one_more_than_the_trims_can_remove_and_say_so(tmp_path):
+    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=4))
     res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 5, "the first frame only: the padded frame is a gap, not a guess"
     assert len(res["warnings"]) == 1
