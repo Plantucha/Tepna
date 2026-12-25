@@ -20,7 +20,7 @@
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
      experimental : composites — Coherence score, rMSSD vs baseline,
-                    ANS SNS/PSNS, balances, ABS, health
+                    ANS SNS/PSNS, balances, ABS, clean signal
      heuristic    : SNS/PSNS over pNN50; population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -234,7 +234,14 @@
       evidence: 'heuristic',
       cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two estimated scores; no published limit'
     },
-    health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
+    health: {
+      label: 'Clean signal',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Data-integrity score (100 − 2×artifact%), about the data and not about health — internal'
+    },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
        These eight labels used to resolve to nothing, so badgeForLabel's fallback drew a hollow
@@ -466,7 +473,8 @@
     'sns/psns over pnn50': 'otr',
     // The former label still resolves.
     otr: 'otr',
-    health: 'health',
+    'clean signal': 'health',
+    health: 'health', // the column name of the Welltory CSV
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'vo₂ adj': 'vo2',
