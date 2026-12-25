@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "d67ac367532a"
+      "pulsedex-dsp.js": "5cfde43332da"
     }
   },
   "yield": {
@@ -1109,11 +1109,18 @@
       "old": "ae89f0d75512",
       "new": "3f41bad0d1d4",
       "reason": "The OxyDex card removals of #8875 (the Sleep Pressure Index, the Vagal Index, the UARS score, the weighted T-AUC and the SpO2-HR decoupling share) on top of #8878. No field that the analysis reads changes. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "pulsedex-dsp.js",
+      "old": "d67ac367532a",
+      "new": "5cfde43332da",
+      "reason": "The RR parser reads a comma-separated file by its columns, and the comparison of two files takes its signs from their kinds. The synthetic cohort holds no comma-separated file. The paper-scale rerun of 2026-12-25 holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-25T09:35:10.639Z",
+  "measuredAt": "2026-12-25T12:17:52.234Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "69b664b7c"
+    "commit": "c686852929"
   }
 }
