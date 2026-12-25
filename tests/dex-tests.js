@@ -1497,6 +1497,20 @@
         activeText: function (r) {
           return r.activeMin == null ? 'no rate' : 'hours';
         },
+        /* 2026-12-25: the app calls these four for a signed change, a rate, a grade class and the
+           overlap sentence; the stub mirrors their contract. */
+        signedText: function (v) {
+          return v == null ? '\u2014' : (v > 0 ? '+' : '') + v;
+        },
+        rateText: function (v) {
+          return v == null ? '\u2014' : v + ' mg/dL/min';
+        },
+        sevHigh: function (v, okAt, warnAt) {
+          return v == null ? '' : v >= okAt ? 'ok' : v >= warnAt ? 'warn' : 'bad';
+        },
+        alignedText: function () {
+          return 'shared time';
+        },
         cadText: function () {
           return 'cadence not measured';
         },
@@ -131275,33 +131289,28 @@
         T.skip('glucodex-app.js source', 'sources not provided in this runner');
         return;
       }
-      var start = src.indexOf('function regressLnRmssd(');
-      var end = src.indexOf('\n  function ', start + 10);
-      T.ok('regressLnRmssd is extractable', start >= 0 && end > start, 'extraction is testing nothing');
+      /* 2026-12-25 · the fallback is now `lnRmssdSdSlope`: the trend of the SD of ln RMSSD in each
+         30-minute window, with the floors of the producer. The guard on the time is the same guard,
+         so the same five shapes are held out of the new fit. */
+      var start = src.indexOf('function lnRmssdSdSlope(');
+      var end = src.indexOf('\n  const SLOPE_WHY', start + 10);
+      T.ok('lnRmssdSdSlope is extractable', start >= 0 && end > start, 'extraction is testing nothing');
       if (!(start >= 0 && end > start)) return;
-      var run = new Function('epochs', src.slice(start, end) + '; return regressLnRmssd(epochs);');
-      /* Four epochs at 10/20/30/40 min with a clean downward lnRMSSD trend; the fifth carries a bad tMin.
-         If the bad one is admitted it lands at x=0 and bends the slope — so the assertion is on the FIT,
-         not merely on a count, which is what a reader of this page would actually see. */
-      var good = [
-        { tMin: 10, rmssd: 60 },
-        { tMin: 20, rmssd: 50 },
-        { tMin: 30, rmssd: 42 },
-        { tMin: 40, rmssd: 35 }
-      ];
-      /* It returns the slope PER HOUR as a number (`+(slopePerMin * 60).toFixed(4)`), or null. */
-      var base = run(good.slice());
-      T.ok('the clean four-epoch regression fits', typeof base === 'number' && Number.isFinite(base), JSON.stringify(base));
+      var run = new Function('epochs', src.slice(start, end) + '; return lnRmssdSdSlope(epochs);');
+      /* 18 epochs at 5 min, so three windows of six. The spread grows by window, so the fit has a slope.
+         The bad epoch carries a large RMSSD: admitted at any place, it changes the SD of a window. */
+      var good = [];
+      for (var gi = 0; gi < 18; gi++) good.push({ tMin: gi * 5, rmssd: 40 * Math.exp((gi % 2 ? 1 : -1) * 0.05 * (Math.floor(gi / 6) + 1)) });
+      var base = run(good.slice()).slope;
+      T.ok('the clean 18-epoch fit gives a slope', typeof base === 'number' && Number.isFinite(base) && base > 0, JSON.stringify(base));
       ['null', 'array', 'string', 'nan', 'absent'].forEach(function (kind) {
         var bad = kind === 'null' ? null : kind === 'array' ? [] : kind === 'string' ? '25' : kind === 'nan' ? NaN : undefined;
-        var withBad = good.concat([{ tMin: bad, rmssd: 45 }]);
-        var got = run(withBad);
+        var got = run(good.concat([{ tMin: bad, rmssd: 400 }])).slope;
         T.ok('a tMin of ' + kind + ' does not enter the fit', typeof got === 'number' && Math.abs(got - base) < 1e-12, kind + ': slope ' + got + ' vs ' + base);
       });
-      /* ANTI-VACUITY: the guard must not reject everything — a fifth WELL-FORMED epoch must move the fit,
-         or every assertion above would pass on a function that always returns the same answer. */
-      var withGood = run(good.concat([{ tMin: 50, rmssd: 30 }]));
-      T.ok('a fifth well-formed epoch DOES move the fit', typeof withGood === 'number' && Math.abs(withGood - base) > 1e-12, 'slope ' + withGood + ' vs ' + base);
+      /* ANTI-VACUITY: a well-formed epoch inside the third window must move the fit. */
+      var withGood = run(good.concat([{ tMin: 88, rmssd: 400 }])).slope;
+      T.ok('a well-formed epoch DOES move the fit', typeof withGood === 'number' && Math.abs(withGood - base) > 1e-6, 'slope ' + withGood + ' vs ' + base);
       /* And the loose form is gone from the CODE — block-stripped, because this comment quotes it. */
       var code = src.replace(/\/\*[\s\S]*?\*\//g, '');
       T.ok('the bare isFinite on tMin is gone from the code', !/[^.\w]isFinite\(e\.tMin\)/.test(code), 'still present in code (not comment)');
@@ -195679,6 +195688,108 @@
         T.ok('F1 · a night where every column is thin refuses the envelope', thinAll.indexOf('Not enough coverage') >= 0, thinAll.slice(0, 80));
       }
     );
+
+    /* Tern #24493 on the read #24476 of glucodex-app.js. A1: the fallback slope was the trend of the
+       LEVEL of ln RMSSD under the name of the trend of its SD. A2: the green banner said `same night`
+       while the glucose terms describe the full record. A3: a fall printed `+-10`. Four more points
+       printed mg/dL numbers in mmol/L mode, or gave an absent value the worst colour or a 0. */
+    group('GlucoDex fusion — the fallback slope is the slope of the window SD, and the words match the values', 'glucodex-app · glucodex-render · fusion · ∅', function (T) {
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var GU = env.GLUUI;
+      if (!src.trim()) T.skip('glucodex-app.js source', 'sources not provided in this runner');
+      else {
+        var start = src.indexOf('function lnRmssdSdSlope(');
+        var end = src.indexOf('\n  const SLOPE_WHY', start + 10);
+        T.ok('lnRmssdSdSlope is extractable', start >= 0 && end > start, 'extraction is testing nothing');
+        if (start >= 0 && end > start) {
+          var run = new Function('epochs', src.slice(start, end) + '; return lnRmssdSdSlope(epochs);');
+          /* 96 epochs at 5 min = 8 h. `level` in ln units per hour moves the level; `grow` moves the spread. */
+          var night = function (n, level, grow) {
+            var out = [];
+            for (var i = 0; i < n; i++) {
+              var h = (i * 5) / 60;
+              out.push({ tMin: i * 5, rmssd: 30 * Math.exp(level * h + (i % 2 ? 1 : -1) * (0.1 + grow * Math.floor(i / 6))) });
+            }
+            return out;
+          };
+          var up = run(night(96, 0.05, 0));
+          T.ok('A1 · a rising LEVEL with a constant spread gives a slope of 0', up.slope != null && Math.abs(up.slope) < 0.001, JSON.stringify(up));
+          var down = run(night(96, -0.1, 0));
+          T.ok('A1 · a falling level with a constant spread gives a slope of 0 also', down.slope != null && Math.abs(down.slope) < 0.001, JSON.stringify(down));
+          var wide = run(night(96, 0, 0.01));
+          T.ok('A1 · a growing SPREAD at a constant level gives a positive slope', wide.slope > 0.01, JSON.stringify(wide));
+          T.eq('A1 · the answer carries the count of windows in the fit', up.nWindows, 16);
+          var short11 = run(night(11, 0.05, 0.01));
+          T.ok('A1 · 11 epochs give null with the reason', short11.slope === null && short11.reason === 'under-12-timed-epochs', JSON.stringify(short11));
+          var two = run(night(12, 0.05, 0.01));
+          T.ok('A1 · 12 epochs in two windows give null with the reason', two.slope === null && two.reason === 'under-3-windows' && two.nWindows === 2, JSON.stringify(two));
+          var none = run(null);
+          T.ok('A1 · no epoch list gives null with a reason, never 0', none.slope === null && typeof none.reason === 'string', JSON.stringify(none));
+          /* TWO ROUTES, ONE QUANTITY: the producer and this fallback agree on the same epochs. */
+          var ED = env.ECGDSP;
+          if (ED && typeof ED.hrvStability === 'function') {
+            var ep = night(96, 0.03, 0.004);
+            ep[7].rmssd = null; // one epoch with no RMSSD leaves both fits
+            var prod = ED.hrvStability(ep);
+            var mine = run(ep);
+            T.ok(
+              'A1 · the fallback equals ECGDSP.hrvStability on the same epochs',
+              prod && mine.slope === prod.sigma_lnRMSSD_slope,
+              'fallback ' + mine.slope + ' vs producer ' + (prod && prod.sigma_lnRMSSD_slope)
+            );
+            T.ok('A1 · the producer refuses 11 epochs also', ED.hrvStability(night(11, 0.05, 0.01)) === null, 'the two floors differ');
+          } else T.skip('A1 · agreement with ECGDSP.hrvStability', 'ECGDSP not wired in this runner');
+        }
+        var code = src.replace(/\/\*[\s\S]*?\*\//g, '');
+        T.ok('A1 · the level fit is gone from the code', code.indexOf('regressLnRmssd') === -1, 'still present');
+        T.ok('A1 · the risk reads the new fit', code.indexOf('lnRmssdSdSlope(epochs)') >= 0 && code.indexOf('slopeReason') >= 0, 'computeFusion does not call it');
+        T.ok(
+          'A2 · the banner no longer says that the ECG falls inside the CGM window',
+          code.indexOf('falls inside the CGM window') === -1 && code.indexOf('UI.alignedText(') >= 0,
+          'old sentence present'
+        );
+        T.ok(
+          'A3 · no fixed plus before the dawn median',
+          code.indexOf('median +${window.GluDisp.val(r.dawn.medianDelta)}') === -1 && code.indexOf("'+' + window.GluDisp.val(r.dawn.medianDelta) + ' '") === -1,
+          'fixed plus present'
+        );
+        T.ok('the day table converts its mean', code.indexOf('<td class="mono">${d.mean}</td>') === -1 && code.indexOf('window.GluDisp.val(d.mean)') >= 0, 'raw d.mean');
+        T.ok('the excursion row prints the rate with a unit', code.indexOf('${e.rateMgMin}/min') === -1 && code.indexOf('UI.rateText(e.rateMgMin)') >= 0, 'bare rate');
+        T.ok('the table notes convert the calibration values', code.indexOf('r.calib.sensorMean +') === -1 && code.indexOf('r.calib.labEAG +') === -1, 'raw calibration value');
+        T.ok('an absent match of the nutrition log is not 0 shared days', code.indexOf('(n ? n.matchedDays : 0)') === -1, 'the 0 default is present');
+        T.ok('an absent TIR of a meal has no grade class', code.indexOf("m.tir >= 70 ? 'ok'") === -1 && code.indexOf('UI.sevHigh(m.tir, 70, 50)') >= 0, 'old class chain');
+        T.ok('an absent return percentage is not red', code.indexOf("ret == null ? 'var(--text2)'") >= 0, 'no null branch');
+      }
+      if (!(GU && GU.signedText && GU.rateText && GU.sevHigh && GU.alignedText && env.GluDisp)) {
+        T[env.GLUUI ? 'ok' : 'skip'](
+          'env.GLUUI signedText, rateText, sevHigh and alignedText wired',
+          env.GLUUI ? false : 'headless (dex-coload executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+        return;
+      }
+      env.GluDisp.set('mgdl');
+      T.eq('A3 · a fall of 10 prints its own sign', GU.signedText(-10), '-10');
+      T.eq('A3 · a rise of 12 prints a plus', GU.signedText(12), '+12');
+      T.eq('A3 · no change prints 0 with no sign', GU.signedText(0), '0');
+      T.eq('A3 · an absent change prints the dash', GU.signedText(null), '\u2014');
+      T.eq('the rate carries its unit in mg/dL', GU.rateText(1.5), '1.5 mg/dL/min');
+      T.eq('an absent rate prints the dash', GU.rateText(null), '\u2014');
+      env.GluDisp.set('mmol');
+      var fall = GU.signedText(-36.036);
+      var rate = GU.rateText(1.5);
+      env.GluDisp.set('mgdl');
+      T.eq('A3 · the fall keeps its sign in mmol/L', fall, '-2');
+      T.eq('the rate converts with two decimals in mmol/L', rate, '0.08 mmol/L/min');
+      T.eq('an absent percentage has no grade class', GU.sevHigh(null, 70, 50), '');
+      T.eq('…and a low one is bad', GU.sevHigh(10, 70, 50), 'bad');
+      T.eq('…and a high one is ok', GU.sevHigh(80, 70, 50), 'ok');
+      T.eq('…and 0 is a value, graded bad', GU.sevHigh(0, 70, 50), 'bad');
+      var oneMin = GU.alignedText(60000, 8 * 3600000);
+      T.ok('A2 · an overlap of one minute prints one minute of the 480', oneMin.indexOf('covers 1 min of the 480 min') >= 0, oneMin);
+      T.ok('A2 · it names the full CGM record as the glucose side', oneMin.indexOf('full CGM record') >= 0 && oneMin.indexOf('same night') === -1, oneMin);
+      var whole = GU.alignedText(8 * 3600000, 8 * 3600000);
+      T.ok('A2 · a full overlap says that the whole ECG is covered', whole.indexOf('covers the whole ECG recording (480 min)') >= 0 && whole.indexOf('full CGM record') >= 0, whole);
+    });
 
     group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {
       var src = env.sources || {};

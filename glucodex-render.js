@@ -166,6 +166,42 @@ window.evBadge = evBadge;
     if (m != null) return m >= 1440 ? (m / 1440).toFixed(1) + 'd' : m < 60 ? Math.round(m) + ' min' : Math.round(m / 60) + 'h';
     return cadState(r) === 'refused' ? 'no rate' : CAD_UNKNOWN;
   }
+  /* A3 · a change of glucose with its own sign, in the display unit. The pages printed a fixed `+`
+     before the value, so a fall of 10 printed `+-10`. An absent value gives the dash. */
+  function signedText(mgdl) {
+    if (mgdl == null || !isFinite(+mgdl)) return '\u2014';
+    const v = GluDisp.delta(mgdl);
+    return (v > 0 ? '+' : '') + v;
+  }
+  /* A rate of change with its unit. The rate is stored in mg/dL per minute; the excursion row printed
+     that number bare beside values in mmol/L. Two decimals in mmol/L, because one decimal turns
+     1.5 mg/dL per minute into 0.1. */
+  function rateText(mgPerMin) {
+    if (mgPerMin == null || !isFinite(+mgPerMin)) return '\u2014';
+    return GluDisp.isMmol() ? (+mgPerMin / _GLU_MMOL).toFixed(2) + ' mmol/L/min' : +mgPerMin + ' mg/dL/min';
+  }
+  /* The grade class of a percentage where a high value is good. An absent value has no grade: the
+     comparison `null >= 70` is false, so an absent value took the worst class. */
+  function sevHigh(v, okAt, warnAt) {
+    if (v == null || !isFinite(+v)) return '';
+    return v >= okAt ? 'ok' : v >= warnAt ? 'warn' : 'bad';
+  }
+  /* A2 · the sentence under a measured overlap of the ECG span and the CGM record. It gives the shared
+     minutes, and it says which side is the ECG night and which side is the full CGM record. The page
+     said `falls inside the CGM window` and `the same night` for an overlap of one minute, and the
+     glucose terms of the score (CV, MAGE, dawn rise) describe every day of the record. */
+  function alignedText(overlapMs, ecgSpanMs) {
+    const min = (ms) => Math.round(ms / 60000);
+    const whole = ecgSpanMs != null && overlapMs >= ecgSpanMs;
+    const share = whole
+      ? 'The CGM record covers the whole ECG recording (' + min(ecgSpanMs) + ' min).'
+      : 'The CGM record covers ' + min(overlapMs) + ' min' + (ecgSpanMs != null ? ' of the ' + min(ecgSpanMs) + ' min' : '') + ' of the ECG recording.';
+    return (
+      '\u2713 <b>Shared time.</b> ' +
+      share +
+      ' The autonomic values are from this ECG night. The glucose values (CV, MAGE, dawn rise, night CV) are from the full CGM record, not from this night only.'
+    );
+  }
   /* An episode list is null when the rate was refused: the detectors time a run, so nothing was looked
      for. The pill prints the token; a 0 here would say that the nights were searched. */
   function hypoCountHtml(r) {
@@ -1075,6 +1111,10 @@ window.evBadge = evBadge;
     cadText,
     durText,
     activeText,
+    signedText,
+    rateText,
+    sevHigh,
+    alignedText,
     cadNote,
     CAD_UNKNOWN,
     COLORS: C,
