@@ -4629,7 +4629,12 @@
         runBad = 0;
       }
       let bad = false;
-      if (v < 300 || v > 2000) bad = true;
+      /* ∅ A value that is not a finite number is no interval (Tern #24935 D1). `NaN < 300` and
+         `NaN > 2000` are both false, and so is the ectopy test, so it passed as a kept beat and went
+         into the reference: the next real jump then compared against `NaN` and was kept too. It is
+         dropped with flag 1, and it never reaches `accepted`. */
+      if (!Number.isFinite(v)) bad = true;
+      else if (v < 300 || v > 2000) bad = true;
       else if (Math.abs(v - ref) / ref > PPI_ECTOPY_THR) bad = true; // >30% off the local median
       if (bad && prevKept && inR(v)) {
         const c = centredMed(i),
@@ -6015,7 +6020,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, comparable: false });
+    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, noDuration: 0, comparable: false });
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
@@ -6028,7 +6033,14 @@
       const c = line.split(';');
       if (c.length < 8) continue;
       const st = parseTimestamp((c[0] || '').trim());
-      const dur = +c[5];
+      /* ∅ An empty duration field is absent (Tern #24935 D8). `+''` is 0, so the row gave a span of
+         0 ms and counted as an emitted run. The row adds no span; `noDuration` counts it. */
+      const durRaw = (c[5] || '').trim();
+      if (!durRaw) {
+        out.noDuration++;
+        continue;
+      }
+      const dur = +durRaw;
       if (!st || !isFinite(dur) || dur < 0) continue;
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;
@@ -6062,6 +6074,7 @@
       prevRelNs = NaN;
     const resyncs = [];
     let nNonFinite = 0;
+    let nShort = 0;
     for (const line of lines) {
       const t = line.trim();
       if (!t) continue;
@@ -6070,14 +6083,24 @@
         if (cols) continue;
       }
       const p = t.split(';');
-      if (p.length < 5) continue;
+      /* ∅ A dropped row has a count (Tern #24935 D7). A short row and a row with a bad `x` left
+         with no count, so `_nonFiniteDropped: 0` said "all rows kept" for a file that lost rows. A
+         header line is no data row: a second header in a joined file gets no count. */
+      const isHeaderLine = /timestamp/i.test(t);
+      if (p.length < 5) {
+        if (!isHeaderLine) nShort++;
+        continue;
+      }
       const c = cols || tailCols;
       if (!c) {
         nUnmapped++;
         continue;
       }
       const x = parseFloat(p[c.x]);
-      if (!isFinite(x)) continue;
+      if (!isFinite(x)) {
+        if (!isHeaderLine) nNonFinite++;
+        continue;
+      }
       const y = parseFloat(p[c.y]),
         z = parseFloat(p[c.z]);
       /* §∅ — DROP AND COUNT, NEVER CLAMP, AND NEVER PUSH A NaN. `x` was finite-checked
@@ -6140,6 +6163,8 @@
     /* Unconditional, like `_nonFiniteDropped`: a reader must tell "every row had a column map" from
        "nobody counted". A row counted here reached the parser with no usable column map at all. */
     /** @type {any} */ (out)._unmappedDropped = nUnmapped;
+    /* Unconditional also: a data row with fewer than 5 fields, which is a row the write cut short. */
+    /** @type {any} */ (out)._shortDropped = nShort;
     const _accRuns = parseAccRunsTimed(opts && opts.runsText);
     /* §∅ — A SIDECAR THAT FOUND NO RUN IS A MEASUREMENT, AND ITS ABSENCE IS NOT. Spans alone
        cannot carry that difference, so `_runsSidecar` rides beside them and is present exactly when a
@@ -6344,6 +6369,8 @@
       _gyroHz = _nativeHz(gyroRows, _gyroBaseMs),
       _magHz = _nativeHz(magRows, _magBaseMs);
     let accMag = [];
+    /** @type {number|null} */
+    let nAccUnplaced = null;
     if (accRows && accRows.length > 5) {
       // gravity baseline via slow moving average — sized off the NATIVE rate (see _nativeHz above);
       // count/durSec under-states it under packet loss, which shortens this window in real time.
@@ -6368,12 +6395,22 @@
          took. A sample inside a span from the box's `_ACCRUNS.txt` therefore reaches no cell: the cell
          stays uncovered unless the gyro measured it, and `motionCoveredAtSec` says so. */
       const _blank = Array.isArray(/** @type {any} */ (accRows)._blankSpans) ? /** @type {any} */ (accRows)._blankSpans : [];
+      /* ∅ A ROW WITH NO HOST STAMP HAS NO PLACE AGAINST A SPAN (Tern #24935 D10). The spans are on
+         the host clock. A row with no host stamp answered "not in a span", so a held sample in a
+         blanking run gave cover. When the record has a blanking run, such a row gives no cover and
+         `nAccUnplacedByBlanking` counts it. Without a blanking run the row stays valid, and the
+         count is null because no row was held against a span. */
+      let _unplaced = 0;
       const _inBlank = (tMs) => {
-        if (tMs == null) return false;
+        if (tMs == null) {
+          _unplaced++;
+          return true;
+        }
         for (const sp of _blank) if (tMs >= sp.t0Ms && tMs < sp.t1Ms) return true;
         return false;
       };
       accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
+      if (_blank.length) nAccUnplaced = _unplaced;
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
        ACC is de-gravitated above — `‖a − movavg(a, ~1s)‖`, each axis against its own baseline — because a raw accelerometer
@@ -6738,6 +6775,7 @@
          samples" under an em-dash rate. `accFs` already refuses the same absence (suite group
          `PPGDex F19`), so the rate and the count now agree. */
       nAcc: accRows ? accRows.length : null,
+      nAccUnplacedByBlanking: nAccUnplaced,
       nGyro: gyroRows ? gyroRows.length : null,
       hasMag: magState.has,
       nMag: magRows ? magRows.length : null,
