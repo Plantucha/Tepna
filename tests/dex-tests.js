@@ -71262,6 +71262,10 @@
         .replace(/^const cls = /, '')
         .replace(/;$/, '');
       var mkCls = new Function('c', 'raw', pillFn[0] + ' return (' + expr + ');');
+      var vo2Cat = cols.filter(function (c) {
+        return c.key === 'd_vo2_cat';
+      })[0];
+      T.eq('an absent VO2 max category prints a dash, and a category prints its name', vo2Cat ? vo2Cat.fmt(null) + '|' + vo2Cat.fmt('Good') : 'no column', '—|Good');
       var graded = cols.filter(function (c) {
         return c.color && !c.noColor;
       });
@@ -79074,6 +79078,26 @@
           T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
         });
       } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
+      /* Board #23914 X2: the bus dropped a vendor score of 0, while the CSV and the cross-night block kept it. */
+      if (typeof B.hrvBuildNodeExport === 'function') {
+        var SCORE_KEYS = ['stress', 'energy', 'focus', 'sns', 'psns', 'coherence', 'hrvScore'];
+        var FULL_CELLS = ',55,30,60,50,40,60,20,';
+        var compOf = function (cells) {
+          var c = B.hrvBuildNodeExport(parse(HEAD + VROW.replace(FULL_CELLS, cells)), {}).measurements[0].composites;
+          return c
+            ? SCORE_KEYS.map(function (k) {
+                return Object.prototype.hasOwnProperty.call(c, k) ? String(c[k]) : '-';
+              }).join(',')
+            : 'none';
+        };
+        T.ok('ANTI-VACUITY · the row holds the seven score cells', VROW.indexOf(FULL_CELLS) > 0, VROW);
+        T.eq('CONTROL · seven scores give seven keys', compOf(FULL_CELLS), '30,60,50,40,60,20,55');
+        T.eq('a vendor 0 keeps its key for each score', compOf(',0,0,0,0,0,0,0,'), '0,0,0,0,0,0,0');
+        T.eq('a blank cell leaves no key', compOf(',55,,60,50,40,60,20,'), '-,60,50,40,60,20,55');
+        T.eq('seven blank cells leave no composites block', compOf(',,,,,,,,'), 'none');
+        T.eq('a negative score leaves no key', compOf(',55,-3,60,50,40,60,20,'), '-,60,50,40,60,20,55');
+      }
 
       /* THE EXPORT SAYS WHY A ROW HOLDS NO SCORE (board #21601 A2). `composites` leaves an absent score
          out, so a refused score and a file with no score read the same. */
@@ -94316,7 +94340,7 @@
       var absR = run([mk({ _rmssd: null })]);
       T.ok('an absent rMSSD REFUSES d_vo2_hrv (factor 1 is the factor at 40.45 ms, not "neutral")', isNaN(absR[0].d_vo2_hrv), 'got ' + absR[0].d_vo2_hrv);
       T.ok('…while the HR-only base estimate is still published', near(absR[0].d_vo2_base, 42.8647), 'got ' + absR[0].d_vo2_base);
-      T.eq('…and the fitness category refuses with it', absR[0].d_vo2_cat, '—');
+      T.eq('…and the fitness category refuses with it', absR[0].d_vo2_cat, null);
       var zeroR = run([mk({ _rmssd: 0 })]);
       T.ok('rMSSD of exactly 0 refuses too (ln 0 is -inf, never a neutral factor)', isNaN(zeroR[0].d_vo2_hrv), 'got ' + zeroR[0].d_vo2_hrv);
       var threeAbs = run([mk({ _tMs: D0, _rmssd: null }), mk({ _tMs: D0 + DAY, _rmssd: null }), mk({ _tMs: D0 + 2 * DAY, _rmssd: null })]);
@@ -95569,7 +95593,7 @@
       T.ok('the HR-only estimate refuses, where it used to publish 15.3 × 178.6/62 = 44.07', isNaN(r0.d_vo2_base), 'got ' + r0.d_vo2_base);
       T.eq('…under a reason that names the substituted term, as the Baevsky one does', r0._vo2Reason, 'profile-population-default:age');
       T.ok('the HRV-adjusted estimate travels on the refusal rather than re-deriving it', isNaN(r0.d_vo2_hrv), 'got ' + r0.d_vo2_hrv);
-      T.eq('the fitness band refuses too — an ACSM band is selected BY age', r0.d_vo2_cat, '—');
+      T.eq('the fitness band refuses too — an ACSM band is selected BY age', r0.d_vo2_cat, null);
       T.ok('and the ground-truth delta carries no number either', isNaN(r0.d_vo2_delta), 'got ' + r0.d_vo2_delta);
 
       /* ── THE AGE ENTERED ───────────────────────────────────────────────────────────────────── */
@@ -95579,10 +95603,10 @@
       var r1 = vo2Row(62);
       T.ok('the estimate is computed again ⇒ Tanaka 173.7, so 15.3 × 173.7/62 = 42.86', near(r1.d_vo2_base, 42.8647), 'got ' + r1.d_vo2_base);
       T.eq('…and it carries no reason', JSON.stringify(r1._vo2Reason), 'null');
-      T.eq('an entered age with no entered sex gives no band, because the norms are per sex', r1.d_vo2_cat, '—');
+      T.eq('an entered age with no entered sex gives no band, because the norms are per sex', r1.d_vo2_cat, null);
       P.setManual('sex', 'M');
       r1 = vo2Row(62);
-      T.ok('the band is graded again, over an age and a sex the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
+      T.ok('the band is graded again, over an age and a sex the wearer gave us', typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
 
       /* ── THE LEG A SOURCE PIN CANNOT SEE ───────────────────────────────────────────────────────
          An accepted manual HRmax REPLACES Tanaka, so the estimate rests on nothing we substituted
@@ -95596,7 +95620,7 @@
       T.ok('the estimate SHIPS ⇒ 15.3 × 180/62 = 44.42, because age reaches it nowhere', near(r2.d_vo2_base, 44.4194), 'got ' + r2.d_vo2_base);
       T.eq('…so it carries no reason, and the refusal is not blanket', JSON.stringify(r2._vo2Reason), 'null');
       T.ok('…and the HRV-adjusted estimate ships with it', !isNaN(r2.d_vo2_hrv), 'got ' + r2.d_vo2_hrv);
-      T.eq('…while the fitness band still refuses, because its band is chosen by the age', r2.d_vo2_cat, '—');
+      T.eq('…while the fitness band still refuses, because its band is chosen by the age', r2.d_vo2_cat, null);
 
       /* A REJECTED manual HRmax falls back to Tanaka, so the age enters after all. 139 fails the
          ≥ 140 gate — the same seed the characterisation group uses for that rejection. */
@@ -95661,7 +95685,7 @@
       );
       T.ok(
         'the band gate is the WIDER one, and tests the two flags alone',
-        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\|\|\s*_p\.sexKnown !== true\s*\?\s*'—'/.test(dSrc),
+        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\|\|\s*_p\.sexKnown !== true\s*\?\s*null/.test(dSrc),
         (dSrc.match(/d_vo2_cat =[^\n]*/) || ['no site'])[0]
       );
       T.ok(
@@ -95774,7 +95798,7 @@
            entered age, in the VO2 characterisation group above. */
         ['d_vo2_base', NaN],
         ['d_vo2_hrv', NaN],
-        ['d_vo2_cat', '—'],
+        ['d_vo2_cat', null],
         /* ∅ d_bap is ABSENT here, and its 0.6833 pin is now in the group above. This harness enters
            no profile, so five of the seven Baevsky terms are population defaults and the column
            refuses them (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
@@ -141868,9 +141892,26 @@
         return;
       }
       var t0 = U(2026, 5, 1, 8, 0, 0);
-      // row 2 carries the vendor composites (>0 → composites block); rows 1,3 have none (0 → omitted).
+      // row 2 carries the vendor composites (→ composites block); rows 1,3 have none (null → omitted).
       var rows = [
-        { _tMs: t0, _offsetMin: null, _hr: 60, _meanRR: 1000, _sdnn: 50, _rmssd: 42, _pnn50: 20, _mxdmn: 200, _stress: 0, _energy: 0, _focus: 0, _sns: 0, _psns: 0, _coherence: 0, _hrv: 0, _cv: 5 },
+        {
+          _tMs: t0,
+          _offsetMin: null,
+          _hr: 60,
+          _meanRR: 1000,
+          _sdnn: 50,
+          _rmssd: 42,
+          _pnn50: 20,
+          _mxdmn: 200,
+          _stress: null,
+          _energy: null,
+          _focus: null,
+          _sns: null,
+          _psns: null,
+          _coherence: null,
+          _hrv: null,
+          _cv: 5
+        },
         {
           _tMs: t0 + 86400000,
           _offsetMin: null,
@@ -141898,13 +141939,13 @@
           _rmssd: 35,
           _pnn50: 15,
           _mxdmn: 190,
-          _stress: 0,
-          _energy: 0,
-          _focus: 0,
-          _sns: 0,
-          _psns: 0,
-          _coherence: 0,
-          _hrv: 0,
+          _stress: null,
+          _energy: null,
+          _focus: null,
+          _sns: null,
+          _psns: null,
+          _coherence: null,
+          _hrv: null,
           _cv: 4.6
         }
       ];
@@ -142289,6 +142330,56 @@
      and tagging Welltory's black-box composites provenance.derived:true. signal-orchestrate hosts
      HRVDex in isolation + emits via emitSummaryNodeExport. Source-mirror + functional adapter/guard
      checks (both run in BOTH runners; compute() runs live in the browser render-coverage rig). */
+    /* W1 and W2 of board #23810 — the headless road counted each repeat of a row as a measurement of its
+       own, and the adapter said that it surfaced an index where a value was absent. */
+    group('HRVDex headless road — a repeated row counts once', 'hrvdex-dsp · welltory-summary · regression', function (T) {
+      var H = env.HRVDex,
+        SA = env.SignalAdapters,
+        W = SA && SA.byId ? SA.byId('welltory-summary') : null;
+      T.ok('ANTI-VACUITY · the reader and the adapter are here', !!(H && H.compute && H.parseRows && W), 'HRVDex or the adapter is absent');
+      if (!H || !H.compute || !H.parseRows || !W) return;
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode,HRV Score,Stress(HRV)\n';
+      var day = function (d, rm) {
+        return '2026-06-' + d + ',07:00:00,58,1034,52,' + rm + ',0.3,20,35,1.0,55,80\n';
+      };
+      var A = day(20, 18),
+        three = HEAD + A + day(21, 41) + day(22, 41),
+        rep = three + A + A + A;
+      var frame = function (csv) {
+        return W.parse(csv, { parseRows: H.parseRows });
+      };
+      var gist = function (e) {
+        var c = e.crossNight && e.crossNight.metrics ? e.crossNight.metrics.rmssd : null;
+        return [e.recording.measurements, e.ganglior_events.length, e.recording.rowsRepeated, c ? c.central.mean : 'no-xn'].join('|');
+      };
+      var plain = H.compute({ text: three }, {}),
+        text = H.compute({ text: rep }, {}),
+        fr = frame(rep),
+        viaFrame = H.compute(fr, {});
+      T.eq('a file with no repeat counts 0 repeated rows', plain.recording.rowsRepeated, 0);
+      T.eq('ANTI-VACUITY · the first day raises both events and each other day one', plain.ganglior_events.length, 4);
+      T.eq('the text road counts the repeats and keeps three measurements', gist(text), gist(plain).replace('|0|', '|3|'));
+      T.eq('the adapter road gives the same', gist(viaFrame), gist(text));
+      T.eq('the frame holds as many samples as the export has measurements', fr.samples.length, viaFrame.recording.measurements);
+      T.eq('…and as many stamps', fr.tsMs.length, fr.samples.length);
+      T.eq('the content identity is that of the file with no repeat', viaFrame.recording.contentId, plain.recording.contentId);
+      T.ok('the frame tells the user of the three repeats', fr.provenance.warnings.join(' ').indexOf('3 repeated row(s)') >= 0, fr.provenance.warnings.join(' '));
+      T.eq('a frame with no repeat has no warning', frame(three).provenance.warnings.length, 0);
+      var bare = H.parseRows(three).slice(),
+        twice = H.compute(bare.concat(bare), {});
+      T.eq('a caller-supplied row list is merged too', [twice.recording.measurements, twice.recording.rowsRepeated].join('|'), '3|3');
+      T.eq('CONTROL · two readings of one minute with another rMSSD both stay', H.compute({ text: HEAD + A + day(20, 19) }, {}).recording.measurements, 2);
+      T.eq('a builder call on rows that no merge counted reads null, never 0', H.buildNodeExport(bare, {}).recording.rowsRepeated, null);
+      T.eq('the reader still counts the lines it dropped', H.compute({ text: rep + '2026-06-23,07:00:00,58\n' }, {}).recording.rowsDropped.total, 1);
+
+      var w2 = function (mx, am, mo) {
+        return frame('Date,Time,SDNN,rMSSD,MxDMn,AMo50,Mode\n2026-06-20,07:00:00,52,41,' + mx + ',' + am + ',' + mo + '\n').provenance.warnings.join(' ');
+      };
+      T.eq('an absent Mode and MxDMn give no range warning', w2('', '', ''), '');
+      T.eq('an absent Mode alone gives none', w2('0.3', '35', ''), '');
+      T.ok('CONTROL · a Mode of 9 s beside an index gives the warning', w2('0.3', '35', '9').indexOf('outside the plausible RR range') >= 0, w2('0.3', '35', '9'));
+    });
+
     /* DEEP-AUDIT-2026-07-11 §3/§4 — HRVDex must never fabricate a spectral number from an absent band,
        and MxDMn/MeanRR must be unit-guarded like d_si.
        §3: `(totalPow - vlf) || 0.001` treated an ABSENT band as 0 and then substituted a 1000×-too-small
@@ -190959,7 +191050,7 @@
 
           /* Item 6: the ACSM norms are per sex. The same 38 is Fair for a man and Excellent for a woman. */
           s8reset({ age: 40 });
-          T.eq('🔴 S8-6 · no entered sex gives no category', s8rows(s8four(72))[3].d_vo2_cat, '—');
+          T.eq('🔴 S8-6 · no entered sex gives no category', s8rows(s8four(72))[3].d_vo2_cat, null);
           s8reset({ age: 40, sex: 'M' });
           var s8m = s8rows(s8four(72))[3].d_vo2_cat;
           s8reset({ age: 40, sex: 'F' });
