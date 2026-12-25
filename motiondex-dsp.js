@@ -535,14 +535,31 @@
      guarantees (its segment re-anchor keeps `relNs` monotone). A row whose position resolves to
      `null` is stepped over rather than placed on: an unstamped row is not an instant. */
   function placeRecordedAccSeams(recordedSeams, rows, t0Ms, baseMs) {
-    var out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    var out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     var N = rows && rows.length ? rows.length : 0;
+    var startSec = null;
+    for (var f = 0; f < N && startSec == null; f++) startSec = relSecOf(rows[f], t0Ms, baseMs);
+    var startMs = startSec == null ? null : t0Ms + startSec * 1000;
     var stamps = [];
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      /* A SEAM FROM BEFORE THE RECORD IS NOT A SEAM OF THE RECORD (Tern #25055 and #25744, D18). The
+         walk below puts each stamp on the first row at or after it, so a stamp from 3 h before the
+         file landed on row 0 and refused a good immobile fraction. Such a stamp is unplaced and has
+         its own count. A stamp equal to the first row is placed and gives no index: no row is before
+         it, so the record is one stretch. */
+      if (startMs != null && tMs < startMs) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
+      if (startMs != null && tMs === startMs) {
+        out.placed++;
         continue;
       }
       stamps.push(tMs);
@@ -589,7 +606,7 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
-  function _mdSeamState(rows, placed, unplaced, stream) {
+  function _mdSeamState(rows, placed, unplaced, beforeStart, stream) {
     var sc = rows && rows._seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, stream: stream || null, reason: 'no-seam-sidecar' };
     if (sc.placedNone) {
@@ -633,6 +650,8 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      // the part of `unplaced` that is from before the first row (D18), under the name of PpgDex
+      unplacedBeforeStart: beforeStart,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       stream: stream || null,
       /* A ROW THAT REACHED NO SAMPLE IS NOT A SEAM THAT REFUSED ANYTHING, and `reason: null` beside a
@@ -1847,7 +1866,7 @@
        instrument found it. A row the reader could not place refuses nothing — an over-refusal reads
        exactly like a correct one, and `_mdSeamState` names the unplaced rows instead. */
     var _recSeams = placeRecordedAccSeams(accRows && accRows._recordedSeams, accRows, t0Ms, baseMs);
-    var _seam = !!(accRows && accRows._clockResyncs && accRows._clockResyncs.length) || _recSeams.placed > 0;
+    var _seam = !!(accRows && accRows._clockResyncs && accRows._clockResyncs.length) || _recSeams.seamIdx.length > 0;
     /* ── §∅ A BLANKING RUN FABRICATES STILLNESS, AND `seen` CANNOT SEE IT ────────────────────────
        The coverage guard above exists because "an uncovered epoch scores counts=0 ⇒ moving=false ⇒
        counted as IMMOBILE, i.e. a recording gap fabricates stillness". A recorded blanking run does
@@ -2047,7 +2066,7 @@
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
          only that it fired. Present only when a sidecar placed one, so every stream without one
          keeps today's bytes. */
-      ...(_recSeams.placed ? { recordedSeamSamples: _recSeams.seamIdx } : {}),
+      ...(_recSeams.seamIdx.length ? { recordedSeamSamples: _recSeams.seamIdx } : {}),
       /* Present only when a sidecar reported one, so every stream without one keeps today's bytes.
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
@@ -3547,7 +3566,7 @@
        what the owner's 2026-11-05 ruling refuses. */
     var _actiName = actiSrc === acc ? 'acc' : actiSrc === chest ? 'chestAcc' : null;
     var _actiSeams = placeRecordedAccSeams(actiSrc && actiSrc._recordedSeams, actiSrc, t0Ms, streamBaseMs(actiSrc));
-    var _seamAnn = _mdSeamState(actiSrc, _actiSeams.placed, _actiSeams.unplaced, _actiName);
+    var _seamAnn = _mdSeamState(actiSrc, _actiSeams.placed, _actiSeams.unplaced, _actiSeams.beforeStart, _actiName);
 
     var _mdDomAx = _mdDominantStream([
       { name: 'acc', rows: acc },
@@ -3903,7 +3922,7 @@
         run = 1;
       }
     var at = placeRecordedAccSeams(rows._recordedSeams, rows, t0Ms, base);
-    var seam = _mdSeamState(rows, at.placed, at.unplaced, null);
+    var seam = _mdSeamState(rows, at.placed, at.unplaced, at.beforeStart, null);
     return {
       samples: n,
       stamps: stamps,
