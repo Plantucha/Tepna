@@ -40,9 +40,12 @@
  *   node tools/timing-disruptors.mjs --verdict-sample
  *   node tools/timing-disruptors.mjs --selftest
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-import { createReadStream, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
@@ -763,12 +766,24 @@ function selftest() {
   const low = scalesOf([{ lanes: { h10: run(midnight, 100, 1), 'signal-h10': run(midnight, 100, -100) } }]).lanes.find((l) => l.low);
   ok(low.unit === 'dBm' && low.steps.every((v, i) => !i || v < low.steps[i - 1]), 'the steps of a signal lane go down');
   ok(scalesOf([]).hours === null && scalesOf([{ lanes: { host: run(midnight, 9, 1) } }]).rows.length === 0, 'without sensor data there is no row');
+  /* The command of the box, as `deploy/tepna-fold.sh` types it: the journal comes in on stdin. A refusal of
+     that `-` kept the table empty for days, and the tests of the script used a stand-in for this tool. */
+  const root = mkdtempSync(join(tmpdir(), 'timing-disruptors-'));
+  try {
+    mkdirSync(join(root, '2026-01-05'));
+    const ask = (from) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', root, '--night', '2026-01-05', '--journal', from], { input: lines.join('\n'), encoding: 'utf8' });
+    const piped = ask('-');
+    ok(piped.status === 0 && /no stream/.test(JSON.parse(piped.stdout).reason), 'the journal comes in on stdin, and a folder without packets says so');
+    ok(ask('--pool').status === 2, 'a flag in the place of the journal is refused');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
   console.log(`timing-disruptors: all ${n} selftests passed`);
 }
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
-  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--verdict-sample'], valued: ['--captures', '--night', '--journal', '--pool'], stdin: true }, { tool: 'timing-disruptors' });
+  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--verdict-sample'], valued: ['--captures', '--night', '--journal', '--pool'], stdinValues: ['--journal'] }, { tool: 'timing-disruptors' });
   const arg = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
   if (argv.includes('--selftest')) selftest();
   else if (argv.includes('--verdict-sample')) console.log(JSON.stringify(poolOf([nightOf(plantedNight())]).verdict));

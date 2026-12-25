@@ -1073,6 +1073,23 @@
     const span = Number.isFinite(R.n) ? R.n + ' s' : 'seconds';
     return 'over the reference’s own ' + span + ' the hat reads ' + vals.join(' / ');
   }
+  /* §∅ · THE WORDS FOR A CORNER WITH NO σ̂. The worker names the reason beside each null corner, and the
+     page prints that reason. It never guesses one: "negative variance" stood here for each null corner,
+     also for a corner whose variance nobody measured. PURE, so the suite runs it. */
+  function whyNoSigma(o, k) {
+    const r = o && o.cornerReason ? o.cornerReason[k] : null;
+    if (!r) return 'no σ̂, and no reason recorded';
+    const words = {
+      'negative-variance': 'negative variance',
+      'zero-variance': 'variance of zero',
+      'no-variance': 'no variance measured',
+      'no-shared-seconds': 'fewer than two shared seconds',
+      'no-weighted-pairs': 'no second with a weight',
+      'fewer-than-12-windows': 'fewer than 12 shared seconds',
+      'pair-variance-absent': 'a pair of corners has no variance'
+    };
+    return Object.prototype.hasOwnProperty.call(words, r) ? words[r] : String(r);
+  }
   function hero(k, real, derive) {
     const v = $('hero-' + k + '-val'),
       u = $('hero-' + k + '-unit'),
@@ -1104,11 +1121,9 @@
       const txt = useMeas
         ? 'bpm · measured on this night against the beat reference' + (k === 'h10' ? ', a lower bound' : '') + ' · the hat over the ' + NM.length + '-way overlap said ' + f2(hat)
         : s == null
-          ? real && k === 'h10' && real.h10Unreliable
-            ? 'nulled — ' + real.h10Fault
-            : real
-              ? 'negative variance — not a number'
-              : 'bpm'
+          ? real
+            ? whyNoSigma(real, k) + ' — not a number'
+            : 'bpm'
           : 'bpm · the ' + NM.length + '-corner hat’s estimate' + (ci ? ' · 95 % CI ' + f2(ci.lo) + ' – ' + f2(ci.hi) : ' · CI unavailable' + deriveTail(derive));
       const rh = useMeas ? refHatText(R, k, f2) : '';
       u.innerHTML = (real && s != null ? evb(useMeas ? 'refNight' : 'hat') + ' ' : '') + esc(txt) + (rh ? ' · ' + evb('hatRef') + ' ' + esc(rh) : '');
@@ -1549,12 +1564,19 @@
        weighted by DSP confidence × consensus trust, never the published σ. `estimator` is the worker's own
        machine field, read here rather than assumed, so the label cannot outlive a re-point. */
     const fd = real.fusedDiag;
-    const fdTxt = fd ? DKEYS.map((k) => DEV[k].name.split(' ')[0] + ' ' + (fd[k] == null ? 'neg' : f2(fd[k]))).join(' · ') : 'no fused diagnostic — it runs on the H10/Verity/O2Ring triple';
+    const nulls = NM.filter((k) => real.sigma[k] == null);
+    const fdTxt = fd
+      ? DKEYS.map((k) => DEV[k].name.split(' ')[0] + ' ' + (fd[k] == null ? whyNoSigma(fd, k) : f2(fd[k]))).join(' · ')
+      : 'no fused diagnostic — it runs on the H10/Verity/O2Ring triple';
     kpi(
       'kMethod',
-      real.neg ? 'negative variance' : real.estimator === 'classic' ? 'unweighted hat' : real.estimator === 'n-corner' ? NM.length + '-corner hat' : String(real.estimator),
-      (real.neg ? 'a corner is null — see the literature note' : 'equal-weight σ̂ over ' + NM.length + ' corners: ' + NM.map((k) => SHORT[k]).join(' · ')) + ' · retired fused diagnostic: ' + fdTxt,
-      real.neg ? 'warn' : 'good'
+      nulls.length ? 'a corner has no σ̂' : real.estimator === 'classic' ? 'unweighted hat' : real.estimator === 'n-corner' ? NM.length + '-corner hat' : String(real.estimator),
+      (nulls.length
+        ? nulls.map((k) => SHORT[k] + ': ' + whyNoSigma(real, k)).join(' · ') + (real.neg ? ' — see the literature note' : '')
+        : 'equal-weight σ̂ over ' + NM.length + ' corners: ' + NM.map((k) => SHORT[k]).join(' · ')) +
+        ' · retired fused diagnostic: ' +
+        fdTxt,
+      nulls.length ? 'warn' : 'good'
     );
     /* A GATE THAT DID NOT RUN IS NOT A PASS. `gates` says which corner gates ran on this corner set; a
        dropped corner names the gate that removed it. */
@@ -1800,7 +1822,7 @@
       const sig = real.sigma[k];
       if (sig == null) {
         s += svgEl('text', { x: x(max / 2), y: cy + 5, fill: FLAG, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' }, '—');
-        s += svgEl('text', { x: x(max / 2) + 16, y: cy + 4, fill: FLAG, 'font-size': 10, 'font-family': 'inherit' }, k === 'h10' && real.h10Unreliable ? real.h10Fault : 'negative variance');
+        s += svgEl('text', { x: x(max / 2) + 16, y: cy + 4, fill: FLAG, 'font-size': 10, 'font-family': 'inherit' }, whyNoSigma(real, k));
         return;
       }
       const ci = derive && derive.ci && derive.ci[k];
@@ -1962,6 +1984,8 @@
       sigma: real.sigma || null,
       ci: dv ? dv.ci : null,
       neg: real.neg == null ? null : real.neg,
+      /* why each null corner of `sigma` is null, in the worker's own words */
+      cornerReason: real.cornerReason || null,
       h10Unreliable: !!real.h10Unreliable,
       h10Fault: real.h10Fault || null,
       /* The consensus flag travels in the export too, so a reader holds the per-night share and its
