@@ -195,17 +195,21 @@ def load_rows(ledger_path: str, stats: dict | None = None) -> list[dict]:
 
     `stats`, when a caller hands one in, is filled with `kept` and `skipped` — the tolerance's own
     report. Without it the drop stays silent, and a caller cannot tell three rows from three rows
-    beside four it could not read."""
+    beside four it could not read.
+
+    THE FILE IS READ AS BYTES, and each line is decoded inside the `try` that parses it. A text-mode
+    read decodes outside that `try`, so one byte that is not UTF-8 raised `UnicodeDecodeError` and the
+    pull had no ledger at all (#23724, I1). A line that does not decode is one skipped line."""
     rows: list[dict] = []
     skipped = 0
     try:
-        with open(ledger_path, encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
+        with open(ledger_path, "rb") as fh:
+            for raw in fh:
+                raw = raw.strip()
+                if not raw:
                     continue  # a blank line carried no record, so it lost none
                 try:
-                    obj = json.loads(line)
+                    obj = json.loads(raw.decode("utf-8"))
                 except ValueError:
                     skipped += 1
                     continue  # a half-written JSONL line is the normal tail of a log being
