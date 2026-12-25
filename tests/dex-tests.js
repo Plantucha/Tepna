@@ -177840,7 +177840,17 @@
             result: {
               meta: { profile: prof },
               pulse: vals.map(function (v, k) {
-                return { n: k, score: { rmssd: v } };
+                return { n: k + 1, score: { rmssd: v } };
+              })
+            }
+          };
+        }
+        function pulseAt(ns) {
+          return {
+            result: {
+              meta: { profile: prof },
+              pulse: ns.map(function (n, k) {
+                return { score: { n: n, rmssd: 30 + k } };
               })
             }
           };
@@ -177855,6 +177865,14 @@
         T.eq('the unscored night that removed the patient names it', measure(7, oxy([{ odi: 1 }, { empty: true }]), pulse([30, 31])).skip, 'spo2-night-unscored');
         T.eq('a scored night with no ODI is a different reason', measure(7, oxy([{ odi: 1 }, { odi: null }]), pulse([30, 31])).skip, 'odi-absent');
         T.eq('a night with no rMSSD names it', measure(7, oxy(good), pulse([30, null])).skip, 'rmssd-night-absent');
+        /* Grebe T6 · the nights pair by their numbers, not by their count */
+        T.eq('control · nights 2 and 1 in the reverse order pair by number', JSON.stringify(measure(7, oxy(good), pulseAt([2, 1])).rmssd), '[31,30]');
+        T.eq('two scores of night 2 and none of night 1 are refused by name', measure(7, oxy(good), pulseAt([2, 2])).skip, 'rmssd-night-repeated');
+        T.eq('three scores for two nights name the repeat, not an absence', measure(7, oxy(good), pulseAt([1, 2, 2])).skip, 'rmssd-night-repeated');
+        T.eq('a night number above the count is refused by name', measure(7, oxy(good), pulseAt([1, 3])).skip, 'rmssd-night-misnumbered');
+        T.eq('a night number of 0 is refused by name', measure(7, oxy(good), pulseAt([0, 1])).skip, 'rmssd-night-misnumbered');
+        T.eq('a score with no night number is refused by name', measure(7, oxy(good), pulseAt([1, undefined])).skip, 'rmssd-night-misnumbered');
+        T.eq('one score for two nights is still an absent night', measure(7, oxy(good), pulseAt([2])).skip, 'rmssd-night-absent');
         T.eq('the worker still marks that night as the page reads it', wsrc ? wsrc.split('score.nights.push({ empty: true });').length - 1 : 1, 1);
 
         var note = new Function('SKIPPED', cut(tsrc, '  function skipTotal(arm) {', '\n  }\n') + cut(tsrc, '  function skipNote() {', '\n  }\n') + 'return skipNote;');

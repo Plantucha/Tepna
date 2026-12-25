@@ -365,6 +365,16 @@
       .sort(function (a, b) {
         return a.n - b.n;
       });
+    /* The count alone does not pair the nights: two scores of night 2 and none of night 3 give N values
+     * too, and the rMSSD of one night then stands beside the ODI of a different night. The worker numbers
+     * the nights 1…N (`cohort-gen.js`), so each number must be there one time. */
+    var seenNight = {};
+    for (var k = 0; k < pairs.length; k++) {
+      var nn = pairs[k].n;
+      if (typeof nn !== 'number' || nn !== Math.floor(nn) || nn < 1 || nn > N) return { skip: 'rmssd-night-misnumbered' };
+      if (seenNight[nn]) return { skip: 'rmssd-night-repeated' };
+      seenNight[nn] = true;
+    }
     if (pairs.length !== N) return { skip: 'rmssd-night-absent' };
     var rmssd = pairs.map(function (o) {
       return o.v;
