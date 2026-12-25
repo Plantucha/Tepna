@@ -151,6 +151,53 @@ export function ctagsScopes(file, abs, run = spawnSync) {
 }
 
 /**
+ * Run ctags ONCE over many files → `Map(abs → scopes | null)`, one key for each item.
+ * MEASURED 2026-12-25 (board #25688): one ctags child for each file made about 2,800 serial
+ * children on a full load, and on the loaded rig most of the wall time went to the wait between
+ * them. One child for each window of files removes that wait.
+ * A file gets scopes only when ctags ANSWERED for it: `--extras=+f` writes one `file` tag for each
+ * input that ctags read. A file with no such tag gives null, as absent ctags or a failed run does.
+ * The tags are grouped by their `path`. ctags sorts its output by name, as the per-file call did, so each file keeps the order of the old call. A path with a line
+ * break cannot go in the list, and it gives null.
+ */
+export function ctagsScopesMany(items, run = spawnSync) {
+  const out = new Map();
+  const want = [];
+  for (const { file, abs } of items) {
+    if (!abs || !CTAGS_EXT.test(file)) continue;
+    out.set(abs, null);
+    if (!/[\r\n]/.test(abs)) want.push(abs);
+  }
+  if (!want.length) return out;
+  const r = run('ctags', ['--output-format=json', '--fields=+nKe', '--extras=+f', '-f', '-', '-L', '-'], {
+    input: `${want.join('\n')}\n`,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28
+  });
+  if (r?.error || r?.status !== 0) return out;
+  const answered = new Set();
+  const lines = new Map();
+  for (const ln of String(r.stdout ?? '').split('\n')) {
+    if (!ln.startsWith('{')) continue;
+    let t;
+    try {
+      t = JSON.parse(ln);
+    } catch {
+      continue;
+    }
+    if (typeof t?.path !== 'string') continue;
+    if (t.kind === 'file') answered.add(t.path);
+    else if (lines.has(t.path)) lines.get(t.path).push(ln);
+    else lines.set(t.path, [ln]);
+  }
+  for (const abs of want) if (answered.has(abs)) out.set(abs, parseCtags((lines.get(abs) ?? []).join('\n')));
+  return out;
+}
+
+/** How many cache entries share one ctags child. */
+export const CTAGS_WINDOW = 256;
+
+/**
  * JS SCOPES. ctags 6.2 gives no end line for a JS function, so no JS chunk named its function. The
  * JS parser (a pinned devDependency) reads the file and returns every named function, class and
  * method with its first and last line. A function takes the name of the declaration, variable,
@@ -607,6 +654,46 @@ export function selftest() {
   ok(ctagsScopes('a.js', '/x', () => ({ error: new Error('ENOENT') })) === null, 'absent ctags gives null, not an empty list');
   ok(ctagsScopes('a.js', '/x', () => ({ status: 1, stdout: '' })) === null, 'a failed ctags run gives null');
   ok(ctagsScopes('a.py', '/x', () => ({ status: 0, stdout: tags })).length === 3, 'CONTROL: a good run parses');
+
+  /* ONE CTAGS CHILD FOR A WINDOW (board #25688). Each leg feeds a made-up ctags answer. */
+  const tg = (path, name, line, end, kind = 'function') => JSON.stringify({ _type: 'tag', name, path, line, end, kind });
+  const ft = (path) => JSON.stringify({ _type: 'tag', name: path, path, kind: 'file' });
+  const three = [
+    { file: 'a.py', abs: '/r/a.py' },
+    { file: 'b.sh', abs: '/r/b.sh' },
+    { file: 'c.py', abs: '/r/c.py' }
+  ];
+  const calls = [];
+  const ctGood = (cmd, args, o) => {
+    calls.push({ cmd, args, input: o.input });
+    return { status: 0, stdout: [ft('/r/b.sh'), tg('/r/b.sh', 'g', 1, 2), tg('/r/a.py', 'f', 3, 9), ft('/r/a.py'), tg('/r/a.py', 'h', 4, 5, 'method'), tg('/r/c.py', 'x', 1, 2)].join('\n') };
+  };
+  const mm = ctagsScopesMany([...three, { file: 'd.md', abs: '/r/d.md' }], ctGood);
+  ok(calls.length === 1 && calls[0].args.includes('-L') && calls[0].input === '/r/a.py\n/r/b.sh\n/r/c.py\n', 'one ctags child reads the whole window from its list');
+  ok(
+    mm
+      .get('/r/a.py')
+      ?.map((s) => s.name)
+      .join() === 'f,h',
+    'the tags of a file stay with that file, in any output order'
+  );
+  ok(mm.get('/r/b.sh')?.length === 1, 'CONTROL: a second answered file parses');
+  ok(mm.has('/r/c.py') && mm.get('/r/c.py') === null, 'a file ctags did not answer gives null, even with tags under its path');
+  ok(!mm.has('/r/d.md'), 'a non-code file is not tagged');
+  const ctQuiet = ctagsScopesMany([{ file: 'e.py', abs: '/r/e.py' }], () => ({ status: 0, stdout: ft('/r/e.py') }));
+  ok(Array.isArray(ctQuiet.get('/r/e.py')) && ctQuiet.get('/r/e.py').length === 0, 'an answered file with no scope gives an empty list, as the per-file call did');
+  ok(
+    [...ctagsScopesMany(three, () => ({ error: new Error('ENOENT') })).values()].every((v) => v === null),
+    'absent ctags gives null for every file'
+  );
+  ok(
+    [...ctagsScopesMany(three, () => ({ status: 1, stdout: ctGood('', [], {}).stdout })).values()].every((v) => v === null),
+    'a failed ctags run gives null for every file'
+  );
+  const ctNl = ctagsScopesMany([{ file: 'f.py', abs: '/r/f\n.py' }], () => {
+    throw new Error('no child for a path with a line break');
+  });
+  ok(ctNl.get('/r/f\n.py') === null, 'a path with a line break gives null and starts no child');
   const tEntry = { file: 't.js', h: createHash('sha256').update('alpha beta').digest('hex').slice(0, 16), vecs: [[0, 0, 0, 0]] };
   const tagged = planFile(tEntry, 'alpha beta', 4, (t) => [t], 'alpha beta', [{ name: 'fn', line: 1, end: 3 }]);
   ok(tagged.ok && tagged.docs[0].symbols?.join() === 'fn', 'planFile writes the symbols of a placed chunk');
@@ -853,6 +940,7 @@ async function main() {
   const gone = [];
   let inPrefix = 0;
   let pending = [];
+  let win = [];
   let header = null;
   const deleteBody = async (body) => {
     const r = await req(url, `/${target}/_delete_by_query`, 'POST', body);
@@ -881,6 +969,35 @@ async function main() {
        promotion retires it by name (`isGeneration`). */
     if (!dry && !only) await req(url, `/${target}`, 'DELETE').catch(() => {});
     throw e;
+  }
+
+  /* THE CTAGS WINDOW. Entries wait in `win` until one ctags child answers for all of them
+     (`ctagsScopesMany`), and then `drain` plans them in cache order, as the per-file loop did.
+     Under `--limit` a window never holds more entries than the limit still allows, so the run
+     reads, counts and loads the same entries as before. */
+  async function drain() {
+    const items = win;
+    win = [];
+    const many = ctagsScopesMany(items.filter((i) => i.rawText != null && !JS_EXT.test(i.entry.file)).map((i) => ({ file: i.entry.file, abs: i.abs })));
+    for (const { entry, abs, rawText, body } of items) {
+      counts.files += 1;
+      const scopes = rawText == null ? null : JS_EXT.test(entry.file) ? jsScopes(rawText) : (many.get(abs) ?? null);
+      if (scopes?.length) counts.tagged += 1;
+      const plan = planFile(entry, body, VECTOR_DIMS, chunk, rawText, scopes);
+      if (!plan.ok) {
+        counts.skipped += 1;
+        counts.skips[plan.reason] = (counts.skips[plan.reason] || 0) + 1;
+        continue;
+      }
+      counts.loaded += 1;
+      counts.docs += plan.docs.length;
+      counts.symbolDocs += plan.docs.filter((d) => d.symbols).length;
+      counts.repairedChunks += plan.repaired;
+      for (const d of plan.docs) {
+        pending.push(d);
+        if (pending.length >= batch) await flush();
+      }
+    }
   }
 
   async function fill() {
@@ -922,7 +1039,6 @@ async function main() {
         }
         if (!inFastLane(entry.file, only, m, nowMs, newerMin)) continue;
       }
-      counts.files += 1;
       /* EXTERNAL DOCS ARE IN SCOPE, and that is a fairness requirement rather than a convenience.
        doc-search ranks over repo AND external roots (today's own Rule 0 answer came from
        `ext:memory/...`), so an index holding only the repo would lose those hits and the benchmark
@@ -941,24 +1057,13 @@ async function main() {
           rawText = null;
         }
       }
-      const scopes = rawText == null ? null : JS_EXT.test(entry.file) ? jsScopes(rawText) : ctagsScopes(entry.file, abs);
-      if (scopes?.length) counts.tagged += 1;
-      const plan = planFile(entry, body, VECTOR_DIMS, chunk, rawText, scopes);
-      if (!plan.ok) {
-        counts.skipped += 1;
-        counts.skips[plan.reason] = (counts.skips[plan.reason] || 0) + 1;
-        continue;
+      win.push({ entry, abs, rawText, body });
+      if (win.length >= (limit ? Math.min(CTAGS_WINDOW, limit - counts.loaded) : CTAGS_WINDOW)) {
+        await drain();
+        if (limit && counts.loaded >= limit) break;
       }
-      counts.loaded += 1;
-      counts.docs += plan.docs.length;
-      counts.symbolDocs += plan.docs.filter((d) => d.symbols).length;
-      counts.repairedChunks += plan.repaired;
-      for (const d of plan.docs) {
-        pending.push(d);
-        if (pending.length >= batch) await flush();
-      }
-      if (limit && counts.loaded >= limit) break;
     }
+    await drain();
     await flush();
     if (only && written.size) {
       await req(url, `/${target}/_refresh`, 'POST');
