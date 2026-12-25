@@ -32,6 +32,7 @@ import re
 import threading
 
 import cpap_edf
+from cpap_continuity import parse_device_stamp_ms
 
 _log = logging.getLogger("tepna.cpap")
 
@@ -72,8 +73,12 @@ def edf_refusal(interval_ms, record_seconds=_RECORD_SECONDS) -> str | None:
     return None
 
 
-# The header of the `_SKIPPED.txt` sidecar (`EdfSink._note_skipped`).
-SKIPPED_HEAD = "samples before;device start time;flow samples;pressure samples\n"
+# The header of the `_SKIPPED.txt` sidecar (`EdfSink._add_row`). The kind is `unpaired` for a skipped batch,
+# and `hole` or `overlap` for a step of the device stamps, which has a length and no samples.
+SKIPPED_HEAD = "samples before;device start time;flow samples;pressure samples;kind;length ms\n"
+# How far a batch stamp can stand from the time that is due before the sidecar gets a row. The start of an EDF
+# is written in whole seconds, so a smaller step is finer than the times that the file itself states.
+HOLE_TOLERANCE_MS = 1000
 
 
 class EdfSink:
@@ -116,7 +121,8 @@ class EdfSink:
         self.clamped_flow = 0
         self.clamped_press = 0
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
-        self._skipped_rows: list[str] = []  # one row of the `_SKIPPED.txt` sidecar for each of them
+        self._skipped_rows: list[str] = []  # the `_SKIPPED.txt` sidecar: one row for each of them and each hole
+        self._due_ms: float | None = None  # the device time that the next batch must start at
         self._skip_mode = "w"  # "a" once the sidecar on disk has every earlier row
         self._interval_ms = _CARD_INTERVAL_MS
         self._interval_checked = False  # the device's own interval, taken from the first batch that states it
@@ -166,7 +172,8 @@ class EdfSink:
         missing is unknown, so nothing says how to pair the rest.
 
         The file has no gap at a skipped batch: the next batch goes directly behind the last one, so every
-        later sample stands too early. `_note_skipped` states the place beside the file."""
+        later sample stands too early. The same holds when the DEVICE left a hole: a batch whose stamp is
+        later than the batches before it reach. `_add_row` states each place beside the file."""
         # The rate comes BEFORE the start: a refused session must not create a night folder or a path.
         if not self._interval_checked and not self.refused:
             self._settle_rate(batch)
@@ -176,9 +183,10 @@ class EdfSink:
             self._set_start(batch.get("start_time"))
         chans = batch.get("channels") or {}
         flow, press = chans.get(FLOW_ID) or [], chans.get(PRESS_ID) or []
+        self._note_hole(batch.get("start_time"), max(len(flow), len(press)))
         if len(flow) != len(press):
             self.unpaired_batches += 1
-            self._note_skipped(batch.get("start_time"), len(flow), len(press))
+            self._add_row(batch.get("start_time"), "unpaired", flow=len(flow), press=len(press))
             if flow and press:
                 _log.warning(
                     "CPAP EDF sink: a batch carried %d flow and %d pressure samples — skipped for both so the "
@@ -269,11 +277,39 @@ class EdfSink:
         )
         self._store(text.encode(), self._final.removesuffix(".edf") + "_CLAMP.txt")
 
-    def _note_skipped(self, start_time, flow, press):
-        """Add one skipped batch to the sidecar at once, so a session that never closes keeps the row. The
-        place is the number of samples per channel that the file holds before the batch. A batch with no
-        device stamp gets an empty field."""
-        row = f"{len(self._flow_dig)};{start_time or ''};{flow};{press}\n"
+    def _note_hole(self, start_time, samples):
+        """Compare the device stamp of a batch with the time that the batches before it reach, and add one
+        row when the two differ by more than `HOLE_TOLERANCE_MS`: a `hole` for a late batch, an `overlap`
+        for an early one. The file itself does not change, so every sample after a hole stands too early
+        in it by the length of the hole.
+
+        A smaller move keeps the time that was due, so small moves in one direction add up and get a row
+        when the sum passes the tolerance. A stamp that does not parse moves nothing: that batch counts by
+        its own samples."""
+        start = parse_device_stamp_ms(start_time)
+        if start is not None:
+            if self._due_ms is None:
+                self._due_ms = start
+            late = start - self._due_ms
+            if abs(late) > HOLE_TOLERANCE_MS:
+                kind = "hole" if late > 0 else "overlap"
+                _log.warning(
+                    "CPAP EDF sink: %s of %d ms before the batch of %s — the file does not show it, and every "
+                    "later sample stands at the wrong time by that length",
+                    kind,
+                    abs(late),
+                    start_time,
+                )
+                self._add_row(start_time, kind, length_ms=round(abs(late)))
+                self._due_ms = start
+        if self._due_ms is not None:
+            self._due_ms += samples * self._interval_ms
+
+    def _add_row(self, start_time, kind, *, flow="", press="", length_ms=""):
+        """Add one row to the sidecar at once, so a session that never closes keeps it. The place is the
+        number of samples per channel that the file holds before the batch. A batch with no device stamp
+        gets an empty field, and so does a value that the kind of the row does not have."""
+        row = f"{len(self._flow_dig)};{start_time or ''};{flow};{press};{kind};{length_ms}\n"
         self._skipped_rows.append(row)
         # The first row starts the file new: a killed session with the same start stamp can have left one. A
         # row after a failed write brings the lost rows with it.
@@ -288,7 +324,7 @@ class EdfSink:
 
     def _write_skipped_sidecar(self):
         """Write the whole sidecar again, atomically. It also stands for a session whose every batch was
-        skipped, which has no EDF. A session that skipped nothing writes no sidecar."""
+        skipped, which has no EDF. A session with no skipped batch and no hole writes no sidecar."""
         if self._skipped_rows:
             self._store(self._skipped_text().encode(), self._skipped_path())
 

@@ -52,7 +52,8 @@ def parse_use_marker(raw) -> int | None:
     if m is None:
         return None
     year, month, day, hour, minute, second = (int(x) for x in m.groups())
-    if not (1 <= month <= 12 and 1 <= day <= calendar.monthrange(year, month)[1]):
+    # `monthrange` raises on the year 0, which the format above lets through.
+    if not (year >= 1 and 1 <= month <= 12 and 1 <= day <= calendar.monthrange(year, month)[1]):
         return None
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None

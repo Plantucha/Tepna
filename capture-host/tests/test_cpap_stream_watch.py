@@ -561,3 +561,31 @@ def test_a_header_with_a_zero_or_negative_term_adds_no_minutes(bad):
 def test_one_readable_header_among_unreadable_ones_is_a_measurement():
     assert W.stream_minutes([("x", 30), (10, 30), (None, 1)]) == 5.0
     assert W.stream_minutes([("x", 30)]) is None
+
+
+# ── a refused night keeps its numbers, and each limit says only what it knows ─────────────────────
+_POLLS = {"n": 7, "dominant": "BleakError", "unanimous_absent": False}
+
+
+def test_a_refused_night_gives_one_decimal_and_names_the_limit_that_applies():
+    got = W.assess(20.256, 300.256, therapy_lower_limit=True, unreachable=_POLLS, min_cover=0.5)
+    assert (got["state"], got["cover"], got["unreachable"]) == (W.UNKNOWN, 0.937, _POLLS)
+    assert (got["therapy_min"], got["therapy_observed_min"], got["stream_min"]) == (320.5, 20.3, 300.3)
+    assert "the detector saw 20 min of therapy" in got["detail"] and "7 failed poll(s)" in got["detail"]
+    assert "EDF file(s)" not in got["detail"]
+    both = W.assess(20.256, 300.256, therapy_lower_limit=True, stream_unread=2, min_cover=0.5)
+    assert "the detector saw 20 min" in both["detail"] and "2 EDF file(s) could not be read" in both["detail"]
+
+
+def test_a_low_cover_with_an_unread_file_blames_the_file_and_not_the_polls():
+    got = W.assess(400.0, 100.0, stream_unread=1, unreachable=_POLLS)
+    assert got["state"] == W.UNKNOWN and got["unreachable"] == _POLLS
+    assert got["detail"] == (
+        "1 EDF file(s) could not be read or placed, so 100 min of live stream is a lower limit"
+        " — this night cannot be judged"
+    )
+
+
+@pytest.mark.parametrize("text", ["", "0;;;;;;;True;Therapy"])
+def test_a_journal_with_fewer_than_two_rows_is_no_sum_and_no_limit(text):
+    assert W._therapy_sum(text, W.MAX_GAP_S, None, None) == (None, False)

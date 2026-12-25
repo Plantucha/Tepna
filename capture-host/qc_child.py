@@ -27,6 +27,7 @@ A child's peak returns to the kernel when the child exits. That is the whole cla
 import ctypes
 import os
 import platform
+import time
 import traceback
 from typing import Any
 
@@ -138,7 +139,13 @@ def compose_due(night_dir: str) -> bool:
 
 
 def audit_and_compose(
-    jobs: list, devices: list, nights: list, active: set, commit: Any, stitched_dir: str | None = None
+    jobs: list,
+    devices: list,
+    nights: list,
+    active: set,
+    commit: Any,
+    stitched_dir: str | None = None,
+    captures_dir: str | None = None,
 ) -> list:
     """Every SETTLED night's loss audit and SOLID-NIGHT verdict for one poll, in one call.
 
@@ -162,8 +169,14 @@ def audit_and_compose(
     `qc.stitch_dir` (`stitch_31d.stitch_dir_from_cfg`). The parent resolves it because reading a config
     file here would break this module's one promise: a child takes paths and plain data. `None` keeps
     the derivation this function has always used, `<root>/stitched` over the night's own path, so a
-    caller that passes nothing stitches where it did before."""
+    caller that passes nothing stitches where it did before.
+
+    AT MOST ONE STITCH, AT THE END OF THE BATCH, when `stitch_31d.stitch_due` says that the outputs are not
+    those of the solid nights on disk. Its row is `{"stitch": {...}}` and names no night, because the outputs
+    are those of the whole window. `captures_dir` lets a poll with no job stitch too: a run that failed is
+    tried again with no new night. `None` takes it from the first job."""
     out: list = []
+    composed = False
     for i, job in enumerate(jobs):
         nd = job["dir"]
         res: dict = {
@@ -172,7 +185,6 @@ def audit_and_compose(
             "solid": None,
             "loss_error": None,
             "solid_error": None,
-            "stitch": None,
             "skipped": None,  # None unless this night's audit stopped the batch
         }
         if job["audit"]:
@@ -209,26 +221,28 @@ def audit_and_compose(
             "solid": run["solid"],
             "exit": run["exit"],
         }
-        # 31-day stitch trigger: a new PASS verdict means the solid-night set
-        # changed, so the stitched fused-tool inputs are stale. The stitch
-        # itself runs here (in the child, off the daemon's process); the
-        # server-side compute runs later via tools/stitch-31d-run.mjs.
-        # A stitch failure is recorded, never raised: the verdict stands.
-        if obj2["status"] == "PASS":
-            try:
-                captures_dir = os.path.dirname(nd)
-                stitched = stitched_dir or stitch_31d.stitch_dir(os.path.dirname(captures_dir))
-                manifests = stitch_31d.stitch_31d(captures_dir, stitched)
-                res["stitch"] = {
-                    "ok": True,
-                    "tools": sorted(manifests.keys()),
-                }
-            except Exception as e:  # noqa: BLE001 — stitch is best-effort; verdict stands
-                res["stitch"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        else:
-            res["stitch"] = None  # no new solid night: stitched inputs stand
+        composed = composed or obj2["status"] == "PASS"
         out.append(res)
+    if captures_dir is None and jobs:
+        captures_dir = os.path.dirname(jobs[0]["dir"])
+    if captures_dir is not None:
+        out += _stitch(captures_dir, stitched_dir or stitch_31d.stitch_dir(os.path.dirname(captures_dir)), composed)
     return out
+
+
+def _stitch(captures_dir: str, stitched_dir: str, composed: bool) -> list:
+    """The stitch row of one batch, or no row when the outputs are current.
+
+    The stitch runs here, off the daemon's process; the server-side compute runs later, through
+    `tools/stitch-31d-run.mjs`. A failure is a value and never a raise, because the verdicts of the batch stand.
+    The parent logs it and shows it on the status card."""
+    try:
+        if not stitch_31d.stitch_due(captures_dir, stitched_dir, time.time(), composed):
+            return []
+        manifests = stitch_31d.stitch_31d(captures_dir, stitched_dir)
+    except Exception as e:  # noqa: BLE001 — stitch is best-effort; the verdicts stand
+        return [{"stitch": {"ok": False, "error": f"{type(e).__name__}: {e}"}}]
+    return [{"stitch": {"ok": True, "tools": sorted(manifests)}}]
 
 
 def _verdict_sample(commit=None, at=None):
@@ -243,7 +257,7 @@ def _verdict_sample(commit=None, at=None):
             status="PASS",
             population={"checked": 1, "eligible": 1, "excluded": 0},
             criterion={
-                "name": "PASS verdict triggers stitch; non-PASS skips",
+                "name": "a changed set of solid nights triggers one stitch",
                 "threshold": 1,
                 "unit": "hook",
                 "direction": "eq",

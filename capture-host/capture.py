@@ -7134,7 +7134,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
                     _prev_off,
                     _off,
                 )
-                rtcwr.write(_now(), "reset-suspect", rtc_offset_s=_off)
+                rtcwr.write(_now(), writers.RTC_RESET_EVENT, rtc_offset_s=_off)
             else:
                 if _jumped:
                     # The reading itself stays a `read` row, so the night's drift series keeps
@@ -12070,7 +12070,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
     import cpap_live
     import cpap_stream_watch
 
-    therapy = None
+    therapy, therapy_limit = None, False
     unreachable = None
     recoveries = []
     rows = []
@@ -12085,6 +12085,11 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # The EDF side below is cut at the SAME bounds, so the numerator and the denominator describe
         # the same stretch of time.
         therapy = cpap_stream_watch.therapy_minutes(text, since_ms=_since, until_ms=_until)
+        if therapy is None:
+            # Failed polls dominate an ordinary day with the machine off. The minutes that WERE observed
+            # still prove a capture that never started, and `assess` is told that they are a limit.
+            therapy = cpap_stream_watch.therapy_lower_limit(text, since_ms=_since, until_ms=_until)
+            therapy_limit = therapy is not None
         # WHY the journal could not be read, when it knows. Read from the SAME text so the reason
         # always describes the night the number came from — reading it separately would let the two
         # drift apart on a journal that rotated in between.
@@ -12159,6 +12164,8 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # is the one that knows: `_night_window_ms` fixed the bounds just above, and both halves
         # were cut at them. An unparseable name has no bounds, and then the sum is the whole journal.
         window_note="the whole journal" if _since is None else "the night, noon to noon",
+        therapy_lower_limit=therapy_limit,
+        stream_unread=cpap_stream_watch.headers_not_read(headers, since_ms=_since, until_ms=_until),
     )
     out["wedge_recoveries"] = recoveries
     return out
@@ -12776,7 +12783,13 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # the kernel only on its own terms, which is the retention `mallinfo2` cannot even see
             # (`ext:wren-pr/to-kestrel-rss.md`). A child's peak leaves with the child. The batch shape
             # is deliberate: `qc_child` explains why a SECOND spawn per poll is not available here.
-            if jobs:
+            stitched = stitch_31d.stitch_dir_from_cfg(cfg, os.path.dirname(captures))
+            # A STITCH THAT FAILED IS WORK TOO (Tern #23726, read 29 P1): without this, a poll with no night to
+            # judge never tried it again. The question is a few small reads; the answer is seldom yes.
+            work = bool(jobs)
+            if not work:
+                work = await asyncio.to_thread(stitch_31d.stitch_due, captures, stitched, _t)
+            if work:
                 for r in await _qc_offload(
                     qc_child.audit_and_compose,
                     jobs,
@@ -12787,11 +12800,14 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
                     # WHERE THE STITCH WRITES, RESOLVED HERE. The child takes paths and plain data, so
                     # the config read stays in this process; `qc.stitch_dir` lets a box put 35 GB of
                     # derived output on another volume than its captures.
-                    stitch_31d.stitch_dir_from_cfg(cfg, os.path.dirname(captures)),
+                    stitched,
+                    captures,
                     deps=(loss_audit.write_night, solid_night.write_night),
                     record="loss",
                 ):
-                    if _publish_loss(r):
+                    if "stitch" in r:
+                        _publish_stitch(r["stitch"])
+                    elif _publish_loss(r):
                         await _announce_solid(captures, r["night"], r["solid"], notifier)
             # AFTER a failed audit too. When this ran in-process an audit that raised left the loop by
             # exception and took the pending statement with it, so the morning card kept a verdict about
@@ -12800,6 +12816,22 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             await _solid_pending(captures, every, active, cfg, settle, commit)
         except Exception:  # noqa: BLE001 — one bad night must not stop the poller
             log.warning("loss-audit: poll failed", exc_info=True)
+
+
+def _publish_stitch(s: dict) -> None:
+    """The 31-day stitch of one poll, in the journal and in `STATUS["stitch"]`.
+
+    A failure was a value that no one read (Tern #23726, read 29 P1): the child has no handler for this
+    logger, and the parent dropped the row. The outputs are then absent or of an older set of nights."""
+    STATUS["stitch"] = {**s, "at": _now().isoformat(timespec="seconds")}
+    if s["ok"]:
+        log.info("stitch: the solid nights are stitched for %d tool(s)", len(s["tools"]))
+    else:
+        log.warning(
+            "stitch: failed, so the stitched outputs are not current — %s; the next try is in %.0f h",
+            s["error"],
+            stitch_31d.RETRY_S / 3600,
+        )
 
 
 def _publish_loss(r: dict) -> bool:

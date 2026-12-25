@@ -207,6 +207,8 @@ def verify(proof: bytes, seal_sha: str) -> dict[str, Any]:
     """Does this proof prove THIS seal, and how far has it got? Never raises.
 
     `state` is one of `bitcoin-unchecked` · `pending` · `no-attestation` · `wrong-digest` · `unreadable`.
+    Each path of a parsed proof ends in an attestation, so `no-attestation` means none of a KNOWN kind: the
+    reason counts the others.
     A height is UNCHECKED on purpose: confirming it costs two block explorers, and this module opens no
     socket. A reader that prints a time from an unchecked height has fabricated it.
     """
@@ -241,7 +243,12 @@ def verify(proof: bytes, seal_sha: str) -> dict[str, Any]:
     elif pending:
         state, reason = "pending", "a calendar holds the digest; no block yet"
     else:
-        state, reason = "no-attestation", "the proof carries no attestation at all"
+        state = "no-attestation"
+        reason = (
+            "the proof carries "
+            + str(len(parsed["attestations"]))
+            + " attestation(s), and none is of a kind this parser knows"
+        )
     return {
         "readable": True,
         "proves": True,

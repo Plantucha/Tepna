@@ -912,7 +912,7 @@ def read_probe_armed(
     night writes what it read, beside the night, exactly as `read_clock_events` does and for the same
     reason: journald rotates, and a night must stay answerable from its own files.
 
-    THE WINDOW IS THE AUDIT'S OWN (the night's date minus 6 h to plus 30 h), not the night band's: the
+    THE WINDOW IS THE AUDIT'S OWN (`audit_window`), not the night band's: the
     line is logged at DAEMON START, which is routinely hours before the band opens. A probe armed
     before that window is not a declaration about this night — the probe is one-shot and finishes
     within hours of arming (30 min to live capture, then two snapshots 60 min apart).
@@ -2564,6 +2564,19 @@ def _device_keys(devices: list[dict]) -> list[str]:
 NO_ANCHOR = "unavailable — night name is not a date, so there is no journal window (never anchored to now)"
 
 
+def audit_window(day: _dt.datetime) -> tuple[_dt.datetime, _dt.datetime]:
+    """The `(since, until)` of the journal for the night that starts on the date `day`.
+
+    🔴 THE END FOLLOWS THE NIGHT BAND (Tern #23726, read 27 J3). It was 06:00 of the next day, and the band
+    ends at `nightqc._NIGHT_END_H`, 10:00. So each gap of a late sleeper after 06:00 had no journal line that
+    could name it, and an unnamed gap counts against the night. The cause of a gap at the last second of the
+    band is logged up to `ATTRIB_FORWARD_S` after it, so the window reaches that much further."""
+    return (
+        day - _dt.timedelta(hours=6),
+        day + _dt.timedelta(hours=24 + nightqc._NIGHT_END_H, seconds=ATTRIB_FORWARD_S),
+    )
+
+
 def audit_night(
     night_dir: str,
     devices: list[dict],
@@ -2601,7 +2614,7 @@ def audit_night(
             return stall_attribution(None, nd)
 
     else:
-        window = (day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30))
+        window = audit_window(day)
     # The gap stamps are on the capture axis and the journal is on civil time. A clock change inside a
     # session puts them one hour apart, so on such a night the readers get the journal on the capture axis.
     absorbed, clock_unread = absorbed_spans(night_dir)
@@ -2791,7 +2804,12 @@ def audit_night(
         # demonstrably does NOT exist. A gap no device-side witness could judge is not that claim, and
         # counting it there is what made every ring event-loop stall read as the ring losing signal.
         # Reported under its own name instead: reduced coverage annotates (§∅ owner ruling 2026-09-17).
-        unwitnessed = sum(r["s"] for r, w in zip(detail, recs) if w.get("witness") == "unwitnessed") / 60.0
+        unseen = [
+            (r["at"], r["s"], bool(w.get("boundary")))
+            for r, w in zip(detail, recs)
+            if w.get("witness") == "unwitnessed"
+        ]
+        unwitnessed = sum(s for _at, s, _b in unseen) / 60.0
         lost = sum(by_cause.values()) - unwitnessed
         worn = _has_worn_evidence(night_dir, model)
         # THE WORN LOSS STOPS AT THE WORN END (`after_worn_end_s`). `lost_min` and `by_cause` still cover
@@ -2817,6 +2835,10 @@ def audit_night(
             start,
             end,
         )
+        # THE UNWITNESSED MINUTES INSIDE THE WEAR (Tern #23726, read 28 K1), and the part of them between two
+        # files. That part is in no file's extent, so the span with these minutes counted needs it as well.
+        unseen_worn_s = inside_worn_s([(at, s) for at, s, _b in unseen], start, end)
+        unseen_seam_s = inside_worn_s([(at, s) for at, s, b in unseen if b], start, end)
         out["devices"][name] = {
             "primary": pat,
             # the LARGEST fragment, kept under its old name so a reader of an older ledger is not misled
@@ -2857,6 +2879,9 @@ def audit_night(
             "boundaries_unjudged": unjudged,
             # minutes of gap no device-side witness could judge — NOT loss, and not silently dropped
             "unwitnessed_min": round(unwitnessed, 1),
+            # the same minutes inside the worn interval: `night_verdict` asks if they could move the status
+            "worn_unwitnessed_min": round(unseen_worn_s / 60.0, 1) if worn else None,
+            "worn_unwitnessed_seam_min": round(unseen_seam_s / 60.0, 1) if worn else None,
             "lost_min": round(lost, 1),
             "by_cause": {k: round(v, 1) for k, v in sorted(by_cause.items(), key=lambda kv: -kv[1])},
             # every gap with its start, length and cause — what `by_cause` sums, kept so a consumer can
@@ -2961,6 +2986,12 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
     worn_lost_all = sum(v["worn_lost_min"] or 0.0 for v in checked.values() if v.get("worn_evidence"))
     worn_lost = sum(v["worn_lost_min"] or 0.0 for v in measured_worn.values())
     frac = round(worn_lost / worn_span, 4) if worn_span > 0 else None
+    # K1 (Tern #23726, 2026-12-24): THE MINUTES THAT NO WITNESS JUDGED, per device, inside the wear. They are
+    # not in `frac`, so a PASS could hide any number of them. `most` is the fraction if all of them are loss.
+    # An audit from before this key names no such minute, and its status stays as it was.
+    unseen = {n: v["worn_unwitnessed_min"] for n, v in sorted(measured_worn.items()) if v.get("worn_unwitnessed_min")}
+    unseen_seam = sum(measured_worn[n]["worn_unwitnessed_seam_min"] for n in unseen)
+    most = None if frac is None else round((worn_lost + sum(unseen.values())) / (worn_span + unseen_seam), 4)
     # VRD-loss-audit-1 (2026-12-01): `checked` is the population the criterion's fraction is MEASURED OVER
     # (the devices in `measured_worn`), not every device with a readable primary. A readable device with no
     # worn evidence, or worn evidence and no worn span, adds nothing to the fraction, so counting it as
@@ -2996,6 +3027,9 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
         "excluded_reasons": excluded_reasons,
         "worn_but_not_recorded_fraction": frac,
         "worn_lost_min": round(worn_lost_all, 1),
+        # the worn minutes of gap that no witness could judge, per device: named here on each status
+        "worn_unwitnessed_min": unseen,
+        "worn_but_not_recorded_fraction_at_most": most,
         # NO NULL ARM HERE, AND NOT BECAUSE 0.0 WOULD BE HONEST: a zero would read as "the device was
         # worn for no time", which is the absence this row is about. The arm is absent because nothing
         # can reach it. An empty `measured_worn` sums to `worn_span` 0, so `frac` is None and the
@@ -3132,6 +3166,23 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             tool=TOOL,
             commit=commit,
         )
+    if most is not None and frac <= THRESHOLD < most:
+        # ONE CASE ONLY: the status depends on minutes that no witness judged. A loss that is over the bar
+        # without them is a FAIL below, and a night that stays under the bar with them is a PASS.
+        return _verdict.make(
+            gate=GATE,
+            status="UNKNOWN",
+            population=pop,
+            criterion=CRITERION,
+            result=result,
+            contributions=block,
+            evidence=evidence,
+            reason="gap minutes that no witness could judge decide this night — "
+            + ", ".join(f"{n} {m} min" for n, m in unseen.items())
+            + f"; the worn loss is {frac:.1%} without them and {most:.1%} with them (bar {THRESHOLD:.1%})",
+            tool=TOOL,
+            commit=commit,
+        )
     if frac <= THRESHOLD:
         return _verdict.make(
             gate=GATE,
@@ -3145,7 +3196,11 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
             tool=TOOL,
             commit=commit,
         )
-    worst = max(checked.items(), key=lambda kv: kv[1]["lost_min"])
+    # THE DEVICE AND THE CAUSE OF THE WORN LOSS (Tern #23726, read 28 K2). `lost_min` also holds the gaps of a
+    # device on its charger, so the reason named a device that added nothing to the fraction it explains. An
+    # audit from before `worn_by_cause` has only the causes of all gaps.
+    worst, dev = max(measured_worn.items(), key=lambda kv: kv[1]["worn_lost_min"])
+    causes = dev.get("worn_by_cause") or dev["by_cause"]
     return _verdict.make(
         gate=GATE,
         status="FAIL",
@@ -3154,8 +3209,8 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
         result=result,
         contributions=block,
         evidence=evidence,
-        reason=f"{frac:.1%} of the worn span unrecorded (bar {THRESHOLD:.1%}); worst {worst[0]}: "
-        f"{worst[1]['lost_min']} min, top cause {next(iter(worst[1]['by_cause']), 'none')}",
+        reason=f"{frac:.1%} of the worn span unrecorded (bar {THRESHOLD:.1%}); worst {worst}: "
+        f"{dev['worn_lost_min']} min, top cause {next(iter(causes), 'none')}",
         tool=TOOL,
         commit=commit,
     )

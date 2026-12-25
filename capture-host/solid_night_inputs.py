@@ -921,6 +921,23 @@ def continuity(audit: dict, audit_dev: dict, start, end, spans: dict[str, tuple]
     link = sum(s for c, s in inside if c.startswith("link:"))
     if worn_s > 0 and link / worn_s >= LINK_MAX_FRACTION:
         return _decision("FAIL", f"link drops {link:.0f} s = {100 * link / worn_s:.1f} % of the worn interval")
+    # A BOUNDARY THAT NO CLOCK LOG PLACES IS NOT PROOF OF NO GAP (Tern #23726, read 27 J4). The audit keeps it
+    # out of `gaps`, so the rules above did not see it and two files 20 min apart passed. Below each FAIL,
+    # because a loss that IS known decides first. The boundary starts at the last row before it, and one with
+    # no row on a side bounds no stretch of the night.
+    by_name = {str(e.get("file")): e for e in entries if isinstance(e, dict)}
+    unplaced = [
+        b
+        for b in audit_dev.get("boundaries_unjudged") or []
+        for last in [(by_name.get(b["after"]) or {}).get("last")]
+        if last and (by_name.get(b["before"]) or {}).get("first") and start <= _dt.datetime.fromisoformat(last) < end
+    ]
+    if unplaced:
+        return _decision(
+            "UNKNOWN",
+            f"{len(unplaced)} file boundary(ies) inside the worn interval have no judgement — "
+            f"{', '.join(sorted({str(b['reason']) for b in unplaced}))}, first after `{unplaced[0]['after']}`",
+        )
     # THE ANNOTATION SITS AT THE PASS, AND THAT PLACEMENT IS THE WHOLE SAFETY ARGUMENT. Every rule above
     # still decides first, so a declared pause can only ever turn a BARE pass into a REASONED one — it
     # can never soften a FAIL or an UNKNOWN that another rule reached, and no precedence moves. A band
@@ -1969,10 +1986,185 @@ def _clock_event_clusters(times: list[float], skews: dict | None = None) -> list
     return out
 
 
+def _a5_strongest(seg: list[tuple[float, float]]) -> tuple[tuple[float, float] | None, int]:
+    """The strongest persistence of one stretch as `(persistence_ms, vantage_ms)`, or `None` under
+    `A5_STEP_MS`, and the number of vantages that were evaluated."""
+    # ONE `best`. This was three variables — `best`, `best_p` and `best_axis` —
+    # each with an initial value that nothing could read: the `best is None` return below is reached
+    # before any of them is used, so `best_p = 0.0` and `best_axis = ([], [])` were unkillable mutation
+    # sites rather than decisions (`__mutmut_51`, `__mutmut_52`). A single Optional tuple has no
+    # unreadable initial state, so there is nothing there to be wrong about.
+    best: tuple[float, float] | None = None  # (persistence, vantage)
+    # HOW MANY VANTAGES WERE ACTUALLY EVALUATED. Published on every decision below as `vantages`, a NEW
+    # FIELD carrying NEW DATA (§🧪's back-compatible shape) — `timebase` forwards only status and reason,
+    # so no verdict file changes. It exists because the one-per-bin dedup was otherwise UNOBSERVABLE: with
+    # `_win_median` bisected, a mutant that defeats the dedup (`seen.add(b)` → `seen.add(None)`,
+    # `x_unrecorded_shift__mutmut_77`) evaluates every anchor instead of one per bin, finishes in the same
+    # time and returns the SAME answer — an honest survivor rather than a timeout, but still a survivor.
+    # The count is the thing it changes, so the count is what a test can hold it to.
+    vantages = 0
+    # THE VANTAGES ARE THE ANCHORS, ONE PER BIN — bounded by the DATA and by nothing computed.
+    # CLAUDE.md §🧪 names the hand-advanced `while` index; a *computed count* is the same trap wearing
+    # different clothes, and both cost a cycle here. `while t <= end: ... t += step` let a mutant of
+    # the advance line run forever (run 36635883102, mutants 112–114), and replacing it with
+    # `for k in range(steps)` over `steps = int((last - start) // step) + 1` merely moved the
+    # arithmetic: mutant 68 turned `A5_BIN_S * 1000.0` into `A5_BIN_S / 1000.0`, a 0.01 ms step and
+    # ~10^9 vantages, so the gate reported UNDECIDED again (run 36646177195; read from the generated
+    # mutant source, not inferred). Iterating the segment's own anchors cannot exceed `len(seg)`
+    # whatever the bin arithmetic becomes — the worst a mutation can now do is evaluate MORE of the
+    # anchors it already has, which is a wrong answer a test can see rather than a run that never ends.
+    times = [t for t, _r in seg]
+    vals = [r for _t, r in seg]
+    lo = times[0] - A5_BEFORE_MS[0]
+    hi = times[-1] - A5_AFTER_MS[1]
+    seen: set[int] = set()
+    for t in times:
+        if t < lo or t > hi:
+            continue  # a vantage whose windows fall outside the segment measures nothing
+        b = int(t // A5_BIN_MS)
+        if b in seen:
+            continue  # one vantage per bin: the grid's spacing, taken from where data exists
+        seen.add(b)
+        vantages += 1
+        # BOTH WINDOWS ARE POPULATED BY CONSTRUCTION, and the `is not None` guard this used to carry
+        # was unreachable: a window is 60 s wide, the segments were split at anchor gaps WIDER than
+        # 60 s, so a gap able to empty a window has already ended the segment. Coverage found the
+        # branch, and a guard no input can reach is not protection — it is one more thing a reader
+        # has to rule out. `_win_median` still returns None for the callers that can see it.
+        before = _win_median(times, vals, t + A5_BEFORE_MS[0], t + A5_BEFORE_MS[1])
+        after = _win_median(times, vals, t + A5_AFTER_MS[0], t + A5_AFTER_MS[1])
+        p = (after or 0.0) - (before or 0.0)
+        if abs(p) >= A5_STEP_MS and (best is None or abs(p) > abs(best[0])):
+            best = (p, t)
+    return best, vantages
+
+
+def _a5_judge(
+    p: float, at: float, head_s: float, scan: dict, records: list[float], nominal_hz: float | None, skews: dict | None
+) -> dict | None:
+    """What ONE shift of `p` ms at the instant `at` is: the precedence list of `unrecorded_shift`.
+
+    `None` is a recorded step, a PASS is a step that the box recorded more than once, and an UNKNOWN is a
+    shift that ends the night's search. `head_s` is the stretch before the step."""
+    row_bins = scan.get("row_bins") or {}
+    gaps = scan.get("gaps") or []
+    last_ms = scan.get("last_row_ms")
+    # NO SEPARATE `sign`. `+.3g` already prints one, so a trailing `(+ve)` restated it — and five of the
+    # tripwire's survivors were mutations of that restatement, three of them unkillable by construction
+    # (`p > 0` cannot be reached with `p` in (0, 1], because |p| >= A5_STEP_MS = 1000). A
+    # duplicated fact is a second place to be wrong about one thing; it is removed, not covered.
+    what = f"{p / 1000.0:+.3g} s persistent shift at {_dt.datetime.fromtimestamp(at / 1000.0):%H:%M:%S}"
+    # DENSITY IS CHECKED BEFORE ATTRIBUTION, and the order is load-bearing. Dense clock-sets are dense
+    # precisely because several of them sit NEAR the candidate, so testing "is one within the match
+    # window" first would absorb every storm night as "recorded" and this branch would be unreachable —
+    # a rule that cannot fire is not a rule. The storm's point is that ±15–30 s flips minutes apart
+    # cannot be assigned to one another, which is neither "recorded" nor "unrecorded" but unadjudicable.
+    span = [r for r in records if at + A5_BEFORE_MS[0] <= r <= at + A5_AFTER_MS[1]]
+    events = _clock_event_clusters(span, skews)
+    if len(events) >= A5_DENSE_RECORDS:
+        return {
+            **_decision(
+                "UNKNOWN",
+                f"clock-sets too dense to attribute — {len(events)} clock events ({len(span)} records) around {what}",
+            ),
+        }
+    if len(span) >= A5_DENSE_RECORDS:
+        # 🔴 THE CONCESSION IS PUBLISHED, NOT SILENT. The rows collapsed to one event, so the step is
+        # recorded and the arm above stands down — but a reader who saw the old UNKNOWN needs to find
+        # out what replaced it, and a night whose absolute time only begins at the clock-set has lost
+        # the head before it. Owner ruling 2026-09-17 (CLAUDE.md §∅): a DISCONTINUITY refuses and
+        # reduced COVERAGE annotates. The step IS a discontinuity, and the segment split already
+        # refused across it; what is left is one segment's head with no usable absolute time, which
+        # annotates. So this returns a PASS that names the head and hands the verdict to the stretch
+        # after the set, rather than an UNKNOWN over the whole device.
+        return {
+            **_decision(
+                "PASS",
+                f"one recorded clock event at {what} — {len(span)} records inside the window collapse "
+                f"to one, so the segment after the set decides",
+                coverage=f"{head_s:.0f} s before the recorded clock-set carry no usable absolute time",
+            ),
+        }
+    near = [r for r in records if abs(r - at) <= A5_RECORD_NEAR_MS]
+    if near:
+        return None  # the box recorded a clock event here; a recorded step is not an unrecorded one
+    if not nominal_hz:
+        # Both guards must PASS before the tripwire may fire, so a guard that cannot be applied stops it.
+        # Reporting the candidate anyway would be a fire that skipped a guard — the shape A5 was rewritten
+        # to prevent, since the only positive the first cut produced was one Guard 1 would have refused.
+        return {
+            **_decision(
+                "UNKNOWN",
+                f"{what}, but the stream's seam sidecar records no negotiated rate, so Guard 1 (delivery "
+                f"rate) could not be applied and the candidate cannot be adjudicated",
+            ),
+        }
+    # No `if nominal_hz:` — the refusal above already returned for a missing one, so the test was always
+    # true here and its other arm was a branch nothing could take.
+    for label, win in (("before", A5_BEFORE_MS), ("after", A5_AFTER_MS)):
+        n, secs = _rows_in(row_bins, at + win[0], at + win[1])
+        if abs(n / secs - nominal_hz) / nominal_hz > A5_RATE_TOL:
+            return {
+                **_decision(
+                    "UNKNOWN",
+                    f"latency regime — the {label} window delivered {n / secs:.3g} rows/s against a nominal "
+                    f"{nominal_hz:g} Hz, so {what} is a delivery backlog and not a step",
+                ),
+            }
+    a0, a1 = at + A5_AFTER_MS[0], at + A5_AFTER_MS[1]
+    if any(g1 > a0 and g0 < a1 + A5_GAP_NEAR_MS for g0, g1 in gaps) or (
+        last_ms is not None and last_ms < a1 + A5_GAP_NEAR_MS
+    ):
+        return {
+            **_decision("UNKNOWN", f"persistence across a gap — the window after {what} is not flowing normally"),
+        }
+    return {
+        **_decision("UNKNOWN", f"unrecorded-shift-candidate — {what}, with no record in any of the three sources"),
+    }
+
+
+def _a5_search(seg: list[tuple[float, float]], judge) -> tuple[list[tuple[float, float, dict]], int]:
+    """Every shift of one stretch that says something, as `(|persistence|, instant, decision)`, and the
+    vantages evaluated.
+
+    🔴 A RECORDED STEP DOES NOT END THE SEARCH (Tern #23726, read 27 J2). The strongest shift used to be the
+    only one: when a record explained it, the band passed, so a recorded step of 30 s hid a step of 5 s that
+    nobody recorded. Now the stretch is cut at the recorded step and each side is searched again. No window
+    then reaches across that step, so its size adds nothing to a side. A shift that no record explains ends
+    the search of its stretch, because the night is UNKNOWN from then on.
+
+    RECURSION, NOT A LOOP OVER A GROWING LIST. Each side is shorter than its stretch, and a mutant that
+    breaks that ends in a `RecursionError`, which a test sees, and not in a run without an end."""
+    best, vantages = _a5_strongest(seg)
+    if best is None:
+        return [], vantages
+    p, vantage = best
+    times = [t for t, _r in seg]
+    # ⚠️ THE STRONGEST VANTAGE IS NOT THE INSTANT. Persistence is measured from a point whose windows
+    # straddle the shift, and every point in a wide plateau sees the SAME level difference — the earliest
+    # of them, which is what the scan above keeps, sits about a window-width EARLY. Reporting that time
+    # would put the guards' windows and the record match in the wrong place, which is how a detector
+    # excuses the wrong event or reads the wrong stretch of delivery. So the instant is refined to where
+    # the residual actually crosses between the two levels, inside the span the windows leave open.
+    at = _a5_crossing(times, [r for _t, r in seg], vantage, p)
+    # NO `max(0.0, ...)` HERE. The crossing cannot precede the stretch it was found in: a vantage
+    # needs its whole before-window inside the segment, so `at` sits at least 60 s past the first
+    # anchor by construction. A floor over that would be a mutant nothing can kill.
+    decision = judge(p, at, (at - times[0]) / 1000.0)
+    found = [] if decision is None else [(abs(p), at, decision)]
+    if decision is None or decision["status"] == "PASS":
+        i = _bisect.bisect_left(times, at)
+        for side in (seg[:i], seg[i:]):
+            more, n = _a5_search(side, judge)
+            found += more
+            vantages += n
+    return found, vantages
+
+
 def unrecorded_shift(
     scan: dict, records: list[float], nominal_hz: float | None, skews: dict | None = None
 ) -> dict | None:
-    """SOLID-NIGHT §A5: the strongest persistent residual shift on this axis, and what it is.
+    """SOLID-NIGHT §A5: the strongest persistent shift on this axis that no record explains, and what it is.
 
     Returns a decision when something is worth saying — the tripwire's own fire, or one of the guards'
     named UNKNOWNs — and `None` when the axis carries no candidate at all, which is the PASS path.
@@ -2020,156 +2212,39 @@ def unrecorded_shift(
     # SORTED ONCE. The segment split already assumed host order, and `_win_median` now bisects on it, so
     # the assumption is made explicit here instead of being inherited from the read order of a file.
     pts = sorted((h, (h - d) - (anchors[0][0] - anchors[0][1])) for h, d in anchors)
-    row_bins = scan.get("row_bins") or {}
-    gaps = scan.get("gaps") or []
-    last_ms = scan.get("last_row_ms")
     segs: list[list[tuple[float, float]]] = [[pts[0]]]
     for prev, cur in zip(pts, pts[1:]):
         (segs.append([cur]) if cur[0] - prev[0] > A5_REANCHOR_MS else segs[-1].append(cur))
-    # ONE `best`, CARRYING ITS OWN AXIS. This was three variables — `best`, `best_p` and `best_axis` —
-    # each with an initial value that nothing could read: the `best is None` return below is reached
-    # before any of them is used, so `best_p = 0.0` and `best_axis = ([], [])` were unkillable mutation
-    # sites rather than decisions (`__mutmut_51`, `__mutmut_52`). A single Optional tuple has no
-    # unreadable initial state, so there is nothing there to be wrong about.
-    best: tuple[float, float, list[float], list[float]] | None = None  # (persistence, vantage, times, vals)
-    # HOW MANY VANTAGES WERE ACTUALLY EVALUATED. Published on every decision below as `vantages`, a NEW
-    # FIELD carrying NEW DATA (§🧪's back-compatible shape) — `timebase` forwards only status and reason,
-    # so no verdict file changes. It exists because the one-per-bin dedup was otherwise UNOBSERVABLE: with
-    # `_win_median` bisected, a mutant that defeats the dedup (`seen.add(b)` → `seen.add(None)`,
-    # `x_unrecorded_shift__mutmut_77`) evaluates every anchor instead of one per bin, finishes in the same
-    # time and returns the SAME answer — an honest survivor rather than a timeout, but still a survivor.
-    # The count is the thing it changes, so the count is what a test can hold it to.
+
+    def judge(p: float, at: float, head_s: float) -> dict | None:
+        return _a5_judge(p, at, head_s, scan, records, nominal_hz, skews)
+
+    found: list[tuple[float, float, dict]] = []
     vantages = 0
     for seg in segs:
-        # THE VANTAGES ARE THE ANCHORS, ONE PER BIN — bounded by the DATA and by nothing computed.
-        # CLAUDE.md §🧪 names the hand-advanced `while` index; a *computed count* is the same trap wearing
-        # different clothes, and both cost a cycle here. `while t <= end: ... t += step` let a mutant of
-        # the advance line run forever (run 36635883102, mutants 112–114), and replacing it with
-        # `for k in range(steps)` over `steps = int((last - start) // step) + 1` merely moved the
-        # arithmetic: mutant 68 turned `A5_BIN_S * 1000.0` into `A5_BIN_S / 1000.0`, a 0.01 ms step and
-        # ~10^9 vantages, so the gate reported UNDECIDED again (run 36646177195; read from the generated
-        # mutant source, not inferred). Iterating the segment's own anchors cannot exceed `len(seg)`
-        # whatever the bin arithmetic becomes — the worst a mutation can now do is evaluate MORE of the
-        # anchors it already has, which is a wrong answer a test can see rather than a run that never ends.
-        times = [t for t, _r in seg]
-        vals = [r for _t, r in seg]
-        lo = times[0] - A5_BEFORE_MS[0]
-        hi = times[-1] - A5_AFTER_MS[1]
-        seen: set[int] = set()
-        for t in times:
-            if t < lo or t > hi:
-                continue  # a vantage whose windows fall outside the segment measures nothing
-            b = int(t // A5_BIN_MS)
-            if b in seen:
-                continue  # one vantage per bin: the grid's spacing, taken from where data exists
-            seen.add(b)
-            vantages += 1
-            # BOTH WINDOWS ARE POPULATED BY CONSTRUCTION, and the `is not None` guard this used to carry
-            # was unreachable: a window is 60 s wide, the segments were split at anchor gaps WIDER than
-            # 60 s, so a gap able to empty a window has already ended the segment. Coverage found the
-            # branch, and a guard no input can reach is not protection — it is one more thing a reader
-            # has to rule out. `_win_median` still returns None for the callers that can see it.
-            before = _win_median(times, vals, t + A5_BEFORE_MS[0], t + A5_BEFORE_MS[1])
-            after = _win_median(times, vals, t + A5_AFTER_MS[0], t + A5_AFTER_MS[1])
-            p = (after or 0.0) - (before or 0.0)
-            if abs(p) >= A5_STEP_MS and (best is None or abs(p) > abs(best[0])):
-                best = (p, t, times, vals)
-    if best is None:
+        more, n = _a5_search(seg, judge)
+        found += more
+        vantages += n
+    unexplained = [f for f in found if f[2]["status"] != "PASS"]
+    if unexplained:
+        return {**max(unexplained, key=lambda f: f[0])[2], "vantages": vantages}
+    if not found:
         return None
-    best_p, vantage, b_times, b_vals = best
-    # ⚠️ THE STRONGEST VANTAGE IS NOT THE INSTANT. Persistence is measured from a point whose windows
-    # straddle the shift, and every point in a wide plateau sees the SAME level difference — the earliest
-    # of them, which is what the scan above keeps, sits about a window-width EARLY. Reporting that time
-    # would put the guards' windows and the record match in the wrong place, which is how a detector
-    # excuses the wrong event or reads the wrong stretch of delivery. So the instant is refined to where
-    # the residual actually crosses between the two levels, inside the span the windows leave open.
-    at = _a5_crossing(b_times, b_vals, vantage, best_p)
-    # NO SEPARATE `sign`. `+.3g` already prints one, so a trailing `(+ve)` restated it — and five of the
-    # tripwire's survivors were mutations of that restatement, three of them unkillable by construction
-    # (`best_p > 0` cannot be reached with `best_p` in (0, 1], because |p| >= A5_STEP_MS = 1000). A
-    # duplicated fact is a second place to be wrong about one thing; it is removed, not covered.
-    what = f"{best_p / 1000.0:+.3g} s persistent shift at {_dt.datetime.fromtimestamp(at / 1000.0):%H:%M:%S}"
-    # DENSITY IS CHECKED BEFORE ATTRIBUTION, and the order is load-bearing. Dense clock-sets are dense
-    # precisely because several of them sit NEAR the candidate, so testing "is one within the match
-    # window" first would absorb every storm night as "recorded" and this branch would be unreachable —
-    # a rule that cannot fire is not a rule. The storm's point is that ±15–30 s flips minutes apart
-    # cannot be assigned to one another, which is neither "recorded" nor "unrecorded" but unadjudicable.
-    span = [r for r in records if at + A5_BEFORE_MS[0] <= r <= at + A5_AFTER_MS[1]]
-    events = _clock_event_clusters(span, skews)
-    if len(events) >= A5_DENSE_RECORDS:
-        return {
-            **_decision(
-                "UNKNOWN",
-                f"clock-sets too dense to attribute — {len(events)} clock events ({len(span)} records) around {what}",
-            ),
-            "vantages": vantages,
-        }
-    if len(span) >= A5_DENSE_RECORDS:
-        # 🔴 THE CONCESSION IS PUBLISHED, NOT SILENT. The rows collapsed to one event, so the step is
-        # recorded and the arm above stands down — but a reader who saw the old UNKNOWN needs to find
-        # out what replaced it, and a night whose absolute time only begins at the clock-set has lost
-        # the head before it. Owner ruling 2026-09-17 (CLAUDE.md §∅): a DISCONTINUITY refuses and
-        # reduced COVERAGE annotates. The step IS a discontinuity, and the segment split already
-        # refused across it; what is left is one segment's head with no usable absolute time, which
-        # annotates. So this returns a PASS that names the head and hands the verdict to the stretch
-        # after the set, rather than an UNKNOWN over the whole device.
-        # NO `max(0.0, ...)` HERE. The crossing cannot precede the stretch it was found in: a vantage
-        # needs its whole before-window inside the segment, so `at` sits at least 60 s past the first
-        # anchor by construction. A floor over that would be a mutant nothing can kill.
-        head_s = (at - b_times[0]) / 1000.0
-        return {
-            **_decision(
-                "PASS",
-                f"one recorded clock event at {what} — {len(span)} records inside the window collapse "
-                f"to one, so the segment after the set decides",
-                coverage=f"{head_s:.0f} s before the recorded clock-set carry no usable absolute time",
-            ),
-            "vantages": vantages,
-        }
-    near = [r for r in records if abs(r - at) <= A5_RECORD_NEAR_MS]
-    if near:
-        return None  # the box recorded a clock event here; a recorded step is not an unrecorded one
-    if not nominal_hz:
-        # Both guards must PASS before the tripwire may fire, so a guard that cannot be applied stops it.
-        # Reporting the candidate anyway would be a fire that skipped a guard — the shape A5 was rewritten
-        # to prevent, since the only positive the first cut produced was one Guard 1 would have refused.
-        return {
-            **_decision(
-                "UNKNOWN",
-                f"{what}, but the stream's seam sidecar records no negotiated rate, so Guard 1 (delivery "
-                f"rate) could not be applied and the candidate cannot be adjudicated",
-            ),
-            "vantages": vantages,
-        }
-    # No `if nominal_hz:` — the refusal above already returned for a missing one, so the test was always
-    # true here and its other arm was a branch nothing could take.
-    for label, win in (("before", A5_BEFORE_MS), ("after", A5_AFTER_MS)):
-        n, secs = _rows_in(row_bins, at + win[0], at + win[1])
-        if abs(n / secs - nominal_hz) / nominal_hz > A5_RATE_TOL:
-            return {
-                **_decision(
-                    "UNKNOWN",
-                    f"latency regime — the {label} window delivered {n / secs:.3g} rows/s against a nominal "
-                    f"{nominal_hz:g} Hz, so {what} is a delivery backlog and not a step",
-                ),
-                "vantages": vantages,
-            }
-    a0, a1 = at + A5_AFTER_MS[0], at + A5_AFTER_MS[1]
-    if any(g1 > a0 and g0 < a1 + A5_GAP_NEAR_MS for g0, g1 in gaps) or (
-        last_ms is not None and last_ms < a1 + A5_GAP_NEAR_MS
-    ):
-        return {
-            **_decision("UNKNOWN", f"persistence across a gap — the window after {what} is not flowing normally"),
-            "vantages": vantages,
-        }
+    # Each conceded step in time order, with the stretch that it cost.
+    conceded = [d for _p, _at, d in sorted(found, key=lambda f: f[1])]
     return {
-        **_decision("UNKNOWN", f"unrecorded-shift-candidate — {what}, with no record in any of the three sources"),
+        **_decision(
+            "PASS",
+            "; ".join(d["reason"] for d in conceded),
+            coverage="; ".join(d["coverage"] for d in conceded),
+        ),
         "vantages": vantages,
     }
 
 
 def rtc_events(night_dir: str, model: str) -> list[tuple[_dt.datetime, str, float | None]]:
-    """Every `push` / `read` / `reset` the night's RTC logs hold, sorted, as `(at, event, offset_s)`.
+    """Every `push`, `read` and `writers.RTC_RESET_EVENT` the night's RTC logs hold, sorted, as
+    `(at, event, offset_s)`. A suspected reset is a read too, so it carries its offset like one.
 
     ALL of the night's logs, because the ring writes ONE PER CAPTURE SESSION: 2026-08-29 holds 290 of
     them against a median night's 3, so a per-night figure taken from one file is not a per-night figure
@@ -2200,18 +2275,18 @@ def rtc_events(night_dir: str, model: str) -> list[tuple[_dt.datetime, str, floa
         with fh:
             for line in fh:
                 c = line.rstrip("\n").split(";")
-                if len(c) < 3 or c[1] not in ("push", "read", "reset"):
+                if len(c) < 3 or c[1] not in ("push", "read", _wr.RTC_RESET_EVENT):
                     continue
                 at = _ni.parse_host_stamp(c[0])
                 if at is None:
                     continue  # an unplaceable row places no event
-                if c[1] == "read":
-                    try:
-                        out.append((at, "read", float(c[2])))
-                    except ValueError:
-                        continue  # a read with no offset measured nothing
-                else:
+                if c[1] == "push":
                     out.append((at, c[1], None))
+                    continue
+                try:
+                    out.append((at, c[1], float(c[2])))
+                except ValueError:
+                    continue  # a read with no offset measured nothing
     out.sort(key=lambda r: r[0])
     return out
 
@@ -2252,6 +2327,35 @@ def rtc_segments(clear: list, pushes: list) -> list:
     return runs
 
 
+def rtc_resets(ev: list, start, end) -> list:
+    """The `(read before, read that saw it, offset)` of each suspected reset that fails this night. PURE.
+
+    The row gives the time of the READ that found the jump. The reset itself lies between that read and the
+    one before it, or at any time before the first read of the night's logs.
+
+      · A `push` inside that span is our own correction (#4270: old logs named it a reset), so the row
+        claims no reset.
+      · A span that touches the worn interval fails the night.
+      · A reset before the worn interval fails it too, unless a push came before the worn start. That push
+        set the clock again, so the worn interval ran on a good clock.
+      · A reset after the worn end is not in this night's interval.
+
+    CHANGED 2026-12-24 (Tern #23726, read 27 J1): before, every reset of the night failed it, and the word
+    was one that the daemon does not write, so this rule never ran on a real log."""
+    pushes = [t for t, k, _ in ev if k == "push"]
+    reads = [(t, k, v) for t, k, v in ev if k != "push"]
+    out = []
+    for prev, (at, kind, off) in zip([None, *(t for t, _k, _v in reads)], reads):
+        if kind != _wr.RTC_RESET_EVENT or (prev is not None and prev > end):
+            continue
+        if any((prev is None or prev <= p) and p <= at for p in pushes):
+            continue
+        if any(at < p <= start for p in pushes):
+            continue
+        out.append((prev, at, off))
+    return out
+
+
 def rtc_band(night_dir: str, model: str, start, end) -> dict:
     """§3.4 `rtc`: the device's onboard RTC, judged against the host clock that disciplines it.
 
@@ -2269,18 +2373,20 @@ def rtc_band(night_dir: str, model: str, start, end) -> dict:
         return _decision("UNKNOWN", f"no `{MODELS[model]['rtc']}` rows this night, so the RTC was never read")
     if start is None:
         return _decision("UNKNOWN", "no worn interval, so no stretch of the RTC's night could be judged")
-    resets = [t for t, k, _ in ev if k == "reset"]
+    resets = rtc_resets(ev, start, end)
     if resets:
-        # A RESET MEANS THE DISCIPLINED TIME WAS LOST. ⚠️ The mirror holds ZERO resets in 620 logs, so
-        # this arm has never fired on real data and is a tripwire rather than a validated discriminator
-        # — said here so a FAIL never implies the detector has seen one before.
+        # A RESET MEANS THE DISCIPLINED TIME WAS LOST. ⚠️ No log of the box held this row on 2026-12-24,
+        # so this arm is a tripwire rather than a validated discriminator — said here so a FAIL never
+        # implies the detector has seen a real one before.
+        prev, at, off = resets[0]
+        since = f"after the read at {prev:%H:%M:%S}" if prev is not None else "with no read before it in the logs"
         return _decision(
             "FAIL",
-            f"the RTC was RESET {len(resets)} time(s) this night, first at {resets[0]:%H:%M:%S} — "
-            "the disciplined time was lost, so no offset after it describes the clock we set",
+            f"the RTC was RESET {len(resets)} time(s) this night, first seen at {at:%H:%M:%S} ({off:+.1f} s off "
+            f"the host, {since}) — the disciplined time was lost",
         )
     pushes = [t for t, k, _ in ev if k == "push"]
-    reads = [(t, v) for t, k, v in ev if k == "read" and v is not None and start <= t <= end]
+    reads = [(t, v) for t, _k, v in ev if v is not None and start <= t <= end]
     clear = [(t, v) for t, v in reads if all(abs((t - p).total_seconds()) > RTC_PUSH_SETTLE_S for p in pushes)]
     excluded = len(reads) - len(clear)
     if not reads:

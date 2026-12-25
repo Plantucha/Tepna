@@ -219,3 +219,99 @@ def test_the_poller_asks_about_the_NIGHT_and_not_the_folder(tmp_path, monkeypatc
     _run(capture.qc_poller({"qc": {"poll_sec": 1}, "devices": []}, str(tmp_path), None))
     capture._STOP.clear()
     assert asked == [want]
+
+
+# ── a number that is a lower limit refuses only the answer that needs the whole number (#23822) ────
+
+
+def _polls(root, *runs):
+    """Journal rows: each run is `(start stamp, polls, state)`, 30 s apart. A None state is a failed poll."""
+    rows = [
+        f"{_ms(s) + i * 30_000};i;i;;;{'i' if st else 'BleakDeviceNotFoundError'};f;{bool(st)};{st or ''};0;0;"
+        for s, n, st in runs
+        for i in range(n)
+    ]
+    (root / "SESSIONDETECT.csv").write_text("\n".join([HDR, *rows]))
+
+
+@pytest.mark.parametrize("off_hours", [3, 5, 10])
+def test_a_machine_that_is_OFF_IN_THE_DAY_does_not_hide_a_capture_that_never_started(tmp_path, off_hours):
+    _polls(
+        tmp_path,
+        ("20260829_230000", 200, "Therapy"),  # an earlier night, which this one must not borrow
+        ("20260831_120000", off_hours * 120, None),
+        ("20260831_230000", 961, "Therapy"),
+    )
+    got = _row(tmp_path, "2026-08-31")
+    assert (got["state"], got["therapy_min"], got["stream_min"]) == (W.NEVER_STARTED, 480.0, 0.0), got
+    assert ("at least 480 min" in got["detail"]) is (off_hours > 3), got["detail"]
+
+
+@pytest.mark.parametrize("minutes, state", [(60, W.DIED_EARLY), (600, W.UNKNOWN)])
+def test_on_a_therapy_lower_limit_a_LOW_cover_is_a_finding_and_a_HIGH_cover_is_refused(tmp_path, minutes, state):
+    _polls(tmp_path, ("20260831_120000", 600, None), ("20260831_230000", 481, "Therapy"))
+    _edf(tmp_path, "20260831_190000", minutes)
+    got = _row(tmp_path, "2026-08-31")
+    assert (got["state"], got["therapy_observed_min"], got["stream_min"]) == (state, 240.0, float(minutes)), got
+
+
+def test_too_short_is_refused_on_a_therapy_lower_limit_and_stands_on_a_full_reading(tmp_path):
+    _polls(tmp_path, ("20260831_120000", 600, None), ("20260831_230000", 21, "Therapy"))
+    got = _row(tmp_path, "2026-08-31")
+    assert got["state"] == W.UNKNOWN and got["therapy_min"] == 10.0 and got["cover"] is None, got
+    assert got["detail"] == (
+        "the detector saw 10 min of therapy and most of its polls failed, so that is a lower limit — this night "
+        "cannot be judged — every one of 600 failed poll(s) reported the machine NOT FOUND (BleakDeviceNotFoundError). "
+        "Consistent with the machine being off, and equally consistent with a radio that could not hear it all "
+        "night; nothing in this journal separates those"
+    )
+    assert got["unreachable"]["n"] == 600
+    _polls(tmp_path, ("20260831_230000", 21, "Therapy"))
+    assert _row(tmp_path, "2026-08-31")["state"] == W.OK
+
+
+def test_an_EDF_that_nobody_could_read_refuses_DIED_EARLY_and_keeps_a_covered_night(tmp_path):
+    """The unreadable file can hold the rest of the stream. It can only raise the cover."""
+    _therapy(tmp_path, ("20260831_230000", 601))
+    _edf(tmp_path, "20260831_220000", 10)
+    assert _row(tmp_path, "2026-08-31")["state"] == W.DIED_EARLY, "the control: each file was read"
+    (tmp_path / "edf" / "DATALOG" / "20260831" / "b_BRP.edf").write_bytes(b"torn")
+    got = _row(tmp_path, "2026-08-31")
+    assert (got["state"], got["stream_min"], got["cover"]) == (W.UNKNOWN, 10.0, 0.032), got
+    assert got["detail"] == (
+        "1 EDF file(s) could not be read or placed, so 10 min of live stream is a lower limit — this night "
+        "cannot be judged"
+    )
+    _edf(tmp_path, "20260831_160000", 400)
+    assert _row(tmp_path, "2026-08-31")["state"] == W.OK
+
+
+def test_too_short_is_refused_too_when_a_file_was_not_read():
+    kw = {"therapy_min": 5.0, "stream_min": 2.0}
+    assert W.assess(**kw)["state"] == W.OK
+    got = W.assess(**kw, stream_unread=2)
+    assert got["state"] == W.UNKNOWN and got["detail"].startswith("2 EDF file(s)"), got
+
+
+def test_both_limits_are_named_in_one_sentence():
+    got = W.assess(240.0, 10.0, therapy_lower_limit=True, stream_unread=1)
+    assert (got["state"], got["therapy_min"], got["therapy_observed_min"]) == (W.UNKNOWN, 250.0, 240.0)
+    assert "240 min of therapy" in got["detail"] and "; 1 EDF file(s)" in got["detail"], got["detail"]
+
+
+def test_a_failed_automation_on_a_lower_limit_keeps_its_own_name():
+    got = W.assess(240.0, 0.0, attempts=3, therapy_lower_limit=True)
+    assert got["state"] == W.AUTOSTART_FAILED and "ran at least 240 min" in got["detail"], got
+
+
+def test_the_readings_carry_the_limit_and_the_plain_calls_keep_their_answer():
+    bad = "\n".join(f"{i * 30_000};i;i;;;x;f;False;;0;0;" for i in range(100, 200))
+    good = "\n".join(f"{i * 30_000};i;i;;;i;f;True;Therapy;0;0;" for i in range(21))
+    mixed = good + "\n" + bad
+    assert W.therapy_minutes(good) == 10.0 and W.therapy_lower_limit(good) == 10.0
+    assert W.therapy_minutes(mixed) is None and W.therapy_lower_limit(mixed) == 10.0
+    assert W.therapy_lower_limit(mixed, since_ms=300_000.0, until_ms=420_000.0) == 1.5
+    assert W.therapy_lower_limit(bad) is None
+    assert W.headers_not_read([(10, 60.0), ("x", "y"), None]) == 2 and W.headers_not_read([]) == 0
+    assert W.headers_not_read([(10, 60.0)]) == 0
+    assert W.headers_not_read([(10, 60.0)], since_ms=0.0) == W.headers_not_read([(10, 60.0)], until_ms=0.0) == 1

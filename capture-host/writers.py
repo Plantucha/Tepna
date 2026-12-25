@@ -3540,6 +3540,10 @@ def append_pmd_negotiation(
 # daemon death in that window loses the row. At this rate a flush per row costs nothing.
 RTCLOG_FLUSH_INTERVAL_S = 0.0
 
+# The event word of a suspected RTC reset in that log. One name for the daemon that writes it and for the
+# two readers. The night judge waited for the word `reset`, which no code wrote (read 27, 2026-12-24).
+RTC_RESET_EVENT = "reset-suspect"
+
 
 class RingClockLogWriter:
     """Per-session RING CLOCK sidecar — the O2Ring's RTC watched against the host, on disk.

@@ -173,6 +173,18 @@
       "key": "- self._part = None # the .part path once the start is known | + self._part = \"\" # the .part path once the start is known",
       "probe": "every read of `self._part` (close, _flush) is reached only after _set_start has assigned it the .part path; close() returns early while _start is None (read 2026-10-04)",
       "why": "the initial value is overwritten before any read: close() returns before touching _part while no start is set, and _flush runs only from on_batch after the start is set."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- kind = \"hole\" if late > 0 else \"overlap\" | + kind = \"hole\" if late >= 0 else \"overlap\"",
+      "probe": "planted 2026-12-25: 116 tests of the writer pass with the mutant in place; the guard above the line was read",
+      "why": "the line runs only when abs(late) is more than HOLE_TOLERANCE_MS, which is 1000 ms. No value from 0 to 1 reaches it."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- kind = \"hole\" if late > 0 else \"overlap\" | + kind = \"hole\" if late > 1 else \"overlap\"",
+      "probe": "planted 2026-12-25: 116 tests of the writer pass with the mutant in place; the guard above the line was read",
+      "why": "the line runs only when abs(late) is more than HOLE_TOLERANCE_MS, which is 1000 ms. No value from 0 to 1 reaches it."
     }
   ],
   "cpap_record.py": [

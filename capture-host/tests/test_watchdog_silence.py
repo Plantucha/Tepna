@@ -66,19 +66,30 @@ def test_a_gate_for_another_device_explains_nothing():
     assert ws.silent_devices(st, NOW)[0] == ["Strap A=1750s"]
 
 
-def test_not_silent_or_not_judgeable_is_neither():
+def test_a_device_that_is_off_or_fresh_is_in_neither_list():
     st = {
         "devices": {
             "off": {"connected": False, "last_sample": OLD},
+            "off, no stamp": {"connected": False},
             "fresh": _dev(last_sample=FRESH),
-            "nostamp": _dev(last_sample=None),
-            "junk": _dev(last_sample="not a time"),
-            "typed": _dev(last_sample=5),
             "notdict": "x",
         }
     }
     assert ws.silent_devices(st, NOW) == ([], [])
     assert ws.silent_devices({}, NOW) == ([], [])
+
+
+def test_a_connected_device_with_no_readable_stamp_is_named_and_is_no_fault():
+    """It has no age, so nothing shows a silence. The log names it, because an empty log reads as health."""
+    st = {
+        "devices": {
+            "nostamp": _dev(last_sample=None),
+            "junk": _dev(last_sample="not a time"),
+            "typed": _dev(last_sample=5),
+        }
+    }
+    named = ["nostamp=no-sample-stamp", "junk=no-sample-stamp", "typed=no-sample-stamp"]
+    assert ws.silent_devices(st, NOW) == ([], named)
 
 
 def test_wedged_reads_inprogress_only():
@@ -133,7 +144,8 @@ def test_every_skip_kind_continues_past_itself():
         "fresh": _dev(last_sample=FRESH),
         "Strap Z": _dev(),
     }
-    assert ws.silent_devices({"devices": devices}, NOW) == (["Strap Z=1750s"], [])
+    named = ["nostamp=no-sample-stamp", "junk=no-sample-stamp"]
+    assert ws.silent_devices({"devices": devices}, NOW) == (["Strap Z=1750s"], named)
 
 
 def test_exactly_at_the_threshold_is_not_silent():
