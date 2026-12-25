@@ -12334,7 +12334,9 @@
             }
           : { source: 'none', note: 'no ACC/GYRO loaded' },
       timeseries: { doc: '5-min epochs — primary cross-node feed', epochs, markers: (r.markers || []).map((mk) => ({ relSec: +mk.relSec.toFixed(2), type: mk.type })) },
-      ganglior_events: r.events.map((e) => ({ t: e.t, tMs: e.tMs, impulse: e.impulse, node: e.node, conf: e.conf, meta: e.meta })),
+      /* P5 (Tern #24767): the node export got the `sqi` field (PPGDEX-FOLLOWUPS §3) and this field list did
+         not, so the summary export dropped the quality axis that goes beside `conf`. */
+      ganglior_events: r.events.map((e) => ({ t: e.t, tMs: e.tMs, impulse: e.impulse, node: e.node, conf: e.conf, sqi: e.sqi !== undefined ? e.sqi : null, meta: e.meta })),
       reserved: {
         doc: 'hooks for the Integrator 2-site fusion',
         ptt: null,

@@ -866,7 +866,7 @@ import { PPGUI } from './ppgdex-render.js';
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × motion gate</div></div>
       <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">SQI ≥ 0.5</div></div>
       <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO'}</div></div>
-      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
+      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : 'beside each event as sqi'}</div></div>
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
@@ -1016,6 +1016,10 @@ import { PPGUI } from './ppgdex-render.js';
 
   function renderMotion(r) {
     const m = r.motion;
+    /* P3 (Tern #24767): the scope legend named the motion band for each record. With no inertial file
+       the gate did not run, so the band can not appear, and the legend says that. */
+    const lg = $('lgMotionSpan');
+    if (lg) lg.textContent = m && m.hasData ? 'motion-rejected span' : 'motion-rejected span · the gate did not run';
     if (!m || !m.hasData) {
       $('motionCard').innerHTML =
         `<div class="q-note" style="padding:20px 8px">No ACC/GYRO companion files loaded. Drop the matching <code>*_ACC.txt</code> and <code>*_GYRO.txt</code> for this session to enable the motion gate — PpgDex's signature quality channel.</div>`;
@@ -1039,7 +1043,7 @@ import { PPGUI } from './ppgdex-render.js';
     </div>
     <div class="mini-h" style="margin-top:6px">${evBadge('Mean motion idx')}Motion index (ACC magnitude variance ∪ GYRO magnitude, resampled to PPG base) <span class="mini-sub">band ≥ 0.5 = rejected</span></div>
     ${ribbon}
-    <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and drop the Ganglior <b>conf</b>; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
+    <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and get a lower SQI, which goes beside each event as <b>sqi</b>. The event <b>conf</b> does not change; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
     ${(() => {
       if (!m.postureAtSec && !m.hasMag && !(r.epochs && r.epochs.some((e) => e.position && e.position !== 'unknown'))) return '';
       const pc = {};
@@ -1221,16 +1225,18 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   /* ∅ ONE DISC PER COLUMN, NEVER ONE PER CELL (BD-1, board finding 317). The event table, the
-     summary chips and the review timeline each printed a number with no tier beside it. Every
-     PpgDex event is detected off the measured signal and each `conf` is SQI × the motion gate, so
-     the tier is a fact of the COLUMN, and the cite is the one `#gangliorSection` already states.
+     summary chips and the review timeline each printed a number with no tier beside it. The
+     tier is a fact of the COLUMN: the count is measured, and `conf` is a heuristic (see P1 below).
      The chips are a count of what the session emitted. An absent engine says so in words, in the
      form `integrator-render.js:1511` uses for a slot that carries no disc. */
-  var _PG_CONF_CITE = 'Events detected directly off the measured signal \u00b7 conf = SQI \u00d7 motion gate';
+  /* P1 (Tern #24767). `buildEvents` gives each impulse a FIXED prior (0.7, 0.3, 0.6), or a rule on the
+     surge amplitude. No line multiplies it by the SQI or by the motion gate: the SQI goes beside it as
+     `sqi`. So the column is a heuristic, and the text says what the number is. */
+  var _PG_CONF_CITE = 'conf is a fixed prior per impulse, or a rule on the surge amplitude \u00b7 it is not measured \u00b7 the SQI goes beside it as sqi';
   var _PG_COUNT_CITE = 'A count of the events this session emitted, by impulse \u2014 counted, not modelled.';
-  function _pgColDisc(cite) {
+  function _pgColDisc(cite, tier) {
     var R = window.MetricRegistry;
-    if (R && typeof R.badge === 'function') return R.badge('measured', cite);
+    if (R && typeof R.badge === 'function') return R.badge(tier || 'measured', cite);
     return '<span class="ev-none" title="The evidence engine did not load, so this column carries no tier.">tier not stated</span> ';
   }
 
@@ -1288,7 +1294,7 @@ import { PPGUI } from './ppgdex-render.js';
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}<div class="dim" style="padding:6px 4px">${scanNote}</div>`
+      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE, 'heuristic')}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}<div class="dim" style="padding:6px 4px">${scanNote}</div>`
       : `<div class="q-note" style="padding:16px 8px;text-align:center">${examined ? 'No event found. ' : scan ? 'No detector had an input, so the empty list is not a clean result. ' : 'No event emitted. '}${scanNote}</div>`;
     $('gangliorSection').style.display = 'block';
   }
@@ -1741,7 +1747,7 @@ import { PPGUI } from './ppgdex-render.js';
     var h =
       '<div class="pgrv-tl">' +
       '<div class="pgrv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-t">' +
-      _pgColDisc(_PG_CONF_CITE) +
+      _pgColDisc(_PG_CONF_CITE, 'heuristic') +
       'conf</span></div>' +
       evs
         .slice(0, 40)

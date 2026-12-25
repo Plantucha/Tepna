@@ -69803,9 +69803,9 @@
       T.ok('314 F2 · the matched-beat line carries the tier of a count', /tierBadge\('measured', 'Counted beats/.test(pdApp));
 
       /* ── 317 · PpgDex · one disc per column, never one per cell ─────────────────────────── */
-      T.ok('317 F1 · the event table grades its conf column', /\$\{_pgColDisc\(_PG_CONF_CITE\)\}conf<\/th>/.test(pgApp));
+      T.ok('317 F1 · the event table grades its conf column', /\$\{_pgColDisc\(_PG_CONF_CITE, 'heuristic'\)\}conf<\/th>/.test(pgApp));
       T.ok('317 F1 · the summary chips grade the count they are', /_pgColDisc\(_PG_COUNT_CITE\)/.test(pgApp));
-      T.ok('317 F1 · the review timeline grades its conf column too', /_pgColDisc\(_PG_CONF_CITE\) \+\n\s*'conf<\/span>/.test(pgApp));
+      T.ok('317 F1 · the review timeline grades its conf column too', /_pgColDisc\(_PG_CONF_CITE, 'heuristic'\) \+\n\s*'conf<\/span>/.test(pgApp));
       T.eq('317 F1 · …and never one disc per row, which would draw a disc per event', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
       T.ok('317 F1 · an absent engine names the untiered column', /function _pgColDisc[\s\S]{0,260}ev-none[^\n]*tier not stated/.test(pgApp));
 
@@ -194393,6 +194393,122 @@
         T.eq('I · a number still prints (the older shape)', mln('n', { lostRecords: 2, refusedRows: 3 }), 'n: 2 lost records, 3 refused rows');
       }
     });
+    group(
+      'PpgDex ∅ — the page says what event confidence is, and five fixed texts follow the record (Tern #24767)',
+      'ppgdex-dsp · ppgdex-app · PpgDex.src.html · absence · §🎫 · Tern #24767',
+      function (T) {
+        /* WHY THIS EXISTS. Board #24744, findings P1 to P6. The page said twice that event confidence is
+         "SQI × motion gate", and the `conf` column had a measured disc with that cite. `buildEvents` gives
+         a fixed prior per impulse, and the SQI goes beside it as `sqi`. The other legs pin fixed texts
+         that named a wrist, a rate or a motion band for each record. All input is made up. */
+        var P = env.PPGDSP;
+        var mk = function (q) {
+          return {
+            epochs: [
+              { tMin: 0, rmssd: 50, hr: 60 },
+              { tMin: 5, rmssd: 20, hr: 60 }
+            ],
+            t0Ms: null,
+            motion: null,
+            det: { peaks: [0] },
+            sqi: [q],
+            peakSec: [300],
+            scan: null
+          };
+        };
+        var lo = P.buildEvents(mk(0.1)),
+          hi = P.buildEvents(mk(0.95));
+        T.eq('P1 · each made-up record emits one hrv_drop', [lo.length, hi.length, lo[0] && lo[0].impulse], [1, 1, 'hrv_drop']);
+        if (lo.length !== 1 || hi.length !== 1) return;
+        T.eq('P1 · the SQI beside the event follows the pulse quality', [lo[0].sqi, hi[0].sqi], [0.1, 0.95]);
+        T.eq('P1 · …and the confidence is the same fixed prior for both', [lo[0].conf, hi[0].conf], [0.7, 0.7]);
+
+        var app = String((env.sources || {})['ppgdex-app.js'] || '');
+        var dsp = String((env.sources || {})['ppgdex-dsp.js'] || '');
+        var shell = String((env.srcHtml && env.srcHtml['PpgDex.src.html']) || '');
+        T.ok(
+          'ANTI-VACUITY · the app, the DSP and the page source reach this group as text',
+          app.length > 50000 && dsp.length > 50000 && shell.length > 5000,
+          app.length + ' / ' + dsp.length + ' / ' + shell.length
+        );
+        if (!(app.length > 50000 && dsp.length > 50000 && shell.length > 5000)) return;
+
+        var CLAIM = /conf\s*=\s*SQI|SQI\s*(?:×|\\u00d7)\s*(?:the\s+)?motion gate\s*(?:→|\\u2192)\s*Ganglior conf|→ Ganglior conf|drop the Ganglior/;
+        T.eq('P1 · no text of the page source says that conf is the SQI', CLAIM.test(shell), false);
+        T.eq('P1 · no text of the app says it', CLAIM.test(app), false);
+        T.ok('P1 · the Events note says what conf is', /conf is a fixed prior per impulse/.test(shell));
+        T.eq('P1 · the conf column asks for a heuristic disc in both tables', (app.match(/_pgColDisc\(_PG_CONF_CITE, 'heuristic'\)/g) || []).length, 2);
+        T.ok('P1 · the count of events keeps its measured disc', /_pgColDisc\(_PG_COUNT_CITE\)/.test(app));
+        var cut = function (name) {
+          var m = app.match(new RegExp('\\n  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n'));
+          return m ? m[0] : '';
+        };
+        var srcD = cut('_pgColDisc'),
+          srcM = cut('renderMotion');
+        T.ok('ANTI-VACUITY · the two functions were cut from the source', /function _pgColDisc/.test(srcD) && /function renderMotion/.test(srcM));
+        if (!srcD || !srcM) return;
+        var seen = [];
+        var disc = new Function('window', srcD + '\nreturn _pgColDisc;')({
+          MetricRegistry: {
+            badge: function (tier, cite) {
+              seen.push(tier);
+              return '<' + tier + '|' + cite + '>';
+            }
+          }
+        });
+        T.eq('P1 · the helper gives the tier that the caller names, and measured with none', [disc('c', 'heuristic'), disc('n'), seen.join()], ['<heuristic|c>', '<measured|n>', 'heuristic,measured']);
+
+        /* P2 — fixed texts that stay in view with data named a wrist and one rate for each record. */
+        T.eq('P2 · the top line names no wrist and no fixed rate', /Raw wrist PPG|~176 Hz optical\)/.test(shell), false);
+        T.eq('P2 · the profile note names no wrist', /single-site wrist PPG/.test(shell), false);
+        T.eq('P2 · the scope legend claims no channel choice', /PPG \(best-SNR ch\)/.test(shell), false);
+        T.eq('P2 · the sidebar link names no wrist', /Wrist-PPG Input<\/a>/.test(shell), false);
+
+        /* P3 — the legend names the motion band only as the record has it. */
+        T.ok('P3 · the legend text has its own element', /<span id="lgMotionSpan">motion-rejected span<\/span>/.test(shell));
+        var els = {};
+        var $ = function (id) {
+          return els[id] || (els[id] = { innerHTML: '', textContent: '', style: {} });
+        };
+        var rm = null;
+        try {
+          rm = new Function('$', srcM + '\nreturn renderMotion;')($);
+        } catch (e) {
+          T.ok('P3 · renderMotion compiles alone', false, String(e));
+        }
+        if (rm) {
+          rm({ motion: null });
+          T.eq('P3 · with no inertial file the legend says that the gate did not run', els.lgMotionSpan.textContent, 'motion-rejected span · the gate did not run');
+          rm({ motion: { hasData: false } });
+          T.eq('P3 · …and the same for a motion object with no data', els.lgMotionSpan.textContent, 'motion-rejected span · the gate did not run');
+          T.ok('P3 · the legend line of a record with data is the plain name', /m && m\.hasData \? 'motion-rejected span' : /.test(srcM));
+        }
+
+        /* P4 — a failed mount of the depth control is not silent. */
+        var mount = (shell.match(/mountDepthSelector\([^\n]*/) || [''])[0];
+        T.ok('P4 · the mount line was found', mount.length > 0);
+        T.eq('P4 · its catch is not empty', /catch\s*\(\s*e\s*\)\s*\{\s*\}/.test(mount), false);
+        T.ok('P4 · …it writes a warning that names the control', /console\.warn\('PpgDex: the depth selector did not mount/.test(mount));
+
+        /* P5 — both export builders carry the SQI beside the confidence. */
+        var lists = dsp.match(/impulse: e\.impulse, node: e\.node, conf: e\.conf,[^\n]*/g) || [];
+        T.ok('P5 · the DSP has the two event field lists of its two exports', lists.length === 2, 'found ' + lists.length);
+        T.eq(
+          'P5 · each list carries the sqi field',
+          lists.map(function (x) {
+            return /sqi: e\.sqi !== undefined \? e\.sqi : null/.test(x);
+          }),
+          lists.map(function () {
+            return true;
+          })
+        );
+
+        /* P6 — the page reads its own JSON export, so the file dialog must show one. */
+        var acc = (shell.match(/id="fileInput" accept="([^"]*)"/) || [])[1] || '';
+        T.ok('P6 · the file control accepts each ending that the intake reads', /\.txt/.test(acc) && /\.csv/.test(acc) && /\.json/.test(acc), acc);
+        T.ok('P6 · CONTROL · the intake still reads a JSON export by its name', /\/\\\.json\$\/i\.test\(_p\.name/.test(app));
+      }
+    );
 
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {
       var P = env.PPGDSP;

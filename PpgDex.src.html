@@ -284,7 +284,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     <div class="sec-label">Input</div>
     <nav class="sb-nav">
-      <a class="sb-item" href="#emptyInput">🫧 Wrist-PPG Input</a>
+      <a class="sb-item" href="#emptyInput">🫧 PPG Input</a>
     </nav>
 
     <div id="sessionSwitcher"></div>
@@ -365,7 +365,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     <div class="topbar">
       <div>
         <div class="topbar-title">PpgDex <span class="version-badge">v1.0</span></div>
-        <div class="page-sub">Raw wrist PPG (~176 Hz optical) → systolic feet → PP-intervals → HRV · morphology · motion gate &middot; one signal, computed end-to-end, all local</div>
+        <div class="page-sub">Raw optical PPG → systolic feet → PP-intervals → HRV · morphology · motion gate &middot; one signal, computed end-to-end, all local</div>
       </div>
       <div class="topbar-actions">
         <span class="top-badge">PPG → intervals</span>
@@ -387,7 +387,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         <button class="upload-btn" type="button" id="loadBtn">Choose PPG File(s)</button>
         <div class="companion-note">Drop the companion files together for the full pipeline: <b>*_ACC.txt + *_GYRO.txt</b> (motion gate), <b>*_PPI.txt</b> (device-PPI validation lane), <b>MARKER_*.txt</b> (segments). Drop several <b>*_PPG.txt</b> at once to load multiple sessions.</div>
       </div>
-      <input type="file" id="fileInput" accept=".txt,.csv" multiple style="display:none">
+      <input type="file" id="fileInput" accept=".txt,.csv,.json" multiple style="display:none">
       <div class="synth-line">
         <span>No device?</span>
         <button class="synth-link" type="button" id="genBtn">Generate synthetic</button>
@@ -448,10 +448,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         <canvas id="ppgMini"></canvas>
         <div class="scope-readout" id="scopeReadout"></div>
         <div class="scope-legend">
-          <span><span class="lg-sw" style="background:#3DE0D0"></span>PPG (best-SNR ch)</span>
+          <span><span class="lg-sw" style="background:#3DE0D0"></span>PPG (the analysed channel)</span>
           <span><span class="lg-dot" style="background:#FFB84D"></span>systolic peak</span>
           <span><span class="lg-sw" style="background:rgba(88,166,255,.6)"></span>foot (PPI timing)</span>
-          <span><span class="lg-sw" style="background:rgba(167,139,250,.4)"></span>motion-rejected span</span>
+          <span><span class="lg-sw" style="background:rgba(167,139,250,.4)"></span><span id="lgMotionSpan">motion-rejected span</span></span>
           <span style="color:var(--text4)">scroll = zoom · drag = pan · click strip = jump</span>
         </div>
       </div>
@@ -464,7 +464,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         <h3>👤 Profile &amp; personalisation</h3>
         <button type="button" id="profileToggleBtn" data-act="ppgProfileToggle">▲ collapse</button>
       </div>
-      <div id="profileAutoDetect"><span id="profileAutoText">Auto-estimated fields show a ~ hint (resting HR from your measured pulse, HRmax from age) · override any with your real values. No BP/PTT fields — single-site wrist PPG can't estimate them; that fusion lives in the Integrator.</span></div>
+      <div id="profileAutoDetect"><span id="profileAutoText">Auto-estimated fields show a ~ hint (resting HR from your measured pulse, HRmax from age) · override any with your real values. No BP/PTT fields — single-site PPG can't estimate them; that fusion lives in the Integrator.</span></div>
       <div id="profileBody">
         <div id="dexProfilePanel"></div>
         <div id="profileDerived" style="display:none"></div>
@@ -478,7 +478,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     <!-- QUALITY -->
     <div id="qualitySection" style="display:none">
-      <div class="section-title">Signal Quality <span class="st-note">per-pulse SQI × motion gate → Ganglior conf</span></div>
+      <div class="section-title">Signal Quality <span class="st-note">per-pulse SQI × motion gate · goes beside each event as <code>sqi</code></span></div>
       <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6 — the per-channel table and the drift series, ABOVE
            this section's first result card, which is where the ECGDex pilot puts them. Filled by
            `renderQuality`, the only reader of `signalQuality` in this app. -->
@@ -534,7 +534,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     <!-- GANGLIOR -->
     <div id="gangliorSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · conf = SQI × motion gate</span></div>
+      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · conf is a fixed prior per impulse · the SQI goes beside it</span></div>
       <div class="card">
         <div class="gang-summary" id="gangliorSummary"></div>
         <div class="gang-stream" id="gangliorBody"></div>
@@ -597,7 +597,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 /* theme toggle — mirror suite convention */
 (function(){
   // Mount the SHARED depth selector (System-Cohesion) under the dex_depth_tier key.
-  if(window.MetricRegistry){ try { MetricRegistry.mountDepthSelector(document.getElementById('modeBar')); } catch(e){} }
+  if(window.MetricRegistry){ try { MetricRegistry.mountDepthSelector(document.getElementById('modeBar')); } catch(e){ try { console.warn('PpgDex: the depth selector did not mount, so the page has no detail control', e); } catch(_){} } }
 })();
 (function(){ var b=document.getElementById('themeBtn'); if(!b) return;
   try{ if(localStorage.getItem('dex_theme')==='light'){ document.body.classList.add('light'); b.textContent='🌙 Dark'; } }catch(e){}
