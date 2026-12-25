@@ -3367,8 +3367,12 @@
             : 'no complete 60 s coupling window in the record — phase locking not computable';
     // 4) RSA amplitude = robust peak-to-trough of the resp-band HR oscillation (the RSA itself),
     // drift- and polarity-proof. Efficiency ratio = inspiratory:expiratory HR (Border 2025).
-    const meanHRabs = mean(Array.from(hrAbsU));
-    const hrBarr = Array.from(hrB);
+    /* The amplitude and the mean rate read MEASURED cells only (Tern #25393). A drawn line has no
+       breathing swing, so a hole of 2 h in 4 h moved the amplitude from 3.7 to 3.3 bpm. The share that
+       stays out is `gridGapFrac`. */
+    const _measured = (/** @type {ArrayLike<number>} */ a) => Array.from(a).filter((_, i) => _edrG.flag[i] !== GRID_FLAG.GAP_LONG);
+    const meanHRabs = mean(_measured(hrAbsU));
+    const hrBarr = _measured(hrB);
     /* ∅ ABSENCE IS NULL. Two absences reached the reader here as measured numbers.
        First, a non-finite mean absolute HR. One RR of 0 ms makes `hrAbs` infinite, so `mean`
        answers Infinity and the old comparison read false. Second, a non-positive expiratory floor.
@@ -5370,9 +5374,9 @@
          `seg` can exclude the adjacency this loop fabricated. */
       let _segCut = false;
       for (let i = 0; i < N; i++) {
-        if (nnSpansGap[i]) {
+        if (_pairBad[i]) {
           _segCut = true;
-          continue; // §∅ — not an RR interval (see epochEngine)
+          continue; // §∅ — not an RR interval (see epochEngine); slot 0 and a seam interval are none either
         }
         if (tt[i] >= w0 && tt[i] < w1) {
           seg.push(nn[i]);
@@ -5529,7 +5533,29 @@
         bandsAbsentReason: 'no 5-min window scored — a long record takes no whole-record transform'
       };
     } else {
-      spec = lombScargle(repSeg, repT, 300);
+      /* A SEAM INSIDE THE TRANSFORMED SPAN REFUSES THE BANDS (Tern #25393, owner ruling 2026-09-17). The
+         seam puts a step of unknown size into the phase of each beat after it. The test is on the span
+         and not on the record: an adopted 5-min window holds no seam, so its bands stay. */
+      const _t0 = repT[0],
+        _t1 = repT[repT.length - 1];
+      if (_seamSec.some((v) => v > _t0 && v <= _t1))
+        spec = {
+          tp: null,
+          vlf: null,
+          lf: null,
+          hf: null,
+          lfhf: null,
+          bandsAbsentReason: 'clock-seam',
+          lfPeakHz: null,
+          lfPeakReason: 'clock-seam',
+          hfPeakHz: null,
+          hfPeakReason: 'clock-seam',
+          vhf: null,
+          vhfReason: 'clock-seam',
+          respRate: null,
+          respRateReason: 'clock-seam'
+        };
+      else spec = lombScargle(repSeg, repT, 300);
       // prefer the per-epoch median over the single representative-window HF peak
       if (_respMedian != null) spec.respRate = _respMedian;
       /* ∅ S3 — the short road runs ONE transform, over the adopted window when the loop above
@@ -6788,10 +6814,14 @@
 
      Returns null rather than a degraded number when the record cannot support the analysis.
 
-     A WINDOW THAT TOUCHES A DRAWN CELL HAS NO VOTE (Tern #25222, point 1). `flag` marks the cells that
-     `_interpGrid` drew across a hole. A drawn line has its power at the lowest bins, so each such window
-     voted VLFC: a hole of 2 h in 4 h moved `vlfcPct` from 0 to 50. `windowsLeftOut` counts them. With no
-     window left the shares are null and `reason` names the cause. */
+     A WINDOW WITH MORE THAN 10 % OF DRAWN CELLS HAS NO VOTE (Tern #25222 point 1, #25393 question 1).
+     `flag` marks the cells that `_interpGrid` drew across a hole. A drawn line has its power at the
+     lowest bins, so a hole of 2 h in 4 h moved `vlfcPct` from 0 to 50. A short dropout is reduced
+     coverage, and it annotates: at 10 % the mean `hfcPct` moved by less than 4 points on made-up beats.
+     The limit is a choice from that synthetic data, and no clinical limit. `windowsLeftOut` counts the
+     windows above it. `drawnPct` is the mean drawn share of the windows that vote. With no window left
+     the shares are null and `reason` names the cause. */
+  const EC_CPC_MAX_DRAWN = 0.1;
   function _cpc(hrRaw, edrRaw, fs, flag) {
     const WIN_SEC = 512,
       N = 1 << Math.round(Math.log2(WIN_SEC * fs)); // 2048 @ 4 Hz
@@ -6802,12 +6832,14 @@
     const counts = { hfc: 0, lfc: 0, vlfc: 0 },
       lfcVals = [];
     let windows = 0,
-      leftOut = 0;
+      leftOut = 0,
+      drawnSum = 0;
     const drawn = flag ? _drawnBefore(flag) : null;
     const kLo = Math.max(1, Math.floor(0.004 / df)),
       kHi = Math.min(N >> 1, Math.ceil(0.4 / df));
     for (let s0 = 0; s0 + N <= hrRaw.length; s0 += STEP) {
-      if (drawn && drawn[s0 + N] !== drawn[s0]) {
+      const share = drawn ? (drawn[s0 + N] - drawn[s0]) / N : 0;
+      if (share > EC_CPC_MAX_DRAWN) {
         leftOut++;
         continue;
       }
@@ -6879,6 +6911,7 @@
       counts.lfc += bandPow.lfc / tot;
       counts.vlfc += bandPow.vlfc / tot;
       windows++;
+      drawnSum += share;
       lfcVals.push(bandPow.lfc / tot);
     }
     if (!windows && !leftOut) return null;
@@ -6886,7 +6919,8 @@
     return {
       windows,
       windowsLeftOut: leftOut,
-      reason: windows ? null : 'each 512 s window touches a hole in the beat series',
+      drawnPct: windows ? +((100 * drawnSum) / windows).toFixed(1) : null,
+      reason: windows ? null : 'each 512 s window is more than ' + 100 * EC_CPC_MAX_DRAWN + ' % drawn across holes in the beat series',
       windowSec: WIN_SEC,
       freqResHz: +df.toFixed(5),
       hfcPct: pct('hfc'),
@@ -8453,6 +8487,8 @@
             edrRespRate: r.crc.respFromEDR,
             rsaEfficiencyRatio: r.crc.rsaEfficiencyRatio,
             rsaAmplitudeBpm: r.crc.rsaAmplitudeBpm,
+            /* The share of the 4 Hz grid that a hole left with no beat, so the two RSA values do not read it. */
+            rsaLeftOutFrac: r.crc.gridGapFrac,
             crcPLV: r.crc.crcPLV,
             /* The key is present only when the PLV is refused — the §1.10 idiom beside the EDR rate,
                so a measuring night's export keeps its bytes. */
