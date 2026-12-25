@@ -54,7 +54,6 @@
     detect: function (file, headText) {
       var name = ((file && file.name) || '') + '';
       var head = (headText || '') + '';
-      if (/_PPG\b|_PPG\./i.test(name) && /verity|sense|polar|oh1|psl/i.test(name + ' ' + head)) return 0.97;
       /* ENGINE-VERIFICATION-FINDINGS §1.4 (i) — the bare-`_PPG` fallback is a PSL *default*, so it
          must not claim a file that names a DIFFERENT vendor. `Wellue_O2Ring-S_…_PPG.txt` is an
          O2Ring finger pleth (→ `adapters/o2ring-ppg.js`); claiming it here would route a Wellue
@@ -62,7 +61,11 @@
          vendor stamp on the export, which is worse than the ambiguity it replaces. Symmetric to the
          suffix decline now in `oxydex-spo2.js`. Unknown-vendor `_PPG` still lands here at 0.85,
          which is what this default is for. */
+      /* The vendor test comes BEFORE the 0.97 line (Tern #26544, A1). The name
+         `Wellue_O2Ring_sense_PPG.txt` has `_PPG` and the word `sense`, so the 0.97 line took it and
+         the router had a draw with `o2ring-ppg`. */
       if (/o2ring|wellue|viatom|checkme/i.test(name)) return 0;
+      if (/_PPG\b|_PPG\./i.test(name) && /verity|sense|polar|oh1|psl/i.test(name + ' ' + head)) return 0.97;
       if (/_PPG\b|_PPG\./i.test(name)) return 0.85; // PSL default per-stream PPG naming
       // raw 6-column optical waveform header (channel 0;channel 1;channel 2)
       if (/channel\s*0/i.test(head) && /channel\s*1/i.test(head) && /(sensor\s*timestamp|ambient|Phone\s*timestamp)/i.test(head)) return 0.8;
@@ -78,6 +81,16 @@
       var parseFn = ppg && typeof ppg.parsePPG === 'function' ? ppg.parsePPG : typeof root.PPGDSP !== 'undefined' && typeof root.PPGDSP.parsePPG === 'function' ? root.PPGDSP.parsePPG : null;
       if (!parseFn) return root.SignalFrame.toSignalFrame('ppg', { usable: false, reason: 'polar-sense-ppg: PpgDex/PPGDSP not in scope (load ppgdex-dsp.js before this adapter)' }, prov);
 
+      /* ∅ AN UNREADABLE SIDECAR IS PRESENT AND GAVE NOTHING (Tern #26544, A3). The text `junk` parses
+         to an object with no parameter line, no column header, no final line and no row. That is not
+         a sidecar with a header and no row, which is a real answer of zero. The test reads the parsed
+         object of the DSP parser by reference; this adapter parses no sidecar text of its own. */
+      var unreadable = function (sc) {
+        if (!sc || typeof sc !== 'object' || sc.err) return false;
+        var rows = sc.rows || sc.spans || [];
+        return sc.params == null && sc.minRun == null && !sc.sawHeader && rows.length === 0 && sc.runsDetected == null && sc.seamsReported == null && sc.examined == null;
+      };
+      var UNREADABLE = ' companion present, and it gave no usable data (unreadable: no parameter line, no header, no final line and no row)';
       var rec;
       try {
         // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar, when the drop paired one
@@ -98,6 +111,10 @@
       } catch (e) {
         return root.SignalFrame.toSignalFrame('ppg', { usable: false, reason: 'polar-sense-ppg: parse error — ' + ((e && e.message) || e) }, prov);
       }
+
+      var sideDsp = root.PPGDSP || ppg;
+      if (runsText && sideDsp && typeof sideDsp.parsePinnedRuns === 'function' && unreadable(sideDsp.parsePinnedRuns(runsText))) prov.warnings.push('RUNS' + UNREADABLE);
+      if (seamsText && rec && unreadable(rec.seamsSidecar)) prov.warnings.push('SEAMS' + UNREADABLE);
 
       if (!rec || !rec.ch || !rec.ch.length || !rec.n || rec.n < 10)
         return root.SignalFrame.toSignalFrame(
@@ -121,6 +138,11 @@
         },
         prov
       );
+
+      /* ∅ AN ABSENT START TIME SAYS SO (Tern #26544, A2). `t0Ms` null is correct when no host stamp
+         of the file is readable. The frame is still usable, so the warning is the only place that
+         tells a reader why the record has no start time. */
+      if (rec.t0Ms == null) prov.warnings.push('no readable host stamp: the start time of the record is absent');
 
       /* …AND THE SEAM SIDECAR'S PARSE CROSSES THE FRAME BOUNDARY, because `PpgDex.compute()` REBUILDS
          the analyze-rec from `samples` and drops anything this adapter does not carry — the §2(b)
@@ -161,6 +183,7 @@
                assertions pin it, because `parsePinnedRuns` reads an empty text as null either way. */
             if (comp.accruns === '') prov.warnings.push('ACCRUNS companion present, and it gave no usable data');
             var a = comp.accruns ? dsp.parseSensorXYZ(comp.acc, { runsText: comp.accruns }) : dsp.parseSensorXYZ(comp.acc);
+            if (comp.accruns && a && unreadable(a._runsSidecar)) prov.warnings.push('ACCRUNS' + UNREADABLE);
             if (a && a.length) frame.acc = a;
             else noteNoRows('ACC');
           }
