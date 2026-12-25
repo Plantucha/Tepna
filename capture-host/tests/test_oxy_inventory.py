@@ -491,3 +491,28 @@ def test_the_ledger_names_its_encoding_under_warn_default_encoding(tmp_path):
         "use, so the file's encoding is the platform locale:\n" + r.stderr[-800:]
     )
     assert r.returncode == 0, "the probe itself failed, which says nothing about encoding:\n" + r.stderr[-800:]
+
+
+# ── read 32 (#23724) · I1 ───────────────────────────────────────────────────────────────────────────
+def test_a_line_with_a_byte_that_is_not_utf8_is_one_skipped_line_and_the_rest_is_read(tmp_path):
+    """One bad byte raised `UnicodeDecodeError` outside the `try`, and the pull had no ledger at all."""
+    led = str(tmp_path / "inventory.jsonl")
+    inv.append_row(led, inv.make_row("R", "20260101000000", inv.DISCOVERED, at=1.0))
+    with open(led, "ab") as fh:
+        fh.write(b'{"id":"R/bad","state":"\xff\xfe"}\n')
+        fh.write(b'{"id":"R/2","state":"DISCOVERED"}\r\n')
+        fh.write(b" \n")
+        fh.write('{"id":"R/\u00e9","state":"DISCOVERED"}\n'.encode("utf-8"))
+    stats: dict = {}
+    rows = inv.load_rows(led, stats)
+    assert [r["id"] for r in rows] == ["R/20260101000000", "R/2", "R/\u00e9"]
+    assert stats == {"kept": 3, "skipped": 1}
+
+
+def test_the_ledger_is_decoded_as_utf8_and_not_as_the_encoding_json_would_guess(tmp_path):
+    """`json.loads` of bytes also takes UTF-16. The ledger is written as UTF-8, so no other form is a row."""
+    led = tmp_path / "inventory.jsonl"
+    led.write_bytes('{"id":"R/1"}'.encode("utf-16") + b"\n")
+    stats: dict = {}
+    assert inv.load_rows(str(led), stats) == []
+    assert stats == {"kept": 0, "skipped": 1}
