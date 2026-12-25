@@ -3428,23 +3428,23 @@
       T.eq('A8 · null is the blank cell', csvCell(null), '');
       T.eq('A8 · NaN is the blank cell', csvCell(NaN), '');
 
-      /* A5 · :380 — two UNDATED nights are two nights: `null - null` is 0, under the 30 s window. */
-      var merge = function (arr) {
-        return new Function('LOADED_NIGHTS', sl('_cpByStamp') + '\n' + sl('mergeNights') + '\nreturn mergeNights;')(arr);
+      /* A5 — two UNDATED sessions are two nights: an absent stamp gives no night key to share. */
+      var gn = function (list) {
+        return env.CpapDsp.groupByNight(
+          list.map(function (t, i) {
+            return { id: i, t0Ms: t };
+          })
+        ).map(function (g) {
+          return g
+            .map(function (x) {
+              return x.id;
+            })
+            .join('+');
+        });
       };
-      var held = [];
-      merge(held)([{ id: 1, t0Ms: null }]);
-      merge(held)([{ id: 2, t0Ms: null }]);
-      T.eq('A5 · a second undated drop is not dropped as a duplicate', held.length, 2);
-      var dated = [];
-      merge(dated)([{ id: 1, t0Ms: 1000000 }]);
-      merge(dated)([{ id: 2, t0Ms: 1010000 }]);
-      T.eq('A5 control · a dated night 10 s away IS the same night', dated.length, 1);
-      merge(dated)([{ id: 3, t0Ms: 1090000 }]);
-      T.eq('A5 control · a dated night 90 s away is a new night', dated.length, 2);
-      var mixed = [{ id: 0, t0Ms: null }];
-      merge(mixed)([{ id: 1, t0Ms: 5 }]);
-      T.eq('A5 control · a dated night beside an undated one is kept', mixed.length, 2);
+      T.eq('A5 · two undated sessions are two nights', gn([null, null]), ['0', '1']);
+      T.eq('A5 control · two sessions of one evening are one night', gn([1000000, 1010000]), ['0+1']);
+      T.eq('A5 control · an undated session does not join a dated one', gn([null, 5]), ['0', '1']);
 
       /* A3 · :122 — EQUIVALENT, pinned as the reason. `prefixMs == null` means the name carries no valid
          stamp, and `CpapEdf.sessionStampOf` (anchored, same `_mkTMs`) rejects exactly those names, so
@@ -82656,16 +82656,12 @@
           /CURRENT = null;[\s\S]{0,400}isFinite\(LOADED_NIGHTS\[_ci\]\.t0Ms\)[\s\S]{0,400}CURRENT = LOADED_NIGHTS\[LOADED_NIGHTS\.length - 1\] \|\| null/.test(app),
           'the focus reads the last element again — an undated night would become the detail focus'
         );
-        T.ok(
+        T.eq(
           'an undated session always starts a new night group (#8297)',
-          /var _undated = !\(typeof s\.t0Ms === 'number' && isFinite\(s\.t0Ms\)\);\s*\n\s*if \(!cur \|\| _undated \|\|/.test(app),
-          'the grouping branch is gone — an undated session would merge into the last dated night'
+          env.CpapDsp.groupByNight([{ t0Ms: Date.UTC(2026, 0, 5, 22) }, { t0Ms: null }, { t0Ms: undefined }, { t0Ms: NaN }]).length,
+          4
         );
-        T.ok(
-          'two undated sessions each start their own night group (#8298 item 3)',
-          /var _undated = !\(typeof s\.t0Ms === 'number' && isFinite\(s\.t0Ms\)\);/.test(app),
-          'Math.max(null, null) is 0, so both sessions shared one night before this branch'
-        );
+        T.ok('the page groups its sessions through that one function', /CpapDsp\.groupByNight\(sessions\)/.test(app), 'the page groups in another way');
       }
       /* Three more source pins for board #8298. The sparkline filter, the null anchor and the null gap
          sit inside render and DSP functions that need a canvas or a full session set to run. */
@@ -91620,12 +91616,21 @@
       });
       T.eq('the CSV head names the span, the mask-on hours and the reason', JSON.stringify(rows[0].slice(0, 5)), '["Date","Recorded h","Mask-on h","Mask-on h absent reason","Sessions"]');
       T.eq('no CSV column is named therapy', therapyHeads.length, 0);
-      T.eq('each row is as wide as the head', JSON.stringify(widths), JSON.stringify([16, 16, 16, 16]));
+      T.eq('each row is as wide as the head', JSON.stringify(widths), JSON.stringify([17, 17, 17, 17]));
       T.eq('a worn night writes both figures and no reason', JSON.stringify(rows[1].slice(1, 5)), '[2,1,null,1]');
       T.eq('an unmeasured night writes the span, an empty mask-on cell and the reason', JSON.stringify(rows[2].slice(1, 5)), '[6.5,null,"no-pressure-channel",2]');
       T.eq('a measured 0 h writes 0', JSON.stringify(rows[3].slice(1, 5)), '[3,0,null,1]');
       T.eq('the later columns keep their order', JSON.stringify([rows[0][5], rows[1][5]]), '["Residual AHI (/hr)",3.2]');
       T.eq('an empty night list writes the head alone', api.rows([], null).length, 1);
+      /* One row is one night, so an oximetry cell needs one session to describe. */
+      var oxs = function (n) {
+        var ss = [];
+        for (var q = 0; q < n; q++) ss.push({ oximetry: { available: true, odi: 5 + q, t90Pct: 1, spo2Nadir: 88, spo2Mean: 95 } });
+        return api.rows([{ t0Ms: null, nSessions: n + 1, metrics: {}, sessions: ss.concat([{ oximetry: { available: false, reason: 'low-coverage' } }]) }], null)[1].slice(12);
+      };
+      T.eq('one session with oximetry fills the cells, and no reason stands', JSON.stringify(oxs(1)), '[5,1,88,95,null]');
+      T.eq('two sessions with oximetry leave the cells empty, with the reason', JSON.stringify(oxs(2)), '[null,null,null,null,"more-than-one-session-with-oximetry"]');
+      T.eq('no session with oximetry gives the reason of the lane', JSON.stringify(oxs(0)), '[null,null,null,null,"low-coverage"]');
 
       /* 3 · the page wires both. */
       T.eq('the header calls the clause once', (src.match(/nightHoursLine\(CURRENT, \{/g) || []).length, 1);
@@ -92349,6 +92354,7 @@
           sessions: [
             {
               t0Ms: T0,
+              endMs: T0 + 480 * 60000,
               events: apneaOffsetsSec.map(function (s) {
                 return { type: 'OA', tMs: T0 + s * 1000 };
               })
@@ -92462,7 +92468,7 @@
           },
           'ecg.json'
         );
-        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: t0Ms, events: events }] });
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: t0Ms, endMs: T0 + 8 * 3600000, events: events }] });
         CN.reset();
         return out || {};
       }
@@ -92586,7 +92592,7 @@
           },
           'ecg.json'
         );
-        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: T0, events: [{ type: 'OA', timeSec: apneaSec }] }] });
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: T0, endMs: T0 + 8 * 3600000, events: [{ type: 'OA', timeSec: apneaSec }] }] });
         CN.reset();
         return out || {};
       }
@@ -92617,7 +92623,8 @@
       });
       var mixed = run(['23:00:00', '25:00:00'], 3600);
       T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
-      T.eq('CONTROL · a screen that ran and found no surge is still 0 %', run([], 3600).corroboratedPct, 0);
+      var none = run([], 3600);
+      T.eq('CONTROL · a screen that ran and found no surge counts 0, and asserts no share', [none.surges, none.matched, none.corroborationAsserted, none.corroboratedPct], [0, 0, false, null]);
     });
 
     group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
@@ -92685,9 +92692,11 @@
       T.eq('control · …and the reason key is null, the published-value shape', ran ? ran.corroboratedPctReason : 'no record', null);
       T.eq('control · …and the surge count is the measured one', ran ? ran.surges : 'no record', 1);
       T.eq('control · a measured CVHR index rides through with no reason', ran ? ran.cvhrIndex + '/' + ran.cvhrReason : 'no record', '4.2/null');
-      /* CONTROL · a screen that ran and matched NOTHING is a real 0 and must stay one. */
+      /* CONTROL · a screen that ran and matched NOTHING is a real count of 0. A share is asserted only
+         above the chance level, so it is absent, under that reason. */
       var zero = run({ cvhrIndex: 1.1 }, [{ t: '06:00:00', tMs: T0 + 7.9 * H, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.5 }]);
-      T.eq('control · a screen that ran and matched nothing publishes 0, not null', zero ? zero.corroboratedPct : 'no record', 0);
+      T.eq('control · a screen that ran and matched nothing counts 0, and gives no share', zero ? [zero.matched, zero.corroboratedPct] : 'no record', [0, null]);
+      T.ok('control · …under the chance reason', !!(zero && /not above chance/.test(zero.corroboratedPctReason || '')), zero && zero.corroboratedPctReason);
       CN.reset();
     });
 
@@ -93278,6 +93287,286 @@
       });
     });
 
+    /* Tern #25970, CI-1 to CI-3: what CPAPDex takes from an OxyDex or an ECGDex export. */
+    group('CPAPDex co-import — one ODI, one overlap limit and a chance level', 'cpapdex-coimport · cpapdex-fusion · cpapdex-render · concordance · chance-level · absence', function (T) {
+      var CN = env.CpapCoimport,
+        CR3 = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CN || typeof CN.crossNode !== 'function' || !CR3 || typeof CR3.crossNodeCard !== 'function') {
+        T.skip('CpapCoimport and CpapRender reachable', 'cpapdex-coimport.js or cpapdex-render.js not co-loaded into env');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      var night = function (ahi, apneasSec, sessions) {
+        return {
+          t0Ms: T0,
+          endMs: T0 + 8 * H,
+          therapyHours: 8,
+          metrics: { residualAHI: ahi },
+          sessions: sessions || [
+            {
+              t0Ms: T0,
+              endMs: T0 + 8 * H,
+              events: (apneasSec || []).map(function (x) {
+                return { type: 'OA', timeSec: x };
+              })
+            }
+          ]
+        };
+      };
+      var ecg = function (startMs, hours, surgesSec) {
+        return {
+          schema: { name: 'ganglior.node-export', version: '2.1', node: 'ECGDex' },
+          recording: { startEpochMs: startMs, durSec: hours * 3600, endEpochMs: startMs + hours * H },
+          measurement: { hr: { value: 58 }, rmssd: { value: 42 }, sdnn: { value: 76 } },
+          apnea: { cvhrIndex: 4.2, cvhrEvents: 9, estimatedAHI: { value: 7 } },
+          ganglior_events: surgesSec.map(function (x) {
+            return { tMs: T0 + x * 1000, t: '00:00:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 };
+          })
+        };
+      };
+      var oxy = function (startMs, hours, more) {
+        var n = { t0Ms: startMs, date: '2026-01-11', stats: { durationMin: hours * 60, meanSpo2: 94, minSpo2: 86, t90pct: 3 } };
+        for (var k in more) n[k] = more[k];
+        return { schema: { node: 'OxyDex' }, nights: [n] };
+      };
+      var run = function (file, n) {
+        CN.reset();
+        CN.ingest(file, 'peer.json');
+        var out = { cn: CN.crossNode(n), card: CR3.crossNodeCard(n) };
+        CN.reset();
+        return out;
+      };
+
+      /* CI-1 — the ODI of 3 % falls is the ODI. ODI-4 keeps its own name and gives no verdict. */
+      var both = run(oxy(T0, 8, { odi3: { rate: 20 }, odi4: { rate: 4 } }), night(20)).cn;
+      T.eq('CI-1 · a record with both states the 3 % index as the ODI', [both.oximetry.odi, both.oximetry.odiBasis, both.oximetry.odi4], [20, 'ODI-3', 4]);
+      T.eq('CI-1 · …and the verdict reads that one', [both.concordance, both.concordanceReason], [env.CpapFusion.ahiOdiVerdict(20, 20, null).verdict, null]);
+      var four = run(oxy(T0, 8, { odi4: { rate: 4 } }), night(20));
+      T.eq('CI-1 · ODI-4 alone is no ODI', [four.cn.oximetry.odi, four.cn.oximetry.odiReason, four.cn.oximetry.odi4], [null, 'peer-states-odi4-only', 4]);
+      T.eq('CI-1 · …and gives no AHI ↔ ODI verdict, with the reason', [four.cn.concordance, four.cn.concordanceReason], [null, 'peer-states-odi4-only']);
+      T.ok('CI-1 · the card shows ODI-4 under its own name, and says that there is no verdict', /ODI-4/.test(four.card) && /No AHI ↔ ODI verdict/.test(four.card), four.card);
+      T.eq('CI-1 · a record with no ODI says that', run(oxy(T0, 8, {}), night(20)).cn.concordanceReason, 'peer-states-no-odi');
+      T.ok('CI-1 · ODI-4 has its own registry row', !!(env.CPAP_REGISTRY && env.CPAP_REGISTRY.odi4) || /\n    odi4: \{/.test((env.sources || {})['cpapdex-registry.js'] || ''));
+
+      /* CI-2 — one limit for each borrowed value. 0.7 h of 8 h is 9 %, and 0.9 h is 11 %. */
+      var OXV = ['odi', 'odi4', 't90', 'mean', 'nadir'],
+        ECV = ['cvhrIndex', 'cvhrEvents', 'estAHI', 'rmssd', 'sdnn', 'hr', 'surges', 'matched', 'matchedExpected', 'matchedP', 'corroboratedPct', 'apneasInWindow'];
+      var held = function (o, keys) {
+        return keys.filter(function (k) {
+          return !(k in o) || o[k] !== null;
+        });
+      };
+      var lowO = run(oxy(T0 - 7.3 * H, 8, { odi3: { rate: 20 }, odi4: { rate: 9 } }), night(20)),
+        lowE = run(ecg(T0 - 7.3 * H, 8, [100]), night(20, [95]));
+      T.eq('CI-2 · 9 % overlap: no oximetry value stands', [lowO.cn.oximetry.overlapPct, held(lowO.cn.oximetry, OXV), lowO.cn.oximetry.valuesReason], [9, [], 'peer-overlap-below-10-pct']);
+      T.eq('CI-2 · …and no verdict, for the same reason', [lowO.cn.concordance, lowO.cn.concordanceReason], [null, 'peer-overlap-below-10-pct']);
+      T.eq('CI-2 · 9 % overlap: no ECG value stands', [lowE.cn.autonomic.overlapPct, held(lowE.cn.autonomic, ECV), lowE.cn.autonomic.cvhrReason], [9, [], 'peer-overlap-below-10-pct']);
+      T.ok(
+        'CI-2 · the card has no tile, and names the record and its distance',
+        !/metric-val|RMSSD/.test(lowE.card) && /Not used: the ECGDex record of 2026-01-10 14:42 starts 7\.3 h before this night starts/.test(lowE.card) && /It covers 9% of this night/.test(lowE.card),
+        lowE.card
+      );
+      T.ok('CI-2 · …the same for the oximetry record', !/\bT90\b/.test(lowO.card) && /Not used: the OxyDex record of 2026-01-10 14:42/.test(lowO.card), lowO.card);
+      var okO = run(oxy(T0 - 7.1 * H, 8, { odi3: { rate: 20 } }), night(20)).cn,
+        okE = run(ecg(T0 - 7.1 * H, 8, [100]), night(20, [95])).cn;
+      T.eq(
+        'CI-2 CONTROL · 11 % overlap keeps the values',
+        [okO.oximetry.overlapPct, okO.oximetry.odi, okO.oximetry.valuesReason, okE.autonomic.rmssd, okE.autonomic.valuesReason],
+        [11, 20, null, 42, null]
+      );
+      var after = run(oxy(T0 + 11 * H, 8, { odi3: { rate: 20 } }), night(20));
+      T.eq('CI-2 · a record 3 h after the night states that gap', [after.cn.oximetry.gapMin, after.cn.oximetry.startOffsetMin, held(after.cn.oximetry, OXV)], [180, 660, []]);
+      T.ok('CI-2 · …and the card says it', /starts 3\.0 h after this night ends/.test(after.card), after.card);
+      var noSpan = oxy(T0, 8, { odi3: { rate: 20 } });
+      delete noSpan.nights[0].stats.durationMin;
+      noSpan = run(noSpan, night(20));
+      T.eq('CI-2 · an unmeasured overlap refuses the values too', [held(noSpan.cn.oximetry, OXV), noSpan.cn.oximetry.valuesReason], [[], 'peer-overlap-not-measured']);
+
+      /* CI-3 — chance level. Forty apneas, one each 700 s, with uneven steps. */
+      var ap = [];
+      for (var i = 0; i < 40; i++) ap.push(300 + i * 700 + ((i * i * 37) % 211));
+      var linked = ap
+          .filter(function (_, k) {
+            return k % 2 === 0;
+          })
+          .map(function (x) {
+            return x + 20;
+          }),
+        busy = [];
+      for (var q = 0; q < 400; q++) busy.push(q * 72 + ((q * q * 13) % 41));
+      var real = run(ecg(T0, 8, linked), night(5, ap)),
+        a1 = real.cn.autonomic;
+      T.eq(
+        'CI-3 · a true link: 20 of 40 match, and the share is asserted',
+        [a1.matched, a1.apneasInWindow, a1.corroboratedPct, a1.corroborationAsserted, a1.corroboratedPctReason],
+        [20, 40, 50, true, null]
+      );
+      // by hand: 20 surges, and each meets one of 40 gates of 75 s in 28,800 s: 20 × 40 × 75 / 28800 = 2.08
+      T.ok('CI-3 · …the expected count is the mean of the shifted copies, near 2.08', Math.abs(a1.matchedExpected - 2.08) < 0.7, String(a1.matchedExpected));
+      T.eq('CI-3 · …p is the rank among the 80 shifted copies', [a1.matchedShifts, a1.matchedP], [80, +(1 / 81).toFixed(4)]);
+      T.ok('CI-3 · …and the card gives both beside the share', /Chance alone gives \d/.test(real.card) && /p = 0\.012/.test(real.card), real.card);
+      var ch = run(ecg(T0, 8, busy), night(5, ap)),
+        a2 = ch.cn.autonomic;
+      T.ok('CI-3 · 50 surges an hour match most apneas with no link', a2.matched >= 30 && a2.matchedP >= 0.05, a2.matched + ' p ' + a2.matchedP);
+      T.eq(
+        'CI-3 · …so no share is asserted, and the counts stay',
+        [a2.corroboratedPct, a2.corroborationAsserted, a2.apneasInWindow, /not above chance/.test(a2.corroboratedPctReason)],
+        [null, false, 40, true]
+      );
+      T.ok(
+        'CI-3 · …the card says "not asserted" with the counts, the expected count and p',
+        new RegExp('not asserted</b>: ' + a2.matched + ' of 40 .*Chance alone gives .*p = ').test(ch.card),
+        ch.card
+      );
+      T.eq('CI-3 · the same files give the same three values', run(ecg(T0, 8, busy.slice().reverse()), night(5, ap.slice().reverse())).cn.autonomic, a2);
+      /* A window of 170 s: each shift comes out below 90 s, so there is no chance copy at all. */
+      var tiny = night(5, null, [{ t0Ms: T0, endMs: T0 + 170000, events: [{ type: 'OA', timeSec: 60 }] }]);
+      tiny.endMs = T0 + 170000;
+      tiny = run(ecg(T0, 8, [70]), tiny).cn.autonomic;
+      T.eq('CI-3 · a shared time with no usable shift asserts nothing', [tiny.matched, tiny.matchedShifts, tiny.matchedExpected, tiny.matchedP, tiny.corroboratedPct], [1, 0, null, null, null]);
+      T.ok('CI-3 · …and says that the time is too short', /too short for a chance level/.test(tiny.corroboratedPctReason), tiny.corroboratedPctReason);
+      /* Two sessions with a pause of 2 h. The surges of the pause belong to no shared time. */
+      var two = night(5, null, [
+        {
+          t0Ms: T0,
+          endMs: T0 + 3 * H,
+          events: [
+            { type: 'OA', timeSec: 3600 },
+            { type: 'OA', timeSec: 3 * 3600 - 10 }
+          ]
+        },
+        { t0Ms: T0 + 5 * H, endMs: T0 + 8 * H, events: [{ type: 'OA', timeSec: 3600 }] }
+      ]);
+      two = run(ecg(T0, 8, [3620, 3 * 3600 + 30, 6 * 3600 + 20]), two).cn.autonomic;
+      T.eq('CI-3 · each session keeps its own place, and a surge of the pause matches no apnea', [two.matched, two.corroboratedPct, two.surges], [2, 67, 3]);
+
+      /* The export carries the same three values, and the reasons. */
+      var D3 = env.CpapDsp,
+        n3 = env.CPAPDex.buildNightFromSets({ edfSets: [D3._synthEdfSet({ oxi: true })] });
+      CN.reset();
+      CN.ingest(oxy(n3.t0Ms, 8, { odi4: { rate: 4 } }), 'peer.json');
+      CN.ingest(ecg(n3.t0Ms, 8, [(n3.t0Ms - T0) / 1000 + 300]), 'peer2.json');
+      var xn = env.CpapFusion.cpapBuildExport(n3).crossNode,
+        want = CN.crossNode(n3);
+      CN.reset();
+      T.eq('the export states why there is no verdict', [xn.ahiOdiConcordance, xn.ahiOdiReason], [null, want.concordanceReason]);
+      T.eq('…which is the ODI-4 reason here', xn.ahiOdiReason, 'peer-states-odi4-only');
+      T.ok('…and the count is a number', typeof xn.autonomicCorroboration.matched === 'number', String(xn.autonomicCorroboration.matched));
+      T.eq(
+        'the export carries the count, the expected count and p',
+        [xn.autonomicCorroboration.matched, xn.autonomicCorroboration.matchedExpected, xn.autonomicCorroboration.matchedP],
+        [want.autonomic.matched, want.autonomic.matchedExpected, want.autonomic.matchedP]
+      );
+    });
+
+    /* Tern #25970, CA-4 to CA-6 — the page keeps its files and builds the nights again after each drop. */
+    group('CPAPDex page — one drop and many drops give the same nights', 'cpapdex-app · cpapdex-dsp · night-key · ingest', function (T) {
+      var src = (env.sources || {})['cpapdex-app.js'] || '',
+        D = env.CpapDsp;
+      if (src.length < 1000 || !D || typeof D.nightKey !== 'function') {
+        T.skip('cpapdex-app.js and CpapDsp reachable', 'env.sources / env.CpapDsp missing in this lane');
+        return;
+      }
+      var at = function (d, h, m, s, ms) {
+          return Date.UTC(2026, 0, d, h, m || 0, s || 0, ms || 0);
+        },
+        day = function (d) {
+          return Date.UTC(2026, 0, d) / 86400000;
+        };
+      T.eq('CA-6 · 00:30 belongs to the evening before', D.nightKey(at(11, 0, 30)), day(10));
+      T.eq('CA-6 · 11:59:59.999 is still that night, and 12:00 starts the next one', [D.nightKey(at(11, 11, 59, 59, 999)), D.nightKey(at(11, 12))], [day(10), day(11)]);
+      T.eq('CA-6 · no time gives no key', [D.nightKey(null), D.nightKey(undefined), D.nightKey(NaN)], [null, null, null]);
+
+      /* The page functions themselves, with a decoder that takes a made-up file. */
+      var names = ['_cpFin', '_cpByStamp', 'parseEdfName', 'groupEdfFiles', 'keepFile', 'keepFiles', 'buildNights'];
+      var body = names
+        .map(function (n) {
+          return _appSlice(T, src, n);
+        })
+        .join('\n');
+      var page = function () {
+        var g = {
+          CpapEdf: {
+            stampMk: env.CpapEdf.stampMk,
+            sessionStampOf: env.CpapEdf.sessionStampOf,
+            groupSessionSets: env.CpapEdf.groupSessionSets,
+            readEDF: function (b) {
+              if (b.bad) throw new Error('EDF too short');
+              return { recordsRead: b.n, tag: b.tag, clock: { t0Ms: b.t }, startDate: '', startTime: '' };
+            }
+          }
+        };
+        var dsp = {
+          groupByNight: D.groupByNight,
+          attachStrSummary: function () {},
+          attachAcqEvidence: D.attachAcqEvidence,
+          applyStrClockOffset: function () {},
+          clockAlignment: function () {
+            return null;
+          },
+          nightClockAlignment: function () {
+            return null;
+          },
+          buildNight: function (ss) {
+            return { t0Ms: ss[0].t0Ms, sessions: ss };
+          }
+        };
+        return new Function(
+          'global',
+          'CpapEdf',
+          'CpapDsp',
+          'FILE_TYPES',
+          'var EDF_FILES = {}, SESSION_CACHE = [], CLOCK_COMPANIONS = [], ACQ_EVIDENCE = {};\nfunction buildSession(set) { if (!set.PLD && !set.BRP) return null; return { t0Ms: (set.PLD || set.BRP).clock.t0Ms, tags: Object.keys(set).map(function (k) { return k + set[k].tag; }).join() }; }\n' +
+            body +
+            '\nreturn { drop: function (e) { var k = keepFiles(e); return { k: k, nights: buildNights().nights.map(function (n) { return n.sessions.map(function (s) { return new Date(s.t0Ms).toISOString().slice(8, 16) + s.tags; }); }) }; } };'
+        )(g, g.CpapEdf, dsp, ['BRP', 'PLD', 'SA2', 'EVE', 'CSL']);
+      };
+      var p2 = function (n) {
+        return (n < 10 ? '0' : '') + n;
+      };
+      var f = function (d, h, type, n, tag, mod) {
+        return { name: '202601' + p2(d) + '_' + p2(h) + '0000_' + type + '.edf', buf: { n: n, tag: tag, t: at(d, h) }, modifiedMs: mod };
+      };
+      var A = [f(10, 22, 'PLD', 9, 'a', 5), f(10, 22, 'EVE', 9, 'a', 5)],
+        B = [f(11, 3, 'PLD', 9, 'b', 5)],
+        C = [f(11, 23, 'PLD', 9, 'c', 5)];
+      var last = function (drops) {
+        var p = page(),
+          r = null;
+        drops.forEach(function (d) {
+          r = p.drop(d);
+        });
+        return r.nights;
+      };
+      var one = last([A.concat(B, C)]);
+      T.eq('CA-5 · one drop: 22:00 and 03:00 are one night, and 23:00 is the next', one, [['10T22:00PLDa,EVEa', '11T03:00PLDb'], ['11T23:00PLDc']]);
+      T.eq('CA-5 · the same files in three drops give the same nights', last([A, B, C]), one);
+      T.eq('CA-5 · …and in the other order', last([C, B, A]), one);
+      T.eq('CA-4 · one session in two drops is one session, in both orders', [last([[A[0]], [A[1]]]), last([[A[1], B[0]], [A[0]]])[0]], [last([A]), last([A.concat(B)])[0]]);
+      T.eq('CA-5 · a file that comes again adds nothing', last([A, B, C, A]), one);
+
+      var short = [f(10, 22, 'PLD', 3, 's', 9)],
+        full = [f(10, 22, 'PLD', 9, 'l', 1)],
+        newer = [f(10, 22, 'PLD', 9, 'n', 7)];
+      T.eq('CA-4 · the copy with more records stays, in both orders', [last([short, full]), last([full, short])], [[['10T22:00PLDl']], [['10T22:00PLDl']]]);
+      T.eq('CA-4 · of two equal copies the newer stays, in both orders', [last([full, newer]), last([newer, full])], [[['10T22:00PLDn']], [['10T22:00PLDn']]]);
+      T.eq('CA-4 · the answer names what it replaced', page().drop(short.concat(full)).k.replaced, ['20260110_220000_PLD.edf']);
+      var bad = f(10, 22, 'EVE', 1, 'x', 1);
+      bad.buf.bad = true;
+      T.eq('a file that does not decode is named with its reason', page().drop([A[0], bad]).k.failed, ['20260110_220000_EVE.edf (EDF too short)']);
+
+      /* The comparator takes the session with the longest overlap, not the first one that touches. */
+      var lo = new Function(_appSlice(T, src, 'longestOverlap') + '\nreturn longestOverlap;')();
+      var ses = function (from, sec) {
+        return { id: from, _brpRaw: { t0Ms: from, fs: 1, values: new Array(sec) } };
+      };
+      T.eq('the comparator takes the session with the longest overlap', lo([ses(0, 100), ses(90000, 500)], 80000, 400000).id, 90000);
+
+      /* Page wiring that needs a DOM: the review mode hides the button and the function refuses. */
+      T.ok('CA-7 · the CSV export refuses while a loaded export is on the page', /function exportCSV\(\) \{\s*if \(window\._cpapReview\) return;/.test(src));
+    });
+
     group('CPAPDex co-import ∅ — no measured overlap is no AHI↔ODI verdict', 'cpapdex-coimport · absence · concordance', function (T) {
       var CN = env.CpapCoimport;
       if (!CN || typeof CN.crossNode !== 'function' || typeof CN.ingest !== 'function') {
@@ -93287,7 +93576,7 @@
       var H = 3600000,
         T0 = Date.UTC(2026, 0, 10, 22, 0);
       var oxy = function (startMs) {
-        return { schema: { node: 'OxyDex' }, nights: [{ t0Ms: startMs, date: '2026-01-11', stats: { durationMin: 480, meanSpo2: 94, minSpo2: 86, t90pct: 3 }, odi4: { rate: 4 } }] };
+        return { schema: { node: 'OxyDex' }, nights: [{ t0Ms: startMs, date: '2026-01-11', stats: { durationMin: 480, meanSpo2: 94, minSpo2: 86, t90pct: 3 }, odi3: { rate: 4 } }] };
       };
       var night = function () {
         return { t0Ms: T0, endMs: T0 + 8 * H, therapyHours: 8, metrics: { residualAHI: 4 }, sessions: [{ t0Ms: T0, endMs: T0 + 8 * H, events: [] }] };
@@ -93324,7 +93613,7 @@
       var oxy = function (startMs, durMin) {
         var st = { meanSpo2: 94, minSpo2: 86, t90pct: 3 };
         if (durMin != null) st.durationMin = durMin;
-        return { schema: { node: 'OxyDex' }, nights: [{ t0Ms: startMs, date: '2026-01-11', stats: st, odi4: { rate: 4 } }] };
+        return { schema: { node: 'OxyDex' }, nights: [{ t0Ms: startMs, date: '2026-01-11', stats: st, odi3: { rate: 4 } }] };
       };
       var night = function () {
         return { t0Ms: T0, endMs: T0 + 8 * H, therapyHours: 8, metrics: { residualAHI: 4 }, sessions: [{ t0Ms: T0, endMs: T0 + 8 * H, events: [] }] };
@@ -93372,7 +93661,7 @@
             t0Ms: TP,
             date: '2026-01-11',
             stats: { meanSpo2: 94, minSpo2: 86, t90pct: 3, durationMin: 480 },
-            odi4: { rate: 4 }
+            odi3: { rate: 4 }
           }
         ]
       };
@@ -101817,9 +102106,8 @@
 
       /* ── ACQ EVIDENCE, CPAP-side READ (Phase C). The join is BY DAY, not by filename: a CPAP night
          is built from SD EDFs whose names carry no host session id, so OxyDex's filename match
-         (#1752) does not transfer. This reuses attachStrSummary's rule — the night's start day, then
-         the day before, because a session beginning before midnight is logged under the previous
-         civil day. READ-ONLY: no metric is touched, and a night with no envelope is unchanged. ── */
+         (#1752) does not transfer. This reuses attachStrSummary's rule: the night key, noon to noon,
+         named by the date of the evening. READ-ONLY: no metric is touched, and a night with no envelope is unchanged. ── */
       if (typeof CX === 'object' && env.CpapDsp && typeof env.CpapDsp.attachAcqEvidence === 'function') {
         var CD = env.CpapDsp;
         var DAY = 86400000;
@@ -101834,11 +102122,14 @@
         CD.attachAcqEvidence(_nights, { s1: _ev('s1', Date.UTC(2026, 7, 23, 21, 55, 0)) });
         T.ok('an envelope from the same civil day attaches', _nights[0].acquisitionEvidence && _nights[0].acquisitionEvidence.session_id === 's1');
 
-        // a session that began BEFORE midnight is logged under the previous civil day — the
-        // attachStrSummary rule, reused rather than re-invented
+        // a night that starts AFTER midnight belongs to the evening before, and so does its envelope
         var _n2 = [{ t0Ms: Date.UTC(2026, 7, 24, 1, 30, 0) }];
         CD.attachAcqEvidence(_n2, { s2: _ev('s2', Date.UTC(2026, 7, 23, 23, 40, 0)) });
-        T.ok('an envelope from the PREVIOUS civil day still attaches (pre-midnight start)', _n2[0].acquisitionEvidence && _n2[0].acquisitionEvidence.session_id === 's2');
+        T.ok('an envelope of the evening before attaches to a start after midnight', _n2[0].acquisitionEvidence && _n2[0].acquisitionEvidence.session_id === 's2');
+        // …and the evening of the same civil day is the NEXT night, so nothing falls back to it
+        var _n2b = [{ t0Ms: Date.UTC(2026, 7, 24, 22, 0, 0) }];
+        CD.attachAcqEvidence(_n2b, { s2: _ev('s2', Date.UTC(2026, 7, 23, 23, 40, 0)) });
+        T.ok('an envelope of the night before does not attach', _n2b[0].acquisitionEvidence === undefined);
 
         // THE CONTROL THAT MATTERS: an envelope with no start is UNJOINABLE and must NOT be
         // attached to the nearest night. Attaching the wrong acquisition's evidence is worse than

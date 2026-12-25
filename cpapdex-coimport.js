@@ -35,7 +35,9 @@
      it is meaningless — it compares an AHI scored on one night against an ODI measured on another, and
      it was published as 'concordant' / 'ahi-led' / 'odi-led' with a mechanism note attached.
      A tenth of the night is the smallest span on which a night-level AHI and a night-level ODI
-     describe the same hours. Below it there is no verdict, and `concordanceNote` says why. */
+     describe the same hours. Below it there is no verdict, and `concordanceNote` says why.
+     THE SAME LIMIT HOLDS FOR EACH BORROWED VALUE, through `_peerSpan`. A T90 or an RMSSD of other
+     hours is no value of this night, so the tiles, the ECG block and the export all refuse it. */
   var MIN_CONCORD_OVERLAP_PCT = 10;
 
   var PEERS = { oxy: [], ecg: [] }; // accumulated, normalized peer recordings
@@ -99,8 +101,12 @@
           meanSpo2: s.meanSpo2 != null ? s.meanSpo2 : null,
           nadir: s.minSpo2 != null ? s.minSpo2 : null,
           t90: s.t90pct != null ? s.t90pct : null,
-          odi: n.odi4 && n.odi4.rate != null ? n.odi4.rate : n.odi3 && n.odi3.rate != null ? n.odi3.rate : null,
-          odiBasis: n.odi4 && n.odi4.rate != null ? 'ODI-4' : n.odi3 && n.odi3.rate != null ? 'ODI-3' : null,
+          /* The ODI of this node counts falls of 3 %, and the AHI verdict compares with that index.
+             ODI-4 counts fewer falls of the same night, so it keeps its own name and never stands in
+             for the ODI. */
+          odi: n.odi3 && n.odi3.rate != null ? n.odi3.rate : null,
+          odiBasis: n.odi3 && n.odi3.rate != null ? 'ODI-3' : null,
+          odi4: n.odi4 && n.odi4.rate != null ? n.odi4.rate : null,
           hypoxicBurden: n.hypoxicBurden && n.hypoxicBurden.rate != null ? n.hypoxicBurden.rate : null,
           meanHr: s.meanHr != null ? s.meanHr : null,
           /* The node-export writes the block as `composite` (oxydex-dsp.js, the export builder);
@@ -332,6 +338,31 @@
     var span = nw.b - nw.a;
     return +(Math.min(1, overlap / span) * 100).toFixed(0);
   }
+  /* How the peer record stands against this night, and whether its values may be read as values of the
+     night. ONE rule for both peers. `refusal` is null when the overlap reaches the limit. The two
+     distances name a refused record in time: `startOffsetMin` from start to start, and `gapMin` for
+     two measured spans that share no time (positive when the peer comes after the night). */
+  function _peerSpan(night, p) {
+    var nw = _nightWindow(night),
+      pct = _overlapPct(nw, p),
+      gap = null;
+    if (nw && p.endMs != null && nw.b > nw.a) gap = p.t0Ms >= nw.b ? p.t0Ms - nw.b : p.endMs <= nw.a ? p.endMs - nw.a : null;
+    return {
+      overlapPct: pct,
+      refusal: pct == null ? 'peer-overlap-not-measured' : pct < MIN_CONCORD_OVERLAP_PCT ? 'peer-overlap-below-' + MIN_CONCORD_OVERLAP_PCT + '-pct' : null,
+      peerStartMs: p.t0Ms,
+      startOffsetMin: nw ? +((p.t0Ms - nw.a) / 60000).toFixed(1) : null,
+      gapMin: gap == null ? null : +(gap / 60000).toFixed(1)
+    };
+  }
+  /* A copy of the peer with each value absent; only what names the record in time stays. */
+  function _withoutValues(p) {
+    var out = {};
+    Object.keys(p).forEach(function (k) {
+      out[k] = k === 'node' || k === 't0Ms' || k === 'endMs' || k === 'durMin' || k === 'durKeys' || k === 'date' ? p[k] : null;
+    });
+    return out;
+  }
   function oxyForNight(night) {
     return _bestOverlap(_nightWindow(night), PEERS.oxy);
   }
@@ -361,14 +392,22 @@
     });
     var oxy = oxyForNight(night);
     if (!oxy) return null;
+    var span = _peerSpan(night, oxy);
+    if (span.refusal) oxy = _withoutValues(oxy);
     return {
       source: 'OxyDex',
       date: oxy.date,
-      overlapPct: _overlapPct(_nightWindow(night), oxy),
+      overlapPct: span.overlapPct,
+      peerStartMs: span.peerStartMs,
+      startOffsetMin: span.startOffsetMin,
+      gapMin: span.gapMin,
+      valuesReason: span.refusal, // each value below is null for this one reason, or null when they are read
       nativeAvailable: nativeOxi, // if true, native SA2 wins; this is corroboration
       nativeReasons: nativeOxi ? [] : nativeReasons,
       odi: oxy.odi,
       odiBasis: oxy.odiBasis,
+      odiReason: oxy.odi != null ? null : span.refusal || (oxy.odi4 != null ? 'peer-states-odi4-only' : 'peer-states-no-odi'),
+      odi4: oxy.odi4,
       t90: oxy.t90,
       nadir: oxy.nadir,
       mean: oxy.meanSpo2,
@@ -382,9 +421,144 @@
   function _num(v) {
     return typeof v === 'number' && isFinite(v);
   }
+  /* DEEP-AUDIT-II §6.3 — each apnea is corroborated by a surge that is CONSUMED, so one surge can
+     corroborate exactly one apnea. This was a bare existence test (`surges.some(...)`), and the
+     window is 75 s wide ([-15, +60]), so a SINGLE surge satisfied every apnea inside it: five
+     clustered apneas and one surge reported matched=5, corroboratedPct=100 — independent
+     confirmation claimed from one piece of evidence counted five times.
+     Nearest-first, mirroring the sibling oxydex-fusion.js. The apneas come sorted, so the
+     assignment does not depend on their order in the file. The real surges and each shifted copy of
+     them take THIS function, so the chance level scores the statistic that the card shows. */
+  function _matchSurges(apneas, surges) {
+    var matched = 0,
+      used = {};
+    apneas.forEach(function (aMs) {
+      var bestI = -1,
+        bestAbs = Infinity;
+      for (var i = 0; i < surges.length; i++) {
+        if (used[i]) continue;
+        var d = (surges[i] - aMs) / 1000;
+        if (d < -LEAD || d > TRAIL) continue;
+        if (Math.abs(d) < bestAbs) {
+          bestAbs = Math.abs(d);
+          bestI = i;
+        }
+      }
+      if (bestI >= 0) {
+        used[bestI] = 1;
+        matched++;
+      }
+    });
+    return matched;
+  }
+  /* The time that both records cover, as sorted spans that do not touch: each session with a measured
+     end, cut to the ECG record. With no such session the night window stands in for them. */
+  function _sharedSegments(night, ecg) {
+    if (ecg.endMs == null) return [];
+    var raw = (night.sessions || [])
+      .filter(function (s) {
+        return s && _num(s.t0Ms) && _num(s.endMs);
+      })
+      .map(function (s) {
+        return [s.t0Ms, s.endMs];
+      });
+    var nw = _nightWindow(night);
+    if (!raw.length && nw) raw.push([nw.a, nw.b]);
+    var out = [];
+    raw
+      .map(function (r) {
+        return [Math.max(r[0], ecg.t0Ms), Math.min(r[1], ecg.endMs)];
+      })
+      .filter(function (r) {
+        return r[1] > r[0];
+      })
+      .sort(function (a, b) {
+        return a[0] - b[0];
+      })
+      .forEach(function (r) {
+        var last = out[out.length - 1];
+        if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+        else out.push(r);
+      });
+    return out;
+  }
+  /* CHANCE LEVEL FROM SHIFTED SURGES. A 75 s gate and many surges match many apneas by accident, so a
+     share alone corroborates nothing. The surges move as one block round the shared time, which keeps
+     their number and their spacing, and each copy goes through the same matching. The Integrator tests
+     its desaturation pairs in the same way (`integrator-dsp.js`, the surrogate null), and its rule
+     holds here: p = (1 + copies that match as many) / (1 + copies), above chance only below 0.05.
+     The shifts are fixed prime seconds, forward and back, so the same files give the same p. A shift
+     that comes out below 90 s round the shared time leaves the surges inside the gate of their own
+     apnea, so it is no chance copy. It is left out, and so is a shift that repeats another one. */
+  var SHIFT_PRIMES_SEC = [
+    307, 317, 331, 349, 367, 383, 401, 421, 439, 457, 479, 491, 509, 523, 547, 563, 587, 601, 619, 641, 659, 677, 691, 709, 727, 743, 761, 787, 809, 827, 853, 877, 887, 907, 929, 947, 967, 983, 997,
+    1013
+  ];
+  var MIN_SHIFT_MS = 90000,
+    CHANCE_ALPHA = 0.05;
+  function _chanceTest(apneasIn, surgesIn, segs) {
+    var byTime = function (a, b) {
+      return a - b;
+    };
+    var apneas = apneasIn.slice().sort(byTime),
+      total = 0,
+      at = segs.map(function (g) {
+        var from = total;
+        total += g[1] - g[0];
+        return from;
+      });
+    // a surge as its place on the shared time alone; one outside it could not be shifted, so it is not matched
+    var place = [];
+    surgesIn.forEach(function (t) {
+      for (var j = 0; j < segs.length; j++)
+        if (t >= segs[j][0] && t <= segs[j][1]) {
+          place.push(at[j] + (t - segs[j][0]));
+          return;
+        }
+    });
+    var shifted = function (byMs) {
+      return place
+        .map(function (c) {
+          var d = (c + byMs) % total;
+          for (var m = segs.length - 1; m > 0 && d < at[m]; m--);
+          return segs[m][0] + (d - at[m]);
+        })
+        .sort(byTime);
+    };
+    var out = { matched: 0, expected: null, p: null, shifts: 0 };
+    if (!(total > 0)) return out;
+    out.matched = _matchSurges(apneas, shifted(0));
+    if (!apneas.length) return out;
+    var seen = {},
+      sum = 0,
+      asMany = 0;
+    SHIFT_PRIMES_SEC.forEach(function (sec) {
+      [sec * 1000, -sec * 1000].forEach(function (s) {
+        var by = ((s % total) + total) % total;
+        if (seen[by] || Math.min(by, total - by) < MIN_SHIFT_MS) return;
+        seen[by] = 1;
+        var n = _matchSurges(apneas, shifted(by));
+        out.shifts++;
+        sum += n;
+        if (n >= out.matched) asMany++;
+      });
+    });
+    if (out.shifts) {
+      out.expected = +(sum / out.shifts).toFixed(2);
+      out.p = +((1 + asMany) / (1 + out.shifts)).toFixed(4);
+    }
+    return out;
+  }
   function autonomicCorroboration(night) {
     var ecg = ecgForNight(night);
     if (!ecg) return null;
+    var span = _peerSpan(night, ecg);
+    if (span.refusal) {
+      ecg = _withoutValues(ecg);
+      ecg.surges = [];
+      ecg.surgeScreenRan = false;
+      ecg.surgeScreenReason = ecg.cvhrReason = ecg.respRateReason = ecg.plvReason = span.refusal;
+    }
     /* §∅ A PEER WHOSE END WAS NEVER MEASURED HAS NO WINDOW TO PLACE AN APNEA IN. `normalizeEcg` writes
        `endMs: null` when the export states neither `durationMin` nor `durationSec` (:138/:119), which
        is the absence `_overlapPct` refuses for this same peer (:227) and `_bestOverlap` calls a point
@@ -415,38 +589,8 @@
         if (!endUnmeasured && ecg.t0Ms != null && tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000) apneas.push(tMs);
       });
     });
-    // DEEP-AUDIT-II §6.3 — each apnea is corroborated by a surge that is CONSUMED, so one surge can
-    // corroborate exactly one apnea. This was a bare existence test (`surges.some(...)`), and the
-    // window is 75 s wide ([-15, +60]), so a SINGLE surge satisfied every apnea inside it: five
-    // clustered apneas and one surge reported matched=5, corroboratedPct=100 — independent
-    // confirmation claimed from one piece of evidence counted five times.
-    // Nearest-first, mirroring the sibling oxydex-fusion.js which already solves exactly this with a
-    // usedSurge{} map. Sorting the apneas keeps the assignment order-independent.
-    var matched = 0;
-    var usedSurge = {};
-    apneas
-      .slice()
-      .sort(function (a, b) {
-        return a - b;
-      })
-      .forEach(function (aMs) {
-        var bestI = -1,
-          bestAbs = Infinity;
-        for (var i = 0; i < ecg.surges.length; i++) {
-          if (usedSurge[i]) continue;
-          var d = (ecg.surges[i] - aMs) / 1000;
-          if (d < -LEAD || d > TRAIL) continue;
-          var a = Math.abs(d);
-          if (a < bestAbs) {
-            bestAbs = a;
-            bestI = i;
-          }
-        }
-        if (bestI >= 0) {
-          usedSurge[bestI] = 1;
-          matched++;
-        }
-      });
+    var chance = _chanceTest(apneas, ecg.surges, _sharedSegments(night, ecg));
+    var matched = chance.matched;
     /* ∅ A SHARE NEEDS A NUMERATOR THAT WAS MEASURED. `matched` counts surges, and a withheld or
        absent surge screen supplies none — so the share is refused, with the node's own reason,
        instead of being published as a zero. */
@@ -455,41 +599,60 @@
        surges, but none can be placed, so a share of 0 % would be a claim that nobody measured. */
     var untimed = ecg.surgesUntimed || 0, // absence-ok: a count — a peer with no such field refused no time
       noTimes = screenRan && untimed > 0 && !ecg.surges.length;
-    var corroboratedPct = endUnmeasured || !screenRan || noTimes ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
+    var counted = !endUnmeasured && screenRan && !noTimes;
+    /* Below chance the counts go out and the share does not: a share reads as support. */
+    var aboveChance = counted && apneas.length ? matched > 0 && chance.p != null && chance.p < CHANCE_ALPHA : null;
+    var corroboratedPct = aboveChance ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
     var out = {
       source: 'ECGDex',
-      overlapPct: _overlapPct(_nightWindow(night), ecg),
-      apneasInWindow: endUnmeasured ? null : apneas.length,
+      overlapPct: span.overlapPct,
+      peerStartMs: span.peerStartMs,
+      startOffsetMin: span.startOffsetMin,
+      gapMin: span.gapMin,
+      valuesReason: span.refusal, // each borrowed value is null for this one reason, or null when they are read
+      apneasInWindow: endUnmeasured || span.refusal ? null : apneas.length,
       surges: screenRan && !noTimes ? ecg.surges.length : null,
       surgesReason: noTimes ? 'no-surge-has-a-readable-time' : screenRan ? null : ecg.surgeScreenReason,
-      matched: endUnmeasured || !screenRan || noTimes ? null : matched,
+      matched: counted ? matched : null,
+      matchedExpected: aboveChance == null ? null : chance.expected, // mean count of the shifted copies
+      matchedP: aboveChance == null ? null : chance.p,
+      matchedShifts: aboveChance == null ? null : chance.shifts,
+      corroborationAsserted: aboveChance,
       corroboratedPct: corroboratedPct,
       corroboratedPctReason:
         corroboratedPct != null
           ? null
-          : !screenRan
-            ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
-            : noTimes
-              ? 'none of the ' + untimed + ' autonomic surges in the ECGDex export has a readable time, so a corroboration share has no numerator'
-              : endUnmeasured
-                ? 'the shared apnea window is not measurable, so no share can be rated over it'
-                : unplaced
-                  ? 'no device-scored apnea with a time falls inside the shared window, and ' +
-                    unplaced +
-                    ' had no time (' +
-                    Object.keys(unplacedReasons).sort().join(', ') +
-                    '), so the share has no denominator'
-                  : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
+          : span.refusal
+            ? (span.overlapPct == null ? 'the time that the ECGDex record shares with this night is not measured' : 'the ECGDex record shares ' + span.overlapPct + ' % of this night') +
+              ', so none of its values is a value of this night'
+            : aboveChance === false
+              ? (1 / (1 + chance.shifts) >= CHANCE_ALPHA ? 'the shared time is too short for a chance level' : 'the count is not above chance') + ', so no share is asserted'
+              : !screenRan
+                ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
+                : noTimes
+                  ? 'none of the ' + untimed + ' autonomic surges in the ECGDex export has a readable time, so a corroboration share has no numerator'
+                  : endUnmeasured
+                    ? 'the shared apnea window is not measurable, so no share can be rated over it'
+                    : unplaced
+                      ? 'no device-scored apnea with a time falls inside the shared window, and ' +
+                        unplaced +
+                        ' had no time (' +
+                        Object.keys(unplacedReasons).sort().join(', ') +
+                        '), so the share has no denominator'
+                      : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
-      apneasInWindowReason: endUnmeasured
-        ? 'apnea window not measurable: the ECGDex export states no usable end for the recording — ' +
-          (ecg.durKeys && ecg.durKeys.length
-            ? 'the span keys it carried (' + ecg.durKeys.join(', ') + ') did not give one'
-            : 'it carried none of recording.endEpochMs, recording.durSec, recording.durationSec or recording.durationMin') +
-          ' — so the peer span has no measured end, and its overlap share is null for the same reason'
-        : null,
+      apneasInWindowReason:
+        span.refusal && !endUnmeasured
+          ? span.refusal
+          : endUnmeasured
+            ? 'apnea window not measurable: the ECGDex export states no usable end for the recording — ' +
+              (ecg.durKeys && ecg.durKeys.length
+                ? 'the span keys it carried (' + ecg.durKeys.join(', ') + ') did not give one'
+                : 'it carried none of recording.endEpochMs, recording.durSec, recording.durationSec or recording.durationMin') +
+              ' — so the peer span has no measured end, and its overlap share is null for the same reason'
+            : null,
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
       ...(ecg.cvhrEventsOnCorrected != null ? { cvhrEventsOnCorrected: ecg.cvhrEventsOnCorrected } : {}),
@@ -528,19 +691,24 @@
     // real AHI↔ODI concordance from borrowed oximetry (when native SA2 absent)
     var ahi = night.metrics ? night.metrics.residualAHI : null,
       concordance = null,
-      concNote = null;
-    if (oxi && oxi.odi != null && ahi != null && oxi.overlapPct != null && oxi.overlapPct >= MIN_CONCORD_OVERLAP_PCT) {
-      // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
-      var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
-      concordance = v.verdict;
-      concNote = v.note + ' (borrowed oximetry)';
-    } else if (oxi && oxi.odi != null && ahi != null) {
-      /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
-         night the borrowed record actually covers, so a reader can tell "nothing shared" from a
-         thinning overlap that is still being reported. */
-      concNote = 'the borrowed oximetry night shares ' + (oxi.overlapPct != null ? oxi.overlapPct + ' % of' : 'no measured span with') + ' this night — too little overlap for an AHI ↔ ODI verdict';
+      concNote = null,
+      concReason = null;
+    if (oxi && ahi != null) {
+      concReason = oxi.odiReason;
+      if (!concReason) {
+        // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
+        var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
+        concordance = v.verdict;
+        concNote = v.note + ' (borrowed oximetry)';
+      } else if (oxi.valuesReason)
+        /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
+           night the borrowed record actually covers, so a reader can tell "nothing shared" from a
+           thinning overlap that is still being reported. */
+        concNote = 'the borrowed oximetry night shares ' + (oxi.overlapPct != null ? oxi.overlapPct + ' % of' : 'no measured span with') + ' this night — too little overlap for an AHI ↔ ODI verdict';
+      else if (oxi.odi4 != null) concNote = 'the borrowed record states ODI-4 only, and the AHI ↔ ODI verdict needs an ODI of 3 % falls';
+      else concNote = 'the borrowed record states no ODI, so there is no AHI ↔ ODI verdict';
     }
-    return { oximetry: oxi, autonomic: aut, ahi: ahi, concordance: concordance, concordanceNote: concNote };
+    return { oximetry: oxi, autonomic: aut, ahi: ahi, concordance: concordance, concordanceNote: concNote, concordanceReason: concReason };
   }
 
   global.CpapCoimport = {
