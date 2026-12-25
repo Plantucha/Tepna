@@ -65179,7 +65179,7 @@
       }
       /* ── the reader of one record ── */
       T.eq('seamsOf · no file is unknown, with a name', JSON.stringify(G.seamsOf({})), '{"ms":null,"reason":"no-seam-sidecar","unplaced":0}');
-      T.eq('seamsOf · a file that found none is an empty list, not unknown', JSON.stringify(G.seamsOf({ recordedSeams: [] })), '{"ms":[],"reason":null,"unplaced":0}');
+      T.eq('seamsOf · a file that found none is an empty list, not unknown', JSON.stringify(G.seamsOf({ recordedSeams: [] })), '{"ms":[],"reason":null,"unplaced":0,"boundMs":null}');
       T.eq(
         'seamsOf · a seam file of a different stream is unknown, with its own name',
         JSON.stringify(G.seamsOf({ recordedSeams: [], seamsSidecar: { streamKnown: false, rejected: 2 } })),
@@ -65188,10 +65188,14 @@
       T.eq(
         'seamsOf · a row with no time is counted, and is never a seam at 0',
         JSON.stringify(G.seamsOf({ recordedSeams: [{ tMs: 5 }, { tMs: null }], seamsSidecar: { rejected: 1 } })),
-        '{"ms":[5],"reason":null,"unplaced":2}'
+        '{"ms":[5],"reason":null,"unplaced":2,"boundMs":null}'
       );
       var u = G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), finger: null, ankle: G.seamsOf({}) });
-      T.eq('seamUnion · one known stream gives its seams, and the unknown one keeps its name', JSON.stringify([u.ms, u.text]), '[[5],"chest 1 · ankle unknown (no-seam-sidecar)"]');
+      T.eq(
+        'seamUnion · one known stream gives its seams, and the unknown one keeps its name',
+        JSON.stringify([u.ms, u.text]),
+        '[[5],"chest 1 (the file names no limit) · ankle unknown (no-seam-sidecar)"]'
+      );
       T.eq(
         'seamUnion · two streams with a seam each give both seams',
         JSON.stringify(G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), ankle: G.seamsOf({ recordedSeams: [{ tMs: 9 }] }) }).ms),
@@ -65394,7 +65398,7 @@
       T.eq(
         'files with no seam in them · the count is a measured 0',
         JSON.stringify([none.cp.binsRefusedAtSeam, none.three.windowsRefusedAtSeam, none.seams.text]),
-        '[0,0,"chest 0 · finger 0 · ankle 0"]'
+        '[0,0,"chest 0 (only steps above 0.25 s have a row) · finger 0 (only steps above 0.25 s have a row) · ankle 0 (only steps above 0.25 s have a row)"]'
       );
 
       // the seam at minute 7 is in the second bin, whichever file recorded it
@@ -65426,7 +65430,7 @@
           [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join()
       );
       T.ok('…and the reason of the hat names the seam', /1 refused: clock-seam/.test(a.three.reason), a.three.reason);
-      T.eq('…and the page gets the count by stream', c.seams.text, 'chest 1 · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)');
+      T.eq('…and the page gets the count by stream', c.seams.text, 'chest 1 (only steps above 0.25 s have a row) · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)');
 
       var wrong = night({ ppgSeamsFile: seamTxt('acc', AT) }),
         empty = night({ ecgSeamsFile: '' });
@@ -65435,7 +65439,7 @@
       T.eq(
         'a seam file that nobody could read is unknown on both parsers, and a file with a header and no row is a 0',
         junk.seams.text,
-        'chest unknown (seam-sidecar-unreadable) · finger 0 · ankle unknown (seam-sidecar-unreadable)'
+        'chest unknown (seam-sidecar-unreadable) · finger 0 (only steps above 0.25 s have a row) · ankle unknown (seam-sidecar-unreadable)'
       );
       T.ok('an empty seam file is not an absent one, and refuses nothing', bins(empty.cp) === '0,1,2' && /chest unknown \(seam sidecar present and empty/.test(empty.seams.text), empty.seams.text);
 

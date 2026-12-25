@@ -424,7 +424,9 @@
       if (r && isFinite(r.tMs) && r.tMs != null) ms.push(r.tMs);
       else bad++;
     });
-    return { ms: ms, reason: null, unplaced: ((sc && sc.rejected) || 0) + bad };
+    /* The capture writes a row only for a step above the limit that its parameter line names, so a count of 0
+       is no statement about a smaller step (Tern #26603). A file that names no limit gives `null`. */
+    return { ms: ms, reason: null, unplaced: ((sc && sc.rejected) || 0) + bad, boundMs: sc && sc.boundMs > 0 ? sc.boundMs : null };
   }
   /* The seams of a pair, or of all the corners of a hat: one seam in ANY stream refuses the window.
      `streams`: `{ name: seamsOf(…) }`. `ms` is null when no stream could be read. */
@@ -434,7 +436,7 @@
     Object.keys(streams).forEach(function (k) {
       var s = streams[k];
       if (!s) return;
-      by[k] = { recorded: s.ms ? s.ms.length : null, reason: s.reason, unplaced: s.unplaced };
+      by[k] = { recorded: s.ms ? s.ms.length : null, reason: s.reason, unplaced: s.unplaced, boundMs: s.boundMs == null ? null : s.boundMs };
       if (s.ms) ms = (ms || []).concat(s.ms);
     });
     return { ms: ms, streams: by, text: seamText(by) };
@@ -444,7 +446,12 @@
     return Object.keys(streams || {})
       .map(function (k) {
         var s = streams[k];
-        return k + ' ' + (s.recorded == null ? 'unknown (' + s.reason + ')' : s.recorded) + (s.unplaced ? ', ' + s.unplaced + ' with no usable time' : '');
+        return (
+          k +
+          ' ' +
+          (s.recorded == null ? 'unknown (' + s.reason + ')' : s.recorded + (s.boundMs > 0 ? ' (only steps above ' + s.boundMs / 1000 + ' s have a row)' : ' (the file names no limit)')) +
+          (s.unplaced ? ', ' + s.unplaced + ' with no usable time' : '')
+        );
       })
       .join(' · ');
   }
