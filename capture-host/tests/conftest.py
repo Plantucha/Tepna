@@ -669,3 +669,14 @@ def _as11_srp_pow_is_modular():
             mod.pow = saved
         else:
             del mod.pow
+
+
+@_pytest.fixture(autouse=True)
+def _no_link_event_from_another_test():
+    """`capture._set` queues each connect and disconnect at module level, and the LINK poller writes the queue. An
+    edge of one test would become the first row in the file of the next."""
+    yield
+    capture = sys.modules.get("capture")
+    if capture is not None and hasattr(capture, "_LINK_EVENTS"):
+        capture._LINK_EVENTS.clear()
+        capture._LINK_EVENTS_DROPPED.clear()

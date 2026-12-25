@@ -4279,12 +4279,46 @@ def _report_dir(captures: str, judged: str, summ=None) -> str:
 # drops happened, even when both rows read connected=1.
 _LINK_EPOCH: dict[str, int] = {}  # device name -> count of connect edges (survives the poll it sampled over)
 
+# THE EDGES THEMSELVES, each with its own stamp (board #25930). The count above says THAT drops happened and
+# not when, and a pause of the poller hides even the `connected=0` row: in five nights, 19 of 60 reconnects had
+# none. `_set` queues each edge; `rssi_poller` writes the queue BEFORE its pause check.
+# Bounded, because a sensor can connect again and again while the poller is stuck: past the limit an edge is
+# counted per device and the journal says so.
+LINK_EVENTS_MAX = 512
+_LINK_EVENTS: collections.deque = collections.deque()  # (when, device name, connected, link_epoch)
+_LINK_EVENTS_DROPPED: collections.Counter = collections.Counter()  # device name -> edges the full queue refused
+
+
+def _queue_link_event(name: str, connected: bool, epoch) -> None:
+    if len(_LINK_EVENTS) >= LINK_EVENTS_MAX:
+        _LINK_EVENTS_DROPPED[name] += 1
+        return
+    _LINK_EVENTS.append((_now(), name, connected, epoch))
+
+
+def _write_link_events(writer, addrs: dict[str, str]) -> None:
+    """Empty the queue into the LINK sidecar, for the configured devices in `addrs` ({name: address}).
+
+    With no writer the queue is emptied all the same, so an old edge never lands in a later file. Signal,
+    battery and volts stay blank: at a connect, STATUS still holds the level of the link BEFORE it."""
+    for _ in range(len(_LINK_EVENTS)):
+        when, name, connected, epoch = _LINK_EVENTS.popleft()
+        if writer and name in addrs:
+            event = "connect" if connected else "disconnect"
+            writer.write(when, name, connected, None, None, epoch, addrs[name], event=event)
+    if _LINK_EVENTS_DROPPED:
+        log.warning("link log: the event queue was full, so these rows are lost: %s", dict(_LINK_EVENTS_DROPPED))
+        _LINK_EVENTS_DROPPED.clear()
+
 
 def _set(name, **kv):
     d = STATUS["devices"].setdefault(name, {})
     if "connected" in kv and bool(kv["connected"]) and not bool(d.get("connected")):
         _LINK_EPOCH[name] = _LINK_EPOCH.get(name, 0) + 1  # a fresh connection — count it even if a poll missed the drop
         kv = {**kv, "link_epoch": _LINK_EPOCH[name]}  # surfaced for the LINK sidecar (E5)
+        _queue_link_event(name, True, _LINK_EPOCH[name])
+    elif "connected" in kv and not kv["connected"] and d.get("connected"):
+        _queue_link_event(name, False, d.get("link_epoch"))
     if kv.get("last_sample"):
         # `last_sample` is a `_now()` stamp, which holds the frame its recording opened in across a DST
         # change. The box watchdog ages it from another process, so real time rides beside it.
@@ -10991,12 +11025,14 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
         hci_now[0] = await link_rssi.resolve_hci(ADAPTER, refresh=True) if ADAPTER else None
         roll_writer()
 
+    addrs = {d["name"]: d["address"] for d in cfg.get("devices", []) if d.get("name") and d.get("address")}
     misses = 0
     idle = False  # RSSI reads idle; the LOG never idles
     next_rssi = 0.0
     try:
         while not _STOP.is_set():
             await asyncio.sleep(interval)
+            _write_link_events(writer, addrs)  # before the pause check: a pause is where the edges are
             if _RECOVER.is_set() or _OXYII_PAUSE.is_set() or _POLAR_PAUSED:
                 continue  # don't poke the radio mid-pull / mid-recovery
             if log_link and root and night_dir(root, _now()) != writer_night:
@@ -11037,6 +11073,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                         got_any = True
                     _set(name, rssi=rssi)  # None included — an unreadable poll is not a reading
                 if writer:
+                    _write_link_events(writer, addrs)  # an edge during the signal read precedes this row
                     st = STATUS["devices"].get(name, {})
                     # `rssi` from THIS poll, not STATUS: while idle we do not read at all, and carrying
                     # STATUS's value forward is what fabricated the run of identical readings.
@@ -11084,6 +11121,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                     log.info("link RSSI now available — resuming %.0fs polling", interval)
                 misses, idle = 0, False
     finally:
+        _write_link_events(writer, addrs)
         if writer:
             writer.close()
 

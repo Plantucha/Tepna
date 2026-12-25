@@ -401,9 +401,15 @@ def read_link_samples(
                 i_ts, i_dev = idx.get("Phone timestamp", 0), idx.get("device", 1)
                 i_c, i_r = idx.get("connected", 2), idx.get("rssi_dbm", 3)
                 i_a = idx.get("address")
+                i_e = idx.get("event")
                 for line in fh:
                     p = line.rstrip("\n").split(";")
                     if len(p) <= i_c:
+                        continue
+                    if i_e is not None and len(p) > i_e and p[i_e]:
+                        # AN EDGE ROW, NOT A SAMPLE. The wedge rule leaves out a device that never
+                        # connected, and one connect of 1 s would bring such a device into it.
+                        # `adapter_ab` counts the 0→1 steps of these samples and keeps its meaning too.
                         continue
                     dev = p[i_dev].strip() if len(p) > i_dev else ""
                     addr = (p[i_a].strip() if i_a is not None and len(p) > i_a else "") or None

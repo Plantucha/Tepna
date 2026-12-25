@@ -7,7 +7,8 @@
    reason `tools/trio-fold-clock.mjs` was extracted, and these are this rule's plants. The cases that
    matter are the AXIS ones: a span is a sample index into ONE fragment, so a second fragment's span
    means nothing until the fold moves it by the samples before it. */
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,6 +22,7 @@ import {
   runsTextSpans,
   validityLine
 } from '../tools/trio-fold-validity.mjs';
+import { connectionSpans } from '../tools/pat-connection-stability.mjs';
 import { axisOpts, ecgRpeakTimes, getDsps, loadDsps, ppgFootTimes } from '../tools/pat-matchrate-strict.mjs';
 import { loadDsps as loadBc, ppgFootTimes as bcPpgFootTimes } from '../tools/beat-correspondence.mjs';
 
@@ -1011,6 +1013,32 @@ ok(!runsTextPlaceable([1000, 19000], undefined), 'and an unknown sample count is
   ok(/refusal: 'clock-seam: '/.test(bare), 'a seam inside the covered stretch REFUSES under its own name, per the ruling of 2026-09-17');
   ok(/t > covLo && t < covHi/.test(bare), 'the bound is the stretch BOTH trains cover, because a match pairs beats they share');
   ok(ownSidecarPaths(src).length === 0, `beat-correspondence.mjs builds no seam path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
+}
+
+/* A LINK ROW THAT MARKS A CONNECT OR A DISCONNECT IS NO PERIODIC ROW (Tern, board #26047). `connectionSpans` would
+   start a span at the connect, and a Verity span that begins before the H10 span is dropped: a night with those
+   rows and a night without them would not compare. */
+{
+  const dir = mkdtempSync(join(tmpdir(), 'pat-spans-'));
+  const spansOf = (rows) => {
+    const head = 'Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv;event';
+    writeFileSync(join(dir, 'x_LINK.csv'), [head, ...rows].join('\n') + '\n');
+    return ['V', 'H'].map((d) => connectionSpans(dir, d).map((x) => [x.epoch, x.t0 % 60000, x.t1 % 60000]));
+  };
+  const row = (sec, dev, on, ep, event = '') => `2026-12-26T01:00:${String(sec).padStart(2, '0')}.000;${dev};${on};;;${ep};${dev}${dev};;${event}`;
+  const timed = [row(25, 'V', 1, 1), row(25, 'H', 1, 1), row(50, 'V', 1, 2), row(50, 'H', 1, 1)];
+  const events = [row(3, 'V', 1, 1, 'connect'), row(12, 'H', 1, 1, 'connect')];
+  const later = [row(30, 'V', 0, 1, 'disconnect'), row(33, 'V', 1, 2, 'connect')];
+  const want = JSON.stringify([
+    [
+      ['1', 25000, 25000],
+      ['2', 50000, 50000]
+    ],
+    [['1', 25000, 50000]]
+  ]);
+  ok(JSON.stringify(spansOf(timed)) === want, 'CONTROL · the periodic rows give the spans');
+  ok(JSON.stringify(spansOf([...events, ...timed.slice(0, 2), ...later, ...timed.slice(2)])) === want, 'the connect and disconnect rows move no span');
+  rmSync(dir, { recursive: true, force: true });
 }
 
 if (fails.length) {

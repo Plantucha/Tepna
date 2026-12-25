@@ -6113,7 +6113,7 @@ def test_link_epoch_reaches_the_sidecar(tmp_path, monkeypatch):
     # which moved every column after them two places left. An ADDITION never does this — `address` in
     # 2026-07-26 and `battery_mv` in 2026-11-29 each appended at the tail — and a retirement cannot
     # avoid it, so the header is asserted by NAME on the line above and the indices are derived here.
-    assert link[0].endswith("link_epoch;address;battery_mv")
+    assert link[0].endswith("link_epoch;address;battery_mv;event")
     i_ep, i_ad, i_mv = (link[0].split(";").index(c) for c in ("link_epoch", "address", "battery_mv"))
     assert (i_ep, i_ad, i_mv) == (5, 6, 7), "the pair is gone and nothing else moved"
     assert link[1].split(";")[i_ep] == "1", "the reconnect count is in the sidecar"
