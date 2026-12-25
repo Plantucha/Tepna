@@ -449,15 +449,15 @@
         /* REVIEW (Heron): the remedy only holds where a measurement waits for it. A first-run
            session with no usable PPI reaches this arm with `ratio == null`, and there "enter your
            age to unlock the comparison" promised a comparison that has no input. */
-        (ratio == null ? '' : ' Enter your age in the profile to unlock the comparison.');
-    } else if (ratio == null) ageNote = `This session has no rMSSD, so it is not compared with the ~${r.expRmssd} ms typical for age ${p.age}.`;
-    else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age} — favourable parasympathetic tone.`;
-    else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
-    else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery &amp; load.`;
+        (ratio == null ? '' : ' Enter your age in the profile to see the app estimate for it.');
+    } else if (ratio == null) ageNote = `This session has no rMSSD. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
+    /* THE MEASURED VALUE AND THE APP ESTIMATE ONLY (Tern #25157 section 3). The estimate is a line
+       that the app fitted, with no source, so the note places the value neither above nor below it
+       and gives no advice. */ else ageNote = `rMSSD ${r.dispRm} ms. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
+      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: () => 'neutral' },
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
@@ -541,9 +541,9 @@
       sd2 = r.sd2,
       pn = r.dispPn,
       pi = r.perfusionIndex;
-    // No entered age means no personal band: the flat 30 ms arm that the clamp made dead is the honest
-    // fallback here, and the subline below says so (the `|| 30` never fired while age always resolved).
-    const exp = r.ageEntered ? r.expRmssd : 30;
+    /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). The card and its value took a class from
+       `expRmssd`, or from a flat 30 ms with no age entered. Neither limit has a source, so the card
+       keeps its own border and the value keeps the body colour. */
     /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE — the ecgdex-profile.js twin of this card carries
        the long form. `dispRm` is `null` when no successive PPI pair was measured, `null >= exp` and
        `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
@@ -555,15 +555,11 @@
        no colour where the rMSSD takes none, and an absent axis takes none beside its dash: `null >= 20`
        is false, so the dash was red. */
     const axisHold = !!benchHold || !!r.hrvLowConfidence;
-    const rmOk = Number.isFinite(rm);
-    const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
     const sdG = sdnnGrade(r);
     const sdHold = sdG.hold;
     const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
-    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
-    const sevShown = rmGraded ? sev : '';
-    const vcShown = rmGraded ? vc : '';
+    const sevShown = '';
+    const vcShown = '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
@@ -598,7 +594,7 @@
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
       `</div>`;
   }
 

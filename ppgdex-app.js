@@ -501,10 +501,11 @@ import { PPGUI } from './ppgdex-render.js';
      nulls each of the three per arm). `pctCls` below already answers `neutral` for an absent share;
      these two follow it rather than inventing a second vocabulary. A measured value keeps its band. */
   /* `Number.isFinite`, NOT the global `isFinite`: `isFinite(null)` is TRUE (null coerces to 0), so the
-     coercing form left `sc(null)` reading 'bad' and `hrStat(null)` reading 'bad' — the pill changed
+     coercing form left `hrStat(null)` reading 'bad' — the pill changed
      colour and nothing else. This is why `pctAbsent` above spells the same idea as `v == null ||
      !isFinite(v)`: an absence has to be named, never coerced. */
-  const sc = (v, ok, warn) => (!Number.isFinite(v) ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
+  /* The band helper `sc` stood here. Its last caller was the flat 30 ms grade of the rMSSD, and that
+     grade has no source (Tern #25157 section 3). */
   // The two 'bad' limits, 40 and 100, are also `PPGProfile.rateBad`; a test holds the pair together.
   const hrStat = (v) => (!Number.isFinite(v) ? 'neutral' : v < 40 ? 'bad' : v <= 90 ? 'ok' : v <= 100 ? 'warn' : 'bad');
   /* §∅ — AN UNMEASURED PERCENTAGE IS A DASH AND A NEUTRAL GRADE, NEVER "0 %" AND "bad".
@@ -732,11 +733,13 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'rMSSD',
         v: Number.isFinite(r.rmssd) ? r.rmssd + 'ms' : '—',
-        /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
-           — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
-           honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
-        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
-        s: !Number.isFinite(r.rmssd) || r.hrvLowConfidence ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
+        /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42,
+           so the tile names the estimate only for an age that a person entered. */
+        /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
+           with no source, and the flat 30 ms limit has none either. The tile prints the value and names
+           the estimate; it grades nothing. */
+        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'app estimate ~' + r.expRmssd + ' ms' : 'no reference with a source'),
+        s: 'neutral'
       },
       {
         l: 'SDNN',
@@ -1326,9 +1329,9 @@ import { PPGUI } from './ppgdex-render.js';
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
-      /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
-         this row printed a pill for the same number. */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
+      /* The tile above this table takes no class, and this row takes no pill: the flat 30 ms limit has
+         no source (Tern #25157 section 3). The hold and the flag keep their words. */
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
