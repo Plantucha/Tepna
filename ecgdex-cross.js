@@ -477,7 +477,9 @@
       evidence: 'emerging',
       // ∅ API sweep F129 — a result with no `cvhr` block has no index; the reason getter below guards it the same way.
       get: (s) => (s.longRec && !s.ambulatory && s.cvhr ? s.cvhr.index : null),
-      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
+      /* E1 (Tern #25409) — a record with no beat-covered time is not a short record: nobody measured
+         its span. `coveredSec` is null there. A row with no such field keeps `short-record`. */
+      reason: (s) => (s.coveredSec === null ? 'no-covered-time' : !s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
     },
     { id: 'decelCapacity', label: 'Decel. capacity', unit: 'ms', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dc }
   ];

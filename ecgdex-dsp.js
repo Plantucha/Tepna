@@ -5786,6 +5786,10 @@
       runs: _ecgRunsState(rec),
       durMin: durMin == null ? null : +durMin.toFixed(1),
       longRec,
+      /* E1 (Tern #25409) — the beat-covered seconds, null when no interval is usable. `longRec`
+         reads false for that record and for a measured short one, so the cross-session fold reads
+         this field to name the two refusals apart. */
+      coveredSec,
       tier,
       tierMsg,
       mode: modeInfo.mode,

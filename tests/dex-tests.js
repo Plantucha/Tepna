@@ -51288,6 +51288,16 @@
       T.ok('IN-2 · ECGDex declares a reason for its CVHR refusal', !!(cvDef && typeof cvDef.reason === 'function'), 'ECG_DEFS.cvhrIndex.reason absent');
       if (cvDef && cvDef.reason) {
         T.eq('IN-2 · ECGDex · a record under 90 min refuses as short-record', cvDef.reason({ longRec: false, ambulatory: false, cvhr: { index: null } }), 'short-record');
+        T.eq(
+          'E1 · ECGDex · a record with no beat-covered time refuses as no-covered-time',
+          cvDef.reason({ longRec: false, coveredSec: null, ambulatory: false, cvhr: { index: null } }),
+          'no-covered-time'
+        );
+        T.eq('E1 · ECGDex · a measured short record keeps short-record', cvDef.reason({ longRec: false, coveredSec: 1800, ambulatory: false, cvhr: { index: null } }), 'short-record');
+        T.eq('E1 · ECGDex · a long record with covered time names no span reason', cvDef.reason({ longRec: true, coveredSec: 7200, ambulatory: false, cvhr: { index: 3, reason: null } }), null);
+        var e1Src = (env.sources || {})['ecgdex-dsp.js'];
+        if (!e1Src) T.skip('E1 · the ECGDex result carries coveredSec beside longRec', 'ecgdex-dsp.js is not in env.sources');
+        else T.ok('E1 · the ECGDex result carries coveredSec beside longRec', /\n\s+longRec,\n\s+\/\*[^]{0,400}?\*\/\n\s+coveredSec,\n/.test(e1Src));
         T.eq('IN-2 · ECGDex · an ambulatory record refuses as ambulatory', cvDef.reason({ longRec: true, ambulatory: true, cvhr: { index: 3 } }), 'ambulatory');
         T.eq(
           'IN-2 · ECGDex · the detector refusal passes its own reason',
