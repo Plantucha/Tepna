@@ -12166,6 +12166,14 @@
       T.eq('absent ODI-4 and CT90 refuse — they do not score "Normal"', JSON.stringify(OD.computeMOS(null, null)), '{"mos":null,"mosLabel":null,"reason":"inputs-absent"}');
       T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"both under the lower limits"}');
       T.eq('CONTROL · a high ODI-4 still grades Abnormal', JSON.stringify(OD.computeMOS(40, 0).mos), '3');
+      /* #25275 §1 · the tests are ">=", so a value ON a limit reads "at or over" it. CT90 is in seconds. */
+      T.eq(
+        'the grade text says "at or over" for a value on each limit',
+        [OD.computeMOS(5, 0), OD.computeMOS(15, 0), OD.computeMOS(15, 300), OD.computeMOS(4.9, 59)].map(function (m) {
+          return m.mos + ' ' + m.mosLabel;
+        }),
+        ['2 one or both at or over the lower limit', '3 one at or over the upper limit', '4 both at or over the upper limit', '1 both under the lower limits']
+      );
 
       /* ── computeAHIestimates ALREADY refused on null — the defect was the CALLER feeding it 0.
          This pins the divergence that makes the caller's choice load-bearing: the same absent night
