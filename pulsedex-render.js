@@ -147,9 +147,9 @@ function seamContextNote(r) {
   /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
   if (r.scoreReason)
     parts.push(
-      '∅ <b>The estimate scores refused</b> — <code>' +
+      '∅ <b>The coherence estimate refused</b> — <code>' +
         escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: energy 1, focus 0, coherence 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -392,9 +392,7 @@ const PD_BANDS = {
   rmssd: { dir: 'up', ok: 35, warn: 20 },
   pnn50: { dir: 'up', ok: 15, warn: 5 },
   sdann: { dir: 'up', ok: 50, warn: 30 },
-  energy: { dir: 'up', ok: 60, warn: 40 },
   coherence: { dir: 'up', ok: 50, warn: 30 },
-  efc: { dir: 'up', ok: 60, warn: 40 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -547,8 +545,6 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', pdNorm('energy'), pdBand('energy', r.energy), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
-    ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
     ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
@@ -561,9 +557,7 @@ function renderTable(r) {
     ],
     ['SNS bal', _ansTxt(r.snsBal), 'ratio', '<1.5', 'neutral', 'LF/HF-based sympathetic ratio'],
     ['PSNS bal', _ansTxt(r.psnsBal), 'ratio', '>0.7', 'neutral', 'HF/LF-based parasympathetic'],
-    ['EFC Readiness', r.efc, '0–100', pdNorm('efc'), pdBand('efc', r.efc), 'Energy×0.4+Focus×0.3+Coh×0.3'],
     ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', pdAbsGrade(r.abs), 'Autonomic Balance Score'],
-    ['Focus Effic', r.fe, 'a.u.', '>0.3', sc(r.fe, 0.3, 0.15), 'Focus/(SNS+1)'],
     ['PNS Effic', r.pnse === null ? '—' : r.pnse, 'a.u.', '<4', r.pnse === null ? 'neutral' : r.pnse < 4 ? 'ok' : r.pnse < 7 ? 'warn' : 'bad', 'rMSSD/(SDNN·pNN50)'],
     ['OTR', r.otr === null ? '—' : r.otr, 'a.u.', '<8', r.otr === null ? 'neutral' : r.otr < 8 ? 'ok' : r.otr < 15 ? 'warn' : 'bad', 'Overtraining risk proxy'],
     ['RSA Proxy', r.rsa, 'a.u.', '—', 'neutral', 'HF/MeanRR² RSA proxy'],
@@ -705,7 +699,7 @@ const WT_COLS = [
 ];
 // Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
 // cell, and the preview table on the page leaves them out.
-const WT_NOT_OURS = ['Stress(HRV)', 'HRV Score'];
+const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score'];
 const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
@@ -745,10 +739,9 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // 'Stress(HRV)' and 'HRV Score' stay empty: PulseDex has neither score (owner 2026-12-23, #19919).
-    // The header keeps them, because the page appends rows to a vendor log that has both columns.
-    'Energy(HRV)': r.energy,
-    Focus: r.focus,
+    // Four columns stay empty, because PulseDex has none of these scores: 'Stress(HRV)' and 'HRV Score'
+    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). The header keeps them, because
+    // the page appends rows to a vendor log that has these columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
     'Coherence index': r.coherence,

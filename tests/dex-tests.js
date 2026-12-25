@@ -8990,15 +8990,12 @@
       );
       T.ok(
         'nothing calls `.toFixed` on a value that can now be null',
-        !/\+\s*(sdnn|rm|pn|dispSd|dispRm|dispPn|efc|vo2a)\.toFixed/.test(app),
+        !/\+\s*(sdnn|rm|pn|dispSd|dispRm|dispPn|vo2a)\.toFixed/.test(app),
         'an unguarded toFixed throws on the refusal instead of publishing it'
       );
       T.ok(
         'the composites refuse together, because an estimator over two nulls answers a number and `cohEst` returns NaN',
-        /_hrvRefused = cRm == null \|\| cSd == null/.test(app) &&
-          /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
-          /_scoreRefused \? null : cohEst/.test(app) &&
-          /_scoreRefused \? null : \+efcIdx/.test(app),
+        /_hrvRefused = cRm == null \|\| cSd == null/.test(app) && /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) && /_scoreRefused \? null : cohEst/.test(app),
         'a composite still reads a refused input'
       );
       T.ok(
@@ -9201,7 +9198,7 @@
 
         var _score = _note({ scoreReason: 'constant-train' });
         T.ok('A9 · the constant train reaches the reader as its own token', _score.indexOf('constant-train') >= 0, JSON.stringify(_score).slice(0, 200));
-        T.ok('A9 · …and the line says the scores refused, not that the heart was calm', /estimate scores refused/i.test(_score), JSON.stringify(_score).slice(0, 200));
+        T.ok('A9 · …and the line says the coherence estimate refused, not that the heart was calm', /coherence estimate refused/i.test(_score), JSON.stringify(_score).slice(0, 200));
         T.ok('A9 · …and that the variability rows keep the measured zero', /measured zero/.test(_score), JSON.stringify(_score).slice(0, 240));
         T.ok('A9 · a reason token reaches the markup escaped, never as live tags', _note({ scoreReason: '<b>x</b>' }).indexOf('<b>x</b>') < 0);
 
@@ -10671,7 +10668,7 @@
        1.2295*null term), hrvEst → 0 (1.494*null-13.37 clamps to 0), lnR(null) → −Infinity,
        cohEst(null,null) → NaN. A seam-refused recording must export every composite null
        with the reason named — never a number. */
-    group('∅ clock seam — the COMPOSITES refuse too (energy/focus/coherence/lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
+    group('∅ clock seam — the COMPOSITES refuse too (coherence/lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (!P || typeof P.pdComputeResult !== 'function') {
         T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
@@ -10694,20 +10691,20 @@
            −Infinity as null, which is exactly the fabrication this test hunts. */
         T.eq(
           'a seam-refused recording exports every composite null (raw, not JSON-masked)',
-          [seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd]
+          [seamed.coherence, seamed.lnrmssd]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
             .join(','),
-          'null,null,null,null'
+          'null,null'
         );
         T.eq('…with the reason NAMED — an absent figure a reader cannot explain is half a refusal', seamed.hrvReason, 'record-discontinuous');
         T.ok(
           'never a fabricated number, −Infinity, or NaN',
-          ![seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd].some(function (v) {
+          ![seamed.coherence, seamed.lnrmssd].some(function (v) {
             return typeof v === 'number';
           }),
-          JSON.stringify({ energy: seamed.energy, focus: seamed.focus, coherence: seamed.coherence, lnrmssd: seamed.lnrmssd })
+          JSON.stringify({ coherence: seamed.coherence, lnrmssd: seamed.lnrmssd })
         );
       }
     });
@@ -10741,7 +10738,7 @@
           return P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
         };
         var fam = function (R) {
-          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.energy, R.focus, R.coherence]
+          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.coherence]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
@@ -10754,16 +10751,12 @@
           back.windows && back.windows.length === 35 && back.clockSeamWindows && back.clockSeamWindows.length === 1,
           JSON.stringify({ nWin: back.windows && back.windows.length, seam: back.clockSeamWindows })
         );
-        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null,null,null');
+        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null');
         var clean = rec(12000, 0, 0);
-        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number,number,number');
+        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number');
         T.eq('control · …with the measured figures it had before this change', JSON.stringify([clean.rmssd, clean.lnrmssd]), '[5.65,1.723]');
         var fwd = rec(12000, 180000, 6000);
-        T.eq(
-          'control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing',
-          JSON.stringify([fwd.hrvReason, fam(fwd)]),
-          '[null,"number,number,number,number,number,number,number"]'
-        );
+        T.eq('control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing', JSON.stringify([fwd.hrvReason, fam(fwd)]), '[null,"number,number,number,number,number"]');
         /* CONTROL · PU-4, pinned in the drop-lane group above: an ectopic run drops the windows it
            touches and the composites read the median over the rest. This change must not reach it. */
         var runRec = new Array(7200);
@@ -10825,7 +10818,7 @@
         T.ok('a constant RR record computes at all', !!r0, 'pdComputeResult returned null over 600 intervals');
         if (r0) {
           T.eq('a constant RR record refuses rMSSD and names the zero variance', [sv(r0.rmssd), sv(r0.hrvReason)].join(','), 'null,zero-variance');
-          T.eq('…and the refusal reaches SDNN, pNN50 and the composites with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.energy), sv(r0.coherence)].join(','), 'null,null,null,null');
+          T.eq('…and the refusal reaches SDNN, pNN50 and the coherence with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.coherence)].join(','), 'null,null,null');
           T.eq('…and the spectrum refuses with them, rather than publishing a band with no reason', [sv(r0.tp), sv(r0.hf), sv(r0.lf), sv(r0.lfhf)].join(','), 'null,null,null,null');
           T.eq('…and the run-length tripwire names what it measured: one run of 600', JSON.stringify([r0.flatRuns.maxRun, r0.flatRuns.nRuns, r0.flatRuns.pct, r0.zeroVariance]), '[600,1,100,true]');
           T.eq('…and its logarithm refuses, raw, never −Infinity dressed as null by the serializer', sv(r0.lnrmssd), 'null');
@@ -11073,14 +11066,10 @@
         T.ok('CONTROL · and its peak keeps a frequency and a band', spRsa.peakHz > 0 && typeof spRsa.peakBand === 'string', JSON.stringify({ hz: spRsa.peakHz, band: spRsa.peakBand }));
 
         // ── N1-35 · the published estimators answer null, and still answer numbers ─────
-        T.eq('energyEst over two absent inputs is null, never 1', P.energyEst(null, null), null);
-        T.eq('focusEst over a zero SDNN is null, because zero has no logarithm', P.focusEst(0, 30), null);
         T.eq('cohEst over a zero SDNN is null, never the 100 that Infinity clamps to', P.cohEst(30, 0), null);
         T.eq('cohEst over two absent inputs is null, never NaN', P.cohEst(null, null), null);
         T.eq('nu over a zero band total is null, never 0 nu', P.nu(0, 0), null);
         T.eq('lfHf over a zero HF is null, never 0', P.lfHf(120, 0), null);
-        T.eq('CONTROL · energyEst keeps its answer', P.energyEst(50, 30), 37);
-        T.eq('CONTROL · focusEst keeps its answer', P.focusEst(50, 30), 57);
         T.eq('CONTROL · cohEst keeps its answer', P.cohEst(30, 50), 42);
         T.eq('CONTROL · nu keeps its share', P.nu(100, 400), 25);
         T.eq('CONTROL · lfHf keeps its quotient', P.lfHf(120, 60), 2);
@@ -171966,7 +171955,6 @@
          graded, under the fleet's shorter label. The expected tier is therefore the EXISTING entry's,
          pinned here so an alias can never quietly re-tier a metric. */
       var WANT = {
-        'Energy(HRV)': 'experimental',
         'ANS balance(SNS)': 'experimental',
         'ANS balance(PSNS)': 'experimental',
         'Coherence index': 'experimental',
@@ -172003,10 +171991,14 @@
         .filter(Boolean);
       /* 'Date' and 'Time' are stamps, not measurements — `_META_DENY` denies them on purpose, and the
          row counted them as the 2 metadata columns. Every OTHER header is a number a reader trusts. */
-      /* #19919 · the header keeps two vendor scores that PulseDex does not compute. Their cells are empty
+      /* #19919 · #19931 · the header keeps four vendor scores that PulseDex does not compute. Their cells are empty
          and the page table leaves them out, so they carry no disc. */
-      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'HRV Score': 1 };
-      T.eq('#19919 · the page table leaves out exactly the vendor scores of the header', (/const WT_NOT_OURS = \[([^\]]*)\]/.exec(psrc2) || [])[1], "'Stress(HRV)', 'HRV Score'");
+      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'Energy(HRV)': 1, Focus: 1, 'HRV Score': 1 };
+      T.eq(
+        '#19919 · #19931 · the page table leaves out exactly the vendor scores of the header',
+        (/const WT_NOT_OURS = \[([^\]]*)\]/.exec(psrc2) || [])[1],
+        "'Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score'"
+      );
       var bare = cols.filter(function (h) {
         return !DENY[h] && !PR.badgeForLabel(h, false);
       });
@@ -191312,6 +191304,11 @@
             ].forEach(function (c) {
               var p = page(c[1]);
               T.ok('#19919 · the hero gives no advice for ' + c[0], p.hero.length > 200 && !ADVICE.test(p.hero), p.hero.slice(0, 500));
+              T.eq(
+                '#19931 · …and the page has no row and no tile of the four',
+                ['Energy est', 'Focus est', 'EFC Readiness', 'Focus Effic'].filter((k) => p.row(k)).join(' ') + (/>(Energy|EFC Ready)</.test(p.hero + p.kpi) ? ' tile' : ''),
+                ''
+              );
               T.ok('#19919 · …and the page names neither score', !/HRV Score|Stress</.test(p.hero + p.kpi) && !p.row('HRV Score') && !p.row('Stress est'));
             });
             T.eq(
@@ -191326,6 +191323,13 @@
             var made = PS1.compute(wave);
             T.ok('#19919 control · the made-up record computes', made && made.hrv && made.hrv.time.rmssd > 0, JSON.stringify(made && made.hrv).slice(0, 200));
             T.eq('#19919 · the export holds no HRV Score and no Stress', ['stress', 'hrvScore', 'hrvScoreReason'].filter((k) => k in made.summary).join(' '), '');
+            T.eq('#19931 · the export holds no Energy and no Focus, and the balances stay', ['energy', 'focus', 'snsBal', 'psnsBal'].filter((k) => k in made.summary).join(' '), 'snsBal psnsBal');
+            T.eq(
+              '#19931 · the registry holds none of the four, and the coherence stays',
+              ['energy', 'focus', 'efc', 'fe', 'coherence'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '),
+              'coherence'
+            );
+            T.eq('#19931 · the functions of the four left the surface', ['energyEst', 'focusEst', 'efcIdx', 'cohEst'].filter((k) => k in ((env.PulseDex || {})._bare || {})).join(' '), 'cohEst');
             T.eq('#19919 · the registry holds neither entry', ['hrvScore', 'stress', 'recovery', 'recovIndex'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
 
             // ── #19919 · Recovery and Recov Index are one entry, over the loaded log only ──
@@ -191377,6 +191381,8 @@
             old.recording.startEpochMs = Date.UTC(2026, 5, 10, 22, 0, 0);
             old.summary.stress = 72;
             old.summary.hrvScore = 41;
+            old.summary.energy = 38;
+            old.summary.focus = 39;
             old.ganglior_events = [
               { t: '22:10:00', tMs: old.recording.startEpochMs + 600000, impulse: 'stress_peak', node: 'PulseDex', conf: 0.7, meta: { stress: 72, rmssd: 24, sdnn: 20, position: null } },
               { t: '22:20:00', tMs: old.recording.startEpochMs + 1200000, impulse: 'hrv_drop', node: 'PulseDex', conf: 0.6, meta: { rmssd: 18, medianRMSSD: 40, hr: 60, position: null } }
@@ -191400,7 +191406,6 @@
             [
               ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
               ['rmssd', 'dispRm', 'rMSSD', 'rMSSD', '≥35', [35, 32, 19]],
-              ['energy', 'energy', 'Energy est', 'Energy', '≥60', [60, 57, 38]],
               ['coherence', 'coherence', 'Coherence', 'Coherence', '≥50', [50, 40, 29]],
               ['si', 'si', 'Baevsky SI', 'Baevsky SI', '≤150', [150, 200, 220]]
             ].forEach(function (m) {

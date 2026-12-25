@@ -36,14 +36,11 @@ const {
   lnR,
   nu,
   ansBalance,
-  energyEst,
-  focusEst,
   cohEst,
   vo2Adj,
   altitudeVO2,
   periodicBreathingIndex,
   siCalc,
-  efcIdx,
   absIdx,
   dfaAlpha1,
   dfaAlpha2,
@@ -1078,22 +1075,18 @@ function calculate() {
   /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
      exactly when the variability metrics refused: on a long recording they hold the surviving window
      medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimators fabricates rather than failing — `energyEst` returns 1, `focusEst` 0 and
-     `cohEst` NaN. The composite is null and `hrvReason` below names why. */
+     null into the estimator fabricates rather than failing — `cohEst` returns NaN. The composite is null and `hrvReason` below names why. */
   const _hrvRefused = cRm == null || cSd == null;
-  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF EVERY SCORE SCALE. A series with no
-     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. Each
-     estimator then returns the end of its own range: `energyEst` 1, `focusEst` 0, `cohEst` 0.
-     That describes the scale's endpoint rather than the heart. The three scores refuse under their own name, and
+  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF THE SCORE SCALE. A series with no
+     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. `cohEst`
+     then returns the end of its own range, 0. That describes the scale's endpoint rather than the
+     heart. The score refuses under its own name, and
      `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
      is a real answer about a real series (§∅: a measured zero keeps its grade). */
   const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
   const _scoreRefused = _hrvRefused || _constantTrain;
-  const energy = _scoreRefused ? null : energyEst(cSd, cRm),
-    focus = _scoreRefused ? null : focusEst(cSd, cRm),
-    coh = _scoreRefused ? null : cohEst(cRm, cSd);
-  const satP = ans.psns >= 100,
-    satE = energy >= 100; // ceiling-saturation flags
+  const coh = _scoreRefused ? null : cohEst(cRm, cSd);
+  const satP = ans.psns >= 100; // ceiling-saturation flag
   const sd1v = rm == null ? null : +sd1(rm).toFixed(2),
     sd2v = sdnn == null || rm == null ? null : +sd2(sdnn, rm).toFixed(2);
   /* 🔴 §∅ (ABSENCE-SURVEY row `bb5bdd974405`) — THE RATIO NEEDS A DENOMINATOR THIS ROAD CAN PUBLISH.
@@ -1156,12 +1149,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const altFactor = alt.altFactor; // already rounded to the published three decimals
   const vo2b = alt.vo2base;
   const vo2a = lnrm == null || vo2b == null ? null : +vo2Adj(vo2b, lnrm).toFixed(1);
-  const efc = _scoreRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
   const absV = _r1(absIdx(ans.psns, ans.sns), 3);
-  /* `fe` divides by `ans.sns + 1`, and `null + 1 === 1` — so an absent sympathetic estimate silently
-     became a divisor of 1 and `fe` came out equal to `focus`, a real-looking number derived from a
-     measurement that does not exist (DA-V §2.6 F16, same family as absIdx above). */
-  const fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
   // PNS Efficiency = rMSSD/(SDNN·pNN50-fraction) — divide by the pNN50 FRACTION (cPn/100),
   // matching HRVDex's reference formula (hrvdex-dsp.js d_pns_eff). Omitting the /100 rendered
   // values 100× too small (0.0140 vs HRVDex's 1.3955 on identical RR truth). Guard mirrors
@@ -1328,15 +1316,12 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    energy,
-    focus,
     coherence: coh,
     sns: ans.sns,
     psns: ans.psns,
     snsBal: ans.snsBal,
     psnsBal: ans.psnsBal,
     satP,
-    satE,
     sd1: sd1v,
     sd2: sd2v,
     sd1sd2: sd1v == null || sd2v == null || sd2v < PX_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
@@ -1360,9 +1345,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     elev,
     altFactor, // `altitudeVO2` rounds the published factor; a second rounding here is how the roads drifted
     pb,
-    efc,
     abs: absV,
-    fe,
     pnse,
     otr,
     rsa,
