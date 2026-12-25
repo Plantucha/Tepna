@@ -33,6 +33,7 @@ IFACE=""
 CHECK=0
 UNIT="${TEPNA_ETC_SYSTEMD:-/etc/systemd/system}"
 NETD="${TEPNA_ETC_NETWORKD:-/etc/systemd/network}"
+SYSNET="${TEPNA_SYSFS_NET:-/sys/class/net}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
 while [ $# -gt 0 ]; do
@@ -51,12 +52,24 @@ uplink() { ip route show default 2>/dev/null | awk '/^default/{for(i=1;i<NF;i++)
 # `wireless` directory. Probing rather than pattern-matching `wl*`, because names are not a contract.
 wifi_ifaces() {
   local d
-  for d in /sys/class/net/*; do
+  for d in "$SYSNET"/*; do
     [ -d "$d/wireless" ] && basename "$d"
   done
 }
 
 UP="$(uplink || true)"
+# WITH NO DEFAULT ROUTE NOBODY KNOWS WHICH INTERFACE IS THE LIFELINE. The comparison below is then a pass
+# over nothing: on a box whose only uplink is Wi-Fi, a link that is down for a minute has no route, and the
+# script took that radio. --iface does not change this.
+if [ -z "$UP" ]; then
+  echo "✗ refusing: this box has no default route now, so its uplink is unknown."
+  echo "  Connect the box to its network, then run this again."
+  exit 1
+fi
+if [ -n "$IFACE" ] && { [[ "$IFACE" == */* || "$IFACE" == .* ]] || [ ! -d "$SYSNET/$IFACE" ]; }; then
+  echo "✗ refusing: this box has no interface '$IFACE'. It has: $(ls -m "$SYSNET")"
+  exit 1
+fi
 if [ -z "$IFACE" ]; then
   for c in $(wifi_ifaces); do
     [ "$c" = "$UP" ] && continue          # never auto-pick the lifeline
@@ -67,7 +80,7 @@ fi
 if [ -z "$IFACE" ]; then
   echo "✗ no usable Wi-Fi interface found."
   echo "  wireless interfaces : $(wifi_ifaces | tr '\n' ' ')"
-  echo "  default route       : ${UP:-none}"
+  echo "  default route       : $UP"
   echo
   echo "  If the only radio is your uplink, this box cannot lend it to the CPAP harvest without"
   echo "  disconnecting itself. Use a second Wi-Fi adapter, or put the ez Share card in station mode"
@@ -85,7 +98,7 @@ if [ "$IFACE" = "$UP" ]; then
 fi
 
 echo "  Wi-Fi for CPAP : $IFACE"
-echo "  uplink (kept)  : ${UP:-none}"
+echo "  uplink (kept)  : $UP"
 
 NET_DST="$NETD/10-tepna-cpap-wifi.network"
 DROPIN_DIR="$UNIT/tepna-capture.service.d"

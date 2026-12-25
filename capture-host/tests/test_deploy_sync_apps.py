@@ -709,12 +709,15 @@ def test_a_never_installed_privileged_helper_goes_RED(tmp_path):
 
 def test_every_sudoers_granted_helper_is_on_the_manifest():
     """Non-vacuity, and the rule that keeps it true: a helper is added to the manifest because it holds
-    a root NOPASSWD grant, so the two lists must not drift apart. Derived from enable-clock-control.sh's
-    own helper list rather than restated, so adding a fifth helper there fails here until it is checked."""
-    grant = open(os.path.join(HERE, "deploy", "enable-clock-control.sh"), encoding="utf-8").read()
+    a root NOPASSWD grant, so the two lists must not drift apart. Derived from the helper lists of the two
+    installers rather than restated, so a new helper there fails here until it is checked."""
+    grant = ""
+    for name in ("enable-clock-control.sh", "enable-restart-control.sh"):
+        with open(os.path.join(HERE, "deploy", name), encoding="utf-8") as f:
+            grant += f.read()
     manifest = open(CHK, encoding="utf-8").read()
-    helpers = set(re.findall(r"tepna-[a-z]+\.sh", grant))
-    assert helpers, "found no helpers in enable-clock-control.sh — the scan has stopped working"
+    helpers = set(re.findall(r"tepna-[a-z-]+\.sh", grant))
+    assert len(helpers) >= 9, f"found {len(helpers)} helpers in the two installers — the scan has stopped working"
     missing = sorted(h for h in helpers if h not in manifest)
     assert not missing, f"privileged helper(s) with a sudoers grant but no drift check: {missing}"
 
@@ -1007,7 +1010,17 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     interfaces from a made-up $TEPNA_CPAP_WIFI_SYSFS, so no port of this computer passes its check;
     #   • root ignores both variables and the PATH, so as root the script would act on the real radio:
     #     the module skips when euid == 0.
+    # deploy/enable-clock-control.sh, deploy/enable-restart-control.sh and deploy/install-services.sh added
+    # 2026-12-25 (test_deploy_installers_run.py) — they install units, helpers and sudoers grants:
+    #   • the module stubs their WHOLE command surface that changes a host onto PATH: `install`,
+    #     `systemctl`, `visudo`, `sudo`, `apt-get`, `curl`, `chown`, and `id`, so nothing reaches the box;
+    #   • the one shell redirect into a unit folder goes to $TEPNA_ETC_SYSTEMD, set into tmp_path;
+    #   • install-services.sh runs from a COPY whose sync-apps.sh is a stub, so it serves no bundle;
+    #   • the module skips when euid == 0: a stub that is absent then fails on a permission.
     assert executed <= {
+        "enable-clock-control.sh",
+        "enable-restart-control.sh",
+        "install-services.sh",
         "check-system-files.sh",
         "tepna-watchdog.sh",
         "sync-apps.sh",
@@ -1219,7 +1232,7 @@ def test_THE_DROP_IN_CONTAINS_THE_READWRITEPATHS_THE_UNIT_SAYS_IT_DOES():
 
     # The paths the SCRIPT actually writes into the drop-in heredoc.
     opened = split_segment(
-        script, "clock-control.conf <<'DROPIN'", 1, where="deploy/enable-clock-control.sh", maxsplit=1
+        script, "clock-control.conf\" <<'DROPIN'", 1, where="deploy/enable-clock-control.sh", maxsplit=1
     )
     body = until_anchor(opened, "DROPIN", where="deploy/enable-clock-control.sh (the end of the drop-in heredoc)")
     written = set()
