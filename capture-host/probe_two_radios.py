@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import bisect
 import json
 import math
 import statistics
@@ -47,6 +48,8 @@ DISCONNECT_LIMIT_S = 10.0
 SETTLE_S = 2.0
 ROUNDS_WANTED = 20
 FAILED_PAIRS_ALLOWED = 1
+CHANCE_LEFT = 0.05  # the 95 % limit of the failure rate, one side
+RATE_STEPS = 100_000  # the search for that limit goes in steps of 0.001 %
 
 
 async def find(sensor: box.Sensor):
@@ -123,12 +126,12 @@ def _median(values: list[float]) -> float | None:
 
 def rate_limit_pct(failed: int, n: int) -> float:
     """The highest true failure rate that still gives `failed` or fewer in `n`, at 95 %, one side (exact)."""
-    low, high = failed / n, 1.0
-    for _ in range(40):
-        p = (low + high) / 2
-        chance = sum(math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(failed + 1))
-        low, high = (p, high) if chance > 0.05 else (low, p)
-    return round(100 * high, 1)
+
+    def minus_chance(step: int) -> float:  # rises with the rate, as the search needs
+        p = step / RATE_STEPS
+        return -sum(math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(failed + 1))
+
+    return round(100 * bisect.bisect_left(range(RATE_STEPS), -CHANCE_LEFT, key=minus_chance) / RATE_STEPS, 1)
 
 
 def verdict_object(rounds: list[dict], early: str | None, commit: str | None = None) -> dict:

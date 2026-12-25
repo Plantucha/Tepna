@@ -154,7 +154,7 @@ def prose(obj: dict) -> str:
 
 def verdict_sample() -> dict:
     """A made-up result of one sensor, for the adoption gate."""
-    row = {**new_row(box.Sensor("sample", "", "hci0")), "answers_s": [1.0, 2.0, 3.0]}
+    row = {"sensor": "sample", "radio": "hci0", "answers_s": [1.0, 2.0, 3.0], "no_answer": 0, "errors": []}
     return verdict_object([row], 3, None)
 
 

@@ -60,6 +60,7 @@ MATCHES = [
     "type='error',sender='org.bluez'",
 ]
 IN_PROGRESS = "org.bluez.Error.InProgress"
+READ_BYTES = 65536  # at most this much of the monitor in one read
 STATUS_EVERY_S = 4.0  # shorter than the shortest retry pause of a runner, 5 s
 PRESENCE_S = 6.0  # `capture._CLOCK_SYNC_PRESENCE_S` and `_AUTOPULL_PRESENCE_S`
 OP_LOOKBACK_MS = 20_000  # a presence scan ends at most this long before the line of its operation
@@ -140,7 +141,7 @@ def record(fd: int, status_path: str, out) -> None:
                     put(row)
         if not sel.select(max(0.0, due - time.monotonic())):
             continue
-        chunk = os.read(fd, 65536)
+        chunk = os.read(fd, READ_BYTES)
         if not chunk:
             break
         *lines, tail = (tail + chunk).split(b"\n")
@@ -242,8 +243,7 @@ def covered(lo: int, hi: int, parts: list[tuple[int, int]]) -> int:
     total, at = 0, lo
     for a, b in sorted(parts):
         a, b = max(a, at), min(b, hi)
-        if b > a:
-            total, at = total + b - a, b
+        total, at = total + max(0, b - a), max(at, b)
     return total
 
 

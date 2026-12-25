@@ -6,18 +6,23 @@
 # --json=short` of systemd 261 printed for a made-up BlueZ on a private bus. Each address is made up.
 
 import asyncio
+import builtins
 import datetime as dt
 import importlib.util
 import io
 import json
 import os
+import shlex
 import sys
+import time
+import types
 
 import probe_bluez_calls as calls
 import probe_box as box
 import probe_find_time as p1
 import probe_two_radios as p3
 import pytest
+import verdict as VD
 from _srcscan import module_source
 
 H10, VERITY, RING = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
@@ -148,7 +153,7 @@ class _Scanner:
         return False
 
 
-def test_first_answer_takes_only_the_address_it_asked_for(monkeypatch):
+def test_first_answer_takes_only_the_address_it_asked_for(monkeypatch, limits):
     monkeypatch.setattr(p1, "BleakScanner", _Scanner)
     monkeypatch.setattr(p1, "SCAN_LIMIT_S", 0.02)
     s = box.Sensor("Polar H10", H10, "hci1")
@@ -370,6 +375,7 @@ def test_record_reads_a_pipe_to_its_end_and_stores_no_address(tmp_path, monkeypa
     st = tmp_path / "status.json"
     st.write_text(json.dumps(status(h10={"next_at_ms": 5000, "why": "backoff"})))
     r, w = os.pipe()
+    os.set_blocking(r, False)  # a read with nothing to read fails here; it does not hang
     text = "\n".join([bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE), bus_reply(1100, 5), bus_reply(1200, 4)])
     waits = []
 
@@ -399,7 +405,7 @@ def test_record_reads_a_pipe_to_its_end_and_stores_no_address(tmp_path, monkeypa
     os.close(r)
     rows = [json.loads(x) for x in out.getvalue().splitlines()]
     assert [x["k"] for x in rows] == ["begin", "retry", "call", "end", "no-status", "stop"]
-    assert waits[0] == 60.0
+    assert waits == [60.0, 59.0, 58.0, 0.0]
     assert H10 not in out.getvalue() and "EE_01" not in out.getvalue()
 
 
@@ -543,7 +549,7 @@ def test_commands_prints_and_runs_nothing(capsys, monkeypatch):
     assert ">" not in step3 and "| /" in step3.replace("| '", "| ")  # no journal line goes to a file
 
 
-def test_record_and_report_from_the_command_line(tmp_path, monkeypatch, status_file, capsys):
+def test_record_and_report_from_the_command_line(tmp_path, monkeypatch, status_file, capsys, few_looks):
     rows = tmp_path / "calls.jsonl"
     r, w = os.pipe()
     os.write(w, (bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE) + "\n").encode())
@@ -592,3 +598,645 @@ def test_p3_nineteen_good_rounds_are_one_too_few():
 @pytest.mark.parametrize("failed, n, pct", [(0, 20, 13.9), (1, 20, 21.6), (20, 20, 100.0)])
 def test_p3_the_limit_of_the_failure_rate(failed, n, pct):
     assert p3.rate_limit_pct(failed, n) == pct
+
+
+# ── exact values ──────────────────────────────────────────────────────────────────────────────────
+#
+# The tests above ask for the shape of each answer. These hold the numbers, the edges and the words, because
+# the owner reads them once, from a run that takes days and cannot be repeated at will.
+
+
+@pytest.fixture
+def encodings(monkeypatch):
+    """`{file name: encoding}` of each text file that the code under test opens."""
+    seen, real = {}, builtins.open
+
+    def spy(file, *a, **kw):
+        seen[os.path.basename(str(file))] = kw.get("encoding")
+        return real(file, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    return seen
+
+
+@pytest.fixture
+def limits(monkeypatch):
+    """The limit of each `asyncio.wait_for`. A wait with no limit ends after 1 s here, so it cannot hang."""
+    seen, real = [], asyncio.wait_for
+
+    async def spy(aw, timeout):
+        seen.append(timeout)
+        return await real(aw, 1 if timeout is None else timeout)
+
+    monkeypatch.setattr(asyncio, "wait_for", spy)
+    return seen
+
+
+@pytest.fixture
+def pauses(monkeypatch):
+    """The length of each `asyncio.sleep`; no sleep takes time."""
+    seen, real = [], asyncio.sleep
+
+    async def spy(s):
+        seen.append(s)
+        await real(0)
+
+    monkeypatch.setattr(asyncio, "sleep", spy)
+    return seen
+
+
+def _clock(monkeypatch, module, *monotonic):
+    """Give one module its own clock: the wall time is real, the other one reads the given values."""
+    it = iter(monotonic)
+    monkeypatch.setattr(module, "time", types.SimpleNamespace(time=time.time, monotonic=lambda: next(it)))
+
+
+def _refused_words(capsys, main, argv):
+    with pytest.raises(SystemExit) as e:
+        main(argv)
+    assert e.value.code == 2
+    return capsys.readouterr().err.rsplit("error: ", 1)[1].strip()
+
+
+def _help(capsys, main, *argv):
+    with pytest.raises(SystemExit) as e:
+        main([*argv, "--help"])
+    assert e.value.code == 0
+    return " ".join(capsys.readouterr().out.split())
+
+
+# the shared checks
+
+
+def test_pick_names_each_sensor_of_the_box_when_it_refuses():
+    with pytest.raises(ValueError) as e:
+        box.pick(box.sensors(status()), "Muse")
+    assert str(e.value) == "'Muse' fits 0 sensors; the box has: Polar H10, Polar Verity Sense, Wellue O2Ring"
+
+
+def test_the_age_limit_of_the_status_file_is_included_and_the_age_is_in_minutes(status_file, encodings):
+    os.utime(status_file, (1_000_000, 1_000_000))
+    assert box.read_status(status_file, 1_000_000 + 2700.0)["devices"]
+    assert encodings == {"status.json": "utf-8"}
+    with pytest.raises(ValueError) as e:
+        box.read_status(status_file, 1_000_000 + 7200.0)
+    assert str(e.value) == "the status file is 120 min old, so its radio numbers can be wrong"
+
+
+@pytest.mark.parametrize("second, micro", [(30, 0), (0, 500_000), (0, 1), (1, 0)])
+def test_a_probe_must_end_at_18_00_to_the_microsecond(monkeypatch, second, micro):
+    monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: False)
+    at = NOON.replace(hour=17, minute=35, second=second, microsecond=micro)
+    assert box.refusal(at, 25) == "run this between 10:00 and 18:00, and end before 18:00"
+    assert box.refusal(at - dt.timedelta(minutes=1), 25) is None
+
+
+# P1
+
+
+def test_first_answer_waits_no_longer_than_the_scan_limit(monkeypatch, limits):
+    monkeypatch.setattr(p1, "BleakScanner", _Scanner)
+    monkeypatch.setattr(p1, "SCAN_LIMIT_S", 0.02)
+    monkeypatch.setattr(_Scanner, "heard", [])
+    assert asyncio.run(p1.first_answer(box.Sensor("Polar H10", H10, "hci1"))) is None
+    assert limits == [0.02]
+
+
+def test_p1_run_gives_exact_rows(monkeypatch, limits, pauses):
+    """The silent sensor is first in the list: the sensors after it still get all their scans."""
+    monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: False)
+    answers = {"silent": [None] * 3, "worn": [1.234, OSError("x"), 2.0, None]}
+
+    async def fake(sensor):
+        a = answers[sensor.label].pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(p1, "first_answer", fake)
+    sensors = [box.Sensor("silent", VERITY, "hci2"), box.Sensor("worn", H10, "hci1")]
+    rows, early = asyncio.run(p1.run(sensors, 4, float("inf")))
+    assert early is None
+    assert rows == [
+        {"sensor": "silent", "radio": "hci2", "answers_s": [], "no_answer": 3, "errors": []},
+        {"sensor": "worn", "radio": "hci1", "answers_s": [1.23, 2.0], "no_answer": 1, "errors": ["OSError"]},
+    ]
+    assert limits == [45.0] * 7 and pauses == [2.0] * 7
+
+
+def _row(name, answers, silent=0, errors=()):
+    return {"sensor": name, "radio": "hci1", "answers_s": answers, "no_answer": silent, "errors": list(errors)}
+
+
+def test_p1_the_whole_verdict_and_its_words():
+    rows = [_row("quiet", [], 3, ["OSError"]), _row("worn", [1.0, 1.005, 2.0, 7.5], 1)]
+    v = p1.verdict_object(rows, 6, None, commit="abc1234")
+    at = v.pop("at")
+    assert at.endswith("Z")
+    assert v == {
+        "schema": "tepna.verdict/1",
+        "gate": "probe-find-time",
+        "status": "FAIL",
+        "population": {"eligible": 12, "checked": 5, "excluded": 7},
+        "criterion": {
+            "name": "scans_slower_than_find_window",
+            "threshold": 0,
+            "unit": "scans",
+            "direction": "lte",
+        },
+        "result": {
+            "scans_slower_than_find_window": 2,
+            "find_window_s": 6.0,
+            "scan_limit_s": 30.0,
+            "sensors": [
+                {**rows[0], "median_s": None, "slowest_answer_s": None},
+                {**rows[1], "median_s": 1.5, "slowest_answer_s": 7.5},
+            ],
+        },
+        "evidence": ["capture-host/probe_find_time.py"],
+        "reason": "2 of 5 scans gave no answer in 6 s",
+        "producedBy": VD._produced_by("capture-host/probe_find_time.py", "abc1234"),
+        "scope": "internal",
+    }
+    assert p1.prose(v) == (
+        "quiet on hci1: no answer at all; 1 scan errors\n"
+        "worn on hci1: 4 answers, slowest 7.5 s, median 1.5 s; 1 scans with no answer in 30 s; 0 scan errors\n"
+        "FAIL: 2 of 5 scans gave no answer in 6 s"
+    )
+
+
+def test_p1_the_median_has_two_decimals():
+    v = p1.verdict_object([_row("worn", [1.23, 1.24, 1.246, 1.25])], 4, None)
+    assert v["result"]["sensors"][0]["median_s"] == 1.24
+    assert p1.prose(v).splitlines()[-1] == "PASS: each answer came inside the find window"
+
+
+def test_p1_nothing_measured_says_what_each_sensor_did():
+    v = p1.verdict_object([_row("one", [], 3), _row("two", [], 0, ["OSError"])], 3, None)
+    assert v["reason"] == "no sensor answered a scan (one: 3 silent, 0 refused; two: 0 silent, 1 refused)"
+    assert p1.prose(v) == "NOT_RUN: " + v["reason"]
+
+
+def test_p1_the_sample_is_one_sensor_with_three_answers():
+    v = p1.verdict_sample()
+    assert v["population"] == {"eligible": 3, "checked": 3, "excluded": 0}
+    want = {**p1.new_row(box.Sensor("sample", H10, "hci0")), "answers_s": [1.0, 2.0, 3.0]}
+    assert v["result"]["sensors"] == [{**want, "median_s": 2.0, "slowest_answer_s": 3.0}]
+
+
+def test_p1_the_command_line_and_its_defaults(free, monkeypatch, tmp_path, status_file, capsys):
+    asked = []
+
+    async def fake_run(*a):
+        asked.append(a)
+        return [_row("Polar H10", [1.0] * 20)], None
+
+    monkeypatch.setattr(p1, "run", fake_run)
+    monkeypatch.setattr(box, "STATUS_PATH", status_file)
+    _clock(monkeypatch, p1, 100.0)
+    assert p1.main(["--sensor", "H10", "--sensor", "Verity", "--out", str(tmp_path / "o")]) == 0
+    chosen = [box.Sensor("Polar H10", H10, "hci1"), box.Sensor("Polar Verity Sense", VERITY, "hci1")]
+    assert asked == [(chosen, 20, 1600.0)]
+    capsys.readouterr()
+    missing = "the following arguments are required: "
+    assert _refused_words(capsys, p1.main, []) == missing + "--sensor, --out"
+    said = _help(capsys, p1.main)
+    for words in (
+        "P1: the time to the first answer of a worn sensor",
+        "a part of the sensor name; repeat it",
+        "the result file",
+    ):
+        assert words in said
+
+
+# P3
+
+
+def test_p3_find_has_two_limits(monkeypatch, limits):
+    asked = []
+
+    class Scanner:
+        @staticmethod
+        async def find_device_by_address(address, **kw):
+            asked.append((address, kw))
+            return "device"
+
+    monkeypatch.setattr(p3, "BleakScanner", Scanner)
+    assert asyncio.run(p3.find(box.Sensor("Polar H10", H10, "hci1"))) == "device"
+    assert asked == [(H10, {"timeout": 15.0, "bluez": {"adapter": "hci1"}})]
+    assert limits == [30.0]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_p3_one_connect_gives_its_time_or_its_error(monkeypatch, limits, pauses, fails):
+    class Client:
+        def __init__(self, device, bluez):
+            assert (device, bluez) == ("device", {"adapter": "hci1"})
+
+        async def connect(self):
+            if fails:
+                raise OSError("le-connection-abort")
+
+        async def disconnect(self):
+            return None
+
+    async def found(_sensor):
+        return "device"
+
+    monkeypatch.setattr(p3, "find", found)
+    monkeypatch.setattr(p3, "BleakClient", Client)
+    _clock(monkeypatch, p3, 100.0, 101.2345)
+    got = asyncio.run(p3.connect_all([box.Sensor("Polar H10", H10, "hci1")]))
+    assert got == [{"s": None, "error": "OSError"} if fails else {"s": 1.23, "error": None}]
+    assert limits == [30.0, 10.0] and pauses == [2.0]
+
+
+def test_p3_the_order_of_the_three_connects_turns_with_each_round(monkeypatch):
+    monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: False)
+    a, b = box.Sensor("a", H10, "hci1"), box.Sensor("b", VERITY, "hci2")
+    asked = []
+
+    async def fake(who):
+        asked.append("".join(s.label for s in who))
+        return [{"s": float(len(asked)), "error": None} for _ in who]
+
+    monkeypatch.setattr(p3, "connect_all", fake)
+    rounds, early = asyncio.run(p3.run(a, b, 4, float("inf")))
+    assert asked == ["a", "b", "ab", "ab", "b", "a"] * 2
+    assert early == "4 rounds did not give 20 that count"
+
+    def ok(s):
+        return {"s": s, "error": None}
+
+    assert rounds[:2] == [
+        {"a": [ok(1.0)], "b": [ok(2.0)], "pair": [ok(3.0)] * 2},
+        {"a": [ok(6.0)], "b": [ok(5.0)], "pair": [ok(4.0)] * 2},
+    ]
+
+
+def _round(a, b, pair_a, pair_b, error=None):
+    ok = [{"s": s, "error": None} for s in (a, b, pair_a, pair_b)]
+    if error:
+        ok[3] = {"s": None, "error": error}
+    return {"a": ok[:1], "b": ok[1:2], "pair": ok[2:]}
+
+
+def test_p3_the_whole_verdict_and_its_words():
+    rounds = [_round(1.0, 2.0, 3.0, 4.0), _round(1.111, 2.222, 3.333, 4.444), _round(1.5, 2.5, 9.0, 0, "OSError")]
+    rounds.append({"a": None, "b": None, "pair": None})
+    v = p3.verdict_object(rounds, "the time limit", commit="abc1234")
+    v.pop("at")
+    assert v == {
+        "schema": "tepna.verdict/1",
+        "gate": "probe-two-radios",
+        "status": "UNDERPOWERED",
+        "population": {"eligible": 4, "checked": 3, "excluded": 1},
+        "criterion": {"name": "failed_pairs", "threshold": 1, "unit": "rounds", "direction": "lte"},
+        "result": {
+            "failed_pairs": 1,
+            "failure_rate_upper_95_pct": 86.5,
+            "median_single_a_s": 1.11,
+            "median_single_b_s": 2.22,
+            "median_pair_a_s": 3.17,
+            "median_pair_b_s": 4.22,
+            "rounds": rounds,
+        },
+        "evidence": ["capture-host/probe_two_radios.py"],
+        "reason": "3 of 20 rounds count: the time limit",
+        "producedBy": VD._produced_by("capture-host/probe_two_radios.py", "abc1234"),
+        "scope": "internal",
+    }
+    assert p3.prose(v) == (
+        "rounds: 4, counted: 3, failed pairs: 1\n"
+        "the true failure rate can be up to 86.5 % (95 % limit)\n"
+        "median connect, sensor A: 1.11 s alone, 3.17 s in a pair\n"
+        "median connect, sensor B: 2.22 s alone, 4.22 s in a pair\n"
+        "UNDERPOWERED: 3 of 20 rounds count: the time limit"
+    )
+
+
+def test_p3_no_pair_worked_gives_no_median():
+    v = p3.verdict_object([_round(1.0, 2.0, 3.0, 0, "OSError")] * 2, None)
+    assert v["status"] == "FAIL"
+    assert (v["result"]["median_pair_a_s"], v["result"]["median_pair_b_s"]) == (None, None)
+
+
+def test_p3_the_sample_is_twenty_equal_rounds():
+    v = p3.verdict_sample()
+    assert v["result"]["rounds"] == [_round(1.0, 1.0, 1.0, 1.0)] * 20
+    assert p3.prose(v).splitlines()[-1] == "PASS: two connects at one time worked"
+
+
+def test_p3_the_command_line_and_its_defaults(free, monkeypatch, tmp_path, status_file, capsys):
+    asked = []
+
+    async def fake_run(*a):
+        asked.append(a)
+        return [_round(1.0, 1.0, 1.0, 1.0)] * 20, None
+
+    monkeypatch.setattr(p3, "run", fake_run)
+    monkeypatch.setattr(box, "STATUS_PATH", status_file)
+    _clock(monkeypatch, p3, 100.0)
+    argv = ["--a", "H10", "--a-radio", "hci2", "--b", "Verity", "--b-radio", "hci1", "--out", str(tmp_path / "o")]
+    assert p3.main(argv) == 0
+    a, b = box.Sensor("Polar H10", H10, "hci2"), box.Sensor("Polar Verity Sense", VERITY, "hci1")
+    assert asked == [(a, b, 30, 1600.0)]
+    monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: True)
+    capsys.readouterr()
+    assert p3.main(argv) == 2 and len(asked) == 1  # the daemon holds the radio: no round starts
+    assert "not provably stopped" in capsys.readouterr().err
+    missing = "the following arguments are required: "
+    assert _refused_words(capsys, p3.main, []) == missing + "--a, --a-radio, --b, --b-radio, --out"
+    said = _help(capsys, p3.main)
+    for words in (
+        "P3: two connects at one time on two radios",
+        "a part of the name of sensor A",
+        "hciN for sensor A",
+        "a part of the name of sensor B",
+        "hciN for sensor B",
+        "the result file",
+    ):
+        assert words in said
+
+
+# P2, P4, P5: the record
+
+
+@pytest.fixture
+def few_looks(monkeypatch):
+    """A record that does not end fails here after 50 looks; it does not hang."""
+
+    class Few(calls.selectors.DefaultSelector):
+        looks = 0
+
+        def select(self, timeout=None):
+            self.looks += 1
+            assert self.looks < 50, "the record does not end"
+            return super().select(timeout)
+
+    monkeypatch.setattr(calls.selectors, "DefaultSelector", Few)
+
+
+def test_record_writes_the_wall_time_and_lives_without_a_status(tmp_path, monkeypatch, few_looks, encodings):
+    """The status file is not there, one line is not UTF-8, and one connect goes to an unnamed sensor."""
+    monkeypatch.setattr(calls.time, "time", lambda: 1_800_000_000.5)
+    r, w = os.pipe()
+    os.write(w, b"\xff\n" + bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE).encode() + b"\n")
+    os.close(w)
+    out = io.StringIO()
+    calls.record(r, str(tmp_path / "gone.json"), out)
+    os.close(r)
+    call = {"k": "call", "t": 1000, "id": ":1.2#4", "by": ":1.2", "m": "Connect", "hci": "hci1", "who": "other"}
+    now = 1_800_000_000_500
+    assert [json.loads(x) for x in out.getvalue().splitlines()] == [
+        {"k": "begin", "t": now},
+        {"k": "no-status", "t": now},
+        {"k": "unread"},
+        call,
+        {"k": "stop", "t": now},
+    ]
+    assert encodings == {"gone.json": "utf-8"}
+
+
+def test_record_stamps_a_planned_retry_with_the_wall_time(tmp_path, monkeypatch, few_looks):
+    monkeypatch.setattr(calls.time, "time", lambda: 1_800_000_000.5)
+    st = tmp_path / "status.json"
+    st.write_text(json.dumps(status(h10={"next_at_ms": 5000, "why": "backoff"})))
+    r, w = os.pipe()
+    os.close(w)
+    out = io.StringIO()
+    calls.record(r, str(st), out)
+    os.close(r)
+    want = {"k": "retry", "t": 1_800_000_000_500, "who": "Polar H10", "why": "backoff", "next": 5000}
+    assert json.loads(out.getvalue().splitlines()[1]) == want
+
+
+# P2, P4, P5: the report
+
+
+def _connect(who, t, end=None, err=None):
+    return {"who": who, "t": t, "end": end, "err": err, "hci": "hci1"}
+
+
+def _scan(t, end, err=None, passive=False):
+    return {"hci": "hci1", "t": t, "end": end, "err": err, "passive": passive}
+
+
+def _plans(*due):
+    return [{"k": "retry", "t": 0, "who": "H10", "why": "backoff", "next": x} for x in due]
+
+
+def test_covered_takes_no_time_from_a_part_that_is_outside():
+    assert calls.covered(100, 200, [(0, 50), (120, 120), (130, 140), (300, 400)]) == 10
+
+
+def test_p2_the_edges_of_the_window_of_a_retry():
+    """A connect counts from 0.5 s before its plan, and up to the next plan, which it then belongs to."""
+
+    def p2(due, at, restarts=()):
+        got = calls.p2(_plans(*due), [_connect("H10", t) for t in at], list(restarts))["H10"]
+        return got["counted"], got["left_out"], got["delay_sum_s"]
+
+    none, cut = "no connect before the next plan", "the daemon started in between"
+    assert p2([10_000], [9_500]) == (1, {}, 0.0)
+    assert p2([10_000], [9_499]) == (0, {none: 1}, None)
+    assert p2([10_000, 20_000], [20_000]) == (1, {none: 1}, 0.0)
+    assert p2([10_000, 20_000, 30_000], [30_000]) == (1, {none: 2}, 0.0)
+    assert p2([10_000], [12_000], [9_500]) == (0, {cut: 1}, None)
+    assert p2([10_000], [12_000], [9_499]) == (1, {}, 2.0)
+    assert p2([10_000], [12_000], [12_000]) == (0, {cut: 1}, None)
+    assert p2([10_000], [12_000], [12_001]) == (1, {}, 2.0)
+    assert p2([10_000, 20_000], [12_000, 22_000], [11_000, 21_000]) == (0, {cut: 2}, None)
+
+
+def test_p2_a_connect_at_its_planned_time_has_no_delay_at_all():
+    due = [1000 * i for i in range(1, 201)]
+    got = calls.p2(_plans(*due), [_connect("H10", t) for t in due], [])["H10"]
+    assert (got["counted"], got["delay_sum_s"]) == (200, 0.0)
+
+
+def test_p2_gives_seconds_with_one_decimal():
+    """Two retries of 1000.26 s and 2000.52 s. Another connect is open for 900.33 s of the first."""
+    connects = [_connect("Muse", 50_000, 950_330), _connect("H10", 1_010_260), _connect("H10", 7_000_520)]
+    assert calls.p2(_plans(10_000, 5_000_000), connects, []) == {
+        "H10": {
+            "planned": 2,
+            "counted": 2,
+            "left_out": {},
+            "delay_median_s": 1500.4,
+            "delay_slowest_s": 2000.5,
+            "delay_sum_s": 3000.8,
+            "of_that_another_connect_open_s": 900.3,
+        }
+    }
+
+
+def test_p2_with_no_connect_has_no_number():
+    assert calls.p2(_plans(10_000), [], [])["H10"] == {
+        "planned": 1,
+        "counted": 0,
+        "left_out": {"no connect before the next plan": 1},
+        "delay_median_s": None,
+        "delay_slowest_s": None,
+        "delay_sum_s": None,
+        "of_that_another_connect_open_s": None,
+    }
+
+
+def test_p4_the_edges_of_the_record_and_of_an_operation():
+    def p4(t, end, *connects):
+        got = calls.p4([], list(connects), [{"who": "H10", "t": t, "end": end}], 1000, 9000)
+        return list(got.get("H10", {}))
+
+    never, worked = ["presence not asked; connect never called"], ["presence not asked; connect worked"]
+    assert p4(1000, 9000) == never and p4(999, 9000) == [] and p4(1000, 9001) == []
+    assert p4(5000, 5000) == never
+    assert p4(2000, 3000, _connect("H10", 2000, 2100)) == worked
+    assert p4(2000, 3000, _connect("H10", 3000, 3100)) == worked
+    assert p4(2000, 3000, _connect("H10", 1999, 2100), _connect("H10", 3001, 3100)) == never
+
+
+def test_p4_an_operation_outside_the_record_does_not_hide_the_next_one():
+    ops = [{"who": "H10", "t": 1, "end": 2}, {"who": "H10", "t": 10_000, "end": 1_010_260}]
+    assert calls.p4([], [], ops, 1000, 9_000_000) == {
+        "H10": {"presence not asked; connect never called": {"operations": 1, "median_s": 1000.3}}
+    }
+
+
+def test_presence_reads_the_last_scan_and_its_edges():
+    op = {"t": 100_000}
+    yes, late = "yes", "no answer: scan ran past its limit"
+    assert calls.presence([_scan(79_000, 80_000)], op) == yes
+    assert calls.presence([_scan(79_000, 79_999)], op) == "not asked"
+    assert calls.presence([_scan(99_000, 100_000)], op) == yes
+    assert calls.presence([_scan(99_000, 100_001)], op) == "not asked"
+    assert calls.presence([_scan(90_000, 95_999)], op) == yes
+    assert calls.presence([_scan(90_000, 96_000)], op) == late  # 6.0 s is the limit itself
+    assert calls.presence([_scan(97_000, 98_000), _scan(82_000, 92_000)], op) == yes
+    assert calls.presence([_scan(82_000, 92_000), _scan(97_000, 98_000)], op) == yes
+
+
+def test_scan_at_holds_the_start_and_not_the_end():
+    scans = [_scan(1000, 2000)]
+    assert [calls.scan_at(scans, "hci1", t) for t in (999, 1000, 1999, 2000)] == [False, True, True, False]
+
+
+def test_p5_counts_each_end_and_moves_the_connect_later_for_a_positive_shift():
+    connects = [_connect("Muse", t, t + 100, calls.IN_PROGRESS) for t in (1_000_000, 1_000_500)]
+    got = calls.p5([_scan(1_299_000, 1_302_000)], connects)
+    assert got["connects"] == {"scan running": {}, "no scan": {"InProgress": 2}}
+    assert got["in_progress_with_scan_shifted"] == [0, 0, 2, 0]
+
+
+def test_the_whole_report():
+    """0.75 h from the first row to the last; the daemon started at each end of it."""
+    end = BASE + 2_700_000
+    rows = _rows((10, "Connect", "Polar H10", 1, None)) + [_retry("Polar H10", 8)]
+    rows += [
+        {"k": "unread"},
+        {"k": "unread"},
+        {"k": "unread"},
+        {"k": "no-status", "t": BASE + 1},
+        {"k": "stop", "t": end},
+    ]
+    start = "systemd[1]: Started tepna-capture.service - x"
+    log = [_log(-1, start), _log(0, start), _log(9, start), _log(2700, start), _log(2701, start)]
+    assert calls.report(rows, log, {}) == {
+        "hours": 0.8,
+        "ended_cleanly": True,
+        "unread_messages": 3,
+        "status_not_read": 1,
+        "daemon_starts": 3,
+        "scans": 0,
+        "connects": 1,
+        "P2_delay_after_planned_retry": {
+            "Polar H10": {
+                "planned": 1,
+                "counted": 0,
+                "left_out": {"the daemon started in between": 1},
+                "delay_median_s": None,
+                "delay_slowest_s": None,
+                "delay_sum_s": None,
+                "of_that_another_connect_open_s": None,
+            }
+        },
+        "P4_offline_operations": {},
+        "P5_scan_against_connect": {
+            "connects": {"scan running": {}, "no scan": {"worked": 1}},
+            "in_progress": 0,
+            "in_progress_with_scan": 0,
+            "in_progress_with_scan_shifted": [0, 0, 0, 0],
+            "scan_starts_refused": {},
+            "scans_without_an_end": 0,
+        },
+    }
+
+
+# the command line of the record
+
+
+def test_the_commands_word_for_word():
+    q = shlex.quote
+    matches = [
+        "--match=type='method_call',interface='org.bluez.Adapter1'",
+        "--match=type='method_call',interface='org.bluez.Device1'",
+        "--match=type='method_call',interface='org.bluez.AdvertisementMonitorManager1'",
+        "--match=type='method_return',sender='org.bluez'",
+        "--match=type='error',sender='org.bluez'",
+    ]
+    pipe = (
+        "timeout 7200 busctl --system --json=short " + " ".join(q(m) for m in matches) + " monitor"
+        " | runuser -u vigil -- /venv/python '/my app/probe_bluez_calls.py' record --out '/tmp/a b/calls.jsonl'"
+    )
+    assert calls.commands(2.0, "/tmp/a b", "vigil", "/my app", "/venv/python").split("\n") == [
+        "# 1 · start. It ends by itself; it does not touch the daemon.",
+        "mkdir -p '/tmp/a b'",
+        "sudo systemd-run --unit=tepna-bluez-calls --collect --nice=19 -p MemoryMax=200M"
+        " -p RuntimeMaxSec=7260 /bin/sh -c " + q(pipe),
+        "",
+        "# 2 · look at it, or end it early",
+        "systemctl status tepna-bluez-calls; wc -l '/tmp/a b/calls.jsonl'",
+        "sudo systemctl stop tepna-bluez-calls",
+        "",
+        "# 3 · after the end: the report",
+        "journalctl -u tepna-capture -o short-unix --no-pager --since '-26 hours'"
+        " | grep -E 'offline-recording op|offline op finished|Started tepna-capture'"
+        " | /venv/python '/my app/probe_bluez_calls.py' report --rows '/tmp/a b/calls.jsonl'",
+    ]
+
+
+def test_the_record_command_line_and_its_defaults(tmp_path, monkeypatch, status_file, capsys, encodings):
+    assert calls.main(["commands", "--dir", "/tmp/x"]) == 0
+    assert "timeout 259200 busctl" in capsys.readouterr().out  # 72 h
+    monkeypatch.setattr(box, "STATUS_PATH", status_file)
+    rows, asked = tmp_path / "calls.jsonl", []
+
+    def fake_record(_fd, path, out):
+        asked.append(path)
+        out.write('{"k": "stop", "t": 1000}\n')
+
+    monkeypatch.setattr(calls, "record", fake_record)
+    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(fileno=lambda: -1, buffer=io.BytesIO(b"")))
+    encodings.clear()
+    assert calls.main(["record", "--out", str(rows)]) == 0
+    assert asked == [status_file] and encodings == {"calls.jsonl": "utf-8"}
+    encodings.clear()
+    assert calls.main(["report", "--rows", str(rows)]) == 0
+    assert encodings == {"calls.jsonl": "utf-8", "status.json": "utf-8"}
+    want = calls.report([{"k": "stop", "t": 1000}], [], {})
+    assert capsys.readouterr().out == json.dumps(want, indent=2) + "\n"
+
+
+def test_the_record_command_line_names_what_is_missing(capsys):
+    missing = "the following arguments are required: "
+    assert _refused_words(capsys, calls.main, []) == missing + "verb"
+    assert _refused_words(capsys, calls.main, ["commands"]) == missing + "--dir"
+    assert _refused_words(capsys, calls.main, ["record"]) == missing + "--out"
+    assert _refused_words(capsys, calls.main, ["report"]) == missing + "--rows"
+    said = _help(capsys, calls.main)
+    for words in (
+        "P2, P4, P5: a passive record of the BlueZ calls",
+        "print the commands for the owner; run nothing",
+        "read `busctl monitor` from stdin",
+    ):
+        assert words in said
