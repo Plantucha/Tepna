@@ -4524,10 +4524,13 @@
     const gait = accEx && accEx.gait;
     if (gait && gait.walking) {
       steps = gait.totalSteps != null && isFinite(gait.totalSteps) ? gait.totalSteps : null;
-      if (gait.zonePct) briskPct = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous').reduce((s, z) => s + (z.pct || 0), 0);
-      if (gait.cadEpochs && gait.cadEpochs.length) {
-        const act = gait.cadEpochs.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
-        cadencePresentPct = Math.round((act / gait.cadEpochs.length) * 100);
+      // Both shares divide by the minutes with no hole; with none of those they are unmeasured.
+      const cadCov = (gait.cadEpochs || []).filter((c) => c.cadence != null);
+      if (gait.cadEpochs && gait.cadEpochs.length && !cadCov.length) briskPct = cadencePresentPct = null;
+      else if (gait.zonePct) briskPct = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous').reduce((s, z) => s + (z.pct || 0), 0);
+      if (cadCov.length) {
+        const act = cadCov.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
+        cadencePresentPct = Math.round((act / cadCov.length) * 100);
       }
     }
     const cons = accEx && accEx.consensus;
@@ -4541,7 +4544,8 @@
     /* A second leg called the record ambulatory from 75 % wake votes. It is gone (Tern #19855, row R2):
        the vote puts the median epoch at 0, so with a stage in each epoch under half of them can
        read wake. The wake share stays as a channel of the score and as evidence in `modeWhy`. */
-    const ambulatory = accPresent ? sustainedGait : null;
+    // Enough steps with no whole minute to divide by is an open question, not a `false`.
+    const ambulatory = accPresent && !(steps >= 500 && cadencePresentPct == null) ? sustainedGait : null;
 
     // auditable activity scalar 0..1 (any strong channel saturates it)
     const sStep = steps != null ? Math.min(1, steps / 2500) : null;
@@ -5201,7 +5205,19 @@
        lengths of one record, and no field named the difference. The parser measured the file span
        and `analyze` dropped it, so the three fields below carry it.
        ∅ `null`, never 0, where the parser published no length of its own. */
-    const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    /* THE SPAN COMES FROM THE STAMPS (Tern #25222, point 9). `rec.durSec` counts the rows, and the beat
+       span holds the time of the absent rows. A file with 10 min of lead-off and 10 min of absent rows
+       then read an uncovered edge of 0 min, because each hid the other. So the file takes the axis of
+       the beats: the device counter from the first row to the last, or the rows plus the same dead time
+       that the fold above adds. */
+    let fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    if (fileSpanSec != null && fs > 0) {
+      if (beatAxis === 'device-counter' && _devMsAt && rec.int16) {
+        const _d0 = _devMsAt(0),
+          _d1 = _devMsAt(rec.int16.length - 1);
+        if (Number.isFinite(_d0) && Number.isFinite(_d1) && _d1 > _d0) fileSpanSec = (_d1 - _d0) / 1000 + 1 / fs;
+      } else if (beatAxis === 'index') for (const g of rec.gaps || []) if (g && Number.isFinite(g.ms)) fileSpanSec += Math.max(0, g.ms - 1000 / fs) / 1000;
+    }
     /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis. */
     const _axisEndSec = _axisEnd(times, durSec, _axisBaseSec);
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
@@ -7534,7 +7550,7 @@
        count, because a still sleeper with a 50 Hz ACC reads 0 too. A consumer that sums totalSteps
        across nights then understated the total silently. `reason` travels beside the null.
        Every downstream gate keeps today's branch, because null is falsy where false was. */
-    if (!stepBandOK) return { totalSteps: null, walking: null, reason: 'lowfs', accFs: fs, bouts: [], cadEpochs: [], zonePct: [] };
+    if (!stepBandOK) return { totalSteps: null, walking: null, reason: 'lowfs', accFs: fs, bouts: [], cadEpochs: [], zonePct: [], zoneMinutes: null, zoneMinutesCovered: null };
     // vertical proxy: magnitude − 30-s running-mean gravity baseline (prefix sums)
     const win = Math.max(1, Math.round(30 * fs)),
       half = win >> 1,
@@ -7600,6 +7616,9 @@
       return { startMin: +((b[0] / fs + off) / 60).toFixed(2), durSec: +durS.toFixed(0), steps: b.length, cadence: +mc.toFixed(0), cadenceCV: +cv.toFixed(0) };
     });
     const totalSteps = boutObjs.reduce((s, b) => s + b.steps, 0);
+    /* ∅ A MINUTE WITH A HOLE HAS NO CADENCE AND NO ZONE (Tern #25222, point 8). No step is counted in a
+       hole, so its minutes read 0 steps and took the zone `Sedentary`: a walk of 20 min before a hole of
+       60 min gave Sedentary 75 %. The percentages divide by the covered minutes, and both counts travel. */
     const epLen = Math.round(60 * fs),
       cadEp = [];
     for (let e = 0; (e + 1) * epLen <= N; e++) {
@@ -7609,7 +7628,9 @@
       for (const p of peaks) {
         if (p >= s0 && p < s1) c++;
       }
-      cadEp.push({ tMin: +((e * 60 + off) / 60).toFixed(2), cadence: c });
+      let whole = true;
+      for (let i = s0; i < s1 && whole; i++) whole = Number.isFinite(vm[i]);
+      cadEp.push({ tMin: +((e * 60 + off) / 60).toFixed(2), cadence: whole ? c : null });
     }
     /** @type {[string,number,number,string][]} */
     const zoneDef = [
@@ -7622,6 +7643,7 @@
     const zones = {};
     zoneDef.forEach((z) => (zones[z[0]] = 0));
     cadEp.forEach((c) => {
+      if (c.cadence == null) return;
       for (const z of zoneDef) {
         if (c.cadence >= z[1] && c.cadence < z[2]) {
           zones[z[0]]++;
@@ -7629,9 +7651,9 @@
         }
       }
     });
-    const totalEp = cadEp.length || 1,
-      zonePct = zoneDef.map((z) => ({ zone: z[0], col: z[3], pct: Math.round((zones[z[0]] / totalEp) * 100), epochs: zones[z[0]] }));
-    return { totalSteps, walking: totalSteps >= 50, accFs: fs, bouts: boutObjs, cadEpochs: cadEp, zonePct };
+    const nCov = cadEp.filter((c) => c.cadence != null).length,
+      zonePct = zoneDef.map((z) => ({ zone: z[0], col: z[3], pct: nCov ? Math.round((zones[z[0]] / nCov) * 100) : null, epochs: zones[z[0]] }));
+    return { totalSteps, walking: totalSteps >= 50, accFs: fs, bouts: boutObjs, cadEpochs: cadEp, zonePct, zoneMinutes: cadEp.length, zoneMinutesCovered: nCov };
   }
   // Orchestrator — returns the four feature payloads (or null if no usable ACC).
   /* Discrete movement onsets from a motion grid.
@@ -8650,6 +8672,8 @@
                     bouts: accEx.gait.bouts.length,
                     boutDetail: accEx.gait.bouts,
                     activityZones: accEx.gait.zonePct,
+                    // The percentages divide by the covered minutes; a minute with a hole has no zone.
+                    activityZoneMinutes: { covered: accEx.gait.zoneMinutesCovered, of: accEx.gait.zoneMinutes },
                     cadenceEpochs: accEx.gait.cadEpochs,
                     method: 'De-gravitated vertical magnitude band-passed 0.5–3.5 Hz, adaptive-threshold peak detection (≥ 250 ms inter-step). Single chest sensor → no left/right asymmetry.'
                   }
