@@ -71559,7 +71559,7 @@
       // 4 · the T-Index card reads its own guard at both value sites
       T.ok('ANTI-VACUITY \u00b7 the T90 guard line is still the one that nulls the value', rnd.indexOf('var _t90pct = _t90 && _t90.pct != null ? _t90.pct : null;') !== -1);
       T.eq('the guard line holds the ONLY two reads of the raw block', rnd.split('_t90.pct').length - 1, 2);
-      T.ok('an absent T90 renders an em dash with no percent sign beside it', rnd.indexOf("(_t90pct == null ? '\u2014' : _t90pct + '%')") !== -1);
+      T.ok('an absent T90 renders an em dash with no percent sign beside it', rnd.indexOf("(_t90pct == null ? '\u2014' : escHTML(_t90pct) + '%')") !== -1);
 
       // 5 · the profile caption agrees with its own count, and 0 days is a measurement
       T.eq('the profile span starts as null, never 0', _oxProf.split('var span = null;').length - 1, 1);
@@ -103786,7 +103786,7 @@
         var pill = src.slice(src.indexOf('var readScore = n.karv'), src.indexOf('var leftHtml ='));
         T.ok(
           'BDG-3 · the night-row pill grades the score that it prints',
-          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ readScore/.test(pill),
+          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ escHTML\(readScore\)/.test(pill),
           pill.slice(0, 700)
         );
       }
@@ -110846,7 +110846,8 @@
           if (!code) throw new Error('no source: ' + f);
           var tail = '';
           if (f === 'oxydex-util.js') tail = '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname });';
-          if (f === 'oxydex-render.js') tail = '\nreturn { renderAll: renderAll, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
+          if (f === 'oxydex-render.js')
+            tail = '\nreturn { renderAll: renderAll, lineChart: lineChart, spikeTimeline: spikeTimeline, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
           var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
             scope
           );
@@ -110878,11 +110879,12 @@
       var parsed = bare.parseCSV(csv, { name: 'made-up.csv' });
       var clean = JSON.stringify(bare.oxyBuildNightElement(bare.processNight(parsed.rows || parsed, 'made-up.csv')));
       function load(night) {
-        return OXY.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '1' }, recording: { startEpochMs: 0 }, nights: [night] });
+        return OXY.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '1' }, recording: { startEpochMs: 0 }, nights: [].concat(night) });
       }
-      function page(night) {
+      function page(night, change) {
         var r = load(night);
         if (!r.ok) return null;
+        if (change) r.nights.forEach(change);
         Object.keys(shelf).forEach(function (k) {
           delete shelf[k];
         });
@@ -110963,6 +110965,159 @@
       T.eq('#26018-1 · the order of the list does not matter', M.pb([up[1], up[2], up[0]]), M.pb(up));
       T.eq('#26018-1 · nights of one date make no trend', M.pb([up[0], up[0], up[0]]) + M.odi4([up[0], up[0]]), '');
       T.ok('#26018-1 · the three cards have no colour', !/m-val[^"]*(good|warn|bad)/.test(M.pb(up) + M.sol(up) + M.odi4(up) + M.pb(down) + M.odi4(down)));
+
+      // ── points 3 to 10 ──
+      var svgY = function (h) {
+        return (h.match(/<circle[^>]* cy="([-0-9.]+)"/g) || []).map(function (c) {
+          return +/cy="([-0-9.]+)"/.exec(c)[1];
+        });
+      };
+      var H = +(/viewBox="0 0 \d+ (\d+)"/.exec(M.lineChart([{ label: 'a', color: '#fff', values: [1, 2] }], ['2024-03-20', '2024-03-21'], {})) || [])[1];
+      var low = svgY(M.lineChart([{ label: 'a', color: '#fff', values: [95, 71, 104] }], ['2024-03-20', '2024-03-21', '2024-03-22'], { yMin: 90, yMax: 100 }));
+      T.ok(
+        '#26018-3 · a value beyond a fixed limit stays inside the plot',
+        low.length >= 3 &&
+          low.every(function (y) {
+            return y >= 0 && y <= H;
+          }),
+        H + ' ' + low.join(' ')
+      );
+      T.ok(
+        '#26018-3 · T95% has a chart of its own, and the mean SpO₂ chart does not name it',
+        src.indexOf("chartTitle('T95% Time Below 95% per Night'") > 0 && src.indexOf("chartTitle('Mean SpO₂ % per Night'") > 0
+      );
+
+      function line(events, spikes) {
+        var h = M.spikeTimeline([
+          {
+            date: '2024-03-20',
+            desat: {
+              events: events.map(function (hm) {
+                return { startTMs: Date.UTC(2024, 2, hm < 12 ? 21 : 20, 0, hm * 60), depth: 5, duration: 20 };
+              })
+            },
+            spikes: (spikes || []).map(function (hm) {
+              return { mfm: hm * 60, peak: 80, baseline: 60 };
+            })
+          }
+        ]);
+        return {
+          x: (h.match(/<circle cx="([-0-9.]+)"/g) || []).map(function (c) {
+            return Math.round(+/"([-0-9.]+)"/.exec(c)[1]);
+          }),
+          hours: (h.match(/>(\d\d)h</g) || []).join('').replace(/[<>]/g, '')
+        };
+      }
+      var usual = line([20, 2, 8]);
+      T.eq('CONTROL · the usual axis is 20:00 to 08:00', JSON.stringify([usual.x, usual.hours]), '[[54,519,984],"20h22h00h02h04h06h08h"]');
+      var early = line([19.5, 8]);
+      T.ok('#26018-4 · an event at 19:30 stands on the left, and one at 08:00 on the right', early.x[0] > 54 && early.x[0] < 120 && early.x[1] === 984, JSON.stringify(early));
+      var wide = line([], [15, 11]);
+      T.eq('#26018-4 · the axis grows to hold a spike at 15:00 and one at 11:00', JSON.stringify([wide.x, wide.hours]), '[[54,984],"16h18h20h22h00h02h04h06h08h10h"]');
+
+      function many(change) {
+        return page(['2024-03-20', '2024-03-21', '2024-03-22'].map(withDate), change) || '';
+      }
+      [null, 1, 9].forEach(function (score) {
+        var h = many(function (n) {
+          n.summary.overallScore = score;
+        });
+        var borders = (
+          h.match(/<div class="proj-card proj-[a-z]+"><div class="proj-header"><span class="cat-tag cat-[a-z]+">[^<]*<\/span><span class="proj-title">(?:Oxygen|Cardio|Sleep)</g) || []
+        ).map(function (b) {
+          return /proj-card proj-([a-z]+)/.exec(b)[1];
+        });
+        T.ok('#26018-7 · overall score ' + score + ' gives the Smart Summary cards a neutral border', borders.length === 9 && !/good|warn|bad/.test(borders.join(' ')), borders.join(' '));
+      });
+      var edge = page(withDate('2024-03-20'), function (n) {
+        n.odi4.rate = 5;
+      });
+      T.ok(
+        '#26018-8 · a value on an edge has the colour of its tile only',
+        /ss-kpi warn[^>]*>(?:(?!ss-kpi )[\s\S])*?ODI-4 Rate<\/div><div class="ss-kpi-val"><span class="cv-neutral">5\/hr/.test(edge) && !/cv-(good|warn|bad)/.test(edge)
+      );
+      T.ok('#26018-9 · no legend gives a limit for NSI or SFI', !/<30 green|<3 good/.test(many()) && /osc episodes\)\/hr<\/div>/.test(many()));
+      var gap = many(function (n) {
+        if (n.date === '2024-03-21') n.karv = null;
+        else n.karv = { readiness: 70, hrMax: 180, mafHR: 130, zones: { z2: { low: 108, high: 126 } } };
+      });
+      var kChart = gap.slice(gap.indexOf('id="sec-karv"'));
+      kChart = kChart.slice(0, kChart.indexOf('chart-legend'));
+      T.eq('#26018-10 · the readiness chart keeps the absent night on its axis', (kChart.match(/>03-\d\d<\/text>/g) || []).join(' '), '>03-20</text> >03-21</text> >03-22</text>');
+      T.eq('#26018-10 · …and no line crosses it', (kChart.match(/<path[^>]* d="M[^"]*[LC]/g) || []).length, 0);
+
+      // a value with no cited limit has no colour, at both ends of its range and in each place
+      var NEUTRAL = [
+        'T90',
+        'T<90%',
+        'T90% Time',
+        'T90 time',
+        'ODI-3',
+        'ODI-3 Rate',
+        'HR-Var',
+        'HRsl',
+        'pNN3',
+        'pNN3-equiv',
+        'HR Floor',
+        'NSI',
+        'NSI Mean',
+        'SFI',
+        'Frag Index',
+        'WASO',
+        'WASO %',
+        'WASO Win',
+        'RMSSD',
+        'RMSSD proxy',
+        'Motion',
+        'Motion %'
+      ];
+      var seen = {},
+        graded = [];
+      function scan(h) {
+        var re = /<(?:div|span) class="((?:ss-kpi|metric|nr-kpi|nr-chip|opc-kpi|readiness-subscore|readiness-zones|nr-advanced)(?: [^"]*)?)"/g,
+          at = [];
+        h.replace(re, function (_all, cls, pos) {
+          at.push([pos, cls]);
+          return '';
+        });
+        at.forEach(function (a, i) {
+          var block = h.slice(a[0], i + 1 < at.length ? at[i + 1][0] : a[0] + 700);
+          var label = (/class="(?:ss-kpi-label|m-label|nr-kpi-label|opc-kpi-l|rs-label|k-lab|chip-label)[^"]*"[^>]*>(?:<[^>]*>)*([^<]*)/.exec(block) || [])[1];
+          if (label === undefined) return;
+          label = label.replace('&lt;', '<').trim();
+          if (NEUTRAL.indexOf(label) < 0) return;
+          seen[label] = 1;
+          var cls = (block.match(/class="[^"]*"/g) || []).slice(0, 6).join(' ');
+          if (/[" -](good|warn|bad|ok|g|w|r)[" ]/.test(cls)) graded.push(label + ' ' + cls);
+        });
+      }
+      // four nights, so the multi-night cards draw too
+      [0, 1e4].forEach(function (v) {
+        [true, false].forEach(function (arch) {
+          var nights = ['2024-03-20', '2024-03-21', '2024-03-22', '2024-03-23'].map(withDate);
+          scan(
+            page(nights, function (n) {
+              n.stats.t90pct = n.stats.motionPct = v;
+              if (n.odi3) n.odi3.rate = v;
+              ['hrSdnn', 'pnn3', 'hrSlope', 'hrFloor'].forEach(function (k) {
+                n.hrv[k] = v;
+              });
+              n.comp = Object.assign({}, n.comp, { nsi: v, sfi: v });
+              n.sleepArch = arch ? { wasoMin: v, solMin: v, ultradianCycles: 1, ultradianValleys: 1 } : null;
+              n.motSleep = { sleepEff: 85, wasoPct: v, wasoWindows: v, posShifts: 1, longestSleepMin: 60 };
+              n.hrAdv = Object.assign({}, n.hrAdv, { rmssd: v });
+            }) || ''
+          );
+        });
+      });
+      T.eq('#26018-5,6 · no value without a cited limit has a colour', graded.join(' | '), '');
+      T.eq(
+        'ANTI-VACUITY · the scan met each of these labels',
+        NEUTRAL.filter(function (l) {
+          return !seen[l];
+        }).join(' '),
+        ''
+      );
     });
 
     /* ════ SEAM-SIDECAR-NODE-COVERAGE §6.1 — THE OXYDEX LEG IS AN ANNOTATION, NEVER A READER ═════
@@ -111029,7 +111184,7 @@
             'smoothVals',
             'sanitizeFname',
             src +
-              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyMeasuredSpan: oxyMeasuredSpan, oxyT90Cls: oxyT90Cls, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
+              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyMeasuredSpan: oxyMeasuredSpan, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -111141,31 +111296,9 @@
         T.eq('OX-7 S2 · a measured zero is named, not hidden', M.oxyMeasuredNote({ spo2MeasuredSec: 0 }), '0 s measured');
         T.eq('OX-7 S2 · the night row carries the note in its small span', M.oxyMeasuredSpan({ spo2MeasuredSec: 3 }), ' <span style="opacity:.65;font-size:.7em">3 s measured</span>');
         T.eq('CONTROL · no count gives the night row no span', M.oxyMeasuredSpan({ t90pct: 0 }), '');
-        T.ok('OX-7 S2 · the night row prints the span after its share', src.indexOf("nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), oxyT90Cls(n,") >= 0);
+        T.ok('OX-7 S2 · the night row prints the span after its share', src.indexOf("nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), '')") >= 0);
         T.eq('CONTROL · a night with no count gets no note', M.oxyMeasuredNote({ t90pct: 0 }) + M.oxyMeasuredNote(null) + M.oxyMeasuredNote({ spo2MeasuredSec: NaN }), '');
-        var NFA = {
-          flags: [
-            { code: 'ODI4_BORDERLINE', sev: 'warn' },
-            { code: 'NOT_FULLY_ASSESSED', sev: 'info' }
-          ]
-        };
-        var FULL = { flags: [{ code: 'OK', sev: 'ok' }] };
-        T.eq('OX-7 S2 · a flagged night takes no good class', JSON.stringify([M.oxyT90Cls(NFA, 'g'), M.oxyT90Cls(NFA, 'good'), M.oxyT90Cls(NFA, 'ok')]), '["","",""]');
-        T.eq(
-          'OX-7 S2 · …and keeps a warn and a bad class',
-          JSON.stringify([M.oxyT90Cls(NFA, 'w'), M.oxyT90Cls(NFA, 'r'), M.oxyT90Cls(NFA, 'warn'), M.oxyT90Cls(NFA, 'bad')]),
-          '["w","r","warn","bad"]'
-        );
-        T.eq(
-          'CONTROL · a fully assessed night keeps its good class',
-          JSON.stringify([M.oxyT90Cls(FULL, 'g'), M.oxyT90Cls(FULL, 'good'), M.oxyT90Cls({}, 'g'), M.oxyT90Cls(null, 'good')]),
-          '["g","good","g","good"]'
-        );
-        T.ok(
-          'OX-7 S2 · the night row and the T90 tile call both helpers',
-          /oxyT90Cls\(n, s\.t90pct === 0 \? 'g'/.test(src) && /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src) && (src.match(/(?<!function )oxyT90Cls\(\s*n,/g) || []).length === 2,
-          'a T90 site grades with no flag test'
-        );
+        T.ok('OX-7 S2 · the T90 tile prints the note', /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src));
 
         // ── OX-7 S3 · each rolling point carries the number of nights it averaged ──
         var mean2 = function (m) {
@@ -179422,7 +179555,7 @@
         var b = a < 0 ? -1 : R.indexOf('\n}', a);
         if (a >= 0 && b > a) {
           try {
-            fn = new Function(R.slice(a, b + 2) + '\nreturn _vo2RangeHtml;')();
+            fn = new Function('escHTML', R.slice(a, b + 2) + '\nreturn _vo2RangeHtml;')(String);
           } catch (_e) {
             fn = null;
           }
@@ -179935,7 +180068,7 @@
       var aai = R.match(/metric\(\s*'AAI',[\s\S]*?'bad'\s*\)/);
       T.ok('R · the AAI tile extracted', !!aai);
       if (aai) {
-        var tile = new Function('cx', 'var metric = function (l, v, u, c) { return [v, c]; }; return ' + aai[0] + ';');
+        var tile = new Function('cx', 'var escHTML = String; var metric = function (l, v, u, c) { return [v, c]; }; return ' + aai[0] + ';');
         T.eq('R · AAI null ⇒ a dash and no class, not "null" coloured good', JSON.stringify(tile({ autoArousalIdx: null })), '["—",""]');
         T.eq('R · CONTROL · AAI 1.5 ⇒ good', JSON.stringify(tile({ autoArousalIdx: 1.5 })), '[1.5,"good"]');
         T.eq('R · AAI 2 ⇒ warn (< 2 is strict)', JSON.stringify(tile({ autoArousalIdx: 2 })), '[2,"warn"]');
@@ -179946,7 +180079,7 @@
       var tic = block('function tiClass(pct, thr) {', '}');
       T.ok('R · the T-index rows and tiClass extracted', !!(tix && tic));
       if (tix && tic) {
-        var rowsOf = new Function('n', tic + ' var html = ""; ' + tix + ' return html;');
+        var rowsOf = new Function('n', 'var escHTML = String; ' + tic + ' var html = ""; ' + tix + ' return html;');
         var none = rowsOf({ tIdx: {} });
         T.eq('R · no tIdx entries ⇒ ten "not measured" rows', (none.match(/not measured/g) || []).length, 10);
         T.ok('R · …and no 0 % row', none.indexOf('>0 %<') < 0, none.slice(0, 200));
@@ -179961,7 +180094,7 @@
       var oscSrc = oi >= 0 && oe > oi ? R.slice(oi, R.lastIndexOf('} else {', oe)) + '}' : null;
       T.ok('R · the periodic-breathing verdict extracted', !!oscSrc);
       if (oscSrc) {
-        var osc = new Function('n', 'var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
+        var osc = new Function('n', 'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
         T.ok('R · no oscillation computed ⇒ not measured, never "Clear"', osc({}).indexOf('Clear') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
         T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ Clear', osc({ osc: { episodeCount: 0 } }).indexOf('Clear') >= 0);
       }
@@ -198322,7 +198455,7 @@
           return st.indexOf("' epochs scored · '") > 0;
         });
       T.eq('927 · one statement writes the epoch tally', tally.length, 1);
-      T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*out\.scored/.test(tally[0] || ''), tally[0]);
+      T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*escHTML\(out\.scored\)/.test(tally[0] || ''), tally[0]);
     });
 
     group('MSX-29 — each row of the VO₂ waterfall carries a badge', 'cohesion-badges · oxydex-render', function (T) {

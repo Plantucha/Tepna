@@ -239,7 +239,7 @@ function oxyHeroBenchCard(n, ecg) {
   var kpis = '';
   if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', st.minSpo2 >= 90 ? 'good' : st.minSpo2 >= 85 ? 'warn' : 'bad');
   if (st.meanSpo2 != null) kpis += kpi('Mean SpO₂', st.meanSpo2 + '%', st.meanSpo2 >= 95 ? 'good' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
-  if (st.t90pct != null) kpis += kpi('T90 time', st.t90pct + '%', st.t90pct < 0.5 ? 'good' : st.t90pct < 2 ? 'warn' : 'bad');
+  if (st.t90pct != null) kpis += kpi('T90 time', st.t90pct + '%', '');
   return (
     '<div class="oxy-projcard ' +
     sev +
