@@ -35,9 +35,12 @@ def _sha(d):
     return subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
 
-def _checker(marker, rc=0):
+COUNT = "  58 managed, 0 drifted"  # the last line of a real check, which the helper asks for
+
+
+def _checker(marker, rc=0, count=COUNT):
     # The stub prints its marker, its args and the dir it runs from, so a test sees WHICH copy ran.
-    return f'#!/usr/bin/env bash\necho "{marker} ARGS:[$*] FROM:[$(dirname "$0")]"\nexit {rc}\n'
+    return f'#!/usr/bin/env bash\necho "{marker} ARGS:[$*] FROM:[$(dirname "$0")]"\necho "{count}"\nexit {rc}\n'
 
 
 def _commit_checker(repo, body, msg):
@@ -96,12 +99,53 @@ def test_install_installs_then_returns_the_verdict_of_a_clean_recheck(box):
     )
 
 
+def test_a_failed_reload_outlives_a_clean_recheck(box):
+    """3 from `--install` means that the files are in place and the box still runs the old ones."""
+    body = f'#!/usr/bin/env bash\necho "ARGS:[$*]"\necho "{COUNT}"\n[ "${{1:-}}" != --install ] || exit 3\n'
+    _commit_checker(box["up"], body, "reload fails")
+    _git(box["repo"], "checkout", "-q", "--", ".")
+    _git(box["repo"], "pull", "-q", "--ff-only")
+    r = _run(box, "install")
+    assert r.returncode == 3 and r.stdout.index("ARGS:[--install]") < r.stdout.index("ARGS:[]")
+    assert _run(box, "check").returncode == 0
+
+
 def test_the_recheck_exit_code_is_the_verdict(box):
     _commit_checker(box["up"], _checker("UPSTREAM-RED", rc=1), "red")
     _git(box["repo"], "checkout", "-q", "--", ".")
     _git(box["repo"], "pull", "-q", "--ff-only")
     r = _run(box, "install")
     assert r.returncode == 1 and "UPSTREAM-RED ARGS:[]" in r.stdout
+
+
+def _publish(box, body):
+    _commit_checker(box["up"], body, "another checker")
+    _git(box["repo"], "checkout", "-q", "--", ".")
+    _git(box["repo"], "pull", "-q", "--ff-only")
+
+
+@pytest.mark.parametrize("verb", ["check", "install"])
+@pytest.mark.parametrize("body", ["", _checker("X", count="  0 managed, 0 drifted"), _checker("X", count="58 files")])
+def test_a_check_that_compared_no_file_is_no_success(box, verb, body):
+    """An empty script exits 0 and prints nothing. The helper then said success for a check of nothing."""
+    _publish(box, body)
+    r = _run(box, verb)
+    assert r.returncode == 1
+    assert f"the check at {_sha(box['repo'])} compared no file" in r.stderr
+
+
+@pytest.mark.parametrize("rc", [1, 2, 3, 64])
+def test_an_exit_code_of_the_check_itself_stays_with_no_count(box, rc):
+    """The checker refused and said why. Its own code is the answer, and not the text about the count."""
+    _publish(box, _checker("REFUSED", rc=rc, count="cannot read /etc"))
+    r = _run(box, "check")
+    assert r.returncode == rc and "REFUSED" in r.stdout and "compared no file" not in r.stderr
+
+
+def test_the_count_line_that_the_helper_asks_for_is_the_line_the_real_check_prints():
+    """The two scripts share one sentence. A new text in the checker would make each good check fail."""
+    src = open(os.path.join(HERE, "deploy", "check-system-files.sh"), encoding="utf-8").read()
+    assert re.search(r'^echo "  \$managed managed, \$drift drifted', src, re.M)
 
 
 def test_it_installs_the_commit_the_CHECKOUT_is_on_not_the_tip_of_main(box):

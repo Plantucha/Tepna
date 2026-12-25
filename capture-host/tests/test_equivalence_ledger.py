@@ -265,6 +265,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # `file_start_frame(ts, 0)`. The one call that is left passes the offset, and the resume tests read it.
 # stallsampler.py leaves the ledger on 2026-12-24 (board #23630): the stack walk reads the frames and no
 # `traceback.extract_stack`, so the two entries over `filename.rsplit` named a line that is gone.
+# as11_pull.py ENTERED at 2 on 2026-12-25 (#8887, row 2026-12-24-small-limits-of-the-as11-pull-reader). The two
+# round flags `named` and `took_unnamed` start as False and are read only for truth, so `None` is the same start.
+# Planted by hand: tests/test_as11_pull.py passes in full under each. The other 9 survivors are killed by tests.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -273,6 +276,7 @@ RATCHET = {
     "alerts.py": 1,
     "allan.py": 3,
     "as11_link.py": 4,
+    "as11_pull.py": 2,
     "battery_history.py": 1,
     "ble_visibility.py": 4,
     "blind_spots.py": 1,

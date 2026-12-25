@@ -380,14 +380,15 @@ def _stub(bin_dir, name, body):
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _box(tmp_path, *, node=True, captures=True, tool=True, wrapper=True, units="match"):
+def _box(tmp_path, *, node=True, captures=True, tool=True, wrapper=True, units="match", active=False):
     """A fake box. `units` is "match" (the installed copies already equal the repo), "differ" or
     "absent"; the repo's own `systemd/` directory is always the source, so an installed file is
     compared against the bytes this repo ships."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     calls = tmp_path / "calls.log"
-    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\n')
+    is_active = "" if active else '[ "$1" != is-active ] || exit 3\n'
+    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\n{is_active}')
     if node:
         _stub(bin_dir, "node", 'echo "v22.22.1"\n')
 
@@ -462,9 +463,21 @@ def test_fold_now_writes_no_stamp_so_the_missed_firing_replays(tmp_path):
     assert "systemctl enable --now tepna-fold.timer" in calls.read_text()
 
 
-def test_a_stamp_that_already_exists_is_left_alone(tmp_path):
-    """Re-running the script must not move the last-trigger record: that would skip a real firing."""
+@pytest.mark.parametrize("args", [(), ("--fold-now",)])
+def test_an_old_stamp_of_a_disarmed_timer_is_moved_unless_the_fold_is_asked_for(tmp_path, args):
+    """`Persistent=true` reads an old stamp as a missed firing, so the fold would start in this install."""
     env, _calls, _unit_dir, stamp = _box(tmp_path)
+    stamp.parent.mkdir(parents=True)
+    stamp.write_text("")
+    os.utime(stamp, (1_700_000_000, 1_700_000_000))
+    r = _enable(env, *args)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (int(stamp.stat().st_mtime) == 1_700_000_000) == bool(args)
+
+
+def test_the_stamp_of_a_running_timer_is_left_alone(tmp_path):
+    """Re-running the script must not move the last-trigger record: that would skip a real firing."""
+    env, _calls, _unit_dir, stamp = _box(tmp_path, active=True)
     stamp.parent.mkdir(parents=True)
     stamp.write_text("")
     os.utime(stamp, (1_700_000_000, 1_700_000_000))

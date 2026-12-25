@@ -2589,7 +2589,8 @@ def make_app(
             except (ValueError, OSError) as e:
                 # Joined but could not remember: report BOTH. Silently dropping the save is how the
                 # uplink comes up now and cannot be restored after the next harvest.
-                r["warning"] = f"connected, but could not save the network: {e}"
+                unsaved = f"connected, but could not save the network: {e}"
+                r["warning"] = "; ".join(w for w in (r.get("warning"), unsaved) if w)
         return web.json_response(r, status=200 if r.get("ok") else 400)
 
     async def wifi_disconnect_h(_req):

@@ -37,7 +37,7 @@ SUMMARY = (
 )
 
 
-def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summary=SUMMARY, python=None):
+def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summary=SUMMARY, python=None, config=None):
     """The REAL layout: `root` is the base and the nights are one level down, under `captures/`.
 
     ⚠️ This fixture used to point `root` straight at the captures directory, which made every test
@@ -58,7 +58,7 @@ def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summa
     lines = ["root: %s" % base, "alerts:", "  enabled: %s" % ("true" if enabled else "false")]
     if url:
         lines.append("  webhook_url: %s" % url)
-    cfg.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    cfg.write_text("\n".join(lines) + "\n" if config is None else config, encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     syslog = tmp_path / "syslog.txt"
@@ -285,3 +285,60 @@ def test_a_bad_byte_in_the_air_audit_does_not_cost_the_report(tmp_path):
     r, root, log = _run(tmp_path)
     assert r.returncode == 0, r.stderr
     assert "sniffer coverage 0.93" in log
+
+
+# ── a report without its file, and a config that cannot be used ──────────────────────────────────────
+
+
+def test_a_report_whose_file_was_not_written_goes_out_whole_and_exits_6(tmp_path, inbox):
+    url, got = inbox
+    (tmp_path / "srv" / "captures" / "2026-09-06" / "NIGHT-REPORT.txt").mkdir(parents=True)
+    r, _, log = _run(tmp_path, enabled=True, url=url)
+    assert r.returncode == 6, r.stderr
+    assert len(got) == 1 and "2026-09-06: ring 9.7 h" in got[0]
+    assert "the report file was not written" in log and "The morning report failed" not in log
+    r, _, _ = _run(tmp_path)
+    assert r.returncode == 6 and "report written" not in r.stderr
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        "root: /x\nalerts: {webhook_url: http://%s, enabled: true\n" % TOKEN,
+        "- a\n- list\n",
+        "just %s words\n" % TOKEN,
+        "root: 5\n",
+        "alerts: [%s]\n" % TOKEN,
+        "alerts: !%s x\n" % TOKEN,
+    ],
+    ids=["does-not-parse", "a-list", "a-scalar", "root-is-a-number", "alerts-is-a-list", "the-error-quotes-the-file"],
+)
+def test_a_config_that_cannot_be_used_stops_before_the_report(tmp_path, config):
+    """Read as the defaults, it moved the report to another folder and turned the alerts off, with exit 0."""
+    ran = tmp_path / "ran"
+    py = tmp_path / "python"
+    py.write_text(
+        '#!/bin/sh\ncase "$*" in *night_report.py*) : > "%s" ;; esac\nexec "%s" "$@"\n' % (ran, sys.executable)
+    )
+    py.chmod(0o755)
+    r, root, log = _run(tmp_path, config=config, python=str(py))
+    assert r.returncode == 6, r.stderr
+    assert "cannot be used — no report was made and nothing was sent" in log
+    assert not ran.exists() and not (root / "2026-09-06" / "NIGHT-REPORT.txt").exists()
+    assert TOKEN not in r.stdout + r.stderr + log, "a parser error can quote the file"
+
+
+def test_an_absent_config_still_means_the_defaults(tmp_path):
+    """The program that makes the report only shows its arguments here, so no real folder is read."""
+    py = tmp_path / "python"
+    py.write_text(
+        '#!/bin/sh\ncase "$*" in *night_report.py*) shift; echo "args: $*"; exit 0 ;; esac\nexec "%s" "$@"\n'
+        % sys.executable
+    )
+    py.chmod(0o755)
+    env = {**os.environ, "TEPNA_CONFIG": str(tmp_path / "absent.yaml"), "TEPNA_PYTHON": str(py)}
+    env.pop("TEPNA_SNIFF_DIR", None)
+    r = subprocess.run(["bash", SH, "1999-01-01"], capture_output=True, text=True, timeout=120, env=env)
+    assert r.returncode == 0, r.stderr
+    assert "args: /srv/tepna/captures 1999-01-01 /srv/tepna/captures/sniffer" in r.stderr
+    assert "nothing sent" in r.stderr

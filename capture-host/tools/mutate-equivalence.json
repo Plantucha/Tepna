@@ -6796,5 +6796,23 @@
       "probe": "round(k / 10 / 1000.0, 4) equals round(k / 10 / 1000.0, 5) for each k from 0 to 3,000,000 and for 3,000,000 random k below 655,360,000,000 (65,536 s, the end of the 16.16 field). No k differs.",
       "why": "`_span_us` returns microseconds rounded to 0.1, so the milliseconds have at most four decimals. The fifth decimal is always 0, and the round removes only the noise of the division."
     }
+  ],
+  "as11_pull.py": [
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- named = False | + named = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    },
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- took_unnamed = False | + took_unnamed = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    }
   ]
 }

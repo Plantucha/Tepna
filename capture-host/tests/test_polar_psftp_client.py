@@ -2923,3 +2923,20 @@ def test_no_request_goes_out_while_an_earlier_reply_is_open(monkeypatch, ask, wh
 
     sent, msg = _run(go())
     assert sent == [] and f" — {what}" in msg and msg.endswith(" needs a new link")
+
+
+def test_an_error_code_of_the_device_is_its_own_type_and_a_lost_packet_is_not(monkeypatch):
+    """A caller must be able to tell "the device said no" from "the link broke"."""
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            await fs.get("/U/0/")
+
+    _install(monkeypatch, _BadFrameClient("error"))
+    with pytest.raises(ps.PsFtpError) as e:
+        _run(go())
+    assert (e.value.code, str(e.value)) == (12, "PS-FTP error 12")
+    _install(monkeypatch, _BadFrameClient("seq"))
+    with pytest.raises(RuntimeError, match="air packet lost") as lost:
+        _run(go())
+    assert not isinstance(lost.value, ps.PsFtpError)

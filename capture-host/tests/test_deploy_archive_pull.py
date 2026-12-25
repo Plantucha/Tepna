@@ -276,3 +276,77 @@ def test_a_renamed_cpap_edf_leaves_no_copy_under_its_old_name(tmp_path):
     assert f"superseded: {day}/a_BRP.edf.superseded" in log.read_text()
     assert _run(src, dest, log).returncode == 0
     assert not (dest / day / "a_BRP.edf").exists()
+
+
+def _pulled(tmp_path, first: dict, then: dict):
+    """Pull `first`, change the source to `then` with a new date, and pull again. Gives the second run."""
+    src, dest, log = tmp_path / "src", tmp_path / "captures", tmp_path / "pull.log"
+    night = src / "2026-08-25"
+    night.mkdir(parents=True)
+    for name, body in first.items():
+        (night / name).write_bytes(body)
+        os.utime(night / name, (1_700_000_000, 1_700_000_000))
+    assert _run(src, dest, log).returncode == 0
+    log.unlink()
+    for name, body in then.items():
+        (night / name).write_bytes(body)
+    return src, dest, log
+
+
+def _old_copies(tmp_path) -> dict:
+    root = tmp_path / "captures-replaced"
+    return {
+        str(p.relative_to(root).as_posix()).split("/", 1)[1]: p.read_bytes() for p in root.rglob("*") if p.is_file()
+    }
+
+
+def test_a_file_that_shrinks_on_the_box_keeps_its_old_copy(tmp_path):
+    """Read 53, Y1: a source cut to 0 bytes replaced the good copy with exit 0 and no line in the log."""
+    src, dest, log = _pulled(tmp_path, {"a.csv": b"x" * 5000, "b.csv": b"same"}, {"a.csv": b""})
+    assert _run(src, dest, log).returncode == 0
+    assert (dest / "2026-08-25" / "a.csv").read_bytes() == b""
+    assert _old_copies(tmp_path) == {"2026-08-25/a.csv": b"x" * 5000}
+    text = log.read_text()
+    assert "SMALLER: 2026-08-25/a.csv 5000 -> 0 bytes, old copy kept" in text
+    assert "old copies: 1 file(s) · " in text
+    assert sorted(p.name for p in dest.iterdir()) == ["2026-08-25"], "an old copy inside captures/ reads as a night"
+
+
+def test_a_file_that_only_grew_keeps_no_old_copy_and_one_with_other_bytes_does(tmp_path):
+    src, dest, log = _pulled(
+        tmp_path,
+        {"grew.csv": b"row 1\n", "other.csv": b"row 1\n", "longer.csv": b"row 1\n"},
+        {"grew.csv": b"row 1\nrow 2\n", "other.csv": b"row 9\n", "longer.csv": b"row 9\nrow 2\n"},
+    )
+    assert _run(src, dest, log).returncode == 0
+    assert (dest / "2026-08-25" / "grew.csv").read_bytes() == b"row 1\nrow 2\n"
+    assert _old_copies(tmp_path) == {"2026-08-25/other.csv": b"row 1\n", "2026-08-25/longer.csv": b"row 1\n"}
+    text = log.read_text()
+    assert "grew.csv" not in "".join(ln for ln in text.splitlines() if "old copy kept" in ln)
+    assert "changed: 2026-08-25/longer.csv 6 -> 12 bytes, old copy kept" in text and "SMALLER" not in text
+
+
+def test_a_run_in_which_files_only_grew_leaves_no_folder_of_its_own(tmp_path):
+    src, dest, log = _pulled(tmp_path, {"grew.csv": b"row 1\n"}, {"grew.csv": b"row 1\nrow 2\n"})
+    assert _run(src, dest, log).returncode == 0
+    assert list((tmp_path / "captures-replaced").iterdir()) == []
+    assert "old copies: 0 file(s) · " in log.read_text()
+
+
+def test_two_changes_of_one_file_keep_both_old_copies(tmp_path):
+    src, dest, log = _pulled(tmp_path, {"a.csv": b"first"}, {"a.csv": b"other 2"})
+    assert _run(src, dest, log).returncode == 0
+    (src / "2026-08-25" / "a.csv").write_bytes(b"3")
+    assert _run(src, dest, log).returncode == 0
+    kept = [p.read_bytes() for p in (tmp_path / "captures-replaced").rglob("a.csv")]
+    assert sorted(kept) == [b"first", b"other 2"]
+
+
+def test_with_no_place_for_an_old_copy_the_run_takes_new_files_only_and_fails(tmp_path):
+    src, dest, log = _pulled(tmp_path, {"a.csv": b"x" * 50}, {"a.csv": b"", "new.csv": b"n"})
+    (tmp_path / "captures-replaced").rmdir()
+    (tmp_path / "captures-replaced").write_text("a file where the folder must be")
+    assert _run(src, dest, log).returncode == 1
+    assert (dest / "2026-08-25" / "a.csv").read_bytes() == b"x" * 50
+    assert (dest / "2026-08-25" / "new.csv").read_bytes() == b"n"
+    assert "no place for an old copy at " in log.read_text()

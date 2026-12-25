@@ -29,6 +29,8 @@
 #
 # WHAT IT DOES NOT DO:
 #   • No --delete, EVER. An archive that mirrors deletions is a replica, not an archive.
+#   • No silent replacement. A file that changed on the box replaces the archive copy, and the old copy
+#     goes to `replaced/<run>/` beside captures/, unless the new file holds every byte of the old one.
 #   • No writes to vigil. rsync runs in pull mode over ssh; the box side is read-only.
 #   • No .part files — in-flight captures are excluded; they arrive complete on the next run.
 #   • It does NOT refuse an unwritable destination. It PROBES one and names it — see the probe below.
@@ -64,11 +66,15 @@ set -euo pipefail
 SRC="${TEPNA_ARCHIVE_SRC:-vigil:/srv/tepna/captures/}"
 DEST="${TEPNA_ARCHIVE_DEST:-$HOME/Tepna/uploads/vigil-archive/captures}"
 LOG="${TEPNA_ARCHIVE_LOG:-$HOME/.local/state/tepna-archive-pull.log}"
+# Beside captures/, never inside it: a reader of the archive takes each folder in there as a night.
+REPLACED="${TEPNA_ARCHIVE_REPLACED:-${DEST%/}-replaced}"
 
 mkdir -p "$DEST" "$(dirname "$LOG")"
 
 # --ignore-existing is deliberately NOT used: a re-pulled file that changed upstream (a re-export,
 # a repaired night) should refresh here. Without --delete, nothing is ever removed.
+# --backup-dir keeps the copy that a refresh replaces. A file that the box cut to 0 bytes replaced the good
+# copy here with exit 0 and no line in the log (measured on made-up files, 2026-12-25).
 # --exclude='*.part' keeps in-flight captures out (they land complete on the next run).
 # --no-perms: rsync never chmods the destination. On the Synology a chmod replaces a folder's ACL
 # with plain mode bits, so `-a` alone stripped the inherited ACL and locked the NFS user out
@@ -120,11 +126,44 @@ mkdir -p "$DEST" "$(dirname "$LOG")"
   # RC captured via || so `set -e` cannot abort the block mid-log — a failed pull must still
   # write its EXIT line and destination counts, or the log truncates exactly when it matters.
   RC=0
+  # With no place for the old copy, rsync would stop at the first changed file and the new nights after it
+  # would not arrive. So the run then takes new files only, and it ends as a failure.
+  OLD="$REPLACED/$(date +%Y%m%dT%H%M%S).$$"
+  mkdir -p "$REPLACED" 2>/dev/null || true
+  if [ "$(probe_write "$REPLACED")" = "yes" ]; then
+    KEEP=(--backup --backup-dir="$OLD")
+  else
+    KEEP=(--ignore-existing)
+  fi
   rsync -a --no-owner --no-group --no-perms \
         --exclude='*.part' --exclude='*.tmp' \
-        --timeout=300 \
+        --timeout=300 "${KEEP[@]}" \
         "$SRC" "$DEST/" || RC=$?
   echo "rsync EXIT=$RC"
+  if [ "${KEEP[0]}" = "--ignore-existing" ]; then
+    echo "archive-pull: no place for an old copy at $REPLACED, so this run took new files only and refreshed none"
+    [ "$RC" -ne 0 ] || RC=1
+  fi
+  # A file that only grew keeps every old byte at its start, so its old copy holds nothing more and goes.
+  # Each other old copy stays, and the log names it with both sizes.
+  if [ -d "$OLD" ]; then
+    find "$OLD" -type f -print0 | while IFS= read -r -d '' was; do
+      rel="${was#"$OLD"/}"
+      was_n="$(stat -c %s "$was")"
+      now_n="$(stat -c %s "$DEST/$rel" 2>/dev/null || echo absent)"
+      if [ "$now_n" != "absent" ] && cmp -s -n "$was_n" "$was" "$DEST/$rel"; then
+        rm -f "$was"
+      elif [ "$now_n" != "absent" ] && [ "$now_n" -lt "$was_n" ]; then
+        echo "SMALLER: $rel $was_n -> $now_n bytes, old copy kept"
+      else
+        echo "changed: $rel $was_n -> $now_n bytes, old copy kept"
+      fi
+    done || true
+    find "$OLD" -depth -type d -empty -delete 2>/dev/null || true
+  fi
+  if [ -d "$REPLACED" ]; then
+    echo "old copies: $(find "$REPLACED" -type f | wc -l) file(s) · $(du -sb "$REPLACED" | cut -f1) bytes in $REPLACED"
+  fi
   # cpap_archive_edf.py renames a file of its own when a newer one covers the same time. rsync brings the
   # new name and keeps the old one, so a reader would count those hours twice. Equal bytes prove that the
   # old name is the renamed file, and the rename here then loses nothing.

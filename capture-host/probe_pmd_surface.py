@@ -69,6 +69,7 @@ import asyncio
 import contextlib
 import datetime as _dt
 import json
+import sys
 
 from bleak import BleakClient, BleakScanner
 
@@ -520,7 +521,7 @@ async def _set_local_time(address: str, adapter: str | None, when=None, tz_offse
         await fs.set_local_time(when, tz_offset_min=tz_offset_min)
 
 
-async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.ACC) -> dict:
+async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.ACC, out: dict | None = None) -> dict:
     """Is the device clock settable to LOCAL CIVIL time, or is it immovably UTC?
 
     Answered by measuring BOTH clocks the device exposes — the one it answers about (PS-FTP
@@ -529,8 +530,10 @@ async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.AC
     the important part, and why reading the clock back on its own proves nothing.
 
     Each step takes its own BLE link: the device grants one at a time and PS-FTP and PMD are different
-    clients. That makes this slow (six connects) and is not negotiable."""
-    out: dict = {}
+    clients. That makes this slow (six connects) and is not negotiable.
+
+    `out` is filled in place, so a caller that passes one still has `restored` when a step raises."""
+    out = {} if out is None else out
 
     async def observe(label: str):
         reported = await _get_local_time(address, adapter)
@@ -551,12 +554,17 @@ async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.AC
     tz = now_local.astimezone().utcoffset()
     offset_min = int(tz.total_seconds() // 60) if tz else 0
     out["wrote"] = {"local_civil": now_local.isoformat(), "tz_offset_min": offset_min}
+    # The write is INSIDE the guarded block: an interrupt can arrive after the device took the write and
+    # before its answer, and then the clock is on local time too.
     try:
-        await _set_local_time(address, adapter, now_local, offset_min)
-        out["set_local_time_ack"] = "accepted"
-    except Exception as exc:  # noqa: BLE001
-        out["set_local_time_ack"] = f"REFUSED: {type(exc).__name__}: {exc}"
-    try:
+        try:
+            await _set_local_time(address, adapter, now_local, offset_min)
+            out["set_local_time_ack"] = "accepted"
+        except Exception as exc:  # noqa: BLE001
+            # Only a refusal code from the device is a refusal. A lost link, a timeout or a busy device says
+            # nothing about whether the clock can be set.
+            refused = isinstance(exc, psftp.PsFtpError) and exc.code in psftp.REFUSAL_CODES
+            out["set_local_time_ack"] = f"{'REFUSED' if refused else 'NOT ANSWERED'}: {type(exc).__name__}: {exc}"
         await observe("after")
         out["conclusion"] = _clock_conclusion(out)
     finally:
@@ -590,6 +598,11 @@ def _clock_conclusion(obs: dict) -> str:
     """Turn the before/after pair into the sentence the brief needs."""
     if str(obs.get("set_local_time_ack", "")).startswith("REFUSED"):
         return "SET_LOCAL_TIME is REFUSED by the device — the clock is not settable over this path"
+    if obs.get("set_local_time_ack", "accepted") != "accepted":
+        return (
+            "SET_LOCAL_TIME got no usable answer from the device — this run gives no answer about whether the "
+            "clock is settable"
+        )
     before, after = obs.get("before", {}), obs.get("after", {})
     if not after.get("device_stamps"):
         return (
@@ -642,10 +655,12 @@ async def run(
             # must not cancel it — that is two questions abandoned for the price of one.
             out["sweep_error"] = f"{type(exc).__name__}: {exc}"
     if do_clock:
+        clock: dict = {}
+        out["clock_experiment"] = clock
         try:
-            out["clock_experiment"] = await clock_experiment(address, adapter)
+            out["clock_experiment"] = await clock_experiment(address, adapter, out=clock)
         except Exception as exc:  # noqa: BLE001
-            out["clock_experiment"] = {"error": f"{type(exc).__name__}: {exc}"}
+            clock["error"] = f"{type(exc).__name__}: {exc}"  # beside `restored`, never instead of it
     return out
 
 
@@ -690,6 +705,22 @@ async def _sweep_phase(address: str, adapter: str | None, out: dict, extra_types
     await execute_plan(address, adapter, plan_sweep(supported), out)
 
 
+def _exit_code(res: dict) -> int:
+    """1 for a run that did not finish its job, or that may have left the device clock wrong.
+
+    A PARTIAL RUN IS A FAILED RUN. `sweep_error` used to leave the exit status at 0, so a sweep that
+    collected nothing at all reported success to the shell that ran it — the one signal an operator
+    actually reads. The clock leg had the same fault, and there the operator must also act."""
+    clock = res.get("clock_experiment") or {}
+    failed = (
+        any(res.get(k) for k in ("error", "sweep_error", "sweep_note"))
+        or "error" in clock
+        or str(clock.get("restored")).startswith("RESTORE FAILED")
+        or str(clock.get("set_local_time_ack")).startswith("NOT ANSWERED")
+    )
+    return 1 if failed else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Sweep the documented Polar PMD command surface (read-only)")
     ap.add_argument("--address", required=True)
@@ -725,17 +756,18 @@ def main(argv=None) -> int:
                 a.address, a.adapter, a.clock_experiment or a.clock_only, a.include_flag_bits, do_sweep=not a.clock_only
             )
         )
-    except Exception as exc:  # noqa: BLE001
+    except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 — an interrupt keeps the transcript too
         res = {"error": f"{type(exc).__name__}: {exc}", "partial": PARTIAL}
     text = json.dumps(res, indent=2, default=str)
+    print(text)  # before the file: a bad path must not cost the only copy
     if a.json_path:
-        with open(a.json_path, "w") as fh:
-            fh.write(text + "\n")
-    print(text)
-    # A PARTIAL RUN IS A FAILED RUN. `sweep_error` used to leave the exit status at 0, so a sweep that
-    # collected nothing at all reported success to the shell that ran it — the one signal an operator
-    # actually reads.
-    return 1 if any(res.get(k) for k in ("error", "sweep_error", "sweep_note")) else 0
+        try:
+            with open(a.json_path, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except OSError as exc:
+            print(f"could not write {a.json_path}: {exc}", file=sys.stderr)
+            return 1
+    return _exit_code(res)
 
 
 if __name__ == "__main__":
