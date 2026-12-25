@@ -192964,6 +192964,19 @@
       );
     });
 
+    group('PulseDex VO₂max tile · no colour, for each value', 'pulsedex-overview · evidence · no-source band', function (T) {
+      var src = (env.sources || {})['pulsedex-overview.js'] || '';
+      var tile = src.match(/\{ l: 'VO₂max Est'[^\n]*\}/g) || [];
+      T.eq('the page builds one VO₂max tile', tile.length, 1);
+      if (tile.length !== 1) return;
+      var make = new Function('r', 'return ' + tile[0] + ';');
+      [25, 39.9, 40, 44.9, 45, 60, null].forEach(function (v) {
+        var t = make({ vo2adj: v });
+        T.eq('VO₂max ' + v + ' takes no colour', t.c, 'neutral');
+        T.eq('VO₂max ' + v + ' keeps its value', t.v, v);
+      });
+    });
+
     group('PulseDex app · mutation-kill · 6 real survivors of the unexecuted comparison shell', 'pulsedex-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['pulsedex-app.js'] || '';
       if (!app) {
