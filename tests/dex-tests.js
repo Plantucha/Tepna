@@ -72420,18 +72420,12 @@
         T.ok('hrvdex-render.js source provided', false, 'runner passed no hrvdex-render.js');
         return;
       }
-      // ANTI-VACUITY · the branch being gated is actually present in the file.
-      T.ok('ANTI-VACUITY · the green-light note exists in the render', /green light for higher-intensity training/.test(rnd), 'the note text is absent — this group is testing nothing');
-      /* THE DEFECT: `ari == null` must no longer satisfy the strong-recovery branch. */
-      T.ok('a null Recovery index no longer PASSES the strong-recovery gate', !/ari\s*==\s*null\s*\|\|\s*ari\s*>=\s*1/.test(rnd), 'the permissive `(ari == null || ari >= 1)` is still present');
-      /* …and the replacement demands the measurement positively, rather than merely dropping the
-         null-check (which would let an absent ari throw or coerce). */
-      T.ok('…it requires a MEASURED index in the green band instead', /hrvGrade\(\s*'d_ari',\s*ari\s*\)\s*===\s*'good'/.test(rnd), 'expected the band table to grade the index');
-      /* The fall-through must still exist, or the fix trades a false green for a missing note. */
-      /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
-         so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
-         leg guards is unchanged: an absent index must still reach a note. Both shapes pass. */
-      T.ok('an absent index falls through to the note of the good band', /band === 'good'\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd), 'the balanced-state fall-through is gone');
+      /* The strong-recovery note left with Tern #25157: a ratio of rMSSD is no advice on training. The
+         note function no longer takes the ratio, so no value of it, absent or not, can reach a note. */
+      T.ok('ANTI-VACUITY · the note function is in the render', /function hrvHeroNote\(score, reason\)/.test(rnd));
+      T.ok('…and its one caller passes no ratio', /const note = hrvHeroNote\(score, r\._valueReason\);/.test(rnd));
+      T.ok('no line tells a person to train, or grants a green light', !/green light for higher|Good day for higher|Strong parasympathetic/.test(rnd));
+      T.ok('a good score still reaches the balanced note', /band === 'good'\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd), 'the balanced note is gone');
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
@@ -151142,16 +151136,15 @@
         T.eq('A1 · an absent HRV score paints the NEUTRAL hue, not the concern hue', env.HrvHeroTier(null).color, 'neutral');
         T.eq('A1 · the headline names the absent column', env.HrvHeroTier(null).tier, 'No Welltory score in this import');
         T.eq('A1 · neutral resolves to the ordinary text colour', env.HrvHeroCss('neutral'), 'var(--text)');
-        T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null, 1.2), 'This import carries no Welltory HRV score. The measured subscores below stand on their own.');
-        T.ok('A1 · the absent-score note carries no "Upload" imperative', !/[Uu]pload/.test(env.HrvHeroNote(null, null)), env.HrvHeroNote(null, null));
+        T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null), 'This import carries no Welltory HRV score. The measured subscores below stand on their own.');
+        T.ok('A1 · the absent-score note carries no "Upload" imperative', !/[Uu]pload/.test(env.HrvHeroNote(null)), env.HrvHeroNote(null));
         // The graded ladder keeps its four bands at 55 / 45 / 33, and its hues.
         T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'Primed · Peak readiness');
         T.eq('A1 · 54 falls to the ready band', env.HrvHeroTier(54).tier, 'Ready · Train as planned');
         T.eq('A1 · 45 is still ready', env.HrvHeroTier(45).color, 'good');
         T.eq('A1 · 44 is moderate, in the caution hue', env.HrvHeroCss(env.HrvHeroTier(44).color), 'var(--status-caution)');
         T.eq('A1 · 32 is strained, in the concern hue', env.HrvHeroCss(env.HrvHeroTier(32).color), 'var(--status-concern)');
-        T.eq('A1 · a high score with a recovered ARI keeps its own note', env.HrvHeroNote(60, 1.1), 'Strong parasympathetic recovery — a green light for higher-intensity training.');
-        T.eq('A1 · a high score with an ABSENT ARI falls to the balanced note', env.HrvHeroNote(60, null), 'Balanced autonomic state — proceed with your planned training load.');
+        T.eq('A1 · a high score takes the balanced note', env.HrvHeroNote(60), 'Balanced autonomic state — proceed with your planned training load.');
 
         /* A6 — an absent Resting HR used to paint the `good` class, so a dash read as a healthy
            reading. An unmeasured value is graded by nothing. */
@@ -151241,7 +151234,7 @@
       } else {
         T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · and its hue from hrvHeroCss', /const cssColor = hrvHeroCss\(band\.color\);/.test(rsrc));
-        T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, ari, r\._valueReason\);/.test(rsrc));
+        T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · no code line still ASSIGNS the old upload headline (ANTI-VACUITY)', !/'Upload data to analyze'/.test(rsrc));
         T.ok('A6 · the Resting HR cell passes the class function', /st\('Resting HR'[^\n]*hrvRestingHrClass\(hr\)\)/.test(rsrc));
         T.ok('A6 · no Resting HR cell hardcodes the good class any more', !/st\('Resting HR'[^\n]*'good'\)/.test(rsrc));
@@ -191873,7 +191866,7 @@
 
           /* ── ONE BAND TABLE · board #19107, #19111 ── */
           var ids = H.run('Object.keys(HRV_BANDS)');
-          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 33, String(ids.length));
+          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 32, String(ids.length));
           T.eq(
             'bands · an absent value has no grade, for each metric',
             ids
@@ -191965,7 +191958,7 @@
             before.pill('d_ari'),
             before.tileBand('LF/HF')
           ].join(',');
-          H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_ari.good = 1.15; HRV_BANDS.d_lfhf.hi = 2.3;');
+          H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_lfhf.hi = 2.3;');
           var after = surfaces(probe);
           var now = [
             after.heroSub('SDNN'),
@@ -191976,15 +191969,11 @@
             after.pill('d_ari'),
             after.tileBand('LF/HF')
           ].join(',');
-          var caps = [
-            after.tile('rMSSD vs baseline').indexOf('>1.15 = above') >= 0,
-            after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0,
-            H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0
-          ].join(',');
-          H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_ari.good = 1; HRV_BANDS.d_lfhf.hi = 2.5;');
+          var caps = [after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0, H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0].join(',');
+          H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_lfhf.hi = 2.5;');
           T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,neutral,neutral,none,good');
           T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,neutral,neutral,none,warn');
-          T.eq('bands · PLANT: and so do the three captions', caps, 'true,true,true');
+          T.eq('bands · PLANT: and so do the two captions', caps, 'true,true');
           /* ── THE GUIDE, THE PAGE CAPTIONS AND THE DRAWN LIMITS · board #19212 F1–F4, #19191 F1–F3 ──
              The guide held its own limits (rMSSD 42 beside a tile at 35) and a formula for scores that the
              source app supplies. Each limit below is built from the live table, so a moved limit reds. */
@@ -192054,6 +192043,7 @@
             T.ok('guide · the card is named ' + n, guide.indexOf('<span class="ma">' + n + '</span>') > 0);
           });
           var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
+          T.ok('the ratio of rMSSD has no verdict band', !('d_ari' in B) && '_hrv' in B, Object.keys(B).join());
           var mn = function (v) {
             return String(v).replace('-', '−');
           };
@@ -192335,12 +192325,19 @@
             ['Energy 55.06 prints 55.1', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
             ['an absent SI', 'Baevsky SI', { d_si: NaN }, false],
             ['an absent VLF', 'of total power', { d_vlf_pct: NaN }, false],
-            ['an absent Recovery Index', 'Recovery Index', { d_ari: NaN }, false],
+            ['an absent rMSSD ratio', 'rMSSD vs baseline', { d_ari: NaN }, false],
             ['an absent SDNN Z', 'SDNN Z-score', zDays(NaN, 6), false]
           ].forEach(function (c) {
             T.eq('B1 · ' + c[0] + (c[3] ? ' → alert' : ' → no alert'), firesAt(c[1], c[2]), c[3]);
           });
-          T.eq('B2 · the strong-recovery note needs the green Recovery band', H.run("[1, 1.01].map(function (a) { return hrvHeroNote(60, a).split(' ')[0]; }).join()"), 'Balanced,Strong');
+          /* Tern #25157: the ratio and the vendor score give no advice, and the ratio alerts give no verdict. */
+          var ratioAlerts = [ari(0.82, 'low'), ari(1.2, 'high')].map(function (h) {
+            return (/alert-(\w+)"(?:(?!class="alert ).)*day-to-day spread(?:(?!class="alert ).)*/.exec(h) || ['', 'NONE'])[1];
+          });
+          T.eq('ARI · both alerts of the ratio are neutral', ratioAlerts.join(), 'blue,blue');
+          var lowEnergy = alertsFor({ _energy: 20, _date: d0 });
+          T.ok('the low Energy alert states the number', lowEnergy.indexOf('Low Energy (Welltory) 20') >= 0 && lowEnergy.indexOf('below 30.') >= 0);
+          T.ok('no alert of these three gives advice', !/Rest day|priority day|Good day|training/.test(ari(0.82, 'low') + ari(1.2, 'high') + lowEnergy));
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {

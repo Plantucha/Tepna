@@ -277,7 +277,6 @@ const HRV_BANDS = {
   d_si: { dir: 'down', dp: 0, good: 150, warn: 250 },
   d_lfhf: { dir: 'in', dp: 2, lo: 0.4, hi: 2.5 },
   d_sd1_sd2: { dir: 'in', dp: 3, lo: 0.2, hi: 0.5 },
-  d_ari: { dir: 'up', dp: 2, good: 1, warn: 0.85 },
   d_sdnn_z: { dir: 'up', dp: 2, good: -0.5, warn: -1.5 },
   d_efc: { dir: 'up', dp: 3, good: 0.55, warn: 0.4 },
   d_vo2_hrv: { dir: 'up', dp: 1, good: 45, warn: 41, incl: true },
@@ -379,22 +378,13 @@ function hrvHeroCss(color) {
 /* The hero note, hoisted with A1's headline. The null-score arm names the absent column and asks for
    no upload: the rows this hero draws ARE the import.
 
-   AN ABSENT rMSSD RATIO MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
-   The `score >= 55` arm used to accept a NULL index as equivalent to a passing one, so an absent
-   `d_ari` satisfied it and the user was told "strong parasympathetic recovery" on the strength of the
-   one input that names recovery being unavailable — while the subscore grid directly below rendered
-   the ratio as absent. The absence is deliberate and structural: `hrvdex-dsp.js` sets `d_ari = NaN`
-   when the row's own rMSSD is absent OR `window7.length < 4`, so the first three days of ANY series,
-   and every day with no rMSSD reading, arrive here as null. DEEP-AUDIT §Finding 5 introduced that
-   guard to stop a fabricated `d_ari = 0` firing a false RED "recovery collapse" alert, and the
-   permissive test converted that careful red into an equally fabricated GREEN, on a recommendation to
-   train harder. Requiring the measurement positively drops those rows to the next arm, "Balanced
-   autonomic state", which rests only on `score`, is measured, and claims nothing about recovery. */
-function hrvHeroNote(score, ari, reason) {
+   The note reads the vendor score only. A note of strong recovery stood on the rMSSD ratio, and a ratio
+   of rMSSD is no advice on training or rest, so that note left (Tern #25157). An absent ratio thus
+   cannot reach a note at all, which was the defect of DEEP-AUDIT-IV §3. */
+function hrvHeroNote(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   const band = hrvGrade('_hrv', score);
-  if (score >= HRV_BANDS._hrv.top && hrvGrade('d_ari', ari) === 'good') return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
   if (band === 'good') return 'Balanced autonomic state — proceed with your planned training load.';
   if (band === 'warn') return `The HRV score is in the moderate band (${HRV_BANDS._hrv.warn}–${HRV_BANDS._hrv.good}) — favour easy aerobic work and recovery.`;
   return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
@@ -541,8 +531,8 @@ function renderHero(r, prev) {
   const cssColor = hrvHeroCss(band.color);
 
   // Recommendation note
-  const ari = hrvRounded('d_ari', num(r.d_ari));
-  const note = hrvHeroNote(score, ari, r._valueReason);
+  const ari = num(r.d_ari);
+  const note = hrvHeroNote(score, r._valueReason);
 
   // Subscores (mirror KPI thresholds)
   const subs = [
@@ -824,7 +814,7 @@ function renderKPIs(rows) {
     {
       label: 'rMSSD vs baseline',
       val: r.d_ari != null ? r.d_ari.toFixed(2) : undefined,
-      sub: `>${HRV_BANDS.d_ari.good} = above baseline`,
+      sub: '>1 = above baseline',
       color: 'neutral', // arithmetic on rMSSD, so no verdict (Tern #25122, card 16)
       delta: null,
       unit: ''
@@ -1127,8 +1117,8 @@ function _hrvProvenanceAlerts(rows) {
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
-   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert keeps its
-   verdict and states its population. A row with no count adds nothing. */
+   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert stays
+   and states its population. A row with no count adds nothing. */
 function _ariCoverage(r) {
   const n = r && Number.isFinite(r.d_ari_n) ? r.d_ari_n : null;
   return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
@@ -1148,7 +1138,7 @@ function renderAlerts(rows) {
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
-    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30. Recovery priority day.` });
+    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30.` });
   // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
   if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
@@ -1211,12 +1201,12 @@ function renderAlerts(rows) {
       msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
   /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
-     A low ratio inside the usual spread raises no alert; its tile still grades the value. */
+     A low ratio inside the usual spread raises no alert. The ratio has no verdict, so both of its alerts are neutral (Tern #25157). */
   if (r.d_ari_line === 'low')
     alerts.push({
-      type: 'yellow',
+      type: 'blue',
       icon: '📉',
-      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
+      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
     });
   if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
@@ -1232,9 +1222,9 @@ function renderAlerts(rows) {
     });
   if (r.d_ari_line === 'high')
     alerts.push({
-      type: 'green',
-      icon: '🔋',
-      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
+      type: 'blue',
+      icon: '📈',
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every

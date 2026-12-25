@@ -11,3 +11,9 @@ HRVDex: three cards have names that say what the numbers are. The numbers do not
 The first two cards give no verdict colour now. The hero, the chip, the tile, the table and the chart show them in a neutral colour. The colour of the Energy card does not change.
 
 The ids and the export fields keep their names. The CSV file also keeps its former headers, so a file from before this change and a file from after it have the same header.
+
+Four sentences of advice left the page, because a ratio of rMSSD is no advice on training or rest:
+
+- the note of strong recovery with a green light for training. A high score now gives the balanced note.
+- "Rest day indicated" on the low rMSSD alert, and "Good day for higher intensity training" on the high one. Both alerts are neutral now.
+- "Recovery priority day" on the low Energy alert. The alert now says that the vendor score is below 30.
