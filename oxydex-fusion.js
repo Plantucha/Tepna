@@ -221,7 +221,9 @@ function oxyHeroBenchCard(n, ecg) {
   var headTier = _tier(headId);
   var tierChip = headTier ? '<span class="opc-badge' + (headTier === 'validated' ? ' real' : '') + '">' + headTier + '</span>' : '';
   var row = function (lbl, sub, v, unit) {
-    return '<div class="opc-row"><span>' + _ev(lbl) + lbl + ' <span style="opacity:.55">' + sub + '</span></span><span class="v">' + (v != null ? '→ ' + v + ' ' + unit : '—') + '</span></div>';
+    return (
+      '<div class="opc-row"><span>' + _ev(lbl) + lbl + ' <span style="opacity:.55">' + sub + '</span></span><span class="v">' + (v != null ? '→ ' + escHTML(v) + ' ' + unit : '—') + '</span></div>'
+    );
   };
   var rows = '';
   if (hb && hb.rate != null) rows += row('Hypoxic burden', 'internal fixed-94% AUC · not Azarbarzin 2019', hb.rate, '%·min/h');
@@ -232,7 +234,7 @@ function oxyHeroBenchCard(n, ecg) {
   // direct sensor statistics (measured tier), so they share the card's badge.
   var st = n.stats || {};
   var kpi = function (lbl, val, cls) {
-    return '<div class="opc-kpi opc-' + cls + '"><div class="opc-kpi-v">' + val + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
+    return '<div class="opc-kpi opc-' + cls + '"><div class="opc-kpi-v">' + escHTML(val) + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
   };
   var kpis = '';
   if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', st.minSpo2 >= 90 ? 'good' : st.minSpo2 >= 85 ? 'warn' : 'bad');
@@ -248,7 +250,7 @@ function oxyHeroBenchCard(n, ecg) {
     '<div class="opc-main"><div class="opc-val" style="color:' +
     vc +
     '">' +
-    headVal +
+    escHTML(headVal) +
     '</div><div class="opc-unit">' +
     headUnit +
     ' · ' +
