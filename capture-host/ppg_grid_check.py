@@ -93,9 +93,12 @@ def _verdict(m: dict, threshold_pct: float, nominal_fs: float = NOMINAL_FS) -> s
     return "inflated" if m["gaps"] else "rate-mismatch"
 
 
-def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
-    """(first_data_line, last_data_line, row_count, {ns_delta: count}) — streamed, never loading the file
-    whole (these run 30-80 MB). Returns None if the file has fewer than two data rows.
+def _first_and_last_row(path: str) -> tuple[str, str, int, dict, bool] | None:
+    """(first_data_line, last_data_line, row_count, {ns_delta: count}, last_row_cut) — streamed, never
+    loading the file whole (these run 30-80 MB). Returns None if the file has fewer than two data rows.
+
+    A last line with no newline is a row that a stop cut. It is not counted and it is not the last row: a
+    cut in the ns column still parses, as a much smaller number. The fifth value reports it.
 
     The delta HISTOGRAM is what tells a phantom gap from a mis-calibrated step, and it costs one extra
     field-split per row on a pass the row count already required. It stays small by construction: a
@@ -104,10 +107,14 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
     n = 0
     deltas: dict[int, int] = {}
     prev_ns = None
+    cut = False
     try:
         with open(path, "r", errors="replace") as fh:
             fh.readline()  # header
             for line in fh:
+                if not line.endswith("\n"):
+                    cut = True
+                    break
                 line = line.rstrip("\n")
                 if not line:
                     continue
@@ -126,19 +133,19 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
         return None
     if n < 2 or first is None or last is None:
         return None
-    return first, last, n, deltas
+    return first, last, n, deltas, cut
 
 
 def grid_inflation(path: str) -> dict | None:
     """Measure one O2Ring PPG file's claimed elapsed time against the host clock.
 
     Returns {rows, wall_s, grid_s, inflation, fabricated_s, rows_per_wall, gaps, gap_seconds,
-    distinct_steps, modal_step_ns} or None when the file is unreadable / too short / malformed. Never
+    distinct_steps, modal_step_ns, last_row_cut} or None when the file is unreadable / too short / malformed. Never
     raises, and never guesses: a file it cannot judge reports None rather than a reassuring zero."""
     got = _first_and_last_row(path)
     if got is None:
         return None
-    first, last, rows, deltas = got
+    first, last, rows, deltas, last_row_cut = got
     try:
         fp, lp = first.split(";"), last.split(";")
         if len(fp) < 3 or len(lp) < 3:
@@ -176,6 +183,7 @@ def grid_inflation(path: str) -> dict | None:
         "gap_seconds": gap_seconds,
         "distinct_steps": len(deltas),
         "modal_step_ns": modal,
+        "last_row_cut": last_row_cut,
     }
 
 
@@ -312,6 +320,10 @@ def main(argv=None) -> int:
             print(f"    {p[-60:]:60s} scale x{m['wall_s'] / m['grid_s']:.6f}")
         if len(rescalable) > 10:
             print(f"    … and {len(rescalable) - 10} more")
+    cut = [p for p, m in results if m["last_row_cut"]]
+    if cut:
+        print(f"\n{len(cut)} file(s) end in a cut row. That row is not counted, and the row before it is the last one:")
+        _print_unreadable(cut)
     if short:
         lost = sum(m["fabricated_s"] for _p, m in short)
         print(

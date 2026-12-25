@@ -248,6 +248,43 @@ def test_a_torn_row_on_EITHER_side_makes_the_file_unjudgeable(tmp_path):
     assert pgc.grid_inflation(short_last) is None
 
 
+def _cut(path, line):
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(line)
+    return path
+
+
+@pytest.mark.parametrize("keep", [1, 12, 24, 25, 29, 33, 35, 38])
+def test_a_cut_last_row_costs_that_row_and_not_the_file(tmp_path, keep):
+    """A stop cuts the row at any byte. The file gave no result at all, or, with the cut in the ns column,
+    a grid that ends at a much smaller number. The rows before the cut are whole."""
+    rows = [_row(i * 10, i * 10_000_000) for i in range(200)]
+    whole = pgc.grid_inflation(_raw(tmp_path, rows))
+    assert whole["last_row_cut"] is False and whole["rows"] == 200
+    tail = _row(2000, 2_000_000_000)
+    assert keep < len(tail)
+    cut = pgc.grid_inflation(_cut(_raw(tmp_path, rows, name=_name("20260725020724")), tail[:keep]))
+    assert cut == {**whole, "last_row_cut": True}
+
+
+def test_one_whole_row_and_a_cut_one_are_not_two_rows(tmp_path):
+    p = _cut(_raw(tmp_path, [_row(0, 0)]), _row(10, 10_000_000))
+    assert pgc.grid_inflation(p) is None
+
+
+def test_the_report_names_each_file_with_a_cut_last_row(tmp_path, capsys):
+    good = _write(tmp_path, _name("20260725020723"), rows=600, wall_s=600 * STEP / 1e9)
+    bad = _write(tmp_path, _name("20260725030723"), rows=600, wall_s=600 * STEP / 1e9)
+    assert pgc.main([str(tmp_path)]) == 0
+    assert "cut row" not in capsys.readouterr().out
+    _cut(bad, "2026-07-25T02:07")
+    assert pgc.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    note = "\n1 file(s) end in a cut row. That row is not counted, and the row before it is the last one:\n"
+    assert out.endswith(note + f"    {os.path.basename(bad)}\n")
+    assert os.path.basename(good) not in out.split(note)[1]
+
+
 def _gappy(tmp_path):
     """Two gap jumps of known size on a 10-row grid: modal step 1e6 ns, two deltas of 3e6."""
     ns, rows = 0, []
