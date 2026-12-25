@@ -1203,7 +1203,7 @@
       if (cp.nLocalOutliers) {
         cpSub += ' · ' + cp.nLocalOutliers + ' paired arrivals over ' + cp.localTolMs + ' ms from the local median dropped (' + (cp.matchRateAdmitted * 100).toFixed(0) + ' % admitted)';
       }
-      if (cp.nInHole) cpSub += ' · ' + cp.nInHole + ' beats in a gap of the foot file not counted';
+      if (cp.nInHole) cpSub += ' · ' + cp.nInHole + ' in a gap of the foot file not counted';
       cards.push(hcard('beats coupled', (cp.matchRate * 100).toFixed(0), '%', escHtml(cpSub), cp.matchRate >= G.COUPLING_MIN ? C.green : C.amber, 'coupling'));
       cards.push(hcard('chest→ankle median lag', cp.med.toFixed(0), 'ms', 'IQR ' + cp.p25.toFixed(0) + '–' + cp.p75.toFixed(0), C.blue, 'lag'));
       cards.push(
