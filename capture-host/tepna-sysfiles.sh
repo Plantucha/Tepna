@@ -73,10 +73,19 @@ g -C "$src" checkout -q --detach "$sha" || die "cannot check out $sha — nothin
 chk="$src/capture-host/deploy/check-system-files.sh"
 [ -f "$chk" ] || die "$sha has no capture-host/deploy/check-system-files.sh — nothing installed"
 run_chk() { env -i PATH="$PATH" "${PASS_ENV[@]}" bash "$chk" "$@"; }
+# A clean check states how many files it compared. An empty script also exits 0, and it compared none, so
+# exit 0 counts only with that line. An exit code of its own stays as it is.
+verdict_chk() {
+  local out rc=0
+  out="$(run_chk)" || rc=$?
+  printf '%s\n' "$out"
+  [ "$rc" -eq 0 ] || return "$rc"
+  grep -Eq '^ *[1-9][0-9]* managed, ' <<<"$out" || die "the check at $sha compared no file — it gives no verdict"
+}
 
 echo "source: $REMOTE $BRANCH @ ${sha:0:12} (the commit $CHECKOUT is on)"
 if [ "$1" = check ]; then
-  run_chk
+  verdict_chk
   exit
 fi
 put=0
@@ -84,7 +93,7 @@ run_chk --install || put=$?
 # `--install` exits 1 whenever it FOUND drift, installed or not. The verdict is a second, clean check.
 echo "verify:"
 verdict=0
-run_chk || verdict=$?
+verdict_chk || verdict=$?
 # 3 = the files are in place and a reload failed. The second check compares files, so it reads green here.
 [ "$put" != 3 ] || exit 3
 exit "$verdict"
