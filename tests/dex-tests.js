@@ -171981,12 +171981,12 @@
       );
       var noRange = Object.assign({}, done, { _accEx: Object.assign({}, done._accEx, { motionVoteReason: 'no-motion-range' }) });
       T.eq(
-        'the export of a night with no range keeps the index, drops the vote and names the reason',
+        'the export of a night with no range drops the index and the vote, and names the reason of each',
         E.buildNodeExport(noRange, { rich: true })
           .timeseries.epochs.slice(0, 3)
-          .map((e) => [e.motionIndex, e.motionVote, e.motionVoteReason].join(' '))
+          .map((e) => [e.motionIndex, e.motionIndexReason, e.motionVote, e.motionVoteReason].join(' '))
           .join(),
-        '5  no-motion-range,20  no-motion-range,  '
+        ' no-motion-range  no-motion-range, no-motion-range  no-motion-range,   '
       );
       var raw = E.epochMotion(synth.deviceACC, synth.accFs, synth.t0Ms, synth.durSec, done.epochs);
       T.ok(
