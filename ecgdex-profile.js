@@ -454,7 +454,8 @@
             v: r.rhrEff,
             fmt: (v) => v.toFixed(0),
             label: 'Rest HR',
-            cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
+            // No colour from the age estimate of the app: it has no source (Tern #25230 section 2).
+            cls: () => 'neutral'
           },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
@@ -618,7 +619,7 @@
         'Age-relative norms',
         di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
           di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' · app estimate' : 'population default, age not entered') +
-          di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'age-typical resting HR' : 'population default, age not entered')
+          di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'app estimate for the age' : 'population default, age not entered')
       );
   }
 

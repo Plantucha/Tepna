@@ -68628,9 +68628,10 @@
       T.ok('card 25 · the VO₂max tile says that the rest value is the floor plus 8', tileOf(fTiles, 'VO₂max Est<').indexOf('rest = floor + 8') >= 0, tileOf(fTiles, 'VO₂max Est<'));
       var eTiles = tiles(Object.assign(baseR(), floorR, { rhrFromFloor: false }));
       T.eq(
-        'CONTROL · an entered resting HR of 60 against a norm of 50 keeps its name and its grade',
+        /* DELIBERATE UPDATE (Tern #25230 section 2): the tile keeps its name and takes no colour from the age estimate. */
+        'CONTROL · an entered resting HR of 60 against an app estimate of 50 keeps its name and takes no colour',
         [eTiles.indexOf('Rest HR<') >= 0, eTiles.indexOf('Night HR floor<') < 0, tone(eTiles, 'Rest HR')],
-        [true, true, 'bad']
+        [true, true, 'neutral']
       );
       T.ok('CONTROL · and the VO₂max tile has no floor note', tileOf(eTiles, 'VO₂max Est<').indexOf('floor + 8') < 0, tileOf(eTiles, 'VO₂max Est<'));
       var fRow = rowOf(floorR, 'Night HR floor') || [];
@@ -68643,7 +68644,7 @@
         String((rowOf(floorR, 'VO₂max base') || [])[5])
       );
       var eRow = rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'Resting HR') || [];
-      T.eq('CONTROL · the entered value keeps the Resting HR row and its grade', [eRow[1], eRow[4]], [60, 'bad']);
+      T.eq('CONTROL · the entered value keeps the Resting HR row, with no colour from the age estimate', [eRow[1], eRow[4]], [60, 'neutral']);
       T.ok('CONTROL · and the VO₂max note has no floor text', !/assumption of the app/.test(String((rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'VO₂max base') || [])[5])));
       /* LARK-ECG2-3 · the coupling and the overnight trend rest on the same beats. */
       var trend = { sigma_lnRMSSD_slope: 0.1, var_lnRMSSD_slope: 0.1, classification: 'Rising', severity: 'bad', series: [], nWindows: 4 };
@@ -154300,11 +154301,12 @@
         'predicate shape moved'
       );
       /* The rMSSD subscore became the hero value (#19924), and `rmssdGrade` holds its guard. */
-      T.eq('the resting-HR subscore routes to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 1);
+      /* DELIBERATE UPDATE (Tern #25230 section 2): the rest HR takes no colour from the age estimate. */
+      T.eq('the resting-HR subscore takes no class from the age estimate', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
-      T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);
+      T.ok('the Rest-HR tile names the app estimate only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm'/.test(appSrc), 'label guard missing');
+      T.eq('no Rest-HR grade reads the age estimate or the 62 (KPI + table row)', (appSrc.match(/r\.rhrEff <= /g) || []).length + (appSrc.match(/expRHR \|\| 62/g) || []).length, 0);
       /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
          156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this
          leg is about, so it reads the clause and not the property it sits on — the leg below still

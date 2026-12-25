@@ -759,8 +759,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-            sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record',
-            s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
+            sub: r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record',
+            /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the
+               app with no source, and the 62 was a second limit with no source. */
+            s: 'neutral'
           },
       {
         l: 'VO₂max Est',
@@ -2245,7 +2247,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             r.rhrEff || '—',
             'bpm',
             r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
-            !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
+            'neutral',
             /* THE NOTE NAMES THE SOURCE OF THE VALUE (Tern #25187 E2). The arm of the night floor is the
                row above, so this arm holds an entered value or the mean HR of the record. The old text
                'Nocturnal floor + 8 (awake est)' stood on each long record, and on an entered value too. */
