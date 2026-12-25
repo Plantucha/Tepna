@@ -1288,12 +1288,17 @@
       ) +
       (sw.fit
         ? esc(
-            'The dashed line is the engine’s own least squares, slope ' +
+            (line ? 'The dashed line' : 'The fit') +
+              ' is the engine’s own least squares, slope ' +
               pow(sw.fit.slope) +
               ' a stretch from ' +
               pow(sw.fit.intercept) +
               ' at stretch 1, which is the fit the percentage above reports. ' +
-              (line && line.cut ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. ' : '')
+              (!line
+                ? 'The fit is below zero at each stretch, and power cannot be, so no line is drawn. '
+                : line.cut
+                  ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
+                  : '')
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
       esc(
