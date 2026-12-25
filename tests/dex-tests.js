@@ -3566,7 +3566,7 @@
         return _appSlice(T, src, n);
       };
       var body =
-        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, location = { hash: "" };\n' +
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, location = { hash: "" };\n' +
         (/var STREAM_SLOTS = [^\n]*/.exec(src) || [''])[0] +
         '\n' +
         [
@@ -3586,6 +3586,7 @@
           'buildEnv',
           'dlJSON',
           'sessionNote',
+          'lateNote',
           'heldNote',
           'exportJSON',
           'setStatus',
@@ -3794,7 +3795,11 @@
       m1.pending[1]();
       var line = status(m1);
       m1.pending[0]();
-      T.eq('M1 · the late night is kept, and the newer one stays on the page', [m1.F.count(), m1.painted, status(m1) === line, m1.btn.disabled], [2, [U0 + NI], true, false]);
+      T.eq(
+        'M1 · the late night is kept, and the newer one stays on the page',
+        [m1.F.count(), m1.painted, status(m1).indexOf(line) === 0 && / · from an older drop: n1_ACC\.csv held, not shown/.test(status(m1)), m1.btn.disabled],
+        [2, [U0 + NI], true, false]
+      );
       var clickable = function (st, id) {
         var l = {};
         st.els[id] = Object.assign(st.els[id] || {}, {
@@ -61527,6 +61532,362 @@
       s.end('b_RAW.txt');
       T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
       T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+    });
+
+    /* THE NEWEST DROP KEEPS THE VIEW ON FIVE MORE PAGES (#25869, #25886). A leg holds each file read
+       and ends it by name, so the leg chooses the order. `SP` is a synchronous promise. It also runs a
+       generator, and each leg rewrites `async`/`await` of the page source to a generator, so every wait
+       of the page stays a wait here. */
+    function _dropRig() {
+      var held = [],
+        timers = [];
+      function SP(run) {
+        var s = this;
+        s.done = false;
+        s.cbs = [];
+        var end = function (bad, v) {
+          if (s.done) return;
+          s.done = true;
+          s.bad = bad;
+          s.v = v;
+          s.cbs.splice(0).forEach(function (f) {
+            f();
+          });
+        };
+        var no = function (e) {
+          end(true, e);
+        };
+        var ok = function (v) {
+          if (v && typeof v.next === 'function' && typeof v.throw === 'function') v = SP.co(v);
+          if (v && typeof v.then === 'function') v.then(ok, no);
+          else end(false, v);
+        };
+        try {
+          run(ok, no);
+        } catch (e) {
+          no(e);
+        }
+      }
+      SP.prototype.then = function (f, g) {
+        var s = this;
+        return new SP(function (ok, no) {
+          var go = function () {
+            try {
+              if (!s.bad) ok(f ? f(s.v) : s.v);
+              else if (g) ok(g(s.v));
+              else no(s.v);
+            } catch (e) {
+              no(e);
+            }
+          };
+          if (s.done) go();
+          else s.cbs.push(go);
+        });
+      };
+      SP.prototype.catch = function (g) {
+        return this.then(null, g);
+      };
+      SP.resolve = function (v) {
+        return new SP(function (ok) {
+          ok(v);
+        });
+      };
+      SP.all = function (list) {
+        return new SP(function (ok, no) {
+          var out = [],
+            left = list.length;
+          if (!left) ok(out);
+          list.forEach(function (p, i) {
+            SP.resolve(p).then(function (v) {
+              out[i] = v;
+              if (!--left) ok(out);
+            }, no);
+          });
+        });
+      };
+      SP.co = function (it) {
+        return new SP(function (ok, no) {
+          var step = function (how, v) {
+            var r;
+            try {
+              r = it[how](v);
+            } catch (e) {
+              no(e);
+              return;
+            }
+            if (r.done) ok(r.value);
+            else
+              SP.resolve(r.value).then(
+                function (x) {
+                  step('next', x);
+                },
+                function (e) {
+                  step('throw', e);
+                }
+              );
+          };
+          step('next');
+        });
+      };
+      var hold = function (name, ok, no) {
+        held.push({ name: name, ok: ok, no: no });
+      };
+      function Reader() {}
+      Reader.prototype.readAsText = function (f) {
+        var me = this;
+        hold(
+          f.name,
+          function () {
+            me.result = f.data;
+            me.onload({ target: me });
+          },
+          function () {
+            me.error = { message: 'read refused' };
+            me.onerror();
+          }
+        );
+      };
+      var take = function (name) {
+        for (var i = 0; i < held.length; i++) if (held[i].name === name) return held.splice(i, 1)[0];
+        throw new Error('no read of that name is held: ' + name);
+      };
+      var tick = function () {
+        for (var n = 0; timers.length && n < 200; n++) timers.shift()();
+      };
+      var els = {};
+      return {
+        SP: SP,
+        Reader: Reader,
+        file: function (name, data) {
+          return {
+            name: name,
+            size: 9,
+            data: data,
+            text: function () {
+              return new SP(function (ok, no) {
+                hold(
+                  name,
+                  function () {
+                    ok(data);
+                  },
+                  function () {
+                    no(new Error('read refused'));
+                  }
+                );
+              });
+            }
+          };
+        },
+        end: function (name) {
+          take(name).ok();
+          tick();
+        },
+        fail: function (name) {
+          take(name).no();
+          tick();
+        },
+        tick: tick,
+        timer: function (f) {
+          timers.push(f);
+        },
+        el: function (id) {
+          if (!els[id])
+            els[id] = {
+              style: {},
+              on: {},
+              value: '',
+              textContent: '',
+              innerHTML: '',
+              classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+              addEventListener: function (k, f) {
+                this.on[k] = f;
+              }
+            };
+          return els[id];
+        },
+        /* the page source with each wait kept, as generators that `SP` runs */
+        gen: function (src) {
+          return src
+            .replace(/async function (\w+)/g, 'function* $1')
+            .replace(/\.then\(async \((\w+)\) => \{/g, '.then(function* ($1) {')
+            .replace(/\bawait /g, 'yield ');
+        }
+      };
+    }
+
+    group('MotionDex app — the newest drop keeps the view, and an older one is held', 'motiondex-app · drop-order · clear-all · demo', function (T) {
+      var src = (env.sources || {})['motiondex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('motiondex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { shown: null, rig: rig, wrote: null };
+        new Function('MOTIONDSP', 'MOTIONUI', 'document', 'window', 'location', 'FileReader', 'Promise', 'Blob', 'URL', 'setTimeout', src.replace(/^import .*$/gm, ''))(
+          {
+            streamKindFromName: function (n) {
+              return /_ACC/.test(n) ? 'acc' : null;
+            },
+            genSynthetic: function () {
+              return 'demo';
+            },
+            compute: function (i) {
+              var p = i.acc.split(':');
+              if (p[1] === 'stop') throw new Error('engine stopped');
+              return { t0Ms: p[0] === 'demo' ? null : +p[0], id: p[1] || 'demo', streams: { acc: p[1] === 'empty' ? 0 : 5 } };
+            },
+            loadOwnExport: function () {
+              return { ok: true, elements: [1] };
+            },
+            buildNodeExport: function (s) {
+              return { id: s.id };
+            },
+            buildSeriesExport: function (e) {
+              return e;
+            }
+          },
+          {
+            renderSummary: function (r) {
+              st.shown = r ? r.id : null;
+            },
+            renderReview: function () {
+              st.shown = 'review';
+            },
+            clearReviewChrome: function () {
+              st.shown = null;
+            }
+          },
+          {
+            readyState: 'complete',
+            getElementById: rig.el,
+            body: rig.el('body'),
+            addEventListener: function () {},
+            createElement: function () {
+              return { click: function () {} };
+            }
+          },
+          {},
+          { hash: '' },
+          rig.Reader,
+          rig.SP,
+          function (p) {
+            st.wrote = JSON.parse(p[0]);
+          },
+          { createObjectURL: function () {}, revokeObjectURL: function () {} },
+          rig.timer
+        );
+        st.drop = function () {
+          rig.el('mxInput').on.change({ target: { files: Array.prototype.slice.call(arguments) } });
+        };
+        st.line = function () {
+          return rig.el('mxStatus').textContent;
+        };
+        st.held = function () {
+          st.wrote = null;
+          rig.el('mxExport').on.click();
+          return st.wrote == null
+            ? ''
+            : []
+                .concat(st.wrote)
+                .map((e) => e.id)
+                .join(',');
+        };
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1:a'));
+      r.end('a_ACC.txt');
+      s.drop(r.file('b_ACC.txt', '2:b'));
+      r.end('b_ACC.txt');
+      T.eq('CONTROL · two drops in order show the second', s.shown, 'b');
+      T.eq('CONTROL · the export writes both sessions', s.held(), 'a,b');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'), r.file('note.pdf', 'x'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      r.end('note.pdf');
+      T.eq('a slow older drop does not take the view', s.shown, 'fast');
+      T.eq('…and its session is held for the export', s.held(), 'slow,fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'), r.file('note.pdf', 'x'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      r.end('note.pdf');
+      var line = s.line();
+      T.ok('the status line keeps the newer drop', /^1 of 1 file\(s\): fast_ACC\.txt/.test(line), line);
+      T.ok('…and names the older one, with the file that it set aside', /from an older drop: slow_ACC\.txt held, not shown · set aside 1: note\.pdf/.test(line), line);
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      s.drop(r.file('fast_ACC.txt', '1:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      T.eq('an older copy of one night does not replace the newer copy', s.held(), 'fast');
+      T.ok('…and the status line says that it is not held', /from an older drop: slow_ACC\.txt not held, because a newer copy of this night is/.test(s.line()), s.line());
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:empty'));
+      s.drop(r.file('own.json', '{}'));
+      r.end('own.json');
+      r.end('slow_ACC.txt');
+      T.eq('a stored export stays on the page', s.shown, 'review');
+      T.eq('…and an older drop with no row is not held', s.held(), '');
+      T.ok('…and the status line says so', /from an older drop: no recording held/.test(s.line()), s.line());
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      r.el('mxDemo').on.click();
+      r.end('slow_ACC.txt');
+      T.eq('Demo keeps the view when an older drop ends', s.shown, 'demo');
+      T.eq('…and Export writes the older recording and never the demo', s.held(), 'slow');
+      T.eq('…and Export is on', r.el('mxExport').disabled, false);
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('one_ACC.txt', '1:one'));
+      r.end('one_ACC.txt');
+      s.drop(r.file('slow_ACC.txt', '2:slow'));
+      s.drop(r.file('own.json', '{}'));
+      r.end('own.json');
+      T.ok('CONTROL · a stored export names what Export writes', / · Export writes the 1 held session$/.test(s.line()), s.line());
+      r.end('slow_ACC.txt');
+      T.ok(
+        '…and after a late drop the line gives the new count, once',
+        /held, not shown · Export writes the 2 held sessions$/.test(s.line()) && s.line().split('Export writes').length === 2,
+        s.line()
+      );
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('note.pdf', 'x'));
+      s.drop(r.file('stop_ACC.txt', '1:stop'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('note.pdf');
+      T.ok('an older drop with no recording says so', /from an older drop: no recording held · set aside 1: note\.pdf/.test(s.line()), s.line());
+      r.end('stop_ACC.txt');
+      T.ok('…and one whose read stops says that', /from an older drop: the read of 1 file\(s\) stopped: engine stopped/.test(s.line()), s.line());
+      T.eq('…and neither takes the page', s.shown, 'fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      r.el('mxClear').on.click();
+      r.end('slow_ACC.txt');
+      T.eq('after Clear all an older read shows nothing', s.shown, null);
+      T.eq('…and holds nothing', s.held(), '');
+      T.eq('…and leaves the status line', s.line(), 'Cleared.');
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
