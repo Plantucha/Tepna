@@ -153,26 +153,34 @@ export function median(xs) {
 /* ── readers. Both skip `#` comment lines and the header row. ─────────────────────────────── */
 const num = (v) => (v === '' || v === undefined ? null : Number.isFinite(+v) ? +v : null);
 
-/** LINK: `Phone timestamp;device;connected;rssi_dbm;battery_pct;frames_dropped;frames_duplicated;link_epoch;address` */
+/** LINK, each column BY NAME: the corpus has several headers. Two columns left the middle on 2026-11-30, and the
+    fixed positions of this reader then dropped every later row without a word. A row with an `event` marks a
+    connect or a disconnect and not a poll, so `LINK_CADENCE_S` does not hold for it. */
+const LINK_NEEDS = ['Phone timestamp', 'device', 'connected', 'rssi_dbm', 'battery_pct', 'link_epoch', 'address'];
 export function parseLink(text, tMsOf) {
   const rows = [];
   const seen = new Map(); // every device the file names, INCLUDING one that never connected
   let dropped = 0;
-  let header = false;
+  let header = null;
+  let headerRefused = true; // until a header names each needed column; a file with no header stays refused
   for (const line of text.split('\n')) {
     if (!line || line[0] === '#') continue;
     if (!header) {
-      header = true;
+      header = line.split(';').map((h) => h.trim());
+      headerRefused = LINK_NEEDS.some((h) => !header.includes(h));
+      if (headerRefused) break;
       continue;
     }
-    const c = line.split(';');
-    if (c.length < 9) continue;
-    const tMs = tMsOf(c[0]);
+    const cells = line.split(';');
+    if (cells.length <= Math.max(...LINK_NEEDS.map((h) => header.indexOf(h)))) continue;
+    const c = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
+    if ((c.event || '').trim()) continue;
+    const tMs = tMsOf(c['Phone timestamp']);
     if (tMs === null) continue; /* a stamp-less row is never dated by a neighbour (Clock Contract §2.6) */
-    const seenKey = (c[8] || '').trim() || c[1];
-    if (!seen.has(seenKey)) seen.set(seenKey, c[1]);
-    const connected = c[2].trim() === '1';
-    const batt = num(c[4]);
+    const seenKey = c.address.trim() || c.device;
+    if (!seen.has(seenKey)) seen.set(seenKey, c.device);
+    const connected = c.connected.trim() === '1';
+    const batt = num(c.battery_pct);
     /* §3: a battery on a disconnected row is the frozen cache. Counted, then dropped. */
     if (!connected) {
       if (batt !== null) dropped += 1;
@@ -180,15 +188,15 @@ export function parseLink(text, tMsOf) {
     }
     rows.push({
       tMs,
-      name: c[1],
-      addr: (c[8] || '').trim() || null, // group on the MAC: a rename split one sensor into two keys
+      name: c.device,
+      addr: c.address.trim() || null, // group on the MAC: a rename split one sensor into two keys
       batt,
-      rssi: num(c[3]),
-      epoch: num(c[7]),
-      framesDropped: num(c[5])
+      rssi: num(c.rssi_dbm),
+      epoch: num(c.link_epoch),
+      framesDropped: num(c.frames_dropped)
     });
   }
-  return { rows, seen, droppedDisconnectedBattery: dropped };
+  return { rows, seen, droppedDisconnectedBattery: dropped, headerRefused };
 }
 
 /** OXYFRAME: `Phone timestamp;duration_s;pi_pct;motion;spo2;pr;contact;battery_pct;batt_state;flag;…` */
@@ -418,6 +426,9 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
   const oxy = [];
   let droppedDisc = 0;
   let linkFiles = 0;
+  /* A LINK FILE WITH A HEADER THIS READER DOES NOT KNOW GIVES NO ROW, so it is counted and named. From
+     2026-11-30 each new file was such a file, and no line of the output said so. */
+  const linkRefused = [];
   let oxyFiles = 0;
   let framesDroppedRows = 0;
   let linkRows = 0;
@@ -437,6 +448,7 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
         w.link += 1;
         const r = parseLink(readFileSync(p, 'utf8'), tMsOf);
         linkFiles += 1;
+        if (r.headerRefused) linkRefused.push(`${night}/${f}`);
         linkRows += r.rows.length;
         droppedDisc += r.droppedDisconnectedBattery;
         for (const [k, v] of r.seen) if (!seen.has(k)) seen.set(k, v);
@@ -466,6 +478,7 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
     seen,
     droppedDisc,
     linkFiles,
+    linkRefused,
     oxyFiles,
     framesDroppedRows,
     linkRows
@@ -558,6 +571,7 @@ export function verdictFor(c, s, { commit = null, at = new Date().toISOString() 
       nights_with_no_study_file: (c.nightsNoStudyFile || []).length,
       nights_with_no_study_file_names: c.nightsNoStudyFile || [],
       link_files: c.linkFiles,
+      link_files_refused: (c.linkRefused || []).length,
       oxyframe_files: c.oxyFiles,
       connected_link_rows: c.linkRows,
       disconnected_battery_rows_dropped: c.droppedDisc,
@@ -624,6 +638,25 @@ function selftest() {
     tMsOf
   );
   ok('a disconnected battery row is dropped and counted', [link.rows.length, link.droppedDisconnectedBattery], [2, 1]);
+  /* THE HEADER OF TODAY gives the same rows, and an event row is no poll. */
+  const headNow = 'Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv;event\n';
+  const now = parseLink(
+    headNow +
+      '2026-12-26T01:00:00.000;Ring;1;-70;88;3;AA:BB;;\n' +
+      '2026-12-26T01:00:09.000;Ring;0;;;3;AA:BB;;disconnect\n' +
+      '2026-12-26T01:00:11.000;Ring;1;;;4;AA:BB;;connect\n' +
+      '2026-12-26T01:00:25.000;Ring;1;-71;87;4;AA:BB;;\n',
+    tMsOf
+  );
+  ok(
+    'the columns are read by name, and an event row is skipped',
+    now.rows.map((r) => [r.addr, r.rssi, r.batt, r.epoch]),
+    [
+      ['AA:BB', -70, 88, 3],
+      ['AA:BB', -71, 87, 4]
+    ]
+  );
+  ok('a file with no address column gives no row', parseLink('Phone timestamp;device;connected\n2026-12-26T01:00:00.000;Ring;1\n', tMsOf).rows.length, 0);
   const binned = binLink([{ night: '2026-10-05', rows: link.rows }]);
   ok('one bin, battery median over the connected rows', [binned.length, binned[0].battery], [1, 87.5]);
   ok('a 0 dBm sentinel never enters the RSSI median', binned[0].rssi_median_dbm, -70);
@@ -750,6 +783,16 @@ function selftest() {
   };
   const moved = collect(root, plantingTMsOf);
   ok('a night arriving mid-walk is reported by the closing snapshot', [moved.population.status, moved.population.result.added], ['SHORTFALL', ['2026-10-08']]);
+  /* AN UNKNOWN HEADER IS COUNTED, NAMED AND PRINTED. */
+  const reportOf = (c) => {
+    const s = study(c);
+    const v = verdictFor(c, s, {});
+    return [v.result.link_files, v.result.link_files_refused, (report(c, s, v).match(/^LINK file.*$/m) || [null])[0]];
+  };
+  ok('CONTROL · a root with known headers prints no refusal', reportOf(walked), [1, 0, null]);
+  writeFileSync(join(root, '2026-10-06', 'New_LINK.csv'), 'when;device;connected\n2026-10-06T01:00:00.000;Ring;1\n');
+  ok('a LINK file with an unknown header is counted, named and printed', reportOf(collect(root, tMsOf)), [2, 1, 'LINK file(s) REFUSED, a needed column is absent: 1 of 2 — 2026-10-06/New_LINK.csv']);
+  ok('a LINK file with no header line is refused too', parseLink('# adapter=X\n', tMsOf).headerRefused, true);
   rmSync(root, { recursive: true, force: true });
   console.log(fails ? `\n${fails} of ${legs} failed` : `\n${legs} assertions passed`);
   return fails ? 1 : 0;
@@ -759,6 +802,8 @@ function report(c, s, v) {
   const L = [];
   L.push(`battery-quality-study — ${c.nights.length} night folder(s), ${c.linkFiles} LINK files, ${c.oxyFiles} OXYFRAME files`);
   L.push(`connected LINK rows ${c.linkRows}; disconnected battery rows dropped ${c.droppedDisc} (§3)`);
+  const refused = c.linkRefused || [];
+  if (refused.length) L.push(`LINK file(s) REFUSED, a needed column is absent: ${refused.length} of ${c.linkFiles} — ${refused.join(', ')}`);
   const bare = c.nightsNoStudyFile || [];
   /* A FOLDER THIS STUDY COULD NOT READ IS NAMED (report 471.2). It counts in the night figure above,
      so the reader needs to see which folders carried neither input. */

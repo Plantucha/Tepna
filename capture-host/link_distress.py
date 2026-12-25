@@ -348,6 +348,8 @@ def link_counts(text):
             return adapter, None, {}
         if len(parts) <= max(it, idev, ic, ie):
             continue
+        if "event" in hdr and any(parts[hdr.index("event") :]):
+            continue  # an edge row: the archived nights of the baseline have none, so it must not count here
         try:
             t = _dt.datetime.fromisoformat(parts[it]).timestamp()
             # A BLANK epoch is ABSENCE (§∅): the writer blanks an unknown `link_epoch` rather than write
