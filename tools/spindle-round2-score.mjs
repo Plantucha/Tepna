@@ -525,6 +525,30 @@ export function unpack(archive, to, { stamp = stampCheck(), want = ARCHIVE } = {
   return { files: got.length };
 }
 
+/**
+ * Sample `s` of the set is index `s - 1` only while no record is absent before it. The set does not say how it
+ * counts over an absent record, so a file that states one is refused (Swift #25533, Tern #25535).
+ */
+function indexRefusal(res) {
+  if (res.recordTime && res.recordTime.reason) return 'edf-record-times-unreadable';
+  if (res.recordTime && res.recordTime.gapCount > 0) return 'edf-declares-a-gap';
+  if (res.truncated === true && res.lossPosition == null) return 'edf-lost-records-at-an-unknown-place';
+  return null;
+}
+/** The one signal of a night from the bytes of its file, in microvolts, or a refusal. */
+export function readSignal(realm, buf, id) {
+  const edf = realm.CpapEdf.readEDF(buf);
+  if (!edf || !edf.signals) refuse('edf-unreadable', id);
+  const channel = pickChannel(edf.signals, CHANNEL[id], id);
+  if (!edf.signals[channel].calibrated) refuse('channel-has-no-calibration', id);
+  const res = realm.EEGDSP.ingestEDF(buf, { channel });
+  if (!res || !res.ok) refuse('edf-ingest-refused', id + ' ' + (res && res.reason));
+  const why = indexRefusal(res);
+  if (why) refuse(why, id);
+  if (res.fs !== FS) refuse('sample-rate-differs', id);
+  return { channel, unit: res.unit, truncated: res.truncated === true, ...toMicrovolts(res.samples, res.unit, id) };
+}
+
 /** Reads and checks all nights. No detector runs here. */
 export function readSet(realm, dir) {
   if (!dir || !existsSync(dir)) refuse('set-dir-absent');
@@ -536,26 +560,13 @@ export function readSet(realm, dir) {
     return b;
   };
   const nights = NIGHTS.map((id) => {
-    const buf = toArrayBuffer(read(edfName(id)));
-    const edf = realm.CpapEdf.readEDF(buf);
-    if (!edf || !edf.signals) refuse('edf-unreadable', id);
-    const channel = pickChannel(edf.signals, CHANNEL[id], id);
-    if (!edf.signals[channel].calibrated) refuse('channel-has-no-calibration', id);
-    const res = realm.EEGDSP.ingestEDF(buf, { channel });
-    if (!res || !res.ok) refuse('edf-ingest-refused', id + ' ' + (res && res.reason));
-    if (res.recordTime && res.recordTime.reason) refuse('edf-record-times-unreadable', id);
-    if (res.fs !== FS) refuse('sample-rate-differs', id);
-    const { x, flatSamples } = toMicrovolts(res.samples, res.unit, id);
+    const sig = readSignal(realm, toArrayBuffer(read(edfName(id))), id);
     return {
       id,
-      channel,
-      unit: res.unit,
-      truncated: res.truncated === true,
-      flatSamples,
-      x,
-      segs: parseSegments(read(segName(id)).toString('utf8'), x.length, id),
-      at: parseMarkList(read(markName(id, 'at')).toString('utf8'), x.length, id),
-      js: parseMarkList(read(markName(id, 'js')).toString('utf8'), x.length, id)
+      ...sig,
+      segs: parseSegments(read(segName(id)).toString('utf8'), sig.x.length, id),
+      at: parseMarkList(read(markName(id, 'at')).toString('utf8'), sig.x.length, id),
+      js: parseMarkList(read(markName(id, 'js')).toString('utf8'), sig.x.length, id)
     };
   });
   return { nights, digests };
@@ -604,7 +615,9 @@ export function synthNight(seed, bursts = SYN_BURSTS, sec = SYN_SEC) {
 }
 
 /** A made-up EDF: records of 1 s, one int16 lane for each `{ label, x }`, 0.1 unit for each count. */
-export function synthEdf(lanes, { unit = 'uV', fs = FS } = {}) {
+export function synthEdf(signals, { unit = 'uV', fs = FS, onsets = null } = {}) {
+  /* With `onsets` the file is EDF+D: a last lane of 32 bytes holds the start of each record of 1 s. */
+  const lanes = onsets ? [...signals, { label: 'EDF Annotations', tal: 16 }] : signals;
   const pad = (v, w) => String(v).padEnd(w).slice(0, w);
   const each = (v, w) => lanes.map((l) => pad(typeof v === 'function' ? v(l) : v, w)).join('');
   const sec = Math.floor(lanes[0].x.length / fs);
@@ -615,7 +628,7 @@ export function synthEdf(lanes, { unit = 'uV', fs = FS } = {}) {
     '01.01.00' +
     '00.00.00' +
     pad(256 * (lanes.length + 1), 8) +
-    pad('', 44) +
+    pad(onsets ? 'EDF+D' : '', 44) +
     pad(sec, 8) +
     pad(1, 8) +
     pad(lanes.length, 4) +
@@ -627,11 +640,17 @@ export function synthEdf(lanes, { unit = 'uV', fs = FS } = {}) {
     each(-32768, 8) +
     each(32767, 8) +
     each('', 80) +
-    each(fs, 8) +
+    each((l) => l.tal || fs, 8) +
     each('', 32);
-  const buf = Buffer.alloc(head.length + 2 * lanes.length * fs * sec);
+  const buf = Buffer.alloc(head.length + 2 * sec * lanes.reduce((n, l) => n + (l.tal || fs), 0));
   let o = buf.write(head, 'latin1');
-  for (let t = 0; t < sec; t++) for (const l of lanes) for (let i = 0; i < fs; i++) o = buf.writeInt16LE(Math.round(l.x[t * fs + i] * 10), o);
+  for (let t = 0; t < sec; t++)
+    for (const l of lanes) {
+      if (l.tal) {
+        buf.write(`+${onsets[t]}\x14\x14\x00`, o, 'latin1');
+        o += 2 * l.tal;
+      } else for (let i = 0; i < fs; i++) o = buf.writeInt16LE(Math.round(l.x[t * fs + i] * 10), o);
+    }
   return buf;
 }
 
@@ -755,6 +774,33 @@ export function selftest({ log = (l) => console.log(l) } = {}) {
   ok('absence: 0.5 s of one value is absent, and the samples beside it stay', fl.flatSamples === 128 && Number.isNaN(fl.x[300]) && Number.isNaN(fl.x[427]) && fl.x[299] === 299 && fl.x[428] === 428);
   flat[427] = 427.5;
   ok('absence: one sample less than 0.5 s of one value stays', toMicrovolts(flat, 'uV', 'x').flatSamples === 0);
+
+  /* An absent run just before a segment, given to the real detectors (Swift A1, Tern #25535). */
+  const seg1 = [{ s: SYN_SEGS[0], e: SYN_SEGS[0] + SEGMENT_SAMPLES / FS }];
+  const early = alpha.x.slice(0, Math.round((seg1[0].e + 10) * FS));
+  early.fill(NaN, Math.round((seg1[0].s - 5) * FS), Math.round((seg1[0].s - 5 + FLAT_RUN_SEC) * FS));
+  const near1 = detect(S.rlm, early, seg1);
+  const hits = (list) => SYN_BURSTS.filter((b) => b < seg1[0].e && (list || []).some((e) => e.s < b + 1 && e.e > b)).length;
+  ok('absence: an absent run 5 s before a segment does not take the segment from A7 or from the rule of the page', hits(near1.a7) === 3 && hits(near1.page) === 3);
+
+  /* one file at a time: the unit, and the records that a file declares absent */
+  const ramp = Float64Array.from({ length: 4 * FS }, (_, i) => (i % 200) / 10);
+  const fileOf = (opts) => synthEdf([{ label: CHANNEL.alpha, x: ramp }], opts);
+  const readOf = (b) => readSignal(S.rlm, toArrayBuffer(b), 'alpha');
+  ok('unit: a file in mV reads 1000 times the same file in uV, so the factor applies one time', near(readOf(fileOf({ unit: 'mV' })).x[50], 5000, 1e-2) && near(readOf(fileOf({})).x[50], 5, 1e-5));
+  const joined = readOf(fileOf({ onsets: [0, 1, 2, 3] }));
+  ok('gap: a file with a start for each record and no gap reads whole', joined.x.length === 4 * FS && joined.flatSamples === 0);
+  ok(
+    'refusal: a file that declares a gap between two records',
+    refused(() => readOf(fileOf({ onsets: [0, 1, 5, 6] })), 'edf-declares-a-gap')
+  );
+  const whole = fileOf({});
+  ok(
+    'refusal: a file with fewer whole records than its header states',
+    refused(() => readOf(whole.subarray(0, whole.length - 2 * FS)), 'edf-lost-records-at-an-unknown-place')
+  );
+  const tail = readOf(whole.subarray(0, whole.length - FS));
+  ok('gap: a file that stops inside its last record lost its end only, and it reads with a flag', tail.truncated && tail.x.length === 3 * FS);
 
   /* the index, the edges */
   const sp = span({ start_sample: '1', end_sample: '256' });
