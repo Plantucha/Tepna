@@ -84704,7 +84704,7 @@
         T.eq('CONTROL · a measured 200-cell 5-min export keeps its hours', U.activeText(meas), Math.round(meas.activeMin / 60) + 'h');
         T.ok(
           'CONTROL · a measured ZERO stays a number, it is not swept up as absence',
-          U.activeText({ activeMin: 0, cadence: 5 }) === '0h',
+          U.activeText({ activeMin: 0, cadence: 5 }) === '0 min',
           'activeText=' + JSON.stringify(U.activeText({ activeMin: 0, cadence: 5 }))
         );
 
@@ -195064,7 +195064,7 @@
 
       /* S2 · the distribution draws one count series. */
       T.eq('S2 · a reading gives the distribution legend one disc', tiers(GU.distributionLegend([100])).join(','), 'measured');
-      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'readings per bin'), 'measured');
+      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'cells per bin'), 'measured');
       T.eq('S2 · no reading has no legend', GU.distributionLegend([]), '');
       T.eq('S2 · an absent reading has no legend', GU.distributionLegend([null]), '');
 
@@ -195089,7 +195089,7 @@
       );
       T.ok(
         'S2 · the distribution title borrows no disc, and its legend follows the chart',
-        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals\)\}/.test(app),
+        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals, dBridged\)\}/.test(app),
         'distribution site'
       );
       T.ok(
@@ -195459,6 +195459,72 @@
         39
       );
     });
+    /* Tern #24367 · R5 R7 R8 R9 — four small faults of the GlucoDex render. A record under 30 min printed
+       `0h`, the AGP drew each column at its left edge, the histogram legend called filled cells a direct
+       count of readings, and one zoom step made the view wider than a short record. */
+    group(
+      'GlucoDex render — minutes under one hour, AGP at the column middle, filled cells named, zoom inside the record',
+      'glucodex-render · glucodex-app · glucodex-profile · render-harness · known-answer',
+      function (T) {
+        var GU = env.GLUUI;
+        var src = env.sources || {};
+        if (src['glucodex-app.js']) {
+          T.ok(
+            'R5 · the app header reads the one text for a record under one day',
+            src['glucodex-app.js'].indexOf('r.durDays < 1 ? UI.activeText(r) : UI.durText(r)') >= 0 && src['glucodex-app.js'].indexOf("Math.round(r.activeMin / 60) + ' h'") < 0,
+            'a second rounding to hours'
+          );
+          T.ok('R8 · the app counts the filled cells of its own list', src['glucodex-app.js'].indexOf('UI.distributionLegend(dvals, dBridged)') >= 0, 'no count passed');
+        }
+        if (src['glucodex-profile.js']) T.ok('R5 · the profile reads the same text', src['glucodex-profile.js'].indexOf("Math.round(r.activeMin / 60) + ' h'") < 0, 'a second rounding to hours');
+        if (!(GU && GU.activeText && GU.agpChart && GU.distributionLegend && GU.GlucoScope)) {
+          T.skip(
+            'env.GLUUI activeText, agpChart, distributionLegend and GlucoScope wired',
+            'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+          );
+          return;
+        }
+        var at = function (m) {
+          return GU.activeText({ activeMin: m, cadence: 5 });
+        };
+        T.eq('R5 · 10, 25 and 59 active minutes print minutes', [at(10), at(25), at(59)], ['10 min', '25 min', '59 min']);
+        T.eq('control · 60 min, 90 min and 2 days keep their forms', [at(60), at(90), at(2880)], ['1h', '2h', '2.0d']);
+        T.eq('control · a refused rate still names itself', GU.activeText({ activeMin: null, cadence: null, cadenceReason: 'cadence-unmeasurable: x' }), 'no rate');
+
+        var hourly = [];
+        for (var b = 0; b < 48; b++) hourly.push({ h: b / 2, n: 20, p10: 100, p25: 120, p50: 142, p75: 160, p90: 185 });
+        var agp = GU.agpChart(hourly);
+        var med = (agp.match(/<path d="([^"]*)" fill="none"/) || [])[1] || '';
+        var xs = (med.match(/[ML][0-9.]+/g) || []).map(function (s) {
+          return +s.slice(1);
+        });
+        /* plot from x 42 to x 706, 664 wide: the middle of 00:00 to 00:30 is 42 + 664 × 0.25 / 24 */
+        T.eq('R7 · the first median sits at the middle of 00:00 to 00:30', xs[0], 48.9);
+        T.eq('R7 · the last median sits at the middle of 23:30 to 24:00', xs[xs.length - 1], 699.1);
+        T.eq('R7 · 48 columns give 48 points', xs.length, 48);
+        T.ok('control · the shade of a column still starts at its left edge', agp.indexOf('<rect x="42.0" y="14"') >= 0, 'the column moved');
+        var lone = GU.agpChart([hourly[0], { h: 0.5, n: 1, p50: null }, hourly[2], { h: 1.5, n: 1, p50: null }, hourly[4], { h: 2.5, n: 1, p50: null }, hourly[6]]);
+        T.ok('R7 · a lone column draws its dot at the column middle', /<circle cx="(\d+\.\d)"/.test(lone) && +RegExp.$1 > 42, lone.slice(0, 80));
+
+        var leg = function (n) {
+          return GU.distributionLegend([100, 110, 120], n).replace(/<[^>]+>/g, '');
+        };
+        T.ok('R8 · the legend names cells and gives the count of the filled ones', leg(7) === 'cells per bin \u00b7 7 of them filled across short gaps', leg(7));
+        T.ok('R8 · no filled cell is stated', leg(0) === 'cells per bin \u00b7 none filled across a gap', leg(0));
+        T.ok('R8 · an absent count is not a zero', leg(undefined) === 'cells per bin \u00b7 the count of cells filled across short gaps is not known', leg(undefined));
+        T.eq('control · no value, no legend', GU.distributionLegend([null, NaN], 0), '');
+
+        var zoom = function (N, span, factor) {
+          var rec = { view: { start: 0, span: span }, N: N, cad: 5, draw: function () {}, drawMini: function () {}, _emit: function () {} };
+          GU.GlucoScope.prototype.zoom.call(rec, factor, 0.5);
+          return rec.view;
+        };
+        T.eq('R9 · a record of 5 cells keeps a view of 5 cells or fewer', zoom(5, 5, 0.8).span, 5);
+        T.eq('R9 · …and the view starts at 0', zoom(5, 5, 0.8).start, 0);
+        T.eq('control · a long record still stops at the 120 min floor', zoom(1000, 100, 0.1).span, 24);
+        T.eq('control · a zoom out stops at the record', zoom(1000, 900, 1.25).span, 1000);
+      }
+    );
 
     /* Tern batch 71 · GR-2 — an absent number is not drawn and not graded (A4, A5, A6, A7). The scatter
        drops a point with an absent axis value, the TIR card prints its reading count, a null GMI prints a

@@ -184,7 +184,7 @@ import './glucodex-profile.js';
           /* §∅ — `durDays >= 1` is FALSE for a null, and the old else-branch then printed
              `Math.round(null / 60) + ' h'` = `0 h`: a fabricated zero standing in for a day count the
              node withheld. `UI.durText` states the refusal and names the node's token. */
-          (r.durDays != null && r.durDays < 1 ? Math.round(r.activeMin / 60) + ' h' : UI.durText(r)) +
+          (r.durDays != null && r.durDays < 1 ? UI.activeText(r) : UI.durText(r)) +
           ' · ' +
           r.pctActive +
           '% sensor active · GMI ' +
@@ -990,8 +990,12 @@ import './glucodex-profile.js';
     // distribution values (analyzable)
     // DEEP-AUDIT §5: long-gap cells are interpolation, not measurement — keep them out of the daily distribution.
     const dvals = [];
+    let dBridged = 0;
     for (let i = 0; i < r.series.N; i++) {
-      if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) dvals.push(r.series.gV[i]);
+      if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) {
+        dvals.push(r.series.gV[i]);
+        if (r.series.gF[i] === r.series.FLAG.GAP) dBridged++;
+      }
     }
 
     /* ∅ — THE TABLE NAMES THE DAYS IT REFUSED (row
@@ -1012,7 +1016,7 @@ import './glucodex-profile.js';
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
       <div><div class="mini-h">Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}${UI.dayOverlayLegend(daysCells)}</div>
-      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals)}</div>
+      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all cells with a value · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals, dBridged)}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>

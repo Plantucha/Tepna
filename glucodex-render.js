@@ -161,7 +161,9 @@ window.evBadge = evBadge;
   }
   function activeText(r) {
     const m = r && r.activeMin;
-    if (m != null) return m >= 1440 ? (m / 1440).toFixed(1) + 'd' : Math.round(m / 60) + 'h';
+    /* R5 · under one hour the text gives minutes. A record of 25 min printed `0h`, which reads as no
+       active time. */
+    if (m != null) return m >= 1440 ? (m / 1440).toFixed(1) + 'd' : m < 60 ? Math.round(m) + ' min' : Math.round(m / 60) + 'h';
     return cadState(r) === 'refused' ? 'no rate' : CAD_UNKNOWN;
   }
   /* An episode list is null when the rate was refused: the detectors time a run, so nothing was looked
@@ -587,7 +589,9 @@ window.evBadge = evBadge;
     }
     zoom(factor, frac) {
       const c = this.view.start + this.view.span * (frac == null ? 0.5 : frac);
-      let span = Math.max(Math.round(120 / this.cad), Math.min(this.N, this.view.span * factor));
+      /* R9 · the span is never larger than the record. The 120 min floor was larger than a record of a
+         few cells, and the view then showed cells that do not exist. */
+      let span = Math.min(this.N, Math.max(Math.round(120 / this.cad), Math.min(this.N, this.view.span * factor)));
       let start = Math.max(0, Math.min(this.N - span, c - span * (frac == null ? 0.5 : frac)));
       this.view = { start, span };
       this.draw();
@@ -697,6 +701,9 @@ window.evBadge = evBadge;
       ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    /* R7 · a column holds the readings of its full width, so its percentiles draw at its MIDDLE. They
+       drew at its left edge, 15 min early for a half-hour column, and the band stopped at 23:30. */
+    const mx = (b) => sx(b.h + 12 / hourly.length);
     /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
        the median break at each absent column, so no line is drawn through hours nobody measured. */
     const runs = [];
@@ -712,19 +719,19 @@ window.evBadge = evBadge;
     const band = (key0, key1) =>
       runs
         .map((run) => {
-          const up = run.map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+          const up = run.map((b) => mx(b).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
           const dn = run
             .slice()
             .reverse()
-            .map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
+            .map((b) => mx(b).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
           return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
         })
         .join(' ');
-    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
+    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + mx(b).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
     // A single measured column between two holes has no neighbour to join, so it gets a dot.
     const dots = runs
       .filter((run) => run.length === 1)
-      .map((run) => `<circle cx="${sx(run[0].h).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
+      .map((run) => `<circle cx="${mx(run[0]).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
       .join('');
     // Each column states its own n; an absent column is shaded and says so.
     const colW = (W - P.l - P.r) / hourly.length;
@@ -975,9 +982,20 @@ window.evBadge = evBadge;
     if (!Array.isArray(daysCells) || !dayOverlayDrawn(daysCells)) return '';
     return seriesLegend([{ ev: rawDisc('One day of sensor glucose readings on the 24-h clock — direct readings'), col: C.teal, op: '.5', label: 'one day of readings' }]);
   }
-  function distributionLegend(vals) {
+  /* R8 · the list holds grid cells, and a part of them can be cells that the cleaner filled across a
+     short gap. The legend said "a direct count" of readings. It now names the cells and gives the count
+     of the filled ones, as the TIR card does. An absent count says that it is absent. */
+  function distributionLegend(vals, nBridged) {
     if (!Array.isArray(vals) || !vals.some((v) => v != null && Number.isFinite(v))) return '';
-    return seriesLegend([{ ev: rawDisc('Count of sensor glucose readings in each glucose bin — a direct count'), col: BAND.tir, label: 'readings per bin' }]);
+    const known = nBridged != null && Number.isFinite(nBridged);
+    const tail = !known
+      ? ' \u00b7 the count of cells filled across short gaps is not known'
+      : nBridged > 0
+        ? ' \u00b7 ' + nBridged.toLocaleString() + ' of them filled across short gaps'
+        : ' \u00b7 none filled across a gap';
+    return seriesLegend([
+      { ev: rawDisc('Count of grid cells with a glucose value in each glucose bin. A cell filled across a short gap is in the count'), col: BAND.tir, label: 'cells per bin' + tail }
+    ]);
   }
   function fusionLegend(items) {
     if (!(items || []).some((i) => Number.isFinite(i.x) && Number.isFinite(i.y))) return '';
