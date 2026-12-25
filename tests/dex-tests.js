@@ -133782,6 +133782,59 @@
     });
 
     /* ════ 16 · CROSS-DEX CONSTANT DRIFT (P12) ════ */
+    /* M1 (Tern #25441) — three MotionDex metrics had a reason in the node-export and no reader of it,
+       so the cross-session census counted each refusal as `unexplained`. All input is made up. */
+    group('MotionDex cross-session census counts a refusal by the reason that the node-export wrote', 'motiondex-cross', function (T) {
+      var MX = env.MotionCross;
+      if (!(MX && typeof MX.crossNightBlock === 'function' && env.CrossNightEnvelope)) {
+        T.skip('the census reads the three reasons', 'MotionCross or CrossNightEnvelope is not in this lane');
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 0, 1, 22, 0);
+      var item = function (i, over) {
+        var m = { movementIndex: 1 + i, immobileFrac: 0.5, sqi: 0.9, supineFrac: 0.4, respRateBrpm: 14, coveredFrac: 1, dwellCoveredFrac: 1 };
+        Object.keys(over || {}).forEach(function (k) {
+          m[k] = over[k];
+        });
+        return { recording: { startEpochMs: T0 + i * D }, motion: m };
+      };
+      [
+        ['immobileFrac', 'immobileFrac', 'immobileFracReason', 'clock-seam'],
+        ['sqiConf', 'sqi', 'sqiReason', 'made-up-sqi-reason'],
+        ['supineFrac', 'supineFrac', 'supineFracReason', 'no-known-posture']
+      ].forEach(function (c) {
+        var list = [0, 1, 2, 3].map(function (i) {
+          var o = {};
+          if (i < 2) {
+            o[c[1]] = null;
+            o[c[2]] = c[3];
+          }
+          return item(i, o);
+        });
+        var r = MX.crossNightBlock(list).metrics[c[0]].refused;
+        var want = {};
+        want[c[3]] = 2;
+        T.eq(c[0] + ' · two refusals are counted under the reason ' + c[3], JSON.stringify(r && r.byReason), JSON.stringify(want));
+        T.ok(c[0] + ' · …and none of them is unexplained', !!r && r.n === 2 && r.unexplained === 0, JSON.stringify(r));
+        T.eq(c[0] + ' · the definition has a reason reader', typeof MX.MOTION_DEFS[c[0]].reason, 'function');
+        var bare = [0, 1, 2, 3].map(function (i) {
+          var o = {};
+          if (i < 2) o[c[1]] = null;
+          return item(i, o);
+        });
+        var rb = MX.crossNightBlock(bare).metrics[c[0]].refused;
+        T.ok(c[0] + ' · CONTROL · a null with no reason stays unexplained', !!rb && rb.unexplained === 2 && rb.n === 0, JSON.stringify(rb));
+      });
+      var src = (env.sources || {})['motiondex-cross.js'];
+      if (!src) T.skip('the header states the weight of the envelope arm', 'motiondex-cross.js is not in env.sources');
+      else
+        T.ok(
+          'the header no longer says that each item weighs 1 and that the flag reads false',
+          src.indexOf('`window.coverageWeighted` reads false') < 0 && src.indexOf('`window.coverageWeighted` reads true') >= 0
+        );
+    });
+
     /* E2 (Tern #25409) — a baseline with no spread gives no ratio. The engine floored a spread of 0
        into a divisor, so the priors 60, 60 and a latest 61 read "≥ 20 σ". All input is made up. */
     group('A cross-session baseline with no spread gives no z, in the eight engines', 'cross', function (T) {

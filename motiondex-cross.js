@@ -37,13 +37,11 @@
    their own variants of the same math and stay outside that set. Only the metric table,
    the DEFS projection, the envelope call and the global name differ below.
 
-   WHY EVERY ITEM WEIGHS THE SAME. The envelope down-weights an item by its coverage
-   fraction. A MotionDex session states no coverage fraction: `durSec` is a measured
-   duration and not a fraction of anything, and the epoch counters state covered epochs
-   against recorded epochs rather than against an intended night. Turning either into a
-   coverage fraction needs a DENOMINATOR this node never captures, so that denominator
-   would be invented. Every item weighs 1 and `window.coverageWeighted` reads false. The
-   flag says which it is.
+   WHAT AN ITEM WEIGHS. The envelope arm weighs a session by `motion.coveredFrac`, the
+   share of its epochs that the floors kept, and `window.coverageWeighted` reads true
+   (MX-3). `supineFrac` carries its own weight from `motion.dwellCoveredFrac` (MX-4). A
+   session with no such share is counted in `window.weightAbsentCount`. The fallback arm
+   below, for a page with no envelope, still gives each item the weight 1.
 
    `unit:'session'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and a
    MotionDex item is one loaded IMU session.
@@ -510,9 +508,28 @@
      (unmeasured), never 1 and never the floor. */
   const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
   const METRICS = [
+    /* M1 (Tern #25441) — the node-export writes `immobileFracReason`, `sqiReason` and
+       `supineFracReason` beside each value. Each metric reads its own, so the census counts a
+       refusal by its name and not as `unexplained`. */
     { id: 'movementIndex', label: 'Movement index', unit: '', goodDirection: 'down', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.movementIndex) },
-    { id: 'immobileFrac', label: 'Immobile time', unit: '%', goodDirection: 'up', evidence: 'measured', get: (e) => _pct(e && e.motion && e.motion.immobileFrac) },
-    { id: 'sqiConf', label: 'Signal quality', unit: '×', goodDirection: 'up', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.sqi) },
+    {
+      id: 'immobileFrac',
+      label: 'Immobile time',
+      unit: '%',
+      goodDirection: 'up',
+      evidence: 'measured',
+      get: (e) => _pct(e && e.motion && e.motion.immobileFrac),
+      reason: (e) => (e && e.motion && e.motion.immobileFracReason) || null
+    },
+    {
+      id: 'sqiConf',
+      label: 'Signal quality',
+      unit: '×',
+      goodDirection: 'up',
+      evidence: 'measured',
+      get: (e) => _v(e && e.motion && e.motion.sqi),
+      reason: (e) => (e && e.motion && e.motion.sqiReason) || null
+    },
     /* MX-4 (Tern batch 196 M1) — `supineFrac` comes from the posture block, which can read a 5 min
        chest record while the activity block reads an 8 h wrist record. The night weight below reads
        the activity share, so this metric carries its own weight from the posture share. */
@@ -523,6 +540,7 @@
       goodDirection: 'down',
       evidence: 'experimental',
       get: (e) => _pct(e && e.motion && e.motion.supineFrac),
+      reason: (e) => (e && e.motion && e.motion.supineFracReason) || null,
       weightOf: (e) => _share(e && e.motion ? e.motion.dwellCoveredFrac : null)
     },
     {
