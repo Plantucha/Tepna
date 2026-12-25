@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "4a14a6a29344",
-          "computeHash": "d0deb8938100"
+          "manifestHash": "b74ce4fe4fa6",
+          "computeHash": "c4d4705ec703"
         },
         "evidence": {
           "envelopeRef": null,
@@ -418,8 +418,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "4a14a6a29344",
-          "computeHash": "d0deb8938100"
+          "manifestHash": "b74ce4fe4fa6",
+          "computeHash": "c4d4705ec703"
         },
         "evidence": {
           "envelopeRef": null,
@@ -447,8 +447,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "4a14a6a29344",
-          "computeHash": "d0deb8938100"
+          "manifestHash": "b74ce4fe4fa6",
+          "computeHash": "c4d4705ec703"
         },
         "evidence": {
           "envelopeRef": null,
@@ -476,8 +476,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "4a14a6a29344",
-          "computeHash": "d0deb8938100"
+          "manifestHash": "b74ce4fe4fa6",
+          "computeHash": "c4d4705ec703"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1363,6 +1363,45 @@
         "plausibilityNote": "REM proxy implausible (67.7% of the recording; physiological ≈20–25%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
         "remProxyLabel": "Implausible — estimator unreliable",
         "nremDeepLabel": "Low deep sleep estimate"
+      },
+      "sleepWake": {
+        "method": "motion+pulse-rate heuristic, 2 states",
+        "epochSec": 30,
+        "nEpochs": 871,
+        "segments": [
+          {
+            "tMin": 0,
+            "stage": null
+          },
+          {
+            "tMin": 1,
+            "stage": "Wake"
+          },
+          {
+            "tMin": 9,
+            "stage": "Asleep"
+          },
+          {
+            "tMin": 222,
+            "stage": "Wake"
+          },
+          {
+            "tMin": 223.5,
+            "stage": "Asleep"
+          },
+          {
+            "tMin": 382.5,
+            "stage": "Wake"
+          },
+          {
+            "tMin": 435,
+            "stage": null
+          }
+        ],
+        "asleepMin": 372,
+        "wakeMin": 62,
+        "onsetMin": 9,
+        "finalWakeMin": 382.5
       },
       "vo2est": {
         "vo2est": 58.3,

@@ -90,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "24e3f8e35a93",
-        "computeHash": "8a584b079b30"
+        "manifestHash": "9ede99847225",
+        "computeHash": "59934846a35b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -120,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "24e3f8e35a93",
-        "computeHash": "8a584b079b30"
+        "manifestHash": "9ede99847225",
+        "computeHash": "59934846a35b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -150,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "24e3f8e35a93",
-        "computeHash": "8a584b079b30"
+        "manifestHash": "9ede99847225",
+        "computeHash": "59934846a35b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -747,6 +747,7 @@
         "coveredSec": 59.4,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       }
