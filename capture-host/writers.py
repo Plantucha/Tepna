@@ -3770,6 +3770,10 @@ def sidecar_note_text(tags=BOX_WIDE_SIDECAR_TAGS, retired=RETIRED_LINK_COLUMNS) 
         "# a LINK column by its HEADER NAME, never by its position: this file is one header among\n"
         "# several the corpus carries, because link_epoch, address and battery_mv each arrived\n"
         "# mid-corpus as well.\n"
+        "#\n"
+        "# In a LINK file with an `event` column, a row whose `event` is `connect` or `disconnect` marks\n"
+        "# that change at its own time. All other rows are about 25 s apart. Skip the event rows before\n"
+        "# you read a row count as a time.\n"
     )
 
 
@@ -3837,7 +3841,7 @@ class LinkLogWriter:
         write_sidecar_note(os.path.dirname(path) or ".")
         if adapter or hci:
             self._fh.write(f"# adapter={adapter or 'default'} hci={hci or 'unknown'}\n")
-        self._fh.write("Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv\n")
+        self._fh.write("Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv;event\n")
         self.rows = 0
         self._flush_interval = flush_interval
         self._fsync = fsync
@@ -3853,9 +3857,14 @@ class LinkLogWriter:
         link_epoch=None,
         address=None,
         battery_mv=None,
+        event=None,
     ) -> None:
         def _f(v):
             return "" if v is None else str(v)  # blank, never a fabricated 0
+
+        # `event` (2026-12-25) is blank on a row of the ~25 s cadence. `connect` or `disconnect` marks a row
+        # written for the edge itself, so ROWS ARE NOT EVENLY SPACED: a reader that takes a row count for a
+        # time must skip every row with an event.
 
         # `link_epoch` (E5), `address` and `battery_mv` were each APPENDED last, so an addition never
         # shifted a column a reader already read — the discipline the class docstring keeps.
@@ -3885,7 +3894,7 @@ class LinkLogWriter:
         landed = self._health.put(
             self._fh,
             f"{_phone_ts(when)};{device};{1 if connected else 0};"
-            f"{_f(rssi)};{_f(battery)};{_f(link_epoch)};{_f(address)};{_f(battery_mv)}\n",
+            f"{_f(rssi)};{_f(battery)};{_f(link_epoch)};{_f(address)};{_f(battery_mv)};{_f(event)}\n",
         )
         if landed:
             self.rows += 1

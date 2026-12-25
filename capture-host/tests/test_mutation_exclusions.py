@@ -789,7 +789,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # job row and names the wait. +1, which is the whole delta.
     # 395 → 396 on 2026-12-24 (a stop by hand goes on record before and after the stop, board #24367):
     # +`_cpap_note_hand_stop`.
-    assert n == 396, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 396 → 398 on 2026-12-25: `_queue_link_event` and `_write_link_events`, the LINK rows of each connect and
+    # disconnect. Both have their own tests in test_link_event_rows.py, with each fault planted by hand.
+    assert n == 398, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

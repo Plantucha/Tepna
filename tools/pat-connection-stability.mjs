@@ -97,12 +97,16 @@ function connectionSpans(dir, device) {
     const iT = hdr.indexOf('Phone timestamp'),
       iD = hdr.indexOf('device'),
       iC = hdr.indexOf('connected'),
-      iE = hdr.indexOf('link_epoch');
+      iE = hdr.indexOf('link_epoch'),
+      iV = hdr.indexOf('event');
     if (iT < 0 || iD < 0 || iC < 0 || iE < 0) continue;
     let cur = null;
     for (const line of lines.slice(1)) {
       const p = line.split(';');
       if (p[iD] !== device) continue;
+      /* A row with an `event` stands at the connect itself, before the first periodic row. It would start a span
+         earlier than on a night with no such rows, and move which Verity span lies inside an H10 span. */
+      if (iV >= 0 && (p[iV] || '').trim()) continue;
       const ep = (p[iE] || '').trim();
       const on = (p[iC] || '').trim() === '1';
       const ms = Date.parse(p[iT] + 'Z'); // floating wall-clock, Clock Contract §1
