@@ -440,7 +440,7 @@ def verdict_of(result: dict) -> tuple[str, int]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="PS-FTP over Polar's USB HID pipe (read-only)")
     ap.add_argument("--path", default="/U/0/", help="PS-FTP path to GET (a directory lists)")
-    ap.add_argument("--device", default=None, help="hidraw node; default = autodetect by USB id")
+    ap.add_argument("--device", help="hidraw node; default = autodetect by USB id")
     ap.add_argument("--window", type=float, default=8.0, help="seconds to wait for the reply")
     a = ap.parse_args(argv)
 
