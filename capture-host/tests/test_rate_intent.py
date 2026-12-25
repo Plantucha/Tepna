@@ -214,6 +214,25 @@ def test_PLANT_an_EMPTY_menu_is_not_a_negotiation_and_says_so(tmp_path):
     assert "configured=52" in line
 
 
+def test_the_note_names_a_WHOLE_menu_unless_the_caller_says_part(tmp_path):
+    """A menu of two rates, with no word about `part`: both rates, and one comma between them."""
+    import writers
+
+    sc = writers._SeamSidecar(str(tmp_path / "X_ACC.txt"), "acc")
+    sc.note_pmd(rate=52, offered=[52, 208], configured=52, default=52)
+    assert "offered=52,208 " in sc._pmd_note
+    sc.note_pmd(rate=52, offered=[52, 208], configured=52, default=52, part=True)
+    assert "rate=52 offered= " in sc._pmd_note
+
+
+def test_no_menu_and_no_default_assumes_nothing(tmp_path):
+    import writers
+
+    sc = writers._SeamSidecar(str(tmp_path / "X_ACC.txt"), "acc")
+    sc.note_pmd()
+    assert sc._pmd_note == "# pmd stream=acc negotiated=no rate= offered= configured= assumed=\n"
+
+
 def test_the_note_sits_under_the_sidecar_header_not_above_it(tmp_path):
     import writers
 

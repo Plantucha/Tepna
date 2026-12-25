@@ -412,6 +412,7 @@ def test_each_file_of_the_mirror_has_its_size_and_its_state(box, monkeypatch):
     os.makedirs(box.dest)
     _file(box.dest, "HERE.BIN", text="abc")
     fs = _Fs({"/HERE.BIN": b"new", "/XX.BIN": b"abc", "/LATE.BIN": TimeoutError(), "/BAD.BIN": RuntimeError("106")})
+    fs.blobs["/X.."] = b"abc"  # a file name with two dots in it stays in the folder
     names = [*(p[1:] for p in fs.blobs), "../OUT.BIN"]
     out = {"dirs": {"/": [{"name": n, "size": 3} for n in names]}, "files": {}, "when": pathlib.PurePosixPath("/w")}
     _run(polar_mirror.fetch_all(fs, out, box.dest, False))
@@ -420,10 +421,11 @@ def test_each_file_of_the_mirror_has_its_size_and_its_state(box, monkeypatch):
         "/XX.BIN": {"bytes": 3, "declared": 3, "sha256_12": "ba7816bf8f01", "status": "pulled"},
         "/LATE.BIN": {"declared": 3, "status": "TIMEOUT — device never answered"},
         "/BAD.BIN": {"declared": 3, "status": "RuntimeError: 106"},
+        "/X..": {"bytes": 3, "declared": 3, "sha256_12": "ba7816bf8f01", "status": "pulled"},
         "/../OUT.BIN": {"declared": 3, "status": "REFUSED — the path goes outside the mirror folder"},
     }
-    assert fs.timeouts == [polar_mirror.FILE_TIMEOUT] * 3
-    assert sorted(os.listdir(box.dest)) == ["HERE.BIN", "MANIFEST.json", "XX.BIN"]
+    assert fs.timeouts == [polar_mirror.FILE_TIMEOUT] * 4
+    assert sorted(os.listdir(box.dest)) == ["HERE.BIN", "MANIFEST.json", "X..", "XX.BIN"]
     # the manifest of a run that stops here: written after the last read, in the folder of the mirror
     text = pathlib.Path(box.dest, "MANIFEST.json").read_text(encoding="utf-8")
     assert json.loads(text)["when"] == "/w"
