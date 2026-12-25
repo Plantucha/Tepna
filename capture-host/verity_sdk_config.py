@@ -26,7 +26,7 @@ equal. A diff can be read; an equality over the parsed tree cannot be talked aro
 WHY THIS FILE IS SEPARATE FROM THE CLI. `tools/` is outside the coverage floor by construction
 (`coverage_scope.py`'s header holds the measurement), so the logic that can return a WRONG answer —
 which block is the Verity, which keys moved, what the operator is warned about — lives here, inside
-the floor, and the argparse/IO/subprocess half lives in `tools/verity_sdk_trial.py` with a pin. Same
+the floor, and the argparse/IO half lives in `tools/verity_sdk_trial.py`. Same
 split as `blind_spots.py` / `tools/find_blindspots.py`, for the same reason.
 
 REFUSALS ARE AN EXCEPTION, NOT AN EXIT. Every refusal here raises `Refusal`. The CLI turns it into a
@@ -37,7 +37,10 @@ from __future__ import annotations
 
 import copy
 import difflib
+import os
 import re
+import stat
+import tempfile
 from typing import Any, Callable
 
 WANT_PPG = 176
@@ -160,6 +163,21 @@ def body_indent_of(lines: list[str], lo: int, hi: int) -> int:
     raise Refusal("the Verity block has no body keys to match indentation against")
 
 
+def rate_keys_indent(lines: list[str], r0: int, r1: int) -> int:
+    """The indent of the keys under `rates:`. A block of another shape is a refusal with its own reason.
+
+    `rates: {ppg: 55}` and a `rates:` with no key both came out of the proof as "a third value moved",
+    or as a traceback. Neither text tells the operator what to change (read 49, V4)."""
+    if value_of(lines[r0]):
+        raise Refusal(
+            "`rates:` holds its values on the same line — write one rate on each line below it, then run again"
+        )
+    for i in range(r0 + 1, r1):
+        if re.match(r"^\s+[a-z_]+:", lines[i]):
+            return indent_of(lines[i])
+    raise Refusal("`rates:` holds no rate — remove that line or give it one, then run again")
+
+
 def edit(lines: list[str], ppg: int) -> tuple[list[str], list[str]]:
     """Return (new lines, what changed). Only `sdk_mode` and `rates.ppg` may move."""
     lo, hi, _ = find_verity(lines)
@@ -169,14 +187,14 @@ def edit(lines: list[str], ppg: int) -> tuple[list[str], list[str]]:
 
     sdk_at = key_line(out, lo, hi, "sdk_mode")
     if sdk_at is None:
-        # An absent key has no line to overwrite, so it goes after the most specific anchor present.
+        # An absent key has no line to overwrite, so it goes BEFORE `streams`, else after `address`, else
+        # after the item line. Never after `streams`: the config of the box has one stream on each line,
+        # and a key between `streams:` and its first item takes the items away from it (read 49, V4).
         # `None` is the absence here and `0` is a real index, so each fallback tests `is None`.
-        anchor = key_line(out, lo, hi, "streams")
-        if anchor is None:
-            anchor = key_line(out, lo, hi, "address")
-        if anchor is None:
-            anchor = lo
-        sdk_at = anchor + 1
+        sdk_at = key_line(out, lo, hi, "streams")
+        if sdk_at is None:
+            address = key_line(out, lo, hi, "address")
+            sdk_at = (lo if address is None else address) + 1
         out.insert(sdk_at, f"{pad}sdk_mode: true\n")
         notes.append("sdk_mode: ABSENT -> true (inserted)")
         hi += 1
@@ -194,9 +212,10 @@ def edit(lines: list[str], ppg: int) -> tuple[list[str], list[str]]:
         return out, notes
 
     r0, r1 = span
+    rate_pad = " " * rate_keys_indent(out, r0, r1)
     j = key_line(out, r0 + 1, r1, "ppg")
     if j is None:
-        out.insert(r0 + 1, f"{pad}  ppg: {ppg}\n")
+        out.insert(r0 + 1, f"{rate_pad}ppg: {ppg}\n")
         notes.append(f"rates.ppg: ABSENT -> {ppg} (inserted)")
     elif value_of(out[j]) == str(ppg):
         notes.append(f"rates.ppg: already {ppg} (unchanged)")
@@ -260,21 +279,77 @@ def read_back_problems(intended: str, written: str, kept: str, ppg: int, load: C
     cannot see a short write, a concurrent writer or a backup that did not land. Returns one line per
     problem, and an empty list only when the disk holds the intended text and the proof passes over
     the two files as they now stand.
+
+    A proof that RAISES is a problem too, and never a traceback. A cut file does not parse, or it parses
+    to another shape, and the caller must then still put the old config back (read 49, V1). The reason
+    names the type only, because the text of a parser error quotes the config.
     """
     problems = []
     if written != intended:
         problems.append("the config on disk differs from the text this run wrote")
-    return problems + only_two_keys_moved(kept, written, ppg, load)
+    try:
+        return problems + only_two_keys_moved(kept, written, ppg, load)
+    except Exception as e:
+        return problems + [f"the proof could not read the two texts ({type(e).__name__})"]
 
 
-def warn_about(lines: list[str]) -> list[str]:
-    """What the operator reads before writing. Measured costs first, then the recommendation."""
-    lo, hi, _ = find_verity(lines)
+def revert_problem(kept: list[str], now: list[str]) -> str | None:
+    """Why the backup must NOT replace the config of now, or `None` when only the trial is between them.
+
+    `revert` copies a whole file back, so each change after `apply` goes with it (read 49, V2). The test
+    puts the trial edit on the backup and compares the TEXT with the config of now. A parsed tree does not
+    show the comments, and the comments of this config hold measured findings.
+
+    The rate comes from the config of now, because `apply --ppg` can write another rate than the default.
+    """
+    try:
+        lo, hi, _ = find_verity(now)
+        rate = key_line(now, lo, hi, "ppg")
+        if rate is None or not re.fullmatch(r"[0-9]+", value_of(now[rate])):
+            return "the config of now holds no PPG rate, so it is not the trial config"
+        trial, _ = edit(kept, int(value_of(now[rate])))
+    except Refusal as e:
+        return str(e)
+    if trial != now:
+        return "the config of now differs from the backup by more than the trial"
+    return None
+
+
+def write_like(path: str, text: str, model: str) -> None:
+    """Put `text` at `path` in one step, with the owner and the mode of `model`.
+
+    The text goes to a temporary file beside `path`, and a rename puts it in place. So a full disk or a
+    kill leaves the old file whole. The config can hold a token, and its mode on the box is 0600. A plain
+    copy gives the backup the default mode, which other users can read. Raises `OSError` on a failure,
+    with `path` as it was and no temporary file left.
+    """
+    path = os.path.realpath(path)  # a rename onto a link replaces the link, not the file it names
+    st = os.stat(model)
+    fd, tmp = tempfile.mkstemp(prefix=".config.", suffix=".yaml.tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chown(tmp, st.st_uid, st.st_gid)
+        os.chmod(tmp, stat.S_IMODE(st.st_mode))
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def warn_about(lines: list[str], load: Callable[[str], Any]) -> list[str]:
+    """What the operator reads before writing. Measured costs first, then the recommendation.
+
+    The streams come from the PARSED config. A read of the `streams:` line alone saw no stream in a list
+    with one item on each line, which is the shape on the box, so the first two warnings never came
+    (read 49, V3). A text that does not parse is a refusal."""
     w: list[str] = []
-    i = key_line(lines, lo, hi, "streams")
-    streams: list[str] = []
-    if i is not None:
-        streams = re.findall(r"[a-z_]+", value_of(lines[i]))
+    try:
+        streams = re.findall(r"[a-z_]+", str([d.get("streams") for d in _verity_devices(load("".join(lines)))]))
+    except Exception as e:
+        raise Refusal(f"the config does not parse ({type(e).__name__})") from None
     silenced = [s for s in streams if s in ("ppi", "hr")]
     if silenced:
         w.append(
