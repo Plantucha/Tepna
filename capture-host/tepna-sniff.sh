@@ -34,6 +34,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${TEPNA_SNIFF_DIR:-/srv/tepna/captures/sniffer}"
 SECS="${TEPNA_SNIFF_SECONDS:-600}"
 KEEP_DAYS="${TEPNA_SNIFF_KEEP_DAYS:-30}"
+KILL_AFTER="${TEPNA_SNIFF_KILL_AFTER:-15}"   # s that the extcap gets to obey SIGINT
 EXTCAP="${TEPNA_SNIFF_EXTCAP:-$HOME/.config/wireshark/extcap/nrf_sniffer_ble.py}"
 CONFIG="${TEPNA_CONFIG:-$here/config.yaml}"
 SYS_PY="${TEPNA_SNIFF_PY:-/usr/bin/python3}"
@@ -49,6 +50,7 @@ record_absence() {
 }
 
 [[ "$SECS" =~ ^[0-9]+$ ]] && [ "$SECS" -gt 0 ] || { log "bad TEPNA_SNIFF_SECONDS: $SECS"; exit 2; }
+[[ "$KILL_AFTER" =~ ^[0-9]+$ ]] && [ "$KILL_AFTER" -gt 0 ] || { log "bad TEPNA_SNIFF_KILL_AFTER: $KILL_AFTER"; exit 2; }
 [ -f "$EXTCAP" ] || {
   log "extcap missing: $EXTCAP — install the nRF Sniffer extcap for this user"
   record_absence extcap-missing
@@ -75,11 +77,23 @@ stamp="$(date +%Y%m%d-%H%M)"
 pcap="$OUT_DIR/nightly-$stamp.pcap"
 log "capture start: $SECS s all-advertising on $tty -> $pcap"
 rc=0
-nice -n 19 timeout -s INT -k 15 "$SECS" "$SYS_PY" "$EXTCAP" --capture \
+began=$SECONDS
+nice -n 19 timeout -s INT -k "$KILL_AFTER" "$SECS" "$SYS_PY" "$EXTCAP" --capture \
   --extcap-interface "$tty-None" --fifo "$pcap" --device "" \
   --scan-follow-rsp --scan-follow-aux >/dev/null 2>&1 || rc=$?
-# 124 = timeout ended it on schedule (the normal case); anything else is recorded, not judged.
-[ "$rc" -eq 124 ] || log "extcap exited $rc before the window ended (judging the pcap regardless)"
+# 124 = timeout ended it on schedule (the normal case). 137 = SIGKILL, and that has two causes: `timeout`
+# sent it because the program ignored SIGINT for the grace time, which is AFTER the full window, or
+# something else killed the program early. Only the time tells them apart. `SECONDS` counts whole seconds,
+# so a run of W + grace can read one less.
+full=""
+if [ "$rc" -eq 124 ]; then
+  full=1
+elif [ "$rc" -eq 137 ] && [ $((SECONDS - began)) -ge $((SECS + KILL_AFTER - 1)) ]; then
+  full=1
+  log "extcap ignored the stop at the end of the window and was killed $KILL_AFTER s later"
+else
+  log "extcap exited $rc before the window ended (judging the pcap regardless)"
+fi
 
 # Our own radios, so a connect from one of them is attributed rather than flagged. An empty list is
 # passed through as-is: ble_sniff then reports every connect to our devices as foreign, which is the
@@ -89,13 +103,13 @@ if command -v bluetoothctl >/dev/null 2>&1; then
   adapters="$(bluetoothctl list 2>/dev/null | awk '$1=="Controller"{print $2}' | paste -sd, - || true)"
 fi
 
-# rc 124 means `timeout` ended the capture ON SCHEDULE, i.e. the process lived the whole window — so
+# `full` means `timeout` ended the capture ON SCHEDULE, i.e. the process lived the whole window — so
 # a short span is the sniffer falling BEHIND real time, not dying. Measured on vigil 2026-09-06: the
 # extcap pegs a core at 101 %, runs at ~0.4x, and the missing time is always the END of the window.
 # The audit cannot tell those apart from the pcap, so the exit code is handed to it.
 # EXACTLY ONE of the two is passed, because the audit must be able to tell "it ended early" from "the
-# caller did not say". rc 124 is `timeout` ending it on schedule; anything else is a real early exit.
-if [ "$rc" -eq 124 ]; then ran_full="--ran-full-window"; else ran_full="--exited-early"; fi
+# caller did not say".
+if [ -n "$full" ]; then ran_full="--ran-full-window"; else ran_full="--exited-early"; fi
 verdict="$pcap.verdict.txt"
 arc=0
 # shellcheck disable=SC2086 # $ran_full is one optional flag or empty; quoting it would pass ""

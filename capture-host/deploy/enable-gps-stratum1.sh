@@ -27,11 +27,18 @@ DST="${TEPNA_LIB_DIR:-/usr/local/lib/tepna}"  # helper_path.SYSTEM_DIRS[0]; root
 DEVROOT="${TEPNA_DEV_ROOT:-}"                 # prefix for /dev and /sys in tests
 LAN_CIDR="${TEPNA_LAN_CIDR:-}"                # the subnet chrony serves; derived from the default route when unset
 CHECK=0
-[ "${1:-}" = "--check" ] && CHECK=1
+case "$*" in
+  "") ;;
+  --check) CHECK=1 ;;
+  *) echo "unknown argument: $* — usage: sudo bash $0 [--check]" >&2; exit 2 ;;
+esac
 SEAMED=0
 [ -n "${TEPNA_ETC_SYSTEMD:-}${TEPNA_ETC_CHRONY:-}${TEPNA_ETC_DEFAULT:-}${TEPNA_LIB_DIR:-}${TEPNA_DEV_ROOT:-}" ] && SEAMED=1
 if [ "$CHECK" = 0 ] && [ "$SEAMED" = 0 ] && [ "$(id -u)" != 0 ]; then echo "run with sudo: sudo bash $0"; exit 1; fi
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+FAILED=0
+bad() { echo "  ✗ $*"; FAILED=$((FAILED+1)); }
+step() { local what="$1"; shift; if "$@"; then echo "  ✓ $what"; else bad "$what failed: $*"; fi; }
 lan_cidr() {  # the default-route interface's subnet as a network: a.b.c.d/24 → a.b.c.0/24
   local dev addr
   dev=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1); exit}}')
@@ -54,56 +61,68 @@ if [ "$CHECK" = 1 ]; then
   if [ -e "$DEVROOT/dev/pps0" ]; then echo "  present  /dev/pps0"; else echo "  missing  /dev/pps0 (attached by the unit)"; fi
   echo; echo "  run without --check to install (needs root)"; exit 0
 fi
+# EVERY CHECK COMES BEFORE THE FIRST CHANGE. A refusal in step 4 left gpsd changed and the old chrony file
+# renamed, so the next start of chrony had no GPS source.
+UNIT_SRC="$SRC/systemd/tepna-pps-ldattach.service" TUNE_SRC="$SRC/tepna-m10-tune.sh" CHRONY_SRC="$SRC/systemd/tepna-gps-pps.chrony.conf"
+for f in "$UNIT_SRC" "$TUNE_SRC" "$CHRONY_SRC"; do
+  [ -s "$f" ] || { echo "  ✗ $f is absent or empty — this checkout is not complete; nothing was changed"; exit 1; }
+done
+if [ -z "$LAN_CIDR" ] && ! LAN_CIDR=$(lan_cidr); then
+  echo "  ✗ cannot derive the LAN subnet (no default route?) — set TEPNA_LAN_CIDR=<cidr> and re-run; nothing was changed"; exit 1
+fi
+if ! python3 -c 'import ipaddress,sys; ipaddress.ip_network(sys.argv[1])' "$LAN_CIDR" 2>/dev/null; then
+  echo "  ✗ '$LAN_CIDR' is no subnet — set TEPNA_LAN_CIDR=<cidr> and re-run; nothing was changed"; exit 1
+fi
 
 say "1/6  packages"
-if apt-get install -y pps-tools gpsd gpsd-clients >/dev/null; then echo "  ✓ pps-tools gpsd gpsd-clients"; else echo "  ✗ apt-get failed (offline?) — continuing; the units need pps-tools and gpsd present"; fi
+if apt-get install -y pps-tools gpsd gpsd-clients >/dev/null; then echo "  ✓ pps-tools gpsd gpsd-clients"; else bad "apt-get failed (offline?) — continuing; the units need pps-tools and gpsd present"; fi
 
 say "2/6  PPS line discipline unit"
 mkdir -p "$UNIT_DIR"
-install -m 0644 "$SRC/systemd/tepna-pps-ldattach.service" "$UNIT_DIR/tepna-pps-ldattach.service"
-systemctl daemon-reload
-systemctl enable --now tepna-pps-ldattach.service
+step "unit installed" install -m 0644 "$UNIT_SRC" "$UNIT_DIR/tepna-pps-ldattach.service"
+step "systemd reloaded" systemctl daemon-reload
+step "unit enabled" systemctl enable --now tepna-pps-ldattach.service
 sleep 1
 if [ -e "$DEVROOT/dev/pps0" ]; then
   echo "  ✓ /dev/pps0  assert=$(cut -d'#' -f2 "$DEVROOT/sys/class/pps/pps0/assert" 2>/dev/null) pulses so far"
 else
-  echo "  ✗ /dev/pps0 did not appear:"; journalctl -u tepna-pps-ldattach -n 5 --no-pager | sed 's/^/    /'
+  bad "/dev/pps0 did not appear:"; journalctl -u tepna-pps-ldattach -n 5 --no-pager | sed 's/^/    /'
 fi
 
 say "3/6  gpsd (NMEA at 38400 on the CP2102 — position and monitoring only; the clock does not depend on it)"
 mkdir -p "$DEFAULT_DIR" "$DST" "$UNIT_DIR/gpsd.service.d"
-cat > "$DEFAULT_DIR/gpsd" <<'EOF'
+cat > "$DEFAULT_DIR/gpsd" <<'EOF' || bad "$DEFAULT_DIR/gpsd was not written"
 # Tepna Vigil — written by deploy/enable-gps-stratum1.sh
 START_DAEMON="true"
 USBAUTO="false"
 DEVICES="/dev/ttyUSB0"
 GPSD_OPTIONS="-n -s 38400"
 EOF
-install -m 0755 "$SRC/tepna-m10-tune.sh" "$DST/tepna-m10-tune.sh"
-printf '[Service]\nExecStartPre=-%s/tepna-m10-tune.sh /dev/ttyUSB0 38400\n' "$DST" > "$UNIT_DIR/gpsd.service.d/tepna-m10-tune.conf"
-systemctl daemon-reload
-systemctl enable gpsd.service >/dev/null 2>&1
-if systemctl restart gpsd.service; then echo "  ✓ gpsd restarted"; else echo "  ✗ gpsd did not restart"; fi
+step "receiver tuning installed" install -m 0755 "$TUNE_SRC" "$DST/tepna-m10-tune.sh"
+printf '[Service]\nExecStartPre=-%s/tepna-m10-tune.sh /dev/ttyUSB0 38400\n' "$DST" > "$UNIT_DIR/gpsd.service.d/tepna-m10-tune.conf" || bad "the gpsd drop-in was not written"
+step "systemd reloaded" systemctl daemon-reload
+step "gpsd enabled" systemctl --quiet enable gpsd.service
+step "gpsd restarted" systemctl restart gpsd.service
 
 say "4/6  chrony: refclock PPS prefer · allow LAN · local orphan (the digipi shape)"
 mkdir -p "$CHRONY_DIR"
-# Retire the bring-up drop-in that used `lock GPS` + SHM, if the first-night script left one behind.
-if [ -f "$CHRONY_DIR/gps-pps.conf" ]; then
-  mv "$CHRONY_DIR/gps-pps.conf" "$CHRONY_DIR/gps-pps.conf.bak-lockgps"; echo "  retired gps-pps.conf (lock GPS) → .bak-lockgps"
-fi
-if [ -z "$LAN_CIDR" ]; then
-  if ! LAN_CIDR=$(lan_cidr) || [ -z "$LAN_CIDR" ]; then
-    echo "  ✗ cannot derive the LAN subnet (no default route?) — set TEPNA_LAN_CIDR=<cidr> and re-run"; exit 1
+CONF="$CHRONY_DIR/tepna-gps-pps.conf"
+# Beside the old file first, then one rename. chrony reads *.conf only, so it never sees half a file. The
+# bring-up drop-in (`lock GPS` + SHM) goes only when its successor is there.
+if sed "s|@LAN_CIDR@|$LAN_CIDR|" "$CHRONY_SRC" > "$CONF.new" && chmod 0644 "$CONF.new" && mv "$CONF.new" "$CONF"; then
+  echo "  allow $LAN_CIDR"
+  if [ -f "$CHRONY_DIR/gps-pps.conf" ]; then
+    step "retired gps-pps.conf (lock GPS) → .bak-lockgps" mv "$CHRONY_DIR/gps-pps.conf" "$CHRONY_DIR/gps-pps.conf.bak-lockgps"
   fi
+  step "chrony restarted" systemctl restart chrony
+else
+  rm -f "$CONF.new"
+  bad "$CONF was not written — the files of chrony are as before, and chrony was not restarted"
 fi
-sed "s|@LAN_CIDR@|$LAN_CIDR|" "$SRC/systemd/tepna-gps-pps.chrony.conf" > "$CHRONY_DIR/tepna-gps-pps.conf"
-chmod 0644 "$CHRONY_DIR/tepna-gps-pps.conf"
-echo "  allow $LAN_CIDR"
-if systemctl restart chrony; then echo "  ✓ chrony restarted"; else echo "  ✗ chrony did not restart"; fi
 
 say "5/6  verify (30 s for the first PPS samples)"
 sleep 30
-chronyc sources -v | tail -n +2
+chronyc sources -v | tail -n +2 || bad "chronyc gave no answer"
 chronyc tracking | grep -E "Reference ID|Stratum|System time|RMS offset"
 
 say "6/6  what to expect"
@@ -114,3 +133,4 @@ cat <<'EOF'
   · optional latency trim: `cpupower frequency-set -g performance`; GRUB `intel_idle.max_cstate=1`;
     measure `chronyc sourcestats` PPS std-dev a day before and a day after.
 EOF
+if [ "$FAILED" -gt 0 ]; then echo; echo "  ✗ $FAILED step(s) failed — see each ✗ above"; exit 1; fi

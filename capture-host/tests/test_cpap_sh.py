@@ -34,6 +34,9 @@ def test_the_command_reaches_subprocess_unchanged_with_all_four_arguments(record
     assert kw["capture_output"] is True, "uncaptured output is no output — the caller parses it"
     assert kw["text"] is True, "bytes would compare unequal to every string the callers test"
     assert kw["timeout"] == 10, "the caller's bound must reach the call, not a default of None"
+    assert kw["input"] is None, "nothing goes on stdin unless the caller gives it"
+    ch._sh(["x"], 1, stdin="a line\n")
+    assert recorded_run.last.kw["input"] == "a line\n"
 
 
 def test_sudo_is_opt_in_and_prefixed_non_interactively(recorded_run, completed):

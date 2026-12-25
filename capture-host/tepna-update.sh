@@ -679,6 +679,11 @@ if [ -f "$REPO_DIR/capture-host/deploy/check-system-files.sh" ]; then   # -f, no
     elif fix="$("${SUDO[@]}" "$SYSFILES_SH" install 2>&1)"; then
       say "/etc or /usr/local/lib drift — installed from GitHub by $SYSFILES_SH:"
       printf '%s\n' "$fix"
+    elif [ "$?" = 3 ]; then
+      # The files agree from now on, so the next tick reads clean: this run is the only one that can say it.
+      drifted=1
+      warn "$SYSFILES_SH installed the new files and a reload FAILED — a HUMAN must run the command it names:"
+      printf '%s\n' "$fix" >&2
     else
       drifted=1
       warn "/etc or /usr/local/lib drift, and $SYSFILES_SH did not clear it — a HUMAN must run check-system-files.sh --install:"

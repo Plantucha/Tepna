@@ -276,6 +276,7 @@
     "tools/usage-guard.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/run-check.mjs": "its one `writeFileSync` sits in its selftest, which plants a stub `npm` under `mkdtempSync(tmpdir())` and removes the directory, so the write regex reads its own test data; a gate run writes no tracked artifact through this tool, and the tool calls no write wrapper",
     "tools/importer-flag-probe.mjs": "it writes its import harness and its planted tools into directories that `mkdtempSync(tmpdir())` makes; the probe writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
+    "tools/served-link-check.mjs": "every write sits in its selftest, in a directory that `mkdtempSync(tmpdir())` makes and removes, so the write regex reads its own test data; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/flag-exit-drive.mjs": "it plants its inputs for the driven tools in one directory that `mkdtempSync(tmpdir())` makes and removes; it writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper"
    },
    "pending": [
