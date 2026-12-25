@@ -19,7 +19,7 @@
 | `ericm301/O2Ring-DataFetcher` | an independent SET_CONFIG implementation (vibration intensity 1–100, brightness, thresholds), `.vld`→CSV for OSCAR | **independent witness for #1544's writer** — diff payloads; second `.vld` decoder |
 | OSCAR (`gitlab.com/pholy/OSCAR-code`) | CPAP+oximetry fusion; a Viatom `.vld` loader | a **third** `.vld` decoder to cross-validate |
 | `polarofficial/polar-ble-sdk` issue #674 | measured H10↔Verity drift: 622 ms initial, **~1.8 s/day (~21 ppm)**, temperature-dependent; two H10s disagree 100–160 ms; researchers align via shared-ACC cross-correlation | independent corroboration of the hostAxis design AND of the buzz-fiducial approach (shared mechanical event) |
-| Lab Streaming Layer (+XDF) | the reference sync architecture; sub-ms host-to-host (BLE bridges' delivery jitter still dominates — their gap is our `hostAxis`'s subject) | XDF as a possible interchange; their offset-exchange protocol design |
+| Lab Streaming Layer (+XDF) | the reference sync architecture; sub-ms host-to-host (BLE bridges' delivery jitter still dominates — their gap is our `hostAxis`'s subject) | XDF as an interchange: the export is on main (`capture-host/night_xdf.py`, #8425, repaired by #8794), and an import adapter is not built (P1 of `STRATEGIC-PRIORITIES-2026-08-26-BRIEF.md`); their offset-exchange protocol design |
 | `pulselabteam/PulseDB` | 5.24 M labeled 10-s ECG+PPG+arterial-BP segments, pre-marked characteristic points | **external ground truth for PAT beat-pairing**; benchmark spread 0.94–15.67 mmHg SDE |
 
 **Novelty check (measured against the public record, not assumed):** the RTC readback (GET_INFO

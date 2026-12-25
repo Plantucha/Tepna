@@ -36,7 +36,9 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+import helper_path
 import telemetry
+import wifi_join
 
 log = logging.getLogger("cpap")
 
@@ -114,7 +116,14 @@ def size_kb(s: str) -> float:
     digits = "".join(c for c in (s or "") if c.isdigit() or c == ".")
     if not digits:
         return 0.0
-    v, u = float(digits), (s or "").upper()
+    try:
+        v = float(digits)
+    except ValueError:
+        # `_ROW` accepts `[\d.]+`, so `1.2.3KB` and `.KB` give a row. A number that does not read is
+        # no size, and `should_fetch` and `short_read` have an arm for that. Before, the raise left
+        # `harvest` and ended the whole walk (Rook H2, Tern #24912).
+        return 0.0
+    u = (s or "").upper()
     if "G" in u:
         return v * 1024 * 1024
     if "M" in u:
@@ -129,6 +138,21 @@ def local_name(name: str) -> str:
     OSCAR and the `resmed-edf` adapter expect lowercase. On a case-sensitive filesystem the wrong case
     yields a night with per-session EDFs and NO summary — which reads as partial data, not as a bug."""
     return "STR.edf" if name.upper() == "STR.EDF" else name
+
+
+# A separator or a control character in a listed file name. `\x00-\x1f` and `\x7f` are the C0 set and DEL.
+_NOT_ONE_SEGMENT = re.compile(r"[/\\\x00-\x1f\x7f]")
+
+
+def name_refusal(name: str) -> str | None:
+    """Why the listed file name `name` must not reach the disk, or None when it is one path segment.
+
+    PURE. The harvest joins the listed name under its destination, so a file name must be one
+    path segment and nothing else (Tern #24912). The ROW stays in the listing: a row that went
+    away with no error would read as a complete night. The caller names the refusal in `errors`."""
+    if name in ("", ".", "..") or _NOT_ONE_SEGMENT.search(name):
+        return f"{name!r}: not one path segment, so nothing was written"
+    return None
 
 
 def size_tolerance_kb(s: str) -> float:
@@ -436,6 +460,10 @@ class EzShare:
         AFTER `os.replace` had already promoted the truncated body to its final name, at which point
         skip-if-present saw a plausible file and never came back for it (CAPTURE-HOST-DEEP-AUDIT §C5).
         Leaving the `.part` behind means the destination stays absent, so the next run re-fetches."""
+        # The same check as `pull_into`, because this method joins the name again for any caller.
+        why = name_refusal(entry["name"])
+        if why is not None:
+            raise ValueError(why)
         dest = os.path.join(dest_dir, local_name(entry["name"]))
         os.makedirs(dest_dir, exist_ok=True)
         url = urllib.parse.urljoin(self.base + "/", entry["href"])
@@ -530,7 +558,9 @@ def helper_failure_kind(rc: int, out: str) -> str:
     return "failed"  # a genuine non-zero from the tool, cause unclassified
 
 
-def _sh(argv: list[str], timeout: float, sudo: bool = False, quiet: bool = False) -> tuple[int, str]:
+def _sh(
+    argv: list[str], timeout: float, sudo: bool = False, quiet: bool = False, stdin: str | None = None
+) -> tuple[int, str]:
     """Run one command, bounded, never raising. `sudo -n` (non-interactive) because this runs from a
     daemon with nobody to answer a password prompt — a missing sudoers rule must fail fast and loudly,
     not hang until the run deadline.
@@ -539,7 +569,7 @@ def _sh(argv: list[str], timeout: float, sudo: bool = False, quiet: bool = False
     its own verdict. A CRASHED privilege layer still logs at ERROR."""
     cmd = ["sudo", "-n", *argv] if sudo else argv
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin)
         out = ((p.stdout or "") + (p.stderr or "")).strip()
         if p.returncode:
             kind = helper_failure_kind(p.returncode, out)
@@ -605,81 +635,27 @@ def default_wifi_iface(_sys: str | None = None) -> str:
     return names[0] if names else WPA_IFACE
 
 
-# ctrl_interface is NOT optional: without it wpa_supplicant starts, associates or not, and creates no
-# control socket — so `wpa_cli status` can never reach it and the association can never be confirmed.
-# Found on real hardware 2026-07-26; mocked subprocesses cannot catch it, because the bug is in the
-# CONFIG we hand the daemon, not in how we call it. Bounded-wait then teardown handled it correctly.
+# The card's Wi-Fi needs root, and `tepna-cpap-wifi.sh` holds all of it: fixed verbs, a config that the
+# helper writes itself, and a control folder that only root can write. This module held a sudo grant on
+# `ip`, `wpa_supplicant` and `wpa_cli` before, and that grant was wider than this job needs.
 #
-# …and it must be OUR OWN directory, not the system daemon's. `/run/wpa_supplicant` is where the
-# packaged `wpa_supplicant.service` keeps ITS sockets, and on the vigil box that unit is ACTIVE
-# (systemd-networkd + wpa_supplicant, no NetworkManager — the very branch `backend()` selects). Two
-# consequences, both observed on real hardware 2026-07-27:
-#
-#   1. our `wpa_supplicant -B` exits 255 the moment it tries to own a socket in that directory —
-#      "Successfully initialized wpa_supplicant" on stderr, then gone — so the harvest could NEVER
-#      bring the card up on a stock Ubuntu box, and reported it as the PROFILE failing;
-#   2. worse, a bare `wpa_cli -i <iface> …` resolves through that same shared directory, so the
-#      status poll interrogated — and `_wpa_down`'s `terminate` would have KILLED — the SYSTEM
-#      supplicant. On this box wlp1s0 is idle and the uplink is wired, so nothing was lost; on a
-#      box that runs on Wi-Fi, the CPAP teardown would have taken the network down with it.
-#
-# So: a private directory, and every wpa_cli call is pinned to it with `-p`. The two daemons then
-# cannot see each other's sockets, which is the only version of "bound to OUR interface" that holds.
-# …and it must be a directory THIS DAEMON CAN CREATE. `/run/tepna-wpa` is root-owned territory, so
-# 16a97fb's `sudo -n mkdir -p` needed a sudoers rule that was never added alongside it. Deployed to the
-# box, that broke the harvest outright: the mkdir failed with "interactive authentication is required",
-# the directory therefore did not exist, `wpa_supplicant -B` could not create its control socket and
-# exited 255, and the run was reported as the Wi-Fi PROFILE failing. The last good pull (2026-07-27
-# 22:03) ran the PREVIOUS code, whose log line is `wpa_cli -i wlp1s0 terminate` with no `-p` at all.
-#
-# The privilege was never necessary. wpa_supplicant runs as root and can write into any directory that
-# EXISTS; nothing requires that directory to be root-owned. Verified on the box 2026-07-28:
-#   mkdir -p -m 0700 /tmp/tepna-wpa-1000        (as vigil, no sudo)      -> OK
-#   sudo -n wpa_supplicant -B -i wlp1s0 -c …    -> rc=0, sockets created inside it, root-owned
-#   sudo -n wpa_cli -p /tmp/tepna-wpa-1000 …    -> wpa_state=SCANNING
-# So the association works with the sudoers rules that ALREADY exist (ip · wpa_supplicant · wpa_cli),
-# and 16a97fb's real gain — never sharing the system supplicant's socket directory — is kept intact.
-#
-# systemd's RuntimeDirectory= is the tidiest source when the unit provides one (it creates and cleans
-# `/run/<name>` owned by the service user); the uid-scoped /tmp path is the portable fallback, 0700 so
-# no other local user can reach the sockets.
-# WHERE, exactly, is decided by PROBING — because guessing has now been wrong twice.
-#
-# First guess `/run/tepna-wpa` + `sudo mkdir`: needed a sudoers rule nobody added, so the directory
-# never existed and wpa_supplicant exited 255. Second guess `/tmp/tepna-wpa-<uid>`, created
-# unprivileged: verified by hand over SSH, shipped, and STILL failed —
-#   "could not create the wpa control dir /tmp/tepna-wpa-1000: [Errno 30] Read-only file system"
-# because the daemon runs under `ProtectSystem=strict`, which makes the whole hierarchy read-only
-# except an explicit ReadWritePaths list. An SSH shell is not that sandbox, so the hand-verification
-# proved nothing about the process that actually runs this. On the box:
-#   ReadWritePaths=/srv/tepna /opt/tepna/capture-host …   PrivateTmp=no   RuntimeDirectory=(empty)
-#
-# So: try candidates in order and keep the first one that can actually be CREATED, which is the only
-# question that matters and the only one a probe can answer from inside the sandbox that constrains it.
-def _wpa_dir(root: str | None = None) -> str:
-    cands = []
-    rt = os.environ.get("RUNTIME_DIRECTORY")  # systemd's own, when the unit provides one
-    if rt:
-        cands.append(os.path.join(rt.split(":")[0], "wpa"))
-    if root:  # the capture root is in ReadWritePaths by
-        cands.append(os.path.join(root, ".run", "wpa"))  # definition — the daemon writes there all night
-    cands.append("/tmp/tepna-wpa-%d" % os.getuid())  # unsandboxed fallback (CLI use, dev boxes)
-    for c in cands:
-        try:
-            os.makedirs(c, mode=0o700, exist_ok=True)
-            return c
-        except OSError:
-            continue  # this candidate is unusable; the loop tries the next, and the last line
-            # hands back a path the CALLER warns about — the refusal is reported there
-    return cands[-1]  # nothing worked; the caller warns and carries on
+# TWO SUPPLICANTS RUN ON THE BOX. The packaged `wpa_supplicant.service` keeps its sockets in
+# `/run/wpa_supplicant`. A second one that uses that folder exits 255 at once, and a `wpa_cli` with no
+# `-p` reaches the packaged one, so `terminate` would cut the Wi-Fi of the box (2026-07-27, measured).
+# The helper pins each call to its own folder.
+CARD_WIFI_HELPER = "tepna-cpap-wifi.sh"
 
 
-# ctrl_interface is a PARAMETER, not a module constant: the directory is probed per call (see
-# _wpa_dir), so baking it in at import time would hand wpa_supplicant a path the daemon cannot write.
-_WPA_CONF = (
-    "ctrl_interface={ctrl}\nctrl_interface_group=0\n"
-    'network={{\n\tssid="{ssid}"\n\tpsk="{psk}"\n\tkey_mgmt=WPA-PSK\n\tscan_ssid=1\n}}\n'
-)
+def _card_wifi(
+    verb: str, iface: str, *args: str, timeout: float, quiet: bool = False, stdin: str | None = None
+) -> tuple[int, str]:
+    """Run one verb of the card helper as root. rc 126 when no root-owned copy is installed: a sudo
+    call on a copy that the service user can write is a root escalation, so it is never made."""
+    path = helper_path.resolve(CARD_WIFI_HELPER)
+    warn = helper_path.grant_warning(path)
+    if warn:
+        return 126, warn
+    return _sh([path, verb, iface, *args], timeout, sudo=True, quiet=quiet, stdin=stdin)
 
 
 def associated(iface: str, sysfs: str = "/sys/class/net") -> bool | None:
@@ -756,139 +732,75 @@ def _live_supplicants(iface: str) -> list[int]:
     return supplicants_for(iface, cmdlines)
 
 
-def _wpa_cli(wdir: str, iface: str, *args: str) -> list[str]:
-    """A `wpa_cli` argv that can actually connect from inside the unit's sandbox.
-
-    `-p` points at the SERVER sockets — load-bearing, because resolving through /run/wpa_supplicant
-    would let `terminate` kill the box's own supplicant. But `-p` is only half of it: wpa_cli also
-    creates its OWN CLIENT socket, and that goes under a compiled-in `/tmp` which is READ-ONLY for this
-    unit (`ProtectSystem=strict`, and /tmp is not in ReadWritePaths). So every call failed with
-
-        Failed to connect to non-global ctrl_ifname: wlp1s0  error: Read-only file system
-
-    even with the server sockets sitting right there. That is the failure `associated()` was written to
-    route around by reading /sys instead — but teardown has no /sys equivalent, so it stayed broken and
-    leaked a root supplicant per harvest.
-
-    `-s` moves the client socket, so it goes in the same probed-writable directory as the server ones.
-    Verified against the real box 2026-07-29: `status` returned `wpa_state=INTERFACE_DISABLED` and
-    `terminate` returned OK where both had been failing rc=255."""
-    return ["wpa_cli", "-p", wdir, "-s", wdir, "-i", iface, *args]
-
-
-def _wpa_up(iface: str, ssid: str, psk: str, addr: str, timeout: float, root: str | None = None) -> bool:
-    import tempfile
-
-    fd, conf = tempfile.mkstemp(prefix="tepna-ezshare-", suffix=".conf")
-    try:
-        wdir = _wpa_dir(root)
-        os.write(fd, _WPA_CONF.format(ctrl=wdir, ssid=ssid, psk=psk).encode())
-        os.close(fd)
-        os.chmod(conf, 0o600)  # the PSK is in here; never world-readable
-        _sh(["ip", "link", "set", iface, "up"], 10, sudo=True)
-        # -B daemonises. Bound to OUR conf, OUR interface and OUR control directory: the packaged
-        # wpa_supplicant.service is active on this box, and two supplicants sharing one ctrl_interface
-        # directory collide over the socket before they ever get as far as fighting over the radio.
-        # UNPRIVILEGED by design and PROBED, not assumed — see _wpa_dir().
-        if not os.path.isdir(wdir):
-            log.warning(
-                "cpap: no writable wpa control dir (tried up to %s) — the association will fail and say so", wdir
-            )
-        rc, out = _sh(["wpa_supplicant", "-B", "-i", iface, "-c", conf], 20, sudo=True)
-        if rc:
-            # Say WHY. `state='error', detail="profile 'ezshare' would not come up safely"` names the
-            # profile, which is the one thing that was never wrong here — the same mis-aimed reason
-            # CAPTURE-HOST-DEEP-AUDIT §E5 fixed once already, arriving by a different route.
-            # A FAILED START IS NOT A FAILED ASSOCIATION. `wpa_supplicant -B` exits non-zero when one
-            # is ALREADY running on this interface ("nl80211: deinit ifname=…"), and one can easily be:
-            # the teardown's `wpa_cli terminate` is the only thing that reaps it, and that is precisely
-            # the call that cannot run under ProtectSystem=strict. So a previous run's supplicant
-            # survives, and it is perfectly capable of associating for us.
-            # Log it and fall through to the poll rather than giving up. The poll is bounded, so the
-            # worst case is unchanged — we fail after `timeout` either way — while the common case of
-            # an inherited supplicant now succeeds instead of reporting a phantom failure.
-            log.warning(
-                "cpap: wpa_supplicant -B returned rc=%s on %s (%s) — continuing; an existing "
-                "supplicant may still associate",
-                rc,
-                iface,
-                (out or "").strip().splitlines()[-1] if (out or "").strip() else "no output",
-            )
-        deadline = time.monotonic() + max(5.0, timeout)
-        while time.monotonic() < deadline:  # bounded wait for association
-            # PRIMARY: /sys carrier — unprivileged, no socket, works under ProtectSystem=strict.
-            # FALLBACK: wpa_cli, for a driver that will not expose carrier. Only consulted when the
-            # primary says "I cannot tell" (None), never to override a definite answer — otherwise the
-            # read-only-/tmp failure that made this necessary would simply come back.
-            ok = associated(iface)
-            if ok is None:
-                rc, out = _sh(_wpa_cli(wdir, iface, "status"), 8, sudo=True)
-                ok = rc == 0 and "wpa_state=COMPLETED" in out
-            if ok:
-                _sh(["ip", "addr", "add", addr, "dev", iface], 10, sudo=True)  # NO route, ever
-                return True
-            time.sleep(1.0)
-        log.warning("cpap: wpa_supplicant did not associate to %r within %.0fs", ssid, timeout)
-        _wpa_down(iface, root)
+def _wpa_up(iface: str, ssid: str, psk: str, addr: str, timeout: float) -> bool:
+    ok, why = wifi_join.validate_passphrase(ssid, psk)
+    if not ok:
+        log.error("cpap: the card's network name or key cannot be used — %s", why)
         return False
-    finally:
-        try:
-            os.unlink(conf)  # the PSK does not outlive the association
-        except OSError:
-            # THE LINE ABOVE IS A SECURITY INVARIANT, and this is the one path that breaks it. The
-            # file holds a Wi-Fi PSK and was written to be ephemeral; if it survives, it survives
-            # SILENTLY and nothing else in the system will ever look for it. The directory is
-            # mode 0700, which bounds the exposure — it does not end it, and only a human can.
-            log.warning(
-                "cpap: could NOT remove %s — it still holds a Wi-Fi PSK; delete it by hand", conf, exc_info=True
-            )
-
-
-def _wpa_down(iface: str, root: str | None = None) -> bool:
-    # Order matters: drop the address first so nothing can route over a half-torn link, then kill the
-    # supplicant, then down the interface. Every step is best-effort — a box that cannot tear down
-    # cleanly must still not raise into the harvest task.
-    _sh(["ip", "addr", "flush", "dev", iface], 10, sudo=True)
-    # `-p _wpa_dir(root)` is load-bearing, not tidiness: without it this resolves through the SYSTEM
-    # supplicant's socket directory and `terminate` kills the box's own wpa_supplicant. Harmless here
-    # only because the vigil box uplinks over wired eno1; on a Wi-Fi box the CPAP harvest's teardown
-    # would have taken the network down with it.
-    wdir = _wpa_dir(root)
-    # QUIET, BECAUSE THE VERDICT IS BELOW. Measured on the capture box 2026-11-07: each daemon start
-    # logged "wpa_cli -p -> rc=255 [failed]" at WARNING, and the next line said at INFO that no
-    # supplicant was bound, so there was nothing to terminate. The branch below asks the process table
-    # and warns only for a real leak.
-    rc, out = _sh(_wpa_cli(wdir, iface, "terminate"), 10, sudo=True, quiet=True)
-    _sh(["ip", "link", "set", iface, "down"], 10, sudo=True)
-    # DO NOT SWALLOW IT. This used to `return True` unconditionally, so a terminate that never worked
-    # reported a clean teardown and the harvest reported `ok: true` over a leaked root process. Measured
-    # 2026-07-29: after a successful pull, `wpa_supplicant -B -i wlp1s0` was still running (holding an
-    # already-deleted conf) because `terminate` had failed rc=255 and nothing said so. Downloads were
-    # unaffected — the next run's `-B` fails and /sys still reports the association — but a green verdict
-    # over a failed step is the shape this codebase keeps finding bugs behind.
+    # The name goes as hex and the key as the derived 64-hex PSK, on STDIN: /proc shows each argument of
+    # each process to every local user, and hex cannot add a line to the config that the helper writes.
+    secret = f"{ssid.encode().hex()}\n{wifi_join.derive_psk(ssid, psk)}\n"
+    rc, out = _card_wifi("start", iface, timeout=30, stdin=secret)
+    if rc == 126:
+        log.error("cpap: the card's Wi-Fi was not started — %s", out)
+        return False
     if rc:
-        # VERIFY THE CLAIM BEFORE MAKING IT. The warning below exists because of a real leak (see the
-        # note above), and it must keep firing for that. But measured on the live box 2026-08-05 it also
-        # fires when there is nothing to leak: `terminate` returns rc=255 "Failed to connect to
-        # non-global ctrl_ifname: <iface> — No such file or directory" whenever no control socket
-        # exists, which is the normal state when our supplicant already exited. That warned twice per
-        # cycle, forever, about a supplicant that was not running — and a warning that cries wolf twice
-        # an hour is one nobody reads, which is how the 2026-07-29 leak went unnoticed in the first place.
-        #
-        # So ASK. `_live_supplicants` observes the thing the sentence asserts instead of inferring it
-        # from a return code, and it cannot re-introduce the old blindness: a real leak still has a
-        # process bound to `-i <iface>`, and still warns.
+        # A FAILED START IS NOT A FAILED ASSOCIATION. `wpa_supplicant -B` exits non-zero when one is
+        # ALREADY running on this interface ("nl80211: deinit ifname=…"), and that one can associate for
+        # us. So log it and go on to the poll. The poll is bounded, so a real failure costs `timeout`.
+        log.warning(
+            "cpap: the supplicant start returned rc=%s on %s (%s) — continuing; an existing "
+            "supplicant may still associate",
+            rc,
+            iface,
+            _last_line(out),
+        )
+    deadline = time.monotonic() + max(5.0, timeout)
+    while time.monotonic() < deadline:  # bounded wait for association
+        # PRIMARY: /sys carrier — no privilege and no socket.
+        # FALLBACK: the helper's status, for a driver that will not expose carrier. Only consulted when
+        # the primary says "I cannot tell" (None), never to override a definite answer.
+        up = associated(iface)
+        if up is None:
+            rc, out = _card_wifi("status", iface, timeout=8)
+            up = rc == 0 and "wpa_state=COMPLETED" in out
+        if up:
+            _card_wifi("addr", iface, addr, timeout=10)  # NO route, ever
+            return True
+        time.sleep(1.0)
+    log.warning("cpap: wpa_supplicant did not associate to %r within %.0fs", ssid, timeout)
+    _wpa_down(iface)
+    return False
+
+
+def _last_line(out: str) -> str:
+    return out.strip().splitlines()[-1] if out.strip() else "no output"
+
+
+def _wpa_down(iface: str) -> bool:
+    """Leave the card: the helper flushes the address, ends OUR supplicant and takes the link down.
+    Best-effort — a box that cannot tear down cleanly must still not raise into the harvest task."""
+    # QUIET, BECAUSE THE VERDICT IS BELOW. Measured on the capture box 2026-11-07: each daemon start
+    # logged the terminate's rc=255 at WARNING, and the next line said at INFO that no supplicant was
+    # bound, so there was nothing to terminate.
+    rc, out = _card_wifi("stop", iface, timeout=30, quiet=True)
+    # DO NOT SWALLOW IT. This used to `return True` unconditionally, so a terminate that never worked
+    # reported a clean teardown over a leaked root process (measured 2026-07-29).
+    if rc:
+        # VERIFY THE CLAIM BEFORE MAKING IT. rc=255 is also the normal answer when no supplicant of ours
+        # is up, and that warned twice per cycle about a process that was not there (2026-08-05). So ASK
+        # the process table: a real leak still has a process bound to `-i <iface>`, and still warns.
         leaked = _live_supplicants(iface)
-        detail = (out or "").strip().splitlines()[-1] if (out or "").strip() else "no output"
+        detail = _last_line(out)
         if leaked:
             log.warning(
-                "cpap: wpa_cli terminate failed on %s (rc=%s, %s) — supplicant STILL RUNNING as pid(s) %s",
+                "cpap: the teardown failed on %s (rc=%s, %s) — supplicant STILL RUNNING as pid(s) %s",
                 iface,
                 rc,
                 detail,
                 ", ".join(str(p) for p in leaked),
             )
-        else:
+        elif rc == 255:
             log.info(
                 "cpap: wpa_cli terminate returned rc=%s on %s (%s) — no supplicant is bound to it, "
                 "so there was nothing to terminate",
@@ -896,6 +808,9 @@ def _wpa_down(iface: str, root: str | None = None) -> bool:
                 iface,
                 detail,
             )
+        else:
+            # Refused, not installed, timed out, or the link stayed up: the card may still be joined.
+            log.warning("cpap: the teardown of %s did not finish (rc=%s, %s)", iface, rc, detail)
     return rc == 0
 
 
@@ -965,7 +880,7 @@ def wifi_up(
                 iface,
             )
             return False
-        if not _wpa_up(iface, ssid, psk, addr, timeout, root):
+        if not _wpa_up(iface, ssid, psk, addr, timeout):
             return False
     if guard_dev is None:
         return True
@@ -987,7 +902,7 @@ def wifi_down(profile: str, timeout: float = 30.0, iface: str | None = None, roo
     well as the way out, so a run killed mid-transfer cannot leave the card associated indefinitely."""
     if backend() == "nmcli":
         return _nmcli(["connection", "down", profile], timeout)
-    return _wpa_down(iface or default_wifi_iface(), root)
+    return _wpa_down(iface or default_wifi_iface())
 
 
 def _nmcli(args: list[str], timeout: float) -> bool:
@@ -1102,6 +1017,11 @@ def harvest(
             if expired():
                 return
             if e["isdir"]:
+                continue
+            # BEFORE `should_fetch`, which already reads the joined path: no bad name reaches the disk.
+            why = name_refusal(e["name"])
+            if why is not None:
+                st["errors"].append(why)
                 continue
             dest = os.path.join(subdir, local_name(e["name"]))
             if not should_fetch(e, dest):

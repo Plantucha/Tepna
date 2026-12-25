@@ -380,14 +380,15 @@ def _stub(bin_dir, name, body):
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _box(tmp_path, *, node=True, captures=True, tool=True, wrapper=True, units="match"):
+def _box(tmp_path, *, node=True, captures=True, tool=True, wrapper=True, units="match", active=False):
     """A fake box. `units` is "match" (the installed copies already equal the repo), "differ" or
     "absent"; the repo's own `systemd/` directory is always the source, so an installed file is
     compared against the bytes this repo ships."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     calls = tmp_path / "calls.log"
-    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\n')
+    is_active = "" if active else '[ "$1" != is-active ] || exit 3\n'
+    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\n{is_active}')
     if node:
         _stub(bin_dir, "node", 'echo "v22.22.1"\n')
 
@@ -462,9 +463,21 @@ def test_fold_now_writes_no_stamp_so_the_missed_firing_replays(tmp_path):
     assert "systemctl enable --now tepna-fold.timer" in calls.read_text()
 
 
-def test_a_stamp_that_already_exists_is_left_alone(tmp_path):
-    """Re-running the script must not move the last-trigger record: that would skip a real firing."""
+@pytest.mark.parametrize("args", [(), ("--fold-now",)])
+def test_an_old_stamp_of_a_disarmed_timer_is_moved_unless_the_fold_is_asked_for(tmp_path, args):
+    """`Persistent=true` reads an old stamp as a missed firing, so the fold would start in this install."""
     env, _calls, _unit_dir, stamp = _box(tmp_path)
+    stamp.parent.mkdir(parents=True)
+    stamp.write_text("")
+    os.utime(stamp, (1_700_000_000, 1_700_000_000))
+    r = _enable(env, *args)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (int(stamp.stat().st_mtime) == 1_700_000_000) == bool(args)
+
+
+def test_the_stamp_of_a_running_timer_is_left_alone(tmp_path):
+    """Re-running the script must not move the last-trigger record: that would skip a real firing."""
+    env, _calls, _unit_dir, stamp = _box(tmp_path, active=True)
     stamp.parent.mkdir(parents=True)
     stamp.write_text("")
     os.utime(stamp, (1_700_000_000, 1_700_000_000))
@@ -643,6 +656,7 @@ def test_the_timing_reads_the_journal_of_each_night_to_the_next_noon_and_then_po
     env = _timed(tmp_path, ["2026-12-31"])
     r = _run(tmp_path, **env)
     assert r.returncode == 0, r.stderr
+    assert "--night 2026-12-31 --journal -" in (tmp_path / "calls.txt").read_text()
     assert _asked(tmp_path) == (["2026-12-31"], 1)
     timing = tmp_path / "timing"
     assert json.loads((timing / "nights" / "2026-12-31.json").read_text()) == (
@@ -656,7 +670,7 @@ def test_the_timing_reads_the_journal_of_each_night_to_the_next_noon_and_then_po
 def test_a_folder_is_read_once_and_again_when_a_packet_file_is_newer(tmp_path):
     env = _timed(tmp_path, ["2026-12-30", "2026-12-31"])
     _run(tmp_path, **env)
-    assert _asked(tmp_path) == (["2026-12-30", "2026-12-31"], 1)
+    assert _asked(tmp_path) == (["2026-12-31", "2026-12-30"], 1)
     _run(tmp_path, **env)
     assert _asked(tmp_path) == ([], 1)
     late = env["TEPNA_FOLD_SRC"] / "2026-12-31" / "Strap_PMDARRIVAL.csv"
@@ -673,7 +687,7 @@ def test_a_newer_tool_reads_each_folder_again(tmp_path):
     ahead = (tmp_path / "timing" / "nights" / "2026-12-31.json").stat().st_mtime + 60
     os.utime(env["TEPNA_FOLD_ROOT"] / "tools" / TIMING_TOOL, (ahead, ahead))
     _run(tmp_path, **env)
-    assert _asked(tmp_path) == (["2026-12-30", "2026-12-31"], 1)
+    assert _asked(tmp_path) == (["2026-12-31", "2026-12-30"], 1)
 
 
 def test_the_timing_takes_the_last_14_folders_and_skips_one_without_packets(tmp_path):
@@ -681,7 +695,7 @@ def test_the_timing_takes_the_last_14_folders_and_skips_one_without_packets(tmp_
     env = _timed(tmp_path, nights)
     (env["TEPNA_FOLD_SRC"] / "2026-12-10" / "Strap_PMDARRIVAL.csv").unlink()
     _run(tmp_path, **env)
-    assert _asked(tmp_path) == ([n for n in nights[2:] if n != "2026-12-10"], 1)
+    assert _asked(tmp_path) == ([n for n in reversed(nights[2:]) if n != "2026-12-10"], 1)
 
 
 def test_captures_without_a_night_folder_ask_for_no_night(tmp_path):
@@ -696,7 +710,86 @@ def test_a_night_without_an_answer_is_said_and_stays_open_for_the_next_run(tmp_p
     r = _run(tmp_path, **env)
     assert r.returncode == 0
     assert "no timing answer for 2026-12-31" in r.stdout
-    assert not (tmp_path / "timing" / "nights" / "2026-12-31.json").exists()
+    assert not list((tmp_path / "timing" / "nights").iterdir()), "a failed night leaves no half file"
+
+
+def test_a_half_file_of_a_killed_run_goes_away(tmp_path):
+    env = _timed(tmp_path, ["2026-12-31"])
+    nights = tmp_path / "timing" / "nights"
+    nights.mkdir(parents=True)
+    (nights / "2026-11-01.json.part").write_text("")
+    (nights / "2026-11-02.json").write_text('"kept"')
+    _run(tmp_path, **env)
+    assert sorted(p.name for p in nights.iterdir()) == ["2026-11-02.json", "2026-12-31.json"]
+
+
+def _capped(tmp_path, nights, cap_sec, *, timeout_rc=None, **timed):
+    """The timing tree under a unit whose cap is `cap_sec`. `timeout` writes its limit down."""
+    env = _timed(tmp_path, nights, **timed)
+    bins = tmp_path / "bin"
+    _stub(bins, "systemctl", 'case "$*" in *LoadState*) echo loaded ;; *TimeoutStartUSec*) echo cap ;; esac\n')
+    _stub(bins, "systemd-analyze", f'echo "      μs: {cap_sec * 1000000}"\n')
+    end = f"exit {timeout_rc}" if timeout_rc is not None else 'shift; exec "$@"'
+    _stub(bins, "timeout", f'printf "%s\\n" "$*" >> "{tmp_path}/limits.txt"\n{end}\n')
+    env["TEPNA_FOLD_DEADLINE_TAIL_SEC"] = "1"
+    return env
+
+
+def _limits(tmp_path):
+    """(seconds, tool, mode) for each step that ran under a limit."""
+    f = tmp_path / "limits.txt"
+    rows = [ln.split() for ln in f.read_text().splitlines()] if f.exists() else []
+    return [(int(r[0]), os.path.basename(r[2]), "--pool" if "--pool" in r else "") for r in rows]
+
+
+def test_each_step_after_the_fold_ends_before_the_cap_of_the_unit(tmp_path):
+    env = _capped(tmp_path, ["2026-12-30", "2026-12-31"], 100)
+    (env["TEPNA_FOLD_ROOT"] / "tools" / TRENDS_TOOL).write_text("// stub\n")
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    got = _limits(tmp_path)
+    assert [g[1:] for g in got] == [(TRENDS_TOOL, ""), (TIMING_TOOL, ""), (TIMING_TOOL, ""), (TIMING_TOOL, "--pool")]
+    for (sec, *_), reserve in zip(got, (30, 20, 20, 5), strict=True):
+        assert 100 - reserve - 20 <= sec <= 100 - reserve
+    assert _asked(tmp_path) == (["2026-12-31", "2026-12-30"], 1)
+
+
+def test_the_nights_that_the_time_does_not_reach_wait_for_the_next_run(tmp_path):
+    r = _run(tmp_path, **_capped(tmp_path, ["2026-12-30", "2026-12-31"], 24))
+    assert r.returncode == 0
+    assert "no time left before the cap — the next run reads 2026-12-31" in r.stdout
+    assert r.stdout.count("no time left") == 1
+    assert "no timing answer" not in r.stdout
+    assert _asked(tmp_path) == ([], 1), "the table still pools the nights of the runs before"
+
+
+def test_a_step_with_no_time_left_does_not_start(tmp_path):
+    env = _capped(tmp_path, [], 9)
+    (tmp_path / "timing").mkdir()
+    (tmp_path / "timing" / "TIMING.json").write_text('"yesterday"')
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0 and "the timing table did not run" in r.stdout
+    assert _limits(tmp_path) == []
+    assert (tmp_path / "timing" / "TIMING.json").read_text() == '"yesterday"'
+    assert not (tmp_path / "timing" / "TIMING.json.part").exists()
+
+
+def test_a_step_that_the_limit_ends_leaves_the_fold_its_own_status(tmp_path):
+    env = _capped(tmp_path, ["2026-12-31"], 100, timeout_rc=124)
+    (env["TEPNA_FOLD_ROOT"] / "tools" / TRENDS_TOOL).write_text("// stub\n")
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0
+    for said in ("the weekly trends did not run", "no timing answer for 2026-12-31", "the timing table did not run"):
+        assert said in r.stdout
+    assert not list(tmp_path.rglob("*.part"))
+
+
+@pytest.mark.parametrize("unit", ["echo not-found\n", 'case "$*" in *Load*) echo loaded ;; *) echo infinity ;; esac\n'])
+def test_without_a_cap_no_step_has_a_limit(tmp_path, unit):
+    env = _capped(tmp_path, ["2026-12-31"], 100)
+    _stub(tmp_path / "bin", "systemctl", unit)
+    assert _run(tmp_path, **env).returncode == 0
+    assert _limits(tmp_path) == [] and _asked(tmp_path) == (["2026-12-31"], 1)
 
 
 def test_a_failed_pool_keeps_the_last_table(tmp_path):

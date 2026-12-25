@@ -46,6 +46,7 @@ The criteria come before the data. No threshold below comes from the night it ju
 
 Notes on the criteria:
 
+- **2026-12-24 (#8814):** the population of checks 1, 2 and 6 changed. §6.6 states the present rule.
 - Check 2 takes `d = last_sensor_ns/1e6 − anchor_us/1e3` on each frame-change row. It takes each
   residual against a running median of width 21. The spread is 1.4826 × MAD of the residuals.
 - The spread bands come from `RADIO-CLOCK-SIDECAR-2026-09-07`: below 2 ms reads as a radio clock,
@@ -218,3 +219,19 @@ cannot be re-run for the same answer, and nothing in the three verdicts says so.
 - The mtime selection of §6.4 is unchanged here, so the three night-scoped checks still cannot be
   re-run for the same answer. A capture-stamp window instead of an mtime window is the fix, and it
   moves a pre-stated criterion, so it is a separate unit.
+
+### 6.6 · The population of checks 1, 2 and 6 (2026-12-24, #8814)
+
+The table in §2 keeps the text of 2026-11-01. These rules of `capture-host/nightcheck.py` replaced a part of it:
+
+- **Check 6** counts devices, not files. Each device of the config must have a stream file that holds
+  bytes, unless the config marks it `optional: true`. A device with no such file gives SHORTFALL. Before,
+  one file of the ring gave PASS for a night with no chest strap file.
+- **Checks 1 and 2** leave out an `optional` device that has no sidecar. Check 2 gives FAIL when
+  a device reads above the band. With no such device, it gives SHORTFALL when it judged one Polar device
+  and could not judge another.
+- **Check 4** also reads the line `stored-session pull was abandoned` as the end of a pull.
+- **A sidecar that does not read** gives NOT_RUN for checks 1 and 2, and the other seven checks run.
+  Before, one bad byte stopped the run with no report.
+
+These rules are in the repo copy. This note does not say which copy the box runs (§6.5).

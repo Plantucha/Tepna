@@ -111,13 +111,19 @@ async def _read_json(recv_frame, unseal=None):
     return (await _read_frame(recv_frame, unseal))[0]
 
 
-async def _await_result(recv_frame, rpc_id, unseal=None):
-    """Read frames until the response echoing rpc_id arrives; skip HeartBeat/other notifications."""
+async def _await_result(recv_frame, rpc_id, unseal=None, *, read=None):
+    """Read frames until the response echoing rpc_id arrives; skip HeartBeat/other notifications.
+
+    The two ids are compared as text, as `pull_spool_round` compares `spoolId` (board #22699): a device
+    that echoes `"17"` answers the request 17, and a number id never equals a text id in Python. An
+    `"error": null` is no error (board #22699): only an error with a value raises. `read` is the frame
+    reader, `_read_json` when it is None; `pull_spool_round` gives its own strict reader."""
+    read = _read_json if read is None else read
     while True:
-        msg = await _read_json(recv_frame, unseal)
-        if msg.get("id") != rpc_id:
+        msg = await read(recv_frame, unseal)
+        if str(msg.get("id")) != str(rpc_id):
             continue  # a HeartBeat or out-of-band notification — keep reading
-        if "error" in msg:
+        if msg.get("error") is not None:
             raise As11Error(f"RPC {rpc_id} failed: {msg['error']}")
         return msg.get("result", {})
 
@@ -156,11 +162,15 @@ async def get_version(write, recv_frame, seal, unseal, *, rpc_id=18):
     return await _await_result(recv_frame, rpc_id, unseal)
 
 
-async def get_items(write, recv_frame, seal, unseal, names, *, rpc_id=17):
+async def get_items(write, recv_frame, seal, unseal, names, *, rpc_id=12):
     """Get (0x43) over the encrypted channel → the result dict keyed by the requested DataItem
     names. READ-ONLY: reads named items (e.g. FGState, MachineMetrics, MaskPressure) and never
     changes device state. `L.get_items` validates that `names` is a non-empty array of non-empty
-    strings and raises ValueError otherwise."""
+    strings and raises ValueError otherwise.
+
+    The default id is 12, the default of `L.get_items`. It was 17, which is also the id of the event
+    subscription that `stream` sends beside its default `start_id` 16 (board #22699), so the reply of one
+    request could answer the other."""
     await _send_enc(write, seal, L.get_items(names, rpc_id))
     return await _await_result(recv_frame, rpc_id, unseal)
 
@@ -198,6 +208,39 @@ def _fragment_bytes(spool_type, seq, data) -> bytes:
     return body
 
 
+async def _read_spool_json(recv_frame, unseal=None, spool_type="?"):
+    """`_read_json` for a spool round: a frame that is not a JSON object raises `As11Error`.
+
+    A frame of the wrong shape raised a plain Python error, and `cpap_spool.sync_spool` read each one as
+    `transport` (board #22699). A frame of the wrong shape is a protocol fault, and only `As11Error` tells
+    the caller so. Only the decode errors are converted: an error of the transport or of the cipher stays
+    as it is."""
+    try:
+        msg = await _read_json(recv_frame, unseal)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise As11Error(f"spool {spool_type}: a frame is not JSON") from exc
+    if not isinstance(msg, dict):
+        raise As11Error(f"spool {spool_type}: a frame is not a JSON object")
+    return msg
+
+
+# Each status with this prefix is an error of the device. The records show `SPOOL_INCOMPLETE` until a
+# `_ROUND_DONE` status (CPAP-ACQUISITION-HARDENING-AUDIT §7.2); a status that is not an error and not
+# done is read as before, so a new word for "not done" does not refuse a night.
+_ERROR_STATUS_PREFIX = "ERROR_"
+
+
+def _next_from(p, spool_type) -> str:
+    """The `fromDateTime` of the next round in a MORE_DATA_PENDING fragment, or `As11Error`."""
+    try:
+        nxt = p["nextSpoolAddress"][spool_type]["fromDateTime"]
+    except (KeyError, TypeError) as exc:
+        raise As11Error(f"spool {spool_type}: more data is pending and no next address is given") from exc
+    if not isinstance(nxt, str) or not nxt:
+        raise As11Error(f"spool {spool_type}: the next address is not a date: {nxt!r}")
+    return nxt
+
+
 async def pull_spool_round(
     write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=None, pull_id=None, max_spool_size=None
 ):
@@ -210,8 +253,12 @@ async def pull_spool_round(
 
     `start_id` and `pull_id` default to a new id for each request (see `_SPOOL_RPC_IDS`). A fragment that
     names a `spoolId` other than the reader this round opened belongs to a different round, and it is
-    skipped. A fragment that names no `spoolId` is read as before. A fragment whose `data` is not valid
-    Base64 raises (`_fragment_bytes`).
+    skipped. A fragment that names no `spoolId` (or names `null`) is read while no fragment of the round
+    has named one; after that it is skipped. A round that read such a fragment and then sees a named one
+    raises. A fragment whose `data` is not valid Base64 raises (`_fragment_bytes`).
+
+    Each status that starts with `ERROR_` ends the round with `As11Error`. A frame of the wrong shape
+    raises `As11Error` too (`_read_spool_json`, board #22699).
     """
     if start_id is None:
         start_id = next(_SPOOL_RPC_IDS)
@@ -220,8 +267,10 @@ async def pull_spool_round(
     # `max_spool_size` reaches the wire from the box config (WU8). `None` keeps `as11_link`'s own
     # shipped number, which is the single place that holds one.
     await _send_enc(write, seal, L.start_spool(spool_type, from_dt, max_spool_size=max_spool_size, rpc_id=start_id))
-    started = await _await_result(recv_frame, start_id, unseal)
-    spool_id = started["spoolId"]
+    started = await _await_result(recv_frame, start_id, unseal, read=_read_spool_reader(spool_type))
+    spool_id = started.get("spoolId") if isinstance(started, dict) else None
+    if spool_id is None:
+        raise As11Error(f"spool {spool_type}: StartSpool returned no spoolId")
     await _send_enc(write, seal, L.pull_spool_fragments(spool_id, rpc_id=pull_id))
     # ── THE FRAGMENT SEQUENCE IS ASSERTED, NOT ASSUMED ────────────────────────────────────────────
     #
@@ -247,31 +296,65 @@ async def pull_spool_round(
     # hole never opens either way. `fault_kind` answers None here, which the taxonomy above requires —
     # a kind we did not establish is not a kind we may invent.
     frags: list[tuple[object, bytes]] = []
+    # ONE ROUND, ONE NAMING (board #22699, P4 point 4). A `spoolId: null` was compared as the text
+    # "None" and skipped each time, so the round stopped on a timeout. A fragment with no id is now
+    # read as before, but only while no fragment of this round has named an id: a device that names
+    # the reader names it on each fragment, so after a named one an unnamed one is an old fragment.
+    # An unnamed fragment that was read and then a named one: the round cannot tell its own, so it
+    # raises. LIMIT: an old unnamed fragment that is the FIRST one and also ends the round is read.
+    named = False
+    took_unnamed = False
     while True:
-        msg = await _read_json(recv_frame, unseal)
+        msg = await _read_spool_json(recv_frame, unseal, spool_type)
         if msg.get("method") != "SpoolFragment":
             continue  # the PullSpoolFragments {spoolId} echo, a HeartBeat, etc.
-        p = msg["params"]
-        # The two ids are compared as text (board #20068). No record in the repo shows the type of
-        # `spoolId` in a fragment, and a text id never equals a number id in Python. A device that
-        # sent one would have each of its fragments skipped, and the pull would stop on a timeout.
-        if str(p.get("spoolId", spool_id)) != str(spool_id):
-            continue  # a fragment of a reader that this round did not open
-        status = p["status"]
+        p = msg.get("params")
+        if not isinstance(p, dict):
+            raise As11Error(f"spool {spool_type}: a fragment has no params object")
+        sid = p.get("spoolId")
+        if sid is None:
+            if named:
+                continue  # an unnamed fragment after a named one is an old fragment
+            took_unnamed = True
+        else:
+            if took_unnamed:
+                raise As11Error(f"spool {spool_type}: fragments with and without a spoolId in one round")
+            named = True
+            # The two ids are compared as text (board #20068). No record in the repo shows the type of
+            # `spoolId` in a fragment, and a text id never equals a number id in Python. A device that
+            # sent one would have each of its fragments skipped, and the pull would stop on a timeout.
+            if str(sid) != str(spool_id):
+                continue  # a fragment of a reader that this round did not open
+        status = p.get("status")
+        if not isinstance(status, str):
+            raise As11Error(f"spool {spool_type}: a fragment has no status: {status!r}")
+        # Each error status ends the round (board #22699, P4 point 1). Only ERROR_DATA_UNAVAILABLE did,
+        # and another one waited for the timeout of the caller, which the ledger then called `transport`.
         if status == "ERROR_DATA_UNAVAILABLE":
             raise As11Error(f"spool {spool_type}: data unavailable")
+        if status.startswith(_ERROR_STATUS_PREFIX):
+            raise As11Error(f"spool {spool_type}: device status {status}")
         data = p.get("data")
         if data:
             seq = p.get("seq", -1)
             frags.append((seq, _fragment_bytes(spool_type, seq, data)))
         if status in _ROUND_DONE:
             more = status == "SPOOL_COMPLETE_MORE_DATA_PENDING"
-            nxt = p["nextSpoolAddress"][spool_type]["fromDateTime"] if more else None
+            nxt = _next_from(p, spool_type) if more else None
             seqs = [s for s, _d in frags]
             if seqs != list(range(len(seqs))):
                 raise As11Error(f"spool {spool_type}: invalid fragment sequence: {seqs}")
             body = b"".join(d for _s, d in frags)
             return body, more, nxt
+
+
+def _read_spool_reader(spool_type):
+    """The strict frame reader of `_read_spool_json`, bound to the spool type for its messages."""
+
+    async def read(recv_frame, unseal=None):
+        return await _read_spool_json(recv_frame, unseal, spool_type)
+
+    return read
 
 
 def _check_stream_ack(ids: list, acks) -> None:

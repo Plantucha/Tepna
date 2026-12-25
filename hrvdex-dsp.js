@@ -55,7 +55,7 @@
     },
     inferFromData() {},
     calcVo2Cat(_vo2, _age, _sex) {
-      return '—';
+      return null;
     }
   };
   function setHooks(h) {
@@ -734,6 +734,23 @@
       out.added++;
     });
     return out;
+  }
+  /* ONE FILE, ONE COUNT PER MEASUREMENT. The app merges each import through `_hrvMergeRows`. The
+     headless road did not, so a row that a file repeats raised its events again and moved the
+     cross-night mean. Both roads now read this list. `rowsRepeated` is the count of the rows the
+     merge took out, and it adds to the count of an earlier pass over the same rows. */
+  function _hrvDistinctRows(rows) {
+    const from = /** @type {any} */ (rows);
+    const out = /** @type {any} */ ([]);
+    _hrvMergeRows(out, rows);
+    out.rowsRepeated = rows.length - out.length + (typeof from.rowsRepeated === 'number' ? from.rowsRepeated : 0);
+    out.rowsDropped = from.rowsDropped || null;
+    out.columnsAbsent = from.columnsAbsent || null;
+    if (from.undatedRows) out.undatedRows = from.undatedRows;
+    return out;
+  }
+  function _hrvParseDistinctRows(text) {
+    return _hrvDistinctRows(_hrvParseSummaryRows(text));
   }
   /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
      of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
@@ -1476,7 +1493,7 @@
          label "ml/kg/min HRV-adj", which asserts that a modulation was measured and came out neutral.
          `_rmssd` is null on ordinary paths (`numOrNull` stores a blank Welltory cell as null, `n()`
          stores a missing `hrv.time.rmssd` as null), so the refusal has to travel: NaN through the
-         product, which `d_vo2_cat` already reads as '—' and the roll7 filter already skips. The
+         product, which `d_vo2_cat` already reads as absent and the roll7 filter already skips. The
          HR-only base estimate `d_vo2_base` still ships — it never needed an rMSSD. */
       const rmssd_adj = r._rmssd > 0 ? 1 + 0.08 * (Math.log(r._rmssd) - ln_rmssd_ref) : NaN;
       r.d_vo2_hrv = !isNaN(r.d_vo2_base) ? r.d_vo2_base * rmssd_adj : NaN;
@@ -1493,10 +1510,10 @@
       // VO2max fitness category, from the age and sex band table in `calcVo2Cat` (hrvdex-profile.js).
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
-         reason field of its own: the column is a string whose absent form is already '—', and the
+         reason field of its own: the column is a string whose absent form is null, and the
          VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
          resolves to 'M', so the column refuses that too (board #23031, item 6). */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? null : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -2171,6 +2188,9 @@
            nothing dropped" from "no counter on this path" unless the clean case says so, so a parse
            ships the object and a caller-supplied row array ships `null`. */
         rowsDropped: _parseDropped,
+        /* The rows that the merge took out as repeats of a row it kept. `measurements` does not hold
+           them. `null` when no merge of this list counted them, as in the app, whose table joins files. */
+        rowsRepeated: rows && typeof (/** @type {any} */ (rows).rowsRepeated) === 'number' ? /** @type {any} */ (rows).rowsRepeated : null,
         /* ∅ — the metric columns the read files did not carry: `files` counts the files with one or
            more absent, `columns` counts the files per metric. `null` when no reader counted them. */
         columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
@@ -2279,14 +2299,16 @@
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
+        /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A
+           negative score is no score. */
         var comp = {};
-        if (r._stress > 0) comp.stress = r._stress;
-        if (r._energy > 0) comp.energy = r._energy;
-        if (r._focus > 0) comp.focus = r._focus;
-        if (r._sns > 0) comp.sns = r._sns;
-        if (r._psns > 0) comp.psns = r._psns;
-        if (r._coherence > 0) comp.coherence = r._coherence;
-        if (r._hrv > 0) comp.hrvScore = r._hrv;
+        if (notNegativeOrNull(r._stress) != null) comp.stress = r._stress;
+        if (notNegativeOrNull(r._energy) != null) comp.energy = r._energy;
+        if (notNegativeOrNull(r._focus) != null) comp.focus = r._focus;
+        if (notNegativeOrNull(r._sns) != null) comp.sns = r._sns;
+        if (notNegativeOrNull(r._psns) != null) comp.psns = r._psns;
+        if (notNegativeOrNull(r._coherence) != null) comp.coherence = r._coherence;
+        if (notNegativeOrNull(r._hrv) != null) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
           // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
           comp.meta = { derived: true, tier: 'experimental' };
@@ -2332,11 +2354,12 @@
         return r && typeof r === 'object' && !_hrvStamped(r);
       });
       /** @type {any} */ (_kept).columnsAbsent = /** @type {any} */ (input).columnsAbsent || null;
-      return _kept;
+      /** @type {any} */ (_kept).rowsRepeated = /** @type {any} */ (input).rowsRepeated;
+      return _hrvDistinctRows(_kept);
     }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
     if (input.rows != null) return _hrvRowsFromInput(input.rows);
-    if (typeof input.text === 'string') return _hrvParseSummaryRows(input.text);
+    if (typeof input.text === 'string') return _hrvParseDistinctRows(input.text);
     return null;
   }
 
@@ -2390,7 +2413,7 @@
     if (!rows || !rows.length) return null;
     return hrvBuildNodeExport(rows, opts);
   };
-  HRVDex.parseRows = _hrvParseSummaryRows;
+  HRVDex.parseRows = _hrvParseDistinctRows;
   // Headless derivation surface (DEEP-AUDIT-2026-07-11 §3/§4): derive the d_* columns on caller-supplied
   // rows without touching app state, so both runners can gate the spectral presence-gates + the unit-guarded
   // MxDMn/MeanRR ratio directly. Also exposes the node-export→row seeding the ECGDex/Ganglior ingest uses.

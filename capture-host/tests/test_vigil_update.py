@@ -7,6 +7,7 @@ when it should not is worse than no updater at all: the box was already survivin
 failure this could newly introduce is a destroyed night."""
 
 import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -113,6 +114,9 @@ def box(tmp_path):
         "mark": tmp_path / "deployed-sha",
         "fails": tmp_path / "update-fails",
         "defers": tmp_path / "update-defers",
+        "unit": tmp_path / "tepna-capture.service",
+        "unit_owed": tmp_path / "update-unit-owed",
+        "reload_owed": tmp_path / "reload-owed-systemd",
         "lock": tmp_path / "update.lock",
         # An EMPTY sysfs stand-in: a radio with no connections, which is what the interlock must allow.
         # Tests that need links create `hciN:HANDLE` entries in it.
@@ -166,6 +170,10 @@ def _run(box, *mode, **env):
         # Isolated per test. Without this the suite would write the streak marker to the REAL
         # /srv/tepna path, which on the box itself is a live operational file.
         "TEPNA_FAIL_MARK": str(box["fails"]),
+        # Isolated for the same reason: the defaults are the live unit file and a live marker.
+        "TEPNA_DAEMON_UNIT_FILE": str(box["unit"]),
+        "TEPNA_UNIT_OWED_MARK": str(box["unit_owed"]),
+        "TEPNA_RELOAD_OWED_MARK": str(box["reload_owed"]),
         # Same isolation for the DEFERRAL streak marker, and for the same reason: the default path is
         # a live operational file on the box.
         "TEPNA_DEFER_MARK": str(box["defers"]),
@@ -412,6 +420,16 @@ def test_a_sysfiles_helper_that_does_not_clear_the_drift_fails_the_run_and_shows
     assert "tepna-clock.sh STALE" in r.stderr and "SYSFILES:[install]" in r.stderr
 
 
+def test_a_failed_reload_fails_the_run_and_does_not_ask_for_another_install(box):
+    """The files agree after the install, so a second `--install` has nothing to do and reloads nothing."""
+    _upstream_checker(box, '#!/usr/bin/env bash\necho "tepna-fold.timer STALE"\nexit 1\n')
+    _sysfiles(box, 3)
+    r = _run(box)
+    assert r.returncode == 1
+    assert "a reload FAILED" in r.stderr and "SYSFILES:[install]" in r.stderr
+    assert "did not clear it" not in r.stderr and "--install" not in r.stderr
+
+
 def test_no_drift_never_calls_the_sysfiles_helper(box):
     _upstream_checker(box, "#!/usr/bin/env bash\nexit 0\n")
     _sysfiles(box, 0)
@@ -427,6 +445,126 @@ def test_drift_does_not_prevent_the_restart(box):
     r = _run(box)
     assert box["called"].read_text().strip().endswith("restart")
     assert r.returncode == 1, "drift must still be visible"
+
+
+def _unit_installer(box, rc=0, text="new"):
+    """An installer that writes the daemon unit, then exits `rc`."""
+    box["sysfiles"].write_text(f"#!/usr/bin/env bash\necho {text} > {box['unit']}\nexit {rc}\n")
+    box["sysfiles"].chmod(0o755)
+
+
+def _late_unit_install(box):
+    """The merge tick restarts the daemon while the install fails; the unit is still the old one."""
+    box["unit"].write_text("old\n")
+    _upstream_checker(box, f"#!/usr/bin/env bash\ngrep -q new {box['unit']}\n")
+    _advance(box)
+    _sysfiles(box, 1)
+    r = _run(box)
+    assert r.returncode == 1 and box["called"].exists()
+    assert not box["unit_owed"].exists(), "nothing was installed, so no unit restart is owed"
+    box["called"].unlink()
+    _unit_installer(box)
+
+
+def test_a_LATE_unit_install_restarts_the_daemon_ONCE(box):
+    """🔴 The commits are equal by then, so the content gate sees no debt. The daemon kept its old unit
+    settings, the run exited 0, and nothing said so."""
+    _late_unit_install(box)
+    r = _run(box)
+    assert r.returncode == 0, r.stderr
+    assert "restart OWED — tepna-capture.service changed" in r.stdout
+    assert box["called"].read_text().split() == ["restart"]
+    assert not box["unit_owed"].exists()
+    box["called"].unlink()
+    r = _run(box)
+    assert "OWED" not in r.stdout and not box["called"].exists(), "the debt is paid once"
+
+
+def test_a_late_unit_install_DEFERS_while_recording_and_the_pending_tick_takes_it(box):
+    _late_unit_install(box)
+    _write_status(box["status"], {"Ring": True})
+    r = _run(box)
+    assert "deferred — a device is recording" in r.stdout and not box["called"].exists()
+    assert box["unit_owed"].exists()
+    _run(box, "--pending-only")
+    assert not box["called"].exists() and _defer_state(box)[0] == 2, "one streak, not two"
+    _write_status(box["status"], {"Ring": False})
+    r = _run(box, "--pending-only")
+    assert "daemon restarted" in r.stdout and box["called"].read_text().split() == ["restart"]
+    assert not box["unit_owed"].exists() and not box["defers"].exists()
+
+
+def test_a_unit_debt_survives_the_CONTENT_GATE_and_reports_a_docs_advance_once(box):
+    """A docs-only advance cancels a CODE debt. It must not cancel the unit debt or end its streak."""
+    _late_unit_install(box)
+    _write_status(box["status"], {"Ring": True})
+    _run(box)
+    _advance(box, "docs/x.md")
+    first = _run(box)
+    assert "no capture-host/ change" in first.stdout and "deferred" in first.stdout
+    assert "the deferral streak is over" not in first.stdout
+    second = _run(box)
+    assert "no capture-host/ change" not in second.stdout and "deferred" in second.stdout
+    assert _defer_state(box)[0] == 3 and box["unit_owed"].exists()
+
+
+def test_an_install_that_FAILED_after_it_wrote_the_unit_still_owes_the_restart(box):
+    _late_unit_install(box)
+    _unit_installer(box, rc=1)
+    r = _run(box)
+    assert r.returncode == 1 and box["called"].read_text().split() == ["restart"]
+
+
+def test_an_install_of_ANOTHER_file_owes_no_restart(box):
+    """The control. Most installs do not touch the daemon unit."""
+    _late_unit_install(box)
+    _sysfiles(box, 0)
+    r = _run(box)
+    assert "installed from GitHub" in r.stdout
+    assert "OWED" not in r.stdout and not box["called"].exists()
+
+
+def test_an_UNWRITABLE_or_UNCLEARABLE_unit_mark_warns_and_the_restart_still_happens(box, tmp_path):
+    _late_unit_install(box)
+    r = _run(box, TEPNA_UNIT_OWED_MARK=str(tmp_path / "no-such-dir" / "owed"))
+    assert "could not record the owed unit restart" in r.stderr and box["called"].exists()
+    held = _mkdir(tmp_path / "a-directory")
+    r = _run(box, TEPNA_UNIT_OWED_MARK=str(held))
+    assert "could not clear the owed unit restart" in r.stderr
+
+
+def test_a_failed_restart_keeps_the_unit_debt(box):
+    _late_unit_install(box)
+    good = box["helper"].read_text()
+    box["helper"].write_text("#!/usr/bin/env bash\nexit 1\n")
+    assert _run(box).returncode == 1 and box["unit_owed"].exists()
+    box["helper"].write_text(good)
+    assert "daemon restarted" in _run(box, "--pending-only").stdout and not box["unit_owed"].exists()
+
+
+def test_a_unit_restart_WAITS_for_the_reload(box):
+    """🔴 Until systemd reloads, a restart starts the OLD unit again. It must not pay the debt."""
+    _late_unit_install(box)
+    box["reload_owed"].write_text("")
+    r = _run(box)
+    assert "waits — systemd has not reloaded" in r.stdout
+    assert not box["called"].exists() and box["unit_owed"].exists()
+    r = _run(box, "--pending-only")
+    assert r.stdout == "" and not box["called"].exists(), "no line each 2 minutes"
+    _advance(box)  # new code restarts the daemon, but still on the old unit
+    _run(box)
+    assert box["called"].exists() and box["unit_owed"].exists()
+    box["called"].unlink()
+    box["reload_owed"].unlink()
+    assert "daemon restarted" in _run(box, "--pending-only").stdout and not box["unit_owed"].exists()
+
+
+def test_an_ABSENT_helper_script_gets_one_warning_line_each_and_does_not_fail_the_run(box):
+    r = _run(box)
+    assert r.returncode == 0
+    lines = r.stderr.splitlines()
+    assert len(lines) == 2
+    assert "sync-apps.sh is absent" in lines[0] and "check-system-files.sh is absent" in lines[1]
 
 
 def test_a_missing_git_checkout_is_fatal(box, tmp_path):
@@ -462,6 +600,69 @@ def test_a_SECOND_consecutive_failure_names_the_streak(box, tmp_path):
     assert r.returncode == 1
     assert "failure 2 IN A ROW" in r.stderr
     assert box["fails"].read_text().split()[0] == "2"
+
+
+def _alerts(box):
+    return box["alert_calls"].read_text().splitlines() if box["alert_calls"].exists() else []
+
+
+def test_a_PENDING_tick_between_two_failures_does_not_clear_the_streak(box, tmp_path):
+    """🔴 The box runs `--pending-only` every 2 minutes and the full tick every hour. The pending tick does
+    not fetch or install, so its exit 0 is no evidence that the failed step works again. It cleared the
+    mark each time, so the hourly run never got to failure 2 and the phone alert could not be sent."""
+    _fail(box, tmp_path)
+    p = _run(box, "--pending-only")
+    assert p.returncode == 0
+    assert "recovered" not in p.stdout, "nothing that failed was tried again"
+    r = _fail(box, tmp_path)
+    assert "failure 2 IN A ROW" in r.stderr
+    assert box["fails"].read_text().split()[0] == "2"
+    assert len(_alerts(box)) == 1
+    # The latch is the other half: a pending tick after the alert must not send "back".
+    _run(box, "--pending-only")
+    assert len(_alerts(box)) == 1
+
+
+def test_a_tick_that_finds_the_LOCK_BUSY_does_not_clear_the_streak(box, tmp_path):
+    """It exits 0 before it does any work, so it is no evidence of a recovery either."""
+    _fail(box, tmp_path)
+    with open(box["lock"], "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        r = _run(box)
+    assert r.returncode == 0 and "holds the lock" in r.stdout
+    assert "recovered" not in r.stdout
+    assert box["fails"].read_text().split()[0] == "1"
+
+
+def test_a_pending_tick_that_FAILS_counts_in_the_streak(box, tmp_path):
+    """A restart that fails is a true fault, whichever tick meets it (Tern, board #23835)."""
+    _advance(box)
+    box["status"].write_text("{not json")
+    assert _run(box).returncode == 1
+    r = _run(box, "--pending-only")
+    assert r.returncode == 1 and "failure 2 IN A ROW" in r.stderr
+
+
+def test_a_run_that_HELD_its_pull_does_not_clear_the_streak(box, tmp_path):
+    _fail(box, tmp_path)
+    _advance(box)
+    with _folding(box) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert r.returncode == 0 and "a fold is running" in r.stdout
+    assert "recovered" not in r.stdout and box["fails"].read_text().split()[0] == "1"
+
+
+def test_a_FULL_run_that_succeeds_still_clears_the_streak_and_says_so_once(box, tmp_path):
+    """The control. A streak that nothing clears would be the opposite fault."""
+    _fail(box, tmp_path)
+    _fail(box, tmp_path)
+    assert len(_alerts(box)) == 1
+    r = _run(box)
+    assert r.returncode == 0 and "recovered after 2 consecutive" in r.stdout
+    assert not box["fails"].exists()
+    assert len(_alerts(box)) == 2, "one lost, one back"
+    _run(box)
+    assert len(_alerts(box)) == 2
 
 
 def test_the_streak_counts_a_NON_die_failure_too(box):
@@ -528,6 +729,8 @@ def test_a_healthy_run_emits_NO_stderr_NOISE(box):
 
     The earlier happy-path test asserted only that the RIGHT strings appear on stdout; nothing
     asserted that nothing EXTRA appears on stderr, which is why a clean suite shipped this."""
+    _upstream_sync_stub(box, box["repo"].parent / "synced", check_exit=0)
+    _upstream_checker(box, "#!/usr/bin/env bash\nexit 0\n")
     r = _run(box)
     assert r.returncode == 0
     assert "No such file or directory" not in r.stderr

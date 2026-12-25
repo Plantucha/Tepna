@@ -1,193 +1,143 @@
 # tepna-capture — tests/test_cpap_wpa_up.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
-# `_wpa_up` is the association: write a wpa_supplicant config holding the card's PSK, bring the
-# interface up, start the supplicant, wait bounded for COMPLETED, then add an address and NO route.
-# CAPTURE-HOST-SUBPROCESS-SURFACE-2026-08-04 §4 step 3, built on the `recorded_run` double.
+# `_wpa_up` is the association: start OUR supplicant through the root helper, wait bounded for the link,
+# then add an address and NO route. CAPTURE-HOST-SUBPROCESS-SURFACE-2026-08-04 §4 step 3, built on the
+# `recorded_run` double.
 #
-# Everything it does is `sudo -n`, and it is the only privileged code in the harvest. Nothing asserted
-# on the commands it issues, their deadlines, the config it writes, or the mode it writes it with — so
-# the PSK's file permissions, the interface name reaching wpa_cli, and every timeout were unobservable.
-
-import os
+# These tests hold the CALLS: which verb, for which interface, as root, with which deadline, and what goes
+# on stdin. What root does with a verb is in test_tepna_cpap_wifi_sh.py, which runs the real script.
 
 import pytest
 
 import cpap_harvest as ch
 
+HELPER = "/lib/tepna-cpap-wifi.sh"
+KEY = "88888888"
+
 
 @pytest.fixture
-def wpa(monkeypatch, recorded_run, completed, tmp_path):
-    """Drives _wpa_up with a writable control dir and no real sleeping."""
-    wdir = tmp_path / "run" / "wpa_supplicant"
-    wdir.mkdir(parents=True)
-    # RECORDS the root rather than swallowing it — a double that accepts an argument and discards it
-    # makes the code computing that argument unobservable, which is the defect this whole campaign
-    # keeps finding. `_wpa_dir(root)` resolving to the wrong place puts the control socket somewhere
-    # wpa_cli will not look, and every association poll then fails on a card that DID associate.
-    seen_roots = []
+def wpa(monkeypatch, recorded_run, completed):
+    """Drives the backend with a root-owned helper, no /sys verdict and no real waits."""
+    asked = []
+    monkeypatch.setattr(ch.helper_path, "resolve", lambda name: f"/lib/{name}")
+    monkeypatch.setattr(ch.helper_path, "grant_warning", lambda path: asked.append(path))
+    t = {"now": 0.0}
 
-    def _dir(root=None):
-        seen_roots.append(root)
-        return str(wdir)
+    def tick(s):
+        t["now"] += s
 
-    monkeypatch.setattr(ch, "_wpa_dir", _dir)
-    monkeypatch.setattr(ch.time, "sleep", lambda s: None)
-    monkeypatch.setattr(ch, "associated", lambda iface, **kw: None)  # force the wpa_cli fallback
-    # associate by default: wpa_cli reports COMPLETED, so the happy path exits the wait at once
+    monkeypatch.setattr(ch.time, "sleep", tick)
+    monkeypatch.setattr(ch.time, "monotonic", lambda: t["now"])
+    monkeypatch.setattr(ch, "associated", lambda iface, **kw: None)  # force the status fallback
     recorded_run.reply = lambda argv: completed(0, "bssid=00:11\nwpa_state=COMPLETED\n", "")
     recorded_run.completed = completed
-    recorded_run.wdir = str(wdir)
-    recorded_run.seen_roots = seen_roots
+    recorded_run.asked = asked
     return recorded_run
 
 
-def _conf_written(rec):
-    """The config path is the `-c` argument of the wpa_supplicant invocation."""
-    for c in rec.calls:
-        if c.argv and "wpa_supplicant" in c.argv:
-            return c.argv[c.argv.index("-c") + 1]
-    return None
+def _calls(rec):
+    return [(c.argv, c.kw["timeout"]) for c in rec.calls]
 
 
-# ── the PSK on disk ─────────────────────────────────────────────────────────────────────────────────
-def test_the_config_holding_the_psk_is_owner_only(wpa, monkeypatch):
-    """`os.chmod(conf, 0o600)`, and the comment beside it states why: the PSK is in that file. 0o601 —
-    which is what the literal becomes if the octal is read as decimal 385 — leaves it WORLD-EXECUTABLE,
-    and any mode that grants a group or other bit puts the card's key in reach of every account on the
-    box. The file is short-lived, not secret-free."""
-    seen = {}
-    real_chmod = os.chmod
-    monkeypatch.setattr(ch.os, "chmod", lambda p, m: (seen.__setitem__("mode", m), real_chmod(p, m))[1])
-
-    ch._wpa_up("wlan0", "ez Share", "88888888", "192.168.4.2/24", 1.0)
-    assert seen["mode"] == 0o600, "owner read/write only"
-    assert seen["mode"] & 0o077 == 0, "no group or other bit may be set on a file holding the PSK"
+# ── the calls ───────────────────────────────────────────────────────────────────────────────────────
+def test_the_association_is_three_verbs_of_the_helper_as_root_each_with_a_deadline(wpa):
+    """`_sh` never raises, so a `None` timeout does not error. It removes the deadline from a command
+    against a card that may never answer, and the daemon then waits with the radio held."""
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is True
+    assert _calls(wpa) == [
+        (["sudo", "-n", HELPER, "start", "wlan0"], 30),
+        (["sudo", "-n", HELPER, "status", "wlan0"], 8),
+        (["sudo", "-n", HELPER, "addr", "wlan0", ch.WPA_ADDR], 10),
+    ]
+    assert wpa.asked == [HELPER] * 3, "each call asks first if the file is safe to run as root"
 
 
-def test_the_config_carries_the_control_dir_ssid_and_psk(wpa):
-    """A config written with a None in any of the three slots associates to nothing — and the failure
-    surfaces minutes later as 'did not associate', pointing at the radio rather than at the file."""
-    written = {}
-    real_write = os.write
-
-    def spy(fd, data):
-        written.setdefault("blob", b"")
-        written["blob"] += data
-        return real_write(fd, data)
-
-    import unittest.mock as _m
-
-    with _m.patch.object(ch.os, "write", spy):
-        ch._wpa_up("wlan0", "ez Share", "88888888", "192.168.4.2/24", 1.0)
-
-    blob = written["blob"].decode()
-    assert f"ctrl_interface={wpa.wdir}" in blob, "the supplicant must be told where its socket goes"
-    assert 'ssid="ez Share"' in blob
-    assert 'psk="88888888"' in blob
+def test_the_name_goes_as_hex_and_the_key_as_the_derived_key_both_on_stdin(wpa):
+    """/proc shows each argument of each process to every local user. And hex cannot add a line to the
+    supplicant config: a line break in a quoted name did."""
+    ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0)
+    start, *rest = wpa.calls
+    psk = ch.wifi_join.derive_psk("ez Share", KEY)
+    assert start.kw["input"] == f"657a205368617265\n{psk}\n"
+    assert all(c.kw["input"] is None for c in rest)
+    assert not any(KEY in a or psk in a for c in wpa.calls for a in c.argv)
 
 
-def test_the_config_file_is_named_so_a_leftover_is_identifiable(wpa):
-    """prefix/suffix are how an operator finds one of these if the unlink in `finally` ever loses a
-    race — an anonymous /tmp file holding a PSK is worse than a named one."""
-    ch._wpa_up("wlan0", "ez Share", "88888888", "192.168.4.2/24", 1.0)
-    conf = _conf_written(wpa)
-    assert conf is not None
-    base = os.path.basename(conf)
-    assert base.startswith("tepna-ezshare-") and base.endswith(".conf")
+@pytest.mark.parametrize("ssid, psk", [("ez Share", "short"), ("", KEY), ("x" * 33, KEY)])
+def test_a_name_or_a_key_that_no_network_can_have_starts_nothing(wpa, caplog, ssid, psk):
+    assert ch._wpa_up("wlan0", ssid, psk, ch.WPA_ADDR, 1.0) is False
+    assert wpa.calls == []
+    why = ch.wifi_join.validate_passphrase(ssid, psk)[1]
+    assert why in caplog.text and [r.levelname for r in caplog.records] == ["ERROR"]
 
 
-# ── the command sequence, its privileges and its deadlines ──────────────────────────────────────────
-def test_the_association_runs_these_commands_as_root_with_these_bounds(wpa):
-    """Every bound here is the difference between a harvest that fails and one that hangs. `_sh` never
-    raises, so a `None` timeout does not error — it removes the deadline from a command run against a
-    Wi-Fi card that may never answer, and the daemon waits forever with the radio held."""
-    ch._wpa_up("wlan0", "ez Share", "88888888", "192.168.4.2/24", 1.0)
-
-    by = {}
-    for c in wpa.calls:
-        key = next((p for p in ("ip", "wpa_supplicant", "wpa_cli") if p in (c.argv or [])), None)
-        by.setdefault(key, []).append(c)
-
-    link_up = next(c for c in by["ip"] if "link" in c.argv)
-    assert link_up.argv == ["sudo", "-n", "ip", "link", "set", "wlan0", "up"]
-    assert link_up.kw["timeout"] == 10
-
-    sup = by["wpa_supplicant"][0]
-    assert sup.argv[:6] == ["sudo", "-n", "wpa_supplicant", "-B", "-i", "wlan0"]
-    assert sup.kw["timeout"] == 20, "the supplicant gets the longest bound — it does the scanning"
-
-    status = by["wpa_cli"][0]
-    assert status.sudo is True, "the control socket is root-owned; an unprivileged poll always fails"
-    assert "wlan0" in status.argv, "the interface must reach wpa_cli, or it polls the wrong radio"
-    assert status.kw["timeout"] == 8
-
-
-def test_the_address_is_added_with_no_route_ever(wpa):
-    """`ip addr add ... dev <iface>` and nothing else. Adding a route would send the box's traffic at a
-    Wi-Fi card with no uplink — the harvest joins an isolated AP and must not become the default path."""
-    assert ch._wpa_up("wlan0", "ez Share", "88888888", "192.168.4.2/24", 1.0) is True
-    addr = next(c for c in wpa.calls if c.argv and "addr" in c.argv and "add" in c.argv)
-    assert addr.argv == ["sudo", "-n", "ip", "addr", "add", "192.168.4.2/24", "dev", "wlan0"]
-    assert addr.kw["timeout"] == 10
-    assert not any("route" in (c.argv or []) for c in wpa.calls), "no route, ever"
+def test_a_helper_that_the_service_user_can_write_is_never_run_as_root(wpa, monkeypatch, caplog):
+    monkeypatch.setattr(ch.helper_path, "grant_warning", lambda path: f"{path} is not root-owned")
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is False
+    assert ch._card_wifi("status", "wlan0", timeout=1) == (126, f"{HELPER} is not root-owned")
+    assert wpa.calls == []
+    assert [r.levelname for r in caplog.records] == ["ERROR"] and "is not root-owned" in caplog.text
 
 
 # ── the bounded wait ────────────────────────────────────────────────────────────────────────────────
-def test_association_is_detected_through_the_wpa_cli_fallback(wpa):
-    """`associated()` reads /sys and needs no privilege, but returns None when the interface is absent
-    from sysfs — then the wpa_cli poll is the only signal, and it must require BOTH rc==0 and the
-    COMPLETED state. Either alone is a false positive: wpa_cli exits 0 while merely SCANNING."""
-    assert ch._wpa_up("wlan0", "s", "p", "10.0.0.2/24", 1.0) is True
+def test_status_needs_both_exit_0_and_the_completed_state(wpa):
+    """Either alone is a false positive: `wpa_cli status` exits 0 while it scans."""
+    for rc, out in ((0, "wpa_state=SCANNING\n"), (1, "wpa_state=COMPLETED\n")):
+        wpa.reply = lambda argv, rc=rc, out=out: wpa.completed(rc if "status" in argv else 0, out, "")
+        assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is False
 
 
-def test_a_supplicant_that_never_associates_tears_down_and_reports_false(wpa, monkeypatch):
-    """The teardown on the failure path is not tidiness: a root wpa_supplicant left holding the radio
-    blocks the next attempt AND the box's own Wi-Fi. `_wpa_down` must be called with the same root, or
-    it looks for the control socket in the wrong place and reaps nothing."""
-    # a synthetic clock: `time.sleep` is already a no-op, but without advancing `monotonic` the
-    # bounded wait burns the whole real 5 s floor. That is 5 s on every suite run, and mutation runs
-    # pay it per mutant — three `wifi_up` mutants went from KILLED to TIMEOUT on the budget it cost.
-    t = {"now": 0.0}
-    monkeypatch.setattr(ch.time, "monotonic", lambda: t["now"])
-
-    def _scanning(argv):
-        t["now"] += 1.0
-        return wpa.completed(0, "wpa_state=SCANNING\n", "")
-
-    wpa.reply = _scanning
-    downs = []
-    monkeypatch.setattr(ch, "_wpa_down", lambda iface, root=None: downs.append((iface, root)) or True)
-
-    assert ch._wpa_up("wlan0", "s", "p", "10.0.0.2/24", 0.0, root="/custom") is False
-    assert downs == [("wlan0", "/custom")], "the teardown needs the root it was given"
-    assert wpa.seen_roots and all(r == "/custom" for r in wpa.seen_roots), (
-        "_wpa_dir must be resolved against the caller's root, not against None"
+def test_an_inherited_supplicant_can_still_associate(wpa, caplog):
+    """`wpa_supplicant -B` exits non-zero when one already runs on the interface. A failed start must
+    not end an association that works, and the log names the code and the last line."""
+    wpa.reply = lambda argv: wpa.completed(
+        1 if "start" in argv else 0, "wpa_state=COMPLETED\n", "first\nnl80211: deinit ifname=wlan0\n"
     )
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is True
+    line = next(r.getMessage() for r in caplog.records if "supplicant start" in r.getMessage())
+    assert "rc=1 on wlan0 (nl80211: deinit ifname=wlan0)" in line
 
 
-def test_the_wait_is_bounded_below_by_five_seconds(wpa, monkeypatch):
-    """`max(5.0, timeout)`. A caller passing 0 must still get a real chance to associate — a scan takes
-    seconds — but the floor must not be raised either, because this runs before every harvest."""
-    t = {"now": 0.0}
-    monkeypatch.setattr(ch.time, "monotonic", lambda: t["now"])
-    polls = []
+def test_a_start_that_said_nothing_is_reported_as_no_output(wpa, caplog):
+    wpa.reply = lambda argv: wpa.completed(1 if "start" in argv else 0, "", "")
+    ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0)
+    assert "rc=1 on wlan0 (no output)" in caplog.text
 
-    def reply(argv):
-        if argv and any("wpa_cli" in a for a in argv):  # only the association polls advance time
-            polls.append(t["now"])
-            t["now"] += 1.0
-        return wpa.completed(0, "wpa_state=SCANNING\n", "")
 
-    wpa.reply = reply
-    monkeypatch.setattr(ch, "_wpa_down", lambda *a, **k: True)
-    ch._wpa_up("wlan0", "s", "p", "10.0.0.2/24", 0.0)
-    # deadline = 0 + max(5.0, 0.0) = 5.0, polled once per simulated second, loop EXCLUSIVE of the
-    # deadline -> exactly 5 polls at t=0..4. Raising the floor to 6.0 gives 6; making the bound
-    # inclusive (`<=`) also gives 6. Counting is what separates them from the correct behaviour.
-    assert polls == [0.0, 1.0, 2.0, 3.0, 4.0], (
-        "a 5.0s floor and an EXCLUSIVE deadline — either change adds a sixth poll"
-    )
+def test_a_supplicant_that_never_associates_is_torn_down_after_the_bounded_wait(wpa, caplog):
+    """A root supplicant that keeps the radio blocks the next attempt. A caller that passes 0 still gets
+    5 s, because a scan takes seconds: polls at t = 0 to 4, and none at 5."""
+    wpa.reply = lambda argv: wpa.completed(0, "wpa_state=SCANNING\n", "")
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 0.0) is False
+    assert [c.argv[3] for c in wpa.calls] == ["start"] + ["status"] * 5 + ["stop"]
+    assert wpa.calls[-1].argv[4] == "wlan0"
+    assert "did not associate to 'ez Share' within 0s" in caplog.text
+
+
+# ── the teardown ────────────────────────────────────────────────────────────────────────────────────
+def test_the_teardown_is_one_verb_as_root_with_a_deadline_and_quiet(wpa, monkeypatch, caplog):
+    """MEASURED on the capture box 2026-11-07: the terminate warned at each daemon start, and the next
+    line said that nothing was bound. `_wpa_down` judges the failure itself, so `_sh` stays quiet."""
+    monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [])
+    assert ch._wpa_down("wlan9") is True
+    wpa.reply = lambda argv: wpa.completed(255, "", "Failed to connect")
+    assert ch._wpa_down("wlan9") is False
+    assert _calls(wpa) == [(["sudo", "-n", HELPER, "stop", "wlan9"], 30)] * 2
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+@pytest.mark.parametrize("rc", [1, 7, 124, 126, 127])
+def test_a_teardown_that_did_not_finish_warns_although_no_supplicant_is_left(wpa, monkeypatch, caplog, rc):
+    """Only 255 is the normal "nothing to terminate". A refused, absent or slow helper, and a link that
+    stayed up, leave the card joined."""
+    monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [])
+    wpa.reply = lambda argv: wpa.completed(rc, "", "the cause")
+    with caplog.at_level("INFO"):
+        assert ch._wpa_down("wlan9") is False
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", f"cpap: the teardown of wlan9 did not finish (rc={rc}, the cause)")
+    ]
 
 
 # ── the teardown warning must be TRUE, not merely loud ───────────────────────────────────────────────
@@ -235,10 +185,10 @@ def test_a_process_that_merely_mentions_wpa_supplicant_is_not_one():
 
 def test_a_failed_terminate_with_a_LIVE_supplicant_still_warns(monkeypatch, caplog):
     """The 2026-07-29 leak. This must not go quiet — it is the reason the warning exists."""
-    monkeypatch.setattr(ch, "_sh", lambda argv, t, sudo=False, quiet=False: (255, "boom"))
+    monkeypatch.setattr(ch, "_card_wifi", lambda *a, **k: (255, "boom"))
     monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [4242])
     with caplog.at_level("INFO"):
-        ch._wpa_down("wlp1s0", "/tmp/root")
+        ch._wpa_down("wlp1s0")
     text = caplog.text
     assert "STILL RUNNING" in text and "4242" in text, text
     assert any(r.levelname == "WARNING" for r in caplog.records), "a real leak is a WARNING"
@@ -246,12 +196,10 @@ def test_a_failed_terminate_with_a_LIVE_supplicant_still_warns(monkeypatch, capl
 
 def test_a_failed_terminate_with_NO_supplicant_does_not_cry_wolf(monkeypatch, caplog):
     """The live-box case: no control socket, nothing bound to the interface, nothing to terminate."""
-    monkeypatch.setattr(
-        ch, "_sh", lambda argv, t, sudo=False, quiet=False: (255, "Failed to connect to non-global ctrl_ifname: wlp1s0")
-    )
+    monkeypatch.setattr(ch, "_card_wifi", lambda *a, **k: (255, "Failed to connect to non-global ctrl_ifname: wlp1s0"))
     monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [])
     with caplog.at_level("INFO"):
-        ch._wpa_down("wlp1s0", "/tmp/root")
+        ch._wpa_down("wlp1s0")
     assert "nothing to terminate" in caplog.text, caplog.text
     assert not [r for r in caplog.records if r.levelname == "WARNING"], (
         "no supplicant is bound to the interface — warning about a leak would be false"
@@ -261,9 +209,9 @@ def test_a_failed_terminate_with_NO_supplicant_does_not_cry_wolf(monkeypatch, ca
 def test_the_return_value_still_reports_the_failure(monkeypatch):
     """Quieter is not the same as swallowed. `_wpa_down` used to `return True` unconditionally, which is
     the defect the loud warning replaced; the rc must still reach the caller either way."""
-    monkeypatch.setattr(ch, "_sh", lambda argv, t, sudo=False, quiet=False: (255, "x"))
+    monkeypatch.setattr(ch, "_card_wifi", lambda *a, **k: (255, "x"))
     monkeypatch.setattr(ch, "_live_supplicants", lambda iface: [])
-    assert ch._wpa_down("wlp1s0", "/tmp/root") is False
+    assert ch._wpa_down("wlp1s0") is False
 
 
 def test_a_process_that_exits_mid_scan_is_skipped_not_fatal(monkeypatch, tmp_path):

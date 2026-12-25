@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b74ce4fe4fa6" data-compute-hash="c4d4705ec703">
+<html lang="en" data-manifest-hash="105408c93af5" data-compute-hash="cb5b0b3fa716">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZjuafZNJ2aQbBwdE4E7jQjgOSFcSXTadGAodWiFn0E=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1BnYUfHBIsKldj+pqB4dOnQw1heuZFRlDJFXkWflV8o=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-B4SUrqTlu+WlLfyUHHg63/0hzL7Q2NzEKUnKZYRjw1s=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-Qbg1QsbfJoZqBIgRaDb1EN0sR2Ob+HtCgtyb5gYh5y0=' 'sha256-RJs0dd5u46NwzkGBQGavLcqonowEKBddaHoIIGxVxP0=' 'sha256-TfjyClknEXTysV/Hbuc0vnrzj/LcLvmZLhQDV8E4zAs=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-kERPJs86iN3nD8AYWj4o+gocZQ2QVYXvd7UAB+ect9Y=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JEJeBqKUXJu4+RIzAKz7cVfY/W+wXx/o9OQV4x1ZFY=' 'sha256-B4SUrqTlu+WlLfyUHHg63/0hzL7Q2NzEKUnKZYRjw1s=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-RJs0dd5u46NwzkGBQGavLcqonowEKBddaHoIIGxVxP0=' 'sha256-RhtyXYdO+0Jf4QBWO+Av67xsBJYK/v8VeOHYcEWNgm0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Zx3lrxNyYZJEy4qzLAppiHgS6gWSa2M0l7c0udgvHqA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-lETq+dAuFI1ocrS35Umo/dyvnIqj2B/ZztgdGklrYuk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pVjdFoVePDvsZ8krXj+v4SPr8JDqG+ps0KTwLYJs4iI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v4.0.0</title>
@@ -13665,7 +13665,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -13746,7 +13752,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -13777,7 +13785,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -13790,7 +13798,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -17133,7 +17142,10 @@ function upElevState() {
 }
 function upSpo2Adj() {
   if (upElevState() === 'unmeasured') return 0; // not measured ⇒ nothing to adjust by
-  return Math.min(7, Math.round((UP.elevation / 1000) * 1.8));
+  /* Tern #23910 (Lark #23865) — the norm falls with altitude and never rises below sea level. An
+     elevation of −400 m rounded to −1 and moved every SpO₂ threshold UP by 1 %, a correction the
+     altitude rule does not make. The floor is 0, the sea-level answer. */
+  return Math.max(0, Math.min(7, Math.round((UP.elevation / 1000) * 1.8)));
 }
 
 // Human-readable disclosure of the SpO₂ altitude adjustment, rendered next to the
@@ -24327,7 +24339,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
@@ -24377,7 +24392,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -24389,7 +24404,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -24408,7 +24423,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -24417,7 +24432,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     /* ∅ (OX-3) — published only when it fires, so a healthy night's export is byte-identical.
@@ -24436,11 +24451,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
      superset (~2.4× inflation). This wrapper runs the SAME tested SELFGATE kinetics/perfusion verdict
      on the drop:3 detections and drops the flagged artifacts, so the whole ODI-3 family inherits the
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
-     drop:4 set. Returns the SURVIVING (non-artifact) events; a no-op returning ALL events when no
-     pulse series is available to judge them (same honesty as selfGateDesat's own no-pulse guard). */
+     drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
+     test alone judges them, because it reads SpO2 only (Tern #24884). */
   function detectDesatEventsGated(spo2, opts, pulseSeries) {
     var events = detectDesatEvents(spo2, opts);
-    if (!pulseSeries || !pulseSeries.length) return events;
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
       selfGateDesat(e, pulseSeries, spo2);
@@ -36865,11 +36879,38 @@ function _ecgApneaScreen(ap) {
   return out;
 }
 
+/* §∅ (Tern #23957, Lark #23953 A1) — THE CSV CELL FOLLOWS THE CARD. The cell divided the confirmed count
+   by EVERY desaturation of the night and printed beside it a percent of the ECG-COVERED ones, so a pairing
+   whose ECG overlapped no desaturation read `0 / 12`, the same as a covered night with no apnea, and a
+   partial pairing read `3 / 12 (75%)`. The fraction now uses the covered count, as `confPct` and the card
+   do. An unknown or empty coverage gives its reason and no fraction, and a count at or below chance says
+   so, as the card does. Each count of the two denominators has its own line. No text holds a comma. */
+function oxyConfirmedApneaCsv(F) {
+  if (!F) return [];
+  var desN = F.desN,
+    cov = F.coveredDesats,
+    cell;
+  if (!desN) cell = 'no scored desaturations this night';
+  else if (cov == null) cell = 'not asserted: the paired ECG has no usable recording window';
+  else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
+  else {
+    cell = F.confirmed + ' / ' + cov + (F.confPct != null ? ' (' + F.confPct + '%)' : '');
+    if (F.confirmed > 0 && F.belowChance) cell += ' at or below chance (expected ' + F.expectedConfirmed + '; p ' + F.pSpurious + '): not asserted';
+  }
+  return ['  Confirmed Apnea,' + cell, '  ECG-Covered Desaturations,' + (cov != null ? cov : ''), '  Desaturations (whole night),' + (desN != null ? desN : '')];
+}
+
 function oxyEcgFusionBlock(F) {
   if (!F) return null;
   return {
     pairedEcgDate: typeof _oxyEcgDate === 'function' && F.rec ? _oxyEcgDate(F.rec.startEpochMs) : null,
-    confirmedApnea: { confirmed: F.confirmed, desaturations: F.desN, pct: F.confPct, indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null },
+    confirmedApnea: {
+      confirmed: F.confirmed,
+      desaturations: F.desN,
+      coveredDesaturations: F.coveredDesats != null ? F.coveredDesats : null,
+      pct: F.confPct,
+      indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null
+    },
     desatArousalLatencySec: F.medLat,
     apneaType: F.apneaType,
     pairedEvents: F.latencies.length,
@@ -36903,6 +36944,7 @@ Object.assign(window, {
   oxyHeroBenchCard,
   oxyComputeFusion,
   oxyEcgFusionBlock,
+  oxyConfirmedApneaCsv,
   oxyEcgFusionSection,
   buildFullMetricsTable,
   oxyFrontFullTable
@@ -41204,7 +41246,8 @@ function exportCSV() {
         '',
         'ECG CROSS-CONFIRMATION (paired ECGDex)',
         '  Paired ECG Date,' + (typeof _oxyEcgDate === 'function' && _F.rec ? _oxyEcgDate(_F.rec.startEpochMs) || '' : ''),
-        '  Confirmed Apnea,' + _F.confirmed + ' / ' + _F.desN + (_F.confPct != null ? ' (' + _F.confPct + '%)' : ''),
+        // §∅ (Tern #23957) — the covered count is the denominator, as on the card; oxydex-fusion.js owns the text.
+        ...oxyConfirmedApneaCsv(_F),
         '  Desat→Arousal Latency (s),' + (_F.medLat != null ? _F.medLat : ''),
         '  Apnea Type,' + (_F.apneaType || ''),
         '  Hypoxic Dose / Event (%-min),' + (_F.dosePerEv != null ? _F.dosePerEv : ''),

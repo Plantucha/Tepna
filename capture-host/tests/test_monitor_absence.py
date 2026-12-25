@@ -285,3 +285,12 @@ def test_the_ADAPTER_LINE_says_absent_only_on_a_measured_absence():
         "adapter AA (absent from the box)",
         "adapter AA (presence unread)",
     ], got
+
+
+def test_the_ADAPTER_LINE_names_a_radio_that_bluez_does_not_list():
+    got = _node(
+        _fn("adapterInfoText")
+        + "const t = (p, l) => adapterInfoText({adapter: 'AA', adapter_present: p, adapter_listed: l});"
+        + "console.log(JSON.stringify([t(true, false), t(true, true), t(true, null), t(false, false)]));"
+    )
+    assert got == ["adapter AA (not listed by BlueZ)", "adapter AA", "adapter AA", "adapter AA (absent from the box)"]

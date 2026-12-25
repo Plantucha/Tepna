@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="787b26ceeb1e" data-compute-hash="61eba353e5d1"><head>
+<html lang="en" data-manifest-hash="2b63a72a68fd" data-compute-hash="2a07c5616a47"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+VPsa8O86mivZq05YhKGTklDQHC5gs44aamYaDoKUxs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-N1PaA+aPqf7z9rTT0mqVMjjBK0V5LpQcH2lrL5qp86A=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-TfjyClknEXTysV/Hbuc0vnrzj/LcLvmZLhQDV8E4zAs=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vb/ZKZl5oO01y04PQbl09P2pmKdGl/iKFZXv/7tVFDY=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y/k/MRiYKwRBBWIbXoX1gRsreBZCzrpfdbhrAuH/2vs=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-04N3/GmYhNi9LJiwfHyOafmdiyX/EhakTIswh24xEUs=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JEJeBqKUXJu4+RIzAKz7cVfY/W+wXx/o9OQV4x1ZFY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-N1PaA+aPqf7z9rTT0mqVMjjBK0V5LpQcH2lrL5qp86A=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-T4J87g/t4lDk+cH8Yw1CmTMmDoifzayTBukeQaukaoA=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6730,7 +6730,15 @@ function adaptEnvelopeNode(json, node, filename) {
     // field is ABSENT, not a zero — do NOT fold it into any confirmed finding or baseline.
     var _apneaSuppressed = !!(json.apnea && json.apnea.reportable === false);
     var _sleepSuppressed = !!(json.sleep && json.sleep.suppressed === true);
-    summary.ambulatory = !!(json.recording && json.recording.ambulatory) || _apneaSuppressed || _sleepSuppressed;
+    /* ∅ THREE ANSWERS, NOT TWO. ECGDex writes `recording.ambulatory: null` when it cannot decide, for
+       example with no accelerometer. `!!` made that null a `false`, which says "measured, and the
+       person did not walk". Only a boolean is a decision here. A suppressed sleep or apnea block is one
+       too, because the node suppresses on `ambulatory` alone. Any other value stays null, and the
+       reason of the node travels beside it. */
+    var _ambRec = json.recording && typeof json.recording.ambulatory === 'boolean' ? json.recording.ambulatory : null;
+    summary.ambulatory = _apneaSuppressed || _sleepSuppressed ? true : _ambRec;
+    if (summary.ambulatory == null)
+      summary.ambulatoryReason = json.recording && json.recording.activityScoreReason ? String(json.recording.activityScoreReason) : 'the export states no ambulatory decision';
     summary.cvhrIndex = json.apnea && !_apneaSuppressed && json.apnea.cvhrIndex != null ? json.apnea.cvhrIndex : null;
     /* ECGDex's `apnea.estimatedAHI` is RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and is NOT read
        into `summary.estAHI` any more — not even when a LEGACY export still carries it.
@@ -11820,6 +11828,10 @@ function _legBestShift(legA, legB, spec, minWindows) {
   }
   return best ? { sec: best.sec, edge: !read[best.sec - SHIFT_STEP_SEC] || !read[best.sec + SHIFT_STEP_SEC] } : null;
 }
+/* The host read the clock of this record, so a comparison of signals does not move it. */
+function _hasReadback(r) {
+  return !!r && r.rtcResetSuspect !== true && r.rtcOffsetS != null && isFinite(r.rtcOffsetS);
+}
 /* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
    have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
    reset or a recorded seam cannot judge either: `detectClockSkew` leaves the same records out of the fit. */
@@ -11829,7 +11841,7 @@ function testClockShift(recs, node, offsetSec, skip) {
     return r && !r.dateUnknown && r.series;
   };
   (recs || []).forEach(function (r) {
-    if (!usable(r) || r.node !== node) return;
+    if (!usable(r) || r.node !== node || _hasReadback(r)) return; // a read record does not move, so it tests no move
     recs.forEach(function (o) {
       if (!usable(o) || o.node === node || (skip && skip[o.node]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
       [
@@ -11909,7 +11921,7 @@ function searchClockShifts(recs, skip) {
       return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
     })
     .map(function (r) {
-      return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied, leg: _rateLeg(r.series.hr, HR_SPEC) };
+      return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied || _hasReadback(r), leg: _rateLeg(r.series.hr, HR_SPEC) };
     });
   var rows = /** @type {any[]} */ ([]),
     twoNodes = false;
@@ -15919,7 +15931,11 @@ function detectClockSkew(recs, opts) {
   };
   var findings = [];
   Object.keys(byNode).forEach(function (node) {
-    var rel = byNode[node];
+    /* The pair of two records of this node is not a partner of it: both halves of a late node share its
+       clock, so that pair shows no lag and `every` below refused the finding (Petrel #21029, P3). */
+    var rel = byNode[node].filter(function (r) {
+      return r.other !== node;
+    });
     if (
       _partners(node) < 2 ||
       !rel.every(function (r) {
@@ -15960,9 +15976,13 @@ function detectClockSkew(recs, opts) {
       node: node,
       // The correction to ADD to this node's timestamps to align it with the rest.
       offsetSec: medLag,
-      againstNodes: rel.map(function (r) {
-        return r.other;
-      }),
+      againstNodes: rel
+        .map(function (r) {
+          return r.other;
+        })
+        .filter(function (n, k, all) {
+          return all.indexOf(n) === k;
+        }),
       peakOverFloor: Math.min.apply(
         null,
         rel.map(function (r) {
@@ -16017,22 +16037,31 @@ function detectClockSkew(recs, opts) {
      number came from. Reset-suspect recs are excluded above; their placement is unmeasured, not
      off by a knowable amount. */
   (recs || []).forEach(function (r) {
-    if (!r || r.rtcResetSuspect === true) return;
-    var o = r.rtcOffsetS;
-    if (o == null || !isFinite(o)) return;
-    if (Math.abs(o) <= tolSec) return;
+    var o = _readbackShiftSec(r, tolSec);
+    if (o == null) return;
     findings.push({
       node: r.node,
       offsetSec: o,
       againstNodes: [],
       peakOverFloor: null,
-      method: 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)',
+      method: RTC_READBACK_METHOD,
       source: 'rtc-readback',
       rtcVerifiedAtMs: r.rtcVerifiedAtMs != null && isFinite(r.rtcVerifiedAtMs) ? r.rtcVerifiedAtMs : null,
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
   return { pairs: pairs, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+}
+
+var RTC_READBACK_METHOD = 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)';
+
+/* The seconds to ADD to a record so that it agrees with the host that read its clock, or null when
+   nothing measured that, when the clock may have reset, or when the offset is inside the match
+   tolerance. The detector declares this number and `runFusion` applies it, so both read it here. */
+function _readbackShiftSec(r, tolSec) {
+  if (!r || r.rtcResetSuspect === true) return null;
+  var o = r.rtcOffsetS;
+  return o != null && isFinite(o) && Math.abs(o) > tolSec ? o : null;
 }
 
 /* ── BEAT-LEVEL CORROBORATION OF THE EVENT-DERIVED SKEW (§F6) ──────────────────────────────────────
@@ -16317,7 +16346,46 @@ function runFusion(recs, opts) {
       return copy;
     });
   }
-  var skew = detectClockSkew(recs, { toleranceSec: opts.toleranceSec != null ? opts.toleranceSec : 120, minPeakOverFloor: opts.minPeakOverFloor });
+  var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
+  var skewApplied = [];
+  /* Each entry is a shift that was NOT made, with its reason. A held finding stays in `findings`. */
+  var skewNotApplied = [];
+  var _heldFindings = {};
+  /* THE READBACK MOVES FIRST (board #21065, P2). A readback measures one clock, as a companion file does,
+     so it moves its record before any detector or fit runs. Applied after them, it left the fits to read
+     the unmoved events: the pooled fit then moved the correct partner by the same delay, the other way,
+     and no event fused. What a fit finds after this step is the RESIDUAL.
+     Each record moves by its OWN readback. A second record of the node can be of another night, or can
+     follow a clock set, so the offset of its neighbour says nothing about it. */
+  if (opts.applyClockSkew !== false) {
+    recs = (recs || []).map(function (r) {
+      var o = _readbackShiftSec(r, _tolSec);
+      if (o == null || !_movesByReadback(r)) return r;
+      var copy = _shiftRec(r, o * 1000);
+      copy.clockSkewApplied = { offsetSec: o, peakOverFloor: null, method: RTC_READBACK_METHOD, source: 'rtc-readback', z: null, pValue: null, spreadSec: null };
+      skewApplied.push({ node: r.node, offsetSec: o, source: 'rtc-readback', spreadSec: null, rateTests: [], confirmed: null, notConfirmedReason: null });
+      return copy;
+    });
+  }
+  /* A record that has its own readback, with a value over the tolerance (it moved) or inside it (its
+     clock is right). A comparison of events has no authority to move such a record, however many partners
+     agree (V1, board #21125). It says nothing about another record of the same node (M1, #21159). */
+  function _ownReadback(r) {
+    return _hasReadback(r) && !_measuredNodes[r.node] && !!r.events && r.events.length > 0;
+  }
+  /* A quiet night has a heart rate and no event. Its readback moves it too: the search for a clock shift
+     reads it as measured, and a late heart rate would then put the blame on the correct partner (#24627). */
+  function _movesByReadback(r) {
+    var hr = r && r.series && r.series.hr;
+    return _ownReadback(r) || (_hasReadback(r) && !_measuredNodes[r.node] && !!(hr && hr.pts && hr.pts.length));
+  }
+  var _heldNodes = {};
+  if (opts.applyClockSkew !== false) {
+    (recs || []).forEach(function (r) {
+      if (_ownReadback(r)) _heldNodes[r.node] = true;
+    });
+  }
+  var skew = detectClockSkew(recs, { toleranceSec: _tolSec, minPeakOverFloor: opts.minPeakOverFloor });
   /* REFINE the coarse skew to seconds, and ATTRIBUTE it per contributing sensor.
      `detectClockSkew` scans a 30 s grid with a ±60 s match window, so its lag cannot honestly be
      quoted finer than that. Each partner node is split BY IMPULSE so every contribution is
@@ -16433,7 +16501,6 @@ function runFusion(recs, opts) {
      detector's own attribution — so this widens what gets corrected without inventing a side for any
      node the evidence cannot place. */
   var UNDISCIPLINED_NODES = { CPAPDex: 'no user-settable clock, no NTP — its offset is permanent and must be measured' };
-  var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
   /* P1 (Tern #21065) — A PAIR IS STATED AS A FAULT ONLY WHEN A FIT CONFIRMS IT. The pooled fit has its
      own null test, so a confident fit of either node whose shift agrees with the lag of the pair is
      the evidence that the lag is not chance. A fit states the shift to ADD to its own node: the lag
@@ -16456,7 +16523,7 @@ function runFusion(recs, opts) {
   });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
-      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
+      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n] && !_heldNodes[n];
     })
     .map(function (n) {
       return { node: n, fit: skewFits[n] };
@@ -16497,13 +16564,11 @@ function runFusion(recs, opts) {
     skew = _skew2;
   }
 
-  var skewApplied = [];
-  /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
-  var skewNotApplied = [];
   var skewRefused = /** @type {any[]} */ ([]);
+  /* A readback moved its record before this point, so its finding proposes no shift. */
   var _searchSkip = {};
   skew.findings.forEach(function (f) {
-    _searchSkip[f.node] = true;
+    if (f.source !== 'rtc-readback') _searchSkip[f.node] = true;
   });
   if (_pooledPick) _searchSkip[_pooledPick.node] = true;
   var rateSearch = searchClockShifts(recs, _searchSkip);
@@ -16515,11 +16580,31 @@ function runFusion(recs, opts) {
          nor shifted by the blunter estimate. */
       /* ONE relative shift, ONE node moved (#20964, OV-1 rule 4). The pooled fit already lines its
          node up with the others, so a pairwise move of a SECOND node counts the same shift twice. An
-         `rtc-readback` finding is a measurement of that node's own clock and still applies. */
-      if (_pooledPick && f.node !== _pooledPick.node && f.source !== 'rtc-readback') {
+         `rtc-readback` finding already moved its record, before the fits ran. A pairwise finding on
+         that node is what is left over: it disagrees with a measurement, so it is listed, not applied. */
+      if (f.source === 'rtc-readback') return;
+      /* M1 (Tern #21181): a readback is a fact about ONE record. When a read record of this node made a
+         pair of the finding, its good clock shows that the partners are the late ones, so no record moves.
+         When none did, the finding is about the records that nothing read, and those move. */
+      var _listRead = function () {
+        recs.forEach(function (r) {
+          if (!_ownReadback(r) || r.node !== f.node) return;
+          skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: Math.abs(r.rtcOffsetS) > _tolSec ? 'readback-moved-this-node' : 'readback-found-this-clock-right' });
+        });
+      };
+      var _readMadeIt = skew.pairs.some(function (p) {
+        return p.a !== p.b && ((p.a === f.node && _ownReadback(recs[p.aRec])) || (p.b === f.node && _ownReadback(recs[p.bRec])));
+      });
+      if (_readMadeIt) {
+        _listRead();
+        _heldFindings[f.node] = true;
+        return;
+      }
+      if (_pooledPick && f.node !== _pooledPick.node) {
         skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
         return;
       }
+      _listRead();
       byNode[f.node] = f;
     });
     if (_pooledPick) {
@@ -16547,7 +16632,6 @@ function runFusion(recs, opts) {
     var _proposed = Object.assign({}, byNode);
     Object.keys(_proposed).forEach(function (n) {
       var f = _proposed[n];
-      if (f.source === 'rtc-readback') return;
       var w = testClockShift(recs, n, f.offsetSec, _proposed);
       f = byNode[n] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
       if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
@@ -16565,17 +16649,19 @@ function runFusion(recs, opts) {
     if (_pooledPick && !byNode[_pooledPick.node]) {
       var _refusedNode = _pooledPick.node;
       skewNotApplied = skewNotApplied.map(function (m) {
+        if (m.reason !== 'pooled-fit-moved-another-node') return m; // a readback held this one, and it still does
         return { node: m.node, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: _refusedNode };
       });
     }
     if (skewRefused.length) {
       skew = Object.assign({}, skew, {
-        /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). */
+        /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). A readback
+           already moved its record, so a refusal of a fit on that node does not remove its finding. */
         findings: skew.findings.filter(function (f) {
           return (
-            byNode[f.node] ||
-            skewNotApplied.some(function (m) {
-              return m.node === f.node;
+            f.source === 'rtc-readback' ||
+            !skewRefused.some(function (x) {
+              return x.node === f.node;
             })
           );
         })
@@ -16584,7 +16670,8 @@ function runFusion(recs, opts) {
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true && f.source !== 'rtc-readback');
+      if (_ownReadback(r)) return r;
+      var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true);
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -16609,6 +16696,15 @@ function runFusion(recs, opts) {
       return copy;
     });
   }
+  /* A record that nothing read, beside a record of its node that a readback moved or that held a finding.
+     It is listed when it stayed. */
+  (recs || []).forEach(function (r) {
+    if (!r || !r.events || !r.events.length || r.rtcResetSuspect === true || r.clockSkewApplied || _ownReadback(r)) return;
+    var beside = skewApplied.some(function (a) {
+      return a.node === r.node && a.source === 'rtc-readback';
+    });
+    if (beside || _heldFindings[r.node]) skewNotApplied.push({ node: r.node, offsetSec: null, reason: 'no-readback-on-this-record' });
+  });
   /* THE CHECK ON THE MEASUREMENT (CPAP-CLOCK-CONSUMER §5). The pooled fit on a measured node ran on
      the shifted events, so its offset is the RESIDUAL. Both numbers are shown when the fit is
      confident; a residual over CLOCK_ALIGN_FLAG_SEC (one scoreable event, #9603 rule 3) flags. No
@@ -28076,7 +28172,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
@@ -28126,7 +28225,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -28138,7 +28237,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -28157,7 +28256,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -28166,7 +28265,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     /* ∅ (OX-3) — published only when it fires, so a healthy night's export is byte-identical.
@@ -28185,11 +28284,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      superset (~2.4× inflation). This wrapper runs the SAME tested SELFGATE kinetics/perfusion verdict
      on the drop:3 detections and drops the flagged artifacts, so the whole ODI-3 family inherits the
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
-     drop:4 set. Returns the SURVIVING (non-artifact) events; a no-op returning ALL events when no
-     pulse series is available to judge them (same honesty as selfGateDesat's own no-pulse guard). */
+     drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
+     test alone judges them, because it reads SpO2 only (Tern #24884). */
   function detectDesatEventsGated(spo2, opts, pulseSeries) {
     var events = detectDesatEvents(spo2, opts);
-    if (!pulseSeries || !pulseSeries.length) return events;
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
       selfGateDesat(e, pulseSeries, spo2);
@@ -35179,7 +35277,13 @@ __exports.OxyDex = window.OxyDex;
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -35260,7 +35364,9 @@ __exports.OxyDex = window.OxyDex;
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -35291,7 +35397,7 @@ __exports.OxyDex = window.OxyDex;
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -35304,7 +35410,8 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -35782,7 +35889,13 @@ __exports.OxyDex = window.OxyDex;
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -35863,7 +35976,9 @@ __exports.OxyDex = window.OxyDex;
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -35894,7 +36009,7 @@ __exports.OxyDex = window.OxyDex;
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -35907,7 +36022,8 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -36365,7 +36481,13 @@ __exports.OxyDex = window.OxyDex;
         const d = y[j] - y[i];
         S += d > 0 ? 1 : d < 0 ? -1 : 0;
       }
-    const varS = (n * (n - 1) * (2 * n + 5)) / 18;
+    /* Equal values take variance from S, so each group of t equal values subtracts its own
+       term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
+    const ties = new Map();
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
+    let tieTerm = 0;
+    for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
+    const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
     let z = 0;
     if (S > 0) z = (S - 1) / Math.sqrt(varS);
     else if (S < 0) z = (S + 1) / Math.sqrt(varS);
@@ -36446,7 +36568,9 @@ __exports.OxyDex = window.OxyDex;
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -36477,7 +36601,7 @@ __exports.OxyDex = window.OxyDex;
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -36490,7 +36614,8 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -80947,7 +81072,7 @@ __exports.MotionDex = window.MotionDex;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
-   OXIMETER SELF-GATE · Part A  (MIRRORED VERBATIM from oxydex-dsp.js)
+   OXIMETER SELF-GATE · Part A  (mirrored from oxydex-dsp.js; here -1 is absent too)
    ────────────────────────────────────────────────────────────────────────
    A desat coincident with the oximeter's OWN perfusion/pulse-signal collapse,
    or with non-physiologic fall kinetics, is an optical/mechanical artifact —
@@ -80965,26 +81090,42 @@ __exports.MotionDex = window.MotionDex;
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
+  /* SA2 writes -1 for "no oximeter", and the EDF reader writes NaN for a signal with no calibration.
+     Both are absent. A measured 0, or a value above PULSE_MAX, is a reading and stays a dead pulse. */
+  function _pulseMeasured(p) {
+    return p != null && isFinite(p) && p >= 0;
+  }
   function selfGateDesat(desat, pulseSeries, spo2Series) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
       hi = Math.min(N - 1, (endIdx != null ? endIdx : nadir) + W);
-    // (1) perfusion: fraction of the window with a present, in-band pulse
+    // (1) perfusion: fraction of the window's MEASURED pulse rows that sit in the band
+    /* ∅ (Tern #24852, the OX-3 and A2 rules of oxydex-dsp.js) — an absent pulse is not a dead pulse.
+       An absent cell used to enter `tot` and fail the band test, so each true desaturation read
+       `perfusion-collapse` and the lane published ODI 0. Only a row with a measured pulse counts now,
+       and a row with no valid SpO2 takes no part. With no measured row there is no verdict:
+       `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
       tot = 0;
+    var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
-      tot++;
+      if (haveS && !_spo2Valid(spo2Series[i])) continue;
       var p = pulseSeries[i];
-      if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
+      if (!_pulseMeasured(p)) continue;
+      tot++;
+      if (p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
-    var pulseValid = tot > 0 ? valid / tot : 0;
+    var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest fall over two seconds, halved, on the leading edge (%/s, 1 Hz)
     /* ODI-K (2026-12-21-oxydex-kinetics-gate-below-spo2-resolution) — an oximeter writes whole
        percent. A true 1 %/s glide therefore reads a single 2 % step now and then, which the old
@@ -80992,7 +81133,7 @@ __exports.MotionDex = window.MotionDex;
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -81002,9 +81143,9 @@ __exports.MotionDex = window.MotionDex;
            absent middle row does not stop a fall between two present ends. */
         var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
-        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        if (!_spo2Valid(s0) || !_spo2Valid(s1)) continue; // the device's -1 is absent too
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -81014,21 +81155,22 @@ __exports.MotionDex = window.MotionDex;
     if (nadir != null && nadir < N) {
       var pBefore = pulseSeries[Math.max(0, onset - 2)];
       var pAt = pulseSeries[Math.min(N - 1, nadir)];
-      var beforeOk = pBefore != null && isFinite(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
-      var atBad = pAt == null || !isFinite(pAt) || pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP);
+      var beforeOk = _pulseMeasured(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
+      // An absent pulse at the nadir is no verdict, so it is not the bad half of a collapse.
+      var atBad = _pulseMeasured(pAt) && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
-    } else if (pulseValid < SELFGATE.PULSE_VALID_FLOOR || edgeCollapse) {
+    } else if ((pulseValid != null && pulseValid < SELFGATE.PULSE_VALID_FLOOR) || edgeCollapse) {
       desat.artifact = true;
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
-    desat.pulseValid = +pulseValid.toFixed(2);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
+    desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     return desat;
   }
 
@@ -81272,7 +81414,8 @@ __exports.MotionDex = window.MotionDex;
        ungated detection; selfGateDesat already returns unflagged on a null series. Pass null, and
        say so (`pulseLane`) so the consumer can see the self-gate did not run. */
     var spo2 = spo2Ch.data,
-      pulse = pulseCh && pulseCh.data && pulseCh.data.length ? pulseCh.data : null;
+      // A channel with no measured cell is the same absence as no channel.
+      pulse = pulseCh && pulseCh.data && Array.prototype.some.call(pulseCh.data, _pulseMeasured) ? pulseCh.data : null;
     var n = spo2.length,
       valid = 0;
     for (var i = 0; i < n; i++) if (_spo2Valid(spo2[i])) valid++;
@@ -81327,8 +81470,8 @@ __exports.MotionDex = window.MotionDex;
     }
     return {
       available: true,
-      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no Pulse channel, desats are
-      // kinetics-ungated (F7). A consumer must not read artifactCount 0 as "no artifacts" when absent.
+      // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no measured pulse, desats are
+      // judged by the fall rate alone (#24884). A consumer must not read artifactCount 0 as "no artifacts" when absent.
       pulseLane: pulse ? 'present' : 'absent',
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,
@@ -84939,7 +85082,8 @@ __exports.CPAPDex = window.CPAPDex;
           // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
           ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
           ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
-          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
+          // With no pulse the fall rate alone judged the events (Tern #24935). A lane that names no state is 'ungated'.
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : o.pulseLane === 'absent' ? 'fall-rate-only' : 'ungated'
         };
       }),
       quality: {
@@ -85028,6 +85172,74 @@ __exports.CPAPDex = window.CPAPDex;
       nights: chrono.map(function (n) {
         return cpapBuildExport(n);
       })
+    };
+  }
+
+  // Which sessions gave a value of the night: k of n. No text for a night with one session.
+  function sessionSpan(k, n) {
+    return n < 2 || !k ? '' : k === n ? 'pooled over ' + n + ' sessions' : 'from ' + k + ' of ' + n + ' sessions';
+  }
+
+  /* The SpO₂ values of one night over each session with a live oximetry lane. Each value has the text
+     that states its sessions: none for a night with one session, else "pooled over" or "from k of n". */
+  function poolSpo2(sessions) {
+    var lanes = (sessions || [])
+      .filter(function (s) {
+        return s.oximetry && s.oximetry.available;
+      })
+      .map(function (s) {
+        return s.oximetry;
+      });
+    var n = lanes.length;
+    function num(v) {
+      return typeof v === 'number' && isFinite(v);
+    }
+    function out(v, k) {
+      var t = sessionSpan(k, n);
+      return { v: v, span: t ? ' · ' + t : '' };
+    }
+    function having(key) {
+      return lanes.filter(function (o) {
+        return num(o[key]);
+      });
+    }
+    function total(key) {
+      var have = having(key);
+      return out(
+        have.length
+          ? have.reduce(function (a, o) {
+              return a + o[key];
+            }, 0)
+          : null,
+        have.length
+      );
+    }
+    var nadirs = having('spo2Nadir').map(function (o) {
+      return o.spo2Nadir;
+    });
+    // One mean needs no weight. Two or more need the count of valid samples of each session.
+    var means = having('spo2Mean');
+    if (means.length > 1)
+      means = means.filter(function (o) {
+        return num(o.validSamples) && o.validSamples > 0;
+      });
+    var mean = null;
+    if (means.length === 1) mean = means[0].spo2Mean;
+    else if (means.length) {
+      var w = 0,
+        ws = 0;
+      means.forEach(function (o) {
+        w += o.validSamples;
+        ws += o.validSamples * o.spo2Mean;
+      });
+      mean = ws / w;
+    }
+    return {
+      n: n,
+      nadir: out(nadirs.length ? Math.min.apply(null, nadirs) : null, nadirs.length),
+      mean: out(mean, means.length),
+      artifacts: total('artifactCount'),
+      levels: total('levelChangeCount')
     };
   }
 
@@ -85189,14 +85401,16 @@ __exports.CPAPDex = window.CPAPDex;
       sec('Oximetry QC Lane (SA2 · self-gated)');
       r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
       r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
-      var oxiS = (night.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      })[0];
-      if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
-        r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
-        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
+      /* The ODI and T90 rows above pool each session with oximetry, so these rows pool them too. They
+         read the first session only, and a lower nadir in a later session was then not on the page.
+         The mean is weighted by the valid samples, which are its own denominator. A session that does
+         not carry a value is not a 0: it stays out, and the note states how many sessions answered. */
+      var oxiP = poolSpo2(night.sessions);
+      if (oxiP.n) {
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiP.nadir.v, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiP.nadir.v), 'Lowest valid SpO₂' + oxiP.nadir.span);
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiP.mean.v, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiP.mean.v), 'Mean valid SpO₂' + oxiP.mean.span);
+        r(null, 'Artifact desats', _fmt(oxiP.artifacts.v), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)' + oxiP.artifacts.span);
+        r(null, 'Level changes', _fmt(oxiP.levels.v), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it' + oxiP.levels.span);
       }
     } else {
       sec('Oximetry QC Lane (SA2)');
@@ -85356,6 +85570,8 @@ __exports.CPAPDex = window.CPAPDex;
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
     cpapFullMetricsTable: cpapFullMetricsTable,
+    poolSpo2: poolSpo2,
+    sessionSpan: sessionSpan,
     // SELF-INGEST (SELF-INGEST-FOLLOWUPS-2026-07-03): the pure self-reload surface, exposed on the
     // namespace so BOTH the app (handleFileList routing) and the test runners reach the SAME function.
     cpapLoadOwnExport: cpapLoadOwnExport

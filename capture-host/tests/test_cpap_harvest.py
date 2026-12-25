@@ -76,6 +76,12 @@ def test_size_kb_units():
     assert ch.size_kb("") == 0.0
 
 
+def test_size_kb_reads_a_bare_number_as_kb():
+    """A size with no unit letter is KB, not bytes: only a `B` with no K, M or G divides by 1024."""
+    assert ch.size_kb("832") == 832.0
+    assert ch.size_kb("832B") == 832 / 1024  # CONTROL: the byte unit still divides
+
+
 def test_should_fetch_skips_present_refetches_wrong_size(tmp_path):
     e = {"name": "x.edf", "size": "100KB"}
     p = tmp_path / "x.edf"

@@ -92,16 +92,23 @@
   function skewAppliedLines(cs) {
     var out = [];
     if (!cs || !cs.applied || !cs.applied.length) return out;
+    /* By RECORD (T3): a finding on one night says nothing about a shift of another night of the node. */
+    var key = function (x) {
+      return x.node + '#' + (x.rec != null ? x.rec : '');
+    };
     var named = {};
     (cs.findings || []).forEach(function (f) {
-      if (f && f.node) named[f.node] = true;
+      if (f && f.node) named[key(f)] = true;
     });
     cs.applied.forEach(function (a) {
-      if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
+      if (!a || !a.node || named[key(a)] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
       var fit = cs.fits && cs.fits[a.node];
       var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
       if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      var stayed = (cs.notApplied || []).filter(function (n) {
+        return n.node === a.node && n.reason === 'no-confident-fit-on-this-record';
+      }).length;
       out.push(
         '⏱ ' +
           a.node +
@@ -111,7 +118,8 @@
           (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
           ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
           how.join(', ') +
-          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.' +
+          (stayed ? ' ' + stayed + ' other record' + (stayed === 1 ? '' : 's') + ' of ' + a.node + ' gave no confident fit, so nothing moved there.' : '')
       );
     });
     /* A shift that no rate confirmed says so, also when a finding already names the node. */
@@ -131,7 +139,7 @@
 
   /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
      two devices can stand on different clocks, so each refused shift gets one line with its reason. */
-  function skewRefusedLines(cs) {
+  function skewRefusedLines(cs, nodes) {
     var why = {
       'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
       'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
@@ -143,9 +151,15 @@
     };
     return ((cs && cs.refused) || []).map(function (r) {
       var abs = Math.abs(r.offsetSec);
+      // Two records of one node: the line names the date of the refused one (T3).
+      var same = (nodes || []).filter(function (n) {
+        return n && n.node === r.node;
+      }).length;
+      var night = same > 1 && r.rec != null ? nodes[r.rec] : null;
       return (
         '⏱ The events of ' +
         r.node +
+        (night ? ' in the record of ' + (night.date || night.label || 'an unknown date') : '') +
         ' fit the other nodes better after a shift of ' +
         (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
         (r.offsetSec > 0 ? ' later' : ' earlier') +
@@ -1112,7 +1126,7 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs, fusion.nodes), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {
@@ -1125,10 +1139,11 @@
        device's own, and `computeHash` does not move. */
     var _shifted = {};
     ((_cs && _cs.applied) || []).concat((fusion.clockAlignment && fusion.clockAlignment.applied) || []).forEach(function (a) {
-      if (a && a.node) _shifted[a.node] = true;
+      /* `rec` is the place of the record in `fusion.nodes`: the other night of the node did not move. */
+      if (a && a.rec != null) _shifted[a.rec] = true;
     });
     function cardDate(n) {
-      if (_shifted[n.node] && n.window && n.window.startMs != null && isFinite(n.window.startMs) && D && D.fmtDate) return D.fmtDate(n.window.startMs) + ' · clock-corrected';
+      if (_shifted[nodes.indexOf(n)] && n.window && n.window.startMs != null && isFinite(n.window.startMs) && D && D.fmtDate) return D.fmtDate(n.window.startMs) + ' · clock-corrected';
       return n.date || (n.dateUnknown ? 'date unknown' : '');
     }
 

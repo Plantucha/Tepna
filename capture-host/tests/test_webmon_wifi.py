@@ -164,7 +164,15 @@ def test_CONNECTED_BUT_UNSAVEABLE_REPORTS_BOTH(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path)
     st, body = _call(app, "POST", "/api/wifi/connect", {"ssid": SSID, "passphrase": PW})
     assert st == 200 and body["ok"] is True
-    assert "could not save" in body["warning"]
+    assert body["warning"] == "connected, but could not save the network: read-only file system"
+
+    # A join with no address has its own warning. The second one does not hide it.
+    _stub(monkeypatch, join={"ok": True, "ssid": SSID, "warning": "joined, but no address"})
+    app, *_ = _mk(tmp_path)
+    _st, body = _call(app, "POST", "/api/wifi/connect", {"ssid": SSID, "passphrase": PW})
+    assert body["warning"] == (
+        "joined, but no address; connected, but could not save the network: read-only file system"
+    )
 
 
 def test_REMEMBER_FALSE_JOINS_WITHOUT_STORING(tmp_path, monkeypatch):

@@ -101,7 +101,9 @@ an empty capture).
 sudo -n -l
 ```
 
-The NOPASSWD roster is `/usr/local/lib/tepna/tepna-{clock,rssi,btreset,wifi,restart,usbreset}.sh` —
+The NOPASSWD roster is `/usr/local/lib/tepna/tepna-{clock,rssi,btreset,wifi}.sh`, granted by
+`capture-host/deploy/enable-clock-control.sh`, and
+`tepna-{restart,sysfiles,usbreset,btmon,cpap-wifi}.sh`, granted by `enable-restart-control.sh`. They are
 bounded, single-purpose helpers (adapter USB re-bind, clock ops, RSSI read, guarded daemon restart).
 Everything else escalates to the owner — including anything that stops the daemon, pairs/unpairs a
 sensor, or touches Tailscale.

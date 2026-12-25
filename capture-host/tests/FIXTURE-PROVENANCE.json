@@ -313,6 +313,12 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
+    "test_cpap_continuity_interval.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "made-up stamps and intervals built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_cpap_detect.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -727,6 +733,12 @@
       "source": "reproduces a real file's SHAPE synthetically (331,552 rows, one value)",
       "sha256": null
     },
+    "test_probe_and_card_call_details.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and call arguments built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_probe_as11_clock.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -917,12 +929,6 @@
       "class": "authored",
       "kind": "constructed-stamps",
       "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
-    },
-    "test_tepna_wifi_sh.py": {
-      "class": "synthetic",
-      "kind": "standard-vectors",
-      "source": "the same TestNet PSK as test_wifi_join.py",
       "sha256": null
     },
     "test_timeline.py": {

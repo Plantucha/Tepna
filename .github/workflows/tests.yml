@@ -120,9 +120,10 @@ jobs:
 
   # ── the assertion suite, split 6 ways ──────────────────────────────────────────────
   suite:
-    # measured 2026-11-03 over 17 job run(s): p90 3m21s, max 3m32s (tools/ci-timing.mjs --limit 100). Cap = ceil(max(p95, max) × 2); max bounds p95.
-    # max over the six shards
-    timeout-minutes: 8
+    # measured 2026-12-25 over 22 run(s) of main, max over the six shards: slowest pass 7m48s, and 2 runs that the
+    # old cap of 8 cancelled, the longer at 8m16s (tools/ci-timing.mjs --workflow tests.yml --limit 100).
+    # Cap = ceil(max(p95, max) × 2) on 8m16s, which is a LOWER bound: a cancelled run hides its true length.
+    timeout-minutes: 17
     needs: reuse
     # D2 (Crane decision #11235): a draft defers the six shards to its undraft run. The shards are not
     # required checks (`test` is), so a job-level skip is safe; a merge-queue batch never defers.
@@ -150,8 +151,9 @@ jobs:
 
   # ── the shard gate's own gate, + the static/provenance checks (~15 s, in parallel) ──
   static:
-    # measured 2026-11-03 over 17 job run(s): p90 6m09s, max 6m32s (tools/ci-timing.mjs --limit 100). Cap = ceil(max(p95, max) × 2); max bounds p95.
-    timeout-minutes: 14
+    # measured 2026-12-25 over 22 run(s) of main, none cancelled: p90 12m56s, max 13m58s, 2 s under the old cap of 14
+    # (tools/ci-timing.mjs --workflow tests.yml --limit 100). Cap = ceil(max(p95, max) × 2); max bounds p95.
+    timeout-minutes: 28
     needs: reuse
     if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
     name: shard-union + build + provenance

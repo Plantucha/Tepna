@@ -14,7 +14,8 @@
 # OCF 0x0005), which is addressed by handle and is therefore link-type agnostic — it works for LE.
 #
 # The Command Complete event payload is: num_cmd(1) opcode(2) status(1) handle(2) rssi(1)
-# → the RSSI is the LAST byte, a signed int8 in dBm.
+# → the RSSI is the LAST byte, a signed int8 in dBm. It means something only when status is 00: a link that
+#   dropped between the two calls gives status 02, and the last byte is then a 00 that nobody measured.
 #
 #   DEPLOY ROOT-OWNED (never grant sudo on the in-repo copy — it sits on a user-writable mount):
 #     sudo install -D -o root -g root -m0755 <repo>/capture-host/tepna-rssi.sh \
@@ -42,9 +43,12 @@ lo=$(printf '0x%02X' $(( handle & 0xFF )))
 hi=$(printf '0x%02X' $(( (handle >> 8) & 0xFF )))
 out=$(hcitool -i "$hci" cmd 0x05 0x0005 "$lo" "$hi" 2>/dev/null) || { echo "HCI Read_RSSI failed" >&2; exit 4; }
 
-# 3) last byte of the Command Complete payload = signed int8 dBm
+# 3) the Command Complete payload: 7 bytes, for THIS opcode (0x1405, low byte first), status 00
 # awk, not `grep -v`: on an empty reply grep exits 1, and `set -e` then exited 1 with no line.
-byte=$(printf '%s\n' "$out" | awk 'NF {last = $NF} END {print last}')
-[[ "$byte" =~ ^[0-9A-Fa-f]{2}$ ]] || { echo "unparsable HCI reply: ${byte:-<empty>}" >&2; exit 5; }
+reply=$(printf '%s\n' "$out" | awk 'NF {$1 = $1; last = $0} END {print last}')
+[[ "$reply" =~ ^[0-9A-Fa-f]{2}\ 05\ 14\ ([0-9A-Fa-f]{2})(\ [0-9A-Fa-f]{2}){2}\ ([0-9A-Fa-f]{2})$ ]] \
+  || { echo "unparsable HCI reply: ${reply:-<empty>}" >&2; exit 5; }
+status=${BASH_REMATCH[1]} byte=${BASH_REMATCH[3]}
+[[ "$status" == 00 ]] || { echo "the controller refused Read_RSSI: HCI status 0x$status" >&2; exit 4; }
 v=$(( 16#$byte )); (( v > 127 )) && v=$(( v - 256 ))
 echo "RSSI return value: $v"

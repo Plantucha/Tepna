@@ -285,6 +285,28 @@ function _finiteSecondsF(hh, vv, oo, extra) {
   }
   return { hh: H, vv: V, oo: O, extra: X, n: H.length, excluded: bad };
 }
+/* §∅ · why a corner has no σ, in one word, from the variance the hat solved for it. `variance` over no
+   second answers -0 and over one second NaN, so the count comes first: a hat over fewer than two shared
+   seconds measured nothing, and "negative" would name a failure that did not occur. null = the corner
+   has a σ. The kernel's `nCornerHat` uses the same `negative-variance`. */
+function cornerWhy(v, n) {
+  if (!(n >= 2)) return 'no-shared-seconds';
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 'no-variance';
+  return v > 0 ? null : v < 0 ? 'negative-variance' : 'zero-variance';
+}
+/* The corner half of the hat's answer, shared by the two three-corner solves. `neg` is null when a
+   corner has no variance to judge: false says that the check ran and passed. */
+function cornersFrom(cv, n) {
+  var why = { h10: cornerWhy(cv.a, n), verity: cornerWhy(cv.b, n), o2: cornerWhy(cv.c, n) },
+    judged = n >= 2 && Number.isFinite(cv.a) && Number.isFinite(cv.b) && Number.isFinite(cv.c);
+  return {
+    h10: why.h10 ? null : Math.sqrt(cv.a),
+    verity: why.verity ? null : Math.sqrt(cv.b),
+    o2: why.o2 ? null : Math.sqrt(cv.c),
+    neg: judged ? cv.a <= 0 || cv.b <= 0 || cv.c <= 0 : null,
+    cornerReason: why
+  };
+}
 function tchSigmas(hh, vv, oo) {
   var fs = _finiteSecondsF(hh, vv, oo, []);
   hh = fs.hh;
@@ -302,11 +324,13 @@ function tchSigmas(hh, vv, oo) {
     _vHO = variance(dHO),
     _vVO = variance(dVO);
   var cv = threeCorneredHat(_vHV, _vHO, _vVO);
+  var c3 = cornersFrom(cv, fs.n);
   return {
-    h10: cv.a > 0 ? Math.sqrt(cv.a) : null,
-    verity: cv.b > 0 ? Math.sqrt(cv.b) : null,
-    o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
-    neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+    h10: c3.h10,
+    verity: c3.verity,
+    o2: c3.o2,
+    neg: c3.neg,
+    cornerReason: c3.cornerReason,
     n: fs.n,
     excluded: { nonFiniteSample: fs.excluded },
     /* ADDED 2026-09-27 — the three pairwise difference variances, which this function has always
@@ -422,6 +446,7 @@ function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
       o2: null,
       neg: null,
       reason: 'no-weighted-pairs',
+      cornerReason: { h10: 'no-weighted-pairs', verity: 'no-weighted-pairs', o2: 'no-weighted-pairs' },
       n: fs.n,
       excluded: { nonFiniteSample: fs.excluded },
       vars: { hv: _wvHV, ho: _wvHO, vo: _wvVO }
@@ -431,11 +456,13 @@ function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
   /* `vars` are the WEIGHTED pairwise variances — the ones THIS hat is built from, so the sensitivity
      row describes the σ̂ the page actually shows rather than a classic hat nobody displays. Same shape
      and same corner mapping as `tchSigmas` above. */
+  var c3 = cornersFrom(cv, fs.n);
   return {
-    h10: cv.a > 0 ? Math.sqrt(cv.a) : null,
-    verity: cv.b > 0 ? Math.sqrt(cv.b) : null,
-    o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
-    neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+    h10: c3.h10,
+    verity: c3.verity,
+    o2: c3.o2,
+    neg: c3.neg,
+    cornerReason: c3.cornerReason,
     n: fs.n,
     excluded: { nonFiniteSample: fs.excluded },
     vars: { hv: _wvHV, ho: _wvHO, vo: _wvVO }
@@ -1229,13 +1256,17 @@ function hatN(series, names) {
   var fr = _finiteRowsN(series);
   var pv = cornerPairVars(fr.series, names);
   var hat = K.nCornerHat(pv, names, { windows: fr.n, unit: 'bpm^2' });
-  var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
+  /* `neg` is null when the hat refused: no corner has a variance to judge, the rule of `cornersFrom`. */
+  var res = { neg: hat.ok ? false : null, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
   res.n = fr.n;
   res.excluded = { nonFiniteSample: fr.excluded };
+  res.cornerReason = {};
   for (var i = 0; i < names.length; i++) {
     var sg = hat.ok && hat.sigma ? hat.sigma[names[i]] : null;
     res[names[i]] = Number.isFinite(sg) && sg > 0 ? sg : null;
-    if (res[names[i]] == null) res.neg = true;
+    /* the hat's own reason for the whole refusal, else the corner's own */
+    res.cornerReason[names[i]] = res[names[i]] != null ? null : !hat.ok ? res.reason : cornerWhy(hat.variance[names[i]], fr.n);
+    if (hat.ok && res[names[i]] == null) res.neg = true;
   }
   if (isFinite(pv['h10|verity']) && isFinite(pv['h10|o2']) && isFinite(pv['verity|o2'])) res.vars = { hv: pv['h10|verity'], ho: pv['h10|o2'], vo: pv['verity|o2'] };
   return res;
@@ -2003,7 +2034,9 @@ async function runRealNight(m) {
       // The classifier reads the three classic correlations, so it runs only when all three corners solved;
       // `gates.h10` says whether it ran, and the page never reads a gate that did not run as a pass.
       var h10Cls = hh && vv && oo ? h10FailureClass(s.h10, rHO, rHV, rVO) : 'ok';
+      var cornerReason = Object.assign({}, s.cornerReason);
       if (h10Cls !== 'ok') s.h10 = null;
+      if (h10Cls !== 'ok') cornerReason.h10 = 'nulled: ' + h10Cls;
       seed(seedOf(m));
       /* blockCI resamples the UNWEIGHTED hat, which since D7 option A is also the point — so this path's
          point and CI run one estimator. Both live callers pass `wantSeries` and take the nightDerive CI
@@ -2061,10 +2094,12 @@ async function runRealNight(m) {
         o2Source: osrc,
         sigma: sigma,
         neg: s.neg,
+        /* why each corner of `sigma` is null, keyed as `sigma` is; null beside a corner that has a σ̂ (§∅) */
+        cornerReason: cornerReason,
         estimator: classic ? 'classic' : 'n-corner', // the unweighted hat, in the kernel's own vocabulary (AnalysisStats.tchBlockBootstrapCI)
         /* The retired fused-weight hat, carried as a DIAGNOSTIC so the degeneracy stays visible on the page
            next to the number it no longer produces. Read by sensor-trio-night.js's method KPI. */
-        fusedDiag: sFused ? { o2: sFused.o2, h10: sFused.h10, verity: sFused.verity, neg: sFused.neg } : null,
+        fusedDiag: sFused ? { o2: sFused.o2, h10: sFused.h10, verity: sFused.verity, neg: sFused.neg, cornerReason: sFused.cornerReason } : null,
         h10Unreliable: h10Cls !== 'ok',
         h10Fault: h10Cls !== 'ok' ? h10Cls : null,
         /* which corner gates ran on this corner set — a gate that did not run is not a pass */
