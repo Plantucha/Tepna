@@ -185,7 +185,9 @@ function ecgRpeakTimes(text, runsText, opts) {
   /* artifact seconds out BEFORE refinement — ECGDex's own rule (pat-gate.js dropArtifactPeaks) */
   var conf = typeof ECGDSP.hrConfidence === 'function' ? ECGDSP.hrConfidence(rec.int16, bp, raw, rec.fs, rec.t0Ms) : null;
   var gated =
-    typeof PATGate !== 'undefined' && PATGate.dropArtifactPeaks ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms) : { kept: raw, nRaw: raw.length, nDropped: 0, artifactSec: 0, applied: false };
+    typeof PATGate !== 'undefined' && PATGate.dropArtifactPeaks
+      ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms)
+      : { kept: raw, nRaw: raw.length, nDropped: 0, artifactSec: null, applied: false, reason: 'the artifact gate is not loaded' };
   var peaks = gated.kept;
   /* The UNION of the two unmeasured-second sets, so `sharedClock` divides by the time this leg really
      measured. Adding the two counts would subtract a second that is both rail-pinned and
@@ -267,6 +269,7 @@ function ecgRpeakTimes(text, runsText, opts) {
     nRaw: nDetected,
     artifactSec: gated.artifactSec,
     artifactGate: gated.applied,
+    artifactGateReason: gated.reason,
     hostAxis: rec.hostAxis || null,
     /* ADDITIVE 2026-09-26 (PAT classic-vs-fused): the per-second confidence Map this function ALREADY
        computes for `dropArtifactPeaks` and then discarded. A consumer that wants to weight a PAT lag by
@@ -1959,7 +1962,17 @@ self.onmessage = function (e) {
           type: 'result',
           key: key,
           label: m.label,
-          ecg: { t0Ms: ecg.t0Ms, fs: ecg.fs, n: ecg.n, durSec: ecg.durSec, nRaw: ecg.nRaw, artifactSec: ecg.artifactSec, artifactGate: ecg.artifactGate, validity: ecg.validity },
+          ecg: {
+            t0Ms: ecg.t0Ms,
+            fs: ecg.fs,
+            n: ecg.n,
+            durSec: ecg.durSec,
+            nRaw: ecg.nRaw,
+            artifactSec: ecg.artifactSec,
+            artifactGate: ecg.artifactGate,
+            artifactGateReason: ecg.artifactGateReason,
+            validity: ecg.validity
+          },
           /* `polarity` travels with the stream it describes, beside `validity`, because it is the
              same kind of fact: the condition the night was read under. §∅ — only `unanimous` means
              the three LEDs agreed, and the count alone cannot say so. */

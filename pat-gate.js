@@ -365,10 +365,25 @@
   var ARTIFACT_CONF_MIN = 0.5; // ecgdex-dsp.js analyze(): `if (c >= 0.5)` keeps the beat — same number
   function dropArtifactPeaks(peaks, conf, fs, t0Ms) {
     var n = peaks ? peaks.length : 0;
-    /* `droppedSec: null` rather than an empty Set on the unapplied path — "the gate did not run" and
-       "it ran and dropped nothing" are different facts, and the caller unions this with the blanking
-       seconds below (§∅). ADDITIVE and last, so every existing reader is byte-identical. */
-    if (!conf || typeof conf.get !== 'function' || !(fs > 0)) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: 0, applied: false, droppedSec: null };
+    /* `droppedSec` and `artifactSec` are `null` on the unapplied path, never an empty Set and a 0 — "the
+       gate did not run" and "it ran and dropped nothing" are different facts, and the caller unions the
+       set with the blanking seconds below (§∅). `reason` names why the gate did not run. */
+    var why =
+      !conf || typeof conf.get !== 'function'
+        ? 'no beat-confidence map'
+        : !(fs > 0)
+          ? 'no sample rate'
+          : t0Ms != null && !isFinite(t0Ms)
+            ? 'the start time is not finite, so no beat has a second to look up'
+            : conf.size === 0
+              ? 'the beat-confidence map is empty (ECGDex gives one for a record of under 20 beats)'
+              : /* An UNCALIBRATED map reads 1 in every second because its quality cue found nothing to
+                   compare. ECGDex reports such a gate as not measured; a zero here would call the record
+                   clean. A map with no `calibrated` mark comes from a caller that does not judge it. */
+                conf.calibrated === false
+                ? conf.reason || 'the beat-confidence map is not calibrated for this record'
+                : null;
+    if (why) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: null, applied: false, droppedSec: null, reason: why };
     var t0 = t0Ms || 0,
       kept = [],
       dropped = new Set();
@@ -378,7 +393,7 @@
       if (c >= ARTIFACT_CONF_MIN) kept.push(peaks[k]);
       else dropped.add(sec);
     }
-    return { kept: kept, nRaw: n, nDropped: n - kept.length, artifactSec: dropped.size, applied: true, droppedSec: dropped };
+    return { kept: kept, nRaw: n, nDropped: n - kept.length, artifactSec: dropped.size, applied: true, droppedSec: dropped, reason: null };
   }
 
   function sharedClock(ecg, ppg, ov) {
@@ -667,8 +682,12 @@
   function runSeconds(ranges, fs, t0Ms) {
     var out = new Set();
     if (!ranges || !ranges.length || !(fs > 0)) return out;
+    /* A start or an edge that is not finite makes the loop below endless (Infinity) or empty (NaN), and an
+       empty set reads as "no blanked time". No shipped caller sends one; it refuses by name. */
+    if (t0Ms != null && !isFinite(t0Ms)) throw new Error('runSeconds: the start time is not finite');
     var t0 = t0Ms || 0;
     for (var i = 0; i < ranges.length; i++) {
+      if (!isFinite(ranges[i][0]) || !isFinite(ranges[i][1])) throw new Error('runSeconds: run ' + i + ' has an edge that is not finite');
       var a = Math.floor((t0 + (ranges[i][0] / fs) * 1000) / 1000),
         b = Math.floor((t0 + (ranges[i][1] / fs) * 1000) / 1000);
       for (var sec = a; sec <= b; sec++) out.add(sec);

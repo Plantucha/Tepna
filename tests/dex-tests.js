@@ -156857,6 +156857,99 @@
       T.ok('ANTI-VACUITY · the same beats over the WHOLE file (dropped seconds counted) are refused', scW.ok === false && scW.rateRatio > 0.2, 'rateRatio=' + scW.rateRatio.toFixed(3));
       var none = G.dropArtifactPeaks(peaks, null, fs, t0);
       T.ok('no confidence map ⇒ nothing dropped, and it SAYS the gate was not applied', none.kept.length === 100 && none.nDropped === 0 && none.applied === false);
+      T.ok('∅ …with no artifact seconds rather than 0, and the reason', none.artifactSec === null && none.droppedSec === null && none.reason === 'no beat-confidence map', JSON.stringify(none.reason));
+      T.eq('a gate that ran gives no reason', g.reason, null);
+      /* AN UNCALIBRATED MAP READS 1 EVERYWHERE: its cue found nothing to compare. */
+      var flatConf = new Map();
+      for (var fc = 5; fc < 105; fc++) flatConf.set(fc, 1);
+      flatConf.calibrated = false;
+      flatConf.reason = 'the quality cue has nothing it can suspect';
+      var unc = G.dropArtifactPeaks(peaks, flatConf, fs, t0);
+      T.ok(
+        '∅ an uncalibrated map ⇒ the gate was not applied, with the reason of the map and no zero',
+        unc.applied === false && unc.artifactSec === null && unc.droppedSec === null && unc.kept.length === 100 && unc.reason === flatConf.reason,
+        JSON.stringify({ applied: unc.applied, artifactSec: unc.artifactSec, reason: unc.reason })
+      );
+      flatConf.reason = null;
+      T.ok('…and a map with no reason of its own still gets one', /not calibrated/.test(G.dropArtifactPeaks(peaks, flatConf, fs, t0).reason || ''));
+      flatConf.calibrated = true;
+      var cal = G.dropArtifactPeaks(peaks, flatConf, fs, t0);
+      T.ok('CONTROL · the same map marked calibrated is applied and dropped a measured 0', cal.applied === true && cal.artifactSec === 0 && cal.reason === null);
+      /* THE REAL PRODUCER, in both of its unmeasured shapes. */
+      var realGate = function (nBeats) {
+        var at = [];
+        for (var rb = 1; rb <= nBeats; rb++) at.push(rb * fs);
+        var len = (nBeats + 2) * fs,
+          realConf = env.ECGDSP.hrConfidence(new Int16Array(len), new Float64Array(len), at, fs, t0);
+        return { conf: realConf, gate: G.dropArtifactPeaks(at, realConf, fs, t0) };
+      };
+      if (env.ECGDSP && env.ECGDSP.hrConfidence) {
+        var few = realGate(19),
+          flatRec = realGate(40);
+        T.ok('hrConfidence of 19 beats is an empty map ⇒ not applied, and says so', few.conf.size === 0 && few.gate.applied === false && /map is empty/.test(few.gate.reason), few.gate.reason);
+        T.ok(
+          'hrConfidence of a flat record is uncalibrated ⇒ not applied, with its own reason',
+          flatRec.conf.size > 0 && flatRec.conf.calibrated === false && flatRec.gate.applied === false && flatRec.gate.reason === flatRec.conf.reason && !!flatRec.gate.reason,
+          flatRec.gate.reason
+        );
+      } else T.ok('ECGDSP.hrConfidence is in this lane', false);
+      /* A START THAT IS NOT FINITE. An infinite one made `runSeconds` loop with no end. */
+      T.ok(
+        'a start that is not finite ⇒ the gate is not applied, and says why',
+        [Infinity, -Infinity, NaN].every(function (badT0) {
+          var bs = G.dropArtifactPeaks(peaks, conf, fs, badT0);
+          return bs.applied === false && bs.artifactSec === null && /start time is not finite/.test(bs.reason);
+        })
+      );
+      T.ok('CONTROL · a null start still keys from 0', G.dropArtifactPeaks(peaks, conf, fs, null).nDropped === 10 && G.runSeconds([[0, 129]], fs, null).size === 1);
+      var secErr = function (rangesIn, startIn) {
+        try {
+          G.runSeconds(rangesIn, fs, startIn);
+          return 'no refusal';
+        } catch (e) {
+          return e.message;
+        }
+      };
+      T.ok('runSeconds refuses NaN as a start by name', /start time is not finite/.test(secErr([[0, 129]], NaN)), secErr([[0, 129]], NaN));
+      T.ok(
+        'runSeconds refuses a run edge that is not finite, and names the run',
+        /run 1 has an edge/.test(
+          secErr(
+            [
+              [0, 129],
+              [130, NaN]
+            ],
+            0
+          )
+        ),
+        secErr(
+          [
+            [0, 129],
+            [130, NaN]
+          ],
+          0
+        )
+      );
+      if (/not finite/.test(secErr([[0, 129]], NaN))) T.ok('…and an infinite start, which looped with no end', /start time is not finite/.test(secErr([[0, 129]], Infinity)));
+      /* THE PAGE. */
+      var pageSrc = (env.sources || {})['pat-feasibility.js'] || '',
+        noteAt = pageSrc.indexOf('  function artifactNote(e) {');
+      T.ok('the page has the artifact note and the summary line uses it', noteAt > 0 && /artifactNote\(m\.ecg\)/.test(pageSrc));
+      if (noteAt > 0) {
+        var note = new Function('escHtml', pageSrc.slice(noteAt, pageSrc.indexOf('\n  }\n', noteAt) + 5) + 'return artifactNote;')(function (x) {
+          return String(x).replace(/</g, '&lt;');
+        });
+        T.eq('a gate that ran prints the minutes it dropped', note({ n: 90, nRaw: 100, artifactGate: true, artifactSec: 600 }), ' (of 100 detected · 10 min of artifact dropped)');
+        T.eq('…and nothing when it dropped nothing', note({ n: 100, nRaw: 100, artifactGate: true, artifactSec: 0 }), '');
+        T.eq(
+          '∅ a gate that did not run prints its reason, escaped, and no minutes',
+          note({ n: 90, nRaw: 100, artifactGate: false, artifactSec: null, artifactGateReason: 'a < b' }),
+          ' (of 100 detected · artifact seconds not measured: a &lt; b)'
+        );
+        T.eq('…also when no peak was dropped', note({ n: 100, nRaw: 100, artifactGate: false, artifactSec: null, artifactGateReason: 'x' }), ' (artifact seconds not measured: x)');
+      }
+      var wkSrc = (env.sources || {})['pat-feasibility-worker.js'] || '';
+      T.ok('the worker carries the reason from the gate to the page', /artifactGateReason: gated\.reason/.test(wkSrc) && /artifactGateReason: ecg\.artifactGateReason/.test(wkSrc));
     });
 
     /* ── THE HALF-AMPLITUDE FIDUCIAL (EXTERNAL-METHODS-SURVEY §1) ──────────────────────────────

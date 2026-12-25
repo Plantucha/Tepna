@@ -353,7 +353,10 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha c9c38a5f9683
+   @port-sha 575062299388
+   RECONCILED 2026-12-24 against that source text. The worker's leg now publishes the reason of an
+   artifact gate that did not run (`artifactGateReason`) and `null` seconds for it. This copy runs no
+   artifact gate, so no line of it changes and no number it publishes moves.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
