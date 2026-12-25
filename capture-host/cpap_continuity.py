@@ -63,6 +63,7 @@ anything else parses to None and the tracker stays honest rather than guessing.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -76,6 +77,21 @@ _DEV_STAMP = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(
 # batches samples into frames, so a resume that picks up mid-frame is still lossless; half an interval
 # would flag ordinary batching as a gap, two would hide a one-frame loss.
 TOLERANCE_INTERVALS = 1.0
+
+
+def _finite_real(v) -> float | None:
+    """A finite real number as a float, or None. A bool is a flag and text is not a number here.
+
+    `float()` alone read the text `"inf"` and the JSON token `Infinity` as an interval. The owed
+    sample then sat at infinity, each later frame was "at or before" it, and a hole of one hour read
+    `verified-continuous`. NaN made each comparison false, so a hole inside a session counted 0."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:  # an int past the float range is not a count or an interval either
+        return None
+    return f if math.isfinite(f) else None
 
 
 class Continuity(str, Enum):
@@ -138,11 +154,11 @@ class ContinuityTracker:
         whose span is unusable clears the owed time: its samples arrived and nobody knows how many, so a
         comparison across it would report them as lost."""
         start = parse_device_stamp_ms(start_time)
-        try:
-            n = int(n_samples)
-            iv = float(interval_ms)
-        except (TypeError, ValueError):
-            n, iv = 0, 0.0
+        nf, ivf = _finite_real(n_samples), _finite_real(interval_ms)
+        if nf is None or ivf is None:
+            n, iv = 0, 0.0  # a span that nobody can read: the `iv <= 0` arm below clears the owed time
+        else:
+            n, iv = int(nf), ivf
         if self._armed and start is not None:
             self._verify(start)
             self._armed = False
