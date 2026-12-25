@@ -357,6 +357,9 @@
       hrFloor,
       /* PFN-1 · the measured epoch HRs the p5 floor was taken over, 0 when none were. */
       hrFloorEpochs: hrFloorN,
+      /* Card 25 (Tern #25122) · true when the resting HR is the night floor plus 8. The 8 is an
+         assumption of the app, so the surfaces print the measured floor and not the sum. */
+      rhrFromFloor: hrFloor != null && !(p.rhr > 0),
       autoRHR,
       rhrEff,
       hrmaxEff,
@@ -435,16 +438,22 @@
 
     if (r.hrvLowConfidence) ageNote = 'The beats under this value are in doubt, so this card compares it with no norm.';
 
+    /* The badge reads the name alone: the name with the count of epochs is no registry label. */
+    const floorName = 'Night HR floor';
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
-      {
-        v: r.rhrEff,
-        fmt: (v) => v.toFixed(0),
-        label: r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR · p5 of ' + r.hrFloorEpochs : 'Rest HR',
-        cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
-      },
+      /* Card 25 (Tern #25122) · the floor is a measured value and has its own name. It gets no
+         colour: the age norm is a norm of the resting HR when awake, and the floor is not that. */
+      r.hrFloor != null && !(r.profile && r.profile.rhr > 0)
+        ? { v: r.hrFloor, fmt: (v) => v.toFixed(0), badge: floorName, label: floorName + ' · p5 of ' + r.hrFloorEpochs, cls: () => 'neutral' }
+        : {
+            v: r.rhrEff,
+            fmt: (v) => v.toFixed(0),
+            label: 'Rest HR',
+            cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
+          },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
@@ -456,7 +465,7 @@
     let subsHtml = '';
     subs.forEach((s) => {
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(/** @type {any} */ (s).badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
 
     // trend chip from epoch rMSSD (within-night)
@@ -606,7 +615,7 @@
       grp(
         'Age-relative norms',
         di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
-          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' median (Nunan trend)' : 'population default, age not entered') +
+          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' · app estimate' : 'population default, age not entered') +
           di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'age-typical resting HR' : 'population default, age not entered')
       );
   }

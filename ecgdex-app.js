@@ -747,20 +747,25 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
      other nodes (OxyDex 2026-06-21, PulseDex R1). ECGDex UI had missed the removal. Do not reinstate. */
+    /* Card 25 (Tern #25122) · a resting HR from the night floor is the floor plus 8, and 8 is an
+       assumption of the app. The tile prints the measured floor with its own name and no colour. */
+    const floorTile = { l: 'Night HR floor', v: r.hrFloor + 'bpm', sub: 'p5 of ' + r.hrFloorEpochs + ' epoch rates', s: 'neutral' };
     const personalized = [
-      {
-        l: 'Rest HR',
-        v: r.rhrEff ? r.rhrEff + 'bpm' : '—',
-        /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
+      r.rhrFromFloor
+        ? floorTile
+        : {
+            l: 'Rest HR',
+            v: r.rhrEff ? r.rhrEff + 'bpm' : '—',
+            /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
-        s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
-      },
+            sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
+            s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
+          },
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
+        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' + (r.rhrFromFloor ? ' · rest = floor + 8' : '') : 'enter your age or HRmax',
         s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
       }
     ];
@@ -1728,7 +1733,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const motionTie = !hiPlaced
       ? `<b>Motion:</b> this motion stream has no measured placement against the ECG (${a.alignReason}), so no epoch tie is stated.`
       : quiet
-        ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + a.posture.toLowerCase() + ' measurement.'
+        ? '<b>Motion:</b> little movement in this recording — consistent with a still' + (a.tiltDeg == null ? '' : ', ' + a.posture.toLowerCase()) + ' measurement.'
         : `<b>Motion:</b> ${hi.length} high-motion epoch${hi.length > 1 ? 's' : ''} — <b>${stagePct}%</b> in Wake/REM (where movement is expected, corroborating the ECG-only sleep staging)${nearSurge ? `, ${nearSurge} coinciding with CVHR clusters` : ''}.`;
     /* Built FIRST because it computes (and caches on `r._accEx`) the paired-epoch agreement the note
        below must quote — the alternative was a second heavy pass over the whole ACC record. */
@@ -1741,7 +1746,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         <span class="acc-posture-icon">${postureIcon}</span>
         <div>
           <div class="acc-posture-label">${evBadge('Body position')}${a.posture}</div>
-          <div class="acc-posture-sub">body position · tilt ${a.tiltDeg}° from horizontal${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
+          <div class="acc-posture-sub">body position · ${a.tiltDeg == null ? 'no gravity vector' : `tilt ${a.tiltDeg}° from horizontal`}${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
         </div>
       </div>
       ${longPosture ? `<div class="gang-summary" style="margin:0">${posturePills}</div>` : ''}
@@ -1753,7 +1758,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
-      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${a.posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
+      <b>Posture:</b> body position from the accelerometer gravity vector (${a.tiltDeg == null ? 'the vector has size 0, so no position' : `tilt ${a.tiltDeg}° → ${a.posture}`}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
       <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
@@ -2233,14 +2238,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), 'beside each event as sqi'],
       ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
-      [
-        'Resting HR',
-        r.rhrEff || '—',
-        'bpm',
-        r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
-        !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
-        r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'
-      ],
+      r.rhrFromFloor
+        ? ['Night HR floor', r.hrFloor, 'bpm', '—', 'neutral', '5th percentile of ' + r.hrFloorEpochs + ' measured epoch rates']
+        : [
+            'Resting HR',
+            r.rhrEff || '—',
+            'bpm',
+            r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
+            !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
+            r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'
+          ],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
          `expRmssd` (a prior) under the target "age norm". Same predicate, same disclosure. */
       ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', r.ageEntered ? 'age norm' : '—', 'neutral', r.ageEntered ? 'Age-typical rMSSD for comparison' : 'population default, age not entered'],
@@ -2252,6 +2259,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'neutral',
         (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
           'Uth–Sørensen HRmax/HRrest' +
+          (r.rhrFromFloor ? ' · HRrest = night floor + 8, and the 8 is an assumption of the app' : '') +
           (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
       [

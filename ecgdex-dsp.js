@@ -4959,7 +4959,8 @@
     const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs);
     for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
     const _recSeamPlaced = _rsPlaced.placed,
-      _recSeamUnplaced = _rsPlaced.unplaced;
+      _recSeamUnplaced = _rsPlaced.unplaced,
+      _recSeamBeforeStart = _rsPlaced.beforeStart;
     /* ∅ F2 — AN INTERVAL THAT CROSSES A SEAM IS NOT AN ELAPSED TIME. The axis is re-anchored across a
        seam, so the interval spanning it measures the counter's step and not a heartbeat. Every 5-min
        epoch already REFUSES the window holding one, while `meanRR`, `sdnn`, `minRR` and the displayed
@@ -5779,7 +5780,7 @@
       /* …and the SEAM channel's state, carried for the same reason and from the same place. Unlike
          every key above this one is ALWAYS populated, because the owner ruled on 2026-11-05 that a
          night with no seam sidecar reads as seams UNKNOWN rather than as a night with none. */
-      seams: _ecgSeamState(rec, _recSeamPlaced, _recSeamUnplaced),
+      seams: _ecgSeamState(rec, _recSeamPlaced, _recSeamUnplaced, _recSeamBeforeStart),
       /* …and the RUN channel's state beside it, carried for the same reason and from the same place,
          and ALWAYS populated for the same one: a night with no run sidecar reads as blanking UNKNOWN
          rather than as a night with none. The signal-quality ledger (§3b) publishes it. */
@@ -6941,8 +6942,12 @@
     // classify body position from the gravity (DC) vector. Orientation depends on how the
     // strap sensor is mounted; tilt from horizontal is the robust, mount-independent figure
     // (supine/prone ≈ 0°, upright ≈ 90°). Chest-strap convention: +z = anterior (chest-up).
-    const g = Math.hypot(gx, gy, gz) || 1,
-      ux = gx / g,
+    /* ∅ A gravity vector of size 0 has no direction (Tern #24983 D12, the ECGDex twin). The old
+       `|| 1` divided by 1, so `uz` was 0 and the label was 'Right side' with a tilt of 90°. An
+       absent median gives NaN here, and that case has no position too. */
+    const g = Math.hypot(gx, gy, gz);
+    if (!(g > 0)) return { label: 'Unknown', tiltDeg: null };
+    const ux = gx / g,
       uy = gy / g,
       uz = gz / g;
     const tiltDeg = +((Math.acos(Math.min(1, Math.abs(uz))) * 180) / Math.PI).toFixed(0);
@@ -8710,6 +8715,7 @@
        WHERE a row was placed. Same reason the two HRV-geometry helpers below are exposed. */
     _alignDevSeconds,
     accAnalyze,
+    parseAccRunsTimed, // exported for its own legs: an empty duration field is no run (Tern #24983)
     accExtras,
     accMotionVote,
     epochMotionVote,
@@ -10070,12 +10076,22 @@
      `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no second: no scored window holds it. */
   function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
-    var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
+    /* ∅ A stamp from before sample 0 is not a seam of this record (Tern #25055 D18, the ECGDex
+       twin). The compare is with the time of sample 0 and not with the first beat: a seam between
+       sample 0 and the first kept beat is in the record. The old loop put the early stamp on the
+       first beat, and the edge arm counted it as placed. */
+    var startMs = typeof axisFn === 'function' ? axisFn(0) : null;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      if (startMs != null && isFinite(startMs) && tMs < startMs) {
+        out.unplaced++;
+        out.beforeStart++;
         continue;
       }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
@@ -10144,7 +10160,7 @@
     };
   }
 
-  function _ecgSeamState(rec, placed, unplaced) {
+  function _ecgSeamState(rec, placed, unplaced, beforeStart) {
     var sc = rec && rec.seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: 'no-seam-sidecar' };
     if (sc.placedNone) {
@@ -10186,6 +10202,8 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      /* How many of the unplaced rows have a stamp from before sample 0. Absent count: null. */
+      unplacedBeforeStart: beforeStart == null ? null : beforeStart,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       /* A ROW THAT REACHED NO WINDOW IS NOT A SEAM THAT REFUSED ANYTHING, and `reason: null` beside a
          non-zero `seams` would read as "the refusal ran". It does not run for a row the beat axis
@@ -10599,7 +10617,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    var out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, comparable: false });
+    var out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, noDuration: 0, comparable: false });
     var lines = String(text).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -10615,7 +10633,15 @@
       var c = line.split(';');
       if (c.length < 8) continue;
       var st = parseTimestamp((c[0] || '').trim());
-      var dur = +c[5];
+      /* ∅ An empty duration field is absent (Tern #24983, the twin of D8 in PpgDex). `+''` is 0, so
+         the row gave a span of 0 ms and counted as an emitted run. The row adds no span;
+         `noDuration` counts it. */
+      var durRaw = (c[5] || '').trim();
+      if (!durRaw) {
+        out.noDuration++;
+        continue;
+      }
+      var dur = +durRaw;
       if (!st || !isFinite(dur) || dur < 0) continue;
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;

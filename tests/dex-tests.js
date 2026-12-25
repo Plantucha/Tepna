@@ -68562,6 +68562,35 @@
       ['Rest HR', 'VO₂max Est', 'Mean HR', 'rMSSD', 'SDNN'].forEach(function (l) {
         T.eq('JAY-ECG-6 · low confidence: the ' + l + ' tile keeps its value and loses its grade', tone(nTiles, l), 'neutral');
       });
+      /* Card 25 (Tern #25122) · the resting HR from the night floor is the floor plus 8. The tile and
+         the row print the measured floor, with its own name and no colour. */
+      var floorR = { rhrFromFloor: true, hrFloor: 52, hrFloorEpochs: 40, rhrEff: 60, ageEntered: true, expRHR: 50, vo2Personal: true, vo2base: 44.1 };
+      var fTiles = tiles(Object.assign(baseR(), floorR));
+      T.ok('card 25 · the tile has the name of the floor', fTiles.indexOf('Night HR floor<') >= 0, 'no floor tile');
+      T.ok('card 25 · the tile prints the measured 52 and not the sum 60', tileOf(fTiles, 'Night HR floor<').indexOf('52bpm') >= 0 && fTiles.indexOf('60bpm') < 0, tileOf(fTiles, 'Night HR floor<'));
+      T.ok('card 25 · no tile has the name Rest HR', fTiles.indexOf('Rest HR<') < 0, 'the old tile is there');
+      T.eq('card 25 · the tile has no colour', tone(fTiles, 'Night HR floor'), 'neutral');
+      T.ok('card 25 · the tile names its population', tileOf(fTiles, 'Night HR floor<').indexOf('p5 of 40 epoch rates') >= 0, tileOf(fTiles, 'Night HR floor<'));
+      T.ok('card 25 · the VO₂max tile says that the rest value is the floor plus 8', tileOf(fTiles, 'VO₂max Est<').indexOf('rest = floor + 8') >= 0, tileOf(fTiles, 'VO₂max Est<'));
+      var eTiles = tiles(Object.assign(baseR(), floorR, { rhrFromFloor: false }));
+      T.eq(
+        'CONTROL · an entered resting HR of 60 against a norm of 50 keeps its name and its grade',
+        [eTiles.indexOf('Rest HR<') >= 0, eTiles.indexOf('Night HR floor<') < 0, tone(eTiles, 'Rest HR')],
+        [true, true, 'bad']
+      );
+      T.ok('CONTROL · and the VO₂max tile has no floor note', tileOf(eTiles, 'VO₂max Est<').indexOf('floor + 8') < 0, tileOf(eTiles, 'VO₂max Est<'));
+      var fRow = rowOf(floorR, 'Night HR floor') || [];
+      T.eq('card 25 · the table row prints the floor, no norm and no grade', fRow.slice(0, 5), ['Night HR floor', 52, 'bpm', '—', 'neutral']);
+      T.ok('card 25 · the row names its population', String(fRow[5]).indexOf('40 measured epoch rates') >= 0, String(fRow[5]));
+      T.eq('card 25 · the table has no Resting HR row then', rowOf(floorR, 'Resting HR'), undefined);
+      T.ok(
+        'card 25 · the note of the VO₂max row says that 8 is an assumption of the app',
+        /night floor \+ 8, and the 8 is an assumption of the app/.test(String((rowOf(floorR, 'VO₂max base') || [])[5])),
+        String((rowOf(floorR, 'VO₂max base') || [])[5])
+      );
+      var eRow = rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'Resting HR') || [];
+      T.eq('CONTROL · the entered value keeps the Resting HR row and its grade', [eRow[1], eRow[4]], [60, 'bad']);
+      T.ok('CONTROL · and the VO₂max note has no floor text', !/assumption of the app/.test(String((rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'VO₂max base') || [])[5])));
       /* LARK-ECG2-3 · the coupling and the overnight trend rest on the same beats. */
       var trend = { sigma_lnRMSSD_slope: 0.1, var_lnRMSSD_slope: 0.1, classification: 'Rising', severity: 'bad', series: [], nWindows: 4 };
       var graded = Object.assign(baseR(), { crc: rBoth.crc, hrvStab: trend, surgeEsc: { perHourThirds: [1, 2, 3], escalationPct: 50, label: 'x' } });
@@ -83364,6 +83393,60 @@
       T.ok('CONTROL · a 5 s respiratory period measures a rate', typeof real.respRate === 'number' && real.respRate > 6 && real.respRate < 20, 'respRate=' + JSON.stringify(real.respRate));
       T.eq('CONTROL · a measured rate carries NO reason', JSON.stringify(real.respRateReason), 'null');
       T.eq('CONTROL · and respConfident reads TRUE', real.respConfident, true);
+    });
+
+    group('ECGDex ∅ — a gravity vector of size 0 has no position, and an empty duration is no run (twins of D12 and D8)', 'ecgdex-dsp · ecgdex-profile · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!E || typeof E.accAnalyze !== 'function' || typeof E.parseAccRunsTimed !== 'function') {
+        T.ok('ECGDSP.accAnalyze and ECGDSP.parseAccRunsTimed are available', false, 'not loaded, so nothing below was examined');
+        return;
+      }
+      var rows = function (x, y, z) {
+        var o = [];
+        for (var q = 0; q < 25 * 240; q++) o.push({ x: x, y: y, z: z, tsMs: null });
+        return o;
+      };
+      var zero = E.accAnalyze(rows(0, 0, 0), 25, null, 240);
+      T.eq('D12 twin · a vector of size 0 has the label Unknown and no tilt', [zero.posture, zero.tiltDeg], ['Unknown', null]);
+      T.ok('D12 twin · the old answer was Right side at 90°', zero.posture !== 'Right side' && zero.tiltDeg !== 90, zero.posture + '/' + zero.tiltDeg);
+      var flatZ = E.accAnalyze(rows(0, 0, 1000), 25, null, 240);
+      T.eq('CONTROL · a vector along +z is Supine at 0°', [flatZ.posture, flatZ.tiltDeg], ['Supine', 0]);
+      var sideX = E.accAnalyze(rows(-1000, 0, 0), 25, null, 240);
+      T.eq('CONTROL · a real vector along -x is Right side at 90°', [sideX.posture, sideX.tiltDeg], ['Right side', 90]);
+
+      var HEAD = '# stream=ACC rule=run-length min_run=5\nPhone timestamp;a;b;c;d;dur_ms;e;f\n';
+      var row = function (sec, dur) {
+        return '2026-01-01T00:00:' + sec + '.000;1;2;3;4;' + dur + ';6;7\n';
+      };
+      var mixed = E.parseAccRunsTimed(HEAD + row('10', '40') + row('20', '') + row('30', '  '));
+      T.eq('D8 twin · two rows with an empty duration add no span', [mixed.spans.length, mixed.emitted, mixed.noDuration], [1, 1, 2]);
+      T.eq('D8 twin · the span that stays has its 40 ms', mixed.spans[0].t1Ms - mixed.spans[0].t0Ms, 40);
+      var full = E.parseAccRunsTimed(HEAD + row('10', '40') + row('20', '0'));
+      T.eq('CONTROL · a written 0 is a value: the row is a run of 0 ms', [full.spans.length, full.emitted, full.noDuration], [2, 2, 0]);
+      T.eq('CONTROL · the rule line is read as before', [full.minRun, full.comparable], [5, true]);
+      T.eq('CONTROL · an absent text is null and an empty text is a refusal', [E.parseAccRunsTimed(undefined), E.parseAccRunsTimed('').err], [null, 'sidecar-empty']);
+
+      var prof = (env.sources && env.sources['ecgdex-profile.js']) || '';
+      T.ok('the profile source is readable', prof.length > 2000, String(prof.length));
+      var line = /di\('Expected rMSSD',[^\n]*/.exec(prof);
+      T.ok('the line of the expected rMSSD says "app estimate" beside the age', !!line && line[0].indexOf("'age ' + p.age + ' · app estimate'") >= 0, line ? line[0] : 'not found');
+      T.ok('it does not call the value a median', !!line && !/median|Nunan/.test(line[0]), line ? line[0] : 'not found');
+      T.ok(
+        'card 25 · the hero line gets its badge from the name alone, with no count of epochs in it',
+        /badge: floorName, label: floorName \+ ' · p5 of ' \+ r\.hrFloorEpochs/.test(prof) && /evBadge\([^\n]*\.badge \|\| s\.label\)/.test(prof) && /const floorName = 'Night HR floor';/.test(prof)
+      );
+
+      var ER = env.EcgRegistry,
+        REG = env.ECG_REGISTRY;
+      if (ER && typeof ER.badgeForLabel === 'function' && REG) {
+        T.eq(
+          'card 25 · the floor has a registry entry of its own, measured and with no direction',
+          [REG.restingHRNocturnalFloor && REG.restingHRNocturnalFloor.evidence, REG.restingHRNocturnalFloor && REG.restingHRNocturnalFloor.goodDirection],
+          ['measured', 'neutral']
+        );
+        T.ok('card 25 · the label of the tile gets a badge', /class="ev /.test(String(ER.badgeForLabel('Night HR floor'))), String(ER.badgeForLabel('Night HR floor')));
+        T.eq('CONTROL · the resting-HR estimate keeps its heuristic grade', REG.restingHR && REG.restingHR.evidence, 'heuristic');
+      } else T.skip('the ECGDex registry is not loaded');
     });
 
     /* ════ TASK 32 · AN UNENTERED THERAPY OR DIABETES STATUS IS ABSENT, NOT A VOCABULARY MEMBER ════
@@ -108247,21 +108330,53 @@
           return 1000 + k * 800;
         };
         var mid = E.placeRecordedSeams([{ tMs: axis(400) }], axis, nnPeak, tt, N);
-        T.eq('placeRecordedSeams · a seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp', JSON.stringify(mid), JSON.stringify({ seamSec: [320], placed: 1, unplaced: 0 }));
+        T.eq('placeRecordedSeams · a seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp', JSON.stringify(mid), JSON.stringify({ seamSec: [320], placed: 1, unplaced: 0, beforeStart: 0 }));
         T.eq(
           'CONTROL · a seam after the last kept beat is UNPLACED, never clamped onto the final epoch',
           JSON.stringify(E.placeRecordedSeams([{ tMs: axis(N + 10) }], axis, nnPeak, tt, N)),
-          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1 })
+          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1, beforeStart: 0 })
         );
         T.eq(
           '∅ · a stampless recording has no axis to place on, and the row is COUNTED rather than guessed',
           JSON.stringify(E.placeRecordedSeams([{ tMs: axis(400) }], null, nnPeak, tt, N)),
-          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1 })
+          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1, beforeStart: 0 })
         );
         T.eq(
           '∅ · a non-finite stamp is unplaced too — never `0`, which is a legal instant',
           JSON.stringify(E.placeRecordedSeams([{ tMs: Number.NaN }], axis, nnPeak, tt, N)),
-          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1 })
+          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1, beforeStart: 0 })
+        );
+        /* Tern #25055 D18, the ECGDex twin · a stamp from before sample 0 is not a seam of this record. */
+        T.eq(
+          'D18 · a stamp 1 ms before sample 0 is unplaced, and the count names the cause',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: axis(0) - 1 }], axis, nnPeak, tt, N)),
+          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1, beforeStart: 1 })
+        );
+        T.eq(
+          'CONTROL · a stamp at sample 0 is in the record',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: axis(0) }], axis, nnPeak, tt, N)),
+          JSON.stringify({ seamSec: [0], placed: 1, unplaced: 0, beforeStart: 0 })
+        );
+        var edgeD18 = { fromMs: axis(10), toMs: axis(N - 10), endMs: axis(N - 1) };
+        T.eq(
+          'D18 · the settle edge does not count the early stamp as placed',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: axis(0) - 1 }], axis, nnPeak, tt, N, edgeD18)),
+          JSON.stringify({ seamSec: [], placed: 0, unplaced: 1, beforeStart: 1 })
+        );
+        T.eq(
+          'CONTROL · a stamp in the settle edge is placed with no index, as before',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: axis(5) }], axis, nnPeak, tt, N, edgeD18)),
+          JSON.stringify({ seamSec: [], placed: 1, unplaced: 0, beforeStart: 0 })
+        );
+        T.eq(
+          'D18 · the compare is with sample 0: a seam before the first kept beat goes on that beat',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: axis(2) }], axis, new Float64Array([5, 6, 7]), new Float64Array([4, 4.8, 5.6]), 3)),
+          JSON.stringify({ seamSec: [4], placed: 1, unplaced: 0, beforeStart: 0 })
+        );
+        T.eq(
+          'D18 · two early stamps and one good stamp give the three counts',
+          JSON.stringify(E.placeRecordedSeams([{ tMs: 0 }, { tMs: axis(400) }, { tMs: 999 }], axis, nnPeak, tt, N)),
+          JSON.stringify({ seamSec: [320], placed: 1, unplaced: 2, beforeStart: 2 })
         );
         var refA = [],
           epochsA = E.epochEngine(nn, tt, 300, null, null, [], refA),
@@ -194544,6 +194659,9 @@
             T.eq('345 · …and the floor names the epochs it stood on (B2)', withNull.hrFloorEpochs, 4);
             var tooThin = EP.personalize({ hr: 58, longRec: true, dispRm: 40, ambulatory: false, epochs: [mkEp(null), mkEp(null), mkEp(56)] });
             T.eq('345 · fewer than three MEASURED epochs publish no floor', tooThin.hrFloor, null);
+            /* Card 25 (Tern #25122) · the flag that tells the surfaces to print the floor. */
+            T.eq('card 25 · a resting HR from the floor has the flag, and the sum keeps the 8', [withNull.rhrFromFloor, withNull.rhrEff], [true, 62]);
+            T.eq('card 25 · no floor, no flag', tooThin.rhrFromFloor, false);
             T.eq('345 · …and the count is still stated, so a reader sees why', tooThin.hrFloorEpochs, 1);
             /* 345 B1 · the HRmax margin. `p.hrmax > rhrEff + 45` read `null + 45` as 45 whenever no
              resting HR existed, so an unentered margin passed a test nothing had measured. The

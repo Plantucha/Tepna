@@ -708,6 +708,15 @@
      staging DEMOTED to research depth (never hero/KPI): cardiorespiratory
      staging is not EEG-validated. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
     restingHR: { label: 'Resting HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'heuristic', cite: 'Nocturnal-floor resting-HR estimate — population-anchored' },
+    /* Card 25 (Tern #25122) · the measured floor behind the resting-HR estimate. */
+    restingHRNocturnalFloor: {
+      label: 'Night HR floor',
+      unit: 'bpm',
+      goodDirection: 'neutral',
+      depth: 'basic',
+      evidence: 'measured',
+      cite: '5th percentile of the measured epoch heart rates of the night'
+    },
     expRmssd: { label: 'Expected rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Age-typical rMSSD for comparison — population norm' },
     vo2base: { label: 'VO₂max base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HRmax/HRrest estimate — population proxy, not CPET' },
     vo2adj: { label: 'VO₂max adj', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
@@ -914,6 +923,7 @@
     'surge escalation': 'surgeEsc',
     'resting hr': 'restingHR',
     'rest hr': 'restingHR',
+    'night hr floor': 'restingHRNocturnalFloor',
     'expected rmssd': 'expRmssd',
     'vo₂max base': 'vo2base',
     'vo₂max adj': 'vo2adj',
