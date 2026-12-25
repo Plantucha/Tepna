@@ -103172,7 +103172,7 @@
         var at = h.indexOf('>Motion %<');
         return at < 0 ? 'ABSENT' : h.slice(Math.max(0, at - 160), h.indexOf('m-unit', at) + 60);
       };
-      T.ok('CONTROL · a measured motion share of 0 % prints and grades good', /good[^>]*>0%</.test(mot(0)), mot(0));
+      T.ok('CONTROL · a measured motion share of 0 % prints, and it has no grade', />0%</.test(mot(0)) && !/(good|warn|bad)[^>]*>0%</.test(mot(0)), mot(0));
       T.ok('a condemned motion column prints the em-dash, the reason and no grade', /—/.test(mot(null)) && /no motion column in this file/.test(mot(null)) && !/null%|good/.test(mot(null)), mot(null));
     });
 
@@ -180181,10 +180181,10 @@
         : null;
       if (motion) {
         T.eq('render · an UNMEASURED motion share earns no band (the DSP nulls it deliberately)', JSON.stringify(motion(null)), '["\u2014","neutral"]');
-        T.eq('render · CONTROL · 5 % => good', JSON.stringify(motion(5)), '[5,"good"]');
-        T.eq('render · CONTROL · 15 % => warn', JSON.stringify(motion(15)), '[15,"warn"]');
-        T.eq('render · CONTROL · 25 % => bad', JSON.stringify(motion(25)), '[25,"bad"]');
-        T.eq('render · CONTROL · a measured 0 % is good, not absent', JSON.stringify(motion(0)), '[0,"good"]');
+        T.eq('render · CONTROL · a motion share of 5 % prints with no grade, because no source gives a limit', JSON.stringify(motion(5)), '[5,"neutral"]');
+        T.eq('render · CONTROL · a motion share of 15 % prints with no grade, because no source gives a limit', JSON.stringify(motion(15)), '[15,"neutral"]');
+        T.eq('render · CONTROL · a motion share of 25 % prints with no grade, because no source gives a limit', JSON.stringify(motion(25)), '[25,"neutral"]');
+        T.eq('render · CONTROL · a measured 0 % prints as 0, not as absent', JSON.stringify(motion(0)), '[0,"neutral"]');
       }
 
       // ── SITE 3 · the spike-timeline dot ──
