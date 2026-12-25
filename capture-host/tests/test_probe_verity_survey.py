@@ -1594,7 +1594,7 @@ def test_a_late_stamp_inside_an_earlier_payload_is_not_a_frame_after_the_gap(tmp
 
 # ── the exit code says whether the sensor was left clean ─────────────────────────────────────────────
 
-_CLEAN = {"left_clean": {"was_active": [], "still_active": []}}
+_CLEAN: dict = {"left_clean": {"was_active": [], "still_active": []}}
 
 
 @pytest.mark.parametrize(
