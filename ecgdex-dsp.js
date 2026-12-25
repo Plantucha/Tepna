@@ -3157,6 +3157,13 @@
     }
     return { v: o, flag: fl };
   }
+  /* `out[i]` = how many of the first `i` cells `_interpGrid` drew. Two entries that are equal bound a
+     window that holds measured cells only. */
+  function _drawnBefore(flag) {
+    const out = new Int32Array(flag.length + 1);
+    for (let i = 0; i < flag.length; i++) out[i + 1] = out[i] + (flag[i] === GRID_FLAG.GAP_LONG ? 1 : 0);
+    return out;
+  }
   function _maHalf(x, half) {
     const N = x.length,
       o = new Float64Array(N);
@@ -3295,11 +3302,21 @@
       }
       return c ? Math.sqrt(r2 * r2 + i2 * i2) / c : 0;
     };
+    /* A WINDOW THAT TOUCHES A DRAWN CELL HAS NO VOTE (Tern #25222, point 2). The grid draws a straight
+       line across a hole, and two straight lines hold no phase. With a hole of 1 h in 4 h the mean fell
+       from 0.956 to 0.733. The count of the windows left out goes beside the mean. */
+    const _drawn = _drawnBefore(_edrG.flag);
+    const _whole = (s, e) => _drawn[e] === _drawn[s];
     let plvAcc = 0,
       plvCnt = 0,
+      plvLeftOut = 0,
       bestPLV = -1,
       bestS = 0;
     for (let s = 0; s + wN <= M; s += wStep) {
+      if (!_whole(s, s + wN)) {
+        plvLeftOut++;
+        continue;
+      }
       const lp = localPLV(s, s + wN);
       plvAcc += lp;
       plvCnt++;
@@ -3326,7 +3343,9 @@
         ? null
         : plvCnt
           ? 'the windowed phase-locking value is not finite — a non-finite beat interval reached the phase grid'
-          : 'no complete 60 s coupling window in the record — phase locking not computable';
+          : plvLeftOut
+            ? 'each 60 s coupling window touches a hole in the beat series — phase locking not computable'
+            : 'no complete 60 s coupling window in the record — phase locking not computable';
     // 4) RSA amplitude = robust peak-to-trough of the resp-band HR oscillation (the RSA itself),
     // drift- and polarity-proof. Efficiency ratio = inspiratory:expiratory HR (Border 2025).
     const meanHRabs = mean(Array.from(hrAbsU));
@@ -3359,6 +3378,7 @@
     const binSum = new Float64Array(NB),
       binN = new Float64Array(NB);
     for (let i = bestS; i < Math.min(M, bestS + wN); i++) {
+      if (!plvCnt && plvLeftOut) break; // no window had a vote, so there is no best one to draw
       let ph = phE[i] % (2 * Math.PI);
       if (ph < 0) ph += 2 * Math.PI;
       const b = Math.min(NB - 1, Math.floor((ph / (2 * Math.PI)) * NB));
@@ -3383,6 +3403,7 @@
         let acc = 0,
           cnt = 0;
         for (let s = s0; s + wN <= s1; s += wStep) {
+          if (!_whole(s, s + wN)) continue;
           acc += localPLV(s, s + wN);
           cnt++;
         }
@@ -3397,7 +3418,7 @@
       }
     }
     // CPC on the RAW grids (see the edrRawU note) — never on edrB/hrB, which retain 0-22 % of LFC.
-    const cpc = _cpc(hrAbsU, edrRawU, FS);
+    const cpc = _cpc(hrAbsU, edrRawU, FS, _edrG.flag);
     /* COVERAGE — §∅: "an output computed over absent input reports the absence". Every metric below
        is computed over the uniform grid, and some of that grid was DRAWN rather than measured. All
        four series share one `grid` and one `tt`, so one flag array describes them all. `nGrid` alone
@@ -3416,6 +3437,8 @@
       rsaAmplitudeBpm: _rmOrNull(rsaAmp, 1),
       crcPLV: _rmOrNull(plv, 3),
       crcPLVReason: plvReason,
+      crcWindows: plvCnt,
+      crcWindowsLeftOut: plvLeftOut,
       couplingStrength: _rmOrNull(couplingStrength, 3),
       phaseCurve,
       nbins: NB,
@@ -6721,8 +6744,13 @@
      (2048 samples), so the resolution matches the published method rather than the sample count.
      A shorter window cannot resolve VLFC at all: 128 s gives df = 0.0078 Hz, one bin for the band.
 
-     Returns null rather than a degraded number when the record cannot support the analysis. */
-  function _cpc(hrRaw, edrRaw, fs) {
+     Returns null rather than a degraded number when the record cannot support the analysis.
+
+     A WINDOW THAT TOUCHES A DRAWN CELL HAS NO VOTE (Tern #25222, point 1). `flag` marks the cells that
+     `_interpGrid` drew across a hole. A drawn line has its power at the lowest bins, so each such window
+     voted VLFC: a hole of 2 h in 4 h moved `vlfcPct` from 0 to 50. `windowsLeftOut` counts them. With no
+     window left the shares are null and `reason` names the cause. */
+  function _cpc(hrRaw, edrRaw, fs, flag) {
     const WIN_SEC = 512,
       N = 1 << Math.round(Math.log2(WIN_SEC * fs)); // 2048 @ 4 Hz
     const STEP = N >> 1; // 50 % overlap
@@ -6731,10 +6759,16 @@
     const bandOf = (fHz) => (fHz >= 0.1 && fHz <= 0.4 ? 'hfc' : fHz >= 0.01 ? 'lfc' : fHz >= 0.004 ? 'vlfc' : null);
     const counts = { hfc: 0, lfc: 0, vlfc: 0 },
       lfcVals = [];
-    let windows = 0;
+    let windows = 0,
+      leftOut = 0;
+    const drawn = flag ? _drawnBefore(flag) : null;
     const kLo = Math.max(1, Math.floor(0.004 / df)),
       kHi = Math.min(N >> 1, Math.ceil(0.4 / df));
     for (let s0 = 0; s0 + N <= hrRaw.length; s0 += STEP) {
+      if (drawn && drawn[s0 + N] !== drawn[s0]) {
+        leftOut++;
+        continue;
+      }
       // per-window linear detrend + Hann. A LINEAR detrend removes drift without touching 0.004 Hz,
       // which is exactly what the 40-beat moving average could not do.
       const xr = new Float64Array(N),
@@ -6805,10 +6839,12 @@
       windows++;
       lfcVals.push(bandPow.lfc / tot);
     }
-    if (!windows) return null;
-    const pct = (k) => +((100 * counts[k]) / windows).toFixed(1); // counts[] now accumulate FRACTIONS, so this is a mean share
+    if (!windows && !leftOut) return null;
+    const pct = (k) => (windows ? +((100 * counts[k]) / windows).toFixed(1) : null); // counts[] now accumulate FRACTIONS, so this is a mean share
     return {
       windows,
+      windowsLeftOut: leftOut,
+      reason: windows ? null : 'each 512 s window touches a hole in the beat series',
       windowSec: WIN_SEC,
       freqResHz: +df.toFixed(5),
       hfcPct: pct('hfc'),
@@ -8360,6 +8396,9 @@
             /* The key is present only when the PLV is refused — the §1.10 idiom beside the EDR rate,
                so a measuring night's export keeps its bytes. */
             ...(r.crc.crcPLVReason ? { crcPLVReason: r.crc.crcPLVReason } : {}),
+            /* The 60 s windows behind the mean, and the ones that a hole in the beats took out of it. */
+            crcWindows: r.crc.crcWindows,
+            crcWindowsLeftOut: r.crc.crcWindowsLeftOut,
             couplingStrength: r.crc.couplingStrength,
             plvDuringSurges: r.crc.plvDuringSurges,
             plvBaseline: r.crc.plvBaseline,
@@ -12699,7 +12738,9 @@
              would need the corpus distribution of `gridGapFrac`, which nobody has measured. Inventing
              that cut here would be a planted density, so the number is published and the judgement is
              left to a consumer that can see it. */
-          ...(r.crc && r.crc.nGridGap ? { couplingGridGapCells: r.crc.nGridGap, couplingGridGapFrac: r.crc.gridGapFrac } : {}),
+          ...(r.crc && r.crc.nGridGap
+            ? { couplingGridGapCells: r.crc.nGridGap, couplingGridGapFrac: r.crc.gridGapFrac, couplingWindows: r.crc.crcWindows, couplingWindowsLeftOut: r.crc.crcWindowsLeftOut }
+            : {}),
           respFromEDRMethod: 'EDR (R-peak amplitude modulation)'
         }
       };
