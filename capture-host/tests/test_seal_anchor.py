@@ -174,8 +174,15 @@ def test_a_calendar_address_is_bounded_and_its_characters_are_checked():
 def test_a_proof_of_another_file_is_refused_as_wrong_digest():
     other = hashlib.sha256(b"a different night").hexdigest()
     out = A.verify(_file(bytes.fromhex(other), _pending("https://a.example/")), SHA)
-    assert out["state"] == "wrong-digest" and out["proves"] is False
-    assert out["readable"] is True and other[:16] in out["reason"]
+    assert out == {
+        "readable": True,
+        "proves": False,
+        "state": "wrong-digest",
+        "reason": f"the proof commits to {other[:16]}…, not to this seal",
+        "attestations": [{"kind": "pending", "uri": "https://a.example/"}],
+        "pending": None,
+        "bitcoin": None,
+    }
 
 
 def test_an_unreadable_proof_carries_the_parser_reason_and_nulls_every_finding():
@@ -195,7 +202,7 @@ def test_a_claimed_block_height_reads_unchecked_because_no_explorer_was_asked():
     out = A.verify(_file(DIG, _bitcoin(903_000)), SHA)
     assert out["state"] == "bitcoin-unchecked" and out["proves"] is True
     assert out["bitcoin"] == [{"height": 903_000, "commitment": SHA}] and out["pending"] == []
-    assert "no explorer confirmed it here" in out["reason"]
+    assert out["reason"] == "a block height is claimed; no explorer confirmed it here"
 
 
 def test_a_calendar_that_holds_the_digest_with_no_block_yet_reads_pending():

@@ -807,7 +807,7 @@ def relink_windows(audit_dev: dict) -> list[tuple]:
 
 def continuity(audit: dict, audit_dev: dict, start, end, spans: dict[str, tuple]) -> dict:
     """§3.4 continuity rows 1–3 over the gaps that START inside the worn interval."""
-    if str(audit.get("journal") or "").startswith("unavailable"):
+    if str(audit.get("journal")).startswith("unavailable"):
         return _decision("UNKNOWN", "the loss audit could not read the journal — no gap can be attributed")
     gaps = audit_dev.get("gaps")
     if not isinstance(gaps, list):

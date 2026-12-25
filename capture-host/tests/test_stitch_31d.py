@@ -1658,6 +1658,20 @@ def test_a_failed_try_holds_the_next_one_for_SIX_HOURS(tmp_path):
         assert stitch_31d.stitch_due(captures, stitched, 1_000_000.0 + age, True) is want, age
 
 
+def test_the_record_of_the_last_run_is_read_as_utf_8_on_each_host(tmp_path, monkeypatch):
+    captures, stitched = _due_tree(tmp_path)
+    stitch_31d.stitch_31d(captures, stitched)
+    asked = []
+
+    def spy(path, *a, **k):
+        asked.append((os.path.basename(path), a, k))
+        return open(path, *a, **k)
+
+    monkeypatch.setattr(stitch_31d, "open", spy, raising=False)
+    assert stitch_31d._nights_stitched(stitched)
+    assert asked == [(stitch_31d.MANIFEST_NAME, (), {"encoding": "utf-8"})]
+
+
 def test_a_record_of_the_last_run_that_does_not_read_is_no_record(tmp_path):
     captures, stitched = _due_tree(tmp_path)
     stitch_31d.stitch_31d(captures, stitched)

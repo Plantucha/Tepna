@@ -245,7 +245,7 @@ def test_input_order_does_not_matter():
 
 def test_a_night_given_twice_is_refused():
     """Which of two verdicts for one night counts would be a guess, so neither does."""
-    with pytest.raises(ValueError, match="twice"):
+    with pytest.raises(ValueError, match="^a night appears twice: one verdict per night$"):
         sn.consecutive([*_days(1, [P, F]), ("2026-09-02", *P)])
 
 
