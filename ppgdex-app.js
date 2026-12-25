@@ -284,9 +284,8 @@ import { PPGUI } from './ppgdex-render.js';
           // this `_PPG` — a Verity-Sense arm session dropped alongside an H10 session no longer cross-pairs an
           // H10 `_ACC`) is now decided by planIngestPpg; plan.eligibleByPrimary already device-filtered this
           // primary's candidates per kind. The nearest-stamp pick stays HERE because it needs the PARSED
-          // rec.t0Ms a NAME-only planner can't see (a bare / non-Polar candidate stayed eligible → nearest).
-          // The headband's name carries no device id the planner reads, so every Polar companion in the drop
-          // stays eligible for it. None is its own, so it takes none.
+          // rec.t0Ms a NAME-only planner can't see (two sessions of one device both stay eligible → nearest).
+          // The headband's name carries no device id, so the planner could still offer it a marker file. None is its own, so it takes none.
           const elig = muse ? {} : eligible;
           // §1 (ECG-INGEST-FOLLOWUPS-IV): the nearest-stamp PICK over the device-eligible candidates is now
           // the shared headless DexIngest.pickNearestByStamp (gate-backed); the parsed rec.t0Ms (else the

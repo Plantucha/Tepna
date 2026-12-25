@@ -391,6 +391,30 @@
     if (!cd) return true;
     return typeof anchor === 'string' ? cd === anchor : !!anchor[cd];
   }
+  /* PpgDex pairs each `_PPG` with its own files, so it must also judge a name that carries NO device key.
+     A ring pleth (`Wellue_O2Ring_…_PPG.txt`) has none. It therefore had no anchor, and every file of the
+     drop was eligible: the arm sensor's ACC gated the finger's beats and its RUNS sidecar cut the
+     finger's coverage. A ring `_PPGRUNS` has none either, so the arm sensor's `_PPG` could take it.
+     One rule closes both directions. Two keys must match. A missing key pairs only with the same session
+     name before the suffix. Two bare names stay eligible, because neither says where it came from. */
+  function _sessionBase(name) {
+    var u = String(name == null ? '' : name)
+      .toUpperCase()
+      .replace(/\.[^.]*$/, '')
+      .replace(/\s*\(\d+\)$/, ''); // the ` (2)` that a browser adds to a second copy
+    var m = u.match(/^(.*)_[A-Z0-9]+$/);
+    return m ? m[1] : null; // no suffix ⇒ no session name to compare
+  }
+  function _isBareName(name) {
+    return !deviceKey(name) && !foreignVendor(name) && !/(^|[^0-9])20\d{6}/.test(String(name == null ? '' : name));
+  }
+  function _pairsWithPrimary(candidateName, primaryName) {
+    var pd = deviceKey(primaryName);
+    if (pd && deviceKey(candidateName)) return _isDeviceEligible(candidateName, pd);
+    if (_isBareName(candidateName) && _isBareName(primaryName)) return true;
+    var base = _sessionBase(primaryName);
+    return base != null && base === _sessionBase(candidateName);
+  }
   // drop a duplicate same-device-session companion GROUP (keep the first) so a sidecar dropped twice
   // doesn't clobber its lane by load order. Thin wrapper over the shared _dedupeBySession (IV §2);
   // groups without a device+session signature pass through untouched.
@@ -632,21 +656,21 @@
       skipped.push({ name: it.name, kind: 'duplicate' });
     });
     var ppgPrimaries = _ppgDed.kept;
-    // (3) per-primary device ELIGIBILITY via the shared _isDeviceEligible (IV §2): only SAME-device
-    //     sidecars are candidates for a `_PPG`. A bare / non-Polar candidate (deviceKey null on either
-    //     side) stays eligible → the app's nearest-stamp pick (DexIngest.pickNearestByStamp, with the
-    //     PARSED rec.t0Ms, app-side) disambiguates.
+    // (3) per-primary ELIGIBILITY via _pairsWithPrimary: same device, or the same session name when a key
+    //     is missing, or two bare names. The app's nearest-stamp pick (DexIngest.pickNearestByStamp, with
+    //     the PARSED rec.t0Ms) then chooses among them.
     var eligibleByPrimary = {};
     ppgPrimaries.forEach(function (pf) {
-      var pfDev = deviceKey(pf.name),
-        elig = {};
+      var elig = {};
       COMPANION.forEach(function (k) {
         elig[k] = comp[k].filter(function (c) {
-          /* The raw ring file takes its own session's sidecar alone, and no other primary takes that one.
-             The ring's name carries no device key, so the eligibility test below would pass every file. */
+          /* The raw ring file takes its own RUNS sidecar alone, and no other primary takes that one. Its pleth
+             twin has the same session name, so the pairing rule below cannot tell the two sidecars apart. */
           if (RING_RAW.test(pf.name)) return c.name.toUpperCase() === pf.name.toUpperCase().replace(/_PPG2W\./, '_PPG2WRUNS.');
           if (/_PPG2WRUNS\b/i.test(c.name)) return false;
-          return _isDeviceEligible(c.name, pfDev);
+          // The phone writes `MARKER_<stamp>.txt` for the whole session and names no device in it.
+          if (k === 'marker' && !deviceKey(c.name)) return true;
+          return _pairsWithPrimary(c.name, pf.name);
         });
       });
       eligibleByPrimary[pf.name] = elig;
