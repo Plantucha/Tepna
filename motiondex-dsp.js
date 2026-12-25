@@ -4463,7 +4463,13 @@
            whose attribution cannot leave the node gets one invented downstream. A null rate with no
            reason reads as "MotionDex had no chest ACC", which is wrong for a chest stream that
            recorded and carried no respiration. */
-        respRateReason: summary.effort ? summary.effort.respRateReason || null : null,
+        /* A block that refused whole carries `reason` and no `respRateReason`, and the null left the node
+           with no reason (Tern #26425 R4). */
+        respRateReason: summary.effort ? summary.effort.respRateReason || summary.effort.reason || null : null,
+        /* The share of the recorded windows that gave a rate, and why it is absent (Tern #26425 R1). A
+           block that did not run has no share, and its reason is the one above. */
+        respRateCoverage: summary.effort && summary.effort.rateCoverage != null ? summary.effort.rateCoverage : null,
+        respRateCoverageReason: summary.effort ? summary.effort.rateCoverageReason || (summary.effort.rateCoverage == null ? summary.effort.reason || null : null) : null,
         // the windows that the share rule withheld, only when it withheld one or more (the rule names no token)
         ...(summary.effort && summary.effort.respRateWithheld > 0 ? { respRateWithheld: summary.effort.respRateWithheld } : {}),
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
@@ -4611,6 +4617,7 @@
       durSec: motionKeep(rec.durSec),
       streams: motionKeep(m.streams),
       ingest: motionKeep(m.ingest),
+      positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
         supineFrac: motionKeep(m.supineFrac),
@@ -4669,6 +4676,8 @@
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
+        rateCoverage: motionKeep(m.respRateCoverage),
+        rateCoverageReason: motionKeep(m.respRateCoverageReason),
         ...(m.respRateWithheld != null ? { respRateWithheld: motionKeep(m.respRateWithheld) } : {}),
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),
