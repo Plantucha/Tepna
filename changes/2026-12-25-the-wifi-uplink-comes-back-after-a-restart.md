@@ -13,3 +13,6 @@ radio. A press on Disconnect stays in force after a restart.
 A network that the box saved before this version needs one press on Connect.
 
 A card harvest that did not take the radio now changes nothing on the uplink.
+
+After a card harvest, the box follows the last press on the page. A press on Disconnect during the harvest
+stays in force. A press on Connect during the harvest gives the network that comes back.

@@ -2602,8 +2602,7 @@ def make_app(
                     {"ok": False, "error": f"no saved password for {ssid!r} — enter it once"}, status=400
                 )
             passphrase, security = saved.get("psk") or "", saved.get("security", wifi_join.SECURED)
-        async with wifi_uplink.radio():
-            r = await wifi_uplink.join(ssid, passphrase, security, ssid_hex=ssid_hex)
+        r = await wifi_uplink.connect(ssid, passphrase, security, ssid_hex=ssid_hex)
         if r.get("ok") and not body.get("remember", True):
             wifi_uplink.set_autojoin(root, False)  # the box left the saved network for this one
         elif r.get("ok"):
@@ -2619,8 +2618,7 @@ def make_app(
     async def wifi_disconnect_h(_req):
         # The wish goes first, so a join of the start that waits for its next try finds it gone.
         wifi_uplink.set_autojoin(cfg.get("root", "/srv/tepna"), False)
-        async with wifi_uplink.radio():
-            return web.json_response(await wifi_uplink.leave())
+        return web.json_response(await wifi_uplink.disconnect())
 
     async def wifi_forget_h(_req):
         root = cfg.get("root", "/srv/tepna")
