@@ -1705,7 +1705,14 @@ import './glucodex-profile.js';
           ]
         : []),
       ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²'],
-      ['MAG', r.magRate == null ? '—' : window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', '—', bandOf('mag', r.magRate), 'Mean absolute glucose rate of change'],
+      [
+        'MAG',
+        r.magRate == null ? '—' : window.GluDisp.spread(r.magRate),
+        window.GluDisp.label() + '/h',
+        '—',
+        bandOf('mag', r.magRate),
+        'Mean absolute glucose rate of change' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps')
+      ],
       ['GRADE', r.grade ? r.grade.score : '—', '—', '<5', bandOf('grade', r.grade ? r.grade.score : null), 'Glycaemic risk score (Hill 2007)'],
       ['ADRR', r.adrr == null ? '—' : r.adrr, '—', '<20', bandOf('adrr', r.adrr), 'Average daily risk range (needs ≥2 d)'],
       ['LBGI', r.lbgi, '—', '<2.5', bandOf('lbgi', r.lbgi), 'Kovatchev low-BG index'],

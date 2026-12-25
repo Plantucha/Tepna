@@ -25,6 +25,7 @@ import contextlib
 import logging
 import os
 import signal
+import subprocess
 
 _log = logging.getLogger("tepna-capture")
 
@@ -165,3 +166,38 @@ async def kill(proc) -> None:
         if getattr(proc, "returncode", None) is None:
             left = "; it still runs after SIGKILL" + left
         _log.warning("[PROC] pid %s did not stop on SIGTERM and got SIGKILL%s", pid, left)
+
+
+def run_sudo(argv: list[str], *, timeout: float, input: str | None = None, **kw) -> subprocess.CompletedProcess:
+    """`subprocess.run` for a `sudo` command: at the time limit it sends SIGTERM first, then SIGKILL.
+
+    `subprocess.run` sends SIGKILL only, and `sudo` cannot pass that on. The root command then went on
+    after its caller had reported a timeout (row
+    `2026-12-24-two-callers-kill-sudo-only-at-a-timeout`). `kill` above is the same rule for the event loop.
+
+    Raises what `subprocess.run` raises. The wait after a signal is for the pid and not for the pipes: a
+    command that the helper started can hold them open."""
+    kw.setdefault("stdin", None if input is None else subprocess.PIPE)
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+    try:
+        out, err = proc.communicate(input, timeout=timeout)
+    except BaseException:
+        _stop_then_kill(proc)
+        raise
+    finally:
+        for pipe in (proc.stdin, proc.stdout, proc.stderr):
+            if pipe is not None:
+                with contextlib.suppress(OSError):
+                    pipe.close()
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+
+
+def _stop_then_kill(proc: subprocess.Popen) -> None:
+    """SIGTERM, `_GROUP_GRACE_S`, SIGKILL, `_REAP_S`. Never raises, and never waits without a limit."""
+    for send, wait_s in ((proc.terminate, _GROUP_GRACE_S), (proc.kill, _REAP_S)):
+        with contextlib.suppress(OSError):
+            send()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(wait_s)
+            return
+        _log.warning("[PROC] pid %s did not stop on %s", proc.pid, "SIGTERM" if wait_s == _GROUP_GRACE_S else "SIGKILL")

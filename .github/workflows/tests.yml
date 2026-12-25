@@ -343,7 +343,9 @@ jobs:
           # harness stopped running.
           # Raised from 156 to 343 on 2026-12-22 (board #19390 F3). The run on main printed 343 that day,
           # so the floor had a slack of 187: 187 tools could lose the flag and the step stayed green.
-          EXPECTED=343
+          # Raised from 343 to 353 on 2026-12-25 (board #25666 section 1). The tree holds 353 with the
+          # new `tools/ci-draft-mutation.mjs`, and main held 352 before it.
+          EXPECTED=353
           if [ "$found" -lt "$EXPECTED" ]; then
             echo "selftest count DROPPED: found $found, expected at least $EXPECTED"
             echo "a tool lost its --selftest, was deleted, or became undiscoverable to the lister"

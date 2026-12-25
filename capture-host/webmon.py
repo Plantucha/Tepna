@@ -2578,9 +2578,11 @@ def make_app(
         root = cfg.get("root", "/srv/tepna")
         ssid = str(body.get("ssid") or "")
         ssid_hex = body.get("ssid_hex")  # the name itself, from a scan row; absent for a typed name
-        security = wifi_join.OPEN if body.get("security") == wifi_join.OPEN else wifi_join.SECURED
+        security = body.get("security")
+        if security not in (wifi_join.OPEN, wifi_join.COMPANY):
+            security = wifi_join.SECURED
         passphrase = body.get("passphrase")
-        if passphrase is None:
+        if passphrase is None and security != wifi_join.COMPANY:  # that kind is refused below, by its name
             # No passphrase supplied ⇒ use the remembered one. This is the reconnect path, and it is
             # why the UI never needs the key back: the box already holds it.
             saved = wifi_uplink.saved_for(root, ssid, ssid_hex)

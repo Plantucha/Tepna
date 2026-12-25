@@ -63,3 +63,26 @@ def test_A_CLICK_ON_A_ROW_SENDS_THE_NAME_ITSELF_AND_THE_PRINTED_TEXT():
         "remember": True,
         "passphrase": "made up password",
     }
+
+
+@pytest.mark.parametrize("kind, icon, off", [("company", "🏢", True), ("secured", "🔒", False), ("open", "🔓", False)])
+def test_A_COMPANY_NETWORK_HAS_ITS_OWN_MARK_AND_NO_CONNECT(kind, icon, off):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed — the browser-lane extraction cannot run here")
+    prog = (
+        "const EL={}; const $=s=>EL[s]||(EL[s]={value:'',focus(){}});\n"
+        "const esc=s=>String(s); let wifiPick=null; const document={addEventListener(){}};\n"
+        f"const wifiPost=async()=>({{ok:true,networks:[{json.dumps({**ROW, 'security': kind})}]}});\n"
+        + _source()
+        + "\n(async()=>{ await wifiScan({}); wifiSelect('Office', '"
+        + kind
+        + "', '00');\n  console.log(JSON.stringify({html:EL['#wifiList'].innerHTML, off:EL['#wifiConnectBtn'].disabled,"
+        " pw:EL['#wifiPass'].disabled, hint:EL['#wifiPass'].placeholder})); })();\n"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert [i for i in "🏢🔒🔓" if i in got["html"]] == [icon]
+    assert got["off"] is off and got["pw"] is (kind != "secured")
+    assert ("cannot join" in got["hint"]) is off

@@ -131,12 +131,19 @@ jobs:
     if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
     name: relevance (capture-host)   # distinct from browser-gates' own `changes` job
     runs-on: ubuntu-latest
+    # `actions: read` is for the `draftmut` step alone: it reads the earlier run of this head.
+    permissions:
+      actions: read
+      contents: read
     defaults:
       run:
         working-directory: .
     outputs:
       run: ${{ steps.filter.outputs.run }}
       relevant: ${{ steps.filter.outputs.relevant }}   # `run` before the D2 draft deferral
+      # `true` ONLY when the earlier run of this head passed that job (the `draftmut` step below).
+      mutation_diff_done: ${{ steps.draftmut.outputs.mutation_diff_done }}
+      mutation_lines_done: ${{ steps.draftmut.outputs.mutation_lines_done }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -146,6 +153,8 @@ jobs:
           sparse-checkout: |
             /capture-host/tools/
             /capture-host/tests/test_check_script.py
+            /tools/ci-draft-mutation.mjs
+            /tools/argv-guard.mjs
           sparse-checkout-cone-mode: false
       - id: filter
         env:
@@ -181,6 +190,17 @@ jobs:
           echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "decision: run=$run"
+      # THE UNDRAFT RUN SKIPS A MUTATION JOB ONLY WHEN THE EARLIER RUN OF THE SAME HEAD PASSED IT
+      # (board #25641 section 5, decision #25646: 264 job-minutes of repeats in 26 PRs). The rule and
+      # its cases live in `tools/ci-draft-mutation.mjs`, never inlined here, so its selftest runs them.
+      # An absent run, a red run and a run that did not end each write `false`, and so does any error.
+      # `continue-on-error`: a step that dies writes no output, and an absent output is the full job.
+      - id: draftmut
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'ready_for_review' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci-draft-mutation.mjs
 
   test:
     # measured 2026-11-03 over 17 job run(s): p90 8m02s, max 8m03s (tools/ci-timing.mjs --limit 100). Cap = ceil(max(p95, max) × 2); max bounds p95.
@@ -586,7 +606,7 @@ jobs:
   # while it earns trust — see the note above `on:` about required checks needing to report.
   mutation-diff:
     needs: [reuse, changes]
-    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.reuse.outputs.reused != 'true' && needs.changes.outputs.relevant == 'true' && github.event_name == 'pull_request' }}   # `relevant`: the diff-scoped mutation runs on a draft too (D2 keeps the light legs)
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.reuse.outputs.reused != 'true' && needs.changes.outputs.relevant == 'true' && github.event_name == 'pull_request' && needs.changes.outputs.mutation_diff_done != 'true' }}   # `relevant`: the diff-scoped mutation runs on a draft too (D2 keeps the light legs). `mutation_diff_done`: the earlier run of this head passed this job
     runs-on: ubuntu-latest
     name: mutation (diff-scoped)
     # The tool REFUSES at its own GATE_BUDGET_SEC (7200 s, mutation_diff.py) with the reason named;
@@ -679,7 +699,7 @@ jobs:
   # A queue branch holds the same lines as its PR, so it is not measured again.
   mutation-lines:
     needs: [reuse, changes]
-    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.reuse.outputs.reused != 'true' && needs.changes.outputs.relevant == 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/') }}
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && needs.reuse.outputs.reused != 'true' && needs.changes.outputs.relevant == 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/') && needs.changes.outputs.mutation_lines_done != 'true' }}
     runs-on: ubuntu-latest
     name: mutation of changed lines (advisory)
     # Not measured on a runner yet. The tool refuses at its own 6000 s budget; this cap sits above it. On
