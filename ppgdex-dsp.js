@@ -12528,6 +12528,7 @@
             augmentationIndexPct: m.augmentationIndexPct,
             reflectionIndex: m.reflectionIndex,
             pulseWidthMs: m.pulseWidthMs,
+            pulseWidthReason: m.pulseWidthReason != null ? m.pulseWidthReason : null,
             notchTimeMs: m.notchTimeMs,
             sdppgBA: m.sdppgBA,
             sdppgAGI: m.sdppgAGI,
@@ -12546,6 +12547,7 @@
                   nEligible: m.medianBeat.nEligible != null ? m.medianBeat.nEligible : null,
                   nAbsentSkipped: m.medianBeat.nAbsentSkipped != null ? m.medianBeat.nAbsentSkipped : null,
                   nFlatSkipped: m.medianBeat.nFlatSkipped != null ? m.medianBeat.nFlatSkipped : null,
+                  nLowQualitySkipped: m.medianBeat.nLowQualitySkipped != null ? m.medianBeat.nLowQualitySkipped : null,
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
                 }
               : null,
