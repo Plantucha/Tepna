@@ -2758,6 +2758,7 @@ async def _connect(addr: str, adapter: str | None = None):
 _FIND_SCAN_S = 6.0  # the lock time of one scan. No measurement of a worn sensor's answer time exists yet (P1)
 _FIND_EMPTY_LIMIT = 5  # after this many empty scans in sequence, one connect goes with no scan before it
 _FIND_EMPTY: dict[str, int] = {}  # address -> empty scans in sequence
+_SCAN_UNANSWERED: dict[str, int] = {}  # address -> presence scans that failed since the daemon started
 
 
 async def _sensor_has_link(addr: str) -> bool:
@@ -9226,7 +9227,9 @@ async def _device_on_air(address: str, budget_s: float, adapter: str | None = No
             dev = await asyncio.wait_for(scan, timeout=budget_s + 3.0)
         return dev is not None
     except Exception as e:  # scan failed, adapter busy, bleak absent — cannot tell
-        log.debug("presence check for %s could not be answered (%r)", address, e)
+        # At INFO with its count: at debug level the journal could not tell an absent sensor from a failed scan.
+        n = _SCAN_UNANSWERED[address] = _SCAN_UNANSWERED.get(address, 0) + 1
+        log.info("presence scan for %s failed (%r) — %d since the start; this does not say it is absent", address, e, n)
         return None
 
 

@@ -237,3 +237,28 @@ def test_an_error_inside_the_session_is_not_a_failed_full_connect(monkeypatch):
     with pytest.raises(ValueError, match="in the session"):
         asyncio.run(go())
     assert _ops("connect_unseen") == (1, 1, {})
+
+
+def test_a_failed_presence_scan_is_in_the_journal_with_its_count_for_each_sensor(monkeypatch, caplog):
+    """An absent sensor and a failed scan are two facts, and at debug level the journal showed neither."""
+    import bleak
+
+    async def answer(address, timeout, **kw):
+        if address == "QUIET":
+            return None
+        raise OSError("scan refused")
+
+    async def no_adapter(*a):
+        return None
+
+    monkeypatch.setattr(bleak.BleakScanner, "find_device_by_address", answer)
+    monkeypatch.setattr(capture, "adapter_hci", no_adapter)
+    with caplog.at_level("INFO", logger=capture.log.name):
+        answers = [asyncio.run(capture._device_on_air(a, 0.05)) for a in ("ONE", "ONE", "TWO", "QUIET")]
+    assert answers == [None, None, None, False]
+    tail = "since the start; this does not say it is absent"
+    assert [(r.levelname, r.getMessage()) for r in caplog.records if "presence scan" in r.getMessage()] == [
+        ("INFO", f"presence scan for ONE failed (OSError('scan refused')) — 1 {tail}"),
+        ("INFO", f"presence scan for ONE failed (OSError('scan refused')) — 2 {tail}"),
+        ("INFO", f"presence scan for TWO failed (OSError('scan refused')) — 1 {tail}"),
+    ], "an empty scan is an answer, so it writes no such line"
