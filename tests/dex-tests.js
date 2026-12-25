@@ -108860,6 +108860,41 @@
         })
       );
 
+      // (a2) SPLIT FILES. A part has the kind of its whole, so each lane gets its own ordered part-group.
+      //      Both drop orders, and with no `partKey` from the caller: before this, an ACC part that came first
+      //      became the recording and the true ECG was set aside as its duplicate.
+      var H = 'Polar_H10_AAAA_20260617_010000_';
+      ['RR:rr', 'PPI:rr', 'HR:hr', 'ACC:acc', 'ECGRUNS:runs', 'ECGSEAMS:seams', 'ACCRUNS:accruns', 'PPG:skip', 'CLOCK:skip', 'ECG:ecg'].forEach(function (c) {
+        var q = c.split(':');
+        T.eq('(a2) ecgKind of a split _' + q[0], DI.ecgKind(H + q[0] + '_part01of03.txt'), q[1]);
+      });
+      T.eq('(a2) foreignKind of a split _PPG', DI.foreignKind(H + 'PPG_part02of02.txt'), 'ppg');
+      var parts = function (k) {
+        return [H + k + '_part01of02.txt', H + k + '_part02of02.txt'];
+      };
+      [{ partKey: pk }, {}].forEach(function (o, oi) {
+        [0, 1].forEach(function (rev) {
+          var at = ' (' + (oi ? 'no partKey' : 'partKey') + ', order ' + rev + ')';
+          var d = parts('ACC')
+            .concat(parts('RR'), parts('ECG'), parts('ECGRUNS'), [H + 'PPI_part01of01.txt'])
+            .map(nm);
+          var pP = DI.planIngest(rev ? d.reverse() : d, o);
+          T.eq('(a2) one ECG recording of two parts, in part order' + at, JSON.stringify(laneNames(pP.ecgGroups)), JSON.stringify([parts('ECG')]));
+          ['acc:ACC', 'rr:RR', 'runs:ECGRUNS'].forEach(function (c) {
+            var q = c.split(':');
+            T.eq('(a2) ' + q[0] + ' lane holds its two parts' + at, JSON.stringify(laneNames(pP.companionLanes[q[0]])), JSON.stringify([parts(q[1])]));
+          });
+          T.eq('(a2) only the split _PPI is set aside' + at, JSON.stringify(pP.skipped), JSON.stringify([{ name: H + 'PPI_part01of01.txt', kind: 'supersededppi' }]));
+          // (a3) a default-only name never displaces the named `_ECG` of its session.
+          var e = [nm(H + 'EVENTS.txt'), nm(H + 'ECG.txt')];
+          var pV = DI.planIngest(rev ? e.reverse() : e, o);
+          T.eq('(a3) `_ECG` is the recording' + at, JSON.stringify(laneNames(pV.ecgGroups)), JSON.stringify([[H + 'ECG.txt']]));
+          T.eq('(a3) `_EVENTS` is set aside as no stream' + at, JSON.stringify(pV.skipped), JSON.stringify([{ name: H + 'EVENTS.txt', kind: 'skip' }]));
+        });
+      });
+      T.eq('(a3) a split `_ECG` is a named one too', JSON.stringify(laneNames(DI.planIngest([H + 'EVENTS.txt'].concat(parts('ECG')).map(nm), {}).ecgGroups)), JSON.stringify([parts('ECG')]));
+      T.eq('(a3) alone, a default-only name is still a recording', DI.planIngest([nm(H + 'EVENTS.txt')], {}).ecgGroups.length, 1);
+
       // (b) _RR-over-_PPI: a Polar H10 session ships both; firmware _RR wins, _PPI drops from the rr lane.
       var pB = DI.planIngest([nm('Polar_H10_AAAA_20260617_010000_ECG.txt'), nm('Polar_H10_AAAA_20260617_010000_RR.txt'), nm('Polar_H10_AAAA_20260617_010000_PPI.txt')], { partKey: pk });
       T.eq('(b) rr lane keeps the firmware _RR only (deterministic, not last-wins)', JSON.stringify(laneNames(pB.companionLanes.rr)), JSON.stringify([['Polar_H10_AAAA_20260617_010000_RR.txt']]));
@@ -109100,6 +109135,21 @@
       });
       var pM = DI.planIngestPpg([nm(VS2 + 'PPG.txt'), nm('arm_ACC.txt')]);
       T.eq('(e2) a bare companion is not given to a recording that names its device', JSON.stringify(all(pM.eligibleByPrimary[VS2 + 'PPG.txt'])), '[]');
+
+      // (e3) a default-only name never displaces the named `_PPG` of its session, in either drop order.
+      [0, 1].forEach(function (rev) {
+        var d = [nm(VS2 + 'EVENTS.txt'), nm(VS2 + 'PPG.txt')];
+        var pV = DI.planIngestPpg(rev ? d.reverse() : d);
+        T.eq('(e3) `_PPG` is the recording, order ' + rev, JSON.stringify(names(pV.ppgPrimaries)), JSON.stringify([VS2 + 'PPG.txt']));
+        T.eq('(e3) `_EVENTS` is set aside as no stream, order ' + rev, JSON.stringify(pV.skipped), JSON.stringify([{ name: VS2 + 'EVENTS.txt', kind: 'skip' }]));
+      });
+      T.eq('(e3) alone, a default-only name is still a recording', DI.planIngestPpg([nm(VS2 + 'EVENTS.txt')]).ppgPrimaries.length, 1);
+      T.eq('(e3) the raw ring name counts as a named PPG', DI.planIngestPpg([nm(VS2 + 'X.txt'), nm(VS2 + 'PPG2W.txt')]).ppgPrimaries[0].name, VS2 + 'PPG2W.txt');
+      // (e4) a part has the kind of its whole.
+      ['ACC:acc', 'GYRO:gyro', 'MAG:magn', 'PPI:ppi', 'PPGRUNS:runs', 'PPGSEAMS:seams', 'ACCRUNS:accruns', 'HR:hr', 'RR:skip', 'ECG:skip', 'CLOCK:skip', 'PPG:ppg'].forEach(function (c) {
+        var q = c.split(':');
+        T.eq('(e4) ppgKind of a split _' + q[0], DI.ppgKind(VS2 + q[0] + '_part01of03.txt'), q[1]);
+      });
 
       // (f) the app CONSUMES planIngestPpg (single source, no drifting second copy of the orchestration).
       var app = (env.sources || {})['ppgdex-app.js'] || '';
