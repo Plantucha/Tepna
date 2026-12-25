@@ -612,6 +612,68 @@
     };
   }
 
+  /* The SpO₂ values of one night over each session with a live oximetry lane. Each value has the text
+     that states its sessions: none for a night with one session, else "pooled over" or "from k of n". */
+  function _poolSpo2(sessions) {
+    var lanes = (sessions || [])
+      .filter(function (s) {
+        return s.oximetry && s.oximetry.available;
+      })
+      .map(function (s) {
+        return s.oximetry;
+      });
+    var n = lanes.length;
+    function num(v) {
+      return typeof v === 'number' && isFinite(v);
+    }
+    function out(v, k) {
+      return { v: v, span: n < 2 || !k ? '' : k === n ? ' · pooled over ' + n + ' sessions' : ' · from ' + k + ' of ' + n + ' sessions' };
+    }
+    function having(key) {
+      return lanes.filter(function (o) {
+        return num(o[key]);
+      });
+    }
+    function total(key) {
+      var have = having(key);
+      return out(
+        have.length
+          ? have.reduce(function (a, o) {
+              return a + o[key];
+            }, 0)
+          : null,
+        have.length
+      );
+    }
+    var nadirs = having('spo2Nadir').map(function (o) {
+      return o.spo2Nadir;
+    });
+    // One mean needs no weight. Two or more need the count of valid samples of each session.
+    var means = having('spo2Mean');
+    if (means.length > 1)
+      means = means.filter(function (o) {
+        return num(o.validSamples) && o.validSamples > 0;
+      });
+    var mean = null;
+    if (means.length === 1) mean = means[0].spo2Mean;
+    else if (means.length) {
+      var w = 0,
+        ws = 0;
+      means.forEach(function (o) {
+        w += o.validSamples;
+        ws += o.validSamples * o.spo2Mean;
+      });
+      mean = ws / w;
+    }
+    return {
+      n: n,
+      nadir: out(nadirs.length ? Math.min.apply(null, nadirs) : null, nadirs.length),
+      mean: out(mean, means.length),
+      artifacts: total('artifactCount'),
+      levels: total('levelChangeCount')
+    };
+  }
+
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
@@ -770,14 +832,16 @@
       sec('Oximetry QC Lane (SA2 · self-gated)');
       r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
       r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
-      var oxiS = (night.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      })[0];
-      if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
-        r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
-        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
+      /* The ODI and T90 rows above pool each session with oximetry, so these rows pool them too. They
+         read the first session only, and a lower nadir in a later session was then not on the page.
+         The mean is weighted by the valid samples, which are its own denominator. A session that does
+         not carry a value is not a 0: it stays out, and the note states how many sessions answered. */
+      var oxiP = _poolSpo2(night.sessions);
+      if (oxiP.n) {
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiP.nadir.v, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiP.nadir.v), 'Lowest valid SpO₂' + oxiP.nadir.span);
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiP.mean.v, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiP.mean.v), 'Mean valid SpO₂' + oxiP.mean.span);
+        r(null, 'Artifact desats', _fmt(oxiP.artifacts.v), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)' + oxiP.artifacts.span);
+        r(null, 'Level changes', _fmt(oxiP.levels.v), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it' + oxiP.levels.span);
       }
     } else {
       sec('Oximetry QC Lane (SA2)');

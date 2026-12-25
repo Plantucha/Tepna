@@ -5046,6 +5046,74 @@
         }
       }
     );
+    group('CPAPDex full table — the SpO₂ rows pool the sessions of the night', 'cpapdex-fusion', function (T) {
+      var F = env.CpapFusion;
+      if (!F || typeof F.cpapFullMetricsTable !== 'function') {
+        T.skip('CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
+        return;
+      }
+      var oxi = function (nadir, mean, valid, art, lev) {
+        return {
+          available: true,
+          coverage: 1,
+          odi: 1,
+          desatCount: 2,
+          analyzedHours: 2,
+          below90Samples: 0,
+          t90Pct: 0,
+          spo2Nadir: nadir,
+          spo2Mean: mean,
+          validSamples: valid,
+          artifactCount: art,
+          levelChangeCount: lev
+        };
+      };
+      // [value, note] of one row, found by its label
+      var row = function (lanes, label) {
+        var html = F.cpapFullMetricsTable({
+          t0Ms: 0,
+          nSessions: lanes.length,
+          metrics: {},
+          sessions: lanes.map(function (o) {
+            return { t0Ms: 0, metrics: {}, oximetry: o };
+          })
+        });
+        var tr = (html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []).filter(function (x) {
+          return x.indexOf(label) >= 0;
+        })[0];
+        if (!tr) return null;
+        var td = (tr.match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(function (x) {
+          return x.replace(/<[^>]*>/g, '').trim();
+        });
+        return [td[1], td[td.length - 1]];
+      };
+      var LEV = 'Removed from ODI: SpO₂ did not fall into the event and come back out of it';
+      var two = [oxi(91, 96, 3000, 1, 2), oxi(84, 92, 1000, 3, 4)];
+      T.eq('the nadir is the lowest of the two sessions', row(two, 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the order of the sessions does not change it', row([two[1], two[0]], 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the mean is weighted by the valid samples, 95 and not 94', row(two, 'Mean SpO₂'), ['95.0', 'Mean valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the artifact counts add', row(two, 'Artifact desats'), ['4', 'Self-gated out of ODI (perfusion/kinetics) · pooled over 2 sessions']);
+      T.eq('the level changes add', row(two, 'Level changes'), ['6', LEV + ' · pooled over 2 sessions']);
+      T.eq(
+        'CONTROL · one session keeps its values and its note',
+        [row([two[0]], 'SpO₂ Nadir'), row([two[0]], 'Mean SpO₂')],
+        [
+          ['91', 'Lowest valid SpO₂'],
+          ['96.0', 'Mean valid SpO₂']
+        ]
+      );
+      T.eq('CONTROL · a session with no live lane does not count', row([{ available: false, reason: 'low-coverage' }, two[1]], 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂']);
+      var part = [two[0], oxi(null, null, null, null, null)];
+      T.eq('∅ an absent nadir is not a 0, and the note counts the sessions', row(part, 'SpO₂ Nadir'), ['91', 'Lowest valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('∅ one mean needs no weight', row(part, 'Mean SpO₂'), ['96.0', 'Mean valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('∅ a count that one session does not carry says so', row(part, 'Artifact desats'), ['1', 'Self-gated out of ODI (perfusion/kinetics) · from 1 of 2 sessions']);
+      var noW = [oxi(91, 96, null, 0, 0), oxi(84, 92, 1000, 0, 0)];
+      T.eq('∅ a mean with no sample count stays out of a pooled mean', row(noW, 'Mean SpO₂'), ['92.0', 'Mean valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('two measured counts of 0 stay 0', row(noW, 'Artifact desats'), ['0', 'Self-gated out of ODI (perfusion/kinetics) · pooled over 2 sessions']);
+      var none = [oxi(null, null, null, null, null), oxi(null, null, null, null, null)];
+      T.eq('∅ no session with a nadir gives a dash and never a number', row(none, 'SpO₂ Nadir'), ['—', 'Lowest valid SpO₂']);
+      T.eq('∅ no session with a count gives a dash and not 0', row(none, 'Artifact desats'), ['—', 'Self-gated out of ODI (perfusion/kinetics)']);
+    });
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
