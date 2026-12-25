@@ -81,6 +81,20 @@
     return m ? _stampMk(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6]) : null;
   }
 
+  /* A long recording arrives split: `…_ACC_part01of03.txt`. The KIND of a part is the kind of its whole,
+     and `_ACC\b` does not match `_ACC_part01` (an underscore is a word character). Each classifier below
+     therefore reads the name WITHOUT the part suffix. Before this, a part of any companion fell through to
+     the bare-name default and became a RECORDING, and the true `_ECG` of its session was then set aside as
+     its duplicate. The shape is the one `partKey` of each DSP reads; this file cannot call a DSP. */
+  function _partKey(name) {
+    var m = String(name == null ? '' : name).match(/^(.*)_part(\d+)of(\d+)(\.[^.]*)?$/i);
+    return m ? { base: m[1] + (m[4] || ''), part: +m[2], total: +m[3] } : null;
+  }
+  function _wholeName(name) {
+    var k = _partKey(name);
+    return k ? k.base : String(name == null ? '' : name);
+  }
+
   // Foreign DEVICE/vendor signal — a different instrument entirely, never an ECG/PPG companion:
   // O2Ring/Wellue/Checkme/Viatom/Oxylink pulse-ox SpO₂ → OxyDex; Abbott Libre / Dexcom CGM → GlucoDex.
   function foreignVendor(name) {
@@ -164,7 +178,8 @@
   // _TEMP/…` + `MARKER_*`) and any foreign-vendor signal → 'skip' (set aside, never QRS-analyzed).
   // A bare, suffix-less file defaults to ECG (a content-sniff in the app then guards a misnamed one).
   function ecgKind(name) {
-    var u = String(name == null ? '' : name).toUpperCase();
+    name = _wholeName(name);
+    var u = name.toUpperCase();
     /* §6.4 — the vendor test comes FIRST here. It used to sit after the companion-suffix checks, so a
        rival chest strap's `_HR.txt` matched `_HR` and was admitted to the H10's device-HR lane before
        anything asked whose device it was. (Hoisting it is safe for ECG and would NOT be for `ppgKind`:
@@ -242,7 +257,8 @@
   // raw `*_ECG` (→ ECGDex) and any foreign-vendor signal → 'skip'. NOTE the asymmetry to ECG: PPG's
   // companion kinds are acc/gyro/magn/ppi (NOT ECG's rr/hr/acc) — kept node-specific by design.
   function ppgKind(name) {
-    var u = String(name == null ? '' : name).toUpperCase();
+    name = _wholeName(name);
+    var u = name.toUpperCase();
     /* The validity sidecar (`…_PPGRUNS.txt`, SAMPLE-VALIDITY-ENVELOPE §3.2) is PpgDex's 'runs'
        companion — its text rides to `parsePPG(text, { runsText })` so the §∅ P5 cross-check can run.
        Claimed FIRST: `_PPG\b` does not match it (no boundary before RUNS), and without this line it
@@ -283,7 +299,8 @@
 
   // Precise foreign-stream label for a name a node routed to 'skip' (UI reporting / breakdown).
   function foreignKind(name) {
-    var u = String(name == null ? '' : name).toUpperCase();
+    name = _wholeName(name);
+    var u = name.toUpperCase();
     if (/_PPG\b|_PPG\./.test(u)) return 'ppg';
     if (/_MAGN?\b|_MAGN?\./.test(u)) return 'magn'; // §6.4 — capture-host writes _MAG.txt, PSL writes _MAGN.txt; motiondex-dsp.js knew both, these did not
     if (/_GYRO\b|_GYRO\./.test(u)) return 'gyro';
@@ -326,7 +343,7 @@
   // _groupParts/_dedupeGroups are byte-faithful mirrors of the app's groupFileParts /
   // dedupeCompanionGroups (which now live ONLY here). They operate on any {name}-bearing item and
   // return the SAME object references grouped, so the app gets its File objects back with no remap.
-  // partKey is INJECTED (DSP.partKey) to keep this module DSP-free; absent → every item is a single.
+  // partKey is INJECTED (DSP.partKey) to keep this module DSP-free; planIngest falls back to _partKey.
   function _groupParts(items, pk) {
     var groups = {},
       order = [];
@@ -398,7 +415,7 @@
      One rule closes both directions. Two keys must match. A missing key pairs only with the same session
      name before the suffix. Two bare names stay eligible, because neither says where it came from. */
   function _sessionBase(name) {
-    var u = String(name == null ? '' : name)
+    var u = _wholeName(name)
       .toUpperCase()
       .replace(/\.[^.]*$/, '')
       .replace(/\s*\(\d+\)$/, ''); // the ` (2)` that a browser adds to a second copy
@@ -414,6 +431,28 @@
     if (_isBareName(candidateName) && _isBareName(primaryName)) return true;
     var base = _sessionBase(primaryName);
     return base != null && base === _sessionBase(candidateName);
+  }
+  /* A primary that is one by DEFAULT only (`…_EVENTS.txt`, a name no rule knows) must not displace the file
+     that NAMES the stream. The de-dupe keeps the first of a session, so the default-only file won when it
+     came first in the drop. It is set aside here when its session also has a named file, in either order.
+     Alone in its session it stays a recording, because a bare waveform is legitimate. → { kept, dropped } */
+  function _setAsideDefaults(units, nameOf, isNamed) {
+    var sigOf = function (u) {
+        var dk = deviceKey(nameOf(u)),
+          st = stampMs(nameOf(u));
+        return dk != null && st != null ? dk + '@' + st : null;
+      },
+      named = {},
+      kept = [],
+      dropped = [];
+    units.forEach(function (u) {
+      if (isNamed(nameOf(u))) named[sigOf(u)] = 1;
+    });
+    units.forEach(function (u) {
+      var sig = sigOf(u);
+      (sig && named[sig] && !isNamed(nameOf(u)) ? dropped : kept).push(u);
+    });
+    return { kept: kept, dropped: dropped };
   }
   // drop a duplicate same-device-session companion GROUP (keep the first) so a sidecar dropped twice
   // doesn't clobber its lane by load order. Thin wrapper over the shared _dedupeBySession (IV §2);
@@ -461,14 +500,14 @@
   //        companions-ONLY drop (no ECG present). null = none.
   // opts.sniffedForeign  : Map|obj name→foreignKind for ecg-NAMED items the caller's content-sniff
   //        reclassified as foreign (a misnamed MAGN/PPG/…); default none → every ecg-named is real.
-  // opts.partKey         : the multipart splitter (DSP.partKey); absent → no part folding.
+  // opts.partKey         : the multipart splitter (DSP.partKey); absent → this file's own copy of it.
   // → { ecgGroups: [[item,…],…],                                  // ordered part-groups, one recording each
   //     companionLanes: { rr:[[item,…]], hr:[[…]], acc:[[…]], runs:[[…]], seams:[[…]], accruns:[[…]] },  // deduped part-groups per lane
   //                                                               // ⚠️ step (5) device-filters rr/hr/acc ONLY
   //     skipped: [{name, kind, device?}] }                        // skip-bucket + sniff-foreign + foreign-device + dup-night
   function planIngest(items, opts) {
     opts = opts || {};
-    var pk = opts.partKey || null,
+    var pk = opts.partKey || _partKey,
       sf = opts.sniffedForeign || null;
     var sfGet = function (name) {
       return sf ? (typeof sf.get === 'function' ? sf.get(name) : sf[name]) : undefined;
@@ -547,7 +586,7 @@
     }
     // (6) _RR over _PPI: a Polar H10 session ships both → prefer firmware _RR; use _PPI only when no _RR
     var isPPI = function (n) {
-      return /_PPI\b|_PPI\./i.test(n);
+      return /_PPI\b|_PPI\./i.test(_wholeName(n));
     };
     if (
       byKind.rr.some(function (it) {
@@ -577,9 +616,18 @@
     };
     // (8) ECG groups: part-group, then de-dupe a duplicate night (same device id + structured start
     //     stamp) via the shared _dedupeBySession (IV §2); each dropped group → a 'duplicate' set-aside.
-    var _ecgDed = _dedupeBySession(_groupParts(realEcg, pk), function (g) {
+    var _firstName = function (g) {
       return g[0].name;
+    };
+    var _ecgNamed = _setAsideDefaults(_groupParts(realEcg, pk), _firstName, function (n) {
+      return /_ECG\b|_ECG\./i.test(_wholeName(n));
     });
+    _ecgNamed.dropped.forEach(function (g) {
+      g.forEach(function (it) {
+        skipped.push({ name: it.name, kind: 'skip' });
+      });
+    });
+    var _ecgDed = _dedupeBySession(_ecgNamed.kept, _firstName);
     _ecgDed.dropped.forEach(function (g) {
       skipped.push({ name: g[0].name, kind: 'duplicate' });
     });
@@ -651,7 +699,19 @@
     // (2) same-session de-dupe via the shared _dedupeBySession (IV §2): a session dropped twice shares
     //     device id + structured stamp → keep the first, set the rest aside (a DISTINCT session has a
     //     different stamp → still loads separately).
-    var _ppgDed = _dedupeBySession(ppgCand);
+    var _ppgNamed = _setAsideDefaults(
+      ppgCand,
+      function (it) {
+        return it.name;
+      },
+      function (n) {
+        return /_PPG\b|_PPG\.|_PPG2W\./i.test(_wholeName(n));
+      }
+    );
+    _ppgNamed.dropped.forEach(function (it) {
+      skipped.push({ name: it.name, kind: 'skip' });
+    });
+    var _ppgDed = _dedupeBySession(_ppgNamed.kept);
     _ppgDed.dropped.forEach(function (it) {
       skipped.push({ name: it.name, kind: 'duplicate' });
     });
