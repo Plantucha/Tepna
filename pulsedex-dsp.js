@@ -3060,29 +3060,30 @@
     const B = artifactClean(reference.vals).clean;
     if (A.length < 5 || B.length < 5) return { error: 'Need ≥5 intervals in each signal to compare.' };
 
-    // beat-end timestamps (ms). Prefer absolute floating tMs; else cumulative.
-    const endTs = (vals, tsMs) => {
-      if (tsMs && tsMs.length === vals.length && isFinite(tsMs[0])) return tsMs.slice();
-      const t = new Array(vals.length);
-      let acc = 0;
-      for (let i = 0; i < vals.length; i++) {
-        acc += vals[i];
-        t[i] = acc;
-      }
-      return t;
+    /* CS-3 — the beats that hold a stamp, by index. The parser writes NaN for an unreadable stamp, and
+       the two-pointer walk below stopped at the first one: one such beat at 51 of 600 left 50 matches,
+       and the grade stayed `ok`. A beat with no stamp has no place on the clock, so it takes no part
+       in the match. A stamp column that is not one-for-one with the beats is no axis. */
+    const stampedAt = (vals, tsMs) => {
+      const at = [];
+      if (tsMs && tsMs.length === vals.length) for (let i = 0; i < vals.length; i++) if (Number.isFinite(tsMs[i])) at.push(i);
+      return at;
     };
-    const haveAbs = !!(primary.tsMs && reference.tsMs && isFinite(primary.tsMs[0]) && isFinite(reference.tsMs[0]));
-    const ta = endTs(A, primary.tsMs),
-      tb = endTs(B, reference.tsMs);
+    const ia = stampedAt(A, primary.tsMs),
+      ib = stampedAt(B, reference.tsMs);
+    const haveAbs = ia.length > 0 && ib.length > 0;
 
     const matchA = [],
       matchB = [],
       diffs = [];
     if (haveAbs) {
       // nearest-beat match on the shared wall-clock (two-pointer), tolerance ≈ ⅓ beat
-      let j = 0;
-      for (let i = 0; i < B.length; i++) {
-        while (j + 1 < A.length && Math.abs(ta[j + 1] - tb[i]) <= Math.abs(ta[j] - tb[i])) j++;
+      const ta = primary.tsMs,
+        tb = reference.tsMs;
+      let k = 0;
+      for (const i of ib) {
+        while (k + 1 < ia.length && Math.abs(ta[ia[k + 1]] - tb[i]) <= Math.abs(ta[ia[k]] - tb[i])) k++;
+        const j = ia[k];
         const dt = Math.abs(ta[j] - tb[i]);
         const tol = Math.max(120, 0.3 * Math.min(A[j], B[i]));
         if (dt <= tol) {
@@ -3105,7 +3106,16 @@
       statsB = _pdSeriesStats(B);
     const mAll = Math.min(A.length, B.length);
     if (nM < 5) {
-      return { matched: nM, matchRatePct: +((nM / mAll) * 100).toFixed(0), statsA, statsB, haveAbs, weak: true, note: 'Too few beats line up — different recordings, or no shared clock.' };
+      return {
+        matched: nM,
+        beatsCompared: mAll,
+        matchRatePct: +((nM / mAll) * 100).toFixed(0),
+        statsA,
+        statsB,
+        haveAbs,
+        weak: true,
+        note: 'Too few beats line up — different recordings, no shared clock, or a constant delay of the pulse behind the ECG.'
+      };
     }
 
     // ── beat-level agreement (Bland–Altman) ──
@@ -3121,24 +3131,30 @@
       rmB = /** @type {number} */ (rmssd(matchB)),
       sdA = std(matchA),
       sdB = std(matchB);
-    const dRMSSD = +(rmB - rmA).toFixed(1),
-      dSDNN = sdA == null || sdB == null ? null : +(sdB - sdA).toFixed(1);
+    /* CS-2 — THE KINDS OF THE TWO FILES GIVE THE SIGN, NOT THE ORDER IN WHICH THEY WERE LOADED. The
+       card says "PRV − HRV", and it read reference − primary, so a loaded pulse file reversed every
+       figure below. With one pulse and one ECG the difference is pulse − ECG. With two files of one
+       kind, or a kind that no caller stated, it is reference − primary and there is no transit time. */
+    const kA = primary.kind || 'auto',
+      kB = reference.kind || 'auto';
+    const pulseSide = kA === 'rr' && kB === 'ppi' ? 'reference' : kA === 'ppi' && kB === 'rr' ? 'primary' : null;
+    const sign = pulseSide === 'primary' ? -1 : 1;
+    const dRMSSD = +(sign * (rmB - rmA)).toFixed(1),
+      dSDNN = sdA == null || sdB == null ? null : +(sign * (sdB - sdA)).toFixed(1);
     const rmssdRatio = rmA > 0 ? +(rmB / rmA).toFixed(2) : null;
     // pulse-transit-time variability surrogate: variance PRV adds over HRV.
     // PRV² ≈ HRV² + PTTV²  →  PTTV ≈ √(rmssd_PRV² − rmssd_HRV²).  (vascular/BP jitter)
     /* §∅ — THE SURROGATE HAS NO VALUE WHERE ITS OWN IDENTITY HAS NO POSITIVE ROOT. √(PRV²−HRV²)
-       resolves only when the pulse series carries the EXCESS variance the model assumes. A reference
-       that carries LESS than the primary is that premise failing, not a measurement — and the old
+       resolves only when the pulse series carries the EXCESS variance the model assumes. A pulse
+       that carries LESS than the ECG is that premise failing, not a measurement — and the old
        `: 0` published 0 ms, the healthiest number this tile can show (the app paints ≤15 ms green),
        byte-identical to a genuinely rock-steady transit time. Equal series keep their exact 0: that
        root is real and `Math.max(0, …)` already answers it. This is the same shape `rmssdRatio`
        beside it uses (`rmA > 0 ? … : null`). */
-    const pttv = rmB >= rmA && isFinite(rmA) && isFinite(rmB) ? +Math.sqrt(Math.max(0, rmB * rmB - rmA * rmA)).toFixed(1) : null;
-
-    // decide which side is the pulse (PRV) signal for framing
-    const kA = primary.kind || 'auto',
-      kB = reference.kind || 'auto';
-    const refIsPulse = kB === 'ppi' || (kB === 'auto' && kA === 'rr');
+    const rmPulse = pulseSide === 'primary' ? rmA : rmB,
+      rmEcg = pulseSide === 'primary' ? rmB : rmA;
+    const pttvReason = pulseSide == null ? (kA === 'auto' || kB === 'auto' ? 'kind-not-stated' : 'same-kind') : rmPulse >= rmEcg ? null : 'no-excess-variance';
+    const pttv = pttvReason == null ? +Math.sqrt(Math.max(0, rmPulse * rmPulse - rmEcg * rmEcg)).toFixed(1) : null;
     const agreeGrade = mad <= 10 && Math.abs(bias) <= 15 ? 'ok' : mad <= 20 ? 'warn' : 'bad';
 
     // thin the diffs for a Bland–Altman scatter (renderer draws it)
@@ -3152,9 +3168,10 @@
       matched: nM,
       matchRatePct: +((nM / mAll) * 100).toFixed(0),
       haveAbs,
+      beatsCompared: mAll,
       primaryLabel: primary.label || 'Signal A',
       referenceLabel: reference.label || 'Signal B',
-      refIsPulse,
+      pulseSide,
       statsA,
       statsB,
       agreement: {
@@ -3173,13 +3190,16 @@
            reads `statsB.rmssd - statsA.rmssd`. The two differ, so each names its basis and its count. */
         dRMSSDBasis: 'matched-beats',
         dRMSSDBeats: nM,
+        dRMSSDSign: pulseSide == null ? 'reference-minus-primary' : 'pulse-minus-ecg',
         dSDNN,
         rmssdRatio,
         pttvMs: pttv,
+        pttvReason,
         meanPairMs: +mp.toFixed(0),
-        note: refIsPulse
-          ? 'Reference is a pulse signal (PRV). PRV usually carries a touch more variance than ECG-HRV; the excess ≈ pulse-transit-time variability — a vascular / blood-pressure-variability surrogate.'
-          : 'Both treated as beat intervals; excess variance shown as a transit-time surrogate where the pulse signal exceeds the electrical one.'
+        note:
+          pulseSide != null
+            ? 'One signal is a pulse signal (PRV) and the other an ECG (HRV). PRV usually carries a touch more variance than ECG-HRV; the excess ≈ pulse-transit-time variability — a vascular / blood-pressure-variability surrogate.'
+            : 'The two signals are not one pulse and one ECG, so the differences read reference − loaded and no transit-time variability follows from them.'
       },
       blandAltman: ba
     };
