@@ -182782,6 +182782,26 @@
         ['ΔRR entropy', 'afEntropy', 'experimental'],
         ['T-wave alternans', 'twaUv', 'experimental']
       ].forEach(function (c) {
+        if (c[1] === 'twaUv') {
+          // Ruling #25187, F2: the figure stays, and the colour and the verdict words are gone.
+          var at = src.indexOf('const twaPill = ');
+          var pill = src.slice(at, src.indexOf(';', src.indexOf("evBadge('twaUv')")));
+          T.ok('CONTROL · the slice holds the alternans pill with its figure', at >= 0 && pill.indexOf('${tw.uv} µV') >= 0, pill.slice(0, 200));
+          var draw = new Function('tw', 'evBadge', src.slice(src.indexOf('const TWA_WHY = '), at) + pill + '; return twaPill;');
+          var shown = function (tw) {
+            return draw(tw, function () {
+              return '';
+            }).replace(/<[^>]*>/g, '');
+          };
+          T.eq('a figure prints as a plain number', shown({ uv: 60, abnormal: true }), 'T-wave alternans: 60 µV');
+          T.eq(
+            'a refused figure prints a dash and its reason, never "null µV"',
+            shown({ uv: null, reason: 'no-stretch-with-a-known-turn' }),
+            'T-wave alternans: — · no run of 40 normal beats without a long gap'
+          );
+          T.ok('the alternans pill has no colour of its own', !/style=|--red|--green/.test(pill), pill);
+          T.ok('the page gives no verdict and no limit for the alternans', !/abnormal|normal'/.test(pill) && !/47 µV is|abnormal cutoff|tw\.abnormal/.test(src), pill);
+        }
         T.eq(c[0] + ' resolves to its own entry', E.idForLabel(c[0]), c[1]);
         T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && E.badgeForLabel(c[1], false).indexOf('ev-' + c[2]) >= 0);
         T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
