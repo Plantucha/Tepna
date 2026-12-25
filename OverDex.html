@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d218f791c50f" data-compute-hash="a1f3b5967590"><head>
+<html lang="en" data-manifest-hash="787b26ceeb1e" data-compute-hash="61eba353e5d1"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+VPsa8O86mivZq05YhKGTklDQHC5gs44aamYaDoKUxs=' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-2sZJa0/K36UO1nGjUb0tK9Ut0Cbb0wF3r8ZmQfGlR9U=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-C5KOIZ/M2MTl2LAhiYd75Vgia9RJOd0wpIMUJgaIhu4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IcgYpYhStwwSKlrQAqZSK6WOjcQV59Z8NgJz3hY4bFQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UwY3TpoML4JoA4U3dWm/7lnL4HhyW0vIyWJipygMBy8=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y/k/MRiYKwRBBWIbXoX1gRsreBZCzrpfdbhrAuH/2vs=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+VPsa8O86mivZq05YhKGTklDQHC5gs44aamYaDoKUxs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-N1PaA+aPqf7z9rTT0mqVMjjBK0V5LpQcH2lrL5qp86A=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-TfjyClknEXTysV/Hbuc0vnrzj/LcLvmZLhQDV8E4zAs=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vb/ZKZl5oO01y04PQbl09P2pmKdGl/iKFZXv/7tVFDY=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y/k/MRiYKwRBBWIbXoX1gRsreBZCzrpfdbhrAuH/2vs=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -7164,6 +7164,12 @@ function adaptEnvelopeNode(json, node, filename) {
   if (_bis.reason) summary.beatDiffReason = _bis.reason;
   if (_bis.night) summary.beatIntervals = _bis.night;
   var _clk = _nodeClockFields(json, false);
+  var _sts = _stageSeries(json, node, t0Ms);
+  ['stage', 'motionVote', 'posture'].forEach(function (key) {
+    if (!_sts[key]) return;
+    if (_sts[key].pts) seriesOut[key] = _sts[key];
+    else (summary.stageSeriesReasons = summary.stageSeriesReasons || {})[key] = _sts[key].reason;
+  });
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
   var _span =
@@ -7351,11 +7357,147 @@ function _beatIntervalSeries(json, node) {
       return p && num(p.tMs) != null;
     })
     .map(function (p) {
-      return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), reason: p.reason || null };
+      return {
+        tMs: p.tMs,
+        nSelf: num(p.nSelf),
+        nDev: num(p.nDev),
+        nPair: num(p.nPair),
+        diffMs: num(p.diffMs),
+        absMs: num(p.absMs),
+        wrongAbsMs: num(p.wrongAbsMs),
+        reason: p.reason || null
+      };
     });
   if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
   // A window with no date has no place on the graph, but it stays in the count of windows.
   return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts, undated: ep.pts.length - pts.length } };
+}
+
+/* INTEGRATOR-COMPARATORS A4 — SLEEP AND POSTURE OVER THE NIGHT. Each reader gives `{ epochSec, pts }`, where a
+   point holds one class, or null with a reason. A record that gives none holds the reason alone.
+     stage       sleep stage of the node: `cls` is wake, nrem or rem; the ring knows only wake and sleep
+     motionVote  the vote of the chest accelerometer, taken by ECGDex: wake, sleep, or null when it abstains
+     posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
+var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
+var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+/* The reason of a source with no answer at all: the reason that most of its windows give, and the first
+   one on a tie. One odd window at the start of a night does not speak for the night. */
+function _topReason(pts) {
+  var n = new Map(),
+    top = null;
+  pts.forEach(function (p) {
+    var why = p.reason || 'no-window-with-a-class';
+    n.set(why, (n.get(why) || 0) + 1); // absence-ok: a tally of windows per reason
+  });
+  n.forEach(function (count, why) {
+    if (top == null || count > n.get(top)) top = why;
+  });
+  return top;
+}
+function _clsSeries(epochSec, pts, noneReason) {
+  var dated = pts.filter(function (p) {
+    return p.tMs != null && isFinite(p.tMs);
+  });
+  if (!dated.length) return { reason: pts.length ? 'no-dated-window' : noneReason };
+  var any = dated.some(function (p) {
+    return p.cls != null;
+  });
+  return any ? { epochSec: epochSec, pts: dated } : { reason: _topReason(dated) };
+}
+function _runPts(runs, stepMs) {
+  var out = [];
+  runs.forEach(function (r) {
+    // Each point sits at the start of its step. A run is a whole number of steps long.
+    for (var k = 0; k < Math.round((r.endMs - r.startMs) / stepMs); k++) out.push({ tMs: r.startMs + k * stepMs, cls: r.cls, reason: r.reason });
+  });
+  return out;
+}
+function _ringSleepSeries(night, t0Ms) {
+  var sw = night && night.newMetrics && night.newMetrics.sleepWake;
+  if (!sw || !Array.isArray(sw.segments) || !(sw.epochSec > 0) || !(sw.nEpochs > 0)) return { reason: 'no-stage-series-in-export' };
+  if (t0Ms == null) return { reason: 'no-dated-window' };
+  var runs = sw.segments.map(function (g, i) {
+    var next = sw.segments[i + 1],
+      cls = STAGE_CLS[String(g.stage).toLowerCase()] || null;
+    return {
+      startMs: t0Ms + g.tMin * 60000,
+      endMs: t0Ms + (next ? next.tMin * 60000 : sw.nEpochs * sw.epochSec * 1000),
+      cls: cls,
+      reason: cls ? null : 'no-pulse-and-no-motion'
+    };
+  });
+  return _clsSeries(sw.epochSec, _runPts(runs, sw.epochSec * 1000), 'no-stage-series-in-export');
+}
+function _stageSeries(json, node, t0Ms) {
+  var ts = (json && json.timeseries) || {},
+    out = /** @type {Record<string, any>} */ ({});
+  if (node === 'EEGDex') {
+    var hyp = json.sleep && json.sleep.hypnogram;
+    out.stage = Array.isArray(hyp)
+      ? _clsSeries(
+          30,
+          hyp.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: e.tMs, cls: c, reason: c ? null : e.absentReason || 'no-stage' };
+          }),
+          'no-stage-series-in-export'
+        )
+      : { reason: 'no-stage-series-in-export' };
+  }
+  if (node === 'ECGDex') {
+    var at = function (tMin) {
+      return t0Ms == null || tMin == null ? null : t0Ms + tMin * 60000;
+    };
+    var stg = Array.isArray(ts.sleepStages) ? ts.sleepStages : null,
+      eps = Array.isArray(ts.epochs) ? ts.epochs : [];
+    out.stage = stg
+      ? _clsSeries(
+          300,
+          stg.map(function (e) {
+            var c = STAGE_CLS[String(e.stage).toLowerCase()] || null;
+            return { tMs: at(e.tMin), cls: c, reason: c ? null : 'no-stage' };
+          }),
+          (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export'
+        )
+      : { reason: (json.sleep && json.sleep.stagesReason) || 'no-stage-series-in-export' };
+    var voted = eps.filter(function (e) {
+      return e && e.motionVote !== undefined;
+    });
+    out.motionVote = _clsSeries(
+      300,
+      voted.map(function (e) {
+        var c = e.motionVote === 'wake' || e.motionVote === 'sleep' ? e.motionVote : null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.motionVote === 'ambiguous' ? 'ambiguous-motion' : e.motionVoteReason || e.motionIndexReason || 'no-accelerometer' };
+      }),
+      'no-motion-vote-in-export'
+    );
+    out.posture = _clsSeries(
+      300,
+      eps.map(function (e) {
+        var c = POSTURE_CLS[e.position] || null;
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.positionReason || 'no-accelerometer' };
+      }),
+      'no-posture-series-in-export'
+    );
+  }
+  if (node === 'MotionDex') {
+    var mo = json.motion || {},
+      runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
+    out.posture = runs
+      ? _clsSeries(
+          30,
+          _runPts(
+            runs.map(function (r) {
+              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+            }),
+            30000
+          ),
+          'no-posture-series-in-export'
+        )
+      : { reason: 'no-posture-series-in-export' };
+    if (out.posture.pts) out.posture.stream = mo.postureStream || null;
+  }
+  return out;
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -8012,6 +8154,10 @@ function adaptOxyDex(json, filename) {
        night can give them. */
     var _hatEps = nights.length > 1 ? null : _hatEpochs(json, t0Ms);
     if (_hatEps) recs[recs.length - 1].series.hrvEpochs = _hatEps;
+    // INTEGRATOR-COMPARATORS A4 — asleep or awake from the ring. It sits inside the night, so each night has its own.
+    var _sw = _ringSleepSeries(n, t0Ms);
+    if (_sw.pts) recs[recs.length - 1].series.stage = _sw;
+    else summary.stageSeriesReasons = { stage: _sw.reason };
     if (_meas) recs[recs.length - 1].measurements = _meas; // conditional — absent on a legacy export, so nothing downstream moves
   });
   return recs;
@@ -11260,6 +11406,238 @@ function fuseRespirationRate(recs) {
 
 /* INTEGRATOR-COMPARATORS A3 — one row for each ECG record. No reference: the firmware runs its own
    detector on the same lead, so a small difference is agreement and not accuracy. */
+/* INTEGRATOR-COMPARATORS A4 — CLASS AGAINST CLASS, over 5-minute windows. The windows start where the windows of
+   ECGDex start, because that node publishes 5-minute epochs and a shorter epoch fits any grid. A window of a
+   30 s source holds the class of more than half of its epochs, and otherwise null with a reason. */
+var CLS_CELL_MS = 300000;
+function _clsCells(ser, phaseMs, classOf) {
+  var need = CLS_CELL_MS / (ser.epochSec * 1000),
+    by = /** @type {Record<string, any>} */ ({});
+  ser.pts.forEach(function (p) {
+    // A 5-minute epoch that a clock shift moved goes to the window that it covers most.
+    var k = need > 1 ? Math.floor((p.tMs - phaseMs) / CLS_CELL_MS) : Math.round((p.tMs - phaseMs) / CLS_CELL_MS),
+      c = by[k] || (by[k] = { n: {}, why: {} }),
+      v = p.cls == null ? null : classOf(p.cls);
+    if (v != null)
+      c.n[v] = (c.n[v] || 0) + 1; // absence-ok: a tally of epochs per class
+    else c.why[p.reason || 'no-reason'] = (c.why[p.reason || 'no-reason'] || 0) + 1; // absence-ok: a tally of refusals
+  });
+  var top = function (o) {
+    return Object.keys(o).sort(function (a, b) {
+      return o[b] - o[a];
+    })[0];
+  };
+  return Object.keys(by)
+    .map(Number)
+    .sort(function (a, b) {
+      return a - b;
+    })
+    .map(function (k) {
+      var c = by[k],
+        t = top(c.n);
+      var ok = t != null && c.n[t] > need / 2;
+      return { k: k, tMs: phaseMs + k * CLS_CELL_MS, cls: ok ? t : null, reason: ok ? null : top(c.why) || 'no-class-in-most-of-the-window' };
+    });
+}
+/* Agreement beyond chance (Cohen's kappa) stands beside the plain share. A night is mostly sleep, so two sources
+   that both say "asleep" all night agree often and show nothing. Kappa refuses when either source names one class.
+   Below 48 shared windows (4 h) it stands with a flag, and the card says "few windows". Two made-up sources, each correct in 90 % of the windows of a night
+   with 10 % wake, have a true kappa of 0.39. From 12 windows, 5 % to 95 % of the draws lie between -0.14 and 1.00, and
+   from 48 windows between 0.08 and 0.65 (review of A4, 20,000 draws for each count). The share keeps the floor of 12. */
+var CLS_KAPPA_FEW = 48;
+function _clsPair(a, b) {
+  var byK = {},
+    n = 0,
+    same = 0,
+    ca = {},
+    cb = {},
+    table = {};
+  b.forEach(function (c) {
+    if (c.cls != null) byK[c.k] = c.cls;
+  });
+  a.forEach(function (c) {
+    var y = byK[c.k];
+    if (c.cls == null || y == null) return;
+    n++;
+    if (c.cls === y) same++;
+    ca[c.cls] = (ca[c.cls] || 0) + 1; // absence-ok: a tally
+    cb[y] = (cb[y] || 0) + 1; // absence-ok: a tally
+    table[c.cls + '|' + y] = (table[c.cls + '|' + y] || 0) + 1; // absence-ok: a tally
+  });
+  var few = n < RESP_PAIR_MIN,
+    one = Object.keys(ca).length < 2 || Object.keys(cb).length < 2,
+    pe = 0;
+  Object.keys(ca).forEach(function (c) {
+    if (cb[c]) pe += (ca[c] / n) * (cb[c] / n);
+  });
+  return {
+    n: n,
+    agreePct: few ? null : +((100 * same) / n).toFixed(1),
+    reason: few ? 'too-few-windows' : null,
+    kappa: few || one ? null : +((same / n - pe) / (1 - pe)).toFixed(2),
+    kappaReason: few ? 'too-few-windows' : one ? 'one-class-only' : null,
+    kappaFew: few || one ? null : n < CLS_KAPPA_FEW,
+    table: Object.keys(table).map(function (key) {
+      var p = key.split('|');
+      return { a: p[0], b: p[1], n: table[key] };
+    })
+  };
+}
+/* The records of one night: the largest set that overlaps one seed, as `fuseHeartRate` takes it. */
+function _oneNight(cand) {
+  var best = /** @type {any[]} */ ([]);
+  cand.forEach(function (seed) {
+    var grp = cand.filter(function (r) {
+      return r === seed || _mayOverlap(seed, r);
+    });
+    if (grp.length > best.length) best = grp;
+  });
+  return best;
+}
+function _clsSources(recs, spec) {
+  var has = function (r, key) {
+    return !r.dateUnknown && r.series && r.series[key];
+  };
+  var night = _oneNight(
+    recs.filter(function (r) {
+      return spec.some(function (s) {
+        return r.node === s.node && has(r, s.key);
+      });
+    })
+  );
+  var src = /** @type {any[]} */ ([]),
+    absent = /** @type {any[]} */ ([]);
+  spec.forEach(function (s) {
+    var rec = night.filter(function (r) {
+      return r.node === s.node && has(r, s.key);
+    })[0];
+    if (rec) {
+      src.push({ id: s.id, node: s.node, rec: rec, ser: rec.series[s.key] });
+      return;
+    }
+    // ∅ An absent source keeps its name. The reason is that of its own record, or that no record is loaded.
+    var other = recs.filter(function (r) {
+      return r.node === s.node;
+    })[0];
+    var why = other && other.summary && other.summary.stageSeriesReasons && other.summary.stageSeriesReasons[s.key];
+    absent.push({ id: s.id, node: s.node, reason: !other ? 'node-not-loaded' : other.dateUnknown ? 'no-date' : has(other, s.key) ? 'another-night' : why || 'no-series-in-export' });
+  });
+  var ecg = src.filter(function (s) {
+    return s.node === 'ECGDex';
+  })[0];
+  var phase = ecg ? ((ecg.ser.pts[0].tMs % CLS_CELL_MS) + CLS_CELL_MS) % CLS_CELL_MS : 0;
+  src.forEach(function (s) {
+    s.phase = phase;
+  });
+  return { src: src, absent: absent };
+}
+function _clsShares(cells) {
+  var n = {},
+    tot = 0;
+  cells.forEach(function (c) {
+    if (c.cls == null) return;
+    tot++;
+    n[c.cls] = (n[c.cls] || 0) + 1; // absence-ok: a tally
+  });
+  return { windows: cells.length, scored: tot, counts: n };
+}
+function _clsPairs(src, key) {
+  var out = /** @type {any[]} */ ([]);
+  src.forEach(function (a, i) {
+    src.slice(i + 1).forEach(function (b) {
+      if (!a[key] || !b[key]) return;
+      out.push(Object.assign({ a: a.id, b: b.id, overlapVerified: _overlapVerified(a.rec, b.rec) }, _clsPair(a[key], b[key])));
+    });
+  });
+  return out;
+}
+var SLEEP_SOURCES = [
+  { id: 'ecg-network', node: 'ECGDex', key: 'stage' },
+  { id: 'eeg-network', node: 'EEGDex', key: 'stage' },
+  { id: 'ring', node: 'OxyDex', key: 'stage' },
+  { id: 'chest-motion', node: 'ECGDex', key: 'motionVote' }
+];
+function _sleepOrWake(c) {
+  return c === 'wake' ? 'wake' : 'sleep';
+}
+function compareSleepSources(recs) {
+  var g = _clsSources(recs || [], SLEEP_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.two = _clsCells(s.ser, s.phase, _sleepOrWake);
+    // Only the two networks name REM, so only they meet on three classes.
+    s.three =
+      s.id === 'ecg-network' || s.id === 'eeg-network'
+        ? _clsCells(s.ser, s.phase, function (c) {
+            return c;
+          })
+        : null;
+  });
+  /* The windows that every present source scored, and the share of them where all sources say the same. The chest
+     motion vote stays out: it ranks the windows of one night (accMotionVote in ecgdex-dsp.js), so its count of wake
+     windows is not time awake, and it would set a ceiling on this share. Its pairs stay. */
+  var states = g.src.filter(function (s) {
+    return s.id !== 'chest-motion';
+  });
+  var seen = {};
+  states.forEach(function (s) {
+    s.two.forEach(function (c) {
+      if (c.cls != null) (seen[c.k] = seen[c.k] || []).push(c.cls);
+    });
+  });
+  var full = Object.keys(seen).filter(function (k) {
+      return seen[k].length === states.length;
+    }),
+    one = full.filter(function (k) {
+      return seen[k].every(function (c) {
+        return c === seen[k][0];
+      });
+    }),
+    enough = states.length > 1 && full.length >= RESP_PAIR_MIN;
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, cells: s.two }, _clsShares(s.two));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'two'),
+    stagePairs: _clsPairs(g.src, 'three'),
+    together: {
+      sources: states.length,
+      ids: states.map(function (s) {
+        return s.id;
+      }),
+      n: full.length,
+      same: one.length,
+      pct: enough ? +((100 * one.length) / full.length).toFixed(1) : null,
+      reason: enough ? null : states.length > 1 ? 'too-few-windows' : 'one-source'
+    }
+  };
+}
+var POSTURE_SOURCES = [
+  { id: 'ecg-posture', node: 'ECGDex', key: 'posture' },
+  { id: 'motion-posture', node: 'MotionDex', key: 'posture' }
+];
+function comparePosture(recs) {
+  var g = _clsSources(recs || [], POSTURE_SOURCES);
+  if (!g.src.length) return null;
+  g.src.forEach(function (s) {
+    s.cells = _clsCells(s.ser, s.phase, function (c) {
+      return c;
+    });
+  });
+  return {
+    cellSec: CLS_CELL_MS / 1000,
+    pairMin: RESP_PAIR_MIN,
+    sources: g.src.map(function (s) {
+      return Object.assign({ id: s.id, node: s.node, stream: s.ser.stream || null, cells: s.cells }, _clsShares(s.cells));
+    }),
+    absentSources: g.absent,
+    pairs: _clsPairs(g.src, 'cells')
+  };
+}
+
 function compareBeatIntervals(recs) {
   var rows = (recs || [])
     .filter(function (r) {
@@ -11279,7 +11657,8 @@ function compareBeatIntervals(recs) {
           });
       };
       var abs = of('absMs'),
-        diff = of('diffMs');
+        diff = of('diffMs'),
+        wrong = of('wrongAbsMs');
       var refused = /** @type {Record<string, number>} */ ({});
       pts.forEach(function (p) {
         if (p.absMs != null) return;
@@ -11301,6 +11680,9 @@ function compareBeatIntervals(recs) {
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
         worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        // the same fit against other beats, with the count of windows that could give it
+        wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
+        nWrong: wrong.length,
         cellSec: ser ? ser.epochSec : null,
         cells: pts
       };
@@ -11317,7 +11699,8 @@ function compareBeatIntervals(recs) {
    window away (`maxShiftSec` holds the largest shift used). Two different statistics of the same beats can
    differ by about 0.3 bpm with no fault in either sensor, and `sameStat: false` says that they do. */
 var HR_NODE_ORDER = ['ECGDex', 'PpgDex', 'OxyDex', 'CPAPDex'];
-function _hrPairPts(a, b) {
+function _hrPairPts(a, b, spec) {
+  spec = spec || HR_SPEC;
   var out = [],
     maxShift = 0,
     half = (RESP_CELL_SEC * 1000) / 2,
@@ -11327,25 +11710,418 @@ function _hrPairPts(a, b) {
     other = bLeads ? a : b,
     bothCoarse = a.ser.winSec >= RESP_CELL_SEC && b.ser.winSec >= RESP_CELL_SEC;
   lead.night.cells.forEach(function (c) {
-    if (c.bpm == null) return;
+    var cv = c[spec.key];
+    if (cv == null) return;
     var v = null;
-    if (!bothCoarse) v = _rateCell(other.ser, c.tMs, HR_SPEC);
+    if (!bothCoarse) v = other.at ? other.at(c.tMs) : _rateCell(other.ser, c.tMs, spec);
     else {
       // The half-open band gives each window of `other` to one window of `lead` at most.
       var hit = other.night.cells.filter(function (o) {
         return o.tMs - c.tMs > -half && o.tMs - c.tMs <= half;
       })[0];
-      if (hit && hit.bpm != null) {
-        v = hit.bpm;
+      if (hit && hit[spec.key] != null) {
+        v = hit[spec.key];
         maxShift = Math.max(maxShift, Math.abs(hit.tMs - c.tMs));
       }
     }
     if (v == null) return;
-    var va = bLeads ? v : c.bpm,
-      vb = bLeads ? c.bpm : v;
+    var va = bLeads ? v : cv,
+      vb = bLeads ? cv : v;
     out.push({ tMs: c.tMs, ref: vb, diff: +(va - vb).toFixed(2) });
   });
   return { pts: out, maxShiftSec: Math.round(maxShift / 1000) };
+}
+/* CLOCK-SHIFT VETO — A RATE THAT THE EVENT FIT NEVER READ TESTS ITS SHIFT. `detectClockSkew` fits an offset on
+   event times alone. On nights where two heart rates agreed at no shift, that fit moved a correct ring by
+   minutes. So the heart rate decides, and CPAPDex, which has no heart rate on most nights, uses the breathing
+   rate. Every number here was fixed before the first run. */
+var SHIFT_MIN_WINDOWS = 12;
+var SHIFT_R_STEP = 0.1;
+var SHIFT_R_FLOOR = 0.5;
+var SHIFT_STEP_SEC = 300;
+var SHIFT_SEARCH_SEC = 7200;
+function _movedSeries(ser, shiftMs) {
+  return Object.assign({}, ser, {
+    pts: ser.pts.map(function (p) {
+      return Object.assign({}, p, { tMs: p.tMs + shiftMs });
+    })
+  });
+}
+/* A series with its cells made one time. `at` keeps each cell that it reads, so a second read costs nothing. */
+function _rateLeg(ser, spec) {
+  var kept = /** @type {any} */ ({});
+  return {
+    ser: ser,
+    night: { cells: _rateCells(ser, spec) },
+    at: function (tMs) {
+      if (!Object.prototype.hasOwnProperty.call(kept, tMs)) kept[tMs] = _rateCell(ser, tMs, spec);
+      return kept[tMs];
+    }
+  };
+}
+/* The same leg on a moved clock. It moves the cells and not the points, so `shiftMs` must be a multiple of one
+   cell: the grid of the cells is then the same grid. `_movedSeries` serves each other shift. */
+function _movedLeg(leg, shiftMs) {
+  return {
+    ser: leg.ser,
+    night: {
+      cells: leg.night.cells.map(function (c) {
+        return Object.assign({}, c, { tMs: c.tMs + shiftMs });
+      })
+    },
+    at: function (tMs) {
+      return leg.at(tMs - shiftMs);
+    }
+  };
+}
+function _rateCorr(serA, serB, spec) {
+  return _legCorr(_rateLeg(serA, spec), _rateLeg(serB, spec), spec);
+}
+function _legCorr(legA, legB, spec) {
+  var pts = _hrPairPts(legA, legB, spec).pts,
+    n = pts.length;
+  if (n < SHIFT_MIN_WINDOWS) return { n: n, r: null };
+  var ma = 0,
+    mb = 0;
+  pts.forEach(function (p) {
+    ma += (p.ref + p.diff) / n;
+    mb += p.ref / n;
+  });
+  var sab = 0,
+    saa = 0,
+    sbb = 0;
+  pts.forEach(function (p) {
+    var a = p.ref + p.diff - ma,
+      b = p.ref - mb;
+    sab += a * b;
+    saa += a * a;
+    sbb += b * b;
+  });
+  // A flat series has no correlation. It is null, not 0.
+  return { n: n, r: saa > 1e-9 && sbb > 1e-9 ? sab / Math.sqrt(saa * sbb) : null };
+}
+/* The shift that the rate itself likes best, in steps of one window. "Better than no shift" is not "right": a
+   wrong shift of 54 min also improves a clock that is 40 min wrong. The true best can lie outside the steps that
+   have a reading. The range ends at 120 min, and two records with a short overlap end it before that. So `edge`
+   is true when a step beside the best has no reading, and it says that the search found no answer. A step with
+   fewer than `minWindows` shared windows has no reading. */
+function _ownBestShift(serA, serB, spec) {
+  return _legBestShift(_rateLeg(serA, spec), _rateLeg(serB, spec), spec, SHIFT_MIN_WINDOWS);
+}
+function _legBestShift(legA, legB, spec, minWindows) {
+  var best = /** @type {any} */ (null),
+    read = /** @type {any} */ ({});
+  for (var s = -SHIFT_SEARCH_SEC; s <= SHIFT_SEARCH_SEC; s += SHIFT_STEP_SEC) {
+    var c = _legCorr(_movedLeg(legA, s * 1000), legB, spec),
+      r = c.r;
+    if (r == null || c.n < minWindows) continue;
+    read[s] = true;
+    if (!best || r > best.r || (r === best.r && Math.abs(s) < Math.abs(best.sec))) best = { sec: s, r: r };
+  }
+  return best ? { sec: best.sec, edge: !read[best.sec - SHIFT_STEP_SEC] || !read[best.sec + SHIFT_STEP_SEC] } : null;
+}
+/* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
+   have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
+   reset or a recorded seam cannot judge either: `detectClockSkew` leaves the same records out of the fit. */
+function testClockShift(recs, node, offsetSec, skip) {
+  var tests = /** @type {any[]} */ ([]);
+  var usable = function (r) {
+    return r && !r.dateUnknown && r.series;
+  };
+  (recs || []).forEach(function (r) {
+    if (!usable(r) || r.node !== node) return;
+    recs.forEach(function (o) {
+      if (!usable(o) || o.node === node || (skip && skip[o.node]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
+      [
+        { key: 'hr', spec: HR_SPEC },
+        { key: 'resp', spec: RESP_SPEC }
+      ].forEach(function (k) {
+        var a = r.series[k.key],
+          b = o.series[k.key];
+        // The breathing rate speaks only for a node that has no heart rate.
+        if (!a || !b || !a.pts || !b.pts || !a.pts.length || !b.pts.length || (k.key === 'resp' && r.series.hr)) return;
+        var c0 = _rateCorr(a, b, k.spec),
+          c1 = _rateCorr(_movedSeries(a, offsetSec * 1000), b, k.spec);
+        if (c0.r == null || c1.r == null) return;
+        var gain = c1.r - c0.r,
+          says = 'cannot-tell',
+          own = _ownBestShift(a, b, k.spec);
+        if (-gain >= SHIFT_R_STEP && c0.r >= SHIFT_R_FLOOR) says = 'contradicts';
+        else if (gain >= SHIFT_R_STEP && c1.r >= SHIFT_R_FLOOR && own && !own.edge) says = Math.abs(own.sec - offsetSec) <= SHIFT_STEP_SEC ? 'confirms' : 'finds-another-shift';
+        tests.push({
+          partner: o.node,
+          rate: k.key === 'hr' ? 'heart' : 'breathing',
+          windowsBefore: c0.n,
+          windowsAfter: c1.n,
+          rBefore: +c0.r.toFixed(2),
+          rAfter: +c1.r.toFixed(2),
+          ownBestSec: own ? own.sec : null,
+          says: says
+        });
+      });
+    });
+  });
+  var said = function (w) {
+    return tests.filter(function (t) {
+      return t.says === w;
+    });
+  };
+  var heart = function (list) {
+    return list.some(function (t) {
+      return t.rate === 'heart';
+    })
+      ? 'heart-rate-'
+      : 'breathing-rate-';
+  };
+  var no = said('contradicts'),
+    other = said('finds-another-shift'),
+    reason = null;
+  if (no.length) reason = heart(no) + 'contradicts-the-shift';
+  else if (!tests.length) reason = 'nothing-can-test-the-shift';
+  // A best shift of 0 is also within one window of a small shift, so the rate cannot judge one.
+  else if (Math.abs(offsetSec) <= SHIFT_STEP_SEC) reason = heart(tests) + 'cannot-tell';
+  else if (other.length) reason = heart(other) + 'finds-another-shift';
+  else if (!said('confirms').length) reason = heart(tests) + 'cannot-tell';
+  return { confirmed: reason === null, contradicted: no.length > 0, reason: reason, tests: tests };
+}
+/* CLOCK-SHIFT SEARCH — THE EVENT FIT IS SILENT ON MOST CLOCK ERRORS. It made no proposal for most planted shifts of
+   40 min, and a clock error then stayed in the fusion with no warning. So each pair of heart rates is searched
+   too, with the limits of the veto on the correlation. A finding here MOVES NOTHING: it is one statistic of two
+   series, and a pair cannot say which of its two clocks is wrong.
+   A clock error belongs to a FILE, because a device can lose its clock between two sessions. So each pair of
+   records has its own row, and a long file cannot hide a short one.
+   `node` is named when the record disagrees by one shift with each other node, and those nodes agree with each
+   other at no shift. It is also named when it disagrees with a record whose clock the box measured: the fusion moved
+   that record before this search (`clockAlignmentApplied`), so it is a partner and not the suspect. The mark is on
+   the record, because a second file of the same node can have no measurement. When two nodes or more disagree with
+   the measured clock by one shift, two late devices and one wrong measurement look the same. The finding then
+   names no culprit: `node` is null, and `offsetSec` is the shift of the first node in `nodes`. `skip` holds the nodes
+   with a proposed shift, which the veto tests.
+   The search reads the heart rate only. A CPAP with no heart rate gets no search. */
+var SHIFT_SEARCH_MIN_WINDOWS = 48;
+/* 48 windows is 4 h. The search takes the best of 49 steps, and the veto tests one shift, so the 12 windows of the
+   veto are too few here. The number is our own choice from a model of two made-up heart rates with no clock error,
+   not from a night, and it came after the one run of the search on nights. It can only remove a finding. A pair
+   under it has no answer, which is not "the clock is correct". */
+function searchClockShifts(recs, skip) {
+  var usable = (recs || [])
+    .filter(function (r) {
+      return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
+    })
+    .map(function (r) {
+      return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied, leg: _rateLeg(r.series.hr, HR_SPEC) };
+    });
+  var rows = /** @type {any[]} */ ([]),
+    twoNodes = false;
+  usable.forEach(function (a, i) {
+    usable.slice(i + 1).forEach(function (b) {
+      if (a.node === b.node) return;
+      twoNodes = true;
+      var x = a.node < b.node ? a : b,
+        y = x === a ? b : a,
+        c0 = _legCorr(x.leg, y.leg, HR_SPEC);
+      // Two records with no window in common are two nights, not a pair.
+      if (!c0.n) return;
+      var out = /** @type {any} */ ({
+        nodes: [x.node, y.node],
+        files: [x.file, y.file],
+        offsetSec: null,
+        windowsBefore: c0.n,
+        windowsAfter: null,
+        rBefore: c0.r == null ? null : +c0.r.toFixed(2),
+        rAfter: null,
+        edge: false,
+        shifted: false,
+        reason: null
+      });
+      rows.push({ x: x, y: y, out: out });
+      if (c0.n < SHIFT_SEARCH_MIN_WINDOWS) {
+        out.reason = 'overlap-too-short-to-search';
+        return;
+      }
+      var own = _legBestShift(x.leg, y.leg, HR_SPEC, SHIFT_SEARCH_MIN_WINDOWS),
+        c1 = own ? _legCorr(_movedLeg(x.leg, own.sec * 1000), y.leg, HR_SPEC) : null;
+      if (c0.r == null || !own || !c1 || c1.r == null) {
+        out.reason = 'a-heart-rate-is-flat';
+        return;
+      }
+      out.offsetSec = own.sec;
+      out.windowsAfter = c1.n;
+      out.rAfter = +c1.r.toFixed(2);
+      out.edge = own.edge;
+      out.shifted = !own.edge && Math.abs(own.sec) > SHIFT_STEP_SEC && c1.r >= SHIFT_R_FLOOR && c1.r - c0.r >= SHIFT_R_STEP;
+    });
+  });
+  var pairs = rows.map(function (w) {
+    return w.out;
+  });
+  var read = rows.filter(function (w) {
+    return w.out.reason === null;
+  });
+  if (!read.length) {
+    var why0 = twoNodes ? 'no-common-window' : 'no-two-heart-rates-to-compare';
+    if (pairs.length)
+      why0 = pairs.every(function (p) {
+        return p.reason === pairs[0].reason;
+      })
+        ? pairs[0].reason
+        : 'no-pair-could-be-searched';
+    return { findings: [], pairs: pairs, reason: why0 };
+  }
+  var nodes = /** @type {any[]} */ ([]);
+  read.forEach(function (w) {
+    w.out.nodes.forEach(function (n) {
+      if (nodes.indexOf(n) < 0) nodes.push(n);
+    });
+  });
+  // The shift that corrects `u`, and the record on the other side of the row.
+  var shiftOf = function (w, u) {
+    return w.x === u ? w.out.offsetSec : -w.out.offsetSec;
+  };
+  var otherOf = function (w, u) {
+    return w.x === u ? w.y : w.x;
+  };
+  var oneShift = function (list, u) {
+    var off = list.map(function (w) {
+      return shiftOf(w, u);
+    });
+    return (
+      list.every(function (w) {
+        return w.out.shifted;
+      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+    );
+  };
+  // The rows that name `u` as the wrong clock, or null.
+  var against = function (u) {
+    if (u.measured) return null;
+    var mine = read.filter(function (w) {
+      return w.x === u || w.y === u;
+    });
+    var fixed = mine.filter(function (w) {
+      return otherOf(w, u).measured;
+    });
+    if (fixed.length) return oneShift(fixed, u) ? fixed : null;
+    // A node with no window in common with `u` has no evidence for or against this file.
+    var others = nodes.filter(function (n) {
+      return (
+        n !== u.node &&
+        rows.some(function (w) {
+          return (w.x === u || w.y === u) && otherOf(w, u).node === n;
+        })
+      );
+    });
+    var partners = mine.map(function (w) {
+      return otherOf(w, u);
+    });
+    if (others.length < 2 || !oneShift(mine, u)) return null;
+    var rest = read.filter(function (w) {
+      return partners.indexOf(w.x) >= 0 && partners.indexOf(w.y) >= 0;
+    });
+    // Each two of the other nodes need a reading of their own, and each reading must agree at no shift. A node with
+    // too few windows against `u` is not a partner, so it fails here too.
+    var agree = others.every(function (p, i) {
+      return others.slice(i + 1).every(function (q) {
+        return rest.some(function (w) {
+          return w.out.nodes.indexOf(p) >= 0 && w.out.nodes.indexOf(q) >= 0;
+        });
+      });
+    });
+    return agree &&
+      rest.every(function (w) {
+        return !w.out.shifted && w.out.rBefore >= SHIFT_R_FLOOR;
+      })
+      ? mine
+      : null;
+  };
+  var findings = /** @type {any[]} */ ([]),
+    named = /** @type {any[]} */ ([]);
+  // Two files with one shift are one clock error, so they share a finding.
+  var add = function (f) {
+    var same = findings.filter(function (g) {
+      return g.node === f.node && g.nodes.join('|') === f.nodes.join('|') && Math.abs(g.offsetSec - f.offsetSec) <= SHIFT_STEP_SEC;
+    })[0];
+    if (!same) findings.push(f);
+    else
+      f.files.forEach(function (n) {
+        if (same.files.indexOf(n) < 0) same.files.push(n);
+      });
+  };
+  var suspects = usable
+    .map(function (u) {
+      var why = /** @type {any} */ (against(u));
+      if (!why) return null;
+      // The pair with the best agreement gives the size.
+      var top = why.slice().sort(function (p, q) {
+        return q.out.rAfter - p.out.rAfter;
+      })[0];
+      var by = why
+        .map(function (w) {
+          return otherOf(w, u);
+        })
+        .filter(function (o) {
+          return o.measured;
+        });
+      return { u: u, why: why, sec: shiftOf(top, u), by: by };
+    })
+    .filter(Boolean);
+  // Records of two nodes that disagree with one measured clock by one shift, and not with each other.
+  var sameSide = function (p, q) {
+    return (
+      Math.abs(p.sec - q.sec) <= SHIFT_STEP_SEC &&
+      p.by.some(function (o) {
+        return q.by.indexOf(o) >= 0;
+      }) &&
+      !read.some(function (w) {
+        return w.out.shifted && ((w.x === p.u && w.y === q.u) || (w.x === q.u && w.y === p.u));
+      })
+    );
+  };
+  suspects.forEach(function (sus) {
+    var u = sus.u,
+      why = sus.why;
+    if (named.indexOf(u) >= 0) return;
+    named.push(u);
+    var side = suspects.filter(function (q) {
+      return q === sus || sameSide(sus, q);
+    });
+    if (
+      side.some(function (q) {
+        return q.u.node !== u.node;
+      })
+    ) {
+      var tied = /** @type {any} */ ({ node: null, nodes: [], files: [], offsetSec: -sus.sec });
+      sus.by
+        .concat(
+          side.map(function (q) {
+            return q.u;
+          })
+        )
+        .forEach(function (o) {
+          if (tied.nodes.indexOf(o.node) < 0) tied.nodes.push(o.node);
+          if (tied.files.indexOf(o.file) < 0) tied.files.push(o.file);
+        });
+      side.forEach(function (q) {
+        named.push(q.u);
+      });
+      add(tied);
+      return;
+    }
+    var seenIn = nodes.filter(function (n) {
+      return (
+        n === u.node ||
+        why.some(function (w) {
+          return otherOf(w, u).node === n;
+        })
+      );
+    });
+    add({ node: u.node, nodes: seenIn, files: [u.file], offsetSec: sus.sec });
+  });
+  read.forEach(function (w) {
+    // A named record explains its rows. Two measured clocks give no suspect, and their row stays in `pairs`.
+    if (!w.out.shifted || named.indexOf(w.x) >= 0 || named.indexOf(w.y) >= 0 || (w.x.measured && w.y.measured)) return;
+    add({ node: null, nodes: w.out.nodes, files: w.out.files.slice(), offsetSec: w.out.offsetSec });
+  });
+  return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
   var cand = recs.filter(function (r) {
@@ -15402,10 +16178,10 @@ function auditNodeKernels(recs) {
    coverage segments, the compute span, the beat times and each series. A part left on the old axis
    makes one record hold two clocks: `recSegments` read an unmoved segment beside a moved window.
    `seams` is a count and `rtcVerifiedAtMs` is an instant of the verifying host, so both stay.
-   A FITTED shift passes `keepHeartRate`: the beats and the heart-rate and SpO2 series stay, and
-   `clockAxisKept` names each one that stayed. On the trio folds the heart rate contradicted most
-   pairwise fits, so a fit alone may not move a correct heart rate. Remove this argument when the fit
-   carries a heart-rate check. A measured shift moves the whole record. */
+   A FITTED shift that no rate confirmed passes `keepHeartRate`: the beats and the heart-rate and SpO2
+   series stay, and `clockAxisKept` names each one that stayed. On the trio folds the heart rate
+   contradicted most pairwise fits, so a fit alone may not move a correct heart rate. A measured shift
+   (an RTC readback is one) and a fit that `testClockShift` confirmed move the whole record. */
 function _shiftRec(r, shift, keepHeartRate) {
   var copy = {};
   for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
@@ -15441,7 +16217,7 @@ function _shiftRec(r, shift, keepHeartRate) {
   }
   /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
      them. A fitted shift does not, by the rule for the heart rate. */
-  var _comparatorSeries = ['beatDiff'];
+  var _comparatorSeries = ['beatDiff', 'motionVote', 'posture', 'stage'];
   if (keepHeartRate) {
     var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
@@ -15724,6 +16500,13 @@ function runFusion(recs, opts) {
   var skewApplied = [];
   /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
   var skewNotApplied = [];
+  var skewRefused = /** @type {any[]} */ ([]);
+  var _searchSkip = {};
+  skew.findings.forEach(function (f) {
+    _searchSkip[f.node] = true;
+  });
+  if (_pooledPick) _searchSkip[_pooledPick.node] = true;
+  var rateSearch = searchClockShifts(recs, _searchSkip);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
@@ -15755,10 +16538,53 @@ function runFusion(recs, opts) {
         note: _pooledPick.fit.reason || null
       };
     }
+    /* THE VETO. A pairwise shift needs a rate that confirms it. A pooled shift reads many channels against its
+       own null, so it applies until a rate contradicts it. Only a node of UNDISCIPLINED_NODES gets a pooled
+       shift: the CPAP runs on its own clock and nothing sets it, so a real offset is likely there. No other
+       device gets this exception. A pooled shift that no rate confirmed carries `confirmed: false` and why. An RTC readback is a measurement of the device
+       clock, so no rate judges it. A refused shift leaves `findings`, because the banner says "realigned" for
+       each one, and it stays in `refused` with its reason and its tests. */
+    var _proposed = Object.assign({}, byNode);
+    Object.keys(_proposed).forEach(function (n) {
+      var f = _proposed[n];
+      if (f.source === 'rtc-readback') return;
+      var w = testClockShift(recs, n, f.offsetSec, _proposed);
+      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
+      if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
+      delete byNode[n];
+      skewRefused.push({
+        node: n,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        reason: w.reason,
+        rateTests: w.tests
+      });
+    });
+    /* The rate refused the pooled shift, so the outranked finding was held back for a move that did not happen.
+       Its reason says so: neither clock moved (Tern #22957). */
+    if (_pooledPick && !byNode[_pooledPick.node]) {
+      var _refusedNode = _pooledPick.node;
+      skewNotApplied = skewNotApplied.map(function (m) {
+        return { node: m.node, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: _refusedNode };
+      });
+    }
+    if (skewRefused.length) {
+      skew = Object.assign({}, skew, {
+        /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). */
+        findings: skew.findings.filter(function (f) {
+          return (
+            byNode[f.node] ||
+            skewNotApplied.some(function (m) {
+              return m.node === f.node;
+            })
+          );
+        })
+      });
+    }
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000, true);
+      var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true && f.source !== 'rtc-readback');
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -15771,7 +16597,15 @@ function runFusion(recs, opts) {
         pValue: f.pValue != null ? f.pValue : null,
         spreadSec: f.spreadSec != null ? f.spreadSec : null
       };
-      skewApplied.push({ node: r.node, offsetSec: f.offsetSec, source: f.source || 'pairwise', spreadSec: f.spreadSec != null ? f.spreadSec : null });
+      skewApplied.push({
+        node: r.node,
+        offsetSec: f.offsetSec,
+        source: f.source || 'pairwise',
+        spreadSec: f.spreadSec != null ? f.spreadSec : null,
+        rateTests: f.rateTests || [],
+        confirmed: f.confirmed != null ? f.confirmed : null,
+        notConfirmedReason: f.notConfirmedReason || null
+      });
       return copy;
     });
   }
@@ -15953,6 +16787,8 @@ function runFusion(recs, opts) {
   var heartRate = fuseHeartRate(recs);
   // INTEGRATOR-COMPARATORS A3 — the chest strap against its own firmware, null with no ECG record.
   var beatIntervals = compareBeatIntervals(recs);
+  var sleepSources = compareSleepSources(recs);
+  var posture = comparePosture(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -16170,6 +17006,8 @@ function runFusion(recs, opts) {
          too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
       notApplied: skewNotApplied,
       unattributed: skew.unattributed || [],
+      refused: skewRefused,
+      rateSearch: rateSearch,
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
@@ -16190,6 +17028,8 @@ function runFusion(recs, opts) {
     respiration: respiration,
     heartRate: heartRate,
     beatIntervals: beatIntervals,
+    sleepSources: sleepSources,
+    posture: posture,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -16313,6 +17153,8 @@ function buildFusionExport(recs, fusion) {
     // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
     heartRate: fusion.heartRate || null,
     beatIntervals: fusion.beatIntervals || null,
+    sleepSources: fusion.sleepSources || null,
+    posture: fusion.posture || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -16545,6 +17387,8 @@ window.IntegratorDSP = {
   respirationNight,
   fuseHeartRate,
   compareBeatIntervals,
+  compareSleepSources,
+  comparePosture,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,
@@ -31482,6 +32326,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
           rmssdArc: (obj.newMetrics || {}).rmssdArc || null,
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
+          sleepWake: (obj.newMetrics || {}).sleepWake || null,
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
             if (!v) return null;
@@ -32220,6 +33065,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         rmssdArc: n.rmssdArc || null,
         spk50Rec: n.spk50Rec || null,
         stageProxy: n.stageProxy || null,
+        // INTEGRATOR-COMPARATORS A4 — asleep or awake over the night, as runs. A null run is a gap.
+        sleepWake: n.sleepWake || null,
         vo2est: n.vo2est || null,
         bpProj: n.bpProj || null,
         karv: n.karv || null
@@ -51037,8 +51884,8 @@ __exports.GlucoDex = window.GlucoDex;
    * refractory. TERMA still finds every peak; the cadence only says how close two peaks may legitimately be.
    */
   // How strong a sub-multiple lag must be, relative to the winning lag, before the cadence is divided
-  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — the two populations are
-  // cleanly separated, and by SIGN as much as by size:
+  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — but ONLY on the sine model
+  // (sin + a notch sine), where the two populations separate by SIGN as much as by size:
   //
   //   pulsus alternans   corr[T]/corr[2T]   15% → 0.95 · 25% → 0.88 · 35% → 0.78 · 50% → 0.60 · 60% → 0.47
   //   dicrotic notch     corr[T/2]/corr[T]  0.3 → −0.83 · 0.45 → −0.66 · 0.6 → −0.47 · 0.9 → −0.10 · 1.2 → +0.18
@@ -51048,7 +51895,36 @@ __exports.GlucoDex = window.GlucoDex;
   // keeping better than 2× margin above the worst (most extreme-notch) false-positive case.
   // Raise it and the halving comes back; lower it toward 0.18 and a monstrous notch could DOUBLE the
   // HR, which is the worse error — that is the failure PPGDEX-OPTICAL-DETECTOR §1 was written about.
+  //
+  // ⚠️ THE SEPARATION IS A PROPERTY OF THE SINE MODEL, NOT OF A PULSE (triage #22734). A diastolic
+  // wave on a Gaussian pulse is NOT in antiphase: at 48 bpm a wave of 0.25–0.42 × systole at phase
+  // 0.7 scores 0.41–0.93 at T/2, the division passes, and the HR reads 2× (94–96 for 48) with every
+  // quality row at 100 %. Alternans of 50 % scores 0.49–0.74. No fraction separates the two, so no
+  // value of SUBH_FRAC is right; the windows where both rates are possible are COUNTED instead
+  // (SUBH_DOUBT_HI below, `cadenceDoubtPct`), and the rate keeps its value.
   const SUBH_FRAC = 0.4;
+  // THE REPEATED DIVISION (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under lagMax,
+  // and the ACF can win at any of them; one division left 4T at 2T and 5T at 2.5T/1.67T (no division
+  // at all). So the division repeats, and 5 joins the divisors after 3 and 2 (largest-first over 2–6
+  // lands on lags that are no period). A pass AFTER the first is held to SUBH_REPEAT_FRAC of the same
+  // winning correlation: at 60 bpm a diastolic wave of 0.42–0.53 scores 0.4–0.6 at T/2, so the old bar
+  // took 2T → T → T/2 and doubled a rate main read right. Made-up pulses, 350 cases + clean 40–180 bpm
+  // at 55/125/176 Hz + jitter: every bar from 0.65 to 0.9 broke nothing and fixed the same 16; 0.6
+  // doubled one wave, 0.95 lost one fix. 0.8 sits mid-plateau.
+  // ⚠️ KNOWN FAULT OF THE REPEAT (triage #22786, 1,467 made-up cases: 268 repaired, 4 broken). The 4 have
+  // one shape: 70 or 80 bpm, a diastolic wave of 0.5 × systole, width 0.2. The first pass scores
+  // 0.96–1.00 and the second 0.81–0.83, so the second pass divides onto the wave and the rate reads 2×.
+  // The doubt count below names those windows; a higher bar (0.85, 0.9) lost fixes and was rejected.
+  const SUBH_REPEAT_FRAC = 0.8;
+  const SUBH_DIVISORS = [3, 2, 5];
+  // CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triages #22734,
+  // #22763, #22786). A window is COUNTED when any division by 2 that ran, on any pass, scored a ratio of
+  // SUBH_DOUBT_HI or less. The low edge is the bar of that pass (SUBH_FRAC, then SUBH_REPEAT_FRAC): under
+  // it the division does not run, so the rate cannot be a doubled one. Above 0.95 the two lags are
+  // equal, which is a clean pulse whose ACF peaked at 2T by a rounding margin, and the division is sure.
+  // The doubt names a DOUBLED rate only; a half rate that the division missed is not counted. The window
+  // keeps its rate.
+  const SUBH_DOUBT_HI = 0.95;
   function cadenceSamples(bp, fs) {
     const n = bp.length;
     const WIN = Math.round(fs * 30),
@@ -51069,6 +51945,7 @@ __exports.GlucoDex = window.GlucoDex;
       hd = Math.round(HOP / D);
     const ts = [],
       ws = [];
+    let nDoubt = 0;
     for (let s = 0; s + wd <= m; s += hd) {
       let mu = 0;
       for (let i = s; i < s + wd; i++) mu += x[i];
@@ -51107,11 +51984,20 @@ __exports.GlucoDex = window.GlucoDex;
       // The test is deliberately asymmetric. Dividing is only allowed when the shorter lag is
       // NEARLY AS STRONG (≥ SUBH_FRAC), because the opposite error is the one this whole ACF exists
       // to prevent: a dicrotic notch is a harmonic at T/2, and dividing onto it would DOUBLE the HR
-      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A notch harmonic
-      // scores far below its fundamental, so a strict fraction separates the two cleanly; the gate
-      // pins both directions.
-      if (bl && best > 0) {
-        for (let k = 3; k >= 2; k--) {
+      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A sine-model notch
+      // scores far below its fundamental, and the gate pins both directions on that model. A real
+      // diastolic wave can score as high as alternans does (see SUBH_FRAC), so the fraction does NOT
+      // separate them; the doubt count (SUBH_DOUBT_HI) reports the windows where it cannot.
+      // REPEAT the division until no shorter lag passes (see SUBH_REPEAT_FRAC). On main one division
+      // took 4T to 2T and stopped, so a clean 120 bpm read 60, 140 read 70 and 160 read 32.
+      let divided = bl > 0 && best > 0;
+      let pass = 0;
+      let doubtful = false;
+      while (divided) {
+        divided = false;
+        const bar = pass === 0 ? SUBH_FRAC : SUBH_REPEAT_FRAC;
+        pass++;
+        for (const k of SUBH_DIVISORS) {
           const cand = Math.round(bl / k);
           if (cand < lagMin) continue;
           // Search a ±1-lag neighbourhood, not the exact quotient. The ACF runs on a ~25 Hz decimated
@@ -51128,12 +52014,16 @@ __exports.GlucoDex = window.GlucoDex;
               bc = c2;
             }
           }
-          if (bv >= SUBH_FRAC * best) {
+          // `bc < bl`: the ±1 search may not land back on the lag it divides, or the loop never ends.
+          if (bc < bl && bv >= bar * best) {
+            if (k === 2 && bv <= SUBH_DOUBT_HI * best) doubtful = true;
             bl = bc;
-            break; // smallest passing divisor wins: 3T→T directly, never 3T→1.5T (not a period)
+            divided = true;
+            break; // first passing divisor in SUBH_DIVISORS order wins: 3T→T directly, never 3T→1.5T (not a period)
           }
         }
       }
+      if (doubtful) nDoubt++;
       if (bl) {
         ts.push(bl * D);
         ws.push(s * D + WIN / 2);
@@ -51141,7 +52031,7 @@ __exports.GlucoDex = window.GlucoDex;
     }
     if (!ts.length) return null;
     // Piecewise-linear across window centres (HR drifts smoothly); flat outside the first/last centre.
-    const out = new Float32Array(n);
+    const out = /** @type {Float32Array & { cadWindows: number, cadDoubt: number }} */ (new Float32Array(n));
     let k = 0;
     for (let i = 0; i < n; i++) {
       while (k < ws.length - 2 && i > ws[k + 1]) k++;
@@ -51152,6 +52042,9 @@ __exports.GlucoDex = window.GlucoDex;
         out[i] = ts[k] * (1 - f) + ts[k + 1] * f;
       }
     }
+    // The census of the doubt, carried on the array so every caller keeps its Float32Array contract.
+    out.cadWindows = ts.length;
+    out.cadDoubt = nDoubt;
     return out;
   }
   // A systolic peak cannot follow the previous one sooner than this fraction of a beat — an interval
@@ -51162,7 +52055,7 @@ __exports.GlucoDex = window.GlucoDex;
   function detectBeats(bp, fs) {
     const n = bp.length;
     const peaks = [];
-    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85) };
+    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85), cadWindows: 0, cadDoubt: 0 };
     // FEATURE = positive-slope (systolic-upstroke) energy. The derivative removes any DC
     // offset AND slow baseline wander (≈0 slope), so — unlike a clipped-amplitude square —
     // it is robust to the large baseline drift + supra-physiologic transients real optical
@@ -51227,7 +52120,7 @@ __exports.GlucoDex = window.GlucoDex;
       if (md > 0) T = Math.round(md);
     }
     const feet = refineFeet(bp, peaks, T);
-    return { peaks, feet, T };
+    return { peaks, feet, T, cadWindows: cad ? cad.cadWindows : 0, cadDoubt: cad ? cad.cadDoubt : 0 };
   }
   /* PF-1 — A PULSE-LESS SPAN IS FOUND IN THE RAW CHANNEL, WHERE NO FILTER HAS TOUCHED IT
      (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). A sample is quiet when the raw range
@@ -51371,7 +52264,7 @@ __exports.GlucoDex = window.GlucoDex;
     const sign = forceSign === 1 || forceSign === -1 ? forceSign : orientByRise(bp0, fs);
     const bp = sign === 1 ? bp0 : negate(bp0);
     const det = detectBeats(bp, fs);
-    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T };
+    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T, cadWindows: det.cadWindows, cadDoubt: det.cadDoubt };
   }
   // ════════════════════════════════════════════════════════════════════════
   //  3-LED CONSENSUS (PPGDEX-BEAT-DETECTION-PERF §1/§5) — optical bSQI
@@ -53890,11 +54783,24 @@ __exports.GlucoDex = window.GlucoDex;
       _magHz = _nativeHz(magRows, _magBaseMs);
     let accMag = [];
     if (accRows && accRows.length > 5) {
-      const mags = accRows.map((r) => Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z));
       // gravity baseline via slow moving average — sized off the NATIVE rate (see _nativeHz above);
       // count/durSec under-states it under packet loss, which shortens this window in real time.
       const w = Math.max(3, Math.round(_accHz != null ? _accHz : accRows.length / durSec)); // ~1s
-      const base = movavg(Float32Array.from(mags), w);
+      /* THE GATE READS THE VECTOR, NOT ITS SIZE (residue
+         `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`, board #19528 L2). The
+         dynamic part was |‖a‖ − movavg(‖a‖)|. A shake across gravity hardly moves the size: 300 mg on X
+         with 1000 mg on Z moves ‖a‖ by about 44 mg at the peak, and the gate rejected 0 % of the beats.
+         So each axis keeps its own slow baseline, and the dynamic part is the size of the three-axis
+         difference from it. A shake along gravity reads the same as before.
+         This is the candidate that Swift read on three still nights before it went in the node (#20605,
+         word KEEPS in #20699): on each night `motionRejectedPct` stayed inside the line that the test set
+         before the read. That test bounds no other output. The motion index of an epoch and the
+         confidence of a beat also move, because sensor noise on three axes now adds where one size
+         difference cancelled part of it. So `hfRobustLowMotion` (epoch motion ≤ `MOT_STRICT`) closes at
+         a lower noise on a still wrist; the limit is unchanged (Tern #22941, LOG low). */
+      const _bx = movavg(Float32Array.from(accRows.map((r) => r.x)), w),
+        _by = movavg(Float32Array.from(accRows.map((r) => r.y)), w),
+        _bz = movavg(Float32Array.from(accRows.map((r) => r.z)), w);
       /* §∅ — A HELD ACC READS AS STILLNESS. A recorded blanking run repeats one value, so its dynamic
          magnitude is ~0 and every cell it lands in would score "not moving", which is a reading nobody
          took. A sample inside a span from the box's `_ACCRUNS.txt` therefore reaches no cell: the cell
@@ -53905,10 +54811,10 @@ __exports.GlucoDex = window.GlucoDex;
         for (const sp of _blank) if (tMs >= sp.t0Ms && tMs < sp.t1Ms) return true;
         return false;
       };
-      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.abs(mags[i] - base[i]) }));
+      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
-       ACC is de-gravitated three lines up — `|mag - movavg(mag, ~1s)|` — because a raw accelerometer
+       ACC is de-gravitated above — `‖a − movavg(a, ~1s)‖`, each axis against its own baseline — because a raw accelerometer
        magnitude is dominated by a constant it must not be credited for. The gyroscope had no such
        treatment and has exactly the same problem: a MEMS gyro at rest does not read zero.
 
@@ -55557,6 +56463,14 @@ __exports.GlucoDex = window.GlucoDex;
     const _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);
     const refIdxUsed = _voted.idx;
     const bp = perChannel[refIdxUsed].bp; // reference-channel band-passed waveform
+    /* CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triage #22734) —
+       the share of the reference channel's cadence windows whose ACF permits two rates. The rate keeps
+       its value: the share only says that the ACF could not choose. No window ran ⇒ null, never 0. */
+    const _cadW = perChannel[refIdxUsed].cadWindows > 0 ? perChannel[refIdxUsed].cadWindows : 0;
+    const cadenceDoubtWindows = _cadW > 0 ? _cadW : null;
+    // A count that did not arrive (a worker path that lost the field) is absent, never a zero share.
+    const _cadD = perChannel[refIdxUsed].cadDoubt;
+    const cadenceDoubtPct = _cadW > 0 && Number.isFinite(_cadD) ? Math.round((100 * _cadD) / _cadW) : null;
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
     // voted beats in a narrower band. Absent ⇒ the consensus feet stand, byte-identical.
@@ -56035,6 +56949,18 @@ __exports.GlucoDex = window.GlucoDex;
     /* §∅ — `null` when there is no kept series at all, because `[]` over an empty series would
        claim "no interval spans a gap" about a series that does not exist. */
     const _spansGapRuns = kIdx && kIdx.length ? runsFromMask(_spansGap) : null;
+    /* THE MARK OF A DROPPED INTERVAL SURVIVES FOR THE CHART (Tern #23058, Lark #23053). The projection
+       above keeps the mark of a KEPT interval only. `correctRR` drops an interval that spans a hole of
+       1 s or more, so its mark went with it, and the tachogram drew one line across the hole. Kept
+       interval `j` is marked when any input interval from `keptIdx[j-1] + 1` to `keptIdx[j]` spans a
+       gap. Interval 0 has no line before it, so it takes no mark. A dropped artefact with no gap marks
+       nothing. The field rides on `r` for the page only; the export does not carry it. */
+    const _gapBefore = kIdx.map((ki, j) => {
+      if (j === 0) return false;
+      for (let i = kIdx[j - 1] + 1; i <= ki; i++) if (spansGapIn[i]) return true;
+      return false;
+    });
+    const _gapBeforeRuns = kIdx && kIdx.length ? runsFromMask(_gapBefore) : null;
     const _spansPin = kIdx.map((i) => spansPinIn[i]);
     /* ⚠️ BOTH CONSUMERS, because `timeDomain` excludes through TWO separate channels and they feed
        different metrics: `omit` filters the base that SDNN/meanRR/HR are computed over, while
@@ -56783,7 +57709,7 @@ __exports.GlucoDex = window.GlucoDex;
       morphReason = /** @type {string | null} */ ('ppgdex-morph.js is not co-loaded in this realm — no morphology builder ran');
     if (global.PPGMorph) {
       try {
-        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef);
+        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec);
         morphReason = null;
       } catch (_e) {
         morph = null;
@@ -56964,6 +57890,10 @@ __exports.GlucoDex = window.GlucoDex;
          refusal paths too: the mask describes the series whether or not the detector consumed it,
          and `cvhrReason` already names a refusal. */
       spansGapRuns: _spansGapRuns,
+      /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
+         (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
+      gapBeforeRuns: _gapBeforeRuns,
+      epochSec: _PPG_EPOCH_SEC,
       /* The O2Ring's two-channel raw file, not its 125 Hz pleth. The app set this flag on the
          session AFTER `analyze`, and `ppgBuildSummaryExport` reads it for the device string. It
          belongs to the session, so `analyze` declares it once and both roads read one value. A
@@ -57092,6 +58022,8 @@ __exports.GlucoDex = window.GlucoDex;
       refFlatReason,
       refSettleBeats,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
+      cadenceDoubtPct,
+      cadenceDoubtWindows,
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
       ledAgreementPct,
@@ -57456,7 +58388,15 @@ __exports.GlucoDex = window.GlucoDex;
     // every FUNCTION it calls is shipped. (That is the second half of the same drift, and the static
     // call-graph check alone did not see it — only running the worker realm did.) Still single-sourced:
     // the VALUE is read from the live module here, never retyped.
-    var consts = { REFR_CADENCE_FRAC: REFR_CADENCE_FRAC, SUBH_FRAC: SUBH_FRAC, ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC, ORIENT_MIN_BEATS: ORIENT_MIN_BEATS };
+    var consts = {
+      REFR_CADENCE_FRAC: REFR_CADENCE_FRAC,
+      SUBH_FRAC: SUBH_FRAC,
+      SUBH_REPEAT_FRAC: SUBH_REPEAT_FRAC,
+      SUBH_DIVISORS: SUBH_DIVISORS,
+      SUBH_DOUBT_HI: SUBH_DOUBT_HI,
+      ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC,
+      ORIENT_MIN_BEATS: ORIENT_MIN_BEATS
+    };
     var constSrc = Object.keys(consts)
       .map(function (k) {
         return 'const ' + k + '=' + JSON.stringify(consts[k]) + ';';
@@ -57472,7 +58412,7 @@ __exports.GlucoDex = window.GlucoDex;
         .join('\n') +
       '\nself.onmessage=function(e){var d=e.data;var chan=new Float32Array(d.buf);' +
       'var r=detectChannel(chan,d.fs);' +
-      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,bp:r.bp.buffer},[r.bp.buffer]);};';
+      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,cadWindows:r.cadWindows,cadDoubt:r.cadDoubt,bp:r.bp.buffer},[r.bp.buffer]);};';
     try {
       _ppgWorkerURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     } catch (_e) {
@@ -57515,7 +58455,7 @@ __exports.GlucoDex = window.GlucoDex;
             workers.push(w);
             w.onmessage = function (e) {
               var m = e.data;
-              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T };
+              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T, cadWindows: m.cadWindows, cadDoubt: m.cadDoubt };
               try {
                 w.terminate();
               } catch (_) {}
@@ -59018,6 +59958,9 @@ __exports.GlucoDex = window.GlucoDex;
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
+        // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
+        cadenceDoubtPct: nz(r.cadenceDoubtPct),
+        cadenceDoubtWindows: nz(r.cadenceDoubtWindows),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
         ppiCorrPeakPct: nz(r.ppiCorrPeakPct),
         /* §∅ PINNED COVERAGE — how much of each optical channel was a rail reporting NOTHING.
@@ -59792,7 +60735,8 @@ __exports.GlucoDex = window.GlucoDex;
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
                 }
               : null,
-            perWindow: m.perWindow || []
+            perWindow: m.perWindow || [],
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,
@@ -63998,9 +64942,10 @@ __exports.PpgDex = window.PpgDex;
     const floor = qOf(0.5),
       span = Math.max(qOf(0.95) - floor, 1e-6); // typical-sleep median → 0, p95 → 100
     const out = new Map();
+    /** @type {any} */ (out)._hasRange = motionHasRange(floor, qOf(0.95));
     for (const m of rawMot) {
       if (m.act == null) continue;
-      out.set(m.tMin.toFixed(1), +Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)).toFixed(1));
+      out.set(m.tMin.toFixed(1), Math.max(0, Math.min(100, ((m.act - floor) / span) * 100))); // the export rounds it
     }
     return out;
   }
@@ -66364,7 +67309,12 @@ __exports.PpgDex = window.PpgDex;
      ∅ An epoch with too few pairs has null differences and a reason, and it keeps both beat counts.
      An epoch that the epoch engine refused keeps its place, with null values and the engine's reason.
      A mask that is absent or has another length cannot say which intervals are measurements, so the
-     comparison refuses: `interval-mask-absent`. */
+     comparison refuses: `interval-mask-absent`.
+     `wrongAbsMs` is THE FLOOR: the same fit against the firmware rows from 5 minutes before and after,
+     which hold other beats. It says what the fit gives when no beat matches, so `absMs` shows agreement
+     only when it is far below it. A side counts when it pairs 60 % of the measured intervals of the epoch.
+     `nWrongPair` is the count behind it. ∅ null when neither side has enough pairs. */
+  const RR_EPOCH_WRONG_SEC = 300;
   const RR_EPOCH_PIECE_SEC = 60;
   const RR_EPOCH_PAD_MS = 8000; // the strap delivers a row about 2.5 s late, and the lag steps by seconds
   const RR_EPOCH_CAP_MS = 100; // in the fit only: one wild pair must not choose the offset
@@ -66402,7 +67352,9 @@ __exports.PpgDex = window.PpgDex;
     const pts = r.epochs.map((e) => {
       const tMs = ecgEpochMs(r, e);
       let nSelf = 0,
-        d = [];
+        d = [],
+        before = [],
+        after = [];
       for (let s = e.startSec; s < e.startSec + epochSec; s += RR_EPOCH_PIECE_SEC) {
         const self = [];
         for (let i = 0; i < r.tt.length; i++) {
@@ -66412,15 +67364,32 @@ __exports.PpgDex = window.PpgDex;
         }
         nSelf += self.filter((v) => v != null).length;
         const lo = r.t0Ms + s * 1000;
-        const got = _rrPieceDiffs(self, inside(lo - RR_EPOCH_PAD_MS, lo + RR_EPOCH_PIECE_SEC * 1000 + RR_EPOCH_PAD_MS));
-        if (got) d = d.concat(got);
+        const near = (shiftSec) => _rrPieceDiffs(self, inside(lo + shiftSec * 1000 - RR_EPOCH_PAD_MS, lo + (shiftSec + RR_EPOCH_PIECE_SEC) * 1000 + RR_EPOCH_PAD_MS)) || [];
+        d = d.concat(near(0));
+        before = before.concat(near(-RR_EPOCH_WRONG_SEC));
+        after = after.concat(near(RR_EPOCH_WRONG_SEC));
       }
+      const enough = (s) => (s.length && s.length >= RR_EPOCH_MIN_SHARE * nSelf ? s : []);
+      const wrong = enough(before).concat(enough(after));
       const open = r.t0Ms + e.startSec * 1000;
       const nDev = inside(open, open + epochSec * 1000).length;
       const reason = !nDev && !nSelf ? 'no-interval-on-either-side' : !nDev ? 'no-firmware-interval' : !nSelf ? 'no-measured-interval' : d.length < RR_EPOCH_MIN_SHARE * nSelf ? 'too-few-pairs' : null;
-      return Object.assign({ tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)) }, reason ? { reason } : {});
+      return Object.assign(
+        {
+          tMs,
+          nSelf,
+          nDev,
+          nPair: d.length,
+          diffMs: reason ? null : mid(d),
+          absMs: reason ? null : mid(d.map(Math.abs)),
+          wrongAbsMs: reason || !wrong.length ? null : mid(wrong.map(Math.abs)),
+          nWrongPair: reason ? null : wrong.length
+        },
+        reason ? { reason } : {}
+      );
     });
-    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: e.reason });
+    for (const e of r.epochsRefused || [])
+      pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, nWrongPair: null, reason: e.reason });
     pts.sort((a, b) => a.tMs - b.tMs);
     return { epochSec, sampleMs, pts };
   }
@@ -67663,6 +68632,33 @@ __exports.PpgDex = window.PpgDex;
      speaks. Rule posted before the runs (board #19863): 1 + 2 × (M − 1), rounded up to one decimal,
      where M is the highest ratio of 240 made-up nights with no body movement. M = 1.0555. */
   const MOTION_VOTE_MIN_RANGE = 1.2;
+  /* The one test for a night with a range. `accExtras` asks it for the vote beside the stages, and
+     `epochMotion` asks it for the vote that leaves with each epoch. */
+  function motionHasRange(floor, top) {
+    return top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE;
+  }
+  /* INTEGRATOR-COMPARATORS A4 — THE MOTION VOTE HAS ONE RULE, and the export carries the answer. The
+     Integrator compares this vote with the stage sources of the night, so it reads the vote and holds no
+     copy of the two limits. `idx` is the motion index of the epoch, 0 to 100 on the scale of the night.
+     Between the limits the accelerometer declines to vote, and that is not a vote for sleep.
+     The rule reads the index BEFORE rounding in the two places, the consensus of the node and the export.
+     A rounded 4.96 is 5.0 and 20.04 is 20.0, and each one then loses its vote.
+     The index puts the median of the night at 0 and the 95th percentile at 100. So the vote RANKS the windows
+     of one night: from about 5 % to 50 % of them read wake on every night that votes, and no share of it is time awake. */
+  const MOTION_VOTE_WAKE = 20;
+  const MOTION_VOTE_STILL = 5;
+  const MOTION_VOTE_LABEL = { wake: 'Wake (motion)', ambiguous: 'Ambiguous', sleep: 'Sleep (still)' };
+  function accMotionVote(idx) {
+    if (idx == null || !isFinite(idx)) return null;
+    return idx > MOTION_VOTE_WAKE ? 'wake' : idx >= MOTION_VOTE_STILL ? 'ambiguous' : 'sleep';
+  }
+  /* The vote of one epoch as it leaves the node. A night with no range gives no vote and says why: its
+     index stretches the sensor noise over 0 to 100, so a vote from it would be a vote about noise. */
+  function epochMotionVote(idx, voteReason) {
+    if (idx != null && voteReason) return { motionVote: null, motionVoteReason: voteReason };
+    return { motionVote: accMotionVote(idx) };
+  }
+
   function accExtras(deviceACC, accFs, ecgT0Ms, durSec, epochs, stages) {
     // Declared at function scope so the epoch motion series survives the staging block it is built in
     // (that block is conditional; a night with no HRV stages still has ACC observations worth exporting).
@@ -67841,7 +68837,7 @@ __exports.PpgDex = window.PpgDex;
            of them do, both numbers sit on one level and the index stretches the sensor noise over
            0–100: a night with no motion then voted Wake in a third of its epochs.
            A median of 0 under a positive 95th percentile is a range; two zeros are not. */
-        hasRange = top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE,
+        hasRange = motionHasRange(floor, top),
         span = Math.max(top - floor, 1e-6); // typical-sleep median → 0, p95 → 100
       let agreed = 0,
         total = 0,
@@ -67863,7 +68859,7 @@ __exports.PpgDex = window.PpgDex;
         const hrv = stageBy[m.tMin.toFixed(1)];
         if (!hrv) continue;
         const idx = Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)),
-          vote = idx > 20 ? 'Wake (motion)' : idx >= 5 ? 'Ambiguous' : 'Sleep (still)',
+          vote = MOTION_VOTE_LABEL[accMotionVote(idx)],
           hrvWake = hrv === 'Wake';
         total++;
         let status;
@@ -67917,6 +68913,8 @@ __exports.PpgDex = window.PpgDex;
       offReason: _pl.reason,
       accFs: fs,
       motionByTMin: _placed ? motionByTMin : null,
+      // Why no epoch votes although each one has an index. Null when the epochs can vote.
+      motionVoteReason: _placed && motionByTMin && /** @type {any} */ (motionByTMin)._hasRange === false ? 'no-motion-range' : null,
       motionCoverage: _placed ? motionCoverage : null,
       movementOnsets: _placed ? movementOnsets : [],
       durMin: +(nRows / fs / 60).toFixed(1)
@@ -68710,6 +69708,8 @@ __exports.PpgDex = window.PpgDex;
     _alignDevSeconds,
     accAnalyze,
     accExtras,
+    accMotionVote,
+    epochMotionVote,
     movementOnsets: _movementOnsets, // exported for `movement-onset-parity` — the gate on the duplication
     /* Exposed for the `ecgdex-hrv-geometry` known-answer gate. Both were measured PSEUDO-TESTED
        2026-08-12 — covered by `analyze`, asserted by nobody — and the only route to them was a full
@@ -72767,9 +73767,10 @@ __exports.PpgDex = window.PpgDex;
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
-            motionIndex: _mot == null ? null : _mot,
+            motionIndex: _mot == null ? null : +_mot.toFixed(1),
             // Present only where absent strap rows cost this epoch its motion value.
             ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
+            ...epochMotionVote(_mot, _ax && _ax.motionVoteReason),
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
                from the internal one and a field added only to the builder never leaves the node —
@@ -74692,6 +75693,20 @@ __exports.ECGDex = window.ECGDex;
     if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
     return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
   }
+  function postureRuns(position) {
+    var track = position && position.hasData ? position.track : null;
+    if (!track || !track.length || track[0].tStartMs == null) return null;
+    var stepMs = position.epochSec * 1000,
+      runs = [];
+    for (var i = 0; i < track.length; i++) {
+      var pos = track[i].pos === 'unknown' ? null : track[i].pos,
+        why = pos == null ? track[i].reason || 'no-posture-label' : null,
+        last = runs[runs.length - 1];
+      if (last && last.pos === pos && last.reason === why) last.endMs = track[i].tStartMs + stepMs;
+      else runs.push({ startMs: track[i].tStartMs, endMs: track[i].tStartMs + stepMs, pos: pos, reason: why });
+    }
+    return runs;
+  }
   function bodyPosition(accRows, t0Ms, durSec, unit) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     // ∅ no unit ⇒ no magnitude means anything; `toG` would read the stream as already-in-g
@@ -74749,7 +75764,7 @@ __exports.ECGDex = window.ECGDex;
         // dwellFrac (a longer wrist file's tail then halves a real supineFrac). DEEP-AUDIT-II §7.4 —
         // the CLEAN mirror of the seen/covered fix `actigraphy` already carries (:298-323). The track
         // keeps 'unknown' so the timeline stays dense and the posture_change export skips it.
-        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown' });
+        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'no-samples' });
         continue;
       }
       /* MP-1 (Tern batch 117 M1) — ONE SAMPLE IS NOT COVERAGE HERE EITHER. The epoch counted as
@@ -76727,6 +77742,7 @@ __exports.ECGDex = window.ECGDex;
       effort: effort,
       sqi: sqi,
       sqiActivity: sqiActivity,
+      positionStream: posSrc ? (posSrc === acc ? 'acc' : 'chestAcc') : null,
       // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `motionSignalQuality` alone, so no light export carries it.
       sqCensus: mdSqCensus(
         [
@@ -77391,6 +78407,11 @@ __exports.ECGDex = window.ECGDex;
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
         dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        /* INTEGRATOR-COMPARATORS A4 — THE POSTURE TRACK WITH ITS GAPS. The `posture_change` events drop an
+           epoch that holds no posture, so a reader of the events cannot tell a held posture from a sensor
+           that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
+        postureRuns: postureRuns(summary.position),
+        postureStream: summary.positionStream || null,
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
@@ -77798,6 +78819,7 @@ __exports.ECGDex = window.ECGDex;
     streamKindFromHeader: streamKindFromHeader,
     streamKindFromName: streamKindFromName,
     bodyPosition: bodyPosition,
+    postureRuns: postureRuns,
     classifyGravity: classifyGravity,
     stuckAxes: stuckAxes,
     axisStuckRefusal: axisStuckRefusal,
@@ -86437,6 +87459,8 @@ __exports.CPAPDex = window.CPAPDex;
       p += 8;
       payload = blob.subarray(p, p + plen);
       if (payload.length !== plen) throw SealRefused('payload', 'payload truncated: ' + payload.length + ' of ' + plen + ' bytes');
+      // The signature holds the header and the payload only: bytes after them are outside every check.
+      if (blob.length !== p + plen) throw SealRefused('payload', blob.length - p - plen + ' bytes follow the payload, outside the signature');
     } catch (e) {
       if (e && e.refused) throw e;
       throw SealRefused('header', 'cannot parse the clear header: ' + (e && e.message));
@@ -87151,7 +88175,78 @@ __exports.CPAPDex = window.CPAPDex;
           '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
+    /* A shift that no rate confirmed says so, also when a finding already names the node. */
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || a.confirmed !== false) return;
+      var why = {
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+        'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
+      };
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
+    });
     return out;
+  }
+
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+      'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
+      'heart-rate-cannot-tell': 'the heart rates cannot decide',
+      'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
+  /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      // A clock error belongs to a file, so the line names the file too.
+      var files = (f.files || []).filter(Boolean);
+      var others = (f.nodes || []).filter(function (n) {
+        return n !== f.node;
+      });
+      return (
+        (f.node
+          ? '⏱ The clock of ' +
+            f.node +
+            ' can be wrong' +
+            (files.length ? ' in ' + files.join(' and ') : '') +
+            '. Its heart rate fits ' +
+            (others.length ? others.join(' and ') : 'each other device') +
+            ' better after a shift of about ' +
+            min +
+            (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' +
+            f.nodes.join(' or ') +
+            ' can be wrong' +
+            (files.length ? ' (' + files.join(', ') + ')' : '') +
+            (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
+            ' after a shift of about ' +
+            min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
+      );
+    });
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -88078,7 +89173,7 @@ __exports.CPAPDex = window.CPAPDex;
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {

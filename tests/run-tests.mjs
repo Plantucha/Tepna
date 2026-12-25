@@ -4159,6 +4159,7 @@ async function main() {
        oxyEcgForNight reads (`window` IS the sandbox here). A setter, not the realm: a test cannot reach past it. */
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
     oxyEcgForNight: ctx.oxyEcgForNight,
+    oxyConfirmedApneaCsv: ctx.oxyConfirmedApneaCsv, // the CSV lines of the confirmed-apnea count (Tern #23957)
     oxyEcgFusionBlock: ctx.oxyEcgFusionBlock, // the export-block mapping, extracted out of oxydex-app.js so a headless regen can build it
     setEcgByDate: function (m) {
       ctx._ecgByDate = m;
