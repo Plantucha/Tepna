@@ -799,11 +799,13 @@
 
   /* THE MOVEMENT OF THE ARRIVAL FLOORS, for the card beside the corrected figures of both PAT pages.
      `legs`: [{ name, leg }] with the worker's `moved`, `movesJudged` and `moveLimitMs`; a leg that is absent or has
-     no floor is left out. `n` is null when no leg could be judged (∅ — not 0 windows). */
-  function floorMoveOf(legs) {
+     no floor is left out. `baseMs` is the limit of a quiet stream: a leg with a higher limit is less sensitive, so
+     the card says what can stay in (0.7 of the limit, measured on made-up nights). `n` is null when no leg could be judged (∅ — not 0 windows). */
+  function floorMoveOf(legs, baseMs) {
     var n = null,
       limited = false,
-      parts = [];
+      parts = [],
+      raised = [];
     (legs || []).forEach(function (x) {
       var L = x.leg;
       if (!L || L.moved == null) return;
@@ -814,6 +816,10 @@
       }
       n = (n || 0) + L.moved;
       if (L.moved) limited = true;
+      if (L.moveLimitMs > baseMs) {
+        limited = true;
+        raised.push(x.name + ' up to about ' + Math.round(0.7 * L.moveLimitMs) + ' ms');
+      }
       parts.push(x.name + ' ' + L.moved + ' of ' + L.windows + ' (limit ' + Math.round(L.moveLimitMs) + ' ms)');
     });
     if (!parts.length) return null;
@@ -823,7 +829,9 @@
       text:
         'floor windows refused as floor-moved: ' +
         parts.join(' · ') +
-        '. A host-clock step moves about 14 minutes of this corrected axis, so the beats near it go out. A step below the limit stays in.'
+        '. A host-clock step moves about 14 minutes of this corrected axis, so the beats near it go out. A long gap can read as a step. A step below the limit stays in' +
+        (raised.length ? ', and the noise of a stream raised its limit here: the lag error that can stay is, for ' + raised.join(' and ') : '') +
+        '. A step in the first or the last 5 minutes can also stay in, because the map cannot judge them.'
     };
   }
 

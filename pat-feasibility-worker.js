@@ -2430,11 +2430,14 @@ self.onmessage = function (e) {
               ppg: leg(fP, F),
               finger: ringLeg,
               // the text is made here, because `PAT Classic vs Fused.html` does not load pat-gate.js
-              movement: PATGate.floorMoveOf([
-                { name: 'H10', leg: fE },
-                { name: 'Verity', leg: fP },
-                { name: 'O2Ring', leg: ringLeg }
-              ]),
+              movement: PATGate.floorMoveOf(
+                [
+                  { name: 'H10', leg: fE },
+                  { name: 'Verity', leg: fP },
+                  { name: 'O2Ring', leg: ringLeg }
+                ],
+                FLOOR_MOVED_MS
+              ),
               // what the median-anchored legs carried and this removed: the links' median buffering difference
               bufferingDiffMs: cp.ok && cpCorr.ok ? cp.med - cpCorr.med : null,
               accCheck: chk || { ok: false, reason: 'no ACC files' }

@@ -159245,6 +159245,27 @@
           /about 14 minutes/.test(PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 15 } }]).text),
         'the card text lost a part'
       );
+      var mvLeg = function (limit) {
+        return PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: limit } }], 15);
+      };
+      T.ok('floor-moved · a leg whose limit went up is marked, with no window refused', mvLeg(42).limited === true && mvLeg(42).n === 0 && mvLeg(15).limited === false, JSON.stringify(mvLeg(42)));
+      T.ok(
+        'floor-moved · …and the text gives the lag error that can stay, for that leg only',
+        /for H10 up to about 29 ms/.test(mvLeg(42).text) && !/raised its limit/.test(mvLeg(15).text),
+        mvLeg(42).text
+      );
+      T.ok('floor-moved · the text says that the first and the last 5 minutes are not judged', /first or the last 5 minutes/.test(mvLeg(15).text), mvLeg(15).text);
+      var mvWs = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      T.ok(
+        'floor-moved · the worker gives the card its own limit to compare with',
+        /floorMoveOf\(\s*\[[\s\S]{0,300}?\],\s*FLOOR_MOVED_MS\s*\)/.test(mvWs),
+        'the card cannot know that a limit went up'
+      );
+      T.ok(
+        'floor-moved · a step at minute 2 stays in, and one at minute 45 does not',
+        frRun({ min: 90, stepAtMin: 2, stepMs: 200 }).m.moved === 0 && frRun({ min: 90, stepAtMin: 45, stepMs: 200 }).m.moved === 1,
+        'the text about the ends does not agree with the map'
+      );
       var mvUn = PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 3, movesJudged: 0, moveLimitMs: null } }]);
       T.ok('floor-moved · ∅ a leg that could not be judged gives no count, and says so', mvUn.n === null && mvUn.limited && /not judged/.test(mvUn.text), JSON.stringify(mvUn));
       T.eq(
