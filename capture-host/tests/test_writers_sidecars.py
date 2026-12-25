@@ -1369,10 +1369,10 @@ def test_the_note_is_GENERATED_from_the_tag_list_not_typed_beside_it():
     import writers
 
     for tag in writers.BOX_WIDE_SIDECAR_TAGS:
-        assert f"#   {tag}\n" in writers.sidecar_note_text(), tag
+        assert f"#   {tag}: " in writers.sidecar_note_text(), tag
     moved = writers.sidecar_note_text(("LINK", "NEWTAG"))
-    assert "#   NEWTAG\n" in moved, "the text follows the list it is handed"
-    assert "#   OXYFRAME\n" not in moved, "…and only that list"
+    assert "#   NEWTAG: Tepna_<YYYYMMDDHHMMSS>_NEWTAG.csv\n" in moved, "the text follows the list it is handed"
+    assert "#   OXYFRAME: " not in moved, "…and only that list"
 
 
 def test_the_note_names_the_retired_link_columns_the_archive_still_carries(tmp_path):
@@ -1398,6 +1398,9 @@ def test_the_note_names_the_retired_link_columns_the_archive_still_carries(tmp_p
         assert col not in head.split(";"), f"{col} is declared retired and is still a column"
     assert "never a zero" in text, "the note must say WHY the blank is not a 0"
     assert "HEADER NAME, never by its position" in text, "the note must say how to read a shifted column"
+    # Two names, one line each, with nothing between the lines.
+    two = writers.sidecar_note_text(retired=("first_gone", "second_gone"))
+    assert "\n#   first_gone\n#   second_gone\n" in two
     moved = writers.sidecar_note_text(retired=("frames_dropped",))
     assert "#   frames_duplicated\n" not in moved, "the text follows the list it is handed"
 

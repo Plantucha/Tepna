@@ -1213,7 +1213,7 @@ def test_the_cause_reader_looks_for_the_name_the_WRITER_ACTUALLY_PRODUCES(tmp_pa
     # same tag list, and the box drops the note into every night folder.
     assert si.SEAM_CAUSE_FIXED_NAME == _writers.CLOCKSYNC_NAME
     assert "CLOCK" in _writers.BOX_WIDE_SIDECAR_TAGS
-    assert "Tepna_<YYYYMMDDHHMMSS>_<TAG>.csv" in _writers.sidecar_note_text()
+    assert "#   CLOCK: Tepna_<YYYYMMDDHHMMSS>_CLOCK.csv\n" in _writers.sidecar_note_text()
     # So a box-wide CLOCK file carries the suffix the reader looks for, and the bare name carries none
     # of it — one `endswith` apart, which is the whole defect.
     assert STAMPED_CLOCK.endswith(si.SEAM_CAUSE_STAMPED_SUFFIX)

@@ -34,6 +34,7 @@
  *      A single failure ⇒ stamp NOTHING and say which. Partial credit is how false claims are born.
  *
  *   node tools/verify-fixtures.mjs            # verify + stamp verifiedUnder
+ *   node tools/verify-fixtures.mjs --jobs=3   # the same, with the suite in 3 shards (or --jobs=auto)
  *   node tools/verify-fixtures.mjs --check    # report UNVERIFIED fixtures, write nothing (CI-safe)
  *
  * THERE IS NO PER-NODE MODE. Verification runs the whole suite because that is what re-runs the
@@ -80,7 +81,19 @@ import { judgeRootOrDie } from './write-root.mjs';
    arguments, so an import of anything in this file judged flags it never passed (residue
    `2026-10-20-four-argv-adopters-refuse-at-module-scope-and-export`). The guard runs for the CLI only. */
 const IS_CLI = isCliEntry(import.meta.url);
-if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--check', '--json', '--selftest'] }, { tool: 'tools/verify-fixtures.mjs' });
+/* `--jobs=N|auto` goes to the suite as given. The shards partition the groups, so the run stays the full suite.
+   With no flag the suite gets no `--jobs`. The guard reads a value as the next token, so the joined form is
+   split for it, and a value that the suite would not read is refused here, before the run. */
+const ARGV = process.argv.slice(2).flatMap((a) => (a.startsWith('--jobs=') ? ['--jobs', a.slice('--jobs='.length)] : [a]));
+const JOBS = ARGV.includes('--jobs') ? ARGV[ARGV.indexOf('--jobs') + 1] : null;
+if (IS_CLI) {
+  refuseUnknownArgvOrExit(ARGV, { boolean: ['--check', '--json', '--selftest'], valued: ['--jobs'] }, { tool: 'tools/verify-fixtures.mjs' });
+  if (JOBS !== null && !/^([1-9]\d*|auto)$/.test(JOBS)) {
+    console.error(`✗ tools/verify-fixtures.mjs: --jobs=${JOBS} — want a shard count of 1 or more, or auto`);
+    console.error('  nothing was read and nothing was written.');
+    process.exit(2);
+  }
+}
 
 let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ManifestGate = createRequire(import.meta.url)(path.join(REPO, 'manifest-gate.js'));
@@ -411,11 +424,11 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     for (const f of ['tools/verify-fixtures.mjs', 'tools/git-env.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
       fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
     const frag = path.join(tree, 'provenance', 'A.json');
-    const runWith = (suite, fixtures) => {
+    const runWith = (suite, fixtures, flags = []) => {
       fs.writeFileSync(path.join(tree, 'provenance', 'index.json'), JSON.stringify({ apps: ['A'] }));
       fs.writeFileSync(frag, JSON.stringify({ fixtures }));
       fs.writeFileSync(path.join(tree, 'tests', 'run-tests.mjs'), suite);
-      const r = spawnSync(process.execPath, [path.join(tree, 'tools', 'verify-fixtures.mjs'), '--json'], { cwd: tree, encoding: 'utf8', env: { ...process.env, DEX_UPLOADS: path.join(tree, 'uploads') } });
+      const r = spawnSync(process.execPath, [path.join(tree, 'tools', 'verify-fixtures.mjs'), '--json', ...flags], { cwd: tree, encoding: 'utf8', env: { ...process.env, DEX_UPLOADS: path.join(tree, 'uploads') } });
       const at = r.stdout.indexOf('{\n "schema"');
       return { code: r.status, verdict: at < 0 ? null : JSON.parse(r.stdout.slice(at)).status, stamped: /verifiedUnder/.test(fs.readFileSync(frag, 'utf8')), err: r.stderr };
     };
@@ -426,6 +439,20 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     const quietSuite = green([other, eqSkip('z.json')]).replace('console.log(', "((s) => console.log(process.argv.includes('--verbose') ? s : s.split('\\n').pop()))(");
     const named = runWith(quietSuite, one);
     leg(named.code === 0 && named.stamped, `a suite that names its skips only with --verbose, as under CI, still names them (exit ${named.code}, ${named.verdict})`);
+    /* the stand-in suite is green only for the exact arguments, so a lost or added flag stamps nothing */
+    const wants = (args) => `if (JSON.stringify(process.argv.slice(2)) !== ${JSON.stringify(JSON.stringify(args))}) process.exit(3); ${green([other])}`;
+    for (const [why, flags, args] of [
+      ['no --jobs: the suite gets no --jobs', [], ['--verbose']],
+      ['--jobs=3 goes to the suite', ['--jobs=3'], ['--verbose', '--jobs=3']],
+      ['--jobs auto, as two tokens, goes to the suite', ['--jobs', 'auto'], ['--verbose', '--jobs=auto']]
+    ]) {
+      const r = runWith(wants(args), one, flags);
+      leg(r.code === 0 && r.stamped, `${why} (exit ${r.code}, ${r.verdict})`);
+    }
+    for (const flags of [['--jobs=0'], ['--jobs='], ['--jobs=two'], ['--jobs'], ['--job=3']]) {
+      const r = runWith(green([other]), one, flags);
+      leg(r.code === 2 && r.verdict === null && !r.stamped && /nothing was read/.test(r.err), `${flags[0]} is refused before the run (exit ${r.code})`);
+    }
     const skippedLeg = runWith(green([other, eqSkip('f.json')]), one);
     leg(skippedLeg.code === 2 && skippedLeg.verdict === 'UNKNOWN' && !skippedLeg.stamped, `a green suite that skipped the leg of the owing fixture stamps nothing (exit ${skippedLeg.code}, ${skippedLeg.verdict})`);
     const unlisted = runWith(`console.log(${JSON.stringify(whole)})`, one);
@@ -594,7 +621,7 @@ async function main() {
   try {
     /* `--verbose` wins over `CI` in the environment. The quiet form counts a skipped leg and does not name
        it, and this tool then refuses every stamp, also for a skip that owes nothing. */
-    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs'), '--verbose'], {
+    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs'), '--verbose', ...(JOBS === null ? [] : [`--jobs=${JOBS}`])], {
       cwd: REPO,
       env: { ...process.env, DEX_UPLOADS: UPLOADS },
       /* stderr is INHERITED so the suite's progress reaches the operator. This tool runs the FULL
