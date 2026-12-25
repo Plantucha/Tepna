@@ -66,7 +66,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ppgdex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">ANS-readiness fed by PPI-derived HRV, with perfusion index surfaced as a readiness subscore. No BP/PTT — single-site wrist PPG cannot estimate them.</div>
+              <div class="fdesc">The rMSSD headline and its age comparison, from PPI-derived HRV, with the perfusion index beside them. No BP/PTT — single-site wrist PPG cannot estimate them.</div>
             </div>
         </div>
       </div>
@@ -189,7 +189,7 @@
     <div class="use">
       <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>PpgDex is one self-contained file. Open <code>PpgDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../PpgDex.html">Open PpgDex →</a></div></div>
       <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Drag a Polar Verity Sense export (multi-file polar sense set) onto the upload zone. It’s read in-browser and turned into metrics on your device alone.</p></div></div>
-      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline readiness and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the rMSSD headline and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
       <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../PpgDex Reference.html">PpgDex reference guide →</a></div></div>
       <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>ppgdex-*.js</code> files or <code>PpgDex.src.html</code> — <b>never the bundled <code>PpgDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
     </div>

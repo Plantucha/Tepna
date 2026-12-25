@@ -704,19 +704,14 @@ import { PPGUI } from './ppgdex-render.js';
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
-      /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
-         low-confidence score keeps its number with a neutral grade, never a green one. */
-      {
-        l: 'HRV Score',
-        v: r.hrvScore != null ? r.hrvScore : '—',
-        sub: hrvVerdictSub || (r.hrvScoreReason === 'rmssd-out-of-range' ? 'no score · rMSSD out of range' : 'autonomic readiness'),
-        s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
-      },
+      /* The HRV Score tile is removed (owner ruling 2026-12-23, board #19919). The rMSSD tile below
+         carries the one verdict of #18394: a refused record names the refusal. */
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
@@ -733,12 +728,10 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'rMSSD',
         v: Number.isFinite(r.rmssd) ? r.rmssd + 'ms' : '—',
-        /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42,
-           so the tile names the estimate only for an age that a person entered. */
         /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
-           with no source, and the flat 30 ms limit has none either. The tile prints the value and names
-           the estimate; it grades nothing. */
-        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'app estimate ~' + r.expRmssd + ' ms' : 'no reference with a source'),
+           with no source, and the flat 30 ms limit has none either. The tile prints the value, and its
+           sub-line is the text of the one rule `PPGProfile.rmssdGrade`; it grades nothing. */
+        sub: hrvVerdictSub || rmG.text,
         s: 'neutral'
       },
       {
@@ -755,8 +748,6 @@ import { PPGUI } from './ppgdex-render.js';
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
-    // `gradeHold`: under 5 min the score and the rMSSD keep their values and take no grade.
-    if (hold) for (const it of items) if (it.l === 'HRV Score' || it.l === 'rMSSD') it.s = 'neutral';
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
@@ -1304,6 +1295,7 @@ import { PPGUI } from './ppgdex-render.js';
     const fq = r.freq || {};
     const us = r.tier === 'ultra-short';
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
@@ -1334,9 +1326,9 @@ import { PPGUI } from './ppgdex-render.js';
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
-      /* The tile above this table takes no class, and this row takes no pill: the flat 30 ms limit has
-         no source (Tern #25157 section 3). The hold and the flag keep their words. */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), ''],
+      /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
+         a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ' + rmG.text, ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
