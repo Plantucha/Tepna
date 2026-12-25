@@ -229,12 +229,8 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 .tir-leg-s{color:var(--text4);font-size:10px}
 .tir-leg b{margin-left:auto;font-family:'IBM Plex Mono',monospace;color:var(--text)}
 
-/* IR-risk readout */
-.ir-readout{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:var(--r-sm);padding:16px 18px;display:flex;flex-direction:column;gap:12px}
-.ir-band{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1;display:flex;flex-direction:column;gap:4px}
-.ir-band.ok{color:var(--green)}.ir-band.warn{color:var(--amber)}.ir-band.bad{color:var(--red)}
-.ir-band span{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:0;text-transform:uppercase}
-.ir-inputs{font-size:10.5px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
+/* the inputs line under the fusion plot */
+.fx-inputs{margin-top:8px;font-size:10.5px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
 .rg-track{position:relative;height:9px;border-radius:99px;background:linear-gradient(90deg,rgba(57,217,138,.4),rgba(255,184,77,.4),rgba(255,107,122,.4))}
 .rg-fill{position:absolute;left:0;top:0;height:100%;border-radius:99px;opacity:.85}
 .rg-marker{position:absolute;top:-3px;width:3px;height:15px;border-radius:2px;background:var(--text);transform:translateX(-50%)}
@@ -471,7 +467,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="xcheck-h">🔗 Cross-node fusion <span class="tag">optional · ingest an ECGDex export to fuse autonomic ⟷ glycemic</span></div>
       <div class="xload" id="ecgJsonLoad">
         <div class="xload-top"><span class="xload-icon">🫀</span><span class="xload-name">ECGDex JSON</span></div>
-        <div class="xload-sub">Last night's <b>autonomic-risk vector</b> (bσ-lnRMSSD slope + CVHR surge escalation + cardiorespiratory coupling) → correlated against GlucoDex's measured glucose variability → directional <b>IR-risk</b> readout + the bidirectional Ganglior handshake.</div>
+        <div class="xload-sub">Last night's <b>autonomic-risk vector</b> (bσ-lnRMSSD slope + CVHR surge escalation + cardiorespiratory coupling) → correlated against GlucoDex's measured glucose variability + the bidirectional Ganglior handshake.</div>
         <label for="ecgJsonInput" class="xload-btn">+ Load ECGDex export (.json)</label>
         <input type="file" id="ecgJsonInput" accept=".json" style="display:none">
         <span class="xload-status" id="ecgJsonStatus">No ECGDex JSON</span>
@@ -625,7 +621,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- FUSION -->
     <div class="card" id="fusionCard">
       <div class="card-h">Autonomic ⟷ Glycemic Fusion <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECGDex × GlucoDex · the Ganglior payoff</span></div>
-      <div id="fusionEmpty" class="q-note" style="padding:6px 2px">Load an <b>ECGDex JSON</b> export above to cross-validate last night's autonomic-risk vector against GlucoDex's measured glucose variability — a directional insulin-resistance-risk readout, and the producer-side handshake value GlucoDex writes back to the bus for ECGDex's reserved <code>glucoseCorrelation</code> slot. Neither node can make this call alone.</div>
+      <div id="fusionEmpty" class="q-note" style="padding:6px 2px">Load an <b>ECGDex JSON</b> export above to cross-validate last night's autonomic-risk vector against GlucoDex's measured glucose variability, and to compute the producer-side handshake value GlucoDex writes back to the bus for ECGDex's reserved <code>glucoseCorrelation</code> slot. Neither node can make this call alone.</div>
       <div id="fusionResult" style="display:none"><div id="fusionBody"></div></div>
     </div>
 

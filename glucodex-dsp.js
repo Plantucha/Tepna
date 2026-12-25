@@ -3796,12 +3796,6 @@
                   note: 'Consumes ECGDex 1.1 morphology.intervals. hypoQtcRisk=elevated when nocturnal hypoglycemia coincides with prolonged QTc (the dead-in-bed arrhythmic pattern). Directional, single-lead ≠ 12-lead.'
                 }
               : null,
-            irRisk: {
-              band: f.irBand,
-              score: f.irScore,
-              formula: '0.45·autonomicRisk + 0.55·glycemicVariability',
-              note: 'directional insulin-resistance-risk band, recalibrated bands — NOT a diagnosis, no dosing advice'
-            },
             concordance: f.concordance,
             /* §∅ F1 — `nightOverlap` is the intersection of the CGM window and the ECG span; it is
                `null`, with `alignmentReason`, when the ECG export declares no span to intersect. */
@@ -3820,7 +3814,7 @@
           }
         : {
             available: false,
-            note: 'No ECGDex export present at analysis time — single-node CGM run. Cross-signal autonomic⟷glycemic fusion (IR-risk, hypo-QTc) is computed by the Integrator when an overlapping ECGDex night is also loaded; this is not missing computation.'
+            note: 'No ECGDex export present at analysis time — single-node CGM run. Cross-signal autonomic⟷glycemic fusion (hypo-QTc) is computed by the Integrator when an overlapping ECGDex night is also loaded; this is not missing computation.'
           },
       timeseries: {
         doc: 'Per-hour AGP percentiles + per-day rollups + per-cell trace. cells[] makes this continuous node SLICEABLE: a consumer (the Integrator) recomputes glycemic metrics on any sub-window (e.g. a same-night ECG/Oxy overlap) without GlucoDex ever pre-segmenting into nights. One signal, one codex — windowing lives at the fusion layer.',

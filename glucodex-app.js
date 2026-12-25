@@ -4,8 +4,8 @@
    GlucoDex · APP  (glucodex-app.js)
    ────────────────────────────────────────────────────────────────────────
    Glue: CGM ingest (CSV / synthetic) · pipeline orchestration · UI population ·
-   the FUSION engine (ingest an ECGDex JSON → autonomic-risk vector → IR-risk
-   band + autonomic⟷glycemic plot → emit Ganglior events AND write the
+   the FUSION engine (ingest an ECGDex JSON → autonomic-risk vector →
+   autonomic⟷glycemic plot → emit Ganglior events AND write the
    producer-side correlation back for ECGDex's reserved slot) · all exports.
    Depends on window.GLUDSP, window.GLUUI, window.GLUProfile.
    ════════════════════════════════════════════════════════════════════════ */
@@ -600,7 +600,6 @@ import './glucodex-profile.js';
         personalized.push({ l: 'Calibrated', v: (r.calib.appliedOffset > 0 ? '+' : '') + window.GluDisp.delta(r.calib.appliedOffset), sub: window.GluDisp.label() + ' · lab-A1c shift', s: 'ok' });
       else if (r.calib.magnitude !== 'small') personalized.push({ l: 'Sensor bias', v: biasText(r.calib.bias), sub: window.GluDisp.label() + ' vs lab A1c', s: 'warn' });
     }
-    if (r.fusion) personalized.push({ l: 'IR-risk band', v: r.fusion.irBand, sub: 'autonomic+glycemic · directional', s: r.fusion.irSev });
     if (r.fusion && r.fusion.morph && r.fusion.morph.qtc != null)
       personalized.push({
         l: 'QTc (ECGDex)',
@@ -1026,7 +1025,7 @@ import './glucodex-profile.js';
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  FUSION — ingest ECGDex JSON → autonomic-risk vector → IR-risk + handshake
+  //  FUSION — ingest ECGDex JSON → autonomic-risk vector + handshake
   // ════════════════════════════════════════════════════════════════════════
   // ─── nutrition (Cronometer) ──────────────────────────────────────────────────
   function loadNutrition(file) {
@@ -1108,7 +1107,7 @@ import './glucodex-profile.js';
           renderFusion(RESULT);
           renderGanglior(RESULT);
           renderTable(RESULT);
-          showOK('Fusion computed — autonomic-risk vector vs glycemic variability cross-validated. IR-risk band: ' + FUSION.irBand + '.');
+          showOK('Fusion computed — autonomic-risk vector vs glycemic variability cross-validated.');
         } catch (err) {
           showErr('Fusion failed: ' + (err.message || err));
         }
@@ -1408,22 +1407,6 @@ import './glucodex-profile.js';
     if (dawnR != null) glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
     else glyVar = mageR != null ? +((0.45 * cvR + 0.35 * mageR) / 0.8).toFixed(3) : +cvR.toFixed(3);
 
-    // ── directional IR-risk (recalibrated bands so a normal trace doesn't flag) ──
-    let irScore, irBand, irSev;
-    if (autoRisk != null) {
-      irScore = +(0.45 * autoRisk + 0.55 * glyVar).toFixed(3);
-    } else irScore = +glyVar.toFixed(3);
-    if (irScore < 0.34) {
-      irBand = 'Lower';
-      irSev = 'ok';
-    } else if (irScore < 0.6) {
-      irBand = 'Moderate';
-      irSev = 'warn';
-    } else {
-      irBand = 'Higher';
-      irSev = 'bad';
-    }
-
     // ── concordance: do autonomic instability & glycemic variability point the same way? ──
     const autoHigh = autoRisk != null && autoRisk >= 0.55;
     const glyHigh = glyVar >= 0.4;
@@ -1496,7 +1479,7 @@ import './glucodex-profile.js';
     const t0 = DSP.hhmm(ecgStartMs || r.t0Ms);
     // absolute floating wall-clock ms for the fusion anchor (Clock Contract §6); null when no anchor.
     const t0ms = ecgStartMs || r.t0Ms || null;
-    const events = [{ t: t0, tMs: t0ms, impulse: 'glucose_autonomic_correlation', node: 'GlucoDex', conf, meta: { irBand, irScore, concordance, autoRisk, glyVar } }];
+    const events = [{ t: t0, tMs: t0ms, impulse: 'glucose_autonomic_correlation', node: 'GlucoDex', conf, meta: { concordance, autoRisk, glyVar } }];
     // Only emit a NOCTURNAL risk when there is nocturnal data behind it (DEEP-AUDIT §5).
     if (nocturnalGlucoseRisk != null) {
       events.push({ t: t0, tMs: t0ms, impulse: 'nocturnal_glucose_risk', node: 'GlucoDex', conf, meta: { value: nocturnalGlucoseRisk, nightCV } });
@@ -1536,9 +1519,6 @@ import './glucodex-profile.js';
       cvhrIdx,
       autoRisk,
       glyVar,
-      irScore,
-      irBand,
-      irSev,
       concordance,
       nightOverlap,
       alignNote,
@@ -1566,7 +1546,9 @@ import './glucodex-profile.js';
     }
     $('fusionEmpty').style.display = 'none';
     $('fusionResult').style.display = 'block';
-    const col = { ok: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red }[f.irSev];
+    /* The point and the pill have one fixed colour. Their colour came from the risk band that
+       board #25122 removed (card 19). A colour here would bring its verdict back. */
+    const col = UI.COLORS.blue;
     // autonomic vector pills
     const vec = [];
     vec.push(
@@ -1596,19 +1578,12 @@ import './glucodex-profile.js';
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${UI.alignedText(f.overlapMs, f.ecgEndMs != null && f.ecgStartMs != null ? f.ecgEndMs - f.ecgStartMs : null)}</div>`}
-    <div class="ch-grid">
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat this comparison as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${UI.alignedText(f.overlapMs, f.ecgEndMs != null && f.ecgStartMs != null ? f.ecgEndMs - f.ecgStartMs : null)}</div>`}
+    <div>
       <div>
         <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
         ${scatter}${UI.fusionLegend([{ x: f.autoRisk, y: f.glyVar }])}
-      </div>
-      <div>
-        <div class="mini-h">${evBadge('IR-risk band')}Software-only IR-risk readout <span class="mini-sub">no new hardware · directional</span></div>
-        <div class="ir-readout">
-          <div class="ir-band ${f.irSev}">${f.irBand}<span>insulin-resistance-risk band</span></div>
-          ${UI.riskGauge(f.irScore == null ? null : f.irScore * 100, f.irBand, col)}
-          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
-        </div>
+        <div class="fx-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
       </div>
     </div>
     <div class="gang-summary" style="margin-top:10px">${vec.join('')}</div>
@@ -1839,7 +1814,6 @@ import './glucodex-profile.js';
               'Li/Kiyono headline signal' + (f.slope == null && f.slopeReason ? ' · no slope: ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')
             ],
             ['Glycemic variability', f.glyVar, '0–1', '—', f.glyVar < 0.35 ? 'ok' : f.glyVar < 0.5 ? 'warn' : 'bad', 'CV+MAGE+dawn composite · full CGM record'],
-            ['IR-risk band', f.irBand, '—', 'Lower', f.irSev, 'Directional insulin-resistance risk'],
             ...(f.morph && f.morph.qtc != null
               ? [
                   [

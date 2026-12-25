@@ -17,7 +17,7 @@
      validated    : CGM consensus metrics + risk indices — GMI, eA1c, CV, TIR/TITR/TBR/TAR,
                     MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, GRI, QTc (ECGDex)
      emerging     : less standardized — GVP, dawn phenomenon, σ(lnRMSSD) slope
-     experimental : GlucoDex/fusion composites — stability score, IR-risk band, autonomic
+     experimental : GlucoDex/fusion composites — stability score, autonomic
                     risk, glycemic variability, hypo⟷QTc risk, lab-A1c comparisons
      heuristic    : (none — Metabolic Age REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE glucodex-render.js.
@@ -338,7 +338,6 @@
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
     stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
-    irBand: { label: 'IR-risk band', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Directional insulin-resistance risk — autonomic+glycemic fusion' },
     autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge + coupling composite (ECGDex fusion)' },
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
     hypoQtc: { label: 'Hypo⟷QTc risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal hypo + prolonged QTc — dead-in-bed pattern composite' },
@@ -445,7 +444,6 @@
     'dawn phenomenon': 'dawn',
     'bσ(lnrmssd) slope': 'lnrmssdSlope',
     'stability score': 'stability',
-    'ir-risk band': 'irBand',
     'autonomic risk': 'autoRisk',
     'glycemic variability': 'glyVar',
     'hypo⟷qtc risk': 'hypoQtc',

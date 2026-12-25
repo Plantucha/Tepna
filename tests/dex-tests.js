@@ -1855,6 +1855,27 @@
       };
       T.eq('the fusion card prints an unmeasured dawn as a dash, not as "none"', dawnText(noDawn), '—');
       T.eq('CONTROL · a measured absence of a rise still prints "none"', dawnText(flatDawn), 'none');
+      /* Board #25122, card 19: the fusion holds no IR-risk band, in the result, the event or the card. */
+      var fNoBand = termsOf(riseDawn, 80);
+      T.eq(
+        'the fusion result holds no IR-risk key',
+        ['irBand', 'irScore', 'irSev'].filter(function (k) {
+          return k in fNoBand;
+        }),
+        []
+      );
+      T.eq('the fusion event keeps three meta keys and no band', Object.keys(fNoBand.events[0].meta).sort().join(','), 'autoRisk,concordance,glyVar');
+      var cardHtml = Object.keys(els)
+        .map(function (k) {
+          return els[k].innerHTML;
+        })
+        .join(' ');
+      T.ok('CONTROL · the rendered fusion card holds the plot title', cardHtml.indexOf('Autonomic ⟷ Glycemic') > 0, cardHtml.length + ' chars');
+      T.ok(
+        'the rendered card names no IR-risk and draws no gauge',
+        !/IR-risk|ir-band|rg-track|insulin-resistance/.test(cardHtml),
+        (/.{20}(IR-risk|ir-band|rg-track|insulin-resistance).{20}/.exec(cardHtml) || [''])[0]
+      );
 
       /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
       var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });
@@ -195874,6 +195895,83 @@
       var chip = /<span class="mt([^"]*)">([^<]*)<\/span>/.exec(guide.slice(at, at + 400));
       T.eq('the card opens with the advanced tier attribute', tag, '<div class="mc" data-tier="secondary">');
       T.eq('the chip of the card reads Advanced', chip ? [chip[1].trim(), chip[2].trim()] : null, ['ta', 'Advanced']);
+    });
+
+    /* Board #25122, card 19: the IR-risk band is removed. It gave a three-word verdict under the name of
+       a disease from weights that GlucoDex chose, and no study holds it. The removal takes the card,
+       the table row, the KPI, the export field, the event `meta` keys and the guide entry. */
+    group('GlucoDex — the IR-risk band is gone from the registry, the export, the page and the guide', 'glucodex · removal · irBand · export · guide', function (T) {
+      var R = env.GlucoRegistry;
+      T.ok('the GlucoDex registry is wired', !!(R && R.REGISTRY && typeof R.idForLabel === 'function'));
+      if (!(R && R.REGISTRY)) return;
+      T.ok('CONTROL · the registry still resolves a label that stays', R.idForLabel('Stability Score') === 'stability', String(R.idForLabel('Stability Score')));
+      T.ok('the registry holds no irBand entry', !('irBand' in R.REGISTRY));
+      T.ok('…and the old label resolves to no entry', R.idForLabel('IR-risk band') == null || !(R.idForLabel('IR-risk band') in R.REGISTRY), String(R.idForLabel('IR-risk band')));
+
+      /* The export, on a made-up record with a made-up fusion result that still carries the old keys. */
+      var G = env.GLUDSP,
+        GD = env.GlucoDex;
+      T.ok('the GlucoDex engine and its export builder are wired', !!(G && G.analyze && GD && GD.buildSummaryExport));
+      if (G && G.analyze && GD && GD.buildSummaryExport) {
+        var T0 = Date.UTC(2026, 5, 12, 0, 0, 0),
+          f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0 };
+        for (var i = 0; i < 2000; i++) {
+          f.tMs.push(T0 + i * 5 * 60000);
+          f.vMgdl.push(110 + Math.round(25 * Math.sin(i / 20)) + (i % 2 ? 2 : 0));
+        }
+        var r = G.analyze(f, null, {});
+        var single = JSON.stringify(GD.buildSummaryExport(r, {}));
+        T.ok('CONTROL · the single-node export states that no fusion ran', /"available":false/.test(single));
+        T.ok('the single-node export names no IR-risk', !/IR-risk|irRisk|insulin-resist/i.test(single), (/.{30}(IR-risk|irRisk|insulin-resist).{30}/i.exec(single) || [''])[0]);
+        r.fusion = {
+          inputs: { usedSlope: false, nEpochs: 0 },
+          slopeRecomputed: false,
+          slope: null,
+          autoRisk: 0.9,
+          glyVar: 0.9,
+          irBand: 'Higher',
+          irScore: 0.9,
+          irSev: 'bad',
+          concordance: 'concordant-high',
+          nightOverlap: true,
+          morph: null
+        };
+        var fused = null,
+          threw = null;
+        try {
+          fused = JSON.stringify(GD.buildSummaryExport(r, {}));
+        } catch (e) {
+          threw = String((e && e.message) || e);
+        }
+        T.ok('the export of a record with a fusion result builds', threw === null && !!fused, String(threw));
+        if (fused) {
+          T.ok('CONTROL · that export carries the fusion block', fused.indexOf('"autonomicRiskVector"') > 0 && fused.indexOf('"concordance":"concordant-high"') > 0);
+          T.ok(
+            'it carries no irRisk field, no band and no disease name',
+            !/irRisk|irBand|irScore|"Higher"|insulin-resist/i.test(fused),
+            (/.{30}(irRisk|irBand|irScore|"Higher"|insulin-resist).{30}/i.exec(fused) || [''])[0]
+          );
+        }
+      }
+
+      /* The page text. Node lane only: `glucodexAppSource` is a run-tests.mjs seam. */
+      var app = env.glucodexAppSource;
+      if (typeof app === 'string' && app.length > 1000) {
+        T.ok('CONTROL · the app source still computes the fusion', app.indexOf('glucose_autonomic_correlation') > 0);
+        T.ok(
+          'the app source names no IR-risk band',
+          !/irBand|irScore|irSev|IR-risk|insulin-resistance/.test(app),
+          (/.{20}(irBand|irScore|irSev|IR-risk|insulin-resistance).{20}/.exec(app) || [''])[0]
+        );
+        T.ok('the fusion event carries the three keys that stay', app.indexOf('meta: { concordance, autoRisk, glyVar }') > 0);
+      } else T.skip('the app source is read', 'glucodexAppSource is a Node-lane seam');
+
+      var guide = env.docs && env.docs['GlucoDex Reference.html'];
+      T.ok('the GlucoDex guide reached this lane with text', typeof guide === 'string' && guide.length > 1000, typeof guide);
+      if (typeof guide === 'string') {
+        T.ok('CONTROL · the guide still carries the Stability Score card', guide.indexOf('<span class="ma">Stability Score</span>') > 0);
+        T.ok('the guide carries no IR-risk card and no such name', !/IR-risk|insulin-resistance/i.test(guide), (/.{20}(IR-risk|insulin-resistance).{20}/i.exec(guide) || [''])[0]);
+      }
     });
 
     group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {

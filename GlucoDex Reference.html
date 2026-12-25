@@ -343,7 +343,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
         <div class="qj-metrics"><a href="#variability" class="qm">MAGE</a><a href="#variability" class="qm">MODD</a><a href="#variability" class="qm">CONGA</a><a href="#variability" class="qm">J-index</a><a href="#variability" class="qm">GRADE</a><a href="#variability" class="qm">ADRR</a><a href="#variability" class="qm">LBGI</a><a href="#variability" class="qm">HBGI</a><a href="#variability" class="qm">GRI</a><a href="#emerging" class="qm">GVP</a><a href="#emerging" class="qm">Dawn rise</a></div></div>
       <div class="qj-group" data-group="der"><div class="qj-group-header"><span class="qj-dot" style="background:var(--orange)"></span>Derived</div>
         <div class="qj-links"><a href="#fusion" class="qj-sec">Composites</a></div>
-        <div class="qj-metrics"><a href="#fusion" class="qm">QTc (ECGDex)</a><a href="#fusion" class="qm">Stability</a><a href="#fusion" class="qm">IR-risk</a><a href="#fusion" class="qm">Autonomic risk</a><a href="#fusion" class="qm">Glycemic var.</a><a href="#fusion" class="qm">Hypo&#x27F7;QTc</a><a href="#fusion" class="qm">GMI vs Lab</a><a href="#fusion" class="qm">Sensor bias</a></div></div>
+        <div class="qj-metrics"><a href="#fusion" class="qm">QTc (ECGDex)</a><a href="#fusion" class="qm">Stability</a><a href="#fusion" class="qm">Autonomic risk</a><a href="#fusion" class="qm">Glycemic var.</a><a href="#fusion" class="qm">Hypo&#x27F7;QTc</a><a href="#fusion" class="qm">GMI vs Lab</a><a href="#fusion" class="qm">Sensor bias</a></div></div>
       <div class="qj-group" data-group="prov"><div class="qj-group-header"><span class="qj-dot" style="background:var(--blue)"></span>Provenance</div>
         <div class="qj-links"><a href="#validation-matrix" class="qj-sec">Validation Matrix</a><a href="#refs-map" class="qj-sec">Citation Map</a><a href="#formula-provenance" class="qj-sec">Formula Provenance</a><a href="#limitations" class="qj-sec">Limitations</a></div>
         <div class="qj-metrics"><a href="#validation-matrix" class="qm">Lit. vs experimental</a><a href="#formula-provenance" class="qm">Formula sources</a><a href="#limitations" class="qm">Caveats</a></div></div>
@@ -529,10 +529,6 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <div class="mh"><div class="mi"><span class="ma">Stability Score</span><span class="mf">Glycemic Stability Composite</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">A 0&#x2013;100 stability headline blending time-in-range, CV and hypoglycemia exposure.</p><div class="fb"><div class="fl">Method</div><div class="ft">blend of TIR, CV and hypo-exposure (internal weights)</div></div><div class="no-norm-note">Internal composite &#x2014; no external source. Directional, baseline-relative.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; TIR + CV + hypo composite &#x2014; GlucoDex internal"></span></div>
-<div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">IR-risk band</span><span class="mf">Insulin-Resistance Risk</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A directional insulin-resistance risk band from glycemic level/variability and autonomic inputs.</p><div class="fb"><div class="fl">Method</div><div class="ft">glycemic load &#xD7; autonomic markers (fusion)</div></div><div class="no-norm-note">Internal directional band &#x2014; not a diagnosis; no external source.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; Directional insulin-resistance risk &#x2014; autonomic+glycemic fusion"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Autonomic risk</span><span class="mf">Autonomic Risk Composite</span></div><span class="mt tr">Research</span></div>
   <p class="md">A composite autonomic-risk signal combining ECGDex overnight slope, surges and coupling with glycemic context.</p><div class="fb"><div class="fl">Method</div><div class="ft">ECGDex slope + surge + coupling (fusion)</div></div><div class="no-norm-note">Internal fusion composite &#x2014; directional; no external source.</div>
@@ -612,7 +608,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">GRADE · ADRR · LBGI · HBGI · GRI</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Hill 2007; Kovatchev 2006; Klonoff 2023</td></tr>
     <tr><td class="fmt-m">GVP · Dawn phenomenon</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Published but less standardized / device-dependent</td></tr>
     <tr><td class="fmt-m">QTc (fusion)</td><td><span style="color:var(--orange)">&#x25CB; Experimental here</span></td><td>Bazett rate correction, computed by ECGDex</td></tr>
-    <tr><td class="fmt-m">Stability · IR-risk · Autonomic · Hypo&#x2194;QTc · GMI-vs-lab</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>GlucoDex / fusion internal algorithms; no independent validation</td></tr>
+    <tr><td class="fmt-m">Stability · Autonomic · Hypo&#x2194;QTc · GMI-vs-lab</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>GlucoDex / fusion internal algorithms; no independent validation</td></tr>
     <!-- Metabolic Age validation row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) -->
   </tbody>
 </table></div>
@@ -674,7 +670,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">GRADE</td><td class="nr">Hill 2007</td><td>Risk</td></tr>
     <tr><td class="fmt-m">ADRR / LBGI / HBGI</td><td class="nr">Kovatchev 2006</td><td>Risk</td></tr>
     <tr><td class="fmt-m">QTc (Bazett)</td><td class="nr">ECGDex (cross-node)</td><td>Fusion</td></tr>
-    <tr><td class="fmt-m">Stability / IR-risk / Autonomic / Hypo&#x2194;QTc</td><td class="nr">GlucoDex internal &#x2014; no external source</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">Stability / Autonomic / Hypo&#x2194;QTc</td><td class="nr">GlucoDex internal &#x2014; no external source</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -726,7 +722,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px">
     <div style="font-weight:700;color:var(--text2);margin-bottom:6px;font-size:13px">&#x1F4CA; Algorithmic</div>
     <ul style="margin:0;padding-left:18px;color:var(--text3);font-size:12.5px;line-height:1.7">
-      <li>Stability / IR-risk / Autonomic / Hypo&#x2194;QTc are internal composites</li>
+      <li>Stability / Autonomic / Hypo&#x2194;QTc are internal composites</li>
       <li>Fusion values depend on ECGDex being present and time-aligned</li>
       <li>Variability bands (GVP, MAGE) are relative, not universal cut-points</li>
       
@@ -763,7 +759,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">GRI</td><td class="nr">Klonoff DC, Wang J, Rodbard D, et al. <em>A Glycemia Risk Index (GRI) of hypoglycemia and hyperglycemia for continuous glucose monitoring validated by clinician ratings.</em> J Diabetes Sci Technol. 2023;17(5):1226&#x2013;1242. doi: <a href="https://doi.org/10.1177/19322968221085273" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1177/19322968221085273</a></td><td>Risk</td></tr>
     <tr><td class="fmt-m">GRI and retinopathy (cohort)</td><td class="nr">Wang Y, Lu J, Ni J, et al. <em>Association between glycaemia risk index (GRI) and diabetic retinopathy in type 2 diabetes: a cohort study.</em> Diabetes Obes Metab. 2023;25(9):2457&#x2013;2463. doi: <a href="https://doi.org/10.1111/dom.15068" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1111/dom.15068</a></td><td>Risk</td></tr>
     <tr><td class="fmt-m">QTc (rate-corrected QT)</td><td class="nr">Imported from ECGDex (Bazett rate correction) &#x2014; see the ECGDex reference guide.</td><td>Fusion</td></tr>
-    <tr><td class="fmt-m">Stability / IR-risk / Autonomic / Hypo&#x2194;QTc</td><td class="nr">GlucoDex internal composites &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">Stability / Autonomic / Hypo&#x2194;QTc</td><td class="nr">GlucoDex internal composites &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
