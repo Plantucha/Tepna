@@ -690,3 +690,15 @@ def test_a_COMMITTED_inventory_row_is_as_VALID_as_a_VERIFIED_one():
     ev = o2.assemble_dat(_row(state="COMMITTED"), trailer=_TRAILER_18311, verify_result=None)
     assert ev.validation == ae.VALID and ev.validation_depth == "size+finalised"
     assert ev.provenance["inventory_state"] == "COMMITTED"
+
+
+# ── read 32 (#23724) · E1 ───────────────────────────────────────────────────────────────────────────
+def test_a_resumed_live_ring_file_is_never_called_COMPLETE():
+    """A clean stop with rows, and this instance did not see the file begin: the Polar rail's rule."""
+    ev = _live(stopped_cleanly=True, resumed=True)
+    assert ev.completeness == ae.UNKNOWN
+    assert ev.sample_count is None and ev.start_time_ms is None
+    # The control: the same facts with no resume are COMPLETE, so `resumed` alone moved the word.
+    assert _live(stopped_cleanly=True, resumed=False).completeness == ae.COMPLETE
+    # A stop that was not clean is PARTIAL with or without a resume: that fact was observed.
+    assert _live(stopped_cleanly=False, resumed=True).completeness == ae.PARTIAL
