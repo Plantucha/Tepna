@@ -1075,8 +1075,10 @@ def test_stability_publishes_the_second_opinion_beside_the_first():
 
 
 def test_a_series_too_short_to_identify_returns_None_rather_than_a_guess():
-    assert allan.noise_id([1.0, 2.0, 3.0]) is None
-    assert allan.noise_id([]) is None
+    # a refusal with its cause, and no noise name (a bare None before 2026-12-24, board #23224)
+    assert allan.noise_id([1.0, 2.0, 3.0])["noise"] is None
+    assert allan.noise_id([1.0, 2.0, 3.0])["reason"] == "too-few-samples"
+    assert allan.noise_id([])["noise"] is None and allan.noise_id([])["reason"] == "no-finite-sample"
 
 
 def test_it_gives_up_rather_than_differencing_a_series_into_nothing():
@@ -1085,9 +1087,10 @@ def test_it_gives_up_rather_than_differencing_a_series_into_nothing():
     # A cubic stays correlated through two differences: 34 -> 33 -> 32 (still a linear ramp, rho ~ 0.5)
     # -> 31, below the 32-sample floor. So it runs out before it decorrelates, and must say so.
     cubic = [float(i) ** 3 for i in range(34)]
-    assert allan.noise_id(cubic, dmax=99) is None
-    # …while the same shape with room to spare does identify.
-    assert allan.noise_id([float(i) ** 3 for i in range(4096)], dmax=99) is not None
+    ran_out = allan.noise_id(cubic, dmax=99)
+    assert ran_out["noise"] is None and ran_out["reason"] == "too-few-samples-left-while-correlated"
+    # …while the same shape with room to spare does not run out of samples.
+    assert allan.noise_id([float(i) ** 3 for i in range(4096)], dmax=99)["differences"] == 3
 
 
 def test_alpha_is_clamped_to_the_five_named_laws():
@@ -1646,7 +1649,8 @@ def test_thirty_two_samples_identify_and_thirty_one_do_not():
     got = allan.noise_id(_SHORTEST)
     assert got is not None, "32 samples are long enough"
     assert got["noise"] == "white-phase" and got["differences"] == 0
-    assert allan.noise_id(_SHORTEST[:31]) is None, "31 samples are not"
+    short = allan.noise_id(_SHORTEST[:31])
+    assert short["noise"] is None and short["reason"] == "too-few-samples", "31 samples are not"
 
 
 def test_one_difference_leaves_exactly_thirty_two_samples_and_still_identifies():

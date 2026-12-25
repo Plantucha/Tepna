@@ -41,7 +41,7 @@ _MIN_TERMS = 8
 # PROVENANCE VERSION for `stability()` (ALLAN-STABILITY-GAPS §2.3). Bump when ANY estimator in this
 # module changes what it computes — a curve carrying the same keys from a different estimator is
 # the drift `manifestHash` exists to catch one layer down. Not a suite version; a module constant.
-STABILITY_VERSION = "2026-09-21-pooled"
+STABILITY_VERSION = "2026-12-24-pooled-all"
 # A tau is only reported when the series spans at least this many of them, for the same reason.
 _MIN_SPAN_MULTIPLE = 4.0
 
@@ -118,21 +118,25 @@ def adev(phase, tau0, taus=None):
 
 def segments_by_gap(sample_times, k=4.0):
     """Index ranges `[(start, stop), …]` of CONTIGUOUS runs in `sample_times`: a run breaks wherever an
-    interval exceeds `k` × the median interval. ALLAN-STABILITY-GAPS §2.2 step 2a. Returns one run
-    covering everything when there are too few samples to define a median. `k` is stated by the
-    caller; the corpus measurement behind the default 4 is in that brief."""
+    interval exceeds `k` × the median interval. ALLAN-STABILITY-GAPS §2.2 step 2a. `k` is stated by
+    the caller; the corpus measurement behind the default 4 is in that brief.
+
+    A run breaks also where the time GOES BACK, and on each side of a time that is `None` or not
+    finite (board #23224 finding 2). The length of such an interval is not known, so the two samples
+    are not one continuous stretch. Before, a negative interval was never above `k` × median and the
+    two sides stayed one run; a `nan` did the same, and a `None` raised `TypeError`. An interval of 0
+    is not a step back. With too few forward intervals for a median, only these cuts are made."""
     ts = list(sample_times or [])
     n = len(ts)
     if n < 3:
         return [(0, n)]
-    deltas = sorted(b - a for a, b in zip(ts, ts[1:]) if b > a)
-    if len(deltas) < 2:
-        return [(0, n)]
-    median = deltas[len(deltas) // 2]
+    deltas = sorted(b - a for a, b in zip(ts, ts[1:]) if _finite(a) and _finite(b) and b > a)
+    median = deltas[len(deltas) // 2] if len(deltas) >= 2 else None
     out = []
     start = 0
     for i in range(1, n):
-        if ts[i] - ts[i - 1] > k * median:
+        a, b = ts[i - 1], ts[i]
+        if not (_finite(a) and _finite(b)) or b < a or (median is not None and b - a > k * median):
             out.append((start, i))
             start = i
     out.append((start, n))
@@ -164,6 +168,40 @@ def adev_pooled(phase, tau0, sample_times, k):
             e[1] += p["n"]
     pts = [{"tau": t, "adev": math.sqrt(v[0] / v[1]), "n": v[1]} for t, v in sorted(acc.items()) if v[1] > 0]
     return pts, {"segments": len(runs), "dropped_intervals": len(runs) - 1, "pooled": True}
+
+
+def _gap_runs(phase, sample_times, k):
+    """The contiguous runs that `adev_pooled` cuts `phase` into, by the same rule: one run for the whole
+    series when no sample instants came, or when their count is not the count of the samples."""
+    n = len(phase)
+    return segments_by_gap(sample_times, k) if sample_times is not None and len(sample_times) == n else [(0, n)]
+
+
+def _pooled(fn, key, x, tau0, runs, taus=None):
+    """`fn` (`mdev` or `tdev`) for each run of `x`, pooled for each tau as the n-weighted mean of the
+    squares. That is exact for the same reason as in `adev_pooled`: the square of each run is a mean
+    over `n` terms of one size, so the weighted mean is the mean over all terms that do not go across a
+    hole. A tau that no run can hold is absent."""
+    acc = {}
+    for a, b in runs:
+        for pt in fn(x[a:b], tau0, taus):
+            e = acc.setdefault(pt["tau"], [0.0, 0])
+            e[0] += pt[key] * pt[key] * pt["n"]
+            e[1] += pt["n"]
+    return [{"tau": t, key: math.sqrt(v[0] / v[1]), "n": v[1]} for t, v in sorted(acc.items())]
+
+
+def _mtie_within_runs(x, tau0, runs):
+    """MTIE with each window inside ONE run: for each tau, the largest value that a run gives, with the
+    window counts added. A window never goes across a hole, so the label `tau` is the true length of
+    time of each window. The step across a hole is thus not in this value."""
+    acc = {}
+    for a, b in runs:
+        for pt in mtie(x[a:b], tau0):
+            e = acc.setdefault(pt["tau"], [0.0, 0])
+            e[0] = max(e[0], pt["mtie"])
+            e[1] += pt["n"]
+    return [{"tau": t, "mtie": v[0], "n": v[1]} for t, v in sorted(acc.items())]
 
 
 def _clean_pair(phase_x, phase_y):
@@ -631,8 +669,21 @@ def _lag1_acf(x):
     return num / den
 
 
+def _no_noise_id(reason, differences, rho):
+    """A refusal of `noise_id` that found no slope: the shape of its two other refusals."""
+    return {
+        "alpha": None,
+        "noise": None,
+        "ok": False,
+        "reason": reason,
+        "raw_alpha": None,
+        "differences": differences,
+        "rho": rho,
+    }
+
+
 def noise_id(phase, dmax=3):
-    """Identify the dominant power law from a PHASE series, analytically. `None` when too short.
+    """Identify the dominant power law from a PHASE series, analytically. Never a bare `None`.
 
     The algorithm difference the series until its lag-1 autocorrelation shows it has become
     uncorrelated, counting the differences:
@@ -652,6 +703,12 @@ def noise_id(phase, dmax=3):
     `reason: no-variance-in-the-phase-series`, `raw_alpha: None` (no slope exists) and `rho: None`
     (the autocorrelation is 0/0); it is not named `white-phase`.
 
+    Three more causes gave a bare `None`, and a reader could not tell them apart (board #23224
+    finding 6). Each is a refusal record of the same shape now: `no-finite-sample` (nothing to read),
+    `too-few-samples` (fewer than 32 finite samples), and `too-few-samples-left-while-correlated`
+    (each difference takes one sample, and fewer than 32 stayed before the series lost its
+    correlation; `rho` and `differences` say where it stopped).
+
     ⚠️ `alpha` WAS CLAMPED to [-2, +2], and the docstring justified it with the right argument for the
     wrong operation: "a sixth label would be invented rather than measured". True — but clamping does
     not decline to name it, it assigns the NEAREST of the five, so a series that is none of them was
@@ -666,8 +723,10 @@ def noise_id(phase, dmax=3):
     (rho 0.4987, raw -4.997) likewise.
     """
     x = _clean(phase)
+    if not x:
+        return _no_noise_id("no-finite-sample", 0, None)
     if len(x) < 32:
-        return None  # differencing eats samples; a short series identifies nothing
+        return _no_noise_id("too-few-samples", 0, None)  # a short series identifies nothing
     d = 0
     while True:
         r1 = _lag1_acf(x)
@@ -705,7 +764,7 @@ def noise_id(phase, dmax=3):
             return {"alpha": alpha, "noise": _ALPHA_NAMES[alpha], "differences": d, "rho": round(rho, 4)}
         nxt = [x[i + 1] - x[i] for i in range(len(x) - 1)]
         if len(nxt) < 32:
-            return None  # ran out of samples before it decorrelated
+            return _no_noise_id("too-few-samples-left-while-correlated", d, round(rho, 4))
         x = nxt
         d += 1
 
@@ -814,7 +873,16 @@ _PHASE_ADEV_NAME = _NOISE[0][1]
 _PHASE_MDEV_NAMES = (_NOISE_MDEV[0][1], _NOISE_MDEV[1][1])
 
 
-def identify(phase, tau0, adev_points=None):
+def _unclassified(points):
+    """Why `classify` got no slope for a curve: `slope` needs 3 taus with a value above 0. The curve is
+    short, or it is long enough and too many of its values are exactly 0 (a series with few levels:
+    one that alternates 0, 1 has an ADEV of 0 at each tau above the first)."""
+    if len(points) < 3:
+        return "fewer-than-3-taus"
+    return "fewer-than-3-taus-above-zero"
+
+
+def identify(phase, tau0, adev_points=None, mdev_points=None):
     """Read the ADEV and MDEV curves TOGETHER — the only way to name phase noise.
 
     ADEV maps BOTH white phase noise and flicker phase noise onto tau^-1, so its `white/flicker-phase`
@@ -835,15 +903,30 @@ def identify(phase, tau0, adev_points=None):
     computing it twice. LAST and optional, so every existing caller is unchanged. It is not validated
     against `phase`: a curve from a different series would silently mis-pair the two classifications,
     so it is only ever passed by a caller that just computed it from the same inputs (see `stability`).
+
+    `mdev_points` — the same for the MDEV curve, with the same condition. `stability` gives the curve
+    that it pooled across the holes, so that the two curves of the pair treat a hole in one way.
+
+    `reasons` — for each curve, why its classification is `None`, or `None` when it has one (board
+    #23224 finding 4). A `None` with no reason read as "not looked at".
     """
     a = adev(phase, tau0) if adev_points is None else adev_points
-    md = mdev(phase, tau0)
+    md = mdev(phase, tau0) if mdev_points is None else mdev_points
     a_cls = classify(slope(a), slope_se(a), len(a))
     m_cls = classify_mdev(slope(md, "mdev"), slope_se(md, "mdev"), len(md))
     resolved = None
     if a_cls and m_cls and a_cls["noise"] == _PHASE_ADEV_NAME and m_cls["noise"] in _PHASE_MDEV_NAMES:
         resolved = m_cls["noise"]
-    return {"adev": a_cls, "mdev": m_cls, "phase_noise": resolved, "taus": {"adev": len(a), "mdev": len(md)}}
+    return {
+        "adev": a_cls,
+        "mdev": m_cls,
+        "phase_noise": resolved,
+        "taus": {"adev": len(a), "mdev": len(md)},
+        "reasons": {
+            "adev": None if a_cls else _unclassified(a),
+            "mdev": None if m_cls else _unclassified(md),
+        },
+    }
 
 
 def _mtie_summary(curve):
@@ -859,7 +942,9 @@ def _mtie_summary(curve):
         "ms_short": round(lo["mtie"], 3),
         # >0.9 means the shortest window already contains nearly the whole excursion: one event, not
         # drift. Reported rather than judged — no threshold gates anything on it.
-        "flat": bool(hi["mtie"] > 0 and (lo["mtie"] / hi["mtie"]) > 0.9),
+        # None when the longest window holds no excursion at all: the ratio is 0/0, and `False`
+        # there said "the worst case grows with tau", which nobody measured (#23224 finding 5).
+        "flat": bool(lo["mtie"] / hi["mtie"] > 0.9) if hi["mtie"] > 0 else None,
     }
 
 
@@ -904,21 +989,49 @@ def stability(phase, tau0, tdev_tau=None, sample_times=None, gap_k=4.0):
         # interval either, so it reads as no extent rather than as a short run. A NaN tau0 never
         # arrives here: `adev` converts tau to an integer term count and raises ValueError first,
         # measured 2026-11-22, so this branch sees only None, a number at or below 0, or a short run.
+        # A series with NO finite sample is not a short one either (board #23224 finding 3): an
+        # empty list, `None`, and a list of `None` all said `too-few-taus`. More packets of the same
+        # kind do not repair it. The two tau0 causes keep their place, so no reason changed its name.
         if tau0 is None:
             why = "no-tau0"
         elif not tau0 > 0:
             why = "zero-extent-axis"
+        elif not _clean(phase or []):
+            why = "no-finite-sample"
         else:
             why = "too-few-taus"
         return {"ok": False, "reason": why, "taus": len(pts), **seg}
     sl = slope(pts)
     se = slope_se(pts)
     best = min(pts, key=lambda p: p["adev"])
-    ident = identify(phase, tau0, pts)
+    # THE CUT COVERS EACH KEY, NOT ONLY THE ADEV CURVE (board #23178 G1). `segments` and `pooled` are in
+    # the record one time, for all keys. Before, only the ADEV used the runs. The MDEV behind
+    # `phase_noise`, the TDEV, `lag1_noise` and the MTIE read the series with each hole closed, so a
+    # step across a hole of one hour was a step in 1 s to them: on white phase noise of 5 ms with a
+    # step of 500 ms, the TDEV at 60 s went from 0.7 to 25 ms and the phase type went to none.
+    #   - MDEV and TDEV: pooled across the runs with the weights of `adev_pooled`.
+    #   - `lag1_noise`: from the longest run (the first one, if two are equal). An autocorrelation has
+    #     no exact pool, and one run is one continuous series.
+    #   - MTIE: each window is in one run, see `_mtie_within_runs`.
+    # With ONE run each estimator gets the full series as before, so each value is the same value.
+    x = list(phase or [])
+    runs = _gap_runs(x, sample_times, gap_k)
     td = None
-    if tdev_tau:
-        got = tdev(phase, tau0, [tdev_tau])
-        td = got[0] if got else None
+    if len(runs) > 1:
+        ident = identify(x, tau0, pts, _pooled(mdev, "mdev", x, tau0, runs))
+        if tdev_tau:
+            got = _pooled(tdev, "tdev", x, tau0, runs, [tdev_tau])
+            td = got[0] if got else None
+        longest = max(runs, key=lambda r: r[1] - r[0])
+        lag1 = noise_id(x[longest[0] : longest[1]])
+        peak = _mtie_within_runs(x, tau0, runs)
+    else:
+        ident = identify(phase, tau0, pts)
+        if tdev_tau:
+            got = tdev(phase, tau0, [tdev_tau])
+            td = got[0] if got else None
+        lag1 = noise_id(phase)
+        peak = mtie(phase, tau0)
     # A DEGENERATE SERIES IS AN ANSWER, NOT A REFUSAL (ALLAN-STABILITY-GAPS §2.5 A). A constant phase
     # series has every ADEV exactly 0: `slope` fits only `adev > 0` points, so it returned None and the
     # record shipped `classification: None` — indistinguishable from "the fit could not be made". The
@@ -950,8 +1063,9 @@ def stability(phase, tau0, tdev_tau=None, sample_times=None, gap_k=4.0):
         "min_terms": _MIN_TERMS,
         "span_multiple": _MIN_SPAN_MULTIPLE,
         "version": STABILITY_VERSION,
-        # §2.2 step 2a — how the curve treated holes. `pooled: False` means COMPACTED (no sample
-        # instants were given), which on a gappy arrival series overstates tau^+1 energy.
+        # §2.2 step 2a — how the record treated holes, for EACH key below. `pooled: False` means
+        # COMPACTED (no sample instants were given), which on a gappy arrival series overstates tau^+1
+        # energy.
         "segments": seg["segments"],
         "dropped_intervals": seg["dropped_intervals"],
         "pooled": seg["pooled"],
@@ -962,22 +1076,27 @@ def stability(phase, tau0, tdev_tau=None, sample_times=None, gap_k=4.0):
         "optimal_tau": best["tau"],
         "at_longest": pts[-1]["adev"],
         "classification": cls,
+        # Why `classification` is None, and None when it is a record. The curve has 3 taus or more
+        # here and not all are 0, so the one cause is too few taus ABOVE 0 for a slope.
+        "classification_reason": None if cls else _unclassified(pts),
         # A SECOND, INDEPENDENT OPINION on the same question (Riley & Greenhall 2004). It fits no slope,
         # so it has no boundary to refuse near — where `classification` declines because the CI straddles
         # an edge, this still answers. Published beside rather than instead: see `noise_id`'s note on the
         # three-lane parity gate. Disagreement between the two is INFORMATION, not an error.
-        "lag1_noise": noise_id(phase),
+        "lag1_noise": lag1,
         # THE PEAK VIEW, beside the RMS one. `adev`/`tdev` say how much this typically varies; MTIE says
         # how far it got. On the real corpus those disagree by ~70x (H10: 85 ms RMS-style against a 5757
         # ms worst case), and G.810 specifies both for exactly that reason.
         # `flat` compares the shortest and longest window: when a single excursion dominates every
         # window the two are nearly equal, which says the worst case is ONE STALL rather than drift that
         # accumulates with tau. That distinction changes what you would do about it.
-        "mtie": _mtie_summary(mtie(phase, tau0)),
+        # With holes cut, each window is in one run: the value does NOT hold the step across a hole.
+        "mtie": _mtie_summary(peak),
         # The MDEV-resolved phase type, or None. None rather than a string for the reason `classify`
         # documents at length: a truthy sentinel passes `if s["phase_noise"]:`, the guard callers write.
         "phase_noise": ident["phase_noise"],
         "mdev_classification": ident["mdev"],
+        "mdev_classification_reason": ident["reasons"]["mdev"],
         # None when no `tdev_tau` was asked for, AND None when the series cannot support the tau that
         # was. Those are different situations reaching the same value, and neither may be read as
         # "the time error is zero" — a caller must branch on the key being None, not compare it.
