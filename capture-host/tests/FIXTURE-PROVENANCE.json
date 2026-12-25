@@ -727,6 +727,12 @@
       "source": "reproduces a real file's SHAPE synthetically (331,552 rows, one value)",
       "sha256": null
     },
+    "test_probe_and_card_call_details.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and call arguments built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_probe_as11_clock.py": {
       "class": "authored",
       "kind": "constructed-stamps",

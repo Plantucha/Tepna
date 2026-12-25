@@ -816,12 +816,12 @@ def _exit_code(res: dict, do_write: bool) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Full Verity survey: identity, capability, record, pull, decode")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--adapter")
     ap.add_argument("--meas", default="ppg", choices=sorted({v: k for k, v in pmd.MEAS_NAME.items()}))
     ap.add_argument("--record-seconds", type=float, default=25.0)
-    ap.add_argument("--pull-dir", default=None, help="pull recordings here and decode them")
+    ap.add_argument("--pull-dir", help="pull recordings here and decode them")
     ap.add_argument("--no-write", action="store_true", help="read-only: skip the recording phase")
-    ap.add_argument("--json", dest="json_path", default=None)
+    ap.add_argument("--json", dest="json_path")
     a = ap.parse_args(argv)
     meas = {v: k for k, v in pmd.MEAS_NAME.items()}[a.meas]
     do_write = not a.no_write
