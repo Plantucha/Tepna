@@ -139632,6 +139632,29 @@
       T.eq('N2 · a text in each printed field does not throw', threw, null);
       T.ok('N1 + N2 · no tag of the file reaches the HTML', H.length > 0 && H.indexOf('<img') < 0, H.slice(0, 200));
       T.ok('N1 · the sentence "ECG apnea read" is gone', sec(dn, ecg({ ganglior_events: [], apnea: { riskCategory: 'High' } })).indexOf('ECG apnea read') < 0);
+      // 6 · FU-1 (Tern #26448) — the story gives the coverage reason of the tile, and no verdict over surges it could not place.
+      var late = ecg({ recording: { startEpochMs: t0 + 5 * 3600000, durationMin: 60 }, ganglior_events: [surge(t0 + 5 * 3600000 + 60000)] });
+      var HL = sec(night(), late),
+        TL = tile(night(), late);
+      T.eq('FU-1 · an ECG after the last desaturation: the tile gives no coverage', TL && TL.slice(0, 2), ['blue', '—']);
+      T.ok('FU-1 · …the story gives the same reason as the tile', TL != null && HL.indexOf('shared timeline — ' + TL[2] + '.') >= 0, String(TL));
+      T.ok('FU-1 · …and it does not say "non-apneic"', HL.indexOf('non-apneic') < 0);
+      var noWin = ecg({ recording: { startEpochMs: t0 }, ganglior_events: [surge(t0 + 605000)] });
+      var TW = tile(night(), noWin);
+      T.ok(
+        'FU-1 · an ECG with no duration: the story gives the reason of the tile',
+        TW != null && /no usable recording window/.test(TW[2]) && sec(night(), noWin).indexOf('shared timeline — ' + TW[2] + '.') >= 0,
+        String(TW)
+      );
+      var far = ecg({ ganglior_events: [surge(t0 + 7 * 3600000), { impulse: 'autonomic_surge', t: 'xx' }, { impulse: 'autonomic_surge' }, { impulse: 'autonomic_surge', t: '99:00' }] });
+      var FF = cf(night(), far),
+        HF = sec(night(), far);
+      T.eq('FU-1 · 1 placed surge far from each desaturation and 3 with no time: a count of 0 and 3 left out', [FF.confirmed, FF.confirmReason, FF.surgesNoTime], [0, null, 3]);
+      T.ok(
+        'FU-1 · …the story does not say "look non-apneic"',
+        HF.indexOf('look non-apneic') < 0 && HF.indexOf('3 ECG surges have no readable time, so the desaturations are not read as non-apneic.') >= 0
+      );
+      T.ok('FU-1 · CONTROL · with each surge placed and none aligned, the story keeps its sentence', sec(night(), ecg({ ganglior_events: [surge(t0 + 7 * 3600000)] })).indexOf('look non-apneic') >= 0);
       T.ok('N1 · the story names CVHR, not AHI', sec(dn, ecg({ ganglior_events: [] })).indexOf('CVHR/AHI') < 0);
       var D = cf(dn, dirty);
       T.eq('N2 · a text is an absent number in the computation', [D.plvB, D.plvS, D.ecgMeanHr, D.hrDelta, D.ecgFloor], [null, null, null, null, null]);
