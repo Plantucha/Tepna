@@ -2121,7 +2121,8 @@
     else if (odiHigh || ctHigh) score = 3;
     else if (odiMod || ctMod) score = 2;
     else score = 1;
-    var labels = ['', 'both under the lower limits', 'one or both at the lower limit', 'one over the upper limit', 'both over the upper limit'];
+    /* The tests above read "at or over" (>=), so the words say "at or over" too (#25275 §1). */
+    var labels = ['', 'both under the lower limits', 'one or both at or over the lower limit', 'one at or over the upper limit', 'both at or over the upper limit'];
     return { mos: score, mosLabel: labels[score] };
   }
 
