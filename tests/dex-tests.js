@@ -77686,14 +77686,10 @@
 
       /* ── THE EPOCH CARRIES ITS OWN SHARE, with the population it came from ─────────────────── */
       T.eq('epoch 0 over the rail reports its flagged count', epsR[0] && epsR[0].omittedIntervals, 1);
-      /* The smooth-swing exception of correctRR (row 2026-12-22-the-optical-jump-limit-drops-the-
-         beats-of-deep-breathing) moved these floors: this carrier is uniform noise with no pulse, and
-         the exception keeps 5 more of its intervals in the rail epoch (60 -> 65) and 10 more in the
-         clean twin (160 -> 170). The flagged counts hold at 1 and 2, and the finding legs below hold. */
-      T.eq('…the population that count came from', epsR[0] && epsR[0].omittedOf, 65);
-      T.eq('…and the share, rounded as every other epoch share is', epsR[0] && epsR[0].omittedPct, 1.5);
-      T.eq('the clean twin reports a MEASURED small share, not an absence', epsC[0] && epsC[0].omittedPct, 1.2);
-      T.eq('…over its own, far larger population', epsC[0] && epsC[0].omittedOf, 170);
+      T.eq('…the population that count came from', epsR[0] && epsR[0].omittedOf, 60);
+      T.eq('…and the share, rounded as every other epoch share is', epsR[0] && epsR[0].omittedPct, 1.7);
+      T.eq('the clean twin reports a MEASURED small share, not an absence', epsC[0] && epsC[0].omittedPct, 1.3);
+      T.eq('…over its own, far larger population', epsC[0] && epsC[0].omittedOf, 160);
 
       /* 🔴 THE REGRESSION: a share-only reader cannot see this rail, and a count-only reader cannot
          either. PF-1 moved the rail row of this twin: it drops the beats the rail's edge ringing
@@ -77732,7 +77728,7 @@
 
       /* ── THE WHOLE-RECORD BLOCK TELLS THE SAME STORY, and the seam whitelist lets it out ───── */
       T.eq('the whole-record block reports its flagged count', tR.omittedIntervals, 3);
-      T.eq('…and its population', tR.omittedOf, 248); // 236 before the smooth-swing exception
+      T.eq('…and its population', tR.omittedOf, 236);
       T.eq('the clean twin counts the SAME flagged intervals record-wide', tC.omittedIntervals, 4);
       T.ok('…over a population a third larger, which is the whole finding at record scale', tC.omittedOf > tR.omittedOf * 1.3, 'clean ' + tC.omittedOf + ' vs rail ' + tR.omittedOf);
       T.ok('the record share stays a measured number, never null, when a mask exists', tR.omittedPct != null && tC.omittedPct != null, 'rail ' + tR.omittedPct + ' / clean ' + tC.omittedPct);
@@ -152305,22 +152301,17 @@
       T.eq('edge-only rejection creates no internal retained-index gap', internalGap, false);
     });
 
-    /* The smooth-swing exception of correctRR (row 2026-12-22-the-optical-jump-limit-drops-the-beats-of-
-       deep-breathing; plan PLAN-jump-limit draft 3, lines B, C and D). Made-up beats only: a seeded
-       breathing series R + A*sin(2*pi*f*t) + N(0, 10 ms). `oldRule` is the rule before the exception,
-       written again here as the oracle (30 % of the median of the last 7 accepted, re-seed after 8). */
-    group('PpgDex correctRR keeps the smooth swing of deep breathing, and only that', 'ppgdex-dsp · beats · regression', function (T) {
+    /* KNOWN LOSS, pinned on purpose (row 2026-12-22-the-optical-jump-limit-drops-the-beats-of-deep-
+       breathing). correctRR compares each interval with the median of the last 7 accepted, which follows
+       a breath late, so a slow deep breath loses real beats. The smooth-swing exception of #8733 kept
+       them, but it failed its real-night read against the chest ECG (Tern #25612), and it left. A remedy
+       that keeps these beats moves the two pins below; it then owes its own real-night read. Made-up
+       beats: a seeded series 1000 + A*sin(2*pi*f*t) + N(0, 10 ms), 600 intervals. */
+    group('PpgDex correctRR drops beats of a slow deep breath (known loss)', 'ppgdex-dsp · beats · regression', function (T) {
       var P = env.PPGDSP || env.PpgDSP;
       if (!P || typeof P.correctRR !== 'function') {
-        T.skip('correctRR smooth-swing exception', 'not exposed');
+        T.skip('correctRR known loss of a deep breath', 'not exposed');
         return;
-      }
-      function med(x) {
-        var s = x.slice().sort(function (p, q) {
-          return p - q;
-        });
-        var n = s.length;
-        return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2;
       }
       function rng(a) {
         return function () {
@@ -152349,141 +152340,14 @@
           return (t += v / 1000);
         });
       }
-      function oldRule(rr) {
-        var inR = rr.filter(function (v) {
-          return v >= 300 && v <= 2000;
-        });
-        var acc = [],
-          flags = [],
-          runBad = 0,
-          g = inR.length ? med(inR) : 800;
-        for (var i = 0; i < rr.length; i++) {
-          var v = rr[i],
-            ref = acc.length ? med(acc.slice(-7)) : g;
-          if (runBad >= 8) {
-            var raw = [];
-            for (var k = Math.max(0, i - 6); k <= i; k++) if (rr[k] >= 300 && rr[k] <= 2000) raw.push(rr[k]);
-            if (raw.length) {
-              ref = med(raw);
-              acc = [ref];
-            }
-            runBad = 0;
-          }
-          if (v < 300 || v > 2000 || Math.abs(v - ref) / ref > 0.3) {
-            runBad++;
-            flags.push(1);
-            continue;
-          }
-          acc.push(v);
-          runBad = 0;
-          flags.push(0);
-        }
-        return flags;
-      }
-      function sum(f) {
-        return f.reduce(function (p, q) {
-          return p + q;
-        }, 0);
-      }
-
-      // Line A at one cell: A = 300 ms, 6 breaths/min. The old rule drops beats here.
       var deep = breath(300, 0.1, 7);
       var rd = P.correctRR(deep, ttOf(deep));
-      var od = oldRule(deep);
-      T.ok('the result carries nSmoothKept as a count', typeof rd.nSmoothKept === 'number');
-      T.ok('the old rule rejects beats of a deep breath (the defect)', sum(od) > 60);
-      T.ok('the new rule keeps at least 594 of 600 intervals of the deep breath', rd.nn.length >= 594);
-      T.ok('the exception kept those intervals', rd.nSmoothKept > 0);
-
-      // nCorr: an interval of the exception does not count in nCorr or nDropped.
-      T.eq('nCorr counts the flags of 1 only', rd.nCorr, sum(rd.flags));
-      T.eq('nDropped equals nCorr', rd.nDropped, rd.nCorr);
-      T.eq('nCorr + nSmoothKept equals the rejections of the old rule', rd.nCorr + rd.nSmoothKept, sum(od));
-
-      // Plants at the indices 40, 90, ... 490 (plan section 5), on a deep breath and on a quiet record.
-      function plant(rr, kind) {
-        var x = rr.slice(),
-          at = [];
-        for (var j = 0; j < 10; j++) {
-          var i = 40 + 50 * j,
-            r = x[i];
-          if (kind === 'premature') {
-            x[i] = 0.4 * r;
-            x[i + 1] = 1.6 * r;
-            at.push(i, i + 1);
-          } else if (kind === 'missed') {
-            x[i] = 2 * x[i];
-            at.push(i);
-          } else if (kind === 'missed3') {
-            for (var k = 0; k < 3; k++) {
-              x[i + k] = 2 * x[i + k];
-              at.push(i + k);
-            }
-          } else if (kind === 'extra') {
-            x[i] = 0.5 * r;
-            x[i + 1] = 0.5 * r;
-            at.push(i, i + 1);
-          } else {
-            x[i] = 1900;
-            at.push(i);
-          }
-        }
-        return { rr: x, at: at };
-      }
-      var kinds = ['premature', 'missed', 'missed3', 'extra', 'spike'];
-      var lineB = true,
-        lineC = true,
-        lineD = true,
-        whyB = '',
-        whyC = '',
-        whyD = '';
-      [
-        [300, 0.1, 11],
-        [200, 0.067, 12],
-        [100, 0.1, 13],
-        [0, 0.1, 14]
-      ].forEach(function (cell) {
-        var base = breath(cell[0], cell[1], cell[2]);
-        var sets = [{ rr: base, at: [] }].concat(
-          kinds.map(function (k) {
-            return plant(base, k);
-          })
-        );
-        sets.forEach(function (s, si) {
-          var r = P.correctRR(s.rr, ttOf(s.rr)),
-            o = oldRule(s.rr);
-          for (var i = 0; i < o.length; i++) {
-            // Line C: each interval that the old rule keeps, the new rule keeps.
-            if (o[i] === 0 && r.flags[i] !== 0) {
-              lineC = false;
-              whyC = 'A' + cell[0] + ' set ' + si + ' i ' + i;
-            }
-            // Line D: on a quiet record the flags are equal.
-            if (cell[0] <= 100 && o[i] !== r.flags[i]) {
-              lineD = false;
-              whyD = 'A' + cell[0] + ' set ' + si + ' i ' + i;
-            }
-          }
-          // Line B: no planted interval that the old rule rejects is kept here.
-          s.at.forEach(function (i) {
-            if (o[i] === 1 && r.flags[i] === 0) {
-              lineB = false;
-              whyB = 'A' + cell[0] + ' ' + kinds[si - 1] + ' i ' + i;
-            }
-          });
-        });
-      });
-      T.ok('line B: the exception keeps no planted interval that the old rule rejects ' + whyB, lineB);
-      T.ok('line C: each interval that the old rule keeps, the new rule keeps ' + whyC, lineC);
-      T.ok('line D: on a record with A <= 100 ms the flags equal the old rule ' + whyD, lineD);
-
-      // A flat record with one doubled interval: the exception never starts on it.
-      var flat = [];
-      for (var q = 0; q < 60; q++) flat.push(1000 + (q % 5) * 8);
-      flat[30] = 2000;
-      var rf = P.correctRR(flat, ttOf(flat));
-      T.eq('a doubled interval on a flat record stays rejected', rf.flags[30], 1);
-      T.eq('a flat record uses no exception', rf.nSmoothKept, 0);
+      T.eq('a 300 ms swing at 6 breaths/min keeps 373 of 600 intervals (the known loss)', rd.nn.length, 373);
+      T.eq('…and drops the other 227', rd.nCorr, 227);
+      T.eq('the result carries no smooth-swing count', 'nSmoothKept' in rd, false);
+      var quiet = breath(0, 0.1, 14);
+      var rq = P.correctRR(quiet, ttOf(quiet));
+      T.eq('a record with no swing keeps each of its 600 intervals', rq.nn.length, 600);
     });
 
     /* Structural regression for correctRR internal gaps. The contract CHANGED with punch-list #2's
