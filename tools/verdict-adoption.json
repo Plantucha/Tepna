@@ -232,6 +232,19 @@
    },
    "note": "wave 2: consistency_verdict() over self_consistency()'s two pre-stated bands (|mean SpO2 - trailer avg| <= 1, |n - total_seconds| <= max(2, 2 %)) \u2014 criterion = bands violated <= 0 with each band and value in result \u00b7 PASS \u00b7 FAIL (the notes are the reason) \u00b7 NOT_RUN no valid trailer; population = samples, None SpO2 excluded; the sample is the synthetic .dat"
   },
+  "capture-host/probe_find_time.py": {
+   "bin": "decides",
+   "status": "adopted",
+   "since": "2026-12-25",
+   "emits": {
+    "cmd": [
+     "python3",
+     "capture-host/probe_find_time.py",
+     "--verdict-sample"
+    ]
+   },
+   "note": "probe P1 of CAPTURE-DEVICE-CONTRACT-2026-12-24, run by the owner: PASS each worn sensor answered each scan in the 6 s find window; FAIL one or more slower or silent; SHORTFALL a sensor or a scan gave no measurement; NOT_RUN no sensor answered"
+  },
   "capture-host/probe_oxyii_0x03.py": {
    "bin": "decides",
    "status": "adopted",
@@ -255,6 +268,19 @@
     ]
    },
    "note": "wave 2: classify() per opcode from clock_candidates() (the CLOCK CANDIDATE band diff() prints: a LE window advanced by the gap, +-max(2 s, 20 %)) then verdict_object() \u2014 PASS an opcode carries a candidate \u00b7 FAIL every readable reply byte-identical (the prose VERDICT) \u00b7 UNKNOWN bytes moved but no window tracked the gap (the prose said nothing there; the object says so) \u00b7 NOT_RUN nothing readable on both sides; population = opcodes, unreadable excluded; bleak import guarded"
+  },
+  "capture-host/probe_two_radios.py": {
+   "bin": "decides",
+   "status": "adopted",
+   "since": "2026-12-25",
+   "emits": {
+    "cmd": [
+     "python3",
+     "capture-host/probe_two_radios.py",
+     "--verdict-sample"
+    ]
+   },
+   "note": "probe P3 of CAPTURE-DEVICE-CONTRACT-2026-12-24, run by the owner: PASS at most 1 failed pair in 20 rounds whose two single connects worked; FAIL more; UNDERPOWERED fewer rounds count; NOT_RUN no round counts"
   },
   "capture-host/qc_child.py": {
    "bin": "decides",
@@ -502,6 +528,10 @@
    "reason": "a TEST file; its only verdict word is the literal \"QC-VERDICT\" inside the guard that asserts solid_night reads no QC object \u2014 the string must be the one production writes, so rewording it would weaken the guard rather than fix a claim"
   },
   "capture-host/tests/test_nightqc_verdicts.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
+  "capture-host/tests/test_owner_probes.py": {
    "bin": "test",
    "status": "exempt"
   },
