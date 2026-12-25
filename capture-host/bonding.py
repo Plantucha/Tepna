@@ -259,6 +259,27 @@ async def bluez_lists(adapter_mac: str | None) -> bool:
     return (await _resolve_bluez(adapter_mac))[1]
 
 
+async def radio_unlisted(hci: str | None) -> "bool | None":
+    """Whether BlueZ LACKS the radio `hci` that the kernel has. None when that cannot be told.
+
+    A kernel radio can be `UP RUNNING` and answer HCI commands while BlueZ does not know it. Measured on
+    vigil 2026-12-24 after a USB re-bind: the first HCI reset of the attach timed out, so the kernel never
+    announced `hci1` on its management channel. Every connect then failed with `adapter 'hci1' not found`,
+    and each kernel-side probe still read healthy.
+
+    ∅ An EMPTY BlueZ view is None: bluetoothd is down or busctl is absent, and that says nothing about one
+    radio. A miss is read twice, because one failed `busctl` call looks the same as an unlisted radio."""
+    if not hci:
+        return None
+    for _ in range(2):
+        by_bluez = await link_rssi.dbus_hci()
+        if not by_bluez:
+            return None
+        if hci in by_bluez.values():
+            return False
+    return True
+
+
 async def select_line(adapter_mac: str | None) -> str:
     """`select <BlueZ address>\\n` for a `_btctl` script, or "" when unpinned."""
     a = await bluez_address(adapter_mac)

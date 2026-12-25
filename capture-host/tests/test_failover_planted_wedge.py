@@ -600,3 +600,95 @@ def test_ABSENT_PIN_defers_to_the_LADDER_when_nothing_is_streaming(monkeypatch, 
     assert [e for e in capture._RADIO_EVENTS if e["cause"] == "pin-absent"] == []
     said = _absent_lines(caplog)
     assert len(said) == 1 and "recovery ladder" in said[0], "it must name the ladder as the owner"
+
+
+# ── a pinned radio that is UP in the kernel and that BlueZ does not list (vigil 2026-12-24) ───────
+def _unlisted(monkeypatch, answers, *, only=None):
+    """A clean radio by every kernel probe. `answers` is what BlueZ says of the pin on each poll, the
+    last one repeated; `only` names the radios the answers hold for, and each other radio is listed."""
+    bonded = _healthy(monkeypatch)
+    left = list(answers)
+
+    async def adapters():
+        return [{"mac": PINNED, "up": True, "hci": "hci1"}, {"mac": SPARE, "up": True, "hci": "hci2"}]
+
+    async def responds(_h):
+        return True
+
+    async def radio_unlisted(hci):
+        if hci not in (only or ("hci1",)):
+            return False
+        return left.pop(0) if len(left) > 1 else left[0]
+
+    monkeypatch.setattr(capture, "list_adapters", adapters)
+    monkeypatch.setattr(capture, "_adapter_responds", responds)
+    monkeypatch.setattr(capture.bonding, "radio_unlisted", radio_unlisted)
+    return bonded
+
+
+def _pin_events():
+    return [e for e in capture._RADIO_EVENTS if e["cause"] == "pin-absent"]
+
+
+def test_a_pin_BLUEZ_DOES_NOT_LIST_migrates_though_every_kernel_probe_reads_healthy(monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bonded = _unlisted(monkeypatch, [True])
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=2))
+    assert capture.ADAPTER == SPARE and bonded
+    ev = _pin_events()[0]
+    assert ev["from"] == PINNED and ev["to"] == SPARE
+    assert "not listed by BlueZ" in ev["detail"]
+    said = [r.getMessage() for r in caplog.records if "BlueZ does not list it" in r.getMessage()]
+    assert len(said) == 1 and PINNED in said[0]
+    assert _absent_lines(caplog) == [], "the radio is on the bus, so the line must not say it left"
+
+
+def test_ONE_poll_without_the_pin_in_BlueZ_moves_nothing(monkeypatch, caplog):
+    """A bluetoothd restart empties the list for a moment, so the misses must be in a row."""
+    caplog.set_level("INFO")
+    _unlisted(monkeypatch, [True, False, True, False])
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=2))
+    assert capture.ADAPTER != SPARE and _pin_events() == []
+
+
+def test_an_UNKNOWN_answer_is_not_a_miss(monkeypatch):
+    _unlisted(monkeypatch, [None])
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=1))
+    assert _pin_events() == []
+
+
+def test_an_UNKNOWN_answer_between_two_misses_does_not_clear_the_count(monkeypatch):
+    _unlisted(monkeypatch, [True, None, True, False])
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=2))
+    assert len(_pin_events()) == 1
+
+
+def test_the_count_starts_again_on_the_new_radio(monkeypatch):
+    """The spare is missing for one poll after the move. One miss is below the grace of two."""
+    seen = {"hci2": 0}
+    _unlisted(monkeypatch, [True])
+    pinned_now = capture.adapter_hci
+
+    async def hci():
+        return "hci2" if capture.ADAPTER == SPARE else await pinned_now()
+
+    async def radio_unlisted(h):
+        if h == "hci1":
+            return True
+        seen["hci2"] += 1
+        return seen["hci2"] == 2  # call 1 is the check of the spare; call 2 is the first poll on it
+
+    monkeypatch.setattr(capture, "adapter_hci", hci)
+    monkeypatch.setattr(capture.bonding, "radio_unlisted", radio_unlisted)
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=2), polls=6)
+    assert seen["hci2"] >= 3, "the watchdog must have polled the new radio"
+    assert [(e["from"], e["to"]) for e in _pin_events()] == [(PINNED, SPARE)]
+
+
+def test_a_SPARE_that_BlueZ_does_not_list_is_not_taken(monkeypatch, caplog):
+    caplog.set_level("INFO")
+    _unlisted(monkeypatch, [True], only=("hci1", "hci2"))
+    _run_healthy_watchdog(monkeypatch, _cfg(grace_checks=1))
+    assert capture.ADAPTER != SPARE and _pin_events() == []
+    assert SPARE in capture._SPARE_QUARANTINE
+    assert any("reads UP but BlueZ does not list it" in r.getMessage() for r in caplog.records)
