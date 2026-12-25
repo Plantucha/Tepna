@@ -835,7 +835,7 @@ def _link_rows(tmp_path, name, **kw):
     return [ln for ln in p.read_text().splitlines() if not ln.startswith("#")]
 
 
-def test_the_LINK_header_ends_with_the_cell_voltage(tmp_path):
+def test_the_LINK_header_ends_with_the_cell_voltage_and_the_event(tmp_path):
     """`battery_pct` is a FUEL GAUGE reading and a gauge is not a voltage: the Muse read 1 % for
     3 h 54 min before its cell was empty, at 3.01 V. Until now the volts reached the live status and
     the night kept nothing. The column appends at the TAIL, after `address`, the discipline
@@ -854,6 +854,7 @@ def test_the_LINK_header_ends_with_the_cell_voltage(tmp_path):
         "link_epoch",
         "address",
         "battery_mv",
+        "event",
     ]
     for gone in writers.RETIRED_LINK_COLUMNS:
         assert gone not in head, f"{gone} is retired and must not be declared"
@@ -874,14 +875,14 @@ def test_a_device_that_reports_no_voltage_leaves_the_cell_BLANK(tmp_path):
     assert "0" != rows[1].split(";")[7]
 
 
-def test_the_voltage_argument_is_LAST_and_defaults_to_absent(tmp_path):
+def test_the_appended_arguments_are_LAST_and_default_to_absent(tmp_path):
     """The back-compat rule for an added argument: keyword, with a default, at the end. Every existing
     call site writes the same bytes it wrote before the column existed, plus the trailing separator."""
     import inspect
 
-    params = list(inspect.signature(writers.LinkLogWriter.write).parameters)
-    assert params[-1] == "battery_mv"
-    assert inspect.signature(writers.LinkLogWriter.write).parameters["battery_mv"].default is None
+    params = inspect.signature(writers.LinkLogWriter.write).parameters
+    assert list(params)[-2:] == ["battery_mv", "event"]
+    assert params["battery_mv"].default is None and params["event"].default is None
 
 
 # ── W4 · ONE phone-stamp formatter, not three (Tern batch 48, board #11397) ──────────────────────

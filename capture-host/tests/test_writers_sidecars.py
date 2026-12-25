@@ -378,6 +378,7 @@ def test_link_log_layout_and_connected_flag(tmp_path):
         "link_epoch",
         "address",
         "battery_mv",
+        "event",
     ]
     up, down = (r.split(";") for r in _rows(str(p)))
     assert up[1:5] == ["Polar H10", "1", "-56", "80"]
@@ -456,7 +457,7 @@ def test_the_frame_counter_ARGUMENTS_are_gone_not_merely_unused(tmp_path):
         w.write(WHEN, "D", True, -50, 90, dropped=3)
     w.write(WHEN, "D", True, -50, 90)
     w.close()
-    assert len(_rows(str(p))[0].split(";")) == 8, "five readings, three appended tail columns"
+    assert len(_rows(str(p))[0].split(";")) == 9, "five readings, four appended tail columns"
 
 
 # ── Spo2CsvWriter ───────────────────────────────────────────────────────────────────────────────────
@@ -578,7 +579,7 @@ def test_link_row_carries_the_address(tmp_path):
     # two frame-counter columns BEFORE it were retired on 2026-11-30, so it is no longer index 8
     # either. The contract this test holds is the one that survives both: find the column by NAME, and
     # read the value out of the position the header itself gives.
-    assert cols[-1] == "battery_mv", "a new column is appended, never inserted"
+    assert cols[-2:] == ["battery_mv", "event"], "a new column is appended, never inserted"
     i = cols.index("address")
     assert row.split(";")[i] == "AA:BB:CC:DD:E0:15"
 
