@@ -192,7 +192,10 @@
      staged `wake`. The count is the record's own smallest non-zero step between two finite
      neighbours: an EDF road stores integers times one scale, and the Muse road stores raw counts,
      so that step is the quantum on both roads with nothing declared. A run is a stretch whose
-     spread stays within one count either side of a centre (max − min ≤ 2 counts). A spread, not a
+     spread stays within one count either side of a centre (max − min ≤ 2 counts). The limit in the
+     code is `FLAT_SPAN_COUNTS`, 2.5 counts: float32 rounding makes the smallest step a little less
+     than one true count, so three true levels spread over a little more than twice that step. The
+     limit is between two counts and three, so it admits three levels and never four. A spread, not a
      chain of neighbours: a chain admits a 1-count-per-sample ramp, which is signal. A rail run is
      a sample within one count of the declared bound. A constant record has no step, so its count
      is 0 and the test is exact equality.
@@ -200,6 +203,7 @@
      AT THE BOUND, NEVER PAST IT (residue 2026-12-18-eegdex-msl-nights-mostly-unscored). A clipped
      sample stops at the bound. A sample past the bound shows that the bound did not limit it, so it is
      signal. `railRangeOf` below decides which bound is the rail of the channel. */
+  var FLAT_SPAN_COUNTS = 2.5;
   var _countCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function countOf(sig) {
     if (!sig || typeof sig !== 'object') return 0;
@@ -237,24 +241,55 @@
       railRun = 0,
       q = countOf(sig),
       railTol = railable ? railTolOf(q, lo, hi) : 0,
-      span = 2 * q,
+      span = FLAT_SPAN_COUNTS * q,
       rMin = NaN,
       rMax = NaN,
       i;
-    /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
-       run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
-       signal. The limit is tested on the whole run; only the samples INSIDE the window are counted,
-       the way `eegQualityCensus` counts a run over the whole record. The look-behind and look-ahead
-       stop at the limit, so a long run costs no more than one limit's worth of samples. */
-    var lead = 0,
-      trail = 0;
-    if (from < to && isFinite(sig[from])) {
-      rMin = rMax = sig[from];
-      for (i = from - 1; i >= 0 && lead < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i--) {
+    /* ONE RULE FOR A RUN THAT CROSSES A WINDOW EDGE, flat and rail alike (A2 of Tern batch 112, and
+       Tern #26250). The FULL run must reach the limit. Then the window counts its own samples of the
+       run when that inside part reaches the limit, and also when the outside part does not. So a 0.6 s
+       run that an epoch edge divides into 0.3 s and 0.3 s refuses the two epochs, and one last sample
+       of a flat epoch does not refuse the epoch behind it. The look-behind and the look-ahead stop at
+       the limit, so a long run costs no more than one limit's worth of samples. */
+    function crosses(inside, outside, limit) {
+      return inside < limit && outside < limit && inside + outside >= limit;
+    }
+    function countFlat(a, b) {
+      flatSamples += b - a;
+      flatRuns++;
+      if (ranges) ranges.push({ from: a, to: b, kind: 'flat' });
+    }
+    function atRail(v) {
+      return railable && (Math.abs(v - lo) <= railTol || Math.abs(v - hi) <= railTol);
+    }
+    function countRail(n) {
+      railSamples += n;
+      railRuns++;
+    }
+    /* The samples from `i` on, in direction `d`, that keep the spread of the run in `rMin`..`rMax`. */
+    function extend(i, d, stop, most) {
+      var n = 0;
+      for (; i !== stop && n < most && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i += d) {
         rMin = Math.min(rMin, sig[i]);
         rMax = Math.max(rMax, sig[i]);
-        lead++;
+        n++;
       }
+      return n;
+    }
+    function railReach(i, d, stop) {
+      var n = 0;
+      for (; i !== stop && n < railLimit && atRail(sig[i]); i += d) n++;
+      return n;
+    }
+    /* The run on the FIRST edge is measured alone, before the walk. The outside samples narrow the
+       spread that the inside may use, so a walk that starts with them can split a run that reaches the
+       limit inside the window. `head` is the inside part of the run that crosses the edge. */
+    var lead = 0,
+      head = 0;
+    if (from < to && isFinite(sig[from])) {
+      rMin = rMax = sig[from];
+      lead = extend(from - 1, -1, -1, flatLimit);
+      if (lead) head = 1 + extend(from + 1, 1, to, flatLimit);
     }
     for (i = from; i < to; i++) {
       var v = sig[i],
@@ -265,38 +300,21 @@
         rMin = Math.min(rMin, v);
         rMax = Math.max(rMax, v);
       } else {
-        if (run + (i - run === from ? lead : 0) >= flatLimit) {
-          flatSamples += run;
-          flatRuns++;
-          if (ranges) ranges.push({ from: Math.max(from, i - run), to: i, kind: 'flat' });
-        }
+        if (run >= flatLimit) countFlat(i - run, i);
+        else if (i > from && i - run === from && crosses(head, lead, flatLimit)) countFlat(from, from + head);
         run = 1;
-        if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
+        rMin = rMax = ok ? v : NaN; // at `from` too: the walk does not keep the outside samples
       }
-      if (railable && ok && (Math.abs(v - lo) <= railTol || Math.abs(v - hi) <= railTol)) railRun++;
+      if (atRail(v)) railRun++;
       else {
-        if (railRun >= railLimit) {
-          railSamples += railRun;
-          railRuns++;
-        }
+        if (railRun >= railLimit || (railRun && i - railRun === from && crosses(railRun, railReach(from - 1, -1, -1), railLimit))) countRail(railRun);
         railRun = 0;
       }
     }
-    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
-      for (i = to; i < sig.length && trail < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i++) {
-        rMin = Math.min(rMin, sig[i]);
-        rMax = Math.max(rMax, sig[i]);
-        trail++;
-      }
-    }
-    if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
-      flatSamples += run;
-      flatRuns++;
-      if (ranges) ranges.push({ from: Math.max(from, to - run), to: to, kind: 'flat' });
-    }
-    if (railRun >= railLimit) {
-      railSamples += railRun;
-      railRuns++;
+    if (from < to) {
+      if (run >= flatLimit) countFlat(to - run, to);
+      else if (isFinite(sig[to - 1]) && crosses(run, extend(to, 1, sig.length, flatLimit), flatLimit)) countFlat(to - run, to);
+      if (railRun >= railLimit || (railRun && crosses(railRun, railReach(to, 1, sig.length), railLimit))) countRail(railRun);
     }
     return { n: to - from, finite: finite, flatSamples: flatSamples, flatRuns: flatRuns, railable: railable, railSamples: railSamples, railRuns: railRuns };
   }
@@ -818,10 +836,16 @@
 
      ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
      reason `no-epoch-of-stage`. A stage that has epochs, none of them with a spectrum, is a different fact and
-     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those with a
-     spectrum, which are the ones behind the shares. A night where no scored epoch carries bands reads `byStage: null`.
+     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those behind
+     the shares. A night where no scored epoch carries bands reads `byStage: null`.
      Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
-     row, so a reader sees a share over three epochs as a share over three epochs. */
+     row, so a reader sees a share over three epochs as a share over three epochs.
+
+     ∅ · A STAGE THAT HAS EPOCHS AND NO SHARE SAYS WHY (Tern #26250). An epoch under
+     `BAND_COVER_FLOOR` has a spectrum and no band power to share out, so its five shares are rounding
+     noise. `nightBands` leaves it out, and so does this row, which counts it in `noBandPowerEpochs`.
+     The row reads `no-band-power` when at least one of its epochs has a spectrum, and
+     `no-spectrum-in-stage` when none has. `no-epoch-of-stage` is only for a stage that the night did not hold. */
   function stageBands(bands, stages) {
     if (!bands || !stages || bands.length !== stages.length) return { byStage: null, reason: 'no-epoch-bands' };
     var byStage = {},
@@ -833,14 +857,17 @@
     for (i = 0; i < TRANSITION_KEYS.length; i++) {
       var key = TRANSITION_KEYS[i],
         rows = [],
-        inStage = 0;
+        inStage = 0,
+        noBand = 0;
       for (j = 0; j < stages.length; j++) {
         if (stages[j] !== key) continue;
         inStage++;
-        if (bands[j] && bands[j].rel) rows.push(bands[j].rel);
+        if (!bands[j] || !bands[j].rel) continue;
+        if (bands[j].bandCover >= BAND_COVER_FLOOR) rows.push(bands[j].rel);
+        else noBand++;
       }
       if (!rows.length) {
-        byStage[key] = { epochs: 0, stageEpochs: inStage, rel: null, reason: inStage ? 'no-spectrum-in-stage' : 'no-epoch-of-stage' };
+        byStage[key] = { epochs: 0, stageEpochs: inStage, noBandPowerEpochs: noBand, rel: null, reason: !inStage ? 'no-epoch-of-stage' : noBand ? 'no-band-power' : 'no-spectrum-in-stage' };
         continue;
       }
       any += rows.length;
@@ -854,7 +881,7 @@
           )
         );
       }
-      byStage[key] = { epochs: rows.length, stageEpochs: inStage, rel: rel, reason: null };
+      byStage[key] = { epochs: rows.length, stageEpochs: inStage, noBandPowerEpochs: noBand, rel: rel, reason: null };
     }
     if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
     return { byStage: byStage, reason: null };
