@@ -4058,7 +4058,9 @@
         return _appSlice(T, src, n);
       };
       var body =
-        'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, location = { hash: "" };\n' +
+        (/var STREAM_SLOTS = [^\n]*/.exec(src) || [''])[0] +
+        '\n' +
         [
           '_mdByStamp',
           'keepSession',
@@ -4066,7 +4068,10 @@
           'slotFor',
           'asideReason',
           'asideList',
+          'setAsideReason',
+          'readOwnExport',
           'ingestFiles',
+          'takeDrop',
           'hasRows',
           'runDemo',
           'setExportReady',
@@ -4075,11 +4080,12 @@
           'sessionNote',
           'heldNote',
           'exportJSON',
-          'setStatus'
+          'setStatus',
+          'wire'
         ]
           .map(sl)
           .join('\n') +
-        '\nreturn {ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
+        '\nreturn {wire:wire,ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
       /* `Promise` is shadowed by a synchronous thenable so the async ingest runs inside a sync group. */
       function SP(v) {
         return {
@@ -4090,7 +4096,7 @@
         };
       }
       function mk(reads, stamps) {
-        var st = { status: '', downloads: [], named: [], inputs: [], btn: { disabled: null }, bar: { on: null }, series: null };
+        var st = { painted: [], hold: false, pending: [], status: '', downloads: [], named: [], inputs: [], btn: { disabled: null }, bar: { on: null }, series: null };
         var els = {
           mxExport: st.btn,
           exportBar: {
@@ -4117,7 +4123,12 @@
             compute: function (input) {
               st.inputs.push(input);
               var stamp = stamps[n++];
+              if (stamp && stamp.fail) throw new Error(stamp.fail);
+              if (stamp && stamp.streams) return stamp;
               return stamp === 'EMPTY' ? { t0Ms: null, streams: { acc: 0, gyro: 0 } } : { t0Ms: stamp, streams: { acc: 9, gyro: 0 } };
+            },
+            loadOwnExport: function (o) {
+              return o.id ? { ok: true, elements: [1], id: o.id } : { ok: false, message: 'not an export of this node' };
             },
             genSynthetic: function () {
               return 'synthetic';
@@ -4130,7 +4141,17 @@
               return { series: envs.length };
             }
           },
-          { renderSummary: function () {} },
+          {
+            renderSummary: function (r) {
+              st.painted.push(r ? r.t0Ms : null);
+            },
+            renderReview: function (r) {
+              st.painted.push('review ' + r.id);
+            },
+            clearReviewChrome: function () {
+              st.painted.push('cleared');
+            }
+          },
           function (f) {
             return SP(reads[f.name]);
           },
@@ -4158,11 +4179,17 @@
           },
           {
             all: function (arr) {
-              return SP(
-                arr.map(function (x) {
-                  return x.v;
-                })
-              );
+              var v = arr.map(function (x) {
+                return x.v;
+              });
+              if (!st.hold) return SP(v);
+              return {
+                then: function (fn) {
+                  st.pending.push(function () {
+                    fn(v);
+                  });
+                }
+              };
             }
           }
         );
@@ -4239,6 +4266,123 @@
       s7.F.ingest([{ name: 'a_ACC.csv' }]);
       s7.F.exportJSON();
       T.eq('A7 · two NaN-stamped sessions export an UNMEASURED span (null)', s7.named[0] && s7.named[0].spanDays, null);
+
+      /* M1 (Tern #25744) — the newest act owns the page. A night that ends late is kept, and it does not
+         paint. A night from before Clear all is not kept. */
+      var NI = 86400000,
+        two = { 'n1_ACC.csv': 'x', 'n2_ACC.csv': 'y', 'own.json': '{"id":7}', 'bad.json': '{', 'other.json': '{}', 'n1_ACCSEAMS.csv': 's', 'n1_ACCRUNS.csv': 'r', 'notes.txt': 'x' };
+      var drop = function (st) {
+        st.F.ingest(
+          Array.prototype.slice.call(arguments, 1).map(function (n) {
+            return { name: n };
+          })
+        );
+      };
+      var m1 = mk(two, [U0 + NI, U0]);
+      m1.hold = true;
+      drop(m1, 'n1_ACC.csv');
+      T.ok('M6 · a line says that the read runs', /^Reading 1 file\(s\)/.test(status(m1)), status(m1));
+      drop(m1, 'n2_ACC.csv');
+      m1.pending[1]();
+      var line = status(m1);
+      m1.pending[0]();
+      T.eq('M1 · the late night is kept, and the newer one stays on the page', [m1.F.count(), m1.painted, status(m1) === line, m1.btn.disabled], [2, [U0 + NI], true, false]);
+      var clickable = function (st, id) {
+        var l = {};
+        st.els[id] = Object.assign(st.els[id] || {}, {
+          addEventListener: function (t, f) {
+            l[t] = f;
+          },
+          fire: function (t, e) {
+            l[t](e);
+          }
+        });
+        return st.els[id];
+      };
+      var m1c = mk(two, [U0]),
+        clr = clickable(m1c, 'mxClear');
+      clickable(m1c, 'mxExport');
+      m1c.F.wire();
+      m1c.hold = true;
+      drop(m1c, 'n1_ACC.csv');
+      clr.fire('click');
+      m1c.pending[0]();
+      T.eq('M1 · Clear all during a read brings no night back', [m1c.F.count(), m1c.painted, status(m1c), m1c.btn.disabled], [0, ['cleared'], 'Cleared.', true]);
+      var m1d = mk(two, [U0 + 5, U0]);
+      m1d.hold = true;
+      drop(m1d, 'n1_ACC.csv');
+      m1d.F.demo();
+      m1d.pending[0]();
+      T.eq('M1 · Demo during a read stays on the page, and the night is kept', [m1d.F.count(), m1d.painted, /^Demo/.test(status(m1d))], [1, [U0 + 5], true]);
+      var m1r = mk(two, [U0]);
+      m1r.hold = true;
+      drop(m1r, 'n1_ACC.csv');
+      drop(m1r, 'bad.json');
+      m1r.pending[1]();
+      m1r.pending[0]();
+      T.eq('M1 · CONTROL · a refused export does not take the page from a night in its read', [m1r.F.count(), m1r.painted], [1, [U0]]);
+      var m1o = mk(two, [U0]);
+      m1o.hold = true;
+      drop(m1o, 'own.json');
+      drop(m1o, 'n1_ACC.csv');
+      m1o.pending[1]();
+      m1o.pending[0]();
+      T.eq('M1 · a stored export that ends late does not paint over a newer night', m1o.painted, [U0]);
+
+      /* M2 — a file that `compute` set aside is named with the reason, and is not counted as read. */
+      var m2 = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ input: 'gyro', reason: 'no-shared-time' }] }]);
+      drop(m2, 'V_ACC.csv', 'V_GYRO.csv');
+      T.ok(
+        'M2 · the set-aside file is named, and the count is 1 of 2',
+        /^1 of 2 file\(s\): V_ACC\.csv · set aside 1: V_GYRO\.csv \(it shares no time with the first recording/.test(status(m2)),
+        status(m2)
+      );
+      var m2s = mk(two, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ input: 'accSeams', reason: 'sidecar-of-other-session' }] }]);
+      drop(m2s, 'n1_ACC.csv', 'n1_ACCSEAMS.csv');
+      T.ok('M2 · a sidecar of another session is named with its reason', /n1_ACCSEAMS\.csv \(sidecar-of-other-session/.test(status(m2s)), status(m2s));
+      var m2u = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
+      drop(m2u, 'V_ACC.csv', 'V_GYRO.csv');
+      T.ok('M2 · a file with no stamp is read, and the line says that its time is unknown', /^2 of 2 file/.test(status(m2u)) && /time unknown[^:]*: V_GYRO\.csv/.test(status(m2u)), status(m2u));
+
+      /* M3 · M4 · M5 — stored exports, a sidecar alone, and the held night. */
+      var m3 = mk(two, []);
+      drop(m3, 'bad.json', 'other.json', 'own.json');
+      T.eq('M3 · the first stored export that reads is shown', m3.painted, ['review 7']);
+      T.ok('M3 · and each refused one has its own reason', /set aside 2: bad\.json \(not readable JSON[^)]*.*other\.json \(not an export of this node\)/.test(status(m3)), status(m3));
+      var m4 = mk(two, []);
+      drop(m4, 'n1_ACCSEAMS.csv', 'own.json');
+      T.eq('M4 · a sidecar alone is not a recording, so the stored export is shown', [m4.painted, m4.inputs.length], [['review 7'], 0]);
+      T.ok('M4 · and the sidecar is named', /n1_ACCSEAMS\.csv \(a sidecar, and its ACC file is not in the drop\)/.test(status(m4)), status(m4));
+      var m5 = mk(two, [U0]);
+      drop(m5, 'n1_ACC.csv');
+      drop(m5, 'own.json');
+      T.ok('M5 · Export stays on beside a stored export, and the line says what it writes', m5.btn.disabled === false && /writes the 1 held session$/.test(status(m5)), status(m5));
+      drop(m5, 'notes.txt');
+      T.ok('M5 · and after a drop with no stream', m5.btn.disabled === false && /writes the 1 held session$/.test(status(m5)), status(m5));
+      var m5n = mk(two, []);
+      drop(m5n, 'own.json');
+      T.eq('M5 · CONTROL · with no held night Export is off', m5n.btn.disabled, true);
+
+      /* M6 — a failure is named, and only the current read names it. */
+      var m6 = mk(two, [{ fail: 'made-up failure' }]);
+      drop(m6, 'n1_ACC.csv');
+      T.ok('M6 · a failed read says so', /stopped: made-up failure$/.test(status(m6)) && m6.btn.disabled === true, status(m6));
+      var m6l = mk(two, [U0, { fail: 'made-up failure' }]);
+      m6l.hold = true;
+      drop(m6l, 'n1_ACC.csv');
+      drop(m6l, 'n2_ACC.csv');
+      m6l.pending[1]();
+      m6l.pending[0]();
+      T.eq('M6 · a late failure writes nothing', [m6l.painted, /^1 of 1/.test(status(m6l))], [[U0], true]);
+
+      /* The file input: the list is copied, then the value is empty, so the same file can be chosen again. */
+      var fi = mk(two, [U0]),
+        inp = clickable(fi, 'mxInput');
+      clickable(fi, 'mxExport');
+      fi.F.wire();
+      var target = { files: [{ name: 'n1_ACC.csv' }], value: 'C:\\n1_ACC.csv' };
+      inp.fire('change', { target: target });
+      T.eq('file input · the drop is read, and the value is empty', [fi.F.count(), target.value], [1, '']);
     });
     group('EEGDex app mutation-kill — A2 A3 A4 A6 A8 of the 2026-12-01 app sweep (A1 A7 pinned equivalent)', 'eegdex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['eegdex-app.js'] || '';
@@ -7800,9 +7944,10 @@
       T.eq('a first stamp of 0 is a measured t0, not an absence', M.compute({ acc: zero0 }).t0Ms, 0);
 
       /* 11b · SO-1 (Tern batch 157 S2) — a merged recording starts at its EARLIEST stream, in either slot. */
+      // 100 s each, so the two starts that are 60 s apart share time (M2 sets a stream aside that does not)
       var lateRows = function (startMs) {
         return unit(
-          mk(10, function (i) {
+          mk(100, function (i) {
             return acc(startMs + i * 1000, 1000, 0, 0);
           }),
           'mg'
@@ -115389,11 +115534,54 @@
           /* A row the box recorded that this node could not place is NOT a refusal that ran, and
              `reason: null` beside a non-zero count would read as one. */
           var sPast = M.compute({ acc: text, accSeams: seamAt(DUR * 1000 + 60000) });
+          /* M2 (Tern #25744) — each row of this sidecar lies outside the record, so the file is of another
+             session. Before, it read as one seam of this record that had no place. */
           T.eq(
-            '∅ · a recorded seam OUTSIDE the recording is counted and named, never clamped into a refusal',
-            sPast.seams.seams + '/' + sPast.seams.placed + '/' + sPast.seams.reason,
-            '1/0/seams-unplaced-on-axis'
+            '∅ · a sidecar with each row OUTSIDE the recording is of another session, and is never clamped into a refusal',
+            sPast.seams.seams + '/' + sPast.seams.placed + '/' + sPast.seams.unplaced + '/' + sPast.seams.reason,
+            'null/0/1/sidecar-of-other-session'
           );
+          T.eq('M2 · …and `setAside` names it', sPast.setAside, [{ input: 'accSeams', reason: 'sidecar-of-other-session' }]);
+          T.eq('M2 · CONTROL · a sidecar with one row inside stays, and nothing is set aside', [sMid.seams.seams, sMid.setAside], [1, undefined]);
+          var runsAt = function (ms) {
+            return '# stream=acc rule=hold min_run=5\nPhone timestamp;channel;value;first_index;n_samples;dur_ms;a;b\n' + new Date(T0 + ms).toISOString().replace('Z', '') + ';X;0;1;20;500;0;0\n';
+          };
+          var rOther = M.compute({ acc: text, accRuns: runsAt(86400000) }),
+            rOwn = M.compute({ acc: text, accRuns: runsAt(1000) });
+          T.eq(
+            'M2 · a runs sidecar of the next day is set aside',
+            [rOther.runsSidecar, rOther.setAside],
+            [{ usable: false, reason: 'sidecar-of-other-session' }, [{ input: 'accRuns', reason: 'sidecar-of-other-session' }]]
+          );
+          T.eq('M2 · CONTROL · a runs sidecar of the record is used', [rOwn.runsSidecar.usable, rOwn.setAside], [true, undefined]);
+          /* Two streams that share no time are not one session, whichever slot each one takes. */
+          var later = function (ms) {
+            return text.replace(/^(2026[^;]*)/gm, function (t) {
+              return new Date(Date.parse(t + 'Z') + ms).toISOString().replace('Z', '');
+            });
+          };
+          var two = M.compute({ acc: text, chestAcc: later(86400000), chestAccSeams: seamAt(86400000) }),
+            twoR = M.compute({ chestAcc: later(86400000), acc: text }),
+            gap = M.compute({ acc: text, chestAcc: later(DUR * 1000 + 60000) }),
+            lap = M.compute({ acc: text, chestAcc: later(60000) }),
+            bare0 = M.compute({ acc: text, gyro: text.replace(/^2026[^;]*/gm, '') });
+          T.eq(
+            'M2 · the chest file of the next day gives no result',
+            [two.durSec, two.t0Ms === T0, two.streams.chestAcc, two.setAside],
+            [
+              sNone.durSec,
+              true,
+              null,
+              [
+                { input: 'chestAcc', reason: 'no-shared-time' },
+                { input: 'chestAccSeams', reason: 'no-shared-time' }
+              ]
+            ]
+          );
+          T.eq('M2 · the FIRST stream of the input is the reference', [twoR.t0Ms === T0 + 86400000, twoR.setAside], [true, [{ input: 'acc', reason: 'no-shared-time' }]]);
+          T.eq('M2 · the rule also holds for a gap in one night', gap.setAside, [{ input: 'chestAcc', reason: 'no-shared-time' }]);
+          T.eq('M2 · CONTROL · two streams that share time stay together', [lap.durSec, lap.streams.chestAcc > 0, lap.setAside], [DUR + 60, true, undefined]);
+          T.eq('M2 · a stream with no stamp stays, and is named', [bare0.streams.gyro > 0, bare0.setAside, bare0.timeUnknown], [true, undefined, ['gyro']]);
           T.ok('CONTROL · …and it refuses nothing, because an over-refusal reads exactly like a correct one', typeof sPast.activity.immobileFrac === 'number');
           /* THE CHEST STRAP IS A SECOND DEVICE WITH A SECOND CRYSTAL, so its sidecar rides its own
              slot. Pinned because one shared slot is how the ACC's seams would reach the chest's
