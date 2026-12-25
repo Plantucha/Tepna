@@ -781,7 +781,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <div class="qj-metrics">
           <a href="#hr-basics" class="qm">HR Floor</a><a href="#hr-basics" class="qm">HR Slope</a>
           <a href="#hrv-proxy" class="qm">SDNN proxy</a><a href="#hrv-proxy" class="qm">RMSSD proxy</a><a href="#hrv-proxy" class="qm">pNN3</a><a href="#hrv-proxy" class="qm">RMSSD Arc</a>
-          <a href="#hr-adv" class="qm">LF/HF</a><a href="#hr-adv" class="qm">ApEn</a><a href="#hr-adv" class="qm">SD1/SD2</a><a href="#hr-adv" class="qm">RSA Proxy</a><a href="#hr-adv" class="qm">HR IQR</a><a href="#hr-adv" class="qm">PB HR Contrast</a><a href="#hr-adv" class="qm">RR Proxy</a><a href="#hr-adv" class="qm">HR Asymmetry</a><a href="#hr-adv" class="qm">HR Quartile</a><a href="#hr-adv" class="qm">HR CV</a><a href="#hr-adv" class="qm">Circadian HR</a><a href="#hr-adv" class="qm">HR Nadir</a><a href="#hr-adv" class="qm">hrnDip</a><a href="#hr-adv" class="qm">SSI</a><a href="#hr-adv" class="qm">HR Decel Runs</a><a href="#hr-adv" class="qm">SpO&#x2082;-HR Decoupling</a>
+          <a href="#hr-adv" class="qm">LF/HF</a><a href="#hr-adv" class="qm">ApEn</a><a href="#hr-adv" class="qm">SD1/SD2</a><a href="#hr-adv" class="qm">RSA Proxy</a><a href="#hr-adv" class="qm">HR IQR</a><a href="#hr-adv" class="qm">PB HR Contrast</a><a href="#hr-adv" class="qm">RR Proxy</a><a href="#hr-adv" class="qm">HR Asymmetry</a><a href="#hr-adv" class="qm">HR Quartile</a><a href="#hr-adv" class="qm">HR CV</a><a href="#hr-adv" class="qm">Circadian HR</a><a href="#hr-adv" class="qm">HR Nadir</a><a href="#hr-adv" class="qm">hrnDip</a><a href="#hr-adv" class="qm">SSI</a><a href="#hr-adv" class="qm">HR Decel Runs</a>
           <a href="#spikes" class="qm">HR Spikes</a><a href="#spikes" class="qm">AAI</a>
         </div>
       </div>
@@ -1497,16 +1497,6 @@ body.light .ev-measured { border-color:var(--surface); }
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>Decel. Runs</th><th>Interpretation</th></tr><tr class="ok"><td>2 &#x2013; 8/hr</td><td class="nr">Normal parasympathetic cycling</td></tr><tr class="wn"><td>< 2/hr</td><td class="nr">Reduced vagal rebound</td></tr><tr class="wn"><td>> 12/hr</td><td class="nr">Excessive &#x2014; severe fragmentation rebound</td></tr></table></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
-<div class="mc" data-tier="secondary">
-  <div class="mh">
-    <div class="mi"><span class="ma">SpO&#x2082;&#x2013;HR Decoupling %</span><span class="mf">Fraction of 30-s Windows with Concordant SpO&#x2082;&#x2013;HR Direction</span></div>
-    <span class="mt ta">Advanced</span>
-  </div>
-  <p class="md">Percentage of 30-second windows in which SpO&#x2082; and HR change in the <em>same</em> direction (both rise or both fall). Normal physiology expects an inverse relationship (SpO&#x2082; falls &#x2192; HR rises). Two channels with no relation give about 50 %, so 50 % is chance and not half of a coupling.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">Decoupled if sign(&#x0394;SpO&#x2082;) = sign(&#x0394;HR) over 30-s window&#x000A;Pct = decoupled_count / total_windows &times; 100</div>
-  </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Decoupling %</th><th>Interpretation</th></tr><tr class="ok"><td>< 30</td><td class="nr">Normal inverse coupling</td></tr><tr class="wn"><td>30 &#x2013; 50</td><td class="nr">Weak inverse coupling; near 50 is chance</td></tr><tr class="bd"><td>> 50</td><td class="nr">No inverse coupling</td></tr></table></div>
-<span class="ev-corner ev-experimental" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 </div><!-- /hr-adv -->
 
 <!-- ═══ SPIKES ═══ -->

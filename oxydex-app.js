@@ -555,7 +555,6 @@ function exportCSV() {
         '  CDI (/hr),' + csvNum(ro.cdi),
         '  Post-Dip HR Response (bpm),' + (ro.postDipHrResponse !== null ? ro.postDipHrResponse : ''),
         '  HR Decel Runs,' + csvNum(ro.hrDecelRuns),
-        '  SpO2-HR Decoupling (%),' + csvNum(ro.spo2HrDecouplingPct),
         '  Intra-Night NSI (E/M/L),' + (ro.intraNightNSI ? ro.intraNightNSI.join('/') : '')
       );
     }

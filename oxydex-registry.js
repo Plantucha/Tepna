@@ -946,14 +946,6 @@
       evidence: 'experimental',
       cite: 'Sample entropy of the SpO2 series — an established complexity measure applied to oximetry, a transfer this suite has not validated'
     },
-    spo2HrDecouplingPct: {
-      label: 'SpO₂–HR Decoupling %',
-      unit: '%',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Percentage of 30-s windows in which SpO2 and HR move in the same direction; two unrelated channels give about 50 (oxydex-dsp.js:1654) — a constructed agreement statistic, not a sensed quantity'
-    },
     spo2HrLag: {
       label: 'SpO₂–HR Lag',
       unit: 's',

@@ -2479,29 +2479,6 @@
     var _hrSeen = 0;
     for (var _hi = 0; _hi < n; _hi++) if (_has(hr[_hi])) _hrSeen++;
 
-    // SpO2-HR decoupling: use 30s windows to avoid 1Hz noise domination
-    // 1-second comparison is meaningless (random ~50% by quantization noise)
-    var decoupled = 0,
-      dcTotal = 0;
-    for (var i = 30; i < n; i += 30) {
-      /* §∅ BOTH DELTAS NEED ALL FOUR SAMPLES. A hole at either end of either channel coerced to 0,
-         so the window published a swing of the whole saturation or the whole pulse and its SIGN —
-         which is the only thing this metric reads — came from a second nobody recorded. Skip the
-         pair; `dcTotal` already carries the population, and it is the denominator below. */
-      if (!_has(spo2[i]) || !_has(spo2[i - 30]) || !_has(hr[i]) || !_has(hr[i - 30])) continue;
-      var dSpo2 = spo2[i] - spo2[i - 30];
-      var dHr = hr[i] - hr[i - 30];
-      if (dSpo2 !== 0 && dHr !== 0) {
-        dcTotal++;
-        // The expected answer to a fall in SpO2 is a RISE in pulse, so the SAME direction is the decoupled one.
-        if (dSpo2 > 0 === dHr > 0) decoupled++;
-      }
-    }
-    // DEEP-AUDIT-FOLLOWUPS §B4 — the sibling of §18's coupling fix. With no comparable 30 s windows
-    // the decoupled FRACTION is 0/0 — undefined, not "0 % decoupled, a perfectly coupled night". The
-    // value ships in the node-export, so a consumer reading 0 would take it as a measurement.
-    var spo2HrDecouplingPct = dcTotal > 0 ? +((decoupled / dcTotal) * 100).toFixed(1) : null;
-
     // Intra-night NSI: NSI per 90-min epoch (early/mid/late)
     var EPOCH = 5400; // 90 min
     /* ∅ The floor an HR aggregate needs in this file already, cited and not fitted: the 5-minute
@@ -2607,7 +2584,6 @@
       cdi: cdi,
       postDipHrResponse: postDipHrResponse,
       hrDecelRuns: _hrSeen ? hrDecelRuns : null,
-      spo2HrDecouplingPct: spo2HrDecouplingPct,
       intraNightNSI: intraNightNSI
     };
   }
