@@ -1598,6 +1598,7 @@
     /* The headerless layout, locked ONCE by the vote above. `tailVoted` records that the ballot already
        ran, so a file whose head holds no resolvable row does not re-run it per row. */
     let tailCols = /** @type {any} */ (null);
+    let lastKeptLi = -1; // line index of the last row that the main loop kept, for `_ppgLastTs`
     let tailLock = null,
       tailVoted = false,
       tailVoteRows = 0,
@@ -1730,6 +1731,7 @@
         drop.ambient++;
         continue;
       }
+      lastKeptLi = li;
       ch0.push(v0);
       if (pc.chIdx.length >= 2) ch1.push(v1);
       if (pc.chIdx.length === 3) ch2.push(v2);
@@ -2005,16 +2007,27 @@
        are the values the main loop RESOLVED, so a single-column finger file is filtered on its own
        layout rather than the Verity's. §P1 removed the per-row parseTimestamp because it was ~half of
        parsePPG's cost; this keeps that win — one backward scan, ≤40 rows on a real file. */
+    /* THE SCAN STARTS AT THE LAST ROW THAT THE MAIN LOOP KEPT, AND APPLIES EACH COLUMN TEST OF THAT
+       LOOP (Tern #25259, L2). It tested the field count and channel 0 only, so a last row that the
+       loop dropped for a bad companion column gave the end stamp. Made-up input: 60 s of rows, then
+       one row 600 s later with `junk` in channel 1. `endEpochMs` was 660 s after `t0Ms`. */
     let _lastTsMemo;
     const _ppgLastTs = () => {
       if (_lastTsMemo !== undefined) return _lastTsMemo;
       let t = null;
-      for (let li = lines.length - 1; li >= 0 && !t; li--) {
+      const lc = pcols || tailCols;
+      for (let li = lastKeptLi; li >= 0 && !t; li--) {
         const line = lines[li].trim();
         if (!line) continue;
         const p = line.split(';');
         if (p.length < minFields) continue;
         if (!isFinite(parseFloat(p[ch0Col]))) continue;
+        if (lc) {
+          let bad = false;
+          for (let k = 1; k < lc.chIdx.length; k++) if (!isFinite(parseFloat(p[lc.chIdx[k]]))) bad = true;
+          if (lc.amb >= 0 && !isFinite(parseFloat(p[lc.amb]))) bad = true;
+          if (bad) continue;
+        }
         t = parseTimestamp(p[0]);
       }
       _lastTsMemo = t;
@@ -2257,7 +2270,9 @@
     };
     const hostAx =
       axisAnchors.length < CK_AXIS_MIN_ANCHORS
-        ? { ok: false, reason: `post-resync segment carries ${axisAnchors.length} anchor(s), below the ${CK_AXIS_MIN_ANCHORS} an axis needs` }
+        ? /* The reason names a resync only where the parse dropped anchors at one (Tern #25259, L1).
+             A short clean record has no resync, so the text names the record. */
+          { ok: false, reason: `${preResyncAnchorsDropped > 0 ? 'post-resync segment' : 'the record'} carries ${axisAnchors.length} anchor(s), below the ${CK_AXIS_MIN_ANCHORS} an axis needs` }
         : typeof DexClock !== 'undefined' && DexClock.hostAxis
           ? DexClock.hostAxis(axisAnchors, {})
           : { ok: false, reason: 'no clock spine in this bundle' };
@@ -9832,6 +9847,9 @@
          refusal can name the seam(s). */
       clockSeam: _clockSeam,
       clockResyncs: (rec.settleWhole || rec).clockResyncs || null,
+      /* ∅ Why the count above is unknown, where the record came from a frame with no parsed record.
+         The key is present only there, so no other result moves. */
+      ...((rec.settleWhole || rec).clockScanReason ? { clockResyncsReason: (rec.settleWhole || rec).clockScanReason } : null),
       /* THE SEAM CHANNEL'S OWN STATE, carried whether or not a sidecar arrived — the export publishes
          it unconditionally, because an export silent about the channel reads as a night with no seams
          (owner ruling 2026-11-05). `recordedSeamSamples` are the sample indices the box's rows landed
@@ -11079,8 +11097,12 @@
           hostAxis: r.hostAxis,
           timingSource: r.timingSource,
           drawn: r.axisDrawn,
-          resyncs: r.clockResyncs || [],
-          seams: r.clockResyncs || [],
+          /* ∅ A result with `clockResyncsReason` did not scan, so both counts are null and the
+             reason travels. The shared builder has no reason field for `resyncs`, and it names
+             'device-only' for a result with no axis. Both limits are in the unit report. */
+          resyncs: r.clockResyncsReason ? null : r.clockResyncs || [],
+          seams: r.clockResyncsReason ? null : r.clockResyncs || [],
+          seamsReason: r.clockResyncsReason || undefined,
           /* The rate, from the node that owns it. `fsRateApplied` is this node's own flag
              rather than `hostAxis.rateApplied`, because the refusal branch of that projection
              never carried the field and a missing key would read as "nobody said". */
@@ -12151,35 +12173,67 @@
         relSec = new Float64Array(n);
         for (var i = 0; i < n; i++) relSec[i] = i / fs;
       }
-      rec = {
-        ch: s.ch,
-        amb: s.amb || null,
-        relSec: relSec,
-        n: n,
-        fs: fs,
-        t0Ms: input.t0Ms != null ? input.t0Ms : s.t0Ms != null ? s.t0Ms : null,
-        offsetMin: input.offsetMin != null ? input.offsetMin : null,
-        durSec: s.durSec != null ? s.durSec : n > 1 ? (n - 1) / fs : 0,
-        /* §1.4 — derive site here too, by the SAME rule as the text path. Omitting it let the export's
-           `rec.site || 'wrist'` fallback stamp every frame-routed recording 'wrist'. A declared site
-           (`s.site`) wins if an adapter ever carries one; otherwise it is the layout fact, and
-           `siteSource` stays 'device-default' so a grader can still tell a default from a declaration. */
-        site: s.site || deriveSiteFromLayout(s.ch, n, s.dual),
-        siteSource: s.siteSource || 'device-default',
-        acc: input.acc || null,
-        gyro: input.gyro || null,
-        magn: input.magn || null,
-        devicePPI: input.devicePPI || null,
-        markers: input.markers || null,
-        /* THE SEAM SIDECAR, carried across the frame boundary by `polar-sense-ppg` / `o2ring-ppg`
-           (SEAM-SIDECAR-CONSUMPTION §4). This branch rebuilds the rec from the frame, so a key the
-           adapter carried and this rebuild omitted would be a sidecar read and then discarded. `null`
-           when the drop carried none, which `_ppgSeamState` reads as 'no-seam-sidecar' — UNKNOWN,
-           never a clean night. */
-        seamsSidecar: input.seamsSidecar || null,
-        recordedSeams: input.recordedSeams || null,
-        recordedSeamsReason: input.recordedSeamsReason || null
-      };
+      /* ── THE PARSED RECORD CROSSES THE FRAME BOUNDARY WHOLE (Tern #25259, Swift #25232) ───────────
+         The two adapters ran `parsePPG`, and this arm then built the record again from a fixed key
+         list. Each key outside the list was lost: `clockResyncs`, `hostAxis`, `spans`, `gap`,
+         `endEpochMs`, the rate fields and the row counts. Made-up input: 300 s at 55 Hz with a
+         counter step of -100 s. The text road refused the measurement with `clock-seam`. The frame
+         road gave a measurement block, 0 resyncs and `device-only`.
+         The adapter now sends the record beside `samples` (`parsedRec`), and this arm uses it.
+         A second key list was the cause, so a longer list is not the repair.
+         THE RECORD WINS ONLY WHILE IT STILL DESCRIBES THE FRAME: the channel list and the time axis
+         are the same objects, and the rate and the start are the same values. A step that replaces
+         one of them makes the record a description of other samples, and the key list below runs.
+         The fields that the orchestrator adds to the frame still reach the result. */
+      var pr = input.parsedRec;
+      var prSame = !!pr && pr.ch === s.ch && (s.relSec == null || pr.relSec === s.relSec) && (input.fs == null || pr.fs === input.fs) && (input.t0Ms == null || pr.t0Ms === input.t0Ms);
+      if (prSame) {
+        rec = Object.assign({}, pr);
+        if (input.acc) rec.acc = input.acc;
+        if (input.gyro) rec.gyro = input.gyro;
+        if (input.magn) rec.magn = input.magn;
+        if (input.devicePPI) rec.devicePPI = input.devicePPI;
+        if (input.markers) rec.markers = input.markers;
+        if (s.site) {
+          rec.site = s.site;
+          rec.siteSource = s.siteSource || 'declared';
+        }
+      } else {
+        rec = {
+          ch: s.ch,
+          amb: s.amb || null,
+          relSec: relSec,
+          n: n,
+          fs: fs,
+          t0Ms: input.t0Ms != null ? input.t0Ms : s.t0Ms != null ? s.t0Ms : null,
+          offsetMin: input.offsetMin != null ? input.offsetMin : null,
+          durSec: s.durSec != null ? s.durSec : n > 1 ? (n - 1) / fs : 0,
+          /* §1.4 — derive site here too, by the SAME rule as the text path. Omitting it let the export's
+             `rec.site || 'wrist'` fallback stamp every frame-routed recording 'wrist'. A declared site
+             (`s.site`) wins if an adapter ever carries one; otherwise it is the layout fact, and
+             `siteSource` stays 'device-default' so a grader can still tell a default from a declaration. */
+          site: s.site || deriveSiteFromLayout(s.ch, n, s.dual),
+          /* A site that the frame gives is a declared site (Tern #25259, L3). The line gave
+             'device-default' for it, which is the word for a site read from the optical layout. */
+          siteSource: s.siteSource || (s.site ? 'declared' : 'device-default'),
+          acc: input.acc || null,
+          gyro: input.gyro || null,
+          magn: input.magn || null,
+          devicePPI: input.devicePPI || null,
+          markers: input.markers || null,
+          /* THE SEAM SIDECAR, carried across the frame boundary by `polar-sense-ppg` / `o2ring-ppg`
+             (SEAM-SIDECAR-CONSUMPTION §4). This branch rebuilds the rec from the frame, so a key the
+             adapter carried and this rebuild omitted would be a sidecar read and then discarded. `null`
+             when the drop carried none, which `_ppgSeamState` reads as 'no-seam-sidecar' — UNKNOWN,
+             never a clean night. */
+          seamsSidecar: input.seamsSidecar || null,
+          recordedSeams: input.recordedSeams || null,
+          recordedSeamsReason: input.recordedSeamsReason || null,
+          /* ∅ THIS RECORD COMES FROM A KEY LIST, SO IT DOES NOT CARRY THE COUNTER-STEP SCAN. The count
+             of resyncs is unknown here, and the timing block must not publish 0 for it. */
+          clockScanReason: 'this frame carries no parsed record, so the counter-step scan of the parse did not reach this result'
+        };
+      }
     } else if (input && Array.isArray(input.ch)) {
       rec = input; // already a parsed rec (app / test path)
     } else {

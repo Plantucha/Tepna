@@ -15828,6 +15828,124 @@
       );
     });
 
+    /* Tern #25259 · the frame road of `PpgDex.compute` built the record again from a key list, so the
+       counter-step scan, the host axis and the end stamp of the parse did not reach the result. The
+       two real adapters make each frame here. Made-up input only. */
+    group('PpgDex frame road carries the parsed record of the adapter', 'ppgdex-dsp · polar-sense-ppg · o2ring-ppg · clock-seam · absence · ∅', function (T) {
+      var P = env.PPGDSP || env.PpgDSP,
+        PD = env.PpgDex,
+        SA = env.SignalAdapters;
+      if (!P || !PD || !SA || typeof P.computeResult !== 'function' || typeof SA.byId !== 'function') {
+        T.skip('PPGDSP, PpgDex and SignalAdapters available', 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+      var text = function (o) {
+        var dur = o.dur || 120;
+        var L = [o.one ? 'Phone timestamp;sensor timestamp [ns];channel 0' : 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 55 * dur; i++) {
+          var t = i / 55;
+          var ph = (t * 1.1) % 1;
+          var pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.55) / 0.12, 2));
+          var hole = o.hole && t >= 50 && t < 70;
+          var v = function (g) {
+            return hole ? 0 : Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(i * 1.7 + g));
+          };
+          var dev = Math.round(t * 1e9 + 5e12 + (o.step && t >= 60 ? -100e9 : 0));
+          L.push(new Date(T0 + t * 1000).toISOString().replace('Z', '') + ';' + dev + ';' + v(1) + (o.one ? '' : ';' + v(1.1) + ';' + v(0.9) + ';650500'));
+        }
+        if (o.junk) L.push(new Date(T0 + (dur + 600) * 1000).toISOString().replace('Z', '') + ';' + Math.round((dur + 600) * 1e9 + 5e12) + ';900000;junk;900000;650500');
+        return L.join('\n');
+      };
+      var opts = { rich: true, source: 'frame-road-test' };
+      var both = function (id, o) {
+        var tx = text(o);
+        var frame = SA.runAdapter(SA.byId(id), tx, {});
+        var a = PD.compute(tx, opts),
+          b = PD.compute(frame, opts);
+        // the generation stamp is the time of the call, so it is the one key that the roads do not share
+        a.schema.generated = b.schema.generated = null;
+        return { frame: frame, a: a, b: b, same: JSON.stringify(a) === JSON.stringify(b) };
+      };
+      [
+        ['polar-sense-ppg', { step: 1 }, 'a counter step'],
+        ['polar-sense-ppg', { hole: 1 }, 'a pinned run'],
+        ['polar-sense-ppg', {}, 'a clean record'],
+        ['o2ring-ppg', { step: 1, one: 1 }, 'a counter step']
+      ].forEach(function (c) {
+        var r = both(c[0], c[1]);
+        T.ok(c[0] + ' · ' + c[2] + ' · the frame road gives the export of the text road, key by key', r.same);
+        if (c[1].step) {
+          T.eq(c[0] + ' · the frame road refuses the measurement over the counter step', r.b.measurement, null);
+          T.eq(c[0] + ' · the frame road counts the resync', r.b.recording.timing.resyncs, 1);
+          T.ok(c[0] + ' · the frame road does not name device-only for a file with a host column', r.b.recording.timing.timingSource !== 'device-only', r.b.recording.timing.timingSource);
+        }
+      });
+      var clean = both('polar-sense-ppg', {});
+      T.ok('CONTROL · the clean record gives a measurement on the frame road', clean.b.measurement != null);
+      T.eq('CONTROL · the clean record counts 0 resyncs, a count that the scan made', clean.b.recording.timing.resyncs, 0);
+      var hole = both('polar-sense-ppg', { hole: 1 });
+      T.ok(
+        'the pinned run reaches the coverage of the frame road',
+        JSON.stringify(hole.b.quality) === JSON.stringify(hole.a.quality) && JSON.stringify(hole.b.quality) !== JSON.stringify(clean.b.quality)
+      );
+      T.ok('the record is not an enumerable key of the frame, so a structured copy does not fail on it', Object.keys(clean.frame).indexOf('parsedRec') < 0 && !!clean.frame.parsedRec);
+
+      /* The record wins only while it still describes the samples of the frame. */
+      var step = both('polar-sense-ppg', { step: 1 }).frame;
+      var swapped = Object.assign({}, step);
+      Object.defineProperty(swapped, 'parsedRec', { value: step.parsedRec, enumerable: false });
+      swapped.samples = Object.assign({}, step.samples, {
+        ch: step.samples.ch.map(function (x) {
+          return x.slice();
+        })
+      });
+      var rs = P.computeResult(swapped),
+        es = PD.compute(swapped, opts);
+      T.eq('replaced samples · the old record does not win, and the resync list is unknown', rs.clockResyncs, null);
+      T.ok('replaced samples · the result carries the reason', /no parsed record/.test(rs.clockResyncsReason || ''), rs.clockResyncsReason);
+      T.eq('replaced samples · the timing block gives null for the resyncs, not 0', es.recording.timing.resyncs, null);
+      T.eq('replaced samples · the timing block gives null for the seams, not 0', es.recording.timing.seams, null);
+      T.ok('replaced samples · the timing block carries the reason', /no parsed record/.test(es.recording.timing.reason || ''), es.recording.timing.reason);
+      T.ok('CONTROL · a result of the text road carries no such reason key', !('clockResyncsReason' in P.computeResult(text({}))));
+
+      /* The fields that the orchestrator adds to the frame still reach the record. */
+      var accL = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var k = 0; k < 120 * 26; k++) {
+        var at = (k * 1000) / 26;
+        accL.push(new Date(T0 + at).toISOString().replace('Z', '') + ';' + Math.round(at * 1e6 + 5e12) + ';10;20;' + (1000 + (k % 5)));
+      }
+      var withAcc = SA.runAdapter(SA.byId('polar-sense-ppg'), text({}), { companions: { acc: accL.join('\n') } });
+      withAcc.markers = [{ relSec: 5, type: 'made-up' }];
+      var rAcc = P.computeResult(withAcc);
+      T.ok('the ACC list that the adapter adds to the frame reaches the result', !!(withAcc.acc && withAcc.acc.length) && rAcc.accSidecar.loaded === true, JSON.stringify(rAcc.accSidecar));
+      T.eq('a marker list on the frame reaches the result', rAcc.markers.length, 1);
+      T.ok('the record of the adapter itself gets no ACC key', !('acc' in withAcc.parsedRec));
+      T.eq('the frame with an ACC list still counts 0 resyncs', P.compute(withAcc, opts).recording.timing.resyncs, 0);
+
+      /* L1 · a short clean record has no resync, so the reason does not name one. */
+      var short = P.parsePPG(text({ dur: 15 }));
+      T.ok(
+        'L1 · 15 s with no counter step: the axis reason names the record',
+        /^the record carries 2 anchor\(s\)/.test((short.hostAxis && short.hostAxis.reason) || ''),
+        short.hostAxis && short.hostAxis.reason
+      );
+      T.ok('L1 · the rate reason does not name a resync', !/post-resync/.test(short.fsRateReason || ''), short.fsRateReason);
+      /* L2 · a last row that the parse drops does not give the end stamp. */
+      var junk = P.parsePPG(text({ dur: 60, junk: 1 })),
+        ctl = P.parsePPG(text({ dur: 60 }));
+      T.eq('L2 · the parse drops the row with junk in channel 1', junk.rowsDroppedBy.ch1, 1);
+      T.eq('L2 · the end stamp is that of the last kept row', junk.endEpochMs, ctl.endEpochMs);
+      T.ok('L2 · CONTROL · the last kept row is at 59.98 s', Math.abs((ctl.endEpochMs - ctl.t0Ms) / 1000 - 59.981) < 0.002, (ctl.endEpochMs - ctl.t0Ms) / 1000);
+      /* L3 · a site that a frame gives is a declared site. */
+      var rec = P.parsePPG(text({}));
+      var hand = function (site) {
+        return P.computeResult({ samples: { ch: rec.ch, amb: rec.amb, relSec: rec.relSec, n: rec.n, durSec: rec.durSec, length: rec.n, site: site }, fs: rec.fs, t0Ms: rec.t0Ms });
+      };
+      T.eq('L3 · a frame with site ankle has the source declared', hand('ankle').siteSource, 'declared');
+      T.eq('L3 · CONTROL · a frame with no site keeps device-default', hand(undefined).siteSource, 'device-default');
+    });
+
     /* ════ DETECTOR STABILITY — A THIRD ALLAN IMPLEMENTATION, PINNED TO THE OTHER TWO ════
        PpgDex compares its own beat detector against the device firmware's using overlapping Allan
        deviation of the two beat-time series' DIFFERENCE. That difference is a phase series and the

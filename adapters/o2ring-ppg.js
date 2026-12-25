@@ -140,6 +140,11 @@
          parsed and then thrown away, which is the shape #4413 paid for one node over: a sidecar wired
          into one road and absent from the other. Present only when a sidecar parsed, so a drop without
          one builds a byte-identical frame. */
+      /* THE PARSED RECORD ITSELF CROSSES THE BOUNDARY (Tern #25259). `PpgDex.compute()` uses it when
+         `samples.ch` is still the channel list of this record, so no key of the parse is lost on
+         this road. It is not enumerable: the record holds functions, and a structured copy of the
+         frame must not fail on it. A copy thus loses the record, and `compute()` then says so. */
+      Object.defineProperty(frame, 'parsedRec', { value: rec, enumerable: false, writable: true, configurable: true });
       if (rec.seamsSidecar) {
         frame.seamsSidecar = rec.seamsSidecar;
         frame.recordedSeams = rec.recordedSeams;
