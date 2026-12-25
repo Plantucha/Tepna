@@ -240,3 +240,86 @@ def test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash(pas
         False,
         f"a Wi-Fi password is at least {W.MIN_PSK_LEN} characters",
     )
+
+
+# ── a name is bytes (#23182) ──────────────────────────────────────────────────────────────────────
+def _scan_of(*fields):
+    head = "bssid\tfrequency\tsignal level\tflags\tssid\n"
+    return head + "".join(
+        f"aa:bb:cc:dd:ee:{i:02x}\t2412\t-{40 + i}\t[WPA2-PSK-CCMP][ESS]\t{f}\n" for i, f in enumerate(fields)
+    )
+
+
+@pytest.mark.parametrize(
+    "printed,raw",
+    [
+        ("HotelWifi", b"HotelWifi"),
+        (r"Caf\xc3\xa9", "Café".encode()),
+        (r"\xe3\x82\xab", "カ".encode()),  # nothing but escapes, and still a name
+        (r"\xff\xfe", b"\xff\xfe"),  # not UTF-8
+        (r"a\"b\\c", b'a"b\\c'),
+        (r"a\\x41", rb"a\x41"),  # an escaped backslash, then the text x41
+        (r"\e\n\r\t", b"\x1b\n\r\t"),
+        ("  two ", b"  two "),
+    ],
+)
+def test_A_SCAN_ROW_CARRIES_THE_NAME_ITSELF_BESIDE_THE_PRINTED_TEXT(printed, raw):
+    (row,) = W.parse_scan_results(_scan_of(printed))
+    assert row["ssid_hex"] == raw.hex() and row["ssid"] == printed.strip()
+
+
+def test_ONLY_A_NAME_OF_ZERO_BYTES_OR_OF_NOTHING_IS_HIDDEN():
+    assert W.parse_scan_results(_scan_of(r"\x00\x00", "", "  ")) == []
+    assert len(W.parse_scan_results(_scan_of(r"\x00a"))) == 1
+
+
+def test_TWO_NAMES_THAT_SHOW_THE_SAME_TEXT_ARE_TWO_NETWORKS():
+    rows = W.parse_scan_results(_scan_of("Net", "Net ", "Net"))
+    assert [(n["ssid_hex"], n["signal"]) for n in rows] == [(b"Net".hex(), -40), (b"Net ".hex(), -41)]
+
+
+def test_THE_KEY_IS_DERIVED_FROM_THE_BYTES_OF_THE_NAME():
+    assert W.derive_psk("Café".encode(), "hunter2hunter2") == W.derive_psk("Café", "hunter2hunter2")
+    assert W.derive_psk("Café".encode(), "hunter2hunter2") != W.derive_psk(r"Caf\xc3\xa9", "hunter2hunter2")
+
+
+def test_A_TYPED_BACKSLASH_STAYS_A_BACKSLASH():
+    assert W.name_bytes(r"a\x41") == (rb"a\x41", None)
+    assert W.name_bytes(r"a\x41", "6141") == (b"aA", None)
+
+
+_UNSAFE = "that network name cannot be written safely"
+_UNREADABLE = "that network name is not readable — scan again"
+_LONG = "that SSID is longer than 802.11 allows (32 bytes)"
+
+
+@pytest.mark.parametrize(
+    "ssid,ssid_hex,error",
+    [
+        ("", None, "choose a network first"),
+        ("  ", "2020", "choose a network first"),
+        (None, None, "choose a network first"),
+        (7, None, "choose a network first"),
+        ("a\nb", None, _UNSAFE),
+        ("a\x1fb", None, _UNSAFE),
+        ("a\x7fb", None, _UNSAFE),
+        ("a\nb", "61", _UNSAFE),
+        ("a\ud800", None, _UNSAFE),
+        ("Net", "", _UNREADABLE),
+        ("Net", "616", _UNREADABLE),
+        ("Net", "6g", _UNREADABLE),
+        ("Net", "61\n", _UNREADABLE),
+        ("Net", 61, _UNREADABLE),
+        ("Net", "61" * 33, _LONG),
+        ("é" * 17, None, _LONG),
+    ],
+)
+def test_A_NAME_THAT_CANNOT_BE_WRITTEN_SAFELY_IS_REFUSED_WITH_ITS_REASON(ssid, ssid_hex, error):
+    assert W.name_bytes(ssid, ssid_hex) == (None, error)
+    assert W.validate_passphrase(ssid, "hunter2hunter2", W.SECURED, ssid_hex) == (False, error)
+
+
+def test_A_LEGAL_NAME_IS_JUDGED_BY_ITS_BYTES_AND_NOT_BY_ITS_PRINTED_LENGTH():
+    printed = r"\xc3\xa9" * 16
+    assert W.validate_passphrase(printed, "hunter2hunter2", W.SECURED, "c3a9" * 16) == (True, None)
+    assert W.name_bytes("a b~", None) == (b"a b~", None)

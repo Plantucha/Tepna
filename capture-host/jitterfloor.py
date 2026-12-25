@@ -54,7 +54,10 @@ def _parse_stamp(s: str) -> datetime | None:
     constant offset and false at the fall-back seam, which is a step INSIDE the series)."""
     if not _STAMP.match(s):
         return None
-    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%f")
+    try:
+        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%f")
+    except ValueError:
+        return None  # the right shape with no such date or time (month 13): a bad row, so it is dropped too
 
 
 def parse_pmdarrival(
@@ -126,6 +129,9 @@ def _device_axis_is_drawn(dev_deltas_ns: list[int]) -> bool:
         Verity acc / ppg 0.000015 … 0.000068
 
     Integer ns on purpose: `%` on floats would reintroduce the fuzz this test exists to avoid.
+
+    LIMIT: the grid must be a whole number of ns. A drawn axis at 52 Hz or 130 Hz has rounded steps, so it
+    reads as a REAL clock here. No writer of this suite makes such an axis; one that does needs a new test.
 
     ∅ NO POSITIVE DELTA AT ALL ⇒ DRAWN. An axis that never advances (Verity `ppi`: 100 % zero deltas in
     both arms) is not a clock either, and vs-device against it would difference host stamps against a
@@ -384,11 +390,24 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         print("usage: jitterfloor.py <night-dir> [--json]")
         return 0
-    result = night_floor(Path(argv[0]))
+    night = Path(argv[0])
+    result = night_floor(night)
     if "--json" in argv:
         print(json.dumps(result, indent=1, sort_keys=True))
         return 0
     if result["floor"] is None:
+        # Three causes that hold no short stream: say which one, so that nobody looks for missing frames.
+        if not night.is_dir():
+            print("no folder %s — nothing was read" % night)
+            return 1
+        if result["zone_reason"] in ZONE_REFUSALS:
+            print(
+                "the night refuses its time zone (%s) — no stream was read, no floor claimable" % result["zone_reason"]
+            )
+            return 1
+        if not any(night.glob("*_PMDARRIVAL.csv")):
+            print("no *_PMDARRIVAL.csv file in %s — no floor claimable for this night" % night)
+            return 1
         print(
             "no stream yielded a jitter record — each has under %d frames or under %d measured "
             "(positive) host gaps; no floor claimable for this night" % (MIN_FRAMES, MIN_FRAMES - 1)

@@ -46,6 +46,9 @@ __all__ = [
     "note_after_spool",
     "is_complete",
     "resume_action",
+    "retry_wait_s",
+    "retry_due",
+    "RETRY_WAITS_S",
     "should_reconcile",
     "job_id_for",
     "SCHEMA",
@@ -100,6 +103,7 @@ def new_job(ended_at_ms, source: str, now_ms: float, *, device=None) -> dict:
         "retry_count": 0,
         "last_attempt_ms": None,
         "last_error": None,
+        "told_date": None,
         "completed_ms": None,
         "files": None,
         "bytes": None,
@@ -172,6 +176,32 @@ def resume_action(job, now_ms: float) -> tuple[str, str]:
         f"job {job.get('job_id')} is {job.get('state')} "
         f"(attempt {job.get('retry_count') or 0}) — INTERRUPTED, not harvested"
     )
+
+
+#: The wait after the 1st, the 2nd, and each later failed attempt, from the START of that attempt. Until
+#: 2026-12-24 nothing read `retry_count`, so a card that did not answer was read again on each 60 s tick:
+#: 179 attempts, and with a webhook 179 messages, in a three-hour probe (board #23170).
+RETRY_WAITS_S = (300.0, 900.0, 3600.0)
+
+
+def retry_wait_s(job) -> float:
+    """The wait that the attempts of this job have earned, in seconds. 0 for a job with no attempt."""
+    n = job.get("retry_count") or 0
+    return RETRY_WAITS_S[min(int(n), len(RETRY_WAITS_S)) - 1] if n > 0 else 0.0
+
+
+def retry_due(job, now_ms: float) -> bool:
+    """May an owed job start again now? The daily window and a new therapy end do not ask.
+
+    Only a DEFERRED job waits: its last attempt ended with a reason. A job still in `harvest_attempted`
+    was interrupted by a restart, and the boot path owes it work at once.
+
+    An attempt stamp in the FUTURE counts as due. A clock that went back would else hold the job for as
+    long as the step, and the cost of a wrong "due" is one card read."""
+    last = job.get("last_attempt_ms")
+    if job.get("state") != HARVEST_DEFERRED or last is None or last > now_ms:
+        return True
+    return now_ms - last >= retry_wait_s(job) * 1000.0
 
 
 def should_reconcile(job, now_ms: float, window_date=None) -> tuple[bool, str]:

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import os
+import re
 import struct
 
 # ── CRC-16/CCITT-FALSE, table-driven (the ResMed EDF checksum) ────────────────────────────────────────
@@ -123,6 +124,22 @@ def read_span(raw: bytes):
     if len(raw) < _MAIN:
         raise ValueError(f"EDF too short: {len(raw)} bytes (need >={_MAIN} header)")
     return int(_fld(raw, 236, 8)), _fld(raw, 244, 8)
+
+
+def read_start(raw: bytes):
+    """The civil start of the recording from the 256-byte MAIN header, or None when it holds none.
+
+    `DD.MM.YY` and `HH.MM.SS`, as the EDF standard writes them. The result has no zone: it is the clock of
+    the device. A blank or impossible stamp is None, never a default date."""
+    m = re.fullmatch(r"(\d\d)\.(\d\d)\.(\d\d) (\d\d)\.(\d\d)\.(\d\d)", f"{_fld(raw, 168, 8)} {_fld(raw, 176, 8)}")
+    if m is None:
+        return None
+    d, mo, y, hh, mi, ss = (int(g) for g in m.groups())
+    try:
+        # EDF writes two digits of the year and pivots at 85, the first year of the format.
+        return _dt.datetime(y + (1900 if y >= 85 else 2000), mo, d, hh, mi, ss)
+    except ValueError:
+        return None
 
 
 def read_span_file(fh):

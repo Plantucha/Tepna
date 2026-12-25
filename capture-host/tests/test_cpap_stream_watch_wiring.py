@@ -18,10 +18,10 @@ def _journal(root, rows):
     (root / "SESSIONDETECT.csv").write_text("\n".join([HDR] + [f"{ms};i;i;;;i;f;True;{st};0;0;" for ms, st in rows]))
 
 
-def _edf(path, n_records, sec_per_record):
-    """A whole EDF: the watchdog reads `n_records` and the seconds, and measures the body behind them."""
+def _edf(path, n_records, sec_per_record, start=""):
+    """A whole EDF: the watchdog reads the start, `n_records` and the seconds, and measures the body."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(edf_head(n_records, sec_per_record))
+    path.write_bytes(edf_head(n_records, sec_per_record, start=start))
 
 
 def _cfg(edf_dir):
@@ -55,7 +55,7 @@ def test_the_2026_08_27_night_one_record_for_a_six_hour_session(tmp_path):
     """Started and stopped a second later: a 7 KB file for a six-hour night. A bytes>0 check passes it."""
     t0 = _t0("2026-08-27")
     _journal(tmp_path, [(t0 + i * 30_000, "Therapy") for i in range(720)])
-    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "20260827_2340_BRP.edf", 1, 60)
+    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "20260827_2340_BRP.edf", 1, 60, "20260827_234000")
     got = capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "2026-08-27")
     assert got["state"] == W.DIED_EARLY, got
 
@@ -67,8 +67,8 @@ def test_a_covered_night_is_quiet(tmp_path):
     # 20 rows x 30 s = 10 min of head-start before the capture began (measured shape 2026-08-30:
     # 429 min of EDF beside 1.7 min observed).
     _journal(tmp_path, [(t0 + i * 30_000, "Therapy") for i in range(20)])
-    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "a_BRP.edf", 300, 60)
-    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "b_BRP.edf.part", 50, 60)
+    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "a_BRP.edf", 300, 60, "20260827_231000")
+    _edf(tmp_path / "edf" / "DATALOG" / "20260827" / "b_BRP.edf.part", 50, 60, "20260828_041500")
     got = capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "2026-08-27")
     assert got["state"] == W.OK and got["stream_min"] == 350.0
 
@@ -83,7 +83,7 @@ def test_a_session_in_the_NEIGHBOURING_folder_is_still_found(tmp_path):
     # 20 rows x 30 s = 10 min of head-start before the capture began (measured shape 2026-08-30:
     # 429 min of EDF beside 1.7 min observed).
     _journal(tmp_path, [(t0 + i * 30_000, "Therapy") for i in range(20)])
-    _edf(tmp_path / "edf" / "DATALOG" / "20260828" / "a_BRP.edf", 350, 60)
+    _edf(tmp_path / "edf" / "DATALOG" / "20260828" / "a_BRP.edf", 350, 60, "20260828_000500")
     got = capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "2026-08-27")
     assert got["state"] == W.OK, "a session filed under the device's date read as a missed capture"
 
@@ -115,7 +115,7 @@ def test_an_UNREADABLE_edf_does_not_stop_the_readable_ones(tmp_path):
     # short head-start, long stream — the covered shape (see test_a_covered_night_is_quiet)
     _journal(tmp_path, [(t0 + i * 30_000, "Therapy") for i in range(20)])
     d = tmp_path / "edf" / "DATALOG" / "20260827"
-    _edf(d / "good_BRP.edf", 350, 60)
+    _edf(d / "good_BRP.edf", 350, 60, "20260827_231000")
     (d / "short_BRP.edf.part").write_bytes(b"\0" * 12)
     got = capture._cpap_stream_watch_row(_cfg(tmp_path / "edf"), str(tmp_path), "2026-08-27")
     assert got["state"] == W.OK and got["stream_min"] == 350.0
