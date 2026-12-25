@@ -29060,6 +29060,53 @@
       T.ok('ANTI-VACUITY · one beat fewer moves the figure in most of them, so a wrong bound shows', moved >= 6, moved + ' of 12');
     });
 
+    group('ECGDex posture series — an epoch with no gravity vector leaves the series (Tern #25187 E1, E2)', 'ecgdex-dsp · acc · posture · unknown-is-no-position', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.accAnalyze === 'function')) {
+        T.skip('ECGDSP.accAnalyze available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* Made-up rows: three epochs of 5 min at 4 Hz. `mid` is the vector of the second epoch. */
+      var FS = 4,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        PER = FS * 300;
+      function mk(mid) {
+        var a = [];
+        for (var i = 0; i < 3 * PER; i++) {
+          var j = Math.sin(i * 0.7) * 0.02;
+          var v = i >= PER && i < 2 * PER ? mid : [0, 0, 1];
+          var still = v[0] === 0 && v[1] === 0 && v[2] === 0;
+          a.push({ x: still ? 0 : v[0] + j, y: still ? 0 : v[1] + j * 0.5, z: still ? 0 : v[2] + j * 0.25, tsMs: T0 + (i / FS) * 1000 });
+        }
+        return a;
+      }
+      var eps = [{ tMin: 0 }, { tMin: 5 }, { tMin: 10 }];
+      var labels = function (an) {
+        return (an.postureSeries || []).map(function (p) {
+          return p.tMin + ':' + p.label;
+        });
+      };
+      var hole = D.accAnalyze(mk([0, 0, 0]), FS, T0, 900, eps);
+      var side = D.accAnalyze(mk([1, 0, 0]), FS, T0, 900, eps);
+      var first = labels(side)[0] ? labels(side)[0].slice(2) : null;
+      T.eq('CONTROL · three epochs with a vector give three rows and two changes', [labels(side).length, side.postureTransitions], [3, 2]);
+      T.ok('CONTROL · the middle epoch has a position of its own', labels(side)[1] !== '5:' + first, JSON.stringify(labels(side)));
+      T.eq('the epoch with a zero vector leaves the series', labels(hole), ['0:' + first, '10:' + first]);
+      T.eq('…so it counts no position change', hole.postureTransitions, 0);
+      T.eq('…and takes no share of the breakdown', JSON.stringify(hole.postureBreakdown), JSON.stringify([{ label: first, pct: 100 }]));
+      var appSrc = (env.sources && env.sources['ecgdex-app.js']) || '';
+      T.ok('the app source is readable', appSrc.length > 2000, String(appSrc.length));
+      T.eq('E2 · no row says "Nocturnal floor + 8 (awake est)"', (appSrc.match(/\? 'Nocturnal floor \+ 8/g) || []).length, 0);
+      T.eq(
+        'E2 · the row of an entered resting HR says who entered it',
+        (appSrc.match(/r\.profile && r\.profile\.rhr > 0 \? 'Entered in the profile' : 'Measured · mean HR of the record'/g) || []).length,
+        1
+      );
+      T.eq('E2 · the tile says the same', (appSrc.match(/r\.profile && r\.profile\.rhr > 0 \? 'entered in the profile' : 'mean HR of the record'/g) || []).length, 1);
+      var dspSrc = (env.sources && env.sources['ecgdex-dsp.js']) || '';
+      T.eq('#25188 · the export text of the epochs names no IR-risk', [dspSrc.length > 2000, (dspSrc.match(/IR-risk/g) || []).length], [true, 0]);
+    });
+
     group('ECGDex ACC placement — an alignment is measured or it is absent (∅)', 'ecgdex-dsp · acc · placement · fabricated-absence', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.accExtras === 'function' && typeof D.accAnalyze === 'function')) {
@@ -67652,7 +67699,7 @@
           '#20243 · a correction rate of 20 % has a grade, 20.1 % and an unknown rate have none',
           [20, 20.1, null, undefined].map((c) => P.rmssdGrade(58, gr(true, { correctionRate: c }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
           [
-            '58 | ok | Age reference ~40 ms',
+            '58 | neutral | App estimate ~40 ms · not graded',
             '58 | neutral | Not graded · correction rate 20.1 %, above 20 %',
             '58 | neutral | Not graded · correction rate not known',
             '58 | neutral | Not graded · correction rate not known'
@@ -67661,7 +67708,7 @@
         T.eq(
           '#20243 · a record too short has no grade, and the overnight tier has one',
           ['ultra-short', 'insufficient', 'overnight'].map((t) => P.rmssdGrade(58, gr(true, { tier: t }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
-          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | ok | Age reference ~40 ms']
+          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | neutral | App estimate ~40 ms · not graded']
         );
         T.eq(
           '#20243 · the order of the reasons: no value, short record, correction, above 250 ms, no age',
@@ -67675,11 +67722,18 @@
           ['No value for rMSSD', 'Not graded · needs ≥5 min', 'Not graded · correction rate 30 %, above 20 %', 'Not graded · rMSSD above 250 ms', 'Not graded · no age entered']
         );
         T.eq('#19924 · ECGProfile has no HRV Score to call', typeof P.hrvScore, 'undefined');
-        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdGrade(58, gr(true)), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
+        /* DELIBERATE UPDATE (Tern #25157 section 3): no colour from the age value. The grade names the app
+           estimate and gives it to the hero note. */
+        T.eq('#19924 · the hero value is the measured rMSSD, with the app estimate beside it and no colour', P.rmssdGrade(58, gr(true)), {
+          value: 58,
+          cls: 'neutral',
+          tier: 'App estimate ~40 ms · not graded',
+          estimate: 40
+        });
         T.eq(
-          '#19924 · the three colours at 40, 39, 29, 28 and 27 ms against 40 ms',
+          '#25157 · no colour at 40, 39, 29, 28 and 27 ms against an app estimate of 40 ms',
           [40, 39, 29, 28, 27].map((v) => P.rmssdGrade(v, gr(true)).cls),
-          ['ok', 'warn', 'warn', 'bad', 'bad']
+          ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
         );
         T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdGrade(58, gr(false)), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
         T.eq(
@@ -67692,7 +67746,7 @@
           ]
             .map((c) => P.rmssdGrade(c[0], gr(c[1])))
             .map((g) => g.cls + ' | ' + g.tier),
-          ['ok | Age reference ~40 ms', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
+          ['neutral | App estimate ~40 ms · not graded', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
         );
         T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdGrade(10608.5, gr(true)), {
           value: 10608.5,
@@ -68046,11 +68100,11 @@
       var good = hero({ hrvLowConfidence: false });
       var bad = hero({ hrvLowConfidence: true, hrvLowConfidenceReason: '61.22% of the intervals were replaced (limit 20%)' });
       T.ok(
-        'CONTROL · a clean record names its age reference and has a colour',
-        /Age reference ~35 ms/.test(good) && /--readiness-color:var\(--status-ok\)/.test(good) && /rs-val ok/.test(good),
+        'CONTROL · a clean record names the app estimate beside the value, and the value has no colour (#25157)',
+        /The app estimate for age 40 is ~35 ms\./.test(good) && /--readiness-color:var\(--text3\)/.test(good) && !/<b>(above|about typical|below)<\/b>/.test(good),
         good.slice(0, 900)
       );
-      T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
+      T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/app estimate for age/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
     });
@@ -111755,7 +111809,8 @@
         var kA = kpi(Object.assign({}, bare, { ageEntered: true, expRmssd: 40 }));
         T.eq('KPI · a null rMSSD grades neutral against an entered age norm too', JSON.stringify(tile(kA, 'rMSSD')), '["neutral","—","No value for rMSSD"]');
         var kA2 = kpi(Object.assign({}, ctrl, { tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 1, dispRm: 5 }));
-        T.eq('KPI · CONTROL a measured rMSSD still grades against that norm', (tile(kA2, 'rMSSD') || [])[0], 'ok');
+        /* DELIBERATE UPDATE (Tern #25157 section 3): a measured rMSSD takes no colour from the age value. */
+        T.eq('KPI · a measured rMSSD takes no grade against the app estimate', (tile(kA2, 'rMSSD') || [])[0], 'neutral');
         T.eq(
           'hrStat · a null grades neutral, and a measured 0 still grades',
           JSON.stringify([cap.hrStat(null), cap.hrStat(NaN), cap.hrStat(0), cap.hrStat(60), cap.hrStat(90), cap.hrStat(120)]),
@@ -111858,8 +111913,14 @@
           T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250, why250]);
           T.eq('page at 300 ms · the badge stays in each place' + who, pg.badge, [true, true, true, true]);
         });
-        T.eq('CONTROL · page at 45 ms with an age has one colour in all five places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok', 'proj-good']);
-        T.eq('CONTROL · page at 20 ms with an age is `bad` in all five places', rmPage(20, true).colour, ['--status-concern', 'bad', 'bad', 'bad', 'proj-bad']);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the app estimate gives no colour in any place. */
+        T.eq('page at 45 ms with an age · no place has a colour', rmPage(45, true).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        T.eq('page at 20 ms with an age · no place has a colour', rmPage(20, true).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        T.eq(
+          'page at 20 ms with an age · each place names the app estimate',
+          rmPage(20, true).note.map((n) => /App estimate ~\d+ ms · not graded$/.test(n)),
+          [true, true, true, true, true]
+        );
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms in a record that doubts its beats · no place has a colour', rmPage(45, true, { hrvLowConfidence: true, hrvLowConfidenceReason: 'R' }).colour, [
@@ -111962,10 +112023,10 @@
         T.eq('#20465 · a record under 2 min, or with no known length, gives it none either', sdPage(32, 'insufficient'), 'neutral neutral neutral neutral');
         T.eq('#20465 · in a whole night the row has no colour and the tile keeps its class', sdPage(50, 'full', true).split(' ').slice(0, 2), ['ok', 'neutral']);
         T.eq('#20332 · an absent SDNN is not a bad one, and the hero leaves it out', sdPage(null), 'neutral neutral  neutral');
-        /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
+        /* #20251 F4 · an rMSSD of 0 is a legal value and the row prints it. Its logarithm does not exist, so
            the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
         var pgZ = Object.assign({}, ctrl, { rmssd: 0, dispRm: 0, lnrmssd: null, tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 39 });
-        T.eq('page at 0 ms · the rMSSD row grades it', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['bad', '0']);
+        T.eq('page at 0 ms · the rMSSD row prints it with no colour (#25157)', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['neutral', '0']);
         T.eq(
           'page at 0 ms · the ln(rMSSD) row has no value and no class',
           [0, 1, 3].map((i) => (rowOf(pgZ, 'ln(rMSSD)') || [])[i]),

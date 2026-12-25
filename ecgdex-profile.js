@@ -249,8 +249,11 @@
     if (!Number.isFinite(r.correctionRate)) return none('correction rate not known');
     if (r.correctionRate > RMSSD_GRADE_MAX_CORR_PCT) return none('correction rate ' + r.correctionRate + ' %, above ' + RMSSD_GRADE_MAX_CORR_PCT + ' %');
     if (rm > RMSSD_GRADE_MAX_MS) return none('rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms');
+    /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
+       with no source. The class is neutral on each arm; the last arm names the estimate, and
+       `estimate` tells the hero that the value passed each hold above. */
     if (!r.ageEntered || !(r.expRmssd > 0)) return none('no age entered');
-    return { value: rm, cls: rm >= r.expRmssd ? 'ok' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad', tier: 'Age reference ~' + r.expRmssd + ' ms' };
+    return { value: rm, cls: 'neutral', tier: 'App estimate ~' + r.expRmssd + ' ms · not graded', estimate: r.expRmssd };
   }
   /* The one grade of an SDNN on this page: from 50 ms ok, from 30 ms warn. The hero, the bench card, the
      tile and the table row call it. The limits are display conventions with no source. An absent SDNN or a
@@ -424,11 +427,10 @@
        so, in the words the detail rows below already use. */
     let ageNote = 'No age entered, so this card shows no age-relative HRV comparison.';
     if (r.ageEntered) {
-      const ratio = r.dispRm / r.expRmssd;
-      if (hero.cls === 'neutral') ageNote = hero.tier + '.';
-      else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
-      else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
-      else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
+      /* The measured value and the app estimate only: the note places the value neither above nor
+         below the estimate. A hold of `rmssdGrade` prints its reason. */
+      if (hero.estimate == null) ageNote = hero.tier + '.';
+      else ageNote = `rMSSD ${r.dispRm} ms. The app estimate for age ${p.age} is ~${hero.estimate} ms.`;
     }
     /* The apnea clauses that stood here ("flags moderate sleep-apnea risk", "therapy isn't fully
        controlling events") were all gated on `apneaRisk.sev`, i.e. on CVHR crossing AHI's

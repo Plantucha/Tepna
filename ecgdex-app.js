@@ -759,7 +759,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-            sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
+            sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record',
             s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
           },
       {
@@ -2205,12 +2205,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function renderTable(r) {
     const D = r.morph ? r.morph.delin : null;
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
-       takes the class of that one. Both show the age reference, or a dash when there is none. */
+       takes the class of that one. Both show the app estimate with no "≥", or a dash when there is none. */
     const _rmRow = rmGrade(r, r.rmssd);
     const _lnRow = r.lnrmssd == null ? { cls: 'neutral', tier: 'no value' } : rmGrade(r, r.dispRm);
     const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
-    const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
-    const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
+    const _rmRef = _hasRef ? 'app estimate ' + r.expRmssd : '—';
+    const _lnRef = _hasRef ? 'app estimate ' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', r.tierMsg],
@@ -2246,7 +2246,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             'bpm',
             r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
             !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
-            r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'
+            /* THE NOTE NAMES THE SOURCE OF THE VALUE (Tern #25187 E2). The arm of the night floor is the
+               row above, so this arm holds an entered value or the mean HR of the record. The old text
+               'Nocturnal floor + 8 (awake est)' stood on each long record, and on an entered value too. */
+            r.profile && r.profile.rhr > 0 ? 'Entered in the profile' : 'Measured · mean HR of the record'
           ],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
          `expRmssd` (a prior) under the target "age norm". Same predicate, same disclosure. */

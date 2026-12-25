@@ -7199,7 +7199,10 @@
         if (seg.length > fs * 30) {
           actSeries.push({ tMin: e.tMin, act: +(/** @type {number} */ (std(seg)).toFixed(1)), resp: e.resp || null }); // seg.length > fs * 30
           const pp = _posture(median(ex), median(ey), median(ez));
-          postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
+          /* ∅ AN EPOCH WITH NO GRAVITY VECTOR LEAVES THE SERIES (Tern #25187 E1), as an epoch with too few
+             samples does. 'Unknown' is no position: one zero vector between two Supine epochs counted
+             two position changes and took a share of the breakdown. */
+          if (pp.tiltDeg != null) postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
         }
       }
     }
@@ -8579,7 +8582,7 @@
           }
         : null,
       timeseries: {
-        doc: 'Per-5-min-epoch aggregates — the primary cross-node feed. GlucoDex regresses epochRMSSD/epochHR for nocturnal autonomic-instability → IR-risk; epoch.qtc (when present, nearest 15-min windowed QTc) lets it line QTc up against overnight glucose.',
+        doc: 'Per-5-min-epoch aggregates — the primary cross-node feed. A glucose node can line epochRMSSD/epochHR up against overnight glucose; epoch.qtc (when present, nearest 15-min windowed QTc) sits on the same grid.',
         epochs: r.epochs.map((e) => {
           const o = {
             tMin: e.tMin,
