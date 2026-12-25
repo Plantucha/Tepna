@@ -2098,7 +2098,8 @@
 
   // ── Literature Scores ──────────────────────────────────────────
 
-  // McGill OxiMetry Score (MOS) 0-4
+  // Oximetry grade 1-4 from ODI-4 and CT<90 (after the McGill criteria, Nixon 2004; not that score).
+  // The labels name which limits the night passed. They are no clinical grade (#25122, card 1).
   // Grade 1: ODI-4 < 5, CT<90 < 1min
   // Grade 2: ODI-4 5-15 OR CT<90 1-5min
   // Grade 3: ODI-4 > 15 OR CT<90 > 5min, one criterion
@@ -2120,7 +2121,7 @@
     else if (odiHigh || ctHigh) score = 3;
     else if (odiMod || ctMod) score = 2;
     else score = 1;
-    var labels = ['', 'Normal', 'Borderline', 'Abnormal', 'Severely Abnormal'];
+    var labels = ['', 'both under the lower limits', 'one or both at the lower limit', 'one over the upper limit', 'both over the upper limit'];
     return { mos: score, mosLabel: labels[score] };
   }
 
@@ -2258,9 +2259,9 @@
     // Longest clean SpO2 run (>95%, in minutes)
     /* §∅ — A CLEAN RUN IS A STRETCH OF MEASURED TIME, AND ZERO MINUTES IS A READING. `null > 95` is
        false, so a night whose SpO2 channel never reported walked this loop to `longestCleanRun = 0`,
-       and `computeVagalIndex` divides that into its logarithmic term and publishes
-       `vagalIndex: 0` labelled "Low" — a stated vagal verdict over a signal nobody measured. That
-       guard already tests `extras.longestCleanRun == null`, which it could never see. A night that
+       and `computeVagalIndex` (removed 2026-12-25, #25122 card 7) divided that into its logarithmic
+       term and published `vagalIndex: 0` labelled "Low" — a stated vagal verdict over a signal nobody
+       measured. That guard already tested `extras.longestCleanRun == null`, which it could never see. A night that
        DID measure SpO2 and stayed in range keeps a real 0. */
     var longestCleanRun = 0,
       curRun = 0;
@@ -2478,29 +2479,6 @@
     var _hrSeen = 0;
     for (var _hi = 0; _hi < n; _hi++) if (_has(hr[_hi])) _hrSeen++;
 
-    // SpO2-HR decoupling: use 30s windows to avoid 1Hz noise domination
-    // 1-second comparison is meaningless (random ~50% by quantization noise)
-    var decoupled = 0,
-      dcTotal = 0;
-    for (var i = 30; i < n; i += 30) {
-      /* §∅ BOTH DELTAS NEED ALL FOUR SAMPLES. A hole at either end of either channel coerced to 0,
-         so the window published a swing of the whole saturation or the whole pulse and its SIGN —
-         which is the only thing this metric reads — came from a second nobody recorded. Skip the
-         pair; `dcTotal` already carries the population, and it is the denominator below. */
-      if (!_has(spo2[i]) || !_has(spo2[i - 30]) || !_has(hr[i]) || !_has(hr[i - 30])) continue;
-      var dSpo2 = spo2[i] - spo2[i - 30];
-      var dHr = hr[i] - hr[i - 30];
-      if (dSpo2 !== 0 && dHr !== 0) {
-        dcTotal++;
-        // The expected answer to a fall in SpO2 is a RISE in pulse, so the SAME direction is the decoupled one.
-        if (dSpo2 > 0 === dHr > 0) decoupled++;
-      }
-    }
-    // DEEP-AUDIT-FOLLOWUPS §B4 — the sibling of §18's coupling fix. With no comparable 30 s windows
-    // the decoupled FRACTION is 0/0 — undefined, not "0 % decoupled, a perfectly coupled night". The
-    // value ships in the node-export, so a consumer reading 0 would take it as a measurement.
-    var spo2HrDecouplingPct = dcTotal > 0 ? +((decoupled / dcTotal) * 100).toFixed(1) : null;
-
     // Intra-night NSI: NSI per 90-min epoch (early/mid/late)
     var EPOCH = 5400; // 90 min
     /* ∅ The floor an HR aggregate needs in this file already, cited and not fitted: the 5-minute
@@ -2606,7 +2584,6 @@
       cdi: cdi,
       postDipHrResponse: postDipHrResponse,
       hrDecelRuns: _hrSeen ? hrDecelRuns : null,
-      spo2HrDecouplingPct: spo2HrDecouplingPct,
       intraNightNSI: intraNightNSI
     };
   }
@@ -2614,9 +2591,9 @@
   // ═══════════════════════════════════════════════════════════════
   // v20.3: TIER 3 — Pattern Probability Scores
   // ═══════════════════════════════════════════════════════════════
-  function computePatternScores(pbMet, osc, cross, flags, odi4, comp) {
-    // NOTE: cs/uars are CONSTRUCTED, NON-VALIDATED composite scores (0-3) meant as
-    // directional flags for discussion, not diagnoses. See the on-page disclaimer.
+  function computePatternScores(pbMet, osc, cross, flags, odi4) {
+    // NOTE: cs is a CONSTRUCTED, NON-VALIDATED composite score (0-3) meant as a
+    // directional flag for discussion, not diagnoses. See the on-page disclaimer.
     //
     // Cheyne-Stokes probability (0-3)
     // CS criterion: PB cycle within the clinical CSR range (~40-130 s; classic
@@ -2639,20 +2616,8 @@
     if (odi4 && _has(odi4.rate) && odi4.rate < 3 && osc && osc.episodeCount >= 5) cs++;
     cs = Math.min(3, cs);
 
-    // UARS probability (0-3)
-    // Criteria: short PB cycles (< 40 s), high AAI, normal-low ODI-4, high SpO2-HR decoupling
-    var uars = 0;
-    if (pbMet && pbMet.pbCycleLen !== null) {
-      if (pbMet.pbCycleLen < 40) uars++;
-    }
-    if (cross && cross.autoArousalIdx >= 3) uars++;
-    // ∅ the same coercion as the CS point above: `null < 5` is TRUE and scored a UARS point.
-    if (odi4 && _has(odi4.rate) && odi4.rate < 5 && osc && osc.episodeCount >= 3) uars++;
-    if (comp && comp.sfi >= 2) uars++;
-    uars = Math.min(3, uars);
-
     /* THE LIKELIHOOD LADDER IS WITHDRAWN (OXYDEX-PB-OVERCALL-FOLLOWUPS §2).
-       Both of these read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
+       The CS ladder read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
        INDICATOR COUNT. That is a likelihood word attached to a number that cannot carry one, and for
        CS the parent brief measured exactly why: `detectOscillations` has NO periodicity test — no
        cycle-length criterion, no crescendo-decrescendo — and counts crossings of an ABSOLUTE 95 %
@@ -2665,9 +2630,8 @@
        What changes is that the surface now states the count it actually has. Same shape as the
        context line at the one-line impression, which the parent already tempered. */
     var csLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
-    var uarsLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
-
-    return { csScore: cs, csLabel: csLabels[cs], uarsScore: uars, uarsLabel: uarsLabels[uars] };
+    // The UARS count beside it left on 2026-12-25 (#25122 card 8): no source gives its criteria.
+    return { csScore: cs, csLabel: csLabels[cs] };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -3538,21 +3502,6 @@
     return { hypoxicLoad: hl, hlLabel: null, hlLabelReason: 'no-cited-band', hlReason: null, hl_nadirCount: nadirCount, hl_meanDepth: +meanDepth.toFixed(1), hl_meanDurSec: +meanDur.toFixed(0) };
   }
 
-  // Vagal Index — composite of HRV proxies weighted by oxygen stability
-  function computeVagalIndex(hrv, extras) {
-    if (!hrv || !extras) return null;
-    // ∅ an unmeasured HR floor is not a 60 bpm one, and an unmeasured pNN3 / clean run is not 0 — each was an
-    // in-band value that scored a night nothing measured. Every factor is required, so any absent one is no index.
-    if (hrv.pnn3 == null || hrv.hrFloor == null || extras.longestCleanRun == null) return null;
-    var pnn3 = hrv.pnn3;
-    var hrFloor = hrv.hrFloor;
-    var cleanRun = extras.longestCleanRun;
-    // Higher pNN3, lower HR floor, longer clean run = better vagal tone
-    var vi = +((pnn3 / Math.max(hrFloor, 1)) * Math.log1p(cleanRun)).toFixed(4);
-    var label = vi < 0.01 ? 'Low' : vi < 0.05 ? 'Moderate' : 'High';
-    return { vagalIndex: vi, vagalLabel: label };
-  }
-
   // Recovery Index — mean recovery slope / mean dip slope (1=symmetric, >1=fast recovery)
   function computeRecoveryIndex(slopes) {
     if (!slopes || !slopes.meanDipSlope || !slopes.meanRecSlope) return null;
@@ -3560,38 +3509,6 @@
     var ri = +(Math.abs(slopes.meanRecSlope) / Math.abs(slopes.meanDipSlope)).toFixed(3);
     var label = ri > 1.5 ? 'Fast' : ri > 0.8 ? 'Symmetric' : 'Slow';
     return { recoveryIndex: ri, riLabel: label };
-  }
-
-  // Sleep Pressure Index — composite of WASO, motion bursts, SOL
-  function computeSleepPressure(sleepArch, extras) {
-    if (!sleepArch || !extras) return null;
-    // FINDING 6 (SPI inversion): wasoMin/solMin are a v22.15 TRI-STATE — both null together when
-    // sleep onset is undetectable (computeSleepArch withholds them rather than seeding the onsetIdx=0
-    // fallback). The old `wasoMin || 0` / `solMin !== null ? : 0` FABRICATED them to 0, collapsing the
-    // two DOMINANT SPI terms (0.4·WASO + 0.25·SOL = 65% of the weight) to 0 EXACTLY on the worse
-    // (undetected-onset) nights — so an undetected-onset night scored LOWER pressure than a calm
-    // detected one: a literal inversion. It was also internally inconsistent with the night-quality
-    // push, which gates WASO/SOL on `!== null` yet pushed the fabricated SPI unconditionally. Withhold
-    // SPI (null) when its dominant inputs were withheld — gate on inputs PRESENT, never seed one
-    // (mirrors sleepArch's own tri-state and computeSleepStabilityScore's null hrFloor handling). The
-    // night-quality push is already `if (n.sleepP)`-guarded, so a withheld SPI no longer enters the
-    // quality score. A bursts-only SPI would not be a meaningful "sleep pressure", so null (not a
-    // renormalized bursts-only proxy) is the honest tri-state here.
-    if (sleepArch.wasoMin == null || sleepArch.solMin == null) return null;
-    var waso = sleepArch.wasoMin;
-    /* ⚠️ `|| 0` WOULD TURN THE WITHHELD BURSTS BACK INTO A ZERO. Today this line is unreachable for
-       an unusable-motion night — `sleepArch.wasoMin` is nulled on the same condition a few lines on
-       and the gate above returns null first — so the fabricated count never reached a published
-       pressure score, and the review's predicted consequence does NOT hold on main. It is guarded
-       anyway because it is the line that would resurrect the fabrication the moment that upstream
-       gate moved, and this function's own comment already rules on the remedy: a bursts-only SPI is
-       not a meaningful sleep pressure, so the honest value is null, never a reseeded zero. */
-    if (extras.motionBursts == null) return null;
-    var bursts = extras.motionBursts;
-    var sol = sleepArch.solMin;
-    var spi = +(waso * 0.4 + bursts * 0.15 + sol * 0.25).toFixed(2);
-    var label = spi < 5 ? 'Low' : spi < 15 ? 'Moderate' : 'High';
-    return { spi: spi, spiLabel: label };
   }
 
   /* ∅ AN INTERVAL ACROSS A HOLE IS NOT AN INTERVAL BETWEEN TWO EVENTS (OXY-L2; owner ruling 2026-09-17:
@@ -3852,7 +3769,6 @@
       if (n.motSleep.sleepEff != null)
         push('sleepEff', 'Sleep Eff', n.motSleep.sleepEff, n.motSleep.sleepEff >= 95 ? 0 : n.motSleep.sleepEff >= 90 ? 1 : n.motSleep.sleepEff >= 80 ? 4 : 7, n.motSleep.sleepEff + '%');
     }
-    if (n.sleepP) push('spi', 'Sleep Pressure', n.sleepP.spi, n.sleepP.spi < 5 ? 0 : n.sleepP.spi < 10 ? 2 : n.sleepP.spi < 20 ? 5 : 8, n.sleepP.spi);
 
     // ── Autonomic / HR ──
     /* §∅ — `null < 20` is TRUE, so an NSI nobody could compute would have scored the BEST bucket. */
@@ -3910,7 +3826,6 @@
 
     if (n.patScore) {
       if (n.patScore.csScore > 0) push('cs', 'Cheyne-Stokes', n.patScore.csScore, n.patScore.csScore * 3, n.patScore.csLabel, n.patScore.csScore === 1 ? 'w' : 'r');
-      if (n.patScore.uarsScore > 0) push('uars', 'UARS Pattern', n.patScore.uarsScore, n.patScore.uarsScore * 3, n.patScore.uarsLabel, n.patScore.uarsScore === 1 ? 'w' : 'r');
     }
 
     // ── Sort by score descending, take top 5 ──
@@ -4050,9 +3965,6 @@
            lead carries the count; the context line carries the caveat, once. */
         return n.patScore ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
       },
-      uars: function () {
-        return n.patScore ? 'UARS indicators ' + n.patScore.uarsScore + '/3' : 'UARS unavailable';
-      },
       hrnDip: function () {
         return n.hrnDip ? 'blunted nocturnal HR dip ' + n.hrnDip.hrnDip + '%' : 'HR dip unavailable';
       },
@@ -4093,9 +4005,6 @@
     if (n.patScore && n.patScore.csScore >= 2) {
       context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
       cite('CS Score');
-    } else if (n.patScore && n.patScore.uarsScore >= 2) {
-      context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
-      cite('UARS Score');
     } else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
@@ -4581,8 +4490,8 @@
        2026-10-11): the owner's 2026-09-17 ruling lets reduced COVERAGE annotate, but that is fewer
        SAMPLES of the same quantity — not fewer COMPONENTS of it. A two-component NSI sharing a name
        with a three-component one is a silent identity change across nights, invisible to exactly the
-       reader who compares the series. `computeSleepPressure` already ruled the same way for the same
-       reason ("not a renormalized bursts-only proxy"). The reason travels in the flag the
+       reader who compares the series. The Sleep Pressure Index (removed 2026-12-25, #25122 card 6) ruled the
+       same way for the same reason ("not a renormalized bursts-only proxy"). The reason travels in the flag the
        `_motionUnusable` branch already set. Conditional, so a healthy night's export is unchanged. */
     if (_motionUnusable && rolling) rolling.intraNightNSI = /** @type {any} */ (null);
     /* 🔴 ∅ THE HR LEG OF THE SAME THREE-LEG AVERAGE, and the owner's ruling quoted above decides it
@@ -4601,7 +4510,7 @@
        and `r.motion > 0` is FALSE for null, so an absent motion sample counts as stillness. Those
        are different inputs with their own harm. */
     if (_hrAbsent && rolling) rolling.intraNightNSI = /** @type {any} */ (null);
-    var patScore = computePatternScores(pbMet, osc, cross, flags, odi4, comp);
+    var patScore = computePatternScores(pbMet, osc, cross, flags, odi4);
     // v20.4: 14 new metrics
     var dfa = _heldStepMs ? null : computeDFA(rows); // a sample-to-sample measure
     var fft = computeSpO2FFT(rows);
@@ -4610,9 +4519,7 @@
     var circHR = computeCircadianHR(rows);
     var spo2Ent = computeSpO2Entropy(rows);
     var hypLoad = computeHypoxicLoad(desat, odi3, rows.length / 3600, rows, blArr);
-    var vagal = computeVagalIndex(hrv, extras);
     var recIdx = computeRecoveryIndex(slopes);
-    var sleepP = computeSleepPressure(sleepArch, extras);
     var breathI = computeBreathingIrregularity(desat, rows, blArr, odiDrop);
     var oxyCrash = computeOxyCrash(rows);
     var hrnDip = computeHRNoctDip(hrv, stats);
@@ -4752,9 +4659,7 @@
       circHR: circHR,
       spo2Ent: spo2Ent,
       hypLoad: hypLoad,
-      vagal: vagal,
       recIdx: recIdx,
-      sleepP: sleepP,
       breathI: breathI,
       oxyCrash: oxyCrash,
       hrnDip: hrnDip,
@@ -6873,14 +6778,6 @@
       }, 0) / measured.length;
     var spo2CoV = meanSpo2 > 0 ? +((stdDev(measured) / meanSpo2) * 100).toFixed(2) : 0;
 
-    // T-Index AUC weighted: each threshold weighted by its clinical severity
-    var weights = { 95: 1, 94: 2, 93: 3, 92: 4, 91: 5, 90: 6, 89: 8, 88: 10, 85: 15, 80: 25 };
-    var tAucWeighted = 0;
-    Object.keys(weights).forEach(function (t) {
-      if (tIdx[+t]) tAucWeighted += weights[+t] * tIdx[+t].secs;
-    });
-    tAucWeighted = isFinite(tAucWeighted) ? +tAucWeighted.toFixed(0) : 0;
-
     // AUC-90 (hypoxic burden below 90%) — absent seconds contribute nothing
     // (`null < 90` is TRUE; `90 - null` is 90, so without the guard a dropout
     // fabricates maximal burden)
@@ -7019,7 +6916,6 @@
     return {
       deltaIndex: deltaIndex,
       spo2CoV: spo2CoV,
-      tAucWeighted: tAucWeighted,
       auc90Total: auc90Total,
       auc90Rate: auc90Rate,
       /* §∅ — `recoveredCount` is meanRecovery's DENOMINATOR, published beside it: a mean over 2 of
@@ -7136,7 +7032,7 @@
     var covered = _countPresent(hrs);
     if (covered < 120) return null;
 
-    // HR Circadian Phase Score: mean(last 60min) - mean(first 60min)
+    // Pulse, end minus start: mean(last 60min) - mean(first 60min). No sign of it is good (#25122, card 3).
     var first60 = hrs.slice(0, Math.min(3600, n));
     var last60 = hrs.slice(Math.max(0, n - 3600));
     var mFirst = _avgPresent(first60),
@@ -9929,15 +9825,6 @@
       vo2Pct = '—';
     }
 
-    // ── Step 7: Confidence score (0–100) ─────────────────────────
-    var conf = 60; // base
-    if (hrRest >= 40 && hrRest <= 65) conf += 15; // plausible resting HR
-    if (stillHR.length > 3600) conf += 10; // long recording
-    if (hrv.rmssd != null) conf += 10; // RMSSD available
-    if (dfa && dfa.alpha1 != null) conf += 5; // DFA available
-    if (ageAssumed) conf -= 15; // the age that sets HRmax was not entered
-    conf = Math.min(100, conf);
-
     // ── Step 8: SEE and range ─────────────────────────────────────
     // THE ±10.8 BAND IS OURS, NOT UTH'S (corrected 2026-11-29).
     // Uth-Sørensen 2004 reports a standard error of the estimate of 2.7 ml/kg/min against a
@@ -9958,7 +9845,6 @@
       vo2Category: vo2Category,
       vo2Pct: vo2Pct,
       vo2Assumed: vo2Assumed,
-      vo2Conf: conf,
       hrRest: hrRest,
       hrMax: hrMax,
       hrMaxSource: hrMaxSource,
@@ -10975,9 +10861,7 @@
           circHR: null,
           spo2Ent: null,
           hypLoad: null,
-          vagal: null,
           recIdx: null,
-          sleepP: null,
           breathI: null,
           oxyCrash: null,
           hrnDip: null,
@@ -11714,9 +11598,7 @@
         circHR: n.circHR || null,
         spo2Ent: n.spo2Ent || null,
         hypLoad: n.hypLoad || null,
-        vagal: n.vagal || null,
         recIdx: n.recIdx || null,
-        sleepP: n.sleepP || null,
         breathI: n.breathI || null,
         oxyCrash: n.oxyCrash || null,
         hrnDip: n.hrnDip || null,
@@ -13007,9 +12889,7 @@
     computeCircadianHR,
     computeSpO2Entropy,
     computeHypoxicLoad,
-    computeVagalIndex,
     computeRecoveryIndex,
-    computeSleepPressure,
     computeBreathingIrregularity,
     computeOxyCrash,
     computeHRNoctDip,

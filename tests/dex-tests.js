@@ -8607,7 +8607,7 @@
        Wellue confirmed (2026-05-14) a timer-driven firmware routine near the top of each clock hour
        that transiently double-counts cardiac cycles: HR steps +21..25 BPM in ONE 1 Hz sample, SpO2
        flat, motion zero, plateau ~8-13 s. It clears every guard in detectSpikes and was counted as a
-       genuine arousal, feeding hrSpikes -> nsi/sfi/sleep-stability/vagalIndex.
+       genuine arousal, feeding hrSpikes -> nsi/sfi/sleep-stability.
        The rule that shipped was the vendor's advice — drop anything within +-2 min of an hour. Measured
        over 37 O2Ring nights it missed 1 of 44 artifacts and DELETED 11 of 35 genuine arousals (31 %),
        because +-4 min of every hour is 6.7 % of the night. This group locks the physiologic rule that
@@ -12448,7 +12448,7 @@
          branch to score 1, "Normal". A McGill grade is a CLINICAL claim and that one was made about a
          night neither input described. */
       T.eq('absent ODI-4 and CT90 refuse — they do not score "Normal"', JSON.stringify(OD.computeMOS(null, null)), '{"mos":null,"mosLabel":null,"reason":"inputs-absent"}');
-      T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"Normal"}');
+      T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"both under the lower limits"}');
       T.eq('CONTROL · a high ODI-4 still grades Abnormal', JSON.stringify(OD.computeMOS(40, 0).mos), '3');
 
       /* ── computeAHIestimates ALREADY refused on null — the defect was the CALLER feeding it 0.
@@ -12909,8 +12909,6 @@
       T.eq('∅ · a clean run over an unmeasured SpO2 channel is null, not 0 minutes', ex.longestCleanRun, null);
       T.ok('∅ · the nadir-density KEY is present', 'nadirDensity' in ex);
       T.eq('∅ · …and its rate is null, not 0.00/hr', ex.nadirDensity, null);
-      T.ok('∅ · the vagal KEY is present', 'vagal' in pulseOnly);
-      T.eq('∅ · so the vagal index refuses instead of publishing 0 labelled "Low" over no signal', pulseOnly.vagal, null);
 
       /* ── 2 · MEASURED, NO DESATURATION. Nine hundred one-second samples at 97 %: the control that
          the fix did not turn a measured night’s real zeros into nulls. */
@@ -13088,15 +13086,6 @@
         })
       );
       T.eq('L1584 · CONTROL one sample short of a full final window IS absent onset', archShort && archShort.solMin, null);
-
-      /* ── L3100 · the vagal-index Low/Moderate cut (cmp < → <=) ───────────────────────────────────
-         `vi < 0.01 ? 'Low'` puts a vagal index of exactly 0.0100 in Moderate. `<=` moves the whole
-         band edge and relabels the boundary night Low. */
-      var vag = OD.computeVagalIndex({ pnn3: (0.01 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
-      T.eq('L3100 · the index at the Low/Moderate edge is the published 0.0100', vag && vag.vagalIndex, 0.01);
-      T.eq('L3100 · …and 0.0100 is Moderate — the cut is `vi < 0.01`, exclusive', vag && vag.vagalLabel, 'Moderate');
-      var vagLo = OD.computeVagalIndex({ pnn3: (0.0099 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
-      T.eq('L3100 · CONTROL just below the edge IS Low', vagLo && vagLo.vagalLabel, 'Low');
 
       /* ── L6359 · the SpO2 drift Stable/Rising cut (cmp > → >=) ───────────────────────────────────
          `driftPerHr > 0.3 ? 'Rising'` keeps a drift of exactly +0.3 %/h Stable. `>=` calls the
@@ -28754,7 +28743,7 @@
            Keying each badge call by id instead would bind them through route 1, but the full-table
            rows all badge through one generic `r()` helper that carries no id (Preservation Rule). */
         oxydex:
-          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
+          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
         /* `meanSqi` LEFT this baseline on 2026-11-25: the signal-quality table badges the mean
            per-beat score through this node's EXISTING id, so `ppgdex-render.js` names the id as a
            string and route 1 binds it. The table deliberately declares no second id for that one
@@ -49650,15 +49639,6 @@
       T.ok('the absent column is DETECTED', st.motionColumnAbsent === true, 'motionColumnAbsent = ' + JSON.stringify(st.motionColumnAbsent));
       T.eq('motionPct is null (the field that was already right)', st.motionPct, null);
       T.eq('motionBursts is NULL, not a confident zero', ex.motionBursts, null);
-      /* The SPI consequence the review predicted does NOT hold on main, and saying so is part of the
-         finding: `sleepArch.wasoMin` is nulled on the same `_motionUnusable` condition a few lines
-         later, and `computeSleepPressure` returns null when `wasoMin` is null — so the fabricated
-         bursts never reached a published pressure score. The `|| 0` at the bursts read is still wrong
-         and still guarded here, because it is the line that would turn this null back into a zero the
-         moment that upstream gate changed, and the function's own comment already rules on it:
-         "A bursts-only SPI would not be a meaningful 'sleep pressure', so null (not a renormalized
-         bursts-only proxy) is the honest tri-state here." */
-      T.eq('the sleep-pressure index is withheld, not scored from a fabricated zero', n && n.sleepP, null);
       /* CONTROL · a night WITH a motion column must still be measured, or the guard has merely
          disabled the counter. Three bursts of 5 s each, separated by stillness. */
       var rows2 = [];
@@ -50010,34 +49990,6 @@
         null
       );
       T.eq('a 1000 s pulse hole is no deceleration run', decel && decel.hrDecelRuns, 0);
-      var decoup = B.computeRollingMetrics(
-        mk(
-          3600,
-          function (i) {
-            return i >= 1000 && i < 2000 ? null : 96;
-          },
-          function (i) {
-            return 58 + (i % 7);
-          }
-        ),
-        null,
-        null,
-        null,
-        null
-      );
-      T.eq('and no decoupling share is read out of a hole', decoup && decoup.spo2HrDecouplingPct, null);
-      /* Grebe #19314 F1 — a pulse that RISES while SpO₂ falls is the normal answer. It read 100 % decoupled. */
-      var tri = function (lo, up) {
-        return function (i) {
-          var p = i % 240,
-            f = p < 120 ? p / 120 : (240 - p) / 120;
-          return up ? lo + f * 10 : lo + 10 - f * 10;
-        };
-      };
-      var inverse = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, true)), null, null, null, null),
-        together = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, false)), null, null, null, null);
-      T.eq('F1 · the pulse rises as SpO₂ falls: 0 % decoupled', inverse && inverse.spo2HrDecouplingPct, 0);
-      T.eq('F1 · the pulse falls with SpO₂: 100 % decoupled', together && together.spo2HrDecouplingPct, 100);
       var decelCtl = B.computeRollingMetrics(
         mk(3600, flat96, function (i) {
           /* 39 STRICTLY decreasing seconds. An equal pair breaks the run as surely as a hole does,
@@ -51078,7 +51030,7 @@
       ['sp.baseline', 'sp.peak', 'sp.duration', 'sp.spo2'].forEach(function (f) {
         T.ok('spike cell ' + f + ' is routed through csvNum', app.indexOf('csvNum(' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
-      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'cdi', 'hrDecelRuns', 'spo2HrDecouplingPct'].forEach(function (f) {
+      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'cdi', 'hrDecelRuns'].forEach(function (f) {
         T.ok('rolling field ' + f + ' is routed through csvNum', app.indexOf('csvNum(ro.' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
       /* CONTROL · the two fields that ALREADY guarded must keep their guard — this unit extended a
@@ -102420,7 +102372,6 @@
           ahiEst: { ahiODI4: 1, ahiLapatA2a: 1 },
           sleepArch: { wasoMin: 1, solMin: 1 },
           motSleep: { wasoPct: 1, sleepEff: 99 },
-          sleepP: { spi: 0 },
           comp: { nsi: 1 },
           ssi: { ssi: 0 },
           cross: { autoArousalIdx: 0 },
@@ -102430,7 +102381,7 @@
           pred3p: { pred3p: 0, pred3pQ: 'low' },
           desSev: { desSev: 0 },
           spo2Adv: { wtdsi: 0 },
-          patScore: { csScore: 0, csLabel: 'none', uarsScore: 0, uarsLabel: 'none' }
+          patScore: { csScore: 0, csLabel: 'none' }
         };
         if (patch) patch(n);
         return n;
@@ -102643,18 +102594,6 @@
           ]
         ],
         [
-          'spi',
-          'sleepP.spi',
-          [
-            [4.9, 0],
-            [5, 2],
-            [9.9, 2],
-            [10, 5],
-            [19.9, 5],
-            [20, 8]
-          ]
-        ],
-        [
           'ssi',
           'ssi.ssi',
           [
@@ -102731,8 +102670,8 @@
          from counting nested brackets and this leg failed loudly rather than passing on a wrong premise. */
       T.ok(
         'ANTI-VACUITY · the threshold table is intact (an empty one silently raises no assertions)',
-        TABLE.length >= 19,
-        'rows=' + TABLE.length + ' (expected ≥ 19 — each row raises several assertions; 19 rows ⇒ 168)'
+        TABLE.length >= 18,
+        'rows=' + TABLE.length + ' (expected ≥ 18 — each row raises several assertions; 18 rows ⇒ 162; the spi row left with #25122 card 6)'
       );
       var r, c, i, j, set, patch;
       for (i = 0; i < TABLE.length; i++) {
@@ -102775,7 +102714,7 @@
       T.eq('score 7 is RED — past the < 6 boundary', sevOf('minSpo2', setMin(86)), 'r');
       T.eq('score 10 is red', sevOf('minSpo2', setMin(80)), 'r');
 
-      /* ── cs / uars are NOT ladders — the score is score*3 and the severity is pinned by ===1 ──
+      /* ── cs is NOT a ladder — the score is score*3 and the severity is pinned by ===1 ──
          `csScore * 3` with `sev = csScore === 1 ? 'w' : 'r'`, and the push is guarded by `> 0`, so
          zero must emit NOTHING while 1 and 2 emit different severities from the same formula. */
       var csSet = setter('patScore.csScore');
@@ -102785,10 +102724,8 @@
       T.eq('csScore 3 scores 9', scoreOf('cs', csSet(3)), 9);
       T.eq('csScore 1 is WARN', sevOf('cs', csSet(1)), 'w');
       T.eq('csScore 2 is RED — the === 1 pin, not a threshold', sevOf('cs', csSet(2)), 'r');
-      var uSet = setter('patScore.uarsScore');
-      T.eq('uarsScore 0 emits no card', scoreOf('uars', uSet(0)), '(metric uars absent)');
-      T.eq('uarsScore 1 scores 3 and warns', scoreOf('uars', uSet(1)), 3);
-      T.eq('uarsScore 2 is red', sevOf('uars', uSet(2)), 'r');
+      // The UARS count left with #25122 card 8: no ranked item may carry its key.
+      T.eq('uars emits no card (the score left)', scoreOf('uars', setter('patScore.uarsScore')(2)), '(metric uars absent)');
 
       /* ── push() DROPS null AND undefined, and that is not the same as scoring 0 ─────────────── */
       T.eq('a null metric value is not pushed at all', scoreOf('minSpo2', setMin(null)), '(metric minSpo2 absent)');
@@ -103000,8 +102937,6 @@
       T.eq('B.computeRollingMetrics("") → "null"', JSON.stringify(out), 'null');
       out = B.computeRecoveryIndex(null);
       T.eq('B.computeRecoveryIndex(null) → "true"', JSON.stringify(out === null), 'true');
-      out = B.computeSleepPressure(null, 1);
-      T.eq('B.computeSleepPressure(null,1) → "null"', JSON.stringify(out), 'null');
       out = B.computeHRNoctDip(1, 1);
       /* §∅ RECONCILED — this was the ODD ONE OUT in a group whose own title is "every guard refuses".
          `(1, 1)` carries no meanHr and no hrFloor, so the old code invented both and returned a dip of
@@ -105856,12 +105791,6 @@
       });
     });
 
-    /* DEEP-AUDIT FINDING 6 (fabricates-absence) — the Sleep Pressure Index inverted. computeSleepArch
-       returns wasoMin/solMin as a v22.15 TRI-STATE (both null when sleep onset is undetectable).
-       computeSleepPressure re-fabricated them to 0 (`wasoMin || 0` / `solMin !== null ? : 0`), so the
-       two DOMINANT SPI terms collapsed to 0 EXACTLY on the worse (undetected-onset) nights — scoring
-       them LOWER pressure than a calm detected night. The fix withholds SPI (null) when its inputs
-       were withheld, so the push (already `if (n.sleepP)`-guarded) no longer carries a fabricated 0. */
     /* MULTINIGHT-CORPUS-FINDINGS §4 — the severity opener was CONSTANT across a whole corpus.
        `Clean night` required worstScore < 4 and `Mild disruption` < 6, but with 28 ranked metrics
        something always scores 8–10, so all 37 nights printed `Moderate burden` while the driving
@@ -105907,8 +105836,7 @@
       }
       /* Drive the real function across its whole 0-3 range rather than asserting on the array: a
          future edit could keep the array and reindex it, and this must still catch that. */
-      var seen = {},
-        seenU = {};
+      var seen = {};
       /* Drive the REAL criteria, read from the function rather than guessed — the first version of
          this driver invented an input shape, every score came back 0, and the ANTI-VACUITY assertion
          below is what caught it. CS climbs on: a PB cycle in the 40-130 s CSR window, a
@@ -105923,28 +105851,16 @@
           { sfi: 0 }
         );
       };
-      /* The UARS ladder is a different set of criteria (short PB cycle, high AAI, low ODI with >= 3
-         episodes, sfi >= 2) and must be exercised on its own or it passes by never moving. */
-      var mkU = function (n) {
-        return cps({ pbCycleLen: n >= 1 ? 20 : null }, { episodeCount: n >= 3 ? 10 : 0 }, { crcIdx: 0.9, autoArousalIdx: n >= 2 ? 5 : 0 }, [], { rate: n >= 3 ? 1 : 20 }, { sfi: n >= 4 ? 5 : 0 });
-      };
       for (var i = 0; i <= 4; i++) {
         var r = mk(i);
         if (r && r.csLabel != null) seen[r.csScore] = r.csLabel;
-        var ru = mkU(i);
-        if (ru && ru.uarsLabel != null) seenU[ru.uarsScore] = ru.uarsLabel;
       }
-      var labels = Object.keys(seen)
-        .map(function (k) {
-          return seen[k];
-        })
-        .concat(
-          Object.keys(seenU).map(function (k) {
-            return seenU[k];
-          })
-        );
+      var labels = Object.keys(seen).map(function (k) {
+        return seen[k];
+      });
       T.ok('ANTI-VACUITY · the driver moved csScore across at least three values', Object.keys(seen).length >= 3, JSON.stringify(seen));
-      T.ok('ANTI-VACUITY · …and uarsScore too, on its own criteria', Object.keys(seenU).length >= 3, JSON.stringify(seenU));
+      // The UARS count left with #25122 card 8, so the function returns no UARS field.
+      T.ok('the UARS fields left the result', !('uarsScore' in mk(4)) && !('uarsLabel' in mk(4)), JSON.stringify(mk(4)));
 
       var LIKELIHOOD = /\b(unlikely|possible|probable|likely|certain|definite)\b/i;
       /* THE ASSERTION THAT FAILS ON THE REVERT. Every label the function can emit must be free of a
@@ -105962,15 +105878,9 @@
       );
       /* The label must AGREE with the score it indexes — a reindexed ladder would show up here even
          though every label individually looked honest. */
-      var mismatched = Object.keys(seen)
-        .filter(function (k) {
-          return String(seen[k]).indexOf(k + '/3') !== 0;
-        })
-        .concat(
-          Object.keys(seenU).filter(function (k) {
-            return String(seenU[k]).indexOf(k + '/3') !== 0;
-          })
-        );
+      var mismatched = Object.keys(seen).filter(function (k) {
+        return String(seen[k]).indexOf(k + '/3') !== 0;
+      });
       T.ok('…and the count in the label IS the score, not an offset into a ladder', mismatched.length === 0, 'mismatched scores: ' + JSON.stringify(mismatched));
 
       /* THE SOURCE SCAN — rewording-proof, the same shape the parent's gate uses. The lead strings
@@ -105987,7 +105897,7 @@
              rewording, which is the whole point of having a source leg. */
           return /return n\.patScore \?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
         });
-        T.ok('ANTI-VACUITY · both lead strings found by the scan', leadLines.length === 2, leadLines.length + ' found');
+        T.ok('ANTI-VACUITY · the CS lead string is found by the scan (the UARS lead left with #25122 card 8)', leadLines.length === 1, leadLines.length + ' found');
         T.ok(
           'neither lead string asserts a likelihood (it read "CS pattern probable (Likely)")',
           leadLines.every(function (l) {
@@ -106022,11 +105932,10 @@
         // …and it now SURFACES the score it is asserting from, rather than a bare adjective
         T.ok('the CS qualifier names the score out of 3, so the reader sees it is a 0-3 heuristic', /CS pattern indicators 2\/3/.test(imp(2, 0)) && /CS pattern indicators 3\/3/.test(imp(3, 0)));
         T.ok('…and says explicitly that no periodicity test backs it', /no periodicity test/.test(imp(2, 0)));
-        T.ok('the UARS branch is the same shape', /UARS pattern indicators 2\/3/.test(imp(0, 2)) && /screening signal/.test(imp(0, 2)));
+        T.ok('a UARS count gives no qualifier (the UARS score left with #25122 card 8)', !/UARS/.test(imp(0, 2)), imp(0, 2));
         // THE INVARIANT — no instruction reaches the user from this surface
         var prescriptive = /review CPAP|consider .*protocol|adjust (your )?(pressure|therapy)|see your (doctor|clinician)|titrat/i;
         T.ok('no CS qualifier prescribes a therapy action', !prescriptive.test(imp(2, 0)) && !prescriptive.test(imp(3, 0)), imp(2, 0));
-        T.ok('no UARS qualifier prescribes a therapy action', !prescriptive.test(imp(0, 2)), imp(0, 2));
         T.ok('…and "likely" is gone — the qualifier no longer asserts a determination it cannot make', !/CS pattern likely/.test(imp(3, 0)));
       }
       /* The source scan: the two qualifier lines must stay free of the imperative, whatever they say.
@@ -106129,30 +106038,6 @@
       T.ok('severity is monotonic in avgScore (a louder night never reads quieter)', mono);
       // The lead finding still opens the sentence, so the word never has to carry the whole truth.
       T.ok('the finding still leads the clause after the severity word', /:/.test(mkNight(1.19, 8)));
-    });
-
-    group('OxyDex Sleep Pressure Index does not invert on undetectable onset (DEEP-AUDIT FINDING 6)', 'oxydex-dsp · fabricated-absence · regression', function (T) {
-      var OB = env.OxyDex && env.OxyDex._bare;
-      var spi = OB && OB.computeSleepPressure;
-      T.ok('computeSleepPressure exposed via _bare', typeof spi === 'function');
-      if (typeof spi !== 'function') return;
-
-      // A CALM, fully-detected night: WASO 20 m, SOL 25 m, few motion bursts → SPI 15.0 ("High").
-      var calm = spi({ wasoMin: 20, solMin: 25 }, { motionBursts: 5 });
-      T.approx('calm detected night scores a real SPI (0.4·20 + 0.15·5 + 0.25·25 = 15.0)', calm.spi, 15.0, 0.001);
-
-      // A WORSE night so disrupted that sleep onset is undetectable → sleepArch withholds waso+sol (null).
-      var worse = spi({ wasoMin: null, solMin: null }, { motionBursts: 30 });
-      T.eq('undetected-onset night → SPI is withheld (null), NOT a fabricated low value', worse, null);
-      // document the inversion the fix removes: the OLD `||0` formula would have scored this WORSE
-      // night at 0.4·0 + 0.15·30 + 0.25·0 = 4.5 ("Low") — strictly LOWER than the calm night's 15.0.
-      var oldFabricated = 0 * 0.4 + 30 * 0.15 + 0 * 0.25;
-      T.ok('the pre-fix fabricated SPI (4.5) would have ranked the worse night BELOW the calm one', oldFabricated < calm.spi, 'fabricated ' + oldFabricated + ' < calm ' + calm.spi);
-      // defensive: a partial null (only one input withheld) is also withheld, never seeded.
-      T.eq('a partial null (SOL only) is withheld too', spi({ wasoMin: 3, solMin: null }, { motionBursts: 2 }), null);
-      // the guard is a null-input guard, not a value guard: a genuine 0/0 (instant onset, no wake) still scores.
-      var zero = spi({ wasoMin: 0, solMin: 0 }, { motionBursts: 0 });
-      T.eq('a genuine WASO=0/SOL=0 night still scores (0 is a measurement, null is absence)', zero.spi, 0);
     });
 
     /* DEEP-AUDIT FINDING 8 (contract-provenance-drift) — hypoxicBurden carried a false
@@ -106392,7 +106277,8 @@
            denominator. Now null.
        §B3 the `||0` siblings of the HRV Score. `_stress` is RENDERED as a readiness subscore, so a file
            with no Stress column showed a fabricated "0 · ok" — green, reassuring, invented.
-       §B4 `spo2HrDecouplingPct` kept the 0-for-undefined shape §18 removed from its coupling sibling. */
+       §B4 `spo2HrDecouplingPct` kept the 0-for-undefined shape §18 removed from its coupling sibling.
+           The field itself left on 2026-12-25 (#25122 card 24), and its leg with it. */
     group('§B — fail-open layers: an interval must conserve time; absence is not zero', 'pulsedex-dsp · hrvdex-dsp · oxydex-dsp · fabricated-absence · ingest', function (T) {
       // ── §B1 · a non-beat channel cannot masquerade as RR ──────────────────────────────────────────
       var PD = env.PulseDex;
@@ -106519,13 +106405,6 @@
           T.ok('§B2 · absent subjective scores seed to null too', seed._stress === null && seed._coherence === null);
           T.ok('§B2 · a PRESENT band still seeds to its number', seed._lf === 400 && seed._hf === 200);
         }
-      }
-
-      // ── §B4 · 0/0 decoupling is undefined, not "0 % decoupled" ────────────────────────────────────
-      var OD4 = env.OxyDex;
-      if (OD4 && typeof OD4.compute === 'function') {
-        var src = (env.sources || {})['oxydex-dsp.js'] || '';
-        T.ok('§B4 · spo2HrDecouplingPct is null when no window is comparable (0/0 is undefined)', /spo2HrDecouplingPct\s*=\s*dcTotal\s*>\s*0\s*\?[^:]*:\s*null/.test(src), 'still coerces to 0');
       }
     });
 
@@ -179642,7 +179521,6 @@
       }
       T.eq('B2 · no age entered ⇒ ageAssumed', vA && vA.ageAssumed, true);
       T.eq('B2 · an entered 49 is not assumed', vE && vE.ageAssumed, false);
-      T.eq('B2 · …and the assumption costs exactly 15 confidence points', vA && vE && vE.vo2Conf - vA.vo2Conf, 15);
       // c76326c67f23 — OK is a verdict and needs measured inputs (the shape #3283 fixed for CPAP COMPLETE)
       // every other input present but empty, so only the core statistics decide
       var flagArgs = function (stats) {
@@ -179800,7 +179678,7 @@
 
     group('OxyDex B3 · a derived metric over an unmeasured input is no metric', 'oxydex-dsp · derived · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
-      if (!B || typeof B.computeVagalIndex !== 'function') {
+      if (!B || typeof B.computeOxyCrash !== 'function') {
         T.skip('OxyDex._bare derived-metric functions exposed', 'not on the bare surface');
         return;
       }
@@ -179814,9 +179692,6 @@
         }
         return out;
       };
-      // 791f528789a3 — an unmeasured HR floor is not 60 bpm
-      T.eq('B3 · vagal index with the HR floor unmeasured ⇒ null', B.computeVagalIndex({ pnn3: 10, hrFloor: null }, { longestCleanRun: 600 }), null);
-      T.ok('B3 · CONTROL · every factor measured ⇒ an index', !!B.computeVagalIndex({ pnn3: 10, hrFloor: 52 }, { longestCleanRun: 600 }));
       // 93912aa2a698 — under a minute no crash search ran
       T.eq('B3 · 30 s of data ⇒ no crash result, not a count of 0', B.computeOxyCrash(mkRows(30)), null);
       var oc = B.computeOxyCrash(mkRows(600));
@@ -187198,14 +187073,6 @@
         var out = NS._bare.computeHypoxicLoad(null, 1);
         T.eq('OxyDex._bare.computeHypoxicLoad(null,1) → out.hl_meanDurSec', JSON.stringify(out.hl_meanDurSec), 'null');
       }
-      /* mutant: bool || → &&  @ var pnn3 = hrv.pnn3 || 0;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The vagal index value correctly computed instead of being null due to incorrect logical operator usage. */
-      {
-        var out = NS._bare.computeVagalIndex(1, 1);
-        // ⚠ RECONCILED (ABSENCE-SURVEY 791f528789a3) — this recorded the 0 the `||` defaults built from inputs carrying
-        // no pNN3, floor or clean run; those defaults (and the mutants this draft guarded) are gone
-        T.eq('OxyDex._bare.computeVagalIndex(1,1) → null (no factor measured)', JSON.stringify(out), 'null');
-      }
       /* mutant: cmp > → >=  @ if (nadirEvents > 0 && spikes.length > 0) {
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The behavior that ensures the sfi field is properly initialized to 0 instead of causing a runtime error when n */
       {
@@ -187859,13 +187726,6 @@
         {
           var out = NS._bare.computeHypoxicLoad(null, 1);
           T.eq('NS._bare.computeHypoxicLoad(null,1) → out.hl_meanDurSec', JSON.stringify(out.hl_meanDurSec), 'null');
-        }
-        /* mutant: bool || → &&  @ var pnn3 = hrv.pnn3 || 0;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The vagal index value correctly computed as 0 instead of null when input is [1,1] */
-        {
-          var out = NS._bare.computeVagalIndex(1, 1);
-          // ⚠ RECONCILED (ABSENCE-SURVEY 791f528789a3) — as above: the recorded 0 was built from absent factors
-          T.eq('NS._bare.computeVagalIndex(1,1) → null (no factor measured)', JSON.stringify(out), 'null');
         }
         /* mutant: cmp > → >=  @ if (nadirEvents > 0 && spikes.length > 0) {
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly returns a null couplingScore instead of throwing an error when processing empty input a */
@@ -195409,10 +195269,10 @@
         var at = text.indexOf('function ' + name + '(');
         return at < 0 ? '' : text.slice(at, text.indexOf('\n}\n', at));
       };
-      // F1 · the VO₂ card's four proof rows
+      // F1 · the VO₂ card's three proof rows (vo2Conf left, #25122 card 2)
       var proj = body(rend, 'renderProjectionCards');
       T.ok('F1 · the projection card is found', proj.length > 500);
-      ['hrRest', 'hrMaxKpi', 'vo2est', 'vo2Conf'].forEach(function (id) {
+      ['hrRest', 'hrMaxKpi', 'vo2est'].forEach(function (id) {
         T.ok('F1 · the card badges ' + id + ' through the registry id', proj.indexOf("_oxyBadgeById('" + id + "')") > 0);
       });
       // F5 · the single figures on the training-zone line

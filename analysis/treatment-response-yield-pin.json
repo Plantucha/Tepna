@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "ae89f0d75512"
+      "oxydex-dsp.js": "3f41bad0d1d4"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1102,11 +1102,18 @@
       "old": "6ed8636830e1",
       "new": "ae89f0d75512",
       "reason": "The desaturation self-gate applies the fall-rate test on a night with no pulse, and the fall rate is null when no sample pair is measured. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "oxydex-dsp.js",
+      "old": "ae89f0d75512",
+      "new": "3f41bad0d1d4",
+      "reason": "The OxyDex card removals of #8875 (the Sleep Pressure Index, the Vagal Index, the UARS score, the weighted T-AUC and the SpO2-HR decoupling share) on top of #8878. No field that the analysis reads changes. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-25T06:13:19.364Z",
+  "measuredAt": "2026-12-25T09:35:10.639Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "ce13309b2"
+    "commit": "69b664b7c"
   }
 }
