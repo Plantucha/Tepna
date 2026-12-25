@@ -176,6 +176,37 @@ def test_a_session_subscribes_starts_the_preset_records_raw_frames_and_stops(tmp
     assert (st["frames_refused"], sum(st["refused_reasons"].values())) == (1, 1), st.get("refused_reasons")
 
 
+def test_the_motion_file_keeps_the_length_of_a_silence_with_lost_packets(tmp_path, monkeypatch):
+    """The motion file holds no packet header, so its device column is the only length a reader has.
+    One second of packets is lost. The folded tick alone reads that second as -0.074 s."""
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    n_start = len(M.start_sequence("p1045"))
+
+    def pkt(counter, index, ns):
+        tick = ns % (1 << 28) // 100
+        body = _rec(M.TAG_EEG, index, tick, 28) + _motion(0, tick, index=index)[M.HEADER_LEN :]
+        head = b"\0" + (ns >> 28).to_bytes(5, "little") + b"\0"
+        return bytes([M.HEADER_LEN + len(body), counter]) + head + body
+
+    t0 = (6_600_000_000 << 28) + 100_000_000
+
+    def on_sleep(n, _secs):
+        if n == n_start:
+            data = c.cbs[M.DATA_CHAR]
+            data(M.DATA_CHAR, bytearray(pkt(1, 0, t0)))
+            data(M.DATA_CHAR, bytearray(pkt(60, 128, t0 + 1_000_000_000)))
+        if n == n_start + 1:
+            capture._STOP.set()
+
+    _sleeps(monkeypatch, on_sleep)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    (mot,) = _files(tmp_path, "*_MOTION.txt")
+    ns = [int(ln.split(";")[1]) for ln in open(mot).read().splitlines()[1:]]
+    assert len(ns) == 2 * M.MOTION_SAMPLES
+    assert abs(ns[-1] - ns[0] - 1_000_000_000) < 100
+
+
 def test_a_silent_data_channel_behind_a_live_link_is_a_stall_and_the_header_only_file_goes(tmp_path, monkeypatch):
     c = FakeMuse()
     _inject(monkeypatch, c)

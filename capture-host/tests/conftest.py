@@ -435,12 +435,17 @@ def _bonding_select_is_the_configured_address(request):
         # `radio_unlisted` (2026-12-24) asks the same D-Bus view by `hciN`: the pinned radio is listed.
         return False
 
+    async def has_each(hcis):
+        return {h: False for h in hcis if h}
+
     saved, saved_lists, saved_unlisted = mod.bluez_address, mod.bluez_lists, mod.radio_unlisted
+    saved_many, mod.radios_unlisted = mod.radios_unlisted, has_each
     mod.bluez_address, mod.bluez_lists, mod.radio_unlisted = identity, listed, has_it
     try:
         yield
     finally:
         mod.bluez_address, mod.bluez_lists, mod.radio_unlisted = saved, saved_lists, saved_unlisted
+        mod.radios_unlisted = saved_many
 
 
 @_pytest.fixture(autouse=True)

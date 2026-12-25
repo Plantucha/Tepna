@@ -160,6 +160,9 @@ Schedule together; total ≈ one supervised evening plus one worn night.
    ladder → btreset rung → dual-radio failover → sensors recover on hci1. Both #1583 and the P1.2/P1.3
    rung carry the identical "never observed clearing a REAL wedge" caveat; one drill clears both.
    Record in VIGIL-OVERNIGHT's header + the failover commit's field-gated note.
+   **2026-12-24 (Plover):** until #8792 the `btreset` script refused both recording radios of the box, which
+   are Zephyr boards. A drill on one of them before that commit could not pass this rung. The drill stays
+   open: `tepna-btreset.sh --check <port>` prints the answer and writes nothing, so run it first.
 2. **The §5d buzz prescription.** ~10 motor-60 fires spread over ~7–8 min of ONE connection (gaps
    aperiodic, each > 1.1 s; exclude any sweep/pre-test fires BY COMMAND LIST — §5d's measured trap).
    `pat-buzz-stability.mjs` then returns CLEAN/MARGINAL/SWAMPED instead of UNRESOLVED — settling

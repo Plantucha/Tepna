@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-19 · **Created:** 2026-12-17
+**Status:** DONE — 2026-12-25 (studies 1, 2 and 3 are read; two proposals wait for the owner, see Acceptance; `briefs/DEX-STUDY-SERIES-2026-12-22-BRIEF.md` holds the next studies) · **Created:** 2026-12-17
 
 # The evidence studies that the Dex metrics need most
 
@@ -140,6 +140,18 @@ lower depth, or removal.
 - Each scoring tool ends its self-test with a pass line and joins the tool test run.
 - Each report states the population, the window and every count beside each rate.
 - Each of the 16 metrics of studies 1 and 3 has a grade proposal, or a reason for none.
+
+**Met on 2026-12-25** (Tern, board #25316). `hypnogram` has no grade proposal for this reason: the
+code under test reads the stage series and gives 12 summaries, so the hypnogram is its input.
+
+Two proposals of the result files wait for the owner. They do not hold this brief open:
+
+1. A sentence of caution beside the night summaries of EEGDex.
+2. A sentence in the AF citation of `ecgdex-registry.js`: a clear result does not exclude atrial
+   fibrillation. The ECGDex page and its hover text say it already.
+
+VERIFIED-BY tests/dex-tests.js#Finch · AF screen study — the scoring tool proves its window cut, its gates and its verdict on known answers
+VERIFIED-BY tests/dex-tests.js#Finch · EEG night summary study — the scoring tool proves its summaries, its rule and its status on known answers
 
 ## Trigger
 

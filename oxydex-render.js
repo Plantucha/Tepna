@@ -417,7 +417,7 @@ function oxyClinicalSummary(review, nights) {
   if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
   if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', '' /* no cited band: see OXY-L6 */);
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
-  if (recent.mos && recent.mos.mos != null) h += kpi('MOS', recent.mos.mos + '', recent.mos.mosLabel || 'McGill Oximetry', recent.mos.mos < 2 ? 'ok' : recent.mos.mos < 3 ? 'warn' : 'bad');
+  if (recent.mos && recent.mos.mos != null) h += kpi('Oximetry grade', recent.mos.mos + ' of 4', recent.mos.mosLabel || '', '');
   h += '</div>';
 
   // ── multi-night trend block from the EXPORT's crossNight (show its EMBEDDED evidence — §3) ──
@@ -2055,7 +2055,7 @@ function renderAll() {
             'Poor Nights (<50)',
             poorPct == null ? '—' : poorPct + '%',
             poorPct == null ? 'no night carries a stability score' : poorNights + ' of ' + scoredNights.length + ' scored',
-            poorPct == null ? '' : poorPct < 20 ? 'good' : poorPct < 50 ? 'warn' : 'bad'
+            ''
           );
           // CPAP efficacy delta (ODI-4 change)
           var odi4Vals = nights
@@ -2519,12 +2519,7 @@ function renderSmartSummary(n) {
     if (ms.wasoPct != null) html += ssKPI('WASO %', cv(ms.wasoPct, 5, 15, '%'), ms.wasoPct < 5 ? 'good' : ms.wasoPct < 15 ? 'warn' : 'bad');
     if (ms.posShifts != null) html += ssKPI('Pos Shifts', cv(ms.posShifts, 2, 4, ''), ms.posShifts <= 2 ? 'good' : ms.posShifts <= 4 ? 'warn' : 'bad');
   }
-  if (n.lcsp)
-    html += ssKPI(
-      'LCSP',
-      n.lcsp.lcspLabel == null ? cv(n.lcsp.lcspMin, null, null, 'min') : cv(n.lcsp.lcspMin, 45, 90, 'min', true),
-      n.lcsp.lcspLabel == null ? 'neutral' : n.lcsp.lcspMin >= 90 ? 'good' : n.lcsp.lcspMin >= 45 ? 'warn' : 'bad'
-    );
+  if (n.lcsp) html += ssKPI('Longest still period', cv(n.lcsp.lcspMin, null, null, 'min'), 'neutral');
   if (n.stageProxy && n.stageProxy.remProxyMin != null) {
     // DEEP-AUDIT §7: an IMPLAUSIBLE REM proxy (>30% of the recording — the estimator over-firing on quiet
     // sleep) must never render as 'good'. The more minutes it claims, the LESS trustworthy it is, so the
@@ -2582,7 +2577,6 @@ function renderSmartSummary(n) {
     var _hrRestSrc = _vo2RestIsEntry(UP) ? 'manual' : 'p5';
     html += ssKPI('HR Rest', '<span class="cv-neutral">' + _v.hrRest + ' bpm</span>', 'neutral', _hrRestSrc);
     html += ssKPI('HR Max', '<span class="cv-neutral">' + _v.hrMax + ' bpm</span>', 'neutral', _v.hrMaxSource || 'Tanaka');
-    if (_v.vo2Conf != null) html += ssKPI('Confidence', '<span class="cv-' + _vc + '">' + _v.vo2Conf + '%</span>', _vc);
     html += '</div>';
     html += '</div>'; // /.proj-card vo2max
   }
@@ -3084,10 +3078,8 @@ function renderProjectionCards(n) {
         '</span></div>';
     html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
     html += '</div>';
-    if (v.vo2Conf != null) {
-      html += '<div class="proj-conf"><div class="proj-conf-bar" style="width:' + v.vo2Conf + '%"></div></div>';
-      html += '<div class="proj-conf-label">' + _oxyBadgeById('vo2Conf') + 'Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
-    }
+    // The label keeps its own line after vo2Conf left (#25122 card 2): it carries the "(assumed)" note of the age.
+    if (v.label) html += '<div class="proj-note">' + v.label + '</div>';
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + v.disclaimer + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + v.formula + '</div>';
     html += '</div>';
@@ -3991,7 +3983,6 @@ function nightDetail(n, idx) {
       '<div class="grid">' +
       metric('Δ-Index', _dv(d.deltaIndex), '≤1.0 normal', _dc(d.deltaIndex, 1, 2)) +
       metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', _dc(d.spo2CoV, 1.5, 2.5)) +
-      metric('T-AUC Wt', _dv(d.tAucWeighted), 'severity load', _dc(d.tAucWeighted, 500, 2000)) +
       metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', d.auc90Rate != null ? (d.auc90Rate === 0 ? 'good' : d.auc90Rate < 0.5 ? 'warn' : 'bad') : '') +
       metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
       metric('Nadir Count', d.nadir.count, 'ODI-4 events', d.nadir.count < 3 ? 'good' : d.nadir.count < 8 ? 'warn' : 'bad') +
@@ -4012,7 +4003,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">HR Profile' + _hpCov + '</div>';
     html +=
       '<div class="grid">' +
-      metric('Circadian', _hpv(hp.circadianScore), 'bpm Δ (neg=good)', hp.circadianScore == null ? '' : hp.circadianScore < 0 ? 'good' : hp.circadianScore < 2 ? 'warn' : 'bad') +
+      metric('Pulse, end minus start', _hpv(hp.circadianScore), 'bpm, last 60 min minus first 60 min', '') +
       metric('Decel Cap', _hpv(hp.decCapacity), 'bpm drop', hp.decCapacity == null ? '' : hp.decCapacity >= 8 ? 'good' : hp.decCapacity >= 4 ? 'warn' : 'bad') +
       metric('ApEn', _hpv(hp.apEn), 'HR regularity', hp.apEn == null ? '' : hp.apEn >= 0.8 ? 'good' : hp.apEn >= 0.4 ? 'warn' : 'bad') +
       metric('Bradycardia', hp.bradyCount, 'events <40bpm', hp.bradyCount === 0 ? 'good' : 'bad') +
@@ -4643,10 +4634,10 @@ function renderResearchMetrics(n) {
         'oxyCrash'
       ]
     ],
-    ['Heart Rate / HRV — Extended', ['hrFreq', 'respRate', 'hrAsym', 'hrQuart', 'hrCV', 'circHR', 'hrEnt', 'poincare', 'rmssdArc', 'hrNadirT', 'hrnDip', 'vagal', 'ssi', 'dfa', 'hrFlat', 'spo2HRLag']],
+    ['Heart Rate / HRV — Extended', ['hrFreq', 'respRate', 'hrAsym', 'hrQuart', 'hrCV', 'circHR', 'hrEnt', 'poincare', 'rmssdArc', 'hrNadirT', 'hrnDip', 'ssi', 'dfa', 'hrFlat', 'spo2HRLag']],
     ['HR Spike Kinematics', ['spkDecay', 'spkUnder', 'spkRise', 'spk50Rec']],
     ['Periodic Breathing & Pattern Probability', ['pbMet', 'fft', 'spo2Ent', 'patScore']],
-    ['Sleep Architecture — Extended', ['stageProxy', 'lcsp', 'recIdx', 'sleepP', 'breathI', 'rolling']],
+    ['Sleep Architecture — Extended', ['stageProxy', 'lcsp', 'recIdx', 'breathI', 'rolling']],
     ['Derived Indices & Recording QA', ['mos', 'ahiEst', 'extras', 'dataGaps']]
   ];
   function prettify(k) {

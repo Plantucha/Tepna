@@ -68,10 +68,16 @@ export function keptOverlapHours(sessionsKept, legs) {
 export function unmeasuredHoleRefusal(rec) {
   const um = rec && rec.unmeasuredGaps;
   if (!Array.isArray(um) || !um.length) return null;
+  /* A hole whose index is absent, or stands past the end of its fragment, has no stretch to add: it once
+     gave the text a NaN or a negative length. An absent index is NaN here, and
+     NaN fails the test too. The refusal still counts the hole, and says that its place is unknown. */
+  const placed = um.filter((g) => g.idx <= g.endIdx);
   /* Two holes in one fragment shift the same tail, so the span is the union of the stretches. */
-  const span = ivSpan(mergeIv(um.map((g) => [g.idx, g.endIdx])));
-  const len = rec.fs > 0 ? `${(span / rec.fs / 60).toFixed(1)} min` : `${span} samples`;
-  return `ecg-unmeasured-hole: ${um.length} hole(s) with no measured length; ${len} of ECG after them stand early by an unknown time, and no window can refuse that stretch`;
+  const span = ivSpan(mergeIv(placed.map((g) => [g.idx, g.endIdx])));
+  const len = !placed.length ? 'an unknown part' : rec.fs > 0 ? `${(span / rec.fs / 60).toFixed(1)} min` : `${span} samples`;
+  const lost = um.length - placed.length;
+  const more = lost && placed.length ? ` (${lost} of the holes have no valid place, so the stretch can be longer)` : '';
+  return `ecg-unmeasured-hole: ${um.length} hole(s) with no measured length; ${len} of ECG after them stand early by an unknown time${more}, and no window can refuse that stretch`;
 }
 
 /** What the export says about the sessions `mergeEcg` left out, for `recording.timing`; `null` when none was. */
@@ -101,11 +107,28 @@ function oneFragment(rec, warn) {
   return { ...rec, gaps: rec.gaps.filter((g) => Number.isFinite(g.ms)), unmeasuredGaps: bad.map((g) => ({ idx: g.idx, endIdx: rec.int16.length })) };
 }
 
+/** ∅ A FRAGMENT WITH NO FINITE START HAS NO PLACE ON THE NIGHT (residue
+ *  2026-12-24-the-ecg-merge-accepts-a-fragment-with-a-start-of-nan). A test for null alone let NaN pass: the
+ *  join then wrote no gap, and the end of that fragment was NaN too, so the next join lost its gap as well.
+ *  Such a fragment is left out, and the warning says how much signal goes with it. */
+function withStart(recs, warn, label, samples) {
+  const lost = recs.filter((r) => !Number.isFinite(r.t0Ms));
+  if (!lost.length) return recs;
+  const n = lost.reduce((t, r) => t + samples(r), 0);
+  warn(`  ⚠ ${label} merge: ${lost.length} of ${recs.length} fragment(s) left out, ${n} samples — no start time, so no place on the night`);
+  return recs.filter((r) => Number.isFinite(r.t0Ms));
+}
+
 /** `opts.leaveOutOddRate` keeps the sessions on the longest one's time base and names the rest. Without it
  *  a rate disagreement throws, so a caller that cannot publish the annotation never loses a session in silence. */
 export function mergeEcg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
-  recs = recs.filter((r) => r && r.int16 && r.int16.length && r.t0Ms != null).sort((a, b) => a.t0Ms - b.t0Ms);
+  recs = withStart(
+    recs.filter((r) => r && r.int16 && r.int16.length),
+    warn,
+    'ECG',
+    (r) => r.int16.length
+  ).sort((a, b) => a.t0Ms - b.t0Ms);
   if (opts && opts.leaveOutOddRate) {
     const { kept, leftOut } = splitEcgByRate(recs);
     if (leftOut.length) {
@@ -270,7 +293,12 @@ function _sumReported(recs, key) {
 }
 export function mergePpg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
-  recs = recs.filter((r) => r && r.n && r.t0Ms != null).sort((a, b) => a.t0Ms - b.t0Ms);
+  recs = withStart(
+    recs.filter((r) => r && r.n),
+    warn,
+    'PPG',
+    (r) => r.n
+  ).sort((a, b) => a.t0Ms - b.t0Ms);
   if (recs.length <= 1) return recs[0] || null;
   /* SESSIONS AT DIFFERENT SAMPLE RATES MUST NOT SHARE A GRID. This merge concatenates samples and
      stamps ONE `fs`; it used to take `recs[0].fs` and validate only channel count and site, so a

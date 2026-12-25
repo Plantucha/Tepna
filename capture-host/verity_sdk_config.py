@@ -169,14 +169,14 @@ def edit(lines: list[str], ppg: int) -> tuple[list[str], list[str]]:
 
     sdk_at = key_line(out, lo, hi, "sdk_mode")
     if sdk_at is None:
-        # An absent key has no line to overwrite, so it goes after the most specific anchor present.
+        # An absent key has no line to overwrite, so it goes beside the most specific anchor present.
         # `None` is the absence here and `0` is a real index, so each fallback tests `is None`.
-        anchor = key_line(out, lo, hi, "streams")
-        if anchor is None:
+        # BEFORE `streams:`, never after it: its list can stand on the lines below, and a key put
+        # between the two takes the list away from `streams`.
+        sdk_at = key_line(out, lo, hi, "streams")
+        if sdk_at is None:
             anchor = key_line(out, lo, hi, "address")
-        if anchor is None:
-            anchor = lo
-        sdk_at = anchor + 1
+            sdk_at = (lo if anchor is None else anchor) + 1
         out.insert(sdk_at, f"{pad}sdk_mode: true\n")
         notes.append("sdk_mode: ABSENT -> true (inserted)")
         hi += 1
@@ -267,14 +267,23 @@ def read_back_problems(intended: str, written: str, kept: str, ppg: int, load: C
     return problems + only_two_keys_moved(kept, written, ppg, load)
 
 
-def warn_about(lines: list[str]) -> list[str]:
+def verity_streams(text: str, load: Callable[[str], Any]) -> list[str]:
+    """The streams of the Verity device, read by the YAML loader the caller supplies.
+
+    A reader of the `streams:` line alone sees only the list on one line. A list with one stream on each
+    line gave no stream, and the operator got no warning about `ppi`, `hr`, `gyro` or `mag`."""
+    out: list[str] = []
+    for d in _verity_devices(load(text)):
+        got = d.get("streams") or []
+        out += [got] if isinstance(got, str) else [str(s) for s in got]
+    return out
+
+
+def warn_about(lines: list[str], load: Callable[[str], Any]) -> list[str]:
     """What the operator reads before writing. Measured costs first, then the recommendation."""
-    lo, hi, _ = find_verity(lines)
+    find_verity(lines)  # refuses on zero or two Verity blocks
     w: list[str] = []
-    i = key_line(lines, lo, hi, "streams")
-    streams: list[str] = []
-    if i is not None:
-        streams = re.findall(r"[a-z_]+", value_of(lines[i]))
+    streams = verity_streams("".join(lines), load)
     silenced = [s for s in streams if s in ("ppi", "hr")]
     if silenced:
         w.append(

@@ -6310,9 +6310,9 @@ async def run_muse_athena(dev: dict, root: str):
                     n_rec = None
                     if pkt is not None:
                         n_rec = len(pkt.records)
-                        # One clock read per record, in order: TickClock unwraps by the step from the
-                        # previous read, so each record's tick is fed exactly once.
-                        rec_ns = [clock.ns(r.tick) for r in pkt.records]
+                        # One call per packet: TickClock feeds each record's tick once, in order, and
+                        # reads the header time after a break in the packet counter.
+                        rec_ns = clock.packet(pkt, mono)
                         first_ns, last_ns = rec_ns[0], rec_ns[-1]
                         for r, r_ns in zip(pkt.records, rec_ns, strict=True):
                             gauge = muse_athena.gauge(r)
@@ -9940,7 +9940,9 @@ async def _restart_radio() -> bool:
     return False
 
 
-async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None) -> list[dict]:
+async def _record_adapter_hci(
+    cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None, pinned_unlisted=None
+) -> list[dict]:
     """Probe every enumerated radio but the pinned one (whose verdict the caller already holds), append
     one `ADAPTERHCI.csv` row per radio, publish the roster on STATUS["adapter_hci"]. Returns the rows
     as dicts. Never raises: a record about the radios must not disturb the watchdog.
@@ -9959,7 +9961,13 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
       from an unpinned box. It moves no status: reduced coverage annotates (owner ruling 2026-09-17).
 
     `pinned_mac=None` keeps the pre-existing behaviour, reading the process global as the fallback row
-    always has — the watchdog passes its own loop-local, which is the one the decision above acted on."""
+    always has — the watchdog passes its own loop-local, which is the one the decision above acted on.
+
+    `bluez_lists` on the published roster is what BlueZ says of the radio, beside the two kernel answers.
+    A radio can be `up` and `responds` while BlueZ does not list it, and then no sensor can connect on it
+    (vigil 2026-12-24). True, False, or None when BlueZ gave no answer or the row has no controller.
+    `pinned_unlisted` is the caller's own verdict, so the row and the decision cannot differ. Each
+    row of ADAPTERHCI.csv carries it too."""
     pm = ((pinned_mac if pinned_mac is not None else ADAPTER) or "").upper() or None
     try:
         adapters = await list_adapters()
@@ -10034,16 +10042,28 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
         rows.append(
             {"probed_ms": t_ms, "hci": "", "mac": "", "pinned": False, "up": None, "responds": None, "probe_ms": None}
         )
+    try:
+        unlisted = await bonding.radios_unlisted([r["hci"] for r in rows if r["hci"] != pinned_hci])
+    except Exception as e:  # noqa: BLE001 — the rows are measured already; this field alone is lost
+        log.warning("watchdog: BlueZ was not asked which radios it lists: %r", e)
+        unlisted = {}
+    if pinned_hci:
+        unlisted[pinned_hci] = pinned_unlisted
+    for r in rows:
+        said = unlisted.get(r["hci"])
+        r["bluez_lists"] = None if said is None else not said
     _ahci.append_rows(
         cfg.get("root") or "",
         [
-            _ahci.row(r["probed_ms"], r["hci"], r["mac"], r["pinned"], r["up"], r["responds"], r["probe_ms"])
+            _ahci.row(
+                r["probed_ms"], r["hci"], r["mac"], r["pinned"], r["up"], r["responds"], r["probe_ms"], r["bluez_lists"]
+            )
             for r in rows
         ],
         log=log,
     )
     STATUS["adapter_hci"] = {
-        (r["mac"] or r["hci"]): {"hci": r["hci"], "pinned": r["pinned"], "up": r["up"], "responds": r["responds"]}
+        (r["mac"] or r["hci"]): {k: r[k] for k in ("hci", "pinned", "up", "responds", "bluez_lists")}
         for r in rows
         if r["mac"] or r["hci"]
     }
@@ -10200,7 +10220,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # the `adapter-hci` verdict. REPORT only: nothing here resets a non-pinned radio; the ladder
         # below acts on the pinned one exactly as before. A failed enumeration records nothing rather
         # than a fabricated roster (§∅), and the pinned row is still written from what was measured.
-        await _record_adapter_hci(cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac)
+        # BlueZ is asked first, so that the row carries the answer the decision below acts on.
+        _unlisted = await bonding.radio_unlisted(_hci_now)
+        await _record_adapter_hci(
+            cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac, pinned_unlisted=_unlisted
+        )
         h = classify_adapter_health(devs, adapter_up=adapter_up, adapter_responds=adapter_responds)
         # ── THE PIN IS GONE AND EVERY SIGNAL ABOVE READS HEALTHY ─────────────────────────────
         # Residue 2026-11-01-a-vanished-radio-reconnects-on-the-bluez-default. `adapter_hci()` has
@@ -10213,7 +10237,6 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # half-way leaves the pin resolvable, UP and answering, while BlueZ does not list it, so no
         # sensor can connect. `grace` polls in a row, because a bluetoothd restart empties the list for
         # a moment. ∅ `None` is no evidence, so it moves the count in neither direction.
-        _unlisted = await bonding.radio_unlisted(_hci_now)
         if _unlisted is not None or _hci_now is None:
             unlisted_run = unlisted_run + 1 if _unlisted else 0
         _pin_unlisted = unlisted_run > 0 and unlisted_run >= grace
@@ -17350,6 +17373,9 @@ def _cpap_autostart_record(root):
 def _cpap_autostart_load(root, session_ms):
     """`(manual_stop_for, attempts)` for THIS session, or `(None, 0)`. Never raises.
 
+    `session_ms` is the ONSET that the caller holds: the journal stamp of the first Therapy row. The
+    answer names that onset, not the key of the record, so it equals the `began_at_ms` of the watch.
+
     ⚠️ KEYED BY THERAPY-START, and that is what makes it safe rather than merely tidy. A record whose
     `session_ms` is not tonight's session is IGNORED — not aged out, not compared against a window,
     simply not matched. So last night's four failed attempts can never be counted toward tonight's
@@ -17362,7 +17388,15 @@ def _cpap_autostart_load(root, session_ms):
     try:
         with open(_cpap_autostart_path(root)) as fh:
             rec = json.load(fh)
-        if float(rec["session_ms"]) != float(session_ms):
+        # THE KEY OF A LIVE RECORD IS THE LOOP TICK, NOT THE JOURNAL STAMP (read 55, S1). `observe_start`
+        # keys a session that the loop saw first on its own tick. `_cpap_autostart_boot` asks here with the
+        # stamp of the first Therapy row of the journal, which the detector wrote a moment earlier. The two
+        # numbers were compared for equality, so the record of a live session never matched after a restart:
+        # the manual stop of the operator and the count of failed starts were lost. The record is ours when
+        # its key is AT OR AFTER the onset and within `_AUTOSTART_KEY_SLACK_MS` of it, the rule that
+        # `_autostart_record_in_night` already uses. A key BEFORE the onset is an earlier run, never this one.
+        behind = float(rec["session_ms"]) - float(session_ms)
+        if not (0.0 <= behind <= _AUTOSTART_KEY_SLACK_MS):
             return None, 0  # a different session's record: not ours, not an error
         return (float(session_ms) if rec.get("manual_stop") else None), int(rec.get("attempts", 0))
     except FileNotFoundError:
@@ -17419,7 +17453,7 @@ def _cpap_autostart_boot(root, now_ms):
     watch, why = cpap_live.boot_start_state(rows, None, None, now_ms)
     if watch.began_at_ms is not None:
         manual, attempts = _cpap_autostart_load(root, watch.began_at_ms)
-        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None)
+        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None, watch.awaiting_sighting)
     log.info("cpap auto-start boot: %s", why)
     return watch
 
@@ -17588,7 +17622,11 @@ async def _cpap_autostart_loop(
             res = await op("start")
         except Exception as e:  # noqa: BLE001 — a failed start must not kill the loop
             res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        if res.get("ok"):
+        if res.get("already"):
+            # NOT OURS. A person's start holds the link, or their stream runs. A claim on it judged a start
+            # that was still connecting as a false start, and the discard then deleted recorded files.
+            log.info("CPAP auto-start: another start has the stream — not counted, not judged")
+        elif res.get("ok"):
             watch = cpap_live.note_started(watch)
             streaming_since_ms = now_ms()
             log.info("CPAP auto-start: stream started")
@@ -17621,23 +17659,39 @@ async def _cpap_autostart_loop(
 _CPAP_AUTOSTART: dict[str, Any] = {"watch": None, "root": None}
 
 
+def _cpap_note_hand_stop(root) -> bool:
+    """Record that a person stopped this therapy session, in the watch and on disk. False when no session is open."""
+    import cpap_live
+
+    w = _CPAP_AUTOSTART.get("watch")
+    if w is None or w.began_at_ms is None:
+        return False
+    w = cpap_live.note_manual_stop(w)
+    _CPAP_AUTOSTART["watch"] = w
+    _cpap_autostart_save(root, w.began_at_ms, manual_stop=True, attempts=w.attempts)
+    return True
+
+
 def _cpap_autostart_wrap_op(op, root):
     """Wrap the monitor's stream op so a HAND stop records manual intent for this session.
 
     This is the only place manual intent can honestly come from: the operator pressed stop. Deriving
-    it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`)."""
-    import cpap_live
+    it from state would misread every ordinary auto-stop (see `_cpap_autostart_loop`).
+
+    THE INTENT GOES ON RECORD TWICE. Before the stop, because the loop polls while the stop runs: it saw
+    "ended" with no intent, judged a false start, and deleted the recording that the person had just ended.
+    After it, because a stop can wait behind a start of the loop, and the loop then writes its own watch
+    over the first record. The second is in a `finally`: a stop that failed was still asked for."""
 
     async def wrapped(action, **rate):
-        res = await op(action, **rate)
-        if action == "stop":
-            w = _CPAP_AUTOSTART.get("watch")
-            if w is not None and w.began_at_ms is not None:
-                w = cpap_live.note_manual_stop(w)
-                _CPAP_AUTOSTART["watch"] = w
-                _cpap_autostart_save(root, w.began_at_ms, manual_stop=True, attempts=w.attempts)
+        if action != "stop":
+            return await op(action, **rate)
+        _cpap_note_hand_stop(root)
+        try:
+            return await op(action, **rate)
+        finally:
+            if _cpap_note_hand_stop(root):
                 log.info("CPAP auto-start: manual stop recorded — no auto-restart until the next session")
-        return res
 
     return wrapped
 

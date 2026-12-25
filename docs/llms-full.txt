@@ -808,8 +808,8 @@ the system **surfaces insight**. Keep the verbs afferent → efferent.
 - **Export schema strings stay lowercase-dotted:** `ganglior.node-export`, `ganglior.crossnight`.
   Code identifiers are not prose — do not title-case them.
 - **Evidence + depth vocabulary stays fixed** (see the Metric Registry): depth tiers are
-  **Core · Advanced · Research**; evidence classes are **Validated · Emerging · Experimental ·
-  Heuristic**. Always those words, in that order (the order is the confidence ladder).
+  **Core · Advanced · Research**; evidence classes are **Measured · Validated · Emerging ·
+  Experimental · Heuristic**. Always those words, in that order (the order is the confidence ladder).
 
 ---
 
@@ -861,8 +861,8 @@ Conflating them is a red (roadmap §1). A second ladder is not wanted; `basis` i
 - **Tepna** — the tagline for the system's autonomic read-out (not a node).
 - **Metric registry** — the per-node declarative map giving each metric a depth + evidence axis.
 - **Depth** — how *much* you see: Core · Advanced · Research (progressive disclosure).
-- **Evidence** — how *trustworthy* a metric is: Validated · Emerging · Experimental · Heuristic
-  (a non-hue badge; the fill ladder is the confidence ladder).
+- **Evidence** — how *trustworthy* a metric is: Measured · Validated · Emerging · Experimental ·
+  Heuristic (a non-hue badge; the fill ladder is the confidence ladder).
 
 ---
 

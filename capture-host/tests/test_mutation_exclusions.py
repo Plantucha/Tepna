@@ -787,9 +787,11 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # nothing polls. +2, which is the whole delta.
     # 394 → 395 on 2026-12-24 (a failed card read waits, board #23170): `_cpap_fail_job` puts the reason on the
     # job row and names the wait. +1, which is the whole delta.
-    # 395 → 398 on 2026-12-24 (find before connect, board #24995): `_sensor_has_link`, `_find_sensor` and
+    # 395 → 396 on 2026-12-24 (a stop by hand goes on record before and after the stop, board #24367):
+    # +`_cpap_note_hand_stop`.
+    # 396 → 399 on 2026-12-25 (find before connect, board #24995): `_sensor_has_link`, `_find_sensor` and
     # `_connect_found`. +3, which is the whole delta.
-    assert n == 398, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    assert n == 399, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="83184a87f5dc" data-compute-hash="a05188ec133c">
+<html lang="en" data-manifest-hash="23bd3fc6b96d" data-compute-hash="5aa1ed6949a8">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2aeb4RKKV7xl6o6N12QU5ke+HZm4yJDFI4OoojxnIRU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IOqS7SHRVbAfNEFd3q10rSlFR+Oe+moNPPjaQizTUas=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UOLJkaCARC2ik0MY/wxAOQOzfeptiJNudYZikyR+Q3I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2aeb4RKKV7xl6o6N12QU5ke+HZm4yJDFI4OoojxnIRU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IOqS7SHRVbAfNEFd3q10rSlFR+Oe+moNPPjaQizTUas=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UOLJkaCARC2ik0MY/wxAOQOzfeptiJNudYZikyR+Q3I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v4.0.0</title>
@@ -8681,7 +8681,17 @@ global.EegRegistry = {
      DOES NOT PARSE IT: the Clock Contract has one parser, so the row carries the stamp
      out as text and the node delegates to `DexClock.parseTimestamp`. The device-ns and
      counter columns are written EMPTY when absent, never as `0`, so an empty column
-     becomes `null` here and the caller sees the absence it was given. */
+     becomes `null` here and the caller sees the absence it was given.
+
+     THE FIRST LINE OF EACH FILE IS A HEADER, and it is no row. `StreamWriter` writes `RAW_HEADER` there
+     (`writers.py`, `HEADERS["muse"]`). It has five columns, so `parseRawRow` alone refuses it as a payload
+     that is not hex, and each complete night then counted one damaged row. Both readers of a whole file
+     know the exact text, and only as the first line: the same text in a later line stays a refused row. */
+  var RAW_HEADER = 'Phone timestamp;sensor timestamp [ns];counter;bytes;hex';
+  function isRawHeader(line) {
+    return line.trim() === RAW_HEADER;
+  }
+
   function hexToBytes(hex) {
     // `parseInt` reads '1z' as 1, so the whole payload is tested and a damaged row refuses.
     if (typeof hex !== 'string' || hex.length % 2 || !/^[0-9a-f]*$/i.test(hex)) return null;
@@ -8713,7 +8723,7 @@ global.EegRegistry = {
   }
 
   /* Every row of a `<base>_RAW.txt`, with the refused ones counted BY REASON rather than
-     dropped quietly. A blank line is not a row and is not a fault. */
+     dropped quietly. A blank line and the header are not rows and are not faults. */
   function parseRawRows(text) {
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       rows = [],
@@ -8721,7 +8731,7 @@ global.EegRegistry = {
       i,
       r;
     for (i = 0; i < lines.length; i++) {
-      if (lines[i].trim() === '') continue;
+      if (lines[i].trim() === '' || (i === 0 && isRawHeader(lines[i]))) continue;
       r = parseRawRow(lines[i]);
       if (r.row === null) refused[r.reason] = (refused[r.reason] || 0) + 1;
       else rows.push(r.row);
@@ -8754,6 +8764,7 @@ global.EegRegistry = {
     this.chunks = [];
     this.buf = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;optic 4'];
     this.tail = '';
+    this.atStart = true; // no line of the file is read yet, so the next one can be its header
     this.rows = 0;
     this.records = 0;
     this.lostRecords = 0;
@@ -8806,7 +8817,9 @@ global.EegRegistry = {
     for (i = 0; i < parts.length; i++) this.line(parts[i]);
   };
   OpticsPpg.prototype.line = function (line) {
-    if (line.trim() === '') return;
+    var first = this.atStart;
+    this.atStart = false;
+    if (line.trim() === '' || (first && isRawHeader(line))) return;
     this.rows++;
     var r = parseRawRow(line);
     if (r.row === null) {
@@ -8903,6 +8916,7 @@ global.EegRegistry = {
     motion: motion,
     batteryPct: batteryPct,
     hexToBytes: hexToBytes,
+    RAW_HEADER: RAW_HEADER,
     parseRawRow: parseRawRow,
     parseRawRows: parseRawRows
   };

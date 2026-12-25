@@ -266,15 +266,6 @@
         "cat": "sleep"
       },
       {
-        "key": "spi",
-        "label": "Sleep Pressure",
-        "value": 0.04,
-        "displayVal": 0.04,
-        "score": 0,
-        "sev": "g",
-        "cat": null
-      },
-      {
         "key": "ssi",
         "label": "Symp Surge",
         "value": 0.08,
@@ -397,8 +388,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a594758b715d",
-        "computeHash": "8fc0d775aa8e"
+        "manifestHash": "24ae4c879f49",
+        "computeHash": "ad2bf73c120a"
       },
       "evidence": {
         "envelopeRef": null,
@@ -426,8 +417,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a594758b715d",
-        "computeHash": "8fc0d775aa8e"
+        "manifestHash": "24ae4c879f49",
+        "computeHash": "ad2bf73c120a"
       },
       "evidence": {
         "envelopeRef": null,
@@ -455,8 +446,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a594758b715d",
-        "computeHash": "8fc0d775aa8e"
+        "manifestHash": "24ae4c879f49",
+        "computeHash": "ad2bf73c120a"
       },
       "evidence": {
         "envelopeRef": null,
@@ -484,8 +475,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a594758b715d",
-        "computeHash": "8fc0d775aa8e"
+        "manifestHash": "24ae4c879f49",
+        "computeHash": "ad2bf73c120a"
       },
       "evidence": {
         "envelopeRef": null,
@@ -542,7 +533,6 @@
   "desatProfile": {
     "deltaIndex": 0.113,
     "spo2CoV": 1.1,
-    "tAucWeighted": 2276,
     "auc90Total": 1.6,
     "auc90Rate": 0.81,
     "nadir": {
@@ -1296,7 +1286,7 @@
     },
     "mos": {
       "mos": 2,
-      "mosLabel": "Borderline"
+      "mosLabel": "one or both at the lower limit"
     },
     "ahiEst": {
       "ahiODI4": 2.2,
@@ -1326,7 +1316,6 @@
       "cdi": 0.25,
       "postDipHrResponse": -1.3,
       "hrDecelRuns": 0,
-      "spo2HrDecouplingPct": 53.8,
       "intraNightNSI": [
         9,
         9
@@ -1334,9 +1323,7 @@
     },
     "patScore": {
       "csScore": 1,
-      "csLabel": "1/3 indicators",
-      "uarsScore": 0,
-      "uarsLabel": "0/3 indicators"
+      "csLabel": "1/3 indicators"
     },
     "dfa": {
       "alpha1": 2.023,
@@ -1384,17 +1371,9 @@
       "hl_meanDepth": 8.5,
       "hl_meanDurSec": 37
     },
-    "vagal": {
-      "vagalIndex": 0,
-      "vagalLabel": "Low"
-    },
     "recIdx": {
       "recoveryIndex": 0.598,
       "riLabel": "Slow"
-    },
-    "sleepP": {
-      "spi": 0.04,
-      "spiLabel": "Low"
     },
     "breathI": {
       "biCV": 5,

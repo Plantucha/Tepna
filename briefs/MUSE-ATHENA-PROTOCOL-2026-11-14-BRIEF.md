@@ -76,7 +76,10 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
   - Device time of a record = header time × 2^28 ns + signed tick × 100 ns.
   - Measured on 22 recordings, 26 161 677 EEG records: 26 161 590 steps are clean. `eegdex-dsp.js` now reads a gap
     off this time, and the index count stays the fallback.
-  - Open: the recorder keeps its own tick clock. The first packets of a stream can carry a stale header time.
+  - The first packets of a stream can carry a stale header time.
+  - The recorder reads the header time too since 2026-12-24 (`muse_athena.TickClock.packet`). It does so only after a
+    break in the packet counter, and only when the EEG record index confirms the step. A step longer than one index
+    cycle (2 s) also needs the host clock. With no such witness the clock keeps the folded step.
 - [ ] **Units and scales** of every field (EEG µV per count, optical channel map, gyroscope scale).
 - [ ] **A second capture** must reproduce §2 before the recorder relies on it (one capture is one firmware state).
 

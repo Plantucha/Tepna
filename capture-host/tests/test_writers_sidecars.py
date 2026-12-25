@@ -1398,6 +1398,9 @@ def test_the_note_names_the_retired_link_columns_the_archive_still_carries(tmp_p
         assert col not in head.split(";"), f"{col} is declared retired and is still a column"
     assert "never a zero" in text, "the note must say WHY the blank is not a 0"
     assert "HEADER NAME, never by its position" in text, "the note must say how to read a shifted column"
+    # Two names, one line each, with nothing between the lines.
+    two = writers.sidecar_note_text(retired=("first_gone", "second_gone"))
+    assert "\n#   first_gone\n#   second_gone\n" in two
     moved = writers.sidecar_note_text(retired=("frames_dropped",))
     assert "#   frames_duplicated\n" not in moved, "the text follows the list it is handed"
 

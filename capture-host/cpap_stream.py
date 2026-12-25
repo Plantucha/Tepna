@@ -501,6 +501,7 @@ class LiveStreamController:
         # controller and injected test pump is unaffected.
         self._acq_evidence_out = acq_evidence_out
         self._starting = False
+        self._stopping = False  # a stop holds the lock; `op` and `_busy` read it
         self._clock_offset_provider = clock_offset_provider
         # (should_stop_event) -> a fresh TherapyEndSink for this session, or None for NO acting. Default
         # None keeps every existing controller and test bus-only and non-acting.
@@ -592,18 +593,28 @@ class LiveStreamController:
         the controller reads as idle, the shadow poll fires, both reach for the same AS11 on the same
         radio, and bluez answers `org.bluez.Error.InProgress`. Witnessed on the owner's box
         2026-08-30 amid repeated Start clicks. The AS11 accepts ONE connection; deferral has to begin
-        at start-INTENT, not at capturing."""
-        return self._starting or self._running()
+        at start-INTENT, not at capturing.
+
+        A STOP IS BUSY TOO. `_stop_op` takes the task out of `self._task` before it waits, so for the grace
+        and the close of the link this read idle while the link was still up."""
+        return self._starting or self._stopping or self._running()
 
     async def op(self, action, *, sample_interval_ms=None):
         """`sample_interval_ms` is the rate for THIS start only; None asks for the 25 Hz default."""
         if action != "start":
             async with self._lock:
-                return await self._stop_op()
+                self._stopping = True
+                try:
+                    return await self._stop_op()
+                finally:
+                    self._stopping = False
         # A RE-CLICK MUST ANSWER, NOT QUEUE. `op` holds the lock across `await self._connect()`, so a
         # second click used to block for the whole connect timeout and then run a start nobody wanted
         # any more — N clicks serialised into N connects. Try-acquire instead: if a start is already
         # in flight, say so immediately.
+        if self._stopping:
+            # NOT "already": no stream follows a stop, so this start did not occur and the answer says so.
+            return {"ok": False, "error": "a stop is in progress — try again in a few seconds"}
         if self._lock.locked():
             # ok:TRUE, and that is deliberate. The requested action IS under way — this is the same
             # "already" answer a start gets when the stream is up, not a failure, and reporting it as
@@ -657,6 +668,10 @@ class LiveStreamController:
         # advertising or it is not: off, asleep, or held by the myAir phone app, which takes the AS11's
         # ONE allowed BLE link. That is an ordinary state with an ordinary answer, and returning a bare
         # 500 with a bleak class name taught the owner to read a working button as broken.
+        # THE FILES OF THE SESSION BEFORE ARE NO LONGER THIS CONTROLLER'S TO NAME. `last_sink_paths` feeds a
+        # DELETE (the false-start discard), and until `_launch` ran it still named the earlier recording
+        # through the whole connect, and after a connect that failed.
+        self._session_sinks = []
         try:
             write, recv_frame, disconnect = await self._connect()
         except Exception as e:  # noqa: BLE001 — bleak raises subclasses that are not OSError

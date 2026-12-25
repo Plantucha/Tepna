@@ -511,6 +511,11 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
     )
 
 
+#: `main` printed the line and could not write the file. Not 1 or 2: python gives those for a crash and for
+#: a script that it cannot open, and `tepna-report.sh` must tell the three apart.
+UNSAVED = 3
+
+
 def main(argv: list[str]) -> int:
     """`night_report.py <captures_root> <night> [sniffer_dir]` — write the file, print the LINE.
 
@@ -520,6 +525,8 @@ def main(argv: list[str]) -> int:
     without this module ever seeing a webhook URL. Writes `<captures_root>/<night>/NIGHT-REPORT.txt`.
     Exit 0 whatever the night contained: a report that fails on a bad night reports nothing, and a
     bad night is exactly when it is read.
+    Exit `UNSAVED` when the file could not be written: the line still goes out, and it says so. A log line
+    alone left the operator with a normal message and a night folder with no report in it.
     """
     if len(argv) == 2 and argv[0] == "--newest":
         print(newest_night(argv[1]) or "")
@@ -531,13 +538,15 @@ def main(argv: list[str]) -> int:
         return 2
     root, night = argv[0], argv[1]
     report = read_night(root, night, argv[2] if len(argv) > 2 else None)
+    line, code = report["line"], 0
     try:
         with open(os.path.join(root, night, "NIGHT-REPORT.txt"), "w", encoding="utf-8") as fh:
             fh.write(render(report))
     except OSError as exc:  # a night dir that is gone or read-only
         print("night_report: could not write the report file: %r" % (exc,), file=_sys.stderr)
-    print(report["line"])
-    return 0
+        line, code = line + " — the report file was not written", UNSAVED
+    print(line)
+    return code
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised via main(argv)

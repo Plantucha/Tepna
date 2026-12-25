@@ -3702,7 +3702,8 @@
           2,
           2
         ],
-        "gmiShortRecords": 2,
+        "gmiShortDays": 2,
+        "gmiUnknownDays": 0,
         "gmiLabel": "GMI (under 14 d)"
       },
       "cv": {

@@ -410,7 +410,8 @@ def test_a_payload_the_protobuf_reader_REJECTS_is_also_surfaced_as_hex(monkeypat
     dev = _FakeDev([_reply(1, 1, b"\x0b")])  # tag: field 1, wire type 3
     _install(monkeypatch, dev)
     r = probe.fetch("/dev/hidraw0", "/U/0/")
-    assert r["ok"] is False and r["truncated"] is False and r["head"] == "0b"
+    # Read 58 R4: the parser refused the payload, so nothing measured a cut — `truncated` is None.
+    assert r["ok"] is False and r["truncated"] is None and r["head"] == "0b"
 
 
 def test_permission_denied_names_the_udev_rule(monkeypatch):
@@ -465,7 +466,7 @@ def test_no_polar_present_returns_none(tmp_path, monkeypatch):
 def test_a_node_with_no_uniq_still_matches(tmp_path, monkeypatch):
     _hidraw_tree(tmp_path, monkeypatch, {"hidraw0": "HID_ID=0003:00000DA4:00000008\n"})
     dev, uniq = probe.find_device()
-    assert dev.endswith("hidraw0") and uniq == ""
+    assert dev.endswith("hidraw0") and uniq is None, "an absent serial is null (RESIDUE four-small-checks)"
 
 
 def test_an_unreadable_uevent_is_skipped_rather_than_aborting_the_scan(tmp_path, monkeypatch):
@@ -529,14 +530,14 @@ def test_help_names_the_tool_so_an_operator_knows_what_it_talks_to(monkeypatch, 
 def test_main_surfaces_the_failure_reason_as_the_verdict(monkeypatch, capsys):
     monkeypatch.setattr(probe, "find_device", lambda: ("/dev/hidraw0", "x"))
     monkeypatch.setattr(probe, "fetch", lambda *a, **k: {"ok": False, "error": "window is closed"})
-    assert probe.main([]) == 0
+    assert probe.main([]) == 2, "read 58 R6: a fetch that got no answer exits 2"
     assert "window is closed" in capsys.readouterr().out
 
 
 def test_main_without_a_reason_still_prints_a_verdict(monkeypatch, capsys):
     monkeypatch.setattr(probe, "find_device", lambda: ("/dev/hidraw0", "x"))
     monkeypatch.setattr(probe, "fetch", lambda *a, **k: {"ok": False})
-    assert probe.main([]) == 0
+    assert probe.main([]) == 2, "read 58 R6"
     assert "no answer" in capsys.readouterr().out
 
 

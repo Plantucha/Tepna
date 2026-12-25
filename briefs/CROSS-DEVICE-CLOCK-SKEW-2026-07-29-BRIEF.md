@@ -483,6 +483,12 @@ stops the whole thing passing vacuously.
 **Left as-is.** The shipped decision is better argued than the brief's, and re-litigating it to match
 a stale checklist would be the wrong direction of edit.
 
+> **Changed by #8803 (merged 2026-12-24).** The Integrator no longer applies each fitted shift. A pairwise
+> shift moves a device only when a rate of a second signal confirms it (`testClockShift`). A pooled shift
+> applies until a rate contradicts it, and with no confirmation it moves the events and not the heart rate.
+> An RTC readback is a measurement of the device clock, so it still moves the full record. The page and the
+> export name each refused shift with its reason. The shallow copy and `applyClockSkew:false` did not change.
+
 ## 6 · §3.4 · §1.1 RE-RUN (2026-07-31) — and it could not be the same comparison
 
 ### 6.1 The episode question is unanswerable from this export

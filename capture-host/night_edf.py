@@ -198,7 +198,7 @@ def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]
                 tally[f"refused-{got}"] += 1
                 continue
             host, pkt = got
-            folds = int.from_bytes(pkt.header[1:6], "little")
+            folds = muse.header_folds(pkt)
             for rec in pkt.records:
                 samples = muse.eeg_samples(rec)
                 if samples is None:

@@ -521,16 +521,16 @@ function renderComparison() {
 
   const priLab = (lastResult._series.kind === 'ppi' ? 'PPI' : 'RR') + ' · ' + (lastResult.fname || 'loaded');
   const refLab = (cmpData.kind === 'ppi' ? 'PPI' : 'RR') + ' · ' + cmpData.label;
-  const clk = res.haveAbs ? 'beat-matched on the shared wall-clock' : 'beat-matched by cumulative timing — no shared clock, alignment approximate';
+  const clk = res.haveAbs ? 'beat-matched on the shared wall-clock' : 'no shared clock, so the beats pair by their order: one missed beat shifts every later pair';
 
   if (res.weak) {
     card.innerHTML =
       '<div style="background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px;color:var(--text2);line-height:1.6">' +
       '<b>' +
       res.matched +
-      '</b> beats lined up (' +
-      res.matchRatePct +
-      '%). ' +
+      '</b> of ' +
+      res.beatsCompared +
+      ' beats of the shorter file lined up. ' +
       escapeHTML(res.note || '') + // F2: escape note
       '</div>';
     return;
@@ -606,11 +606,13 @@ function renderComparison() {
         '</code>. The figures below that need them read “—”.</div>'
       : '');
 
+  /* CS-3 — the grade colours two tiles from the matched beats alone, so each says how many those are. */
+  const nOf = res.matched + ' of ' + res.beatsCompared + ' beats of the shorter file';
   const agTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">' +
-    _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary', _CMP_COL[ag.grade]) +
+    _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary · ' + nOf, _CMP_COL[ag.grade]) +
     _cmpTile('Limits of agreement', ag.loaLoMs + ' … ' + ag.loaHiMs, 'ms', '95% (bias ±1.96σ)', 'var(--text)') +
-    _cmpTile('Mean abs diff', ag.madMs, 'ms', 'beat-to-beat', _CMP_COL[ag.grade]) +
+    _cmpTile('Mean abs diff', ag.madMs, 'ms', 'beat-to-beat · ' + nOf, _CMP_COL[ag.grade]) +
     _cmpTile('Within 25 ms', ag.within25Pct, '%', 'of matched beats', ag.within25Pct >= 90 ? 'var(--green)' : ag.within25Pct >= 75 ? 'var(--amber)' : 'var(--red)') +
     _cmpTile('Correlation', ag.pearsonR == null ? '—' : ag.pearsonR, 'r', 'paired intervals', ag.pearsonR != null && ag.pearsonR >= 0.95 ? 'var(--green)' : 'var(--amber)') +
     '</div>';
@@ -619,13 +621,18 @@ function renderComparison() {
      greenest colour on the card. The colour follows the absence instead of the coercion. */
   const pttvCol = dc.pttvMs == null ? 'var(--text3)' : dc.pttvMs <= 15 ? 'var(--green)' : dc.pttvMs <= 30 ? 'var(--amber)' : 'var(--red)';
   const refusedSub = refusal != null ? 'refused — ' + escapeHTML(String(refusal)) : '';
+  const PTTV_WHY = {
+    'no-excess-variance': 'not resolvable — the pulse carries no excess variance over the ECG',
+    'same-kind': 'not applicable — the two signals are of one kind, and a transit time needs a pulse and an ECG',
+    'kind-not-stated': 'not resolvable — the kind of one signal is not known'
+  };
   const discTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
     _cmpTile(
       'Δ rMSSD',
       refusal != null ? '—' : (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD,
       'ms',
-      refusal != null ? refusedSub : 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats',
+      refusal != null ? refusedSub : (dc.dRMSSDSign === 'pulse-minus-ecg' ? 'PRV − HRV over ' : 'reference − loaded over ') + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats',
       'var(--text)'
     ) +
     _cmpTile('rMSSD ratio', refusal != null || dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', refusal != null ? refusedSub : 'ref ÷ primary', 'var(--text)') +
@@ -633,7 +640,7 @@ function renderComparison() {
       'Transit-time variability',
       refusal != null || dc.pttvMs == null ? '—' : dc.pttvMs,
       'ms',
-      refusal != null ? refusedSub : dc.pttvMs == null ? 'not resolvable — the pulse carries no excess variance over the ECG' : '√(PRV²−HRV²) · vascular tone surrogate',
+      refusal != null ? refusedSub : dc.pttvMs == null ? PTTV_WHY[dc.pttvReason] || 'not resolvable' : '√(PRV²−HRV²) · vascular tone surrogate',
       refusal != null ? 'var(--text3)' : pttvCol
     ) +
     '</div>';
@@ -648,9 +655,10 @@ function renderComparison() {
     tierBadge('measured', 'Counted beats: the pairs the matcher resolved between the two streams, and that count over the beats it read. A count, not a model.') +
     ' <b>' +
     res.matched.toLocaleString() +
-    '</b> beats matched (' +
-    res.matchRatePct +
-    '%) · ' +
+    '</b> ' +
+    // CS-4 — by order every beat has a pair, so a rate of 100 % there examines nothing
+    (res.haveAbs ? 'beats matched (' + res.matchRatePct + '% of the ' + res.beatsCompared.toLocaleString() + ' beats of the shorter file)' : 'beats paired') +
+    ' · ' +
     clk +
     '.</div>' +
     tbl +

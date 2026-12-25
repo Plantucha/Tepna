@@ -88,10 +88,11 @@ def _bounded(coro):
 
 
 def test_ring_send_writes_the_encoded_op_and_returns_the_FRESH_reply():
+    fresh = oxs.oxyii.encode(0x04, b"fresh")  # a reply is a frame that DECODES with the op asked for
     r = oxs.Ring(None)
-    r.c = _Link(r.q, reply=b"fresh")
-    r.q.put_nowait(b"stale")  # left over from an earlier op: must be drained, never returned
-    assert _bounded(r.send(0x04, b"\x01")) == b"fresh"
+    r.c = _Link(r.q, reply=fresh)
+    r.q.put_nowait(oxs.oxyii.encode(0x04, b"stale"))  # left over from an earlier op: drained, never returned
+    assert _bounded(r.send(0x04, b"\x01")) == fresh
     assert r.c.writes == [(oxs.oxyii.OXYII_WRITE, oxs.oxyii.encode(0x04, b"\x01"), False)]
     assert r.q.empty()
 
@@ -496,9 +497,9 @@ def test_oxyii_a_ring_that_never_answers_live_leaves_the_detector_blind(monkeypa
     _patch_ring(monkeypatch, _NoLive())
     res = _run(oxs.run("AA:BB", None, 0x20, 0x22, dry=False))
     assert "detector_blind" in res and res["live_before"] is None
+    # No frame came back, so "every byte moves on its own" would be a borrowed reason (Rook #24340 P5).
     assert res["detector_blind"] == (
-        "every byte of the live frame moves on its own, so a state "
-        "change cannot be attributed to any opcode — refusing to sweep"
+        "no live frame came back during the baseline, so no byte could testify — refusing to sweep"
     )
 
 
@@ -1173,6 +1174,19 @@ def test_pmd_an_UNANSWERED_final_status_read_is_unknown_never_nothing_running(mo
     assert res["left_running"] is None
     assert "not answered" in res["left_running_reason"]
     assert not any(w[:1] == bytes([0x03]) for w in c.writes), "no stop command may be sent blind"
+
+
+def test_pmd_main_exits_1_when_the_final_status_read_is_unanswered(monkeypatch, tmp_path, capsys):
+    """Tern #24406: a run with `left_running: None` must not exit 0 — nobody saw that nothing runs at
+    its end. Exit 1, and the opcode map stays in the report."""
+    c = _PmdClient(replies={0x05: None}, default=0x01)
+    _patch_pmd(monkeypatch, c)
+    p = str(tmp_path / "pmd.json")
+    assert pms.main(["--address", "AA:BB", "--i-accept-the-risk", "--from", "0x0B", "--to", "0x0C", "--json", p]) == 1
+    capsys.readouterr()
+    rep = json.loads(open(p).read())
+    assert rep["left_running"] is None
+    assert rep["opcodes"], "the opcode map stays in the report"
 
 
 # ── PMD run(): survivors through the Codex reader, each verified against the original ───────────────

@@ -42093,7 +42093,7 @@
           "r2date": 0.12,
           "mannKendall": {
             "tau": -0.22,
-            "p": 0.099
+            "p": 0.098
           },
           "label": "improving",
           "dirDisagree": false
@@ -42166,7 +42166,7 @@
           "r2date": 0.16,
           "mannKendall": {
             "tau": -0.27,
-            "p": 0.045
+            "p": 0.04
           },
           "label": "improving",
           "dirDisagree": false
@@ -42244,7 +42244,8 @@
           28.12,
           28.12
         ],
-        "gmiShortRecords": 0,
+        "gmiShortDays": 0,
+        "gmiUnknownDays": 0,
         "gmiLabel": "GMI"
       },
       "cv": {
@@ -42345,7 +42346,7 @@
           "r2date": 0.24,
           "mannKendall": {
             "tau": -0.29,
-            "p": 0.03
+            "p": 0.029
           },
           "label": "declining",
           "dirDisagree": false
@@ -42418,7 +42419,7 @@
           "r2date": 0.24,
           "mannKendall": {
             "tau": 0.29,
-            "p": 0.03
+            "p": 0.029
           },
           "label": "declining",
           "dirDisagree": false
