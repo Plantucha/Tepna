@@ -11,3 +11,5 @@ PpgDex does not place a recorded seam from before the record. Before, such a sea
 One unreadable host stamp does not stop the host stamp checks of PpgDex. A file with no device counter keeps its gap check, and a ring raw file keeps its low-rate refusal. A row with no stamp takes the median step in the gap check. The record has the new key `hostStampAbsentRows`: the count of such rows, or null when the file has a live counter.
 
 PpgDex gives the body position `unknown` with the reason `no-gravity-vector` for a gravity vector of size 0. Before, it gave `lateral`. A device PPI row with no header and fewer than 7 fields has a null heart rate. Before, its last field read as the rate.
+
+The detector stability of PpgDex pairs one device marker with one foot. Before, two feet took the same marker, so the paired share read 100 % and the curve showed detector noise that was not there. This moves the paired share and the curve on a record with false feet. The foot whose lag is nearest to the median lag of the record keeps the marker. The markers get a sort before the search.
