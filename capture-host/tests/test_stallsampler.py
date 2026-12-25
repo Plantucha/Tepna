@@ -365,7 +365,25 @@ def test_a_FAILING_SAMPLE_is_counted_too_and_does_not_end_the_watch(monkeypatch)
     rows = []
     s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
     assert s.errors == 1
-    assert rows == []
+    assert [(r["lag_ms"], r["stacks"], r["stacks_reason"]) for r in rows] == [
+        (600.0, None, "the stack sample raised RuntimeError")
+    ]
+
+
+def test_a_FAILING_SAMPLE_counts_ONE_stall_ONCE_however_long_it_lasts(monkeypatch):
+    """Tern #23630, S3. The count went up before the sample, and a sample that raised left no open
+    episode. So each tick of one stall opened one more: 20 for 1."""
+
+    def boom(*_a, **_k):
+        raise RuntimeError("frames unavailable")
+
+    monkeypatch.setattr(ss, "thread_stacks", boom)
+    now, hb, sleep, stop = _driver([(100.6 + k / 10, 100.0) for k in range(20)] + [(102.7, 102.65)])
+    s = _s()
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.errors, len(rows)) == (1, 1, 1)
+    assert rows[0]["samples"] == 20 and rows[0]["lag_ms"] == 2500.0
 
 
 def test_the_threshold_is_the_BRIEFS_figure_and_is_not_the_stall_COUNTERS_figure():
@@ -1052,7 +1070,7 @@ def test_WXT13_a_tie_past_the_cap_keeps_the_FIRST_episode():
     s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
     assert rows[1]["lag_ms"] == 600.0 and rows[1]["samples"] == 2
     assert rows[1]["dropped_before"] == 1
-    assert s._held is None
+    assert s._held == {}
 
 
 def test_WXT13_a_run_under_the_cap_writes_no_closing_row():
@@ -1089,3 +1107,144 @@ def test_WXT13_a_closing_row_whose_sink_RAISES_is_counted_and_RAISES_NOTHING():
 
     s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
     assert s.errors == 4 and s.rows_unfiled == 0
+
+
+# ── The cap belongs to the NIGHT (Tern #23630, S1) ───────────────────────────────────────────────
+#
+# The sampler lives as long as the daemon. One count for all nights left each night after a storm with no
+# row, and an armed sampler with no row reads as a night with no stall.
+
+
+def _stalls(lags, start=100.0, step=10.0):
+    """One closed episode for each lag in ms, `step` seconds apart."""
+    seq = []
+    for k, lag in enumerate(lags):
+        t = start + k * step
+        seq += [(t + lag / 1000.0, t), (t + lag / 1000.0 + 0.1, t + lag / 1000.0 + 0.05)]
+    return seq
+
+
+def _watch(seq, nights, **kw):
+    """Run `seq`, with `nights(now)` as the night of each instant. Returns the sampler and its rows."""
+    now, hb, sleep, stop = _driver(seq)
+    s = _s(night=lambda: nights(now()), **kw)
+    rows = []
+
+    def sink(row):
+        rows.append(row)
+        return row["night"] is not None
+
+    s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
+    return s, rows
+
+
+def _seen(rows):
+    return [(r["night"], r["lag_ms"], r["capped"], r["closes_cap"], r["dropped_before"]) for r in rows]
+
+
+def test_a_STORM_in_one_night_leaves_the_NEXT_night_its_own_cap_and_the_closing_row_goes_HOME():
+    """Five stalls in night A with a cap of 2, then two in night B."""
+    seq = _stalls([600, 610, 620, 900, 640]) + _stalls([700, 710], start=1000.0)
+    s, rows = _watch(seq, lambda t: "A" if t < 900 else "B", max_rows=2)
+    assert _seen(rows) == [
+        ("A", 600.0, False, False, 0),
+        ("A", 610.0, True, False, 0),
+        ("A", 900.0, True, True, 2),  # at the first look after night A, and not at the end of the watch
+        ("B", 700.0, False, False, 0),
+        ("B", 710.0, True, False, 0),
+    ]
+    assert (s.episodes, s.rows_written, s.rows_dropped, s.rows_unfiled, s.errors) == (7, 5, 2, 0, 0)
+
+
+def test_a_JOURNAL_ONLY_row_uses_none_of_the_cap():
+    """No night captures for three stalls. The night that follows still has its two rows."""
+    seq = _stalls([600, 610, 620]) + _stalls([700, 710], start=1000.0)
+    s, rows = _watch(seq, lambda t: None if t < 900 else "B", max_rows=2)
+    assert _seen(rows) == [
+        (None, 600.0, False, False, 0),
+        (None, 610.0, False, False, 0),
+        (None, 620.0, False, False, 0),
+        ("B", 700.0, False, False, 0),
+        ("B", 710.0, True, False, 0),
+    ]
+    assert (s.rows_written, s.rows_unfiled, s.rows_dropped) == (5, 3, 0)
+
+
+def test_a_night_that_ENDS_TWICE_closes_twice_and_the_two_counts_ADD_UP():
+    """Night A stops, starts again and stops. Each closing row counts from the one before it."""
+    seq = (
+        _stalls([600, 610, 620])
+        + _stalls([600], start=1000.0)  # no night: the closing row of A goes out
+        + _stalls([630, 640, 650, 660], start=2000.0)
+        + [(3000.0, 2999.99)]  # over again
+    )
+    _s2, rows = _watch(seq, lambda t: "A" if t < 900 or 1900 < t < 2900 else None, max_rows=1)
+    assert _seen(rows) == [
+        ("A", 600.0, True, False, 0),
+        ("A", 620.0, True, True, 1),
+        (None, 600.0, False, False, 0),
+        ("A", 660.0, True, True, 3),
+    ]
+
+
+def test_TWO_nights_that_owe_a_closing_row_at_the_end_each_get_their_own():
+    """Both nights pass the cap inside one look, so the end of the watch writes both rows."""
+    seq = _stalls([600, 610], step=1.0) + _stalls([700, 710], start=103.0, step=1.0)
+    s, rows = _watch(seq, lambda t: "A" if t < 102.9 else "B", max_rows=1)
+    assert _seen(rows)[-2:] == [("A", 610.0, True, True, 0), ("B", 710.0, True, True, 0)]
+    assert len(rows) == 4 and (s.rows_written, s.rows_dropped) == (4, 0)
+
+
+def test_a_look_at_the_nights_happens_ONCE_A_MINUTE_and_only_while_a_closing_row_is_OWED():
+    """One look lists the night folders. A look on each tick would list them 40 times a second."""
+    asked = []
+
+    def nights(t):
+        asked.append(round(t, 1))
+        return "A"
+
+    quiet = [(200.0 + k * 10, 199.99 + k * 10) for k in range(13)]
+    _watch(_stalls([600]) + quiet, nights, max_rows=1)
+    assert asked == [100.7], "one row, nothing owed, no look"
+    asked.clear()
+    _watch(_stalls([600, 610]) + quiet, nights, max_rows=1)
+    # Two rows ask. The drop asks for the first look, and the next ones come 60 s apart.
+    assert asked == [100.7, 110.7, 110.7, 200.0, 260.0, 320.0]
+    assert ss.CLOSE_CHECK_S == 60.0
+
+
+def test_a_night_nobody_can_NAME_is_an_error_and_the_JOURNAL_takes_the_row():
+    def nights(_t):
+        raise OSError("the disk does not answer")
+
+    s, rows = _watch(_stalls([600]), nights)
+    assert _seen(rows) == [(None, 600.0, False, False, 0)]
+    assert (s.errors, s.rows_unfiled) == (1, 1)
+
+
+# ── The walk reads frames and no source file (Tern #23630, S2) ───────────────────────────────────
+
+
+def test_the_walk_reads_NO_SOURCE_FILE(monkeypatch):
+    """On a stall that waits for the disk, a source read waits for the same disk. `linecache` is the door
+    each traceback helper uses."""
+    import linecache
+
+    def boom(*_a, **_k):
+        raise AssertionError("the walk opened a source file")
+
+    for name in ("checkcache", "getline", "getlines", "lazycache", "updatecache"):
+        monkeypatch.setattr(linecache, name, boom)
+    mine = ss.thread_stacks()[str(threading.get_ident())]
+    assert mine["frames"][1].startswith("test_the_walk_reads_NO_SOURCE_FILE (test_stallsampler.py:"), mine
+
+
+def test_the_LOOP_thread_is_walked_FIRST_wherever_it_stands_in_the_frame_table(monkeypatch):
+    """The other threads run on during the walk, so the first stack is the closest to the sample."""
+    frame = ss._sys._getframe()
+    monkeypatch.setattr(ss._sys, "_current_frames", lambda: {11: frame, 22: frame, 33: frame})
+    assert list(ss.thread_stacks(first_ident=33)) == ["33", "11", "22"]
+    assert list(ss.thread_stacks()) == ["11", "22", "33"]
+    s = _s(loop_ident=22)
+    s.tick(100.6, 100.0)
+    assert list(s.tick(100.7, 100.65)["stacks"]) == ["22", "11", "33"]

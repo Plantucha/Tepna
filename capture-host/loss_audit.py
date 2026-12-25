@@ -311,7 +311,7 @@ def stall_sample() -> dict:
 # ⚠️ ROWS OUTRANK AN UNREAD JOURNAL. A `STALLS.jsonl` holding rows can only have been written by an armed
 # sampler, so the file establishes arming on its own. The window reaches back 6 h from the night's date
 # while the file sits beside the night for as long as the night does.
-# ⚠️ THE ROWS ARE A SAMPLE TOO, for the same reason the bin above is: the sampler caps itself at
+# ⚠️ THE ROWS ARE A SAMPLE TOO, for the same reason the bin above is: the sampler caps each night at
 # `max_rows` and counts what it dropped past the cap. Both travel, so a reader never mistakes a capped
 # file for the night's whole set.
 SLOW_CB_ON_NEEDLE = "slow-callback watch: ON"
@@ -514,13 +514,14 @@ def stall_rows(night_dir: str) -> dict:
     drops = [r["dropped_before"] for r in rows if isinstance(r.get("dropped_before"), int)]
     dropped = max(drops) if drops else (None if rows else 0)
     # WXT-13 (Shrike 847 S3): THE ROW THAT REACHES THE CAP CARRIES 0 BY CONSTRUCTION. Only the closing
-    # row that `run` writes at a clean stop carries the count past the cap. A capped file with no
-    # closing row lost an unknown count, so it publishes None, never the 0 of its capped row.
+    # row that `run` writes when the night ends carries the count past the cap. A capped file with no
+    # closing row lost an unknown count, so it publishes None, never the 0 of its capped row. Each
+    # closing row counts from the one before it, so a file with two of them lost their SUM.
     if any(bool(r.get("capped")) for r in rows):
         closing = [
             r["dropped_before"] for r in rows if r.get("closes_cap") is True and type(r.get("dropped_before")) is int
         ]
-        dropped = max(closing) if closing else None
+        dropped = sum(closing) if closing else None
     return {
         "present": True,
         "rows": len(rows),

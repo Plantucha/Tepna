@@ -385,3 +385,69 @@ def test_a_busy_scan_does_not_clear_the_silent_rounds(monkeypatch):
     capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "TimeoutError('connect timed out')"}
     _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
     assert events[:4] == ["scan", "scan", "scan", "restart"]
+
+
+_BUSY = "org.bluez.Error.InProgress"
+
+
+@pytest.mark.parametrize(
+    "rounds, warned",
+    [
+        ([_BUSY] * 2, 0),
+        ([_BUSY] * 3, 1),
+        ([_BUSY] * 9, 1),  # one warning for the row, however long the scan stays busy
+        ([_BUSY, _BUSY, None, _BUSY, _BUSY], 0),  # a scan that listened ends the row
+        ([_BUSY, _BUSY, "heard", _BUSY, _BUSY], 0),
+        ([_BUSY, _BUSY, "link", _BUSY, _BUSY], 0),
+        ([_BUSY, _BUSY, "raise", _BUSY], 1),  # a failed probe says nothing, so it does not end the row
+        (([_BUSY] * 3 + [None]) * 2, 2),
+    ],
+)
+def test_a_scan_that_STAYS_BUSY_gives_ONE_warning_and_no_restart(monkeypatch, caplog, rounds, warned):
+    """Tern #23630. `InProgress` for hours adds no silent round, so the check had no answer and no
+    warning said so. The count brings no restart, because another program can hold the scan."""
+    from tests.test_capture_coverage_100 import _wedge_rig, _dev
+
+    _wedge_rig(monkeypatch, adapter_up=True)
+    left = [None, *rounds]  # the first sleep comes before the first round
+    restarts = []
+
+    async def next_round(_secs):
+        left.pop(0)
+        if left:
+            capture.STATUS["devices"]["H10"]["connected"] = left[0] == "link"
+        else:
+            capture._STOP.set()
+
+    async def scan(_adapter=None, seconds=8.0):
+        said = left[0]
+        if said == "raise":
+            raise RuntimeError("probe")
+        out = capture.bonding.ScanList([_found("11:22:33:44:55:01", heard=said == "heard")])
+        out.refused = said if said == _BUSY else None
+        return out
+
+    async def fake_restart():
+        restarts.append(1)
+        return True
+
+    monkeypatch.setattr(capture.bonding, "scan", scan)
+    monkeypatch.setattr(capture, "_restart_radio", fake_restart)
+    monkeypatch.setattr(capture.asyncio, "sleep", next_round)
+    cfg = {
+        "devices": [_dev(name="H10")],
+        "watchdog": {"interval_sec": 1, "grace_checks": 99, "deaf_rounds": 99, "deaf_scan_sec": 0.1},
+    }
+    capture.STATUS["devices"]["H10"] = {"connected": False, "last_error": "not found"}
+    with caplog.at_level("WARNING"):
+        _run(capture.adapter_watchdog("AA:BB:CC:DD:EE:FF", cfg))
+    said = [r.getMessage() for r in caplog.records if "scans in a row" in r.getMessage()]
+    assert (
+        said
+        == [
+            "watchdog: 3 scans in a row heard nothing because another scan holds the radio "
+            f"({_BUSY}) — the deafness check cannot answer until that scan ends"
+        ]
+        * warned
+    )
+    assert not left and restarts == []
