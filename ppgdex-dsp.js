@@ -7412,27 +7412,61 @@
   function detectorStability(selfSec, fwSec, maxPairSec) {
     if (!selfSec || !fwSec || selfSec.length < ALLAN_MIN_PAIRS || fwSec.length < 3) return null;
     const tol = maxPairSec || 0.3;
-    const ph = [],
-      bt = [];
+    /* ONE MARKER PAIRS WITH ONE FOOT (Tern `v349`, D14). The search below had no such guard, so a
+       false foot inside the tolerance took the marker of its true neighbour a second time: 660 feet
+       paired with 600 markers, the share read 100 %, and the curve read the false feet as detector
+       noise. Which foot keeps a marker that two feet reach? Not the first: a false foot can come
+       before the true one. Not the nearest to the marker: the marker comes after its foot by the
+       latency of the device, so a false foot after the true one is nearer. The foot whose lag is
+       nearest to the median lag of the record keeps it. That median is read over the markers that
+       only one foot reaches. With no such marker the nearest foot keeps it. The markers are sorted
+       first, as `alignDeviceBeats` does: the search needs that order. */
+    const fw = Array.prototype.slice.call(fwSec).sort((a, b) => a - b);
+    const footMark = new Int32Array(selfSec.length).fill(-1),
+      reach = new Int32Array(fw.length);
     for (let k = 0; k < selfSec.length; k++) {
       const t = selfSec[k];
       let lo = 0,
-        hi = fwSec.length - 1;
+        hi = fw.length - 1;
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
-        if (fwSec[mid] < t) lo = mid + 1;
+        if (fw[mid] < t) lo = mid + 1;
         else hi = mid;
       }
       let bi = lo,
-        best = Math.abs(fwSec[lo] - t);
-      if (lo > 0 && Math.abs(fwSec[lo - 1] - t) < best) {
+        best = Math.abs(fw[lo] - t);
+      if (lo > 0 && Math.abs(fw[lo - 1] - t) < best) {
         bi = lo - 1;
-        best = Math.abs(fwSec[lo - 1] - t);
+        best = Math.abs(fw[lo - 1] - t);
       }
       if (best < tol) {
-        ph.push((t - fwSec[bi]) * 1000);
-        bt.push(t);
+        footMark[k] = bi;
+        reach[bi]++;
       }
+    }
+    const lone = [];
+    for (let k = 0; k < selfSec.length; k++) if (footMark[k] >= 0 && reach[footMark[k]] === 1) lone.push(selfSec[k] - fw[footMark[k]]);
+    const midLag = lone.length ? median(lone) : 0;
+    const claimFoot = new Int32Array(fw.length).fill(-1),
+      claimDist = new Float64Array(fw.length);
+    for (let k = 0; k < selfSec.length; k++) {
+      const m = footMark[k];
+      if (m < 0) continue;
+      const d = Math.abs(selfSec[k] - fw[m] - midLag);
+      if (claimFoot[m] < 0 || d < claimDist[m]) {
+        claimFoot[m] = k;
+        claimDist[m] = d;
+      }
+    }
+    const pairs = [];
+    for (let m = 0; m < fw.length; m++) if (claimFoot[m] >= 0) pairs.push([claimFoot[m], m]);
+    pairs.sort((a, b) => a[0] - b[0]);
+    const ph = [],
+      bt = [];
+    for (let q = 0; q < pairs.length; q++) {
+      const t = selfSec[pairs[q][0]];
+      ph.push((t - fw[pairs[q][1]]) * 1000);
+      bt.push(t);
     }
     if (ph.length < ALLAN_MIN_PAIRS) return null;
     const tau0 = (bt[bt.length - 1] - bt[0]) / (bt.length - 1);
