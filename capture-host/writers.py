@@ -2189,6 +2189,24 @@ class _ClockGapSidecar(_RunSidecar):
             self._fh = None
 
 
+def writer_health(wrs) -> dict:
+    """The write-health fields of ONE device, over every data writer its link has open. PURE.
+
+    One helper for every runner. Each runner had its own copy or none: the ring and the Muse published
+    nothing, so a refused write of theirs was in the journal only, and the monitor's write chip could
+    not light. `None` entries are streams this session did not open.
+
+    The two counts are SUMS, because a loss on one stream must not hide behind a healthy sibling.
+    `fsync_max_ms` is the slowest barrier of any of them, and `None` when no barrier was timed (§∅)."""
+    live = [w for w in wrs if w is not None]
+    timed = [w.fsync_max_ms for w in live if w.fsync_max_ms is not None]
+    return {
+        "flush_failures": sum(w.flush_failures for w in live),
+        "rows_lost": sum(w.rows_lost for w in live),
+        "fsync_max_ms": max(timed) if timed else None,
+    }
+
+
 class StreamWriter:
     """One open file in a fixed vendor layout. Append rows as samples arrive; flush periodically."""
 

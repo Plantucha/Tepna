@@ -317,3 +317,95 @@ def test_the_snapshot_shape_deltas_INDEXES_is_pinned_here():
     assert set(full["ops"]["connect/AA"]) == {"attempts", "successes", "rate", "failures"}
     assert full["retries"] == {"AA": {"backoff": 1}}
     assert blestats.deltas(full, bare)["ops"]["connect/AA"]["failures"] == {"timeout": 1}
+
+
+# ── the ring's connect path is counted too (D6): scan and connect are two ops ──────────────────────
+RING = "AA:BB:CC:DD:EE:01"
+
+
+class _RingClient:
+    outcome = None  # an exception that `connect` raises
+    dropped = 0
+
+    def __init__(self, *a, **k):
+        pass
+
+    async def connect(self):
+        if self.outcome is not None:
+            raise self.outcome
+
+    async def disconnect(self):
+        type(self).dropped += 1
+
+
+def _ring_connect(monkeypatch, *, found=True, scan_raises=None, connect_raises=None):
+    """Drive the real `_connect_scan` over a fake bleak; return (the exception, scan ops, connect ops)."""
+    import asyncio
+
+    import bleak
+
+    import capture
+
+    async def find(match, timeout=15.0, **kw):
+        if scan_raises is not None:
+            raise scan_raises
+        return object() if found else None
+
+    async def no_kw(spec=None):
+        return {}
+
+    monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
+    monkeypatch.setattr(bleak, "BleakClient", type("C", (_RingClient,), {"outcome": connect_raises}))
+    monkeypatch.setattr(capture, "adapter_kw", no_kw)
+    monkeypatch.setattr(capture, "_O2_PASSIVE_SCAN", False)
+    monkeypatch.setattr(capture, "_CONNECT_LOCK", asyncio.Lock())
+
+    def ops():
+        return {
+            op: (blestats.attempts(op, RING), blestats.successes(op, RING), blestats.failures(op, RING))
+            for op in ("scan", "connect")
+        }
+
+    async def go():
+        async with capture._connect_scan(RING, timeout=0.01):
+            pass
+
+    err = None
+    try:
+        asyncio.run(go())
+    except Exception as e:
+        err = e
+    return err, ops()
+
+
+def test_a_ring_connect_that_works_counts_one_scan_and_one_connect(monkeypatch):
+    blestats.reset()
+    err, ops = _ring_connect(monkeypatch)
+    assert err is None
+    assert ops == {"scan": (1, 1, {}), "connect": (1, 1, {})}
+
+
+def test_a_ring_that_does_not_advertise_fails_the_scan_and_makes_no_connect(monkeypatch):
+    blestats.reset()
+    err, ops = _ring_connect(monkeypatch, found=False)
+    assert "not advertising" in str(err)
+    assert ops == {"scan": (1, 0, {"BleakDeviceNotFoundError": 1}), "connect": (0, 0, {})}
+
+
+def test_a_scan_that_cannot_run_is_counted_by_its_class(monkeypatch):
+    blestats.reset()
+    err, ops = _ring_connect(monkeypatch, scan_raises=OSError("bus gone"))
+    assert isinstance(err, OSError)
+    assert ops == {"scan": (1, 0, {"OSError": 1}), "connect": (0, 0, {})}
+
+
+def test_a_ring_connect_that_fails_is_counted_by_its_class_and_a_timeout_by_name(monkeypatch):
+    import asyncio
+
+    blestats.reset()
+    err, ops = _ring_connect(monkeypatch, connect_raises=EOFError())
+    assert isinstance(err, EOFError)
+    assert ops == {"scan": (1, 1, {}), "connect": (1, 0, {"EOFError": 1})}
+    err, ops = _ring_connect(monkeypatch, connect_raises=asyncio.TimeoutError())
+    assert "timed out" in str(err)
+    assert ops["connect"] == (2, 0, {"EOFError": 1, "timeout": 1})
