@@ -2122,6 +2122,13 @@ function adaptEnvelopeNode(json, node, filename) {
     if (summary.ambulatory == null)
       summary.ambulatoryReason = json.recording && json.recording.activityScoreReason ? String(json.recording.activityScoreReason) : 'the export states no ambulatory decision';
     summary.cvhrIndex = json.apnea && !_apneaSuppressed && json.apnea.cvhrIndex != null ? json.apnea.cvhrIndex : null;
+    /* THE MARK THAT ECGDex PUTS BESIDE THE INDEX: how many of its events rest mainly on corrected beats.
+       Early beats alone can give such events. The keys exist only when the export states the mark, so an
+       older export keeps its bytes and an absent mark never reads as 0. */
+    if (summary.cvhrIndex != null && _isCount(json.apnea.cvhrEventsOnCorrected)) {
+      summary.cvhrEventsOnCorrected = json.apnea.cvhrEventsOnCorrected;
+      if (_isCount(json.apnea.cvhrEvents)) summary.cvhrEvents = json.apnea.cvhrEvents;
+    }
     /* ECGDex's `apnea.estimatedAHI` is RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and is NOT read
        into `summary.estAHI` any more — not even when a LEGACY export still carries it.
 
@@ -6367,6 +6374,20 @@ function fuseHrvResource(recs) {
 // agreement, never averaging. CRITICAL (§3.1 (b)): this is NOT an AHI and emits none — the ONLY published
 // AHI stays OxyDex's own `ahiEst`. cvhrIndex 0 is a real reading (no CVHR detected), so it is accepted.
 // Returns null unless a finger PpgDex cvhrIndexWave AND an OxyDex rec are present (both non-dateUnknown).
+function _isCount(v) {
+  return typeof v === 'number' && isFinite(v) && v >= 0;
+}
+/* The corrected-beat mark of one summary. Both values are undefined when the export stated none, so the
+   keys that take them leave no trace in the JSON. */
+function _cvhrMark(s) {
+  if (!s || !_isCount(s.cvhrEventsOnCorrected)) return { cvhrEventsOnCorrected: undefined, cvhrEvents: undefined };
+  return { cvhrEventsOnCorrected: s.cvhrEventsOnCorrected, cvhrEvents: _isCount(s.cvhrEvents) ? s.cvhrEvents : null };
+}
+/* The same mark in words, beside the index. A mark of 0 adds no words. */
+function _cvhrMarkText(o) {
+  if (!o || !(o.cvhrEventsOnCorrected > 0)) return '';
+  return ', ' + o.cvhrEventsOnCorrected + (o.cvhrEvents != null ? ' of ' + o.cvhrEvents : '') + ' CVHR events mainly on corrected beats';
+}
 var CVHR_AGREE_PER_H = 5.0; // events/h — CVHR indices within this band corroborate (mirrors PB_CVHR_MIN scale)
 function fuseCvhrCorroboration(recs) {
   /* M2 — candidates first, then the finger-and-ring pair that was recorded together, and a
@@ -6391,7 +6412,7 @@ function fuseCvhrCorroboration(recs) {
     if (r.node === 'OxyDex') oxys.push({ rec: r, node: r.node });
     // any OTHER node carrying a cardiac CVHR index (ECGDex today) is a corroborator — NOT the finger leg
     if (r.node !== 'PpgDex' && s.cvhrIndex != null && isFinite(s.cvhrIndex) && s.cvhrIndex >= 0) {
-      cands.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR' });
+      cands.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR', mark: _cvhrMark(s) });
     }
   });
   var _pair = _pickOverlappingPair(waves, oxys);
@@ -6409,7 +6430,7 @@ function fuseCvhrCorroboration(recs) {
     corroboratorsExcluded = [];
   cands.forEach(function (c) {
     if (_ref && !_mayOverlap(_ref, c.rec)) corroboratorsExcluded.push({ node: c.node, cvhrIndex: c.cvhrIndex, reason: 'no-overlap' });
-    else corroborators.push({ node: c.node, cvhrIndex: c.cvhrIndex, channel: c.channel });
+    else corroborators.push({ node: c.node, cvhrIndex: c.cvhrIndex, channel: c.channel, mark: c.mark });
   });
   /* ── AN ABSENT NODE IS NOT A REFUSED METRIC ──────────────────────────────────────────────────────
      `return null` used to answer both "no finger PpgDex this night" and "a finger PpgDex that could not
@@ -6429,7 +6450,7 @@ function fuseCvhrCorroboration(recs) {
       unit: 'events/h',
       tier: 'emerging',
       corroborators: corroborators.map(function (c) {
-        return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: null, agree: null };
+        return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: null, agree: null, cvhrEventsOnCorrected: c.mark.cvhrEventsOnCorrected, cvhrEvents: c.mark.cvhrEvents };
       }),
       agreeThresholdPerH: CVHR_AGREE_PER_H,
       ahiPublished: false,
@@ -6454,7 +6475,15 @@ function fuseCvhrCorroboration(recs) {
   // agreement vs each corroborator (events/h). The finger PPI is the reference; we report the gap.
   var checked = corroborators.map(function (c) {
     var gap = +Math.abs(c.cvhrIndex - wave.cvhrIndex).toFixed(1);
-    return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: gap, agree: gap <= CVHR_AGREE_PER_H };
+    return {
+      node: c.node,
+      channel: c.channel,
+      cvhrIndex: c.cvhrIndex,
+      gapPerH: gap,
+      agree: gap <= CVHR_AGREE_PER_H,
+      cvhrEventsOnCorrected: c.mark.cvhrEventsOnCorrected,
+      cvhrEvents: c.mark.cvhrEvents
+    };
   });
   var anyAgree = checked.some(function (c) {
     return c.agree;
@@ -6487,7 +6516,7 @@ function fuseCvhrCorroboration(recs) {
         ? '; corroborated against ' +
           checked
             .map(function (c) {
-              return c.node + ' ' + c.cvhrIndex + '/h (' + (c.agree ? 'agrees, Δ' + c.gapPerH : 'DIVERGES, Δ' + c.gapPerH) + ')';
+              return c.node + ' ' + c.cvhrIndex + '/h (' + (c.agree ? 'agrees, Δ' + c.gapPerH : 'DIVERGES, Δ' + c.gapPerH) + _cvhrMarkText(c) + ')';
             })
             .join(', ') +
           '. '
@@ -8303,7 +8332,7 @@ function _pbObserver(rec) {
     var idx = rec.summary && rec.summary.cvhrIndex != null ? rec.summary.cvhrIndex : null;
     if (idx == null || idx < PB_CVHR_MIN) return null;
     var c = clamp(0.4 + (Math.min(idx, 30) / 30) * 0.4, 0.4, 0.8);
-    return { node: 'ECGDex', channel: 'cardiac CVHR (autonomic correlate)', tier: 'emerging', episodes: null, pbPct: null, cvhrIndex: idx, conf: +c.toFixed(2) };
+    return { node: 'ECGDex', channel: 'cardiac CVHR (autonomic correlate)', tier: 'emerging', episodes: null, pbPct: null, cvhrIndex: idx, conf: +c.toFixed(2), ..._cvhrMark(rec.summary) };
   }
   return null;
 }
@@ -8512,7 +8541,7 @@ function fusePeriodicBreathing(recs) {
               o.channel +
               (o.episodes != null ? ', ' + o.episodes + ' episode' + (o.episodes === 1 ? '' : 's') : '') +
               (o.pbPct != null ? ', ' + o.pbPct + '% of night' : '') +
-              (o.cvhrIndex != null ? ', CVHR ' + o.cvhrIndex + '/h' : '') +
+              (o.cvhrIndex != null ? ', CVHR ' + o.cvhrIndex + '/h' + _cvhrMarkText(o) : '') +
               ')'
             );
           })
