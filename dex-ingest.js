@@ -419,8 +419,9 @@
       .toUpperCase()
       .replace(/\.[^.]*$/, '')
       .replace(/\s*\(\d+\)$/, ''); // the ` (2)` that a browser adds to a second copy
-    var m = u.match(/^(.*)_[A-Z0-9]+$/);
-    return m ? m[1] : null; // no suffix ⇒ no session name to compare
+    // A suffix holds a letter: in `20260905_223000.txt` the last part is the time, and the whole name is the session.
+    var m = u.match(/^(.+)_[A-Z0-9]*[A-Z][A-Z0-9]*$/);
+    return m ? m[1] : u;
   }
   function _isBareName(name) {
     return !deviceKey(name) && !foreignVendor(name) && !/(^|[^0-9])20\d{6}/.test(String(name == null ? '' : name));
@@ -429,8 +430,7 @@
     var pd = deviceKey(primaryName);
     if (pd && deviceKey(candidateName)) return _isDeviceEligible(candidateName, pd);
     if (_isBareName(candidateName) && _isBareName(primaryName)) return true;
-    var base = _sessionBase(primaryName);
-    return base != null && base === _sessionBase(candidateName);
+    return _sessionBase(primaryName) === _sessionBase(candidateName);
   }
   /* A primary that is one by DEFAULT only (`…_EVENTS.txt`, a name no rule knows) must not displace the file
      that NAMES the stream. The de-dupe keeps the first of a session, so the default-only file won when it
@@ -735,7 +735,33 @@
       });
       eligibleByPrimary[pf.name] = elig;
     });
+    // (4) a companion that no recording of the drop can take is a dropped file too, so `skipped` names it.
+    //     A drop with no recording has its own report. A marker with no device pairs with every recording.
+    if (ppgPrimaries.length)
+      COMPANION.forEach(function (k) {
+        comp[k].forEach(function (c) {
+          var taken = ppgPrimaries.some(function (pf) {
+            return eligibleByPrimary[pf.name][k].indexOf(c) >= 0;
+          });
+          if (!taken && k !== 'marker') skipped.push({ name: c.name, kind: 'unpaired' });
+        });
+      });
     return { ppgPrimaries: ppgPrimaries, eligibleByPrimary: eligibleByPrimary, hr: hr, skipped: skipped };
+  }
+  /* The sentence that names the unpaired files of a plan, or ''. A folder drop can hold hundreds, so it
+     prints the first six and counts the rest. */
+  function unpairedNote(skipped) {
+    var un = (skipped || []).filter(function (s) {
+      return s.kind === 'unpaired';
+    });
+    if (!un.length) return '';
+    var shown = un
+      .slice(0, 6)
+      .map(function (s) {
+        return s.name;
+      })
+      .join(', ');
+    return ' Not used, because no recording of this drop is from the same device and session: ' + shown + (un.length > 6 ? ' and ' + (un.length - 6) + ' more' : '') + '.';
   }
 
   root.DexIngest = {
@@ -752,6 +778,7 @@
     sniffFirstLine: sniffFirstLine,
     planIngest: planIngest,
     planIngestPpg: planIngestPpg,
+    unpairedNote: unpairedNote,
     pickNearestByStamp: pickNearestByStamp
   };
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);

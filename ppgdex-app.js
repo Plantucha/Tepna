@@ -267,7 +267,9 @@ import { PPGUI } from './ppgdex-render.js';
               pf = await readPlain(twin);
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
-              skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
+              // The twin can take files that no recording could take before, so they leave the list too.
+              const twinTakes = Object.values(eligible).flatMap((l) => l.map((c) => c.name));
+              skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name) && !(x.kind === 'unpaired' && twinTakes.includes(x.name)));
               ({ rec, runsF, seamsF } = parseOne());
             }
           } catch (e) {
@@ -374,11 +376,13 @@ import { PPGUI } from './ppgdex-render.js';
           let msg = 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
           if (skipped.length) {
             const dups = skipped.filter((s) => s.kind === 'duplicate').length,
-              fors = skipped.length - dups,
+              unp = skipped.filter((s) => s.kind === 'unpaired').length,
+              fors = skipped.length - dups - unp,
               bits = [];
             if (fors) bits.push(fors + ' foreign/non-PPG');
             if (dups) bits.push(dups + ' duplicate' + (dups > 1 ? 's' : ''));
-            msg += ' Ignored ' + bits.join(' + ') + '.';
+            if (bits.length) msg += ' Ignored ' + bits.join(' + ') + '.';
+            msg += ING.unpairedNote(skipped);
           }
           if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
