@@ -444,6 +444,42 @@ ok(/readRunsSidecar\(path, stream/.test(dsw), 'each part’s validity sidecar is
 ok(/const ecgSeam = !!\(rec\.clockResyncs && rec\.clockResyncs\.length\)/.test(dsw), 'the ECG leg reads the seams the production parse reports');
 ok(/ecgSeam \? null : ECGDSP\.beatConfidence\(/.test(dsw), 'and omits the `c` column across one, as the PPG leg beside it already did');
 
+/* ── A FRAGMENT WITH NO FINITE START, AND A HOLE WITH NO VALID PLACE ───────────────────────────────
+   Residue 2026-12-24-the-ecg-merge-accepts-a-fragment-with-a-start-of-nan. Two good fragments of 10 s,
+   60 s apart, with the bad one between them: the 50 s of silence must stay in the record. */
+const goodPair = mergeEcg([ecg(0, 1300), ecg(60_000, 1300)], sink());
+ok(goodPair.gaps.length === 1 && Math.abs(goodPair.gaps[0].ms - 50_000) < 10, 'the merge of the two good fragments holds the 50 s of silence');
+for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
+  const s = sink();
+  const m = mergeEcg([ecg(0, 1300), ecg(bad, 260), ecg(60_000, 1300)], s);
+  eq(m.int16.length, 2600, `ECG start ${bad}: the samples with no start are left out`);
+  same(m.gaps, goodPair.gaps, `ECG start ${bad}: the 50 s of silence stay`);
+  eq(s.lines.filter((l) => l.includes('1 of 3 fragment(s) left out, 260 samples')).length, 1, `ECG start ${bad}: one warning names what is left out`);
+  const sp = sink();
+  const p = mergePpg([ppg(0, 10, 55), ppg(bad, 4, 55), ppg(60_000, 10, 55)], sp);
+  eq(p.n, 20, `PPG start ${bad}: the samples with no start are left out`);
+  ok(p.relSec.every(Number.isFinite), `PPG start ${bad}: each sample keeps a finite time`);
+  eq(sp.lines.filter((l) => l.includes('1 of 3 fragment(s) left out, 4 samples')).length, 1, `PPG start ${bad}: one warning names what is left out`);
+}
+eq(mergeEcg([ecg(Number.NaN, 1300)], sink()), null, 'one ECG fragment with no start is not a record');
+eq(mergePpg([ppg(Number.NaN, 10, 55)], sink()), null, 'and one PPG fragment with no start is not one either');
+{
+  const s = sink();
+  mergeEcg([ecg(0, 1300), ecg(60_000, 1300)], s);
+  same(s.lines, [], 'fragments that all have a start give no warning');
+  const text = (gaps) => String(Fold.unmeasuredHoleRefusal(mergeEcg([ecg(0, 1300, { gaps }), ecg(60_000, 1300)], sink())));
+  const past = { idx: 5000, ms: Number.NaN };
+  for (const [name, g] of [
+    ['past the end', past],
+    ['with no index', { ms: Number.NaN }]
+  ]) {
+    const t = text([g]);
+    ok(t.startsWith('ecg-unmeasured-hole: 1 hole(s)') && t.includes('an unknown part of ECG') && !/NaN|-\d/.test(t), `a hole ${name} still refuses, with no made-up length: ${t}`);
+  }
+  const mixed = text([{ idx: 650, ms: Number.NaN }, past]);
+  ok(mixed.startsWith('ecg-unmeasured-hole: 2 hole(s)') && mixed.includes('0.1 min') && mixed.includes('1 of the holes'), `a good hole keeps its stretch beside a bad one: ${mixed}`);
+}
+
 if (fails.length) {
   console.error(`trio-fold-merge: ${fails.length} FAILED of ${pass + fails.length}`);
   for (const f of fails) console.error('  ✗ ' + f);
