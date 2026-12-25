@@ -51,6 +51,31 @@ async def _wait(q: asyncio.Queue, op: int, timeout: float = 20.0):
             return p
 
 
+# THE KIND OF EACH LOSS, AND WHETHER A LATER PASS CAN STILL BRING THAT DATA (board #23525). `True` withholds
+# the "last pull succeeded" stamp, because the silence of a ring that still holds data is a thing to report.
+# The kinds with `False` can come back on every pass over the same ring. If they withheld the stamp, the box
+# would send a false alert each day. They stay in the texts and in the log.
+LEAVES_DATA = {
+    "absent": True,  # the ring never appeared
+    "mute": True,  # START got no reply
+    "untried": True,  # the pass stopped before these sessions
+    "short": True,  # the bytes are not whole, or the resumed file was refused
+    "no-size": True,  # the START reply is too short to hold the size, so nothing was asked
+    "list-cut": False,
+    "refused-id": False,
+    "changed": False,
+    "bad-size": False,
+    "no-trailer": False,
+}
+
+
+def _lose(report, kind, text):
+    """Record one loss: its text for the reader, and its kind when that kind leaves data on the ring."""
+    report["incomplete"].append(text)
+    if LEAVES_DATA[kind]:
+        report["left"].append(kind)
+
+
 # The FILE_START reply opens with the file size as a little-endian u32. A reply shorter than that holds
 # no size, and slicing it would read the bytes it has as a SMALLER number: a 2-byte reply of a 392-byte
 # file reads as 92 B, passes the plausibility band, and the pull then commits 92 bytes as the session.
@@ -74,8 +99,15 @@ async def pull(
     wait=0,
     on_progress=None,
     device_id=None,
+    report=None,
 ):
     """Returns the list of .dat paths written this call (empty if the ring never appeared / no sessions).
+
+    `report` is an optional dict that this call fills: `report["incomplete"]` is a list of texts, one for
+    each session or part of the pass that did not end with trusted bytes on disk. An empty list says that
+    the disk now holds each session this pass had to bring. The returned list alone cannot say that, because
+    a pass that lost sessions returns the ones that landed. `report["left"]` holds the kind of each of those
+    losses that leaves data on the ring (`LEAVES_DATA`).
 
     `serial` is the 4-byte AUTH payload (the portable "0000" default) and nothing else. `device_id` is the
     caller's KNOWN identity of the ring (the daemon's `dev["device_id"]`), used to key the ledger when the
@@ -83,12 +115,17 @@ async def pull(
     os.makedirs(out_dir, exist_ok=True)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + wait
+    report = {} if report is None else report
+    report["incomplete"], report["left"] = [], []
     while True:
         try:
-            return await _pull_once(address, out_dir, which, resume, adapter, serial, on_progress, device_id=device_id)
+            return await _pull_once(
+                address, out_dir, which, resume, adapter, serial, on_progress, device_id=device_id, report=report
+            )
         except BleakDeviceNotFoundError:
             if loop.time() >= deadline:
                 print("ring never appeared — wake it (USB charger / press button / re-wear) and rerun.", flush=True)
+                _lose(report, "absent", "the ring never appeared")
                 return []
             print("ring not seen; scanning again … wear it (finger-in) with the phone app closed.", flush=True)
             await asyncio.sleep(2)
@@ -120,8 +157,11 @@ def _write_dat_sidecar(final, meta_j):
 
 
 async def _pull_once(
-    address, out_dir, which, resume, adapter, serial, on_progress=None, lifecycle=None, device_id=None
+    address, out_dir, which, resume, adapter, serial, on_progress=None, lifecycle=None, device_id=None, report=None
 ):
+    report = {} if report is None else report
+    report.setdefault("incomplete", [])
+    report.setdefault("left", [])
     # ⚠️ `resume` REPLACES what was called `ftype` here. That parameter's value went straight into
     # `file_start_frame`'s trailing u32 — an OFFSET — so the name promised a file type and delivered
     # a seek position. #2313 renamed the frame builder and removed the CLI flag but left THIS
@@ -204,6 +244,7 @@ async def _pull_once(
                     failure="short_start_reply",
                 ),
             )
+            _lose(report, "no-size", f"session {ts}: the {which} reply held no size")
             await send(oxyii.file_end_frame())
             await asyncio.sleep(0.3)
 
@@ -248,8 +289,17 @@ async def _pull_once(
 
         # 1) list recorded sessions
         await send(oxyii.file_list_frame())
-        sessions = oxyii.parse_file_list(await _wait(q, oxyii.OP_FILE_LIST))
+        listing = await _wait(q, oxyii.OP_FILE_LIST)
+        sessions = oxyii.parse_file_list(listing)
         print(f"recorded sessions on flash ({len(sessions)}): {sessions}", flush=True)
+        # The reply opens with a count of its own. A slot that is cut or malformed is dropped by the parser,
+        # so without this line a session that the ring declared left no trace. A reply with no count byte
+        # declared nothing, and that is not a count of zero.
+        declared = listing[0] if listing else None
+        if declared != len(sessions):
+            cut = f"the session list is cut: the ring declared {declared}, and {len(sessions)} could be read"
+            print(f"  ⚠ {cut}", flush=True)
+            _lose(report, "list-cut", cut)
         if not sessions:
             print("no sessions found — nothing to pull.", flush=True)
             return []
@@ -305,9 +355,11 @@ async def _pull_once(
             path = os.path.abspath(os.path.join(out_dir, f"Wellue_O2Ring-S_{ts}_STORED.dat"))
             if not path.startswith(safe_root):
                 print(f"  ⚠ session id {ts!r} escapes the output dir — skipping.", flush=True)
+                _lose(report, "refused-id", f"session id {ts!r} was refused")
                 continue
             if not (ts.isdigit() and 8 <= len(ts) <= 14):
                 print(f"  ⚠ implausible session id {ts!r} — skipping.", flush=True)
+                _lose(report, "refused-id", f"session id {ts!r} was refused")
                 continue
             ident = oxy_inventory.identity(device_id, ts)
             part = path + ".part"
@@ -327,6 +379,49 @@ async def _pull_once(
         lifecycle.to(oxy_lifecycle.OxyState.PAUSED_FOR_PULL, "stored-session pull owns the link")
         lifecycle.to(oxy_lifecycle.OxyState.PULLING, "autopull: reading stored recordings off flash")
 
+        # A START THAT GETS NO REPLY COSTS ITS OWN SESSION, NOT THE PASS. The wait used to raise out of the
+        # loop, so one session the ring would not open hid every session after it, on every pass.
+        #
+        # `owed` counts the STARTs of this connection that no reply answered. The ring does not number its
+        # replies, so a late one would give its size to the next session: a file of the wrong length, which
+        # two passes can read the same way and then commit. The ring answers in order. Thus `_start` sends
+        # one more START for each one owed and takes the LAST reply, which only this session can have caused.
+        owed = 0
+        mute_run = 0
+        untried = 0
+        mutes: list = []
+
+        async def _start(ts, offset, sends=None):
+            nonlocal owed
+            for _ in range(sends or owed + 1):
+                await send(oxyii.file_start_frame(ts, offset))
+                try:
+                    meta = await _wait(q, oxyii.OP_FILE_START)
+                except asyncio.TimeoutError:
+                    owed += 1
+                    raise
+            return meta
+
+        async def _mute(ts, part):
+            nonlocal mute_run
+            mute_run += 1
+            mutes.append(ts)
+            _lose(report, "mute", f"session {ts}: no reply to START")
+            print(f"  ⚠ {ts}: the ring gave no reply to START — skipping this session.", flush=True)
+            oxy_inventory.append_row(
+                ledger_path,
+                oxy_inventory.make_row(
+                    device_id,
+                    ts,
+                    oxy_inventory.FAILED,
+                    reason="no reply to START",
+                    path=part,
+                    failure="start_unanswered",
+                ),
+            )
+            await send(oxyii.file_end_frame())
+            await asyncio.sleep(0.3)
+
         for ts, ident, path, part in planned_targets:
             # INTACT — the ledger says COMMITTED and the bytes on disk still match: the ONLY do-nothing.
             # This is the old size-equality skip, now grounded in a validated ledger row rather than in the
@@ -341,6 +436,7 @@ async def _pull_once(
                     f"  ⚠ {ts}: size changed under a verified record — quarantined; a human decides. Skipping.",
                     flush=True,
                 )
+                _lose(report, "changed", f"session {ts}: its file changed after it was verified, and a human decides")
                 continue
             # COMMIT — verified but never committed: the kill-window between the atomic rename and the
             # ledger write. commit() renames BEFORE recording, so the finished bytes are already at the
@@ -364,6 +460,12 @@ async def _pull_once(
                 print(f"  {ts}: verified but never committed — commit recorded (no re-pull).", flush=True)
                 continue
 
+            # TWO MUTE SESSIONS IN A ROW IS A DEAD LINK, not two bad sessions. Each further one would cost a
+            # full wait while live capture is paused. The arms above need no radio, so they still run.
+            if mute_run == 2:
+                untried += 1
+                continue
+
             # REPULL / new → download it. DISCOVERED the moment we act on the listing; every later
             # transition is recorded too, so a crash between any two is diagnosable from the ledger alone.
             oxy_inventory.append_row(
@@ -381,10 +483,14 @@ async def _pull_once(
             # `resume_strategy` needs, and it arrives in the START reply. So the sequence is
             # ask-at-0 → decide → re-START at the offset if resuming. That costs one extra START on
             # a resume and keeps the decision fed by a measurement rather than by the file on disk.
-            await send(oxyii.file_start_frame(ts, 0))
-            meta = await _wait(q, oxyii.OP_FILE_START)
+            try:
+                meta = await _start(ts, 0)
+            except asyncio.TimeoutError:
+                await _mute(ts, part)
+                continue
             size = _start_reply_size(meta)
             if size is None:
+                mute_run = 0  # a reply with no size is still a reply
                 await refuse_short_start(ts, meta, "START")
                 continue
             print(f"  size = {size} bytes  (meta {meta[:16].hex()})", flush=True)
@@ -408,6 +514,8 @@ async def _pull_once(
                         failure="implausible_size",
                     ),
                 )
+                _lose(report, "bad-size", f"session {ts}: implausible size {size}")
+                mute_run = 0  # a bad answer is still an answer
                 await send(oxyii.file_end_frame())
                 await asyncio.sleep(0.3)
                 continue
@@ -428,19 +536,24 @@ async def _pull_once(
                 # SEEK THE RING, not just the file. A resume that repositions the local writer but
                 # keeps asking the ring from 0 would re-download everything and then splice it at
                 # the wrong place — the "right size, silently corrupt" failure §5 names.
-                await send(oxyii.file_start_frame(ts, plan.offset))
                 try:
-                    reply = await _wait(q, oxyii.OP_FILE_START)
+                    reply = await _start(ts, plan.offset)
                 except asyncio.TimeoutError:
                     print(f"  ⚠ resume START at {plan.offset} got no reply — re-serving from 0.", flush=True)
                     plan = oxy_transfer.Resume(oxy_transfer.RESTART, 0, "resume START unanswered")
-                    await send(oxyii.file_start_frame(ts, 0))
-                    reply = await _wait(q, oxyii.OP_FILE_START)
+                    try:
+                        # One send: a late reply here is to this session's own seek, and the size is known.
+                        reply = await _start(ts, 0, sends=1)
+                    except asyncio.TimeoutError:
+                        await _mute(ts, part)
+                        continue
                 # The second START is a reply like the first: one with no size is not an answer, so the
                 # session is refused here too, and the `.part` is kept for the next pass.
                 if _start_reply_size(reply) is None:
+                    mute_run = 0
                     await refuse_short_start(ts, reply, "resume START")
                     continue
+            mute_run = 0
             if plan.mode == oxy_transfer.RESUME and 0 < plan.offset < size:
                 with open(part, "rb") as fh:
                     data += fh.read(plan.offset)
@@ -537,6 +650,7 @@ async def _pull_once(
                     except OSError:
                         pass  # best-effort: the next pass re-serves regardless, since the ledger
                         # row above already says FAILED rather than PARTIAL
+                    _lose(report, "short", f"session {ts}: the resumed file was refused ({vr.reason})")
                     continue
             # T3 — LAST BYTE RECEIVED (brief §11/§23). `VERIFYING` means exactly "bytes complete on disk,
             # validation in flight", so it is emitted ONLY for a complete transfer: a short pull's bytes are
@@ -607,12 +721,16 @@ async def _pull_once(
                     ),
                 )
             elif complete:
+                _lose(
+                    report, "no-trailer", f"session {ts}: no trailer, held until a second transfer reads the same bytes"
+                )
                 print(
                     f"  ⚠ NO TRAILER: {len(data)}/{size} bytes — kept as {os.path.basename(part)}, "
                     f"NOT written as a session. The next pull reads it again.",
                     flush=True,
                 )
             else:
+                _lose(report, "short", f"session {ts}: {len(data)} of {size} bytes")
                 print(
                     f"  ⚠ INCOMPLETE: {len(data)}/{size} bytes — kept as {os.path.basename(part)}, "
                     f"NOT written as a session. The next pull re-downloads it.",
@@ -679,6 +797,12 @@ async def _pull_once(
                 f"  header={hdr} format_a={fmt_a} ~{n_samples} samples",
                 flush=True,
             )
+        if untried:
+            _lose(report, "untried", f"the pass stopped after two mute sessions, with {untried} session(s) not tried")
+            print(f"  ⚠ two sessions in a row gave no reply — {untried} session(s) not tried.", flush=True)
+        # NOTHING LANDED AND THE RING WAS MUTE: that is a failed pull, and the caller counts it as one.
+        if mutes and not saved_paths:
+            raise asyncio.TimeoutError(f"no reply to START for session(s) {', '.join(mutes)}")
         # Back to PAUSED_FOR_PULL: the bytes are handled, but this call still holds the link until the
         # BleakClient context exits below (PULLING → PAUSED_FOR_PULL is a legal edge).
         lifecycle.to(oxy_lifecycle.OxyState.PAUSED_FOR_PULL, "pull complete — releasing the link")
@@ -788,7 +912,14 @@ def main():
         if a.list:
             print(f"  would send: {oxyii.ppg_file_list_frame().hex()}", flush=True)
         raise SystemExit(0)
-    asyncio.run(pull(a.address, a.out, a.which, 0, a.adapter, a.serial, a.wait))
+    # THE EXIT CODE IS THE PART A SCRIPT READS, and it read 0 for a pass that lost sessions.
+    report: dict = {"incomplete": []}
+    asyncio.run(pull(a.address, a.out, a.which, 0, a.adapter, a.serial, a.wait, report=report))
+    if report["incomplete"]:
+        print("INCOMPLETE — do not erase the ring on this run:", flush=True)
+        for why in report["incomplete"]:
+            print(f"  · {why}", flush=True)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

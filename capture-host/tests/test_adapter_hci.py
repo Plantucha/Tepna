@@ -825,6 +825,45 @@ def test_a_row_with_no_mac_stays_apart_when_its_hci_name_carried_two_macs():
     assert sorted(v["result"]["radios"]) == sorted([PIN, OTHER, "hci0"])
 
 
+# ── the limit of a run follows the poll interval of the night (board #23573, B2) ─────────────────
+@pytest.mark.parametrize("step_s", [60, 301, 600])
+def test_a_radio_that_is_dead_all_night_FAILS_at_each_permitted_interval(step_s):
+    rows = [H.parse_row(H.row(T0 + i * step_s * 1000, "hci0", PIN, True, True, False, 6000)) for i in range(40)]
+    v = ok(H.verdict_object(rows), "FAIL")
+    assert v["result"]["radios"][PIN]["longest_run"] == 40
+    assert v["result"]["run_break_ms"] == max(300_000, 5 * step_s * 1000)
+
+
+@pytest.mark.parametrize(
+    "times, want",
+    [
+        ([], 300_000),
+        ([[0, 600_000, 1_200_000]], 300_000),  # two gaps: the interval is not known
+        ([[0, 600_000, 1_200_000, 1_800_000]], 3_000_000),
+        ([[0, 600_000], [5, 600_005], [9, 600_009]], 3_000_000),  # the gaps of one radio each, never across two
+        ([[0, 100_000, 200_000, 300_000, 99_000_000]], 500_000),  # one hole does not move the median
+        ([[0, 10_000, 20_000, 30_000]], 300_000),
+        ([[0, 1_000, 201_000, 401_000, 601_000]], 1_000_000),  # nor does one short gap
+        ([[0, 9_000_000, 18_000_000, 27_000_000]], 3_000_000),  # a hole is never its own interval
+        ([[0, 100_000, 200_000, 400_000, 600_000]], 1_000_000),  # four gaps: the third of them, not the second
+    ],
+)
+def test_the_run_limit_is_five_median_gaps_inside_two_bounds(times, want):
+    assert H.run_break_ms(times) == want
+
+
+def test_the_upper_bound_is_five_polls_of_the_longest_permitted_interval():
+    import settings_schema
+
+    longest = settings_schema.SETTINGS["watchdog.interval_sec"][2]
+    assert H.RUN_BREAK_MAX_MS == H.RUN_BREAK_POLLS * longest * 1000
+
+
+@pytest.mark.parametrize("text, want", [("", None), ("1", True), ("0", False), ("2", None), ("x", None), ("01", None)])
+def test_a_damaged_tri_state_field_is_no_answer(text, want):
+    assert H._untri(text) is want
+
+
 # ── what BlueZ says, beside the two kernel answers (Tern #24134, vigil 2026-12-24) ─────────────────
 def _bluez_says(monkeypatch, answer, asked):
     async def many(hcis):

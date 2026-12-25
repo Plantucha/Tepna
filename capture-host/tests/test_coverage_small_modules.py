@@ -104,17 +104,20 @@ def test_decode_frame_raises_on_an_unknown_measurement():
         pmd.decode_frame(hdr, dt.datetime(2026, 7, 19))
 
 
-def test_delta_decodes_for_ecg_gyro_and_mag_paths():
-    """The compressed (high-bit) path for ECG (1ch/24-bit ref) and GYRO/MAG (3ch/16-bit ref)."""
+def test_delta_decodes_for_gyro_mag_and_acc_and_is_refused_for_ecg():
+    """The compressed (high-bit) path for the 3ch/16-bit types. ACC in milli-G is type 1, so its compressed
+    byte is 0x81. The vendor SDK refuses each compressed ECG frame, and the decoder does too."""
 
-    def frame(meas, ref_bits, ch):
+    def frame(meas, ref_bits, ch, frame_type):
         ref = b"".join((0).to_bytes(ref_bits // 8, "little", signed=True) for _ in range(ch))
         payload = ref + bytes([4, 1]) + b"\x00" * ch  # one block, deltaSize 4, count 1
-        return bytes([meas]) + (1_000_000_000).to_bytes(8, "little") + bytes([0x80]) + payload
+        return bytes([meas]) + (1_000_000_000).to_bytes(8, "little") + bytes([frame_type]) + payload
 
-    for meas, rb, ch in ((pmd.ECG, 24, 1), (pmd.GYRO, 16, 3), (pmd.MAG, 16, 3), (pmd.ACC, 16, 3)):
-        m, s = pmd.decode_frame(frame(meas, rb, ch), dt.datetime(2026, 7, 19), fs=52)
+    for meas, frame_type in ((pmd.GYRO, 0x80), (pmd.MAG, 0x80), (pmd.ACC, 0x81)):
+        m, s = pmd.decode_frame(frame(meas, 16, 3, frame_type), dt.datetime(2026, 7, 19), fs=52)
         assert m == meas and len(s) >= 1
+    with pytest.raises(pmd.FrameTypeRefused, match="frame_type=0x80"):
+        pmd.decode_frame(frame(pmd.ECG, 24, 1, 0x80), dt.datetime(2026, 7, 19), fs=130)
 
 
 # These two asserted `len(s) == 1` — "only the reference sample survived" — which pinned the VALUE

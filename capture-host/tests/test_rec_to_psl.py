@@ -528,15 +528,17 @@ def test_R2c_the_FRAMES_OWN_STAMP_and_the_FALLBACK_RATE_reach_the_decoder(tmp_pa
     assert seen[0]["scale"] == 1.0, "ACC is native mg and must reach the decoder unscaled"
 
 
-def test_R2d_the_RECORD_BOUNDARY_SWEEP_tries_every_trim_in_order(tmp_path, monkeypatch):
-    """A record is longer than its frame, and only a delta frame objects to the trailing bytes. The
-    natural boundary goes first, then one byte at a time: a sweep that skipped a trim would read a real
-    record as a refusal, and the warning would blame the data."""
-    data = _build(nframes=1)
+@pytest.mark.parametrize("compressed, trims", [(True, [0, 1, 2, 3]), (False, [0, 2])])
+def test_R2d_the_RECORD_BOUNDARY_SWEEP_tries_every_trim_in_order(tmp_path, monkeypatch, compressed, trims):
+    """A record is longer than its frame. The natural boundary goes first. A compressed frame then gives one
+    byte at a time: a sweep that skipped a trim would read a real record as a refusal, and the warning
+    would blame the data. An uncompressed frame gets only the two measured lengths, because one length of
+    a full sweep always fits whole samples."""
+    data = _delta_file(_delta_acc_frame(_ns(_T0), pad=2)) if compressed else _build(nframes=1)
     seen = _decoder_spy(monkeypatch, refusals=9)
     out = r2p.convert(_write(tmp_path, data, "A2.REC"), tz_offset_min=0)
     widest = seen[0]["len"]
-    assert [c["len"] for c in seen] == [widest, widest - 1, widest - 2, widest - 3]
+    assert [widest - c["len"] for c in seen] == trims
     assert out["rows"] == [] and len(out["warnings"]) == 1
     assert "planted refusal" in out["warnings"][0], out["warnings"]
 
@@ -571,7 +573,7 @@ def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_orde
 
 
 def _delta_acc_frame(ns, count=4, pad=0, cut=0, keep=None):
-    """A COMPRESSED ACC frame (frame_type 0x80): one 3 x 16-bit reference sample, then ONE block of
+    """A COMPRESSED ACC frame (frame_type 0x81): one 3 x 16-bit reference sample, then ONE block of
     `count` samples with 8-bit deltas, then `pad` stray 0xab bytes. `cut` drops that many bytes off the
     end of the block, which makes the block shorter than its own header says. `keep` keeps only that many
     payload bytes, so a value under 6 cuts the reference sample itself. Decodes to 1 + count samples."""
@@ -582,7 +584,7 @@ def _delta_acc_frame(ns, count=4, pad=0, cut=0, keep=None):
         payload = payload[:-cut]
     if keep is not None:
         payload = payload[:keep]
-    return bytes([pmd.ACC]) + struct.pack("<Q", ns) + b"\x80" + payload + b"\xab" * pad
+    return bytes([pmd.ACC]) + struct.pack("<Q", ns) + b"\x81" + payload + b"\xab" * pad
 
 
 def _delta_file(*frames):
@@ -919,3 +921,31 @@ def test_the_pause_length_is_in_seconds_to_one_decimal(tmp_path):
     res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     pauses = [w for w in res["warnings"] if "pause" in w]
     assert len(pauses) == 1 and pauses[0].startswith("pause of 60.3 s before frame 1 ")
+
+
+@pytest.mark.parametrize("cut", [1, 3, 5])
+def test_an_uncompressed_frame_that_ends_inside_a_sample_is_named_and_not_moved_in_time(tmp_path, cut):
+    """The last record of a file cut short. Four whole samples stay, and the stamp of the frame belongs to the
+    fifth, so no trim may give that stamp to the fourth."""
+    whole, short = _acc_frame(_ns(_T0), pad=0), _acc_frame(_ns(_T0) + 100_000_000, pad=0)[:-cut]
+    res = r2p.convert(_write(tmp_path, _header(rate=52, res=16, ch=3) + whole + short), tz_offset_min=0)
+    assert len(res["rows"]) == 5 and res["rows"][-1][1] == _ns(_T0), "the whole frame only"
+    assert len(res["warnings"]) == 1
+    assert res["warnings"][0].startswith("frame 1 @0x") and "ends inside a sample" in res["warnings"][0]
+
+
+def test_a_frame_stamp_of_zero_is_no_frame_even_when_the_header_reads_the_epoch_of_the_device():
+    """A device with a reset clock states 2000-01-01, so the window of the search holds the stamp 0. The decoder
+    gives no time for that stamp, and a row needs one."""
+    data = _acc_frame(0) + _acc_frame(1_000_000_000)
+    assert [ns for _o, _m, ns in r2p.find_frames(data, POLAR_EPOCH)] == [1_000_000_000]
+
+
+def test_the_first_nanosecond_of_the_device_clock_is_a_time_and_zero_is_not():
+    """A stamp of 0 is an absent time. The next value is a real one, at the lower edge of the window."""
+
+    def one(ns):
+        return bytes([2]) + struct.pack("<Q", ns) + b"\xff" * 4
+
+    assert r2p.find_frames(one(0), r2p.POLAR_EPOCH) == []
+    assert r2p.find_frames(one(1), r2p.POLAR_EPOCH) == [(0, 2, 1)]

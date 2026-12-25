@@ -1363,6 +1363,30 @@ def not_worn_text(name: str, minutes: float) -> tuple[str, str]:
     )
 
 
+#: Refused frames of one stream before the box sends an alert. A frame holds 0.2 s to 1.3 s of samples, so
+#: ten frames are a few seconds: one damaged type byte does not reach it, a wrong type does at once.
+REFUSED_FRAMES_MIN = 10
+
+
+def refused_streams(dev_status: dict) -> list[tuple[str, str, int]]:
+    """PURE: `(stream, frame type, frames)` for each stream of ONE device status whose frames the decoder
+    refuses. The type of a stream does not change by itself, so such a stream is empty for the whole night."""
+    return [
+        (s, r["type"], r["frames"])
+        for s, r in sorted((dev_status.get("pmd_refused") or {}).items())
+        if r["frames"] >= REFUSED_FRAMES_MIN
+    ]
+
+
+def refused_stream_text(name: str, stream: str, kind: str, frames: int) -> tuple[str, str]:
+    """PURE: the title and message for a stream of `refused_streams`."""
+    return (
+        f"Tepna: {name} {stream} is not saved",
+        f"{name} sends {stream} frames of type {kind}, and this box has no reader for that type. "
+        f"It refused {frames} frames. The {stream} of this night is lost until the decoder is updated.",
+    )
+
+
 def streams_on_charger(last_data: float | None, docked_since: float, now: float, grace_sec: float) -> bool:
     """PURE: did samples arrive after the dock began, and are they still recent? Monotonic seconds."""
     return last_data is not None and last_data > docked_since and now - last_data <= grace_sec
@@ -1616,12 +1640,13 @@ def powered_off_after_pull(
       would suppress exactly the alert that matters — the night we did not collect.
 
       "SUCCEEDED" names the PRIMARY pull, and nothing else. `capture.py` writes `_LAST_PULL_OK` at
-      one site, after that pull returns, and never in an `except` arm. A follow-on ledger drain that
+      one site, after that pull returns, and never in an `except` arm. A pull can also return and leave
+      data on the device: the ring never appeared, a session gave no reply, or a file came back short.
+      Its result then says `data_left`, and the stamp does not move. A follow-on ledger drain that
       the link refuses does not retract the licence: the fragments stay on flash, the hourly poller
       reaches them, and the daemon publishes the refusal as `STATUS["autopull"]["drain"]`. So a
-      partial DRAIN is not a partial PULL. This clause once read the two as one object, and named a
-      half-done pull that no writer produces — which made the contract look broken while the code was
-      right (row `2026-11-08-a-partial-drain-keeps-the-power-off-licence-the-contract-withholds`).
+      partial DRAIN is not a partial PULL. This clause once read the two as one object
+      (row `2026-11-08-a-partial-drain-keeps-the-power-off-licence-the-contract-withholds`).
 
     · **It must EXPIRE.** A ring that has not advertised for well past its timer AND past any plausible
       re-wear is no longer explained by the idle timer; it is a flat battery, a ring left in a bag, or a
