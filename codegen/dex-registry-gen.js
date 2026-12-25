@@ -189,10 +189,13 @@
        signal-quality table badges BY ID, so every row of it would have minted a grade the manifest
        never gave. Checking the raw label first only ADDS resolution for tokens that are literally
        registry keys: every prose label still takes the normalise-then-alias path. */
-    L.push('  if(label != null && ' + REG + '[label]) return String(label);');
+    /* OWN KEYS ONLY (Tern #24094 R3, #24767). A plain lookup also finds an inherited name, so the
+       label `constructor` resolved as an id. Each lookup tests the key as an own key first. */
+    L.push('  var _has = Object.prototype.hasOwnProperty;');
+    L.push('  if(label != null && _has.call(' + REG + ', label) && ' + REG + '[label]) return String(label);');
     L.push('  var k = _norm(label);');
-    L.push('  if(' + REG + '[k]) return k;');
-    L.push('  return ' + ALIASV + '[k] || null;');
+    L.push('  if(_has.call(' + REG + ', k) && ' + REG + '[k]) return k;');
+    L.push('  return (_has.call(' + ALIASV + ', k) && ' + ALIASV + '[k]) || null;');
     L.push('}');
     L.push('');
     // META_DENY from section-level metaDeny + a small structural default set.
@@ -217,7 +220,7 @@
     L.push("  if(n === '' || n.charAt(0) === '\\u2014' || n.charAt(0) === '\\u2192') return '';");
     L.push('  var id = idForLabel(label);');
     L.push('  if(!id){');
-    L.push("    if(fallback && !_META_DENY[n]) return global.MetricRegistry.badge('experimental','');");
+    L.push("    if(fallback && !Object.prototype.hasOwnProperty.call(_META_DENY, n)) return global.MetricRegistry.badge('experimental','');");
     L.push("    return '';");
     L.push('  }');
     L.push('  var d = global.MetricRegistry.entry(' + REG + ', id);');

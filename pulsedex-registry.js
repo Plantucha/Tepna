@@ -556,7 +556,7 @@
     if (!global.MetricRegistry) return '';
     var id = idForLabel(label);
     if (!id) {
-      if (fallback && !_META_DENY[_norm(label)]) return global.MetricRegistry.badge('experimental', '');
+      if (fallback && !Object.prototype.hasOwnProperty.call(_META_DENY, _norm(label))) return global.MetricRegistry.badge('experimental', '');
       return '';
     }
     var d = global.MetricRegistry.entry(PULSE_REGISTRY, id);

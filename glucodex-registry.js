@@ -532,7 +532,7 @@
     if (n.charAt(0) === '\u2014' || n.charAt(0) === '\u2192') return '';
     var id = idForLabel(label);
     if (!id) {
-      if (fallback && !_META_DENY[n]) return global.MetricRegistry.badge('experimental', '');
+      if (fallback && !Object.prototype.hasOwnProperty.call(_META_DENY, n)) return global.MetricRegistry.badge('experimental', '');
       return '';
     }
     var d = global.MetricRegistry.entry(GLU_REGISTRY, id);

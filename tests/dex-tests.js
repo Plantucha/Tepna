@@ -151502,9 +151502,9 @@
     });
 
     /* ════ Tern #24094, R2 + R3 — an inherited name is not a registry id, and one row declares no direction ════
-       Eight node resolvers read `REGISTRY[label]` with no own-key test, so `constructor` resolved as an
-       id. EEGDex has another lookup line and is outside this change; it has no leg here. */
-    group('Registry ∅ — an inherited name resolves to no id at eight nodes, and the device beat lag declares no direction (Tern #24094)', 'registry · badges · §∅ · §🎫 · known-answer', function (T) {
+       Nine node resolvers read `REGISTRY[label]` with no own-key test, so `constructor` resolved as an
+       id. The ninth, EEGDex, is a generated file; the generator carries the same repair. */
+    group('Registry ∅ — an inherited name resolves to no id at nine nodes, and the device beat lag declares no direction (Tern #24094)', 'registry · badges · §∅ · §🎫 · known-answer', function (T) {
       var MR = env.MetricRegistry;
       var NODES = [
         ['OxyDex', env.OxyRegistry],
@@ -151514,13 +151514,14 @@
         ['HRVDex', env.HrvRegistry],
         ['GlucoDex', env.GlucoRegistry],
         ['CPAPDex', env.CpapRegistry],
-        ['MotionDex', env.MotionRegistry]
+        ['MotionDex', env.MotionRegistry],
+        ['EEGDex', env.EegRegistry]
       ];
       var wired = NODES.filter(function (n) {
         return n[1] && n[1].REGISTRY && typeof n[1].idForLabel === 'function' && typeof n[1].badgeForLabel === 'function';
       });
-      T.eq('the eight node resolvers and the engine are wired', [wired.length, !!(MR && MR.entry)], [8, true]);
-      if (wired.length !== 8 || !(MR && MR.entry)) return;
+      T.eq('the nine node resolvers and the engine are wired', [wired.length, !!(MR && MR.entry)], [9, true]);
+      if (wired.length !== 9 || !(MR && MR.entry)) return;
       var NAMES = ['constructor', 'Constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', 'isPrototypeOf'];
       wired.forEach(function (n) {
         var R = n[1];
@@ -151543,6 +151544,18 @@
             return R.badgeForLabel('zz no such metric zz', false);
           })
         );
+        /* `_META_DENY` had the same plain lookup: an inherited name read as a denied label, and so
+           lost the fallback disc that each other unknown label gets (Tern #24767). */
+        T.eq(
+          n[0] + ' · with the fallback, an inherited name is not a denied label',
+          NAMES.map(function (x) {
+            return R.badgeForLabel(x, true);
+          }),
+          NAMES.map(function () {
+            return R.badgeForLabel('zz no such metric zz', true);
+          })
+        );
+        T.eq(n[0] + ' · a real denied label still gets no disc', R.badgeForLabel('date', true), '');
         if (typeof R.depthForLabel === 'function') {
           T.eq(
             n[0] + ' · an inherited name has no depth',

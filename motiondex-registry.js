@@ -553,7 +553,7 @@
     if (n.charAt(0) === '—' || n.charAt(0) === '→') return ''; // separators / handshakes
     var id = idForLabel(label);
     if (!id) {
-      if (fallback && !_META_DENY[n]) return global.MetricRegistry.badge('experimental', '');
+      if (fallback && !Object.prototype.hasOwnProperty.call(_META_DENY, n)) return global.MetricRegistry.badge('experimental', '');
       return '';
     }
     var d = global.MetricRegistry.entry(MOTION_REGISTRY, id);

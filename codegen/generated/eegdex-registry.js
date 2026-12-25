@@ -203,10 +203,11 @@ function _norm(s){ var out=String(s==null?'':s).toLowerCase(), prev; do { prev=o
 
 /* idForLabel(label) → registry id | null */
 function idForLabel(label){
-  if(label != null && EEG_REGISTRY[label]) return String(label);
+  var _has = Object.prototype.hasOwnProperty;
+  if(label != null && _has.call(EEG_REGISTRY, label) && EEG_REGISTRY[label]) return String(label);
   var k = _norm(label);
-  if(EEG_REGISTRY[k]) return k;
-  return EEG_LABEL_ALIAS[k] || null;
+  if(_has.call(EEG_REGISTRY, k) && EEG_REGISTRY[k]) return k;
+  return (_has.call(EEG_LABEL_ALIAS, k) && EEG_LABEL_ALIAS[k]) || null;
 }
 
 var _META_DENY = { 'date':1, 'start':1, 'end':1, 'source':1, 'sample rate':1, 'recording':1, 'duration':1, 'scenario':1, 'metric':1, 'tier':1, 'channel':1, 'electrode':1, 'scope':1, 'stream':1 };
@@ -218,7 +219,7 @@ function badgeForLabel(label, fallback){
   if(n === '' || n.charAt(0) === '\u2014' || n.charAt(0) === '\u2192') return '';
   var id = idForLabel(label);
   if(!id){
-    if(fallback && !_META_DENY[n]) return global.MetricRegistry.badge('experimental','');
+    if(fallback && !Object.prototype.hasOwnProperty.call(_META_DENY, n)) return global.MetricRegistry.badge('experimental','');
     return '';
   }
   var d = global.MetricRegistry.entry(EEG_REGISTRY, id);
