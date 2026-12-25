@@ -62468,6 +62468,153 @@
       T.eq('an older drop still in its host boot writes no status line', s.status, 'done fast');
     });
 
+    group('PpgDex app — the newest drop keeps the view, and an older one joins the list', 'ppgdex-app · drop-order · clear-all', function (T) {
+      var src = (env.sources || {})['ppgdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('ppgdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { shown: null, ok: '', refused: null, review: null, rig: rig };
+        var api = new Function(
+          'ING',
+          'DSP',
+          'Promise',
+          '$',
+          'window',
+          'document',
+          'localStorage',
+          'setTimeout',
+          'st',
+          'ppgRenderReview',
+          'ppgClearReview',
+          'var allSessions = {}, edfSources = {}, activeKey = null, SCOPE = null, SEQ = 0, VIEW_SEQ = 0, CLEAR_SEQ = 0;\n' +
+            'var keptSeq = {}, MUSE_RAW_RE = /_RAW\\.txt$/i, MUSE_REASON = {}, MUSE_SIGN = 1, MUSE_FOOT_HI_HZ = 1;\n' +
+            'function classify() { return "ppg"; }\nfunction fnameStampMs() { return null; }\nfunction isMuse() { return false; }\n' +
+            'function ringTwinOf() { return null; }\nfunction progress() {}\n' +
+            'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
+            'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
+            'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
+            rig.gen(_appSlice(T, src, 'loadFiles')) +
+            _appSlice(T, src, 'clearAll') +
+            '\nreturn { load: loadFiles, clear: clearAll, get: function (k) { return allSessions[k]; }, keys: function () { return Object.keys(allSessions).join(","); } };'
+        )(
+          {
+            pickRingWave: function (a) {
+              return { kept: a, dropped: [] };
+            },
+            sniffFirstLine: function () {
+              return 'ppg';
+            },
+            planIngestPpg: function (p) {
+              return { skipped: [], hr: [], ppgPrimaries: p, eligibleByPrimary: {} };
+            },
+            pickNearestByStamp: function () {
+              return null;
+            }
+          },
+          {
+            mergeMultipart: function (p) {
+              return p;
+            },
+            parsePPG: function (t) {
+              if (t === 'bad') throw new Error('no PPG');
+              return { t0Ms: +t, ch: [], fs: 1, relSec: [] };
+            },
+            settleRecord: function (r) {
+              return r;
+            },
+            detectChannelsAsync: function () {
+              return null;
+            },
+            analyze: function (r) {
+              return { t0Ms: r.t0Ms, fname: r.fname, durSec: 60 };
+            }
+          },
+          rig.SP,
+          rig.el,
+          {
+            PpgDex: {
+              loadOwnExport: function () {
+                return { ok: true };
+              }
+            }
+          },
+          { body: rig.el('body') },
+          { setItem: function () {}, removeItem: function () {} },
+          rig.timer,
+          st,
+          function () {
+            st.review = 'shown';
+          },
+          function () {
+            st.review = null;
+          }
+        );
+        st.api = api;
+        st.drop = function () {
+          api.load(Array.prototype.slice.call(arguments));
+        };
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('a.txt', '1'));
+      r.end('a.txt');
+      s.drop(r.file('b.txt', '2'));
+      r.end('b.txt');
+      T.eq('CONTROL · two drops in order show the second', s.shown, 'b.txt@2');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('fast.txt', '2'), r.file('bad.txt', 'bad'));
+      r.end('fast.txt');
+      r.end('bad.txt');
+      T.eq('the fast newer drop has the view', s.shown, 'fast.txt@1');
+      r.end('slow.txt');
+      T.eq('a slow older drop does not take the view, and its session joins the list', s.shown, 'fast.txt@2');
+      T.ok('…the message says that the view stays', /The view stays on the newer drop\./.test(s.ok), s.ok);
+      T.eq('…and the refusal line of the newer drop stays', s.refused, 'bad.txt (no PPG)');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('fast.txt', '1'));
+      r.end('fast.txt');
+      r.end('slow.txt');
+      T.eq('an older copy of one night does not replace the newer copy', s.api.get('1').fname, 'fast.txt');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('bad.txt', 'bad'));
+      r.end('bad.txt');
+      r.end('slow.txt');
+      T.eq('a newer drop that was refused does not hold the view', s.shown, 'slow.txt@1');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('own.json', '{"schema":{"name":"ganglior.node-export","node":"PpgDex"}}'));
+      r.end('own.json');
+      r.end('slow.txt');
+      T.eq('a stored export stays on the page when an older drop ends', s.review, 'shown');
+      T.eq('…and the older session is held', s.api.keys(), '1');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('gone.txt', '1'));
+      s.api.clear();
+      r.end('slow.txt');
+      r.fail('gone.txt');
+      T.eq('after Clear all an older read adds no session', s.api.keys(), '');
+      T.eq('…and shows none', s.shown, null);
+      T.eq('…and writes no refusal', s.refused, null);
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
@@ -110411,7 +110558,7 @@
       T.eq('both per-file catch sites (parse, analyze) record the refused file', catchN, 2);
       T.ok(
         'a drop that refuses nothing clears the line; a drop that refuses a file sets it',
-        /if \(refused\.length \|\| museRefused\.length\) showRefusal\(refused\.concat\(museRefused\)\);\s*else if \(added\) clearRefusal\(\);/.test(app),
+        /if \(refused\.length \|\| museRefused\.length\) showRefusal\(refused\.concat\(museRefused\)\);\s*else if \(added && seq >= VIEW_SEQ\) clearRefusal\(\);/.test(app),
         'the post-loop wiring is gone'
       );
       T.ok('a drop with no PPG file sets the line', /reportNoPPG\(skipped\);\s*showRefusal\(/.test(app), 'reportNoPPG is not followed by showRefusal');
