@@ -29261,6 +29261,84 @@
       T.eq('a middle third with 10 min of beats has no rate, and the outer two still answer', JSON.stringify([t2.perHourThirds, t2.escalationPct]), '[[10,null,10],0]');
     });
 
+    group('ECGDex a clock seam — the interval across it is no beat for any figure', 'ecgdex-dsp · _rrOnly · _rrSplice · prsaCapacity · fragmentation · Tern #25222 points 7 and 10', function (T) {
+      var E = env.ECGDSP,
+        opt = { durSec: 800, seed: 20261225 },
+        base = E.analyze(E.genSynthetic(opt)),
+        K = 402,
+        rec = E.genSynthetic(opt);
+      rec.clockResyncs = [{ idx: Math.round(base.stageBeats.t[K] * rec.fs) }];
+      var r = E.analyze(rec),
+        nn = r.stageBeats.nn,
+        tt = r.stageBeats.t,
+        s = r.nn.map(function (_, i) {
+          return i === 0 || i === K ? 1 : 0;
+        });
+      T.eq('the plant is one seam in a record with no dropout and no epoch window', JSON.stringify([r.nSeamIntervals, r.nnSpansGap.indexOf(1), r.longRec]), '[1,-1,false]');
+      // The reference: the same series with slot 0 and the seam interval out, and a mark at each join.
+      var keep = function (a) {
+        return a.filter(function (_, i) {
+          return !s[i];
+        });
+      };
+      var x = keep(nn),
+        t = keep(tt),
+        mark = x.map(function (_, i) {
+          return i === 0 || i === K - 1 ? 1 : 0;
+        });
+      T.eq('the plotted series holds each beat interval, and not the seam interval', JSON.stringify(r.poincareNN), JSON.stringify(x));
+      T.eq('the join over the seam is marked', JSON.stringify(Array.prototype.map.call(r.poincareSplice, Number)), JSON.stringify(mark));
+      var old = nn.slice(1),
+        oldMark = old.map(function (_, i) {
+          return i === 0 ? 1 : 0;
+        });
+      var both = function (name, got, want, was) {
+        T.eq(name + ' reads the series with no seam interval', JSON.stringify(got), JSON.stringify(want));
+        T.ok('…and the seam interval moved ' + name, JSON.stringify(want) !== JSON.stringify(was), JSON.stringify(was));
+      };
+      both('DFA alpha 1', r.dfa1, E.dfaAlpha1(x, mark), E.dfaAlpha1(old, oldMark));
+      var bands = function (q) {
+        return [q.tp, q.lf, q.hf];
+      };
+      both('the band powers', bands(r), bands(E.lombScargle(x, t)), bands(E.lombScargle(old, tt.slice(1))));
+      /* The two functions of point 10. The seam interval is a jump in the raw series, so an anchor and a
+         turn on it are of the counter and not of the heart. */
+      var none = nn.map(function () {
+        return 0;
+      });
+      both('the deceleration capacity', r.dc, E.prsaCapacity(nn, 1, s), E.prsaCapacity(nn, 1, none));
+      both('the acceleration capacity', r.ac, E.prsaCapacity(nn, -1, s), E.prsaCapacity(nn, -1, none));
+      both('the fragmentation', r.pip, E.fragmentation(nn, s).pip, E.fragmentation(nn, none).pip);
+
+      /* The multiscale entropy needs a longer record, and it reads the whole of one. */
+      var lo = { durSec: 2400, seed: 20261225 },
+        lb = E.analyze(E.genSynthetic(lo)),
+        lr = E.genSynthetic(lo);
+      lr.clockResyncs = [{ idx: Math.round(lb.stageBeats.t[K] * lr.fs) }];
+      var l = E.analyze(lr),
+        ln = l.stageBeats.nn,
+        lx = ln.filter(function (_, i) {
+          return i !== 0 && i !== K;
+        });
+      T.eq('the long plant has no dropout, so slot 0 and the seam are the cuts', l.nnSpansGap.indexOf(1), -1);
+      var at = function (v, k) {
+        return E.multiscaleEntropy(
+          v,
+          v.map(function (_, i) {
+            return i === 0 || i === k ? 1 : 0;
+          })
+        ).curve;
+      };
+      both('the multiscale entropy', l.mseCurve, at(lx, K - 1), at(ln.slice(1), 0));
+
+      /* A seam on each beat leaves no interval, and the band rows name the seam. */
+      var all = E.genSynthetic({ durSec: 120, seed: 20261225 });
+      all.clockResyncs = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261225 })).stageBeats.t.map(function (v) {
+        return { idx: Math.round(v * all.fs) };
+      });
+      var a = E.analyze(all);
+      T.eq('with a seam on each beat the bands refuse by the name of the seam', JSON.stringify([a.tp, a.bandsAbsentReason, a.hrvAbsentReason]), '[null,"clock-seam","clock-seam"]');
+    });
     group('ECGDex accelerometer breathing — the limit comes from noise, the verdict from the error', 'ecgdex-dsp · _rraccEpochs · edrAgreementVerdict · Tern #25222 points 6 and 13', function (T) {
       var D = env.ECGDSP,
         T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
