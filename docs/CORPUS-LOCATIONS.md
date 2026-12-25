@@ -189,7 +189,7 @@ none of them. Measured 2026-12-12 on rig, by folder listing and `df` only:
 | `/mnt/nas/nsrr/mesa/`, `cfs/`, `mros/`, `stages/` | the four cohorts of the second agreement: signal files, annotation files and the cohort tables | data-use gate. `cfs/` is non-commercial: no value derived from it ships |
 | `/mnt/nas/nsrr/shhs/` | the second-visit files of the first cohort, with their id list | data-use gate |
 | `/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1/` | the first-visit signal files, 5,136 files. A second complete copy is in `/mnt/nas/nsrr/nsrr-shhs1/`: the same 5,136 names and sizes, 201.9 GB, compared 2026-12-25 with no hash check. The lab cache holds derived sidecars, not the signals | data-use gate |
-| `/mnt/nas/nsrr/open-datasets/` | 68 dataset folders on 2026-12-25. Its `README.md` gives the licence and the source for 37 of them. The other 31 have no entry there, so read the licence in the folder or at the publisher first | attribution only for most sets; the exceptions are in the section "The study sets that moved from the rig" |
+| `/mnt/nas/nsrr/open-datasets/` | 68 dataset folders on 2026-12-25. Its `README.md` gives the licence and the source for each of them (31 rows were added on 2026-12-25). Read the row of a set, and the exceptions paragraph above the table, before you use the set | attribution only for most sets. `dreamt/` needs a signed data use agreement. `dcsm/` and `isruc/` have no open licence on record and stay internal. More exceptions are in the section "The study sets that moved from the rig" |
 
 The export `/mnt/nas/nsrr` read 11 T, 4.8 T used and 5.7 T free on 2026-12-12. Sizes stated when the
 agreement was approved, not measured again: 413 GB, 161 GB, 1,297 GB and 857 GB for the four cohorts.
