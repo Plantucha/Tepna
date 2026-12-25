@@ -530,7 +530,7 @@ function renderComparison() {
       res.matched +
       '</b> of ' +
       res.beatsCompared +
-      ' beats lined up. ' +
+      ' beats of the shorter file lined up. ' +
       escapeHTML(res.note || '') + // F2: escape note
       '</div>';
     return;
@@ -607,7 +607,7 @@ function renderComparison() {
       : '');
 
   /* CS-3 — the grade colours two tiles from the matched beats alone, so each says how many those are. */
-  const nOf = res.matched + ' of ' + res.beatsCompared + ' beats';
+  const nOf = res.matched + ' of ' + res.beatsCompared + ' beats of the shorter file';
   const agTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">' +
     _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary · ' + nOf, _CMP_COL[ag.grade]) +
@@ -657,7 +657,7 @@ function renderComparison() {
     res.matched.toLocaleString() +
     '</b> ' +
     // CS-4 — by order every beat has a pair, so a rate of 100 % there examines nothing
-    (res.haveAbs ? 'beats matched (' + res.matchRatePct + '% of ' + res.beatsCompared.toLocaleString() + ')' : 'beats paired') +
+    (res.haveAbs ? 'beats matched (' + res.matchRatePct + '% of the ' + res.beatsCompared.toLocaleString() + ' beats of the shorter file)' : 'beats paired') +
     ' · ' +
     clk +
     '.</div>' +

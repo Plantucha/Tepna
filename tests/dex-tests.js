@@ -73606,7 +73606,7 @@
         /reference − loaded over 300 matched beats/.test(same.html) && /the two signals are of one kind/.test(same.html),
         same.err || ''
       );
-      T.eq('the bias and the mean difference each show their count', (out.html.match(/300 of 300 beats/g) || []).length, 2);
+      T.eq('the bias and the mean difference each show their count', (out.html.match(/300 of 300 beats of the shorter file/g) || []).length, 2);
       T.ok(
         'no shared clock: the beats pair by their order, and no match rate is printed',
         /<b>300<\/b> beats paired/.test(order.html) && /pair by their order/.test(order.html) && !/beats matched \(/.test(order.html),
