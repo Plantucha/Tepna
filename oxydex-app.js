@@ -617,12 +617,9 @@ function exportCSV() {
     if (n.hypLoad) {
       lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad), '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || ''));
     }
-    var _hasCI = n.vagal || n.recIdx || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
+    var _hasCI = n.recIdx || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
     if (_hasCI) {
       lines.push('', 'COMPOSITE INDICES');
-    }
-    if (n.vagal) {
-      lines.push('  Vagal Index,' + n.vagal.vagalIndex, '  Vagal Label,' + n.vagal.vagalLabel);
     }
     if (n.recIdx) {
       lines.push('  Recovery Index,' + n.recIdx.recoveryIndex, '  Recovery Label,' + n.recIdx.riLabel);

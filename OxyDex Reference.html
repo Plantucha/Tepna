@@ -781,7 +781,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <div class="qj-metrics">
           <a href="#hr-basics" class="qm">HR Floor</a><a href="#hr-basics" class="qm">HR Slope</a>
           <a href="#hrv-proxy" class="qm">SDNN proxy</a><a href="#hrv-proxy" class="qm">RMSSD proxy</a><a href="#hrv-proxy" class="qm">pNN3</a><a href="#hrv-proxy" class="qm">RMSSD Arc</a>
-          <a href="#hr-adv" class="qm">LF/HF</a><a href="#hr-adv" class="qm">ApEn</a><a href="#hr-adv" class="qm">SD1/SD2</a><a href="#hr-adv" class="qm">RSA Proxy</a><a href="#hr-adv" class="qm">HR IQR</a><a href="#hr-adv" class="qm">PB HR Contrast</a><a href="#hr-adv" class="qm">RR Proxy</a><a href="#hr-adv" class="qm">HR Asymmetry</a><a href="#hr-adv" class="qm">HR Quartile</a><a href="#hr-adv" class="qm">HR CV</a><a href="#hr-adv" class="qm">Circadian HR</a><a href="#hr-adv" class="qm">HR Nadir</a><a href="#hr-adv" class="qm">hrnDip</a><a href="#hr-adv" class="qm">Vagal Index</a><a href="#hr-adv" class="qm">SSI</a><a href="#hr-adv" class="qm">HR Decel Runs</a><a href="#hr-adv" class="qm">SpO&#x2082;-HR Decoupling</a>
+          <a href="#hr-adv" class="qm">LF/HF</a><a href="#hr-adv" class="qm">ApEn</a><a href="#hr-adv" class="qm">SD1/SD2</a><a href="#hr-adv" class="qm">RSA Proxy</a><a href="#hr-adv" class="qm">HR IQR</a><a href="#hr-adv" class="qm">PB HR Contrast</a><a href="#hr-adv" class="qm">RR Proxy</a><a href="#hr-adv" class="qm">HR Asymmetry</a><a href="#hr-adv" class="qm">HR Quartile</a><a href="#hr-adv" class="qm">HR CV</a><a href="#hr-adv" class="qm">Circadian HR</a><a href="#hr-adv" class="qm">HR Nadir</a><a href="#hr-adv" class="qm">hrnDip</a><a href="#hr-adv" class="qm">SSI</a><a href="#hr-adv" class="qm">HR Decel Runs</a><a href="#hr-adv" class="qm">SpO&#x2082;-HR Decoupling</a>
           <a href="#spikes" class="qm">HR Spikes</a><a href="#spikes" class="qm">AAI</a>
         </div>
       </div>
@@ -1487,17 +1487,6 @@ body.light .ev-measured { border-color:var(--surface); }
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>hrnDip (%)</th><th>Interpretation</th></tr><tr class="ok"><td>> 10</td><td class="nr">Good intra-night dip &#x2014; strong vagal tone</td></tr><tr class="wn"><td>5 &#x2013; 10</td><td class="nr">Moderate dip</td></tr><tr class="bd"><td>< 5</td><td class="nr">Low dip &#x2014; possible autonomic suppression</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — derived from other metrics or uses approximation"></span></div>
-<div class="mc" data-tier="secondary">
-  <div class="mh">
-    <div class="mi"><span class="ma">Vagal Index</span><span class="mf">Composite Vagal Tone Proxy</span></div>
-    <span class="mt ta">Advanced</span>
-  </div>
-  <p class="md">Weighted composite of three parasympathetic markers: pNN3 (short-term vagal drive), HR floor (low floor = strong vagal tone), and longest clean run (data quality / sustained calm period). Formula intentionally non-linear to reflect the multiplicative nature of autonomic recovery.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">VI = pNN3 / max(hrFloor, 1) &times; ln(1 + longestCleanRun)</div>
-  <div class="fn">longestCleanRun in minutes. No published normal values &#x2014; use for intra-individual trending.</div>
-  </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Vagal Index</th><th>Relative tone</th></tr><tr class="ok"><td>> 0.05</td><td class="nr">High vagal tone</td></tr><tr class="wn"><td>0.01 &#x2013; 0.05</td><td class="nr">Moderate</td></tr><tr class="bd"><td>< 0.01</td><td class="nr">Low vagal tone</td></tr></table></div>
-<span class="ev-corner ev-experimental" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 <div class="mc" data-tier="secondary" data-id="ssiIdx">
   <div class="mh">
     <div class="mi"><span class="ma">Sympathetic Surge Index (SSI)</span><span class="mf">Composite Arousal&#x2013;Sympathetic Load</span></div>

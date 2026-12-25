@@ -2259,9 +2259,9 @@
     // Longest clean SpO2 run (>95%, in minutes)
     /* §∅ — A CLEAN RUN IS A STRETCH OF MEASURED TIME, AND ZERO MINUTES IS A READING. `null > 95` is
        false, so a night whose SpO2 channel never reported walked this loop to `longestCleanRun = 0`,
-       and `computeVagalIndex` divides that into its logarithmic term and publishes
-       `vagalIndex: 0` labelled "Low" — a stated vagal verdict over a signal nobody measured. That
-       guard already tests `extras.longestCleanRun == null`, which it could never see. A night that
+       and `computeVagalIndex` (removed 2026-12-25, #25122 card 7) divided that into its logarithmic
+       term and published `vagalIndex: 0` labelled "Low" — a stated vagal verdict over a signal nobody
+       measured. That guard already tested `extras.longestCleanRun == null`, which it could never see. A night that
        DID measure SpO2 and stayed in range keeps a real 0. */
     var longestCleanRun = 0,
       curRun = 0;
@@ -3539,21 +3539,6 @@
     return { hypoxicLoad: hl, hlLabel: null, hlLabelReason: 'no-cited-band', hlReason: null, hl_nadirCount: nadirCount, hl_meanDepth: +meanDepth.toFixed(1), hl_meanDurSec: +meanDur.toFixed(0) };
   }
 
-  // Vagal Index — composite of HRV proxies weighted by oxygen stability
-  function computeVagalIndex(hrv, extras) {
-    if (!hrv || !extras) return null;
-    // ∅ an unmeasured HR floor is not a 60 bpm one, and an unmeasured pNN3 / clean run is not 0 — each was an
-    // in-band value that scored a night nothing measured. Every factor is required, so any absent one is no index.
-    if (hrv.pnn3 == null || hrv.hrFloor == null || extras.longestCleanRun == null) return null;
-    var pnn3 = hrv.pnn3;
-    var hrFloor = hrv.hrFloor;
-    var cleanRun = extras.longestCleanRun;
-    // Higher pNN3, lower HR floor, longer clean run = better vagal tone
-    var vi = +((pnn3 / Math.max(hrFloor, 1)) * Math.log1p(cleanRun)).toFixed(4);
-    var label = vi < 0.01 ? 'Low' : vi < 0.05 ? 'Moderate' : 'High';
-    return { vagalIndex: vi, vagalLabel: label };
-  }
-
   // Recovery Index — mean recovery slope / mean dip slope (1=symmetric, >1=fast recovery)
   function computeRecoveryIndex(slopes) {
     if (!slopes || !slopes.meanDipSlope || !slopes.meanRecSlope) return null;
@@ -4578,7 +4563,6 @@
     var circHR = computeCircadianHR(rows);
     var spo2Ent = computeSpO2Entropy(rows);
     var hypLoad = computeHypoxicLoad(desat, odi3, rows.length / 3600, rows, blArr);
-    var vagal = computeVagalIndex(hrv, extras);
     var recIdx = computeRecoveryIndex(slopes);
     var breathI = computeBreathingIrregularity(desat, rows, blArr, odiDrop);
     var oxyCrash = computeOxyCrash(rows);
@@ -4719,7 +4703,6 @@
       circHR: circHR,
       spo2Ent: spo2Ent,
       hypLoad: hypLoad,
-      vagal: vagal,
       recIdx: recIdx,
       breathI: breathI,
       oxyCrash: oxyCrash,
@@ -10931,7 +10914,6 @@
           circHR: null,
           spo2Ent: null,
           hypLoad: null,
-          vagal: null,
           recIdx: null,
           breathI: null,
           oxyCrash: null,
@@ -11669,7 +11651,6 @@
         circHR: n.circHR || null,
         spo2Ent: n.spo2Ent || null,
         hypLoad: n.hypLoad || null,
-        vagal: n.vagal || null,
         recIdx: n.recIdx || null,
         breathI: n.breathI || null,
         oxyCrash: n.oxyCrash || null,
@@ -12961,7 +12942,6 @@
     computeCircadianHR,
     computeSpO2Entropy,
     computeHypoxicLoad,
-    computeVagalIndex,
     computeRecoveryIndex,
     computeBreathingIrregularity,
     computeOxyCrash,

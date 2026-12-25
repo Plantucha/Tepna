@@ -979,14 +979,6 @@
       evidence: 'experimental',
       cite: 'Constructed 0-3 indicator count for upper-airway resistance (cycle <40 s + AAI>=3 + low-ODI/oscillations + SFI>=2). Not a likelihood and not validated'
     },
-    vagalIndex: {
-      label: 'Vagal Index',
-      unit: '',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Ground (Kestrel, 2026-09-02): §🎫 composite→experimental. Weighted composite of pNN3, HR floor and longest clean run — a bespoke construction with authored weights'
-    },
     worst10MinSpo2: {
       label: 'Worst 10-min SpO₂',
       unit: '%',
