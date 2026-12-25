@@ -466,7 +466,9 @@
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
         label: 'Pulse HR',
-        cls: (v) => (hold || r.rhrBasis === 'session-mean' || !r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad')
+        /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
+           with no source, so it grades nothing. The value stays on the result and in the export. */
+        cls: () => 'neutral'
       },
       { v: r.perfusionIndex, fmt: (v) => (v == null ? '—' : v.toFixed(1)), label: 'Perfusion %', cls: () => pb.sev }
     ];
@@ -640,7 +642,7 @@
         'Age-relative norms',
         di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka 208−0.7·' + p.age) +
           di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered(p) ? 'age ' + p.age + ' · app estimate' : 'population prior · age not entered') +
-          di('Expected pulse HR', expectedRHR(p.age) + ' bpm', ageEntered(p) ? 'age-typical resting' : 'population prior · age not entered')
+          di('Expected pulse HR', expectedRHR(p.age) + ' bpm', ageEntered(p) ? 'app estimate for the age' : 'population prior · age not entered')
       );
   }
 

@@ -721,7 +721,7 @@ import { PPGUI } from './ppgdex-render.js';
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
         /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
-        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
+        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean',
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
