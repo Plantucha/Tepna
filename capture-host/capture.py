@@ -13120,6 +13120,12 @@ async def seal_poller(cfg: dict, root: str):
         " (signing key generated)" if made_key else "",
         f", card at {card_path}" if made_card else "",
     )
+    # A word the seal does not know stops no poll: each night gets an UNKNOWN that names it and is held.
+    try:
+        consent, consent_error = sealbox.consent_value(cfg), None
+    except sealbox.SealBoxError as e:
+        consent, consent_error = None, str(e)
+        log.warning("seal: %s — no night is sealed until it is corrected", e)
     STATUS["seal"] = {
         "armed": True,
         "box_id": box_id,
@@ -13128,7 +13134,8 @@ async def seal_poller(cfg: dict, root: str):
         "outbox": outbox,
         "card": card_path,
         "card_in_outbox": stray_cards,
-        "consent": sealbox.consent_value(cfg),
+        "consent": consent,
+        "consent_error": consent_error,
         "nights": {},
     }
     interval = float(scfg.get("poll_sec", 600))

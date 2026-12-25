@@ -132,6 +132,16 @@ def test_an_armed_box_with_no_settled_night_says_so_rather_than_drawing_nothing(
     assert "not asked" in out["html"], "an unasked consent is not a false one"
 
 
+def test_an_unknown_consent_word_is_named_and_is_not_an_unasked_question():
+    armed = "armed:true, box_id:'vigil', key_id:1, fingerprint:'ab', outbox:'/o', consent:null, nights:{}"
+    out = _card("{%s, consent_error:%s}" % (armed, json.dumps("the word is " + PAYLOAD)))
+    assert '<span class="bad">the word is &lt;img' in out["html"] and PAYLOAD not in out["html"]
+    assert "no night is sealed until it is corrected" in out["html"]
+    assert "consent <b>not readable</b>" in out["html"] and "not asked" not in out["html"]
+    out = _card("{%s, consent_error:null}" % armed)
+    assert "consent <b>not asked</b>" in out["html"] and "corrected" not in out["html"]
+
+
 def test_a_sealbox_error_cannot_inject_a_tag_into_the_card():
     out = _card("{armed:false, error:%s}" % json.dumps("refused: " + PAYLOAD))
     assert "<img" not in out["html"].lower(), f"a live tag reached the seal card: {out['html']}"

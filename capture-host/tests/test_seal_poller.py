@@ -70,6 +70,34 @@ def test_seal_poller_arms_seals_a_settled_night_and_skips_the_active_one(tmp_pat
     capture._STOP.clear()
 
 
+def test_seal_poller_holds_each_night_while_the_consent_word_is_unknown(tmp_path, monkeypatch, caplog):
+    d = tmp_path / "captures" / "2026-09-18"
+    d.mkdir(parents=True)
+    (d / "Polar_H10_0284_20260918_ECG.txt").write_text("a;b\n1;2\n")
+    monkeypatch.setattr(capture.diskguard, "active_nights", lambda captures, settle: set())
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    cfg = {"seal": {"enabled": True, "box_id": "vigil", "research_consent": "Yes"}}
+    with caplog.at_level("INFO"):
+        _run(capture.seal_poller(cfg, str(tmp_path)))
+    st = capture.STATUS["seal"]
+    word = "seal.research_consent is 'Yes', and the config takes true, false or null"
+    assert (st["armed"], st["consent"], st["consent_error"]) == (True, None, word)
+    assert f"seal: {word} — no night is sealed until it is corrected" in caplog.text
+    night = st["nights"]["2026-09-18"]
+    assert night["status"] == "UNKNOWN" and night["held_until"] and word in night["reason"]
+    assert not (tmp_path / "outbox" / "vigil-2026-09-18.tepna").exists()
+    # the corrected word seals the same night
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    cfg["seal"]["research_consent"] = False
+    _run(capture.seal_poller(cfg, str(tmp_path)))
+    st = capture.STATUS["seal"]
+    assert (st["consent"], st["consent_error"]) == ("no", None)
+    assert st["nights"]["2026-09-18"]["status"] == "PASS"
+    capture._STOP.clear()
+
+
 def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_night(tmp_path, monkeypatch, caplog):
     root = tmp_path
     (root / "keys").mkdir()

@@ -293,6 +293,7 @@ seal:
   # Research consent, as ANSWERED at setup: true | false | null. null = NOT ASKED — never a default no
   # (§∅ applies to consent); it is written as the literal `null` into bag-info and the seal header. The
   # wording of the question is the owner's (brief §11); this field records the answer, nothing else.
+  # Any other word stops each seal, and the verdict of the night names the word.
   research_consent: null
   # The nightly audit (seal_audit.py, systemd/tepna-seal-audit.timer) re-verifies every seal in the outbox
   # and in each directory named here — e.g. the copy a sync client or the archive keeps — and logs only a

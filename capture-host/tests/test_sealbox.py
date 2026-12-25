@@ -285,16 +285,54 @@ def test_extra_info_reads_each_fact_from_where_it_lives_and_nulls_the_rest():
     e = sealbox.extra_info({}, version=None, commit=None, revision=1)
     assert e["Tepna-Capture-Host-Version"] == "null" and e["Tepna-Capture-Host-Commit"] == "null"
     assert e["Tepna-Device-Inventory"] == "null"
-    assert sealbox.consent_value({"seal": {"research_consent": True}}) == "yes"
-    assert sealbox.consent_value({"seal": {"research_consent": "no"}}) == "no"
-    assert sealbox.consent_value({"seal": {"research_consent": False}}) == "no"
-    assert sealbox.consent_value({}) is None  # not asked — never a default
     assert (
         sealbox.extra_info({"seal": {"research_consent": "yes"}}, version=None, commit=None, revision=1)[
             "Tepna-Research-Consent"
         ]
         == "yes"
     )
+
+
+@pytest.mark.parametrize("word, says", [(True, "yes"), ("yes", "yes"), (False, "no"), ("no", "no"), (None, None)])
+def test_each_legal_consent_word_reaches_the_header_and_the_bag(word, says):
+    cfg = {"seal": {"research_consent": word}}
+    assert sealbox.consent_value(cfg) == says
+    bag = sealbox.extra_info(cfg, version=None, commit=None, revision=1)["Tepna-Research-Consent"]
+    assert bag == ("null" if says is None else says)
+
+
+def test_no_seal_section_is_a_question_nobody_asked():
+    assert sealbox.consent_value({}) is None and sealbox.consent_value({"seal": None}) is None
+
+
+@pytest.mark.parametrize("word", ["Yes", "NO", "", "true", 0, 1, ["yes"]])
+def test_an_unknown_consent_word_is_never_an_answer(word):
+    cfg = {"seal": {"research_consent": word}}
+    says = f"seal.research_consent is {word!r}, and the config takes true, false or null"
+    for read in (sealbox.consent_value, lambda c: sealbox.extra_info(c, version=None, commit=None, revision=1)):
+        with pytest.raises(sealbox.SealBoxError) as e:
+            read(cfg)
+        assert str(e.value) == says
+
+
+def test_a_long_consent_word_is_cut_in_the_message():
+    with pytest.raises(sealbox.SealBoxError) as e:
+        sealbox.consent_value({"seal": {"research_consent": "x" * 200}})
+    assert "is '" + "x" * 59 + ", and" in str(e.value)
+
+
+def test_a_night_with_an_unknown_consent_word_gets_no_seal_until_the_word_is_corrected(tmp_path):
+    kd, ob, k, store, night = _box(tmp_path)
+    o = _run(tmp_path, ob, k, store, night, cfg={"seal": {"research_consent": "Yes"}})
+    assert (o["status"], o["result"]) == ("UNKNOWN", None)
+    assert o["reason"] == (
+        "seal.research_consent is 'Yes', and the config takes true, false or null — no seal is written until "
+        "a person corrects the word"
+    )
+    assert o["population"]["checked"] == 0
+    assert os.listdir(ob) == ["box1-2026-09-19.tepna.verdict.json"], "the verdict, and no seal"
+    o = _run(tmp_path, ob, k, store, night, cfg={"seal": {"research_consent": True}})
+    assert o["status"] == "PASS" and o["result"]["revision"] == 1
 
 
 def test_the_outbox_is_the_configured_one_or_the_default_under_the_root():

@@ -2686,7 +2686,10 @@ function renderSealStatus(){
   // An older version wrote the card beside the seals. The box deletes nothing, so the operator has to see it.
   const stray = (s.card_in_outbox||[]).length
     ? `<span class="bad">the card that opens these seals is in the same folder</span> — move <code>${esc(s.card_in_outbox.join(', '))}</code> out of the outbox before you sync it<br>` : '';
-  el.innerHTML = stray + `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${s.consent==null?'not asked':esc(String(s.consent))}</b><br>`
+  // A consent word that the box does not know stops each seal. It is not an unasked question.
+  const word = s.consent_error ? `<span class="bad">${esc(s.consent_error)}</span> — no night is sealed until it is corrected<br>` : '';
+  const consent = s.consent_error ? 'not readable' : (s.consent==null ? 'not asked' : esc(String(s.consent)));
+  el.innerHTML = stray + word + `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${consent}</b><br>`
     + `fingerprint <code>${esc(s.fingerprint||'')}</code><br>outbox <code>${esc(s.outbox||'')}</code>`
     + (nights ? `<br>${nights}` : '<br>no settled night sealed yet');
 }
