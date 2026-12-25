@@ -196114,8 +196114,18 @@
       if (withNull) {
         T.eq('C3 · the three rows with a value are in the mean', withNull.metrics.mean.n, 3);
         T.eq('C3 · the null row is in the census of dropped items', withNull.metrics.mean.droppedItems.n, 1);
-        T.eq('C3 · and its wear is unknown', withNull.metrics.gmi.gmiUnknownDays, 1);
+        /* DELIBERATE UPDATE (Tern #26018, G1): a null row has no GMI value, so no count reads it. */
+        T.eq('C3 · its wear is in no count, and the list keeps its place', [withNull.metrics.gmi.gmiUnknownDays, JSON.stringify(withNull.metrics.gmi.gmiDays)].join('|'), '0|[20,20,20,null]');
       }
+      /* G1 (Tern #26018) · a day with no GMI value is not in the trend, so its wear sets no label. */
+      var noGmi = GC.crossNightBlock([day(0), day(1), day(2, { gmi: null, gmiDays: 3 }), day(3), day(4), day(5)]).metrics.gmi;
+      T.eq('G1 · CONTROL · five values are in the trend', noGmi.n, 5);
+      T.eq('🔴 G1 · a day with no GMI and 3 days of wear leaves the plain label', [noGmi.gmiShortDays, noGmi.gmiUnknownDays, noGmi.gmiLabel].join('|'), '0|0|GMI');
+      T.eq('G1 · the list keeps its order and its length', JSON.stringify(noGmi.gmiDays), '[20,20,3,20,20,20]');
+      var noGmiUnk = GC.crossNightBlock([day(0), day(1, { gmi: null, gmiDays: null }), day(2), day(3)]).metrics.gmi;
+      T.eq('🔴 G1 · a day with no GMI and no wear length is not an unknown day', noGmiUnk.gmiUnknownDays, 0);
+      var withGmi = GC.crossNightBlock([day(0), day(1), day(2, { gmiDays: 3 }), day(3), day(4), day(5)]).metrics.gmi;
+      T.eq('G1 · CONTROL · the same day with a GMI value counts, and sets the label', [withGmi.gmiShortDays, withGmi.gmiLabel].join('|'), '1|GMI (under 14 d)');
     });
 
     /* The owner ruled "lower depth" for the GlucoDex Stability Score on 2026-12-23 (board #19919). The

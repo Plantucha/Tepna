@@ -492,7 +492,10 @@
      C1 · the count is a count of DAY ROWS, and its name now says so. `perDay` writes the wear of the
      record on each of its day rows, so one record of 6 days counted 6 under the name of records.
      C2 · a row with no wear length is not a row of 14 days or more. Its count stands beside the short
-     count, so a 0 there reads as a 0 over the rows that state their wear. The label does not change. */
+     count, so a 0 there reads as a 0 over the rows that state their wear. The label does not change.
+     G1 (Tern #26018) · the two counts read only the rows with a GMI value. A day with no GMI is not in
+     the trend, so its wear named a short record that the trend did not hold. `gmiDays` keeps its
+     order and its length, because C4 ties it to the series. */
   function _gmiSeriesOrder(list) {
     const key = (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null);
     return (list || [])
@@ -502,11 +505,13 @@
   }
   function _withGmiDays(block, list) {
     if (!block || !block.metrics || !block.metrics.gmi) return block;
-    const days = _gmiSeriesOrder(list).map((r) => _v(r && r.gmiDays));
-    const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
+    const rows = _gmiSeriesOrder(list);
+    const days = rows.map((r) => _v(r && r.gmiDays));
+    const valued = days.filter((_, i) => _v(rows[i] && rows[i].gmi) != null);
+    const short = valued.filter((d) => d != null && d < GMI_FULL_DAYS).length;
     block.metrics.gmi.gmiDays = days;
     block.metrics.gmi.gmiShortDays = short;
-    block.metrics.gmi.gmiUnknownDays = days.filter((d) => d == null).length;
+    block.metrics.gmi.gmiUnknownDays = valued.filter((d) => d == null).length;
     block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
     return block;
   }
