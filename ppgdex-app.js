@@ -722,7 +722,13 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: !r.vo2Personal ? 'enter your age or HRmax' : r.rhrBasis === 'session-mean' ? 'from the session mean · ' + r.rhrHoldReason : 'ml/kg/min · HR-ratio',
+        sub: !r.vo2Personal
+          ? 'enter your age or HRmax'
+          : r.rhrBasis === 'session-mean'
+            ? 'from the session mean · ' + r.rhrHoldReason
+            : r.rhrBasis === 'detected'
+              ? 'from the rate of an earlier recording'
+              : 'ml/kg/min · HR-ratio',
         s: !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
       },
       {

@@ -67775,6 +67775,78 @@
       T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
     });
 
+    /* Tern #25755 section 2 (from the probe of Avocet). A second record, opened after a first one, showed
+       the rate and the VO₂max of the first, and the export called that rate entered. */
+    group('PpgDex — the rate of a record is its own, and only an entry reads as entered (#25755)', 'ppgdex-profile · personalize · rest-basis', (T) => {
+      const P = env.PPGProfile,
+        DPr = env.DexProfile;
+      if (!P || !DPr) {
+        T.skip('PPGProfile and DexProfile are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      const rec = DPr.getRecord(),
+        keep = JSON.stringify({ manual: rec.manual, detected: rec.detected, age: rec.age, ageSet: rec.ageSet }),
+        keepRt = DPr.getDetected();
+      const run = (hr, over) => P.personalize(Object.assign({ durSec: 600, durMin: 10, dispHr: hr, dispRm: 32, dispSd: 45, hrvLowConfidence: false, tier: 'short' }, over));
+      const clean = () => {
+        rec.manual = {};
+        rec.detected = {};
+        rec.age = 40;
+        rec.ageSet = true;
+        DPr.setDetected({});
+      };
+      try {
+        clean();
+        const alone = run(72);
+        clean();
+        const a = run(52),
+          b = run(72),
+          again = run(72);
+        T.eq('CONTROL · record A gives its own rate', [a.rhrEff, a.rhrBasis], [52, 'record']);
+        T.ok('CONTROL · record A has a VO₂max', Number.isFinite(a.vo2adj), String(a.vo2adj));
+        T.eq('🔴 1 · record B, opened after record A, has its own rate', [b.rhrEff, b.rhrBasis], [72, 'record']);
+        T.eq('🔴 1 · its VO₂max is the one of record B alone', [b.vo2adj, again.vo2adj], [alone.vo2adj, alone.vo2adj]);
+        T.ok('CONTROL · the two records differ in VO₂max', a.vo2adj !== b.vo2adj, a.vo2adj + ' ' + b.vo2adj);
+        T.eq('🔴 2 · an estimate of the app is no entered ground truth, also on a second draw', [b.vo2gt, again.vo2gt], [null, null]);
+        T.eq('🔴 2 · a detected rate is no entered rate', [again.profile.rhr, again.profile.rhrDetected], [0, 72]);
+
+        rec.manual = { hrRest: 52, vo2: 47 };
+        const ent = run(72);
+        T.eq('CONTROL · an entry comes first, and it is the ground truth', [ent.rhrEff, ent.rhrBasis, ent.vo2gt, ent.rhrHoldReason], [52, 'profile', 47, null]);
+
+        clean();
+        const ex = run(150);
+        T.eq('3 · a record at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
+        T.eq('3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        T.eq('3 · the next record has its own rate', run(52).rhrEff, 52);
+        const after = run(150);
+        T.eq('🔴 3 · a held record after a clean one uses the rate of that one, and says so', [after.rhrEff, after.rhrBasis, after.autoRHR], [52, 'detected', 150]);
+        T.eq('3 · it keeps the reason of its own refusal', after.rhrHoldReason, 'rate outside 40 to 100 bpm');
+        T.eq('3 · the held record leaves the saved rate as it was', rec.detected.hrRest, 52);
+        const none = run(undefined);
+        T.eq('🔴 3 · a record with no rate and an earlier rate says where its rate is from', [none.rhrEff, none.rhrBasis, none.rhrHoldReason], [52, 'detected', null]);
+        clean();
+        const bare = run(undefined);
+        T.eq('no rate at all has no basis', [bare.rhrEff, bare.rhrBasis, bare.vo2adj], [null, null, null]);
+      } finally {
+        const k = JSON.parse(keep);
+        rec.manual = k.manual;
+        rec.detected = k.detected;
+        rec.age = k.age;
+        rec.ageSet = k.ageSet;
+        DPr.setDetected(keepRt);
+      }
+      const dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok(
+        '🔴 the export states the basis of the rate and the reason of a refusal',
+        /restingHRBasis: r\.rhrBasis \?\? null/.test(dsp) && /restingHRHoldReason: r\.rhrHoldReason \?\? null/.test(dsp),
+        String(dsp.length)
+      );
+      const prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('🔴 the hero names a rate that this record did not give', /r\.rhrBasis === 'detected' \? 'Rest HR · earlier recording' : 'Pulse HR'/.test(prof), String(prof.length));
+      const app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('🔴 the VO₂max tile names a rate from an earlier recording', /r\.rhrBasis === 'detected'\s*\? 'from the rate of an earlier recording'/.test(app), String(app.length));
+    });
     group(
       'PpgDex — a short record, a session mean and refused beats take no grade, and a lost run leaves the perfusion index (Jay PPG-1 to PPG-5)',
       'ppgdex-profile · gradeHold · restingHold · sdnnGrade · durText; ppgdex-dsp · perfWindow',
@@ -155619,7 +155691,7 @@
          rMSSD now. DELIBERATE UPDATE (Tern #25157 section 3): the headline takes no colour on any arm. */
       /* DELIBERATE UPDATE (Tern #25230 section 2): the pulse HR subscore takes no class from the age value. */
       T.eq('no subscore takes a class from the age estimate', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
-      T.ok('the pulse HR subscore takes no class', /label: 'Pulse HR',[\s\S]{0,400}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
+      T.ok('the pulse HR subscore takes no class', /badge: 'Pulse HR',[\s\S]{0,700}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
       T.ok(
         'the rMSSD headline takes no colour on any arm',
         /const css = 'var\(--text2\)';/.test(profSrc) && /else tier = 'ms · not graded · ' \+ rg\.text;/.test(profSrc) && !/color = rg\.grade/.test(profSrc),

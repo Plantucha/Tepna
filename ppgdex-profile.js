@@ -59,15 +59,13 @@
         const n = parseFloat(v);
         return isFinite(n) ? n : 0;
       };
-      // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual override wins;
-      // else a value DETECTED from a loaded recording (cascade origin==='detected'); else
-      // 0 ⇒ node auto. Adopt ONLY origin==='detected' — never the flat pop default.
-      const detOr0 = (field) => {
-        const mv = num(man[field]);
-        if (mv > 0) return mv;
-        const r = DP().resolve(field);
-        return r.origin === 'detected' && r.v > 0 ? r.v : 0;
-      };
+      /* THE ENTRY AND THE DETECTED RATE ARE TWO FIELDS (Tern #25755 section 2, as ecgdex-profile.js).
+         One field held both, so the rate of the record before stood in for an entry. It then came
+         before the rate of the open record, and the export called it entered. `rhr` and `vo2gt` hold
+         the manual entry only. `rhrDetected` holds a rate from another record, and `personalize`
+         reads it last. Only origin 'detected' counts, so the population default never gets in. */
+      const manOr0 = (field) => (num(man[field]) > 0 ? num(man[field]) : 0);
+      const _rd = DP().resolve('hrRest');
       // DEEP-AUDIT §19 — carry the cascade ORIGIN of every field (see ecgdex-profile.js). Additive.
       const org = (f) => {
         try {
@@ -82,8 +80,9 @@
         weight: clamp(num(p.weight) || 80, 30, 250),
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
-        rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        rhr: manOr0('hrRest'),
+        rhrDetected: _rd.origin === 'detected' && _rd.v > 0 ? _rd.v : 0,
+        vo2gt: manOr0('vo2'),
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: man.cpap === 'yes' ? true : man.cpap === 'no' ? false : null,
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -115,6 +114,7 @@
       height: clamp(v('ppgHeight', 178), 120, 230),
       hrmax: v('ppgHRmax', 0),
       rhr: v('ppgRHR', 0),
+      rhrDetected: 0,
       vo2gt: v('ppgVO2', 0),
       elev: elevOrNull(), // §∅ — absent ≠ sea level, the same rule the shared path above holds
       cpap: cpapVal === 'yes' ? true : cpapVal === 'no' ? false : null,
@@ -359,7 +359,10 @@
       rmOk = Number.isFinite(r.dispRm);
     let autoRHR = hrOk ? Math.round(r.dispHr) : null;
     const rhrHold = autoRHR == null ? null : restingHold(r);
-    const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
+    /* THE ORDER OF THE RATE: the entry, then this record, then a detected rate, then the mean of this
+       record. The last one is a session mean, and `rhrBasis` says so to each surface. */
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
+    const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
@@ -370,10 +373,11 @@
       profile: p,
       tanaka,
       autoRHR,
-      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'session-mean'
-      // = it may not (`rhrHoldReason` says why), so no surface calls the number a resting rate.
-      rhrBasis: p.rhr > 0 ? 'profile' : autoRHR == null ? null : rhrHold ? 'session-mean' : 'record',
-      rhrHoldReason: p.rhr > 0 ? null : rhrHold,
+      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'detected' =
+      // the rate of an earlier record, because this one gave none; 'session-mean' = this record may not
+      // stand in (`rhrHoldReason` says why), so no surface calls the number a resting rate.
+      rhrBasis,
+      rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
@@ -458,7 +462,9 @@
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
-        label: 'Pulse HR',
+        badge: 'Pulse HR',
+        // A rate that this record did not give names its source (Tern #25755 section 2).
+        label: r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR',
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
            with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
         cls: () => 'neutral'
@@ -468,7 +474,7 @@
     let subsHtml = '';
     subs.forEach((s) => {
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
     let chips = '';
     if (r.epochs && r.epochs.length >= 4) {

@@ -12514,6 +12514,10 @@
            no external source. The key is absent, not null, so no reader takes a default from it. */
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); null for node-export back-compat. */,
         restingHR: r.rhrEff,
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier record) or
+           'session-mean' (not a resting rate). `restingHRHoldReason` says why this record gave none. */
+        restingHRBasis: r.rhrBasis ?? null,
+        restingHRHoldReason: r.rhrHoldReason ?? null,
         vo2maxEst: r.vo2adj,
         expectedRmssd: r.expRmssd
       },
