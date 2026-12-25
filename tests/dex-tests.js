@@ -62615,6 +62615,123 @@
       T.eq('…and writes no refusal', s.refused, null);
     });
 
+    group('PulseDex app — the newest drop keeps the view, and the chip names the file on the page', 'pulsedex-app · drop-order · clear-all · file-chip', function (T) {
+      var src = (env.sources || {})['pulsedex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('pulsedex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var cut = function (from, name) {
+        var i = src.indexOf('\n' + from),
+          j = i < 0 ? -1 : src.indexOf('\n}\n', src.indexOf('function ' + name + '(', i));
+        T.ok('the slice marker is present · ' + name, i >= 0 && j > i, from);
+        return i < 0 || j < 0 ? '' : src.slice(i, j + 3);
+      };
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { shown: null, chip: null, ok: '', err: '', review: null, rig: rig };
+        var api = new Function(
+          'document',
+          'window',
+          'Promise',
+          'st',
+          'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, cmpData = null, welltoryData = null;\n' +
+            'var _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nfunction mergeMultipart(l) { return l; }\n' +
+            'function showChip(n) { st.chip = n; }\nfunction showOK(m) { st.ok = m; }\nfunction showErr(m) { st.err = m; }\n' +
+            'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
+            'function pulseLoadOwnExport() { return { ok: true }; }\n' +
+            'function calculate() { var p = document.getElementById("rawPaste").value.split(":"); if (p[0] === "bad") { showErr("no RR"); return; }\n' +
+            '  allRecordings[p[0]] = { id: p[1], durMin: 9 }; activeKey = p[0]; st.shown = p[1]; }\n' +
+            'function selectRecordingPx(k) { activeKey = k; st.shown = allRecordings[k].id; }\n' +
+            'function clearAlerts() {}\nfunction renderComparison() {}\n' +
+            cut('let _dropSeq = 0', 'loadRawFiles') +
+            cut('function resetAll() {', 'resetAll') +
+            '\nreturn { load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
+        )(
+          {
+            getElementById: rig.el,
+            body: rig.el('body'),
+            querySelectorAll: function () {
+              return [];
+            }
+          },
+          {},
+          rig.SP,
+          st
+        );
+        st.api = api;
+        st.drop = function () {
+          api.load(Array.prototype.slice.call(arguments));
+        };
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('a.txt', '1:a'));
+      T.eq('the chip holds no name while the read runs', s.chip, null);
+      r.end('a.txt');
+      T.eq('…and takes the name when the read ends', s.chip, 'a.txt');
+      s.drop(r.file('b.txt', '2:b'));
+      T.eq('a second file in its read does not name the figures of the first', s.chip, 'a.txt');
+      r.end('b.txt');
+      T.eq('CONTROL · two drops in order show the second', s.shown + ' ' + s.chip, 'b b.txt');
+      s.drop(r.file('c.txt', 'bad'));
+      r.end('c.txt');
+      T.eq('a refused file does not name the figures of another', s.chip, 'b.txt');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1:slow'));
+      s.drop(r.file('fast.txt', '2:fast'));
+      r.end('fast.txt');
+      r.end('slow.txt');
+      T.eq('a slow older drop does not keep the view or the chip', s.shown + ' ' + s.chip, 'fast fast.txt');
+      T.eq('…its recording joins the list', s.api.all(), 'slow,fast');
+      T.eq('…the text box holds the newer recording', r.el('rawPaste').value, '2:fast');
+      T.ok('…and the message names the older file', /^slow\.txt was dropped earlier\. It is held/.test(s.ok), s.ok);
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1:slow'));
+      s.drop(r.file('fast.txt', '1:fast'));
+      r.end('fast.txt');
+      r.end('slow.txt');
+      T.eq('an older copy of one night does not replace the newer copy', s.api.all() + ' ' + s.shown, 'fast fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1:slow'));
+      s.drop(r.file('refused.txt', 'bad'));
+      r.end('refused.txt');
+      r.end('slow.txt');
+      T.eq('a newer drop that was refused does not hold the view', s.shown + ' ' + s.chip, 'slow slow.txt');
+
+      s = mk();
+      r = s.rig;
+      var own = '{"schema":{"name":"ganglior.node-export"}}';
+      s.drop(r.file('slow.txt', '1:slow'));
+      s.drop(r.file('own.json', own));
+      r.end('own.json');
+      r.end('slow.txt');
+      T.eq('a stored export stays on the page with its name', s.review + ' ' + s.chip, 'shown own.json');
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('own.json', own));
+      s.drop(r.file('fast.txt', '2:fast'));
+      r.end('fast.txt');
+      r.end('own.json');
+      T.eq('an older stored export does not take the page', s.review + ' ' + s.chip, 'null fast.txt');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1:slow'));
+      s.drop(r.file('gone.txt', '1:gone'));
+      s.api.clear();
+      r.end('slow.txt');
+      r.fail('gone.txt');
+      T.eq('after Clear all an older read adds nothing', s.api.all() + s.shown + s.chip + s.err, 'nullnull');
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
