@@ -1203,6 +1203,7 @@
       if (cp.nLocalOutliers) {
         cpSub += ' · ' + cp.nLocalOutliers + ' paired arrivals over ' + cp.localTolMs + ' ms from the local median dropped (' + (cp.matchRateAdmitted * 100).toFixed(0) + ' % admitted)';
       }
+      if (cp.nInHole) cpSub += ' · ' + cp.nInHole + ' beats in a gap of the foot file not counted';
       cards.push(hcard('beats coupled', (cp.matchRate * 100).toFixed(0), '%', escHtml(cpSub), cp.matchRate >= G.COUPLING_MIN ? C.green : C.amber, 'coupling'));
       cards.push(hcard('chest→ankle median lag', cp.med.toFixed(0), 'ms', 'IQR ' + cp.p25.toFixed(0) + '–' + cp.p75.toFixed(0), C.blue, 'lag'));
       cards.push(
@@ -2180,11 +2181,13 @@
             start: fmtDate(m.ecg.t0Ms) + 'T' + fmtClock(m.ecg.t0Ms),
             sharedClock: m.sc.ok,
             overlapMin: +m.ov.min.toFixed(1),
+            overlapSpanMin: +m.ov.spanMin.toFixed(1),
             rPeaks: m.ecg.n,
             feet: m.ppg.n,
             coupling: m.cp.ok
               ? {
                   matchRatePct: +(m.cp.matchRate * 100).toFixed(1),
+                  beatsInFootGap: m.cp.nInHole,
                   medianLagMs: +m.cp.med.toFixed(1),
                   beatToBeatIQRms: +(+m.cp.residIQR).toFixed(1),
                   beatToBeatIQRmsReason: m.cp.residIQRReason || null,
