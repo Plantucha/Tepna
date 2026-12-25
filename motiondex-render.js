@@ -78,10 +78,30 @@
     var clause = n + (n === 1 ? ' window' : ' windows') + ' passed, but in no run, so the rate leaves them out';
     return words ? words + '; ' + clause : clause;
   }
+  // An absent value whose producer gave no reason says so. It never borrows the caption of a measured value.
+  var NO_REASON = 'no reason stated';
+  var ABSENT_WHY = {
+    'no-known-posture': 'no epoch has a known posture',
+    'no-covered-epoch': 'no epoch holds a recorded sample',
+    'unit-unknown': 'ACC unit unknown'
+  };
+  // The words of one posture or actigraphy reason. A token without words prints itself.
+  function absentWhyWords(token) {
+    return Object.prototype.hasOwnProperty.call(ABSENT_WHY, token) ? ABSENT_WHY[token] : token;
+  }
+  /* A block that did not run carries `reason` and not a reason for each field. With fewer than 10 ACC
+     rows the DSP gives no reason token, and the words say that. */
+  function blockWhy(blk, fieldReason) {
+    if (fieldReason) return absentWhyWords(fieldReason);
+    if (blk && blk.hasData === false) return blk.reason ? absentWhyWords(blk.reason) : 'too few ACC rows';
+    return '';
+  }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
     var token = eff.respRateReason || eff.reason;
-    return token ? respWhyWithheld(eff, respWhyWords(token)) : 'no chest ACC';
+    /* Tern #26073 · a record WITH chest data and no token has a chest stream, so "no chest ACC" is
+       false for it. Only an older or a changed export reaches this branch. */
+    return token ? respWhyWithheld(eff, respWhyWords(token)) : eff.hasData ? NO_REASON : 'no chest ACC';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -148,8 +168,14 @@
   }
 
   // the caption of an actigraphy tile: the refusal reason when the value is absent, else the plain text
+  /* Tern #26073 M2 · an absent value with no reason printed the caption of a measured value:
+     "Movement index — per-epoch activity". It now prints the reason, or says that none is stated. */
   function actNote(act, value, reason, text) {
-    return value == null && reason ? reason : text + (act.sensorOffEpochs > 0 ? ' · ' + act.sensorOffEpochs + ' epochs refused as sensor off' : '');
+    var n = act ? act.sensorOffEpochs : null;
+    var off = typeof n === 'number' && isFinite(n) && n > 0 ? ' · ' + n + (n === 1 ? ' epoch' : ' epochs') + ' refused as sensor off' : '';
+    if (value != null) return text + off;
+    var why = blockWhy(act, reason);
+    return why ? why : NO_REASON + off;
   }
 
   /* ∅ — THE STATED POPULATION IS THE DENOMINATOR THAT WAS USED, NEVER THE TRACK LENGTH.
@@ -396,8 +422,12 @@
      hold no known posture. `rest` follows, so a measured night prints it alone. */
   function supineNote(pos, rest) {
     var u = pos.unknownFrac,
-      why = pos.supineFracReason === 'no-known-posture' ? 'no epoch has a known posture' : pos.supineFracReason || '';
+      why = blockWhy(pos, pos.supineFracReason);
     if (!why && typeof u === 'number' && u > 0) why = pct(u) + ' of epochs have no known posture';
+    /* Tern #26073 M1 · `rest` is the caption of a measured share, so an absent share does not print
+       it: "no-covered-epoch · positional-OSA target ↓" read as a target over no epoch. The row form
+       passes no caption, and its population text follows the " · ". */
+    if (rest && pos.supineFrac == null) return why || NO_REASON;
     return why ? why + ' · ' + rest : rest;
   }
   function effortPresentRow(series) {
@@ -739,6 +769,8 @@
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
     respAbsenceWhy: respAbsenceWhy,
+    supineNote: supineNote,
+    actNote: actNote,
     respWhyWithheld: respWhyWithheld,
     respKeptWithheld: respKeptWithheld,
     renderReview: renderReview,
