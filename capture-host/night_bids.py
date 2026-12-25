@@ -40,6 +40,7 @@ README = """Overnight wearable recordings, exported by Tepna (night_bids.py).
 
 Each `run` is one unbroken stretch of one stream. A gap between two runs is absent data.
 Two devices of one model can record one night. The second one has `unit2` in its `recording` label.
+The number counts the devices of one night, so one strap can be `unit2` in one night and have no mark in the next.
 Read the time of a sample from the `timestamp` column, in seconds from the start of its run.
 `SamplingFrequency` is nominal. `StartTime` places a run on the time axis of the session.
 The `physioevents` files mark spans that the recorder flagged, such as a stuck sensor value.

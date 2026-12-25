@@ -146,7 +146,8 @@ def test_a_second_device_of_one_model_has_its_own_recording_label(tmp_path):
         f"{third}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10unit3ECG10Hz"],
         f"{acc}.txt": [f"{SES}_task-sleep_run-1_recording-PolarH10unit2ACC10Hz"],
     }
-    assert "`unit2`" in (tmp_path / "o" / "README").read_text()
+    readme = (tmp_path / "o" / "README").read_text()
+    assert "`unit2`" in readme and "counts the devices of one night" in readme
     # A run over the ECG only gives the same unit to a device whose first file is of another kind.
     (d / f"{BASE}.txt").rename(d / f"{BASE.replace('_ECG', '_ACC')}.txt")
     m = B.export_night(str(d), str(tmp_path / "p"), kinds=("ECG",))
