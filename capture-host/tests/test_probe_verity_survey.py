@@ -1116,20 +1116,17 @@ def test_the_pacing_is_read_at_CALL_time(monkeypatch):
 # ── Control.send: survivors through the Codex reader, each verified against the original ───────────
 class _StrictCP:
     """Records every write; answers ONLY a write to the PMD control point with response=True, as the real
-    characteristic does, and can refuse or answer late."""
+    characteristic does, and can refuse."""
 
-    def __init__(self, q, reply=b"\xf0\x05", refuse=None, delay=0.0):
-        self.q, self.reply, self.refuse, self.delay, self.writes = q, reply, refuse, delay, []
+    def __init__(self, q, reply=b"\xf0\x05", refuse=None):
+        self.q, self.reply, self.refuse, self.writes = q, reply, refuse, []
 
     async def write_gatt_char(self, uuid, data, response=False):
         self.writes.append((uuid, bytes(data), response))
         if self.refuse:
             raise self.refuse
         if uuid == psv.pmd.PMD_CONTROL and response is True:
-            if self.delay:
-                asyncio.get_running_loop().call_later(self.delay, self.q.put_nowait, self.reply)
-            else:
-                self.q.put_nowait(self.reply)
+            self.q.put_nowait(self.reply)
 
 
 def _cp(**kw):
@@ -1152,10 +1149,20 @@ def test_a_refused_write_is_logged_with_the_exception_name_and_re_raised():
     assert cp.log == [{"sent": "05", "refused": "ValueError: denied"}]
 
 
-def test_an_EXPLICIT_timeout_overrides_the_default_one():
-    """The fixture sets the default reply timeout to 10 ms; a reply 20 ms late arrives inside an explicit 50."""
-    cp = _cp(delay=0.02)
-    assert _run(cp.send(b"\x05", timeout=0.05)) == b"\xf0\x05"
+def test_an_EXPLICIT_timeout_overrides_the_default_one(monkeypatch):
+    """The limit that `send` hands to `wait_for` is read, and no reply is raced against it: a late reply inside an
+    explicit 50 ms failed on a loaded rig (board #26103). An explicit 0 is a limit too, and not an absent one."""
+    asked = []
+
+    async def _record(aw, timeout):
+        asked.append(timeout)
+        return await aw  # the reply is in the queue already
+
+    monkeypatch.setattr(psv.asyncio, "wait_for", _record)
+    cp = _cp()
+    for given in ({"timeout": 0.05}, {"timeout": 0}, {}):
+        assert _run(cp.send(b"\x05", **given)) == b"\xf0\x05"
+    assert asked == [0.05, 0, psv.CP_REPLY_TIMEOUT_S]
 
 
 def test_every_phase_is_HANDED_the_device_the_job_and_the_one_report(tmp_path, monkeypatch):
