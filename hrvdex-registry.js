@@ -17,7 +17,7 @@
      emerging     : nonlinear / surrogate — SD1/SD2, spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
-                    index/debt, EFC, ABS, restoration index, PTI, overtraining risk
+                    index/debt, EFC, ABS, restoration index, PTI, SNS/PSNS over pNN50
      heuristic    : DFA α1 proxy (1 − 0.5 × SD1/SD2, no published formula);
                     population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
@@ -175,11 +175,18 @@
       cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it'
     },
     stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
-    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
+    energy: { label: 'Energy (Welltory)', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
-    ansLoad: { label: 'ANS Load', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'Composite autonomic burden — internal' },
+    ansLoad: {
+      label: 'ANS Load',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'SNS × Stress / (PSNS × Energy + 1) — internal composite of vendor scores, no cited norm'
+    },
     /* ⚠️ NOT DORMANT — I MARKED IT DORMANT AND THE HONESTY GATE REFUTED ME (2026-10-10).
-       `hrvdex-render.js:1382` renders `{ key: 'd_ari', label: 'Recov Index', … }`, so the quantity is
+       `hrvdex-render.js:1382` renders `{ key: 'd_ari', label: 'rMSSD vs baseline', … }`, so the quantity is
        computed and SURFACED — bound to `d_ari`. My grep for `recovIndex`/`recovDebt` found nothing and
        I read that as absence: #1455's error, mine this time, caught by the DEEP-AUDIT-VI F4 gate that
        checks a dormant flag instead of trusting it.
@@ -190,25 +197,28 @@
        are recorded in the brief; the id stays in the baseline with this reason, not a false flag. */
     recovIndex: {
       /* RENDERED AS `d_ari` — the `d_` convention does not derive this key from the id, and this one shares no substring with it at all.
-         Confirmed by LABEL, not by name: registry 'Recov Index' ≡ render 'Recov Index'. */
+         Confirmed by LABEL, not by name: registry 'rMSSD vs baseline' ≡ render 'rMSSD vs baseline'.
+         The label was 'Recov Index'. The number is arithmetic on rMSSD, and nobody measured a recovery
+         (Tern #25122, card 16). The id and the export field keep their names. */
       rendersAs: 'd_ari',
-      label: 'Recov Index',
+      label: 'rMSSD vs baseline',
       unit: '',
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Autonomic recovery index vs baseline — composite'
+      cite: 'rMSSD today ÷ the mean of the 7 days before — arithmetic, not a measure of recovery'
     },
     recovDebt: {
       /* RENDERED AS `d_recovery_debt` — the `d_` convention does not derive this key from the id.
-         Confirmed by LABEL, not by name: registry 'Recov Debt' ≡ render 'Recov Debt 14d' (the render adds the window). */
+         Confirmed by LABEL, not by name: registry 'Low rMSSD days' ≡ render 'Low rMSSD days 14d' (the render adds the window).
+         The label was 'Recov Debt' (Tern #25122, card 17). */
       rendersAs: 'd_recovery_debt',
-      label: 'Recov Debt',
+      label: 'Low rMSSD days',
       unit: 'd',
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Days with a Recov Index under your usual day-to-day spread, over 14 d — composite'
+      cite: 'Days with an rMSSD under your usual day-to-day spread, over 14 d — composite'
     },
     efc: { label: 'EFC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Energy-fatigue-capacity readiness — composite' },
     abs: { label: 'ABS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
@@ -222,12 +232,13 @@
     } /* renamed from 'Welfare Idx' 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🟡 — neutral autonomic naming) */,
     pti: { label: 'PTI', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic tone index (PSNS × rMSSD) — composite' },
     otr: {
-      label: 'Overtrain Risk',
+      /* The label was 'Overtrain Risk'. One reading shows no training load (Tern #25222). The id keeps its name. */
+      label: 'SNS/PSNS over pNN50',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'SNS/PSNS-load overtraining proxy — internal composite; HRV training-status monitoring per Bellenger 2016 (Sports Med 46:1461), but this specific index is not validated'
+      cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two vendor scores; no published limit'
     },
     crs: {
       label: 'Cardiac Resilience',
@@ -308,18 +319,18 @@
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
     },
-    stressAuc: {
-      rendersAs: 'd_stress_auc',
-      label: 'Stress AUC 7d',
+    stressMean7: {
+      rendersAs: 'd_stress_mean7',
+      label: 'Stress 7d mean',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'experimental',
-      cite: '7-day sum of the stress score — composite of a composite'
+      cite: 'Mean of the vendor stress score over the scored days of the last 7 — internal, the vendor method is not published'
     },
-    stressAucN: {
-      rendersAs: 'd_stress_auc_n',
-      label: 'Stress AUC n',
+    stressMean7N: {
+      rendersAs: 'd_stress_mean7_n',
+      label: 'Stress 7d n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
@@ -337,7 +348,7 @@
     },
     recovIndexN: {
       rendersAs: 'd_ari_n',
-      label: 'Recov Index n',
+      label: 'rMSSD vs baseline n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
@@ -472,12 +483,12 @@
     },
     recovDebtN: {
       rendersAs: 'd_recovery_debt_n',
-      label: 'Recov Debt n',
+      label: 'Low rMSSD days n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
       evidence: 'measured',
-      cite: 'Days with a recovery index inside the 14-day window — direct count'
+      cite: 'Days with an rMSSD vs baseline inside the 14-day window — direct count'
     },
     vo2: { label: 'VO2max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
     vo2roll: {
@@ -519,8 +530,14 @@
     'hrv score': 'hrvScore',
     stress: 'stress',
     energy: 'energy',
+    'energy (welltory)': 'energy',
     coherence: 'coherence',
     'ans load': 'ansLoad',
+    'rmssd vs baseline': 'recovIndex',
+    'low rmssd days': 'recovDebt',
+    'sns/psns over pnn50': 'otr',
+    'sns/psns over pnn50 (capped 500)': 'otr',
+    // The former labels still resolve, so an old label never falls back to a made-up grade.
     'recov index': 'recovIndex',
     recovery: 'recovIndex',
     'recov debt': 'recovDebt',
@@ -560,6 +577,7 @@
     'dfa α1~': 'dfaAlpha1',
     'dfa a1~': 'dfaAlpha1',
     'cai (ms)': 'cai',
+    'low rmssd days 14d': 'recovDebt',
     'recov debt 14d': 'recovDebt',
     'vo2 base': 'vo2',
     'vo₂ base': 'vo2',

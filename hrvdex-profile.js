@@ -407,7 +407,7 @@ function hrvDerivedRows(p, hrVals) {
 
   // Derived values
   const bmi = p.weight / (p.height / 100) ** 2;
-  const bsa = Math.sqrt((p.height * p.weight) / 3600); // DuBois formula
+  const bsa = Math.sqrt((p.height * p.weight) / 3600); // Mosteller formula
   const ibw = p.sex === 'M' ? 50 + 2.3 * (p.height / 2.54 - 60) : 45.5 + 2.3 * (p.height / 2.54 - 60);
   const tanaka = Math.round(208 - 0.7 * p.age); // Tanaka 2001 HRmax
   // Guard implausible manual HRmax (must clear resting by a wide margin & sit in range)
@@ -615,7 +615,7 @@ function hrvDerivedRows(p, hrVals) {
         {
           label: 'BSA',
           value: _dv.height && _dv.weight ? bsa.toFixed(2) + ' m²' : '—',
-          formula: _dv.height && _dv.weight ? 'DuBois: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')
+          formula: _dv.height && _dv.weight ? 'Mosteller: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')
         },
         {
           label: 'BMR',
