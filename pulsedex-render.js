@@ -521,7 +521,7 @@ function renderTable(r) {
     ['Max RR', r.max, 'ms', '—', 'neutral', 'Longest interval (post-clean)'],
     ['Q1 (25th)', r.q25, 'ms', '—', 'neutral', '25th percentile'],
     ['Q3 (75th)', r.q75, 'ms', '—', 'neutral', '75th percentile'],
-    ['Total Power', r.tp, 'ms²', '—', 'neutral', 'Lomb–Scargle total power (∫PSD=variance)'],
+    ['Total Power', r.tp, 'ms²', '—', 'neutral', r.specBasis === 'window-median' ? 'VLF + LF + HF power — the sum of the three window medians' : 'VLF + LF + HF power'],
     ['HF Power', r.hf, 'ms²', '≥100', sc(r.hf, 100, 50), 'Lomb–Scargle HF (parasympathetic)'],
     ['LF Power', r.lf, 'ms²', '—', 'neutral', 'Lomb–Scargle LF'],
     ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF' + _vlfSpanNote(r)],

@@ -5902,10 +5902,21 @@
         T.eq('the spectrum refuses on a refused record, or on a cut series with no window road', got.join(''), '00101111');
       }
 
-      var reason = lift('_repReason', '_drop');
-      if (reason) {
-        T.eq('a refused record keeps its own reason', reason({ reason: 'clock-seam' }), 'clock-seam');
-        T.eq('a cut record that publishes names the cut', reason({ reason: null }), 'ectopic-run');
+      /* The page takes its verdict from the shared `pdRepVerdict`, so the leg runs the shipped call AND
+         the shipped read of it over the real function. */
+      var pdNs = env.PulseDex || env.PulseDSP,
+        repV = pdNs && (pdNs.pdRepVerdict || (pdNs._bare && pdNs._bare.pdRepVerdict));
+      var repCall = lift('_rep', 'pdRepVerdict, gSeg, _repIsWindow, _drop, _runEx');
+      var repRead = lift('_repReason', '_rep');
+      T.ok('PulseDSP.pdRepVerdict is exported for the page', typeof repV === 'function', typeof repV);
+      if (repCall && repRead && typeof repV === 'function') {
+        var beats = [800, 810, 790, 805, 795];
+        var reason = function (why, keep) {
+          return repRead(repCall(repV, beats, false, { reason: why }, { keep: keep }));
+        };
+        T.eq('a refused record keeps its own reason', reason('clock-seam', [0, 1]), 'clock-seam');
+        T.eq('a cut record that publishes names the cut', reason(null, [0, 1]), 'ectopic-run');
+        T.eq('CONTROL · a whole record that publishes has no reason', reason(null, null), null);
       }
 
       var span = lift('triIdxSpanMin', '_hv');
@@ -74038,6 +74049,31 @@
       var cmp = B.compareIntervalSeries({ vals: lo.concat(hi) }, { vals: lo.concat(hi) });
       T.eq('the matched Δ rMSSD names its basis', cmp.discrepancy.dRMSSDBasis, 'matched-beats');
       T.eq('…and its beat count', cmp.discrepancy.dRMSSDBeats, 60);
+    });
+
+    /* RG-1 (Tern, #25811) — Total Power is VLF + LF + HF. The text called it the integral of the whole
+       spectrum, equal to the variance, and SDNN² beside it is larger on every long record. The row's own
+       text runs here, taken from the shipped source, on both bases. */
+    group('RG-1 PulseDex — the Total Power text says what the figure holds', 'pulsedex-render · pulsedex-registry · text', function (T) {
+      var src = env.sources || {};
+      var rnd = src['pulsedex-render.js'] || '',
+        reg = src['pulsedex-registry.js'] || '';
+      if (!rnd.trim() || !reg.trim()) {
+        T.skip('the PulseDex render and registry sources', 'sources not provided in this runner');
+        return;
+      }
+      var row = /\n\s*(\['Total Power', r\.tp,[^\n]*\]),\n/.exec(rnd);
+      T.ok('the Total Power row is extractable', !!row, row ? 'found' : 'the anchor stopped matching');
+      if (row) {
+        var note = function (basis) {
+          return new Function('r', 'return ' + row[1] + ';')({ tp: 100, specBasis: basis })[5];
+        };
+        T.eq('window medians: the row names the sum of the three', note('window-median'), 'VLF + LF + HF power — the sum of the three window medians');
+        T.eq('one spectrum: the row names the three bands and no median', note('whole-record'), 'VLF + LF + HF power');
+      }
+      var cite = /\n\s*tp: \{[\s\S]*?cite: '([^']*)'/.exec(reg);
+      T.ok('the registry text names the three bands', !!cite && /VLF \+ LF \+ HF/.test(cite[1]), cite ? cite[1] : 'no tp entry');
+      T.ok('…and does not equate them with the variance', !!cite && !/variance/i.test(cite[1]), cite ? cite[1] : 'no tp entry');
     });
 
     group('PulseDex §3 — vlf+lf+hf == totalPower on overnight (Task-Force identity, the un-fixed sibling)', 'pulsedex-dsp · spectral', function (T) {

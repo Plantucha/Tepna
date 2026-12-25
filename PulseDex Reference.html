@@ -475,8 +475,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Total Power</span><span class="mf">Total Spectral Power</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Integral of the power spectrum &#x2014; equals the series variance; the spectral counterpart of SDNN&#xB2;.</p><div class="fb"><div class="fl">Formula</div><div class="ft">TP = &#x222B; PSD(f) df  (0.003&#x2013;0.40 Hz)</div></div><div class="no-norm-note">Relative measure &#x2014; compare across your own matched recordings; no single clinical cut-point.</div>
-<span class="ev-corner ev-validated" title="Validated &#x2014; Lomb&#x2013;Scargle total spectral power (&#x222B;PSD = variance)"></span></div>
+  <p class="md">VLF + LF + HF power. On a long record it is the sum of the three window medians. It is less than SDNN&#xB2;, because it holds no variation slower than 0.003&#x202F;Hz or faster than 0.40&#x202F;Hz.</p><div class="fb"><div class="fl">Formula</div><div class="ft">TP = &#x222B; PSD(f) df  (0.003&#x2013;0.40 Hz)</div></div><div class="no-norm-note">Relative measure &#x2014; compare across your own matched recordings; no single clinical cut-point.</div>
+<span class="ev-corner ev-validated" title="Validated &#x2014; Lomb&#x2013;Scargle VLF + LF + HF power, 0.003&#x2013;0.4 Hz; on a long record, the sum of the three window medians"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">HF Power</span><span class="mf">High-Frequency Power</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Power in 0.15&#x2013;0.40&#x202F;Hz &#x2014; respiratory sinus arrhythmia; a parasympathetic marker.</p><div class="fb"><div class="fl">Formula</div><div class="ft">HF = &#x222B; PSD(f) df,  f &#x2208; 0.15&#x2013;0.40 Hz</div></div><div class="no-norm-note">Relative measure &#x2014; compare across your own matched recordings; no single clinical cut-point.</div>

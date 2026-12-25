@@ -160,7 +160,14 @@
       evidence: 'validated',
       cite: 'TINN — base width of the triangle fitted to the RR histogram, 1/128 s bins (Task Force 1996)'
     },
-    tp: { label: 'Total Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Lomb–Scargle total spectral power (∫PSD = variance)' },
+    tp: {
+      label: 'Total Power',
+      unit: 'ms²',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Lomb–Scargle VLF + LF + HF power, 0.003–0.4 Hz; on a long record, the sum of the three window medians'
+    },
     hf: {
       label: 'HF Power',
       unit: 'ms²',
