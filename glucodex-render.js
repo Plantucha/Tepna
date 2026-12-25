@@ -191,16 +191,24 @@ window.evBadge = evBadge;
      said `falls inside the CGM window` and `the same night` for an overlap of one minute, and the
      glucose terms of the score (CV, MAGE, dawn rise) describe every day of the record. */
   function alignedText(overlapMs, ecgSpanMs) {
-    const min = (ms) => Math.round(ms / 60000);
+    /* G1 · a span below one minute prints "less than 1 min". The round step turned an overlap of
+       20 s into "0 min", and the check mark stood beside it. Such an overlap gets no check mark. */
+    const min = (ms) => (ms < 60000 ? 'less than 1 min' : Math.round(ms / 60000) + ' min');
     const whole = ecgSpanMs != null && overlapMs >= ecgSpanMs;
     const share = whole
-      ? 'The CGM record covers the whole ECG recording (' + min(ecgSpanMs) + ' min).'
-      : 'The CGM record covers ' + min(overlapMs) + ' min' + (ecgSpanMs != null ? ' of the ' + min(ecgSpanMs) + ' min' : '') + ' of the ECG recording.';
+      ? 'The CGM record covers the whole ECG recording (' + min(ecgSpanMs) + ').'
+      : 'The CGM record covers ' + min(overlapMs) + (ecgSpanMs != null ? ' of the ' + min(ecgSpanMs) : '') + ' of the ECG recording.';
     return (
-      '\u2713 <b>Shared time.</b> ' +
+      (alignedShort(overlapMs) ? '' : '\u2713 ') +
+      '<b>Shared time.</b> ' +
       share +
       ' The autonomic values are from this ECG night. The glucose values (CV, MAGE, dawn rise, night CV) are from the full CGM record, not from this night only.'
     );
+  }
+  /* G1 · true when the shared time is below one minute. The page then draws the sentence in amber,
+     because some seconds of shared time support no comparison of one night. */
+  function alignedShort(overlapMs) {
+    return !(overlapMs >= 60000);
   }
   /* An episode list is null when the rate was refused: the detectors time a run, so nothing was looked
      for. The pill prints the token; a 0 here would say that the nights were searched. */
@@ -1107,6 +1115,7 @@ window.evBadge = evBadge;
     rateText,
     sevHigh,
     alignedText,
+    alignedShort,
     cadNote,
     CAD_UNKNOWN,
     COLORS: C,

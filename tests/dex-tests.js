@@ -1508,6 +1508,9 @@
         alignedText: function () {
           return 'shared time';
         },
+        alignedShort: function () {
+          return false;
+        },
         cadText: function () {
           return 'cadence not measured';
         },
@@ -196060,6 +196063,25 @@
       T.ok('A2 · it names the full CGM record as the glucose side', oneMin.indexOf('full CGM record') >= 0 && oneMin.indexOf('same night') === -1, oneMin);
       var whole = GU.alignedText(8 * 3600000, 8 * 3600000);
       T.ok('A2 · a full overlap says that the whole ECG is covered', whole.indexOf('covers the whole ECG recording (480 min)') >= 0 && whole.indexOf('full CGM record') >= 0, whole);
+      /* Tern #26073 G1: an overlap of 20 s printed a check mark beside "0 min". */
+      if (typeof GU.alignedShort !== 'function') T.ok('G1 · env.GLUUI.alignedShort', false, 'not exported');
+      else {
+        var sec20 = GU.alignedText(20000, 8 * 3600000);
+        T.ok('G1 · an overlap of 20 s prints "less than 1 min" of the 480', sec20.indexOf('covers less than 1 min of the 480 min of the ECG recording') >= 0, sec20);
+        T.ok('G1 · …and no "0 min"', sec20.indexOf('covers 0 min') === -1, sec20);
+        T.ok('G1 · …and no check mark', sec20.indexOf('\u2713') === -1, sec20);
+        T.eq('G1 · …and the page draws it in amber', GU.alignedShort(20000), true);
+        var sec59 = GU.alignedText(59999, 8 * 3600000);
+        T.ok('G1 · 59.999 s is below one minute also', sec59.indexOf('covers less than 1 min') >= 0 && sec59.indexOf('\u2713') === -1 && GU.alignedShort(59999) === true, sec59);
+        T.ok('G1 · one minute keeps its check mark', oneMin.indexOf('\u2713') === 0 && GU.alignedShort(60000) === false, oneMin);
+        T.ok('G1 · a full overlap keeps its check mark', whole.indexOf('\u2713') === 0 && GU.alignedShort(8 * 3600000) === false, whole);
+        var tiny = GU.alignedText(20000, 20000);
+        T.ok('G1 · a whole ECG span of 20 s prints no "(0 min)" and no check mark', tiny.indexOf('whole ECG recording (less than 1 min)') >= 0 && tiny.indexOf('\u2713') === -1, tiny);
+        T.eq('G1 · an absent overlap is not a full minute', GU.alignedShort(null), true);
+        var appSrc = (env.sources || {})['glucodex-app.js'] || null;
+        if (appSrc) T.ok('G1 · the page asks alignedShort for the colour', appSrc.indexOf('UI.alignedShort(f.overlapMs) ?') >= 0, 'the wrapper is green for each overlap');
+        else T.skip('G1 · the page asks alignedShort for the colour', 'no source reader in this runner');
+      }
     });
 
     /* Tern #24627 on the read #24615 of glucodex-cross.js. The count of short GMI rows had the name
