@@ -36,6 +36,9 @@ THE LEDGER GREW ON 2026-10-26, which is the event this check was written for. `t
 joined it as the seventh pin: a new operator CLI, with its decisions in `verity_sdk_config.py` inside the
 floor and a test file covering that module to 100 % of statements and branches. The pin says what the
 CLI holds; the module's own tests say the decisions were examined.
+
+THAT PIN IS SPENT SINCE 2026-12-25. The tests now run the CLI in process on a made-up config, because the
+write, the restore and the refusals are the part that can damage the box. So the file is measured, at 100 %.
 """
 
 from __future__ import annotations
@@ -99,13 +102,6 @@ UNMEASURED_BY_DESIGN: dict[str, str] = {
         "the CLI over mutation_triage.py, which holds the classification. It printed a 100 % row "
         "until #1889 moved that logic up, and this is the file whose silent exit from the report "
         "argued for the check"
-    ),
-    "tools/verity_sdk_trial.py": (
-        "the CLI of the one-night Verity SDK trial: argparse, the config read and write, the "
-        "timestamped backup, the free-space call and the printing. Every decision — which block is "
-        "the Verity, which keys may move, the two-key parse proof and the operator warnings — lives "
-        "in verity_sdk_config.py one directory up, and tests/test_verity_sdk_config.py covers that "
-        "module to 100 % of its statements and branches"
     ),
     "tools/probe_firstrow_equivalence.py": (
         "a hand-run probe, pinned for the reason the entry below states: it rebuilds each mutant "
