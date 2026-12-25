@@ -297,7 +297,7 @@
       "nBeats": 56,
       "method": "MMA (modified moving average, ST-T window)",
       "thresholdUv": 47,
-      "note": "MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test."
+      "note": "Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here."
     },
     "afScreen": {
       "verdict": "no-af",

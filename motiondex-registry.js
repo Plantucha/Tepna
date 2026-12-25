@@ -374,7 +374,7 @@
       depth: 'research',
       emittedAt: 'motion.dwellFrac',
       evidence: 'experimental',
-      cite: 'Gravity-vector left/right dwell (uncalibrated frame) — the legend prints the two sides separately and one grade covers both, because one classifier produces both'
+      cite: 'Gravity-vector left/right dwell (uncalibrated frame) — the page prints the two sides as one share, because no record gives the sign of the side axis'
     },
     proneFrac: {
       label: 'Prone time',

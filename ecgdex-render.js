@@ -885,8 +885,27 @@ window.evBadge = evBadge;
     return 'Cause: ' + jump + ' sudden jumps · ' + pair + ' long-short pairs · ' + rest + ' weak signal or outside 300–2000 ms';
   }
 
+  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3). For the same gravity on +x ECGDex says
+     left and MotionDex says right, and no record gives the sign. So the page says "Side" for both,
+     and their shares add up. The export keeps its own values. */
+  function postureName(label) {
+    return label === 'Left side' || label === 'Right side' ? 'Side' : label;
+  }
+  function postureShares(breakdown) {
+    const out = [];
+    for (const p of breakdown || []) {
+      const label = postureName(p.label);
+      const had = out.find((o) => o.label === label);
+      if (had) had.pct = +(had.pct + p.pct).toFixed(1);
+      else out.push({ label, pct: p.pct });
+    }
+    return out.sort((a, b) => b.pct - a.pct);
+  }
+
   global.ECGUI = {
     ECGScope,
+    postureName,
+    postureShares,
     qtcSev,
     qtcShortNote,
     correctionCause,
