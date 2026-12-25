@@ -1067,6 +1067,13 @@
      job is provenance. Both legs now publish a record on every path, so this reads the STATE first and
      a count second. An unconfirmed span set prints what the recompute WOULD have refused and says that
      no foot was refused; a leg holding no span set prints its reason and no number at all. */
+  /* The artifact gate drops low-trust seconds of the ECG. A gate that did not run says so with its reason:
+     "0 min dropped" would call the record examined and clean. */
+  function artifactNote(e) {
+    var found = e.nRaw > e.n ? e.nRaw + ' detected' : '';
+    if (e.artifactGate === false) return ' (' + (found ? 'of ' + found + ' · ' : '') + 'artifact seconds not measured: ' + escHtml(e.artifactGateReason || 'no reason given') + ')';
+    return found ? ' (of ' + found + ' · ' + (e.artifactSec / 60).toFixed(0) + ' min of artifact dropped)' : '';
+  }
   function validityNote(v) {
     if (!v) return '';
     var muted = function (txt) {
@@ -1164,7 +1171,7 @@
       '</b> · ' +
       m.ecg.n +
       ' R' +
-      (m.ecg.nRaw > m.ecg.n ? ' (of ' + m.ecg.nRaw + ' detected · ' + (m.ecg.artifactSec / 60).toFixed(0) + ' min of artifact dropped)' : '') +
+      artifactNote(m.ecg) +
       validityNote(m.ecg.validity) +
       ' @ ' +
       fmtHz(m.ecg.fs) +
