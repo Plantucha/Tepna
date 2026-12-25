@@ -114765,6 +114765,138 @@
         });
       }
     );
+    /* ════ SM-1 (Tern #26544, 2026-12-25) · AN UNREADABLE SEAM SIDECAR IS NOT "0 SEAMS" ═════════════
+       The text `junk`, an HTML page and a cut first line parse to a sidecar object with no row. The
+       last arm of the PpgDex state then published `seams: 0` with no reason, and PulseDex named a
+       reason about a device clock that the file never mentioned. The rule has four marks and all
+       four must be absent: no parameter line, no column header, no final line and no data row. A
+       file with only ONE of the marks keeps today's reading, which the controls pin. PpgDex and
+       PulseDex are in this group; ECGDex and MotionDex get their legs when their open stacks land. */
+    group('SM-1 ∅ — an unreadable seam sidecar gives seams null with its own reason, and a header with no row keeps its 0', 'ppgdex-dsp · pulsedex-dsp · pulsedex-render · absence · §∅', function (T) {
+      var iso = function (ms) {
+        return new Date(ms).toISOString().replace('Z', '');
+      };
+      var T0 = Date.UTC(2026, 5, 17, 1, 0, 0);
+      var COLS = 'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms';
+      var UNREADABLE = { 'the text junk': 'junk', 'an HTML page': '<html><body><h1>404</h1></body></html>', 'a cut first line': '# stream=pp' };
+      // ── PpgDex ────────────────────────────────────────────────────────────────────────────────
+      var P = env.PPGDSP || env.PpgDex;
+      if (P && typeof P.parsePPG === 'function' && typeof P.analyze === 'function') {
+        var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 55 * 60; i++) {
+          var t = i / 55,
+            v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+          L.push(iso(T0 + Math.round(t * 1000)) + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + (v + 3) + ';' + (v - 2) + ';650500');
+        }
+        var ppgText = L.join('\n');
+        var ppgState = function (seamsText) {
+          var r = P.analyze(P.parsePPG(ppgText, seamsText == null ? {} : { seamsText: seamsText }));
+          var v2 = typeof P.buildNodeExport === 'function' ? P.buildNodeExport(r).recording.validity : null;
+          return { st: r.seams, ex: v2 };
+        };
+        Object.keys(UNREADABLE).forEach(function (k) {
+          var u = ppgState(UNREADABLE[k]);
+          T.eq('PpgDex · ' + k + ' gives seams null under the new reason, never 0', u.st.seams + '/' + u.st.examined + '/' + u.st.reason, 'null/null/seam-sidecar-unreadable');
+          if (u.ex) T.eq('PpgDex · ' + k + ' reaches the export the same way', u.ex.seams + '/' + u.ex.seamsReason, 'null/seam-sidecar-unreadable');
+        });
+        var pNone = ppgState(null);
+        T.eq('PpgDex · no sidecar keeps its own reason', pNone.st.seams + '/' + pNone.st.reason, 'null/no-seam-sidecar');
+        var pHdr = ppgState(COLS);
+        T.eq('PpgDex control · a column header with no row keeps its measured 0', pHdr.st.seams + '/' + pHdr.st.reason, '0/null');
+        var pPar = ppgState('# stream=ppg rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host');
+        T.eq('PpgDex control · a parameter line alone is a mark, and keeps 0', pPar.st.seams + '/' + pPar.st.boundMs + '/' + pPar.st.reason, '0/250/null');
+        var pFin = ppgState('# final stream=ppg seams=0 examined=77');
+        T.eq('PpgDex control · a final line alone is a mark, and keeps 0 with its examined count', pFin.st.seams + '/' + pFin.st.examined + '/' + pFin.st.reason, '0/77/null');
+        var pRow = ppgState(iso(T0 + 30000) + ';413;240000.0;7.7;239992.3;-12.0;312000.0');
+        T.eq('PpgDex control · an old file with a row and no header is NOT unreadable', pRow.st.seams + '/' + (pRow.st.reason === 'seam-sidecar-unreadable'), '1/false');
+        var pFor = ppgState('# stream=ecg rule=clock-seam bound_ms=250\n' + COLS);
+        T.eq('PpgDex control · a foreign stream keeps its own reason', pFor.st.seams + '/' + pFor.st.reason, 'null/seam-foreign-stream');
+        if (typeof P.buildNodeExport === 'function') {
+          var sq = P.buildNodeExport(P.analyze(P.parsePPG(ppgText, { seamsText: 'junk' }))).signalQuality;
+          var row = ((sq && sq.sidecars) || []).filter(function (x) {
+            return x.file === '_PPGSEAMS.txt';
+          })[0];
+          if (row)
+            T.ok(
+              'PpgDex · the sidecar ledger says the file could not be read, and names the reason',
+              row.state === 'not-read' && /could not read the file/.test(row.reason) && /seam-sidecar-unreadable/.test(row.reason),
+              JSON.stringify(row)
+            );
+        }
+      }
+      // ── PulseDex ──────────────────────────────────────────────────────────────────────────────
+      var D = env.PULSEDSP || env.PulseDex;
+      var pick = function (k) {
+        return D && (D[k] || (D._bare && D._bare[k]));
+      };
+      var parseRRInput = pick('parseRRInput'),
+        pdSeamVerdict = pick('pdSeamVerdict');
+      if (typeof parseRRInput === 'function' && typeof pdSeamVerdict === 'function') {
+        var R = ['Phone timestamp;RR-interval [ms]'],
+          at = 0;
+        for (var q = 0; q < 40; q++) {
+          var ms = 900 + (q % 7) * 30;
+          R.push(iso(T0 + at) + ';' + ms);
+          at += ms;
+        }
+        var rrText = R.join('\n') + '\n';
+        var pdState = function (seamsText) {
+          var src = parseRRInput(rrText, { seamsText: seamsText });
+          return pdSeamVerdict(src, src.tsMs);
+        };
+        Object.keys(UNREADABLE).forEach(function (k) {
+          var u = pdState(UNREADABLE[k]);
+          T.eq('PulseDex · ' + k + ' gives seams null under the new reason, not a borrowed one', u.ann.seams + '/' + u.ann.reason + '/' + u.refuses, 'null/seam-sidecar-unreadable/false');
+        });
+        /* `rr` is the one PulseDex stream with a device clock (`PD_SEAM_NO_DEVICE_CLOCK` names `ppi` and `hr`). */
+        var dFull = pdState(['# stream=rr rule=clock-seam bound_ms=60000 unit=ms basis=device-minus-host', COLS, '# final stream=rr seams=0 examined=39999'].join('\n'));
+        T.eq('PulseDex control · a header with no row on a stream with a device clock keeps its measured 0', dFull.ann.seams + '/' + dFull.ann.examined + '/' + dFull.ann.reason, '0/39999/null');
+        var dHdr = pdState(COLS);
+        T.eq('PulseDex control · a column header alone is a mark, and keeps the reason it has today', dHdr.ann.seams + '/' + dHdr.ann.reason, 'null/seam-basis-no-device-clock');
+      }
+      // ── the PulseDex banner, executed from the shipped source ────────────────────────────────────
+      var rnd = (typeof src !== 'undefined' && src && src['pulsedex-render.js']) || '';
+      var k0 = rnd.indexOf('function seamContextNote(');
+      if (k0 >= 0) {
+        var b0 = rnd.indexOf('{', k0),
+          depth = 0,
+          body = null;
+        for (var j = b0; j < rnd.length; j++) {
+          if (rnd[j] === '{') depth++;
+          else if (rnd[j] === '}' && --depth === 0) {
+            body = rnd.slice(k0, j + 1);
+            break;
+          }
+        }
+        var note = null;
+        try {
+          note = new Function('escapeHTML', 'pdEctopyRefuses', 'return (' + body + ');')(String, function () {
+            return null;
+          });
+        } catch (_e) {
+          note = null;
+        }
+        if (typeof note === 'function') {
+          var say = function (reason) {
+            try {
+              return String(note({ seamState: { seams: null, reason: reason } }));
+            } catch (e) {
+              return 'THROW ' + e.message;
+            }
+          };
+          T.ok(
+            'PulseDex page · the banner says that the file could not be read',
+            /seam-sidecar-unreadable/.test(say('seam-sidecar-unreadable')) && /could not read it/.test(say('seam-sidecar-unreadable')),
+            say('seam-sidecar-unreadable').slice(0, 200)
+          );
+          T.ok(
+            'PulseDex page control · a different reason keeps the text it has today',
+            /could not place it/.test(say('seam-rows-unplaced')) && !/could not read it/.test(say('seam-rows-unplaced')),
+            say('seam-rows-unplaced').slice(0, 200)
+          );
+        }
+      }
+    });
 
     /* The ACC COMPANION leg of §3.2 — the sidecar of a companion, which is a different ingest shape
        from the two legs before it. The defect it prevents is sharper than an unread file: posture is
