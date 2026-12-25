@@ -938,7 +938,7 @@ def test_a_long_old_file_gets_one_new_header(tmp_path):
 def test_a_radio_that_answers_and_that_bluez_does_not_list_for_two_polls_is_FAIL():
     v = ok(H.verdict_object(_said([True, False, False, None, True]), night="n", root="r"), "FAIL")
     assert (
-        f"not listed by BlueZ at 2 of 4 polls, longest run 2, first at {T0 + 60_000} ms, last at {T0 + 120_000} ms"
+        f"hci0 {PIN} (pinned): not listed by BlueZ at 2 of 4 polls, longest run 2, first at {T0 + 60_000} ms, last at {T0 + 120_000} ms"
         in v["reason"]
     )
     assert "unanswered" not in v["reason"], "every probe answered"
@@ -959,7 +959,7 @@ def test_one_poll_not_listed_is_SHORTFALL_and_none_is_no_verdict():
 def test_a_hole_in_the_polls_splits_the_run_of_bluez():
     rows = _said([False, False], step=H.RUN_BREAK_MS + 1)
     v = ok(H.verdict_object(rows, night="n", root="r"), "SHORTFALL")
-    assert "not listed by BlueZ at 2 isolated poll(s) of 2" in v["reason"]
+    assert f"hci0 {PIN} (pinned): not listed by BlueZ at 2 isolated poll(s) of 2" in v["reason"]
 
 
 def test_the_two_witnesses_never_join_and_one_reason_names_both():
@@ -1012,3 +1012,31 @@ def test_the_criterion_keeps_its_name_when_the_probe_caused_the_status_alone_or_
     assert "not listed by BlueZ" in v["reason"], "the last night held both causes"
     v = ok(H.verdict_object(_said([True, True]), night="n", root="r"), "PASS")
     assert v["criterion"]["name"] == "consecutive_unanswered_polls"
+
+
+@pytest.mark.parametrize(
+    "content, owed",
+    [
+        ("\n", True),  # one empty line: no header at all
+        (H.HEADER + "\n", False),
+        # The first `;` stands 513 bytes before the end, so the read of 512 bytes leaves it out.
+        (";" * H.HEADER.count(";") + "x" * (512 - H.HEADER.count(";")) + "\n", True),
+        (";" * H.HEADER.count(";") + "x" * (511 - H.HEADER.count(";")) + "\n", False),
+    ],
+)
+def test_the_header_check_reads_the_last_line_in_the_last_512_bytes(tmp_path, content, owed):
+    p = tmp_path / H.FILE_NAME
+    p.write_text(content, encoding="utf-8")
+    assert H._header_owed(str(p)) is owed
+
+
+def test_the_rows_are_written_as_utf8_whatever_the_locale_says(tmp_path, monkeypatch):
+    asked, real = [], open
+
+    def spy(path, mode="r", **kw):
+        asked.append((mode, kw.get("encoding")))
+        return real(path, mode, **kw)
+
+    monkeypatch.setattr(H, "open", spy, raising=False)
+    assert H.append_rows(str(tmp_path), ["x"]) is True
+    assert ("a", "utf-8") in asked

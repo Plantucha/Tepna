@@ -445,3 +445,26 @@ def test_the_limit_on_an_open_reply_is_512_characters():
     assert _feed_all(r, fill) == [] and len(r._buf) == 512
     assert r.feed(_frag('"}')) == [{"k": "x" * 506}]
     assert _feed_all(r, fill + "x") == [] and r._buf == ""
+
+
+def _mark(index, header_ns, clock_ns, host_s):
+    return M._EegMark(index, header_ns, clock_ns, host_s)
+
+
+def test_the_folds_lost_are_exact_and_the_host_limit_is_inside():
+    a, step = _mark(0, 0, 0, 0.0), 384 * M.EEG_RECORD_NS  # 3 s, and the index 128 confirms it
+    assert step == 3_000_000_000
+    assert M._folds_lost(a, _mark(128, step, 5, 13.0)) == step - 5  # 10 s from the host: still a witness
+    assert M._folds_lost(a, _mark(128, step, 5, 13.5)) == 0
+    assert M._folds_lost(a, _mark(129, step, 5, 3.0)) == 0  # the index does not confirm the step
+
+
+def test_a_torn_reply_between_two_whole_ones_loses_only_itself():
+    # `{{`: the first reply lost all but its brace. The replies before and behind it come out in order.
+    text = '{"a":1}{{"b":2}'
+    assert M.ControlReplies().feed(bytes([len(text)]) + text.encode()) == [{"a": 1}, {"b": 2}]
+
+
+def test_a_letter_before_a_brace_is_a_torn_reply():
+    text = '{"a":X{"b":1}'
+    assert M.ControlReplies().feed(bytes([len(text)]) + text.encode()) == [{"b": 1}]

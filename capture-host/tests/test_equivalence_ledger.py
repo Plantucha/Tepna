@@ -315,7 +315,9 @@ RATCHET = {
     # against a tolerance of 0.02, and `<=` -> `<` can only differ where the two are EQUAL. 0.02 is
     # not a dyadic rational, and for a norm in [0.5, 2] the subtraction is exact, so no input can
     # reach that equality. Scanned all 4,000,002 integer sums-of-squares around both boundaries.
-    "muse_athena.py": 1,
+    # 1 -> 8 on 2026-12-25 (#8868): six first values or resets that Python reads only as a condition, and
+    # one first value of `prev` that the first brace replaces before any read.
+    "muse_athena.py": 8,
     "mutation_diff.py": 44,
     "mutation_pure.py": 5,
     "mutation_sweep.py": 4,

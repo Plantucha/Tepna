@@ -390,12 +390,11 @@ class TickClock:
         if self._seq is not None and seq != (self._seq + 1) % 65536:
             self._broken = True
         self._seq = seq
-        times = [self.feed(r.tick) for r in pkt.records]
+        fed = [(r, self.feed(r.tick)) for r in pkt.records]
+        times = [t for _, t in fed]
         base = header_folds(pkt) * WRAP_NS
         marks = [
-            _EegMark(r.index, base + signed_tick(r.tick) * NS_PER_TICK, t, host_s)
-            for r, t in zip(pkt.records, times, strict=True)
-            if r.tag == TAG_EEG
+            _EegMark(r.index, base + signed_tick(r.tick) * NS_PER_TICK, t, host_s) for r, t in fed if r.tag == TAG_EEG
         ]
         if not marks:
             return times

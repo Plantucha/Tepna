@@ -288,7 +288,7 @@ async def radio_unlisted(hci: str | None) -> "bool | None":
 
     ∅ An EMPTY BlueZ view is None: bluetoothd is down or busctl is absent, and that says nothing about one
     radio. A miss is read twice, because one failed `busctl` call looks the same as an unlisted radio."""
-    return (await radios_unlisted([hci])).get(hci) if hci else None
+    return (await radios_unlisted([hci])).get(hci or "")  # no name: no question, and None
 
 
 async def select_line(adapter_mac: str | None) -> str:

@@ -396,7 +396,9 @@ def verdict_object(
         )
     dead = {m: p for m, p in per.items() if p["longest_run"] >= 2}
     missed = {m: p for m, p in per.items() if p["longest_run"] == 1}
-    gone_from_bluez = {m: p for m, p in per.items() if (p["longest_unlisted_run"] or 0) >= 2}
+    gone_from_bluez = {
+        m: p for m, p in per.items() if p["longest_unlisted_run"] is not None and p["longest_unlisted_run"] >= 2
+    }
     gone_once_from_bluez = {m: p for m, p in per.items() if p["longest_unlisted_run"] == 1}
 
     def _name(m, p):
