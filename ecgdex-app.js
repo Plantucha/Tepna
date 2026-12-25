@@ -757,7 +757,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      other nodes (OxyDex 2026-06-21, PulseDex R1). ECGDex UI had missed the removal. Do not reinstate. */
     /* Card 25 (Tern #25122) · a resting HR from the night floor is the floor plus 8, and 8 is an
        assumption of the app. The tile prints the measured floor with its own name and no colour. */
-    const floorTile = { l: 'Night HR floor', v: r.hrFloor + 'bpm', sub: 'p5 of ' + r.hrFloorEpochs + ' epoch rates', s: 'neutral' };
+    const floorTile = { l: r.hrFloorName || 'Night HR floor', v: r.hrFloor + 'bpm', sub: 'p5 of ' + r.hrFloorEpochs + ' epoch rates', s: 'neutral' };
     // A VO₂max from a session mean takes no grade: its rate is not a resting rate (Tern #25706).
     const noRest = r.rhrBasis === 'session-mean';
     const personalized = [
@@ -2253,7 +2253,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
       r.rhrFromFloor
-        ? ['Night HR floor', r.hrFloor, 'bpm', '—', 'neutral', '5th percentile of ' + r.hrFloorEpochs + ' measured epoch rates']
+        ? [r.hrFloorName || 'Night HR floor', r.hrFloor, 'bpm', '—', 'neutral', '5th percentile of ' + r.hrFloorEpochs + ' measured epoch rates']
         : [
             'Resting HR',
             r.rhrEff || '—',
@@ -2355,7 +2355,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
       ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV · ' + _rmRow.tier],
-      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
+      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '—', 'neutral', r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
@@ -2367,8 +2367,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Min RR', r.minRR, 'ms', '—', 'neutral', 'Shortest (post-clean)'],
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
       ...(r.nLongRR ? [['Longest interval', r.longestRR, 'ms', '—', 'neutral', r.nLongRR + ' over 2 s: a pause, a missed beat or lost contact']] : []),
-      ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
-      ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
+      ['SD1', r.sd1, 'ms', '—', 'neutral', 'Poincaré short axis'],
+      ['SD2', r.sd2, 'ms', '—', 'neutral', 'Poincaré long axis'],
       [
         'Guzik index',
         r.guzikIndex == null ? '—' : r.guzikIndex,

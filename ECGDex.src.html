@@ -73,6 +73,9 @@ body.has-data #prog{display:none}
   padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.01em;border:1px solid;z-index:2}
 .readiness-quality-badge.ok{background:rgba(45,212,191,.10);color:var(--status-ok);border-color:rgba(45,212,191,.25)}
 .readiness-quality-badge.warn{background:rgba(245,158,11,.08);color:var(--status-caution);border-color:rgba(245,158,11,.25)}
+.readiness-quality-badge.neutral{background:var(--surface2);color:var(--text2);border-color:var(--border)}
+/* A chip that states a fact and gives no grade. `ans-design.css` has ok, warn and bad only. */
+.readiness-zone-chip.neutral{background:var(--surface2);color:var(--text2);border:var(--b)}
 .readiness-quality-badge.bad{background:rgba(248,113,113,.08);color:var(--status-concern);border-color:rgba(248,113,113,.25)}
 @media(max-width:820px){#heroTop{grid-template-columns:1fr}}
 

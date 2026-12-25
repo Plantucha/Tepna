@@ -924,6 +924,7 @@
     'resting hr': 'restingHR',
     'rest hr': 'restingHR',
     'night hr floor': 'restingHRNocturnalFloor',
+    'hr floor': 'restingHRNocturnalFloor',
     'expected rmssd': 'expRmssd',
     'vo₂max base': 'vo2base',
     'vo₂max adj': 'vo2adj',

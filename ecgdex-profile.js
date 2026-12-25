@@ -375,6 +375,8 @@
       /* Card 25 (Tern #25122) · true when the resting HR is the night floor plus 8. The 8 is an
          assumption of the app, so the surfaces print the measured floor and not the sum. */
       rhrFromFloor: hrFloor != null && (rhrBasis === 'record' || rhrBasis === 'session-mean'),
+      /* A walk is no night, so its floor has the shorter name (Tern #25706, point 6). */
+      hrFloorName: r.ambulatory === true ? 'HR floor' : 'Night HR floor',
       rhrBasis,
       rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       autoRHR,
@@ -460,7 +462,7 @@
     if (r.hrvLowConfidence) ageNote = 'The beats under this value are in doubt, so this card compares it with no norm.';
 
     /* The badge reads the name alone: the name with the count of epochs is no registry label. */
-    const floorName = 'Night HR floor';
+    const floorName = r.hrFloorName || 'Night HR floor';
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
@@ -499,9 +501,9 @@
       const tr = hrvTrend(r.epochs);
       if (tr.ratio != null && !r.hrvLowConfidence) {
         const mom = tr.ratio;
-        const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
+        /* The limits 1.05 and 0.9 have no source, so the chip states a direction and gives no grade. */
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
+        chips += `<div class="readiness-zone-chip neutral">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} ${r.ambulatory === true ? 'across the record' : 'overnight'} <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -509,15 +511,16 @@
        carries the measured quantity instead. */
     // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
     // and not between the chips.
-    const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
-    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">📡 ${r.analyzablePct}% analyzable</div>`;
+    const qOk = Number.isFinite(r.analyzablePct);
+    const qCls = !qOk ? 'neutral' : r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
+    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${typeof evBadge === 'function' ? evBadge('% Analyzable') : ''}📡 ${qOk ? r.analyzablePct + '% analyzable' : 'analyzable share not measured'}</div>`;
 
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       qualBadge +
       `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD</div>` +
-      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin + ' min'}</div>` +
+      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + (r.ambulatory === true ? ' h ambulatory' : ' h overnight') : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${shown}</div>` +
       `<div class="readiness-tier">${hero.tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
@@ -579,13 +582,15 @@
       `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span>` +
       `<span class="proj-badge proj-good">validated</span></div>` +
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
+      /* SD1, SD2 and pNN50 take no colour (Tern #25706, points 4 and 5). Their limits had no source, the
+         table used other limits, and an absent value fell to `bad`. */
       `<div class="proj-waterfall">` +
       f('SDNN', 'norm 50–100 ms', sd, 'ms', sdnnGrade(sd, r).replace('ok', 'good')) +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', 'neutral') +
+      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', 'neutral') +
       st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +

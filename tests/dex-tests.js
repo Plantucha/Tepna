@@ -68196,6 +68196,111 @@
         String(dsp.length)
       );
     });
+    group('ECGDex — the hero and the bench card grade nothing without a source, and a walk is no night (#25706)', 'ecgdex-profile · renderHero · renderHrvBench · display', function (T) {
+      var src = String((env.sources || {})['ecgdex-profile.js'] || '');
+      T.ok('ANTI-VACUITY · ecgdex-profile.js reaches this lane as text', src.length > 5000, src.length + ' chars');
+      if (!src) return;
+      var draw = function (over) {
+        var node = function () {
+          return { innerHTML: '', style: {}, classList: { add: function () {}, remove: function () {} }, appendChild: function () {} };
+        };
+        var els = { heroWrap: node(), heroBenchEcg: node(), heroTop: node() };
+        var w = { ECGUI: env.ECGUI, addEventListener: function () {} };
+        new Function('window', 'document', 'localStorage', 'evBadge', src)(
+          w,
+          {
+            getElementById: function (id) {
+              return els[id] || null;
+            }
+          },
+          {
+            getItem: function () {
+              return null;
+            },
+            setItem: function () {}
+          },
+          function (l) {
+            return '[ev ' + l + ']';
+          }
+        );
+        var eps = Array.from({ length: 24 }, function (_, i) {
+          return { hr: 60, rmssd: i < 12 ? 30 : 20 };
+        });
+        var r = w.ECGProfile.personalize(
+          Object.assign(
+            {
+              tier: 'overnight',
+              dispRm: 40,
+              dispSd: 60,
+              dispPn: 12,
+              pnn50: 12,
+              sd1: 28,
+              sd2: 70,
+              hr: 60,
+              analyzablePct: 97,
+              correctionRate: 1,
+              epochs: eps,
+              dfa1: 1,
+              cvhr: { index: 3 },
+              longRec: true,
+              ambulatory: false,
+              durSec: 7200,
+              durMin: 120,
+              hrvLowConfidence: false
+            },
+            over
+          )
+        );
+        w.ECGProfile.renderHero(r);
+        w.ECGProfile.renderHrvBench(r);
+        return { hero: els.heroWrap.innerHTML, bench: els.heroBenchEcg.innerHTML };
+      };
+      var classOf = function (html, label) {
+        var at = html.indexOf('[ev ' + label + ']');
+        return at < 0 ? 'absent' : (/ps-(\w+)"><span class="ps-label">$/.exec(html.slice(0, at)) || /pf-val cv-(\w+)/.exec(html.slice(at)) || [])[1];
+      };
+      var grades = function (over) {
+        var b = draw(over).bench;
+        return ['SD1', 'SD2', 'pNN50'].map(function (l) {
+          return classOf(b, l);
+        });
+      };
+      var none = ['neutral', 'neutral', 'neutral'];
+      T.eq('🔴 4 · an absent SD1, SD2 and pNN50 are not bad', grades({ sd1: null, sd2: null, dispPn: null }), none);
+      T.eq('🔴 5 · a 1 min record grades none of the three', grades({ tier: 'ultra-short', longRec: false, durSec: 60, durMin: 1 }), none);
+      T.eq('🔴 5 · an rMSSD of 300 ms grades none of the three', grades({ dispRm: 300, sd1: 212, sd2: 260, dispPn: 70 }), none);
+      T.eq('CONTROL · the reader of classes sees a grade: SDNN of 60 ms is good', classOf(draw({}).bench, 'SDNN'), 'good');
+
+      var night = draw({}).hero,
+        walk = draw({ ambulatory: true }).hero;
+      T.ok(
+        'CONTROL · a night says overnight, twice, and names a night floor',
+        /2\.0 h overnight/.test(night) && /HRV declining overnight/.test(night) && /Night HR floor/.test(night),
+        night.slice(0, 1500)
+      );
+      T.ok('🔴 6 · a walk says neither overnight nor night', !/overnight/i.test(walk) && !/Night HR/.test(walk), walk.slice(0, 1500));
+      T.ok('6 · it says ambulatory and across the record', /2\.0 h ambulatory/.test(walk) && /HRV declining across the record/.test(walk) && /HR floor · p5 of 24/.test(walk), walk.slice(0, 1500));
+      T.ok('🔴 6 · the trend chip has a badge and no grade', /readiness-zone-chip neutral">\[ev rMSSD\]/.test(night) && !/readiness-zone-chip (ok|warn|bad)/.test(night), night.slice(0, 1500));
+
+      var qual = function (v) {
+        return (/readiness-quality-badge (\w+)"[^>]*>([^<]*)</.exec(draw({ analyzablePct: v }).hero) || []).slice(1);
+      };
+      T.eq('🔴 7 · an absent analyzable share says so, and it is not bad', qual(null), ['neutral', '[ev % Analyzable]📡 analyzable share not measured']);
+      T.eq(
+        'CONTROL · a measured share keeps its text and its class',
+        [qual(97), qual(0)],
+        [
+          ['ok', '[ev % Analyzable]📡 97% analyzable'],
+          ['bad', '[ev % Analyzable]📡 0% analyzable']
+        ]
+      );
+      var reg = env.EcgRegistry;
+      T.ok('ANTI-VACUITY · the registry is loaded', !!(reg && reg.idForLabel));
+      if (reg && reg.idForLabel) T.eq('each badge label resolves to a graded metric', [reg.idForLabel('HR floor'), reg.idForLabel('% Analyzable')], ['restingHRNocturnalFloor', 'analyzable']);
+
+      var page = String((env.sources || {})['ECGDex.src.html'] || '');
+      if (page) T.ok('the page styles the two neutral chips', /readiness-zone-chip\.neutral\{/.test(page) && /readiness-quality-badge\.neutral\{/.test(page));
+    });
     group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
       var src = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok('ANTI-VACUITY · ecgdex-app.js reaches this lane as text', src.length > 100000, src.length + ' chars');
@@ -68733,6 +68838,25 @@
       var eRow = rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'Resting HR') || [];
       T.eq('CONTROL · the entered value keeps the Resting HR row, with no colour from the age estimate', [eRow[1], eRow[4]], [60, 'neutral']);
       T.ok('CONTROL · and the VO₂max note has no floor text', !/assumption of the app/.test(String((rowOf(Object.assign({}, floorR, { rhrFromFloor: false }), 'VO₂max base') || [])[5])));
+      /* Tern #25706 · a rate that this recording did not give names its source on the tile and in the table. */
+      var held = Object.assign({}, floorR, { rhrFromFloor: false, rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min', vo2adj: 50 });
+      var hTiles = tiles(Object.assign(baseR(), held));
+      T.ok('#25706 · the tile of a held record says session mean and the reason', /session mean, not a resting rate · record under 5 min/.test(tileOf(hTiles, 'Rest HR<')), tileOf(hTiles, 'Rest HR<'));
+      T.eq('#25706 · a VO₂max from a session mean has no grade', [tone(hTiles, 'VO₂max Est'), (rowOf(held, 'VO₂max adj') || [])[4]], ['neutral', 'neutral']);
+      T.eq('CONTROL · the same VO₂max from a rate of the record is graded', (rowOf(Object.assign({}, held, { rhrBasis: 'record' }), 'VO₂max adj') || [])[4], 'ok');
+      var older = Object.assign({}, held, { rhrBasis: 'detected' });
+      T.ok(
+        '#25706 · a detected rate names the earlier recording in the tile and in the row',
+        /from an earlier recording/.test(tileOf(tiles(Object.assign(baseR(), older)), 'Rest HR<')) && /^A rate from an earlier recording/.test((rowOf(older, 'Resting HR') || [])[5]),
+        JSON.stringify(rowOf(older, 'Resting HR'))
+      );
+      T.eq(
+        '#25706 · the table rows of pNN50, SD1 and SD2 print no target and no grade',
+        ['pNN50', 'SD1', 'SD2'].map(function (l) {
+          return (rowOf({ pnn50: 1, sd1: 5, sd2: 5 }, l) || []).slice(3, 5).join();
+        }),
+        ['—,neutral', '—,neutral', '—,neutral']
+      );
       /* LARK-ECG2-3 · the coupling and the overnight trend rest on the same beats. */
       var trend = { sigma_lnRMSSD_slope: 0.1, var_lnRMSSD_slope: 0.1, classification: 'Rising', severity: 'bad', series: [], nWindows: 4 };
       var graded = Object.assign(baseR(), { crc: rBoth.crc, hrvStab: trend, surgeEsc: { perHourThirds: [1, 2, 3], escalationPct: 50, label: 'x' } });
@@ -83575,7 +83699,7 @@
       T.ok('it does not call the value a median', !!line && !/median|Nunan/.test(line[0]), line ? line[0] : 'not found');
       T.ok(
         'card 25 · the hero line gets its badge from the name alone, with no count of epochs in it',
-        /badge: floorName, label: floorName \+ ' · p5 of ' \+ r\.hrFloorEpochs/.test(prof) && /evBadge\([^\n]*\.badge \|\| s\.label\)/.test(prof) && /const floorName = 'Night HR floor';/.test(prof)
+        /badge: floorName, label: floorName \+ ' · p5 of ' \+ r\.hrFloorEpochs/.test(prof) && /evBadge\([^\n]*\.badge \|\| s\.label\)/.test(prof) && /const floorName = r\.hrFloorName \|\| 'Night HR floor';/.test(prof)
       );
 
       var ER = env.EcgRegistry,
@@ -154393,7 +154517,11 @@
       T.eq('the resting-HR subscore takes no class from the age estimate', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile names the app estimate only when the age was entered', /restSource\(r\) : r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm'/.test(appSrc), 'label guard missing');
+      T.ok(
+        'the Rest-HR tile names the app estimate only when the age was entered',
+        /restSource\(r\) : r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm'/.test(appSrc),
+        'label guard missing'
+      );
       T.eq('no Rest-HR grade reads the age estimate or the 62 (KPI + table row)', (appSrc.match(/r\.rhrEff <= /g) || []).length + (appSrc.match(/expRHR \|\| 62/g) || []).length, 0);
       /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
          156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this
