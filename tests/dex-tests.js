@@ -3838,16 +3838,16 @@
       T.eq('M1 · a stored export that ends late does not paint over a newer night', m1o.painted, [U0]);
 
       /* M2 — a file that `compute` set aside is named with the reason, and is not counted as read. */
-      var m2 = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ input: 'gyro', reason: 'no-shared-time' }] }]);
+      var m2 = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ slot: 'gyro', reason: 'no-shared-time' }] }]);
       drop(m2, 'V_ACC.csv', 'V_GYRO.csv');
       T.ok(
         'M2 · the set-aside file is named, and the count is 1 of 2',
         /^1 of 2 file\(s\): V_ACC\.csv · set aside 1: V_GYRO\.csv \(it shares no time with the first recording/.test(status(m2)),
         status(m2)
       );
-      var m2s = mk(two, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ input: 'accSeams', reason: 'sidecar-of-other-session' }] }]);
-      drop(m2s, 'n1_ACC.csv', 'n1_ACCSEAMS.csv');
-      T.ok('M2 · a sidecar of another session is named with its reason', /n1_ACCSEAMS\.csv \(sidecar-of-other-session/.test(status(m2s)), status(m2s));
+      var m2s = mk(two, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ slot: 'accRuns', reason: 'sidecar-outside-record' }] }]);
+      drop(m2s, 'n1_ACC.csv', 'n1_ACCRUNS.csv');
+      T.ok('M2 · a runs sidecar with no row inside is named with its reason', /n1_ACCRUNS\.csv \(sidecar-outside-record/.test(status(m2s)), status(m2s));
       var m2u = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
       drop(m2u, 'V_ACC.csv', 'V_GYRO.csv');
       T.ok('M2 · a file with no stamp is read, and the line says that its time is unknown', /^2 of 2 file/.test(status(m2u)) && /time unknown[^:]*: V_GYRO\.csv/.test(status(m2u)), status(m2u));
@@ -110586,15 +110586,43 @@
           /* A row the box recorded that this node could not place is NOT a refusal that ran, and
              `reason: null` beside a non-zero count would read as one. */
           var sPast = M.compute({ acc: text, accSeams: seamAt(DUR * 1000 + 60000) });
-          /* M2 (Tern #25744) — each row of this sidecar lies outside the record, so the file is of another
-             session. Before, it read as one seam of this record that had no place. */
           T.eq(
-            '∅ · a sidecar with each row OUTSIDE the recording is of another session, and is never clamped into a refusal',
-            sPast.seams.seams + '/' + sPast.seams.placed + '/' + sPast.seams.unplaced + '/' + sPast.seams.reason,
-            'null/0/1/sidecar-of-other-session'
+            '∅ · a recorded seam OUTSIDE the recording is counted and named, never clamped into a refusal',
+            sPast.seams.seams + '/' + sPast.seams.placed + '/' + sPast.seams.reason,
+            '1/0/seams-unplaced-on-axis'
           );
-          T.eq('M2 · …and `setAside` names it', sPast.setAside, [{ input: 'accSeams', reason: 'sidecar-of-other-session' }]);
-          T.eq('M2 · CONTROL · a sidecar with one row inside stays, and nothing is set aside', [sMid.seams.seams, sMid.setAside], [1, undefined]);
+          T.eq('M2 · a seam file is never judged by its rows, because an early seam is an ordinary row', sPast.setAside, undefined);
+          var sEarly = M.compute({ acc: text, accSeams: seamAt(-1) });
+          T.eq(
+            'D18 · one seam 1 ms before the record keeps the D18 state with its counts',
+            [sEarly.seams.seams, sEarly.seams.placed, sEarly.seams.unplacedBeforeStart, sEarly.seams.reason, sEarly.setAside],
+            [1, 0, 1, 'seams-unplaced-on-axis', undefined]
+          );
+          var sWrong = M.compute({ acc: text, accSeams: seamAt(150000).replace(/stream=acc/g, 'stream=ppg') });
+          var sForeign = M.compute({
+            acc: text,
+            accSeams: seamAt(150000)
+              .split('\n')
+              .filter(function (l) {
+                return !/^\d/.test(l);
+              })
+              .join('\n')
+              .replace(/stream=acc/g, 'stream=ppg')
+          });
+          T.eq(
+            'D18 · a state that counted no early seam says null and not 0',
+            [sNone, sWrong, sForeign].map(function (x) {
+              return [x.seams.reason, x.seams.unplacedBeforeStart];
+            }),
+            [
+              ['no-seam-sidecar', null],
+              ['seam-rows-unplaced', null],
+              ['seam-foreign-stream', null]
+            ]
+          );
+          T.eq('D18 · CONTROL · a seam after the last sample is unplaced and is not an early one', [sPast.seams.placed, sPast.seams.unplacedBeforeStart], [0, 0]);
+          var sJust = M.compute({ acc: text, accSeams: seamAt(1) });
+          T.eq('D18 · CONTROL · a seam 1 ms after the first sample is placed', [sJust.seams.placed, sJust.seams.unplacedBeforeStart, sJust.seams.reason], [1, 0, null]);
           var runsAt = function (ms) {
             return '# stream=acc rule=hold min_run=5\nPhone timestamp;channel;value;first_index;n_samples;dur_ms;a;b\n' + new Date(T0 + ms).toISOString().replace('Z', '') + ';X;0;1;20;500;0;0\n';
           };
@@ -110603,7 +110631,7 @@
           T.eq(
             'M2 · a runs sidecar of the next day is set aside',
             [rOther.runsSidecar, rOther.setAside],
-            [{ usable: false, reason: 'sidecar-of-other-session' }, [{ input: 'accRuns', reason: 'sidecar-of-other-session' }]]
+            [{ usable: false, reason: 'sidecar-outside-record' }, [{ slot: 'accRuns', reason: 'sidecar-outside-record' }]]
           );
           T.eq('M2 · CONTROL · a runs sidecar of the record is used', [rOwn.runsSidecar.usable, rOwn.setAside], [true, undefined]);
           /* Two streams that share no time are not one session, whichever slot each one takes. */
@@ -110625,15 +110653,22 @@
               true,
               null,
               [
-                { input: 'chestAcc', reason: 'no-shared-time' },
-                { input: 'chestAccSeams', reason: 'no-shared-time' }
+                { slot: 'chestAcc', reason: 'no-shared-time' },
+                { slot: 'chestAccSeams', reason: 'no-shared-time' }
               ]
             ]
           );
-          T.eq('M2 · the FIRST stream of the input is the reference', [twoR.t0Ms === T0 + 86400000, twoR.setAside], [true, [{ input: 'acc', reason: 'no-shared-time' }]]);
-          T.eq('M2 · the rule also holds for a gap in one night', gap.setAside, [{ input: 'chestAcc', reason: 'no-shared-time' }]);
+          T.eq('M2 · the FIRST stream of the input is the reference', [twoR.t0Ms === T0 + 86400000, twoR.setAside], [true, [{ slot: 'acc', reason: 'no-shared-time' }]]);
+          T.eq('M2 · the rule also holds for a gap in one night', gap.setAside, [{ slot: 'chestAcc', reason: 'no-shared-time' }]);
           T.eq('M2 · CONTROL · two streams that share time stay together', [lap.durSec, lap.streams.chestAcc > 0, lap.setAside], [DUR + 60, true, undefined]);
           T.eq('M2 · a stream with no stamp stays, and is named', [bare0.streams.gyro > 0, bare0.setAside, bare0.timeUnknown], [true, undefined, ['gyro']]);
+          var recOf2 = function (s) {
+            var x = M.buildNodeExport(s).recording;
+            return [x.setAside, x.timeUnknown];
+          };
+          T.eq('M2 · the export names the slot and the reason of a file that gave no result', recOf2(gap), [[{ slot: 'chestAcc', reason: 'no-shared-time' }], undefined]);
+          T.eq('M2 · and the slot with an unknown time', recOf2(bare0), [undefined, ['gyro']]);
+          T.eq('M2 · CONTROL · an export with neither has neither key', recOf2(lap), [undefined, undefined]);
           T.ok('CONTROL · …and it refuses nothing, because an over-refusal reads exactly like a correct one', typeof sPast.activity.immobileFrac === 'number');
           /* THE CHEST STRAP IS A SECOND DEVICE WITH A SECOND CRYSTAL, so its sidecar rides its own
              slot. Pinned because one shared slot is how the ACC's seams would reach the chest's
