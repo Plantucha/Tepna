@@ -4,8 +4,8 @@
    GlucoDex · APP  (glucodex-app.js)
    ────────────────────────────────────────────────────────────────────────
    Glue: CGM ingest (CSV / synthetic) · pipeline orchestration · UI population ·
-   the FUSION engine (ingest an ECGDex JSON → autonomic-risk vector → IR-risk
-   band + autonomic⟷glycemic plot → emit Ganglior events AND write the
+   the FUSION engine (ingest an ECGDex JSON → autonomic-risk vector →
+   autonomic⟷glycemic plot → emit Ganglior events AND write the
    producer-side correlation back for ECGDex's reserved slot) · all exports.
    Depends on window.GLUDSP, window.GLUUI, window.GLUProfile.
    ════════════════════════════════════════════════════════════════════════ */
@@ -184,7 +184,7 @@ import './glucodex-profile.js';
           /* §∅ — `durDays >= 1` is FALSE for a null, and the old else-branch then printed
              `Math.round(null / 60) + ' h'` = `0 h`: a fabricated zero standing in for a day count the
              node withheld. `UI.durText` states the refusal and names the node's token. */
-          (r.durDays != null && r.durDays < 1 ? Math.round(r.activeMin / 60) + ' h' : UI.durText(r)) +
+          (r.durDays != null && r.durDays < 1 ? UI.activeText(r) : UI.durText(r)) +
           ' · ' +
           r.pctActive +
           '% sensor active · GMI ' +
@@ -600,7 +600,6 @@ import './glucodex-profile.js';
         personalized.push({ l: 'Calibrated', v: (r.calib.appliedOffset > 0 ? '+' : '') + window.GluDisp.delta(r.calib.appliedOffset), sub: window.GluDisp.label() + ' · lab-A1c shift', s: 'ok' });
       else if (r.calib.magnitude !== 'small') personalized.push({ l: 'Sensor bias', v: biasText(r.calib.bias), sub: window.GluDisp.label() + ' vs lab A1c', s: 'warn' });
     }
-    if (r.fusion) personalized.push({ l: 'IR-risk band', v: r.fusion.irBand, sub: 'autonomic+glycemic · directional', s: r.fusion.irSev });
     if (r.fusion && r.fusion.morph && r.fusion.morph.qtc != null)
       personalized.push({
         l: 'QTc (ECGDex)',
@@ -766,7 +765,7 @@ import './glucodex-profile.js';
         ? UI.lineChart(
             pts.slice().sort((a, b) => a.x - b.x),
             UI.COLORS.amber,
-            { W: 680, H: 170, xfmt: (x) => Math.round(x) + 'g' }
+            { W: 680, H: 170, yfmt: window.GluDisp.axis, xfmt: (x) => Math.round(x) + 'g' }
           )
         : '';
     const rows = n.matched
@@ -776,7 +775,7 @@ import './glucodex-profile.js';
         (m) => `<tr>
     <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${new Date(m.ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
     <td class="mono">${m[n.carbsKey] == null ? '—' : m[n.carbsKey] + 'g'}</td><td class="mono">${m.sugars == null ? '—' : m.sugars + 'g'}</td><td class="mono">${m.fiber == null ? '—' : m.fiber + 'g'}</td>
-    <td class="mono">${m.mean == null ? '—' : window.GluDisp.val(m.mean)}</td><td class="mono ${m.tir >= 70 ? 'ok' : m.tir >= 50 ? 'warn' : 'bad'}">${m.tir == null ? '—' : m.tir + '%'}</td><td class="mono">${m.cv == null ? '—' : m.cv + '%'}</td></tr>`
+    <td class="mono">${m.mean == null ? '—' : window.GluDisp.val(m.mean)}</td><td class="mono ${UI.sevHigh(m.tir, 70, 50)}">${m.tir == null ? '—' : m.tir + '%'}</td><td class="mono">${m.cv == null ? '—' : m.cv + '%'}</td></tr>`
       )
       .join('');
     $('nutBody').innerHTML = `
@@ -892,8 +891,8 @@ import './glucodex-profile.js';
     if (r.dawn.days && r.dawn.days.length) {
       const pts = r.dawn.days.map((d, i) => ({ x: i, y: d.delta }));
       dawnHtml =
-        `<div class="mini-h" style="margin-top:4px">${evBadge('Dawn phenomenon')}Dawn rise per day <span class="mini-sub">nadir(03–06h) → pre-breakfast(06–08h) · median +${window.GluDisp.val(r.dawn.medianDelta)} ${window.GluDisp.label()}${r.dawn.present ? ' · flagged ≥' + window.GluDisp.tick(20) : ''}</span></div>` +
-        UI.lineChart(pts, r.dawn.present ? UI.COLORS.amber : UI.COLORS.teal, { W: 680, H: 130, ymn: 0, med: 20, xfmt: (x) => 'd' + (x + 1) });
+        `<div class="mini-h" style="margin-top:4px">${evBadge('Dawn phenomenon')}Dawn rise per day <span class="mini-sub">nadir(03–06h) → pre-breakfast(06–08h) · median ${UI.signedText(r.dawn.medianDelta)} ${window.GluDisp.label()}${r.dawn.present ? ' · flagged ≥' + window.GluDisp.tick(20) : ''}</span></div>` +
+        UI.lineChart(pts, r.dawn.present ? UI.COLORS.amber : UI.COLORS.teal, { W: 680, H: 130, ymn: 0, med: 20, yfmt: window.GluDisp.axis, xfmt: (x) => 'd' + (x + 1) });
     }
     // nocturnal hypos
     // null is a refusal (no measured rate), so it prints as one and never as a count of 0
@@ -913,7 +912,7 @@ import './glucodex-profile.js';
           .map((e) => {
             const cat = e.mealCat;
             const catCls = cat === 'heavy' ? 'bad' : cat === 'medium' ? 'surge' : '';
-            return `<div class="gang-ev ${catCls}"><span class="ge-t">${DSP.hhmm(e.startMs).slice(0, 5)}</span><span class="ge-imp">${e.annotated ? e.meal : 'unannotated'}</span><span class="ge-meta">+${window.GluDisp.val(e.rise)} ${window.GluDisp.label()} · ${e.rateMgMin}/min · peak ${window.GluDisp.val(e.peak)}</span><span class="ge-conf">${e.annotated ? e.mealCat : 'slope'}</span></div>`;
+            return `<div class="gang-ev ${catCls}"><span class="ge-t">${DSP.hhmm(e.startMs).slice(0, 5)}</span><span class="ge-imp">${e.annotated ? e.meal : 'unannotated'}</span><span class="ge-meta">+${window.GluDisp.val(e.rise)} ${window.GluDisp.label()} · ${UI.rateText(e.rateMgMin)} · peak ${window.GluDisp.val(e.peak)}</span><span class="ge-conf">${e.annotated ? e.mealCat : 'slope'}</span></div>`;
           })
           .join('')
       : '';
@@ -925,8 +924,8 @@ import './glucodex-profile.js';
     </div>
     ${dawnHtml}
     ${excStream ? `<div class="mini-h" style="margin-top:12px">Excursion events <span class="mini-sub">${nAnn ? 'tagged against your meal markers where they line up' : 'slope-detected · add meal markers above to annotate'}</span></div><div class="gang-stream" style="max-height:200px">${excStream}</div>` : ''}
-    ${noct ? `<div class="mini-h" style="margin-top:12px">Nocturnal hypoglycemia episodes <span class="mini-sub">00:00–06:00 · ≥15 min &lt;70 mg/dL · high-priority</span></div><div class="gang-stream" style="max-height:170px">${noct}</div>` : ''}
-    <div class="q-note" style="margin-top:10px"><b>Dawn phenomenon</b> — the early-morning hepatic glucose rise; flagged when the nadir→pre-breakfast climb exceeds ~20 mg/dL. <b>Nocturnal hypos</b> are time-below-range runs in the 00:00–06:00 window (high-priority — easy to sleep through). <b>Excursions</b> are slope-detected rapid rises; with no meal markers in v1 they're labelled <i>unannotated</i> (likely meals, but not asserted). Each becomes a typed event on the Ganglior bus — <code>dawn_surge</code> / <code>nocturnal_hypo</code> / <code>glucose_excursion</code> — with confidence scaled by local data quality. <span style="opacity:.7">Hypo flags are informational; review timing and symptoms with your clinician — never a dosing instruction.</span></div>`;
+    ${noct ? `<div class="mini-h" style="margin-top:12px">Nocturnal hypoglycemia episodes <span class="mini-sub">00:00–06:00 · ≥15 min &lt;${window.GluDisp.tick(70)} ${window.GluDisp.label()} · high-priority</span></div><div class="gang-stream" style="max-height:170px">${noct}</div>` : ''}
+    <div class="q-note" style="margin-top:10px"><b>Dawn phenomenon</b> — the early-morning hepatic glucose rise; flagged when the nadir→pre-breakfast climb exceeds ~${window.GluDisp.tick(20)} ${window.GluDisp.label()}. <b>Nocturnal hypos</b> are time-below-range runs in the 00:00–06:00 window (high-priority — easy to sleep through). <b>Excursions</b> are slope-detected rapid rises; with no meal markers in v1 they're labelled <i>unannotated</i> (likely meals, but not asserted). Each becomes a typed event on the Ganglior bus — <code>dawn_surge</code> / <code>nocturnal_hypo</code> / <code>glucose_excursion</code> — with confidence scaled by local data quality. <span style="opacity:.7">Hypo flags are informational; review timing and symptoms with your clinician — never a dosing instruction.</span></div>`;
     $('patternsSection').style.display = 'block';
   }
 
@@ -965,7 +964,7 @@ import './glucodex-profile.js';
       <div class="q-val ${sev}" style="margin-top:6px">${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
       <div class="q-sub" style="margin-top:5px;line-height:1.7">
         peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · +2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
-        returned to baseline <b style="color:${ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
+        returned to baseline <b style="color:${ret == null ? 'var(--text2)' : ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
       </div></div>`;
       })
       .join('');
@@ -990,8 +989,12 @@ import './glucodex-profile.js';
     // distribution values (analyzable)
     // DEEP-AUDIT §5: long-gap cells are interpolation, not measurement — keep them out of the daily distribution.
     const dvals = [];
+    let dBridged = 0;
     for (let i = 0; i < r.series.N; i++) {
-      if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) dvals.push(r.series.gV[i]);
+      if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) {
+        dvals.push(r.series.gV[i]);
+        if (r.series.gF[i] === r.series.FLAG.GAP) dBridged++;
+      }
     }
 
     /* ∅ — THE TABLE NAMES THE DAYS IT REFUSED (row
@@ -1005,14 +1008,14 @@ import './glucodex-profile.js';
       .map((d) => {
         const s = sevTIR(d.tir);
         return `<tr><td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${new Date(d.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
-      <td class="mono">${d.mean}</td><td class="mono ${s}">${d.tir}%</td><td class="mono ${d.tbr <= r.hypoGoalInForce ? 'ok' : 'warn'}">${d.tbr}%</td><td class="mono">${d.tar}%</td><td class="mono">${d.cv}%</td><td class="mono">${d.gmi}%</td></tr>`;
+      <td class="mono">${window.GluDisp.val(d.mean)}</td><td class="mono ${s}">${d.tir}%</td><td class="mono ${d.tbr <= r.hypoGoalInForce ? 'ok' : 'warn'}">${d.tbr}%</td><td class="mono">${d.tar}%</td><td class="mono">${d.cv}%</td><td class="mono">${d.gmi}%</td></tr>`;
       })
       .join('');
 
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
       <div><div class="mini-h">Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}${UI.dayOverlayLegend(daysCells)}</div>
-      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals)}</div>
+      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all cells with a value · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals, dBridged)}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>
@@ -1022,7 +1025,7 @@ import './glucodex-profile.js';
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  FUSION — ingest ECGDex JSON → autonomic-risk vector → IR-risk + handshake
+  //  FUSION — ingest ECGDex JSON → autonomic-risk vector + handshake
   // ════════════════════════════════════════════════════════════════════════
   // ─── nutrition (Cronometer) ──────────────────────────────────────────────────
   function loadNutrition(file) {
@@ -1058,7 +1061,9 @@ import './glucodex-profile.js';
         showOK(
           nut.shape === 'servings'
             ? 'Loaded ' + nut.mealMarkers.length + ' meal markers from Cronometer servings — excursions re-annotated.'
-            : 'Nutrition log matched ' + (n ? n.matchedDays : 0) + ' shared days — carbs ⟷ glycemia correlation below.'
+            : n
+              ? 'Nutrition log matched ' + n.matchedDays + ' shared days — carbs ⟷ glycemia correlation below.'
+              : 'Nutrition log loaded — the match with the CGM record gave no result, so no shared-day count is known.'
         );
       } else showOK('Nutrition log loaded — will correlate once a CGM recording is analyzed.');
     };
@@ -1102,7 +1107,7 @@ import './glucodex-profile.js';
           renderFusion(RESULT);
           renderGanglior(RESULT);
           renderTable(RESULT);
-          showOK('Fusion computed — autonomic-risk vector vs glycemic variability cross-validated. IR-risk band: ' + FUSION.irBand + '.');
+          showOK('Fusion computed — autonomic-risk vector vs glycemic variability cross-validated.');
         } catch (err) {
           showErr('Fusion failed: ' + (err.message || err));
         }
@@ -1115,31 +1120,48 @@ import './glucodex-profile.js';
     fr.readAsText(file);
   }
 
-  // regress lnRMSSD vs tMin → slope per hour (fallback when scalar is null/short ECG)
-  function regressLnRmssd(epochs) {
+  /* A1 · THE SLOPE OF THE WINDOW SD, as `ecgdex-dsp.js` `hrvStability` computes it. The value has the
+     name bσ(lnRMSSD) slope (Li & Kiyono 2026): the SD of ln RMSSD in each 30-minute window, then the
+     trend of those SDs in ln units per hour. The fallback here fitted ln RMSSD itself against time,
+     which is the trend of the LEVEL. A night whose level rose with a constant spread then printed a
+     positive slope under this name, and the risk took it with weight 0.6. The level does not enter.
+     The floors are the floors of the producer: 12 epochs, 3 epochs in a window, 3 windows. Below a
+     floor the answer is null with its reason, so this route cannot give a slope that the producer
+     refuses for the same epochs.
+     `Number.isFinite` for the time (row 2026-09-28-…-admits-null): `isFinite(null)` is true, so a null
+     minute offset entered the fit as minute 0. `tMin` comes from `ecgdex-dsp.js` as a number, so a
+     string here is a malformed import and does not enter. */
+  function lnRmssdSdSlope(epochs) {
+    const refuse = (reason, nWindows) => ({ slope: /** @type {number|null} */ (null), nWindows, reason });
+    const timed = (Array.isArray(epochs) ? epochs : []).filter((e) => e && Number.isFinite(e.tMin));
+    if (timed.length < 12) return refuse('under-12-timed-epochs', null);
+    const groups = [];
+    let cur = [],
+      wStart = timed[0].tMin;
+    for (const e of timed) {
+      if (e.tMin - wStart >= 30) {
+        if (cur.length >= 3) groups.push({ tMin: wStart, epochs: cur });
+        cur = [];
+        wStart = e.tMin;
+      }
+      cur.push(e);
+    }
+    if (cur.length >= 3) groups.push({ tMin: wStart, epochs: cur });
     const xs = [],
       ys = [];
-    for (const e of epochs) {
-      const rm = e.rmssd;
-      /* ── `Number.isFinite` FOR THE TIME, and the asymmetry here is the point (row 2026-09-28-…-admits-null) ──
-         `rm` is already safe by accident of its own bound: `null > 0` is false, so a null RMSSD never
-         reaches the loose `isFinite(rm)` beside it. `e.tMin` has no such bound, and `isFinite(null)` is
-         TRUE — so a null minute-offset passed, `xs.push(null)` put it in the regression, and arithmetic
-         coerced it to **0**: an epoch of unknown time regressed as if it sat at ECG start. Same defect as
-         #3197 one function away, and the reason the loose form cannot be the idiom in this file.
-         ⚠️ This also rejects a NUMERIC STRING (`isFinite('12')` true, `Number.isFinite('12')` false), and
-         that is intended rather than collateral: `tMin` is produced by `ecgdex-dsp.js` as
-         `+(w0 / 60).toFixed(1)`, always a number, so a string here means a malformed import and a silent
-         coercion would hide it. (That is why this is the right call HERE and why a blanket sweep of the
-         repo's ~430 bare guards is NOT — elsewhere a numeric string may be a legitimate input.)
-         ⚠️ PREVENTIVE: today's epochs carry a finite `tMin` from that same producer, so no shipped input
-         reaches this. It closes the door before a producer can open it, exactly as #3197 did. */
-      if (rm > 0 && isFinite(rm) && Number.isFinite(e.tMin)) {
-        xs.push(e.tMin);
-        ys.push(Math.log(rm));
-      }
+    for (const g of groups) {
+      // an epoch with no RMSSD leaves the window; it is not a 0 in ln units
+      const lnR = g.epochs
+        .map((e) => e.rmssd)
+        .filter((v) => typeof v === 'number' && isFinite(v))
+        .map((v) => Math.log(Math.max(1, v)));
+      if (lnR.length < 3) continue;
+      const m = lnR.reduce((a, b) => a + b, 0) / lnR.length;
+      const sd = Math.sqrt(lnR.reduce((a, b) => a + (b - m) * (b - m), 0) / (lnR.length - 1)); // sample SD, as the producer
+      xs.push(g.tMin / 60); // hours
+      ys.push(sd);
     }
-    if (xs.length < 4) return null;
+    if (xs.length < 3) return refuse('under-3-windows', xs.length);
     const n = xs.length,
       mx = xs.reduce((a, b) => a + b, 0) / n,
       my = ys.reduce((a, b) => a + b, 0) / n;
@@ -1149,10 +1171,14 @@ import './glucodex-profile.js';
       num += (xs[i] - mx) * (ys[i] - my);
       den += (xs[i] - mx) * (xs[i] - mx);
     }
-    if (den === 0) return null;
-    const slopePerMin = num / den;
-    return +(slopePerMin * 60).toFixed(4); // per hour
+    if (den === 0) return refuse('windows-at-one-time', n);
+    return { slope: +(num / den).toFixed(4), nWindows: n, reason: /** @type {string|null} */ (null) };
   }
+  const SLOPE_WHY = {
+    'under-12-timed-epochs': 'under 12 epochs with a time',
+    'under-3-windows': 'under three 30-minute windows',
+    'windows-at-one-time': 'windows at one time'
+  };
 
   /* §∅ (Tern batch 134 F1) — the ECG span, read from the export and never invented. `endEpochMs` is
      the clock position of the last sample; `durSec` (`durationSec` on the older shape) is the declared
@@ -1187,13 +1213,16 @@ import './glucodex-profile.js';
     const hrvStab = json.hrvStability || null;
     const epochs = (json.timeseries && json.timeseries.epochs) || json.epochs || (json.timeseries && json.timeseries.epochs) || [];
     let slope = hrvStab && hrvStab.sigma_lnRMSSD_slope != null ? hrvStab.sigma_lnRMSSD_slope : null;
-    let slopeRecomputed = false;
+    let slopeRecomputed = false,
+      slopeReason = /** @type {string|null} */ (null),
+      slopeWindows = /** @type {number|null} */ (null);
     if (slope == null) {
-      const s = regressLnRmssd(epochs);
-      if (s != null) {
-        slope = s;
+      const s = lnRmssdSdSlope(epochs);
+      slopeWindows = s.nWindows;
+      if (s.slope != null) {
+        slope = s.slope;
         slopeRecomputed = true;
-      }
+      } else slopeReason = s.reason;
     }
     const surgeEsc = json.apnea && json.apnea.surgeEscalationPct != null ? json.apnea.surgeEscalationPct : null;
     const coupling = json.cardiorespiratory && json.cardiorespiratory.couplingStrength != null ? json.cardiorespiratory.couplingStrength : null;
@@ -1328,7 +1357,9 @@ import './glucodex-profile.js';
       }
       // T-wave alternans (µV) — electrical-instability marker, if exported
       const twa = mo.twa != null ? mo.twa : mInt && mInt.twa != null ? mInt.twa : null;
-      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'T-wave alternans ≥47 µV flags repolarisation instability (MTWA). Co-travels with hypoglycemic QTc stress.' };
+      /* F2 (board #25187): the page draws no colour and no word from `abnormal`. The limit of 47 µV has no
+         noise floor here, so the flag is not a finding. The export field stays for its readers. */
+      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.' };
       morph.trendAvailable = !!morph.qtcTrend;
       morph.twaAvailable = twa != null;
     }
@@ -1377,22 +1408,6 @@ import './glucodex-profile.js';
     let glyVar;
     if (dawnR != null) glyVar = mageR != null ? +(0.45 * cvR + 0.35 * mageR + 0.2 * dawnR).toFixed(3) : +((0.45 * cvR + 0.2 * dawnR) / 0.65).toFixed(3);
     else glyVar = mageR != null ? +((0.45 * cvR + 0.35 * mageR) / 0.8).toFixed(3) : +cvR.toFixed(3);
-
-    // ── directional IR-risk (recalibrated bands so a normal trace doesn't flag) ──
-    let irScore, irBand, irSev;
-    if (autoRisk != null) {
-      irScore = +(0.45 * autoRisk + 0.55 * glyVar).toFixed(3);
-    } else irScore = +glyVar.toFixed(3);
-    if (irScore < 0.34) {
-      irBand = 'Lower';
-      irSev = 'ok';
-    } else if (irScore < 0.6) {
-      irBand = 'Moderate';
-      irSev = 'warn';
-    } else {
-      irBand = 'Higher';
-      irSev = 'bad';
-    }
 
     // ── concordance: do autonomic instability & glycemic variability point the same way? ──
     const autoHigh = autoRisk != null && autoRisk >= 0.55;
@@ -1466,7 +1481,7 @@ import './glucodex-profile.js';
     const t0 = DSP.hhmm(ecgStartMs || r.t0Ms);
     // absolute floating wall-clock ms for the fusion anchor (Clock Contract §6); null when no anchor.
     const t0ms = ecgStartMs || r.t0Ms || null;
-    const events = [{ t: t0, tMs: t0ms, impulse: 'glucose_autonomic_correlation', node: 'GlucoDex', conf, meta: { irBand, irScore, concordance, autoRisk, glyVar } }];
+    const events = [{ t: t0, tMs: t0ms, impulse: 'glucose_autonomic_correlation', node: 'GlucoDex', conf, meta: { concordance, autoRisk, glyVar } }];
     // Only emit a NOCTURNAL risk when there is nocturnal data behind it (DEEP-AUDIT §5).
     if (nocturnalGlucoseRisk != null) {
       events.push({ t: t0, tMs: t0ms, impulse: 'nocturnal_glucose_risk', node: 'GlucoDex', conf, meta: { value: nocturnalGlucoseRisk, nightCV } });
@@ -1496,6 +1511,8 @@ import './glucodex-profile.js';
     return {
       slope,
       slopeRecomputed,
+      slopeReason,
+      slopeWindows,
       slopeRisk,
       surgeEsc,
       surgeRisk,
@@ -1504,9 +1521,6 @@ import './glucodex-profile.js';
       cvhrIdx,
       autoRisk,
       glyVar,
-      irScore,
-      irBand,
-      irSev,
       concordance,
       nightOverlap,
       alignNote,
@@ -1534,11 +1548,13 @@ import './glucodex-profile.js';
     }
     $('fusionEmpty').style.display = 'none';
     $('fusionResult').style.display = 'block';
-    const col = { ok: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red }[f.irSev];
+    /* The point and the pill have one fixed colour. Their colour came from the risk band that
+       board #25122 removed (card 19). A colour here would bring its verdict back. */
+    const col = UI.COLORS.blue;
     // autonomic vector pills
     const vec = [];
     vec.push(
-      `<div class="gang-pill"${f.slope != null ? ` style="border-color:${f.slopeRisk > 0.55 ? UI.COLORS.amber : UI.COLORS.dim}"` : ''}><b>bσ(lnRMSSD) slope</b> ${f.slope != null ? (f.slope > 0 ? '+' : '') + f.slope + '/h' : '—'}${f.slopeRecomputed ? ' · recomputed' : ''}</div>`
+      `<div class="gang-pill"${f.slope != null ? ` style="border-color:${f.slopeRisk > 0.55 ? UI.COLORS.amber : UI.COLORS.dim}"` : ''}><b>bσ(lnRMSSD) slope</b> ${f.slope != null ? (f.slope > 0 ? '+' : '') + f.slope + '/h' : '—' + (f.slopeReason ? ' · ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')}${f.slopeRecomputed ? ' · recomputed from ' + f.slopeWindows + ' windows' : ''}</div>`
     );
     if (f.surgeEsc != null) vec.push(`<div class="gang-pill">surge escalation <b>${f.surgeEsc > 0 ? '+' : ''}${f.surgeEsc}%</b></div>`);
     if (f.coupling != null) vec.push(`<div class="gang-pill">CR coupling <b>${f.coupling}</b> · inv ${(1 - f.coupling).toFixed(2)}</div>`);
@@ -1564,19 +1580,12 @@ import './glucodex-profile.js';
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
-    <div class="ch-grid">
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat this comparison as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${UI.alignedText(f.overlapMs, f.ecgEndMs != null && f.ecgStartMs != null ? f.ecgEndMs - f.ecgStartMs : null)}</div>`}
+    <div>
       <div>
         <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
         ${scatter}${UI.fusionLegend([{ x: f.autoRisk, y: f.glyVar }])}
-      </div>
-      <div>
-        <div class="mini-h">${evBadge('IR-risk band')}Software-only IR-risk readout <span class="mini-sub">no new hardware · directional</span></div>
-        <div class="ir-readout">
-          <div class="ir-band ${f.irSev}">${f.irBand}<span>insulin-resistance-risk band</span></div>
-          ${UI.riskGauge(f.irScore == null ? null : f.irScore * 100, f.irBand, col)}
-          <div class="ir-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
-        </div>
+        <div class="fx-inputs">CV ${r.cv}% · MAGE ${r.mage == null ? '—' : window.GluDisp.spread(r.mage)} · dawn ${r.dawn.present == null ? '—' : r.dawn.present ? '+' + window.GluDisp.val(r.dawn.medianDelta) : 'none'}${f.autoRisk != null ? ' · autonomic ' + f.autoRisk : ''}</div>
       </div>
     </div>
     <div class="gang-summary" style="margin-top:10px">${vec.join('')}</div>
@@ -1600,9 +1609,7 @@ import './glucodex-profile.js';
       ${(() => {
         const t = m.qtcTrend,
           tw = m.twa;
-        const twaPill = tw
-          ? `<div class="gang-pill" style="border-color:${tw.abnormal ? UI.COLORS.red : UI.COLORS.green};color:${tw.abnormal ? UI.COLORS.red : UI.COLORS.green}"><b>TWA ${tw.uv} µV</b>${tw.abnormal ? ' · abnormal' : ''}</div>`
-          : '';
+        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b></div>` : '';
         if (t) {
           const pts = t.pairs.map((p, i) => ({ x: i, y: p.qtc }));
           const rstr = t.r == null ? '—' : t.r;
@@ -1622,7 +1629,7 @@ import './glucodex-profile.js';
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> ${f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation}</div>
       <div class="gang-pill">producer-side · feeds ECGDex reserved slot</div>
     </div>
-    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed by regressing this export's per-epoch rMSSD</b> because the scalar was null (short ECG)" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
+    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
     <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus, the exact values a future Integrator drops into ECGDex's reserved <code>glucoseCorrelation</code> slot. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }
@@ -1707,7 +1714,7 @@ import './glucodex-profile.js';
       [
         'Dawn phenomenon',
         r.dawn.present === true ? 'Present' : r.dawn.present === false ? 'Not flagged' : '—',
-        r.dawn.medianDelta != null ? '+' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : '—',
+        r.dawn.medianDelta != null ? UI.signedText(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : '—',
         '≥20 flags',
         r.dawn.present == null ? 'neutral' : bandOf('dawnRise', r.dawn.medianDelta),
         'Nadir(03–06h)→pre-breakfast rise'
@@ -1759,10 +1766,10 @@ import './glucodex-profile.js';
               '±' + window.GluDisp.spread(8),
               r.calib.magnitude === 'small' ? 'ok' : 'warn',
               'sensor mean ' +
-                r.calib.sensorMean +
+                window.GluDisp.val(r.calib.sensorMean) +
                 ' vs lab-implied eAG ' +
-                r.calib.labEAG +
-                (r.calib.applied ? ' · CALIBRATION APPLIED (' + (r.calib.appliedOffset > 0 ? '+' : '') + r.calib.appliedOffset + ')' : '')
+                window.GluDisp.val(r.calib.labEAG) +
+                (r.calib.applied ? ' · CALIBRATION APPLIED (' + UI.signedText(r.calib.appliedOffset) + ')' : '')
             ]
           ]
         : []),
@@ -1778,7 +1785,7 @@ import './glucodex-profile.js';
               'peak @' +
                 (m.timeToPeakMin == null ? '— ' : m.timeToPeakMin) +
                 'min · +2h Δ' +
-                (m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + m.delta2h) +
+                UI.signedText(m.delta2h) +
                 ' · returned ' +
                 (m.returnedPct == null ? '— ' : m.returnedPct) +
                 '% of ' +
@@ -1798,9 +1805,16 @@ import './glucodex-profile.js';
               f.autoRisk == null ? 'neutral' : f.autoRisk < 0.45 ? 'ok' : f.autoRisk < 0.6 ? 'warn' : 'bad',
               'slope' + (f.slopeRecomputed ? '(recomputed)' : '') + ' + surge + coupling'
             ],
-            ['bσ(lnRMSSD) slope', f.slope == null ? '—' : f.slope, '/h', '≤0', f.slope == null ? 'neutral' : f.slope <= 0 ? 'ok' : 'warn', 'Li/Kiyono headline signal'],
-            ['Glycemic variability', f.glyVar, '0–1', '—', f.glyVar < 0.35 ? 'ok' : f.glyVar < 0.5 ? 'warn' : 'bad', 'CV+MAGE+dawn composite'],
-            ['IR-risk band', f.irBand, '—', 'Lower', f.irSev, 'Directional insulin-resistance risk'],
+            [
+              'bσ(lnRMSSD) slope',
+              f.slope == null ? '—' : f.slope,
+              '/h',
+              '≤0',
+              f.slope == null ? 'neutral' : f.slope <= 0 ? 'ok' : 'warn',
+              'Li/Kiyono headline signal' + (f.slope == null && f.slopeReason ? ' · no slope: ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')
+            ],
+            /* No colour: the figure is a sum with weights of the app, and no study gives it a limit (board #25188). */
+            ['Glycemic variability', f.glyVar, '0–1', '—', 'neutral', 'CV+MAGE+dawn composite · full CGM record'],
             ...(f.morph && f.morph.qtc != null
               ? [
                   [

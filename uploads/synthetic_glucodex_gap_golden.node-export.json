@@ -5118,7 +5118,8 @@
           2.42,
           2.42
         ],
-        "gmiShortRecords": 3,
+        "gmiShortDays": 3,
+        "gmiUnknownDays": 0,
         "gmiLabel": "GMI (under 14 d)"
       },
       "cv": {
