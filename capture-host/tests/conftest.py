@@ -19,8 +19,8 @@ if shutil.which("git"):
 
 # ── recording subprocess double ──────────────────────────────────────────────────────────────────────
 # CAPTURE-HOST-SUBPROCESS-SURFACE-2026-08-04 §2. The whole privileged surface of cpap_harvest reaches
-# the outside world through one `subprocess.run`, so a double for it is the unit of work — but only if
-# it RECORDS. A double that accepts an argument and discards it makes the code computing that argument
+# the outside world through `subprocess.run` or, for a `sudo` command, `proc_util.run_sudo`. So one double for
+# both is the unit of work — but only if it RECORDS. A double that accepts an argument and discards it makes the code computing that argument
 # unobservable while coverage still reads 100 %, which is the defect this campaign keeps finding.
 #
 # Note what is deliberately NOT defaulted: `capture_output`, `text` and `timeout` are REQUIRED keyword
@@ -99,6 +99,11 @@ def recorded_run(monkeypatch):
     rec = SubprocessRecorder()
     monkeypatch.setattr(
         cpap_harvest._subprocess if hasattr(cpap_harvest, "_subprocess") else cpap_harvest.subprocess, "run", rec
+    )
+    # A `sudo` command goes through `proc_util.run_sudo`, which always captures. Without this line a test of
+    # a root step starts the real `sudo` of the host.
+    monkeypatch.setattr(
+        cpap_harvest.proc_util, "run_sudo", lambda argv, **kw: rec(argv, **{"capture_output": True, **kw})
     )
     return rec
 

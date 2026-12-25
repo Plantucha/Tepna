@@ -37,6 +37,7 @@ import urllib.request
 from typing import Any
 
 import helper_path
+import proc_util
 import telemetry
 import wifi_join
 
@@ -585,7 +586,10 @@ def _sh(
     its own verdict. A CRASHED privilege layer still logs at ERROR."""
     cmd = ["sudo", "-n", *argv] if sudo else argv
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin)
+        if sudo:
+            p = proc_util.run_sudo(cmd, text=True, timeout=timeout, input=stdin)
+        else:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin)
         out = ((p.stdout or "") + (p.stderr or "")).strip()
         if p.returncode:
             kind = helper_failure_kind(p.returncode, out)

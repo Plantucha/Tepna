@@ -292,12 +292,11 @@ def test_an_ordinary_tool_failure_is_not_over_diagnosed():
 def test_a_crash_is_logged_at_ERROR_and_names_the_kind(monkeypatch, caplog):
     """The whole point is that it reaches a human differently from the warnings around it."""
     import logging
-    import subprocess as _sp
 
     class _P:
         returncode, stdout, stderr = 101, "", _PANIC_REAL
 
-    monkeypatch.setattr(_sp, "run", lambda *a, **k: _P())
+    monkeypatch.setattr(ch.proc_util, "run_sudo", lambda *a, **k: _P())
     with caplog.at_level(logging.WARNING):
         rc, _out = ch._sh(["ip", "link"], 5, sudo=True)
     assert rc == 101
@@ -309,12 +308,11 @@ def test_a_crash_is_logged_at_ERROR_and_names_the_kind(monkeypatch, caplog):
 
 def test_an_ordinary_failure_stays_a_WARNING(monkeypatch, caplog):
     import logging
-    import subprocess as _sp
 
     class _P:
         returncode, stdout, stderr = 255, "", "some failure"
 
-    monkeypatch.setattr(_sp, "run", lambda *a, **k: _P())
+    monkeypatch.setattr(ch.proc_util, "run_sudo", lambda *a, **k: _P())
     with caplog.at_level(logging.WARNING):
         ch._sh(["ip", "link"], 5, sudo=True)
     assert not [r for r in caplog.records if r.levelname == "ERROR"]

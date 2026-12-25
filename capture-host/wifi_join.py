@@ -44,10 +44,12 @@ __all__ = [
     "validate_passphrase",
     "OPEN",
     "SECURED",
+    "COMPANY",
 ]
 
 OPEN = "open"
 SECURED = "secured"
+COMPANY = "company"  # WPA-Enterprise: a login with a user name, which this box cannot give
 
 # WPA-PSK passphrase bounds (IEEE 802.11i): 8–63 printable ASCII, or a 64-hex PSK.
 MIN_PSK_LEN = 8
@@ -109,7 +111,8 @@ def parse_scan_results(text):
 
     ⚠️ HIDDEN AND DUPLICATE SSIDs ARE BOTH REAL. A hidden network is dropped — it cannot be joined
     from a list of names. A repeated ssid is one network on several APs (every hotel has dozens), and
-    it is collapsed to its STRONGEST sighting, or the picker becomes a wall of identical rows.
+    it is collapsed to its STRONGEST sighting, or the picker becomes a wall of identical rows. A sighting
+    that only takes a company login gives way to one that a password can join.
 
     🔴 A HIDDEN NETWORK IS NOT A BLANK FIELD, WHICH IS WHAT THIS FUNCTION USED TO ASSUME.
     `wpa_cli` renders a non-printable ssid as an ESCAPE STRING, so a hidden AP arrives as the literal
@@ -135,8 +138,10 @@ def parse_scan_results(text):
             continue  # a scan row with no parseable signal cannot be ranked, and showing it
             # unranked would put an unknown-strength network among measured ones
         sec = SECURED if re.search(r"WPA|WEP|PSK|SAE", flags or "", re.I) else OPEN
+        if re.search(r"EAP", flags, re.I) and not re.search(r"PSK|SAE", flags, re.I):
+            sec = COMPANY
         prev = best.get(raw)
-        if prev is None or signal > prev["signal"]:
+        if prev is None or (sec != COMPANY, signal) > (prev["security"] != COMPANY, prev["signal"]):
             best[raw] = {"ssid": ssid, "ssid_hex": raw.hex(), "signal": signal, "security": sec, "bssid": bssid}
     return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
 
@@ -177,6 +182,8 @@ def validate_passphrase(ssid, passphrase, security=SECURED, ssid_hex=None):
     _, error = name_bytes(ssid, ssid_hex)
     if error:
         return False, error
+    if security == COMPANY:
+        return False, "that network takes a company login with a user name — a password alone cannot join it"
     if security == OPEN:
         return (True, None) if not passphrase else (False, "that network is open — leave the password empty")
     p = passphrase if isinstance(passphrase, str) else ""
