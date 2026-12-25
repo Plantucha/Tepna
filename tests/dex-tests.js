@@ -171987,13 +171987,13 @@
         .filter(Boolean);
       /* 'Date' and 'Time' are stamps, not measurements — `_META_DENY` denies them on purpose, and the
          row counted them as the 2 metadata columns. Every OTHER header is a number a reader trusts. */
-      /* #19919 · #19931 · the header keeps four vendor scores that PulseDex does not compute. Their cells are empty
+      /* #19919 · #19931 · the header keeps five vendor scores that PulseDex does not compute. Their cells are empty
          and the page table leaves them out, so they carry no disc. */
-      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'Energy(HRV)': 1, Focus: 1, 'HRV Score': 1 };
+      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'Energy(HRV)': 1, Focus: 1, 'HRV Score': 1, Health: 1 };
       T.eq(
         '#19919 · #19931 · the page table leaves out exactly the vendor scores of the header',
         (/const WT_NOT_OURS = \[([^\]]*)\]/.exec(psrc2) || [])[1],
-        "'Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score'"
+        "'Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'"
       );
       var bare = cols.filter(function (h) {
         return !DENY[h] && !PR.badgeForLabel(h, false);
@@ -191466,11 +191466,11 @@
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
-            T.eq(
-              '#25122 · the table has no row named Health, and the CSV column keeps its grade',
-              [!full.row('Health'), !!(env.PulseRegistry || {}).badgeForLabel('Health', false)].join(' '),
-              'true true'
-            );
+            T.ok('#25122 · the table has no row named Health', !full.row('Health'));
+            // #25157 · the CSV row is built by the shipped function: the Health cell is absent, and a measured cell stands.
+            var rowSrc = /\nfunction wtRowObj\(r\) \{[\s\S]*?\n\}\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
+            var csvRow = rowSrc ? new Function(rowSrc[0] + 'return wtRowObj;')()({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
+            T.eq('#25157 · the Welltory CSV row has no Health value, and keeps the rMSSD', ['Health' in csvRow, csvRow.rMSSD].join(' '), 'false 41');
             T.eq('PULSE-4 control · …and Clean signal is ok', full.row('Clean signal')[4], 'ok');
             var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
             T.eq('PULSE-4 · the status line names the removed rows and the coverage', cut.line, '1800 rows removed before the analysis (30.0%) · 70% coverage');

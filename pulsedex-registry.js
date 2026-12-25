@@ -454,7 +454,6 @@
     'pns effic': 'pnse',
     otr: 'otr',
     'clean signal': 'health',
-    health: 'health', // the column name of the Welltory CSV
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'vo₂ adj': 'vo2',

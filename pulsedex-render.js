@@ -699,7 +699,7 @@ const WT_COLS = [
 ];
 // Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
 // cell, and the preview table on the page leaves them out.
-const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score'];
+const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'];
 const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
@@ -739,8 +739,10 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // Four columns stay empty, because PulseDex has none of these scores: 'Stress(HRV)' and 'HRV Score'
-    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). The header keeps them, because
+    // Five columns stay empty. PulseDex does not have these four scores: 'Stress(HRV)' and 'HRV Score'
+    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). 'Health' stays empty
+    // too: the vendor column can hold a health score, and the PulseDex figure is about the data
+    // (#25157). The header keeps them, because
     // the page appends rows to a vendor log that has these columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
@@ -758,7 +760,6 @@ function wtRowObj(r) {
     HF: r.hf,
     LF: r.lf,
     VLF: r.vlf,
-    Health: r.health,
     // ── PulseDex extras ──
     'Recording mode': r.mode,
     'Duration min': r.durMin,
