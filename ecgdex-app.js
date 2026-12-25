@@ -743,6 +743,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     };
   }
 
+  /* The source of the resting HR in words, from `rhrBasis` of `ECGProfile.personalize`. The tile, the
+     VO₂max tile and the table row all read it. */
+  function restSource(r) {
+    if (r.rhrBasis === 'detected') return 'a rate from an earlier recording' + (r.rhrHoldReason ? ' · this one: ' + r.rhrHoldReason : '');
+    if (r.rhrBasis === 'session-mean') return 'session mean, not a resting rate · ' + r.rhrHoldReason;
+    return r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record';
+  }
+
   function renderKPI(r) {
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
@@ -750,6 +758,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* Card 25 (Tern #25122) · a resting HR from the night floor is the floor plus 8, and 8 is an
        assumption of the app. The tile prints the measured floor with its own name and no colour. */
     const floorTile = { l: 'Night HR floor', v: r.hrFloor + 'bpm', sub: 'p5 of ' + r.hrFloorEpochs + ' epoch rates', s: 'neutral' };
+    // A VO₂max from a session mean takes no grade: its rate is not a resting rate (Tern #25706).
+    const noRest = r.rhrBasis === 'session-mean';
     const personalized = [
       r.rhrFromFloor
         ? floorTile
@@ -759,7 +769,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-            sub: r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record',
+            sub: noRest || r.rhrBasis === 'detected' ? restSource(r) : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : restSource(r),
             /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the
                app with no source, and the 62 was a second limit with no source. */
             s: 'neutral'
@@ -767,8 +777,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' + (r.rhrFromFloor ? ' · rest = floor + 8' : '') : 'enter your age or HRmax',
-        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        sub: r.vo2Personal
+          ? 'ml/kg/min · HR-ratio' + (r.rhrFromFloor ? ' · rest = floor + 8' : '') + (noRest || r.rhrBasis === 'detected' ? ' · rest = ' + restSource(r) : '')
+          : 'enter your age or HRmax',
+        s: !r.vo2Personal || r.vo2adj == null || noRest ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
       }
     ];
     /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
@@ -2251,7 +2263,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             /* THE NOTE NAMES THE SOURCE OF THE VALUE (Tern #25187 E2). The arm of the night floor is the
                row above, so this arm holds an entered value or the mean HR of the record. The old text
                'Nocturnal floor + 8 (awake est)' stood on each long record, and on an entered value too. */
-            r.profile && r.profile.rhr > 0 ? 'Entered in the profile' : 'Measured · mean HR of the record'
+            restSource(r).replace(/^./, (c) => c.toUpperCase())
           ],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
          `expRmssd` (a prior) under the target "age norm". Same predicate, same disclosure. */
@@ -2272,7 +2284,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
         'ml/kg/min',
         '≥40',
-        !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
         r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),

@@ -73,16 +73,13 @@
         const n = parseFloat(v);
         return isFinite(n) ? n : 0;
       };
-      // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual override wins;
-      // else a value DETECTED from a loaded recording (cascade origin==='detected', e.g.
-      // another node's resting-HR); else 0 ⇒ the node falls back to its own auto-detection.
-      // Adopt ONLY origin==='detected' — never let the flat pop default become an override.
-      const detOr0 = (field) => {
-        const mv = num(man[field]);
-        if (mv > 0) return mv;
-        const r = DP().resolve(field);
-        return r.origin === 'detected' && r.v > 0 ? r.v : 0;
-      };
+      /* THE ENTRY AND THE DETECTED RATE ARE TWO FIELDS (Tern #25706). One field held both, so the
+         rate of the recording before stood in for an entry. It then came before the rate of the open
+         recording, and the export called it entered. `rhr` and `vo2gt` hold the manual entry only.
+         `rhrDetected` holds a rate from another recording, and `personalize` reads it last.
+         Only origin 'detected' counts, so the population default never gets in. */
+      const manOr0 = (field) => (num(man[field]) > 0 ? num(man[field]) : 0);
+      const _rd = DP().resolve('hrRest');
       // DEEP-AUDIT §19 — carry the CASCADE ORIGIN of every field COMPUTE uses. The values below are
       // still the population priors compute needs (age 42 / 80 kg / 178 cm are what the math runs on),
       // but the export must never present a prior as something the user told us. hrRest/vo2 already
@@ -101,8 +98,9 @@
         weight: clamp(num(p.weight) || 80, 30, 250),
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
-        rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        rhr: manOr0('hrRest'),
+        rhrDetected: _rd.origin === 'detected' && _rd.v > 0 ? _rd.v : 0,
+        vo2gt: manOr0('vo2'),
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: p.cpap === 'yes',
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -126,6 +124,7 @@
       height: clamp(v('ecgHeight', 178), 120, 230),
       hrmax: v('ecgHRmax', 0),
       rhr: v('ecgRHR', 0),
+      rhrDetected: 0,
       vo2gt: v('ecgVO2', 0),
       elev: _ev == null ? null : clamp(_ev, 0, 6000),
       cpap: cp ? cp.value === 'yes' : false,
@@ -266,6 +265,15 @@
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
+  /* A MEAN RATE IS NOT A RESTING RATE (Tern #19431 PPG-2, #25706). The rule of `restingHold` in
+     ppgdex-profile.js: a record gives a resting rate only with 5 minutes or more, no low-confidence
+     flag, and a rate from 40 to 100 bpm. The answer is the reason of the refusal, or null. */
+  function restingHold(r, rate) {
+    if (!(r.durSec >= 300)) return 'record under 5 min';
+    if (r.hrvLowConfidence) return 'low-confidence record';
+    if (!(rate >= 40 && rate <= 100)) return 'rate outside 40 to 100 bpm';
+    return null;
+  }
   function expectedRHR(age) {
     return Math.round(60 + Math.max(0, age - 30) * 0.12);
   }
@@ -319,7 +327,11 @@
         autoRHR = hrFloor + 8;
       }
     }
-    const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
+    /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the mean of
+       this recording. The last one is a session mean, and `rhrBasis` says so to each surface. */
+    const rhrHold = autoRHR == null ? null : restingHold(r, autoRHR);
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
+    const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
        The guard read `p.hrmax > rhrEff + 45`, and `null + 45` is 45 — so with no resting HR at all
        the margin leg tested an entry against a number nobody measured, and it waved through
@@ -362,7 +374,9 @@
       hrFloorEpochs: hrFloorN,
       /* Card 25 (Tern #25122) · true when the resting HR is the night floor plus 8. The 8 is an
          assumption of the app, so the surfaces print the measured floor and not the sum. */
-      rhrFromFloor: hrFloor != null && !(p.rhr > 0),
+      rhrFromFloor: hrFloor != null && (rhrBasis === 'record' || rhrBasis === 'session-mean'),
+      rhrBasis,
+      rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       autoRHR,
       rhrEff,
       hrmaxEff,
@@ -395,12 +409,17 @@
       try {
         var _det = {
           /* An estimate over an assumed age is not a detection of this person. */
-          vo2: r.vo2Personal ? vo2a : null,
-          hrRest: autoRHR,
+          /* A held recording hands on neither value. `prefillFrom` skips a null, so the older rate stays. */
+          vo2: r.vo2Personal && !rhrHold && rhrBasis !== 'detected' ? vo2a : null,
+          hrRest: rhrHold ? null : autoRHR,
           /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
-          _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'
+          _note: rhrHold
+            ? 'ECGDex · no resting HR from this record: ' + rhrHold
+            : hrFloor != null
+              ? 'ECGDex long record · resting HR from the HR floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)'
+              : 'ECGDex · resting HR is the mean HR of the record'
         };
-        if (hrFloor != null) _det._floor = hrFloor;
+        if (hrFloor != null && !rhrHold) _det._floor = hrFloor;
         DP().setDetected(_det);
         DP().prefillFrom(_det);
         if (_dexPanel) _dexPanel.refresh();
@@ -448,12 +467,14 @@
          the epochs behind it; an entered or awake-measured value needs no such count. */
       /* Card 25 (Tern #25122) · the floor is a measured value and has its own name. It gets no
          colour: the age norm is a norm of the resting HR when awake, and the floor is not that. */
-      r.hrFloor != null && !(r.profile && r.profile.rhr > 0)
+      r.rhrFromFloor
         ? { v: r.hrFloor, fmt: (v) => v.toFixed(0), badge: floorName, label: floorName + ' · p5 of ' + r.hrFloorEpochs, cls: () => 'neutral' }
         : {
             v: r.rhrEff,
             fmt: (v) => v.toFixed(0),
-            label: 'Rest HR',
+            badge: 'Rest HR',
+            // A rate that this recording did not give names its source (Tern #25706).
+            label: r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : r.rhrBasis === 'session-mean' ? 'Session mean HR' : 'Rest HR',
             // No colour from the age estimate of the app: it has no source (Tern #25230 section 2).
             cls: () => 'neutral'
           },

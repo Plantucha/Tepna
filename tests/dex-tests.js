@@ -29097,11 +29097,7 @@
       var appSrc = (env.sources && env.sources['ecgdex-app.js']) || '';
       T.ok('the app source is readable', appSrc.length > 2000, String(appSrc.length));
       T.eq('E2 · no row says "Nocturnal floor + 8 (awake est)"', (appSrc.match(/\? 'Nocturnal floor \+ 8/g) || []).length, 0);
-      T.eq(
-        'E2 · the row of an entered resting HR says who entered it',
-        (appSrc.match(/r\.profile && r\.profile\.rhr > 0 \? 'Entered in the profile' : 'Measured · mean HR of the record'/g) || []).length,
-        1
-      );
+      T.eq('E2 · the row of an entered resting HR says who entered it', (appSrc.match(/restSource\(r\)\.replace\(/g) || []).length, 1);
       T.eq('E2 · the tile says the same', (appSrc.match(/r\.profile && r\.profile\.rhr > 0 \? 'entered in the profile' : 'mean HR of the record'/g) || []).length, 1);
       var dspSrc = (env.sources && env.sources['ecgdex-dsp.js']) || '';
       T.eq('#25188 · the export text of the epochs names no IR-risk', [dspSrc.length > 2000, (dspSrc.match(/IR-risk/g) || []).length], [true, 0]);
@@ -68109,6 +68105,97 @@
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
     });
 
+    /* Tern #25706 (from Avocet #25702). The probe that found it: night B, opened after night A, showed
+       the resting rate and the VO₂max of night A, and the export called that rate entered. */
+    group('ECGDex — the resting HR of a recording is its own, and only an entry reads as entered (#25706)', 'ecgdex-profile · personalize · rest-basis', function (T) {
+      var P = env.ECGProfile,
+        DPr = env.DexProfile;
+      if (!P || !DPr) {
+        T.skip('ECGProfile and DexProfile are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      var rec = DPr.getRecord(),
+        keep = JSON.stringify({ manual: rec.manual, detected: rec.detected, age: rec.age, ageSet: rec.ageSet }),
+        keepRt = DPr.getDetected();
+      var eps = function (hr) {
+        return Array.from({ length: 84 }, function (_, i) {
+          return { hr: hr + (i % 3), rmssd: 40 };
+        });
+      };
+      var night = function (floor, over) {
+        return P.personalize(
+          Object.assign({ dispRm: 40, hr: floor + 5, longRec: true, ambulatory: false, tier: 'overnight', durSec: 25200, durMin: 420, hrvLowConfidence: false, epochs: eps(floor) }, over)
+        );
+      };
+      var strip = function (over) {
+        return P.personalize(Object.assign({ dispRm: 40, hr: 150, longRec: false, ambulatory: false, tier: 'short', durSec: 1200, durMin: 20, hrvLowConfidence: false }, over));
+      };
+      var clean = function () {
+        rec.manual = {};
+        rec.detected = {};
+        rec.age = 40;
+        rec.ageSet = true;
+        DPr.setDetected({});
+      };
+      try {
+        clean();
+        var alone = night(70);
+        clean();
+        var a = night(50),
+          b = night(70),
+          again = night(70);
+        T.eq('CONTROL · night A gives its floor plus 8', [a.rhrEff, a.rhrBasis], [58, 'record']);
+        T.eq('🔴 1 · night B, opened after night A, has its own rate', [b.rhrEff, b.rhrBasis, b.rhrFromFloor], [78, 'record', true]);
+        T.eq('🔴 1 · its VO₂max is the one of night B alone', [b.vo2adj, again.vo2adj], [alone.vo2adj, alone.vo2adj]);
+        T.ok('CONTROL · the two nights differ in VO₂max', a.vo2adj !== b.vo2adj, a.vo2adj + ' ' + b.vo2adj);
+        T.eq('🔴 2 · an estimate of the app is no entered ground truth, also on a second draw', [b.vo2gt, again.vo2gt], [null, null]);
+        T.eq('🔴 2 · a detected rate is no entered rate', [again.profile.rhr, again.profile.rhrDetected], [0, 78]);
+
+        rec.manual = { hrRest: 52, vo2: 47 };
+        var ent = night(70);
+        T.eq('CONTROL · an entry comes first, and it is the ground truth', [ent.rhrEff, ent.rhrBasis, ent.vo2gt, ent.rhrFromFloor], [52, 'profile', 47, false]);
+
+        clean();
+        var ex = strip();
+        T.eq('🔴 3 · a strip at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
+        T.eq('🔴 3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        T.eq('3 · the next night has its own rate', night(50).rhrEff, 58);
+        var after = strip();
+        T.eq('3 · a held strip after a night uses the rate of that night, and says so', [after.rhrEff, after.rhrBasis], [58, 'detected']);
+        T.eq('3 · the held strip leaves the saved rate as it was', rec.detected.hrRest, 58);
+        clean();
+        T.eq(
+          '3 · each condition holds the record, and names itself',
+          [strip({ hr: 60, durSec: 299 }), strip({ hr: 60, durSec: undefined }), strip({ hr: 60, hrvLowConfidence: true }), strip({ hr: 39 }), strip({ hr: 101 })].map(function (r) {
+            return r.rhrHoldReason;
+          }),
+          ['record under 5 min', 'record under 5 min', 'low-confidence record', 'rate outside 40 to 100 bpm', 'rate outside 40 to 100 bpm']
+        );
+        clean();
+        T.eq(
+          'CONTROL · the limits themselves pass: 300 s, 40 bpm and 100 bpm',
+          [strip({ hr: 40, durSec: 300 }), strip({ hr: 100, durSec: 300 })].map(function (r) {
+            return r.rhrBasis + ':' + r.rhrEff;
+          }),
+          ['record:40', 'record:100']
+        );
+        clean();
+        T.eq('no rate at all has no basis', [strip({ hr: null }).rhrBasis, strip({ hr: null }).rhrEff], [null, null]);
+      } finally {
+        var k = JSON.parse(keep);
+        rec.manual = k.manual;
+        rec.detected = k.detected;
+        rec.age = k.age;
+        rec.ageSet = k.ageSet;
+        DPr.setDetected(keepRt);
+      }
+      var dsp = (env.sources && env.sources['ecgdex-dsp.js']) || '';
+      T.ok(
+        'the export states the basis of the rate and the reason of a refusal',
+        /restingHRBasis: r\.rhrBasis \?\? null/.test(dsp) && /restingHRHoldReason: r\.rhrHoldReason \?\? null/.test(dsp),
+        String(dsp.length)
+      );
+    });
     group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
       var src = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok('ANTI-VACUITY · ecgdex-app.js reaches this lane as text', src.length > 100000, src.length + ' chars');
@@ -154234,7 +154321,8 @@
       var detOf = function (age) {
         P._setStore(mk());
         if (age) P.setManual('age', age);
-        PF.personalize(fresh());
+        /* 10 min: a record under 5 min holds its rate and hands on nothing (Tern #25706, point 3). */
+        PF.personalize(Object.assign(fresh(), { durSec: 600 }));
         return P.getDetected().vo2;
       };
       T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
@@ -154305,7 +154393,7 @@
       T.eq('the resting-HR subscore takes no class from the age estimate', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile names the app estimate only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm'/.test(appSrc), 'label guard missing');
+      T.ok('the Rest-HR tile names the app estimate only when the age was entered', /restSource\(r\) : r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm'/.test(appSrc), 'label guard missing');
       T.eq('no Rest-HR grade reads the age estimate or the 62 (KPI + table row)', (appSrc.match(/r\.rhrEff <= /g) || []).length + (appSrc.match(/expRHR \|\| 62/g) || []).length, 0);
       /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
          156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this

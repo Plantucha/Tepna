@@ -8290,6 +8290,10 @@
         })(),
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier recording) or
+           'session-mean' (not a resting rate). `restingHRHoldReason` says why this record gave none. */
+        restingHRBasis: r.rhrBasis ?? null,
+        restingHRHoldReason: r.rhrHoldReason ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
         /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
