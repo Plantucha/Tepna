@@ -3644,7 +3644,8 @@
           lbgi: 'mean(10·f² for f<0), f=1.509·(ln(BG)^1.084 − 5.381)',
           hbgi: 'mean(10·f² for f>0)',
           gvp: '(traceLength/flatLength − 1)·100',
-          mag: 'Σ|ΔBG| / hours',
+          // the sum means nothing without the step ΔBG was taken over (iglu takes 60 min, this takes the path step)
+          mag: 'Σ|ΔBG| / hours' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'),
           grade: 'mean of 425·(log10(log10(BG_mmol))+0.16)², capped 50',
           adrr: 'mean over days of (LRmax+HRmax) in Kovatchev risk space'
         },
