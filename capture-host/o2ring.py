@@ -564,7 +564,7 @@ def _emit_csv(dat_path: str):
         print(
             f"  trailer: avg_spo2={trailer['avg_spo2']} min={trailer['min_spo2']} "
             f"avg_hr={trailer['avg_hr']} dur={trailer['total_seconds']}s  "
-            f"self-consistency={'PASS' if ok else 'CHECK header offset'}"
+            f"self-consistency={'NOT COMPARED' if ok is None else 'PASS' if ok else 'CHECK header offset'}"
         )
     # The decision is parse_dat's, so the object is parse_dat's too — printed here, never rebuilt
     # (a second builder over the same bands is the drift §🎫 forbids). One line, after the prose.

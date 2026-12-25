@@ -846,6 +846,18 @@ def test_emit_csv_scales_the_times_of_a_ring_that_does_not_record_each_second(tm
     assert f"({n} samples, 1 s each)" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("avg, word", [(0, "NOT COMPARED"), (255, "NOT COMPARED"), (1, "CHECK header offset")])
+def test_emit_csv_says_when_the_trailer_gives_no_average(tmp_path, capsys, avg, word):
+    import parse_dat
+
+    data = bytearray(parse_dat._build_synthetic_dat()[0])
+    data[-48 + 34] = avg
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(bytes(data))
+    o2ring._emit_csv(str(p))
+    assert f"self-consistency={word}\n" in capsys.readouterr().out
+
+
 def test_emit_csv_import_error(monkeypatch, tmp_path, capsys):
     monkeypatch.setitem(sys.modules, "parse_dat", None)
     o2ring._emit_csv(str(tmp_path / "x.dat"))

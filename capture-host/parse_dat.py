@@ -30,6 +30,7 @@ import json
 import os
 import sys
 
+import oxyii
 import verdict as VD
 import writers
 
@@ -66,14 +67,14 @@ def parse_oxy_dat(data: bytes):
         trailer = {
             "finalized": True,
             "total_seconds": t[12] | (t[13] << 8),
-            "avg_spo2": t[34],
-            "min_spo2": t[35],
+            "avg_spo2": oxyii.trailer_vital(t[34]),
+            "min_spo2": oxyii.trailer_vital(t[35]),
             "desat_ge3": t[36],
             "desat_ge4": t[37],
             "seconds_below_90": t[39] | (t[40] << 8),
             "episodes_below_90": t[41],
             "o2_score_x10": None if score == 0xFF else score,
-            "avg_hr": t[47],
+            "avg_hr": oxyii.trailer_vital(t[47]),
         }
     meta = {"header_len": HEADER_LEN, "sample_hz": 1, "n_samples": len(samples), "finalized": trailer is not None}
     return meta, samples, trailer
@@ -102,17 +103,23 @@ def oxy_start_dt(fname):
 
 
 def self_consistency(samples, trailer):
-    """Returns (ok, list_of_notes). Validates header offset + layout on real files."""
+    """Returns (ok, list_of_notes). Validates header offset + layout on real files.
+
+    `ok` is None when nothing was compared: no trailer, or a trailer that states no average SpO₂ while
+    the sample count agrees. A count that does not agree is a finding by itself, so `ok` is then False."""
     notes = []
     if not trailer:
         return None, ["no valid trailer (unfinalized file, or wrong trailer offset)"]
     valid = [s["spo2"] for s in samples if s["spo2"] is not None]
-    ok = True
-    if valid:
+    ok: bool | None = True
+    if trailer["avg_spo2"] is None:
+        notes.append("the trailer states no average SpO₂ (0 or 255), so the mean was not compared")
+        ok = None
+    elif valid:
         body_mean = sum(valid) / len(valid)
         d = abs(body_mean - trailer["avg_spo2"])
         notes.append(f"mean valid spo2 {body_mean:.1f} vs trailer avg {trailer['avg_spo2']} (|d|={d:.1f}, want <=1)")
-        ok &= d <= 1
+        ok = d <= 1
     else:
         notes.append("no valid spo2 samples to compare")
         ok = False
@@ -123,7 +130,8 @@ def self_consistency(samples, trailer):
     notes.append(
         f"n_samples {len(samples)} vs trailer total_seconds {trailer['total_seconds']} (|d|={dn}, want <={tol})"
     )
-    ok &= dn <= tol
+    if dn > tol:
+        ok = False
     if dn > tol and looks_like_interval(implied_interval_s(samples, trailer)):
         # Before blaming a shifted header offset, check the cheaper explanation: a sample count that
         # is a clean 1/N of total_seconds is a ring recording at an N-second `storage_interval`, not
@@ -153,7 +161,8 @@ def _count_tol(total_seconds: int) -> int:
 
 def consistency_verdict(samples, trailer, path: str = "<dat>") -> dict:
     """PURE over what `parse_oxy_dat` returned: PASS both bands hold · FAIL a band is violated (the
-    consistency notes are the reason) · NOT_RUN no valid trailer."""
+    consistency notes are the reason) · UNKNOWN the count band holds and the trailer states no average
+    SpO₂ to compare with · NOT_RUN no valid trailer."""
     n = len(samples)
     valid = [x["spo2"] for x in samples if x["spo2"] is not None]
     pop = {"checked": len(valid), "eligible": n, "excluded": n - len(valid)}
@@ -175,10 +184,11 @@ def consistency_verdict(samples, trailer, path: str = "<dat>") -> dict:
     # rounded mean can land on the other side of the tolerance, so a FAIL could show `bands_violated` 0.
     raw_mean = sum(valid) / len(valid) if valid else None
     mean = round(raw_mean, 2) if raw_mean is not None else None
-    mean_ok = raw_mean is not None and abs(raw_mean - trailer["avg_spo2"]) <= SPO2_MEAN_TOL
+    avg = trailer["avg_spo2"]
+    mean_ok = avg is None or (raw_mean is not None and abs(raw_mean - avg) <= SPO2_MEAN_TOL)
     result = {
         "spo2_mean": mean,
-        "trailer_avg_spo2": trailer["avg_spo2"],
+        "trailer_avg_spo2": avg,
         "spo2_mean_tol": SPO2_MEAN_TOL,
         "n_samples": n,
         "trailer_total_seconds": trailer["total_seconds"],
@@ -186,15 +196,17 @@ def consistency_verdict(samples, trailer, path: str = "<dat>") -> dict:
         "bands_violated": (0 if mean_ok else 1)
         + (0 if abs(n - trailer["total_seconds"]) <= _count_tol(trailer["total_seconds"]) else 1),
     }
+    # A band with nothing to compare is not a band that holds, so it cannot give a PASS.
+    status = "FAIL" if result["bands_violated"] else "UNKNOWN" if avg is None else "PASS"
     return VD.make(
         gate=VERDICT_GATE,
-        status="PASS" if result["bands_violated"] == 0 else "FAIL",
+        status=status,
         population=pop,
         criterion=VERDICT_CRITERION,
         result=result,
         evidence=ev,
         tool="capture-host/parse_dat.py",
-        reason=None if result["bands_violated"] == 0 else "; ".join(notes),
+        reason=None if status == "PASS" else "; ".join(notes),
     )
 
 
@@ -381,10 +393,10 @@ def main():
         for k, v in trailer.items():
             print(f"  {k}: {v}")
         c_ok, notes = self_consistency(samples, trailer)
-        print(f"self-consistency: {'PASS' if c_ok else 'CHECK'}")
+        print(f"self-consistency: {'NOT COMPARED' if c_ok is None else 'PASS' if c_ok else 'CHECK'}")
         for nline in notes:
             print("  -", nline)
-        if not c_ok and interval_s == 1.0:
+        if c_ok is False and interval_s == 1.0:
             print(
                 "  ^ if this fails on a real off-body pull, the FILE_DATA header offset "
                 "likely differs from the export format (samples shifted by a constant)."

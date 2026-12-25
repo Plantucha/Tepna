@@ -12131,3 +12131,36 @@ def test_run_oxyii_a_phase_send_that_fails_costs_only_its_own_row(tmp_path, monk
     assert [r[1] for r in rows if r[1] in ("read", "phase")] == ["read"] * len(infos[::2])
     hits = [r.getMessage() for r in caplog.records if "phase read failed" in r.getMessage()]
     assert len(hits) == len(infos[1::2]) and "Ring" in hits[0] and "link busy" in hits[0], hits
+
+
+@pytest.mark.parametrize("held, declared, n_rows", [(5, 5, True), (3, 5, True), (0, 5, False)])
+def test_run_oxyii_reports_a_wave_reply_that_holds_less_than_it_declares(
+    tmp_path, monkeypatch, caplog, held, declared, n_rows
+):
+    """The rows of a short reply looked like the rows of a full one, and a reply with no sample left no
+    trace at all. The session now names the replies and the absent samples."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    monkeypatch.setattr(capture, "O2WAVE_POLL_MODE", capture.O2WAVE_POLL_SPLIT)
+    payload = b"\x00\x00\x00\x00" + declared.to_bytes(2, "little") + bytes(range(10, 10 + held))
+    c = FakeGattClient()
+    sent = []
+
+    def on_live(data):
+        if data[1] == oxyii.OP_LIVE:
+            c.notify(0, _o2ring_live_reply())
+        elif data[1] == oxyii.OP_SAMPLES_A:
+            sent.append(1)
+            c.notify(0, oxyii.encode(oxyii.OP_SAMPLES_A, payload))
+
+    c.on_live = on_live
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 8)
+    _run(capture.run_oxyii(_o2dev(name="Ring", streams=["spo2"]), str(tmp_path)))
+    assert len(sent) >= 2
+    line = f"Ring: {len(sent)} reply(ies) of the ring declared more wave samples than they held"
+    assert (f"{line} ({len(sent) * (declared - held)} absent)" in caplog.text) is (held < declared)
+    assert ("declared more wave samples" in caplog.text) is (held < declared)
+    rows = "".join(p.read_text() for p in (tmp_path / "captures").rglob("*_PMDARRIVAL.csv"))
+    assert ("PPG_FRAME_A" in rows) is n_rows

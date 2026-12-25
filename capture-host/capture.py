@@ -6997,6 +6997,7 @@ class _OxyiiLink:
     _rtc_due: list[bool]
     _storm_hit: list[float | None]
     _acc_unexpected: list[bool]
+    _wave_a_short: list[int]
     _auth_seen: list[bool]
     _auth_payload: list[bytes | None]
     _auth_unknown: list[bool]
@@ -7295,6 +7296,12 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
     # otherwise drop it — it is a different opcode carrying a different payload.
     if r and r[0] == oxyii.OP_SAMPLES_A and (plethawr or O2WAVE_POLL_MODE == O2WAVE_POLL_SPLIT):
         _recs = oxyii.parse_samples_a(r[1])
+        # A body shorter than the count the ring declares gave fewer rows and no sign. The count is taken
+        # here and not under `if _recs`: a reply that declares samples and delivers none is the worst case.
+        _lost = (oxyii.samples_a_declared(r[1]) or 0) - len(_recs)
+        if _lost:
+            cx._wave_a_short[0] += 1
+            cx._wave_a_short[1] += _lost
         if _recs:
             _ph = _now()
             # E11's arrival logger follows the opcode that CARRIES THE FRAMES, which
@@ -8005,6 +8012,8 @@ async def run_oxyii(dev: dict, root: str):
         # `frames` is the ring's honest liveness signal (a decoded frame means it is still talking to
         # us, worn or not); `identity_seen` is set by the 0xE1 branch of on_data.
         frames = [0]
+        # Beside `frames` and not beside the reassembler: the finally reads it, and the connect can raise first.
+        _wave_a_short = [0, 0]  # 0x03 replies with a short body · the samples they did not deliver
         identity_seen = [False]
         # An OP_AUTH verdict that ENDS the session is not a link fault, and must not be paid for like
         # one: the exponential backoff exists for a radio that keeps dropping, and an encrypted ring is
@@ -8226,6 +8235,7 @@ async def run_oxyii(dev: dict, root: str):
                     _rtc_due=_rtc_due,
                     _storm_hit=_storm_hit,
                     _acc_unexpected=_acc_unexpected,
+                    _wave_a_short=_wave_a_short,
                     _auth_seen=_auth_seen,
                     _auth_payload=_auth_payload,
                     _auth_unknown=_auth_unknown,
@@ -8712,6 +8722,12 @@ async def run_oxyii(dev: dict, root: str):
             # Report the honest gaps this session inserted. Silence here would re-create the very problem
             # the gap insertion fixes — a lossy link that LOOKS clean. Logged even at zero, so "no gaps"
             # is an observation rather than an absence of evidence.
+            if _wave_a_short[0]:
+                log.warning(
+                    "%s: %d reply(ies) of the ring declared more wave samples than they held (%d absent)",
+                    name,
+                    *_wave_a_short,
+                )
             if ppgwr and ppg_grid[0].idx:
                 # Phrased as what was MEASURED (a grid advance), not as a conclusion about the link. The
                 # old wording asserted "%% of the session's real time was lost by the link" — which the

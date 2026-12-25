@@ -28,6 +28,11 @@ OP_AUTH, OP_SETUP, OP_LIVE, OP_SET_TIME = 0xFF, 0x10, 0x04, 0xC0
 # .dat transfer outright if a firmware ever negotiated the 517 MTU. 2048 cannot be reached by a genuine
 # frame, still caps a mis-framed stream's damage at ~2 KB instead of ~64 KB, and cannot regress the pull.
 MAX_FRAME_LEN = 2048
+# The one reply that can be longer: the file list is one count byte and 16 bytes for each session. The
+# count is a u8, so 255 sessions are the most a reply can name. From 128 sessions the payload is 2,049
+# bytes, and the limit above removed the whole list. Only this opcode gets the larger limit, so a
+# damaged length on the live stream holds the frames after it no longer than before.
+MAX_FILE_LIST_LEN = 1 + 255 * 16
 _LEPU = hashlib.md5(b"lepucloud").digest()  # protocol salt (MD5 of the literal ASCII "lepucloud")
 
 
@@ -417,9 +422,9 @@ class Reassembler:
             # or truncated notification can claim up to 65535 and park the reassembler waiting for bytes
             # that never come — swallowing every VALID frame that follows into one bogus buffer (~64 KB
             # is ~7 minutes at this data rate) until the link happens to drop. Nothing this device sends
-            # is anywhere near that (see MAX_FRAME_LEN). Treat an implausible length as loss of sync —
+            # is anywhere near that (see MAX_FRAME_LEN and MAX_FILE_LIST_LEN). Treat an implausible length as loss of sync —
             # drop the lead byte and resync on the next 0xA5 — rather than trusting it.
-            if ln > MAX_FRAME_LEN:
+            if ln > (MAX_FILE_LIST_LEN if self.buf[1] == OP_FILE_LIST else MAX_FRAME_LEN):
                 self._drop(1)
                 continue
             total = 7 + ln + 1
@@ -967,6 +972,17 @@ def samples_a_frame(seq: int = 0) -> bytes:
     return encode(OP_SAMPLES_A, SAMPLES_A_ARG, seq)
 
 
+def samples_a_declared(payload: bytes) -> int | None:
+    """The count of samples the DEVICE DECLARES for this 0x03 reply ([4:6], u16 LE), or None when the
+    reply is shorter than its header.
+
+    `parse_samples_a` slices `[6:6+N]`, so a reply with a short body gives fewer samples and no sign.
+    `declared - len(parse_samples_a(p))` is the loss, as `ppg_sample_count` gives it for a 0x04 frame."""
+    if len(payload) < SAMPLES_A_HDR:
+        return None
+    return int.from_bytes(payload[4:6], "little")
+
+
 def parse_samples_a(payload: bytes) -> list[tuple[int, int]]:
     """cmd=0x03 reply -> [(sample, is_beat_marker), ...], or [] when there are no records.
 
@@ -985,9 +1001,9 @@ def parse_samples_a(payload: bytes) -> list[tuple[int, int]]:
 
     The count is taken from the device's own field and the slice is bounded by the buffer, so a trailer
     of any size is ignored rather than absorbed into the body (the rule parse_rt_ppg follows)."""
-    if len(payload) < SAMPLES_A_HDR:
+    n = samples_a_declared(payload)
+    if n is None:
         return []
-    n = int.from_bytes(payload[4:6], "little")
     body = payload[SAMPLES_A_HDR : SAMPLES_A_HDR + n]
     out: list[tuple[int, int]] = []
     last = len(body) - 1
@@ -1253,6 +1269,13 @@ _TRAILER_LEN = 48
 _TRAILER_SUBMAGIC = bytes([0x48, 0x12, 0x5A, 0xDA])
 
 
+def trailer_vital(v: int) -> int | None:
+    """One SpO₂ or heart-rate byte of a Format-A trailer, or None for the two values that are no
+    measurement: 0, and 0xFF, the byte this format writes for "invalid" in the sample body and in the
+    score. No other value is refused here: a low average can be real, and a reader must see it."""
+    return None if v in (0, 0xFF) else v
+
+
 def parse_oxy_trailer(data: bytes) -> dict | None:
     """The 48-byte Format-A trailer from a full recording's bytes → session stats, or None.
 
@@ -1305,8 +1328,8 @@ def parse_oxy_trailer(data: bytes) -> dict | None:
         "interval_s": interval,
         "duration_s": samples * interval,
         "start_t_ms": int.from_bytes(t[8:12], "little") * 1000,  # FLOATING wall clock — see above
-        "avg_spo2": t[34],
-        "min_spo2": t[35],
+        "avg_spo2": trailer_vital(t[34]),
+        "min_spo2": trailer_vital(t[35]),
         "desat_ge3": t[36],
         "desat_ge4": t[37],
         "seconds_below_90": t[39] | (t[40] << 8),
@@ -1315,7 +1338,7 @@ def parse_oxy_trailer(data: bytes) -> dict | None:
         "pct_below_90": t[38],
         "steps": int.from_bytes(t[43:47], "little"),
         "o2_score_x10": None if score == 0xFF else score,
-        "avg_hr": t[47],
+        "avg_hr": trailer_vital(t[47]),
     }
 
 

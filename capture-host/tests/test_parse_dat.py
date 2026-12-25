@@ -538,3 +538,27 @@ def test_the_csv_interval_has_one_owner_and_is_1_when_nothing_says_otherwise():
     for trailer in (None, {"total_seconds": 100}, {"total_seconds": 137}, {"total_seconds": 0}):
         assert parse_dat.csv_interval_s(samples, trailer) == 1.0, trailer
     assert parse_dat.csv_interval_s([], {"total_seconds": 200}) == 1.0
+
+
+# ── a trailer byte that is no measurement ────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("raw", [0, 255])
+def test_a_trailer_vital_of_0_or_255_is_None_and_the_mean_is_not_compared(raw):
+    data = _file((97, 60, 0), (97, 60, 0), (97, 60, 0), trailer=_trailer(avg_spo2=raw, min_spo2=raw, avg_hr=raw))
+    _meta, samples, trailer = parse_dat.parse_oxy_dat(data)
+    assert (trailer["avg_spo2"], trailer["min_spo2"], trailer["avg_hr"]) == (None, None, None)
+    ok, notes = parse_dat.self_consistency(samples, trailer)
+    assert ok is None and "states no average SpO₂" in notes[0] and "n_samples 3" in notes[1]
+
+
+def test_a_wrong_count_is_a_finding_when_the_trailer_states_no_average_too():
+    ok, _notes = parse_dat.self_consistency([{"spo2": 97}] * 10, {"avg_spo2": None, "total_seconds": 500})
+    assert ok is False
+
+
+def test_the_command_says_NOT_COMPARED_and_does_not_blame_the_header(tmp_path, monkeypatch, capsys):
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(_file((97, 60, 0), (97, 60, 0), (97, 60, 0), trailer=_trailer(avg_spo2=0)))
+    monkeypatch.setattr(sys, "argv", ["parse_dat.py", str(p)])
+    parse_dat.main()
+    out = capsys.readouterr().out
+    assert "self-consistency: NOT COMPARED" in out and "header offset" not in out
