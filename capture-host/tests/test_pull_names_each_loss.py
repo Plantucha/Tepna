@@ -241,6 +241,45 @@ def test_A_LOSS_THAT_THE_NEXT_PASS_CAN_BRING_IS_LEFT_ON_THE_RING(tmp_path, monke
     assert left == ["short"] and f"{len(blobs[B])} of {len(blobs[B]) + 10} bytes" in lost[0]
 
 
+def test_A_MUTE_SEEK_IS_FOLLOWED_BY_ONE_START_FROM_0(tmp_path, monkeypatch):
+    """The size is known by then, so a late reply can only be to the seek of this same session."""
+    blobs = {A: _blob(1)}
+    (tmp_path / f"Wellue_O2Ring-S_{A}_STORED.dat.part").write_bytes(blobs[A][:300])
+    ring = MuteRing(blobs, no_seek=[A])
+    files, lost = _pull(monkeypatch, tmp_path, ring, resume=1)
+    assert ring.starts == [(A, 0), (A, 300), (A, 0)]
+    assert _holds(files, A, blobs[A]) and lost == []
+
+
+class ShortStartRing(MuteRing):
+    """A ring that cuts the reply to some STARTs to 2 bytes. `short` holds (session, is it a seek)."""
+
+    def __init__(self, blobs, short=(), **kw):
+        super().__init__(blobs, **kw)
+        self.short = set(short)
+
+    def _reply(self, op, payload):
+        if op == oxyii.OP_FILE_START and (self.starts[-1][0], self.starts[-1][1] > 0) in self.short:
+            payload = payload[:2]
+        super()._reply(op, payload)
+
+
+@pytest.mark.parametrize("seek, which", [(False, "START"), (True, "resume START")])
+def test_A_START_REPLY_WITH_NO_SIZE_IS_A_LOSS_AND_NOT_A_MUTE_SESSION(tmp_path, monkeypatch, seek, which):
+    """The ring still holds that session, so the pass names it and withholds the stamp of a whole pull.
+
+    The reply is still an answer. The mute session before it and the one after it are not two in a row,
+    so the pass goes on to the last session."""
+    blobs = {A: _blob(1), B: _blob(2), C: _blob(3), D: _blob(4)}
+    if seek:
+        (tmp_path / f"Wellue_O2Ring-S_{B}_STORED.dat.part").write_bytes(blobs[B][:512])
+    ring = ShortStartRing(blobs, short=[(B, seek)], mute=[A, C])
+    left, lost = _left(monkeypatch, tmp_path, ring, resume=1)
+    assert left == ["mute", "no-size", "mute"]
+    assert lost[1] == f"session {B}: the {which} reply held no size"
+    assert [r["session"] for r in _rows(tmp_path) if r["state"] == "COMMITTED"] == [D]
+
+
 def test_A_RESUMED_FILE_THAT_WAS_REFUSED_IS_LEFT_ON_THE_RING(tmp_path, monkeypatch):
     part = tmp_path / f"Wellue_O2Ring-S_{A}_STORED.dat.part"
     part.write_bytes(b"\xff" * 512)
