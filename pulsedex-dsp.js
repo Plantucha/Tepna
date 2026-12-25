@@ -1790,24 +1790,38 @@
      stamp column this node already sorts, aligns and windows on, so a seam index and a beat index
      describe the same instant.
 
-     Three states are counted, never guessed:
-       · no axis (no stamps)        → every seam unplaced
-       · a non-finite stamp         → that seam unplaced
-       · a stamp after the last beat → unplaced, NOT clamped to `N - 1`
-     The last one is the trap: clamping would refuse the whole record over a seam that lies outside it,
-     and an over-refusal reads exactly like a correct one.
+     Five states are counted, never guessed:
+       · no axis (no stamps)          → every seam unplaced
+       · a non-finite stamp           → that seam unplaced
+       · a stamp after the last beat   → unplaced, NOT clamped to `N - 1`
+       · a stamp before the first beat → unplaced, and counted in `beforeStart` as well
+       · a stamp ON the first beat     → placed, with NO index: no beat stands before it, so there is
+                                         no join between two beats that it can break
+     The two outer ones are the trap: clamping would refuse the whole record over a seam that lies
+     outside it, and an over-refusal reads exactly like a correct one. The sidecar covers the whole
+     stream, so a seam hours before this record starts is an ordinary row of it (D18).
 
      ONE MERGED PASS over the beats rather than a scan per seam — the sidecar's rows are already in
      arrival order and the beats are sorted, so a shared cursor is linear in the longer of the two. */
   function placeRecordedPdSeams(recordedSeams, tsMs) {
-    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = Array.isArray(tsMs) ? tsMs.length : 0;
+    const first = N > 0 ? tsMs.find((t) => isFinite(t)) : undefined;
     const stamps = [];
     for (let i = 0; i < recordedSeams.length; i++) {
       const tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (!(N > 0) || tMs == null || !isFinite(tMs)) {
         out.unplaced++;
+        continue;
+      }
+      if (tMs < first) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
+      if (tMs === first) {
+        out.placed++;
         continue;
       }
       stamps.push(tMs);
@@ -1854,9 +1868,21 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
-  function _pdSeamState(src, placed, unplaced) {
+  function _pdSeamState(src, placed, unplaced, beforeStart) {
     const sc = src && src._seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: (src && src._seamsErr) || 'no-seam-sidecar' };
+    if (!sc)
+      return {
+        deviceAxis: null,
+        seams: null,
+        examined: null,
+        placed: null,
+        unplaced: null,
+        unplacedBeforeStart: null,
+        flatRows: null,
+        boundMs: null,
+        stream: null,
+        reason: (src && src._seamsErr) || 'no-seam-sidecar'
+      };
     if (sc.placedNone) {
       return {
         seams: null,
@@ -1864,6 +1890,7 @@
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: sc.dataRows,
+        unplacedBeforeStart: null,
         flatRows: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: sc.stream || null,
@@ -1880,6 +1907,7 @@
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: 0,
+        unplacedBeforeStart: 0,
         flatRows: sc.flatRows,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: sc.stream || null,
@@ -1892,6 +1920,9 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      /* Of the unplaced rows, those whose stamp is before the first beat of the record (D18). They are
+         seams of an earlier stretch of the stream. Null when the caller did not count them. */
+      unplacedBeforeStart: beforeStart != null ? beforeStart : null,
       flatRows: sc.flatRows,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       stream: sc.stream || null,
@@ -1903,11 +1934,12 @@
   }
 
   /* ONE BODY for every road: reads the sidecar hung by `attachPdSeams`, places it on `tsMs`, and
-     returns both the export annotation and the refusal the placement earns. `refuses` is placement,
-     never presence — a row the reader could not place refuses nothing. */
+     returns both the export annotation and the refusal the placement earns. `refuses` reads the
+     INDICES, never the row count — a row the reader could not place refuses nothing, and neither does
+     a row on the first beat, which is placed and breaks no join. */
   function pdSeamVerdict(src, tsMs) {
     const rec = placeRecordedPdSeams(src && src._recordedSeams, tsMs);
-    return { ann: _pdSeamState(src, rec.placed, rec.unplaced), seamIdx: rec.seamIdx, placed: rec.placed, unplaced: rec.unplaced, refuses: rec.placed > 0 };
+    return { ann: _pdSeamState(src, rec.placed, rec.unplaced, rec.beforeStart), seamIdx: rec.seamIdx, placed: rec.placed, unplaced: rec.unplaced, refuses: rec.seamIdx.length > 0 };
   }
 
   /* Merges placed recorded seams into a `seamScan`-shaped object for `windowVerdict`, so a 5-min

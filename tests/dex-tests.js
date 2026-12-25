@@ -110394,7 +110394,30 @@
         if (typeof placeRecordedPdSeams === 'function' && typeof parseRRInput === 'function') {
           var axis = parseRRInput(rrText(40)).tsMs;
           var one = [{ tMs: axis[5] - 1 }];
-          T.eq('placeRecordedPdSeams · a seam lands on the FIRST BEAT AT OR AFTER its host stamp', JSON.stringify(placeRecordedPdSeams(one, axis)), '{"seamIdx":[5],"placed":1,"unplaced":0}');
+          T.eq(
+            'placeRecordedPdSeams · a seam lands on the FIRST BEAT AT OR AFTER its host stamp',
+            JSON.stringify(placeRecordedPdSeams(one, axis)),
+            '{"seamIdx":[5],"placed":1,"unplaced":0,"beforeStart":0}'
+          );
+          /* D18 — A SEAM OF AN EARLIER STRETCH OF THE STREAM. The sidecar covers the whole stream, so a
+             stamp before the first beat is an ordinary row. Clamping it onto beat 0 refused the whole
+             record over a seam that lies outside it. */
+          var d18 = function (stamps) {
+            return JSON.stringify(
+              placeRecordedPdSeams(
+                stamps.map(function (t) {
+                  return { tMs: t };
+                }),
+                axis
+              )
+            );
+          };
+          T.eq('D18 · a stamp 3 h before the first beat is unplaced and counted before the start', d18([axis[0] - 3 * 3600000]), '{"seamIdx":[],"placed":0,"unplaced":1,"beforeStart":1}');
+          T.eq('D18 · …and so is a stamp 1 ms before it', d18([axis[0] - 1]), '{"seamIdx":[],"placed":0,"unplaced":1,"beforeStart":1}');
+          T.eq('D18 · a stamp ON the first beat is placed and gives no index', d18([axis[0]]), '{"seamIdx":[],"placed":1,"unplaced":0,"beforeStart":0}');
+          T.eq('D18 · CONTROL · 1 ms after the first beat it lands on the second beat', d18([axis[0] + 1]), '{"seamIdx":[1],"placed":1,"unplaced":0,"beforeStart":0}');
+          T.eq('D18 · CONTROL · a stamp after the last beat is not counted before the start', d18([axis[axis.length - 1] + 1]), '{"seamIdx":[],"placed":0,"unplaced":1,"beforeStart":0}');
+          T.eq('D18 · one before and one inside: only the inside one gives an index', d18([axis[5], axis[0] - 3600000]), '{"seamIdx":[5],"placed":1,"unplaced":1,"beforeStart":1}');
           T.eq('placeRecordedPdSeams · a stamp exactly on a beat takes that beat, not the next one', placeRecordedPdSeams([{ tMs: axis[7] }], axis).seamIdx[0], 7);
           /* 🔴 THE TRAP: clamping to `N - 1` would refuse the whole record over a seam that lies
              outside it, and an over-refusal reads exactly like a correct one. */
@@ -110428,6 +110451,18 @@
              cross-check; `n: 0` there beside `hrvReason: 'clock-seam'` would read as a disagreement
              nobody measured. */
           T.eq('the cross-check block stays keyed on the cross-check, and the recorded seam publishes in `validity`', cSeam.clockSeams, null);
+          /* D18 — the VERDICT, not only the placement: `refuses` read the row count, so a row on the first
+             beat would still have refused a record it breaks nowhere. */
+          var d18At = function (offMs) {
+            var src = parseRRInput(rrText(40), { seamsText: seamText('ppi', '240000.0', '7.7', cBase.tsMs[0] - T0 + offMs) });
+            var v = pdSeamVerdict(src, src.tsMs),
+              c = pdComputeResult(src);
+            return JSON.stringify([v.refuses, v.ann.seams, v.ann.placed, v.ann.unplaced, v.ann.unplacedBeforeStart, v.ann.reason, c.hrvReason || null, c.sdnn === cNone.sdnn, c.rmssd === cNone.rmssd]);
+          };
+          T.eq('D18 · a seam 3 h before the record refuses nothing, and the state says where it was', d18At(-3 * 3600000), '[false,1,0,1,1,"seams-unplaced-on-axis",null,true,true]');
+          T.eq('D18 · a seam ON the first beat is placed and refuses nothing', d18At(0), '[false,1,1,0,0,null,null,true,true]');
+          T.eq('D18 · CONTROL · the same seam 1 ms later refuses the record', d18At(1), '[true,1,1,0,0,null,"clock-seam",false,false]');
+          T.eq('D18 · with no sidecar the count is null, never 0', pdSeamVerdict(cBase, cBase.tsMs).ann.unplacedBeforeStart, null);
           var vSeam = pdBuildNodeExport(cSeam).recording.validity;
           T.eq(
             'the export carries the count, the placement and the bound that judged them',
