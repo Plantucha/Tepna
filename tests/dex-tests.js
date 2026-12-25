@@ -19148,6 +19148,95 @@
        look at reached the card as "no dicrotic notch" — a finding. `ppgdex-app.js` then drew `—` for
        it, the same glyph a resolved template with no notch draws, and the export coerced the pair
        together with `!!`. Three states travel now, and the refusal carries its own reason. */
+    /* ∅ TWO REFUSALS OF THE MORPHOLOGY NAME THEIR OWN GROUND (Tern #25368, M1 and M5). Thirty beats
+       of low quality got the reason of the window, and the quality skip had no counter. A pulse that
+       stays high after the peak got its left half as the width. The pulse chart drew a null mark at
+       index 0. */
+    group('PpgDex morphology names the quality skip, and gives no width without a right edge', 'ppgdex-morph · absence · known-answer', function (T) {
+      var PM = env.PPGMorph,
+        U = env.PPGUI;
+      if (!PM || typeof PM.analyze !== 'function') {
+        T.skip('PPGMorph.analyze reachable', 'not loaded');
+        return;
+      }
+      var F = 100;
+      var tri = function (ph) {
+        return ph < 0.25 ? ph / 0.25 : ph < 0.6 ? 1 - (ph - 0.25) / 0.35 : 0;
+      };
+      var slow = function (ph) {
+        return ph < 0.25 ? ph / 0.25 : 1 - 0.15 * ((ph - 0.25) / 0.75);
+      };
+      function sig(nBeats, shape) {
+        var n = (nBeats + 2) * F,
+          bp = new Float64Array(n),
+          raw = new Float64Array(n),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          feet.push((b + 1) * F);
+          peaks.push((b + 1) * F + 25);
+        }
+        for (var i = 0; i < n; i++) {
+          bp[i] = shape((i % F) / F);
+          raw[i] = 1000 + bp[i];
+        }
+        return { bp: bp, raw: raw, det: { peaks: peaks, feet: feet } };
+      }
+      function fill(n, v) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(v);
+        return a;
+      }
+      // M1 — each beat fits the window, and the quality limit removes each one.
+      var lo = sig(30, tri);
+      var rLo = PM.analyze(lo.bp, lo.raw, lo.det, F, fill(30, 0.2));
+      T.eq('thirty beats of low quality: the reason names the quality', rLo.medianBeatReason, 'no-beat-of-enough-quality');
+      T.eq('…the quality skip has its count', rLo.medianBeatLowQualitySkipped, 28);
+      T.eq('…and no beat was eligible', rLo.medianBeatEligible, 0);
+      T.eq('…the width is null with the reason of the template', JSON.stringify([rLo.pulseWidthMs, rLo.pulseWidthReason]), '[null,"no-beat-of-enough-quality"]');
+      // The window reason stays for a record too short for one window.
+      var popS = {};
+      var cut = { det: { peaks: [10, 20, 30, 40, 50, 60], feet: [5, 15, 25, 35, 45, 55] } };
+      T.eq('beats with no room for the window build no template', PM.medianPulse(new Float64Array(70), cut.det, F, null, popS), null);
+      T.eq('…and the reason still names the window', JSON.stringify([popS.reason, popS.nLowQualitySkipped]), '["no-beat-fits-the-template-window",0]');
+      // A clean record counts no quality skip.
+      var ok = sig(30, tri);
+      var rOk = PM.analyze(ok.bp, ok.raw, ok.det, F, fill(30, 0.9));
+      T.eq(
+        'a clean record has a template and no quality skip',
+        JSON.stringify([!!rOk.medianBeat, rOk.medianBeatReason, rOk.medianBeatLowQualitySkipped, rOk.medianBeat && rOk.medianBeat.nLowQualitySkipped]),
+        '[true,null,0,0]'
+      );
+      // M5 — control: the pulse falls to 0, so both edges exist.
+      T.ok('a pulse that falls to 0 has a width', Number.isFinite(rOk.pulseWidthMs) && rOk.pulseWidthMs > 200, String(rOk.pulseWidthMs));
+      T.eq('…and no width reason', rOk.pulseWidthReason, null);
+      T.ok('…its right mark lies after the peak', rOk.delin.marks.halfR > rOk.delin.marks.sysI, String(rOk.delin.marks.halfR));
+      // M5 — the pulse stays above half amplitude to the end of the template.
+      var st = sig(30, slow);
+      var rSt = PM.analyze(st.bp, st.raw, st.det, F, null);
+      T.eq('a pulse that stays high is still a valid template', rSt.delin.valid, true);
+      T.ok('…its rise time stays a number', Number.isFinite(rSt.riseTimeMs), String(rSt.riseTimeMs));
+      T.eq('…its width is null, not the left half', rSt.pulseWidthMs, null);
+      T.eq('…the reason names the absent crossing', rSt.pulseWidthReason, 'no-half-crossing-after-the-peak');
+      T.eq('…and the right mark is null', rSt.delin.marks.halfR, null);
+      T.eq('…the delineation carries the same pair', JSON.stringify([rSt.delin.pulseWidthMs, rSt.delin.pulseWidthReason]), '[null,"no-half-crossing-after-the-peak"]');
+      // The pulse chart draws no mark for a null index.
+      if (!U || typeof U.medianPulseChart !== 'function') {
+        T.skip('PPGUI.medianPulseChart reachable', 'render module not co-loaded in this runner');
+        return;
+      }
+      var pulse = [0, 0.5, 1, 0.6, 0.3, 0.1];
+      var svgNull = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: null, sysI: 2, notchI: null, diaI: null }, riseTimeMs: null });
+      T.eq('null marks draw one dot, the systolic one', (svgNull.match(/<circle/g) || []).length, 1);
+      T.ok('…and no label of foot, notch or reflected wave', !/>foot<|>notch<|>reflected</.test(svgNull), 'a label of an absent mark');
+      T.ok('…and no rise bar or notch line', !/rise |stroke-dasharray="3 3"/.test(svgNull), 'a bar or a line of an absent mark');
+      var svgAll = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: 3, diaI: 4 }, riseTimeMs: 20 });
+      T.eq('finite marks draw four dots', (svgAll.match(/<circle/g) || []).length, 4);
+      T.ok('…with the rise bar and the notch line', /rise 20ms/.test(svgAll) && /stroke-dasharray="3 3"/.test(svgAll), 'bar or line absent');
+      var svgNone = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: -1, diaI: -1 }, riseTimeMs: 20 });
+      T.eq('a mark of -1 still draws nothing', (svgNone.match(/<circle/g) || []).length, 2);
+    });
+
     group('a refused pulse delineation reports no notch finding, and names the refusal', 'ppgdex-morph · absence', function (T) {
       var PM = env.PPGMorph;
       if (!PM || typeof PM.analyze !== 'function') {

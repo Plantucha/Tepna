@@ -677,16 +677,19 @@ window.evBadge = evBadge;
     const path = beat.map((v, i) => (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ');
     const area = `M${sx(0).toFixed(1)} ${H - P.b} ` + beat.map((v, i) => 'L' + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ') + ` L${sx(L - 1).toFixed(1)} ${H - P.b} Z`;
     const m = del.marks || {};
+    /* ∅ A MARK THAT IS ABSENT DRAWS NOTHING. `null >= 0` is true, so a null mark got its dot and its
+       label at index 0. Each mark is now a finite index or it is no mark. */
+    const has = (i) => Number.isFinite(i) && i >= 0;
     const dot = (i, col, lbl) =>
-      i >= 0
+      has(i)
         ? `<circle cx="${sx(i).toFixed(1)}" cy="${sy(beat[Math.round(i)]).toFixed(1)}" r="3.4" fill="${col}"/><text x="${sx(i).toFixed(1)}" y="${(sy(beat[Math.round(i)]) - 9).toFixed(1)}" fill="${col}" font-size="9.5" text-anchor="middle" font-family="ui-monospace,monospace">${lbl}</text>`
         : '';
     const vline = (i, col) =>
-      i >= 0 ? `<line x1="${sx(i).toFixed(1)}" y1="${P.t}" x2="${sx(i).toFixed(1)}" y2="${H - P.b}" stroke="${col}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>` : '';
+      has(i) ? `<line x1="${sx(i).toFixed(1)}" y1="${P.t}" x2="${sx(i).toFixed(1)}" y2="${H - P.b}" stroke="${col}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>` : '';
     const gid = 'mp' + Math.random().toString(36).slice(2, 7);
     // rise-time span bar foot→systolic
     let riseBar = '';
-    if (m.footI != null && m.sysI != null) {
+    if (has(m.footI) && has(m.sysI)) {
       const y = H - P.b + 14;
       riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs == null ? '—' : del.riseTimeMs + 'ms'}</text>`;
     }
@@ -697,8 +700,8 @@ window.evBadge = evBadge;
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="2" stroke-linejoin="round"/>
     ${dot(m.footI, C.blue, 'foot')}
     ${dot(m.sysI, C.teal, 'systolic')}
-    ${m.notchI >= 0 ? dot(m.notchI, C.amber, 'notch') : ''}
-    ${m.diaI >= 0 ? dot(m.diaI, C.purple, 'reflected') : ''}
+    ${dot(m.notchI, C.amber, 'notch')}
+    ${dot(m.diaI, C.purple, 'reflected')}
     ${riseBar}
   </svg>`;
   }
