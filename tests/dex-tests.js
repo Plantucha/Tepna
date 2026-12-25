@@ -109268,6 +109268,28 @@
       var pM = DI.planIngestPpg([nm(VS2 + 'PPG.txt'), nm('arm_ACC.txt')]);
       T.eq('(e2) a bare companion is not given to a recording that names its device', JSON.stringify(all(pM.eligibleByPrimary[VS2 + 'PPG.txt'])), '[]');
 
+      // A name can hold a date and a time and no device. The time is not a suffix.
+      var ST = '20260905_223000';
+      var pT = DI.planIngestPpg([nm(ST + '.txt'), nm(ST + '_ACC.txt'), nm('20260906_223000_ACC.txt')]);
+      T.eq('(e2) a stamp-only recording takes the companion of its own stamp', JSON.stringify(all(pT.eligibleByPrimary[ST + '.txt'])), JSON.stringify([ST + '_ACC.txt']));
+      T.eq('(e2) …and the companion of another stamp is named as unpaired', JSON.stringify(pT.skipped), JSON.stringify([{ name: '20260906_223000_ACC.txt', kind: 'unpaired' }]));
+      // A companion that no recording can take is named. A marker never is.
+      var pU = DI.planIngestPpg([nm(RG + 'PPG.txt'), nm(VS2 + 'ACC.txt'), nm(VS2 + 'MARKER.txt')]);
+      T.eq('(e2) a ring with an arm ACC only: the ACC is unpaired, the marker is not listed', JSON.stringify(pU.skipped), JSON.stringify([{ name: VS2 + 'ACC.txt', kind: 'unpaired' }]));
+      T.ok('(e2) the note names that file', DI.unpairedNote(pU.skipped).indexOf(VS2 + 'ACC.txt.') > 0, DI.unpairedNote(pU.skipped));
+      T.eq('(e2) no unpaired file, no note', DI.unpairedNote(pE.skipped) + DI.unpairedNote([{ name: 'x', kind: 'duplicate' }]), '');
+      T.ok(
+        '(e2) a long list is counted',
+        / f5 and 2 more\.$/.test(
+          DI.unpairedNote(
+            [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) {
+              return { name: 'f' + i, kind: 'unpaired' };
+            })
+          )
+        )
+      );
+      T.eq('(e2) a drop with no recording lists no unpaired file', JSON.stringify(DI.planIngestPpg([nm(VS2 + 'ACC.txt')]).skipped), '[]');
+
       // (e3) a default-only name never displaces the named `_PPG` of its session, in either drop order.
       [0, 1].forEach(function (rev) {
         var d = [nm(VS2 + 'EVENTS.txt'), nm(VS2 + 'PPG.txt')];
@@ -109287,6 +109309,7 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (app) {
         T.ok('(f) ppgdex-app loadFiles consults ING.planIngestPpg', /\bING\.planIngestPpg\s*\(/.test(app));
+        T.ok('(f) the result line prints the unpaired note', /msg \+= ING\.unpairedNote\(skipped\)/.test(app));
         T.ok('(f) the inline dedupe + device-eligibility copies are GONE (folded into planIngestPpg)', !/seen\.has\(sig\)/.test(app) && !/cd===pfDev/.test(app));
       } else {
         T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
