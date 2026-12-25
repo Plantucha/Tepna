@@ -15,6 +15,11 @@ A refusal is a `Refusal`, never an exit, so every refusal below is asserted on i
 from __future__ import annotations
 
 import copy
+import importlib.util
+import os
+import re
+import stat
+import sys
 
 import polar_pmd as pmd
 import pytest
@@ -166,7 +171,7 @@ def test_the_edit_inserts_sdk_mode_before_streams_and_moves_the_rate():
     assert notes == ["sdk_mode: ABSENT -> true (inserted)", "rates.ppg: 55 -> 176"]
     text = "".join(out)
     assert "    sdk_mode: true\n" in text
-    assert text.index("sdk_mode") < text.index("streams: [ppg")
+    assert text.index("address: AA") < text.index("sdk_mode") < text.index("streams: [ppg")
     assert "      ppg: 176\n" in text
     assert "      acc: 52\n" in text  # the sibling rate never moves
     assert yaml.safe_load(text)["devices"][1]["name"] == "H10-01"
@@ -616,3 +621,317 @@ def test_the_read_back_names_a_backup_with_no_verity_device():
     assert VT.read_back_problems(after, after, "devices: []\n", 176, LOAD) == [
         "the file on disk holds no Verity device, so there is nothing to compare against"
     ]
+
+
+# ── read 49 · the shapes of the box, and the writes ───────────────────────────────────────────────
+
+# One stream on each line: the shape of the config on the box.
+BOX = """root: /data/tepna
+devices:
+  - name: VERITY-01
+    address: AA:BB:CC:DD:EE:FF
+    streams:
+      - ppg
+      - ppi
+    rates:
+      ppg: 55  # measured 2026-10-20
+web:
+  port: 8080
+"""
+
+
+def test_a_stream_list_with_one_item_on_each_line_still_warns():
+    w = VT.warn_about(lines(BOX), LOAD)
+    assert w[0].startswith("SDK mode disables ppi on a Verity.")
+
+
+def test_the_warnings_refuse_a_config_that_does_not_parse():
+    with pytest.raises(VT.Refusal) as e:
+        VT.warn_about(lines(BOX + "  - : [\n"), LOAD)
+    assert str(e.value) == "the config does not parse (ParserError)"
+
+
+def test_sdk_mode_does_not_separate_a_stream_list_from_its_items():
+    out, notes = VT.edit(lines(BOX), 176)
+    assert notes[0] == "sdk_mode: ABSENT -> true (inserted)"
+    assert out[4:6] == ["    sdk_mode: true\n", "    streams:\n"]
+    assert VT.only_two_keys_moved(BOX, "".join(out), 176, LOAD) == []
+
+
+@pytest.mark.parametrize(
+    ("rates", "reason"),
+    [
+        (
+            "    rates: {ppg: 55, acc: 52}\n",
+            "`rates:` holds its values on the same line — write one rate on each line below it, then run again",
+        ),
+        ("    rates:\n      # ppg: 55\n", "`rates:` holds no rate — remove that line or give it one, then run again"),
+        ("    rates:  # none yet\n", "`rates:` holds no rate — remove that line or give it one, then run again"),
+    ],
+)
+def test_a_rates_key_of_another_shape_is_refused_with_its_own_reason(rates, reason):
+    text = BOX.replace("    rates:\n      ppg: 55  # measured 2026-10-20\n", rates)
+    with pytest.raises(VT.Refusal) as e:
+        VT.edit(lines(text), 176)
+    assert str(e.value) == reason
+
+
+def test_a_rates_key_with_no_rate_does_not_borrow_the_key_after_it():
+    text = "devices:\n  - name: VERITY-01\n    rates:\n    streams: [ppg]\n"
+    with pytest.raises(VT.Refusal, match="holds no rate"):
+        VT.edit(lines(text), 176)
+
+
+def test_an_inserted_rate_lines_up_with_the_rates_beside_it():
+    text = "devices:\n  - name: VERITY-01\n    rates:\n        # why\n        acc: 52\n"
+    out, _ = VT.edit(lines(text), 176)
+    assert yaml.safe_load("".join(out))["devices"][0]["rates"] == {"ppg": 176, "acc": 52}
+
+
+def test_a_proof_that_cannot_read_a_text_is_a_problem_and_not_a_traceback():
+    after = "".join(VT.edit(lines(BOX), 176)[0])
+    assert VT.read_back_problems(after, "devices: [", BOX, 176, LOAD) == [
+        "the config on disk differs from the text this run wrote",
+        "the proof could not read the two texts (ParserError)",
+    ]
+
+
+def test_only_the_trial_between_the_two_files_lets_a_revert_through():
+    for rate in (176, 135):  # `apply --ppg 135` is a trial too
+        assert VT.revert_problem(lines(BOX), VT.edit(lines(BOX), rate)[0]) is None
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("port: 8080", "port: 9090"), ("# measured 2026-10-20", "# measured 2026-12-01"), ("      - ppi\n", "")],
+)
+def test_a_change_after_the_apply_stops_the_revert_even_when_it_is_a_comment(old, new):
+    now = "".join(VT.edit(lines(BOX), 176)[0]).replace(old, new)
+    assert VT.revert_problem(lines(BOX), lines(now)) == (
+        "the config of now differs from the backup by more than the trial"
+    )
+
+
+def test_a_revert_reads_the_rate_of_the_verity_and_refuses_a_config_without_one():
+    said = "the config of now holds no PPG rate, so it is not the trial config"
+    none = BOX.replace("    rates:\n      ppg: 55  # measured 2026-10-20\n", "")
+    assert VT.revert_problem(lines(BOX), lines(none)) == said
+    assert VT.revert_problem(lines(BOX), lines(BOX.replace("ppg: 55", "ppg: fast"))) == said
+    # The rate of another device is not the rate of the Verity, before it or after it.
+    other = "  - name: OTHER-01\n    rates:\n      ppg: 28\n"
+    for kept in (BOX.replace("devices:\n", "devices:\n" + other), BOX.replace("web:\n", other + "web:\n")):
+        assert VT.revert_problem(lines(kept), VT.edit(lines(kept), 176)[0]) is None
+        assert VT.revert_problem(lines(kept), lines(kept.replace("      ppg: 55  # measured 2026-10-20\n", ""))) == said
+
+
+def test_a_revert_names_a_backup_or_a_config_with_no_verity():
+    said = "no device block whose name contains 'Verity'"
+    trial = VT.edit(lines(BOX), 176)[0]
+    assert VT.revert_problem(lines("devices:\n"), trial) == said
+    assert VT.revert_problem(lines(BOX), lines("devices:\n")) == said
+
+
+def test_a_write_keeps_the_mode_and_the_owner_of_its_model(tmp_path, monkeypatch):
+    owner = []
+    real = os.chown
+    monkeypatch.setattr(os, "chown", lambda p, u, g: (owner.append((u, g)), real(p, u, g)))
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("old\n")
+    for mode in (0o640, 0o600):
+        cfg.chmod(mode)
+        VT.write_like(str(tmp_path / "copy"), "naïve\r\n", str(cfg))
+        VT.write_like(str(cfg), "naïve\r\n", str(cfg))
+        for f in (cfg, tmp_path / "copy"):
+            assert f.read_bytes() == "naïve\r\n".encode()
+            assert stat.S_IMODE(f.stat().st_mode) == mode
+    assert owner == [(cfg.stat().st_uid, cfg.stat().st_gid)] * 4
+    assert sorted(os.listdir(tmp_path)) == ["config.yaml", "copy"]
+
+
+def test_a_write_through_a_link_keeps_the_link(tmp_path):
+    (tmp_path / "real").mkdir()
+    real = tmp_path / "real" / "config.yaml"
+    real.write_text("old\n")
+    link = tmp_path / "config.yaml"
+    link.symlink_to(real)
+    VT.write_like(str(link), "new\n", str(link))
+    assert link.is_symlink() and real.read_text() == "new\n"
+
+
+@pytest.mark.parametrize("step", ["fsync", "chown", "chmod", "replace"])
+def test_a_write_that_fails_leaves_the_old_file_and_no_temporary_one(tmp_path, monkeypatch, step):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("old\n")
+
+    def full(*a, **k):
+        beside = [n for n in os.listdir(tmp_path) if n != "config.yaml"]
+        assert len(beside) == 1 and beside[0].startswith(".config.") and beside[0].endswith(".yaml.tmp")
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, step, full)
+    with pytest.raises(OSError, match="No space left"):
+        VT.write_like(str(cfg), "new\n", str(cfg))
+    monkeypatch.undo()
+    assert cfg.read_text() == "old\n" and os.listdir(tmp_path) == ["config.yaml"]
+
+
+# ── the CLI, end to end on a made-up config ───────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def cli(tmp_path, monkeypatch):
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location("_trial_cli", os.path.join(here, "tools", "verity_sdk_trial.py"))
+    mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    spec.loader.exec_module(mod)
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(BOX)
+    cfg.chmod(0o600)
+    monkeypatch.setattr(mod, "CONFIG", str(cfg))
+
+    def go(*argv):
+        monkeypatch.setattr(sys, "argv", ["verity_sdk_trial.py", *argv])
+        return mod.main()
+
+    mod.go, mod.cfg = go, cfg
+    return mod
+
+
+def test_apply_then_revert_gives_the_config_back_and_the_backup_is_private(cli, capsys):
+    assert cli.go("apply") == 0
+    assert "SDK mode disables ppi" in capsys.readouterr().out
+    assert yaml.safe_load(cli.cfg.read_text())["devices"][0]["rates"] == {"ppg": 176}
+    (bak,) = cli.backups()
+    assert open(bak, encoding="utf-8").read() == BOX and stat.S_IMODE(os.stat(bak).st_mode) == 0o600
+    assert cli.go("revert") == 0
+    assert cli.cfg.read_text() == BOX and stat.S_IMODE(cli.cfg.stat().st_mode) == 0o600
+    assert cli.go("revert") == 0
+    assert "nothing to revert" in capsys.readouterr().out
+
+
+def test_a_revert_keeps_a_later_change_and_names_the_backup(cli):
+    cli.go("apply")
+    later = cli.cfg.read_text().replace("port: 8080", "port: 9090")
+    cli.cfg.write_text(later)
+    with pytest.raises(SystemExit) as e:
+        cli.go("revert")
+    assert "differs from the backup by more than the trial" in str(e.value) and cli.backups()[0] in str(e.value)
+    assert cli.cfg.read_text() == later
+
+
+def test_a_revert_from_a_file_that_is_not_there_is_a_refusal(cli, tmp_path):
+    with pytest.raises(SystemExit, match="REFUSING: FileNotFoundError"):
+        cli.go("revert", "--from-backup", str(tmp_path / "none"))
+    assert cli.cfg.read_text() == BOX
+
+
+def test_a_full_disk_leaves_the_config_as_it_was(cli, monkeypatch):
+    def full(*a):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", full)
+    with pytest.raises(SystemExit, match="the write failed"):
+        cli.go("apply")
+    assert cli.cfg.read_text() == BOX and cli.backups() == []
+
+
+@pytest.mark.parametrize("cut", ["devices: [", "devices:\n  - name: VERITY-01\n    sdk_mode: true\n", "word"])
+def test_a_config_that_is_cut_after_the_write_is_restored(cli, monkeypatch, cut):
+    """The check after the write raised on each of these, and the cut file stayed (read 49, V1)."""
+    real, wrote = cli.VT.write_like, []
+
+    def torn(path, text, model):
+        wrote.append(path)
+        real(path, cut if len(wrote) == 2 else text, model)
+
+    monkeypatch.setattr(cli.VT, "write_like", torn)
+    with pytest.raises(SystemExit, match="restored"):
+        cli.go("apply")
+    assert wrote[1:] == [str(cli.cfg)] * 2
+    assert cli.cfg.read_text() == BOX and stat.S_IMODE(cli.cfg.stat().st_mode) == 0o600
+
+
+def test_a_restore_that_fails_says_so_and_names_the_backup(cli, monkeypatch):
+    real, n = cli.VT.write_like, []
+
+    def torn(path, text, model):
+        n.append(path)
+        if len(n) == 3:
+            raise OSError(28, "No space left on device")
+        real(path, "word" if len(n) == 2 else text, model)
+
+    monkeypatch.setattr(cli.VT, "write_like", torn)
+    with pytest.raises(SystemExit) as e:
+        cli.go("apply")
+    assert "the restore failed" in str(e.value) and cli.backups()[0] in str(e.value)
+
+
+def test_check_shows_the_change_and_writes_nothing(cli, tmp_path, capsys):
+    cli.cfg.write_text(BOX.replace("/data/tepna", str(tmp_path)))
+    was = cli.cfg.read_text()
+    assert cli.go() == 0
+    out = capsys.readouterr().out
+    assert re.search(rf"disk: +{re.escape(str(tmp_path))}: \d+\.\d GB free", out)
+    assert "+    sdk_mode: true" in out and "check only: nothing was written" in out
+    assert cli.cfg.read_text() == was and cli.backups() == []
+
+
+def test_the_free_space_line_says_when_the_config_names_no_root_or_one_it_cannot_read(cli, tmp_path):
+    assert cli.free_space(["devices: []\n"]).startswith("root: not named in the config")
+    gone = tmp_path / "gone"
+    assert cli.free_space([f"root: {gone}\n"]) == f"{gone}: unreadable (FileNotFoundError)"
+
+
+def test_a_second_apply_writes_nothing_and_makes_no_second_backup(cli, capsys):
+    cli.go("apply")
+    was, baks = cli.cfg.read_text(), cli.backups()
+    assert cli.go("apply") == 0
+    out = capsys.readouterr().out
+    assert "nothing to write" in out and "(nothing to change)" in out
+    assert cli.cfg.read_text() == was and cli.backups() == baks
+
+
+def test_the_cli_refuses_with_no_backup_and_with_no_parser(cli, monkeypatch):
+    with pytest.raises(SystemExit, match="to revert from"):
+        cli.go("revert")
+    monkeypatch.setitem(sys.modules, "yaml", None)
+    with pytest.raises(SystemExit, match="PyYAML is not importable"):
+        cli.go("apply")
+    monkeypatch.undo()
+    assert cli.cfg.read_text() == BOX and cli.backups() == []
+
+
+def test_the_cli_refuses_a_config_that_is_absent_or_has_no_verity(cli):
+    cli.cfg.write_text("root: /data/tepna\ndevices: []\n")
+    with pytest.raises(SystemExit, match="^REFUSING: "):
+        cli.go("apply")
+    assert cli.backups() == []
+    cli.cfg.unlink()
+    with pytest.raises(SystemExit, match="does not exist"):
+        cli.go("apply")
+    assert cli.backups() == []
+
+
+def test_a_problem_before_the_write_stops_the_write(cli, monkeypatch, capsys):
+    monkeypatch.setattr(cli.VT, "read_back_problems", lambda *a: ["a third key moved"])
+    with pytest.raises(SystemExit, match="REFUSING to write"):
+        cli.go("apply")
+    assert "✗ a third key moved" in capsys.readouterr().out
+    assert cli.cfg.read_text() == BOX and cli.backups() == []
+
+
+def test_a_written_file_that_does_not_decode_is_restored(cli, monkeypatch, capsys):
+    real, n = cli.VT.write_like, []
+
+    def torn(path, text, model):
+        n.append(path)
+        real(path, text, model)
+        if len(n) == 2:
+            cli.cfg.write_bytes(b"\xff\xfe")
+
+    monkeypatch.setattr(cli.VT, "write_like", torn)
+    with pytest.raises(SystemExit, match="restored"):
+        cli.go("apply")
+    assert "could not read a file (UnicodeDecodeError)" in capsys.readouterr().out
+    assert cli.cfg.read_text() == BOX
