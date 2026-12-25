@@ -29528,6 +29528,81 @@
       T.eq('a middle third with 10 min of beats has no rate, and the outer two still answer', JSON.stringify([t2.perHourThirds, t2.escalationPct]), '[[10,null,10],0]');
     });
 
+    group('ECGDex a hole is no sedentary minute, and the file span comes from the stamps', 'ecgdex-dsp · _gait · classifyMode · fileSpanSec · Tern #25222 points 8 and 9', function (T) {
+      var D = env.ECGDSP,
+        FS = 25,
+        T0 = Date.UTC(2026, 5, 10, 14, 0, 0);
+      /* A walk of 20 min at 110 steps per minute, 60 min with no row, then `still` min of rest. */
+      var gait = function (hole, still) {
+        var rows = [];
+        for (var i = 0; i < (20 + hole + still) * 60 * FS; i++) {
+          var t = i / FS;
+          if (t >= 1200 && t < 1200 + hole * 60) continue;
+          rows.push({ tsMs: T0 + t * 1000, x: 0, y: 0, z: 1000 + (t < 1200 ? 250 * Math.sin((2 * Math.PI * 110 * t) / 60) : 0) });
+        }
+        return D.accExtras(rows, FS, T0, (20 + hole + still) * 60, [], []).gait;
+      };
+      var pct = function (g) {
+        return g.zonePct
+          .map(function (z) {
+            return z.pct;
+          })
+          .join(' ');
+      };
+      var g = gait(60, 5),
+        c = gait(0, 5);
+      T.eq('a walk of 20 min and a rest of 5 min, with an hour of absent rows between them', pct(g), pct(c));
+      T.eq('…reads 20 % sedentary and 80 % brisk', pct(g), '20 0 0 80 0');
+      T.eq('the counts say how many minutes the shares cover', JSON.stringify([g.zoneMinutes, g.zoneMinutesCovered, c.zoneMinutes, c.zoneMinutesCovered]), '[85,25,25,25]');
+      T.eq('a minute in the hole has no cadence, and never 0', g.cadEpochs[40].cadence, null);
+      T.eq('a minute of rest has the cadence 0', g.cadEpochs[82].cadence, 0);
+      T.eq('the step count does not move', g.totalSteps, c.totalSteps);
+
+      var noon = Date.UTC(2026, 5, 1, 12, 0);
+      var mode = function (cads, zones, steps) {
+        return D.classifyMode(
+          3 * 3600,
+          noon,
+          {
+            gait: {
+              walking: true,
+              totalSteps: steps,
+              zonePct: zones,
+              cadEpochs: cads.map(function (v, i) {
+                return { tMin: i, cadence: v };
+              })
+            },
+            consensus: null
+          },
+          null
+        );
+      };
+      var m = mode([110, null, null, null], [{ zone: 'Brisk walk', pct: 100 }], 600);
+      T.eq('the share of minutes with steps divides by the covered minutes', JSON.stringify([m.activity.cadencePresentPct, m.activity.briskPct, m.ambulatory]), '[100,100,true]');
+      var u = mode([null, null], [{ zone: 'Brisk walk', pct: null }], 600);
+      T.eq('with no covered minute the shares and the conclusion are null', JSON.stringify([u.activity.cadencePresentPct, u.activity.briskPct, u.ambulatory]), '[null,null,null]');
+
+      /* 40 min of wall time: 10 min with the lead off, 10 min of beats, 10 min of absent rows, 10 of beats. */
+      var file = function (counter) {
+        var r = D.genSynthetic({ durSec: 1800, seed: 20261225 }),
+          fs = r.fs,
+          j = Math.round(1200 * fs);
+        for (var i = 0; i < Math.round(600 * fs); i++) r.int16[i] = 0;
+        r.gaps = [{ idx: j, ms: 600000 + 1000 / fs }];
+        if (counter)
+          r.devMsAt = function (i) {
+            return (i * 1000) / fs + (i >= j ? 600000 : 0);
+          };
+        return D.analyze(r);
+      };
+      [false, true].forEach(function (counter) {
+        var f = file(counter),
+          at = counter ? 'device counter · ' : 'row index · ';
+        T.eq(at + 'the file holds 40 min, and its rows hold 30', f.fileSpanMin, 40);
+        T.ok(at + 'the lead-off of 10 min is the uncovered edge', Math.abs(f.uncoveredEdgeMin - 10) <= 0.2, f.uncoveredEdgeMin + ' min');
+        T.ok(at + 'the beats cover half of the file', Math.abs(f.fileCoveragePct - 50) <= 1, f.fileCoveragePct + ' %');
+      });
+    });
     group('ECGDex a clock seam — the interval across it is no beat for any figure', 'ecgdex-dsp · _rrOnly · _rrSplice · prsaCapacity · fragmentation · Tern #25222 points 7 and 10', function (T) {
       var E = env.ECGDSP,
         opt = { durSec: 800, seed: 20261225 },

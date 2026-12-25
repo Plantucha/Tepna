@@ -2071,7 +2071,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       .filter((z) => z.pct > 0)
       .map((z) => `<div class="acc-zone-seg" style="width:${z.pct}%;background:${_zoneColor(z.col)}" title="${z.zone} ${z.pct}%">${z.pct >= 10 ? z.pct + '%' : ''}</div>`)
       .join('')}</div>
-    <div class="acc-zone-legend">${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct}%</span>`).join('')}</div>`;
+    <div class="acc-zone-legend">${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct == null ? '—' : z.pct + '%'}</span>`).join('')}</div>${
+      g.zoneMinutesCovered < g.zoneMinutes ? `<div class="q-note">Shares of the ${g.zoneMinutesCovered} minutes with a full signal, of ${g.zoneMinutes}. The other minutes have a hole.</div>` : ''
+    }`;
     const cad =
       g.cadEpochs.length >= 3
         ? `<div class="mini-h" style="margin-top:14px">Cadence <span class="mini-sub">steps / min · per 60-s epoch</span></div>${UI.lineChart(
