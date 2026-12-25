@@ -795,7 +795,7 @@ body.light .ev-measured { border-color:var(--surface); }
         </div>
         <div class="qj-metrics">
           <a href="#sleep-timing" class="qm">SOL</a><a href="#sleep-timing" class="qm">WASO</a><a href="#sleep-timing" class="qm">Ultradian Cycles</a>
-          <a href="#sleep-stage" class="qm">REM Proxy</a><a href="#sleep-stage" class="qm">NREM-Deep</a><a href="#sleep-stage" class="qm">Sleep Stability</a><a href="#sleep-stage" class="qm">WASO%</a><a href="#sleep-stage" class="qm">WASO Windows</a><a href="#sleep-stage" class="qm">Positional Shifts</a><a href="#sleep-stage" class="qm">SPI</a><a href="#sleep-stage" class="qm">biCV</a><a href="#sleep-stage" class="qm">Motion%</a><a href="#sleep-stage" class="qm">Motion Bursts</a><a href="#sleep-stage" class="qm">Clean Run</a><a href="#sleep-stage" class="qm">Recovery Index</a>
+          <a href="#sleep-stage" class="qm">REM Proxy</a><a href="#sleep-stage" class="qm">NREM-Deep</a><a href="#sleep-stage" class="qm">Sleep Stability</a><a href="#sleep-stage" class="qm">WASO%</a><a href="#sleep-stage" class="qm">WASO Windows</a><a href="#sleep-stage" class="qm">Positional Shifts</a><a href="#sleep-stage" class="qm">biCV</a><a href="#sleep-stage" class="qm">Motion%</a><a href="#sleep-stage" class="qm">Motion Bursts</a><a href="#sleep-stage" class="qm">Clean Run</a><a href="#sleep-stage" class="qm">Recovery Index</a>
         </div>
       </div>
 
@@ -1658,16 +1658,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Number of abrupt motion bursts (&ge;3 seconds of motion signal after a &ge;5-minute quiet period) detected across the night. Proxy for major position changes. Very high counts may indicate restless legs syndrome or periodic limb movements. Very low counts (&lt;2) in a long recording suggest complete immobility.</p>
   <div class="nt-wrap"><table class="nt"><tr><th>Positional Shifts</th><th>Interpretation</th></tr><tr class="ok"><td>3 &#x2013; 12</td><td class="nr">Normal sleep repositioning</td></tr><tr class="wn"><td>> 20</td><td class="nr">Restless &#x2014; frequent repositioning</td></tr><tr class="wn"><td>< 2</td><td class="nr">Immobility &#x2014; possible deep sedation or artifact</td></tr></table><div class="no-norm-note">A motion-burst proxy, not actigraphy: the 3/12/20 boundaries are internal to OxyDex with <strong>no published equivalent</strong>. Read relative to your own nights.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
-<div class="mc" data-tier="secondary">
-  <div class="mh">
-    <div class="mi"><span class="ma">Sleep Pressure Index (SPI)</span><span class="mf">Composite Residual Sleep Drive</span></div>
-    <span class="mt ta">Advanced</span>
-  </div>
-  <p class="md">Weighted composite of three sleep-continuity disruptors: WASO duration (weight 0.4), motion burst count (weight 0.15), and sleep-onset latency (weight 0.25). Higher SPI = greater residual sleep pressure accumulation, suggesting the sleep period did not provide adequate restoration.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">SPI = WASO_min&times;0.4 + bursts&times;0.15 + SOL_min&times;0.25</div>
-  </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SPI</th><th>Sleep pressure</th></tr><tr class="ok"><td>< 5</td><td class="nr">Low &#x2014; restorative night</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Moderate</td></tr><tr class="bd"><td>&#x2265;&#x202F;15</td><td class="nr">High &#x2014; poor sleep quality</td></tr></table></div>
-<span class="ev-corner ev-experimental" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
     <div class="mi"><span class="ma">Breathing Irregularity CV (biCV)</span><span class="mf">CV of Inter-Nadir Intervals</span></div>

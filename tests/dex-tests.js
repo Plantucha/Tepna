@@ -28461,7 +28461,7 @@
            Keying each badge call by id instead would bind them through route 1, but the full-table
            rows all badge through one generic `r()` helper that carries no id (Preservation Rule). */
         oxydex:
-          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
+          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
         /* `meanSqi` LEFT this baseline on 2026-11-25: the signal-quality table badges the mean
            per-beat score through this node's EXISTING id, so `ppgdex-render.js` names the id as a
            string and route 1 binds it. The table deliberately declares no second id for that one
@@ -48779,15 +48779,6 @@
       T.ok('the absent column is DETECTED', st.motionColumnAbsent === true, 'motionColumnAbsent = ' + JSON.stringify(st.motionColumnAbsent));
       T.eq('motionPct is null (the field that was already right)', st.motionPct, null);
       T.eq('motionBursts is NULL, not a confident zero', ex.motionBursts, null);
-      /* The SPI consequence the review predicted does NOT hold on main, and saying so is part of the
-         finding: `sleepArch.wasoMin` is nulled on the same `_motionUnusable` condition a few lines
-         later, and `computeSleepPressure` returns null when `wasoMin` is null — so the fabricated
-         bursts never reached a published pressure score. The `|| 0` at the bursts read is still wrong
-         and still guarded here, because it is the line that would turn this null back into a zero the
-         moment that upstream gate changed, and the function's own comment already rules on it:
-         "A bursts-only SPI would not be a meaningful 'sleep pressure', so null (not a renormalized
-         bursts-only proxy) is the honest tri-state here." */
-      T.eq('the sleep-pressure index is withheld, not scored from a fabricated zero', n && n.sleepP, null);
       /* CONTROL · a night WITH a motion column must still be measured, or the guard has merely
          disabled the counter. Three bursts of 5 s each, separated by stillness. */
       var rows2 = [];
@@ -101462,7 +101453,6 @@
           ahiEst: { ahiODI4: 1, ahiLapatA2a: 1 },
           sleepArch: { wasoMin: 1, solMin: 1 },
           motSleep: { wasoPct: 1, sleepEff: 99 },
-          sleepP: { spi: 0 },
           comp: { nsi: 1 },
           ssi: { ssi: 0 },
           cross: { autoArousalIdx: 0 },
@@ -101685,18 +101675,6 @@
           ]
         ],
         [
-          'spi',
-          'sleepP.spi',
-          [
-            [4.9, 0],
-            [5, 2],
-            [9.9, 2],
-            [10, 5],
-            [19.9, 5],
-            [20, 8]
-          ]
-        ],
-        [
           'ssi',
           'ssi.ssi',
           [
@@ -101773,8 +101751,8 @@
          from counting nested brackets and this leg failed loudly rather than passing on a wrong premise. */
       T.ok(
         'ANTI-VACUITY · the threshold table is intact (an empty one silently raises no assertions)',
-        TABLE.length >= 19,
-        'rows=' + TABLE.length + ' (expected ≥ 19 — each row raises several assertions; 19 rows ⇒ 168)'
+        TABLE.length >= 18,
+        'rows=' + TABLE.length + ' (expected ≥ 18 — each row raises several assertions; 18 rows ⇒ 162; the spi row left with #25122 card 6)'
       );
       var r, c, i, j, set, patch;
       for (i = 0; i < TABLE.length; i++) {
@@ -102042,8 +102020,6 @@
       T.eq('B.computeRollingMetrics("") → "null"', JSON.stringify(out), 'null');
       out = B.computeRecoveryIndex(null);
       T.eq('B.computeRecoveryIndex(null) → "true"', JSON.stringify(out === null), 'true');
-      out = B.computeSleepPressure(null, 1);
-      T.eq('B.computeSleepPressure(null,1) → "null"', JSON.stringify(out), 'null');
       out = B.computeHRNoctDip(1, 1);
       /* §∅ RECONCILED — this was the ODD ONE OUT in a group whose own title is "every guard refuses".
          `(1, 1)` carries no meanHr and no hrFloor, so the old code invented both and returned a dip of
@@ -104897,12 +104873,6 @@
       });
     });
 
-    /* DEEP-AUDIT FINDING 6 (fabricates-absence) — the Sleep Pressure Index inverted. computeSleepArch
-       returns wasoMin/solMin as a v22.15 TRI-STATE (both null when sleep onset is undetectable).
-       computeSleepPressure re-fabricated them to 0 (`wasoMin || 0` / `solMin !== null ? : 0`), so the
-       two DOMINANT SPI terms collapsed to 0 EXACTLY on the worse (undetected-onset) nights — scoring
-       them LOWER pressure than a calm detected night. The fix withholds SPI (null) when its inputs
-       were withheld, so the push (already `if (n.sleepP)`-guarded) no longer carries a fabricated 0. */
     /* MULTINIGHT-CORPUS-FINDINGS §4 — the severity opener was CONSTANT across a whole corpus.
        `Clean night` required worstScore < 4 and `Mild disruption` < 6, but with 28 ranked metrics
        something always scores 8–10, so all 37 nights printed `Moderate burden` while the driving
@@ -105170,30 +105140,6 @@
       T.ok('severity is monotonic in avgScore (a louder night never reads quieter)', mono);
       // The lead finding still opens the sentence, so the word never has to carry the whole truth.
       T.ok('the finding still leads the clause after the severity word', /:/.test(mkNight(1.19, 8)));
-    });
-
-    group('OxyDex Sleep Pressure Index does not invert on undetectable onset (DEEP-AUDIT FINDING 6)', 'oxydex-dsp · fabricated-absence · regression', function (T) {
-      var OB = env.OxyDex && env.OxyDex._bare;
-      var spi = OB && OB.computeSleepPressure;
-      T.ok('computeSleepPressure exposed via _bare', typeof spi === 'function');
-      if (typeof spi !== 'function') return;
-
-      // A CALM, fully-detected night: WASO 20 m, SOL 25 m, few motion bursts → SPI 15.0 ("High").
-      var calm = spi({ wasoMin: 20, solMin: 25 }, { motionBursts: 5 });
-      T.approx('calm detected night scores a real SPI (0.4·20 + 0.15·5 + 0.25·25 = 15.0)', calm.spi, 15.0, 0.001);
-
-      // A WORSE night so disrupted that sleep onset is undetectable → sleepArch withholds waso+sol (null).
-      var worse = spi({ wasoMin: null, solMin: null }, { motionBursts: 30 });
-      T.eq('undetected-onset night → SPI is withheld (null), NOT a fabricated low value', worse, null);
-      // document the inversion the fix removes: the OLD `||0` formula would have scored this WORSE
-      // night at 0.4·0 + 0.15·30 + 0.25·0 = 4.5 ("Low") — strictly LOWER than the calm night's 15.0.
-      var oldFabricated = 0 * 0.4 + 30 * 0.15 + 0 * 0.25;
-      T.ok('the pre-fix fabricated SPI (4.5) would have ranked the worse night BELOW the calm one', oldFabricated < calm.spi, 'fabricated ' + oldFabricated + ' < calm ' + calm.spi);
-      // defensive: a partial null (only one input withheld) is also withheld, never seeded.
-      T.eq('a partial null (SOL only) is withheld too', spi({ wasoMin: 3, solMin: null }, { motionBursts: 2 }), null);
-      // the guard is a null-input guard, not a value guard: a genuine 0/0 (instant onset, no wake) still scores.
-      var zero = spi({ wasoMin: 0, solMin: 0 }, { motionBursts: 0 });
-      T.eq('a genuine WASO=0/SOL=0 night still scores (0 is a measurement, null is absence)', zero.spi, 0);
     });
 
     /* DEEP-AUDIT FINDING 8 (contract-provenance-drift) — hypoxicBurden carried a false
