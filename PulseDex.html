@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="35f36b29b6da" data-compute-hash="c329e1b06ee1"><head>
+<html lang="en" data-manifest-hash="c3b32b5b271c" data-compute-hash="fc6bd05bce0b"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BRincn415C8kDJmJYnV9WalCxNpeqqsLSR28epUsLPw=' 'sha256-EXfFSp7T9YqrnZFLAFZfm2WYyYsaZvW0i+ZHJ5LCG1k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O9/TnpmcwxpbI7HcbXGCjdaChq88bYOIP4YbSLvDvcU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mjG3MGKRmwKo7+seVW7vQ0ULvaYoFPEJNW6oTrZXuWs=' 'sha256-ny4dSZtaWVxemywnylAbicIdEEWhAPez8nq939s2ymk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0EL1A+4EE4BhuEHThtCR7AVHTUuUuJQK2LomVYzbcJQ=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BRincn415C8kDJmJYnV9WalCxNpeqqsLSR28epUsLPw=' 'sha256-EXfFSp7T9YqrnZFLAFZfm2WYyYsaZvW0i+ZHJ5LCG1k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O9/TnpmcwxpbI7HcbXGCjdaChq88bYOIP4YbSLvDvcU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-io1HN3a3+pujYUQhB2DdnCoznetJJ6NdFtdREtR5ynI=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mjG3MGKRmwKo7+seVW7vQ0ULvaYoFPEJNW6oTrZXuWs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v4.0.0</title>
@@ -10030,6 +10030,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   //      (Polar Flow / Welltory / Elite HRV style), one record per line, where
   //      the RR value is the last ';' / tab / comma-separated field.
   //   2) Free-form — space / newline / comma-separated RR values in ms.
+  // `_pdTable` decides between the two, and refuses a file whose columns it cannot name.
   // CLOCK-UNIFY: every stamp goes through parseTimestamp → floating wall-clock ms.
   // Returns { vals:[ms…], tsMs:[ms…]|null, t0Ms:Number|null, offsetMin:Number|null }.
   // A row with no parseable stamp yields NaN (never now()).
@@ -10038,7 +10039,19 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   // in the LAST column. Header label wins; else pick the column whose values sit
   // in the physiological interval band.
   function _pdIntervalColFromHeader(parts) {
-    const pats = [/pp[\s_\-]*interval/i, /rr[\s_\-]*interval/i, /nn[\s_\-]*interval/i, /\bppi\b/i, /\brri\b/i, /\bnni\b/i, /interval\s*\[?\s*ms/i, /^\s*rr\s*$/i, /^\s*pp\s*$/i];
+    const pats = [
+      /pp[\s_\-]*interval/i,
+      /rr[\s_\-]*interval/i,
+      /nn[\s_\-]*interval/i,
+      /\bppi\b/i,
+      /\brri\b/i,
+      /\bnni\b/i,
+      /interval\s*\[?\s*ms/i,
+      /^\s*rr\s*$/i,
+      /^\s*pp\s*$/i,
+      /\br-r\b/i,
+      /^\s*(?:rr|pp|nn)[\s_]*[([]?\s*ms\s*[)\]]?\s*$/i
+    ];
     for (const pat of pats) {
       for (let i = 0; i < parts.length; i++) {
         if (pat.test(parts[i] || '')) return i;
@@ -10707,6 +10720,65 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   /* The line that a generator writes above its rows. The parser reads the mark from this line only,
      never from a file name, so a renamed file keeps it and a real file with that name gets none. */
   const PD_SYNTH_HEADER = '# source: synthetic';
+  /* ── IS THE FILE A TABLE, AND WHICH CHARACTER SEPARATES ITS COLUMNS ─────────────────────────────
+     Only `;` and tab made a row delimited, so `2026-01-10 22:00:00,800` went to the bare-number road
+     and gave the "intervals" 2026, 22 and 800. A file is a table when two or more rows hold a stamp
+     beside a separator, or when a label row and the rows below it have the same number of cells.
+     `;` and tab come first, so a comma inside a `;` cell stays a decimal comma.
+     `split` is null for a file with no table. `why` then names columns that nobody can identify. */
+  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  function _pdSplitSemi(l) {
+    return l.split(/[;\t]/);
+  }
+  function _pdSplitComma(l) {
+    const cells = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+    while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop(); // a comma at the end opens no column
+    return cells;
+  }
+  function _pdTable(nonEmpty) {
+    const body = nonEmpty.filter((l) => !/^\uFEFF?\s*#/.test(l));
+    const isLabel = (cells) => cells.length >= 2 && cells.every((c) => /[a-z]/i.test(c) && !/^\s*[-+]?\d/.test(c));
+    for (const [has, split] of /** @type {[RegExp, (l: string) => string[]][]} */ ([
+      [/[;\t]/, _pdSplitSemi],
+      [/,/, _pdSplitComma]
+    ])) {
+      const rows = body.filter((l) => has.test(l));
+      const cells = rows.map(split);
+      const at = cells.findIndex(isLabel);
+      const label = at >= 0 ? cells[at] : null;
+      const data = label ? cells.slice(at + 1) : cells;
+      const same = label ? data.filter((c) => c.length === label.length).length : 0;
+      const stamped = rows.filter((l) => _PD_STAMP.test(l)).length;
+      if (split === _pdSplitComma && label && stamped >= 2 && data.filter((c) => c.length > label.length).length * 2 > data.length)
+        return { split: null, why: 'the rows hold more cells than the header names, so a comma can be a separator or a decimal comma' };
+      if (stamped >= 2 || (same >= 2 && same * 2 > data.length)) return { split: split, why: null };
+    }
+    if (body.filter((l) => _PD_STAMP.test(l)).length >= 2) return { split: null, why: 'the rows hold a time stamp, and no separator divides the stamp from the interval' };
+    /* A plain list has intervals in each place. A column that holds something else (a heart rate, a
+       running time, the decimals of a decimal comma) makes the rows records, and no name says of what. */
+    const pairs = body.filter((l) => /,/.test(l)).map((l) => _pdSplitComma(l).map(Number));
+    /* `800,045` — no interval starts with a 0 and has more digits, so this cell is the decimals of
+       the one before it. A file of three-decimal values with no such cell cannot be told apart. */
+    if (
+      body.some(
+        (l) =>
+          /,/.test(l) &&
+          _pdSplitComma(l)
+            .slice(1)
+            .some((c) => /^0\d+$/.test(c))
+      )
+    )
+      return { split: null, why: 'a cell such as 045 holds decimals, so the comma is a decimal comma' };
+    const k = pairs.length ? pairs[0].length : 0;
+    if (pairs.length >= 2 && k >= 2 && pairs.every((c) => c.length === k && c.every(isFinite))) {
+      for (let c = 0; c < k; c++) {
+        const col = pairs.map((q) => q[c]).filter((v) => v > 0);
+        const off = col.filter((v) => v < PD_RR_MIN_MS || v > PD_RR_MAX_MS).length;
+        if (off * 2 > col.length) return { split: null, why: 'the rows hold ' + k + ' comma-separated numbers, and column ' + (c + 1) + ' holds no intervals (a comma can also be a decimal comma)' };
+      }
+    }
+    return { split: null, why: null };
+  }
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -10724,8 +10796,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         .replace(/^\uFEFF/, '')
         .trim()
         .toLowerCase() === PD_SYNTH_HEADER;
-    // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
-    const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
+    const table = _pdTable(nonEmpty);
+    const split = table.split;
     const vals = [];
     /** @type {number[]} PZ-1 — see `dropPending` below. */
     const removedBefore = [];
@@ -10751,8 +10823,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       nRowsSeen = 0,
       headerLine = null;
 
-    if (delimHits >= 2) {
-      const rows = nonEmpty.map((l) => l.split(/[;\t]/));
+    if (split) {
+      const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
         if (p.length >= 2 && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
@@ -10778,6 +10850,23 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         }
       }
 
+      /* WHICH COLUMN HOLDS THE STAMP — the first, unless another one does. The first was read always, so
+         a file with the interval before the stamp lost its start time with no word. A date and a clock
+         in two columns side by side are one stamp. */
+      const _data = rows.filter((p) => p !== headerLine && p.length >= 2);
+      let stampCol = 0;
+      for (let c = 0; c < (_data.length ? _data[0].length : 0); c++) {
+        if (c !== intervalCol && _data.filter((p) => _PD_STAMP.test(p[c] || '')).length * 2 > _data.length) {
+          stampCol = c;
+          break;
+        }
+      }
+      const stampOf = (/** @type {string[]} */ p) => {
+        const a = (p[stampCol] || '').trim(),
+          b = (p[stampCol + 1] || '').trim();
+        return stampCol + 1 !== intervalCol && !/:/.test(a) && /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(a) && /^\d{1,2}:\d{2}/.test(b) ? a + ' ' + b : a;
+      };
+
       // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (mirror of
       // oxydex-dsp.js). A row whose day-component > 12 PROVES the order and locks it for the whole file;
       // otherwise honor the caller's preferDMY. Deciding per-row would let an ambiguous MDY file be read
@@ -10786,7 +10875,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       for (const parts of rows) {
         if (parts === headerLine) continue;
         if (parts.length < 2) continue;
-        _stamps.push(parts[0].trim());
+        _stamps.push(stampOf(parts));
       }
       const _order = DexClock.resolveDMY(_stamps, preferDMY);
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
@@ -10827,7 +10916,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           dropPending = false;
         }
         vals.push(v);
-        const ts = parts[0].trim();
+        const ts = stampOf(parts);
         const p = parseTimestamp(ts, { dateAnchorMs, prevTMs, preferDMY: _tsOpts.preferDMY, dmyLocked: _tsOpts.dmyLocked, dmyContradictory: _tsOpts.dmyContradictory }); // floating wall-clock
         if (p) {
           tsMs.push(p.tMs);
@@ -10856,7 +10945,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        "intervals" 2026, -11, -1, 22, 0, 10. The year sits inside the 250–3000 ms band, so the usable
        count equalled the ROW count and ten rows passed as a beat series. A delimited file now never
        takes this road. It keeps its empty series, and the reason below says why. */
-    if (!vals.length && delimHits < 2) {
+    if (!split && !table.why) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m)
@@ -10940,6 +11029,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         ' ms) over the ' +
         nRowsSeen +
         ' rows; the last column is not read in its place, and no beat series is built';
+    else if (table.why) reason = 'rr-columns-unidentified — ' + table.why + '; no number is read as an interval, and no beat series is built';
     else if (!vals.length && nZeroIn > 0)
       /* 169 F2 — the all-zero device stream, which used to read as "outside the physiological
          range" while its zeros sat in `vals` as members. The zeros are gone, so the count has to
@@ -10949,7 +11039,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
       reason = 'rr-column-empty — the header names the interval column, and none of the ' + nCellUnread + ' rows holds a readable value in it; no beat series is built';
-    else if (!vals.length) reason = headerLine || delimHits >= 2 ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
+    else if (!vals.length) reason = headerLine || split ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
     else if (nUsable === 0) reason = 'all ' + vals.length + ' values are outside the physiological range (e.g. an all-zero HR/PPI stream) — the device logged no usable beats';
     else if (!usable) reason = 'only ' + nUsable + ' usable interval' + (nUsable === 1 ? '' : 's') + ' found (need ≥10)';
     const _pdParsed = {
@@ -10976,10 +11066,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       blockerColumnAbsent: blockerCol < 0,
       /* A2 — the rows whose interval cell held no number, counted beside `nRaw`. null when no
          delimited row was read (the bare-number road, a refused column pick): nothing counted. */
-      nCellUnread: delimHits >= 2 && !colRefused ? nCellUnread : null,
+      nCellUnread: split && !colRefused ? nCellUnread : null,
       /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
          bare-number road, which has no stamp column to be absent. */
-      nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
+      nStampAbsent: split ? nStampAbsent : null,
       stampAbsentLine: stampAbsentLine,
       /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
          and it reads 0 on a clean file, because the loop ran over every row. */
@@ -11612,29 +11702,30 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const B = artifactClean(reference.vals).clean;
     if (A.length < 5 || B.length < 5) return { error: 'Need ≥5 intervals in each signal to compare.' };
 
-    // beat-end timestamps (ms). Prefer absolute floating tMs; else cumulative.
-    const endTs = (vals, tsMs) => {
-      if (tsMs && tsMs.length === vals.length && isFinite(tsMs[0])) return tsMs.slice();
-      const t = new Array(vals.length);
-      let acc = 0;
-      for (let i = 0; i < vals.length; i++) {
-        acc += vals[i];
-        t[i] = acc;
-      }
-      return t;
+    /* CS-3 — the beats that hold a stamp, by index. The parser writes NaN for an unreadable stamp, and
+       the two-pointer walk below stopped at the first one: one such beat at 51 of 600 left 50 matches,
+       and the grade stayed `ok`. A beat with no stamp has no place on the clock, so it takes no part
+       in the match. A stamp column that is not one-for-one with the beats is no axis. */
+    const stampedAt = (vals, tsMs) => {
+      const at = [];
+      if (tsMs && tsMs.length === vals.length) for (let i = 0; i < vals.length; i++) if (Number.isFinite(tsMs[i])) at.push(i);
+      return at;
     };
-    const haveAbs = !!(primary.tsMs && reference.tsMs && isFinite(primary.tsMs[0]) && isFinite(reference.tsMs[0]));
-    const ta = endTs(A, primary.tsMs),
-      tb = endTs(B, reference.tsMs);
+    const ia = stampedAt(A, primary.tsMs),
+      ib = stampedAt(B, reference.tsMs);
+    const haveAbs = ia.length > 0 && ib.length > 0;
 
     const matchA = [],
       matchB = [],
       diffs = [];
     if (haveAbs) {
       // nearest-beat match on the shared wall-clock (two-pointer), tolerance ≈ ⅓ beat
-      let j = 0;
-      for (let i = 0; i < B.length; i++) {
-        while (j + 1 < A.length && Math.abs(ta[j + 1] - tb[i]) <= Math.abs(ta[j] - tb[i])) j++;
+      const ta = primary.tsMs,
+        tb = reference.tsMs;
+      let k = 0;
+      for (const i of ib) {
+        while (k + 1 < ia.length && Math.abs(ta[ia[k + 1]] - tb[i]) <= Math.abs(ta[ia[k]] - tb[i])) k++;
+        const j = ia[k];
         const dt = Math.abs(ta[j] - tb[i]);
         const tol = Math.max(120, 0.3 * Math.min(A[j], B[i]));
         if (dt <= tol) {
@@ -11657,7 +11748,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       statsB = _pdSeriesStats(B);
     const mAll = Math.min(A.length, B.length);
     if (nM < 5) {
-      return { matched: nM, matchRatePct: +((nM / mAll) * 100).toFixed(0), statsA, statsB, haveAbs, weak: true, note: 'Too few beats line up — different recordings, or no shared clock.' };
+      return {
+        matched: nM,
+        beatsCompared: mAll,
+        matchRatePct: +((nM / mAll) * 100).toFixed(0),
+        statsA,
+        statsB,
+        haveAbs,
+        weak: true,
+        note: 'Too few beats line up — different recordings, no shared clock, or a constant delay of the pulse behind the ECG.'
+      };
     }
 
     // ── beat-level agreement (Bland–Altman) ──
@@ -11673,24 +11773,30 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       rmB = /** @type {number} */ (rmssd(matchB)),
       sdA = std(matchA),
       sdB = std(matchB);
-    const dRMSSD = +(rmB - rmA).toFixed(1),
-      dSDNN = sdA == null || sdB == null ? null : +(sdB - sdA).toFixed(1);
+    /* CS-2 — THE KINDS OF THE TWO FILES GIVE THE SIGN, NOT THE ORDER IN WHICH THEY WERE LOADED. The
+       card says "PRV − HRV", and it read reference − primary, so a loaded pulse file reversed every
+       figure below. With one pulse and one ECG the difference is pulse − ECG. With two files of one
+       kind, or a kind that no caller stated, it is reference − primary and there is no transit time. */
+    const kA = primary.kind || 'auto',
+      kB = reference.kind || 'auto';
+    const pulseSide = kA === 'rr' && kB === 'ppi' ? 'reference' : kA === 'ppi' && kB === 'rr' ? 'primary' : null;
+    const sign = pulseSide === 'primary' ? -1 : 1;
+    const dRMSSD = +(sign * (rmB - rmA)).toFixed(1),
+      dSDNN = sdA == null || sdB == null ? null : +(sign * (sdB - sdA)).toFixed(1);
     const rmssdRatio = rmA > 0 ? +(rmB / rmA).toFixed(2) : null;
     // pulse-transit-time variability surrogate: variance PRV adds over HRV.
     // PRV² ≈ HRV² + PTTV²  →  PTTV ≈ √(rmssd_PRV² − rmssd_HRV²).  (vascular/BP jitter)
     /* §∅ — THE SURROGATE HAS NO VALUE WHERE ITS OWN IDENTITY HAS NO POSITIVE ROOT. √(PRV²−HRV²)
-       resolves only when the pulse series carries the EXCESS variance the model assumes. A reference
-       that carries LESS than the primary is that premise failing, not a measurement — and the old
+       resolves only when the pulse series carries the EXCESS variance the model assumes. A pulse
+       that carries LESS than the ECG is that premise failing, not a measurement — and the old
        `: 0` published 0 ms, the healthiest number this tile can show (the app paints ≤15 ms green),
        byte-identical to a genuinely rock-steady transit time. Equal series keep their exact 0: that
        root is real and `Math.max(0, …)` already answers it. This is the same shape `rmssdRatio`
        beside it uses (`rmA > 0 ? … : null`). */
-    const pttv = rmB >= rmA && isFinite(rmA) && isFinite(rmB) ? +Math.sqrt(Math.max(0, rmB * rmB - rmA * rmA)).toFixed(1) : null;
-
-    // decide which side is the pulse (PRV) signal for framing
-    const kA = primary.kind || 'auto',
-      kB = reference.kind || 'auto';
-    const refIsPulse = kB === 'ppi' || (kB === 'auto' && kA === 'rr');
+    const rmPulse = pulseSide === 'primary' ? rmA : rmB,
+      rmEcg = pulseSide === 'primary' ? rmB : rmA;
+    const pttvReason = pulseSide == null ? (kA === 'auto' || kB === 'auto' ? 'kind-not-stated' : 'same-kind') : rmPulse >= rmEcg ? null : 'no-excess-variance';
+    const pttv = pttvReason == null ? +Math.sqrt(Math.max(0, rmPulse * rmPulse - rmEcg * rmEcg)).toFixed(1) : null;
     const agreeGrade = mad <= 10 && Math.abs(bias) <= 15 ? 'ok' : mad <= 20 ? 'warn' : 'bad';
 
     // thin the diffs for a Bland–Altman scatter (renderer draws it)
@@ -11704,9 +11810,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       matched: nM,
       matchRatePct: +((nM / mAll) * 100).toFixed(0),
       haveAbs,
+      beatsCompared: mAll,
       primaryLabel: primary.label || 'Signal A',
       referenceLabel: reference.label || 'Signal B',
-      refIsPulse,
+      pulseSide,
       statsA,
       statsB,
       agreement: {
@@ -11725,13 +11832,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            reads `statsB.rmssd - statsA.rmssd`. The two differ, so each names its basis and its count. */
         dRMSSDBasis: 'matched-beats',
         dRMSSDBeats: nM,
+        dRMSSDSign: pulseSide == null ? 'reference-minus-primary' : 'pulse-minus-ecg',
         dSDNN,
         rmssdRatio,
         pttvMs: pttv,
+        pttvReason,
         meanPairMs: +mp.toFixed(0),
-        note: refIsPulse
-          ? 'Reference is a pulse signal (PRV). PRV usually carries a touch more variance than ECG-HRV; the excess ≈ pulse-transit-time variability — a vascular / blood-pressure-variability surrogate.'
-          : 'Both treated as beat intervals; excess variance shown as a transit-time surrogate where the pulse signal exceeds the electrical one.'
+        note:
+          pulseSide != null
+            ? 'One signal is a pulse signal (PRV) and the other an ECG (HRV). PRV usually carries a touch more variance than ECG-HRV; the excess ≈ pulse-transit-time variability — a vascular / blood-pressure-variability surrogate.'
+            : 'The two signals are not one pulse and one ECG, so the differences read reference − loaded and no transit-time variability follows from them.'
       },
       blandAltman: ba
     };
@@ -19411,16 +19521,16 @@ function renderComparison() {
 
   const priLab = (lastResult._series.kind === 'ppi' ? 'PPI' : 'RR') + ' · ' + (lastResult.fname || 'loaded');
   const refLab = (cmpData.kind === 'ppi' ? 'PPI' : 'RR') + ' · ' + cmpData.label;
-  const clk = res.haveAbs ? 'beat-matched on the shared wall-clock' : 'beat-matched by cumulative timing — no shared clock, alignment approximate';
+  const clk = res.haveAbs ? 'beat-matched on the shared wall-clock' : 'no shared clock, so the beats pair by their order: one missed beat shifts every later pair';
 
   if (res.weak) {
     card.innerHTML =
       '<div style="background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px;color:var(--text2);line-height:1.6">' +
       '<b>' +
       res.matched +
-      '</b> beats lined up (' +
-      res.matchRatePct +
-      '%). ' +
+      '</b> of ' +
+      res.beatsCompared +
+      ' beats of the shorter file lined up. ' +
       escapeHTML(res.note || '') + // F2: escape note
       '</div>';
     return;
@@ -19496,11 +19606,13 @@ function renderComparison() {
         '</code>. The figures below that need them read “—”.</div>'
       : '');
 
+  /* CS-3 — the grade colours two tiles from the matched beats alone, so each says how many those are. */
+  const nOf = res.matched + ' of ' + res.beatsCompared + ' beats of the shorter file';
   const agTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">' +
-    _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary', _CMP_COL[ag.grade]) +
+    _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary · ' + nOf, _CMP_COL[ag.grade]) +
     _cmpTile('Limits of agreement', ag.loaLoMs + ' … ' + ag.loaHiMs, 'ms', '95% (bias ±1.96σ)', 'var(--text)') +
-    _cmpTile('Mean abs diff', ag.madMs, 'ms', 'beat-to-beat', _CMP_COL[ag.grade]) +
+    _cmpTile('Mean abs diff', ag.madMs, 'ms', 'beat-to-beat · ' + nOf, _CMP_COL[ag.grade]) +
     _cmpTile('Within 25 ms', ag.within25Pct, '%', 'of matched beats', ag.within25Pct >= 90 ? 'var(--green)' : ag.within25Pct >= 75 ? 'var(--amber)' : 'var(--red)') +
     _cmpTile('Correlation', ag.pearsonR == null ? '—' : ag.pearsonR, 'r', 'paired intervals', ag.pearsonR != null && ag.pearsonR >= 0.95 ? 'var(--green)' : 'var(--amber)') +
     '</div>';
@@ -19509,13 +19621,18 @@ function renderComparison() {
      greenest colour on the card. The colour follows the absence instead of the coercion. */
   const pttvCol = dc.pttvMs == null ? 'var(--text3)' : dc.pttvMs <= 15 ? 'var(--green)' : dc.pttvMs <= 30 ? 'var(--amber)' : 'var(--red)';
   const refusedSub = refusal != null ? 'refused — ' + escapeHTML(String(refusal)) : '';
+  const PTTV_WHY = {
+    'no-excess-variance': 'not resolvable — the pulse carries no excess variance over the ECG',
+    'same-kind': 'not applicable — the two signals are of one kind, and a transit time needs a pulse and an ECG',
+    'kind-not-stated': 'not resolvable — the kind of one signal is not known'
+  };
   const discTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
     _cmpTile(
       'Δ rMSSD',
       refusal != null ? '—' : (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD,
       'ms',
-      refusal != null ? refusedSub : 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats',
+      refusal != null ? refusedSub : (dc.dRMSSDSign === 'pulse-minus-ecg' ? 'PRV − HRV over ' : 'reference − loaded over ') + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats',
       'var(--text)'
     ) +
     _cmpTile('rMSSD ratio', refusal != null || dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', refusal != null ? refusedSub : 'ref ÷ primary', 'var(--text)') +
@@ -19523,7 +19640,7 @@ function renderComparison() {
       'Transit-time variability',
       refusal != null || dc.pttvMs == null ? '—' : dc.pttvMs,
       'ms',
-      refusal != null ? refusedSub : dc.pttvMs == null ? 'not resolvable — the pulse carries no excess variance over the ECG' : '√(PRV²−HRV²) · vascular tone surrogate',
+      refusal != null ? refusedSub : dc.pttvMs == null ? PTTV_WHY[dc.pttvReason] || 'not resolvable' : '√(PRV²−HRV²) · vascular tone surrogate',
       refusal != null ? 'var(--text3)' : pttvCol
     ) +
     '</div>';
@@ -19538,9 +19655,10 @@ function renderComparison() {
     tierBadge('measured', 'Counted beats: the pairs the matcher resolved between the two streams, and that count over the beats it read. A count, not a model.') +
     ' <b>' +
     res.matched.toLocaleString() +
-    '</b> beats matched (' +
-    res.matchRatePct +
-    '%) · ' +
+    '</b> ' +
+    // CS-4 — by order every beat has a pair, so a rate of 100 % there examines nothing
+    (res.haveAbs ? 'beats matched (' + res.matchRatePct + '% of the ' + res.beatsCompared.toLocaleString() + ' beats of the shorter file)' : 'beats paired') +
+    ' · ' +
     clk +
     '.</div>' +
     tbl +
