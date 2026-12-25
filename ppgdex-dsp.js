@@ -50,7 +50,11 @@
       let x = parseInt(s, 10);
       if (x < 1e11) x *= 1000;
       if (x < 1e11 || x > 4e12) return null;
-      return { tMs: x - tzOffset(x), offsetMin: -tzOffset(x) / 60000 };
+      /* Clock Contract §1 (Tern #26398, C1) — `offsetMin` is for an input that STATES a zone, and a
+         numeric epoch states none. This line read the offset of the parsing computer, so one host stamp
+         gave -240 in New York and 840 in Kiritimati, and `parsePPG` and `analyze` carried that number.
+         `clock.js` `_ckNumEpoch` answers null for the same input. The floating `tMs` half stays (§2.1). */
+      return { tMs: x - tzOffset(x), offsetMin: null };
     }
     // 2/3 — ISO-8601 (zone authoritative if present, else components verbatim)
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?\s*(Z|[+-]\d{2}:?\d{2})?$/);

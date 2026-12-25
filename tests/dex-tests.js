@@ -20366,6 +20366,57 @@
       }
     });
 
+    /* Clock Contract §1 — THE PPGDEX COPY (Tern #26398, C1). `ppgdex-dsp.js` keeps a node-local
+       `parseTimestamp`, and its epoch arm wrote the offset of the parsing computer into `offsetMin`.
+       The group forces TWO zones, because under UTC the old line answers 0 and under one zone alone a
+       constant would pass. It reads the parser, `parsePPG` and `analyze`: the record carries the value
+       from the first to the third. Made-up record: 60 s at 55 Hz with epoch-ms host stamps. */
+    group('Clock Contract §1 — a PpgDex epoch host stamp states no zone, in two zones', 'ppgdex · clock · known-answer', function (T) {
+      var D = env.PPGDSP;
+      if (!D || typeof D.parseTimestamp !== 'function' || typeof D.parsePPG !== 'function' || typeof D.analyze !== 'function') {
+        T.skip('PPGDSP parser, parsePPG and analyze available', 'ppgdex-dsp.js not loaded');
+        return;
+      }
+      if (typeof process === 'undefined' || !process || !process.env) {
+        T.skip('TZ can be forced', 'no process.env (browser lane)');
+        return;
+      }
+      var E0 = Date.UTC(2026, 5, 12, 22, 28, 30); // a real instant
+      var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 55 * 60; i++) {
+        var t = i / 55;
+        var v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+        L.push(String(E0 + Math.round(t * 1000)) + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + (v + 3) + ';' + (v - 2) + ';650500');
+      }
+      var text = L.join('\n');
+      var saved = process.env.TZ;
+      try {
+        ['Asia/Kolkata', 'America/New_York'].forEach(function (zone) {
+          process.env.TZ = zone;
+          var d = new Date(E0);
+          if (d.getTimezoneOffset() === 0) {
+            T.skip(zone + ' · forced zone took effect', 'TZ change had no effect on this runtime');
+            return;
+          }
+          var want = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+          var p = D.parseTimestamp(String(E0), {});
+          T.eq(zone + ' · the parser keeps the floating tMs', p && p.tMs, want);
+          T.eq(zone + ' · the parser gives offsetMin null', !!p && p.offsetMin === null, true);
+          var rec = D.parsePPG(text, {});
+          T.eq(zone + ' · parsePPG keeps the floating t0Ms', rec && rec.t0Ms, want);
+          T.eq(zone + ' · parsePPG gives offsetMin null', !!rec && rec.offsetMin === null, true);
+          var r = D.analyze(rec);
+          T.eq(zone + ' · analyze gives offsetMin null', !!r && r.offsetMin === null, true);
+        });
+        // The control: a stamp that STATES a zone keeps it, so the null above is not a blanket answer.
+        var z = D.parseTimestamp('2026-06-12T22:28:30+02:00', {});
+        T.eq('control · a +02:00 stamp still reports 120', z && z.offsetMin, 120);
+      } finally {
+        if (saved === undefined) delete process.env.TZ;
+        else process.env.TZ = saved;
+      }
+    });
+
     /* ════ CLOCK CONTRACT §5 — DISPLAY READS getUTC*, SO OUTPUT IS VIEWER-INDEPENDENT ═════════════
 
        §5 is non-negotiable and, until now, unasserted in most of the fleet. `fmtClock`/`fmtDate`/
