@@ -1272,6 +1272,8 @@ var FLOOR_WIN_MS = 600000,
   FLOOR_STEP_MS = 30000,
   FLOOR_MIN_WINDOWS = 3,
   FLOOR_Q = 0.01,
+  FLOOR_RATE_BIN_MS = 60000,
+  FLOOR_RATE_MIN_MS = 180000,
   FLOOR_EDGE_MS = 5000; // a sample may sit up to one packet past the last packet's first stamp
 function arrivalHostMs(stamp) {
   var r = typeof DexClock !== 'undefined' && DexClock.parseTimestamp ? DexClock.parseTimestamp(stamp) : null;
@@ -1309,6 +1311,30 @@ function stampedPacket(c) {
     d = +c[4] / 1e6;
   if (a == null || !isFinite(d) || !(d > 0)) return null;
   return [d, a];
+}
+/* THE RATE INSIDE ONE FLOOR WINDOW (ms of offset for each ms of device time).
+   The offset is (arrival − device time), so a device clock with a rate error gives it a slope. The low
+   percentile of a sloped window comes from one END of the window, but the anchor is at its MIDDLE. On
+   made-up arrivals that put the floor about 0.25 ms wrong for each ppm (3.9 ms at 20 ppm, 25 ms at
+   100 ppm), always to the low side. So floorMap removes this slope before it takes the percentile.
+   The slope is Theil–Sen over the lowest offset of each minute: the floor carries the rate, the latency above
+   it does not. Two minima can be seconds apart across a minute edge, and their slope is then only jitter, so
+   a pair counts only when it is at least FLOOR_RATE_MIN_MS apart. No such pair ⇒ 0: the window is then
+   too short for the slope to move its floor much.
+   It reads its own window only. A slope from the neighbour windows carries a host-clock step into windows
+   that do not hold the step. */
+function floorRate(g) {
+  var low = {},
+    slopes = [];
+  g.forEach(function (p) {
+    var k = Math.floor(p[0] / FLOOR_RATE_BIN_MS);
+    if (!low[k] || p[1] < low[k][1]) low[k] = p;
+  });
+  var m = Object.keys(low).map(function (k) {
+    return low[k];
+  });
+  for (var i = 0; i < m.length; i++) for (var j = 0; j < m.length; j++) if (m[j][0] - m[i][0] >= FLOOR_RATE_MIN_MS) slopes.push((m[j][1] - m[i][1]) / (m[j][0] - m[i][0]));
+  return slopes.length ? median(slopes) : 0;
 }
 function floorMap(sidecarText, meas, pick) {
   var L = String(sidecarText).split(/\r?\n/),
@@ -1388,9 +1414,15 @@ function floorMap(sidecarText, meas, pick) {
         var g = by[w];
         if (g.length < FLOOR_MIN_PACKETS) return;
         windows++;
+        var mid = median(
+            g.map(function (p) {
+              return p[0];
+            })
+          ),
+          rate = floorRate(g);
         var v = g
           .map(function (p) {
-            return p[1];
+            return p[1] - rate * (p[0] - mid);
           })
           .sort(function (x, y) {
             return x - y;
@@ -1403,12 +1435,9 @@ function floorMap(sidecarText, meas, pick) {
           return;
         }
         sg.anchors.push({
-          d: median(
-            g.map(function (p) {
-              return p[0];
-            })
-          ),
-          off: q
+          d: mid,
+          off: q,
+          rate: rate
         });
       });
   });
@@ -1441,18 +1470,25 @@ function floorMap(sidecarText, meas, pick) {
     for (o = 0; o < sorted.length; o++) if (dev > sorted[o].hi && dev <= sorted[o].hi + FLOOR_EDGE_MS) return sorted[o];
     return null;
   }
+  /* Outside the anchors the floor goes on at the rate of the nearest window, for the half window that the
+     rate was measured over, and is flat after that. A flat hold from the anchor was wrong by the rate error
+     times 5 minutes at each end of a segment: 6 ms at 20 ppm. */
+  function beyond(a, dev) {
+    var far = FLOOR_WIN_MS / 2;
+    return a.off + a.rate * Math.max(-far, Math.min(far, dev - a.d));
+  }
   function map(dev) {
     var sg = ownerOf(dev);
     /* ∅ the owner has no usable window ⇒ the time is unmapped. A neighbour's offset is not a substitute. */
     if (!sg || !sg.anchors.length) return null;
     var A = sg.anchors;
-    if (dev <= A[0].d) return A[0].off;
+    if (dev <= A[0].d) return beyond(A[0], dev);
     for (var m2 = 1; m2 < A.length; m2++)
       if (dev <= A[m2].d) {
         var f = (dev - A[m2 - 1].d) / (A[m2].d - A[m2 - 1].d || 1);
         return A[m2 - 1].off + f * (A[m2].off - A[m2 - 1].off);
       }
-    return A[A.length - 1].off;
+    return beyond(A[A.length - 1], dev);
   }
   return { ok: true, meas: meas, rows: rows, packets: pk.length, windows: windows, refused: refused, segments: S.length, spreadMedianMs: median(spreads), map: map };
 }

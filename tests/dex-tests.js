@@ -159065,6 +159065,98 @@
         T.ok('…and no time beyond the 5 s margin', seam.map(T0 - 4001) === null && seam.map(T0 + 7200000 + 5001) === null, seam.map(T0 - 4001) + ' / ' + seam.map(T0 + 7200000 + 5001));
         T.ok('a device time that is not a number is unmapped', seam.map(NaN) === null, String(seam.map(NaN)));
       }
+      // ── FR-1 · a device clock with a rate error does not move the floor ─────────────────────────────
+      /* The offset of such a clock has a slope. The low percentile of a sloped window comes from one END of the
+         window, but the anchor is at its middle: 4 ms wrong at 20 ppm and 25 ms at 100 ppm. Made-up arrivals
+         with a known floor of 30 ms, so the true offset is known at every minute. */
+      var frRun = function (o) {
+        var MIN = 60000,
+          sd = 7919,
+          fr = function () {
+            sd = (sd * 48271) % 2147483647;
+            return sd / 2147483647;
+          },
+          fT0 = Date.UTC(2020, 0, 1, 23),
+          lines = ['h'],
+          devOf = function (x) {
+            return x * (1 + (o.ppm || 0) * 1e-6) + (o.stepAtMin && x > o.stepAtMin * MIN ? 40 : 0) + 16 * MIN; // a whole minute, so the minute bins of the worker start with the record
+          };
+        for (var x = 0; x < o.min * MIN; x += 560) {
+          var late = o.lateMs ? o.lateMs(x, fr) : fr() * 30;
+          lines.push(new Date(fT0 + x + 30 + late).toISOString().slice(0, 23) + ';;ecg;;' + Math.round(devOf(x) * 1e6) + ';1;0');
+        }
+        var m = W.floorMap(lines.join('\n'), 'ecg');
+        return {
+          m: m,
+          errAt: function (minute) {
+            var dev = devOf(minute * MIN);
+            return m.ok ? m.map(dev) + dev - (fT0 + minute * MIN + 30) : NaN;
+          }
+        };
+      };
+      var frWorst = function (r, from, to, skip) {
+        var worst = 0;
+        for (var mi = from; mi <= to; mi++) {
+          if (skip && skip(mi)) continue;
+          var e = Math.abs(r.errAt(mi));
+          if (!(e <= worst)) worst = e; // NaN stays NaN, so a refused map cannot read as a small error
+          if (Number.isNaN(e)) return NaN;
+        }
+        return worst;
+      };
+      [0, 10, -10, 20, -20, 50, -50, 100, -100].forEach(function (ppm) {
+        var w = frWorst(frRun({ min: 90, ppm: ppm }), 0, 89);
+        T.ok('FR-1 · the floor is the true offset at ' + ppm + ' ppm', w <= 0.6, 'worst error ' + w.toFixed(2) + ' ms over the whole record, its two ends included');
+      });
+      var frBuf = frRun({
+        min: 90,
+        ppm: -100,
+        lateMs: function (x, fr) {
+          return -300 * Math.log(1 - fr());
+        }
+      });
+      T.ok(
+        'FR-1 · a rate error is not smear: a buffered stream at -100 ppm keeps all its windows',
+        frBuf.m.ok && frBuf.m.windows === 9 && frBuf.m.refused === 0,
+        frBuf.m.ok ? frBuf.m.refused + ' of ' + frBuf.m.windows + ' refused' : frBuf.m.reason
+      );
+      var frStep = frWorst(frRun({ min: 90, stepAtMin: 42 }), 6, 84, function (mi) {
+        return mi > 34 && mi < 56;
+      });
+      T.ok('FR-1 · a 40 ms host-clock step does not leak into the windows that do not hold it', frStep <= 0.6, 'worst error ' + frStep.toFixed(2) + ' ms away from the step');
+      /* The first window has no floor (each packet is late by up to 400 ms), so the first anchor is at minute 15. Its
+         rate serves the half window that it was measured over; before minute 10 the offset is flat. */
+      var frHead = frRun({
+        min: 90,
+        ppm: 100,
+        lateMs: function (x, fr) {
+          return x < 599000 ? 400 * fr() + (x < 560 ? 0 : 20) : 30 * fr();
+        }
+      });
+      var frMove = function (a, b) {
+        var da = 16 * 60000 + a * 60000 * (1 + 1e-4),
+          db = 16 * 60000 + b * 60000 * (1 + 1e-4);
+        return frHead.m.ok ? frHead.m.map(db) - frHead.m.map(da) : NaN;
+      };
+      T.ok(
+        'FR-1 · the rate of a window goes no further than half a window from its anchor',
+        frHead.m.ok && frHead.m.refused === 1 && Math.abs(frMove(2, 9)) < 1e-6 && Math.abs(frMove(11, 14) + 18) < 1,
+        frHead.m.ok ? frHead.m.refused + ' refused; minutes 2 to 9 move ' + frMove(2, 9).toFixed(2) + ' ms, 11 to 14 move ' + frMove(11, 14).toFixed(2) + ' ms' : frHead.m.reason
+      );
+      /* The last window is 2 minutes long. Its two lowest packets are about 1 s apart across the minute edge and
+         4 ms different: a slope of 0.35 %, which is jitter. Used as a rate it smears the window. */
+      var frShort = frRun({
+        min: 62,
+        lateMs: function (x) {
+          var s = x - 61 * 60000;
+          return s > -600 && s <= 0 ? 0 : s > 560 && s <= 1120 ? 4 : x > 60 * 60000 ? 8 : 0;
+        }
+      });
+      T.ok(
+        'FR-1 · two minima that are 1 s apart give no rate: the short last window stays',
+        frShort.m.ok && frShort.m.windows === 7 && frShort.m.refused === 0 && Math.abs(frShort.errAt(61.5)) <= 8.5,
+        frShort.m.ok ? frShort.m.refused + ' of ' + frShort.m.windows + ' refused, floor error in the last window ' + frShort.errAt(61.5) + ' ms (its packets are 8 ms late)' : frShort.m.reason
+      );
       var seamThin = seamSidecar(10, 0);
       T.ok(
         '∅ a time in a segment with no usable window is unmapped — the neighbour does not lend its offset',
