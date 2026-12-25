@@ -4260,7 +4260,10 @@
         'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
         [
           'activeModel',
+          'activeWhy',
           'netFault',
+          'notFinite',
+          'modelInPlace',
           'takeModel',
           'rescore',
           'nightStatus',
@@ -4312,7 +4315,14 @@
             st.bufRead.push(f.name);
             return SP(null);
           },
-          { EEGNET: { NIN: 1, runPrepared: function () {} } }
+          {
+            EEGNET: {
+              NIN: 1,
+              runPrepared: function () {
+                return { posterior: [[1]] };
+              }
+            }
+          }
         );
         st.status = function () {
           return st.els.egStatus.textContent || '';
@@ -4321,7 +4331,7 @@
       }
 
       /* A8 · :100 — the reader's dropped model wins over the page's built-in one. */
-      var own = { schema: 'tepna.stage-net/1', id: 'mine' };
+      var own = { schema: 'tepna.stage-net/1', id: 'mine', mu: [], sd: [] };
       var s8 = mk({ 'm.json': JSON.stringify(own) });
       s8.F.builtin({ id: 'page' });
       s8.F.show({ ok: true, channel: 'F7' }, 'night');
@@ -4332,7 +4342,7 @@
 
       /* A2 — each schema is read as ITSELF. Since unit KL-4b the page evaluates the net schema
          only: a net file is taken, and a formula file is refused by name and scores nothing. */
-      var s2 = mk({ 'n.json': JSON.stringify({ schema: 'tepna.stage-net/1', id: 'nn' }), 'f.json': JSON.stringify({ schema: 'tepna.stage-formula/1', id: 'ff' }) });
+      var s2 = mk({ 'n.json': JSON.stringify({ schema: 'tepna.stage-net/1', id: 'nn', mu: [], sd: [] }), 'f.json': JSON.stringify({ schema: 'tepna.stage-formula/1', id: 'ff' }) });
       s2.F.ingest([{ name: 'n.json' }]);
       T.ok('A2 · a stage-net file is taken, and the status names the fitted net', /the fitted net nn loaded/.test(s2.status()), s2.status());
       s2.F.ingest([{ name: 'f.json' }]);
@@ -63553,7 +63563,7 @@
         return;
       }
       var body = src.replace(/^import .*$/gm, '');
-      function mk(net) {
+      function mk(net, builtin) {
         var st = { shown: null, scored: null, armed: false, held: [], given: null, net: net };
         var els = {};
         var el = function (id) {
@@ -63569,6 +63579,7 @@
             };
           return els[id];
         };
+        if (builtin) el('egBuiltinNet').textContent = builtin;
         /* A read that waits: `then` keeps the reader, and `end(name)` hands it the content. */
         var Held = function (run) {
           var wait = null,
@@ -63642,7 +63653,14 @@
             }
           },
           { getElementById: el, readyState: 'complete', body: el('body'), addEventListener: function () {} },
-          { EEGNET: st.net || { NIN: 1, runPrepared: function () {} } },
+          {
+            EEGNET: st.net || {
+              NIN: 1,
+              runPrepared: function () {
+                return { posterior: [[1]] };
+              }
+            }
+          },
           { hash: '' },
           Reader,
           Held
@@ -63674,7 +63692,7 @@
         return { name: name, data: data === undefined ? name : data };
       };
       var net = function (name, id) {
-        return file(name, JSON.stringify({ schema: 'tepna.stage-net/1', id: id }));
+        return file(name, JSON.stringify({ schema: 'tepna.stage-net/1', id: id, mu: [], sd: [] }));
       };
       var own = function (name, id) {
         return file(name, JSON.stringify({ schema: { name: 'ganglior.node-export' }, id: id }));
@@ -63840,7 +63858,7 @@
           function (m) {
             delete m.nets;
           },
-          /cannot score a night: the model file carries no net$/
+          /cannot score a night: the model file carries no net · /
         ],
         [
           'a net with no tensor',
@@ -63861,7 +63879,57 @@
           function (m) {
             m.sd[3] = 0;
           },
-          /cannot score a night: the model file gives sd 0 for input 3$/
+          /cannot score a night: the model file gives sd 0 for input 3 · /
+        ],
+        [
+          'null output weights',
+          function (m) {
+            m.nets[0]['o.weight'].data = m.nets[0]['o.weight'].data.map(function () {
+              return null;
+            });
+          },
+          /cannot score a night: tensor o\.weight of net 1 holds null at place 1, and that is not a finite number/
+        ],
+        [
+          'one null weight in the last net',
+          function (m) {
+            m.nets[m.nets.length - 1]['g.bias_hh_l0'].data[4] = null;
+          },
+          /cannot score a night: tensor g\.bias_hh_l0 of net \d+ holds null at place 5,/
+        ],
+        [
+          'one null of mu',
+          function (m) {
+            m.mu[2] = null;
+          },
+          /cannot score a night: mu holds null at place 3,/
+        ],
+        [
+          'a spread as text',
+          function (m) {
+            m.sd[2] = '1';
+          },
+          /cannot score a night: sd holds "1" at place 3,/
+        ],
+        [
+          'a weight as text',
+          function (m) {
+            m.nets[0]['o.weight'].data[0] = 'x';
+          },
+          /cannot score a night: tensor o\.weight of net 1 holds "x" at place 1,/
+        ],
+        [
+          'finite weights that overflow',
+          function (m) {
+            m.nets[0]['o.weight'].data = m.nets[0]['o.weight'].data.map(function (v, i) {
+              return i % 2 ? 1e308 : -1e308;
+            });
+            m.nets[0]['o.bias'].data = [1e308, 1e308, 1e308, 1e308];
+            m.nets[0]['g.bias_ih_l0'].data = m.nets[0]['g.bias_ih_l0'].data.map(function (v, i) {
+              return i < 28 ? 9 : i % 2 ? 9 : -9;
+            });
+          },
+          /cannot score a night: its weights give a probability that is not a finite number/
         ]
       ].forEach(function (c) {
         var q = tryNet(c[1]);
@@ -63869,6 +63937,32 @@
         T.ok('…the line does not say that it scores · ' + c[0], !/it scores/.test(q.said), q.said);
         T.eq('…and it scores no night · ' + c[0], q.scored, null);
       });
+      s = tryNet(function (m) {
+        m.nets[0]['not.read'] = { shape: [1], data: [null] };
+      });
+      T.eq('CONTROL · a tensor that the evaluator never reads refuses no file', s.scored, 'MINE');
+
+      /* The line names the model that stays: none, the built-in net, or the file loaded before. */
+      s = tryNet(function (m) {
+        m.mu[2] = null;
+      });
+      T.ok('a refused net on a page with no model says that it has none', / · the page has no model: /.test(s.said), s.said);
+      var holed = JSON.parse(JSON.stringify(env.stageNet));
+      holed.mu[2] = null;
+      var good = JSON.parse(JSON.stringify(env.stageNet));
+      good.id = 'FIRST';
+      s = mk(env.EEGNET);
+      s.drop(file('good.json', JSON.stringify(good)));
+      s.end('good.json');
+      s.drop(file('holed.json', JSON.stringify(holed)), file('n.edf'));
+      s.end('n.edf');
+      s.end('holed.json');
+      T.eq('a refused net leaves the model file loaded before to score', s.scored, 'FIRST');
+      T.ok('…and the line of the night names it', /^n\.edf.*holed\.json.* · the model file loaded before stays in place: FIRST$/.test(s.line()), s.line());
+      s = mk(env.EEGNET, JSON.stringify(good));
+      s.drop(file('holed.json', JSON.stringify(holed)));
+      s.end('holed.json');
+      T.ok('…and the built-in net by its own name', / · the built-in net stays in place: FIRST$/.test(s.line()), s.line());
     });
 
     /* THE NEWEST DROP KEEPS THE VIEW ON FIVE MORE PAGES (#25869, #25886). A leg holds each file read
