@@ -1075,13 +1075,6 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
-  // risk gauge bar. No page draws it since the IR-risk band went (board #25122, card 19).
-  function riskGauge(pct, band, col) {
-    /* RG-1 A3 · no value draws no gauge. `Math.max(3, null)` drew the 3 % sliver a measured zero gets. */
-    if (pct == null || !Number.isFinite(pct)) return '<div class="rg-track" title="not measured"></div>';
-    return `<div class="rg-track"><div class="rg-fill" style="width:${Math.max(3, Math.min(100, pct))}%;background:${col}"></div><div class="rg-marker" style="left:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
-  }
-
   global.GLUUI = {
     GlucoScope,
     agpChart,
@@ -1097,7 +1090,6 @@ window.evBadge = evBadge;
     dayOverlayLegend,
     distributionLegend,
     fusionLegend,
-    riskGauge,
     cadToken,
     hypoCountHtml,
     refusalBlock,

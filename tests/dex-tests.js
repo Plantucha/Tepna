@@ -1488,9 +1488,6 @@
         fusionLegend: function () {
           return '<fusion-legend/>';
         },
-        riskGauge: function () {
-          return '<gauge/>';
-        },
         durText: function (r) {
           return r.durDays == null ? 'active duration not measured' : r.durDays + ' d';
         },
@@ -195615,9 +195612,9 @@
       'glucodex-render · render-harness · absence · RG-1',
       function (T) {
         var GU = env.GLUUI;
-        if (!(GU && GU.lineChart && GU.distribution && GU.riskGauge && GU.agpChart && GU.agpColumnDrawn)) {
+        if (!(GU && GU.lineChart && GU.distribution && GU.agpChart && GU.agpColumnDrawn)) {
           T.skip(
-            'env.GLUUI lineChart, distribution, riskGauge, agpChart and agpColumnDrawn wired',
+            'env.GLUUI lineChart, distribution, agpChart and agpColumnDrawn wired',
             'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
           );
           return;
@@ -195683,10 +195680,8 @@
           GU.distribution([100, 110, 120, 45, 45, 45]).length !== barsOf(without) || GU.distribution([100, 110, 120, 45, 45, 45]) !== without,
           'no change'
         );
-        /* A3 */
-        var gNull = GU.riskGauge(null, 'low', '#0f0');
-        T.ok('A3 · a null score draws no fill and no marker', gNull.indexOf('rg-fill') < 0 && gNull.indexOf('rg-marker') < 0, gNull);
-        T.ok('A3 control · a measured zero still draws its sliver', GU.riskGauge(0, 'low', '#0f0').indexOf('rg-fill') >= 0, 'zero lost its fill');
+        /* A3 · the gauge left with the IR-risk band (board #25188). No surface draws it, so no helper stays. */
+        T.eq('A3 · GLUUI carries no risk gauge', typeof GU.riskGauge, 'undefined');
         /* F1 */
         var floor = GU.AGP_MIN_COLUMN_N;
         T.ok('F1 · the floor is named and above the engine minimum of 2', typeof floor === 'number' && floor > 2, String(floor));
