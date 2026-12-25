@@ -612,9 +612,14 @@
     };
   }
 
+  // Which sessions gave a value of the night: k of n. No text for a night with one session.
+  function sessionSpan(k, n) {
+    return n < 2 || !k ? '' : k === n ? 'pooled over ' + n + ' sessions' : 'from ' + k + ' of ' + n + ' sessions';
+  }
+
   /* The SpO₂ values of one night over each session with a live oximetry lane. Each value has the text
      that states its sessions: none for a night with one session, else "pooled over" or "from k of n". */
-  function _poolSpo2(sessions) {
+  function poolSpo2(sessions) {
     var lanes = (sessions || [])
       .filter(function (s) {
         return s.oximetry && s.oximetry.available;
@@ -627,7 +632,8 @@
       return typeof v === 'number' && isFinite(v);
     }
     function out(v, k) {
-      return { v: v, span: n < 2 || !k ? '' : k === n ? ' · pooled over ' + n + ' sessions' : ' · from ' + k + ' of ' + n + ' sessions' };
+      var t = sessionSpan(k, n);
+      return { v: v, span: t ? ' · ' + t : '' };
     }
     function having(key) {
       return lanes.filter(function (o) {
@@ -836,7 +842,7 @@
          read the first session only, and a lower nadir in a later session was then not on the page.
          The mean is weighted by the valid samples, which are its own denominator. A session that does
          not carry a value is not a 0: it stays out, and the note states how many sessions answered. */
-      var oxiP = _poolSpo2(night.sessions);
+      var oxiP = poolSpo2(night.sessions);
       if (oxiP.n) {
         r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiP.nadir.v, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiP.nadir.v), 'Lowest valid SpO₂' + oxiP.nadir.span);
         r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiP.mean.v, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiP.mean.v), 'Mean valid SpO₂' + oxiP.mean.span);
@@ -1001,6 +1007,8 @@
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
     cpapFullMetricsTable: cpapFullMetricsTable,
+    poolSpo2: poolSpo2,
+    sessionSpan: sessionSpan,
     // SELF-INGEST (SELF-INGEST-FOLLOWUPS-2026-07-03): the pure self-reload surface, exposed on the
     // namespace so BOTH the app (handleFileList routing) and the test runners reach the SAME function.
     cpapLoadOwnExport: cpapLoadOwnExport

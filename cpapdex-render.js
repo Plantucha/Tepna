@@ -844,10 +844,37 @@ import { CpapDsp } from './cpapdex-dsp.js';
     );
   }
 
+  /* One oximetry value of a night, for the card and for the clinical summary. One session prints its
+     own value. More sessions print the night value `night` (pooled by `cpapdex-fusion.js`, never here)
+     and state how many sessions gave it. With no night value each session prints its own number and
+     no grade, so the first session never stands for the night. */
+  function oxiNightVal(lanes, key, dec, night) {
+    if (lanes.length === 1) return { val: fband(key, lanes[0][key], dec), sev: bandOf(key, lanes[0][key]), sub: '' };
+    var k = lanes.filter(function (o) {
+      return o[key] != null;
+    }).length;
+    if (night != null) return { val: fband(key, night, dec), sev: bandOf(key, night), sub: global.CpapFusion.sessionSpan(k, lanes.length) };
+    if (!k) return { val: '—', sev: '', sub: '' };
+    return {
+      val: lanes
+        .map(function (o) {
+          return fband(key, o[key], dec);
+        })
+        .join(' / '),
+      sev: '',
+      sub: 'each session · no night value'
+    };
+  }
+
   function oximetryCard(night) {
-    var oxiS = (night.sessions || []).filter(function (s) {
-      return s.oximetry && s.oximetry.available;
-    })[0];
+    var oxiLanes = (night.sessions || [])
+      .filter(function (s) {
+        return s.oximetry && s.oximetry.available;
+      })
+      .map(function (s) {
+        return s.oximetry;
+      });
+    var oxiS = oxiLanes[0];
     if (!oxiS) {
       /* §∅ — this branch told ONE story ("the SA2 read its not-connected sentinel") for every
          absence. The lane writes four: no SpO₂ channel in the file, the device's not-connected read,
@@ -872,27 +899,47 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '. ODI / T90 / SpO\u2082 are <b>n/a</b> \u2014 not fabricated.';
       return '<div class="card">' + cardHead('Oximetry QC Lane', 'SA2 · self-gated peer of O2Ring', 'odi') + '<div class="qc-empty"><div class="qc-shield">🛡</div><div>' + body + '</div></div></div>';
     }
-    var o = oxiS.oximetry;
+    var many = oxiLanes.length > 1,
+      F = global.CpapFusion,
+      cross = many && F ? F.cpapCrossMetrics(night) : null,
+      pool = many && F ? F.poolSpo2(night.sessions) : null,
+      nArt = pool ? pool.artifacts.v : oxiS.artifactCount,
+      nLev = pool ? pool.levels.v : oxiS.levelChangeCount;
+    var tile = function (key, dec, nightVal) {
+      var t = oxiNightVal(oxiLanes, key, dec, nightVal);
+      return metricTile(key, t.val, t.sev, t.sub);
+    };
+    // A mean of percentages hides the poor session, so more than one session prints each coverage.
+    var cov = many
+      ? oxiLanes
+          .map(function (o) {
+            return o.coverage == null ? '—' : Math.round(o.coverage * 100) + '%';
+          })
+          .join(' / ') + ' coverage by session'
+      : Math.round(oxiS.coverage * 100) + '% coverage';
     return (
       '<div class="card">' +
-      cardHead('Oximetry QC Lane', 'SA2 · ' + Math.round(o.coverage * 100) + '% coverage · self-gated', 'odi') +
+      cardHead('Oximetry QC Lane', 'SA2 · ' + cov + ' · self-gated', 'odi') +
       '<div class="metric-grid">' +
-      metricTile('odi', fband('odi', o.odi, 2), bandOf('odi', o.odi)) +
-      metricTile('t90Pct', fband('t90Pct', o.t90Pct, 2), bandOf('t90Pct', o.t90Pct)) +
-      metricTile('spo2Nadir', fband('spo2Nadir', o.spo2Nadir, 0), bandOf('spo2Nadir', o.spo2Nadir)) +
-      metricTile('spo2Mean', fband('spo2Mean', o.spo2Mean, 1), bandOf('spo2Mean', o.spo2Mean)) +
-      metricTile('pulseMedian', fnum(o.pulseMedian)) +
+      tile('odi', 2, cross && cross.odi) +
+      tile('t90Pct', 2, cross && cross.t90) +
+      tile('spo2Nadir', 0, pool && pool.nadir.v) +
+      tile('spo2Mean', 1, pool && pool.mean.v) +
+      // The median of a night does not come from the medians of its sessions.
+      (many ? metricTile('pulseMedian', '—', '', 'no night median from ' + oxiLanes.length + ' session medians') : metricTile('pulseMedian', fnum(oxiS.pulseMedian))) +
       '</div>' +
       '<div class="qc-note">🛡 ' +
-      (o.artifactCount > 0
+      (nArt > 0
         ? '<b>' +
-          o.artifactCount +
+          nArt +
           ' desaturation' +
-          (o.artifactCount === 1 ? '' : 's') +
+          (nArt === 1 ? '' : 's') +
           ' self-gated as artifact</b> — coincident perfusion/pulse collapse or non-physiologic kinetics. Excluded from ODI and never emitted to the bus (the squeeze-artifact lesson).'
-        : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
+        : many && nArt == null
+          ? 'No session states a count of artifacts.'
+          : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
-      (o.levelChangeCount > 0 ? ' · <b>' + o.levelChangeCount + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
+      (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
     );
   }
@@ -2085,13 +2132,28 @@ import { CpapDsp } from './cpapdex-dsp.js';
         'median ' + (m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
         bandOf('largeLeakPct', m.largeLeakPct)
       );
-    var oxi = (recent.oximetry || []).filter(function (o) {
+    var oxiLanes = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
-    })[0];
-    if (oxi) {
-      if (oxi.odi != null) h += kpi('odi', 'ODI (3%)', fband('odi', oxi.odi, 1) + '/hr', 'SA2 lane', bandOf('odi', oxi.odi));
-      if (oxi.t90Pct != null) h += kpi('t90Pct', 'T90', fband('t90Pct', oxi.t90Pct, 1) + '%', 'below 90%', bandOf('t90Pct', oxi.t90Pct));
-      if (oxi.spo2Nadir != null) h += kpi('spo2Nadir', 'SpO\u2082 Nadir', fband('spo2Nadir', oxi.spo2Nadir, 0) + '%', 'lowest valid', bandOf('spo2Nadir', oxi.spo2Nadir));
+    });
+    if (oxiLanes.length) {
+      /* The export states the ODI and the T90 of the night in `crossMetrics`, and the summary does not
+         compute them again. The lowest nadir needs no weight, so it comes from the session rows. */
+      var xm = recent.crossMetrics || {},
+        F = global.CpapFusion;
+      var oxiNadir = F
+        ? F.poolSpo2(
+            oxiLanes.map(function (o) {
+              return { oximetry: o };
+            })
+          ).nadir.v
+        : null;
+      var oxiKpi = function (id, label, dec, u, note, nightVal) {
+        var t = oxiNightVal(oxiLanes, id, dec, nightVal);
+        if (t.val !== '—') h += kpi(id, label, t.val + u, note + (t.sub ? ' · ' + t.sub : ''), t.sev);
+      };
+      oxiKpi('odi', 'ODI (3%)', 1, '/hr', 'SA2 lane', xm.odi);
+      oxiKpi('t90Pct', 'T90', 1, '%', 'below 90%', xm.t90);
+      oxiKpi('spo2Nadir', 'SpO\u2082 Nadir', 0, '%', 'lowest valid', oxiNadir);
     }
     h += '</div>';
 

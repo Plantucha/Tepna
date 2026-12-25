@@ -5114,6 +5114,115 @@
       T.eq('∅ no session with a nadir gives a dash and never a number', row(none, 'SpO₂ Nadir'), ['—', 'Lowest valid SpO₂']);
       T.eq('∅ no session with a count gives a dash and not 0', row(none, 'Artifact desats'), ['—', 'Self-gated out of ODI (perfusion/kinetics)']);
     });
+    group('CPAPDex card, summary and table give one oximetry value for one night', 'cpapdex-render · cpapdex-fusion', function (T) {
+      var F = env.CpapFusion,
+        CR = env.CpapRender;
+      if (!F || typeof F.poolSpo2 !== 'function' || !CR || typeof CR.oximetryCard !== 'function') {
+        T.skip('CpapRender.oximetryCard', 'the CPAPDex render is not co-loaded in this runner');
+        return;
+      }
+      // 30 desats in 2 h and 6 in 6 h: 36 / 8 = 4.5 per hour. The first session alone is 15.
+      var A = {
+        available: true,
+        coverage: 0.98,
+        odi: 15,
+        desatCount: 30,
+        analyzedHours: 2,
+        validSamples: 1000,
+        below90Samples: 100,
+        t90Pct: 10,
+        spo2Nadir: 91,
+        spo2Mean: 92,
+        artifactCount: 1,
+        levelChangeCount: 2,
+        pulseMedian: 58,
+        pulseLane: 'present'
+      };
+      var B = {
+        available: true,
+        coverage: 0.72,
+        odi: 1,
+        desatCount: 6,
+        analyzedHours: 6,
+        validSamples: 3000,
+        below90Samples: 0,
+        t90Pct: 0,
+        spo2Nadir: 84,
+        spo2Mean: 96,
+        artifactCount: 3,
+        levelChangeCount: 4,
+        pulseMedian: 64,
+        pulseLane: 'present'
+      };
+      var night = function (lanes) {
+        return {
+          t0Ms: 0,
+          nSessions: lanes.length,
+          metrics: { residualAHI: 2 },
+          sessions: lanes.map(function (o) {
+            return { t0Ms: 0, metrics: {}, oximetry: o };
+          })
+        };
+      };
+      var strip = function (x) {
+        return x
+          .replace(/<[^>]*>/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      };
+      var tiles = function (h) {
+        return (h.match(/<div class="m-val[^"]*">[\s\S]*?<\/div>/g) || []).map(strip);
+      };
+      var kpis = function (el) {
+        var h = CR.cpapClinicalSummary({ elements: [el] }),
+          o = {};
+        h.split('<div class="ccl-kpi">')
+          .slice(1)
+          .forEach(function (x) {
+            var v = strip((/<div class="k-val[^"]*">[\s\S]*?<\/div>/.exec(x) || [''])[0]);
+            var n = strip((/<div class="k-note">[\s\S]*?<\/div>/.exec(x) || [''])[0]);
+            if (/ODI/.test(x)) o.odi = [v, n];
+            else if (/T90/.test(x)) o.t90 = [v, n];
+            else if (/Nadir/.test(x)) o.nadir = [v, n];
+          });
+        return o;
+      };
+      var exp = function (lanes) {
+        return {
+          recording: { startEpochMs: 0, therapyHours: 8 },
+          metrics: { residualAHI: 2 },
+          crossMetrics: F.cpapCrossMetrics(night(lanes)),
+          oximetry: lanes.map(function (o) {
+            // the keys that the export writes: no hours and no count of samples
+            return { available: o.available, coverage: o.coverage, odi: o.odi, t90Pct: o.t90Pct, spo2Nadir: o.spo2Nadir, spo2Mean: o.spo2Mean, artifactCount: o.artifactCount };
+          })
+        };
+      };
+      [
+        ['A then B', [A, B]],
+        ['B then A', [B, A]]
+      ].forEach(function (c) {
+        var card = CR.oximetryCard(night(c[1])),
+          v = tiles(card);
+        T.eq(c[0] + ' · the card gives the pooled ODI, T90, nadir and mean, and no median pulse', v.map(parseFloat).slice(0, 4).concat(v[4].charAt(0)), [4.5, 2.5, 84, 95, '—']);
+        T.ok(c[0] + ' · the card says why it has no median pulse', card.indexOf('no night median from 2 session medians') >= 0);
+        T.ok(c[0] + ' · the card adds the artifact counts and the level changes', /4 desaturations self-gated/.test(card) && /6 removed as a change of level/.test(card));
+        var k = kpis(exp(c[1]));
+        T.eq(c[0] + ' · the summary gives the same ODI', k.odi, ['4.5/hr', 'SA2 lane · pooled over 2 sessions']);
+        T.eq(c[0] + ' · the summary gives the same T90 and nadir', [k.t90[0], k.nadir[0]], ['2.5%', '84%']);
+        T.ok(c[0] + ' · the full table gives the same ODI', />\s*4\.50?\s*</.test(F.cpapFullMetricsTable(night(c[1]))));
+      });
+      T.ok('the card prints the coverage of each session in order', CR.oximetryCard(night([A, B])).indexOf('98% / 72% coverage by session') >= 0);
+      var old = exp([A, B]);
+      delete old.crossMetrics;
+      T.eq('an old export with no night value prints each session, not the first one', kpis(old).odi, ['15.0 / 1.0/hr', 'SA2 lane · each session · no night value']);
+      T.eq('…and its nadir is still the lowest one', kpis(old).nadir[0], '84%');
+      var C = Object.assign({}, B, { odi: null, analyzedHours: null });
+      T.ok('∅ a session with no ODI is counted out in the note', /from 1 of 2 sessions/.test(CR.oximetryCard(night([A, C]))));
+      T.eq('CONTROL · one session keeps its own card', tiles(CR.oximetryCard(night([A]))).map(parseFloat), [15, 10, 91, 92, 58]);
+      T.ok('CONTROL · …with its coverage text and no session text', /98% coverage · self-gated/.test(CR.oximetryCard(night([A]))) && !/pooled over|by session/.test(CR.oximetryCard(night([A]))));
+      T.eq('CONTROL · one session keeps its own summary', kpis(exp([A])).odi, ['15.0/hr', 'SA2 lane']);
+    });
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
