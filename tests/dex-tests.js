@@ -10302,12 +10302,15 @@
       var l10 = OL.computeLCSP(still(600)),
         l100 = OL.computeLCSP(still(6000)),
         lh = OL.computeLCSP(still(6000, 3000));
+      T.eq('L5 · ten still minutes in a record of ten are ten minutes', l10.lcspMin, 10);
       T.eq(
-        'L5 · ten still minutes in a record of ten carry no label, and the reason',
-        [l10.lcspMin, l10.lcspLabel, l10.lcspLabelReason, l10.lcspRecordMin],
-        [10, null, 'record-shorter-than-band', 10]
+        'L5 · the still period carries no verdict label, no label reason and no record length (#25275)',
+        ['lcspLabel', 'lcspLabelReason', 'lcspRecordMin'].filter(function (k) {
+          return k in l10 || k in l100;
+        }),
+        []
       );
-      T.eq('L5 CONTROL · 100 still minutes keep their label and gain no field', [l100.lcspLabel, l100.lcspLabelReason === undefined], ['Good (≥90min)', true]);
+      T.eq('L5 CONTROL · 100 still minutes are 100 minutes', l100.lcspMin, 100);
       T.eq('L5 · a still run ends at a 2 h hole in the stamps', lh.lcspSec, 3000);
 
       var fsrc = (env.sources || {})['oxydex-fusion.js'];
