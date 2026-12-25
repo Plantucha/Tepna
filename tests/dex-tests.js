@@ -195808,7 +195808,7 @@
       if (!(GU && GU.signedText && GU.rateText && GU.sevHigh && GU.alignedText && env.GluDisp)) {
         T[env.GLUUI ? 'ok' : 'skip'](
           'env.GLUUI signedText, rateText, sevHigh and alignedText wired',
-          env.GLUUI ? false : 'headless (dex-coload executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+          env.GLUUI ? false : 'Node-lane only (dex-coload executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
         );
         return;
       }
@@ -195990,7 +195990,7 @@
         T.ok('the fusion event carries the three keys that stay', app.indexOf('meta: { concordance, autoRisk, glyVar }') > 0);
         T.ok('CONTROL · the table still has the glycemic variability row', app.indexOf("['Glycemic variability', f.glyVar,") > 0);
         T.ok('…and that row has no colour from a limit of the app', /\['Glycemic variability', f\.glyVar, '0–1', '—', 'neutral',/.test(app) && !/f\.glyVar < 0\.\d+ \? 'ok'/.test(app));
-      } else T.skip('the app source is read', 'glucodexAppSource is a Node-lane seam');
+      } else T.skip('the app source is read', 'Node-lane only (glucodexAppSource is a Node-lane seam)');
 
       var guide = env.docs && env.docs['GlucoDex Reference.html'];
       T.ok('the GlucoDex guide reached this lane with text', typeof guide === 'string' && guide.length > 1000, typeof guide);
