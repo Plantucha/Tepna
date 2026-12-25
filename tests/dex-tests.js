@@ -26518,6 +26518,7 @@
         var x = new Float64Array(Math.round((t + 2) * FS));
         at.forEach(function (t1, b) {
           var amp = 300 + ((b % 2 ? 1 : -1) * (o.alt == null ? 60 : o.alt)) / 2;
+          if (o.bad && o.bad.indexOf(b) >= 0) amp += 1500;
           if (o.only && (b < o.only[0] || b >= o.only[1])) amp = 300;
           for (var j = Math.round((t1 - 0.1) * FS); j < (t1 + 0.6) * FS; j++) {
             var u = j / FS - t1;
@@ -26550,17 +26551,17 @@
           ) || {}
         );
       }
-      T.eq('control · no beat is out: the figure is the true one, less 1 µV of the start of the averages', run({}).uv, 59);
+      T.eq('control · no beat is out: the figure is the true one', run({}).uv, 60);
       T.ok('control · no alternans gives about 0, with beats out', run({ alt: 0, ect: 11, early: 1 }).uv <= 2);
-      T.eq('one ectopic beat in 21, on time', run({ ect: 21 }).uv, 59);
-      T.eq('one ectopic beat in 21, after 0.45 of an RR', run({ ect: 21, early: 1 }).uv, 59);
-      T.eq('one beat in 21 that the detector did not find', run({ miss: 21 }).uv, 59);
-      T.eq('one early beat in 17 and one beat in 21 not detected', run({ ect: 17, early: 1, miss: 21 }).uv, 59);
+      T.eq('one ectopic beat in 21, on time', run({ ect: 21 }).uv, 60);
+      T.eq('one ectopic beat in 21, after 0.45 of an RR', run({ ect: 21, early: 1 }).uv, 60);
+      T.eq('one beat in 21 that the detector did not find', run({ miss: 21 }).uv, 60);
+      T.eq('one early beat in 17 and one beat in 21 not detected', run({ ect: 17, early: 1, miss: 21 }).uv, 60);
       [4, 6, 8, 11].forEach(function (g) {
-        T.eq('a gap of ' + g + ' beats at a faster rate, 20 beats before the end', run({ nb: 400, gap: g }).uv, 59);
+        T.eq('a gap of ' + g + ' beats at a faster rate, 20 beats before the end', run({ nb: 400, gap: g }).uv, 60);
       });
       [1, 3, 5].forEach(function (g) {
-        T.eq('the strap lost the samples of ' + g + ' beats: the time comes from the intervals', run({ nb: 400, lost: g }).uv, 59);
+        T.eq('the strap lost the samples of ' + g + ' beats: the time comes from the intervals', run({ nb: 400, lost: g }).uv, 60);
       });
       var cut = run({ nb: 400, gap: 6 });
       T.eq('a figure carries no reason', 'reason' in cut, false);
@@ -26585,9 +26586,17 @@
             rr[60] = v;
           }
         });
-        T.eq((v === 4000 ? 'a gap of 5 beats' : 'an absent interval (' + v + ')') + ' loses the turn: a new window starts after it', JSON.stringify([got.uv, got.nWindows, got.nBeats]), '[59,3,89]');
+        T.eq((v === 4000 ? 'a gap of 5 beats' : 'an absent interval (' + v + ')') + ' loses the turn: a new window starts after it', JSON.stringify([got.uv, got.nWindows, got.nBeats]), '[60,3,89]');
       });
       T.eq('one refused beat starts no window', run({ ect: 200 }).nWindows, 2);
+
+      /* Ruling #25811 — the start of the two averages. */
+      [100, 200, 400].forEach(function (uv) {
+        var got = run({ nb: 400, alt: uv });
+        T.ok('a steady alternans of ' + uv + ' µV reads in full', Math.abs(got.uv - uv) <= 0.02 * uv && got.controlMaxUv <= 3, JSON.stringify(got));
+      });
+      var bad = run({ nb: 400, alt: 0, bad: [2, 4, 7, 130, 132, 135, 258, 260, 263] });
+      T.ok('three bad beats at the start of each window, no alternans: the figure is near its control', bad.max.uv <= 5 && Math.abs(bad.uv - bad.controlUv) <= 2, JSON.stringify(bad));
 
       /* Ruling #25780 — windows, and the noise control A, A, B, B. */
       var mid = run({ nb: 400, only: [150, 210] });

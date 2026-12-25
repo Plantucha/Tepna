@@ -8443,7 +8443,7 @@
                   // only on a refusal, so an export with a figure keeps its shape
                   ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
-                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a sudden large alternans read too low. No limit applies.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
             afScreen: {

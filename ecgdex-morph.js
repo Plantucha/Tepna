@@ -620,37 +620,36 @@
   //  their last difference describes the end of the record and not the night. Each stretch with a known
   //  turn is cut into windows of 128 used beats; a rest under 40 beats joins the window before it. A
   //  window gives the largest value over the ST-T samples of the MEAN odd − even difference. The mean
-  //  runs over each beat of the window, after its first 40 beats have set the templates.
+  //  runs over each beat of the window.
   //  THE CONTROL reads the same beats in the turn A, A, B, B, which cannot hold an alternans. So it is
   //  the figure that noise alone gives on this record, with no limit from outside.
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
      runs for the reason `medianBeat` does. The parameter sits last and optional.
      @param {{first:number,n:number}[]} [blankSpans] */
-  const TWA_MIN_BEATS = 40; // used beats that one window needs, and the beats that set its templates
+  const TWA_MIN_BEATS = 40; // used beats that one window needs
   const TWA_WIN_BEATS = 128; // used beats of one window
   const TWA_HALF_MIN = 16; // used beats that each template of a window needs
   const TWA_CAP = 32; // µV step cap (classic MMA)
   const TWA_MAX_COUNT = 3; // beats since the last used beat, above which the count is not certain
   /* One window: `beats` holds the ST-T samples and the turn of each used beat. `half` gives 0 or 1 for
      a turn. The answer is in µV. It is null when one of the two templates has too few beats: a train
-     that loses each second beat holds one turn only. Both templates start from the same beat, so a bad
-     first beat gives no difference. That start costs about 1 µV of a true 60. The step cap follows a
-     large alternans slowly: 400 µV in the last 40 of 96 beats gives 17 µV. */
+     that loses each second beat holds one turn only. Each template starts from the median, sample by
+     sample, of its own beats in the window (ruling #25811), so a steady alternans of any size is read in
+     full and a few bad beats do not move the start. The step cap then follows a large alternans that
+     fills less than half of the window slowly, so that one reads too low. */
   function _twaWindow(beats, half) {
     const L = beats[0].vec.length,
-      odd = beats.filter((b) => half(b.turn)).length,
+      own = [0, 1].map((h) => beats.filter((b) => half(b.turn) === h)),
       sum = new Float64Array(L);
-    if (Math.min(odd, beats.length - odd) < TWA_HALF_MIN) return null;
-    const T = [beats[0].vec.slice(0), beats[0].vec.slice(0)];
-    const step = (b) => {
-      const cur = T[half(b.turn)];
-      for (let j = 0; j < L; j++) cur[j] += Math.max(-TWA_CAP, Math.min(TWA_CAP, b.vec[j] - cur[j])) / 8;
-    };
-    for (const b of beats.slice(0, TWA_MIN_BEATS)) step(b);
+    if (own.some((o) => o.length < TWA_HALF_MIN)) return null;
+    const T = own.map((o) => Array.from({ length: L }, (_, j) => /** @type {number} */ (median(o.map((b) => b.vec[j])))));
     for (const b of beats) {
-      step(b);
-      for (let j = 0; j < L; j++) sum[j] += T[1][j] - T[0][j];
+      const cur = T[half(b.turn)];
+      for (let j = 0; j < L; j++) {
+        cur[j] += Math.max(-TWA_CAP, Math.min(TWA_CAP, b.vec[j] - cur[j])) / 8;
+        sum[j] += T[1][j] - T[0][j];
+      }
     }
     let top = 0;
     for (let j = 0; j < L; j++) top = Math.max(top, Math.abs(sum[j] / beats.length));
