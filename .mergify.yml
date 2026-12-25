@@ -14,8 +14,15 @@
 # DELIBERATE choices:
 #  - `batch_size: 8` equals the WIP cap of eight ready PRs (CLAUDE.md §5; owner 2026-12-02, was 4), so one batch holds the
 #    whole pool.
-#  - No `merge_conditions` list. `branch_protection_injection_mode` defaults to `queue`, so Mergify
-#    reads the required checks from the `protect-main` ruleset. A second list here would drift from it.
+#  - `merge_conditions` holds ONE line, `check-success=full-run`, and no copy of the required checks.
+#    `branch_protection_injection_mode` defaults to `queue`, so Mergify reads the required checks from
+#    the `protect-main` ruleset, and a second list here would drift from it. `full-run` is no copy: the
+#    ruleset does not name it. A SKIPPED `full-run` does not satisfy the line, so no PR merges on a
+#    deferral of the heavy legs (Tern, board #25666 section 2).
+#  - `max_checks_retries: 1`. Mergify can merge a first PR that is up to date with no batch run:
+#    102 of 787 merged PRs got none (Rook, board #25652). A value above 0 stops the in-place check and
+#    always makes a draft batch, so such a PR gets a full run of its own. The cost is one retry of a
+#    red batch. Ref: docs.mergify.com/merge-queue/rules (read 2026-12-25).
 #  - `squash` and the `do-not-merge` hold match Kodiak's old config. A draft is never queued; the walker
 #    readies a green draft (CLAUDE.md §5).
 #  - The squash message keeps the title, the number and the PR body, as Kodiak's
@@ -47,6 +54,10 @@ queue_rules:
       # D2 (Crane decision #11235): `full-run` (tests.yml) exists only on a run that did not defer
       # the heavy legs. A draft's deferred greens can never queue a PR.
       - check-success=full-run
+    # The batch must hold a green `full-run` of its own before the merge. See DELIBERATE choices.
+    merge_conditions:
+      - check-success=full-run
+    max_checks_retries: 1
 
 # The queue is SERIAL, and no key says so. Mergify retired `merge_queue.mode`. A queue without that key
 # is serial today, and after 2027-03-22 a config whose `scopes` has no `source` stays serial. So do not

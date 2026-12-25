@@ -340,9 +340,11 @@ export function parsePlan(dryRunStdout) {
   return { from: m[1], to: m[2], level: m[3], n: names.length, names };
 }
 
-/* Minutes the chain leaves a PR to the merge queue before it acts: `checks_timeout` (90) plus
-   `batch_max_wait_time` (10) in `.mergify.yml`. Past that, the queue itself has given up on the batch. */
-export const QUEUE_HOLD_MAX_MIN = 100;
+/* Minutes the chain leaves a PR to the merge queue before it acts: `batch_max_wait_time` (10) plus
+   `checks_timeout` (90) for the first batch and for each of its `max_checks_retries` (1) in
+   `.mergify.yml`. Past that, the queue itself has given up on the batch. At 100 the chain handed a
+   release to land-pr while the one retry of its batch still ran (2026-12-25, with the retry key). */
+export const QUEUE_HOLD_MAX_MIN = 190;
 
 /* Mergify holds the PR while its check run is not complete. Measured 2026-11-24 on PR 5706: the queue
    was 17 min into a batch check when the grace ended, `land-pr` merged the PR directly, and Mergify
@@ -1215,7 +1217,10 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ok(mergeVerdict({ ...held('IN_PROGRESS'), mergeStateStatus: 'DIRTY' }, 1, 20, 1).action === 'fail', 'a conflict in the queue → fail');
   const yml = readFileSync(join(ROOT, '.mergify.yml'), 'utf8');
   const ymlMin = (k) => +((new RegExp(`^\\s+${k}: (\\d+) minutes$`, 'm').exec(yml) || [])[1] ?? Number.NaN);
-  ok(ymlMin('checks_timeout') + ymlMin('batch_max_wait_time') === QUEUE_HOLD_MAX_MIN, 'the hold limit is the sum that .mergify.yml declares');
+  const ymlRetries = +((/^\s+max_checks_retries: (\d+)$/m.exec(yml) || [])[1] ?? Number.NaN);
+  ok(ymlRetries >= 1, 'the queue rule declares a retry, so a first PR that is up to date gets a draft batch');
+  ok(/^ {4}merge_conditions:\n {6}- check-success=full-run\n(?! {6}- )/m.test(yml), 'merge_conditions holds the one line check-success=full-run');
+  ok(ymlMin('batch_max_wait_time') + ymlMin('checks_timeout') * (1 + ymlRetries) === QUEUE_HOLD_MAX_MIN, 'the hold limit is the sum that .mergify.yml declares, each retry included');
   const c0 = { idleSince: 0, heldSince: null };
   const c1 = queueClock(c0, held('IN_PROGRESS'), 600000);
   ok(c1.idleSince === 600000 && c1.heldSince === 600000, 'the hold starts → both clocks start');
