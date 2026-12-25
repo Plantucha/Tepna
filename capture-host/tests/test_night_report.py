@@ -845,3 +845,33 @@ def test_only_a_verdict_file_with_a_readable_start_is_an_audit(tmp_path):
     sniff.joinpath("nightly-20260910-0200.verdict.txt").write_text("AIR AUDIT: FAILED\n")
     got = nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"]
     assert got == "fail", "a name with no part before `verdict` is an audit too"
+
+
+@pytest.mark.parametrize(
+    "name,shown",
+    [("Polar H10", "H10"), ("Polar ", "Polar"), (" ", "unknown"), ("", "unknown"), (None, "unknown"), ("H10", "H10")],
+)
+def test_a_device_name_with_no_second_word_never_stops_the_report(name, shown):
+    rows = [{"device": name, "meas": "ecg", "stability": {"ok": True}}]
+    (line,) = nr.clock_lines({"arrival": rows})
+    assert line.startswith("clock %s/ecg: " % shown)
+
+
+def test_the_air_audit_is_read_as_utf8_and_a_bad_byte_does_not_stop_the_report(tmp_path, monkeypatch):
+    """The keywords are read off the call: each host of this suite has a UTF-8 locale, so no value shows them."""
+    name = "nightly-20260910-0300.pcap.verdict.txt"
+    sniff = tmp_path / "sniffer"
+    sniff.mkdir()
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "001000")], {}) == "unknown"
+    sniff.joinpath(name).write_bytes(b"\xff\xfe\nAIR AUDIT: FAILED\n")
+    seen = []
+    real = open
+
+    def spy(path, *a, **k):
+        if str(path).endswith(name):
+            seen.append((a, k))
+        return real(path, *a, **k)
+
+    monkeypatch.setattr("builtins.open", spy)
+    assert nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"] == "fail"
+    assert seen == [((), {"encoding": "utf-8", "errors": "replace"})]

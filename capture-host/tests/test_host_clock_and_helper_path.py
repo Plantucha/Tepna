@@ -61,14 +61,13 @@ def test_parse_ntp_message_is_empty_for_junk(blob):
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("1.113ms", 1.113),
-        ("170us", 170.0),
+        ("0.000123 seconds", 0.000123),
         ("0", 0.0),
-        ("-3.5ms", -3.5),
+        ("-3.5 ppm", -3.5),
         ("42", 42.0),
     ],
 )
-def test_num_reads_the_leading_number_regardless_of_unit(text, expected):
+def test_num_reads_the_leading_number_of_a_field_with_a_fixed_unit(text, expected):
     assert hc._num(text) == expected
 
 
@@ -992,3 +991,67 @@ def test_read_state_carries_a_refused_timesyncd_packet(monkeypatch):
     monkeypatch.setattr(hc, "_run", _recording_run(answers, []))
     st = _run(hc.read_state())
     assert (st["time_source"], st["stratum"], st["ignored"]) == ("timesyncd", 2, True)
+
+
+# ── _span_us: systemd selects the unit of a time from its size ───────────────────────────────────────
+@pytest.mark.parametrize(
+    "text,us",
+    [
+        ("213us", 213.0),
+        ("1.113ms", 1113.0),
+        ("2.500s", 2500000.0),
+        ("1min 2.5s", 62500000.0),
+        ("1min 2s 500ms", 62500000.0),
+        ("2h 1min", 7260000000.0),
+        ("0", 0.0),
+    ],
+)
+def test_a_systemd_time_is_read_with_its_unit(text, us):
+    assert hc._span_us(text) == us
+
+
+@pytest.mark.parametrize(
+    "text", [None, "", " ", "infinity", "42", "5fortnight", "1min 2.5", "3d 2s", "1.5 ms", "-3ms", "ms"]
+)
+def test_a_time_with_a_part_that_nobody_can_read_is_absent(text):
+    """A part that is left out would make the value smaller than it is, and a dispersion that looks better."""
+    assert hc._span_us(text) is None
+
+
+@pytest.mark.parametrize(
+    "dispersion,jitter,want_ms,want_us",
+    [
+        ("213us", "1.2ms", 0.213, 1200.0),
+        ("2.5s", "170us", 2500.0, 170.0),
+        ("0", "0", 0.0, 0.0),
+        ("n/a", "infinity", None, None),
+        ("", "", None, None),
+    ],
+)
+def test_read_state_converts_the_times_of_timesyncd(monkeypatch, dispersion, jitter, want_ms, want_us):
+    msg = "NTPMessage={ Stratum=2, RootDispersion=%s, Jitter=%s }\n" % (dispersion, jitter)
+
+    async def fake(*args, timeout=4.0):
+        if args == ("timedatectl", "show"):
+            return 0, "NTP=yes\nNTPSynchronized=yes\n"
+        return (0, msg) if args[0] == "timedatectl" else (127, "")
+
+    monkeypatch.setattr(hc, "_run", fake)
+    st = _run(hc.read_state())
+    assert st["time_source"] == "timesyncd"
+    assert (st["root_dispersion_ms"], st["jitter_us"]) == (want_ms, want_us)
+
+
+@pytest.mark.parametrize(
+    "name,server",
+    [
+        ("192.0.2.1", "192.0.2.1"),
+        ("2001:db8::1", "2001:db8::1"),
+        ("PPS", None),
+        ("GPS0", None),
+        ("1.2", None),
+    ],
+)
+def test_a_chrony_server_is_an_ADDRESS_of_either_version(name, server):
+    ch = hc.parse_chrony_tracking("Reference ID : 2F8CDF64 (%s)\nStratum : 2\n" % name)
+    assert (ch["reference"], ch["server"]) == (name, server)

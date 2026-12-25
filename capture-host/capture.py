@@ -2296,7 +2296,8 @@ def apply_instance(cfg: dict | None, instance: str) -> str:
     return mac
 
 
-_LINK_DISTRESS_SEEN: dict = {}  # (adapter, device) -> [(monotonic, link_epoch)]
+_LINK_DISTRESS_SEEN: dict = {}  # (adapter, device) -> [(monotonic, link_epoch, connected)]
+_LINK_DISTRESS_ABOVE: dict = {}  # (adapter, device) -> monotonic of the first sample above the band
 _LINK_DISTRESS_WINDOW_S = 3600.0  # one hour of history: long enough that a rate means something,
 # short enough that this morning's storm is not tonight's verdict
 
@@ -2324,17 +2325,21 @@ def _rebuild_link_baselines(root, *, nights=21, keep=14):
         # `list_nights`, not a private regex: it already filters by the YYYY-MM-DD shape AND by
         # isdir, and it is the tested helper every other night-walker uses.
         dirs = diskguard.list_nights(caps)[-int(nights) :]
+        per_night = {}  # (night, adapter) -> the counts of each of its files
         for night in dirs:
             for fn in sorted(glob.glob(os.path.join(caps, night, "*LINK.csv"))):
                 try:
                     with open(fn, encoding="utf-8", errors="replace") as fh:
-                        adapter, rates = link_distress.night_rates(fh.read())
+                        adapter, evening, counts = link_distress.link_counts(fh.read())
                 except OSError:
                     # NARROWS THE BASELINE SILENTLY unless said out loud: a baseline built from 19 of 20 nights
                     # is not the baseline it claims to be, and nothing downstream can see the gap.
                     log.warning("link baseline: %s is unreadable, contributing nothing to it", fn, exc_info=True)
                     continue  # one unreadable night is not a reason to lose the other twenty
-                out = link_distress.merge_baselines(out, adapter, rates, keep=keep)
+                if adapter and counts:
+                    per_night.setdefault((evening, adapter), []).append(counts)
+        for (_evening, adapter), files in sorted(per_night.items()):  # oldest first: `keep` drops from the front
+            out = link_distress.merge_baselines(out, adapter, link_distress.rates_of(files), keep=keep)
     except Exception:  # noqa: BLE001 — a baseline is a report about reports
         log.exception("link baseline rebuild failed; the previous baselines stand")
         return None
@@ -2383,7 +2388,13 @@ def link_distress_scan(adapter_mac, devices, baselines, now_s):
 
     The observed rate is `link_epoch` growth over the window — the reconnect counter the 25 s sampling
     cannot miss (E5). A device seen once has no rate yet and is simply absent from the result rather
-    than reported at 0/h, which would read as a measured calm."""
+    than reported at 0/h, which would read as a measured calm.
+
+    THE STORM HOLDS FROM THE FIRST SAMPLE ABOVE THE BAND TO THE LAST RECONNECT, not to now (board #23121).
+    The rate reads one hour of history, so nine reconnects in four minutes keep it above the band for most
+    of an hour while the link is calm. A rate at or below the band clears the start.
+    Known limit: one more reconnect 20 minutes after such a burst, while the rate is still above the band,
+    counts as one storm of 20 minutes."""
     out = {}
     for name, st in (devices or {}).items():
         ep = (st or {}).get("link_epoch")
@@ -2391,17 +2402,29 @@ def link_distress_scan(adapter_mac, devices, baselines, now_s):
             continue
         key = (adapter_mac, name)
         hist = _LINK_DISTRESS_SEEN.setdefault(key, [])
-        hist.append((now_s, int(ep)))
+        hist.append((now_s, int(ep), (st or {}).get("connected")))
         cut = now_s - _LINK_DISTRESS_WINDOW_S
         _LINK_DISTRESS_SEEN[key] = hist = [h for h in hist if h[0] >= cut]
         if len(hist) < 2:
+            _LINK_DISTRESS_ABOVE.pop(key, None)  # an hour with no sample: nothing shows that the storm went on
             continue
         span_h = (hist[-1][0] - hist[0][0]) / 3600.0
         if span_h <= 0:
             continue
-        rate = max(0, hist[-1][1] - hist[0][1]) / span_h
+        growth = link_distress.counter_growth(h[1] for h in hist)
+        rate = growth / span_h
         nights = ((baselines or {}).get(adapter_mac or "", {}) or {}).get(name) or []
-        out[name] = link_distress.assess(rate, nights, hist[-1][0] - hist[0][0])
+        band = link_distress.band_for(link_distress.baseline_median(nights)[0])
+        held = 0.0
+        if band is not None and rate > band:
+            since = _LINK_DISTRESS_ABOVE.setdefault(key, now_s)
+            last = max(b[0] for a, b in zip(hist, hist[1:], strict=False) if b[1] > a[1])
+            held = max(0.0, last - since)
+        else:
+            _LINK_DISTRESS_ABOVE.pop(key, None)
+        # A storm has samples with no connection too, so ONE of them says nothing. An absent flag is not "down".
+        down = growth == 0 and all(h[2] is False for h in hist)
+        out[name] = link_distress.assess(rate, nights, held, link_down=down)
     return out
 
 
@@ -9737,15 +9760,17 @@ async def _pick_live_spare(
         hci = (by_mac.get(mac) or {}).get("hci")
         verdict = (await probe(hci)) if hci else None
         asked_any = asked_any or hci is not None
-        if verdict is not False:
+        # A radio that BlueZ does not list answers the kernel and carries no link (vigil 2026-12-24).
+        unlisted = verdict is not False and await bonding.radio_unlisted(hci) is True
+        if verdict is not False and not unlisted:
             return mac
         _SPARE_QUARANTINE[mac] = t + cooldown_sec
         ruled_out.add(mac)
         log.warning(
-            "watchdog: spare %s (%s) reads UP but did not answer an HCI round trip — not "
-            "failing over onto it; quarantined for %.0f s",
+            "watchdog: spare %s (%s) reads UP but %s — not failing over onto it; quarantined for %.0f s",
             mac,
             hci,
+            "BlueZ does not list it" if unlisted else "did not answer an HCI round trip",
             cooldown_sec,
         )
     if failover_target(pinned_mac, adapters, reserved) is not None:
@@ -9999,6 +10024,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
     deaf_restarts, deaf_day = 0, None  # deafness-rung restart budget, reset each day
     distress_fired = False  # rising-edge latch for the adapter-level distress log (once per episode)
     absent_fired = False  # the same latch for the ABSENT-pin cause: one line per episode
+    unlisted_run = 0  # consecutive polls on which BlueZ lacked the pinned radio that the kernel has
     wedge_restarts, wedge_day = 0, None  # per-device wedge budget, reset each day
     cpap_handoffs = 0  # adapter-ladder handoffs after that budget is SPENT (1/day)
     max_failovers = int(wcfg.get("max_failovers", 3))  # P1.5: cap ping-pong between two flaky radios
@@ -10081,9 +10107,18 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # What was missing is that nothing CHOSE the radio it degraded onto, so a reserved one gets
         # taken in silence. This is the ONE decision site for that cause: `absent_pin_action` holds
         # the decision and `_migrate_to_spare` the mechanics, so the three causes cannot drift.
+        #
+        # THE SAME CAUSE WITH THE RADIO STILL IN THE KERNEL (vigil 2026-12-24). An attach that failed
+        # half-way leaves the pin resolvable, UP and answering, while BlueZ does not list it, so no
+        # sensor can connect. `grace` polls in a row, because a bluetoothd restart empties the list for
+        # a moment. ∅ `None` is no evidence, so it moves the count in neither direction.
+        _unlisted = await bonding.radio_unlisted(_hci_now)
+        if _unlisted is not None or _hci_now is None:
+            unlisted_run = unlisted_run + 1 if _unlisted else 0
+        _pin_unlisted = unlisted_run > 0 and unlisted_run >= grace
         _absent = absent_pin_action(
             pin_configured=bool(adapter_mac),
-            pin_resolved=_hci_now is not None,
+            pin_resolved=_hci_now is not None and not _pin_unlisted,
             wedged=bool(h["wedged"]),
             # OWNER RULING 2026-11-02 (board #2912): this switch ships ARMED, which is where it
             # parts from its `distress_failover` sibling. The owner chose arming over the
@@ -10099,9 +10134,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         elif not absent_fired:
             absent_fired = True  # rising edge: a 25 s poll must not shout all night
             log.critical(
-                "watchdog: pinned adapter %s is ABSENT from the bus — every reconnect takes the "
-                "BlueZ default, which nothing has chosen (%s)",
+                "watchdog: pinned adapter %s is %s (%s)",
                 adapter_mac,
+                "UP in the kernel but BlueZ does not list it — no sensor can connect on it"
+                if _pin_unlisted
+                else "ABSENT from the bus — every reconnect takes the BlueZ default, which nothing has chosen",
                 ABSENT_PIN_SAID[_absent],
             )
         if _absent == "migrate":
@@ -10126,13 +10163,16 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     prev_mac,
                     spare,
                     cause="pin-absent",
-                    verdict={"detail": "pinned adapter %s absent from the bus" % prev_mac},
+                    verdict={
+                        "detail": "pinned adapter %s %s"
+                        % (prev_mac, "not listed by BlueZ" if _pin_unlisted else "absent from the bus")
+                    },
                     device_label="(adapter)",
                     spare_hci=_hci_of(_listed, spare),
                 )
                 adapter_mac = spare
                 sel = await bonding.select_line(adapter_mac)
-                cycles = consecutive = unanswered = 0
+                cycles = consecutive = unanswered = unlisted_run = 0
                 absent_fired = False
         if not h["wedged"]:
             # ── IS THE RADIO DEAF? ───────────────────────────────────────────────────────────
@@ -11027,8 +11067,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     )
     # Mirrors archive_poller's own default so the "uncovered" report subtracts what is actually being
     # mirrored — a reporter that keeps naming handled subtrees stops being read (audit F2).
-    _sub = acfg.get("include_subtrees", ["stored", "cpap"])
-    archive_subtrees = [s for s in _sub if isinstance(s, str)] if isinstance(_sub, list) else []
+    archive_subtrees, _ = nightarchive.subtree_names(acfg.get("include_subtrees", ["stored", "cpap"]))
     # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
     # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
     # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
@@ -11123,7 +11162,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 _retention_block_warned = True
                 log.warning(
                     "storage: retention is HELD on %d night(s) past the %d-night policy because "
-                    "they were never mirrored to %s — fix the backup volume or disable archiving; "
+                    "no copy on %s can be confirmed — fix the backup volume or disable archiving; "
                     "the disk will fill otherwise: %s",
                     len(held),
                     keep_nights,
@@ -11195,7 +11234,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (
-                    f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
+                    f"{len(held)} night(s) past the {keep_nights}-night policy have no confirmed copy "
                     f"({archive_dest} absent or failing) — a night is never deleted while it exists on one disk"
                 )
                 if held
@@ -11842,13 +11881,14 @@ def _wedge_recoveries(root, journal_text):
 
 
 def _night_window_ms(night_name):
-    """`(since_ms, until_ms)` covering `night_name` +/- one day, or `(None, None)` if unparseable.
+    """`(since_ms, until_ms)` from noon of `night_name` to the next noon, or `(None, None)` if unparseable.
 
-    The +/-1 day is not a choice made here — it MIRRORS the EDF folder walk in
-    `_cpap_stream_watch_row`, which reads DATALOG/<d-1|d0|d+1>. A ratio between two measurements is
-    only meaningful when both cover the same stretch, and the EDF side already fixed what that is.
+    NOON TO NOON IS THE NIGHT KEY (owner ruling 2026-10-13, `nightqc.night_key_band`). The window was the
+    night +/- one day, which held three nights: a stream of the night before gave `ok` to a night with
+    470 minutes of therapy and no stream at all (board #23113). The EDF walk still reads three folders,
+    because the folder is the date of the device clock; each file is then cut at these bounds.
 
-    Local midnight, because a night FOLDER is named by the local date while the journal stamps are
+    Local noon, because a night FOLDER is named by the local date while the journal stamps are
     epoch ms. `(None, None)` on an unparseable name keeps the old whole-journal behaviour rather
     than silently measuring nothing — a window we could not compute must not read as an empty night.
     """
@@ -11858,8 +11898,8 @@ def _night_window_ms(night_name):
         d0 = _d.datetime.strptime(str(night_name), "%Y-%m-%d").date()
     except (ValueError, TypeError):
         return (None, None)
-    start = _d.datetime.combine(d0 - _d.timedelta(days=1), _d.time.min)
-    end = _d.datetime.combine(d0 + _d.timedelta(days=2), _d.time.min)
+    start = _d.datetime.combine(d0, _d.time(12))
+    end = _d.datetime.combine(d0 + _d.timedelta(days=1), _d.time(12))
     return (start.timestamp() * 1000.0, end.timestamp() * 1000.0)
 
 
@@ -11923,13 +11963,13 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # box, so an unscoped read sums every night in it — and `cover` then divides ONE night's
         # stream minutes by the WHOLE journal's therapy. Measured on vigil 2026-09-01: 951 min of
         # therapy (6.45 days' worth) against 321 stream min, reported as "died-early, 25.2 %".
-        # The bounds are the SAME d-1..d+1 span the EDF glob below already walks, so the numerator
-        # and the denominator finally describe the same stretch of time.
+        # The EDF side below is cut at the SAME bounds, so the numerator and the denominator describe
+        # the same stretch of time.
         therapy = cpap_stream_watch.therapy_minutes(text, since_ms=_since, until_ms=_until)
         # WHY the journal could not be read, when it knows. Read from the SAME text so the reason
         # always describes the night the number came from — reading it separately would let the two
         # drift apart on a journal that rotated in between.
-        unreachable = cpap_stream_watch.unreachable_reason(text)
+        unreachable = cpap_stream_watch.unreachable_reason(text, since_ms=_since, until_ms=_until)
         # What the wedge rung did, and whether it worked. This is what will eventually license a
         # therapy ZERO: only a firing whose device never came back establishes "the machine was off"
         # rather than "bluez lost it" — see bluez_wedge.recovery_outcome.
@@ -11939,7 +11979,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         pass  # detector off, or journal absent — stays None, i.e. UNKNOWN
     # Auto-start's attempt record, but ONLY if it describes a therapy session this night's figures
     # cover. The record is keyed by therapy-start, and the key is matched against the Therapy-run
-    # onsets the journal observed inside the SAME d-1..d+1 window `therapy` was just summed over —
+    # onsets the journal observed inside the SAME noon-to-noon window `therapy` was just summed over —
     # not against the journal's observed span. That span is the never-rotated file's first-to-last
     # row (6.45 days on vigil, 2026-09-01), so it admitted ~every record: DEEP-AUDIT-VI F18 reproduced
     # a marker from a failed night four days earlier relabelling tonight's honest NEVER_STARTED as
@@ -11977,25 +12017,29 @@ def _cpap_stream_watch_row(cfg, root, night_name):
                 try:
                     with open(fn, "rb") as fh:
                         n_rec, dur = cpap_edf.read_span_file(fh)
-                    headers.append((n_rec, float(dur)))
+                        fh.seek(0)
+                        start = cpap_edf.read_start(fh.read(256))
+                    # The stamp is the DEVICE's clock, ~21 min from the host's. It places the file against
+                    # two noons and nothing finer, so the offset moves no night's verdict.
+                    headers.append((n_rec, float(dur), None if start is None else start.timestamp() * 1000.0))
                 except (OSError, ValueError):
                     # SHRINKS THE MEASUREMENT, and the measurement is therapy minutes — the number the night-QC
                     # verdict is computed from. An unreadable file must cost a line in the log, not just a
                     # silently smaller denominator.
                     log.warning("cpap: %s is unreadable, contributing no stream minutes", fn, exc_info=True)
-                    continue  # unreadable file: contributes nothing to the measurement
+                    # A header with no values, so `stream_minutes` knows that the file exists: a night whose
+                    # only file cannot be read is not a night with no stream.
+                    headers.append(())
     out = cpap_stream_watch.assess(
         therapy,
-        cpap_stream_watch.stream_minutes(headers),
+        cpap_stream_watch.stream_minutes(headers, since_ms=_since, until_ms=_until),
         attempts=attempts,
         last_error=last_error,
         unreachable=unreachable,
         # THE WINDOW BOTH HALVES WERE SUMMED OVER, said in the sentence a person reads. This caller
-        # is the one that knows: `_night_window_ms` fixed the bounds just above, and it fixed them
-        # to mirror the EDF walk over DATALOG/<d-1|d0|d+1> so numerator and denominator describe the
-        # same stretch. Without these words "775 of 776 therapy min" beside a 6.75 h EDF reads as a
-        # broken counter rather than a correct ratio over a wider span (measured 2026-09-28).
-        window_note="the ±1-day window that mirrors the EDF DATALOG walk",
+        # is the one that knows: `_night_window_ms` fixed the bounds just above, and both halves
+        # were cut at them. An unparseable name has no bounds, and then the sum is the whole journal.
+        window_note="the whole journal" if _since is None else "the night, noon to noon",
     )
     out["wedge_recoveries"] = recoveries
     return out
@@ -12224,7 +12268,10 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
             # is built to notice it, which is the class that also hid a never-successful archive-pull
             # and a Verity that held a link for 4 h 25 m writing zero bytes.
             # Reads here, decides in `cpap_stream_watch` (pure, tested). Off the loop like summarize.
-            summ["cpap_stream"] = await asyncio.to_thread(_cpap_stream_watch_row, cfg, root, current)
+            # THE NIGHT, NOT THE FOLDER. A file set that opened after midnight has a folder of the next
+            # date, and noon to noon from THAT date misses the session. `digest_night` names the evening.
+            cpap_night = nightqc.digest_night(summ) or current
+            summ["cpap_stream"] = await asyncio.to_thread(_cpap_stream_watch_row, cfg, root, cpap_night)
             STATUS["qc"] = summ
             # 🔴 THE NIGHT'S REPORTS GO IN THE BAND'S FOLDER, NOT IN THE JUDGED ONE (decision #3178).
             # The writer names a folder by the date its file set started, so a set opening after midnight
@@ -12403,14 +12450,28 @@ async def _archive_transfer(
     confirms the remote already matches. That is the same line VIGIL-HARDENING-II §1.3 had to draw for
     the local mirror: "we ran a copy" is not "a second copy exists", and only the latter may release a
     night to the retention gate. An unverified push leaves the night unmarked, so it is retried next
-    cycle and retention keeps holding it — the safe direction."""
+    cycle and retention keeps holding it — the safe direction.
+
+    ONE NIGHT THAT FAILS DOES NOT STOP THE OTHERS. Until 2026-12-24 a single unreadable file ended the round,
+    so each later night and both subtrees had one copy for as long as that file stayed. Only a failure of the
+    LINK ends the round. `status.archive.failed` names each night and subtree that did not go."""
     # NOT diskguard.active_nights. That set is the protect-list for DESTRUCTIVE work and counts ANY
     # file, so one periodic writer inside a finished night parked its whole offload without bound
     # (measured 2026-10-29). A push is not destructive, and `copy_blocked_nights` asks the narrower
     # question a copy needs: is a DEVICE still appending.
     blocked = await asyncio.to_thread(nightarchive.copy_blocked_nights, captures, settle)
-    for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked):
+    where = storage_targets.target_name(target)
+    failed: dict[str, str] = {}
+    STATUS.setdefault("archive", {})["failed"] = failed
+    await asyncio.to_thread(nightarchive.adopt_old_markers, captures, where)
+    for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked, target=where):
         src = os.path.join(captures, night)
+        try:
+            before = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER)
+        except OSError as e:
+            failed[night] = nightarchive._why(e)
+            log.warning("archive: %s cannot be read (%s) — going on with the next night", night, failed[night])
+            continue
         res = await storage_targets.push_night(src, target)
         STATUS.setdefault("archive", {}).update(
             {
@@ -12421,15 +12482,30 @@ async def _archive_transfer(
                 "detail": res["detail"],
             }
         )
-        if res["ok"] and res["verified"]:
-            open(os.path.join(src, nightarchive._MARKER), "w").close()
-            STATUS["archive"]["last"] = night
-            log.info("archive: pushed %s → %s (%s)", night, target.get("host"), res["detail"])
-        else:
+        if not (res["ok"] and res["verified"]):
+            failed[night] = res["detail"]
             log.warning(
                 "archive: %s NOT confirmed on %s — %s (night stays held)", night, target.get("host"), res["detail"]
             )
-            return  # a failing link will fail for every night; stop rather than hammer it
+            if res.get("link_failure"):
+                return  # a failing link will fail for every night; stop rather than hammer it
+            continue
+        # The same question as `archive_night`: does the night still read as it did BEFORE the push? A file
+        # that is written after the check and before the marker is older than the marker, so nothing else sees it.
+        try:
+            held_still = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER) == before
+            if held_still:
+                nightarchive.write_marker(src, where)
+        except OSError as e:
+            failed[night] = nightarchive._why(e)
+            log.warning("archive: %s went out, but its marker did not go down (%s)", night, failed[night])
+            continue
+        if not held_still:
+            STATUS["archive"].update({"verified": False, "detail": "the night changed during the push; it goes again"})
+            log.info("archive: %s changed during the push — it goes again at the next poll", night)
+            continue
+        STATUS["archive"]["last"] = night
+        log.info("archive: pushed %s → %s (%s)", night, target.get("host"), res["detail"])
     # THE SUBTREES, the same way the mount form mirrors them (`nightarchive.mirror_subtree`): until
     # 2026-09-20 `include_subtrees` was honoured only by the mount form, so a box archiving by rsync
     # had exactly ONE copy of `stored/` (the onboard-flash pulls — the backup that exists BECAUSE the
@@ -12448,8 +12524,10 @@ async def _archive_transfer(
             "detail": res["detail"],
         }
         if not res["ok"]:
+            failed[name] = res["detail"]
             log.warning("archive: subtree %s NOT pushed to %s — %s", name, target.get("host"), res["detail"])
-            return
+            if res.get("link_failure"):
+                return
     # THE SEALS, last. They sit beside `captures` and not under it, so no list above reaches them, and a
     # seal outlives its night: once retention prunes the night, the outbox held the one copy of the seal.
     # They are ciphertext, and the raw nights they seal are on this remote already. Only the seals and their
@@ -12994,9 +13072,13 @@ async def archive_poller(cfg: dict, root: str):
     )
     # Non-night trees to mirror (audit F2). Defaults ON for the two that exist — the exposure they left
     # is real and they cost 0.4 % of a night — and `nightarchive` refuses `incoming/` and any night dir
-    # regardless of what lands here. A non-list config value is ignored rather than crashing the poller.
-    subtrees = acfg.get("include_subtrees", ["stored", "cpap"])
-    subtrees = [s for s in subtrees if isinstance(s, str)] if isinstance(subtrees, list) else []
+    # regardless of what lands here. A value it cannot use is named once rather than crashing the poller.
+    subtrees, refused = nightarchive.subtree_names(acfg.get("include_subtrees", ["stored", "cpap"]))
+    if refused:
+        log.warning(
+            "archive: include_subtrees — %s NOT copied; name a folder below captures/ that is not a night and not incoming/",
+            ", ".join(refused),
+        )
     # Copied wherever the box seals, unless the config says not to. The transfer form only.
     seals = (
         sealbox.outbox_from_cfg(cfg, root)
@@ -13092,8 +13174,19 @@ async def archive_poller(cfg: dict, root: str):
             # stay inline "because it only stats the LOCAL captures dir" — but `_grew_since_marker`
             # walks every archived night's files, and local is not the same as cheap on an SD card
             # under a concurrent copy (§L3). Off the loop as well.
-            for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked):
-                n = await asyncio.to_thread(nightarchive.archive_night, captures, night, dest)
+            # A night that has its marker goes again when the mirror does not hold it (a new backup disk).
+            failed: dict[str, str] = {}
+            STATUS["archive"]["failed"] = failed
+            await asyncio.to_thread(nightarchive.adopt_old_markers, captures, nightarchive.mount_target(dest))
+            for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked, dest=dest):
+                try:
+                    n = await asyncio.to_thread(nightarchive.archive_night, captures, night, dest)
+                except OSError as e:  # one bad file holds its own night back and no other one
+                    failed[night] = nightarchive._why(e)
+                    log.warning("archive: %s NOT mirrored to %s — %s", night, dest, failed[night])
+                    if not await asyncio.to_thread(os.path.isdir, dest):
+                        break  # the disk went away, so no other night can go
+                    continue
                 log.info("archive: mirrored %s (%d file(s)) → %s", night, n, dest)
                 STATUS.setdefault("archive", {}).update({"last": night, "dest": dest})
             # THE APPEND-FOREVER TREES (audit F2). `stored/` is the onboard device-flash pulls — the
@@ -13103,10 +13196,24 @@ async def archive_poller(cfg: dict, root: str):
             # this was deferred for does not exist. Same to_thread reasoning as the night loop above.
             # These are NEVER pruned — see mirror_subtree's warning before changing that.
             for name in subtrees:
-                n = await asyncio.to_thread(nightarchive.mirror_subtree, captures, name, dest)
+                if not await asyncio.to_thread(os.path.isdir, dest):
+                    break  # never make the tree on the disk below a mount that went away
+                try:
+                    n = await asyncio.to_thread(nightarchive.mirror_subtree, captures, name, dest)
+                except OSError as e:
+                    failed[name] = nightarchive._why(e)
+                    log.warning("archive: subtree %s NOT mirrored to %s — %s", name, dest, failed[name])
+                    continue
                 if n:
                     log.info("archive: mirrored %d new file(s) from %s/ → %s", n, name, dest)
                     STATUS.setdefault("archive", {}).setdefault("subtrees", {})[name] = n
+            lost = nightarchive.mtime_lost(dest)
+            if lost and STATUS["archive"].get("mirror_keeps_mtime") is not False:
+                log.warning(
+                    "archive: %s does not keep the mtime of a file — a copy counts when it is not older than its source",
+                    dest,
+                )
+            STATUS["archive"]["mirror_keeps_mtime"] = not lost
         except Exception as e:  # offload is best-effort — never take capture down
             log.warning("archive failed: %r", e)
 
@@ -13995,6 +14102,21 @@ def _cpap_defer_job(root, job, why: str):
     return job
 
 
+def _cpap_fail_job(root, job, why: str):
+    """Park a job whose attempt FAILED. The reason goes on the row, so a reader can tell a failed attempt
+    from an interrupted one, and the log names the wait before the next one (`cpap_job.retry_due`)."""
+    import cpap_job
+
+    job = _cpap_defer_job(root, job, why)
+    log.info(
+        "[HARVEST] FAILED id=%s attempt=%s — job stays owed, next try %d min after this one started",
+        job["job_id"],
+        job["retry_count"],
+        cpap_job.retry_wait_s(job) // 60,
+    )
+    return job
+
+
 def _cpap_boot_job(root):
     """The job a just-started loop should resume, or None. THE FIX FOR THE 2026-09-06 CASE.
 
@@ -14011,8 +14133,14 @@ def _cpap_boot_job(root):
         job = _cpap_migrate_fired(root) or job
     do, why = cpap_job.resume_action(job, _time.time() * 1000.0)
     if do == "requeue":
-        log.info("[HARVEST] RESUME %s", why)
-        return job if isinstance(job, dict) and job.get("state") in cpap_job.STATES else None
+        if isinstance(job, dict) and job.get("state") in cpap_job.STATES:
+            log.info("[HARVEST] RESUME %s", why)
+            return job
+        # Nothing here can be resumed: the record does not say WHICH end it was for. The work stays owed all
+        # the same, because `should_reconcile` lets no unreadable record excuse the daily window. Until
+        # 2026-12-24 this path logged "re-queueing" and returned None (board #23170).
+        log.warning("[HARVEST] NOT RESUMED: the job record is unreadable — the next daily window reads the card")
+        return None
     log.info("cpap boot: %s", why)
     return None
 
@@ -14124,9 +14252,10 @@ async def _cpap_loop(
         if _STOP.is_set():
             break
         now = _dt.datetime.now()
-        # `.get("therapy")` is None whenever the detector cannot see the machine, and `observe` treats
-        # that as "no information" rather than "not in therapy" — the difference between harvesting
-        # after a session and harvesting in the MIDDLE of one.
+        # `.get("therapy")` is None when the detector read no state word or has no key, and `observe`
+        # treats that as "no information" rather than "not in therapy" — the difference between harvesting
+        # after a session and harvesting in the MIDDLE of one. It is NOT None after a failed connect: it
+        # then keeps the answer of the last poll, and `detector_host_ms` gives its age.
         watch = cpap_live.observe(watch, (STATUS.get("cpap") or {}).get("therapy"), _time.time() * 1000.0)
         end_due, end_why = cpap_live.harvest_due(watch, _time.time() * 1000.0, end_debounce_s)
         # ONE detector names the end of a therapy session (row
@@ -14152,6 +14281,10 @@ async def _cpap_loop(
         # drives the loop, and the window is one more thing that can notice one.
         job_due = job is not None and not cpap_job.is_complete(job)
         if not (end_due or window_due or job_due):
+            continue
+        if job_due and not (end_due or window_due) and not cpap_job.retry_due(job, _time.time() * 1000.0):
+            # BEFORE the interlocks, so a wait writes no row and no log line on each tick. STATUS keeps the
+            # error of the last attempt, which is the true state of the card while nobody asks it.
             continue
         if window_due and not end_due and not job_due:
             # §6 RECONCILIATION. The window arrived with nothing owed. Ask the job store before paying
@@ -14231,7 +14364,14 @@ async def _cpap_loop(
         # The WINDOW's start date, not today's (CAPTURE-HOST-DEEP-AUDIT §E4): for a window that wraps
         # midnight these differ, and stamping today would leave `due_now` still asking about yesterday
         # — due again a minute later, forever.
-        last_run_date = cpap_harvest.window_start_date(now, at_hour) or now.date()
+        #
+        # Only a tick INSIDE the window consumes it. An attempt after midnight used to consume the window of
+        # that day too. That did not matter while a failed job ran on each tick, and it does now: the window
+        # is one of the two triggers that ignore the wait. A harvest that completed before the window costs
+        # no second card read, because `should_reconcile` finds its date on the job.
+        run_day = cpap_harvest.window_start_date(now, at_hour) or now.date()
+        if window_due:
+            last_run_date = run_day
         started = _time.monotonic()
         # ATTEMPTED, persisted BEFORE the first byte moves. A restart from here on finds the job in
         # `harvest_attempted` and RE-QUEUES it — the resume half of the fix. A lock alone cannot do
@@ -14292,6 +14432,7 @@ async def _cpap_loop(
             )
             if not ok:
                 _st(state="error", detail=f"Wi-Fi profile {profile!r} would not come up safely")
+                job = _cpap_fail_job(root, job, f"Wi-Fi profile {profile!r} would not come up safely")
                 log.warning(
                     "cpap: profile %r would not come up, or it moved the default route off %r "
                     "— skipping today (set cpap.base_url to the card's LAN address if it is in "
@@ -14333,6 +14474,7 @@ async def _cpap_loop(
         except Exception as e:  # noqa: BLE001 — a harvest must never kill the task
             _st(state="error", detail=repr(e)[:200])
             log.warning("cpap: harvest failed: %r", e)
+            job = _cpap_fail_job(root, job, "card read failed: " + repr(e)[:180])
             # AND TELL THE OPERATOR. This exit — not `barren` below — is the one an absent card takes:
             # `ez.listing()` raises before the walk can complete, so `barren` (which requires a COMPLETED
             # walk that saw nothing) is never evaluated and its alert never fires. Until 2026-08-01 the
@@ -14342,13 +14484,22 @@ async def _cpap_loop(
             # address raises a RuntimeError whose text is the timed-out listing URL, and lands
             # here. Same shape as the defect the `barren` comment records — a promise kept in prose,
             # honoured on one branch of two.
-            if notifier:
-                await notifier.send(
+            #
+            # ONE MESSAGE FOR EACH JOB AND DAY. The job is tried again after a wait, and a message on each try
+            # would hide the first one. The date is stored only after a send that succeeded.
+            told = str(run_day)
+            if (
+                notifier
+                and job.get("told_date") != told  # `.get`: a row from before 2026-12-24 has no such key
+                and await notifier.send(
                     "Tepna: CPAP harvest failed",
                     f"The {at_hour:02d}:00 harvest could not read the card: {e!r}. Last night's therapy "
                     f"data is not on the box.",
                     cap_counted=True,
                 )
+            ):
+                job = {**job, "told_date": told}
+                _cpap_write_job(root, job)
             # The card was NOT consulted — `ez.listing()` raised before the walk could complete, so
             # there is no `res` and `barren` was never evaluated. A completed walk that found nothing
             # and a walk that never happened are different facts to a reconciliation.
@@ -14403,8 +14554,7 @@ async def _cpap_loop(
         # every path that reaches the harvest, and the two guards are the same invariant read twice.
         if job is not None:  # pragma: no branch
             if bad:
-                job = _cpap_defer_job(root, job, "harvest failed: " + "; ".join(res["errors"][:2])[:180])
-                log.info("[HARVEST] FAILED id=%s attempt=%s — job stays owed", job["job_id"], job["retry_count"])
+                job = _cpap_fail_job(root, job, "harvest failed: " + "; ".join(res["errors"][:2])[:180])
             elif res["partial"]:
                 job = _cpap_defer_job(
                     root,
@@ -14418,7 +14568,7 @@ async def _cpap_loop(
                     _time.time() * 1000.0,
                     files=res["files"],
                     nbytes=res["bytes"],
-                    window_date=str(cpap_harvest.window_start_date(now, at_hour) or now.date()),
+                    window_date=str(run_day),
                 )
                 _cpap_write_job(root, job)
                 log.info(
@@ -16080,13 +16230,14 @@ def unregister_runner(device_tasks: dict, tasks: list, status_devices: dict, add
 def _load_as11_creds(path: str):
     """The ResMed AS11 pairing credentials (masterPairKey/clientId/ble_addr), or None when absent or
     unreadable. None — never a partial dict — so the stream controller refuses cleanly rather than
-    KeyError'ing mid-connect. A malformed or missing file is 'not paired', not a crash."""
+    KeyError'ing mid-connect. A malformed or missing file is 'not paired', not a crash, and JSON that is
+    not an object (a list, a number, `null`) is malformed."""
     try:
         with open(path, encoding="utf-8") as f:
             creds = json.load(f)
     except (OSError, ValueError):
         return None
-    if not all(creds.get(k) for k in ("masterPairKey", "clientId", "ble_addr")):
+    if not isinstance(creds, dict) or not all(creds.get(k) for k in ("masterPairKey", "clientId", "ble_addr")):
         return None
     return creds
 
@@ -16411,7 +16562,10 @@ def _note_cpap_unreachable(exc):
     st["last_unreachable_msg"] = msg[:200] or None
     # THE KIND, not just the class — the discrimination `last_unreachable_class` cannot make, because
     # every AS11 protocol failure is one `As11Error` (see `as11_pull.KEY_REJECTED`).
-    kind = as11_pull.fault_kind(exc)
+    #
+    # ⚠️ THE KIND IS THAT OF THE LAST POLL, while the streak counts every poll that gave no state. In a mix
+    # of refused reads and silent polls the watchdog therefore follows the newest one.
+    kind = bluez_wedge.READ_REFUSED_FAULT if isinstance(exc, CpapReadRefused) else as11_pull.fault_kind(exc)
     st["fault_kind"] = kind
     # ⚠️ `reachable` STAYS FALSE, DELIBERATELY, and this is the one judgement call in the fix. A key
     # rejection means the device ANSWERED — so "unreachable" is the wrong word for it — but `reachable`
@@ -16419,7 +16573,7 @@ def _note_cpap_unreachable(exc):
     # therapy reading". Flipping it would publish a present tense we cannot source: we know the machine
     # is there, and nothing about whether therapy is running. So the answer is a SECOND field for the
     # second question, not a reused one for both — the same rule `_spool_st` follows one screen down.
-    st["device_answered"] = kind == as11_pull.KEY_REJECTED or None
+    st["device_answered"] = kind in (as11_pull.KEY_REJECTED, bluez_wedge.READ_REFUSED_FAULT) or None
     # RATE-LIMITED, because the poll is every 30 s and a persistent fault runs all night — 1320 polls
     # over those eleven hours, and a line per poll is not evidence, it is a reason to stop reading the
     # log. Logged on the FIRST failure, on any CHANGE of message (a fault becoming a different fault
@@ -16429,6 +16583,31 @@ def _note_cpap_unreachable(exc):
     if streak == 1 or msg != _CPAP_UNREACHABLE_MEMO.get("msg") or streak % 120 == 0:
         _CPAP_UNREACHABLE_MEMO["msg"] = msg
         log.warning("CPAP poll unreachable (%s, streak %d): %s", type(exc).__name__, streak, msg or "no message")
+
+
+def _note_cpap_no_key():
+    """The detector has no pairing key, so it does not ask the machine. Publish NO claim about it.
+
+    A stale answer would stand for as long as the box is not paired: `therapy` True holds the harvest
+    watch in a session that ended, and a streak of old failures lets the watchdog treat a radio that
+    nothing polls. The next pairing starts from a blank record."""
+    STATUS.setdefault("cpap", {}).update(
+        therapy=None,
+        fg_state=None,
+        session=None,
+        reachable=None,
+        device_answered=None,
+        unreachable_streak=0,
+        last_unreachable_class=None,
+        last_unreachable_msg=None,
+        fault_kind=None,
+    )
+    _CPAP_UNREACHABLE_MEMO.pop("msg", None)
+
+
+class CpapReadRefused(Exception):
+    """The AS11 completed the key exchange and then gave no state. Never raised: `poll_cycle` turns that
+    read into an unreachable observation, and this class carries it to `_note_cpap_unreachable`."""
 
 
 def _publish_therapy_state(decision, _anchor):
@@ -16441,9 +16620,12 @@ def _publish_therapy_state(decision, _anchor):
     0.4 cmH₂O). And `cpap.state` reads "idle" throughout because that field belongs to the SD-HARVEST
     job, not the live stream. Two honest fields, both misread as one dishonest answer.
 
-    ⚠️ `therapy` is None, never False, while the detector cannot see the machine — the shadow poll
-    defers entirely during streaming, so "no reading" is the common case and must not render as
-    "not in therapy" (§2.6: a missing observation is visible, never a fabricated negative)."""
+    ⚠️ `therapy` is None, never False, for a poll that observed no state: the read was refused, or the
+    machine answered with no state word this box knows (§2.6: a missing observation is visible, never a
+    fabricated negative). The other two cases do not come through here. A connect that failed goes to
+    `_note_cpap_unreachable`, and a cycle skipped for the stream calls nothing, so `therapy` then keeps
+    the answer of the last poll and `detector_host_ms` gives its age. A cycle with no key goes to
+    `_note_cpap_no_key`, which clears it: no later poll will correct that answer."""
     import cpap_supervisor  # function-local: the module import lives inside _maybe_start_as11_shadow,
 
     # so a module-level reference here would NameError on the first poll — invisible until it fires.
@@ -16453,7 +16635,8 @@ def _publish_therapy_state(decision, _anchor):
     # "THERAPY" here would never match and would report every therapy session as standby.
     fg = ev.get("fg_state")
     st["fg_state"] = fg if fg is None else str(fg)
-    st["therapy"] = None if not ev.get("reachable") else (st["fg_state"] == cpap_supervisor.TherapyState.THERAPY.value)
+    # A read that failed has no state word either, so the word alone decides.
+    st["therapy"] = None if fg is None else st["fg_state"] == cpap_supervisor.TherapyState.THERAPY.value
     st["session"] = getattr(getattr(decision, "state", None), "name", None)
     st["detector_host_ms"] = getattr(decision, "host_ms", None)
     # A poll that RAN and ANSWERED. This is the only place `last_seen_ms` moves, and it is what
@@ -16474,6 +16657,11 @@ def _publish_therapy_state(decision, _anchor):
         # streak rule rather than a property of the memo, and a later change to either would silently
         # lose the first line of the next outage.
         _CPAP_UNREACHABLE_MEMO.pop("msg", None)
+    elif ev.get("reachable") is False:
+        # The poll connected, the key exchange completed and the state read failed. Without this branch
+        # `reachable` kept the True of the last good poll and the streak stayed 0, so a machine that
+        # refused every read all night looked healthy.
+        _note_cpap_unreachable(CpapReadRefused("answered the key exchange, gave no state"))
 
 
 # ── AS11 first-time pairing — the monitor's POST /api/cpap/pair (as11_pair.PairingSession) ──────────
@@ -16504,6 +16692,18 @@ def _as11_adopt_creds(new: dict) -> bool:
         return False
     log.info("AS11 re-paired: %d consumer(s) re-keyed live, none skipped", len(_AS11_CREDS_LIVE))
     return True
+
+
+def _as11_forget_creds() -> int:
+    """Empty the key of every running AS11 consumer IN PLACE, for an Unpair. The number that held one.
+
+    The mirror of `_as11_adopt_creds`: each loop sees an empty dict, skips its polls and says why, and a
+    later pairing fills the same dict again, so neither step needs a restart."""
+    held = [d for d in _AS11_CREDS_LIVE if d]
+    for d in held:
+        d.clear()
+    log.info("AS11 key forgotten: %d running consumer(s) held it and hold it no more", len(held))
+    return len(held)
 
 
 def _either_busy(primary, also=None):
@@ -16590,6 +16790,7 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
         creds_path,
         other_busy=cpap_ctl._busy,
         on_paired=on_paired or _as11_adopt_creds,
+        on_forgotten=_as11_forget_creds,
         default_addr=default_addr,
         passkey_timeout_s=float(cbs.get("pair_timeout_sec", 120.0)),
         # Reported by `status()` so the pairing panel can NAME the radio it
@@ -16719,6 +16920,7 @@ def _maybe_start_as11_shadow(
                 should_stop=_STOP.is_set,
                 on_cycle=_publish_therapy_state,
                 on_unreachable=_note_cpap_unreachable,
+                on_no_key=_note_cpap_no_key,
             ),
             "AS11 shadow detector",
         )
@@ -16890,6 +17092,7 @@ async def _cpap_spool_loop(
             recovering=_RECOVER.is_set(),
             streaming=cpap_harvest.blocking_devices(STATUS["devices"]),
             cpap_capturing=bool(is_capturing()),
+            paired=bool(creds.get("masterPairKey")),
         )
         if why is not None:
             # Deliberately does NOT consume the day — see the docstring.

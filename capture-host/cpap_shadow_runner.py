@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak
+from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak, raw_state
 from cpap_supervisor import Decision, Observation
 
 import as11_clock
@@ -88,6 +88,9 @@ async def poll_cycle(
     are `cpap_detect.LEAK_*`; nothing classifies on them yet.
 
     `version` is an `as11_version.VersionLog`, or None. It writes its own file."""
+    # The key is read BEFORE the connect. An Unpair empties `creds` in place (`capture._as11_forget_creds`),
+    # and one that lands during the connect must not turn this poll into a KeyError on an open link.
+    pair_key, client_id = bytes.fromhex(creds["masterPairKey"]), creds["clientId"]
     # The unpack is INSIDE the try, deliberately. If `connect()` returns a malformed tuple the link is
     # already open, and unpacking outside the try would leak it exactly the way a raise inside
     # `_cpap_ble_connect` used to (see the LEAK GUARD there). Defence in depth: the transport closes
@@ -97,7 +100,7 @@ async def poll_cycle(
     # buries the real error under it.
     try:
         write, recv_frame, disconnect = conn
-        key = await establish(bytes.fromhex(creds["masterPairKey"]), creds["clientId"], write, recv_frame)
+        key = await establish(pair_key, client_id, write, recv_frame)
         seal, unseal = cipher_factory(key)
         host_s = float(host_epoch())
         try:
@@ -138,6 +141,7 @@ async def poll_cycle(
                 mask_pressure=mask,
                 leak=leak,
                 leak_state=leak_state,
+                fg_raw=raw_state(get_result),
             )
         decision = supervisor.observe(obs)
 
@@ -186,6 +190,7 @@ async def run_shadow_loop(
     should_stop,
     on_cycle=None,
     on_unreachable=None,
+    on_no_key=None,
     poll_cycle=poll_cycle,
     version=None,
 ):
@@ -198,10 +203,30 @@ async def run_shadow_loop(
     all — writes an UNREACHABLE row rather than nothing. ⚠️ That last clause described behaviour this
     function did not have until 2026-08-30: it said "records nothing but the unreachable decision"
     while both failure branches `continue`d before any write, so the journal held successes only. `on_cycle`, if given, receives
-    each `(decision, anchor)` (the seam a caller uses to accumulate anchors for as11_clock.analyze)."""
+    each `(decision, anchor)` (the seam a caller uses to accumulate anchors for as11_clock.analyze).
+
+    While `creds` holds no key the runner opens no link and writes no row: nothing was asked, so nothing
+    failed. `on_no_key()`, if given, runs on each such cycle, so a poll that was on the link when the key
+    went away cannot leave its answer behind."""
     with_version = {} if version is None else {"version": version}
+    had_key = True
     while not should_stop():
+        # BEFORE the connect: an Unpair empties `creds` in place, and a pairing fills it again.
+        has_key = bool(creds.get("masterPairKey"))
+        if had_key and not has_key:
+            log.info("AS11 shadow detector: no pairing key — no poll until the CPAP is paired again")
+        elif has_key and not had_key:
+            log.info("AS11 shadow detector: a pairing key is present — the polls start again")
+        had_key = has_key
+        if not has_key:
+            _hold(supervisor, host_epoch)
+            if on_no_key is not None:
+                on_no_key()
+            await sleep(poll_interval_s)
+            continue
         if is_capturing():
+            # No row and no `on_unreachable`: nothing was asked, so nothing failed.
+            _hold(supervisor, host_epoch)
             await sleep(poll_interval_s)
             continue
         try:
@@ -216,6 +241,7 @@ async def run_shadow_loop(
             # the LOG — but recorded in the journal, because "expected" is not "not worth knowing":
             # eleven consecutive hours of it is exactly what made 2026-08-29 unknowable.
             _write_unreachable(session_writer, host_epoch, e)
+            _hold(supervisor, host_epoch)
             _notify_unreachable(on_unreachable, e)
             await sleep(poll_interval_s)
             continue
@@ -230,6 +256,7 @@ async def run_shadow_loop(
             # keep polling. (CancelledError is a BaseException, so a clean shutdown still propagates.)
             log.warning("AS11 shadow poll failed (%s: %s) — skipping cycle", type(e).__name__, e)
             _write_unreachable(session_writer, host_epoch, e)
+            _hold(supervisor, host_epoch)
             _notify_unreachable(on_unreachable, e)
             await sleep(poll_interval_s)
             continue
@@ -240,6 +267,15 @@ async def run_shadow_loop(
         if on_cycle is not None:
             on_cycle(decision, anchor)
         await sleep(poll_interval_s)
+
+
+def _hold(supervisor, host_epoch) -> None:
+    """Tell the supervisor that this cycle saw NOTHING, so a Standby run does not span the gap.
+
+    The supervisor clears its Standby timer on an unreachable observation, and until 2026-12-24 a failed
+    connect and a cycle skipped for the stream never gave it one. Two Standby polls on the two sides of
+    a two-hour stream then read as two hours of Standby and closed the session."""
+    supervisor.observe(Observation(host_ms=int(host_epoch() * 1000), reachable=False))
 
 
 def _cancel_was_swallowed() -> bool:

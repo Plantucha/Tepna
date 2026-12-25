@@ -350,7 +350,7 @@ def test_archive_transfer_pushes_include_subtrees_after_the_nights_and_never_inc
     assert not os.path.exists(str(cap / "stored" / ".archived")), "no marker on a growing tree"
 
 
-def test_archive_transfer_stops_at_the_first_failing_subtree(tmp_path, monkeypatch, caplog):
+def test_archive_transfer_stops_when_the_LINK_fails_at_a_subtree(tmp_path, monkeypatch, caplog):
     cap = tmp_path / "captures"
     for d in ("stored", "cpap"):
         os.makedirs(str(cap / d))
@@ -358,7 +358,7 @@ def test_archive_transfer_stops_at_the_first_failing_subtree(tmp_path, monkeypat
 
     async def fake_push(src, target, timeout=1800.0):
         pushed.append(os.path.basename(src))
-        return {"ok": False, "verified": False, "detail": "rsync exit 255"}
+        return {"ok": False, "verified": False, "detail": "rsync exit 255", "link_failure": True}
 
     monkeypatch.setattr(capture.storage_targets, "push_night", fake_push)
     monkeypatch.setattr(capture.nightarchive, "copy_blocked_nights", lambda captures, settle: set())
@@ -386,6 +386,44 @@ def test_archive_poller_hands_the_subtrees_to_the_transfer(tmp_path, monkeypatch
     }  # config-authored: no `kind`
     _run(capture.archive_poller(cfg, str(tmp_path)))
     assert got["subtrees"] == ["stored"]
+
+
+def test_archive_poller_cleans_the_subtree_names_and_says_which_it_refuses(tmp_path, monkeypatch, caplog):
+    """`incoming/` went past a comparison with `incoming`, and rsync then copied the partial downloads."""
+    got = {}
+
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
+        got["subtrees"] = list(subtrees)
+        capture._STOP.set()
+
+    async def no_sleep(_s):
+        pass
+
+    monkeypatch.setattr(capture, "_archive_transfer", fake_transfer)
+    monkeypatch.setattr(capture.asyncio, "sleep", no_sleep)
+    names = ["stored/", "incoming/", "./incoming", "cpap"]
+    cfg = {"archive": {"enabled": True, "target": dict(RSYNC), "include_subtrees": names}}
+    with caplog.at_level("WARNING"):
+        _run(capture.archive_poller(cfg, str(tmp_path)))
+    assert got["subtrees"] == ["stored", "cpap"]
+    said = [r.getMessage() for r in caplog.records if "include_subtrees" in r.getMessage()]
+    assert len(said) == 1
+    assert "'incoming/', './incoming' NOT copied" in said[0]
+
+
+@pytest.mark.parametrize("arch", [{}, {"include_subtrees": ["stored"]}, {"include_subtrees": None}])
+def test_archive_poller_says_nothing_about_good_subtree_names(tmp_path, monkeypatch, caplog, arch):
+    async def fake_transfer(captures, target, settle, schedule, subtrees=(), outbox=None):
+        capture._STOP.set()
+
+    async def no_sleep(_s):
+        pass
+
+    monkeypatch.setattr(capture, "_archive_transfer", fake_transfer)
+    monkeypatch.setattr(capture.asyncio, "sleep", no_sleep)
+    with caplog.at_level("WARNING"):
+        _run(capture.archive_poller({"archive": {"enabled": True, "target": dict(RSYNC), **arch}}, str(tmp_path)))
+    assert not [r for r in caplog.records if "include_subtrees" in r.getMessage()]
 
 
 # ── the poller ARMS from a config-authored target, and says so ──────────────────────────────────

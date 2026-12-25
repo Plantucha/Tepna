@@ -42,12 +42,13 @@ ADDR = "AA:BB:CC:DD:E0:47"
 FAKE_SERIAL = "1111111111111111"
 
 
-def _run(tmp_path, args, map_text=None, hciconfig_out=None):
+def _run(tmp_path, args, map_text=None, hciconfig_out=None, btmgmt_out=None):
     """Run the script against a FAKE inventory. Both of its inputs are redirected unconditionally —
     the map and the tty sysfs tree both live under tmp_path — so no path through it can see a real
-    dongle; and the three privileged commands are shadowed on PATH by stubs that exit 99, so a reach
-    for real hardware is a visible failure, never a silent one. `hciconfig_out` replaces the stub's
-    stdout for the read-back paths."""
+    dongle; and the four commands that reach a radio are shadowed on PATH by stubs that exit 99, so a
+    reach for real hardware is a visible failure, never a silent one. `script` is one of them, because
+    it is the terminal that `btmgmt` runs in. `hciconfig_out` and `btmgmt_out` replace a stub's stdout
+    for the read-back paths."""
     m = tmp_path / "btattach.map"
     if map_text is not None:
         m.write_text(map_text)
@@ -55,10 +56,12 @@ def _run(tmp_path, args, map_text=None, hciconfig_out=None):
     sysfs.mkdir(exist_ok=True)
     stubs = tmp_path / "bin"
     stubs.mkdir(exist_ok=True)
-    for cmd in ("btattach", "hcitool", "hciconfig"):
+    for cmd in ("btattach", "hcitool", "hciconfig", "script"):
         body = "#!/bin/sh\nexit 99\n"
         if cmd == "hciconfig" and hciconfig_out is not None:
             body = f"#!/bin/sh\nprintf '%s\\n' '{hciconfig_out}'\n"
+        if cmd == "script" and btmgmt_out is not None:
+            body = f"#!/bin/sh\nprintf '%s\\n' '{btmgmt_out}'\n"
         p = stubs / cmd
         p.write_text(body)
         p.chmod(0o755)
@@ -290,6 +293,80 @@ def test_the_unit_restarts_on_failure_only():
 def test_the_privileged_work_is_its_own_short_unit():
     """Capture stays unprivileged; root is confined to the line discipline and the HCI write."""
     assert re.search(r"^User=root$", _unit(), re.M)
+
+
+# ── a radio that is UP with the right address and that the kernel did not announce (2026-12-24) ────
+def _attach(tmp_path, *said, announce_s="1", hold=1):
+    """Run a full attach against stubs. `said` is what `btmgmt info` prints on each call, the last one
+    repeated. The `btattach` stub holds the line for a moment, then ends with 0 as a stopped one does."""
+    _plug(tmp_path, "ttyACM1", FAKE_SERIAL, hci="hci1")
+    (tmp_path / "btattach.map").write_text(f"{FAKE_SERIAL} {ADDR}\n")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    for i, text in enumerate(said):
+        (tmp_path / f"said{i}").write_text(text)
+    n = tmp_path / "calls"
+    bodies = {
+        "btattach": f"exec sleep {hold}\n",
+        "hcitool": "exit 0\n",
+        "hciconfig": f"echo '\tBD Address: {ADDR}  ACL MTU: 251:6'\n",
+        "script": f"echo x >> {n}\ni=$(($(wc -l < {n}) - 1))\n[ $i -gt {len(said) - 1} ] && i={len(said) - 1}\n"
+        f"cat {tmp_path}/said$i\n",
+    }
+    for cmd, body in bodies.items():
+        p = stubs / cmd
+        p.write_text("#!/bin/sh\n" + body)
+        p.chmod(0o755)
+    r = subprocess.run(
+        ["bash", SH, FAKE_SERIAL],
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": f"{stubs}:{os.environ['PATH']}",
+            "TEPNA_BTATTACH_MAP": str(tmp_path / "btattach.map"),
+            "TEPNA_BTATTACH_TTY_SYSFS": str(tmp_path / "tty"),
+            "TEPNA_BTATTACH_ANNOUNCE_S": announce_s,
+        },
+        timeout=30,
+    )
+    return r, len(n.read_text().splitlines())
+
+
+# The first two lines `btmgmt info` printed on the box, with the carriage returns of its terminal.
+LISTED = "Index list with 2 items\r\nhci1:\tPrimary controller\r\nhci0:\tPrimary controller\r\n"
+UNLISTED = "Index list with 2 items\r\nhci10:\tPrimary controller\r\nhci0:\tPrimary controller\r\n"
+
+
+def test_a_radio_the_kernel_did_not_announce_ends_the_unit_so_systemd_attaches_again(tmp_path):
+    """The signal is the point: systemd restarts `on-failure` for a SIGKILL, and not for a SIGTERM or a 0."""
+    r, _ = _attach(tmp_path, UNLISTED, hold=15)
+    assert r.returncode == -9, r.stderr
+    assert "did not announce it" in r.stderr and "identified as" not in r.stderr
+
+
+def test_an_announced_radio_is_served(tmp_path):
+    r, calls = _attach(tmp_path, LISTED)
+    assert r.returncode == 0, r.stderr
+    assert f"hci1 identified as {ADDR}" in r.stderr and calls == 1
+
+
+def test_a_setup_that_ends_late_is_waited_for(tmp_path):
+    r, calls = _attach(tmp_path, UNLISTED, LISTED, announce_s="3", hold=3)
+    assert r.returncode == 0, r.stderr
+    assert "identified as" in r.stderr and calls == 2
+
+
+def test_no_answer_from_the_tool_takes_no_radio_down(tmp_path):
+    r, _ = _attach(tmp_path, "btmgmt: not found\n")
+    assert r.returncode == 0, r.stderr
+    assert "identified as" in r.stderr
+
+
+def test_check_names_a_radio_that_BlueZ_does_not_have(tmp_path):
+    _plug(tmp_path, "ttyACM1", FAKE_SERIAL, hci="hci1")
+    for text, rc, word in ((UNLISTED, 1, "setup did not finish"), (LISTED, 0, "✓")):
+        r = _run(tmp_path, ["--check"], f"{FAKE_SERIAL} {ADDR}\n", f"BD Address: {ADDR}", text)
+        assert r.returncode == rc and word in r.stderr, r.stderr
 
 
 # ── the hotplug route ─────────────────────────────────────────────────────────────────────────

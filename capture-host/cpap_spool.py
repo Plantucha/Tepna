@@ -360,6 +360,9 @@ async def sync_spool(
         raise ValueError("sync_spool needs max_rounds or max_bytes — a pull with no bound is not a pass")
     if max_bytes is not None and max_bytes <= 0:
         raise ValueError("max_bytes must be a positive byte count")
+    if max_rounds is not None and max_rounds <= 0:
+        # A pass of no rounds announced SYNCING and then stated `max-rounds` with nothing asked.
+        raise ValueError("max_rounds must be a positive round count")
     ensure_layout(root)
     all_rows = committed_rows(read_ledger(root))
     # WU2 · ONE CURSOR PER TYPE. The ledger holds every type's rows, so `all_rows[-1]` is the last row
@@ -377,7 +380,9 @@ async def sync_spool(
     seen = {_row_key(r) for r in rows}
     # The sequence stays LEDGER-WIDE: it orders the FILE, not a type. Per-type numbering would give
     # two rows one `round_seq`, and a reader that keys on it would drop one of them.
-    round_seq = all_rows[-1]["round_seq"] + 1 if all_rows else 0
+    # The highest one and not the last one: after a foreign line with a low number, the last one plus 1
+    # gave a number that an earlier row already has.
+    round_seq = max((r["round_seq"] for r in all_rows), default=-1) + 1
     cursor = rows[-1]["committed_cursor"] if rows else epoch_start
     # Heterogeneous by design — two counters, a cursor, and two nullable outcome slots. Without the
     # annotation mypy joins the literal's value types to `object | None`, so `summary["bytes"] += len(...)`
@@ -407,7 +412,9 @@ async def sync_spool(
         try:
             body, more, next_from = await pull_round(spool_type, cursor)
         except Exception as exc:  # noqa: BLE001 — classified below, never swallowed
-            if type(exc).__name__ == "As11Error":
+            if any(base.__name__ == "As11Error" for base in type(exc).__mro__):
+                # By NAME, so that this module needs no import of the protocol module, and over each base
+                # class: a subclass read as a transport fault, and a driver tries that one again.
                 # The device's error terminal (C5): non-recoverable — the driver must STOP, not loop.
                 summary["stopped"] = "data-unavailable"
                 summary["failure"] = FailureClass.PROTOCOL_FAILURE.label
@@ -422,6 +429,20 @@ async def sync_spool(
             if on_transition is not None:
                 on_transition("RECOVERING", f"spool {spool_type}: {exc}")
             return summary
+        if not isinstance(body, bytes):
+            # An answer with no body. The hash below raised a TypeError out of the pass, with no stop word.
+            summary["stopped"] = "no-body"
+            summary["failure"] = FailureClass.PROTOCOL_FAILURE.label
+            if on_transition is not None:
+                on_transition("ERROR", f"spool {spool_type}: the round carries no bytes but {type(body).__name__}")
+            return summary
+        if not more and not body:
+            # The device has nothing after this address. A row for it named a file of 0 bytes as a round.
+            # With MORE an empty round still commits, because its next address is the only way on.
+            summary["stopped"] = "no-new-data"
+            if on_transition is not None:
+                on_transition("VERIFIED", f"spool {spool_type}: no new data at {cursor}")
+            break
         if more and not (isinstance(next_from, str) and next_from):
             # P-1 (Tern batch 25). MORE_DATA_PENDING with no usable next address. Committing it wrote
             # `committed_cursor: null`, and the restart then stopped on that row each time. Refuse before
@@ -463,6 +484,14 @@ async def sync_spool(
                 continue
             summary["stopped"] = "no-new-data"
             summary["cursor"] = committed_cursor
+            if on_transition is not None:
+                if more:
+                    # The device says that data is pending and names only an address of this pass. The
+                    # pass ends, and the span is not complete, so the word is that of the byte budget.
+                    why = f"more data pending, and {next_from} was asked before in this pass"
+                    on_transition("SYNCING", f"spool {spool_type}: {why}")
+                else:
+                    on_transition("VERIFIED", f"spool {spool_type}: no new data at {cursor}")
             break
         part = write_part(root, filename, body)
         promote(root, part, filename, expected_sha=sha, expected_len=len(body))

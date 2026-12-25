@@ -281,8 +281,8 @@ def test_the_loop_hands_the_log_to_each_poll(version):
     asyncio.run(
         R.run_shadow_loop(
             connect=None,
-            creds=None,
-            supervisor=None,
+            creds={"masterPairKey": "aa"},
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=Writer(),
             clock_writer=Writer(),

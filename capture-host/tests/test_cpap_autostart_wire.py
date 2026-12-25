@@ -876,9 +876,9 @@ def test_arming_reads_the_flow_witness_of_the_controller_at_call_time(tmp_path, 
 import cpap_stream_watch as W  # noqa: E402
 
 
-def _edf(path, n_records, sec):
+def _edf(path, n_records, sec, start):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(edf_head(n_records, sec))
+    path.write_bytes(edf_head(n_records, sec, start=start))
 
 
 def test_a_FAILED_AUTOMATION_does_not_wear_the_missed_click_label(tmp_path):
@@ -916,7 +916,7 @@ def test_a_record_does_not_override_a_stream_that_DID_run(tmp_path):
     reported as a failure."""
     _in_therapy(tmp_path, n=720)
     capture._cpap_autostart_save(str(tmp_path), float(T0), attempts=2, last_error="transient")
-    _edf(tmp_path / "edf" / "DATALOG" / "20260829" / "a_BRP.edf", 1, 60)
+    _edf(tmp_path / "edf" / "DATALOG" / "20260829" / "a_BRP.edf", 1, 60, "20260829_230500")
     got = capture._cpap_stream_watch_row(
         {"cpap": {"ble_stream": {"edf_dir": str(tmp_path / "edf")}}}, str(tmp_path), "2026-08-29"
     )

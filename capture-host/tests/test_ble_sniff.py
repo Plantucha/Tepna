@@ -428,7 +428,9 @@ def test_near_miss_nordic_headers_do_not_claim_the_crc_bit():
     NOT trusted, so a zero there must not silently discard a countable record."""
     ble = _adv(0x0, prefix=b"")
     for miss in (
-        _nordic(ble, flags=0x00, protover=3),
+        _nordic(ble, flags=0x00, protover=4),
+        _nordic(ble, flags=0x00, packet_id=2),
+        _nordic(ble, flags=0x00, protover=3, packet_id=5),
         _nordic(ble, flags=0x00, packet_id=5),
         _nordic(ble, flags=0x00, plen_delta=1),
     ):
@@ -725,7 +727,7 @@ def test_audit_with_one_classified_record_among_noise_is_examined():
     for good in (_nordic(_adv(0x0, RING_WIRE, prefix=b"")), _nordic(b"\x11\x22\x33\x44\x02\x03abc")):
         a = ble_sniff.audit(_night(noise, good, noise), 600, {RING}, {SENA})
         assert a["ok"] and a["problems"] == [] and a["examined"] is True
-        assert "  foreign connects: 0" in ble_sniff.format_audit(a).splitlines()
+        assert "  foreign connects: 0 (0 of 3 records not classified)" in ble_sniff.format_audit(a).splitlines()
 
 
 def test_audit_of_an_empty_capture_names_the_absence_one_time():
@@ -1170,3 +1172,80 @@ def test_main_verdict_sample_prints_the_object_indented_for_a_reader(capsys):
     assert lines[1].startswith(' "'), lines[1]
     assert not lines[1].startswith("  "), lines[1]
     assert json.loads(out)["schema"] == "tepna.verdict/1"
+
+
+# ── the three small limits, and the count beside the statement (Wren #22570, Dipper #21257) ─────────
+
+DATA = b"\xde\xad\xbe\xef" * 4
+
+
+def _counts(*records: bytes) -> tuple[int, int, int, int]:
+    s = ble_sniff.summarise(_pcap(*records))
+    return s["adv_channel"], s["data_channel"], s["crc_bad"], s["unclassified"]
+
+
+def test_version_3_data_packets_with_a_good_checksum_are_the_witness():
+    s = ble_sniff.summarise(_pcap(*[_nordic(DATA, protover=3)] * 3))
+    assert (s["data_channel"], s["no_crc_claim"], s["unclassified"]) == (3, 0, 0)
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "PASS"
+
+
+@pytest.mark.parametrize("flags,problems,bad", [(0x00, 1, 1), (0x01, 1, 0)])
+def test_a_version_3_foreign_connect_counts_only_with_a_good_checksum(flags, problems, bad):
+    ble = _adv(ble_sniff.CONNECT_IND, PHONE_WIRE + RESMED_WIRE, prefix=b"")
+    good = _nordic(_adv(0x0, prefix=b""), protover=3, packet_id=2)
+    s = ble_sniff.summarise(_pcap(good, _nordic(ble, flags=flags, protover=3, packet_id=2)))
+    a = ble_sniff.audit(s, None, {RESMED}, set())
+    assert s["crc_bad"] == bad
+    assert len(a["foreign"]) == 1 - bad
+    assert a["ok"] is bool(bad)
+
+
+def test_in_version_3_the_packet_id_names_the_channel_and_not_the_address():
+    """Periodic advertising has an access address of its own: id 2 stays advertising, with no PDU read."""
+    assert _counts(_nordic(DATA, protover=3, packet_id=2)) == (1, 0, 0, 0)
+    assert ble_sniff.summarise(_pcap(_nordic(DATA, protover=3, packet_id=2)))["pdus"] == {}
+    adv = _adv(0x0, prefix=b"")
+    assert _counts(_nordic(adv, protover=3, packet_id=6)) == (0, 1, 0, 0)
+    assert _counts(_nordic(adv, protover=2, packet_id=6)) == (1, 0, 0, 0)
+
+
+def test_a_periodic_advertising_packet_does_not_end_the_scan():
+    adv = _nordic(_adv(0x0, prefix=b""), protover=3, packet_id=2)
+    s = ble_sniff.summarise(_pcap(_nordic(DATA, protover=3, packet_id=2), adv))
+    assert s["adv_channel"] == 2 and s["pdus"] == {0x0: 1}
+
+
+@pytest.mark.parametrize("protover", [2, 3])
+@pytest.mark.parametrize("octets,want", [(0, (0, 0, 0, 1)), (5, (0, 0, 0, 1)), (6, (0, 1, 0, 0))])
+def test_a_good_flag_with_no_radio_packet_is_no_witness(protover, octets, want):
+    """An access address and a PDU header are 6 octets: 5 hold no packet, 6 hold an empty one."""
+    assert _counts(_nordic(DATA[:octets], protover=protover)) == want
+
+
+def test_a_bad_flag_with_no_radio_packet_stays_a_bad_checksum():
+    assert _counts(_nordic(b"", flags=0x00)) == (0, 0, 1, 0)
+
+
+def test_only_header_records_are_not_run():
+    s = ble_sniff.summarise(_pcap(*[_nordic(b"")] * 3))
+    v = ble_sniff.verdict_object(s, "x.pcap")
+    assert v["status"] == "NOT_RUN" and v["population"] == {"checked": 0, "eligible": 3, "excluded": 3}
+
+
+@pytest.mark.parametrize("protover", [2, 3])
+def test_the_advertising_address_inside_a_data_payload_is_payload(protover):
+    ble = DATA + ble_sniff.ADV_ACCESS_ADDRESS + bytes([ble_sniff.CONNECT_IND, 0x0C]) + PHONE_WIRE + RESMED_WIRE
+    s = ble_sniff.summarise(_pcap(_nordic(ble, protover=protover)), follow=RESMED)
+    assert (s["data_channel"], s["adv_channel"], s["connects"], s["pdus"]) == (1, 0, [], {})
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "PASS"
+
+
+def test_the_audit_states_the_count_that_nothing_classified_beside_the_foreign_connects():
+    adv = _nordic(_adv(0x0, prefix=b""))
+    s = ble_sniff.summarise(_pcap(*[adv] * 36, *[b"\x00" * 3] * 4))
+    a = ble_sniff.audit(s, None, {RESMED}, set())
+    assert (a["unclassified"], a["total"], a["ok"]) == (4, 40, True)
+    assert "  foreign connects: 0 (4 of 40 records not classified)" in ble_sniff.format_audit(a).splitlines()
+    clean = ble_sniff.audit(ble_sniff.summarise(_pcap(adv)), None, {RESMED}, set())
+    assert "  foreign connects: 0 (0 of 1 records not classified)" in ble_sniff.format_audit(clean).splitlines()

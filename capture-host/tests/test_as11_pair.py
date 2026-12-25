@@ -1120,3 +1120,41 @@ def test_with_no_radio_chosen_the_connect_gets_ONE_argument(tmp_path):
     )
     r = _run(ses.op("start", ble_addr="AA"))
     assert r["ok"] is True and r["awaiting"] == "passkey"
+
+
+# ── FORGET reaches the copies that a running task holds (board #23192, F1) ──────────────────────────
+def test_forget_empties_the_live_copies_after_it_removed_the_file(tmp_path):
+    p = tmp_path / "as11_creds.json"
+    p.write_text(json.dumps({"masterPairKey": "ab" * 16, "clientId": "cid", "ble_addr": "AA:BB:CC:DD:EE:FF"}))
+    file_there = []
+    ses, _ = _session(SimDevice(), tmp_path, on_forgotten=lambda: file_there.append(p.exists()) or 2)
+    r = asyncio.run(ses.op("forget"))
+    assert r["ok"] is True and r["forgotten"] is True
+    assert file_there == [False], "called one time, after the unlink"
+
+
+def test_forget_with_no_file_still_empties_the_live_copies_and_says_so(tmp_path):
+    ses, _ = _session(SimDevice(), tmp_path, on_forgotten=lambda: 1)
+    r = asyncio.run(ses.op("forget"))
+    assert r["ok"] is True and r["forgotten"] is True and r["paired"] is False
+    assert r["detail"] == "no key file — removed the key that the running daemon still held"
+    ses, _ = _session(SimDevice(), tmp_path, on_forgotten=lambda: 0)
+    r = asyncio.run(ses.op("forget"))
+    assert r["forgotten"] is False and r["detail"] == "no stored key to forget"
+
+
+def test_a_forget_that_did_not_remove_the_file_keeps_the_live_copies(tmp_path, monkeypatch):
+    """A refused forget and a failed unlink leave the box paired, so its loops must stay paired too."""
+    p = tmp_path / "as11_creds.json"
+    p.write_text(json.dumps({"masterPairKey": "ab" * 16, "clientId": "cid", "ble_addr": "AA:BB:CC:DD:EE:FF"}))
+    called = []
+    ses, _ = _session(SimDevice(), tmp_path, other_busy=lambda: True, on_forgotten=lambda: called.append(1) or 1)
+    assert asyncio.run(ses.op("forget"))["ok"] is False
+
+    def _refuse(_path):
+        raise PermissionError("read-only")
+
+    ses, _ = _session(SimDevice(), tmp_path, on_forgotten=lambda: called.append(1) or 1)
+    monkeypatch.setattr(P.os, "unlink", _refuse)
+    assert asyncio.run(ses.op("forget"))["ok"] is False
+    assert called == []

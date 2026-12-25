@@ -910,6 +910,9 @@ def test_load_as11_creds_returns_none_for_missing_malformed_or_incomplete(tmp_pa
     empty_val = tmp_path / "empty.json"
     empty_val.write_text(json.dumps({"masterPairKey": "", "clientId": "c", "ble_addr": "x"}))
     assert capture._load_as11_creds(str(empty_val)) is None, "an empty required value is not complete"
+    for text in ('["masterPairKey", "clientId", "ble_addr"]', "null", "7", '"masterPairKey"'):
+        bad.write_text(text)
+        assert capture._load_as11_creds(str(bad)) is None, f"JSON that is no object is not paired: {text}"
 
 
 # ── §7 START/STOP CONCURRENCY (the lock) ─────────────────────────────────────────

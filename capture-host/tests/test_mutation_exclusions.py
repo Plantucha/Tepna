@@ -782,9 +782,14 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 391 → 392 on 2026-12-24 (does the last recovery rung accept the radio in use? board #23333):
     # `usb_reset_refusal`, which `tests/test_capture_defense_gaps.py` drives with the real helper. +1, the
     # whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    # 392 → 393 on 2026-12-24 (a stop by hand goes on record before and after the stop, board #24367):
+    # 392 → 394 on 2026-12-24 (an Unpair reaches the key in memory, board #23192): `_as11_forget_creds` empties
+    # the dict of each running AS11 consumer, and `_note_cpap_no_key` clears each claim about a machine that
+    # nothing polls. +2, which is the whole delta.
+    # 394 → 395 on 2026-12-24 (a failed card read waits, board #23170): `_cpap_fail_job` puts the reason on the
+    # job row and names the wait. +1, which is the whole delta.
+    # 395 → 396 on 2026-12-24 (a stop by hand goes on record before and after the stop, board #24367):
     # +`_cpap_note_hand_stop`.
-    assert n == 393, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    assert n == 396, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

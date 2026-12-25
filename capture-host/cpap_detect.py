@@ -28,6 +28,7 @@ from cpap_supervisor import Observation, TherapyState
 __all__ = [
     "parse_use_marker",
     "extract_fields",
+    "raw_state",
     "extract_leak",
     "build_observation",
     "ShadowDetector",
@@ -64,6 +65,21 @@ def _as_therapy_state(raw) -> TherapyState | None:
         return TherapyState(raw)
     except ValueError:
         return None
+
+
+RAW_STATE_MAX = 64  # a state is one short word; a longer value is an error body, and its start names it
+
+
+def raw_state(get_result) -> str | None:
+    """The FGState value AS SERVED, made safe for one journal cell, or None when none was served. PURE.
+
+    `_as_therapy_state` gives None for a word it does not know, which is right for the core and leaves
+    the journal unable to say WHICH word came. A `;` or a line end would move or split the row, so
+    neither survives."""
+    raw = get_result.get("FGState") if isinstance(get_result, dict) else None
+    if raw is None:
+        return None
+    return "".join(c for c in str(raw) if c != ";" and c.isprintable())[:RAW_STATE_MAX].strip() or None
 
 
 def _as_float(raw) -> float | None:
@@ -134,6 +150,7 @@ def build_observation(get_result, host_ms: int) -> Observation:
         fg_state=fg,
         last_therapy_use=use,
         mask_pressure=mask,
+        fg_raw=raw_state(get_result),
     )
 
 

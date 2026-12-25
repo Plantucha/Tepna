@@ -160,6 +160,13 @@ def test_A_DISABLED_CPAP_IS_NOT_ASSESSED(monkeypatch):
     assert restarts == []
 
 
+def test_A_REFUSED_READ_NEVER_RESTARTS_BLUETOOTH(monkeypatch):
+    """The counts that fire the rung, and a kind that says the machine answered every one of those polls."""
+    restarts = []
+    got = _poll(monkeypatch, {**_cpap(600, 10), "fault_kind": bluez_wedge.READ_REFUSED_FAULT}, restarts)
+    assert got["verdict"] == bluez_wedge.READ_REFUSED and restarts == []
+
+
 def test_A_ZERO_STREAK_IS_NOT_ASSESSED(monkeypatch):
     # Nothing has been missed, so there is no question to answer and no verdict to publish.
     restarts = []

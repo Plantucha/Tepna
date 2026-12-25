@@ -867,7 +867,7 @@ def test_EVERY_PER_POLL_TREE_WALK_IS_TO_THREADED():
     and the stalled-protection scan. Every one is a listdir+getmtime over every night."""
     src = module_source("capture.py")
     assert "await asyncio.to_thread(_current_night, captures, settle)" in src
-    assert src.count("await asyncio.to_thread(nightarchive.pending_nights, captures, blocked)") == 2
+    assert src.count("await asyncio.to_thread(nightarchive.pending_nights, captures, blocked, ") == 2
     assert src.count("await asyncio.to_thread(diskguard.active_nights, captures, settle)") >= 2
     # the archiver's own two gates read the NARROWER question, and both walk a tree (2026-10-29 row)
     assert src.count("await asyncio.to_thread(nightarchive.copy_blocked_nights, captures, settle)") == 2

@@ -18,7 +18,7 @@
 # Read-only and unprivileged: `timedatectl show` + `show-timesync --all`. No writes, no sudo.
 
 from __future__ import annotations
-import asyncio, re
+import asyncio, ipaddress, re
 from datetime import datetime, timezone
 import proc_util
 
@@ -143,7 +143,7 @@ def parse_chrony_tracking(blob: str) -> dict:
         # A refclock's ID is ASCII packed into 4 bytes (PPS, GPS, NMEA); a network server's is its IP in
         # hex. chrony prints the decoded form in parentheses, so prefer that and fall back to the hex.
         res["reference"] = name or refid or None
-        if name and any(c.isdigit() for c in name) and "." in name:
+        if _is_ip(name):  # both callers pass `-n`, so chrony prints the address of a server, never its name
             res["server"] = name
         elif name:
             res["server"] = None  # a reference-clock name is not a server address
@@ -184,9 +184,45 @@ def parse_chrony_tracking(blob: str) -> dict:
     return res
 
 
+def _is_ip(text: str) -> bool:
+    """True for an IPv4 or an IPv6 address. PURE."""
+    try:
+        ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return True
+
+
+# systemd prints each time of the NTP message with `format_timespan` (`timedatectl.c`, `time-util.c`, read at
+# v255): the UNIT follows the size of the value, so one field is '213us' today and '2.5s' tomorrow. From one
+# minute on, the text has several parts ('1min 2s 500ms'). The two fields read here come from a 16.16 count of
+# seconds, which ends below 19 h, so a larger unit than `h` is no value of theirs.
+_SPAN_UNIT_US = {"us": 1.0, "ms": 1e3, "s": 1e6, "min": 6e7, "h": 3.6e9}
+_SPAN_PART_RE = re.compile(r"(\d+(?:\.\d+)?)([a-z]+)")
+
+
+def _span_us(text: str | None) -> float | None:
+    """A systemd time text → microseconds: '1.113ms' → 1113.0, '1min 2.5s' → 62500000.0, '0' → 0.0. PURE.
+
+    None when the text is absent, and None when ONE part has no unit or an unknown one ('infinity')."""
+    if text == "0":  # systemd prints a zero with no unit
+        return 0.0
+    parts = (text or "").split()
+    if not parts:
+        return None
+    total = 0.0
+    for part in parts:
+        m = _SPAN_PART_RE.fullmatch(part)
+        if m is None or m.group(2) not in _SPAN_UNIT_US:
+            return None
+        total += float(m.group(1)) * _SPAN_UNIT_US[m.group(2)]
+    return round(total, 1)
+
+
 def _num(text: str | None):
-    """'1.113ms' → 1.113 (ms), '170us' → 170 (us), '0' → 0.0. Unit-naive: the CALLER names the unit,
-    because systemd already fixes it per field. None when absent/unparseable — never a fabricated 0."""
+    """'0.000123 seconds' → 0.000123, '36' → 36.0. Unit-naive: only for a field whose unit is FIXED (each
+    line of `chronyc tracking`) or that has none (a stratum, a packet count). A systemd time goes through
+    `_span_us`. None when absent/unparseable — never a fabricated 0."""
     if not text:
         return None
     m = re.match(r"^\s*(-?\d+(?:\.\d+)?)", text)
@@ -509,6 +545,7 @@ async def read_state() -> dict:
     _stratum_num = _num(_raw_stratum)
     _raw_packets = msg.get("PacketCount")
     _packets_num = _num(_raw_packets)
+    _dispersion_us = _span_us(msg.get("RootDispersion"))
     state = {
         "available": rc1 == 0,
         "ntp_enabled": a.get("NTP") == "yes",
@@ -532,14 +569,16 @@ async def read_state() -> dict:
         # and a real stratum-1. chrony reports the same idea as its decoded Reference ID.
         "reference": (ch.get("reference") if time_source == "chrony" else (msg.get("Reference") or None)),
         "root_dispersion_ms": (
-            ch.get("root_dispersion_ms") if time_source == "chrony" else _num(msg.get("RootDispersion"))
+            ch.get("root_dispersion_ms")
+            if time_source == "chrony"
+            else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 4))
         ),
         # Clock-frequency precision (ppm error bound). chrony-only — timesyncd's NTPMessage has no analogue,
         # so it is None on that path rather than a fabricated 0. Recorded per capture (CLOCK sidecar) as the
         # "what clock precision governed this night" fact; the Stage-3 timebase decision reads it.
         # `ch` stays empty off the chrony path (it is filled only when chrony answered), so these read None there.
         "chrony_skew_ppm": ch.get("skew_ppm"),
-        "jitter_us": (ch.get("jitter_us") if time_source == "chrony" else _num(msg.get("Jitter"))),
+        "jitter_us": (ch.get("jitter_us") if time_source == "chrony" else _span_us(msg.get("Jitter"))),
         # When the clock was last actually stepped/slewed from a source (chrony's Ref time). timesyncd
         # reports no equivalent instant, so it is None on that path rather than a borrowed timestamp.
         "last_sync_utc": ch.get("last_sync_utc"),

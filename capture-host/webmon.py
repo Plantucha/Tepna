@@ -2567,21 +2567,22 @@ def make_app(
             return _bad_body_response()
         root = cfg.get("root", "/srv/tepna")
         ssid = str(body.get("ssid") or "")
+        ssid_hex = body.get("ssid_hex")  # the name itself, from a scan row; absent for a typed name
         security = wifi_join.OPEN if body.get("security") == wifi_join.OPEN else wifi_join.SECURED
         passphrase = body.get("passphrase")
         if passphrase is None:
             # No passphrase supplied ⇒ use the remembered one. This is the reconnect path, and it is
             # why the UI never needs the key back: the box already holds it.
-            saved = wifi_uplink.load_saved(root)
-            if not saved or saved.get("ssid") != ssid:
+            saved = wifi_uplink.saved_for(root, ssid, ssid_hex)
+            if saved is None:
                 return web.json_response(
                     {"ok": False, "error": f"no saved password for {ssid!r} — enter it once"}, status=400
                 )
             passphrase, security = saved.get("psk") or "", saved.get("security", wifi_join.SECURED)
-        r = await wifi_uplink.join(ssid, passphrase, security)
+        r = await wifi_uplink.join(ssid, passphrase, security, ssid_hex=ssid_hex)
         if r.get("ok") and body.get("remember", True):
             try:
-                r["saved"] = wifi_uplink.save_network(root, ssid, passphrase, security)
+                r["saved"] = wifi_uplink.save_network(root, ssid, passphrase, security, ssid_hex)
             except (ValueError, OSError) as e:
                 # Joined but could not remember: report BOTH. Silently dropping the save is how the
                 # uplink comes up now and cannot be restored after the next harvest.
