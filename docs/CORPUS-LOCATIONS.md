@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** REFERENCE (living) · **last-verified:** 2026-11-26 · **Serves:**
+**Status:** REFERENCE (living) · **last-verified:** 2026-12-25 · **Serves:**
 `FIXTURE-CORPUS-REACHABILITY-2026-08-09-BRIEF.md` §3
 
 # Where the raw recordings actually are
@@ -53,7 +53,7 @@ habits keep working unchanged:
 | canonical subtree | contents |
 |---|---|
 | `/srv/data/tepna-corpus/uploads/` | the merged uploads superset — `captures/` (27 phone/box nights), `vigil-captures/`, `Ecg nightly/` (incl. `CPAP/`, 192+ nights), `trio/`, `synthetic/`, loose EDFs |
-| `/srv/data/tepna-corpus/smoketest-captures/` | the 42-night capture-host tree (was `/srv/data/tepna-smoketest-captures`) |
+| `/srv/data/tepna-corpus/smoketest-captures/` | the capture-host tree, 42 nights at the consolidation and more since (was `/srv/data/tepna-smoketest-captures`) |
 | `/srv/data/tepna-corpus/workshop-imports/` | data rescued from the `~/tepna-smoketest` workshop (`cpap-card/`, `ecg-corpus-nights/`, dex exports) |
 
 **The trio folds have their own variable.** `TEPNA_TRIO_DIR` names a folder that holds the night folders
@@ -188,14 +188,69 @@ none of them. Measured 2026-12-12 on rig, by folder listing and `df` only:
 |---|---|---|
 | `/mnt/nas/nsrr/mesa/`, `cfs/`, `mros/`, `stages/` | the four cohorts of the second agreement: signal files, annotation files and the cohort tables | data-use gate. `cfs/` is non-commercial: no value derived from it ships |
 | `/mnt/nas/nsrr/shhs/` | the second-visit files of the first cohort, with their id list | data-use gate |
-| `/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1/` | the first-visit signal files, 5,136 files. **This is the only complete copy of them**: the lab cache holds derived sidecars, not the signals | data-use gate |
-| `/mnt/nas/nsrr/open-datasets/` | 37 dataset folders now, not the five of 2026-09-26. Its `README.md` is the list, with licence and citation per set | attribution only, per set |
+| `/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1/` | the first-visit signal files, 5,136 files. A second complete copy is in `/mnt/nas/nsrr/nsrr-shhs1/`: the same 5,136 names and sizes, 201.9 GB, compared 2026-12-25 with no hash check. The lab cache holds derived sidecars, not the signals | data-use gate |
+| `/mnt/nas/nsrr/open-datasets/` | 68 dataset folders on 2026-12-25. Its `README.md` gives the licence and the source for 37 of them. The other 31 have no entry there, so read the licence in the folder or at the publisher first | attribution only for most sets; the exceptions are in the section "The study sets that moved from the rig" |
 
 The export `/mnt/nas/nsrr` read 11 T, 4.8 T used and 5.7 T free on 2026-12-12. Sizes stated when the
 agreement was approved, not measured again: 413 GB, 161 GB, 1,297 GB and 857 GB for the four cohorts.
 The rule for every gated row is the owner's: aggregate derived values only, never the bytes and never
 a record name in the repo. Some of these cohorts are held back as blind test sets for the staging
 work, so a session reads their label folders only when its brief says it may.
+
+### The study sets that moved from the rig (2026-12-25)
+
+The owner ordered on 2026-12-25 that all corpora live on the NAS. A download for a study goes at once
+into a new folder below `/mnt/nas/nsrr/open-datasets/`, and never onto a local disk. Kestrel alone
+moves a set (board #25660). The steps are: copy, compare the hash lists, check for open files, and put
+a link at the old path. **Each old path below `/srv/data` still works, because a link stands there.**
+A stamped plan or a tool thus keeps its path.
+
+The first cell of each row is a folder name and not a full path, on purpose: `tools/corpus-scope.mjs`
+reads a row that opens with a full path as a corpus root and walks it.
+
+| folder, the same name in both places | what it is | licence | link in place |
+|---|---|---|---|
+| `tenhz-af/` | code and model of an AF detector, no recordings | MIT | 2026-12-25 |
+| `prist-dreams-2026-12-23/` | DREAMS Sleep Spindles, as downloaded. A stamped plan names this path | CC BY-NC-ND 3.0 | 2026-12-25 |
+| `prist-dreams-set-2026-12-23/` | the same set, unpacked | CC BY-NC-ND 3.0 | 2026-12-25 |
+| `prefsleep8-set-2026-12-25/` | prefSLEEP-8 v1.3, the archive | CC BY 4.0 | 2026-12-25 |
+| `prefsleep8-unpacked-2026-12-25/` | the EDF files and the spindle marks of it | CC BY 4.0 | 2026-12-25 |
+| `starnout-fantasia-1.0.0/` | Fantasia Database: ECG and respiration of 40 healthy subjects at rest | ODC-By 1.0 | 2026-12-25 |
+| `starnout-autonomic-aging-1.0.0/` | Autonomic Aging: ECG and blood pressure of healthy volunteers at rest | ODbL 1.0 | 2026-12-25 |
+| `swift-bidmc-1.0.0/` | BIDMC PPG and Respiration, the zip | ODC-By 1.0 | 2026-12-25 |
+| `finch-af/` | a second copy of `afdb/`, and one study result of ours | ODC-By 1.0 | 2026-12-25 |
+| `cinc2017-mgp/` | CinC Challenge 2017, training half: 8,528 short ECG records and the labels | ODC-By 1.0 | 2026-12-25 |
+| `sladit-bigideas/` | BIG IDEAs 1.1.3: 16 glucose files and the table of subjects only | ODC-By 1.0 | 2026-12-25 |
+
+Three sets went directly to the NAS and have no old path on the rig: `nsr2db/`, `chf2db/` (both
+ODC-By 1.0) and `rr-interval-healthy-subjects/` (CC BY 4.0). Sources, checksums and what each row
+could not check are in the `README.md` of that folder.
+
+⚠️ **Some folders are not attribution-only.** DREAMS (two folders) permits no commercial use and no
+derivatives. Autonomic Aging asks for the same licence on a derived database. Icentia11k (`icentia11k/`
+and its index folder) is CC BY-NC-SA 4.0: no commercial use, and the same licence on derived work. Read
+the licence file before a result goes public.
+
+⚠️ **The rig SHHS folder is a subset, and it keeps its own folder on the NAS.** `/srv/data/shhs` holds 99
+signal files beside 5,136 annotation files, and it links to `/mnt/nas/nsrr/shhs-rig-local-subset`
+(since 2026-12-25). Do not point the old path at the full copy. Five tools use it as the default path.
+`tools/nsrr-oxydex-odi.mjs` pairs signals with annotations, so its default population would change from
+99 records to 5,136. All 99 files have the name and the size of their twin in the full copy.
+
+**Other rig folders that moved in the same work** (each old path is a link, checked 2026-12-25):
+
+- `icentia11k` → `open-datasets/icentia11k-rig-fetch-2026-12-22`. The name on the NAS is different.
+  ⚠️ This folder holds the index files only (6 files). The signals are in `open-datasets/icentia11k`.
+- `tepna-stage-respacc-mg`, `verity-check` and `refold-hrn-2026-09-22` →
+  `/mnt/nas/tepna-corpus/workshop-imports/rig-local-2026-12-25/`. These are our own recordings and folds,
+  not public sets. Three files in `analysis/published-numbers/` name the first one by its old path.
+- The capture mirror `/srv/scratch/tepna-smoketest/captures` is a link to
+  `/mnt/nas/tepna-corpus/smoketest-captures` since 2026-12-25.
+  The NAS tree had no new file after 2026-11-20 and lacked files from 2026-11-09 on, until this copy. A NAS file with other content went to
+  `_archive/smoketest-captures-replaced-2026-12-25/` first.
+
+⚠️ **`find` finds nothing at an old path**, because it does not follow a link at its start point. Use
+`find -L` or a trailing slash. The section on the four locations has the measurement.
 
 ⚠️ **`find -newer` does not find what `rsync -a` wrote.** On 2026-10-18 the archive pull filled
 `/srv/data`, and a search by modification time found no new file, because `rsync -a` keeps the source
