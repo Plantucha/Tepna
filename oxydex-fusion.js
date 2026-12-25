@@ -999,7 +999,7 @@ function buildFullMetricsTable(n) {
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
   r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '<1.5', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
   r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<10', _oxySev(5, 10, s.t95pct, true), 'Share of measured SpO₂ time below 95%');
-  r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '<1', _oxySev(0.5, 1, s.t90pct, true), 'Clinically watched threshold');
+  r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '—', '', 'Clinically watched threshold');
 
   // ── Desaturation index ──
   sec('Desaturation Index (ODI)');
@@ -1007,7 +1007,7 @@ function buildFullMetricsTable(n) {
     r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
   }
   if (n.odi3) {
-    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi3.rate, true), n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
+    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
   }
   if (n.hb) {
     /* A NOTE IS NOT A THRESHOLD (residue 2026-11-11). `n.hb` is the area under SpO₂ 94 %, which is
@@ -1024,7 +1024,7 @@ function buildFullMetricsTable(n) {
   r('Mean HR', _oxyFmt(s.meanHr, 1), 'bpm', '—', '', 'Nocturnal pulse');
   r('Min HR', _oxyFmt(s.minHr), 'bpm', '—');
   r('Max HR', _oxyFmt(s.maxHr), 'bpm', '—');
-  if (hrv.hrFloor != null) r('HR floor (p5)', _oxyFmt(hrv.hrFloor), 'bpm', '≤55', _oxySev(55, 62, hrv.hrFloor, true), 'Resting nocturnal floor');
+  if (hrv.hrFloor != null) r('HR floor (p5)', _oxyFmt(hrv.hrFloor), 'bpm', '—', '', 'Resting nocturnal floor');
   if (hrv.hrSdnn != null) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', 'Pulse-rate variability (proxy, not RR)');
   if (hrv.rsaProxy != null) r('RSA proxy', _oxyFmt(hrv.rsaProxy, 2), '', '—');
   if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Pulse rises of 20 bpm or more, read at 1 Hz');
@@ -1038,12 +1038,12 @@ function buildFullMetricsTable(n) {
 
   // ── Movement / sleep ──
   sec('Movement & Sleep');
-  r('Motion', _oxyFmt(s.motionPct, 1), '%', '<5', _oxySev(3, 5, s.motionPct, true), 'Restless fraction');
+  r('Motion', _oxyFmt(s.motionPct, 1), '%', '—', '', 'Restless fraction');
   if (n.motion) {
-    r('Arousal index', _oxyFmt(n.motion.arousalIndex), '/h', '<10', _oxySev(5, 10, n.motion.arousalIndex, true));
+    r('Arousal index', _oxyFmt(n.motion.arousalIndex), '%', '—', '', 'Share of the read motion time in restless windows');
   }
   if (n.motSleep) {
-    r('Sleep efficiency', _oxyFmt(n.motSleep.sleepEff, 1), '%', '≥85', _oxySev(85, 75, n.motSleep.sleepEff), 'Motion-derived');
+    r('Sleep efficiency', _oxyFmt(n.motSleep.sleepEff, 1), '%', '—', '', 'Motion-derived');
   }
   if (n.stab) {
     r('Sleep stability', _oxyFmt(n.stab.score), '/100', '≥80', _oxySev(80, 60, n.stab.score), n.stab.grade || '');
