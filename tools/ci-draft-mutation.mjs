@@ -147,7 +147,9 @@ export function wiringGaps(text) {
     const cond = jobIf(text, id);
     if (cond === null) gaps.push(`job ${id} has no if:`);
     else if (!cond.includes(`needs.changes.outputs.${j.output} != 'true'`)) gaps.push(`job ${id} does not read ${j.output}`);
-    if (!new RegExp(`^  ${id}:\\n(?:    .*\\n|\\n)*?    name: ${j.name.replace(/[()]/g, '\\$&')}\\s*$`, 'm').test(text)) gaps.push(`job ${id} is not named "${j.name}"`);
+    /* The name is compared as a string: a literal never goes into a RegExp here, so nothing needs an escape. */
+    const nm = new RegExp(`^  ${id}:\\n(?:    .*\\n|\\n)*?    name: (.*)$`, 'm').exec(text);
+    if (!nm || nm[1].trim() !== j.name) gaps.push(`job ${id} is not named "${j.name}"`);
     if (!new RegExp(`^      ${j.output}: \\$\\{\\{ steps\\.draftmut\\.outputs\\.${j.output} \\}\\}`, 'm').test(text)) gaps.push(`the changes job does not export ${j.output}`);
   }
   const step = /^      - id: draftmut\n((?: {8}.*\n)+)/m.exec(text);
@@ -161,8 +163,7 @@ export function wiringGaps(text) {
   const body = changes ? changes[1] : '';
   if (!/^      actions: read$/m.test(body)) gaps.push('the changes job has no actions: read');
   if (!/^      contents: read$/m.test(body)) gaps.push('the changes job has no contents: read');
-  for (const f of ['/tools/ci-draft-mutation.mjs', '/tools/argv-guard.mjs'])
-    if (!new RegExp(`^            ${f.replace(/[.]/g, '\\.')}$`, 'm').test(body)) gaps.push(`the changes job does not check out ${f}`);
+  for (const f of ['/tools/ci-draft-mutation.mjs', '/tools/argv-guard.mjs']) if (!body.split('\n').includes(`            ${f}`)) gaps.push(`the changes job does not check out ${f}`);
   if (!new RegExp(`types: \\[[^\\]]*\\b${SKIP_ACTION}\\b`).test(text)) gaps.push(`the workflow does not start on ${SKIP_ACTION}`);
   return gaps;
 }
