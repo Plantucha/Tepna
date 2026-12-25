@@ -5203,11 +5203,26 @@
       press = press.replace(/title="[^"]*"/g, '');
       T.eq('the flow card has three values in L/s and none in cmH₂O', [(flow.match(/L\/s/g) || []).length, (flow.match(/cmH₂O/g) || []).length], [3, 0]);
       T.eq('the pressure card has three values in cmH₂O and none in L/s', [(press.match(/cmH₂O/g) || []).length, (press.match(/L\/s/g) || []).length], [3, 0]);
-      // The bias is the one tile that differs in grade: the same numbers, one green less for a pressure.
+      // CRR-7: no comparator tile has a band in the registry, so none is green.
       var greens = function (h) {
         return (h.match(/\bgood\b/g) || []).length;
       };
-      T.eq('a pressure bias gets no grade, a small flow bias does', greens(flow) - greens(press), 1);
+      T.eq('CRR-7 · no comparator tile is green, for a flow or for a pressure', [greens(flow), greens(press)], [0, 0]);
+      var offAt = function (sec) {
+        var h = card('Flow.40ms', Object.assign({}, same, { alignmentOffsetSec: sec }));
+        return (h.match(/kpi-val bad/g) || []).length;
+      };
+      T.eq('CRR-7 · a clock offset is red from 600 s, in the two directions', [offAt(599.9), offAt(600), offAt(-600)], [0, 1, 1]);
+      var named = CR.comparatorPanel(
+        { ok: true, channels: { 'A&B': Object.assign({}, same, { scale: Object.assign({}, same.scale, { residSD: null, residSDAbsentReason: 'x < y' }) }), 'C&D': { ok: false, reason: 'p & q' } } },
+        { liveLabel: 'live & one', sdLabel: '<card>' }
+      );
+      T.ok(
+        'CRR-7 · each label is escaped one time',
+        !/&amp;(amp|lt|gt);/.test(named) && /live &amp; one vs &lt;card&gt;/.test(named) && /— A&amp;B/.test(named) && /— C&amp;D/.test(named),
+        named.slice(0, 700)
+      );
+      T.ok('CRR-7 · …and so is the reason of an absent residual', /no residual — x &lt; y/.test(named));
       T.ok('the card prints the correlation at the best lag', /correlation at the best lag 1\.00/.test(flow), 'no score on the card');
       T.ok('∅ a card with no scored lag prints no correlation', !/correlation at the best lag/.test(card('Flow.40ms', flat)));
       var far = card('Flow.40ms', out30);
@@ -99268,7 +99283,7 @@
       if (!rsrc) T.skip('cpapdex-render.js in env.sources', 'not wired in this lane');
       else {
         T.ok('the card names the absence instead of printing one em dash', /no residual — /.test(rsrc), 'the render prints no reason for an absent residual');
-        T.ok('and an absent scale is not graded good', /c\.scale\.a != null && Math\.abs\(c\.scale\.a - 1\) < 0\.05/.test(rsrc), 'the cmpScale grade reads a null scale again');
+        T.ok('and no scale is graded, so an absent scale is not graded good', /kpiTile\('cmpScale', fnum\(c\.scale\.a, 3\), 'neutral',/.test(rsrc), 'the cmpScale tile has a grade again');
       }
     });
 
