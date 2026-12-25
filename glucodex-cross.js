@@ -38,8 +38,8 @@
    30-minute days no longer outvote one full day, and `window.coverageWeighted` reads true.
 
    §∅ — a day whose cadence nobody measured answers `null`, never 1 and never 0. The
-   envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
-   `lowQuality` as `null`, because an unknown coverage is not a low one.
+   envelope's absent arm fits such a row at its floor weight of 0.05, flags `weightAbsent`, and
+   reads `lowQuality` as `null`, because an unknown coverage is not a low one.
 
    `unit:'day'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and that
    module's `validate` warns on any other.
