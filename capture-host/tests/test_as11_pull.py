@@ -1202,23 +1202,25 @@ def _raw(payload: bytes):
     ],
 )
 def test_a_fragment_frame_of_the_wrong_shape_raises_As11Error(frame, words):
-    with pytest.raises(P.As11Error, match=words):
+    # The text names the spool type of THIS round, and not the default "?" of the reader.
+    with pytest.raises(P.As11Error, match=f"^spool Summary: .*{words}"):
         _round([_STARTED, frame])
 
 
 @pytest.mark.parametrize(
-    "reply",
+    "reply, words",
     [
-        _raw(b"<html>"),
-        _enc("text"),
-        _enc({"id": 14, "result": None}),
-        _enc({"id": 14, "result": {}}),
-        _enc({"id": 14, "result": {"spoolId": None}}),
-        _enc({"id": 14, "result": [5]}),
+        (_raw(b"<html>"), "a frame is not JSON"),
+        (_enc("text"), "a frame is not a JSON object"),
+        (_enc({"id": 14, "result": None}), "StartSpool returned no spoolId"),
+        (_enc({"id": 14, "result": {}}), "StartSpool returned no spoolId"),
+        (_enc({"id": 14, "result": {"spoolId": None}}), "StartSpool returned no spoolId"),
+        (_enc({"id": 14, "result": [5]}), "StartSpool returned no spoolId"),
     ],
 )
-def test_a_StartSpool_reply_of_the_wrong_shape_raises_As11Error(reply):
-    with pytest.raises(P.As11Error):
+def test_a_StartSpool_reply_of_the_wrong_shape_raises_As11Error(reply, words):
+    # The text names the spool type of THIS round: the reader of the StartSpool reply is bound to it.
+    with pytest.raises(P.As11Error, match=f"^spool Summary: {words}"):
         _round([reply])
 
 
@@ -1260,6 +1262,17 @@ def test_the_wrong_shape_reaches_the_ledger_as_a_protocol_stop_not_transport(tmp
 def test_an_error_null_beside_a_good_result_is_the_result():
     dev = FakeAS11([_enc({"id": 13, "error": None, "result": {"dateTime": "2026-08-12T14:25:31.000Z"}})])
     assert _run(P.get_date_time(dev.write, dev.recv_frame, _seal, _unseal)) == "2026-08-12T14:25:31.000Z"
+
+
+def test_a_reply_with_no_result_is_an_empty_result():
+    dev = FakeAS11([_enc({"id": 12})])
+    assert _run(P.get_items(dev.write, dev.recv_frame, _seal, _unseal, ["FGState"])) == {}
+
+
+def test_get_items_sends_the_id_it_was_given():
+    dev = FakeAS11([_enc({"id": 99, "result": {"FGState": 1}})])
+    assert _run(P.get_items(dev.write, dev.recv_frame, _seal, _unseal, ["FGState"], rpc_id=99)) == {"FGState": 1}
+    assert json.loads(L.fig_unframe(dev.written[0])[1])["id"] == 99
 
 
 def test_an_error_with_a_value_still_raises():
