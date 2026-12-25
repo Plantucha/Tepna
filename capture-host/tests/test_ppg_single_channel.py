@@ -83,3 +83,11 @@ def test_header_column_count_matches_row_column_count(tmp_path):
         # and the header really does name as many optical columns as the device has sensors
         assert lines[0].count("channel ") == len(ch), f"{stream}: header names the wrong sensor count"
         w.close()  # a sample writer left open leaks the process-global counter
+
+
+def test_a_row_of_three_channels_carries_its_own_device_stamp(tmp_path):
+    p = tmp_path / "verity_ppg.txt"
+    w = StreamWriter(str(p), "ppg", fsync=False)
+    w.write_ppg(_dt.datetime(2026, 7, 19, 2, 14, 7), 1_234_567, 0.0, (1, 2, 3), 4)
+    w.close()
+    assert _read(str(p))[-1].split(";")[1:] == ["1234567", "1", "2", "3", "4"]

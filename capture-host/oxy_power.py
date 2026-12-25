@@ -28,6 +28,9 @@
 # most on a quiet night are the ones where the radio stayed off on purpose).
 from __future__ import annotations
 
+import collections
+import errno
+import re
 import time as _time
 from dataclasses import dataclass
 from enum import Enum
@@ -241,6 +244,7 @@ def battery_band(pct) -> BatteryBand:
 # ── §10–§12 attempts, strikes, failure-typed backoff ─────────────────────────────────────────────
 MAX_ATTEMPTS = 3  # three strikes per opportunity, then COOLDOWN
 STRIKE_COOLDOWN_S = 1800.0  # after the third strike: half an hour of deliberate silence
+ATTEMPTS_KEPT = 16  # closed attempts held in memory; the journal rows are the record
 # §11 — the pause AFTER a failure depends on WHAT failed. A missing ring is not coming back in 30 s; an
 # auth refusal will not be fixed by trying harder; a transport hiccup usually will.
 BACKOFF_S: dict[FailureClass, float] = {
@@ -267,6 +271,16 @@ def backoff_for(failure: FailureClass | None, strikes: int) -> float:
     return min(base * (2 ** max(0, strikes - 1)), STRIKE_COOLDOWN_S)
 
 
+#: The disk refused, whatever the call was.
+_STORAGE_ERRNO = frozenset({errno.ENOSPC, errno.EDQUOT, errno.EROFS})
+#: The disk refused only when the error names a file.
+_STORAGE_ERRNO_NAMED = frozenset({errno.ENOENT, errno.EACCES, errno.EIO})
+
+
+#: `auth` as a word, or the two words it stands for: `author` in some other text is no refusal.
+_AUTH_RE = re.compile(r"\bauth\b|authentic|authoriz")
+
+
 def classify_exception(exc: BaseException) -> FailureClass:
     """Map a harvest/connect exception onto the shared taxonomy WITHOUT importing bleak (this module
     is pure). Type NAMES are matched because bleak's exception classes are the only vocabulary the
@@ -275,11 +289,21 @@ def classify_exception(exc: BaseException) -> FailureClass:
     text = repr(exc).lower()
     if isinstance(exc, TimeoutError) or name in ("TimeoutError", "CancelledError"):
         return FailureClass.TIMEOUT
-    if name == "BleakDeviceNotFoundError" or "not found" in text or "not advertising" in text:
+    # THE DISK OF THE BOX IS NOT THE RING (board #23573, W3). Each OSError read as a transport failure, so
+    # a full disk gave the ring a strike. The D-Bus socket can also give the errnos of the second set, and
+    # there the error names no file, so those are storage only with a file name. This comes before the text
+    # tests, because the text of such an error holds a path, and a path can hold any word.
+    if isinstance(exc, OSError) and (
+        exc.errno in _STORAGE_ERRNO or (exc.errno in _STORAGE_ERRNO_NAMED and exc.filename is not None)
+    ):
+        return FailureClass.STORAGE_FAILURE
+    # An absent characteristic or service is a fault on a ring that answered, not an absent ring.
+    gone = "not found" in text and "characteristic" not in text and "service" not in text
+    if name == "BleakDeviceNotFoundError" or gone or "not advertising" in text:
         return FailureClass.DEVICE_UNAVAILABLE
     if "not_implemented" in text or "error 201" in text or "notpermitted" in text:
         return FailureClass.PROTOCOL_FAILURE
-    if "auth" in text:
+    if _AUTH_RE.search(text):
         return FailureClass.AUTHENTICATION_FAILURE
     if isinstance(exc, OSError) or "bleak" in name.lower() or "dbus" in text:
         return FailureClass.TRANSPORT_FAILURE
@@ -380,6 +404,7 @@ class RingCache:
     cooldown_until: float | None = None
     cooldown_reason: str | None = None
     backoff_until: float | None = None  # §11 — the failure-typed pause between strikes
+    storage_failures: int = 0  # storage failures in a row: no strike, but each one doubles the pause
     synced_this_idle: bool = False
     battery: BatteryBand = BatteryBand.UNKNOWN
     owner: RadioOwner | None = None
@@ -421,7 +446,8 @@ class RingPower:
         self.state = _S.RADIO_IDLE
         self.cache = RingCache(address=address)
         self.counters = Counters()
-        self.attempts: list[Attempt] = []
+        # Only the last one has a reader. The list grew for the life of the daemon.
+        self.attempts: collections.deque[Attempt] = collections.deque(maxlen=ATTEMPTS_KEPT)
         self.device_id = device_id
         self.session_id = session_id
         self._mono = mono
@@ -431,6 +457,8 @@ class RingPower:
         self._open_attempt: Attempt | None = None
         self._away_since: float | None = None  # last observed ABSENT since the last appearance
         self._link_ended: float | None = None  # when the last link state was left
+        # What the LIVE loop holds, apart from `state`: a pull can own the state while that link still ends.
+        self._live: str | None = None  # None · "connecting" · "held"
 
     # ── the machine ─────────────────────────────────────────────────────────────────────────────
     def can(self, new: PowerState) -> bool:
@@ -521,7 +549,8 @@ class RingPower:
             c.last_seen = now
         elif pres_state == "pres_absent":
             quiet = self._link_ended is None or now - self._link_ended >= oxy_presence.ABSENT_AFTER_S
-            if self.state not in LINKED and quiet:
+            # A pull in flight is a link for this rule: its ring is in our hands and does not advertise.
+            if self.state not in LINKED and self._open_attempt is None and quiet:
                 self._away_since = now
             if self.state in (_S.DEVICE_DETECTED, _S.HARVEST_CANDIDATE):
                 self._try(_S.PASSIVE_SCAN, "ring absent")
@@ -586,7 +615,8 @@ class RingPower:
         if c.backoff_until is not None:
             if now < c.backoff_until:
                 self.counters.deferrals_policy += 1
-                return Decision(DEFER, f"backoff after strike {c.retry_count} until +{c.backoff_until - now:.0f}s")
+                after = "a storage failure" if c.storage_failures else f"strike {c.retry_count}"
+                return Decision(DEFER, f"backoff after {after} until +{c.backoff_until - now:.0f}s")
             c.backoff_until = None  # strikes are KEPT — the backoff is a pause, not a pardon
             self.note_backoff_over()
         if c.retry_count >= MAX_ATTEMPTS:  # the third strike sets a cooldown, so this is the second lock
@@ -609,14 +639,32 @@ class RingPower:
             self._try(_S.RADIO_IDLE, f"cooldown kept — attempt started anyway ({trigger})")
         if self.can(_S.HARVEST_CANDIDATE):
             self._try(_S.HARVEST_CANDIDATE, f"harvest trigger: {trigger}")
-        self._try(_S.CONNECTING, f"harvest connect ({trigger})")
+        # The charger and not-worn triggers start a pull while the live loop still holds the link. The
+        # state is then the state of that link, and `_live_ended` moves it here when the loop lets go.
+        if self._live is None:
+            self._try(_S.CONNECTING, f"harvest connect ({trigger})")
         return a
 
     def attempt_finished(
-        self, now: float, *, ok: bool, failure: FailureClass | None = None, files: int = 0, bytes: int = 0
+        self,
+        now: float,
+        *,
+        ok: bool,
+        failure: FailureClass | None = None,
+        files: int = 0,
+        bytes: int = 0,
+        data_left: bool = False,
     ) -> Attempt:
         """Close the open attempt. Success → synced_this_idle, strikes reset, RADIO_IDLE. Failure →
-        strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12)."""
+        strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12).
+
+        `data_left` is for a pass whose link worked and that still left sessions on the ring. It is no
+        strike, and the idle is NOT synced, so the next event trigger can bring the rest.
+
+        A success ends the backoff too: the link worked, so the pause of an earlier strike has no reason. A
+        cooldown stays. A STORAGE failure is no strike, because the ring did nothing wrong. Its pause
+        doubles for each one in a row, up to `STRIKE_COOLDOWN_S`: a flat pause would start pulls all night
+        on a full disk, and each pull costs the ring battery (Tern #23573)."""
         c = self.cache
         prev = self._open_attempt
         if prev is None:
@@ -631,8 +679,9 @@ class RingPower:
             self._try(_S.HARVESTING, "link taken")
         self._try(_S.DISCONNECTING, "harvest finished" if ok else "harvest failed", failure=failure)
         if ok:
-            c.last_success_at, c.retry_count, c.synced_this_idle = now, 0, True
+            c.last_success_at, c.retry_count, c.synced_this_idle = now, 0, not data_left
             c.rearm_stage = "idle"
+            c.backoff_until, c.storage_failures = None, 0
             self.counters.harvests_ok += 1
             if a.duration_s is None:
                 self.counters.harvests_untimed += 1
@@ -643,6 +692,10 @@ class RingPower:
             self._try(_S.RADIO_IDLE, "harvest committed — radio released")
             return a
         c.last_failure_at, c.last_failure = now, failure
+        if failure is FailureClass.STORAGE_FAILURE:
+            self._storage_pause(now)
+            return a
+        c.storage_failures = 0
         c.retry_count += 1
         if c.retry_count >= MAX_ATTEMPTS:
             # A pull that fails INSIDE a cooldown is a new failure, so the silence starts again from it. A
@@ -664,6 +717,26 @@ class RingPower:
                 failure=failure,
             )
         return a
+
+    def _storage_pause(self, now: float) -> None:
+        """The pause after a storage failure. It never ends an earlier pause or a cooldown sooner."""
+        c = self.cache
+        c.storage_failures += 1
+        # The third one is at the limit already, and a power without a bound overflows after three weeks of them.
+        pause = backoff_for(FailureClass.STORAGE_FAILURE, min(c.storage_failures, MAX_ATTEMPTS))
+        c.backoff_until = max(now + pause, c.backoff_until or now)
+        if c.cooldown_until is not None and now < c.cooldown_until:
+            self._try(
+                _S.COOLDOWN,
+                f"storage failure — cooldown kept ({c.cooldown_reason})",
+                failure=FailureClass.STORAGE_FAILURE,
+            )
+            return
+        self._try(
+            _S.ERROR_BACKOFF,
+            f"storage failure {c.storage_failures} in a row, no strike — back off {pause:.0f}s",
+            failure=FailureClass.STORAGE_FAILURE,
+        )
 
     def _cooldown(self, until: float, reason: str, *, failure: FailureClass | None = None) -> None:
         self.cache.cooldown_until, self.cache.cooldown_reason = until, reason
@@ -720,10 +793,18 @@ class RingPower:
         L = oxy_lifecycle.OxyState
         if link_state is L.CONNECTING:
             self.counters.connect_attempts += 1
-            self.take("run_oxyii", RadioReason.LIVE_O2RING_CAPTURE)
+            self._live = "connecting"
+            if self._open_attempt is None:
+                self.take("run_oxyii", RadioReason.LIVE_O2RING_CAPTURE)
+            if self.state in (_S.COOLDOWN, _S.RESOURCE_WAIT):
+                # A cooldown and a busy slot hold the PULLS, never live capture. These states may not go
+                # straight to CONNECTING, so every live edge was skipped, and the monitor said "radio off"
+                # for the whole link. The deadline stays, as in `attempt_started`.
+                self._try(_S.RADIO_IDLE, f"live capture connects — the hold on pulls stays ({self.state.value})")
             self._try(_S.CONNECTING, reason)
         elif link_state is L.CONNECTED:
             self.counters.connect_successes += 1
+            self._live = "held"
             self._link_since = now
             self._try(_S.CONNECTED_IDLE, reason)
         elif link_state is L.LIVE:
@@ -731,25 +812,40 @@ class RingPower:
         elif link_state is L.IDLE_UNWORN:
             self._try(_S.CONNECTED_IDLE, reason)
         elif link_state in (L.INTERRUPTED, L.DISCONNECTED, L.ERROR):
-            if self.state is _S.CONNECTING:
-                self.counters.connect_failures += 1
-            if self._link_since is not None:
-                self.counters.connection_seconds += max(0.0, now - self._link_since)
-                self._link_since = None
-            if self.state in RADIO_ON:
-                self._try(_S.DISCONNECTING, reason, failure=failure)
-            self.release()
+            self._live_ended(reason, now, failure)
         elif link_state is L.RECOVERING:
             self.take("adapter_watchdog", RadioReason.RECOVERY)
             self._try(_S.ERROR_BACKOFF, reason, failure=failure)
         elif link_state is L.SHUTTING_DOWN:
             self.release()
+            self._live = None
             if self._link_since is not None:
                 self.counters.connection_seconds += max(0.0, now - self._link_since)
                 self._link_since = None
             if self.state in RADIO_ON and self.state is not _S.DISCONNECTING:
                 self._try(_S.DISCONNECTING, reason)
             self._try(_S.RADIO_IDLE, reason)
+
+    def _live_ended(self, reason: str, now: float, failure: FailureClass | None) -> None:
+        """The live loop let go of its link, or its connect failed."""
+        was, self._live = self._live, None
+        if was == "connecting":
+            self.counters.connect_failures += 1
+        if self._link_since is not None:
+            self.counters.connection_seconds += max(0.0, now - self._link_since)
+            self._link_since = None
+        a = self._open_attempt
+        if a is not None:
+            # A PULL IS IN FLIGHT, so the radio goes to it and is not released (W1). `release()` here removed
+            # the pull as owner, and the state stayed DISCONNECTING until the pull ended. A second end of the
+            # same link (INTERRUPTED, then DISCONNECTED) finds `was` empty and moves nothing.
+            if was is not None:
+                self._try(_S.DISCONNECTING, reason, failure=failure)
+                self._try(_S.CONNECTING, f"harvest connect ({a.trigger})")
+            return
+        if self.state in RADIO_ON:
+            self._try(_S.DISCONNECTING, reason, failure=failure)
+        self.release()
 
     # ── the projection webmon forwards ─────────────────────────────────────────────────────────
     def snapshot(self) -> dict:
