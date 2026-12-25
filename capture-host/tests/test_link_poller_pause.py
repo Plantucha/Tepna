@@ -245,7 +245,7 @@ def test_the_helper_has_no_exit_code_that_the_table_does_not_know():
     import re
     from pathlib import Path
 
-    text = (Path(link_rssi.__file__).parent / "tepna-rssi.sh").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parent.parent / "tepna-rssi.sh").read_text(encoding="utf-8")
     assert {int(c) for c in re.findall(r"\bexit (\d+)", text)} == set(link_rssi._HELPER_EXIT)
 
 
