@@ -2438,11 +2438,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
     // CRR-7 — `cardHead` and `kpiTile` escape their title and sub line. A text escaped here showed `&amp;`.
     var liveL = meta.liveLabel || 'BLE live';
     var sdL = meta.sdLabel || 'device SD';
-    if (!cmp || !cmp.ok) {
+    /* A set in which every channel refused still carries the reason of each. Those cards say more than
+       "no channel could be compared". */
+    if (!cmp || (!cmp.ok && !(cmp.channels && Object.keys(cmp.channels).length))) {
       var why = (cmp && cmp.reason) || 'need both a BLE-live and a device-SD recording of the same night';
       return '<div class="card">' + cardHead('Live vs SD comparator') + '<div class="qc-note" style="color:var(--text3)">' + esc(why) + '</div></div>';
     }
     var chans = cmp.channels || {};
+    var flowLost = !!chans['Flow.40ms'] && chans['Flow.40ms'].reason === 'lag-not-found';
     var order = Object.keys(chans).sort(function (a, b) {
       return a === 'Flow.40ms' ? -1 : b === 'Flow.40ms' ? 1 : 0;
     });
@@ -2450,6 +2453,30 @@ import { CpapDsp } from './cpapdex-dsp.js';
     order.forEach(function (lab) {
       var c = chans[lab];
       if (!c) return;
+      if (!c.ok && c.reason === 'lag-not-found') {
+        h +=
+          '<div class="card">' +
+          cardHead('Offset not found — ' + lab, 'n = ' + fnum(c.overlapMin, 1) + ' min overlap') +
+          '<div class="qc-note" style="color:var(--red)">The two flows match best at an offset of more than ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s. Inside ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s the card would compare different breaths, so it gives no scale, no bias and no limits.</div>' +
+          '<div class="card-sub">The headers place the live start ' +
+          fnum(Math.abs(c.clockOffsetSec), 1) +
+          ' s ' +
+          (c.clockOffsetSec >= 0 ? 'after' : 'before') +
+          ' the SD start. The best correlation inside ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s is ' +
+          fnum(c.fineLagScore, 2) +
+          '. The search covers ±' +
+          fnum(c.wideSearch.reachSec, 0) +
+          ' s and only refuses: it never aligns the files. Ground of the rule: ' +
+          esc(c.wideSearch.basis) +
+          '.</div></div>';
+        return;
+      }
       if (!c.ok) {
         var isClock = /clock|disagree|offset/i.test(c.reason || '');
         h +=
@@ -2492,6 +2519,27 @@ import { CpapDsp } from './cpapdex-dsp.js';
           ' s of the fine search, so different breaths are compared' +
           (c.appliedLagScore == null ? '' : ' (correlation at the best lag: ' + fnum(c.appliedLagScore, 2) + '; a low value points here)') +
           '. Confirm the roles above — primary night = SD, second file = live — and the two clocks before trusting these findings.</div>';
+      }
+      if (c.wideSearch) {
+        h +=
+          '<div class="card-sub">' +
+          (c.wideSearch.ran
+            ? 'A wide search over ±' + fnum(c.wideSearch.reachSec, 0) + ' s found no better offset outside ±' + fnum(c.lagSearchSec, 0) + ' s.'
+            : 'No wide search ran: the files are too short for ' +
+              fnum(c.wideSearch.minOverlapSec / 60, 0) +
+              ' min of overlap at each offset of ±' +
+              fnum(c.wideSearch.reachSec, 0) +
+              ' s. An offset outside ±' +
+              fnum(c.lagSearchSec, 0) +
+              ' s can stay unseen. ' +
+              fnum(c.wideSearch.minOverlapSec / 60, 0) +
+              ' min is a choice from two layouts, and not a measured edge.') +
+          ' Ground of the rule: ' +
+          esc(c.wideSearch.basis) +
+          '.</div>';
+      } else if (flowLost) {
+        h +=
+          '<div class="qc-note" style="color:var(--red)">The flow of these two files gave no offset inside the fine search. The same clocks time this channel, so its values can compare different moments.</div>';
       }
       h += '<div class="kpi-grid">';
       /* ∅ A residual the regression never produced is named here, not printed as an em dash beside a
