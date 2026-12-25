@@ -99697,7 +99697,8 @@
       T.eq('CONTROL · MxDMn 0.49 is below the band and reads as seconds', g(800, 0.49), '[0.49,false,null]');
       T.eq('CONTROL · a seconds pair keeps its reading', g(0.8, 0.3), '[0.3,false,null]');
       T.eq('CONTROL · a milliseconds pair keeps its reading', g(800, 300), '[0.3,false,null]');
-      T.eq('CONTROL · with no Mode the old reading stays (another row)', g(null, 1.2), '[0.0012,true,null]');
+      T.eq('no Mode and no Mean RR: the band gives no MxDMn and names both', g(null, 1.2), '[null,true,"mxdmn-unit-unsettled-by-absent-mode-and-mean-rr"]');
+      T.eq('CONTROL · no Mode and no Mean RR: a value outside the band keeps its reading', g(null, 300), '[0.3,true,null]');
 
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {
@@ -99734,9 +99735,43 @@
       var ctl = run(800, 300);
       T.ok('CONTROL · a milliseconds pair writes no refusal field', !('_siRefused' in ctl) && Number.isFinite(ctl.d_si), String(ctl._siRefused));
       /* Tern #20400 · a Mode outside the plausible RR range settles nothing. */
-      [5, 5000, 0.01, 10, 0].forEach(function (mode) {
+      [5, 5000, 0.01, 10, 0, -1].forEach(function (mode) {
         T.eq('an implausible Mode ' + mode + ' gives no MxDMn 0.7 and names the Mode', g(mode, 0.7), '[null,true,"mxdmn-unit-unsettled-by-implausible-mode"]');
       });
+      /* QB-1 (Tern #26398) · such a row takes the path of Mean RR. Columns: MxDMn, flag, refusal, settled by. */
+      [
+        [5, 0.96, '0.7,true,,mean-rr'],
+        [0, 0.96, '0.7,true,,mean-rr'],
+        [5, 960, ',true,mxdmn-unit-unsettled-by-ms-mean-rr,'],
+        [5, 5, ',true,mxdmn-unit-unsettled-by-implausible-mode,'],
+        [0.8, 960, '0.7,true,,mode'],
+        [800, 0.96, ',true,mxdmn-unit-unsettled-by-ms-mode,'],
+        [null, 0.96, '0.7,true,,mean-rr']
+      ].forEach(function (c) {
+        var q = Q.guardBaevsky(c[0], 0.7, c[1]);
+        T.eq('QB-1 · Mode ' + c[0] + ' and Mean RR ' + c[1] + ' with MxDMn 0.7', String([q.mxdmnS, q.flagged, q.refused, q.settledBy]), c[2]);
+      });
+      var flaggedMode = run(0, 0.7, 0.96);
+      T.eq(
+        'QB-1 · HRVDex: a Mode of 0 gives the ratio that Mean RR settles, and no index',
+        String([flaggedMode.d_mxdmn_meanrr.toFixed(3), flaggedMode.d_si, flaggedMode._mxdmnSettledBy]),
+        '0.729,NaN,mean-rr'
+      );
+      /* QB-2 · a settled unit and a value outside its range have two texts. */
+      T.eq(
+        'QB-2 · the reason of a settled unit names the interval, and never a range',
+        String(
+          [Q.guardBaevsky(0.8, 1.2).reason, Q.guardBaevsky(null, 1.2, 0.96).reason].map(function (s) {
+            return (/because the (Mode|Mean RR) of its row is in seconds/.exec(s) || [])[1] + '/' + /outside/.test(s);
+          })
+        ),
+        'Mode/false,Mean RR/false'
+      );
+      T.ok(
+        'QB-2 · CONTROL · a Mode outside its range keeps the range text',
+        /outside its plausible range/.test(Q.guardBaevsky(5, 0.3).reason) && /outside its plausible range/.test(Q.guardBaevsky(5, 0.7, 0.96).reason)
+      );
+      T.eq('CONTROL · a pair outside the band names no settling interval', String([Q.guardBaevsky(800, 300).settledBy, '_mxdmnSettledBy' in ctl]), ',false');
       T.eq('CONTROL · an implausible Mode keeps an MxDMn below the band', g(5, 0.3), '[0.3,true,null]');
       T.eq(
         'the reason names the witness that failed',
@@ -99762,7 +99797,7 @@
         [960, 2.99, 'NaN,mxdmn-unit-unsettled-by-ms-mean-rr,'],
         [5, 1.2, 'NaN,mxdmn-unit-unsettled-by-implausible-mean-rr,'],
         [5000, 1.2, 'NaN,mxdmn-unit-unsettled-by-implausible-mean-rr,'],
-        [null, 1.2, 'NaN,,']
+        [null, 1.2, 'NaN,mxdmn-unit-unsettled-by-absent-mode-and-mean-rr,']
       ].forEach(function (c) {
         var row = run(null, c[1], c[0]);
         var r3 = function (v) {
@@ -145876,6 +145911,26 @@
         );
         T.ok('Welltory black-box composites tagged provenance.derived:true', fr.provenance && fr.provenance.derived === true);
         T.ok('a guarded row with no refusal carries no refused field', !!(s0 && s0._baevsky && !('refused' in s0._baevsky)));
+        /* QB-1 and QB-2 (Tern #26398) through the adapter. Columns: index, refused rows, settled rows, range rows. */
+        [
+          ['a seconds Mode settles the unit', 0.8, 0.96, '35.7,0,1,0'],
+          ['a Mode of 5 takes the unit from Mean RR, and its index stays flagged', 5, 0.96, '5.7,0,0,1'],
+          ['a Mode of 5 beside a Mean RR in ms has no index', 5, 960, 'none,1,0,0'],
+          ['a row with no Mode has no index to refuse', null, 960, 'none,0,0,0']
+        ].forEach(function (c) {
+          var f = SA.runAdapter(wa2, 'ignored', {
+            parseRows: function () {
+              return [{ _tMs: t0, _offsetMin: null, _mode: c[1], _mxdmn: 0.7, _meanRR: c[2], _amo50: 40, _rmssd: 38, _sdnn: 55, _hr: 58 }];
+            },
+            files: ['welltory.csv']
+          });
+          var b = f.samples[0]._baevsky,
+            w = (f.provenance.warnings || []).join('|');
+          var count = function (re) {
+            return re.test(w) ? 1 : 0;
+          };
+          T.eq('adapter · ' + c[0], String([b.si == null ? 'none' : b.si.toFixed(1), count(/so no Stress Index/), count(/because Mode is in seconds/), count(/outside the plausible RR range/)]), c[3]);
+        });
         // A milliseconds Mode with MxDMn 0.7: the unit of MxDMn is not settled, so the row has no index.
         var frR = SA.runAdapter(wa2, 'ignored', {
           parseRows: function () {
@@ -194214,6 +194269,20 @@
           T.ok('a refused ratio with no Mode has its own line and count', noMode.indexOf('No MxDMn ratio for 1 of 2 rows</strong> —') >= 0, noMode);
           T.ok('…and it does not say that an index was refused', noMode.indexOf('Baevsky SI not computed for') < 0, noMode);
           T.ok('CONTROL · a refusal beside a Mode does not raise the ratio line', one.indexOf('No MxDMn ratio') < 0, one);
+          /* QB-2 (Tern #26398) · one sentence for a settled unit, one for a value outside its range. */
+          var secRow = function (mode, mxdmn) {
+            var s = siRow(mode, mxdmn, 0);
+            s._meanRR = 0.96;
+            hrvCore.computeDerived([s]);
+            return alertsOf([s]);
+          };
+          var says = function (h) {
+            return String([/The (Mode|Mean RR) of the row is in seconds/.test(h) ? RegExp.$1 : 'none', h.indexOf('outside the plausible RR range') >= 0]);
+          };
+          T.eq('QB-2 · a unit that Mode settled has its own line and no range line', says(secRow(0.8, 0.7)), 'Mode,false');
+          T.eq('QB-2 · a Mode outside its range has the range line, and Mean RR settles the unit', says(secRow(5, 0.7)), 'Mean RR,true');
+          T.eq('QB-2 · CONTROL · a Mode outside its range with no unit to settle has the range line only', says(secRow(5, 0.3)), 'none,true');
+          T.eq('QB-2 · CONTROL · a plain seconds row has neither', says(secRow(0.8, 0.3)), 'none,false');
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {

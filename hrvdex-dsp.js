@@ -1374,6 +1374,7 @@
         // With no Mode there is no index to refuse: the MxDMn ratio is what goes.
         if (_baev.refused && r._mode != null) r._siRefused = _baev.refused;
         else if (_baev.refused) r._ratioRefused = _baev.refused;
+        if (_baev.settledBy) r._mxdmnSettledBy = _baev.settledBy; // which interval gave MxDMn its unit
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr
