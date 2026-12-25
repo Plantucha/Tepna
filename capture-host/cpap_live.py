@@ -523,9 +523,9 @@ def observe_start(watch: StartWatch, therapy, now_ms) -> StartWatch:
     if not therapy:
         # Out of therapy: the session is over. `fired_for` and `manual_stop_for` are KEPT — they are
         # keyed by the ended session and are simply no longer matched once a new one begins.
-        return StartWatch(None, watch.fired_for, watch.manual_stop_for, 0, None)
+        return StartWatch(None, watch.fired_for, watch.manual_stop_for)
     if watch.began_at_ms is None:
-        return StartWatch(now_ms, watch.fired_for, watch.manual_stop_for, 0, None)
+        return StartWatch(now_ms, watch.fired_for, watch.manual_stop_for)
     return StartWatch(watch.began_at_ms, watch.fired_for, watch.manual_stop_for, watch.attempts, watch.next_try_ms)
 
 
@@ -687,8 +687,7 @@ def boot_start_state(rows, fired_for, manual_stop_for, now_ms, max_age_s: float 
     the stream is NOT running (the daemon that held it died), so this is the case with the most to
     recover — and it reuses the same journal rows and the same 24 h bound.
 
-    `last_therapy_end` returning `ended=False` with a non-empty journal is exactly the in-therapy
-    signal here, which is why that function returns the pair rather than a bare stamp.
+    The last row alone decides: a journal that ends in Therapy has no observed end after it.
 
     THE JOURNAL SEEDS THE KEY AND NEVER THE START. The seeded watch waits for one live Therapy sighting
     (`awaiting_sighting`), because the last row can be up to 24 h old. A shorter age bound is the wrong
@@ -698,17 +697,13 @@ def boot_start_state(rows, fired_for, manual_stop_for, now_ms, max_age_s: float 
     rows = list(rows or [])
     if not rows:
         return StartWatch(None, fired_for, manual_stop_for), "no journal rows"
-    end_ms, ended = last_therapy_end(rows)
-    if ended or rows[-1][1] != "Therapy":
+    if rows[-1][1] != "Therapy":
         return StartWatch(None, fired_for, manual_stop_for), "the journal does not end in therapy"
     # Walk back to the first row of this uninterrupted Therapy run — the session's real start, not the
     # last row's stamp. The session KEY is the first sighting (attempts, fired_for and manual intent
     # are all scoped by it), so re-keying at every boot would hand each reboot a fresh budget.
-    began = rows[-1][0]
-    for ms, fg in reversed(rows):
-        if fg != "Therapy":
-            break
-        began = ms
+    therapy_rows = next((n for n, row in enumerate(reversed(rows)) if row[1] != "Therapy"), len(rows))
+    began = rows[-therapy_rows][0]
     try:
         age = (float(now_ms) - float(rows[-1][0])) / 1000.0
     except (TypeError, ValueError):

@@ -329,3 +329,94 @@ def test_the_walk_back_STOPS_at_the_previous_session_not_the_top_of_the_file():
     # the earlier one would mis-scope the attempt budget and manual intent. The eager fire is due once seen.
     w = L.observe_start(w, True, T0 + 30 * 30_000 + 60_000)
     assert L.autostart_due(w, T0 + 30 * 30_000 + 60_000)[0] is True
+
+
+# ── exact values of the start state ────────────────────────────────────────────────────────────
+def _slots(w):
+    return tuple(getattr(w, k) for k in L.StartWatch.__slots__)
+
+
+_FIRED, _MANUAL = 7.0, 9.0
+_DAY = 86_400_000
+
+
+def _boot(rows, now):
+    w, why = L.boot_start_state(rows, _FIRED, _MANUAL, now)
+    return _slots(w), why
+
+
+_CARRIED = (None, _FIRED, _MANUAL, 0, None, False)
+
+
+@pytest.mark.parametrize(
+    "rows,now,why",
+    [
+        ([], T0, "no journal rows"),
+        ([(T0, "Therapy"), (T0 + 30_000, "Standby")], T0 + 60_000, "the journal does not end in therapy"),
+        ([(T0, "Therapy")], "nope", "unusable timestamps"),
+        (
+            [(T0, "Therapy")],
+            T0 - 1,
+            "the journal's last row is in the future — clock disagreement, not a live session",
+        ),
+        (
+            [(T0, "Therapy")],
+            T0 + 90_181_000,
+            "the journal's last row is 25.1h old; it does not describe now",
+        ),
+        ([(T0, "Therapy")], T0 + _DAY + 1, "the journal's last row is 24.0h old; it does not describe now"),
+    ],
+)
+def test_each_boot_refusal_carries_both_session_marks_and_seeds_nothing(rows, now, why):
+    assert _boot(rows, now) == (_CARRIED, why)
+
+
+@pytest.mark.parametrize("now", [T0, T0 + _DAY])
+def test_a_last_row_of_age_zero_or_of_exactly_the_bound_still_seeds(now):
+    assert _boot([(T0, "Therapy")], now)[0] == (T0, _FIRED, _MANUAL, 0, None, True)
+
+
+def test_the_age_is_that_of_the_LAST_row_and_the_key_is_the_first_row_of_the_run():
+    rows = [
+        (T0 - 9_000, "Therapy"),
+        (T0 - 6_000, "Standby"),
+        (T0, "Therapy"),
+        (T0 + 1_000, "Therapy"),
+        (T0 + 2_000, "Therapy"),
+        (T0 + _DAY, "Therapy"),
+    ]
+    slots, why = _boot(rows, T0 + _DAY + _DAY)
+    assert slots == (T0, _FIRED, _MANUAL, 0, None, True)
+    assert why == "the journal ends in therapy that began 2880 min ago; one live sighting starts the stream"
+
+
+def test_the_boot_reason_rounds_the_true_minutes():
+    assert _boot([(T0, "Therapy")], T0 + 90_001)[1].startswith("the journal ends in therapy that began 2 min ago; ")
+
+
+@pytest.mark.parametrize(
+    "began,therapy,want",
+    [
+        (T0, None, (T0, _FIRED, _MANUAL, 2, T0 + 5, True)),
+        (T0, False, (None, _FIRED, _MANUAL, 0, None, False)),
+        (T0, True, (T0, _FIRED, _MANUAL, 2, T0 + 5, False)),
+        (None, True, (T0 + 1, _FIRED, _MANUAL, 0, None, False)),
+    ],
+)
+def test_each_reading_moves_exactly_the_named_fields(began, therapy, want):
+    w = L.StartWatch(began, _FIRED, _MANUAL, 2, T0 + 5, True)
+    assert _slots(L.observe_start(w, therapy, T0 + 1)) == want
+
+
+def test_the_due_reasons_carry_the_true_seconds():
+    assert L.autostart_due(L.StartWatch(T0), T0 + 500_501) == (
+        True,
+        "therapy sighted 501s ago — starting eagerly (retention decides the 120 s question)",
+    )
+    w = L.StartWatch(T0, attempts=1, next_try_ms=T0 + 500_501)
+    assert L.autostart_due(w, T0) == (False, "backing off after 1 failed start(s); 501s to go")
+
+
+@pytest.mark.parametrize("w", [L.StartWatch("nope"), L.StartWatch(T0, next_try_ms="nope")])
+def test_unusable_stamps_are_never_due(w):
+    assert L.autostart_due(w, T0) == (False, "unusable timestamps")
