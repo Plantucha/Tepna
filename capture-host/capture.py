@@ -9760,15 +9760,17 @@ async def _pick_live_spare(
         hci = (by_mac.get(mac) or {}).get("hci")
         verdict = (await probe(hci)) if hci else None
         asked_any = asked_any or hci is not None
-        if verdict is not False:
+        # A radio that BlueZ does not list answers the kernel and carries no link (vigil 2026-12-24).
+        unlisted = verdict is not False and await bonding.radio_unlisted(hci) is True
+        if verdict is not False and not unlisted:
             return mac
         _SPARE_QUARANTINE[mac] = t + cooldown_sec
         ruled_out.add(mac)
         log.warning(
-            "watchdog: spare %s (%s) reads UP but did not answer an HCI round trip — not "
-            "failing over onto it; quarantined for %.0f s",
+            "watchdog: spare %s (%s) reads UP but %s — not failing over onto it; quarantined for %.0f s",
             mac,
             hci,
+            "BlueZ does not list it" if unlisted else "did not answer an HCI round trip",
             cooldown_sec,
         )
     if failover_target(pinned_mac, adapters, reserved) is not None:
@@ -10022,6 +10024,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
     deaf_restarts, deaf_day = 0, None  # deafness-rung restart budget, reset each day
     distress_fired = False  # rising-edge latch for the adapter-level distress log (once per episode)
     absent_fired = False  # the same latch for the ABSENT-pin cause: one line per episode
+    unlisted_run = 0  # consecutive polls on which BlueZ lacked the pinned radio that the kernel has
     wedge_restarts, wedge_day = 0, None  # per-device wedge budget, reset each day
     cpap_handoffs = 0  # adapter-ladder handoffs after that budget is SPENT (1/day)
     max_failovers = int(wcfg.get("max_failovers", 3))  # P1.5: cap ping-pong between two flaky radios
@@ -10104,9 +10107,18 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # What was missing is that nothing CHOSE the radio it degraded onto, so a reserved one gets
         # taken in silence. This is the ONE decision site for that cause: `absent_pin_action` holds
         # the decision and `_migrate_to_spare` the mechanics, so the three causes cannot drift.
+        #
+        # THE SAME CAUSE WITH THE RADIO STILL IN THE KERNEL (vigil 2026-12-24). An attach that failed
+        # half-way leaves the pin resolvable, UP and answering, while BlueZ does not list it, so no
+        # sensor can connect. `grace` polls in a row, because a bluetoothd restart empties the list for
+        # a moment. ∅ `None` is no evidence, so it moves the count in neither direction.
+        _unlisted = await bonding.radio_unlisted(_hci_now)
+        if _unlisted is not None or _hci_now is None:
+            unlisted_run = unlisted_run + 1 if _unlisted else 0
+        _pin_unlisted = unlisted_run > 0 and unlisted_run >= grace
         _absent = absent_pin_action(
             pin_configured=bool(adapter_mac),
-            pin_resolved=_hci_now is not None,
+            pin_resolved=_hci_now is not None and not _pin_unlisted,
             wedged=bool(h["wedged"]),
             # OWNER RULING 2026-11-02 (board #2912): this switch ships ARMED, which is where it
             # parts from its `distress_failover` sibling. The owner chose arming over the
@@ -10122,9 +10134,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         elif not absent_fired:
             absent_fired = True  # rising edge: a 25 s poll must not shout all night
             log.critical(
-                "watchdog: pinned adapter %s is ABSENT from the bus — every reconnect takes the "
-                "BlueZ default, which nothing has chosen (%s)",
+                "watchdog: pinned adapter %s is %s (%s)",
                 adapter_mac,
+                "UP in the kernel but BlueZ does not list it — no sensor can connect on it"
+                if _pin_unlisted
+                else "ABSENT from the bus — every reconnect takes the BlueZ default, which nothing has chosen",
                 ABSENT_PIN_SAID[_absent],
             )
         if _absent == "migrate":
@@ -10149,13 +10163,16 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     prev_mac,
                     spare,
                     cause="pin-absent",
-                    verdict={"detail": "pinned adapter %s absent from the bus" % prev_mac},
+                    verdict={
+                        "detail": "pinned adapter %s %s"
+                        % (prev_mac, "not listed by BlueZ" if _pin_unlisted else "absent from the bus")
+                    },
                     device_label="(adapter)",
                     spare_hci=_hci_of(_listed, spare),
                 )
                 adapter_mac = spare
                 sel = await bonding.select_line(adapter_mac)
-                cycles = consecutive = unanswered = 0
+                cycles = consecutive = unanswered = unlisted_run = 0
                 absent_fired = False
         if not h["wedged"]:
             # ── IS THE RADIO DEAF? ───────────────────────────────────────────────────────────
