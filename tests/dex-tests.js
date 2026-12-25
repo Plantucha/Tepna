@@ -190975,6 +190975,22 @@
         }),
         ['base:reversed-span', 'biased:reversed-span']
       );
+      /* Tern #24903: one side reversed, the other side normal, with one id. */
+      var revN = OA.sensitivityReport({ events: [{ id: 1, startSec: 10, endSec: 5 }] }, { events: [{ id: 1, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('reversed base · the normal biased event is not invented', [revN.nMasked, revN.nPhantom, revN.nUncompared], [0, 0, 2]);
+      T.eq(
+        'reversed base · the counterpart names its own reason',
+        revN.uncomparedEvents.map(function (u) {
+          return u.side + ':' + u.reason;
+        }),
+        ['base:reversed-span', 'biased:counterpart-reversed']
+      );
+      var nRev = OA.sensitivityReport({ events: [{ id: 1, startSec: 5, endSec: 10 }] }, { events: [{ id: 1, startSec: 10, endSec: 5 }] }, 2);
+      T.eq('reversed biased · the normal base event is not masked', [nRev.nMasked, nRev.nPhantom, nRev.nUncompared], [0, 0, 2]);
+      var nanN = OA.sensitivityReport({ events: [{ id: 1, startSec: NaN, endSec: NaN }] }, { events: [{ id: 1, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('NaN base · the id decides against a normal span', [nanN.nMasked, nanN.nPhantom, nanN.nUncompared], [0, 0, 0]);
+      var revOther = OA.sensitivityReport({ events: [{ id: 1, startSec: 10, endSec: 5 }] }, { events: [{ id: 2, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('reversed CONTROL · another id is still invented', [revOther.nPhantom, revOther.nUncompared], [1, 1]);
       var revC = OA.sensitivityReport({ events: [{ startSec: 5, endSec: 5 }] }, { events: [{ startSec: 5, endSec: 5 }] }, 2);
       T.eq('reversed span CONTROL · a span of one instant still matches', [revC.nMasked, revC.nPhantom, revC.nUncompared], [0, 0, 0]);
     });
