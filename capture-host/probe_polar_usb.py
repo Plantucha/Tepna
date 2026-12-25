@@ -180,10 +180,25 @@ IDLE_SIZE = 1  # a size<=1 reply is the device's filler, not an answer
 
 _HDR_FIRST = 5  # report id + size/flags + packet num + 2 RFC60 length bytes
 _HDR_REST = 3  # report id + size/flags + packet num
+MAX_PATH_BYTES = 55  # the size field is 6 bits and holds len + 8; at 55 the request also fills the report
+ENTRY_CAP = 40  # entries printed; `entry_count` carries the full number
 
 
-def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str] | None:
-    """(hidraw path, HID_UNIQ) for the first matching Polar, or None.
+def _hid_ids(hid_id: str) -> tuple[int, int] | None:
+    """(vendor, product) from a uevent `HID_ID=bus:vendor:product` value, or None when it has another
+    shape. The fields are numbers: as text, product `0008` is also found inside `00000080`."""
+    parts = hid_id.split(":")
+    if len(parts) != 3:
+        return None
+    try:
+        return int(parts[1], 16), int(parts[2], 16)
+    except ValueError:
+        return None
+
+
+def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str | None] | None:
+    """(hidraw path, HID_UNIQ) for the first matching Polar, or None. HID_UNIQ is None when the uevent
+    has no such line — an absent serial is not an empty one.
 
     Matches on the USB ids from the uevent rather than a fixed /dev/hidraw0 — the node number moves
     with enumeration order, and binding to it is how a probe silently talks to the wrong device."""
@@ -194,8 +209,8 @@ def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str] | None:
             continue  # a node that vanished mid-walk (hotplug) or exposes no uevent is not a
             # candidate; the caller reports finding nothing, which is the honest answer
         hid_id = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_ID=")), "")
-        if vid.lower() in hid_id.lower() and pid.lower() in hid_id.lower():
-            uniq = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_UNIQ=")), "")
+        if _hid_ids(hid_id) == (int(vid, 16), int(pid, 16)):
+            uniq = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_UNIQ=")), None)
             return f"/dev/{os.path.basename(node)}", uniq
     return None
 
@@ -207,6 +222,8 @@ def build_request(path: str) -> bytes:
     `len + 4` and the size/flags byte is `(len + 8) << 2` (v800usb.cpp:439). A bare length is accepted
     and answered with nothing, so a wrong value looks exactly like an unsupported transport."""
     p = path.encode()
+    if len(p) > MAX_PATH_BYTES:
+        raise ValueError(f"path is {len(p)} bytes; one request holds at most {MAX_PATH_BYTES}")
     head = bytes([OUT_REPORT_ID, ((len(p) + 8) << 2) & 0xFF, 0x00, len(p) + 4, 0x00])
     return to_report(head + ps._encode_operation(ps.GET, path))
 
@@ -243,78 +260,187 @@ def reply_body(rep: bytes, initial: bool) -> bytes:
     return rep[off : off + reply_size(rep)]
 
 
+def _no_reply_text(idle: int, foreign: int) -> str:
+    """The error text of a fetch with no real reply. It follows the counts, because the three states
+    have three causes: filler means a closed window, a foreign report means another sender on the
+    node, and silence means that nothing was measured about the window at all."""
+    if idle:
+        return (
+            "device answered only 1-byte filler — the sync window is closed; "
+            "replug the dock (or re-enumerate as root) and retry immediately"
+        )
+    if foreign:
+        return (
+            f"only reports with another report id came ({foreign}) — none of them is a reply on this "
+            "pipe; check that the node is the dock"
+        )
+    return "no report came in the wait — silence says nothing about the sync window; check the node and retry"
+
+
+class _PipeError(Exception):
+    """A read or a write on the node failed after it was open. The text names which one."""
+
+
+def _read_report(fd: int) -> bytes:
+    try:
+        return os.read(fd, REPORT_BYTES)
+    except OSError as e:
+        raise _PipeError(f"read failed: {e.strerror}") from e
+
+
+def _write_report(fd: int, report: bytes) -> None:
+    try:
+        os.write(fd, report)
+    except OSError as e:
+        raise _PipeError(f"write failed: {e.strerror}") from e
+
+
 def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> dict:
     """Run one GET to completion, ACKing as the protocol requires. Returns a result dict.
 
     `idle` counts 1-byte filler replies. A run that is all idle is the "server not answering" state
     documented in the header, and is reported as such rather than as a transport failure — the
-    difference matters, because one is a dead protocol and the other is a closed window."""
+    difference matters, because one is a dead protocol and the other is a closed window.
+
+    `ended` says whether the END flag came. The loop also stops on the time limit, on a quiet pipe and
+    on `max_packets`, and a reply cut there at a record boundary parses clean — so `complete` needs
+    `ended` as well as an untruncated parse. `truncated` is None when the parser refused the payload:
+    no reader ran to the end of it, so nothing measured whether it was cut. `entries` is `[]` for a
+    payload that parsed and held no entry, and None for one that did not parse.
+
+    A read or a write that fails mid-reply returns the error WITH `bytes` and `head`, because on a pipe
+    that answers once per re-enumeration the bytes that came before the failure cannot be asked for
+    again.
+
+    `foreign` counts reports whose id is not IN_REPORT_ID. They are no part of the reply, and they
+    count against `max_packets` so that a flood of them cannot run to the deadline unbounded.
+    `entry_count` is the full number of entries; `entries` shows at most ENTRY_CAP of them."""
+    try:
+        request = build_request(path)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
     try:
         fd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
     except PermissionError:
         return {"ok": False, "error": "permission denied — install the udev rule"}
     except OSError as e:
         return {"ok": False, "error": f"cannot open {dev}: {e.strerror}"}
+    body, pkt_num, initial, idle, real, ended, foreign = bytearray(), 0, True, 0, 0, False, 0
     try:
         while select.select([fd], [], [], 0)[0]:  # drain anything stale
-            os.read(fd, REPORT_BYTES)
-        os.write(fd, build_request(path))
-        body, pkt_num, initial, idle, real = bytearray(), 0, True, 0, 0
+            _read_report(fd)
+        _write_report(fd, request)
         deadline = time.monotonic() + window
-        while real + idle < max_packets and time.monotonic() < deadline:
+        while real + idle + foreign < max_packets and time.monotonic() < deadline:
             r, _, _ = select.select([fd], [], [], max(0.0, deadline - time.monotonic()))
             if not r:
                 break
-            try:
-                rep = os.read(fd, REPORT_BYTES)
-            except OSError as e:
-                return {"ok": False, "error": f"read failed: {e.strerror}", "idle": idle}
+            rep = _read_report(fd)
             if len(rep) < 2:
+                continue
+            if rep[0] != IN_REPORT_ID:
+                foreign += 1
                 continue
             if reply_size(rep) <= IDLE_SIZE and not reply_is_end(rep):
                 idle += 1
-                os.write(fd, build_ack(pkt_num))
+                _write_report(fd, build_ack(pkt_num))
                 pkt_num = next_ack(pkt_num)
                 continue
             real += 1
             body += reply_body(rep, initial)
             initial = False
             if reply_is_end(rep):
+                ended = True
                 break
-            os.write(fd, build_ack(pkt_num))
+            _write_report(fd, build_ack(pkt_num))
             pkt_num = next_ack(pkt_num)
         if not real:
             return {
                 "ok": False,
                 "idle": idle,
                 "real": 0,
-                "error": "device answered only 1-byte filler — the sync window is closed; "
-                "replug the dock (or re-enumerate as root) and retry immediately",
+                "foreign": foreign,
+                "error": _no_reply_text(idle, foreign),
             }
+        entries: list[tuple[str, int]] | None
+        truncated: bool | None
         try:
             entries, truncated = ps._parse_directory_ex(bytes(body))
         except Exception:
             # A non-directory payload must be reported as raw hex, not raised: a crash here would
             # destroy the one piece of evidence that says what the device actually sent.
-            entries, truncated = [], False
+            entries, truncated = None, None
         return {
             "ok": bool(entries),
-            "complete": bool(entries) and not truncated,
+            "complete": bool(entries) and truncated is False and ended,
             "truncated": truncated,
+            "ended": ended,
+            "parsed": entries is not None,
             "idle": idle,
             "real": real,
+            "foreign": foreign,
             "bytes": len(body),
-            "entries": entries[:40] if entries else None,
+            "entry_count": len(entries) if entries is not None else None,
+            "entries": entries[:ENTRY_CAP] if entries is not None else None,
             "head": None if entries else bytes(body)[:48].hex(),
+        }
+    except _PipeError as e:
+        return {
+            "ok": False,
+            "error": str(e),
+            "ended": ended,
+            "idle": idle,
+            "real": real,
+            "foreign": foreign,
+            "bytes": len(body),
+            "head": bytes(body)[:48].hex() if body else None,
         }
     finally:
         os.close(fd)
 
 
+EXIT_NO_ANSWER = 2  # the fetch ran and no answer came back; 1 stays "no device found"
+
+
+def verdict_of(result: dict) -> tuple[str, int]:
+    """`(verdict, exit code)` for one fetch result.
+
+    The text leads with what makes the listing a SUBSET, because `ok` is true in those cases and
+    reading `ok` alone is exactly how a 4-of-6 listing was cited as the device's filesystem for a week.
+    A reply that never reached its END flag comes first: it names the cause, where "truncated" names
+    only the symptom. The exit code is 0 when the device answered, whatever it said, and
+    EXIT_NO_ANSWER when it did not — an error, or a result that carries no sign of a reply."""
+    n = result.get("entry_count") or len(result.get("entries") or [])
+    if "error" in result:
+        return result["error"], EXIT_NO_ANSWER
+    if result.get("ended") is False:
+        return (
+            f"⚠️ NOT ENDED — {n} complete entries came back and the reply stopped before its END flag "
+            "(time limit, quiet pipe or packet cap). This listing is a SUBSET at best. Use the BLE "
+            "mirror (polar_mirror.py) for a complete answer."
+        ), 0
+    if result.get("truncated"):
+        return (
+            f"⚠️ TRUNCATED — {n} complete entries came back and the payload "
+            "was cut mid-record. This listing is a SUBSET; the USB pipe caps a reply at one 64-byte report "
+            "and flags it END regardless. Use the BLE mirror (polar_mirror.py) for a complete answer."
+        ), 0
+    if result.get("ok"):
+        return "PS-FTP works over USB HID — polar_psftp's layer is reusable, only the framing changes", 0
+    if result.get("parsed") is False:
+        return "the device answered, and the reply is not a directory listing — read `head`", 0
+    if result.get("parsed"):
+        return (
+            "the device answered with no directory entry — an empty directory, or a reply that is "
+            "not a listing; read `head`"
+        ), 0
+    return "no answer", EXIT_NO_ANSWER
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="PS-FTP over Polar's USB HID pipe (read-only)")
     ap.add_argument("--path", default="/U/0/", help="PS-FTP path to GET (a directory lists)")
-    ap.add_argument("--device", default=None, help="hidraw node; default = autodetect by USB id")
+    ap.add_argument("--device", help="hidraw node; default = autodetect by USB id")
     ap.add_argument("--window", type=float, default=8.0, help="seconds to wait for the reply")
     a = ap.parse_args(argv)
 
@@ -325,19 +451,9 @@ def main(argv=None) -> int:
     dev, uniq = found
     result = {"device": dev, "serial": uniq, "path": a.path}
     result.update(fetch(dev, a.path, window=a.window))
-    # THE VERDICT LEADS WITH THE TRUNCATION, because `ok` is true in that case and reading `ok` alone
-    # is exactly how a 4-of-6 listing was cited as the device's filesystem for a week.
-    result["verdict"] = (
-        f"⚠️ TRUNCATED — {len(result.get('entries') or [])} complete entries came back and the payload "
-        "was cut mid-record. This listing is a SUBSET; the USB pipe caps a reply at one 64-byte report "
-        "and flags it END regardless. Use the BLE mirror (polar_mirror.py) for a complete answer."
-        if result.get("truncated")
-        else "PS-FTP works over USB HID — polar_psftp's layer is reusable, only the framing changes"
-        if result.get("ok")
-        else result.get("error", "no answer")
-    )
+    result["verdict"], rc = verdict_of(result)
     print(json.dumps(result, indent=2))
-    return 0
+    return rc
 
 
 if __name__ == "__main__":
