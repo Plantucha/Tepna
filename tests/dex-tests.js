@@ -72500,6 +72500,113 @@
       T.eq('B.pdBuildNodeExport().schema.provenance → "null" (absent provenance is an explicit null, never a dropped key)', JSON.stringify(out.schema.provenance), 'null');
     });
 
+    /* The BD-1 leg read the TEXT `tierBadge('measured', 'Counted beats` and stayed green while the card
+       threw: `tierBadge` was private to the render module, and the app module calls it by its bare name.
+       So this group RUNS the card, and hands it only the names that the render module publishes. */
+    group('PulseDex compare card — every name it calls is a name the page publishes', 'pulsedex-app · pulsedex-render · badges · runs the card', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '',
+        ren = (env.sources || {})['pulsedex-render.js'] || '',
+        B = (env.PulseDex && env.PulseDex._bare) || null;
+      var from = app.indexOf('const _CMP_COL = '),
+        head = app.indexOf('function renderComparison('),
+        to = app.indexOf('\n}\n', head);
+      var pub = (ren.match(/\nObject\.assign\(window, \{([\s\S]*?)\n\}\);/) || [])[1] || '';
+      T.ok('the card and the published list are both readable', from >= 0 && head > from && to > head && !!pub, 'an anchor moved');
+      if (!(from >= 0 && head > from && to > head && pub)) return;
+      if (!B || typeof B.compareIntervalSeries !== 'function') {
+        T.skip('PulseDex._bare.compareIntervalSeries available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var names = pub
+        .replace(/\/\/[^\n]*/g, '')
+        .split(',')
+        .map(function (s) {
+          return s.trim();
+        })
+        .filter(function (s) {
+          return /^[A-Za-z_$][\w$]*$/.test(s);
+        });
+      var draw = function (published, reason) {
+        var els = { cmpCard: { style: {}, innerHTML: '' }, slCmp: { style: {} } };
+        var doc = {
+          getElementById: function (id) {
+            return els[id] || null;
+          }
+        };
+        var ts = [],
+          a = [],
+          b = [],
+          t = Date.UTC(2026, 5, 1, 7);
+        for (var i = 0; i < 300; i++) {
+          a.push(950 + 20 * ((i * 3) % 7));
+          b.push(a[i] + 4);
+          t += a[i];
+          ts.push(t);
+        }
+        var mark = function () {
+          return '<i class="ev-probe"></i>';
+        };
+        var args = ['document', 'lastResult', 'cmpData', 'compareIntervalSeries', 'escapeHTML', 'window'].concat(published);
+        var vals = [
+          doc,
+          { fname: 'a.txt', hrvReason: reason || null, _series: { vals: a, tsMs: ts, kind: 'rr' } },
+          { vals: b, tsMs: ts, kind: 'ppi', label: 'b.txt' },
+          B.compareIntervalSeries,
+          String,
+          {}
+        ];
+        var err = null;
+        try {
+          new Function(args.join(','), app.slice(from, to + 3) + '\nrenderComparison();').apply(
+            null,
+            vals.concat(
+              published.map(function () {
+                return mark;
+              })
+            )
+          );
+        } catch (e) {
+          err = String((e && e.message) || e);
+        }
+        return { err: err, html: els.cmpCard.innerHTML };
+      };
+      var out = draw(names);
+      T.eq('the card draws with the published names alone', out.err, null);
+      T.ok('…and it states the matched beats behind a badge', /ev-probe"><\/i> <b>300<\/b> beats matched/.test(out.html), out.html.slice(0, 300));
+      T.ok('…with the table and the agreement tiles', out.html.indexOf('whole series') >= 0 && /Bias/i.test(out.html), out.html.slice(0, 300));
+      var without = draw(
+        names.filter(function (n) {
+          return n !== 'tierBadge';
+        })
+      );
+      T.ok('CONTROL · without the published name the card throws, as it did on main', /tierBadge is not defined/.test(String(without.err)), String(without.err));
+
+      /* ∅ The page refuses the whole-record spread of a record with a clock seam. The card beside it
+         computed the same three figures again from the whole series, and printed them. */
+      var cells = function (html, name) {
+        var row = html.split('<tr ').filter(function (h) {
+          return h.indexOf('>' + name + '<span') >= 0 || h.indexOf('</i>' + name + '<span') >= 0;
+        })[0];
+        return (row || '')
+          .split('<td ')
+          .slice(2)
+          .map(function (c) {
+            return c.replace(/^[^>]*>/, '').replace(/<[\s\S]*$/, '');
+          });
+      };
+      var seam = draw(names, 'clock-seam');
+      T.eq('a refused record draws its card too', seam.err, null);
+      ['SDNN', 'rMSSD', 'pNN50'].forEach(function (n) {
+        var ok = cells(out.html, n),
+          no = cells(seam.html, n);
+        T.ok('CONTROL · ' + n + ' of a clean record is a number in all three columns', ok.length === 3 && ok.every((v) => v !== '—' && isFinite(+v)), JSON.stringify(ok));
+        T.eq(n + ' of a refused record is a dash, and so is its difference; the reference keeps its own', JSON.stringify(no), JSON.stringify(['—', ok[1], '—']));
+      });
+      T.eq('the mean interval compares beats and stays', JSON.stringify(cells(seam.html, 'Mean interval')), JSON.stringify(cells(out.html, 'Mean interval')));
+      T.eq('the three spread tiles name the refusal', (seam.html.match(/refused — clock-seam/g) || []).length, 3);
+      T.ok('…the table names it once, and a clean card names none', /are refused — <code>clock-seam<\/code>/.test(seam.html) && !/refused/.test(out.html), seam.html.slice(0, 200));
+    });
+
     group('PulseDex compareIntervalSeries — two signals, one heart (mutation bootstrap)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
       var B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!B || typeof B.compareIntervalSeries !== 'function') {
@@ -138389,6 +138496,46 @@
         T.eq('MSX-30 · CONTROL · …and the guard still gives no dose per event', zeroCv.dosePerEv, null);
         T.eq('MSX-30 · CONTROL · cvhrEvents 4 is the denominator', block(fourCv).doseDenominator, 4);
       }
+      /* Tern #23957 (Lark #23953 A1) · the CSV cell and the JSON block divide by the ECG-COVERED desaturations,
+         as the card does. Three pairings and one count at or below chance, each through the CSV and the block. */
+      var apCsv = typeof env.oxyConfirmedApneaCsv === 'function' ? env.oxyConfirmedApneaCsv : W.oxyConfirmedApneaCsv;
+      T.ok('A1 · oxyConfirmedApneaCsv is reachable', typeof apCsv === 'function');
+      if (typeof apCsv === 'function' && typeof block === 'function') {
+        var fz = function (c, d, cov, pct, below) {
+          return { confirmed: c, desN: d, coveredDesats: cov, confPct: pct, belowChance: below, expectedConfirmed: 0.8, pSpurious: 0.21, stageAgg: {}, latencies: [], t: {}, desIdxTimed: 0 };
+        };
+        var A1 = [
+          ['the ECG overlaps no desaturation', fz(0, 12, 0, null, true), '  Confirmed Apnea,not asserted: the paired ECG overlaps none of the desaturations', '0', 0],
+          ['the ECG has no usable window', fz(0, 12, null, null, true), '  Confirmed Apnea,not asserted: the paired ECG has no usable recording window', '', null],
+          ['4 of 12 desaturations covered, 3 confirmed', fz(3, 12, 4, 75, false), '  Confirmed Apnea,3 / 4 (75%)', '4', 4],
+          ['1 of 4 covered desaturations confirmed, at chance', fz(1, 12, 4, 25, true), '  Confirmed Apnea,1 / 4 (25%) at or below chance (expected 0.8; p 0.21): not asserted', '4', 4]
+        ];
+        A1.forEach(function (c) {
+          var L = apCsv(c[1]);
+          T.eq('A1 · CSV · ' + c[0], L[0], c[2]);
+          T.eq('A1 · CSV · ' + c[0] + ' · the covered count has its own line', L[1], '  ECG-Covered Desaturations,' + c[3]);
+          T.eq('A1 · CSV · ' + c[0] + ' · the count of the night has its own line', L[2], '  Desaturations (whole night),12');
+          T.ok(
+            'A1 · CSV · ' + c[0] + ' · each line is two cells',
+            L.every(function (l) {
+              return l.split(',').length === 2;
+            }),
+            L.join(' | ')
+          );
+          var J = block(c[1]).confirmedApnea;
+          T.eq(
+            'A1 · JSON · ' + c[0] + ' · the covered count, and the old keys keep their values',
+            [J.coveredDesaturations, J.desaturations, J.pct, J.confirmed],
+            [c[4], 12, c[1].confPct, c[1].confirmed]
+          );
+        });
+        T.eq('A1 · CSV · a night with no scored desaturation says so', apCsv(fz(0, 0, 0, null, true))[0], '  Confirmed Apnea,no scored desaturations this night');
+        // the producer half: a real pairing whose ECG window starts after the only desaturation
+        var off = G.oxyComputeFusion(nightAt([{ tMs: t0 + 1800000, depth: 6 }]), ecg({ startEpochMs: t0 + 5 * 3600000, durationMin: 60 }, []));
+        T.eq('A1 · a pairing with no overlap computes 0 covered desaturations', [off.desN, off.coveredDesats], [1, 0]);
+        T.eq('A1 · …and its CSV cell gives the reason, not 0 / 1', apCsv(off)[0], '  Confirmed Apnea,not asserted: the paired ECG overlaps none of the desaturations');
+        T.eq('A1 · …and its JSON block states 0 covered', block(off).confirmedApnea.coveredDesaturations, 0);
+      }
     });
 
     group(
@@ -159388,6 +159535,35 @@
          reached nobody. The formula is REMOVED (2026-11-29, DEEP-AUDIT-II §13.3) and so is this leg.
          NO SURVIVING SURFACE COMPUTES AN ABSOLUTE VO₂: `DexProfile.derive()` does not, which is why
          this says so instead of pointing at a replacement. Showing L/min would be a new surface. */
+    });
+
+    /* ── the SpO₂ altitude shift has a floor of 0 (Tern #23910, Lark #23865) ──
+       `upSpo2Adj` is sliced out of `oxydex-profile.js` with `upElevState` and RUN over a stated `UP`.
+       A slice that fails reds; it does not skip, because an unread source reads like a clean one. */
+    group('OxyDex profile — a negative elevation does not raise the SpO₂ norm', 'oxydex-profile · profile · known-answer · extract-and-run', function (T) {
+      var P = String((env.sources || {})['oxydex-profile.js'] || '');
+      var a = P.indexOf('function upElevState() {'),
+        b = a < 0 ? -1 : P.indexOf('\n}', P.indexOf('function upSpo2Adj() {', a));
+      var make = null;
+      if (a >= 0 && b > a) {
+        try {
+          make = new Function('UP', P.slice(a, b + 2) + '\nreturn upSpo2Adj;');
+        } catch (_e) {
+          make = null;
+        }
+      }
+      T.ok('upElevState and upSpo2Adj slice out of oxydex-profile.js and compile', typeof make === 'function', 'slice ' + a + '..' + b);
+      if (typeof make !== 'function') return;
+      function adj(elev) {
+        return make({ elevation: elev })();
+      }
+      T.eq('−400 m gives 0, not −1', adj(-400), 0);
+      T.eq('−1500 m gives 0', adj(-1500), 0);
+      T.eq('0 m gives 0', adj(0), 0);
+      T.eq('1000 m gives 2 (round(1.8))', adj(1000), 2);
+      T.eq('5000 m stays at the cap of 7', adj(5000), 7);
+      T.eq('an unmeasured elevation (null) gives 0', adj(null), 0);
+      T.eq('an unmeasured elevation (NaN) gives 0', adj(NaN), 0);
     });
 
     /* ════ the two qrs worker gates must read the table PRODUCTION loads ════════════════════════
