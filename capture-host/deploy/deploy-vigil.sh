@@ -43,12 +43,12 @@ say "2c/8  /etc must match the repo"
 # its CONTENT was old. MANAGED files are installed; the site-templated unit is only reported, because
 # the repo's copy names a user this box does not have and installing it would stop capture.
 # `--install` exits 1 when it FOUND a stale file, also when it repaired it, so a second run gives the verdict.
-# Exit 3 is a reload that failed: the files agree by then, so only the first run can say it.
+# Exit 3 is a reload that failed. The second run is then red too: it reads the mark of the owed reload.
 CHECK_ETC="$DEST/capture-host/deploy/check-system-files.sh"
 ETC_RC=0
 sudo bash "$DEST/capture-host/deploy/check-system-files.sh" --install || ETC_RC=$?
 if [ "$ETC_RC" != 0 ] && ! bash "$CHECK_ETC"; then
-  echo "   ✗ /etc install FAILED — the udev rules and units are STALE (see above)"; FAILED+=("2c /etc install")
+  echo "   ✗ /etc install FAILED — the check of the system files is still red (see above)"; FAILED+=("2c /etc install")
 fi
 if [ "$ETC_RC" = 3 ]; then
   echo "   ✗ /etc reload FAILED — the new files are in place and not in use (see above)"; FAILED+=("2c /etc reload")

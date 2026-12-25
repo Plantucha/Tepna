@@ -2991,6 +2991,8 @@ function renderAutopull(ap){
 function adapterInfoText(s){
   if(!s || !s.adapter) return 'adapter —';
   const p = s.adapter_present;
+  // In the kernel, but BlueZ does not list it: no sensor can connect on it (vigil, 2026-12-24).
+  if(p === true && s.adapter_listed === false) return 'adapter ' + s.adapter + ' (not listed by BlueZ)';
   return 'adapter ' + s.adapter + (p === true ? '' : p === false ? ' (absent from the box)' : ' (presence unread)');
 }
 

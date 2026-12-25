@@ -28,6 +28,11 @@ THE DETECTION RULE, PRE-STATED (2026-09-22, before the journal was measured):
       run == 1 → SHORTFALL (an isolated miss — the headline held, a named radio missed once; reported,
                             not convicted: one slow poll on a loaded box is not a wedge)
       every determinable probe True → PASS
+  · THE SECOND WITNESS, pre-stated 2026-12-24 (Tern #24191, before any night held it): `bluez_lists`, what
+    BlueZ says of the radio at that poll. On 2026-12-24 a half attach left a radio that answered each
+    probe and that BlueZ did not list, so no sensor could connect on it and this verdict read PASS.
+    False takes the SAME rule on its own run: ≥ 2 → FAIL, 1 → SHORTFALL. None (BlueZ gave no answer, or
+    a row from before the column) is never a verdict. The two witnesses never join into one run.
   · ADDED 2026-12-22 (board #19406, U24-4): a run does not continue across a hole. Two False probes
     more than `RUN_BREAK_MS` apart are two runs: nobody probed the radio between them, or it was off
     the bus, and a wedge that nobody observed is not a wedge that persisted.
@@ -53,9 +58,13 @@ import verdict as VD
 
 GATE = "adapter-hci"
 CRITERION = {"name": "consecutive_unanswered_polls", "threshold": 1, "unit": "polls", "direction": "lte"}
+# The same limit for the second witness. It is named only when BlueZ alone caused the status, so a verdict never
+# cites a run that its own result does not hold, and the series of the name above stays whole (Tern #24270).
+UNLISTED_CRITERION = {**CRITERION, "name": "consecutive_unlisted_polls"}
 FILE_NAME = "ADAPTERHCI.csv"
 VERDICT_NAME = "ADAPTERHCI-VERDICT.json"
-HEADER = "probed_ms;hci;mac;pinned;up;responds;probe_ms"
+HEADER = "probed_ms;hci;mac;pinned;up;responds;probe_ms;bluez_lists"
+OLD_FIELDS = 7  # a row from before `bluez_lists` (2026-12-24); it reads None there
 TOOL = "capture-host/adapter_hci.py"
 
 
@@ -67,8 +76,10 @@ def _untri(s: str):
     return None if s == "" else s == "1"
 
 
-def row(probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_ms: float | None) -> str:
-    """One CSV row. `up` and `responds` are tri-state and an undeterminable one is written EMPTY, never 0
+def row(
+    probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_ms: float | None, bluez_lists=None
+) -> str:
+    """One CSV row. `up`, `responds` and `bluez_lists` are tri-state and an undeterminable one is EMPTY, never 0
     (§∅ — absence is not a number). `probe_ms` is empty too when this row timed no probe."""
     return ";".join(
         [
@@ -79,6 +90,7 @@ def row(probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_
             _tri(up),
             _tri(responds),
             "" if probe_ms is None else str(int(probe_ms)),
+            _tri(bluez_lists),
         ]
     )
 
@@ -87,8 +99,10 @@ def parse_row(line: str) -> dict | None:
     """The inverse of `row`; None for the header, a blank, or a malformed line (a torn last line on a
     live file must not take the night's verdict down with it)."""
     parts = line.rstrip("\n").split(";")
-    if len(parts) != 7:
-        return None  # the header has 7 fields too: its `probed_ms` fails the int() below and reads None
+    if len(parts) not in (OLD_FIELDS, OLD_FIELDS + 1):
+        return None  # a header has as many fields as its rows: its `probed_ms` fails the int() below
+    if len(parts) > OLD_FIELDS and parts[OLD_FIELDS] not in ("", "0", "1"):
+        return None  # torn or fused; read as a tri-state it would say "not listed"
     try:
         return {
             "probed_ms": int(parts[0]),
@@ -98,20 +112,30 @@ def parse_row(line: str) -> dict | None:
             "up": _untri(parts[4]),
             "responds": _untri(parts[5]),
             "probe_ms": None if parts[6] == "" else int(parts[6]),
+            "bluez_lists": _untri(parts[OLD_FIELDS]) if len(parts) > OLD_FIELDS else None,
         }
     except ValueError:
         return None
 
 
+def _header_owed(path: str) -> bool:
+    """True when the last line of `path` has another number of fields than `HEADER`. The rows of an older
+    build stay as they are, and the new header goes in once, below them. Call it after the cut."""
+    with open(path, "rb") as fh:
+        fh.seek(max(0, os.path.getsize(path) - 512))  # a row is about 60 bytes
+        return fh.read().splitlines()[-1].count(b";") != HEADER.count(";")
+
+
 def append_rows(root: str, rows: list[str], log=None) -> bool:
-    """Append to `<root>/ADAPTERHCI.csv`, header on first write. NEVER raises — a record about a radio
-    must not become a second failure while one is wedged. No root, no journal (a relative path would
+    """Append to `<root>/ADAPTERHCI.csv`, header on first write and after a change of the columns. NEVER
+    raises — a record about a radio must not become a second failure while one is wedged. No root, no journal (a relative path would
     land wherever the daemon runs; `_wedge_fire_record` learned the same)."""
     if not root or not rows:
         return False
     try:
         path = os.path.join(root, FILE_NAME)
-        new = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
+        # a torn last row must not fuse with the next one
+        new = not torn_tail.cut_torn_tail(path) or _header_owed(path)
         with open(path, "a", encoding="utf-8") as fh:
             if new:
                 fh.write(HEADER + "\n")
@@ -303,6 +327,9 @@ def verdict_object(
         longest, isolated, total = _runs(flags, [r["probed_ms"] for r in rs])
         det = [r for r in rs if r["responds"] is not None]
         unanswered = [r for r in rs if r["responds"] is False]
+        asked = [r for r in rs if r.get("bluez_lists") is not None]
+        unlisted = [r for r in asked if r["bluez_lists"] is False]
+        gone_run, gone_once, _ = _runs([r["bluez_lists"] for r in asked], [r["probed_ms"] for r in asked])
         # THE LAST POLL THAT FOUND IT NAMES IT, not simply the last poll. A radio that LEAVES the bus
         # mid-night ends on rows whose `hci` is empty by construction (`capture._record_adapter_hci`
         # writes the configured MAC with no hciN), and reading `rs[-1]` there would drop the name the
@@ -322,8 +349,17 @@ def verdict_object(
             "isolated_misses": isolated,
             "first_unanswered_ms": unanswered[0]["probed_ms"] if unanswered else None,
             "last_unanswered_ms": unanswered[-1]["probed_ms"] if unanswered else None,
+            # What BlueZ said. ∅ With no answer from BlueZ all night, the counts are None and never 0.
+            "bluez_polls": len(asked),
+            "unlisted": len(unlisted) if asked else None,
+            "longest_unlisted_run": gone_run if asked else None,
+            "isolated_unlisted": gone_once if asked else None,
+            "first_unlisted_ms": unlisted[0]["probed_ms"] if unlisted else None,
+            "last_unlisted_ms": unlisted[-1]["probed_ms"] if unlisted else None,
         }
-    checked = sum(1 for p in per.values() if p["determinable"] > 0)
+    # A radio that BlueZ did not list was examined, also when no probe of it was determinable: the verdict
+    # can name it, so it is in the population.
+    checked = sum(1 for p in per.values() if p["determinable"] > 0 or p["unlisted"])
     pop = {"checked": checked, "eligible": len(per), "excluded": len(per) - checked}
     # Radios that ANSWERED at least once, not radios with a determinable probe: an all-False radio is
     # determinable and answered nothing, so counting it here would claim an HCI image it never showed.
@@ -360,38 +396,57 @@ def verdict_object(
         )
     dead = {m: p for m, p in per.items() if p["longest_run"] >= 2}
     missed = {m: p for m, p in per.items() if p["longest_run"] == 1}
+    gone_from_bluez = {
+        m: p for m, p in per.items() if p["longest_unlisted_run"] is not None and p["longest_unlisted_run"] >= 2
+    }
+    gone_once_from_bluez = {m: p for m, p in per.items() if p["longest_unlisted_run"] == 1}
 
     def _name(m, p):
         return f"{p['hci']} {m}{' (pinned)' if p['pinned'] else ''}"
 
-    if dead:
+    if dead or gone_from_bluez:
         return VD.make(
             gate=GATE,
             status="FAIL",
             population=pop,
-            criterion=CRITERION,
+            criterion=CRITERION if dead else UNLISTED_CRITERION,
             result=result,
             evidence=ev,
             tool=TOOL,
             reason="; ".join(
-                f"{_name(m, p)}: {p['unanswered']} of {p['determinable']} polls unanswered, "
-                f"longest run {p['longest_run']}, first at {p['first_unanswered_ms']} ms, last at "
-                f"{p['last_unanswered_ms']} ms"
-                for m, p in dead.items()
+                [
+                    f"{_name(m, p)}: {p['unanswered']} of {p['determinable']} polls unanswered, "
+                    f"longest run {p['longest_run']}, first at {p['first_unanswered_ms']} ms, last at "
+                    f"{p['last_unanswered_ms']} ms"
+                    for m, p in dead.items()
+                ]
+                + [
+                    f"{_name(m, p)}: not listed by BlueZ at {p['unlisted']} of {p['bluez_polls']} polls, "
+                    f"longest run {p['longest_unlisted_run']}, first at {p['first_unlisted_ms']} ms, last at "
+                    f"{p['last_unlisted_ms']} ms"
+                    for m, p in gone_from_bluez.items()
+                ]
             ),
         )
-    if missed:
+    if missed or gone_once_from_bluez:
         return VD.make(
             gate=GATE,
             status="SHORTFALL",
             population=pop,
-            criterion=CRITERION,
+            criterion=CRITERION if missed else UNLISTED_CRITERION,
             result=result,
             evidence=ev,
             tool=TOOL,
             reason="; ".join(
-                f"{_name(m, p)}: {p['isolated_misses']} isolated unanswered poll(s) of {p['determinable']}"
-                for m, p in missed.items()
+                [
+                    f"{_name(m, p)}: {p['isolated_misses']} isolated unanswered poll(s) of {p['determinable']}"
+                    for m, p in missed.items()
+                ]
+                + [
+                    f"{_name(m, p)}: not listed by BlueZ at {p['isolated_unlisted']} isolated poll(s) of "
+                    f"{p['bluez_polls']}"
+                    for m, p in gone_once_from_bluez.items()
+                ]
             ),
         )
     return VD.make(
