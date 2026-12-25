@@ -249,6 +249,11 @@
   function intervalOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ — A LENGTH OF 0 OR LESS IS NO LENGTH (Tern #24406, item 3). A stated `durationMin` of 0 hid the epoch
+     grid beside it, and one of -30 gave a recorded time of -1800 s. */
+  function lengthOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
   /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
      and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
      SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
@@ -836,6 +841,7 @@
        those guards came back with `_hr: 0`. Measured: the bench printed "Resting HR 0 bpm" in the
        good band, the export wrote `hr: 0`, and the `hrRest` baseline read a mean of 30 over [0, 60].
        Every producer now meets one rule here, where each row is rebuilt. */
+    r._spanMin = lengthOrNull(r._spanMin);
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
     r._sdnn = notNegativeOrNull(r._sdnn);
@@ -981,7 +987,8 @@
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
+        const lost = _dropNote(_rider) + (opts.noHrv ? ' (' + opts.noHrv + ' with no HRV values)' : '');
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + lost + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -1056,13 +1063,21 @@
    (and multiple sessions per day) land in one import; the dedup keeps re-imports
    idempotent. Welltory-app-only subjective metrics (Stress/Energy/Coherence) have
    no ECG equivalent → left NULL, so their derived cards read '—'. */
+  /* THE START STAMP OF AN ENVELOPE (Tern #24406, item 8). `clock.js` owns the plausible window. A 0, an
+     empty string and an epoch in seconds each gave a row in January 1970, and the page counted it. Only
+     a number in the window is a stamp. */
+  function _envStartMs(env) {
+    const v = env && typeof env === 'object' && env.recording ? env.recording.startEpochMs : null;
+    return typeof v === 'number' ? DexClock.eventSortKeyMs({ tMs: v }, null) : null;
+  }
   function _envToSeed(env) {
     if (!env || typeof env !== 'object') return null;
     const rec = env.recording || {},
       hrv = env.hrv || {};
     const tm = hrv.time || {},
       fq = hrv.frequency || {};
-    const tMs = rec.startEpochMs != null && isFinite(rec.startEpochMs) ? +rec.startEpochMs : NaN;
+    const _start = _envStartMs(env);
+    const tMs = _start == null ? NaN : _start;
     if (!isFinite(tMs)) return null;
     /* DEEP-AUDIT-FOLLOWUPS §B2 — absence seeds to NULL, not 0. This used to map every missing field to
      `0`, which is what collapsed HRVDex's n.u. denominator to an epsilon in §3 (`_totalPow − _vlf`
@@ -1080,7 +1095,7 @@
     const _epochs = (env.timeseries && env.timeseries.epochs) || null;
     const _stage = (env.sleep && env.sleep.stageMinutes) || null;
     let spanReason = null;
-    let spanMin = n(rec.durationMin); //  1 · an emitter that states it outright (PulseDex)
+    let spanMin = lengthOrNull(n(rec.durationMin)); //  1 · an emitter that states it outright (PulseDex)
     if (spanMin == null && _epochs && _epochs.length) spanMin = _epochs.length * 5; //  2 · 5-min epoch grid (ECGDex rich)
     if (spanMin == null && _stage) {
       //  3 · time in bed = every stage bucket, wake included
@@ -1215,6 +1230,11 @@
       seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
+    /* ∅ — AN ENVELOPE WITH NO HRV IS NOT A MEASUREMENT (Tern #24406, item 1). An OxyDex night has a start
+       and a length but no `hrv` block. It became an all-night row of nulls with no reason, and the page
+       counted it. A block that names why its numbers are absent keeps its row and that reason. */
+    const named = seed._valueReason != null || seed._pnn50Reason != null;
+    if (!env.hrv || (!named && HRV_VALUE_FIELDS.every((k) => seed[k] == null))) return null;
     return seed;
   }
   function ingestGangliorJSON(text, opts) {
@@ -1233,10 +1253,11 @@
     else if (data && (data.recording || data.hrv)) envs = [data]; // single envelope
     /* ∅ HS-2 (Tern batch 155 D2): an envelope that `_envToSeed` refuses leaves with a COUNT, in the
        shape the summary reader publishes. `.filter(Boolean)` dropped it silently, and the export
-       then published `rowsDropped: null`. An envelope with no finite start stamp counts under
-       `stamp`; a member that is not an object counts in `total` only. */
+       then published `rowsDropped: null`. An envelope with no plausible start stamp counts under
+       `stamp`; a member that is not an object, or one with no HRV value, counts in `total` only. */
     const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     const seeds = [];
+    let noHrv = 0;
     envs.forEach((e) => {
       const sd = _envToSeed(e);
       if (sd) {
@@ -1244,15 +1265,21 @@
         return;
       }
       _dropped.total++;
-      if (e && typeof e === 'object') _dropped.stamp++;
+      if (!e || typeof e !== 'object') return;
+      if (_envStartMs(e) == null) _dropped.stamp++;
+      else noHrv++;
     });
+    if (!seeds.length && noHrv) {
+      _ui.setStatus('⚠ No measurement added. ' + noHrv + ' recording' + (noHrv === 1 ? ' holds' : 's hold') + ' no HRV values.');
+      return;
+    }
     if (!seeds.length) {
       _ui.setStatus('⚠ No ECGDex/Ganglior HRV recordings found in that JSON (need recording.startEpochMs + hrv.time).');
       return;
     }
     const rows = seeds.map(_rowFromSeed).filter((r) => isFinite(r._tMs));
     /** @type {any} */ (rows).rowsDropped = _dropped;
-    commitRows(rows, opts || {});
+    commitRows(rows, Object.assign({}, opts, { noHrv: noHrv }));
   }
 
   /* computeDerived(rowsArg?) — derives every d_* column IN PLACE on `rowsArg`, defaulting to the module's

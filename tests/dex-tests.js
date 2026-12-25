@@ -2609,11 +2609,9 @@
         var nb = B._envToSeed({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: recOf(0) });
         var odd = B._envToSeed({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: recOf(480), hrv: { absentReason: 'beats-unreadable', time: { hr: 55, rmssd: 40, sdnn: 62 } } });
         T.eq('∅ a zero-span envelope keeps its reason beside the nulls', zs && zs._valueReason, 'zero-span');
-        T.eq('CONTROL · an envelope with no HRV block states no value reason', nb && nb._valueReason, null);
+        T.eq('∅ an envelope with no HRV block gives no row (#24406 item 1)', nb, null);
         var exZ = B.hrvBuildNodeExport([B._rowFromSeed(zs)], {}).measurements[0];
-        var exN = B.hrvBuildNodeExport([B._rowFromSeed(nb)], {}).measurements[0];
         T.eq('∅ the export names the zero span', exZ.valueReason, 'zero-span');
-        T.ok('…so the two measurements are no longer byte-identical', JSON.stringify(exZ) !== JSON.stringify(exN), JSON.stringify(exZ));
         T.eq('∅ a term this node does not know refuses under its own name', odd && odd._valueReason + '/' + odd._rmssd + '/' + odd._hr, 'upstream-refused/null/null');
         T.ok(
           '…and every term the import writes is in the closed vocabulary',
@@ -2657,6 +2655,71 @@
         }
       }
     );
+    group('HRVDex import — no row for an envelope with no HRV, no 1970 stamp, and no length of 0 or less (#24406)', 'hrvdex-dsp · import · absence', function (T) {
+      var H = env.HRVDex && env.HRVDex._bare;
+      if (!H || typeof H.ingestGangliorJSON !== 'function' || typeof H._envToSeed !== 'function') {
+        T.skip('HRVDex internals reachable', 'env.HRVDex._bare is absent in this lane');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 5, 23, 0, 0);
+      var mk = function (rec, hrv, more) {
+        return Object.assign({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: Object.assign({ startEpochMs: t0 }, rec), hrv: hrv }, more);
+      };
+      var real = { time: { rmssd: 40, sdnn: 50 } };
+      var savedRows = env.HRVDex.allRows,
+        savedHooks = env.HRVDex.getHooks(),
+        said = '';
+      var load = function (envs) {
+        said = '';
+        env.HRVDex.allRows = [];
+        H.ingestGangliorJSON(JSON.stringify(envs), { replace: true });
+        return env.HRVDex.allRows.length;
+      };
+      try {
+        env.HRVDex.setHooks({
+          setStatus: function (m) {
+            said = m;
+          },
+          setProgress: function () {},
+          rerender: function () {},
+          inferFromData: function () {}
+        });
+        // 1 · no HRV value and no reason from the source: no row
+        T.eq('∅ an envelope with no HRV block adds no row', load([mk({ durationMin: 480 })]), 0);
+        T.ok('…and the page names the cause', /No measurement added\. 1 recording holds no HRV values\./.test(said), said);
+        T.eq('∅ a block with only nulls and no reason adds no row', load([mk({ durationMin: 480 }, { time: { rmssd: null, sdnn: null } })]), 0);
+        T.eq('∅ a seam in a recording with no HRV block gives no row', H._envToSeed(mk({ validity: { seams: 2 } })), null);
+        T.eq('one real night beside two empty ones is one row', load([mk({}, real), mk({}), mk({ startEpochMs: t0 + 864e5 }, {})]), 1);
+        T.ok('…and the page counts the two', /Added 1 measurement · 2 rows the reader could not use \(2 with no HRV values\)/.test(said), said);
+        T.eq('…and so does the drop count', JSON.stringify(env.HRVDex.allRows.rowsDropped), JSON.stringify({ total: 2, short: 0, stamp: 0, fields: 0 }));
+        T.eq('CONTROL · a block that names its absence keeps its row', load([mk({}, { absentReason: 'zero-span', time: {} })]) + '/' + env.HRVDex.allRows[0]._valueReason, '1/zero-span');
+        T.eq('CONTROL · a seam that refuses real numbers keeps its row', (H._envToSeed(mk({ validity: { seams: 2 } }, real)) || {})._valueReason, 'clock-seam');
+        T.eq('CONTROL · a lone pNN50 of another population keeps its row', (H._envToSeed(mk({ longRecording: true }, { time: { wholeRecordRMSSD: null, pnn50: 8 } })) || {})._pnn50, 8);
+        T.eq('CONTROL · one HRV value is enough', load([mk({}, { frequency: { hf: 300 } })]), 1);
+        T.ok('CONTROL · a clean import adds no words', /Added 1 measurement — 1 total/.test(said), said);
+        // 8 · the start stamp
+        [0, '', 1767596400, String(t0), true, 4.1e12, null].forEach(function (v) {
+          T.eq('∅ a start stamp of ' + JSON.stringify(v) + ' gives no row', load([mk({ startEpochMs: v }, real)]), 0);
+          T.ok('…and the page asks for the stamp', /need recording\.startEpochMs/.test(said), said);
+        });
+        T.eq(
+          'an unplaceable stamp counts under stamp, an empty block does not',
+          (load([mk({}, real), mk({ startEpochMs: 0 }, real), mk({ startEpochMs: 0 })]), env.HRVDex.allRows.rowsDropped.stamp),
+          2
+        );
+        // 3 · the length
+        var grid = { timeseries: { epochs: new Array(96).fill({}) } };
+        T.eq('∅ a length of 0 lets the epoch grid decide', H._envToSeed(mk({ durationMin: 0 }, real, grid))._spanMin, 480);
+        T.eq('∅ a negative length does too', H._envToSeed(mk({ durationMin: -30 }, real, grid))._spanMin, 480);
+        T.eq('∅ with no grid the length is absent', H._envToSeed(mk({ durationMin: -30 }, real))._spanMin, null);
+        T.eq('CONTROL · a stated length wins over the grid', H._envToSeed(mk({ durationMin: 400 }, real, grid))._spanMin, 400);
+        T.eq('∅ a stored length of -30 comes back absent', H._rowFromSeed({ tMs: t0, _rmssd: 40, _spanMin: -30 })._spanMin, null);
+        T.eq('CONTROL · a stored length of 480 stands', H._rowFromSeed({ tMs: t0, _rmssd: 40, _spanMin: 480 })._spanMin, 480);
+      } finally {
+        env.HRVDex.setHooks(savedHooks);
+        env.HRVDex.allRows = savedRows;
+      }
+    });
     group(
       'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
       'hrvdex-dsp · hrvdex-render · absence · import · export',
@@ -152687,7 +152750,7 @@
 
       // ── _envToSeed: ECGDex ganglior.node-export → HRVDex row ──
       T.ok('_envToSeed defined', /function _envToSeed/.test(s));
-      T.ok('_envToSeed reconstructs tMs from recording.startEpochMs', /rec\.startEpochMs/.test(s));
+      T.ok('_envToSeed reconstructs tMs from recording.startEpochMs', /_envStartMs\(env\)/.test(s));
       T.ok('_envToSeed returns null (honest-null) when the start clock is missing', /if\s*\(!isFinite\(tMs\)\)\s*return null/.test(s));
       T.ok('_envToSeed prefers whole-record SDNN/RMSSD (cross-node comparability)', /wholeRecordRMSSD/.test(s) && /wholeRecordSDNN/.test(s));
       // P4: the Baevsky-SI geometric inputs are now read from the envelope (were hardcoded 0)
