@@ -1898,10 +1898,10 @@
       };
       var twaHigh = twaHtml(80),
         twaLow = twaHtml(10);
-      T.eq('F2 · a TWA of 80 µV draws its value with no colour and no word', twaHigh.pill, '<div class="gang-pill"><b>TWA 80 µV</b></div>');
-      T.eq('F2 · a TWA of 10 µV draws the same plain pill', twaLow.pill, '<div class="gang-pill"><b>TWA 10 µV</b></div>');
-      T.eq('F2 CONTROL · the export flag stays for its readers', [twaHigh.flag, twaLow.flag], [true, false]);
-      T.eq('F2 · the note of the flag gives no verdict (board #25222)', twaHigh.note, 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.');
+      T.eq('F2 · a TWA of 80 µV draws its value with no colour and no word', twaHigh.pill, '<div class="gang-pill"><b>TWA 80 µV</b> · no noise control in this export</div>');
+      T.eq('F2 · a TWA of 10 µV draws the same plain pill', twaLow.pill, '<div class="gang-pill"><b>TWA 10 µV</b> · no noise control in this export</div>');
+      T.eq('F2 · the export keeps the key of the flag, and null says that this node judges nothing (board #25918)', [twaHigh.flag, twaLow.flag], [null, null]);
+      T.ok('F2 · the note gives no verdict (board #25222)', /has no noise floor for this/.test(twaHigh.note) && !/flags|instability/.test(twaHigh.note), twaHigh.note);
 
       /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
       var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });
