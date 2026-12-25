@@ -45,14 +45,22 @@
      refuses it (SO-1, Tern batch 162 F1). */
   var ACC_MIN_SPAN_SEC = 30;
 
+  // rows → seconds on the device counter (relNs) from the first row to the last, or null when an end has no count.
+  function deviceSpanSec(rows) {
+    var a = rows[0],
+      b = rows[rows.length - 1];
+    return a && b && isFinite(a.relNs) && isFinite(b.relNs) && b.relNs > a.relNs ? (b.relNs - a.relNs) / 1e9 : null;
+  }
+
   // rows → measured rate over the device span (relNs), else the stamped span; null when neither spans
   // two rows. Never a nominal rate: the delivered ACC rate runs 20.9–202.7 Hz across the corpus.
   function measuredFs(rows) {
     var n = rows.length;
     if (n < 2) return null;
     var a = rows[0],
-      b = rows[n - 1];
-    if (a && b && isFinite(a.relNs) && isFinite(b.relNs) && b.relNs > a.relNs) return (n - 1) / ((b.relNs - a.relNs) / 1e9);
+      b = rows[n - 1],
+      dev = deviceSpanSec(rows);
+    if (dev != null) return (n - 1) / dev;
     if (a && b && a.tMs != null && b.tMs != null && b.tMs > a.tMs) return (n - 1) / ((b.tMs - a.tMs) / 1000);
     return null;
   }
@@ -111,7 +119,11 @@
       /* SO-1 (Tern batch 162 F1) — the frame carries its own span beside `fs`. Eleven stamped rows
          gave a measured rate, so a 0.2 s stub was usable, took the arm slot and anchored the merged
          recording. A stream shorter than one 30 s epoch holds no epoch of MotionDex output, so it
-         refuses here and takes no slot. `spanSec` is null when no two rows carry a stamp. */
+         refuses here and takes no slot.
+         PA-1 (Tern #26677) — the span reads the device counter first, as `measuredFs` and the axis of
+         MotionDex do, and the host stamps only when the counter gives none. On the stamps alone, a host
+         clock that stepped back 1 h refused a 40 min file, and one that stepped forward let a 0.4 s
+         stub in. A file with no host stamp has no start time, so it stays refused, under its own name. */
       var tLast = null;
       for (var j = rows.length - 1; j >= 0; j--) {
         if (rows[j] && rows[j].tMs != null) {
@@ -119,8 +131,9 @@
           break;
         }
       }
-      var spanSec = t0 != null && tLast != null ? (tLast - t0) / 1000 : null;
-      var usable = rows.length > 10 && fs != null && spanSec != null && spanSec >= ACC_MIN_SPAN_SEC;
+      var devSpan = deviceSpanSec(rows);
+      var spanSec = devSpan != null ? devSpan : t0 != null && tLast != null ? (tLast - t0) / 1000 : null;
+      var usable = rows.length > 10 && t0 != null && fs != null && spanSec != null && spanSec >= ACC_MIN_SPAN_SEC;
       var frame = root.SignalFrame.toSignalFrame(
         'acc',
         {
@@ -132,9 +145,13 @@
             ? null
             : rows.length <= 10
               ? 'only ' + rows.length + ' ACC row' + (rows.length === 1 ? '' : 's')
-              : fs == null || spanSec == null
-                ? 'ACC rows carry no stamped span (rate unmeasurable)'
-                : 'ACC span ' + spanSec.toFixed(1) + ' s is shorter than one ' + ACC_MIN_SPAN_SEC + ' s epoch'
+              : t0 == null
+                ? 'no ACC row carries a host stamp, so the recording has no start time'
+                : spanSec != null && spanSec < 0
+                  ? 'the host clock steps back in this file: the last ACC stamp is ' + (-spanSec).toFixed(1) + ' s before the first, and no device counter gives the span'
+                  : fs == null || spanSec == null
+                    ? 'ACC rows carry no stamped span (rate unmeasurable)'
+                    : 'ACC span ' + spanSec.toFixed(1) + ' s is shorter than one ' + ACC_MIN_SPAN_SEC + ' s epoch'
         },
         prov
       );

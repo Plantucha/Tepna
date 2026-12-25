@@ -113337,6 +113337,96 @@
       T.eq('S3 CONTROL · the top-level adapter key stays', exp2 && exp2.schema.ingest.adapter, 'polar-acc');
     });
 
+    /* PA-1 (Tern #26677) — the span of an ACC file reads the device counter first. One leg for each row of
+       the reviewed table, on made-up files: the host stamps change and the counter does not. */
+    group(
+      'PA-1 — the ACC span reads the device counter, so a host clock step neither refuses nor admits a file (Tern #26677)',
+      'polar-acc · signal-adapters · signal-spec · motiondex-dsp',
+      function (T) {
+        var SA = env.SignalAdapters,
+          MD = env.MotionDex;
+        if (!(SA && MD && env.SignalSpec && typeof SA.byId === 'function')) {
+          T.ok('SignalAdapters + SignalSpec + MotionDex co-loaded', false, 'load signal-spec.js, adapters/polar-acc.js and motiondex-dsp.js into both runners');
+          return;
+        }
+        var ad = SA.byId('polar-acc'),
+          T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          HZ = 26;
+        // stampMs(i, n, ms) → the host stamp of row i, or null for a blank cell. `counter: false` leaves every counter cell blank.
+        var file = function (n, stampMs, counter) {
+          var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+          for (var i = 0; i < n; i++) {
+            var ms = stampMs(i, n, T0 + Math.round((i * 1000) / HZ));
+            var stamp = ms == null ? '' : new Date(ms).toISOString().slice(0, 23);
+            out.push(stamp + ';' + (counter === false ? '' : '599628' + String(Math.round((i * 1e9) / HZ)).padStart(13, '0')) + ';' + (30 + (i % 5)) + ';40;1000');
+          }
+          return out.join('\n');
+        };
+        var run = function (text) {
+          return SA.runAdapter(ad, text, { files: ['Polar_H10_AAAA_20260610_220000_ACC.txt'], parseSensorXYZ: MD.parseSensorXYZ });
+        };
+        var H = 3600000,
+          N40 = 40 * 60 * HZ + 1,
+          near = function (f, sec) {
+            return !!f && typeof f.spanSec === 'number' && Math.abs(f.spanSec - sec) < 0.1;
+          };
+        var usable = [
+          ['40 min, no step', (i, n, ms) => ms],
+          ['the host steps back 1 h', (i, n, ms) => (i > n / 2 ? ms - H : ms)],
+          ['only the first row is stamped', (i, n, ms) => (i === 0 ? ms : null)],
+          ['the stamps stop at 20 min', (i, n, ms) => (i <= n / 2 ? ms : null)]
+        ];
+        usable.forEach(function (c) {
+          var f = run(file(N40, c[1]));
+          T.eq(c[0] + ' · usable', f && f.usable, true);
+          T.ok(c[0] + ' · the span is 2400 s', near(f, 2400), f && f.spanSec);
+          T.eq(c[0] + ' · no reason', f && f.reason, null);
+        });
+        var none = run(
+          file(N40, function () {
+            return null;
+          })
+        );
+        T.eq('no row is stamped · refused', none && none.usable, false);
+        T.ok('no row is stamped · the reason names the absent host stamp', none && /no ACC row carries a host stamp/.test(none.reason || ''), none && none.reason);
+        T.ok('no row is stamped · the reason does not blame the rate', none && none.fs != null && !/unmeasurable/.test(none.reason || ''), none && none.reason);
+        var fwd = run(
+          file(12, function (i, n, ms) {
+            return i > 5 ? ms + H : ms;
+          })
+        );
+        T.eq('12 rows, the host steps forward 1 h · refused (SO-1)', fwd && fwd.usable, false);
+        T.ok('12 rows, the host steps forward 1 h · the reason names the epoch', fwd && /span 0\.4 s is shorter than one 30 s epoch/.test(fwd.reason || ''), fwd && fwd.reason);
+        // No counter value: the stamps are the only clock, and a step back is named as one.
+        var back = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return i > n / 2 ? ms - H : ms;
+            },
+            false
+          )
+        );
+        T.eq('no counter, the host steps back 1 h · refused', back && back.usable, false);
+        T.ok(
+          'no counter, the host steps back 1 h · the reason names the step',
+          back && /host clock steps back/.test(back.reason || '') && !/shorter than/.test(back.reason || ''),
+          back && back.reason
+        );
+        var plain = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return ms;
+            },
+            false
+          )
+        );
+        T.eq('CONTROL · no counter and no step · usable on the stamps', plain && plain.usable, true);
+        T.ok('CONTROL · no counter and no step · the span is 2400 s', near(plain, 2400), plain && plain.spanSec);
+      }
+    );
+
     group(
       'Companion-bundle ingest — ECG/PPG sidecars reach compute() via ctx.companions (HANDOFF §2(b))',
       'polar-h10-ecg · polar-sense-ppg · signal-orchestrate · pat-gate · signal-adapters',
