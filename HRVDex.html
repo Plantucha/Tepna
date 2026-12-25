@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="08a9dc9d8d65" data-compute-hash="c2922e21bc15">
+<html lang="en" data-manifest-hash="0b3f94dc9835" data-compute-hash="205ba2b90388">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9ylciZj50EYUUKvJKP5rpfM0t6x5TTaKF0M/FkmLssk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JlWw3OkmikvZ9pW9H7fSyy6wEVv6zV7IXUK85fmWjLo=' 'sha256-L8tqukllWZsXV79gvAwXGiaHrGYVPAiNCZbPv5PK78w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-Qt4kH9bMLy/PXJlP/fMUirK9LPUxkZf+gzWAbVuKme8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-siBShq4tgWWnFlYXyaBXx5MAAG5YAQI4zx/J0xnlUEY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9ylciZj50EYUUKvJKP5rpfM0t6x5TTaKF0M/FkmLssk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JlWw3OkmikvZ9pW9H7fSyy6wEVv6zV7IXUK85fmWjLo=' 'sha256-L8tqukllWZsXV79gvAwXGiaHrGYVPAiNCZbPv5PK78w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-Qt4kH9bMLy/PXJlP/fMUirK9LPUxkZf+gzWAbVuKme8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mEspHrWnfiYUYu4s3b3NrelzFJBPdALcpM2X+Dddwk4=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-siBShq4tgWWnFlYXyaBXx5MAAG5YAQI4zx/J0xnlUEY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v4.0.0</title>
@@ -12800,7 +12800,7 @@ body.light .topbar::after{ opacity:.25; }
     },
     inferFromData() {},
     calcVo2Cat(_vo2, _age, _sex) {
-      return '—';
+      return null;
     }
   };
   function setHooks(h) {
@@ -13479,6 +13479,23 @@ body.light .topbar::after{ opacity:.25; }
       out.added++;
     });
     return out;
+  }
+  /* ONE FILE, ONE COUNT PER MEASUREMENT. The app merges each import through `_hrvMergeRows`. The
+     headless road did not, so a row that a file repeats raised its events again and moved the
+     cross-night mean. Both roads now read this list. `rowsRepeated` is the count of the rows the
+     merge took out, and it adds to the count of an earlier pass over the same rows. */
+  function _hrvDistinctRows(rows) {
+    const from = /** @type {any} */ (rows);
+    const out = /** @type {any} */ ([]);
+    _hrvMergeRows(out, rows);
+    out.rowsRepeated = rows.length - out.length + (typeof from.rowsRepeated === 'number' ? from.rowsRepeated : 0);
+    out.rowsDropped = from.rowsDropped || null;
+    out.columnsAbsent = from.columnsAbsent || null;
+    if (from.undatedRows) out.undatedRows = from.undatedRows;
+    return out;
+  }
+  function _hrvParseDistinctRows(text) {
+    return _hrvDistinctRows(_hrvParseSummaryRows(text));
   }
   /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
      of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
@@ -14221,7 +14238,7 @@ body.light .topbar::after{ opacity:.25; }
          label "ml/kg/min HRV-adj", which asserts that a modulation was measured and came out neutral.
          `_rmssd` is null on ordinary paths (`numOrNull` stores a blank Welltory cell as null, `n()`
          stores a missing `hrv.time.rmssd` as null), so the refusal has to travel: NaN through the
-         product, which `d_vo2_cat` already reads as '—' and the roll7 filter already skips. The
+         product, which `d_vo2_cat` already reads as absent and the roll7 filter already skips. The
          HR-only base estimate `d_vo2_base` still ships — it never needed an rMSSD. */
       const rmssd_adj = r._rmssd > 0 ? 1 + 0.08 * (Math.log(r._rmssd) - ln_rmssd_ref) : NaN;
       r.d_vo2_hrv = !isNaN(r.d_vo2_base) ? r.d_vo2_base * rmssd_adj : NaN;
@@ -14238,10 +14255,10 @@ body.light .topbar::after{ opacity:.25; }
       // VO2max fitness category, from the age and sex band table in `calcVo2Cat` (hrvdex-profile.js).
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
-         reason field of its own: the column is a string whose absent form is already '—', and the
+         reason field of its own: the column is a string whose absent form is null, and the
          VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
          resolves to 'M', so the column refuses that too (board #23031, item 6). */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? null : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -14916,6 +14933,9 @@ body.light .topbar::after{ opacity:.25; }
            nothing dropped" from "no counter on this path" unless the clean case says so, so a parse
            ships the object and a caller-supplied row array ships `null`. */
         rowsDropped: _parseDropped,
+        /* The rows that the merge took out as repeats of a row it kept. `measurements` does not hold
+           them. `null` when no merge of this list counted them, as in the app, whose table joins files. */
+        rowsRepeated: rows && typeof (/** @type {any} */ (rows).rowsRepeated) === 'number' ? /** @type {any} */ (rows).rowsRepeated : null,
         /* ∅ — the metric columns the read files did not carry: `files` counts the files with one or
            more absent, `columns` counts the files per metric. `null` when no reader counted them. */
         columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
@@ -15024,14 +15044,16 @@ body.light .topbar::after{ opacity:.25; }
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
+        /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A
+           negative score is no score. */
         var comp = {};
-        if (r._stress > 0) comp.stress = r._stress;
-        if (r._energy > 0) comp.energy = r._energy;
-        if (r._focus > 0) comp.focus = r._focus;
-        if (r._sns > 0) comp.sns = r._sns;
-        if (r._psns > 0) comp.psns = r._psns;
-        if (r._coherence > 0) comp.coherence = r._coherence;
-        if (r._hrv > 0) comp.hrvScore = r._hrv;
+        if (notNegativeOrNull(r._stress) != null) comp.stress = r._stress;
+        if (notNegativeOrNull(r._energy) != null) comp.energy = r._energy;
+        if (notNegativeOrNull(r._focus) != null) comp.focus = r._focus;
+        if (notNegativeOrNull(r._sns) != null) comp.sns = r._sns;
+        if (notNegativeOrNull(r._psns) != null) comp.psns = r._psns;
+        if (notNegativeOrNull(r._coherence) != null) comp.coherence = r._coherence;
+        if (notNegativeOrNull(r._hrv) != null) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
           // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
           comp.meta = { derived: true, tier: 'experimental' };
@@ -15077,11 +15099,12 @@ body.light .topbar::after{ opacity:.25; }
         return r && typeof r === 'object' && !_hrvStamped(r);
       });
       /** @type {any} */ (_kept).columnsAbsent = /** @type {any} */ (input).columnsAbsent || null;
-      return _kept;
+      /** @type {any} */ (_kept).rowsRepeated = /** @type {any} */ (input).rowsRepeated;
+      return _hrvDistinctRows(_kept);
     }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
     if (input.rows != null) return _hrvRowsFromInput(input.rows);
-    if (typeof input.text === 'string') return _hrvParseSummaryRows(input.text);
+    if (typeof input.text === 'string') return _hrvParseDistinctRows(input.text);
     return null;
   }
 
@@ -15135,7 +15158,7 @@ body.light .topbar::after{ opacity:.25; }
     if (!rows || !rows.length) return null;
     return hrvBuildNodeExport(rows, opts);
   };
-  HRVDex.parseRows = _hrvParseSummaryRows;
+  HRVDex.parseRows = _hrvParseDistinctRows;
   // Headless derivation surface (DEEP-AUDIT-2026-07-11 §3/§4): derive the d_* columns on caller-supplied
   // rows without touching app state, so both runners can gate the spectral presence-gates + the unit-guarded
   // MxDMn/MeanRR ratio directly. Also exposes the node-export→row seeding the ECGDex/Ganglior ingest uses.
