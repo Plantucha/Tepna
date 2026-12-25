@@ -138736,6 +138736,19 @@
         T.eq('one unreadable stamp and no hole: the gap check runs and the count is 1', run(0, 0, row7), '["host-span-rows",55,1,0]');
         T.eq('a run of 300 rows with no stamp is not a hole: the largest gap stays under 1 s', run(0, 0, block), '["host-span-rows",55,300,0]');
         T.eq('a hole of 120 s keeps its rate and publishes the hole, with one stamp unreadable', run(120, 240, row7), '["host-span-rows",44,1,120]');
+        /* The ring axis: 100 replies of 10 rows. The rows of a reply share one arrival stamp, and the
+         replies are 5 ms apart. Row 100 is the first row of a reply; row 105 is inside one. */
+        if (typeof P.ringRawAxis === 'function') {
+          var ring = function (noStampRow) {
+            var h = [];
+            for (var q = 0; q < 1000; q++) h.push(q === noStampRow ? Number.NaN : 1000 + Math.floor(q / 10) * 5);
+            var ax = P.ringRawAxis(h);
+            return ax.ok ? ax.replies : 'refused: ' + ax.reason;
+          };
+          T.eq('CONTROL · the ring axis counts 100 replies with each row stamped', ring(-1), 100);
+          T.eq('an unstamped row at the edge of a reply does not join two replies', ring(100), 100);
+          T.eq('an unstamped row inside a reply ends no reply', ring(105), 100);
+        } else T.skip('the ring axis keeps its replies beside an unstamped row', 'ringRawAxis not exported');
         var live = P.parsePPG(
           build(0, 0, none)
             .split('\n')
