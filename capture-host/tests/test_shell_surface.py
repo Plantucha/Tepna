@@ -42,6 +42,7 @@ COVERED = {
     "tepna-btreset.sh": "test_tepna_btreset_sh.py",
     "tepna-wifi.sh": "test_tepna_wifi_sh.py",
     "tepna-btmon.sh": "test_tepna_btmon_sh.py",
+    "tepna-cpap-wifi.sh": "test_tepna_cpap_wifi_sh.py",
     "tepna-update.sh": "test_vigil_update.py",
     "tepna-sniff.sh": "test_tepna_sniff_sh.py",
     "deploy/tepna-fold.sh": "test_fold_unit.py",
@@ -54,7 +55,7 @@ COVERED = {
     "deploy/sync-apps.sh": "test_deploy_sync_apps.py",
     "deploy/check-system-files.sh": "test_deploy_sync_apps.py",
     "deploy/deploy-vigil.sh": "test_deploy_sync_apps.py",
-    "deploy/install-services.sh": "test_deploy_sync_apps.py",
+    "deploy/install-services.sh": "test_deploy_installers_run.py",
     "deploy/expose-monitor.sh": "test_deploy_caddyfile.py",
     "deploy/sse-frames.sh": "test_deploy_sse_frames.py",
     "deploy/enable-cpap-wifi.sh": "test_enable_cpap_wifi.py",
@@ -62,12 +63,11 @@ COVERED = {
     "systemd/tepna-usb-autosuspend.sh": "test_usb_autosuspend_unit.py",
     "systemd/tepna-btattach.sh": "test_btattach_unit.py",
     # asserted below, in this module, against their source — see the docstrings for why each cannot run
-    "deploy/enable-clock-control.sh": "test_shell_surface.py",
+    "deploy/enable-clock-control.sh": "test_deploy_installers_run.py",
     "deploy/enable-gps-stratum1.sh": "test_gps_stratum1_sh.py",
     "tepna-m10-tune.sh": "test_gps_stratum1_sh.py",
-    "deploy/enable-restart-control.sh": "test_shell_surface.py",
-    "deploy/fix-clock-write.sh": "test_shell_surface.py",
-    "deploy/flash-nrf52840-hci.sh": "test_shell_surface.py",
+    "deploy/enable-restart-control.sh": "test_deploy_installers_run.py",
+    "deploy/flash-nrf52840-hci.sh": "test_flash_nrf52840_sh.py",
     "unwedge.sh": "test_shell_surface.py",
     "tools/relevance.sh": "test_relevance_filter.py",
 }
@@ -202,8 +202,8 @@ def test_every_untested_entry_states_a_reason():
 # ── 2 · the sudoers installers — root-only, so their invariants are asserted against the source ──────
 #
 # enable-clock-control.sh / enable-restart-control.sh install /etc/sudoers.d files and root-owned copies
-# of the helpers. They cannot be executed here (they require uid 0 and write to real system paths), but
-# the property that makes them safe is textual and one careless edit from being wrong.
+# of the helpers. test_deploy_installers_run.py runs them with every privileged command stubbed. The
+# property that makes the GRANT safe is textual and one careless edit from being wrong, so it is read here.
 
 CLOCK_INSTALLER = "deploy/enable-clock-control.sh"
 RESTART_INSTALLER = "deploy/enable-restart-control.sh"
@@ -268,6 +268,21 @@ def test_no_installer_grants_a_general_purpose_tool():
                 assert tool not in line.split("NOPASSWD:")[1], f"{rel}: broad grant — {line.strip()!r}"
 
 
+def test_the_two_installers_grant_every_helper_the_code_calls_with_sudo():
+    """`tepna-usbreset.sh`, `tepna-btmon.sh` and `tepna-cpap-wifi.sh` had no grant line in any script. A box
+    set up from this repository alone could not re-bind a wedged adapter, and nothing said so."""
+    granted, installed = [], set()
+    for rel in (CLOCK_INSTALLER, RESTART_INSTALLER):
+        body = _body(rel)
+        granted += re.findall(r"^\$USER_ ALL=\(root\) NOPASSWD: \$DST/(\S+)$", body, re.M)
+        row = re.search(r"^(?:for h in |HELPERS=\()([^;)]+)", body, re.M)
+        assert row, f"{rel}: no list of the helpers that it installs"
+        installed |= set(row.group(1).split())
+    assert len(granted) == len(set(granted)), f"a helper is granted two times: {sorted(granted)}"
+    assert set(granted) == set(helper_path.SUDO_HELPERS) | {"tepna-sysfiles.sh"}
+    assert installed == set(granted), "a grant on a file that the same scripts do not install"
+
+
 def test_the_two_installers_write_separate_sudoers_files():
     """enable-clock-control.sh writes /etc/sudoers.d/tepna WHOLE. If the restart grant appended to that
     file it would be silently erased the next time the clock installer ran."""
@@ -283,7 +298,7 @@ def test_the_two_installers_write_separate_sudoers_files():
 def test_the_readwritepaths_dropin_tolerates_absent_paths():
     """`ReadWritePaths=` without the `-` prefix makes systemd REFUSE TO START the unit when a listed path
     does not exist on this box — turning a permissions fix into a dead capture daemon."""
-    body = _body("deploy/fix-clock-write.sh")
+    body = _body(CLOCK_INSTALLER)
     m = re.search(r"^ReadWritePaths=(.+)$", body, re.M)
     assert m, "no ReadWritePaths line"
     for path in m.group(1).split():

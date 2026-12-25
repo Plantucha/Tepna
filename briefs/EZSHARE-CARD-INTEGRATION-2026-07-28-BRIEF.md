@@ -92,14 +92,18 @@ that began 07-27 21:29 and ended the following morning). The machine creates tom
 The card is an access point: SSID `ez Share`, WPA-PSK, default key `88888888`, and it serves at
 **`192.168.4.1`** with your client on `192.168.4.2/24`.
 
-The whole privileged surface is **three binaries**, and on a stock box they are the only sudoers entries
-you need:
+The privileged surface is **one helper with four fixed verbs**, and it is the only sudoers entry you need:
 
 ```
-NOPASSWD: /usr/sbin/ip, /usr/sbin/wpa_supplicant, /usr/sbin/wpa_cli
+NOPASSWD: /usr/local/lib/tepna/tepna-cpap-wifi.sh
 ```
 
-The sequence:
+> **Changed 2026-12-25.** This section told you to grant `ip`, `wpa_supplicant` and `wpa_cli`. Do not: that
+> grant is wider than this job needs.
+> If a box still has that line in its sudoers file, remove it after the helper is installed.
+
+The helper takes the network name and the derived key on stdin, writes the config itself, and runs this
+sequence:
 
 ```
 ip link set <iface> up

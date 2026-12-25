@@ -28,7 +28,11 @@ set -uo pipefail
 SRC="${TEPNA_SRC:-$(cd "$(dirname "$0")/../.." && pwd)}"
 DEST="${TEPNA_APP_DIR:-/srv/tepna/app}"
 CHECK=0
-[ "${1:-}" = "--check" ] && CHECK=1
+case "$*" in
+  "") ;;
+  --check) CHECK=1 ;;
+  *) echo "unknown argument: $* — usage: bash $0 [--check]" >&2; exit 2 ;;
+esac
 
 [ -d "$SRC" ] || { echo "  ✗ source not found: $SRC"; exit 1; }
 if [ ! -d "$DEST" ]; then
@@ -37,6 +41,19 @@ if [ ! -d "$DEST" ]; then
 fi
 
 shopt -s nullglob
+
+# A NEW FILE BESIDE THE OLD ONE, THEN ONE RENAME. A copy straight over the served file shows half a page to
+# each phone that loads it in that moment, and a full disk leaves the half for good. The name ends in no
+# `.html`, so nobody counts it as a page.
+TMP=""
+trap '[ -z "$TMP" ] || rm -f "$TMP"' EXIT
+trap 'exit 1' INT TERM
+put() {  # put <file in the repo> <file that is served>
+  TMP="$(dirname "$2")/.$(basename "$2").sync-$$"
+  if cp -p "$1" "$TMP" && mv -fT "$TMP" "$2"; then TMP=""; return 0; fi
+  rm -f "$TMP"; TMP=""
+  return 1
+}
 
 # ── WHAT GETS SERVED (CAPTURE-HOST-DEEP-AUDIT §C7) ────────────────────────────────────────────────
 # This selected on EXTENSION — `bundles=("$SRC"/*.html)` — not on "is a self-contained bundle". `$SRC`
@@ -54,11 +71,15 @@ shopt -s nullglob
 # fragment each, so this cannot drift from the gate) plus the two orchestrators — together with an
 # explicit whitelist of the pages index.html links to AND the assets they need. Anything else in the
 # repo root is deliberately not served.
+#
+# The CONTENT says which fragment is an app: it names its `bundle`. `provenance/` also holds ledgers that are
+# no app (`trio-fold.json`, a list of folds). `tools/served-link-check.mjs` uses the same rule.
 apps=()
 for pf in "$SRC"/provenance/*.json; do
   a="$(basename "$pf" .json)"
   case "$a" in _*|index) continue;; esac
-  apps+=("$a.html")
+  if grep -qE '"bundle"[[:space:]]*:' "$pf"; then apps+=("$a.html")
+  else echo "  · names no bundle, so it is no app: provenance/$a.json"; fi
 done
 [ ${#apps[@]} -gt 0 ] || { echo "  ✗ no provenance/<App>.json fragments in $SRC — wrong source directory?"; exit 1; }
 
@@ -67,10 +88,11 @@ PAGES=("Data Unifier.html" "OverDex.html" "index.html" "Architecture.html" "How 
        "Science.html" "Why This Exists.html"
        "CPAPDex Reference.html" "ECGDex Reference.html" "GlucoDex Reference.html"
        "HRVDex Reference.html" "OxyDex Reference.html" "PpgDex Reference.html"
-       "PulseDex Reference.html")
+       "PulseDex Reference.html" "EEGDex Reference.html" "MotionDex Reference.html" "Glossary.html")
 # Sibling files those pages actually reference. A page without its assets is not a served page — it is
 # a blank screen that looks like a deployed one, which is the failure this section exists to stop.
-ASSETS=("dex-badges.css" "manifest.json" "licensing/dex-license.css")
+ASSETS=("dex-badges.css" "manifest.json" "licensing/dex-license.css"
+        "clock.js")   # papers/timestamp-pathology-analysis.html runs the real parser
 ASSET_DIRS=("assets" "how-to-collect" "papers")
 
 # ANALYSIS TOOLS — the third generated tree, and the one with no provenance fragment.
@@ -104,8 +126,14 @@ else
   echo "  · $ANALYSIS_SRC not found — analysis tools NOT considered in this run"
 fi
 
-bundles=()
-for b in "${apps[@]}" "${PAGES[@]}" "${analysis[@]}"; do
+bundles=() noBundle=0
+# An app with no bundle is a FAILURE in both modes: the box goes on with the old bundle, and a "skipped" line
+# with exit 0 hides that.
+for b in "${apps[@]}"; do
+  if [ -e "$SRC/$b" ]; then bundles+=("$SRC/$b")
+  else echo "  ✗ NO BUNDLE in this checkout: $b — the served copy is not renewed"; noBundle=$((noBundle + 1)); fi
+done
+for b in "${PAGES[@]}" "${analysis[@]}"; do
   if [ -e "$SRC/$b" ]; then
     bundles+=("$SRC/$b")
   else
@@ -129,11 +157,11 @@ for f in "${bundles[@]}"; do
       continue
     fi
     [ "$CHECK" = "1" ] && { echo "  ✗ STALE  $b"; changed=$((changed + 1)); continue; }
-    if cp -p "$f" "$DEST/$b"; then changed=$((changed + 1))
+    if put "$f" "$DEST/$b"; then changed=$((changed + 1))
     else echo "  ✗ failed to copy $b"; failed=$((failed + 1)); fi
   else
     [ "$CHECK" = "1" ] && { echo "  ✗ MISSING $b"; added=$((added + 1)); continue; }
-    if cp -p "$f" "$DEST/$b"; then added=$((added + 1))
+    if put "$f" "$DEST/$b"; then added=$((added + 1))
     else echo "  ✗ failed to add $b"; failed=$((failed + 1)); fi
   fi
 done
@@ -143,7 +171,6 @@ done
 for a in "${ASSETS[@]}"; do
   [ -e "$SRC/$a" ] || continue
   d="$DEST/$a"
-  mkdir -p "$(dirname "$d")" 2>/dev/null
   if [ -e "$d" ] && cmp -s "$SRC/$a" "$d"; then
     aSame=$((aSame + 1))
     continue
@@ -153,39 +180,48 @@ for a in "${ASSETS[@]}"; do
     else echo "  ✗ MISSING $a"; aAdded=$((aAdded + 1)); fi
     continue
   fi
-  if cp -p "$SRC/$a" "$d"; then aChanged=$((aChanged + 1))
+  if mkdir -p "$(dirname "$d")" && put "$SRC/$a" "$d"; then aChanged=$((aChanged + 1))
   else echo "  ✗ failed to copy $a"; aFailed=$((aFailed + 1)); fi
 done
+# FILE BY FILE, IN ONE DIRECTION. `diff -rq` also reads a file that only the box has as a difference. The copy
+# does not remove such a file, so `--check` stayed red and the hourly update copied again without end. An extra
+# file gets a line, as an extra page does.
+extra=0
 for a in "${ASSET_DIRS[@]}"; do
   [ -d "$SRC/$a" ] || continue
-  if [ "$CHECK" = "1" ]; then
-    if diff -rq "$SRC/$a" "$DEST/$a" >/dev/null 2>&1; then
-      aSame=$((aSame + 1))
-    else
-      echo "  ✗ STALE/MISSING $a/"; aChanged=$((aChanged + 1))
-    fi
-    continue
-  fi
-  if mkdir -p "$DEST/$a" && cp -pR "$SRC/$a/." "$DEST/$a/"; then aChanged=$((aChanged + 1))
-  else echo "  ✗ failed to copy $a/"; aFailed=$((aFailed + 1)); fi
+  new=0 bad=0
+  while IFS= read -r -d '' f; do
+    f="$a/${f#"$SRC/$a/"}"
+    cmp -s "$SRC/$f" "$DEST/$f" && continue
+    if [ "$CHECK" = "1" ]; then echo "  ✗ STALE/MISSING $f"; new=$((new + 1))
+    elif mkdir -p "$(dirname "$DEST/$f")" && put "$SRC/$f" "$DEST/$f"; then new=$((new + 1))
+    else echo "  ✗ failed to copy $f"; bad=$((bad + 1)); fi
+  done < <(find "$SRC/$a" -type f -print0)
+  if [ "$bad" -gt 0 ]; then aFailed=$((aFailed + 1))
+  elif [ "$new" -gt 0 ]; then aChanged=$((aChanged + 1))
+  else aSame=$((aSame + 1)); fi
+  [ -d "$DEST/$a" ] || continue
+  while IFS= read -r -d '' f; do
+    f="$a/${f#"$DEST/$a/"}"
+    [ -e "$SRC/$f" ] || { echo "  · extra (left alone): $f"; extra=$((extra + 1)); }
+  done < <(find "$DEST/$a" -type f -print0)
 done
 
 # Present in the served set, absent from the repo — reported, never removed (see the header).
-extra=0
 for f in "$DEST"/*.html; do
   b="$(basename "$f")"
   [ -e "$SRC/$b" ] || { echo "  · extra (left alone): $b"; extra=$((extra + 1)); }
 done
 
 if [ "$CHECK" = "1" ]; then
-  echo "  ${#bundles[@]} bundle(s): $same current, $changed stale, $added missing, $extra extra · assets: $aSame current, $aChanged stale, $aAdded missing"
+  echo "  ${#bundles[@]} bundle(s): $same current, $changed stale, $added missing, $noBundle with no bundle, $extra extra · assets: $aSame current, $aChanged stale, $aAdded missing"
   # ASSET COUNTERS ARE IN THE VERDICT. Splitting them out of the bundle totals for the SUMMARY
   # silently dropped them from the EXIT CODE, so a missing asset stopped failing --check: a page
   # without its assets is a blank screen that looks deployed, which is the case this gate exists for.
   # Caught by capture-host's own pytest — the split was a display change and it moved a verdict.
-  [ $((changed + added + aChanged + aAdded)) -eq 0 ] || exit 1
+  [ $((changed + added + aChanged + aAdded + noBundle)) -eq 0 ] || exit 1
   exit 0
 fi
-echo "  ${#bundles[@]} bundle(s): $same already current, $changed refreshed, $added added, $extra extra, $failed failed · assets: $aSame current, $aChanged refreshed, $aAdded added, $aFailed failed"
-[ $((failed + aFailed)) -eq 0 ] || exit 1
+echo "  ${#bundles[@]} bundle(s): $same already current, $changed refreshed, $added added, $extra extra, $failed failed, $noBundle with no bundle · assets: $aSame current, $aChanged refreshed, $aAdded added, $aFailed failed"
+[ $((failed + aFailed + noBundle)) -eq 0 ] || exit 1
 exit 0

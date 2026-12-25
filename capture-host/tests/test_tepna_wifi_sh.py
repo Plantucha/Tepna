@@ -1,330 +1,391 @@
 # tepna-capture — tests/test_tepna_wifi_sh.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
-#
-# tepna-wifi.sh — the NOPASSWD helper that owns the box's Wi-Fi UPLINK.
-#
-# It handles a CREDENTIAL, which makes its argument handling the whole security surface. Two things
-# need pinning, and neither is visible from Python coverage (a .sh is outside that denominator):
-#
-#   1. THE PSK ARRIVES ON STDIN AND MUST NEVER APPEAR IN ARGV. Every argument of every process is
-#      world-readable through /proc/<pid>/cmdline for the lifetime of the call. The stubs below record
-#      their own argv, so the assertion is on what the child processes actually saw.
-#   2. `status` MUST NOT START A SUPPLICANT. A question about the uplink that brings the uplink up is
-#      not a question — and during a CPAP harvest it would fight the harvest for the one radio.
+"""tepna-wifi.sh — the NOPASSWD helper that owns the box's Wi-Fi UPLINK.
+
+It starts a supplicant as ROOT on a config that it writes, from a name and a key that a web client typed.
+Three things need a pin, and none of them is visible from Python coverage:
+
+  1. No byte of the name or the key can add a line to that config, and nobody else can put another config
+     in its place.
+  2. The name and the key come on stdin. Each local user can read the arguments of a process in /proc.
+  3. `status` starts nothing. During a card harvest it would fight the harvest for the one radio.
+
+Each privileged command is a stand-in on PATH, and the supplicant of the stand-ins has a state: it answers
+only between its start and its `terminate`."""
 
 import os
+import re
 import subprocess
 
 import pytest
 
+import wifi_join
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-wifi.sh")
-PSK = "6a4c6233c07e5ca2a9eb92472aff2b8c200be20561592c9dcc5124d880ab49ec"
+NAME = "HotelWifi"
+HEX = NAME.encode().hex()
+KEY = wifi_join.derive_psk(NAME, "correct horse battery")
+GOOD = f"{HEX}\n{KEY}\n"
 
-# `wpa_cli status` is what the script polls for association. COMPLETED means associated.
-STATUS_OK = "bssid=aa:bb:cc:dd:ee:ff\\nssid=HotelWifi\\nwpa_state=COMPLETED\\n"
+pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the seams, so it would reach the real radio")
 
 
-def _run(tmp_path, *args, stdin="", status_out=STATUS_OK, supplicant_rc=0):
-    """Run the real script with every privileged binary stubbed, and return (proc, calls-log)."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    log = tmp_path / "calls.log"
-    log.write_text("")
-    link_state = tmp_path / "link.state"
-    if not link_state.exists():
-        link_state.write_text("down\n")  # the state the box actually sits in after a wifi_down
-    for name, body in (
-        # Records argv, then answers `status` with a canned association state.
-        (
+class Box:
+    def __init__(self, tmp_path, *, alive=False, state="COMPLETED"):
+        self.tmp = tmp_path
+        self.dir = tmp_path / "uplink"
+        self.dir.mkdir(mode=0o700)
+        self.log = tmp_path / "calls"
+        self.log.write_text("")
+        self.conf = tmp_path / "conf-as-read"
+        self.live = tmp_path / "supplicant-is-alive"
+        self.link = tmp_path / "link"
+        self.link.write_text("down\n")  # the state after the card harvest took the link down
+        if alive:
+            self.live.touch()
+        self.bin = tmp_path / "bin"
+        self.bin.mkdir()
+        self.stub("ip", f'case "$1 $2" in "link set") echo "$4" > "{self.link}" ;; "-br addr") echo "$4 UP" ;; esac')
+        self.stub("dhcpcd")
+        self.stub(
             "wpa_cli",
-            f'echo "wpa_cli $*" >> "{log}"\ncase " $* " in *" status "*) printf "{status_out}" ;; esac\nexit 0\n',
-        ),
-        ("wpa_supplicant", f'echo "wpa_supplicant $*" >> "{log}"\nexit {supplicant_rc}\n'),
-        # Tracks link state in a file, so a test can assert the radio ENDS UP enabled rather than
-        # merely that a command was issued. `$3` is the interface, `$4` the verb in `ip link set X up`.
-        (
-            "ip",
-            f'echo "ip $*" >> "{log}"\n'
-            f'if [ "$1" = link ] && [ "$2" = set ]; then echo "$4" > "{link_state}"; fi\nexit 0\n',
-        ),
-        ("dhcpcd", f'echo "dhcpcd $*" >> "{log}"\nexit 0\n'),
-    ):
-        f = bin_dir / name
-        f.write_text("#!/bin/sh\n" + body)
+            f'[ -e "{self.live}" ] || exit 255\n'
+            f'case "$*" in *" status") printf "ssid=x\\nwpa_state={state}\\n" ;; *" terminate") rm -f "{self.live}" ;;'
+            ' *" scan_results") echo the-results ;; esac',
+        )
+        self.supplicant = f'cat "$5" > "{self.conf}"; stat -c %a "$5" >> "{self.log}"; touch "{self.live}"'
+        self.stub("wpa_supplicant", self.supplicant)
+
+    def stub(self, name, body=":", rc=0):
+        f = self.bin / name
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.log}"\n{body}\nexit {rc}\n')
         f.chmod(0o755)
-    env = dict(
-        os.environ,
-        PATH=f"{bin_dir}:{os.environ['PATH']}",
-        # ⚠️ THE SCRIPT'S WAITS, ZEROED — they are for real radios and this harness has none.
-        # Measured 2026-10-05: this file was 46.17 s of a 421.40 s suite, and ONE test was 31.08 s of it:
-        # the association poll, 30 tries at 1 s, against a stub supplicant that reports SCANNING forever
-        # and was never going to associate. The scan settle cost two more tests 3.00 s each.
-        #
-        # The TRY COUNTS are kept (10 and 30) and only the SLEEPS go to zero, which is the part that
-        # matters: the loops still iterate the same number of times, so a test that depends on polling
-        # happening — and on it GIVING UP after the bound — still exercises exactly that. Setting the
-        # counts to 1 would have changed the logic under test; setting the sleeps to 0 removes only time.
-        TEPNA_WIFI_SOCK_S="0",
-        TEPNA_WIFI_SCAN_S="0",
-        TEPNA_WIFI_SETTLE_S="0",
-        TEPNA_WIFI_ASSOC_S="0",
-        TEPNA_WIFI_RUNDIR=str(tmp_path),
-        TEPNA_WIFI_IFACE="wlantest0",
+
+    def run(self, *args, stdin=""):
+        self.log.write_text("")
+        env = {
+            **os.environ,
+            "PATH": f"{self.bin}:{os.environ['PATH']}",
+            "TEPNA_WIFI_RUNDIR": str(self.dir),
+            "TEPNA_WIFI_IFACE": "wlantest0",
+            # Only the SLEEPS go to 0. The counts of the tries stay, so a loop that gives up still does so.
+            **dict.fromkeys((f"TEPNA_WIFI_{w}_S" for w in ("SOCK", "SCAN", "SETTLE", "ASSOC")), "0"),
+        }
+        return subprocess.run(["bash", SH, *args], input=stdin, env=env, capture_output=True, text=True, timeout=90)
+
+    @property
+    def calls(self):
+        return self.log.read_text().splitlines()
+
+    def started(self):
+        return [c for c in self.calls if c.startswith("wpa_supplicant ")]
+
+
+@pytest.fixture
+def box(tmp_path):
+    return Box(tmp_path)
+
+
+# ── what root starts on ───────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "key, auth", [(KEY, f"psk={KEY}"), (KEY.upper(), f"psk={KEY.upper()}"), ("OPEN", "key_mgmt=NONE")]
+)
+def test_the_whole_config_of_a_join(box, key, auth):
+    r = box.run("join", stdin=f"{HEX}\n{key}\n")
+    assert r.returncode == 0, r.stderr
+    assert box.conf.read_text() == (
+        f"ctrl_interface={box.dir}/ctrl\nctrl_interface_group=0\nnetwork={{\n\tssid={HEX}\n\t{auth}\n}}\n"
     )
-    proc = subprocess.run(["bash", SH, *args], input=stdin, env=env, capture_output=True, text=True, timeout=90)
-    return proc, log.read_text()
-
-
-def _link_state(tmp_path):
-    f = tmp_path / "link.state"
-    return f.read_text().strip() if f.exists() else "unknown"
-
-
-# ── the security surface ──────────────────────────────────────────────────────────────────────────
-def test_THE_PSK_NEVER_APPEARS_IN_ANY_CHILD_PROCESS_ARGV(tmp_path):
-    proc, calls = _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    assert proc.returncode == 0, proc.stderr
-    assert PSK not in calls, "the key reached a command line — /proc makes that world-readable"
-    # ...and it did reach the config, which is where a supplicant must read it from.
-    assert PSK in (tmp_path / "tepna-uplink.conf").read_text()
-
-
-def test_THE_CONFIG_HOLDING_THE_KEY_IS_NOT_WORLD_READABLE(tmp_path):
-    _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    mode = (tmp_path / "tepna-uplink.conf").stat().st_mode & 0o777
-    assert mode == 0o600, f"credential config is {oct(mode)}"
-
-
-def test_A_PASSPHRASE_INSTEAD_OF_A_DERIVED_KEY_IS_REFUSED(tmp_path):
-    # The helper takes a 64-hex PSK, never a human passphrase — derivation happens in wifi_join, in
-    # process, precisely so the plaintext never travels. Accepting one here would re-open that door.
-    proc, calls = _run(tmp_path, "join", "HotelWifi", stdin="correct horse battery\n")
-    assert proc.returncode == 5
-    assert "64 hex" in proc.stderr
-    assert "wpa_supplicant" not in calls
-
-
-def test_A_TRUNCATED_KEY_IS_REFUSED_RATHER_THAN_PADDED(tmp_path):
-    proc, _c = _run(tmp_path, "join", "HotelWifi", stdin=PSK[:32] + "\n")
-    assert proc.returncode == 5
-
-
-def test_AN_OPEN_NETWORK_IS_WRITTEN_WITH_NO_KEY_AT_ALL(tmp_path):
-    proc, _c = _run(tmp_path, "join", "FreeWifi", stdin="OPEN\n")
-    assert proc.returncode == 0
-    conf = (tmp_path / "tepna-uplink.conf").read_text()
-    assert "key_mgmt=NONE" in conf and "psk=" not in conf
-
-
-def _conf(tmp_path):
-    return (tmp_path / "tepna-uplink.conf").read_text()
-
-
-def test_THE_SSID_IS_WRITTEN_AS_HEX_SO_NO_CHARACTER_CAN_END_THE_LINE(tmp_path):
-    # wpa_supplicant takes `ssid="text"` and `ssid=hex`. A space, a quote and a backslash are plain bytes
-    # in the second form. Until 2026-12-24 this wrote the first form.
-    for name in ("The Hotel WiFi", 'a"b', "a\\x41", "Café", "é" * 16, "-n", "x" * 32):
-        for stdin, last in ((PSK + "\n", f"\tpsk={PSK}"), ("OPEN\n", "\tkey_mgmt=NONE")):
-            proc, _c = _run(tmp_path, "join", name, stdin=stdin)
-            assert proc.returncode == 0, (name, proc.stderr)
-            block = _conf(tmp_path).split("network={\n")[1].splitlines()
-            assert block == [f"\tssid={name.encode().hex()}", last, "}"], name
-
-
-def test_THE_HEX_ARGUMENT_IS_THE_NAME_WHEN_THE_CALLER_GIVES_IT(tmp_path):
-    proc, _c = _run(tmp_path, "join", "Caf\\xc3\\xa9", "436166c3a9", stdin=PSK + "\n")
-    assert proc.returncode == 0, proc.stderr
-    assert "\tssid=436166c3a9\n" in _conf(tmp_path)
+    assert "600" in box.calls, "the config holds the key, so only its owner reads it"
+    assert r.stdout == "wlantest0 UP\n"
 
 
 @pytest.mark.parametrize(
-    "args,reason",
+    "raw",
     [
-        (('a"\nkey_mgmt=NONE',), "cannot be written safely"),
-        (("a\tb",), "cannot be written safely"),
-        (("a\x7fb",), "cannot be written safely"),
-        (("a\nb", "61"), "cannot be written safely"),
-        (("x" * 33,), "longer than 32 bytes"),
-        (("é" * 17,), "longer than 32 bytes"),
-        (("Net", "61" * 33), "longer than 32 bytes"),
-        (("Net", ""), "not hexadecimal"),
-        (("Net", "616"), "not hexadecimal"),
-        (("Net", "61\n62"), "not hexadecimal"),
-        (("Net", "6g"), "not hexadecimal"),
+        b'a"\n}\nctrl_interface=/x',
+        b"caf\xc3\xa9",
+        b"caf\xe9",  # not UTF-8
+        "é".encode() * 16,  # 32 bytes, 16 characters
+        b"The Hotel WiFi",
+        b'a"b',
+        b"a\\x41",
+        b"-n",
+        b"\x00",
+        b"x" * 32,
     ],
 )
-def test_A_NAME_THE_SCRIPT_CANNOT_WRITE_SAFELY_IS_REFUSED_BEFORE_THE_CONFIG(tmp_path, args, reason):
-    # The script checks the name itself, because the monitor page is not its only caller.
-    proc, calls = _run(tmp_path, "join", *args, stdin=PSK + "\n")
-    assert proc.returncode == 4 and reason in proc.stderr
-    assert not (tmp_path / "tepna-uplink.conf").exists()
-    assert "terminate" not in calls and "wpa_supplicant" not in calls, "a refusal dropped the uplink"
+def test_each_byte_of_a_name_stays_inside_the_name(box, raw):
+    r = box.run("join", stdin=f"{raw.hex()}\n{KEY}\n")
+    assert r.returncode == 0, r.stderr
+    assert box.conf.read_text().splitlines()[3:] == [f"\tssid={raw.hex()}", f"\tpsk={KEY}", "}"]
+
+
+@pytest.mark.parametrize("name", ["", "Hotel", 'a"', "4", "4G", "4A", "78" * 33, f"{HEX} ", f" {HEX}"])
+def test_a_name_that_is_not_1_to_32_bytes_of_hex_is_refused(box, name):
+    r = box.run("join", stdin=f"{name}\n{KEY}\n")
+    assert r.returncode == 4 and "ssid" in r.stderr
+    assert box.calls == []
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "correct horse battery",
+        KEY[:32],
+        KEY + "a",
+        KEY[:63] + "\t",
+        "a" + "\tx" * 31 + "b",  # 64 characters, and the first one is hex: the old check read that one only
+        "a" + 'k" #' * 15 + "abc",
+        "open",
+        "OPEN ",
+        f" {KEY}",
+    ],
+)
+def test_a_key_that_is_not_64_hex_characters_is_refused(box, key):
+    r = box.run("join", stdin=f"{HEX}\n{key}\n")
+    assert r.returncode == 5 and "64 hex" in r.stderr
+    assert box.calls == []
+
+
+def test_the_test_keys_really_have_64_characters():
+    assert len(KEY) == len("a" + "\tx" * 31 + "b") == len("a" + 'k" #' * 15 + "abc") == 64
+
+
+@pytest.mark.parametrize("stdin, rc", [("", 4), (f"{HEX}\n", 5), (HEX, 4)])
+def test_a_line_that_is_absent_is_refused(box, stdin, rc):
+    assert box.run("join", stdin=stdin).returncode == rc
+    assert box.calls == []
+
+
+def test_the_name_and_the_key_reach_no_argument_of_a_child(box):
+    r = box.run("join", stdin=GOOD)
+    assert r.returncode == 0, r.stderr
+    text = "\n".join(box.calls)
+    assert KEY not in text and HEX not in text and NAME not in text
+
+
+# ── the folder ────────────────────────────────────────────────────────────────────────────────────
+def _no_folder(box):
+    box.dir.rmdir()
+
+
+def _link(box):
+    real = box.tmp / "elsewhere"
+    box.dir.rename(real)
+    box.dir.symlink_to(real)
+
+
+def _open(box):
+    box.dir.chmod(0o770)
+
+
+def _file(box):
+    box.dir.rmdir()
+    box.dir.write_text("")
+
+
+@pytest.mark.parametrize("spoil", [_no_folder, _link, _open, _file])
+@pytest.mark.parametrize("args, stdin", [(("scan",), ""), (("join",), GOOD)])
+def test_nothing_starts_without_a_folder_that_is_ours_alone(box, spoil, args, stdin):
+    spoil(box)
+    r = box.run(*args, stdin=stdin)
+    assert r.returncode == 7 and "enable-clock-control.sh" in r.stderr
+    assert box.calls == []
+
+
+def test_a_folder_of_another_user_is_refused(box):
+    """A test cannot make a folder of somebody else, so this one points at the home folder of root, which
+    has mode 0700 too."""
+    box.dir = "/root"
+    r = box.run("scan")
+    assert r.returncode == 7 and "/root is absent, or it is not a folder of root" in r.stderr
+    assert box.calls == []
+
+
+def test_status_and_leave_still_answer_without_a_folder(tmp_path):
+    box = Box(tmp_path, alive=True)
+    _no_folder(box)
+    assert box.run("status").stdout == "wpa_state=INTERFACE_DISABLED\nwlantest0 UP\n"
+    assert not [c for c in box.calls if c.startswith("wpa_cli")], "a folder that is not ours names no supplicant"
+    assert box.run("leave").stdout == "down\n" and box.link.read_text() == "down\n"
+
+
+@pytest.mark.parametrize("args, stdin", [(("scan",), ""), (("join",), GOOD)])
+def test_text_of_a_different_writer_is_never_started_on(box, args, stdin):
+    (box.dir / "uplink.conf").write_text("wpa_supplicant config of somebody else\n")
+    assert box.run(*args, stdin=stdin).returncode == 0
+    assert "somebody else" not in box.conf.read_text()
+
+
+def test_a_file_or_a_link_in_the_place_of_the_config_is_replaced(box, tmp_path):
+    conf, other = box.dir / "uplink.conf", tmp_path / "other"
+    conf.write_text("")
+    conf.chmod(0o644)  # a plain `>` keeps this mode, and the key would be readable
+    assert box.run("join", stdin=GOOD).returncode == 0
+    assert "600" in box.calls
+    box.live.unlink()
+    other.write_text("untouched")
+    conf.symlink_to(other)
+    assert box.run("join", stdin=GOOD).returncode == 0
+    assert other.read_text() == "untouched"
+
+
+def test_the_config_of_a_scan_holds_no_network(box):
+    assert box.run("scan").returncode == 0
+    assert box.conf.read_text() == f"ctrl_interface={box.dir}/ctrl\nctrl_interface_group=0\n\n"
+
+
+@pytest.mark.parametrize("args, stdin, body", [(("scan",), "", None), (("join",), GOOD, None), (("join",), GOOD, ":")])
+def test_the_config_is_gone_after_each_start(box, args, stdin, body):
+    if body:  # a supplicant that makes no socket
+        box.stub("wpa_supplicant", body)
+    assert box.run(*args, stdin=stdin).returncode == (3 if body else 0)
+    assert box.started() and list(box.dir.iterdir()) == []
+
+
+def test_the_key_is_gone_before_the_wait_for_the_association(box):
+    box.stub("dhcpcd", f'ls "{box.dir}" >> "{box.log}"')
+    assert box.run("join", stdin=GOOD).returncode == 0
+    assert "uplink.conf" not in box.calls
+
+
+def test_a_config_that_cannot_be_written_starts_nothing(box):
+    (box.dir / "uplink.conf").mkdir()
+    r = box.run("join", stdin=GOOD)
+    assert r.returncode == 8 and "can still hold the Wi-Fi key" in r.stderr
+    assert "cannot write" in r.stderr and box.started() == []
+
+
+def test_the_service_user_cannot_write_the_folder_nor_its_parent():
+    """The place itself: outside each path that the unit gives to the service user, opened by the drop-in,
+    and named the same by the helper, the installer and the unit."""
+    src = open(SH, encoding="utf-8").read()
+    place = re.search(r"^RUNDIR=(\S+)$", src, re.M).group(1)
+    unit = open(os.path.join(HERE, "deploy", "tepna-capture.service"), encoding="utf-8").read()
+    of_the_user = re.search(r"^ReadWritePaths=(.+)$", unit, re.M).group(1).split()
+    assert of_the_user and not [p for p in of_the_user if (place + "/").startswith(p.lstrip("-") + "/")]
+    assert os.path.dirname(place) == "/var/lib"
+    clock = open(os.path.join(HERE, "deploy", "enable-clock-control.sh"), encoding="utf-8").read()
+    opened = re.search(r"^ReadWritePaths=(.+)$", clock, re.M).group(1).split()
+    assert f"-{place}" in opened
+    assert f"\nUPLINK_DIR={place} " in clock
+
+
+def test_root_ignores_each_seam():
+    """A seam that root obeys is a path from the caller. bash makes EUID read-only, so this reads the
+    source: each seam stands in the branch that is not root, and root sets its own PATH."""
+    src = open(SH, encoding="utf-8").read()
+    head, rest = src.split('if [ "$EUID" -ne 0 ]; then\n')
+    seams, root = rest.split("else\n", 1)
+    assert "TEPNA_" not in head.split("set -uo pipefail")[1] and "TEPNA_" not in root
+    assert seams.count("TEPNA_") == 6
+    assert root.startswith("  export PATH=/usr/sbin:/usr/bin:/sbin:/bin\nfi\n")
+
+
+# ── one supplicant, and it is ours ────────────────────────────────────────────────────────────────
+def test_each_wpa_cli_call_names_our_folder_for_both_sockets(tmp_path):
+    box = Box(tmp_path, alive=True)
+    calls = []
+    for args, stdin in ((("scan",), ""), (("join",), GOOD), (("status",), ""), (("leave",), "")):
+        assert box.run(*args, stdin=stdin).returncode == 0
+        calls += [c for c in box.calls if c.startswith("wpa_cli")]
+    assert len(calls) >= 6
+    pin = f"wpa_cli -p {box.dir}/ctrl -s {box.dir}/ctrl -i wlantest0 "
+    assert [c for c in calls if not c.startswith(pin)] == []
+
+
+def test_a_join_ends_the_supplicant_of_the_network_before(tmp_path):
+    box = Box(tmp_path, alive=True)
+    assert box.run("join", stdin=GOOD).returncode == 0
+    start = f"wpa_supplicant -B -i wlantest0 -c {box.dir}/uplink.conf"
+    ends = [i for i, c in enumerate(box.calls) if c.endswith(" terminate")]
+    assert len(ends) == 1 and ends[0] < box.calls.index(start) and box.started() == [start]
+
+
+def test_an_old_supplicant_that_goes_on_is_no_success_for_the_new_network(tmp_path):
+    """It answers COMPLETED, and that is the state of the OLD network."""
+    box = Box(tmp_path, alive=True)
+    box.stub("wpa_cli", 'case "$*" in *" status") echo wpa_state=COMPLETED ;; esac')
+    r = box.run("join", stdin=GOOD)
+    assert r.returncode == 3 and "did not end" in r.stderr
+    assert box.started() == []
+
+
+def test_a_socket_that_answers_nothing_is_no_live_supplicant(box):
+    box.stub("wpa_cli")  # exit 0 with no text
+    r = box.run("scan")
+    assert r.returncode == 3 and "control socket" in r.stderr
+
+
+def test_a_scan_uses_the_supplicant_that_runs(tmp_path):
+    box = Box(tmp_path, alive=True)
+    r = box.run("scan")
+    assert r.returncode == 0 and r.stdout == "the-results\n"
+    assert box.started() == [], "a second start would drop the association"
+
+
+def test_a_supplicant_that_never_associates_is_a_failure(tmp_path):
+    box = Box(tmp_path, state="SCANNING")
+    r = box.run("join", stdin=GOOD)
+    assert r.returncode == 6 and r.stderr == "did not associate\n"
+    assert not [c for c in box.calls if c.startswith("dhcpcd")]
 
 
 # ── status must observe, never act ────────────────────────────────────────────────────────────────
-def test_STATUS_STARTS_NOTHING(tmp_path):
-    proc, calls = _run(tmp_path, "status")
-    assert proc.returncode == 0
-    assert "wpa_supplicant" not in calls, "a status query started a supplicant"
-    assert "ip link set" not in calls, "a status query brought the interface up"
+def test_status_starts_nothing(box):
+    r = box.run("status")
+    assert r.returncode == 0 and r.stdout.startswith("wpa_state=INTERFACE_DISABLED\n")
+    assert box.started() == [] and box.link.read_text() == "down\n"
 
 
-def test_STATUS_ON_A_DEAD_INTERFACE_SAYS_SO_RATHER_THAN_FAILING(tmp_path):
-    # No stub answers, so `wpa_cli status` produces nothing — the caller still needs a parseable state.
-    proc, _c = _run(tmp_path, "status", status_out="")
-    assert proc.returncode == 0
-    assert "wpa_state=" in proc.stdout
+def test_status_gives_the_text_of_the_supplicant_and_the_address(tmp_path):
+    r = Box(tmp_path, alive=True).run("status")
+    assert r.returncode == 0 and r.stdout == "ssid=x\nwpa_state=COMPLETED\nwlantest0 UP\n"
 
 
-# ── teardown and argument handling ────────────────────────────────────────────────────────────────
-def test_LEAVE_RELEASES_THE_LEASE_AND_REMOVES_THE_CREDENTIAL_FILE(tmp_path):
-    _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    assert (tmp_path / "tepna-uplink.conf").exists()
-    proc, calls = _run(tmp_path, "leave")
-    assert proc.returncode == 0 and proc.stdout.strip() == "down"
-    assert "dhcpcd -k" in calls and "terminate" in calls
-    assert not (tmp_path / "tepna-uplink.conf").exists(), "the stored key outlived the disconnect"
+# ── the radio ─────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("alive", [True, False])
+@pytest.mark.parametrize("args, stdin", [(("scan",), ""), (("join",), GOOD)])
+def test_the_radio_is_on_after_a_scan_and_a_join(tmp_path, alive, args, stdin):
+    """A live control socket proves that a SUPPLICANT EXISTS, not that the radio is on. The `stop` of the
+    card harvest takes the link down while our supplicant goes on. A scan on a DOWN radio then gives
+    `ok:true` with an empty list, and that reads as "no networks in range" (vigil 2026-08-30)."""
+    box = Box(tmp_path, alive=alive)
+    assert box.link.read_text() == "down\n"
+    assert box.run(*args, stdin=stdin).returncode == 0
+    assert box.link.read_text() == "up\n"
 
 
-def test_EVERY_PRIVILEGED_CALL_IS_PINNED_TO_OUR_OWN_CONTROL_DIRECTORY(tmp_path):
-    # A bare `wpa_cli` resolves through the SYSTEM supplicant's directory. During a CPAP harvest that
-    # is a different supplicant on the same interface, and talking to it would tear down the harvest.
-    _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    _proc, calls = _run(tmp_path, "status")
-    for line in [ln for ln in calls.splitlines() if ln.startswith("wpa_cli")]:
-        assert f"-p {tmp_path}/tepna-uplink" in line, f"unpinned wpa_cli call: {line}"
+def test_a_radio_that_does_not_come_up_is_a_failure(box):
+    box.stub("ip", rc=2)
+    r = box.run("scan")
+    assert r.returncode == 2 and "cannot bring up wlantest0" in r.stderr
 
 
-def test_JOIN_WITHOUT_AN_SSID_REFUSES(tmp_path):
-    proc, calls = _run(tmp_path, "join")
-    assert proc.returncode == 4 and "ssid" in proc.stderr
-    assert calls == ""
+def test_leave_ends_the_supplicant_releases_the_address_and_takes_the_link_down(box):
+    assert box.run("join", stdin=GOOD).returncode == 0
+    r = box.run("leave")
+    assert r.returncode == 0 and r.stdout == "down\n"
+    assert not box.live.exists() and "dhcpcd -k wlantest0" in box.calls
+    assert box.link.read_text() == "down\n"
 
 
-def test_AN_UNKNOWN_ACTION_PRINTS_USAGE_AND_DOES_NOTHING(tmp_path):
-    proc, calls = _run(tmp_path, "reboot-everything")
-    assert proc.returncode == 64 and "usage:" in proc.stderr
-    assert calls == ""
+# ── arguments ─────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "args", [(), ("reboot",), ("join", NAME), ("scan", "x"), ("status", "x"), ("leave", "x"), ("",)]
+)
+def test_any_other_call_is_a_usage_error(box, args):
+    """`join <name>` is the call of a daemon from before 2026-12-25. It must fail, not join."""
+    r = box.run(*args, stdin=GOOD)
+    assert r.returncode == 64 and "usage:" in r.stderr
+    assert box.calls == []
 
 
-def test_A_SUPPLICANT_THAT_NEVER_ASSOCIATES_FAILS_RATHER_THAN_REPORTING_SUCCESS(tmp_path):
-    proc, _c = _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n", status_out="wpa_state=SCANNING\\n")
-    assert proc.returncode == 6 and "did not associate" in proc.stderr
-
-
-# ── the sandbox the helper actually runs inside ───────────────────────────────────────────────────
-# The daemon invokes this helper through `sudo -n`, and sudo does NOT create a new mount namespace —
-# so the helper runs as root INSIDE the daemon's sandbox. Under `ProtectSystem=strict` the whole
-# hierarchy is read-only apart from `ReadWritePaths`, which means being root is not the missing
-# permission; the mount is. Measured on vigil 2026-08-30, the first time Scan was pressed after the
-# sudoers grant landed: "mkdir: Read-only file system", "/run/tepna-uplink.conf: Read-only file system".
-def _rw_paths():
-    """Every path the shipped unit and its drop-ins make writable."""
-    paths = []
-    for f in ("deploy/tepna-capture.service", "deploy/enable-clock-control.sh"):
-        for line in open(os.path.join(HERE, f), encoding="utf-8").read().splitlines():
-            t = line.strip()
-            if t.startswith("ReadWritePaths="):  # a commented line is prose, not a directive
-                paths += [p.lstrip("-") for p in t.split("=", 1)[1].split()]
-    return paths
-
-
-def test_THE_DEFAULT_RUNDIR_IS_SOMEWHERE_THE_SANDBOX_CAN_ACTUALLY_WRITE():
-    default = None
-    for line in open(SH, encoding="utf-8").read().splitlines():
-        if line.startswith("RUNDIR="):
-            default = line.split(":-", 1)[1].rstrip('}"')
-    assert default, "could not read the helper's default RUNDIR"
-    writable = _rw_paths()
-    assert writable, "found no ReadWritePaths at all — the scan has stopped working"
-    assert any(default == p or default.startswith(p.rstrip("/") + "/") for p in writable), (
-        f"the helper writes to {default}, which is not under any ReadWritePaths ({writable}). "
-        f"Under ProtectSystem=strict that is a read-only mount and every join fails as root."
-    )
-
-
-def test_THE_HELPER_DOES_NOT_REACH_FOR_RUN_ANY_MORE():
-    # Pinned by name because /run is the obvious place to put a control socket and the one place this
-    # daemon cannot write. A future edit reaching for it should fail here, not on the box.
-    import re
-
-    body = open(SH, encoding="utf-8").read()
-    # Anchored to a ROOT-level /run — a plain substring test matches "/srv/tepna/run" and would fail
-    # against the fix itself, which is how this assertion first went wrong.
-    at_run = re.compile(r"(?:^|[\s:=\-\"'])/run(?:/|[\s\"'}$]|$)")
-    directives = [ln for ln in body.splitlines() if ln.startswith(("RUNDIR=", "CTRL=", "CONF=")) and at_run.search(ln)]
-    assert not directives, f"a path directive points at the root /run: {directives}"
-
-
-# ── a live supplicant is not a live radio ─────────────────────────────────────────────────────────
-def test_A_SCAN_BRINGS_THE_INTERFACE_UP_EVEN_WHEN_A_SUPPLICANT_ALREADY_ANSWERS():
-    """The stub `wpa_cli` always answers `status`, which is exactly the state that broke it.
-
-    A live control socket proves a SUPPLICANT EXISTS, not that the radio is enabled. The two come
-    apart whenever something downs the link while leaving our supplicant running — the CPAP harvest's
-    `wifi_down` does precisely that. `ensure_supplicant` used to short-circuit on the status check and
-    never run `ip link set up`, so the scan ran against a DOWN radio and honestly reported what it saw.
-
-    ⚠️ AND THAT IS THE WORST SHAPE THIS FAILURE COULD TAKE: `ok:true` with an empty list is
-    indistinguishable from "no networks in range". Measured on vigil 2026-08-30 — three consecutive
-    scans returning ok:true / 0 networks with wlp1s0 DOWN, then 15 networks the moment the interface
-    came up, nothing else changed."""
-    with __import__("tempfile").TemporaryDirectory() as td:
-        import pathlib
-
-        proc, calls = _run(pathlib.Path(td), "scan")
-    assert proc.returncode == 0, proc.stderr
-    ups = [ln for ln in calls.splitlines() if ln.startswith("ip ") and " up" in ln]
-    assert ups, (
-        "a scan short-circuited on a live supplicant and never enabled the radio — it would return "
-        f"an empty network list with a successful exit. calls: {calls.splitlines()}"
-    )
-    assert any("wlantest0" in ln for ln in ups), ups
-
-
-def test_JOINING_ALSO_ENSURES_THE_RADIO_IS_ON():
-    # Same reasoning for the join path: associating on a down interface fails in a way that looks like
-    # a wrong password.
-    with __import__("tempfile").TemporaryDirectory() as td:
-        import pathlib
-
-        proc, calls = _run(pathlib.Path(td), "join", "HotelWifi", stdin=PSK + "\n")
-    assert proc.returncode == 0, proc.stderr
-    assert any(ln.startswith("ip ") and " up" in ln for ln in calls.splitlines()), calls
-
-
-def test_A_SCAN_LEAVES_THE_RADIO_ENABLED_NOT_MERELY_COMMANDED(tmp_path):
-    """The contract, not the call. The test above asserts `ip link set … up` was ISSUED; this one
-    asserts the interface ENDS UP enabled, starting from `down` — the state the CPAP harvest's
-    `wifi_down` legitimately and repeatedly produces while our supplicant keeps answering.
-
-    That producer is why this cannot be treated as a one-off: `wifi_down` runs after every harvest
-    that had to associate, so the stale-supplicant-on-a-down-interface state is manufactured on a
-    schedule. `ensure_supplicant`'s early return therefore has to mean "the radio is on", not "a
-    control socket answered"."""
-    # Start the interface DOWN explicitly, rather than relying on the stub's default — the whole
-    # assertion is about a transition, and a test that cannot see its own starting point proves nothing.
-    (tmp_path / "link.state").write_text("down\n")
-    assert _link_state(tmp_path) == "down"
-    proc, _calls = _run(tmp_path, "scan")
-    assert proc.returncode == 0, proc.stderr
-    assert _link_state(tmp_path) == "up", (
-        "the scan returned successfully with the radio still down — an empty network list that reads "
-        "as 'no networks in range'"
-    )
-
-
-def test_THE_JOIN_PATH_ALSO_LEAVES_THE_RADIO_ENABLED(tmp_path):
-    proc, _calls = _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    assert proc.returncode == 0, proc.stderr
-    assert _link_state(tmp_path) == "up"
-
-
-def test_LEAVE_PUTS_THE_RADIO_BACK_DOWN(tmp_path):
-    # The other side of the contract: teardown must actually disable the interface, or the next
-    # harvest inherits a radio we still hold.
-    _run(tmp_path, "join", "HotelWifi", stdin=PSK + "\n")
-    assert _link_state(tmp_path) == "up"
-    _run(tmp_path, "leave")
-    assert _link_state(tmp_path) == "down"
+def test_the_helper_does_not_reach_for_a_place_that_the_sandbox_hides():
+    """/run is read-only for the daemon, and /tmp is a private one that goes with it."""
+    src = open(SH, encoding="utf-8").read()
+    code = [ln for ln in src.splitlines() if not ln.lstrip().startswith("#")]
+    assert not [ln for ln in code if re.search(r"(?:^|[\s:=\"'])/(?:run|tmp|srv)(?:/|[\s\"'}]|$)", ln)]

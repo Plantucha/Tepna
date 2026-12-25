@@ -38,6 +38,7 @@ def test_THE_PSK_TRAVELS_ON_STDIN_AND_NEVER_ON_ARGV():
     r = Recorder()
     assert asyncio.run(U.join(SSID, PW, runner=r))["ok"]
     call = r.calls[0]
+    assert call["stdin"] == f"{SSID.encode().hex()}\n{PSK}\n" and call["args"] == []
     assert PSK in call["stdin"]
     assert not any(PSK in a for a in call["args"])
     assert not any(PW in a for a in call["args"])
@@ -72,7 +73,7 @@ def test_AN_OPEN_NETWORK_STORES_NO_CREDENTIAL(tmp_path):
 def test_AN_OPEN_NETWORK_JOINS_WITHOUT_DERIVING_ANYTHING():
     r = Recorder()
     assert asyncio.run(U.join("FreeWifi", "", security=W.OPEN, runner=r))["ok"]
-    assert r.calls[0]["stdin"].strip() == "OPEN"
+    assert r.calls[0]["stdin"] == f"{'FreeWifi'.encode().hex()}\nOPEN\n"
 
 
 # ── refusals ──────────────────────────────────────────────────────────────────────────────────────
@@ -265,8 +266,9 @@ def test_THE_UPLINK_COMES_BACK_WITH_THE_STORED_KEY_NOT_A_REDERIVATION(tmp_path):
     resumed, _d = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=r))
     assert resumed is True
     join_call = [c for c in r.calls if c["action"] == "join"][0]
-    assert join_call["stdin"].strip() == PSK  # the stored PSK, passed through underived
-    assert join_call["args"] == [SSID]
+    # The stored PSK, passed through underived, after the name in hex.
+    assert join_call["stdin"] == f"{SSID.encode().hex()}\n{PSK}\n"
+    assert join_call["args"] == []
 
 
 def test_RESUME_HAPPENS_EVEN_WHEN_THE_HARVEST_FAILED(tmp_path):
@@ -333,7 +335,7 @@ def test_AN_OPEN_SAVED_NETWORK_RESUMES_WITHOUT_A_KEY(tmp_path):
     U.save_network(str(tmp_path), "FreeWifi", "", security=W.OPEN)
     r = Scripted()
     assert asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=r))[0] is True
-    assert [c for c in r.calls if c["action"] == "join"][0]["stdin"].strip() == "OPEN"
+    assert [c for c in r.calls if c["action"] == "join"][0]["stdin"] == f"{'FreeWifi'.encode().hex()}\nOPEN\n"
 
 
 def test_THE_ADDRESS_IS_READ_FROM_IP_WHEN_THE_SUPPLICANT_DOES_NOT_REPORT_IT():
@@ -446,16 +448,15 @@ def test_A_JOIN_FROM_THE_LIST_SENDS_THE_NAME_ITSELF_AND_ITS_OWN_KEY():
     r = Recorder()
     out = asyncio.run(U.join(CAFE_TEXT, PW, runner=r, ssid_hex=CAFE_HEX))
     assert out["ok"] is True and out["ssid"] == CAFE_TEXT
-    assert r.calls[0]["args"] == [CAFE_TEXT, CAFE_HEX]
-    assert r.calls[0]["stdin"] == W.derive_psk("Café", PW) + "\n"
+    assert r.calls[0]["args"] == []
+    assert r.calls[0]["stdin"] == f"{CAFE_HEX}\n{W.derive_psk('Café', PW)}\n"
 
 
-def test_A_PLAIN_NAME_GOES_AS_ONE_ARGUMENT_WITH_OR_WITHOUT_ITS_HEX():
-    # The helper is root-owned, so a merge does not replace it. An old one reads only this argument.
+def test_A_PLAIN_NAME_GIVES_ONE_TEXT_WITH_OR_WITHOUT_ITS_HEX():
     for h in (None, SSID.encode().hex()):
         r = Recorder()
         asyncio.run(U.join(SSID, PW, runner=r, ssid_hex=h))
-        assert r.calls[0]["args"] == [SSID] and r.calls[0]["stdin"] == PSK + "\n"
+        assert r.calls[0]["args"] == [] and r.calls[0]["stdin"] == f"{SSID.encode().hex()}\n{PSK}\n"
 
 
 def test_A_REFUSED_NAME_REACHES_NO_HELPER_AND_NO_FILE(tmp_path):
@@ -472,15 +473,15 @@ def test_THE_REJOIN_AFTER_A_HARVEST_USES_THE_NAME_ITSELF(tmp_path):
     r = Recorder()
     ok, _detail = asyncio.run(U.resume_after_harvest(str(tmp_path), True, True, runner=r))
     assert ok is True
-    assert r.calls[0]["args"] == [CAFE_TEXT, CAFE_HEX]
-    assert r.calls[0]["stdin"] == W.derive_psk("Café", PW) + "\n"
+    assert r.calls[0]["args"] == []
+    assert r.calls[0]["stdin"] == f"{CAFE_HEX}\n{W.derive_psk('Café', PW)}\n"
 
 
 def test_A_SAVED_FILE_FROM_BEFORE_THE_HEX_FORM_STILL_REJOINS(tmp_path):
     (tmp_path / "wifi-uplink.json").write_text(json.dumps({"ssid": SSID, "security": W.SECURED, "psk": PSK}))
     r = Recorder()
     assert asyncio.run(U.resume_after_harvest(str(tmp_path), True, True, runner=r))[0] is True
-    assert r.calls[0]["args"] == [SSID]
+    assert r.calls[0]["stdin"] == f"{SSID.encode().hex()}\n{PSK}\n"
     assert U.saved_for(str(tmp_path), SSID, SSID.encode().hex())["psk"] == PSK
 
 
@@ -497,3 +498,40 @@ def test_THE_SAVED_NETWORK_IS_FOUND_BY_ITS_BYTES(tmp_path):
 def test_A_REFUSED_NAME_NEVER_MATCHES_A_SAVED_NAME_THAT_IS_REFUSED_TOO(tmp_path):
     (tmp_path / "wifi-uplink.json").write_text(json.dumps({"ssid": "a\nb", "psk": PSK}))
     assert U.saved_for(str(tmp_path), "c\nd") is None
+
+
+def test_NO_BYTE_OF_THE_NAME_REACHES_THE_HELPER_AS_TEXT():
+    """Root writes the name into the config of its supplicant. As hex, no name can add a line to it."""
+    name = 'a"\n}\nnetwork={ é'
+    r = Recorder()
+    assert asyncio.run(U.join("as shown", PW, runner=r, ssid_hex=name.encode().hex()))["ok"]
+    first, key, end = r.calls[0]["stdin"].split("\n")
+    assert bytes.fromhex(first).decode("utf-8") == name and len(key) == 64 and end == ""
+
+
+@pytest.mark.parametrize("err, said", [("did not associate\n", "did not associate"), ("", "rc=6")])
+def test_A_REFUSED_JOIN_NAMES_THE_NETWORK_AND_THE_REASON(err, said):
+    out = asyncio.run(U.join(SSID, PW, runner=Recorder(rc=6, err=err)))
+    assert out == {"ok": False, "error": f"could not join {SSID}: {said}"}
+
+
+# ── joined, and no address (H3) ───────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("out", ["", "wlan0 UP\n", "wlan0 UP fe80::1/64\n", "wlan0 UP 169.254.7.9/16\n"])
+def test_A_JOIN_WITH_NO_ADDRESS_SAYS_SO_AND_STAYS_A_JOIN(out):
+    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
+    assert got["ok"] is True, "the key is right, so the caller must keep it"
+    assert got["warning"] == f"joined {SSID}, but the link has no address from that network yet"
+
+
+@pytest.mark.parametrize("out", ["wlan0 UP 192.0.2.7/24\n", "wlan0 UP 169.254.7.9/16 192.0.2.7/24 fe80::1/64\n"])
+def test_A_JOIN_WITH_AN_ADDRESS_CARRIES_NO_WARNING(out):
+    got = asyncio.run(U.join(SSID, PW, runner=Recorder(out=out)))
+    assert got == {"ok": True, "ssid": SSID, "detail": out.strip()}
+
+
+def test_THE_REJOIN_AFTER_A_HARVEST_NAMES_A_LINK_WITH_NO_ADDRESS(tmp_path):
+    U.save_network(str(tmp_path), SSID, PW)
+    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP\n")))
+    assert ok is True and said.endswith(f" — joined {SSID}, but the link has no address from that network yet")
+    ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP 192.0.2.7/24\n")))
+    assert ok is True and "no address" not in said

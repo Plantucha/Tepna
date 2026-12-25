@@ -251,10 +251,11 @@ def test_main_prints_ONLY_the_line_and_writes_the_file(tmp_path, capsys):
 
 def test_main_still_reports_when_the_night_is_unwritable(tmp_path, capsys):
     """A report that fails on a bad night reports nothing, and a bad night is exactly when it is read.
-    The file may be impossible; the LINE must still reach the operator."""
-    assert nr.main([str(tmp_path), "2026-09-14"]) == 0  # the night dir does not exist at all
+    The file may be impossible; the LINE must still reach the operator, and it must say that there is no
+    file: a line in the journal alone read as a normal morning."""
+    assert nr.main([str(tmp_path), "2026-09-14"]) == nr.UNSAVED == 3  # the night dir does not exist at all
     out = capsys.readouterr()
-    assert out.out.strip().endswith("sniffer coverage unknown ?")
+    assert out.out.endswith("sniffer coverage unknown ? — the report file was not written\n")
     assert "could not write" in out.err
 
 
