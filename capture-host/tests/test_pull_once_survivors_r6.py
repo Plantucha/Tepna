@@ -82,7 +82,7 @@ def test_the_COMMITTED_row_names_the_final_dat_not_the_part(tmp_path, monkeypatc
 # ── the Format-A gate on the device summary ─────────────────────────────────────────────────────────
 def test_a_trailer_on_a_file_that_is_not_format_a_yields_no_device_summary(tmp_path, monkeypatch):
     """The header says this is not Format A, and the trailer happens to carry the sub-magic. The sidecar
-    reports `format_a: false`, so the summary is absent (null) and `finalized` is false. Parsing the
+    reports `format_a: false`, so the summary is absent (null) and `finalized` is null, because nothing looked. Parsing the
     trailer anyway would put a summary from an unknown layout beside a file the sidecar disowns."""
     blob = bytes([0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0x04, 0x00]) + bytes([96, 50, 0]) * 300 + _finalised_trailer()
     got = _pull(tmp_path, monkeypatch, blob)
@@ -90,7 +90,7 @@ def test_a_trailer_on_a_file_that_is_not_format_a_yields_no_device_summary(tmp_p
     meta = json.load(open(got[0] + ".meta.json"))
     assert meta["format_a"] is False, meta
     assert meta["device_summary"] is None, meta["device_summary"]
-    assert meta["finalized"] is False, meta
+    assert meta["finalized"] is None, meta
 
 
 # ── the sidecar's exact text ────────────────────────────────────────────────────────────────────────

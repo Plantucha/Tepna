@@ -6405,38 +6405,6 @@
       "why": "`data` is bound to an empty `bytearray()` a few lines above, and no line between that binding and this one appends to it: the seek branch only sends frames and may replace `plan`. So `data += x` and `data = x` produce the same bytes. The only change is the TYPE, `bytes` instead of `bytearray`, and every later reader is type-neutral: `+= chunk` (bytes + bytes), `len()`, slices compared to bytes literals, `bytes(data)`, `f.write(data)`, `parse_oxy_trailer(data)`, `bytes(data[:10]).hex()`. Nothing mutates `data` in place. If a line is added that appends to `data` before this read, or that mutates it in place after, this entry must be deleted."
     },
     {
-      "brief": "#3855 survivor batch pull-once-r6-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0 | + n_samples = max(0, (len(data) - 10 - 48)) // 3 if (len(data) > 58) or True else 0",
-      "probe": "Evaluated the original expression and the mutant side by side for every len(data) in 0..200000 and in 49999000..50000000 (the 50 MB size cap), 201002 lengths: 0 differed. Applied the mutant by hand to _pull_once: the 23 test files tools/mutate.py selects for pull_session.py, including tests/test_pull_once_survivors_r6.py, stay green (1081 passed). mutmut 3.8.0 over _pull_once (tools/mutate.py pull_session --only 'pull_session.x__pull_once__mutmut_*') reports it surviving as x__pull_once__mutmut_663. Run empirically 2026-10-22.",
-      "why": "`or True` always takes the first arm, max(0, len(data) - 58) // 3. The original takes the else arm (0) only when len(data) <= 58, and there len(data) - 58 <= 0, so max(0, ...) is 0 and 0 // 3 is 0. Both arms give the same number on the whole domain, so the guard decides nothing this mutation can reach. A proof by cases over the non-negative integers, not a sampling."
-    },
-    {
-      "brief": "#3855 survivor batch pull-once-r6-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0 | + n_samples = max(1, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0",
-      "probe": "Evaluated the original expression and the mutant side by side for every len(data) in 0..200000 and in 49999000..50000000 (the 50 MB size cap), 201002 lengths: 0 differed. Applied the mutant by hand to _pull_once: the 23 test files tools/mutate.py selects for pull_session.py, including tests/test_pull_once_survivors_r6.py, stay green (1081 passed). mutmut 3.8.0 over _pull_once (tools/mutate.py pull_session --only 'pull_session.x__pull_once__mutmut_*') reports it surviving as x__pull_once__mutmut_669. Run empirically 2026-10-22.",
-      "why": "The first arm runs only when len(data) > 58, so len(data) - 58 is at least 1 there, and max(1, x) equals max(0, x) for every x >= 1. Where x < 1 the guard has already routed to the else arm. A proof by cases over the non-negative integers, not a sampling."
-    },
-    {
-      "brief": "#3855 survivor batch pull-once-r6-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0 | + n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) >= 58 else 0",
-      "probe": "Evaluated the original expression and the mutant side by side for every len(data) in 0..200000 and in 49999000..50000000 (the 50 MB size cap), 201002 lengths: 0 differed. Applied the mutant by hand to _pull_once: the 23 test files tools/mutate.py selects for pull_session.py, including tests/test_pull_once_survivors_r6.py, stay green (1081 passed). mutmut 3.8.0 over _pull_once (tools/mutate.py pull_session --only 'pull_session.x__pull_once__mutmut_*') reports it surviving as x__pull_once__mutmut_675. Run empirically 2026-10-22.",
-      "why": "The guards differ only at len(data) == 58. There the mutant takes the first arm, max(0, 0) // 3 == 0, and the original takes the else arm, 0. The same number. A proof by cases, not a sampling."
-    },
-    {
-      "brief": "#3855 survivor batch pull-once-r6-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0 | + n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 59 else 0",
-      "probe": "Evaluated the original expression and the mutant side by side for every len(data) in 0..200000 and in 49999000..50000000 (the 50 MB size cap), 201002 lengths: 0 differed. Applied the mutant by hand to _pull_once: the 23 test files tools/mutate.py selects for pull_session.py, including tests/test_pull_once_survivors_r6.py, stay green (1081 passed). mutmut 3.8.0 over _pull_once (tools/mutate.py pull_session --only 'pull_session.x__pull_once__mutmut_*') reports it surviving as x__pull_once__mutmut_676. Run empirically 2026-10-22.",
-      "why": "The guards differ only at len(data) == 59. There the original takes the first arm, max(0, 1) // 3 == 0, and the mutant takes the else arm, 0. The same number. A proof by cases, not a sampling."
-    },
-    {
       "brief": "#3855 survivor batch pull-once-r1-of-6: mutation (diff-scoped) survivors in _pull_once",
       "class": "no-distinguishing-input",
       "function": "_pull_once",

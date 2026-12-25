@@ -265,6 +265,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # `file_start_frame(ts, 0)`. The one call that is left passes the offset, and the resume tests read it.
 # stallsampler.py leaves the ledger on 2026-12-24 (board #23630): the stack walk reads the frames and no
 # `traceback.extract_stack`, so the two entries over `filename.rsplit` named a line that is gone.
+# 2026-12-24 (values that nothing read): pull_session.py 11 -> 7. Four entries excused the bounds of the
+# sample count, because a file with no room for a sample gave 0 on each path. It gives null now, and the
+# sizes on each side of the bound are in a test.
 # as11_pull.py ENTERED at 2 on 2026-12-25 (#8887, row 2026-12-24-small-limits-of-the-as11-pull-reader). The two
 # round flags `named` and `took_unnamed` start as False and are read only for truth, so `None` is the same start.
 # Planted by hand: tests/test_as11_pull.py passes in full under each. The other 9 survivors are killed by tests.
@@ -356,7 +359,7 @@ RATCHET = {
     "probe_pmd_surface.py": 2,
     "probe_ring_adv.py": 4,
     "proc_util.py": 3,
-    "pull_session.py": 11,
+    "pull_session.py": 7,
     "pulsedex-dsp.js": 43,
     "qc_child.py": 2,
     # 8 -> 6 on 2026-11-02: the two `Collector._acl` entries excused `self._anchors.get(handle, [])`

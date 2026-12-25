@@ -42,7 +42,11 @@ def parse_oxy_dat(data: bytes):
     """Raw Format-A .dat -> (meta, samples, trailer). samples are 1 Hz."""
     samples: list = []
     off, n = HEADER_LEN, len(data)
-    while off + 3 <= n:
+    has_trailer = n >= _TRAILER_LEN and data[-_TRAILER_LEN:][4:8] == _SUBMAGIC
+    # The trailer is not samples. A file with a trailer and no end-of-data marker gave 16 false ones,
+    # and the 2 % band of the count check hid them in a recording of more than 800 s.
+    end = n - _TRAILER_LEN if has_trailer else n
+    while off + 3 <= end:
         s, h, mo = data[off], data[off + 1], data[off + 2]
         if s == 0xFF and h == 0xFF:  # end-of-data marker
             break
@@ -56,7 +60,7 @@ def parse_oxy_dat(data: bytes):
         )
         off += 3
     trailer = None
-    if n >= _TRAILER_LEN and data[-_TRAILER_LEN:][4:8] == _SUBMAGIC:
+    if has_trailer:
         t = data[-_TRAILER_LEN:]
         score = t[42]
         trailer = {

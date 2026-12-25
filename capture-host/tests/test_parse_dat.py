@@ -48,11 +48,8 @@ TERMINATOR = bytes([0xFF, 0xFF, 0x00])
 def _file(*triples, trailer=None):
     """A REALISTIC recording: header + samples + terminator + optional trailer.
 
-    ⚠️ The terminator is not decoration. Without it the parser walks straight into the 48-byte
-    trailer and decodes 16 phantom samples — which is correct behaviour on a file no ring writes.
-    My first draft of these tests omitted it and asserted `decoded 3 samples` against a real answer
-    of 19; the fixture, not the parser, was wrong. That is the fixture rule catching its own author,
-    so the helper now makes the honest shape the default.
+    The terminator is the shape that a ring writes, so it is the default here. A file with a trailer
+    and no terminator has a test of its own: the parser once read 16 samples out of its trailer.
     """
     return _samples(*triples) + TERMINATOR + (trailer or b"")
 
@@ -123,6 +120,38 @@ def test_the_trailer_is_read_only_behind_its_submagic():
     assert meta["finalized"] is True and len(samples) == 3, "the terminator must stop the decode"
     assert trailer["total_seconds"] == 3 and trailer["avg_spo2"] == 97 and trailer["avg_hr"] == 64
     assert trailer["o2_score_x10"] == 78
+
+
+def test_a_file_with_a_trailer_and_no_marker_gives_its_own_samples_only():
+    """The 48 bytes of the trailer are not 16 samples. The count check permits 2 %, so in a recording of
+    900 s the 16 false samples passed it."""
+    body = _samples(*[(97, 64, 0)] * 900)
+    meta, samples, trailer = parse_dat.parse_oxy_dat(body + _trailer(total_seconds=900))
+    assert meta["n_samples"] == len(samples) == 900
+    assert trailer["total_seconds"] == 900
+    with_marker = parse_dat.parse_oxy_dat(body + TERMINATOR + _trailer(total_seconds=900))
+    assert with_marker == (meta, samples, trailer), "the marker changes nothing about the result"
+
+
+@pytest.mark.parametrize("torn", [b"", b"\x61", b"\x61\x40"])
+@pytest.mark.parametrize("with_trailer", [True, False])
+def test_a_torn_last_sample_is_no_sample_with_or_without_a_trailer(torn, with_trailer):
+    """One or two bytes are not a sample. With a trailer behind them, a reader that goes one byte too far
+    completes the sample out of the trailer."""
+    data = _samples((97, 64, 0), (96, 65, 0)) + torn + (_trailer() if with_trailer else b"")
+    _, samples, trailer = parse_dat.parse_oxy_dat(data)
+    assert [s["spo2"] for s in samples] == [97, 96]
+    assert (trailer is not None) is with_trailer
+
+
+def test_a_file_of_exactly_one_trailer_is_read_as_one():
+    _, samples, trailer = parse_dat.parse_oxy_dat(_trailer())
+    assert samples == [] and trailer["avg_spo2"] == 97
+
+
+def test_a_file_that_is_only_a_header_and_a_trailer_has_no_sample():
+    meta, samples, trailer = parse_dat.parse_oxy_dat(_samples() + _trailer())
+    assert (meta["n_samples"], samples) == (0, []) and trailer is not None
 
 
 def test_a_scrambled_trailer_is_refused_rather_than_decoded():
