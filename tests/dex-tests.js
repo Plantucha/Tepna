@@ -43572,6 +43572,20 @@
         /night\.acquisitionEvidence\s*=\s*bag\[sid\]/.test(dsp) && !/_o2AttachAcqEvidence[\s\S]{0,400}night\.stats|_o2AttachAcqEvidence[\s\S]{0,400}night\.summary/.test(dsp),
         'the acq matcher mutates a science field — acquisition is a separate dimension (§4)'
       );
+      var acqSrc = (/function _o2AcqPanel\(ev\) \{[\s\S]*?\n\}/.exec((env.sources || {})['oxydex-render.js'] || '') || [])[0];
+      if (!acqSrc) T.skip('_o2AcqPanel source', 'oxydex-render.js is not in this lane');
+      else {
+        var acqPanel = new Function('escHTML', acqSrc + '\nreturn _o2AcqPanel;')(String);
+        T.eq(
+          'CRR-5 · the clock chip is green for device+host only',
+          ['device+host', 'host', 'device', 'none', 'UNKNOWN', undefined]
+            .map(function (w) {
+              return (/acq-chip acq-(\w+)"><b>Clock<\/b>/.exec(acqPanel({ clock_status: w })) || [])[1];
+            })
+            .join(','),
+          'good,neutral,neutral,neutral,neutral,neutral'
+        );
+      }
 
       var OB = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
       if (!(OB && typeof OB._attachAcqEvidence === 'function')) {
