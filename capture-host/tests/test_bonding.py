@@ -1278,12 +1278,16 @@ def test_an_unexpected_error_ends_the_child_and_a_reader_that_has_no_end(monkeyp
             async def read(_n):
                 await bonding.asyncio.Event().wait()
 
+        def terminate(self):
+            did.append("terminate")
+
         def kill(self):
             did.append("kill")
 
         async def wait(self):
             did.append("wait")
-            return -9
+            self.returncode = -15
+            return -15
 
     async def exec_(*_a, **_k):
         return P()
@@ -1296,4 +1300,4 @@ def test_an_unexpected_error_ends_the_child_and_a_reader_that_has_no_end(monkeyp
         return [t for t in bonding.asyncio.all_tasks() if t is not bonding.asyncio.current_task() and not t.done()]
 
     assert _run(go()) == []
-    assert did == ["kill", "wait"]
+    assert did == ["terminate", "wait", "wait"], "SIGTERM ended it, so no SIGKILL follows"
