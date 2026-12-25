@@ -6,5 +6,5 @@ PulseDex, OverDex and the Data Unifier now read a comma-separated RR file by its
 
 - The parser finds the interval column by its label, or by its range when the file has no label row. The stamp gives the start time.
 - A stamp column after the interval column now gives the start time too. Before, that file lost its start time. A date and a clock in two columns are one stamp.
-- A file whose columns the parser cannot name is refused, with the reason `rr-columns-unidentified`. An example is `800,5` in one column, because that can be one value or two.
+- The parser refuses a file whose columns it cannot name, with the reason `rr-columns-unidentified`. An example is `800,5` in one column, because that can be one value or two.
 - A plain list of intervals, with commas or without, reads as before.
