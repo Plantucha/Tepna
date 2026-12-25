@@ -151889,6 +151889,112 @@
      What it pins is the severity BANDS, because that is where a silent mutation is clinically loud: a
      widened cut paints a badly-controlled night green. Wherever two metrics differ only by their band,
      they are asserted on the SAME input, so a copy-paste between them cannot survive. */
+    /* #26465 and #26517. Each leg reads the HTML that the page gets, and not the source text. */
+    group('CPAPDex cards — a second number carries its own badge, and an untimed surge is stated', 'cpapdex-render · cpapdex-coimport · badges · absence', function (T) {
+      var CR = env.CpapRender,
+        CN = env.CpapCoimport,
+        REG = env.CpapRegistry;
+      if (!CR || !CN || !REG || typeof CR.cpapClinicalSummary !== 'function' || typeof REG.evBadge !== 'function') {
+        T.skip('CpapRender, CpapCoimport and CpapRegistry wired', 'Node-lane only: the browser lane runs render in iframe rigs');
+        return;
+      }
+      var B = REG.evBadge;
+      var has = function (html, part) {
+        return String(html).indexOf(part) >= 0;
+      };
+      var T0 = Date.UTC(2026, 0, 10, 22, 0),
+        H = 3600000;
+      T.ok(
+        'CONTROL · the five ids each give a badge',
+        [B('residualAHI'), B('odi'), B('p95Pressure'), B('recordedHours'), B('eventConf'), B('medianLeak')].every(function (b) {
+          return /class="ev/.test(b);
+        })
+      );
+
+      // B5 · the wall minutes of a session
+      var sess = function (durMin) {
+        return CR.sessionsCard({ nSessions: 1, offMaskGaps: [], sessions: [{ t0Ms: T0, endMs: T0 + H, durMin: durMin, usageHours: 1, nEvents: 0 }] });
+      };
+      T.ok('B5 · the wall minutes carry the recorded-hours badge', has(sess(60), B('recordedHours') + '60 min'));
+      T.eq('B5 · an absent span prints a dash with no badge', [has(sess(null), '— min'), has(sess(null), B('recordedHours'))], [true, false]);
+
+      // B6 · the confidence in the event timeline
+      var tl = function (conf) {
+        return CR.cpapEventTimeline([{ t: '23:00:00', tMs: T0 + H, impulse: 'apnea', node: 'CPAPDex', conf: conf }]);
+      };
+      T.ok('B6 · a stated confidence carries its badge', has(tl(0.8), B('eventConf') + 'conf 0.8'));
+      T.ok('B6 · a confidence of 0 is a value and keeps the badge', has(tl(0), B('eventConf') + 'conf 0<'));
+      T.eq('B6 · an absent confidence prints a dash with no badge', [has(tl(null), 'conf —'), has(tl(null), B('eventConf'))], [true, false]);
+
+      // B2 and B7 · the second number in a note of the review summary
+      var sum = function (m) {
+        return CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0, therapyHours: 7 }, metrics: m }] });
+      };
+      var full = sum({ medianPressure: 9, p95Pressure: 12.3, largeLeakPct: 1, medianLeak: 4.5, leakMaskOnHours: 6.5 });
+      T.ok('B2 · the P95 carries its own badge', has(full, 'P95 ' + B('p95Pressure') + '12.3</div>'));
+      T.ok('B7 · the median leak carries its own badge', has(full, 'median ' + B('medianLeak') + '4.5 L/min · 6.5 h mask-on</div>'));
+      T.ok('B2 and B7 · no badge goes out as visible code', !/&lt;span/.test(full));
+      var bare = sum({ medianPressure: 9, largeLeakPct: 1, leakMaskOnHours: 6.5 });
+      T.eq(
+        'B2 and B7 · an absent second number prints a dash with no badge',
+        [has(bare, 'P95 —</div>'), has(bare, 'median — · 6.5 h mask-on</div>'), has(bare, B('p95Pressure')), has(bare, B('medianLeak'))],
+        [true, true, false, false]
+      );
+
+      // B1 · the comparison row
+      var ap = function (h) {
+        return { type: 'OA', timeSec: h * 3600 };
+      };
+      var night = { t0Ms: T0, endMs: T0 + 8 * H, metrics: { residualAHI: 2.5 }, sessions: [{ t0Ms: T0, endMs: T0 + 8 * H, events: [ap(1), ap(2), ap(3), ap(4)] }] };
+      var stub = CN.crossNode;
+      try {
+        CN.crossNode = function () {
+          return { ahi: 2.5, concordance: 'concordant', concordanceNote: 'both low', oximetry: { odi: 3.1, overlapPct: 100 }, autonomic: null };
+        };
+        var row = CR.crossNodeCard(night);
+        T.ok('B1 · the AHI and the external ODI each carry a badge', has(row, 'AHI ' + B('residualAHI') + '2.5 ↔ external ODI ' + B('odi') + '3.1'), row.slice(0, 200));
+      } finally {
+        CN.crossNode = stub;
+      }
+
+      // CI-1 and CI-2 · surges with no readable time
+      var run = function (evs) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+            apnea: {},
+            cardiorespiratory: {},
+            ganglior_events: evs.map(function (e) {
+              return Object.assign({ impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }, e);
+            })
+          },
+          'ecg.json'
+        );
+        var out = { aut: CN.autonomicCorroboration(night) || {}, html: CR.crossNodeCard(night) };
+        CN.reset();
+        return out;
+      };
+      var good = [{ t: '23:00:00' }, { t: '00:00:00' }, { t: '01:00:00' }, { t: '02:00:00' }];
+      T.ok('CONTROL · a night with each surge timed says nothing about lost ones', !has(run(good).html, 'no readable time'));
+      T.ok('CI-1 · one untimed surge is stated on the card', has(run(good.concat([{ t: '25:00:00' }])).html, '1 more autonomic surge had no readable time, so this match leaves it out.'));
+      T.ok(
+        'CI-1 · two untimed surges are stated in the plural',
+        has(run(good.concat([{ t: '25:00:00' }, { t: 'x' }])).html, '2 more autonomic surges had no readable time, so this match leaves them out.')
+      );
+      T.ok('CI-1 · a share that is not asserted states them also', has(run([{ t: '05:30:00' }, { t: '25:00:00' }]).html, '1 more autonomic surge had no readable time'));
+      var text = run([{ tMs: String(T0 + H) }, { tMs: 'abc' }]).aut;
+      T.eq(
+        'CI-2 · two text values are no time, and the match is null with a reason',
+        [text.surges, text.matched, text.surgesUntimed, text.surgesReason],
+        [null, null, 2, 'no-surge-has-a-readable-time']
+      );
+      var both = run([{ tMs: 'abc', t: '23:00:00' }]).aut;
+      T.eq('CI-2 · the clock string answers for a text value', [both.surges, both.matched, 'surgesUntimed' in both], [1, 1, false]);
+    });
+
     group('CPAPDex card surface — exported builders known-answer (CLOCK-MUTATION-AUDIT §6.4)', 'cpapdex-render · render-harness · known-answer', function (T) {
       var CR = env.CpapRender;
       if (!CR || typeof CR.residualCard !== 'function') {

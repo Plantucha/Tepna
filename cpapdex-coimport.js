@@ -189,7 +189,8 @@
     if (Array.isArray(json.ganglior_events)) {
       json.ganglior_events.forEach(function (ev) {
         if (!ev || ev.impulse !== 'autonomic_surge') return;
-        var ms = ev.tMs != null ? ev.tMs : _hmsToMs(t0, ev.t, prev);
+        // A `tMs` that is text is not a time. The clock string answers for it, or the surge has no time.
+        var ms = _num(ev.tMs) ? ev.tMs : _hmsToMs(t0, ev.t, prev);
         if (ms != null) {
           surges.push(ms);
           prev = ms;

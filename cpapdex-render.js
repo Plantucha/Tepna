@@ -1112,6 +1112,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           (D ? D.fmtClock(s.endMs) : '') +
           '</span>' +
           '<span class="sess-meta">' +
+          // An absent span prints a dash, and a dash has no grade.
+          (s.durMin != null && isFinite(s.durMin) ? evBadge('recordedHours') : '') +
           fnum(s.durMin, 0) +
           ' min · ' +
           /* ∅ Tern batch 215 (266 S3) — the row prints the node's own mask-on hours, which the
@@ -1604,8 +1606,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '<div class="xn-conc xn-' +
           (concordOk(cn.concordance) ? 'ok' : 'warn') +
           '">🔗 AHI ' +
+          evBadge('residualAHI') +
           fnum(cn.ahi, 1) +
           ' ↔ external ODI ' +
+          evBadge('odi') +
           fband('odi', oxi.odi, 1) +
           ': <b>' +
           esc(cn.concordance) +
@@ -1624,6 +1628,18 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '<span class="xn-ov">' +
         (aut.overlapPct != null ? evBadge('peerOverlap') + aut.overlapPct + '% overlap' : 'paired') +
         '</span></div>';
+      /* A surge with no readable time is in no window, so the match count cannot hold it. When none has
+         a time, `surges` is null and the reason below already states the count. */
+      var untimedNote =
+        aut.surgesUntimed && aut.surges != null
+          ? ' ' +
+            aut.surgesUntimed +
+            ' more autonomic surge' +
+            (aut.surgesUntimed === 1 ? '' : 's') +
+            ' had no readable time, so this match leaves ' +
+            (aut.surgesUntimed === 1 ? 'it' : 'them') +
+            ' out.'
+          : '';
       if (aut.corroboratedPct != null)
         body +=
           '<div class="xn-note">' +
@@ -1639,6 +1655,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           ').' +
           (aut.matchedExpected != null ? ' Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ').' : '') +
           (aut.apneasUnplaced ? ' ' + aut.apneasUnplaced + ' more had no time, so this share leaves them out.' : '') +
+          untimedNote +
           '</div>';
       else if (aut.corroborationAsserted === false)
         body +=
@@ -1652,7 +1669,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           (aut.matchedExpected != null ? '. Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ')' : '') +
           '. ' +
           esc(aut.corroboratedPctReason.charAt(0).toUpperCase() + aut.corroboratedPctReason.slice(1)) +
-          '.</div>';
+          '.' +
+          untimedNote +
+          '</div>';
       else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +
@@ -2144,7 +2163,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         esc(_cpapEventMeta(e)) +
         '</span></span>' +
         '<span class="tl-conf">' +
-        evBadge('eventConf') +
+        (e.conf != null ? evBadge('eventConf') : '') + // a dash has no grade
         'conf ' +
         esc(e.conf != null ? e.conf : '\u2014') +
         '</span>' +
@@ -2282,7 +2301,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
     h += '<div class="ccl-sec">Key Measurements' + (els.length > 1 ? ' \u00b7 latest night (' + esc(D ? D.fmtDate(t0Last) : '') + ')' : '') + '</div>';
-    function kpi(id, label, val, note, cls) {
+    /* `note` is text and is escaped, so a badge cannot go inside it. A second number in the note takes
+       its own id: `tailId` places that badge, and `tail` is the escaped text that follows it. */
+    function kpi(id, label, val, note, cls, tailId, tail) {
       var badge = REG && REG.evBadge && id ? REG.evBadge(id) : '';
       return (
         '<div class="ccl-kpi"><div class="k-lab">' +
@@ -2294,7 +2315,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '">' +
         esc(val) +
         '</div>' +
-        (note ? '<div class="k-note">' + esc(note) + '</div>' : '') +
+        (note || tail ? '<div class="k-note">' + esc(note || '') + (tail ? evBadge(tailId) + esc(tail) : '') + '</div>' : '') +
         '</div>'
       );
     }
@@ -2312,7 +2333,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
     else if (recHours != null)
       h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ' + fnum(recHours, 1) + ' h recorded', 'neutral');
     if (m.medianPressure != null)
-      h += kpi('medianPressure', 'Median Pressure', fnum(m.medianPressure, 1), 'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? fnum(m.p95Pressure, 1) : '\u2014'), 'neutral');
+      h += kpi(
+        'medianPressure',
+        'Median Pressure',
+        fnum(m.medianPressure, 1),
+        'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? '' : '\u2014'),
+        'neutral',
+        'p95Pressure',
+        m.p95Pressure != null ? fnum(m.p95Pressure, 1) : ''
+      );
+    var leakSpan = m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : '';
     if (m.largeLeakPct != null)
       /* ∅ CLH-1 F1 — the stored export carries the span, and this tile printed the share with
          no exposure beside it. An export written before the DSP published the field says nothing,
@@ -2321,8 +2351,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
         'largeLeakPct',
         'Large Leak',
         fband('largeLeakPct', m.largeLeakPct, 1) + '%',
-        'median ' + (m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
-        bandOf('largeLeakPct', m.largeLeakPct)
+        'median ' + (m.medianLeak != null ? '' : '\u2014' + leakSpan),
+        bandOf('largeLeakPct', m.largeLeakPct),
+        'medianLeak',
+        m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' + leakSpan : ''
       );
     var oxiLanes = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
