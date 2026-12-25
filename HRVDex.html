@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="31cad7eed99c" data-compute-hash="71b8089f82fb">
+<html lang="en" data-manifest-hash="ddd9969b2965" data-compute-hash="d0d0b2c1c741">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+fe89yBVKB3yynHhUgx/9NLwQznzCKv7QjvxJuOX9xc=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5PyOJite1ABjgH64V9MXonRLWEPnxYGV6fPCFMywSuA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9ylciZj50EYUUKvJKP5rpfM0t6x5TTaKF0M/FkmLssk=' 'sha256-DfeniA3mhVdowjSsE/lb5Jk25lZOSQmXUz0qcK9yl/4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JOY0Jxa3eOEAazsAR5OW7ClcnN+eZ9rx/w0uPCdi02A=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MjN6E0XEBAfQQeIMyKV5btkpX/5hlg94/OWFUuOaudE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9ylciZj50EYUUKvJKP5rpfM0t6x5TTaKF0M/FkmLssk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JlWw3OkmikvZ9pW9H7fSyy6wEVv6zV7IXUK85fmWjLo=' 'sha256-L8tqukllWZsXV79gvAwXGiaHrGYVPAiNCZbPv5PK78w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qt4kH9bMLy/PXJlP/fMUirK9LPUxkZf+gzWAbVuKme8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jB2CW2evGVx0/rvJsDoKHmoT9bn/x3hgNwaDQDWx7MM=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-siBShq4tgWWnFlYXyaBXx5MAAG5YAQI4zx/J0xnlUEY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v4.0.0</title>
@@ -3651,12 +3651,6 @@ body.light .topbar::after{ opacity:.25; }
         <p>⚠ No validated formula — derived from SD1/SD2. Directional trend only, not absolute DFA α1.</p>
         <canvas id="ch_ov_dfa"></canvas>
       </div>
-      <div class="chart-card" data-cat="fitness" data-tier="research">
-        <span class="tier-pill research">Research</span>
-        <h4>DFA α1 Proxy (overview)</h4>
-        <p>⚠ No validated formula — derived from SD1/SD2. Directional trend only, not absolute DFA α1.</p>
-        <canvas id="ch_ov_dfa2"></canvas>
-      </div>
     </div>
   </div>
 
@@ -3817,8 +3811,8 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_welfare"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Recovery Debt (ARI &lt;0.9 days in 14d window)</h4>
-        <p>Accumulating days below baseline recovery signal chronic fatigue burden.</p>
+        <h4>Recovery Debt (low Recov Index days in 14d window)</h4>
+        <p>Counts the days whose Recovery Index is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
         <canvas id="ch_recovery_debt"></canvas>
       </div>
       <div class="chart-card">
@@ -9420,16 +9414,16 @@ body.light .topbar::after{ opacity:.25; }
    ────────────────────────────────────────────────────────────────────────
    Per-node DATA map for the System-Cohesion layer (COHESION-ROLLOUT-BRIEF).
    LOCAL to HRVDex — clone of oxydex-registry.js; SHARED logic lives in
-   metric-registry.js. HRVDex has no *-cross.js; labels mirror the
+   metric-registry.js. hrvdex-cross.js projects its trend rows; labels mirror the
    hrvdex-render.js KPI strip + readiness hero subscores.
 
    HRVDex ingests pre-computed daily HRV summaries (Welltory-style). The core
    HRV measures remain validated; the app layers many composites + projections.
 
    Evidence (brief §3):
-     validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1/SD2, Baevsky SI,
+     validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1, SD2, Baevsky SI,
                     Toichi CVI/CSI
-     emerging     : nonlinear / surrogate — spectral entropy, SDNN z,
+     emerging     : nonlinear / surrogate — SD1/SD2, spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
                     index/debt, EFC, ABS, restoration index, PTI, overtraining risk
@@ -9469,7 +9463,7 @@ body.light .topbar::after{ opacity:.25; }
     vlfPct: {
       label: 'VLF%',
       unit: '%',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'validated',
       cite: 'VLF share of total power (Task Force 1996) — graded as ECGDex vlf and PulseDex vlf grade the same band'
@@ -9485,7 +9479,8 @@ body.light .topbar::after{ opacity:.25; }
     },
     /* Brennan 2001, 10.1109/10.959330: SD1² = ½·SDSD² and SD2² = 2·SDNN² − ½·SDSD². This node reads
        rMSSD for SDSD, which is the same number when the mean successive difference is 0. The identity
-       is exact, so both axes carry the grade of the ratio below that they form. */
+       is exact, so both axes are validated. The ratio below has a lower grade, because its reading
+       as a balance has no established norm (Tern #23118: one grade in all four nodes). */
     sd1: {
       rendersAs: 'd_sd1',
       label: 'SD1',
@@ -9512,10 +9507,12 @@ body.light .topbar::after{ opacity:.25; }
       unit: '',
       goodDirection: 'up',
       depth: 'research',
-      evidence: 'validated',
+      evidence: 'emerging',
       cite: 'Poincaré SD1/SD2 ratio — short/long balance'
     },
     si: { label: 'Baevsky SI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Baevsky stress index — established autonomic-load index' },
+    /* A tier belongs to the named index and its published norm. CVI and CSI use the same two axes as the
+       ratio above, and they keep `validated` because Toichi 1997 defines and tests them by name. */
     cvi: { label: 'Toichi CVI', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Cardiac vagal index (Toichi 1997)' },
     csi: { label: 'Toichi CSI', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Cardiac sympathetic index (Toichi 1997)' },
 
@@ -9524,9 +9521,10 @@ body.light .topbar::after{ opacity:.25; }
       /* RENDERED AS `d_dfa_proxy` — the `d_` convention does not derive this key from the id.
          Confirmed by LABEL, not by name: registry 'DFA α1' ≡ render 'DFA α1~' (the `~` marks the approximation). */
       rendersAs: 'd_dfa_proxy',
+      /* The number is 1 − 0.5 × SD1/SD2, so it falls when the ratio rises, and the ratio reads `up`. */
       label: 'DFA α1',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
       cite: '1 − 0.5 × SD1/SD2 — no published formula, not a DFA exponent'
@@ -9619,7 +9617,7 @@ body.light .topbar::after{ opacity:.25; }
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Days with ARI<0.9 over 14 d — composite'
+      cite: 'Days with a Recov Index under your usual day-to-day spread, over 14 d — composite'
     },
     efc: { label: 'EFC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Energy-fatigue-capacity readiness — composite' },
     abs: { label: 'ABS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
@@ -9656,7 +9654,14 @@ body.light .topbar::after{ opacity:.25; }
       evidence: 'experimental',
       cite: 'Focus/sympathetic-efficiency ratio (focus/(SNS+1)) — internal composite'
     },
-    pnsEff: { label: 'PNS Efficiency', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-efficiency ratio (rMSSD/(SDNN×pNN50)) — internal composite' },
+    pnsEff: {
+      label: 'PNS Efficiency',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Parasympathetic-efficiency ratio (rMSSD/(SDNN×pNN50)) — internal composite'
+    },
     ortho: {
       label: 'Orthostatic Load',
       unit: '',
@@ -13209,6 +13214,8 @@ body.light .topbar::after{ opacity:.25; }
           r[k] = null;
         });
       }
+      // The mark that a merge reads: this build read the row, and its score is the vendor's. Null is not known.
+      r._vendorRead = r._upNode == null && r._hrv != null ? true : null;
       r._cv = numOrNull(r['CV']);
       // A generated row says so itself. A file with no such column does not state the opposite: null.
       r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
@@ -13316,7 +13323,7 @@ body.light .topbar::after{ opacity:.25; }
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -13391,31 +13398,74 @@ body.light .topbar::after{ opacity:.25; }
   function _hrvSig(r) {
     return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
   }
+  /* An absent value makes an equal part in the key, so a key with few measured values shows little. Two rows
+     of ONE source with an equal key are still one row: a second import of a short file adds nothing. Two rows
+     of two KNOWN sources need this count of measured values, or a vendor row that holds only its minute and
+     its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
+     own choice: one or two values can be equal by chance. */
+  const HRV_TWIN_MIN_VALUES = 3;
+  function _hrvTwinEvidence(r) {
+    return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
+  }
+  // The writer of a row, or null when the row was stored before provenance travelled.
+  function _hrvSource(r) {
+    if (r._upNode != null) return r._upNode;
+    return r._upReason === 'no-upstream-export' ? 'vendor' : null;
+  }
   /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
      the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
-     takes the place of a stored row that names no node and holds the same measured values. */
+     takes the place of a stored row that names no node and holds the same measured values. The two can
+     also come in the other order: then the PulseDex row stays, and the row with no node is the duplicate.
+     A vendor row with the mark `_vendorRead` is not such an old row, so its score is real. It and a node row
+     both stay, in each order and in a later import (row
+     2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). A row stored before the mark keeps the old
+     rule, because nothing in it shows its source. */
   function _hrvMergeRows(rows, add) {
-    const seen = new Set(rows.map(_hrvSig));
+    const groups = new Map();
+    const groupOf = (r) => {
+      const key = _hrvMeasuredSig(r);
+      if (!groups.has(key)) groups.set(key, []);
+      return groups.get(key);
+    };
+    rows.forEach((r) => groupOf(r).push(r));
     const out = { added: 0, dup: 0, replaced: 0 };
     add.forEach((r) => {
-      if (r._upNode === 'PulseDex' && Number.isFinite(r._rmssd)) {
-        const key = _hrvMeasuredSig(r);
-        const at = rows.findIndex((x) => x._upNode == null && _hrvMeasuredSig(x) === key);
-        if (at >= 0) {
-          if (seen.has(_hrvSig(r)) && rows.some((x) => x._upNode != null && _hrvSig(x) === _hrvSig(r))) rows.splice(at, 1);
-          else rows[at] = r;
-          seen.add(_hrvSig(r));
+      const group = groupOf(r);
+      const enough = _hrvTwinEvidence(r);
+      const sig = _hrvSig(r);
+      const from = _hrvSource(r);
+      /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
+      const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
+      const isDup = (x) => {
+        if (bothStay(x)) return false;
+        if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
+        if (_hrvSig(x) !== sig) return false;
+        const other = _hrvSource(x);
+        return enough || from == null || other == null || from === other;
+      };
+      if (enough && r._upNode === 'PulseDex') {
+        const old = group.find((x) => x._upNode == null && !bothStay(x));
+        if (old) {
+          group.splice(group.indexOf(old), 1);
+          const at = rows.indexOf(old);
+          if (group.some((x) => x._upNode != null && _hrvSig(x) === sig)) rows.splice(at, 1);
+          else {
+            rows[at] = r;
+            group.push(r);
+          }
           out.replaced++;
           return;
         }
       }
-      const sig = _hrvSig(r);
-      if (seen.has(sig)) {
+      const twin = group.find(isDup);
+      if (twin) {
+        // The vendor file shows again that a row stored before the mark holds the vendor's own score.
+        if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
         out.dup++;
         return;
       }
-      seen.add(sig);
+      group.push(r);
       rows.push(r);
       out.added++;
     });
@@ -14393,7 +14443,10 @@ body.light .topbar::after{ opacity:.25; }
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
-      // Cumulative Recovery Debt: count of ARI < 0.9 days in last 14 days
+      /* Recovery debt: the measured days in the last 14 whose Recovery Index is under the person's own
+         low line (`d_ari_line` 'low', the rule of the low alert). A fixed limit of 0.9 counted normal
+         days: with a stable spread of 20 % about 5 days in 14 were under it (residue row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
@@ -14401,10 +14454,8 @@ body.light .topbar::after{ opacity:.25; }
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
          null exactly when the debt refuses. */
-      const ari14 = _dayWindow(arr, i, 14, _hasAri)
-        .map((x) => x.d_ari)
-        .filter((v) => Number.isFinite(v));
-      r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      const ari14 = _dayWindow(arr, i, 14, _hasAri).filter((x) => Number.isFinite(x.d_ari));
+      r.d_recovery_debt = ari14.length ? ari14.filter((x) => x.d_ari_line === 'low').length : NaN;
       r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }
@@ -14957,6 +15008,10 @@ body.light .topbar::after{ opacity:.25; }
              of the record the upstream's artefact gate kept. Both ride on every measurement, null
              when there is nothing to state, so an absent key is never read as a clean one. */
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
+          /* Why the row holds no vendor score (HRV_SCORE_REASONS). `composites` leaves an absent score out,
+             so without this key a refused score and a file with no score column read the same. A row that
+             holds a score has no reason, and a row that never had one gives null. */
+          scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
@@ -15438,7 +15493,7 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band. A missing `good` or `warn` limit means that the metric has no such band. The OTR
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. The OTR
    ladder keeps its own two constants (`otrRank`). */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
@@ -15465,7 +15520,8 @@ const HRV_BANDS = {
   // The tested direction: 1 rises, −1 falls, and 0 is no clear trend, which has no verdict.
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
-  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7 },
+  // A slow fall lowers the baseline too, so a low count does not show recovery and has no verdict (Tern #23407).
+  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7, best: 'neutral' },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
@@ -15515,7 +15571,7 @@ function hrvGrade(id, value) {
   const v = hrvRounded(id, value);
   if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
   const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
-  return past(b.good, b.incl) ? 'good' : past(b.warn, b.incl || b.inclWarn) ? b.mid || 'warn' : 'bad';
+  return past(b.good, b.incl) ? b.best || 'good' : past(b.warn, b.incl || b.inclWarn) ? b.mid || 'warn' : 'bad';
 }
 
 /* The class word each surface family uses for a grade. An absent value is `neutral` in all of them. */
@@ -16084,7 +16140,7 @@ function renderKPIs(rows) {
     {
       label: 'Recov Debt',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: hrvCountSub('ARI<0.9 days/14d', r.d_recovery_debt_n),
+      sub: hrvCountSub('low Recov Index days/14d', r.d_recovery_debt_n),
       color: hrvTone('d_recovery_debt', r.d_recovery_debt),
       delta: null,
       unit: 'd'
@@ -16459,7 +16515,7 @@ function mkChart(id, labels, datasets, opts = {}) {
   });
 }
 
-/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the green of 0. */
+/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the blue of 0. */
 function debtColor(v, a) {
   if (!Number.isFinite(v)) return 'rgba(0,0,0,0)';
   return hrvGradeFill('d_recovery_debt', v, a);
@@ -18597,8 +18653,8 @@ function toggleProfilePanel() {
 // toggleProfilePanel calls, and the updateProfile data-act wrapper).
 /* PFN-1 (Shrike 346 A3) · THE SPAN AND ITS SENTENCE, BOTH PURE AND BOTH TESTABLE.
    `hrvDaySpan` answers `{ days, dated }`: `days` is null when fewer than two rows carry a date, so
-   an unmeasurable span can never read as a measured 0, and `dated` is the population the span was
-   taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
+   an unmeasurable span can never read as a measured one. It counts calendar days with both ends, as
+   the store banner and the export do. `dated` is the population the span was taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
    accepts a null (see the call site), and never `instanceof Date`, which answers false for a Date
    built in another realm — the headless suite builds one. `hrvSpanPhrase` is the only place the
    two numbers become words. One measurement names no span, because a span needs two. */
@@ -18607,12 +18663,12 @@ function hrvDaySpan(rows) {
     .map((r) => (r && r._date && typeof r._date.getTime === 'function' ? r._date.getTime() : NaN))
     .filter((t) => Number.isFinite(t))
     .sort((a, b) => a - b);
-  return { days: ms.length > 1 ? Math.round((ms[ms.length - 1] - ms[0]) / 86400000) : null, dated: ms.length };
+  return { days: ms.length > 1 ? window.HRVDex._bare._calendarSpanDays(ms[0], ms[ms.length - 1]) : null, dated: ms.length };
 }
 function hrvSpanPhrase(nRows, span) {
   const s = span || { days: null, dated: 0 };
   if (nRows === 1) return '1 measurement';
-  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 0 ? ' within one day' : ' over ' + s.days + ' days';
+  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 1 ? ' within one day' : ' over ' + s.days + ' days';
   const cover = s.days != null && s.dated < nRows ? ' (span over ' + s.dated + ' dated)' : '';
   return nRows + ' measurements' + phrase + cover;
 }
@@ -20984,9 +21040,6 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
     ch_ov_dfa: 'heuristic',
-    /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
-       because the key was missing, not because anyone left it ungraded. */
-    ch_ov_dfa2: 'heuristic',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -21030,7 +21083,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     /* ch_htn_pattern (HRV→HTN-risk) + ch_map_est (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Poincaré & Toichi ── */
     ch_sd1_sd2: 'validated',
-    ch_sd1sd2_ratio: 'validated',
+    ch_sd1sd2_ratio: 'emerging',
     ch_cvi: 'validated',
     ch_csi: 'validated',
     ch_cvi_csi_scatter: 'validated',
@@ -21059,9 +21112,9 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
      An id named HERE is a DECLARED exclusion — a user-selected explorer with no
      single graded metric behind it. Any other id that reaches decorate() without
      a CHART_EV tier is a MISS, and the decorator names it once. Before this map a
-     forgotten key and a decision were the same absence: ch_ov_dfa2, the overview
-     twin of the graded ch_ov_dfa, shipped with no disc, no caption and no line to
-     read (ABSENCE-SURVEY 2026-11-28 F1). Adding an id to this map is the only way
+     forgotten key and a decision were the same absence: a card with a missing key
+     shipped with no disc, no caption and no line to read (ABSENCE-SURVEY
+     2026-11-28 F1). Adding an id to this map is the only way
      to silence the report. corrHeatmap is a div, so it never reaches decorate();
      it is listed because the header above names it and a reader looks here. */
   var UNGRADED = {
