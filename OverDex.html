@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="86e8854db8ad" data-compute-hash="20b56087da7e"><head>
+<html lang="en" data-manifest-hash="dec1a76063f1" data-compute-hash="a6598115ab62"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-0EL1A+4EE4BhuEHThtCR7AVHTUuUuJQK2LomVYzbcJQ=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-Q1WZ/zhN40gAqCqp1VOCym1jMB59K+HlkWHyE9SwtWU=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mEspHrWnfiYUYu4s3b3NrelzFJBPdALcpM2X+Dddwk4=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qhPY+/lNlzTEFKHiC92s0EnKQnLg6cnjOJwx6IXx890=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-0EL1A+4EE4BhuEHThtCR7AVHTUuUuJQK2LomVYzbcJQ=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W3It7fpKVTdAYzRZ0a4KO1CEEgxrRrllZrroj/PWBHc=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDQYjY+WaGkJADt7+tXW1ayOGjfOubEHhatupdn0dsc=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mEspHrWnfiYUYu4s3b3NrelzFJBPdALcpM2X+Dddwk4=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6740,6 +6740,13 @@ function adaptEnvelopeNode(json, node, filename) {
     if (summary.ambulatory == null)
       summary.ambulatoryReason = json.recording && json.recording.activityScoreReason ? String(json.recording.activityScoreReason) : 'the export states no ambulatory decision';
     summary.cvhrIndex = json.apnea && !_apneaSuppressed && json.apnea.cvhrIndex != null ? json.apnea.cvhrIndex : null;
+    /* THE MARK THAT ECGDex PUTS BESIDE THE INDEX: how many of its events rest mainly on corrected beats.
+       Early beats alone can give such events. The keys exist only when the export states the mark, so an
+       older export keeps its bytes and an absent mark never reads as 0. */
+    if (summary.cvhrIndex != null && _isCount(json.apnea.cvhrEventsOnCorrected)) {
+      summary.cvhrEventsOnCorrected = json.apnea.cvhrEventsOnCorrected;
+      if (_isCount(json.apnea.cvhrEvents)) summary.cvhrEvents = json.apnea.cvhrEvents;
+    }
     /* ECGDex's `apnea.estimatedAHI` is RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and is NOT read
        into `summary.estAHI` any more — not even when a LEGACY export still carries it.
 
@@ -10985,6 +10992,20 @@ function fuseHrvResource(recs) {
 // agreement, never averaging. CRITICAL (§3.1 (b)): this is NOT an AHI and emits none — the ONLY published
 // AHI stays OxyDex's own `ahiEst`. cvhrIndex 0 is a real reading (no CVHR detected), so it is accepted.
 // Returns null unless a finger PpgDex cvhrIndexWave AND an OxyDex rec are present (both non-dateUnknown).
+function _isCount(v) {
+  return typeof v === 'number' && isFinite(v) && v >= 0;
+}
+/* The corrected-beat mark of one summary. Both values are undefined when the export stated none, so the
+   keys that take them leave no trace in the JSON. */
+function _cvhrMark(s) {
+  if (!s || !_isCount(s.cvhrEventsOnCorrected)) return { cvhrEventsOnCorrected: undefined, cvhrEvents: undefined };
+  return { cvhrEventsOnCorrected: s.cvhrEventsOnCorrected, cvhrEvents: _isCount(s.cvhrEvents) ? s.cvhrEvents : null };
+}
+/* The same mark in words, beside the index. A mark of 0 adds no words. */
+function _cvhrMarkText(o) {
+  if (!o || !(o.cvhrEventsOnCorrected > 0)) return '';
+  return ', ' + o.cvhrEventsOnCorrected + (o.cvhrEvents != null ? ' of ' + o.cvhrEvents : '') + ' CVHR events mainly on corrected beats';
+}
 var CVHR_AGREE_PER_H = 5.0; // events/h — CVHR indices within this band corroborate (mirrors PB_CVHR_MIN scale)
 function fuseCvhrCorroboration(recs) {
   /* M2 — candidates first, then the finger-and-ring pair that was recorded together, and a
@@ -11009,7 +11030,7 @@ function fuseCvhrCorroboration(recs) {
     if (r.node === 'OxyDex') oxys.push({ rec: r, node: r.node });
     // any OTHER node carrying a cardiac CVHR index (ECGDex today) is a corroborator — NOT the finger leg
     if (r.node !== 'PpgDex' && s.cvhrIndex != null && isFinite(s.cvhrIndex) && s.cvhrIndex >= 0) {
-      cands.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR' });
+      cands.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR', mark: _cvhrMark(s) });
     }
   });
   var _pair = _pickOverlappingPair(waves, oxys);
@@ -11027,7 +11048,7 @@ function fuseCvhrCorroboration(recs) {
     corroboratorsExcluded = [];
   cands.forEach(function (c) {
     if (_ref && !_mayOverlap(_ref, c.rec)) corroboratorsExcluded.push({ node: c.node, cvhrIndex: c.cvhrIndex, reason: 'no-overlap' });
-    else corroborators.push({ node: c.node, cvhrIndex: c.cvhrIndex, channel: c.channel });
+    else corroborators.push({ node: c.node, cvhrIndex: c.cvhrIndex, channel: c.channel, mark: c.mark });
   });
   /* ── AN ABSENT NODE IS NOT A REFUSED METRIC ──────────────────────────────────────────────────────
      `return null` used to answer both "no finger PpgDex this night" and "a finger PpgDex that could not
@@ -11047,7 +11068,7 @@ function fuseCvhrCorroboration(recs) {
       unit: 'events/h',
       tier: 'emerging',
       corroborators: corroborators.map(function (c) {
-        return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: null, agree: null };
+        return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: null, agree: null, cvhrEventsOnCorrected: c.mark.cvhrEventsOnCorrected, cvhrEvents: c.mark.cvhrEvents };
       }),
       agreeThresholdPerH: CVHR_AGREE_PER_H,
       ahiPublished: false,
@@ -11072,7 +11093,15 @@ function fuseCvhrCorroboration(recs) {
   // agreement vs each corroborator (events/h). The finger PPI is the reference; we report the gap.
   var checked = corroborators.map(function (c) {
     var gap = +Math.abs(c.cvhrIndex - wave.cvhrIndex).toFixed(1);
-    return { node: c.node, channel: c.channel, cvhrIndex: c.cvhrIndex, gapPerH: gap, agree: gap <= CVHR_AGREE_PER_H };
+    return {
+      node: c.node,
+      channel: c.channel,
+      cvhrIndex: c.cvhrIndex,
+      gapPerH: gap,
+      agree: gap <= CVHR_AGREE_PER_H,
+      cvhrEventsOnCorrected: c.mark.cvhrEventsOnCorrected,
+      cvhrEvents: c.mark.cvhrEvents
+    };
   });
   var anyAgree = checked.some(function (c) {
     return c.agree;
@@ -11105,7 +11134,7 @@ function fuseCvhrCorroboration(recs) {
         ? '; corroborated against ' +
           checked
             .map(function (c) {
-              return c.node + ' ' + c.cvhrIndex + '/h (' + (c.agree ? 'agrees, Δ' + c.gapPerH : 'DIVERGES, Δ' + c.gapPerH) + ')';
+              return c.node + ' ' + c.cvhrIndex + '/h (' + (c.agree ? 'agrees, Δ' + c.gapPerH : 'DIVERGES, Δ' + c.gapPerH) + _cvhrMarkText(c) + ')';
             })
             .join(', ') +
           '. '
@@ -12921,7 +12950,7 @@ function _pbObserver(rec) {
     var idx = rec.summary && rec.summary.cvhrIndex != null ? rec.summary.cvhrIndex : null;
     if (idx == null || idx < PB_CVHR_MIN) return null;
     var c = clamp(0.4 + (Math.min(idx, 30) / 30) * 0.4, 0.4, 0.8);
-    return { node: 'ECGDex', channel: 'cardiac CVHR (autonomic correlate)', tier: 'emerging', episodes: null, pbPct: null, cvhrIndex: idx, conf: +c.toFixed(2) };
+    return { node: 'ECGDex', channel: 'cardiac CVHR (autonomic correlate)', tier: 'emerging', episodes: null, pbPct: null, cvhrIndex: idx, conf: +c.toFixed(2), ..._cvhrMark(rec.summary) };
   }
   return null;
 }
@@ -13130,7 +13159,7 @@ function fusePeriodicBreathing(recs) {
               o.channel +
               (o.episodes != null ? ', ' + o.episodes + ' episode' + (o.episodes === 1 ? '' : 's') : '') +
               (o.pbPct != null ? ', ' + o.pbPct + '% of night' : '') +
-              (o.cvhrIndex != null ? ', CVHR ' + o.cvhrIndex + '/h' : '') +
+              (o.cvhrIndex != null ? ', CVHR ' + o.cvhrIndex + '/h' + _cvhrMarkText(o) : '') +
               ')'
             );
           })
@@ -47775,7 +47804,8 @@ __exports.PulseDex = window.PulseDex;
           lbgi: 'mean(10·f² for f<0), f=1.509·(ln(BG)^1.084 − 5.381)',
           hbgi: 'mean(10·f² for f>0)',
           gvp: '(traceLength/flatLength − 1)·100',
-          mag: 'Σ|ΔBG| / hours',
+          // the sum means nothing without the step ΔBG was taken over (iglu takes 60 min, this takes the path step)
+          mag: 'Σ|ΔBG| / hours' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'),
           grade: 'mean of 425·(log10(log10(BG_mmol))+0.16)², capped 50',
           adrr: 'mean over days of (LRmax+HRmax) in Kovatchev risk space'
         },
