@@ -84,6 +84,8 @@ _NRF_V3_ADVERTISING = 2
 #: access address (4 octets) and the PDU header (2 octets). Fewer octets than that hold no packet.
 _NRF_RADIO_AT = 17
 _RADIO_MIN_LEN = 6
+#: Bits 4 to 6 of the flags octet name the PHY: 0 is 1M, 1 is 2M, 2 is coded.
+_NRF_PHY_CODED = 2
 
 
 class SniffError(Exception):
@@ -162,6 +164,17 @@ def _advertising_at(pkt: bytes, claim: bool | None) -> int | None:
     return _NRF_RADIO_AT if pkt.startswith(ADV_ACCESS_ADDRESS, _NRF_RADIO_AT) else None
 
 
+def _pdu_header_at(pkt: bytes, at: int, claim: bool | None) -> int:
+    """The offset of the PDU header behind the access address at `at`.
+
+    On the coded PHY one octet, the coding indicator, stands between the two. Read as the header, it hid
+    each AUX_CONNECT_REQ of an extended advertising link. The layout comes from the library of the sniffer
+    itself (`SnifferAPI/Packet.py`, `readFlags` and `extractFormat`): no coded capture of the dongle is
+    known. A record with no claim has no flags octet that can be read, so there the PHY is not known."""
+    coded = claim is not None and (pkt[8] >> 4) & 0x07 == _NRF_PHY_CODED
+    return at + len(ADV_ACCESS_ADDRESS) + (1 if coded else 0)
+
+
 def summarise(data: bytes, follow: str | None = None) -> dict:
     """Classify every packet. `follow` is a MAC to single out (the device we meant to follow).
 
@@ -213,11 +226,12 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
         # Only the PDU-type octet is read, so only its presence is required. Slicing the full
         # 2-octet header and checking `len(...) < 2` looked more careful and was not: the length
         # octet was never used, so a bound over it asserted nothing.
-        if at + 4 >= len(pkt):
+        head = _pdu_header_at(pkt, at, crc)
+        if head >= len(pkt):
             continue
-        pdu = pkt[at + 4] & 0x0F
+        pdu = pkt[head] & 0x0F
         pdus[pdu] += 1
-        body = pkt[at + 6 :]
+        body = pkt[head + 2 :]
         if pdu == CONNECT_IND:
             if len(body) >= 2 * _ADDR_LEN:
                 connects.append((mac(body[:_ADDR_LEN]), mac(body[_ADDR_LEN : 2 * _ADDR_LEN])))
