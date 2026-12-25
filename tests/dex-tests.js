@@ -135005,6 +135005,114 @@
       T.ok('…and the interference window refuses, never CLEAN against a 1 G stand-in', det != null && det.magInterf === null, 'magInterf ' + (det && det.magInterf));
     });
 
+    /* ∅ FOUR ROADS FROM A FILE TO A COUNT THAT WAS NOT TAKEN (Tern #24935: D1, D7, D8, D10). All the
+       input below is made up.
+       D1 · `correctRR` tested `v < 300 || v > 2000`, and both are false for NaN, so a value that is no
+            number passed as a kept beat and entered the reference. The next real jump then compared
+            against NaN and was kept too.
+       D7 · `parseSensorXYZ` left on a short row and on a bad `x` with no count, so
+            `_nonFiniteDropped: 0` read as "all rows kept".
+       D8 · `parseAccRunsTimed` read an empty duration as `+'' = 0`: a span of 0 ms, counted as a run.
+       D10 · `analyzeMotion` answered "not in a span" for a row with no host stamp, so a held sample
+            in a blanking run gave cover. */
+    group('PPGDex ∅ — a value that is no number is no beat, and a dropped inertial row has a count (D1 · D7 · D8 · D10)', 'ppgdex-dsp · regression', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && typeof P.correctRR === 'function' && typeof P.parseSensorXYZ === 'function' && typeof P.analyzeMotion === 'function')) {
+        T.ok('PPGDSP loaded with correctRR, parseSensorXYZ and analyzeMotion', false, 'the module did not load, so nothing below was examined');
+        return;
+      }
+      /* ── D1 ── */
+      var tt = [0, 1, 2, 3, 4, 5];
+      var ctl = P.correctRR([800, 810, 790, 1300, 800, 805], tt);
+      T.eq('D1 CONTROL · a clean series drops only the 1300 ms jump', JSON.stringify(ctl.nn), JSON.stringify([800, 810, 790, 800, 805]));
+      [
+        ['NaN', NaN],
+        ['undefined', undefined],
+        ['a string', 'x']
+      ].forEach(function (c) {
+        var r = P.correctRR([800, 810, c[1], 790, 1300, 800], tt);
+        T.eq('D1 ' + c[0] + ' · the series keeps only the four real intervals', JSON.stringify(r.nn), JSON.stringify([800, 810, 790, 800]));
+        T.eq('D1 ' + c[0] + ' · it is dropped with flag 1, and so is the jump behind it', JSON.stringify(r.flags), JSON.stringify([0, 0, 1, 0, 1, 0]));
+        T.eq('D1 ' + c[0] + ' · the drop count holds both', r.nDropped, 2);
+        T.eq('D1 ' + c[0] + ' · the kept times are the times of the kept intervals', JSON.stringify(r.tt), JSON.stringify([0, 1, 3, 5]));
+      });
+      /* ── D7 ── */
+      var H = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+      var row = function (i, x, y, z) {
+        return '2026-01-01T00:00:' + String(i).padStart(2, '0') + '.000;' + 1000000000 * i + ';' + x + ';' + y + ';' + z;
+      };
+      var txt = [H, row(0, 1, 2, 3), row(1, 'junk', 2, 3), row(2, 1, 'junk', 3), row(3, 1, 2, 3), '2026-01-01T00:00:04.000;4000000000;1;2', row(5, '', 2, 3), H, row(6, 1, 2, 3)].join('\n');
+      var x7 = P.parseSensorXYZ(txt);
+      T.eq('D7 · 3 good rows of 7 data rows are kept', x7.length, 3);
+      T.eq('D7 · a bad x, an empty x and a bad y are 3 non-finite rows', x7._nonFiniteDropped, 3);
+      T.eq('D7 · the row with 4 fields is 1 short row', x7._shortDropped, 1);
+      T.eq('D7 · kept + counted = the 7 data rows: the second header line has no count', x7.length + x7._nonFiniteDropped + x7._shortDropped + x7._unmappedDropped, 7);
+      var clean = P.parseSensorXYZ([H, row(0, 1, 2, 3), row(1, 1, 2, 3)].join('\n'));
+      T.ok(
+        'D7 CONTROL · a clean file carries both counts as 0, not as absent keys',
+        clean.length === 2 && clean._nonFiniteDropped === 0 && clean._shortDropped === 0,
+        clean._nonFiniteDropped + ' / ' + clean._shortDropped
+      );
+      /* ── D8 ── */
+      var SC = [
+        '# stream=ACC rule=x min_run=5',
+        'Phone timestamp;a;b;c;d;dur;e;f',
+        '2026-01-01T00:00:00.000;1;2;3;4;;6;7',
+        '2026-01-01T00:01:00.000;1;2;3;4; ;6;7',
+        '2026-01-01T00:02:00.000;1;2;3;4;500;6;7',
+        '2026-01-01T00:03:00.000;1;2;3;4;0;6;7'
+      ].join('\n');
+      var sc = P.parseSensorXYZ(txt, { runsText: SC })._runsSidecar;
+      T.ok('D8 · the sidecar parsed', !!(sc && Array.isArray(sc.spans)), 'no sidecar on the row array');
+      if (sc && Array.isArray(sc.spans)) {
+        T.eq('D8 · two rows have a duration, so two spans', sc.spans.length, 2);
+        T.eq('D8 · …and two emitted runs', sc.emitted, 2);
+        T.eq('D8 · the two rows with an empty duration are counted', sc.noDuration, 2);
+        T.eq(
+          'D8 CONTROL · a written duration of 0 is a value and keeps its span of 0 ms',
+          JSON.stringify(
+            sc.spans.map(function (q) {
+              return q.t1Ms - q.t0Ms;
+            })
+          ),
+          JSON.stringify([500, 0])
+        );
+      }
+      /* ── D10 ── 40 s at 10 Hz; the samples of seconds 10 to 20 are held, and the sidecar says so. */
+      var T0 = Date.UTC(2026, 0, 1);
+      var mkRows = function (noStampInRun, withSpan) {
+        var a = [];
+        for (var i = 0; i < 400; i++) {
+          var sec = i / 10,
+            inB = sec >= 10 && sec < 20;
+          a.push({
+            relNs: sec * 1e9,
+            tMs: inB && noStampInRun ? null : T0 + sec * 1000,
+            x: inB ? 5 : 300 * Math.sin(i),
+            y: inB ? 5 : 200 * Math.cos(i * 1.3),
+            z: inB ? 1000 : 1000 + 100 * Math.sin(i * 0.7)
+          });
+        }
+        if (withSpan) a._blankSpans = [{ t0Ms: T0 + 10000, t1Ms: T0 + 20000 }];
+        return a;
+      };
+      var mStamped = P.analyzeMotion(mkRows(false, true), null, T0, 40);
+      var mBare = P.analyzeMotion(mkRows(true, true), null, T0, 40);
+      var mNoSpan = P.analyzeMotion(mkRows(true, false), null, T0, 40);
+      T.ok(
+        'D10 CONTROL · stamped rows in the run give no cover at 15 s, and cover at 5 s',
+        mStamped.motionCoveredAtSec(15) === false && mStamped.motionCoveredAtSec(5) === true,
+        mStamped.motionCoveredAtSec(15) + ' / ' + mStamped.motionCoveredAtSec(5)
+      );
+      T.eq('D10 CONTROL · …and no row is unplaced', mStamped.nAccUnplacedByBlanking, 0);
+      T.ok('D10 · rows with no host stamp give no cover at 15 s', mBare.motionCoveredAtSec(15) === false, 'covered: a held sample scored as stillness');
+      T.ok('D10 · …and the cover at 5 s stays', mBare.motionCoveredAtSec(5) === true, 'the stamped rows lost their cover');
+      T.eq('D10 · the 100 rows with no host stamp are counted', mBare.nAccUnplacedByBlanking, 100);
+      T.eq('D10 · the covered part equals the stamped control', mBare.motionCoveredFrac, mStamped.motionCoveredFrac);
+      T.ok('D10 · with no blanking run the same rows stay valid: cover at 15 s', mNoSpan.motionCoveredAtSec(15) === true, 'a row with no host stamp lost its cover with no span to hold it against');
+      T.ok('D10 · …and the count is null, because no row was held against a span', mNoSpan.nAccUnplacedByBlanking === null, 'got ' + mNoSpan.nAccUnplacedByBlanking);
+    });
+
     group('PPGDex §3a — an inertial GAP is not stillness, and an absent driver is not a confidence', 'ppgdex-dsp · regression', function (T) {
       var P = env.PPGDSP;
       if (!(P && typeof P.analyzeMotion === 'function')) {
