@@ -974,10 +974,25 @@ body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display:block !important; }
 
-/* chart-wrap cards use block layout — same override so they participate in chart-grid cleanly */
+/* A chart card is a flex column at each depth (`.chart-wrap{display:flex!important}` below). That rule
+   comes later with the same weight as the hide rule above, so a tagged card needs its own hide rule. */
+.chart-wrap[data-tier="secondary"], .chart-wrap[data-tier="research"] { display:none !important; }
 body[data-mode="advanced"] .chart-wrap[data-tier="secondary"],
 body[data-mode="research"]  .chart-wrap[data-tier="secondary"],
-body[data-mode="research"]  .chart-wrap[data-tier="research"]  { display:block !important; }
+body[data-mode="research"]  .chart-wrap[data-tier="research"]  { display:flex !important; }
+/* the Readiness block of the hero is a centred column; the pill of a night row is inline */
+body[data-mode="advanced"] .readiness-lower[data-tier="secondary"],
+body[data-mode="research"]  .readiness-lower[data-tier="secondary"],
+body[data-mode="advanced"] .ss-kpi[data-tier="secondary"],
+body[data-mode="research"]  .ss-kpi[data-tier="secondary"]  { display:block !important; }
+body[data-mode="advanced"] .nr-readiness-pill[data-tier="secondary"],
+body[data-mode="research"]  .nr-readiness-pill[data-tier="secondary"]  { display:inline-flex !important; }
+.readiness-lower { margin-top:var(--sp-4); text-align:center; max-width:420px; }
+.readiness-lower-score { font-size:13px; color:var(--text2); font-weight:var(--fw-semibold); }
+.readiness-lower-score b.ok   { color:var(--status-ok); }
+.readiness-lower-score b.warn { color:var(--status-caution); }
+.readiness-lower-score b.bad  { color:var(--status-concern); }
+.readiness-lower .proj-range { margin-top:var(--sp-2); }
 /* research-accordion containers need block not flex */
 body[data-mode="advanced"] .research-accordion[data-tier="secondary"],
 body[data-mode="research"]  .research-accordion[data-tier="secondary"],
@@ -3698,7 +3713,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 
   <div class="sidebar-bottom">
     <div id="sidebarReadinessBadge" class="sidebar-readiness-badge hidden">
-      <div><div class="srb-score" id="srbScore">—</div><div class="srb-label">Readiness</div></div>
+      <div><div class="srb-score" id="srbScore">—</div><div class="srb-label" id="srbLabel">ODI-4 /h</div></div>
       <div id="srbNote" class="srb-note"></div>
     </div>
     <div class="sidebar-data-card">
@@ -3952,10 +3967,10 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 </div><!-- /.main-wrap -->
 </div><!-- /.app -->
 
-<!-- ── Mobile sticky readiness header (Section 13) ───────────── -->
+<!-- ── Mobile sticky header (Section 13) — headline ODI-4 ─────── -->
 <div class="mobile-sticky-header" id="mobileStickyHeader">
   <div>
-    <div class="msh-label">Readiness</div>
+    <div class="msh-label" id="mshLabel">ODI-4 /h</div>
     <div class="msh-score" id="mshScore">—</div>
   </div>
   <div class="msh-pills" id="mshPills">
@@ -4039,25 +4054,25 @@ function setMode(mode, btn) {
   }
 })();
 
-// ── Sidebar data card + readiness badge ─────────────────────────
-/* ∅ CLAUDE.md §∅ — the two helpers below keep the refusals the DSP wrote.
-   `computeKarvonenZones` nulls `readiness`, `readinessTier` and `readinessColor` together when no
-   component could be measured (oxydex-dsp.js: `_rdWeight === 0 ? null : …`, tier `null`, colour
-   `'neutral'`), and `durationMin` is `null` on a negative or inflated span (`_durBad`). The sidebar
-   badge and the mobile sticky header read those nulls as numbers: `parseInt(null,10)||0` painted an
-   unscored night as a measured 0 in the concern colour, and `durationMin||0` printed an unmeasured
-   span as 0h00m. `oxydex-render.js` already refuses correctly for the hero; these are the same
-   refusal for the two surfaces the hero does not own. A measured 0 still prints as 0. */
-function _oxySrbScore(karv) {
-  var r = karv ? karv.readiness : null;
-  if (r == null) return null;
-  var n = typeof r === 'number' ? r : parseInt(r, 10);
-  return isFinite(n) ? n : null;
-}
+// ── Sidebar data card + ODI-4 badge ─────────────────────────────
+/* The sidebar badge and the phone header show at each depth, so they carry ODI-4, a validated index
+   at Core depth. Recovery Readiness is an experimental composite and shows at the Advanced depth
+   only (owner ruling 2026-12-23).
+   The value and the band come from `_oxyHeadOdi` and `_oxyOdiBand` (oxydex-render.js), so these
+   surfaces and the hero agree.
+   ∅ CLAUDE.md §∅ — these helpers keep the refusals the DSP wrote: `odi4.rate` is `null` on a
+   night with no scorable coverage, and `durationMin` is `null` on a negative or inflated span
+   (`_durBad`). An absent index has no band and prints as '—'. A measured 0 prints as 0. */
 function _oxyFmtDurMin(m) {
   if (m == null || !isFinite(m)) return '—';
   var mm = Math.round(m % 60);
   return Math.floor(m / 60) + 'h' + (mm < 10 ? '0' : '') + mm + 'm';
+}
+/* The shell's own setter. The block below called `safeSet`, a helper that no file defines, so the
+   first line threw, `catch(_se) {}` hid it, and the sidebar and the phone header never got a value. */
+function _oxySetEl(id, prop, value) {
+  var el = document.getElementById(id);
+  if (el) el[prop] = value;
 }
 var _origRenderAll = renderAll;
 renderAll = function() {
@@ -4068,40 +4083,39 @@ renderAll = function() {
       // nights sorted DESC above; [0] = most recent
       var last = nights[0];
       var lastDate = last.date || '';
-      safeSet('sidebarStatus','textContent','Data Loaded');
-      safeSet('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + ' · 75+ metrics<br>Last: ' + escHTML(lastDate));
-      safeSet('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
-      // Readiness badge (sidebar + mobile sticky header)
-      if(last.karv) {
-        var rbEl = document.getElementById('sidebarReadinessBadge');
-        var scoreEl = document.getElementById('srbScore');
-        var noteEl  = document.getElementById('srbNote');
-        var _rScore = _oxySrbScore(last.karv);
-        if(rbEl && scoreEl) {
-          rbEl.style.display = 'flex';
-          scoreEl.textContent = _rScore == null ? '—' : last.karv.readiness;
-          if(noteEl) noteEl.textContent = (last.karv.readinessTier || 'Not scored') + ' · ' + last.date;
-          scoreEl.className = 'srb-score';
-          var _rCol = _rScore == null ? 'var(--text3)' : _rScore>=70?'var(--status-ok)':_rScore>=50?'var(--status-caution)':'var(--status-concern)';
-          scoreEl.style.color = _rCol;
-          rbEl.classList.remove('rb-good','rb-warn','rb-bad');
-          if(_rScore != null) rbEl.classList.add(_rScore>=70?'rb-good':_rScore>=50?'rb-warn':'rb-bad');
-        }
-        // ── Mobile sticky header update ──────────────────────
-        var mshScore = document.getElementById('mshScore');
-        if(mshScore) {
-          mshScore.textContent = _rScore == null ? '—' : last.karv.readiness;
-          mshScore.style.color = last.karv.readinessColor === 'good'
-            ? 'var(--status-ok)' : last.karv.readinessColor === 'warn'
-            ? 'var(--status-caution)' : last.karv.readinessColor === 'bad'
-            ? 'var(--status-concern)' : 'var(--text3)';
-        }
+      _oxySetEl('sidebarStatus','textContent','Data Loaded');
+      _oxySetEl('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + ' · 75+ metrics<br>Last: ' + escHTML(lastDate));
+      _oxySetEl('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
+      // ODI-4 badge (sidebar + mobile sticky header)
+      var _odi = _oxyHeadOdi(last);
+      var _odiBand = _oxyOdiBand(_odi);
+      var _odiCol = _odiBand === 'good' ? 'var(--status-ok)' : _odiBand === 'warn' ? 'var(--status-caution)' : _odiBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
+      var _odiLabel = (typeof evBadge === 'function' ? evBadge('ODI-4') : '') + 'ODI-4 /h';
+      _oxySetEl('srbLabel','innerHTML', _odiLabel);
+      _oxySetEl('mshLabel','innerHTML', _odiLabel);
+      var rbEl = document.getElementById('sidebarReadinessBadge');
+      var scoreEl = document.getElementById('srbScore');
+      var noteEl  = document.getElementById('srbNote');
+      if(rbEl && scoreEl) {
+        rbEl.style.display = 'flex';
+        scoreEl.textContent = _odi == null ? '—' : _odi;
+        if(noteEl) noteEl.textContent = (_odi == null ? 'Not scored · ' : '') + lastDate;
+        scoreEl.className = 'srb-score';
+        scoreEl.style.color = _odiCol;
+        rbEl.classList.remove('rb-good','rb-warn','rb-bad');
+        if(_odiBand) rbEl.classList.add('rb-' + _odiBand);
+      }
+      // ── Mobile sticky header update ──────────────────────
+      var mshScore = document.getElementById('mshScore');
+      if(mshScore) {
+        mshScore.textContent = _odi == null ? '—' : _odi;
+        mshScore.style.color = _odiCol;
       }
       // ── Mobile sticky header mini-metrics ───────────────────
       var mshSpo2  = document.getElementById('mshSpo2');
       var mshRmssd = document.getElementById('mshRmssd');
       var mshSleep = document.getElementById('mshSleep');
-      if(mshSpo2  && last.stats)  mshSpo2.textContent  = (last.stats.meanSpo2||'—') + '%';
+      if(mshSpo2  && last.stats)  mshSpo2.textContent  = last.stats.meanSpo2 == null ? '—' : last.stats.meanSpo2 + '%';
       if(mshRmssd && last.hrv)    mshRmssd.textContent = (last.hrv.rmssd||'—');
       if(mshSleep && last.stats)  mshSleep.textContent = _oxyFmtDurMin(last.stats.durationMin);
     }
@@ -4109,6 +4123,9 @@ renderAll = function() {
   // Re-apply mode state to newly rendered night rows + accordions
   if (window.syncAccordions) syncAccordions();
 };
+/* The engine draws through the hook that `oxydex-render.js` set, and that hook held the function from
+   before this override. So the engine gets the override too, or a loaded file never reaches it. */
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ renderAll: renderAll });
 
 // ── Mobile nav scroll-to-section (Section 7 / 13) ───────────────
 function mobileNavTo(sectionId, btn) {
@@ -4135,7 +4152,7 @@ function mobileNavTo(sectionId, btn) {
   // data-nav attribute → target element ID (or 'lastnight' special-case)
   var navTargets = {
     profile:    'userProfilePanel',
-    overview:   'sec-readiness',     // top "Recovery Readiness · Last Night" hero
+    overview:   'sec-readiness',     // top "ODI-4 · Last Night" hero (the id is older than the headline)
     lastnight:  '__lastnight__',     // sentinel — resolved dynamically at click time
     firstnight: '__firstnight__',    // sentinel — oldest night
     export:     'exportBar',
