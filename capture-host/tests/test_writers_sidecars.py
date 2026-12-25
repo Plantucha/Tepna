@@ -1369,10 +1369,10 @@ def test_the_note_is_GENERATED_from_the_tag_list_not_typed_beside_it():
     import writers
 
     for tag in writers.BOX_WIDE_SIDECAR_TAGS:
-        assert f"#   {tag}\n" in writers.sidecar_note_text(), tag
+        assert f"#   {tag}: " in writers.sidecar_note_text(), tag
     moved = writers.sidecar_note_text(("LINK", "NEWTAG"))
-    assert "#   NEWTAG\n" in moved, "the text follows the list it is handed"
-    assert "#   OXYFRAME\n" not in moved, "…and only that list"
+    assert "#   NEWTAG: Tepna_<YYYYMMDDHHMMSS>_NEWTAG.csv\n" in moved, "the text follows the list it is handed"
+    assert "#   OXYFRAME: " not in moved, "…and only that list"
 
 
 def test_the_note_names_the_retired_link_columns_the_archive_still_carries(tmp_path):

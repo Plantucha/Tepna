@@ -2225,6 +2225,28 @@ def test_run_polar_a_loss_on_one_stream_survives_a_packet_of_another(tmp_path, m
     assert capture.STATUS["devices"]["H10"]["rows_lost"] == 4
 
 
+def test_the_sidecar_note_gives_the_two_ring_files_the_names_the_runner_gives_them(tmp_path, monkeypatch):
+    """The note said `Tepna_<stamp>_<TAG>.csv` for both, and no night contains such a file."""
+    import fnmatch
+    import re
+
+    import writers
+
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    c = FakeGattClient()
+    c.on_live = lambda data: c.notify(0, _o2ring_live_reply()) if data[1] == oxyii.OP_LIVE else None
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 4)
+    _run(capture.run_oxyii(_o2dev(), str(tmp_path)))
+    names = [p.name for p in (tmp_path / "captures").rglob("*") if p.is_file()]
+    for tag in ("OXYFRAME", "OXYLIFE"):
+        (form,) = re.findall(rf"^#   {tag}: (.+)$", writers.sidecar_note_text(), re.M)
+        glob = re.sub(r"<[^>]+>", "*", form)
+        assert fnmatch.filter(names, glob), (form, names)
+
+
 def test_run_polar_records_the_FACTOR_the_device_states_and_does_not_apply_it(tmp_path, monkeypatch, caplog):
     """The device states its own raw-to-physical factor in the START reply. The night's sidecar keeps it
     beside the bytes it came from, the log names it, and the written samples still carry range / 2^15."""

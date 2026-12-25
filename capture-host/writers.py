@@ -3669,15 +3669,23 @@ class RingClockLogWriter:
 # classifies it.
 #
 # 🔴 WHY A NOTE EXISTS AT ALL (residue 2026-09-22-link-sidecar-is-box-wide-not-per-device). Every
-# device stream in a night is named `<Vendor>_<Model>_<id>_<stamp>_<TAG>`, and these four are named
+# device stream in a night is named `<Vendor>_<Model>_<id>_<stamp>_<TAG>`, and LINK and CLOCK are named
 # `Tepna_<stamp>_<TAG>` because the ADAPTER is box-wide, not a device. The convention is right and is
-# not being changed. What it costs is that the obvious per-device glob — `Polar_H10*_LINK.csv` —
+# not being changed. The two OxyII tags do NOT follow it: `SIDECAR_NAME_FORMS` below has their names. They
+# are in this tuple because the QC pass must not read them as device data. What it costs is that the obvious per-device glob — `Polar_H10*_LINK.csv` —
 # returns nothing, and nothing is indistinguishable from "this device has no link record". That
 # happened on 2026-09-22: the H10's battery level was reported to the owner as "persisted nowhere, not
 # in the night files, not in QC-SUMMARY, not in the journal" while 14 files in that very folder
 # carried a `battery_pct` column with H10 rows in every one of them. An absence a reasonable glob
 # manufactures is still an absence a reader believes, so the night now names its own box-wide files.
 BOX_WIDE_SIDECAR_TAGS = ("LINK", "CLOCK", "OXYFRAME", "OXYLIFE")
+
+# The real file name of each tag that is not `Tepna_<stamp>_<TAG>.csv`. The note said that all four have
+# that form, so a reader who followed it looked for two files that no night contains.
+SIDECAR_NAME_FORMS = {
+    "OXYFRAME": "<Vendor>_<Model>_<id>_<YYYYMMDDHHMMSS>_OXYFRAME.txt",
+    "OXYLIFE": "OXYLIFE.csv",
+}
 
 # ── Per-device CLOCK LOGS: named like a device stream, and still not a device's samples ─────────────
 #
@@ -3736,9 +3744,11 @@ def sidecar_note_text(tags=BOX_WIDE_SIDECAR_TAGS, retired=RETIRED_LINK_COLUMNS) 
         "# Written by tepna-capture (writers.write_sidecar_note), rewritten whenever this night's\n"
         "# link log is (re)opened. Not a capture file: it carries no samples and no stamp.\n"
         "#\n"
-        "# BOX-WIDE SIDECARS \u2014 one set per session for the WHOLE capture host, named\n"
-        "# Tepna_<YYYYMMDDHHMMSS>_<TAG>.csv, where <TAG> is one of:\n" + "".join(f"#   {t}\n" for t in tags) + "#\n"
-        "# Every other file in this folder is per-device: <Vendor>_<Model>_<id>_<stamp>_<TAG>.<ext>.\n"
+        "# SIDECARS OF THE CAPTURE HOST \u2014 these are not device samples. Each tag, and its file name:\n"
+        + "".join(f"#   {t}: {SIDECAR_NAME_FORMS.get(t, f'Tepna_<YYYYMMDDHHMMSS>_{t}.csv')}\n" for t in tags)
+        + "#\n"
+        "# A Tepna_ file is BOX-WIDE: one file per session for the whole capture host.\n"
+        "# A device stream is named <Vendor>_<Model>_<id>_<stamp>_<TAG>.<ext>.\n"
         "#\n"
         "# So a per-device glob over a box-wide sidecar matches NOTHING, and that is not an absence:\n"
         "#   ls Polar_H10*_LINK.csv   -> no match\n"
