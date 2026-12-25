@@ -38810,7 +38810,7 @@
           if (k.replace(/^.*\//, '') === 'argv-guard.mjs') return; // the guard itself is the subject
           if (text.indexOf('refuseUnknownArgvOrExit(') < 0) return;
           adopters.push(k);
-          var says = /stdin:\s*true/.test(text);
+          var says = /stdin:\s*true|stdinValues:\s*\[/.test(text);
           var reads = READS_STDIN.test(text) || NAMES_DASH.test(text);
           if (reads) readers.push(k);
           if (reads && !says) undeclared.push(k);
@@ -167988,6 +167988,14 @@
          uses. Accepting it everywhere turns a clean refusal into an `ENOENT` on a path called `-`. */
       T.eq('a lone `-` is ACCEPTED when the tool declares it reads stdin', checkArgv(['-'], { stdin: true }).ok, true);
       T.eq('CONTROL · the same `-` is REFUSED when the tool declares none', checkArgv(['-'], {}).ok, false);
+      /* A flag whose value is `-`: accepted for the named flag alone, and the next token is still read. */
+      var viaFlag = { valued: ['--journal', '--out'], stdinValues: ['--journal'] };
+      T.eq('`--journal -` is ACCEPTED when the tool names that flag', checkArgv(['--journal', '-', '--out', 'x'], viaFlag).ok, true);
+      T.eq('CONTROL · another flag with the value `-` is REFUSED', checkArgv(['--out', '-'], viaFlag).ok, false);
+      T.eq('CONTROL · `stdin: true` alone does not open a flag', checkArgv(['--journal', '-'], { valued: ['--journal'], stdin: true }).ok, false);
+      T.eq('a bare `-` stays REFUSED for a tool that reads it only through a flag', checkArgv(['--journal', '-', '-'], viaFlag).ok, false);
+      T.eq('an unknown flag after `--journal -` is still REFUSED', checkArgv(['--journal', '-', '--nope'], viaFlag).ok, false);
+      T.eq('`--journal` with another flag after it is still REFUSED', checkArgv(['--journal', '--out', 'x'], viaFlag).ok, false);
       T.ok('…and that refusal says `-` names stdin rather than naming it unknown', /names stdin/.test(checkArgv(['-'], {}).reason || ''), String(checkArgv(['-'], {}).reason));
 
       /* ── and EVERY adopter declares what it reads, by the tool's OWN helper names ───────────── */

@@ -66,6 +66,7 @@ mkdir -p "$OUT"
 UNIT="${TEPNA_FOLD_UNIT:-tepna-fold.service}"
 TAIL_SEC="${TEPNA_FOLD_DEADLINE_TAIL_SEC:-120}"
 deadline=()
+end=""   # the second in which the unit kills this script; empty when no cap is known
 if [ -n "${TEPNA_FOLD_DEADLINE:-}" ]; then
   # An explicit wall, for a hand run and for the tests. It wins over the unit's cap.
   deadline=(--deadline "$TEPNA_FOLD_DEADLINE")
@@ -81,6 +82,7 @@ elif [ "$(systemctl show "$UNIT" -p LoadState --value 2>/dev/null || true)" = "l
     # an unreadable cap is an ABSENT deadline, not a dead fold.
     *) cap_us="$(systemd-analyze timespan "$cap" 2>/dev/null | sed -n 's/^[^:]*:[[:space:]]*\([0-9][0-9]*\)$/\1/p' | head -1 || true)" ;;
   esac
+  [ -z "$cap_us" ] || end="$(($(date +%s) + cap_us / 1000000))"
   if [ -z "$cap_us" ]; then
     say "no deadline: $UNIT declares TimeoutStartUSec=${cap:-<unreadable>}, which names no finite cap this can read"
   elif [ "$((cap_us / 1000000 - TAIL_SEC))" -le 0 ]; then
@@ -114,15 +116,29 @@ rc=0
   exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
 ) || rc=$?
 
+# ── THE STEPS AFTER THE FOLD END BEFORE THE CAP TOO ──────────────────────────────────────────────
+# A fold that stops at its deadline leaves only the tail. A step that runs on past the cap ends the unit as
+# `failed`, and a good fold then reads as a broken one. So each step gets the time that is left, less a
+# reserve for the steps after it. With no known cap there is no limit, as for the fold.
+MIN_STEP_SEC=5
+within() {
+  local reserve="$1" left_sec
+  shift
+  [ -n "$end" ] || { "$@"; return; }
+  left_sec="$((end - $(date +%s) - reserve))"
+  [ "$left_sec" -ge "$MIN_STEP_SEC" ] || return 124
+  timeout "$left_sec" "$@"
+}
+
 # ── the weekly trends, from the exports that the fold left ───────────────────────────────────────
 # The monitor's Trends tab reads this one small file (`/api/trends`). A fold that stopped at its deadline
 # leaves whole nights, so the trends run after it too. The trends never change the exit status of the
 # fold: a failed trend step says so here, and the file of the day before stays in place with its own date.
 if [ -f "$ROOT/tools/night-trends.mjs" ]; then
   # Into a side file first, so a step that dies part-way leaves the last good file alone.
-  { "$NODE" "$ROOT/tools/night-trends.mjs" --captures "$SRC" --folds "$OUT" > "$OUT/TRENDS.json.part" \
+  { within 30 "$NODE" "$ROOT/tools/night-trends.mjs" --captures "$SRC" --folds "$OUT" > "$OUT/TRENDS.json.part" \
       && mv -f "$OUT/TRENDS.json.part" "$OUT/TRENDS.json"; } \
-    || say "the weekly trends did not run — the file of the last good run stays"
+    || { rm -f "$OUT/TRENDS.json.part"; say "the weekly trends did not run — the file of the last good run stays"; }
 else
   say "no trends tool at $ROOT/tools/night-trends.mjs — the Trends tab keeps its last file"
 fi
@@ -137,13 +153,16 @@ TIMING="${TEPNA_FOLD_TIMING:-$(dirname "$OUT")/timing}"
 timing_night() {
   journalctl -u tepna-capture -o short-unix --no-hostname --no-pager \
     --since "$1 00:00:00" --until "$(date -d "$1 + 1 day" +%F) 12:00:00" \
-    | "$NODE" "$ROOT/tools/timing-disruptors.mjs" --captures "$SRC" --night "$1" --journal - > "$2.part" \
+    | within 20 "$NODE" "$ROOT/tools/timing-disruptors.mjs" --captures "$SRC" --night "$1" --journal - > "$2.part" \
     && mv -f "$2.part" "$2"
 }
 if [ -f "$ROOT/tools/timing-disruptors.mjs" ]; then
   mkdir -p "$TIMING/nights" || say "could not make $TIMING/nights"
+  rm -f "$TIMING"/nights/*.json.part   # a run that the cap ended leaves its half file
   days=("$SRC"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
-  for path in "${days[@]:$((${#days[@]} > 14 ? ${#days[@]} - 14 : 0))}"; do
+  # The newest night first: when the time ends before the list does, the nights that wait are the old ones.
+  for ((i = ${#days[@]} - 1, stop = ${#days[@]} - 14; i >= 0 && i >= stop; i--)); do
+    path="${days[i]}"
     day="${path##*/}"
     answer="$TIMING/nights/$day.json"
     if [ "$answer" -nt "$ROOT/tools/timing-disruptors.mjs" ]; then
@@ -152,11 +171,15 @@ if [ -f "$ROOT/tools/timing-disruptors.mjs" ]; then
       newer=()
     fi
     [ -n "$(find "$path" -maxdepth 1 -name '*_PMDARRIVAL.csv' "${newer[@]}" -print -quit 2>/dev/null)" ] || continue
-    timing_night "$day" "$answer" || say "no timing answer for $day — the next run tries again"
+    if [ -n "$end" ] && [ "$((end - $(date +%s)))" -lt "$((20 + MIN_STEP_SEC))" ]; then
+      say "no time left before the cap — the next run reads $day and the nights before it"
+      break
+    fi
+    timing_night "$day" "$answer" || { rm -f "$answer.part"; say "no timing answer for $day — the next run tries again"; }
   done
-  { "$NODE" "$ROOT/tools/timing-disruptors.mjs" --pool "$TIMING/nights" > "$TIMING/TIMING.json.part" \
+  { within 5 "$NODE" "$ROOT/tools/timing-disruptors.mjs" --pool "$TIMING/nights" > "$TIMING/TIMING.json.part" \
       && mv -f "$TIMING/TIMING.json.part" "$TIMING/TIMING.json"; } \
-    || say "the timing table did not run — the file of the last good run stays"
+    || { rm -f "$TIMING/TIMING.json.part"; say "the timing table did not run — the file of the last good run stays"; }
 else
   say "no timing tool at $ROOT/tools/timing-disruptors.mjs — the timing table keeps its last file"
 fi
