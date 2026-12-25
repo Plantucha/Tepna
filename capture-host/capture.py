@@ -18355,9 +18355,15 @@ async def _cpap_connect_any_adapter(
     import ble_discovery
 
     connect = connect or _cpap_ble_connect
+    names: dict[str, str] = {}
+    listed = True
     if adapters is None:
-        adapters = [a.get("mac") for a in (await list_adapters() or []) if a.get("mac") and a.get("up")]
-    order = ble_discovery.discovery_order(pinned, adapters)
+        radios = await list_adapters()
+        listed = radios is not None  # None = not obtained, which is not "no other radio"
+        found = [a for a in (radios or []) if a.get("mac")]
+        names = {a["hci"]: a["mac"] for a in found}
+        adapters = [a["mac"] for a in found if a.get("up")]
+    order = ble_discovery.discovery_order(pinned, adapters, reserved, names)
     attempts, first_exc = [], None
     for adapter in order:
         try:
@@ -18403,7 +18409,7 @@ async def _cpap_connect_any_adapter(
             # today indistinguishable from an ordinary failover in the log. Measured: 28 of 758.
             # This REPORTS; it does not refuse. Refusing would convert those 28 into no CPAP capture
             # at all, which is a data-loss trade only the owner should make (#2170).
-            if reserved and adapter == reserved:
+            if ble_discovery.same_radio(adapter, reserved, names):
                 log.warning(
                     "CPAP discovery used the RESERVED wearables radio %s — "
                     "config reserves it for the wearables and this failover overrides that",
@@ -18417,7 +18423,7 @@ async def _cpap_connect_any_adapter(
     # means the box could not look and nobody would otherwise know.
     import ble_discovery
 
-    absent, why = ble_discovery.absence_verdict(attempts)
+    absent, why = ble_discovery.absence_verdict(attempts, listed)
     if absent:
         log.info("CPAP not found on any adapter — %s", why)
     else:

@@ -12,6 +12,7 @@ live wedge.
 import asyncio
 
 import ble_discovery as B
+import pytest
 import capture
 
 
@@ -207,10 +208,10 @@ def test_the_PRODUCTION_path_discovers_its_own_adapters(monkeypatch):
 
     async def fake_list():
         return [
-            {"mac": "hci0", "up": True},
-            {"mac": "hci9", "up": False},
-            {"mac": None, "up": True},
-            {"mac": "hci2", "up": True},
+            {"hci": "hci0", "mac": "hci0", "up": True},
+            {"hci": "hci9", "mac": "hci9", "up": False},
+            {"hci": "hci3", "mac": None, "up": True},
+            {"hci": "hci2", "mac": "hci2", "up": True},
         ]
 
     monkeypatch.setattr(capture, "list_adapters", fake_list)
@@ -347,3 +348,87 @@ def test_a_PINNED_radio_that_misses_still_reports_the_failover(caplog):
     with caplog.at_level(logging.WARNING):
         _run(capture._cpap_connect_any_adapter("04:CD", "hci1", 8.0, connect=conn, adapters=["hci0", "hci1"]))
     assert "CPAP discovery failed over: hci1 did not answer, found on hci0" in caplog.text
+
+
+# ── one radio has more than one spelling, and one radio is reserved ──────────────────────────────
+
+_OWN, _SPARE, _WORN = "00:1A:7D:AA:AA:AA", "00:55:DA:B0:00:01", "28:0C:50:BB:BB:BB"
+
+
+def _list(monkeypatch, *macs):
+    """The real row shape of `list_adapters`: `hciN` in list order, the address in capitals."""
+
+    async def fake():
+        return [{"hci": f"hci{i}", "mac": m, "up": True} for i, m in enumerate(macs)]
+
+    monkeypatch.setattr(capture, "list_adapters", fake)
+
+
+def test_SAME_RADIO_reads_an_address_in_any_case_and_an_hci_name():
+    names = {"hci1": _OWN}
+    assert B.same_radio(_OWN, _OWN.lower()) is True
+    assert B.same_radio("hci1", _OWN.lower(), names) is True
+    assert B.same_radio(f" {_OWN} ", "HCI1", names) is True
+    assert B.same_radio("hci1", _SPARE, names) is False
+    assert B.same_radio("hci1", _OWN) is False, "with no list, nothing says which radio hci1 is"
+    assert B.same_radio(None, None) is False and B.same_radio("", _OWN) is False and B.same_radio(_OWN, None) is False
+    assert B.same_radio(None, "None") is False
+
+
+def test_THE_RESERVED_RADIO_IS_LAST_AND_THE_OTHERS_KEEP_THEIR_ORDER():
+    assert B.discovery_order("p", ["w", "b", "p", "a"], reserved="w") == ["p", "b", "a", "w"]
+    assert B.discovery_order(None, ["w", "b", "a"], reserved="w") == ["b", "a", "w"]
+    # The operator pinned the reserved radio: that choice stands, and it goes first.
+    assert B.discovery_order("w", ["b", "w"], reserved="w") == ["w", "b"]
+
+
+@pytest.mark.parametrize("reserved", ["hci0", _WORN.lower(), _WORN])
+def test_A_FREE_SPARE_GOES_BEFORE_THE_WEARABLES_RADIO(monkeypatch, caplog, reserved):
+    _list(monkeypatch, _WORN, _OWN, _SPARE)
+    conn, seen = _conn(good=_SPARE)
+    with caplog.at_level("WARNING"):
+        _g, used, _a = _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=reserved))
+    assert used == _SPARE and seen == [_OWN, _SPARE]
+    assert "RESERVED" not in caplog.text
+
+
+@pytest.mark.parametrize("pin", ["hci1", _OWN.lower()])
+def test_ONE_RADIO_WITH_TWO_SPELLINGS_GETS_ONE_TRY(monkeypatch, pin):
+    """The second try used to succeed on the SAME radio, and the log called it another one."""
+    _list(monkeypatch, _WORN, _OWN, _SPARE)
+    conn, seen = _conn(good=_WORN)
+    _g, used, attempts = _run(capture._cpap_connect_any_adapter("04:CD", pin, 8.0, connect=conn, reserved=_WORN))
+    assert used == _WORN and seen == [pin, _SPARE, _WORN]
+    assert attempts == [(pin, B.ABSENT), (_SPARE, B.ABSENT)], "the log keeps the spelling of the config"
+
+
+@pytest.mark.parametrize("reserved", ["hci0", _WORN.lower(), _WORN])
+def test_THE_RESERVED_WARNING_READS_EACH_SPELLING(monkeypatch, caplog, reserved):
+    _list(monkeypatch, _WORN, _OWN)
+    conn, _seen = _conn(good=_WORN)
+    with caplog.at_level("WARNING"):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=reserved))
+    assert f"used the RESERVED wearables radio {_WORN}" in caplog.text
+
+
+def test_AN_UNREAD_RADIO_LIST_IS_NOT_A_FULL_LOOK(monkeypatch, caplog):
+    """`list_adapters` gives None when it could not read. One empty scan is then one radio's answer."""
+
+    async def unread():
+        return None
+
+    monkeypatch.setattr(capture, "list_adapters", unread)
+    conn, seen = _conn()
+    with caplog.at_level("INFO"), pytest.raises(_NotFound):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn))
+    assert seen == [_OWN]
+    assert "INCONCLUSIVE" in caplog.text and f"the list of radios was not read; only {_OWN} looked" in caplog.text
+    assert "not found on any adapter" not in caplog.text
+
+
+def test_A_LIST_WITH_ONE_RADIO_IS_A_FULL_LOOK(monkeypatch, caplog):
+    _list(monkeypatch, _OWN)
+    conn, _seen = _conn()
+    with caplog.at_level("INFO"), pytest.raises(_NotFound):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn))
+    assert "CPAP not found on any adapter" in caplog.text and "INCONCLUSIVE" not in caplog.text

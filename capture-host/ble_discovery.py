@@ -36,7 +36,7 @@
 
 from __future__ import annotations
 
-__all__ = ["ABSENT", "CONTENDED", "OTHER", "classify_failure", "discovery_order", "absence_verdict"]
+__all__ = ["ABSENT", "CONTENDED", "OTHER", "classify_failure", "discovery_order", "same_radio", "absence_verdict"]
 
 ABSENT = "absent"  # the scan ran and the device was not there
 CONTENDED = "contended"  # the scan could not run — the radio was busy, wedged, or unanswered
@@ -163,20 +163,41 @@ def classify_failure(exc) -> str:
     return OTHER
 
 
-def discovery_order(pinned, adapters):
-    """The adapters to try, pinned FIRST then its siblings, de-duplicated and order-stable. PURE.
+def same_radio(a, b, names=None) -> bool:
+    """Do two adapter spellings name ONE radio? `names` maps an `hciN` name to its address. PURE.
+
+    An absent spelling (None or empty) names no radio, so it equals nothing."""
+    if not a or not b:
+        return False
+    known = {k: v.lower() for k, v in (names or {}).items()}
+    one, two = (str(x).strip().lower() for x in (a, b))
+    return known.get(one, one) == known.get(two, two)
+
+
+def discovery_order(pinned, adapters, reserved=None, names=None):
+    """The adapters to try: pinned FIRST, then its siblings, then the RESERVED radio. PURE.
 
     The pinned radio leads because it is the one bonded//configured for this device and the one whose
     success costs nothing; siblings are the fallback, not a rotation. Stable order so a log reading
-    "found on hci2" means the same thing tomorrow."""
-    out = []
+    "found on hci2" means the same thing tomorrow.
+
+    `reserved` is the radio that the wearables capture on. It stays a candidate, because refusing it is
+    the owner's choice (#2170), but a free sibling goes first. In list order, 3 of 10 failovers on vigil
+    used it while a spare was up (three days to 2026-12-25).
+
+    ONE RADIO IS ONE CANDIDATE (`same_radio`): the config may say `hci1` or a lower-case address while
+    the list gives upper-case addresses. A text comparison tried that radio two times, and the second
+    try read as a failover to another one. The FIRST spelling stays, so the log keeps the config's."""
+    out: list = []
     for a in [pinned] + list(adapters or []):
-        if a and a not in out:
+        if a and not any(same_radio(a, b, names) for b in out):
             out.append(a)
-    return out
+    # The sort is stable, so only the reserved radio moves. A pinned radio leads, reserved or not.
+    lead = 1 if pinned else 0
+    return out[:lead] + sorted(out[lead:], key=lambda a: same_radio(a, reserved, names))
 
 
-def absence_verdict(attempts):
+def absence_verdict(attempts, listed=True):
     """`(absent, detail)` from `[(adapter, kind), ...]` — may we write down "not found"? PURE.
 
     ⚠️ ABSENCE REQUIRES A CLEAN SWEEP. Only when EVERY adapter ran its scan and came back empty is
@@ -184,12 +205,17 @@ def absence_verdict(attempts):
     tell" — writing absence there is the false negative this module exists to prevent, and it is
     what made a whole night unknowable.
 
-    No attempts at all is NOT absence either: nothing looked."""
+    No attempts at all is NOT absence either: nothing looked.
+
+    `listed` is False when the list of radios was not read. The sweep then covers the configured radio
+    only, so it is not a clean sweep: another radio can exist, and nobody asked it."""
     tried = list(attempts or [])
     if not tried:
         return False, "no adapter was tried"
     kinds = [k for _a, k in tried]
     if all(k == ABSENT for k in kinds):
+        if not listed:
+            return False, f"the list of radios was not read; only {', '.join(a for a, _ in tried)} looked"
         return True, f"absent on all {len(tried)} adapter(s): {', '.join(a for a, _ in tried)}"
     bad = [f"{a}={k}" for a, k in tried if k != ABSENT]
     return False, ("could not establish absence — " + ", ".join(bad) + f" (of {len(tried)} adapter(s) tried)")
