@@ -6624,6 +6624,24 @@
       "why": "`int.from_bytes` takes `byteorder=\"big\"` as its default since Python 3.11, and CI runs 3.12 to 3.14. The explicit argument and the default build the same integer from every byte string."
     }
   ],
+  "as11_pull.py": [
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- named = False | + named = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    },
+    {
+      "brief": "RESIDUE 2026-12-24-small-limits-of-the-as11-pull-reader",
+      "class": "no-distinguishing-input",
+      "function": "pull_spool_round",
+      "key": "- took_unnamed = False | + took_unnamed = None",
+      "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
+      "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
+    }
+  ],
   "nightarchive.py": [
     {
       "brief": "the archive copy's settled-night gate (residue 2026-10-29-one-live-writer-holds-a-settled-night-active-and-blocks-every-offload)",
