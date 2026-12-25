@@ -4385,7 +4385,29 @@
     }
     return out;
   }
-  /* Attach a STR summary to already-built nights by matching the UTC day. Mutates + returns `nights`.
+  /* ONE NIGHT KEY FOR THE WHOLE NODE. A therapy night runs from noon to noon, and it takes the date of
+     its evening: a start at 12:00 or later belongs to that date, and a start before 12:00 belongs to
+     the date before. STR.edf counts its days in the same way, so the settings of an evening join the
+     night of that evening also when the mask goes on after midnight. Three readers use this function:
+     the grouping of the sessions, the STR summary and the acquisition evidence. `null` for a start that
+     has no finite time, so such a record joins no night. */
+  function nightKey(tMs) {
+    return typeof tMs === 'number' && isFinite(tMs) ? Math.floor((tMs - 43200000) / 86400000) : null;
+  }
+  /* Sessions in time order → the lists of sessions that make one night each. A session that has no time
+     belongs to no dated night, so it stays alone. */
+  function groupByNight(sessions) {
+    var out = [],
+      byKey = {};
+    (sessions || []).forEach(function (s) {
+      var k = nightKey(s && s.t0Ms);
+      if (k == null) out.push([s]);
+      else if (byKey[k]) byKey[k].push(s);
+      else out.push((byKey[k] = [s]));
+    });
+    return out;
+  }
+  /* Attach a STR summary to already-built nights by the night key. Mutates + returns `nights`.
    The inferred `mode` is left untouched; device fields land as NEW keys so a consumer can prefer the
    declaration and fall back to the inference. A night with no STR match keeps its fields absent. */
   /* APPLY the independently-measured clock offset to STR's device-time session boundaries
@@ -4407,6 +4429,10 @@
      Applied ONLY from a MEASURED offset (`offset_sec != null`). An UNKNOWN offset produces no
      corrected sessions at all rather than a copy of the raw ones: a `sessionsCorrected` that silently
      equals `sessions` would assert that a correction was applied when none was. */
+  // ∅ a session with no STR boundary has no corrected one: null, never NaN
+  function _ccShift(tMs, byMs) {
+    return typeof tMs === 'number' && isFinite(tMs) ? tMs + byMs : null;
+  }
   function applyStrClockOffset(nights) {
     if (!nights || !nights.length) return nights;
     for (var n = 0; n < nights.length; n++) {
@@ -4418,7 +4444,7 @@
       var ca = night.clockAlignment;
       if (ca && ca.shiftMs != null && isFinite(ca.shiftMs)) {
         night.sessionsCorrected = night.sessions.map(function (ses) {
-          return { onMs: ses.onMs + ca.shiftMs, offMs: ses.offMs + ca.shiftMs };
+          return { onMs: _ccShift(ses.onMs, ca.shiftMs), offMs: _ccShift(ses.offMs, ca.shiftMs) };
         });
         night.strClockCorrection = { offsetSec: ca.offsetSec, appliedMs: ca.shiftMs, reference: ca.rung, method: 'companion', measuredAtMs: ca.measuredAtMs, source: 'cpap-clock-companion' };
         continue;
@@ -4431,7 +4457,7 @@
       var out = [];
       for (var i = 0; i < night.sessions.length; i++) {
         var ses = night.sessions[i];
-        out.push({ onMs: ses.onMs - ms, offMs: ses.offMs - ms });
+        out.push({ onMs: _ccShift(ses.onMs, -ms), offMs: _ccShift(ses.offMs, -ms) });
       }
       night.sessionsCorrected = out;
       night.strClockCorrection = {
@@ -4609,9 +4635,8 @@
      THE JOIN IS BY DAY, NOT BY FILENAME, and that is forced by the topology rather than chosen:
      OxyDex matches an envelope to a night by finding the session_id INSIDE the .dat filename (#1752),
      but a CPAP night is built from SD EDFs whose names carry no host session id at all. The only
-     shared coordinate is TIME — so this reuses `attachStrSummary`'s rule verbatim: match the day the
-     night STARTED, then the day before, because a session beginning before midnight is logged under
-     the previous civil day.
+     shared coordinate is TIME, so both sides take `nightKey`, as `attachStrSummary` does. An envelope
+     of the night before is no candidate: a night without its own envelope keeps none.
 
      An envelope with NO start (`start_time_ms` null) is UNJOINABLE and is skipped rather than matched
      to the nearest night — attaching the wrong acquisition's evidence to a night is worse than
@@ -4619,22 +4644,29 @@
   function attachAcqEvidence(nights, bag) {
     if (!nights || !nights.length || !bag) return nights;
     var byDay = {};
-    for (var sid in bag) {
-      if (!Object.prototype.hasOwnProperty.call(bag, sid)) continue;
-      var ev = bag[sid];
-      var t = ev && ev.start_time_ms;
-      if (t == null || !isFinite(t)) continue; // unjoinable — never guessed into a night
-      var d = Math.floor(t / 86400000);
-      // first envelope wins for a day, so a re-drop cannot silently replace an already-paired one
-      if (!Object.prototype.hasOwnProperty.call(byDay, d)) byDay[d] = ev;
+    // the earliest envelope of a night joins it, so the order of the drops decides nothing
+    var envs = Object.keys(bag)
+      .sort()
+      .map(function (sid) {
+        return bag[sid];
+      })
+      .filter(function (e) {
+        return e && e.start_time_ms != null && isFinite(e.start_time_ms); // unjoinable — never guessed into a night
+      })
+      .sort(function (a, b) {
+        return a.start_time_ms - b.start_time_ms;
+      });
+    for (var i = 0; i < envs.length; i++) {
+      var ev = envs[i],
+        t = ev.start_time_ms;
+      var d = nightKey(t);
+      if (d != null && !Object.prototype.hasOwnProperty.call(byDay, d)) byDay[d] = ev;
     }
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
-      if (t0 == null) continue;
-      var day = Math.floor(t0 / 86400000);
-      var hit = Object.prototype.hasOwnProperty.call(byDay, day) ? byDay[day] : Object.prototype.hasOwnProperty.call(byDay, day - 1) ? byDay[day - 1] : null;
-      if (hit) night.acquisitionEvidence = hit;
+      var day = nightKey(t0);
+      if (day != null && Object.prototype.hasOwnProperty.call(byDay, day)) night.acquisitionEvidence = byDay[day];
     }
     return nights;
   }
@@ -4707,10 +4739,8 @@
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
-      if (t0 == null) continue;
-      // a CPAP night that starts before midnight belongs to the STR `Date` of that evening — match the
-      // day the session STARTED, then the day before (a session logged under the prior civil day).
-      var rec = byDay[Math.floor(t0 / 86400000)] || byDay[Math.floor(t0 / 86400000) - 1];
+      // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
+      var rec = byDay[nightKey(t0)];
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
@@ -4759,6 +4789,8 @@
     periodicBreathingSpans: periodicBreathingSpans,
     buildSessionFromEdf: buildSessionFromEdf,
     parseStrSummary: parseStrSummary,
+    nightKey: nightKey,
+    groupByNight: groupByNight,
     attachStrSummary: attachStrSummary,
     reraWitnessOf: reraWitnessOf,
     resolveDeviceRera: resolveDeviceRera,

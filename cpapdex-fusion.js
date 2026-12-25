@@ -559,7 +559,8 @@
               borrowedOximetry: cn.oximetry || null,
               autonomicCorroboration: cn.autonomic || null,
               ahiOdiConcordance: cn.concordance || null,
-              ahiOdiNote: cn.concordanceNote || null
+              ahiOdiNote: cn.concordanceNote || null,
+              ahiOdiReason: cn.concordanceReason || null
             };
           })()
         : null,

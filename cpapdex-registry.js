@@ -345,6 +345,14 @@
 
     /* ── OXIMETRY QC LANE (SA2 — only when oximeter connected) ──────────── */
     odi: { label: 'ODI', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'AASM 3% oxygen-desaturation index (self-gated) — SA2 lane' },
+    odi4: {
+      label: 'ODI-4',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'validated',
+      cite: 'Cross-node display of the OxyDex 4% oxygen-desaturation index — tier inherited from OXY_REGISTRY.odi4 (validated). It counts fewer falls than the 3% ODI, so it takes no band and no AHI verdict here.'
+    },
     t90Pct: { label: 'T90', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: '% valid SpO₂ samples below 90% — SA2 lane' },
     spo2Nadir: { label: 'SpO₂ Nadir', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Lowest valid SpO₂ — direct SA2 reading' },
     spo2Mean: { label: 'Mean SpO₂', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Mean valid SpO₂ — direct SA2 reading' },
@@ -385,7 +393,7 @@
       goodDirection: 'up',
       depth: 'research',
       evidence: 'emerging',
-      cite: 'Share of device-scored apneas with an ECGDex autonomic surge inside the shared gate. Takes the weaker tier of its two inputs: ECG_REGISTRY.cvhrIndex (emerging).'
+      cite: 'Share of device-scored apneas with an ECGDex autonomic surge inside the shared gate. Shown only above the chance level of shifted surges (p < 0.05). Takes the weaker tier of its two inputs: ECG_REGISTRY.cvhrIndex (emerging).'
     },
     cvhrIndex: {
       label: 'CVHR Index',

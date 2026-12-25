@@ -1546,6 +1546,30 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return 'fills the gap — the sessions of this night refused their on-device SA2 oximetry for different reasons (' + reasons.join(', ') + ')';
   }
 
+  /* A borrowed record whose values are not used: which record, how far away in time, and why. */
+  function _cpMinWords(min) {
+    var m = Math.abs(min);
+    return m >= 90 ? fnum(m / 60, 1) + ' h' : fnum(m, 0) + ' min';
+  }
+  function peerRefusedNote(p) {
+    var D = global.CpapDsp,
+      start = p.peerStartMs != null && D ? ' of ' + D.fmtDateTime(p.peerStartMs) : '';
+    var where =
+      p.gapMin != null
+        ? p.gapMin === 0
+          ? 'touches this night and shares no time with it'
+          : p.gapMin > 0
+            ? 'starts ' + _cpMinWords(p.gapMin) + ' after this night ends'
+            : 'ends ' + _cpMinWords(p.gapMin) + ' before this night starts'
+        : p.startOffsetMin == null
+          ? 'has no measured place against this night'
+          : p.startOffsetMin === 0
+            ? 'starts with this night'
+            : 'starts ' + _cpMinWords(p.startOffsetMin) + (p.startOffsetMin > 0 ? ' after' : ' before') + ' this night starts';
+    var why = p.overlapPct == null ? 'The time that both records share is not measured' : evBadge('peerOverlap') + 'It covers ' + p.overlapPct + '% of this night, and the limit is 10%';
+    return '<div class="xn-note">Not used: the ' + esc(p.source) + ' record' + esc(start) + ' ' + where + '. ' + why + ', so none of its values is shown.</div>';
+  }
+
   function crossNodeCard(night) {
     var CN = global.CpapCoimport;
     if (!CN) return '';
@@ -1555,7 +1579,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
       aut = cn.autonomic;
     var body = '';
 
-    if (oxi) {
+    if (oxi && oxi.valuesReason)
+      body += '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex<span class="xn-ov">not used</span></div>' + peerRefusedNote(oxi) + '</div>';
+    else if (oxi) {
       var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : sa2RefusalNote(oxi.nativeReasons);
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
@@ -1566,7 +1592,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
         nativeNote +
         '.</div>' +
         '<div class="metric-grid" style="margin-top:8px">' +
-        metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external') +
+        (oxi.odi == null && oxi.odi4 != null
+          ? metricTile('odi4', fnum(oxi.odi4, 2), 'neutral', '4 % falls, no band')
+          : metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external')) +
         metricTile('t90Pct', fband('t90Pct', oxi.t90, 2), bandOf('t90Pct', oxi.t90), 'OxyDex') +
         metricTile('spo2Nadir', fband('spo2Nadir', oxi.nadir, 0), bandOf('spo2Nadir', oxi.nadir), 'OxyDex') +
         metricTile('spo2Mean', fband('spo2Mean', oxi.mean, 1), bandOf('spo2Mean', oxi.mean), 'OxyDex') +
@@ -1584,10 +1612,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '</b> — ' +
           esc(cn.concordanceNote) +
           '.</div>';
+      else if (cn.concordanceNote) body += '<div class="xn-note">No AHI ↔ ODI verdict: ' + esc(cn.concordanceNote) + '.</div>';
       body += '</div>';
     }
 
-    if (aut) {
+    if (aut && aut.valuesReason)
+      body += '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex<span class="xn-ov">not used</span></div>' + peerRefusedNote(aut) + '</div>';
+    else if (aut) {
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex' +
         '<span class="xn-ov">' +
@@ -1606,8 +1637,22 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '/' +
           aut.apneasInWindow +
           ').' +
+          (aut.matchedExpected != null ? ' Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ').' : '') +
           (aut.apneasUnplaced ? ' ' + aut.apneasUnplaced + ' more had no time, so this share leaves them out.' : '') +
           '</div>';
+      else if (aut.corroborationAsserted === false)
+        body +=
+          '<div class="xn-note">' +
+          evBadge('apneaSurgeMatch') +
+          'Corroboration <b style="color:var(--text2)">not asserted</b>: ' +
+          aut.matched +
+          ' of ' +
+          aut.apneasInWindow +
+          ' scored apneas had a matching ECG autonomic surge' +
+          (aut.matchedExpected != null ? '. Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ')' : '') +
+          '. ' +
+          esc(aut.corroboratedPctReason.charAt(0).toUpperCase() + aut.corroboratedPctReason.slice(1)) +
+          '.</div>';
       else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +
