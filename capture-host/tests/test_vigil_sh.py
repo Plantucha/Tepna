@@ -46,19 +46,28 @@ def box(tmp_path):
     py = d / "fakepy"
     py.write_text(f"#!/usr/bin/env bash\npython3 -m http.server {port} --bind 127.0.0.1 >/dev/null 2>&1 &\nsleep 300\n")
     py.chmod(0o755)
-    return {"dir": d, "pid": tmp_path / "v.pid", "log": tmp_path / "v.log", "py": py, "port": port}
+    return {
+        "dir": d,
+        "pid": tmp_path / "v.pid",
+        "log": tmp_path / "v.log",
+        "py": py,
+        "port": port,
+        "runcfg": tmp_path / "v.config.yaml",
+    }
 
 
-def _run(box, *args, timeout=60):
-    env = {
+def _run(box, *args, timeout=60, env=None):
+    full = {
         **os.environ,
         "VIGIL_DIR": str(box["dir"]),
         "VIGIL_CONFIG": str(box["dir"] / "config.yaml"),
         "VIGIL_PY": str(box["py"]),
         "VIGIL_PIDFILE": str(box["pid"]),
         "VIGIL_LOG": str(box["log"]),
+        "VIGIL_RUNCFG": str(box["runcfg"]),
+        **(env or {}),
     }
-    return subprocess.run(["bash", VIGIL, *args], capture_output=True, text=True, env=env, timeout=timeout)
+    return subprocess.run(["bash", VIGIL, *args], capture_output=True, text=True, env=full, timeout=timeout)
 
 
 def _procs_on_port(port):
@@ -273,8 +282,84 @@ def test_every_path_vigil_sh_writes_is_redirectable():
     one that matters: its fallback is a hard-coded developer path, so a `stop` resolved against the
     default would signal the author's own live daemon rather than the fake."""
     code = open(VIGIL, encoding="utf-8").read()
-    for var in ("VIGIL_DIR", "VIGIL_CONFIG", "VIGIL_PY", "VIGIL_PIDFILE", "VIGIL_LOG"):
+    for var in ("VIGIL_DIR", "VIGIL_CONFIG", "VIGIL_PY", "VIGIL_PIDFILE", "VIGIL_LOG", "VIGIL_RUNCFG"):
         assert f"${{{var}:-" in code, f"{var} is no longer an override — tests could hit the real default"
+
+
+def _lan(box, *args, **kw):
+    """`vigil.sh` with VIGIL_HOST set, and TMPDIR inside the sandbox so a stray copy would be seen."""
+    tmp = box["runcfg"].parent / "tmp"
+    tmp.mkdir(exist_ok=True)
+    return _run(box, *args, env={"VIGIL_HOST": "0.0.0.0", "TMPDIR": str(tmp)}, **kw)
+
+
+def _copies(box):
+    """Every file outside the config folder that holds the secret of the config."""
+    top = box["runcfg"].parent
+    return sorted(
+        p.name for p in top.rglob("*") if p.is_file() and p.parent != box["dir"] and b"s3cret" in p.read_bytes()
+    )
+
+
+@pytest.fixture
+def secret_box(box):
+    cfg = box["dir"] / "config.yaml"
+    cfg.write_text(cfg.read_text() + "  token: s3cret\nother:\n  host: keep-me\n")
+    return box
+
+
+def test_a_command_that_starts_nothing_leaves_no_copy_of_the_config(secret_box):
+    """The fault: `status` and `url` wrote the copy too, one new file on each call."""
+    r = _lan(secret_box, "url")
+    assert r.returncode == 0 and f"0.0.0.0:{secret_box['port']}" in r.stdout
+    assert _lan(secret_box, "status").returncode == 3
+    assert _lan(secret_box, "nonsense").returncode == 2
+    assert _copies(secret_box) == []
+
+
+def test_a_LAN_start_writes_ONE_private_copy_and_stop_removes_it(secret_box):
+    box = secret_box
+    # A link somebody left at the fixed name must be replaced, never written through.
+    victim = box["runcfg"].parent / "victim"
+    victim.write_text("mine")
+    box["runcfg"].symlink_to(victim)
+    r = _lan(box, "start", timeout=30)
+    assert r.returncode == 0, f"start failed: {r.stdout}{r.stderr}"
+    assert victim.read_text() == "mine" and not box["runcfg"].is_symlink()
+    assert box["runcfg"].stat().st_mode & 0o777 == 0o600
+    text = box["runcfg"].read_text()
+    assert f"web:\n  host: 0.0.0.0\n  port: {box['port']}\n" in text and "other:\n  host: keep-me\n" in text
+    argv = pathlib.Path(f"/proc/{box['pid'].read_text().strip()}/cmdline").read_bytes().split(b"\0")
+    assert os.fsencode(box["runcfg"]) in argv, "the daemon does not run off the copy"
+    # A second start, a status and a url on the running daemon add nothing.
+    for cmd in ("start", "status", "url"):
+        assert _lan(box, cmd).returncode == 0
+    assert _copies(box) == [box["runcfg"].name]
+    assert _run(box, "stop").returncode == 0  # WITHOUT the variable: the copy goes all the same
+    assert _copies(box) == [] and not box["runcfg"].exists()
+    assert "host: 127.0.0.1" in (box["dir"] / "config.yaml").read_text(), "the repo config was edited"
+
+
+def test_a_stop_with_nothing_running_removes_a_copy_that_a_dead_daemon_left(secret_box):
+    secret_box["runcfg"].write_text("token: s3cret\n")
+    assert "not running" in _run(secret_box, "stop").stdout
+    assert _copies(secret_box) == []
+
+
+def test_a_daemon_that_dies_at_startup_leaves_no_copy(secret_box):
+    secret_box["py"].write_text("#!/usr/bin/env bash\nexit 1\n")
+    r = _lan(secret_box, "start", timeout=30)
+    assert r.returncode == 1 and "exited during startup" in r.stdout
+    assert _copies(secret_box) == []
+
+
+def test_a_copy_that_cannot_be_written_stops_the_start_and_names_the_path(secret_box):
+    box = secret_box
+    box["runcfg"].mkdir()  # `mv -T` cannot replace a folder with a file
+    r = _lan(box, "start", timeout=30)
+    assert r.returncode == 1 and "could not write the run-time config" in r.stdout and str(box["runcfg"]) in r.stdout
+    assert not box["pid"].exists() and _procs_on_port(box["port"]) == []
+    assert _copies(box) == [], "the half-made copy stayed behind"
 
 
 def test_the_teardown_reaps_the_stub_when_the_pidfile_is_GONE(box):

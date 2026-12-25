@@ -607,6 +607,30 @@ def test_THE_WINDOW_IS_HALF_OPEN_AND_NO_WINDOW_KEEPS_EACH_FIRE(tmp_path):
     assert got(None, 2000) == [999, 1000, 1999]
 
 
+def test_a_poll_that_does_not_SAY_it_reached_the_machine_is_no_recovery(tmp_path):
+    import bluez_wedge as BW
+
+    t0 = 1_788_000_000_000
+    (tmp_path / "WEDGEFIRE.csv").write_text(
+        "fired_ms;device;reason;error_class\n" + BW.fire_row(t0, "cpap", "missed 20", "BleakError")
+    )
+
+    def outcome(stamp, cell):
+        return capture._wedge_recoveries(str(tmp_path), f"{stamp};i;i;;;;;{cell};Standby;;;")[0]["outcome"]
+
+    assert outcome(t0 + 32_000, "True") == BW.RETURNED
+    for cell in ("", "no", "None"):
+        assert outcome(t0 + 32_000, cell) == BW.UNKNOWN, cell
+    assert outcome("nan", "True") == BW.UNKNOWN
+    # A poll that states it failed, at the end of the window, is the evidence of the opposite.
+    end = t0 + int(BW.RECOVERY_WINDOW_S * 1000)
+    assert outcome(end, "False") == BW.NOT_RETURNED
+    assert outcome(end, "") == BW.UNKNOWN
+    # An infinite stamp lies past every window, so it must not stand as the proof that this one elapsed.
+    text = f"{t0 + 4_000};i;i;;;;;False;;;;\ninf;i;i;;;;;False;;;;"
+    assert capture._wedge_recoveries(str(tmp_path), text)[0]["outcome"] == BW.UNKNOWN
+
+
 def test_THE_ROW_OF_A_NIGHT_LISTS_THE_FIRES_OF_THAT_NIGHT_WITH_THEIR_DEVICE(tmp_path):
     """The file holds each night, and the row of one night listed all of them. A reset of the radio had no
     device in the row, so it read as a restart of bluetooth."""

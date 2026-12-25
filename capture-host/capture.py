@@ -12035,15 +12035,20 @@ def _wedge_recoveries(root, journal_text, since_ms=None, until_ms=None):
             fires = bluez_wedge.parse_fires(fh.read())
     except OSError:
         return []  # no firing has ever been recorded: nothing to report
+    import cpap_live
+
     obs = []
     for line in str(journal_text or "").splitlines():
         parts = line.split(";")
         if len(parts) < 9:
             continue
+        reached = cpap_live.poll_reached(parts[7])
+        if reached is None:
+            continue  # the row does not say whether the machine answered: it is no evidence of a recovery
         try:
-            obs.append((float(parts[0]), parts[7].strip().lower() not in ("false", "0")))
+            obs.append((cpap_live.finite_number(parts[0]), reached))
         except ValueError:
-            continue  # header or torn row
+            continue  # a torn row, or a stamp that is not a time
     out = []
     for f in fires:
         if (since_ms is not None and f["fired_ms"] < since_ms) or (until_ms is not None and f["fired_ms"] >= until_ms):

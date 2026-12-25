@@ -23,6 +23,8 @@
 
 from __future__ import annotations
 
+from cpap_live import finite_number, poll_reached
+
 __all__ = [
     "OK",
     "NEVER_STARTED",
@@ -336,13 +338,13 @@ def unreachable_reason(text: str, *, since_ms: float | None = None, until_ms: fl
         if len(parts) < 9:
             continue
         try:
-            ms = float(parts[0])
+            ms = finite_number(parts[0])
         except ValueError:
             continue  # header or torn line
         if (since_ms is not None and ms < since_ms) or (until_ms is not None and ms >= until_ms):
             continue
-        if parts[7].strip().lower() not in ("false", "0"):
-            continue  # a reachable poll says nothing about why others failed
+        if poll_reached(parts[7]) is not False:
+            continue  # only a poll that states it failed says why it failed
         n += 1
         cls = parts[5].strip() or "unknown"
         classes[cls] = classes.get(cls, 0) + 1
@@ -415,7 +417,7 @@ def _therapy_sum(
         if len(parts) < 9:
             continue
         try:
-            ms = float(parts[0])
+            ms = finite_number(parts[0])
         except ValueError:
             continue  # the header row, or a torn line
         # Bound BEFORE the unreachable tally as well as the sum: an outage three nights ago is not
@@ -430,7 +432,8 @@ def _therapy_sum(
         # the silence they replaced: the night would read as measured, and measured as fine.
         # A reached poll with a BLANK state observed no more than a poll that failed, so it counts in the
         # same tally: read as "not Therapy", it took minutes off the night and still read as measured.
-        if parts[7].strip().lower() in ("false", "0") or not parts[8].strip():
+        # So does a row whose `reachable` cell states neither answer.
+        if poll_reached(parts[7]) is not True or not parts[8].strip():
             unreachable += 1
             continue
         rows.append((ms, parts[8].strip()))
