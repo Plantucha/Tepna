@@ -118,7 +118,11 @@ function restampLedgers(bundleFile, oldHash, newHash) {
      Row 2026-09-23-build-restamp-line-counts-not-names: the old line said "N fixture(s)
      re-stamped", a session read that as completion, and shipped a PR whose goldens still carried
      the previous code identity — the gate caught it, one artifact later than it needed to. */
-  return { manifest: 1, fixtures: owned.length, embedded: embeddedStampCount(owned) };
+  /* A fixture this checkout cannot read is NAMED, not only left out of the count (Tern #26296 §3).
+     In a worktree with no `uploads/` every name lands here; a silent 0 then read as "nothing owed". */
+  const unread = [];
+  const embedded = embeddedStampCount(owned, null, null, unread);
+  return { manifest: 1, fixtures: owned.length, embedded, unread };
 }
 
 /* Exported and PURE so the carrier/non-carrier split is a known-answer test over committed bytes
@@ -144,18 +148,36 @@ function regenHintFor(bundleFile) {
    above, so every leg there read 0, which is the vacuity its own anti-vacuity legs exist to catch.
    A resolver and not a directory, because the test's rule is PER FILE: this checkout's copy of a
    committed golden wins, and another tree is consulted only for one this checkout does not hold.
-   It may return null for a golden no tree holds, which stays uncounted exactly as before. */
-export function embeddedStampCount(fixtureNames, root, pathOf) {
+   It may return null for a golden no tree holds, which stays uncounted exactly as before.
+   `unread` (fourth, optional) is an array that receives the name of each golden this call could
+   not read. The count does not change: an unread golden is still not counted. But the caller can
+   now SAY which goldens it did not examine, so an unread golden is never a silent 0. */
+export function embeddedStampCount(fixtureNames, root, pathOf, unread) {
   const at = pathOf || ((k) => join(root || ROOT, 'uploads', k));
   let n = 0;
   for (const k of fixtureNames) {
+    let text;
     try {
-      if (readFileSync(at(k), 'utf8').includes('"manifestHash"')) n++;
+      const p = at(k);
+      text = p == null ? null : readFileSync(p, 'utf8');
     } catch {
-      /* unreadable here => not counted (see above) */
+      text = null;
     }
+    if (text == null) {
+      if (Array.isArray(unread)) unread.push(k); // unread here => not counted, but named (see above)
+      continue;
+    }
+    if (text.includes('"manifestHash"')) n++;
   }
   return n;
+}
+
+/* THE --check EXIT, PURE so a test can pin it. A run that examined no bundle found no drift because
+   it could not look, so it is neither clean (0) nor drift (1): exit 2 (Tern #26296 §3). A bundle
+   that is missing or fails to build counts as drift, so it is an examined result. */
+export function checkExitCode(drift, checked) {
+  if (drift > 0) return 1;
+  return checked > 0 ? 0 : 2;
 }
 
 function committedHash(bundleFile) {
@@ -187,6 +209,7 @@ function writeBundle(bundleFile) {
             ' assets' +
             (stamp.fixtures ? ', ' + stamp.fixtures + ' fixture record(s) re-stamped in ' + fragPathFor(bundleFile) : '') +
             (stamp.embedded ? ' \u2014 ' + stamp.embedded + ' golden(s) ALSO carry an embedded code.manifestHash, which a build cannot move: ' + regenHintFor(bundleFile) : '') +
+            (stamp.unread && stamp.unread.length ? ' \u2014 ' + stamp.unread.length + ' golden(s) UNREAD in this checkout, so their embedded stamp is unexamined: ' + stamp.unread.join(', ') : '') +
             ')',
           C.dim
         )
@@ -233,8 +256,15 @@ function check() {
       drift++;
     }
   }
-  console.log((drift ? paint('\u2715 ' + drift + ' drift', C.red) : paint('\u2713 clean', C.green)) + paint('  (' + checked + ' owned checked, ' + skipped + ' legacy skipped)', C.dim));
-  return drift;
+  const code = checkExitCode(drift, checked);
+  const head =
+    code === 1
+      ? paint('\u2715 ' + drift + ' drift', C.red)
+      : code === 2
+        ? paint('\u2298 examined nothing \u2014 no owned bundle was checked, so this is no verdict', C.red)
+        : paint('\u2713 clean', C.green);
+  console.log(head + paint('  (' + checked + ' owned checked, ' + skipped + ' legacy skipped)', C.dim));
+  return code;
 }
 
 /* THE WRITE READING (§3 of WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md). A build writes the bundles and
@@ -264,7 +294,7 @@ function main() {
   const appArgs = argv.reduce((acc, a, i) => (a === '--app' && argv[i + 1] ? acc.concat(argv[i + 1]) : acc), []);
 
   if (has('--check')) {
-    process.exit(check() ? 1 : 0);
+    process.exit(check());
   }
 
   if (has('--all')) {

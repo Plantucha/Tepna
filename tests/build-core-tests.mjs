@@ -580,7 +580,11 @@ async function main() {
   }
 
   {
-    const { embeddedStampCount: rawCount } = await import('../tools/build.mjs');
+    const { embeddedStampCount: rawCount, checkExitCode } = await import('../tools/build.mjs');
+    /* Tern #26296 §3 — `--check` over no owned bundle found no drift because it could not look. */
+    ok(checkExitCode(0, 0) === 2, '--check that examined no bundle exits 2, never a clean 0');
+    ok(checkExitCode(0, 12) === 0, '--check that examined bundles and found no drift exits 0');
+    ok(checkExitCode(1, 0) === 1 && checkExitCode(2, 10) === 1, '--check that found drift exits 1, examined or not');
     /* ONE resolver for every leg below, so the legs cannot disagree about which bytes they read.
        The goldens are COMMITTED artifacts, so this checkout's copy wins wherever it exists and
        another tree is consulted only for a golden this one does not hold — in a checkout whose
@@ -646,6 +650,19 @@ async function main() {
        reader silently returned 0 for everything (a wrong uploads root, a renamed key). */
     ok(embeddedStampCount(fx('OxyDex')) > 0, 'the reader can SEE a stamp at all (else every 0 above is vacuous)');
     ok(embeddedStampCount(['no-such-golden-9f3c.node-export.json']) === 0, 'an unreadable golden is NOT counted \u2014 absence is never claimed');
+    /* Tern #26296 §3 — the unread golden is NAMED as well as left out of the count. The fourth
+       argument collects the names; a readable golden never lands in it. */
+    {
+      const unread = [];
+      const held = fx('OxyDex').filter((k) => goldenPath(k));
+      const n = rawCount(held.slice(0, 1).concat(['no-such-golden-9f3c.node-export.json']), null, goldenPath, unread);
+      ok(
+        n === (held.length ? 1 : 0) && unread.length === 1 && unread[0] === 'no-such-golden-9f3c.node-export.json',
+        'an unread golden is named, and a read golden is not',
+        JSON.stringify({ n, unread })
+      );
+      ok(held.length > 0, 'the naming leg read at least one real golden (else it is vacuous)', held.length + ' held');
+    }
     /* …and the shape reader is vacuous too if it puts every golden on one side. ECGDex is the one
        node that holds both shapes today, so it is the only leg that can state the split exists. */
     const ecg = byShape('ECGDex');
