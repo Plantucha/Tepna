@@ -10710,10 +10710,14 @@
   // ═══════════════════════════════════════════
   // JSONL IMPORT — load pre-processed night summaries
   // ═══════════════════════════════════════════
-  /* The night key is `YYYY-MM-DD` from the clock, or the word this node writes when no row held a
+  /* The night key is a calendar day `YYYY-MM-DD` from the clock, or the word this node writes when no row held a
      stamp. No other text is a date, so the loader refuses it and never prints it. */
   function oxyNightDateOk(d) {
-    return d === 'Unknown' || (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+    if (d === 'Unknown') return true;
+    var m = typeof d === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+    if (!m) return false;
+    // `Date.UTC` moves 31 February to March, so the date must read back as it was written
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString().slice(0, 10) === d;
   }
   function parseJSONL(text) {
     var results = [];
@@ -10809,6 +10813,8 @@
                below needs it, and an import that dropped it rebuilt T95 and T90 seconds over the
                rows, absences included. Null when the export carried none, never `n`. */
             nSpo2: s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null,
+            // OX-7 S2: the count that the page prints beside T90; a stored night without one has none
+            spo2MeasuredSec: s.spo2MeasuredSec != null ? s.spo2MeasuredSec : null,
             artifactHrCleaned: s.artifactHrCleaned != null ? s.artifactHrCleaned : null,
             artifactSpikesRemoved: s.artifactSpikesRemoved != null ? s.artifactSpikesRemoved : null
           },

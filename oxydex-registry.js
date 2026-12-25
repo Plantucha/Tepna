@@ -295,7 +295,7 @@
       evidence: 'experimental',
       cite: "Fit quality (r²) of the cross-night stability regression — a property of this suite's model, not of the subject"
     },
-    scoreTrend: { label: 'Trend', unit: 'pts/night', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the nightly composite score across the loaded nights' },
+    scoreTrend: { label: 'Trend', unit: 'pts/day', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the nightly composite score across the loaded nights' },
     spo2NightCV: { label: 'SpO2 Night CV', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Between-night coefficient of variation of mean SpO₂' },
     pbTrend: {
       label: 'PB Trend',

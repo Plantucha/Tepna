@@ -894,11 +894,11 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">T95 &#x2013; T80</span><span class="mf">Time Below SpO&#x2082; Threshold</span></div><span class="mt tc">Core</span></div>
   <p class="md">The percentage of the measured SpO&#x2082; time where the reading was below a given absolute threshold. Reported at 10 levels: T95, T94, T93, T92, T91, T90, T89, T88, T85, T80. Precise cumulative seconds are also shown as CT&lt;90, CT&lt;89, CT&lt;88, CT&lt;85.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">T_x (%) = (seconds where SpO&#x2082; &lt; x) / total_seconds &#xD7; 100</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>T95</th><th>Classification</th><th>CT&lt;90 (min)</th><th>CT&lt;90 Grade</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;5%</td><td class="nr">Normal</td><td>&lt;&#x202F;1 min</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15%</td><td class="nr">Elevated</td><td>1&#x202F;&#x2013;&#x202F;10 min</td><td class="nr">Mild concern</td></tr>
-  <tr class="bd"><td>15&#x202F;&#x2013;&#x202F;30%</td><td class="nr">Significant</td><td>10&#x202F;&#x2013;&#x202F;30 min</td><td class="nr">Significant</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;30%</td><td class="nr">Severe</td><td>&gt;&#x202F;30 min</td><td class="nr">Severe</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>T95</th><th>Classification</th></tr>
+  <tr class="ok"><td>&lt;&#x202F;5%</td><td class="nr">Normal</td></tr>
+  <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15%</td><td class="nr">Elevated</td></tr>
+  <tr class="bd"><td>15&#x202F;&#x2013;&#x202F;30%</td><td class="nr">Significant</td></tr>
+  <tr class="cr"><td>&gt;&#x202F;30%</td><td class="nr">Severe</td></tr></table></div>
 <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="auc90Rate">
@@ -1303,21 +1303,12 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">HR Floor</span><span class="mf">5th-Percentile Still Heart Rate</span></div><span class="mt tc">Core</span></div>
   <p class="md">5th-percentile HR from all motion-free samples (motion=0). The closest 1&#x202F;Hz proxy to true resting heart rate. Used in VO&#x2082;max estimation and Karvonen zone calculations.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">HR_floor = p5(HR values where motion = 0)</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>HR Floor (bpm)</th><th>Classification</th></tr>
-  <tr class="ok"><td>40&#x202F;&#x2013;&#x202F;60</td><td class="nr">Athletic / well-trained</td></tr>
-  <tr class="ok"><td>60&#x202F;&#x2013;&#x202F;70</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>70&#x202F;&#x2013;&#x202F;80</td><td class="nr">Mildly elevated &#x2014; monitor</td></tr>
-  <tr class="bd"><td>&gt;&#x202F;80</td><td class="nr">Elevated resting HR</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">HR Slope</span><span class="mf">Linear HR Trend Across Night (bpm/hr)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">OLS regression slope of all motion-free 1&#x202F;Hz HR samples across the recording. Negative slope (HR declining overnight) = normal. Flat or rising slope suggests fragmented autonomic state.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">Slope = OLS(all motion-free 1&#x202F;Hz HR samples vs. elapsed time) bpm/hr</div><div class="fn">Regression runs on individual samples, not binned epochs, for maximum sensitivity to gradual overnight trends.</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Slope (bpm/hr)</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>&#x2212;2 to &#x2212;0.5</td><td class="nr">Normal nocturnal HR dip</td></tr>
-  <tr class="wn"><td>&#x2212;0.5 to +0.5</td><td class="nr">Flat &#x2014; possible fragmentation</td></tr>
-  <tr class="bd"><td>&gt;&#x202F;+0.5</td><td class="nr">Rising HR &#x2014; arousal/stress pattern</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
 </div></div><!-- /hr-basics -->
@@ -1331,20 +1322,12 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">SDNN proxy</span><span class="mf">SD of HR (1&#x202F;Hz)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Standard deviation of all motion-free HR values. Analogous to clinical SDNN but numerically different (1&#x202F;Hz integer data vs. beat-to-beat ms). Higher = greater autonomic variability = healthier cardiac regulation.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">SDNN_proxy = SD(HR[motion=0]) bpm</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SDNN proxy (bpm)</th><th>Relative tone</th></tr>
-  <tr class="ok"><td>&gt;&#x202F;6</td><td class="nr">Good variability</td></tr>
-  <tr class="wn"><td>3&#x202F;&#x2013;&#x202F;6</td><td class="nr">Moderate</td></tr>
-  <tr class="bd"><td>&lt;&#x202F;3</td><td class="nr">Low &#x2014; possible autonomic suppression</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">RMSSD proxy</span><span class="mf">Root Mean Square Successive HR Differences</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Square root of the mean squared difference between consecutive 1&#x202F;Hz HR values (motion=0). Sensitive to parasympathetic (vagal) tone. Higher = stronger nocturnal vagal activity.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">RMSSD_proxy = &#x221A;( mean( (HR[t+1] &#x2212; HR[t])&#xB2; ) ) for motion=0</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>RMSSD proxy (bpm)</th><th>Vagal tone</th></tr>
-  <tr class="ok"><td>&gt;&#x202F;4</td><td class="nr">Good vagal activity</td></tr>
-  <tr class="wn"><td>2&#x202F;&#x2013;&#x202F;4</td><td class="nr">Moderate</td></tr>
-  <tr class="bd"><td>&lt;&#x202F;2</td><td class="nr">Reduced vagal tone</td></tr></table></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1588,11 +1571,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">WASO</span><span class="mf">Wake After Sleep Onset (minutes)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Total time with motion&gt;0 after sleep onset. Proxy for nocturnal wakefulness. Returns null when SOL is undetectable (so it is not inflated by pre-onset recording time).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">WASO = &#x2211;(motion&gt;0 samples after onsetIdx) / 60 min&#x0A;Returns null if SOL = null</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>WASO (min)</th><th>Classification</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;20</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>20&#x202F;&#x2013;&#x202F;40</td><td class="nr">Mildly elevated</td></tr>
-  <tr class="bd"><td>40&#x202F;&#x2013;&#x202F;60</td><td class="nr">Significant disruption</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;60</td><td class="nr">Severe fragmentation</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1645,7 +1623,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Share of the 5-minute windows after the first 30 minutes of the recording in which more than 5&#x202F;% of the motion samples show motion. It is a share of windows. It is not WASO minutes divided by the recording time. Derived from the motSleep sub-object.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">wasoPct = windows_with_motion / assessed_windows &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>WASO %</th><th>Grade</th></tr><tr class="ok"><td>< 5</td><td class="nr">Normal</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Mild</td></tr><tr class="bd"><td>15 &#x2013; 30</td><td class="nr">Significant</td></tr><tr class="cr"><td>> 30</td><td class="nr">Severe fragmentation</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — motion-derived wake estimate; actigraphy proxy, not PSG"></span></div>
 <div class="mc" data-tier="secondary" data-id="wasoWindows">
   <div class="mh">
@@ -1653,7 +1630,6 @@ body.light .ev-measured { border-color:var(--surface); }
     <span class="mt ta">Advanced</span>
   </div>
   <p class="md">Number of 5-minute windows after sleep onset that contain any motion sample (motion &gt; 0). Provides a discrete count of interrupted sleep periods rather than a continuous time measure. Each window represents a distinct awake episode.</p>
-  <div class="nt-wrap"><table class="nt"><tr><th>WASO Windows</th><th>Interpretation</th></tr><tr class="ok"><td>< 4</td><td class="nr">Minimal waking</td></tr><tr class="wn"><td>4 &#x2013; 10</td><td class="nr">Mild fragmentation</td></tr><tr class="bd"><td>10 &#x2013; 20</td><td class="nr">Significant fragmentation</td></tr><tr class="cr"><td>> 20</td><td class="nr">Severely disrupted sleep continuity</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary" data-id="posShifts">
   <div class="mh">
@@ -1691,7 +1667,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Percentage of all samples where the motion channel is non-zero. Used as a global sleep restlessness indicator. High motion% reduces the reliability of all HR and SpO&#x2082; metrics because artifact rejection removes those intervals from calculations.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">motPct = count(motion &gt; 0) / n &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Motion %</th><th>Interpretation</th></tr><tr class="ok"><td>< 10</td><td class="nr">Calm night</td></tr><tr class="wn"><td>10 &#x2013; 25</td><td class="nr">Mildly restless</td></tr><tr class="bd"><td>25 &#x2013; 50</td><td class="nr">Restless &#x2014; reduced metric confidence</td></tr><tr class="cr"><td>> 50</td><td class="nr">Highly restless &#x2014; unreliable HRV metrics</td></tr></table></div>
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
@@ -1730,11 +1705,6 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">NSI</span><span class="mf">Nocturnal Stress Index (0&#x202F;&#x2013;&#x202F;100)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Mean of four terms: the 3&#x202F;% dip rate, the AUC-90 rate, the time below 95&#x202F;% SpO&#x2082;, and the AAI. Each term stops at 1. A term that the night did not measure stays out of the mean.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">NSI = 100 &#xD7; mean of the measured terms&#x0A;min(1, dip3_rate / 5) &#xB7; min(1, AUC90_rate / 2) &#xB7; min(1, T95_% / 15) &#xB7; min(1, AAI / 5)</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>NSI</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>0&#x202F;&#x2013;&#x202F;20</td><td class="nr">Low stress night</td></tr>
-  <tr class="wn"><td>20&#x202F;&#x2013;&#x202F;45</td><td class="nr">Moderate</td></tr>
-  <tr class="bd"><td>45&#x202F;&#x2013;&#x202F;70</td><td class="nr">High</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;70</td><td class="nr">Severe stress burden</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1752,7 +1722,7 @@ body.light .ev-measured { border-color:var(--surface); }
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SFI</span><span class="mf">Sleep Fragmentation Index (/hr)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Rate of sleep fragmentation events per hour. Counts the motion-based wake windows and the HR spikes. Desaturation events are not in this rate.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">SFI = (WASO_windows + HR_spikes) / recording_hours</div><div class="fn">Colours: below 1 green, 1 to 3 amber, 3 and above red. These limits are internal to this app.</div></div>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">SFI = (WASO_windows + HR_spikes) / recording_hours</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
 <!-- ANS Age card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴 — population HRV→age regression shown as a personal "autonomic age"). -->
@@ -1880,7 +1850,6 @@ body.light .ev-measured { border-color:var(--surface); }
     <span class="mt ta">Advanced</span>
   </div>
   <p class="md">Mean and standard deviation of the Nocturnal Stress Index across all loaded nights. The mean captures the typical autonomic burden; the SD captures night-to-night consistency. High SD relative to the mean suggests unstable nights &#x2014; possibly positional, alcohol-related, or CPAP-pressure-dependent.</p>
-  <div class="nt-wrap"><table class="nt"><tr><th>NSI Mean</th><th>SD interpretation</th></tr><tr class="ok"><td>< 25 mean</td><td class="nr">Low average burden</td></tr><tr class="wn"><td>25 &#x2013; 45 mean</td><td class="nr">Moderate</td></tr><tr class="bd"><td>> 45 mean</td><td class="nr">High chronic burden</td></tr><tr class="wn"><td>SD > mean/2</td><td class="nr">High night-to-night variability</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
     
@@ -2286,7 +2255,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <p class="md"><strong>Garg N, Rolle AJ, Lee TA, Prasad B.</strong> Home-based diagnosis of obstructive sleep apnea in an urban population. <em>J Clin Sleep Med.</em> 2014;10(8):879&#x2013;885. doi: <a href="https://doi.org/10.5664/jcsm.3960" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.5664/jcsm.3960</a></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
-          <div class="ft">Home portable monitoring in 75 urban patients was feasible and accurate against simultaneous in-laboratory PSG, and patients preferred it &#x2014; the ground for reading a home oximetry night at all. The T95 / T90 / CTlt90 grading ranges (normal &lt;1 min, mild 1&#x2013;10 min, significant 10&#x2013;30 min, severe &gt;30 min) in the Thresholds &amp; T-Index section are this app&#x2019;s own cut-points; this paper is not their source.</div>
+          <div class="ft">Home portable monitoring in 75 urban patients was feasible and accurate against simultaneous in-laboratory PSG, and patients preferred it &#x2014; the ground for reading a home oximetry night at all. The T95 ranges in the Thresholds &amp; T-Index section are this app&#x2019;s own cut-points; this paper is not their source.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 

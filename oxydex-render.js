@@ -1051,11 +1051,6 @@ function oxyMeasuredNote(s) {
   if (sec < 3600) return Math.round(sec / 60) + ' min measured';
   return oxyFmtHm(sec / 60) + ' measured';
 }
-/* The same note as the small span the night row prints after its share; empty when there is none. */
-function oxyMeasuredSpan(s) {
-  var note = oxyMeasuredNote(s);
-  return note ? ' <span style="opacity:.65;font-size:.7em">' + note + '</span>' : '';
-}
 /* OX-7 S3 — the 7-night rolling mean, with the number of nights each point averaged. `nights` is
    newest first, so the window of night `i` is that night and the six OLDER ones, `i .. i + 6`.
    (The window read `i - 6 .. i`, the six NEWER nights: each point was a mean of the nights after
@@ -1171,19 +1166,22 @@ function oxyMnsOverview(nights) {
   var mnsScored = nights.filter(function (n) {
     return n.stab && n.stab.score != null && isFinite(n.stab.score);
   });
-  /* OX-7 S1 — THE FIT READS THE NIGHTS IN DATE ORDER. `nights` is newest first, and `linReg` over
-     that order fits score against "nights ago": a series that rises night after night came back
-     with a negative slope and the pill said Declining. The scored nights are sorted oldest first
-     here, by their own date, so the sign of the slope is the sign of the change over time. The
-     fit also says how many nights it read, because one unscored night out of five leaves four. */
-  var mnsChrono = mnsScored.slice().sort(function (a, b) {
-    return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-  });
-  var stabs = mnsChrono.map(function (n) {
+  /* OX-7 S1 — the fit reads the scored nights by their own dates, over days since the first one, as
+     the other trend cards do. The list is newest first, so a fit over its index gave a rise the sign
+     of a fall, and it counted a gap of ten nights as one step. No limit for a slope has a source, so
+     the card takes no colour and the line says only which way the score goes. */
+  var mnsDated = oxyDatedSeries(mnsScored, function (n) {
     return n.stab.score;
   });
-  var lr = linReg(stabs);
-  var mnsFitN = ' · ' + mnsChrono.length + ' scored nights';
+  var lr = linReg(
+    mnsDated.map(function (p) {
+      return p.x;
+    }),
+    mnsDated.map(function (p) {
+      return p.y;
+    })
+  );
+  var mnsFitN = ' · ' + mnsDated.length + ' scored nights';
   var bestNight = mnsScored.length
     ? mnsScored.reduce(function (a, b) {
         return b.stab.score > a.stab.score ? b : a;
@@ -1203,25 +1201,25 @@ function oxyMnsOverview(nights) {
     '<div class="grid">' +
     (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
     (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
-    (lr
-      ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') +
-        metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night' + mnsFitN, lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad')
-      : '') +
+    (lr ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') + metric('Trend', oxySignedNum(lr.slope), 'pts/day' + mnsFitN, '') : '') +
     '</div>';
   if (lr) {
-    var mnsOver = '/night over ' + mnsChrono.length + ' scored nights)';
-    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + mnsOver : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + mnsOver : '➡ Stable (' + lr.slope + mnsOver;
+    var mnsWay = lr.slope > 0 ? ['📈', 'Rising'] : lr.slope < 0 ? ['📉', 'Falling'] : ['➡', 'Flat'];
     h +=
       '<div class="mns-trend-pill">' +
       '<span class="mns-trend-icon">' +
-      (lr.slope > 0.5 ? '📈' : lr.slope < -0.5 ? '📉' : '➡') +
+      mnsWay[0] +
       '</span>' +
       '<span class="mns-trend-txt">' +
-      trend +
-      '</span>' +
+      mnsWay[1] +
+      ' (' +
+      oxySignedNum(lr.slope) +
+      ' per day over ' +
+      mnsDated.length +
+      ' scored nights)</span>' +
       '</div>';
   } else {
-    h += '<div class="mns-trend-pill mns-trend-refused" data-refused="too-few-scored-nights"><span class="mns-trend-txt">No trend: fewer than two nights carry a stability score</span></div>';
+    h += '<div class="mns-trend-pill mns-trend-refused" data-refused="too-few-scored-nights"><span class="mns-trend-txt">No trend: fewer than two dates carry a stability score</span></div>';
   }
   return h;
 }
@@ -2556,7 +2554,7 @@ function renderSmartSummary(n) {
     html += ssKPI('Motion', cv(_motPct, '%'), 'neutral');
   } else if (n.motSleep) {
     var ms = n.motSleep;
-    if (ms.sleepEff != null) html += ssKPI('Sleep Eff', cv(ms.sleepEff, '%'), ms.sleepEff >= 90 ? 'good' : ms.sleepEff >= 80 ? 'warn' : 'bad');
+    if (ms.sleepEff != null) html += ssKPI('Sleep Eff', cv(ms.sleepEff, '%'), '');
     if (ms.wasoPct != null) html += ssKPI('WASO %', cv(ms.wasoPct, '%'), 'neutral');
     if (ms.posShifts != null) html += ssKPI('Pos Shifts', cv(ms.posShifts, ''), ms.posShifts <= 2 ? 'good' : ms.posShifts <= 4 ? 'warn' : 'bad');
   }
@@ -2771,8 +2769,11 @@ function setGCSmooth(k) {
   renderAll();
 }
 
-function nrKpi(label, val, cls) {
-  return '<div class="nr-kpi"><div class="nr-kpi-label">' + evBadge(label) + escHTML(label) + '</div><div class="nr-kpi-val ' + stsCls(cls) + '">' + escHTML(val) + '</div></div>';
+/* `note` is plain text in a small span after the value. The function writes the span and escapes both,
+   so a caller never hands it markup. */
+function nrKpi(label, val, cls, note) {
+  var small = note ? ' <span style="opacity:.65;font-size:.7em">' + escHTML(note) + '</span>' : '';
+  return '<div class="nr-kpi"><div class="nr-kpi-label">' + evBadge(label) + escHTML(label) + '</div><div class="nr-kpi-val ' + stsCls(cls) + '">' + escHTML(val) + small + '</div></div>';
 }
 /* §∅ · hunt-record R-11 — `nrKpi` and `nrChip` print the VALUE they are handed, and the CLASS
    comes from a comparison against that same value. So a field-level null inside a PRESENT
@@ -2824,7 +2825,7 @@ function nightRowInner(n) {
   var _sAdj = upSpo2Adj();
   if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
-  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), '');
+  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
   if (n.odi4)
     centerHtml += nrKpi(
       'ODI-4',
@@ -2854,7 +2855,7 @@ function nightRowInner(n) {
   /* §∅ — `null < 30` is TRUE, so an NSI nobody could compute would have rendered GREEN. */
   if (n.comp && n.comp.nsi != null) chipsArr.push(nrChip('NSI', n.comp.nsi, ''));
   if (n.comp && n.comp.sfi != null) chipsArr.push(nrChip('SFI', n.comp.sfi, ''));
-  if (n.motSleep) chipsArr.push(nrChip('SleepEff', n.motSleep.sleepEff + '%', n.motSleep.sleepEff >= 90 ? 'g' : n.motSleep.sleepEff >= 80 ? 'w' : 'r'));
+  if (n.motSleep) chipsArr.push(nrChip('SleepEff', n.motSleep.sleepEff + '%', ''));
   if (n.sleepArch && n.sleepArch.wasoMin != null) chipsArr.push(nrChip('WASO', n.sleepArch.wasoMin + 'm', ''));
   /* §∅ — `null >= 2` is FALSE and `null >= 1` is FALSE, so a proxy nobody could compute would have
      rendered RED, with the word "null" as its value. The chip states the refusal and its reason. */
@@ -4039,7 +4040,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Sleep Quality</div>';
     html +=
       '<div class="grid">' +
-      metric('Sleep Eff', ms2.sleepEff + '%', 'motion=0 time', ms2.sleepEff >= 90 ? 'good' : ms2.sleepEff >= 80 ? 'warn' : 'bad') +
+      metric('Sleep Eff', ms2.sleepEff + '%', 'motion=0 time', '') +
       metric('WASO %', ms2.wasoPct + '%', 'post-onset awake', '') +
       metric('WASO Win', ms2.wasoWindows, '5-min windows', '') +
       metric('Pos Shifts', ms2.posShifts, 'position changes', ms2.posShifts <= 2 ? 'good' : ms2.posShifts <= 4 ? 'warn' : 'bad') +
@@ -4278,16 +4279,12 @@ function nightDetail(n, idx) {
       html += '<div class="proj-factor pf-prog"><span>T' + t + ' &lt; ' + t + '%</span><span class="pf-val">not measured</span></div>';
       return;
     }
-    var c = tiClass(ti.pct, t);
     // Adaptive width per threshold so the inline fill is visually informative
     var tScale = t >= 93 ? 5 : t >= 90 ? 20 : t >= 88 ? 40 : 100;
     var fillPct = Math.min(100, ti.pct * tScale);
-    var pfCls = c === 'good' ? 'ok' : c === 'warn' ? 'warn' : 'bad';
     html +=
       '<div class="proj-factor pf-prog">' +
-      '<div class="pf-bg ' +
-      pfCls +
-      '" style="width:' +
+      '<div class="pf-bg" style="background:var(--text2);width:' +
       fillPct.toFixed(0) +
       '%"></div>' +
       '<span>T' +
@@ -4295,9 +4292,7 @@ function nightDetail(n, idx) {
       ' &lt; ' +
       t +
       '%</span>' +
-      '<span class="pf-val ' +
-      (c === 'good' ? 'pf-pos' : c === 'bad' ? 'pf-neg' : 'pf-neutral') +
-      '">' +
+      '<span class="pf-val pf-neutral">' +
       escHTML(ti.pct) +
       ' %</span>' +
       '</div>';
@@ -4552,10 +4547,8 @@ function nightDetail(n, idx) {
         }
         return metric('Motion %', mp + '%', 'of recording', '');
       })() +
-      metric('Restless Windows', mp.restlessWindows, oxyRestlessOf(mp), mp.restlessWindows === 0 ? 'good' : mp.restlessWindows <= 2 ? 'warn' : 'bad') +
-      (mp.arousalIndex == null
-        ? metric('Arousal Index', '—', 'no motion cell read', '')
-        : metric('Arousal Index', mp.arousalIndex + '%', 'restless blocks', mp.arousalIndex < 20 ? 'good' : mp.arousalIndex < 40 ? 'warn' : 'bad')) +
+      metric('Restless Windows', mp.restlessWindows, oxyRestlessOf(mp), '') +
+      (mp.arousalIndex == null ? metric('Arousal Index', '—', 'no motion cell read', '') : metric('Arousal Index', mp.arousalIndex + '%', 'restless blocks', '')) +
       '</div>';
     html += '<div class="sec-label sec-label-xs">30-min Motion Heatmap (darker = more movement)</div>';
     html += '<div class="motion-heatmap-grid">';
@@ -4808,14 +4801,6 @@ function stsCls(sev) {
   if (sev === 'w' || sev === 'warn') return 'warn';
   if (sev === 'r' || sev === 'bad') return 'bad';
   return 'neu';
-}
-function tiClass(pct, thr) {
-  /* §∅ — an ABSENT rate gets no class. Without this, `null === 0` is false and `null < 1` is true,
-     so an unmeasured threshold rendered 'warn' — a verdict on a measurement nobody made. */
-  if (pct == null) return '';
-  if (thr >= 92) return pct === 0 ? 'good' : pct < 1 ? 'warn' : 'bad';
-  if (thr >= 88) return pct === 0 ? 'good' : pct < 0.5 ? 'warn' : 'bad';
-  return pct === 0 ? 'good' : pct < 0.1 ? 'warn' : 'bad';
 }
 
 // ESM-MIGRATION deep-3: render is now an ES module — publish the cross-file surface

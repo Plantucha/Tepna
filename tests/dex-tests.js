@@ -110929,6 +110929,9 @@
       });
       T.ok('ANTI-VACUITY · the walk marks each field, and many of them reach the page as text', paths.length > 500 && shown > 60, paths.length + ' fields, ' + shown + ' shown');
       T.eq('#26018-2 · no field of a stored night reaches the page as markup', raw.join(' '), '');
+      // Tern #26081 R1: a helper that escapes its value got a value with a span in it
+      T.eq('#26081-R1 · the clean night shows the reader no markup as text', (base.match(/&(?:amp;)?lt;\/?[a-z][^&]{0,60}/g) || []).join(' | '), '');
+      T.ok('#26081-R1 · …and T<90% has its note in a small span', /nr-kpi-val[^>]*>[\d.]+% <span style="[^"]*">[^<]* measured<\/span>/.test(base), (/T&lt;90%[\s\S]{0,200}/.exec(base) || [])[0]);
       T.eq('#26018-2 · the loader refuses one field, the date', refused.join(' '), 'date');
 
       // ── the date itself ──
@@ -110938,6 +110941,15 @@
         return n;
       }
       var no = load(withDate('20/03/2024'));
+      T.eq(
+        '#26081-R2 · only a day that the calendar has loads',
+        ['2024-13-45', '2024-02-31', '2023-02-29', '2024-00-10', '2024-02-29', '2024-12-31']
+          .map(function (d) {
+            return load(withDate(d)).ok;
+          })
+          .join(' '),
+        'false false false false true true'
+      );
       T.eq('#26018-2 · an export with a date in another form is refused by name', JSON.stringify([no.ok, no.reason]), '[false,"bad-date"]');
       T.ok('CONTROL · a date of the clock loads', load(withDate('2024-03-20')).ok === true);
       T.ok('CONTROL · the word for a night with no stamp loads', load(withDate('Unknown')).ok === true);
@@ -111069,7 +111081,11 @@
         'RMSSD',
         'RMSSD proxy',
         'Motion',
-        'Motion %'
+        'Motion %',
+        'SleepEff',
+        'Sleep Eff',
+        'Restless Windows',
+        'Arousal Index'
       ];
       var seen = {},
         graded = [];
@@ -111104,7 +111120,8 @@
               });
               n.comp = Object.assign({}, n.comp, { nsi: v, sfi: v });
               n.sleepArch = arch ? { wasoMin: v, solMin: v, ultradianCycles: 1, ultradianValleys: 1 } : null;
-              n.motSleep = { sleepEff: 85, wasoPct: v, wasoWindows: v, posShifts: 1, longestSleepMin: 60 };
+              n.motion = { windows: [], restlessWindows: v ? 3 : 0, arousalIndex: v ? 60 : 0, totalWindows: 12 };
+              n.motSleep = { sleepEff: v ? 95 : 50, wasoPct: v, wasoWindows: v, posShifts: 1, longestSleepMin: 60 };
               n.hrAdv = Object.assign({}, n.hrAdv, { rmssd: v });
             }) || ''
           );
@@ -111184,7 +111201,7 @@
             'smoothVals',
             'sanitizeFname',
             src +
-              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyMeasuredSpan: oxyMeasuredSpan, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
+              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -111238,7 +111255,7 @@
         T.eq('fit · …and no card is drawn: no fit, no Best, no Worst', JSON.stringify(cards(none)), '[]');
         T.ok(
           'fit · …and the block says why the trend is absent',
-          none.indexOf('fewer than two nights carry a stability score') >= 0 && none.indexOf('data-refused="too-few-scored-nights"') >= 0,
+          none.indexOf('fewer than two dates carry a stability score') >= 0 && none.indexOf('data-refused="too-few-scored-nights"') >= 0,
           none.slice(-220)
         );
         T.ok('fit · …with no direction glyph and no slope', !/📈|📉|➡|\/night/.test(none), none.slice(-220));
@@ -111261,7 +111278,7 @@
         T.ok('extremes · no em dash score on either card', mixed.indexOf('score —') < 0);
         T.eq('CONTROL · three scores draw all four cards', JSON.stringify(cards(mixed)), '["Best Night","Worst Night","Stability R²","Trend"]');
         /* OX-7 S1 — the list is newest first (60, 88, 42), and the fit reads it oldest first. */
-        var fit = bare.linReg([42, 88, 60]);
+        var fit = bare.linReg([42, 88, 60]); // three nights in a row, so the index is the day
         T.eq('CONTROL · the Trend card prints the slope of the scored nights only', valOf(mixed, 'Trend'), String(fit.slope > 0 ? '+' + fit.slope : fit.slope));
         T.eq('CONTROL · the R² card prints that fit', valOf(mixed, 'Stability R²'), String(fit.r2));
         T.ok('CONTROL · a fitted block prints its trend line and no refusal', /mns-trend-icon/.test(mixed) && mixed.indexOf('data-refused') < 0);
@@ -111271,14 +111288,26 @@
         // ── OX-7 S1 · the fit reads the nights in date order ──
         var rising = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04', 80), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
         T.eq('OX-7 S1 · a series that rises 10 points a night has a slope of +10', valOf(rising, 'Trend'), '+10');
-        T.ok('OX-7 S1 · …and reads Improving', /📈 Improving \(\+10\/night over 5 scored nights\)/.test(rising), (/mns-trend-txt">([^<]*)/.exec(rising) || [])[1]);
-        T.ok('OX-7 S1 · …and never Declining', rising.indexOf('Declining') < 0, 'a rising series reads Declining');
+        T.ok('OX-7 S1 · …and reads Rising', /📈<\/span><span class="mns-trend-txt">Rising \(\+10 per day over 5 scored nights\)/.test(rising), (/mns-trend-txt">([^<]*)/.exec(rising) || [])[1]);
+        T.ok('OX-7 S1 · …and never Falling', rising.indexOf('Falling') < 0, 'a rising series reads Falling');
         var falling = M.oxyMnsOverview([night('2026-11-03', 50), night('2026-11-02', 60), night('2026-11-01', 70)]);
-        T.ok('CONTROL · a series that falls 10 points a night reads Declining', /📉 Declining \(-10\/night over 3 scored nights\)/.test(falling), (/mns-trend-txt">([^<]*)/.exec(falling) || [])[1]);
+        T.ok(
+          'CONTROL · a series that falls 10 points a night reads Falling',
+          /📉<\/span><span class="mns-trend-txt">Falling \(-10 per day over 3 scored nights\)/.test(falling),
+          (/mns-trend-txt">([^<]*)/.exec(falling) || [])[1]
+        );
         var shuffled = M.oxyMnsOverview([night('2026-11-02', 60), night('2026-11-05', 90), night('2026-11-01', 50), night('2026-11-04', 80), night('2026-11-03', 70)]);
         T.eq('OX-7 S1 · the order is the date of each night, not the order of the list', valOf(shuffled, 'Trend'), '+10');
         var holed = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04'), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
-        T.eq('OX-7 S1 · the slope card says how many nights the fit read', unitOf(holed, 'Trend'), 'pts/night · 4 scored nights');
+        T.eq('OX-7 S1 · the slope card says how many nights the fit read', unitOf(holed, 'Trend'), 'pts/day · 4 scored nights');
+        // Tern #26081, note 1: the days are the x of the fit, and no slope has a colour
+        var spaced = M.oxyMnsOverview([night('2026-11-21', 90), night('2026-11-11', 70), night('2026-11-01', 50)]);
+        T.eq('#26081-1 · 20 points in ten days is +2 per day, not +20 per night', valOf(spaced, 'Trend') + ' ' + unitOf(spaced, 'Trend'), '+2 pts/day · 3 scored nights');
+        T.ok('#26081-1 · the Trend card has no colour, for a rise and for a fall', !/m-val[^"]*(good|warn|bad)[^>]*>[+-]/.test(rising + falling) && />\+10</.test(rising) && />-10</.test(falling));
+        var undated = M.oxyMnsOverview([night('Unknown', 5), night('2026-11-02', 60), night('2026-11-01', 50)]);
+        T.eq('#26081-1 · a night with no date is not in the fit', valOf(undated, 'Trend') + ' ' + unitOf(undated, 'Trend'), '+10 pts/day · 2 scored nights');
+        var flat = M.oxyMnsOverview([night('2026-11-02', 60), night('2026-11-01', 60)]);
+        T.ok('#26081-1 · a slope of zero reads Flat', /mns-trend-txt">Flat \(0 per day over 2 scored nights\)/.test(flat), (/mns-trend-txt">([^<]*)/.exec(flat) || [])[1]);
         T.eq('OX-7 S1 · …and so does the fit card', unitOf(holed, 'Stability R²'), 'regression fit · 4 scored nights');
 
         // ── OX-7 S2 · T90 names its measured seconds, and a flagged night takes no good class ──
@@ -111294,9 +111323,7 @@
           '60 min measured | 1h00m measured | 8h00m measured'
         );
         T.eq('OX-7 S2 · a measured zero is named, not hidden', M.oxyMeasuredNote({ spo2MeasuredSec: 0 }), '0 s measured');
-        T.eq('OX-7 S2 · the night row carries the note in its small span', M.oxyMeasuredSpan({ spo2MeasuredSec: 3 }), ' <span style="opacity:.65;font-size:.7em">3 s measured</span>');
-        T.eq('CONTROL · no count gives the night row no span', M.oxyMeasuredSpan({ t90pct: 0 }), '');
-        T.ok('OX-7 S2 · the night row prints the span after its share', src.indexOf("nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), '')") >= 0);
+        T.ok('OX-7 S2 · the night row gives its tile the note as text', src.indexOf("nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s))") >= 0);
         T.eq('CONTROL · a night with no count gets no note', M.oxyMeasuredNote({ t90pct: 0 }) + M.oxyMeasuredNote(null) + M.oxyMeasuredNote({ spo2MeasuredSec: NaN }), '');
         T.ok('OX-7 S2 · the T90 tile prints the note', /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src));
 
@@ -139481,6 +139508,17 @@
       var stamped = row({ ctSource: 'stamps', ctCadenceMs: 1000 });
       T.ok('control · a STAMPED 1000 ms cadence still prints 1.000 Hz', !!stamped && stamped.indexOf('<td class="fmt-v">1.000</td>') !== -1, stamped);
       T.eq('the registry grades the sample rate with no good direction', env.OxyRegistry ? env.OxyRegistry.REGISTRY.sampleRate.goodDirection : 'neutral', 'neutral');
+      // Tern #26081, note 3: the full table has no limit and no grade for a value whose limit has no source
+      var full = String(tbl({ stats: { t90pct: 40, minHR: 20, motionPct: 60, t95pct: 90 }, hrv: {}, odi3: { rate: 50 }, motion: { arousalIndex: 70 }, motSleep: { sleepEff: 20 } }));
+      var cells = function (name) {
+        var i = full.indexOf(name + '</td>');
+        return i < 0 ? null : full.slice(full.lastIndexOf('<tr', i), full.indexOf('</tr>', i));
+      };
+      ['T90 (time <90%)', 'ODI-3', 'Motion', 'Arousal index', 'Sleep efficiency'].forEach(function (name) {
+        var c = cells(name) || cells(name.replace('<', '&lt;'));
+        T.ok('#26081-3 · full table · ' + name + ' has no limit and no grade', !!c && c.indexOf('class="pill') < 0 && !/<td>(&lt;|[<≥≤])\s?\d+<\/td>/.test(c), c);
+      });
+      T.ok('#26081-3 · control · T95 keeps the grade of the app’s own limits', (cells('T95 (time &lt;95%)') || '').indexOf('pill pill-red') > 0, cells('T95 (time &lt;95%)'));
     });
 
     group('OxyDex fusion · an unmeasured window, depth or stamp is not a measured 0', 'oxydex-fusion · absence', function (T) {
@@ -180076,15 +180114,23 @@
       }
       // e8e638a9f50d — an unmeasured threshold row reads "not measured", not a green 0 %
       var tix = block('[95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {', '});');
-      var tic = block('function tiClass(pct, thr) {', '}');
-      T.ok('R · the T-index rows and tiClass extracted', !!(tix && tic));
-      if (tix && tic) {
-        var rowsOf = new Function('n', 'var escHTML = String; ' + tic + ' var html = ""; ' + tix + ' return html;');
+      T.ok('R · the T-index rows extracted', !!tix);
+      if (tix) {
+        var rowsOf = new Function('n', 'var escHTML = String; var html = ""; ' + tix + ' return html;');
         var none = rowsOf({ tIdx: {} });
         T.eq('R · no tIdx entries ⇒ ten "not measured" rows', (none.match(/not measured/g) || []).length, 10);
         T.ok('R · …and no 0 % row', none.indexOf('>0 %<') < 0, none.slice(0, 200));
         var one = rowsOf({ tIdx: { 90: { pct: 2.5, secs: 900 } } });
         T.ok('R · CONTROL · a measured T90 still renders its figure', one.indexOf('>2.5 %<') >= 0);
+        // Tern #26081 R3: the ten rows had a colour, and no source stands beside its limits
+        var each = [0, 0.05, 2, 60].map(function (v) {
+          var m = {};
+          [95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {
+            m[t] = { pct: v, secs: 1 };
+          });
+          return rowsOf({ tIdx: m });
+        });
+        T.ok('#26081-R3 · no T-Index row has a colour, at any value', !/pf-pos|pf-neg|pf-bg (ok|warn|bad)/.test(each.join('')) && (each.join('').match(/pf-neutral/g) || []).length === 40);
         var nul = rowsOf({ tIdx: { 90: { pct: null, secs: null } } });
         T.eq('R · an entry whose pct is null is not measured either (all ten rows)', (nul.match(/not measured/g) || []).length, 10);
       }
