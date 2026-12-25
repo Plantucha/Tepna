@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0b3f94dc9835" data-compute-hash="205ba2b90388">
+<html lang="en" data-manifest-hash="72e61b18491b" data-compute-hash="dcefab068a71">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9ylciZj50EYUUKvJKP5rpfM0t6x5TTaKF0M/FkmLssk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JlWw3OkmikvZ9pW9H7fSyy6wEVv6zV7IXUK85fmWjLo=' 'sha256-L8tqukllWZsXV79gvAwXGiaHrGYVPAiNCZbPv5PK78w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-Qt4kH9bMLy/PXJlP/fMUirK9LPUxkZf+gzWAbVuKme8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mEspHrWnfiYUYu4s3b3NrelzFJBPdALcpM2X+Dddwk4=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-siBShq4tgWWnFlYXyaBXx5MAAG5YAQI4zx/J0xnlUEY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GND1FaRts0Jy/CNKwqnpDj64F6iyscxQRWAUuPkZzI4=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p3Y28aqjMTAgiaLfWH7nmqznq0jAJm9UVjpwSszjzHE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v4.0.0</title>
@@ -778,6 +778,12 @@ body[data-mode="research"]  div.sec-section[data-tier="research"] { display: blo
 body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display: block !important; }
+
+/* A chart card stacks its title, its caption and its canvas. As a flex row it pushes the canvas past
+   the card edge, and `overflow: hidden` cuts the chart off. */
+body[data-mode="advanced"] .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="research"]  { display: block !important; }
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -3585,9 +3591,9 @@ body.light .topbar::after{ opacity:.25; }
       </select>
     </div>
     <div>
-      <label>Smoothing: </label>
+      <label>Trailing mean (points): </label>
       <input type="range" id="smoothRange" min="0" max="5" value="0" data-act-input="hrvSmoothInput">
-      <span class="range-val" id="smoothVal">0</span>
+      <span class="range-val" id="smoothVal">off</span>
     </div>
   </div>
 
@@ -3604,6 +3610,9 @@ body.light .topbar::after{ opacity:.25; }
     <div class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</div>
     <div class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
   </div>
+
+  <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->
+  <p id="chartRowsNote" style="display:none;margin:6px 0;font-size:12px;color:var(--text2)"></p>
 
   <!-- OVERVIEW TAB -->
   <div class="tab-content active" id="tab-overview">
@@ -3658,7 +3667,7 @@ body.light .topbar::after{ opacity:.25; }
   <div class="tab-content" id="tab-timeDomain">
     <div class="chart-grid">
       <div class="chart-card" data-cat="stress">
-        <h4>Stress vs Energy (HRV)</h4>
+        <h4>Stress vs Energy (Welltory)</h4>
         <p>Divergence gap = autonomic dysregulation signal</p>
         <canvas id="ch_stressEnergy"></canvas>
       </div>
@@ -3736,7 +3745,7 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card">
         <h4>ANS Load Score</h4>
-        <p>(SNS × Stress) / (PSNS × Energy + 1) — composite burden</p>
+        <p>(SNS × Stress) / (PSNS × Energy + 1) — composite burden. No source gives limits for this score, so the chart gives no verdict.</p>
         <canvas id="ch_ans_load"></canvas>
       </div>
       <div class="chart-card">
@@ -3771,8 +3780,8 @@ body.light .topbar::after{ opacity:.25; }
   <div class="tab-content" id="tab-rolling">
     <div class="chart-grid">
       <div class="chart-card">
-        <h4>Autonomic Recovery Index (rMSSD ratio)</h4>
-        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline</p>
+        <h4>rMSSD vs baseline (ratio)</h4>
+        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline. The ratio does not measure recovery.</p>
         <canvas id="ch_ari"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
@@ -3786,9 +3795,9 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_rmssd_rolling"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Rolling Stress Area Under Curve (7d)</h4>
-        <p>Cumulative autonomic stress load</p>
-        <canvas id="ch_stress_auc"></canvas>
+        <h4>Stress, 7-day mean</h4>
+        <p>Mean of the stress scores of the measured days in the last 7 days. A day with no score is left out, so read the mean with its day count (Stress 7d n, right axis).</p>
+        <canvas id="ch_stress_mean7"></canvas>
       </div>
       <div class="chart-card">
         <h4>7-day rMSSD CV (Instability)</h4>
@@ -3811,8 +3820,8 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_welfare"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Recovery Debt (low Recov Index days in 14d window)</h4>
-        <p>Counts the days whose Recovery Index is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
+        <h4>Low rMSSD days (in a 14d window)</h4>
+        <p>Counts the days whose rMSSD is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
         <canvas id="ch_recovery_debt"></canvas>
       </div>
       <div class="chart-card">
@@ -3838,13 +3847,14 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>pNN50 Decline Rate (Rolling Slope)</h4>
-        <p>Negative slope = overtraining / autonomic suppression signal</p>
+        <p>A negative slope means that pNN50 falls over the rolling window</p>
         <canvas id="ch_pnn50_slope"></canvas>
       </div>
       <div class="chart-card" data-cat="risk">
         <h4>High-Stress / Low-Energy Days</h4>
         <p>Binary flag: Stress &gt;60 AND Energy &lt;40 — monthly load count</p>
         <canvas id="ch_hile"></canvas>
+        <div class="chart-note" id="hileCounts"></div>
       </div>
     </div>
   
@@ -3870,7 +3880,8 @@ body.light .topbar::after{ opacity:.25; }
             <span class="legend-item"><span class="legend-dot" style="background:var(--amber)"></span>30–60 borderline</span>
             <span class="legend-item"><span class="legend-dot" style="background:var(--red)"></span>&lt;30 sympathetic-dominant</span>
           </div>
-          <div class="chart-note">Weighted score: parasympathetic indicators (RMSSD, HF power, pNN50) minus the sympathetic indicator (LF/HF). Lower scores correlate with elevated BP risk in population studies. A night drawn as a grey cross measured no LF and HF, so no sympathetic correction applies to it — read that point as a parasympathetic score alone. A grey triangle averages fewer than the three parasympathetic indicators, and a grey star is both: the three use different scales, so such a point does not compare with its neighbours. Hover a point for its count.</div>
+          <div class="chart-note">Weighted score: parasympathetic indicators (RMSSD, HF power, pNN50) minus the sympathetic indicator (LF/HF). Lower scores correlate with elevated BP risk in population studies. A night drawn as a grey cross measured no LF and HF, so no sympathetic correction applies to it — read that point as a parasympathetic score alone. A grey triangle averages fewer than the three parasympathetic indicators, and a grey star is both: the three use different scales, so such a point does not compare with its neighbours.</div>
+          <div class="chart-note" id="camqCounts"></div>
         </div>
       </div>
 
@@ -3973,8 +3984,8 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_pns_eff"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Overtraining Risk Index</h4>
-        <p>(SNS/PSNS) × (100/pNN50) — composite overreaching flag; not standalone diagnostic</p>
+        <h4>SNS/PSNS over pNN50</h4>
+        <p>(SNS/PSNS) × (100/pNN50) — a composite of two vendor scores; no published limit</p>
         <canvas id="ch_otr"></canvas>
       </div>
       <div class="chart-card">
@@ -4297,6 +4308,18 @@ body.light .topbar::after{ opacity:.25; }
     if (a === 0) return '0';
     return v.toFixed(2);
   }
+  /* ONE LABEL FOR EACH TICK. The number of decimals comes from the step between the ticks, because a
+     fixed number printed 3.75 and 3.80 as one "3.8". One tick has no step, so it takes `fmt`. */
+  function tickText(v, tk) {
+    var step = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 0;
+    if (!(step > 0)) return fmt(v);
+    if (v === 0) return '0';
+    for (var d = 0; d < 8; d++) {
+      var scaled = step * Math.pow(10, d);
+      if (scaled >= 0.999 && Math.abs(scaled - Math.round(scaled)) < 1e-6 * scaled) break;
+    }
+    return v.toFixed(d);
+  }
   // produce ~count "nice" tick values spanning [lo,hi]
   function ticks(lo, hi, count) {
     if (!(hi > lo)) {
@@ -4313,9 +4336,11 @@ body.light .topbar::after{ opacity:.25; }
     for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
     return out;
   }
-  // One finite value draws a point; a scatter point needs a finite x as well as a finite y.
+  /* One finite value draws a point; a scatter point needs a finite x as well as a finite y. A dataset
+     with `limit: true` is a line that nobody measured, so it does not earn a scale on its own. */
   function hasPoint(datasets, type) {
     return datasets.some(function (d) {
+      if (d.limit === true) return false;
       return (d.data || []).some(function (v) {
         if (type === 'scatter') return !!v && isNum(v.x) && isNum(v.y);
         return isNum(v && typeof v === 'object' ? v.y : v);
@@ -4543,12 +4568,12 @@ body.light .topbar::after{ opacity:.25; }
         ctx.fillStyle = tickC;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X - 6, py);
+        ctx.fillText(tickText(v, tk), X - 6, py);
       } else {
         ctx.fillStyle = tickC;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X + W + 6, py);
+        ctx.fillText(tickText(v, tk), X + W + 6, py);
       }
     });
     ctx.textBaseline = 'alphabetic';
@@ -4561,6 +4586,36 @@ body.light .topbar::after{ opacity:.25; }
       ctx.font = TICK_FONT;
       ctx.fillText(title, 0, 0);
       ctx.restore();
+    }
+  }
+
+  // One point mark. `crossRot` and `star` are strokes in the colour of the point; the others are filled.
+  function mark(ctx, style, x, y, r) {
+    ctx.beginPath();
+    if (style === 'triangle') {
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r * 0.87, y + r / 2);
+      ctx.lineTo(x - r * 0.87, y + r / 2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === 'crossRot' || style === 'star') {
+      var k = r * 0.71;
+      ctx.moveTo(x - k, y - k);
+      ctx.lineTo(x + k, y + k);
+      ctx.moveTo(x - k, y + k);
+      ctx.lineTo(x + k, y - k);
+      if (style === 'star') {
+        ctx.moveTo(x - r, y);
+        ctx.lineTo(x + r, y);
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x, y + r);
+      }
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.stroke();
+    } else {
+      ctx.arc(x, y, r, 0, 6.2832);
+      ctx.fill();
     }
   }
 
@@ -4589,8 +4644,10 @@ body.light .topbar::after{ opacity:.25; }
           return d.yAxisID === 'y2';
         })
       : null;
-    var lo2 = rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
-      hi2 = rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
+    var y2Min = get(opts, ['scales', 'y2', 'min'], null),
+      y2Max = get(opts, ['scales', 'y2', 'max'], null);
+    var lo2 = y2Min != null ? y2Min : rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
+      hi2 = y2Max != null ? y2Max : rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
 
     /* ∅ — each side prints a scale only when a series on that side holds a point. */
     var onLeft = datasets.filter(function (d) {
@@ -4652,6 +4709,23 @@ body.light .topbar::after{ opacity:.25; }
       return out;
     }
 
+    /* A caller can paint under the series, for example the three CAMQ bands. The hook gets the plot
+       area and the left scale only. */
+    (this.config.plugins || []).forEach(function (pl) {
+      if (!pl || typeof pl.beforeDatasetsDraw !== 'function') return;
+      pl.beforeDatasetsDraw({
+        ctx: ctx,
+        chartArea: { left: X, right: X + W, top: Y, bottom: Y + H },
+        scales: {
+          y: {
+            getPixelForValue: function (v) {
+              return yAt(v, false);
+            }
+          }
+        }
+      });
+    });
+
     datasets.forEach(function (d, di) {
       var p = pts(d);
       // band fill to next dataset
@@ -4693,22 +4767,17 @@ body.light .topbar::after{ opacity:.25; }
           ctx.fill();
         }
       } else if (d.fill === true) {
-        ctx.beginPath();
-        var s2 = false,
-          fx1 = null;
+        /* ∅ ONE AREA FOR EACH RUN of present points. One area over the whole line crossed each gap, and
+           gave a height to days that have no value. */
+        ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
         for (var k = 0; k < p.length; k++) {
-          if (!p[k]) continue;
-          if (!s2) {
-            ctx.moveTo(p[k].x, Y + H);
-            ctx.lineTo(p[k].x, p[k].y);
-            s2 = true;
-          } else ctx.lineTo(p[k].x, p[k].y);
-          fx1 = p[k].x;
-        }
-        if (s2) {
-          ctx.lineTo(fx1, Y + H);
+          if (!p[k] || p[k - 1]) continue;
+          var e = k;
+          ctx.beginPath();
+          ctx.moveTo(p[k].x, Y + H);
+          for (; p[e]; e++) ctx.lineTo(p[e].x, p[e].y);
+          ctx.lineTo(p[e - 1].x, Y + H);
           ctx.closePath();
-          ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
           ctx.fill();
         }
       }
@@ -4737,9 +4806,7 @@ body.light .topbar::after{ opacity:.25; }
         var pr = at(d.pointRadius, z, d.pointRadius != null ? d.pointRadius : prDef);
         if (!pr) continue;
         ctx.fillStyle = at(d.pointBackgroundColor, z, d.borderColor || '#58A6FF');
-        ctx.beginPath();
-        ctx.arc(p[z].x, p[z].y, pr, 0, 6.2832);
-        ctx.fill();
+        mark(ctx, at(d.pointStyle, z, 'circle'), p[z].x, p[z].y, pr);
       }
     });
   };
@@ -4770,9 +4837,17 @@ body.light .topbar::after{ opacity:.25; }
       lo = Math.min(0, Math.min.apply(null, sums));
       hi = Math.max(0, Math.max.apply(null, sums));
     } else {
-      var r = range(datasets, null);
-      lo = Math.min(0, r[0]);
-      hi = Math.max(0, r[1]);
+      /* A bar scale always holds 0, so it needs no pad for a flat series. The pad of `range` gave a
+         month of zero counts a scale from -1 to 1. */
+      lo = 0;
+      hi = 0;
+      datasets.forEach(function (d) {
+        (d.data || []).forEach(function (v) {
+          if (!isNum(v)) return;
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        });
+      });
     }
     if (yMin != null) lo = yMin;
     if (yMax != null) hi = yMax;
@@ -4782,8 +4857,9 @@ body.light .topbar::after{ opacity:.25; }
     var yAt = function (v) {
       return Y + H - ((v - lo) / (hi - lo)) * H;
     };
+    // A bar stands on 0, or on the edge nearest to 0 when a set limit leaves 0 off the scale.
     var band = W / n,
-      base = yAt(lo);
+      base = yAt(Math.min(hi, Math.max(lo, 0)));
 
     var xC = get(opts, ['scales', 'x', 'ticks', 'color'], '#3d5070');
     var maxT = get(opts, ['scales', 'x', 'ticks', 'maxTicksLimit'], 8);
@@ -4890,7 +4966,7 @@ body.light .topbar::after{ opacity:.25; }
     };
     xtk.forEach(function (v) {
       if (v < xlo || v > xhi) return;
-      ctx.fillText(fmt(v), xAt(v), Y + H + 6);
+      ctx.fillText(tickText(v, xtk), xAt(v), Y + H + 6);
     });
     ctx.textBaseline = 'alphabetic';
     if (xTitle) {
@@ -9426,7 +9502,7 @@ body.light .topbar::after{ opacity:.25; }
      emerging     : nonlinear / surrogate — SD1/SD2, spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
-                    index/debt, EFC, ABS, restoration index, PTI, overtraining risk
+                    index/debt, EFC, ABS, restoration index, PTI, SNS/PSNS over pNN50
      heuristic    : DFA α1 proxy (1 − 0.5 × SD1/SD2, no published formula);
                     population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
@@ -9584,11 +9660,18 @@ body.light .topbar::after{ opacity:.25; }
       cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it'
     },
     stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
-    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
+    energy: { label: 'Energy (Welltory)', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
-    ansLoad: { label: 'ANS Load', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'Composite autonomic burden — internal' },
+    ansLoad: {
+      label: 'ANS Load',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'SNS × Stress / (PSNS × Energy + 1) — internal composite of vendor scores, no cited norm'
+    },
     /* ⚠️ NOT DORMANT — I MARKED IT DORMANT AND THE HONESTY GATE REFUTED ME (2026-10-10).
-       `hrvdex-render.js:1382` renders `{ key: 'd_ari', label: 'Recov Index', … }`, so the quantity is
+       `hrvdex-render.js:1382` renders `{ key: 'd_ari', label: 'rMSSD vs baseline', … }`, so the quantity is
        computed and SURFACED — bound to `d_ari`. My grep for `recovIndex`/`recovDebt` found nothing and
        I read that as absence: #1455's error, mine this time, caught by the DEEP-AUDIT-VI F4 gate that
        checks a dormant flag instead of trusting it.
@@ -9599,25 +9682,28 @@ body.light .topbar::after{ opacity:.25; }
        are recorded in the brief; the id stays in the baseline with this reason, not a false flag. */
     recovIndex: {
       /* RENDERED AS `d_ari` — the `d_` convention does not derive this key from the id, and this one shares no substring with it at all.
-         Confirmed by LABEL, not by name: registry 'Recov Index' ≡ render 'Recov Index'. */
+         Confirmed by LABEL, not by name: registry 'rMSSD vs baseline' ≡ render 'rMSSD vs baseline'.
+         The label was 'Recov Index'. The number is arithmetic on rMSSD, and nobody measured a recovery
+         (Tern #25122, card 16). The id and the export field keep their names. */
       rendersAs: 'd_ari',
-      label: 'Recov Index',
+      label: 'rMSSD vs baseline',
       unit: '',
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Autonomic recovery index vs baseline — composite'
+      cite: 'rMSSD today ÷ the mean of the 7 days before — arithmetic, not a measure of recovery'
     },
     recovDebt: {
       /* RENDERED AS `d_recovery_debt` — the `d_` convention does not derive this key from the id.
-         Confirmed by LABEL, not by name: registry 'Recov Debt' ≡ render 'Recov Debt 14d' (the render adds the window). */
+         Confirmed by LABEL, not by name: registry 'Low rMSSD days' ≡ render 'Low rMSSD days 14d' (the render adds the window).
+         The label was 'Recov Debt' (Tern #25122, card 17). */
       rendersAs: 'd_recovery_debt',
-      label: 'Recov Debt',
+      label: 'Low rMSSD days',
       unit: 'd',
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Days with a Recov Index under your usual day-to-day spread, over 14 d — composite'
+      cite: 'Days with an rMSSD under your usual day-to-day spread, over 14 d — composite'
     },
     efc: { label: 'EFC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Energy-fatigue-capacity readiness — composite' },
     abs: { label: 'ABS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
@@ -9631,12 +9717,13 @@ body.light .topbar::after{ opacity:.25; }
     } /* renamed from 'Welfare Idx' 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🟡 — neutral autonomic naming) */,
     pti: { label: 'PTI', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic tone index (PSNS × rMSSD) — composite' },
     otr: {
-      label: 'Overtrain Risk',
+      /* The label was 'Overtrain Risk'. One reading shows no training load (Tern #25222). The id keeps its name. */
+      label: 'SNS/PSNS over pNN50',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'SNS/PSNS-load overtraining proxy — internal composite; HRV training-status monitoring per Bellenger 2016 (Sports Med 46:1461), but this specific index is not validated'
+      cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two vendor scores; no published limit'
     },
     crs: {
       label: 'Cardiac Resilience',
@@ -9717,18 +9804,18 @@ body.light .topbar::after{ opacity:.25; }
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
     },
-    stressAuc: {
-      rendersAs: 'd_stress_auc',
-      label: 'Stress AUC 7d',
+    stressMean7: {
+      rendersAs: 'd_stress_mean7',
+      label: 'Stress 7d mean',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'experimental',
-      cite: '7-day sum of the stress score — composite of a composite'
+      cite: 'Mean of the vendor stress score over the scored days of the last 7 — internal, the vendor method is not published'
     },
-    stressAucN: {
-      rendersAs: 'd_stress_auc_n',
-      label: 'Stress AUC n',
+    stressMean7N: {
+      rendersAs: 'd_stress_mean7_n',
+      label: 'Stress 7d n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
@@ -9746,7 +9833,7 @@ body.light .topbar::after{ opacity:.25; }
     },
     recovIndexN: {
       rendersAs: 'd_ari_n',
-      label: 'Recov Index n',
+      label: 'rMSSD vs baseline n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
@@ -9881,12 +9968,12 @@ body.light .topbar::after{ opacity:.25; }
     },
     recovDebtN: {
       rendersAs: 'd_recovery_debt_n',
-      label: 'Recov Debt n',
+      label: 'Low rMSSD days n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',
       evidence: 'measured',
-      cite: 'Days with a recovery index inside the 14-day window — direct count'
+      cite: 'Days with an rMSSD vs baseline inside the 14-day window — direct count'
     },
     vo2: { label: 'VO2max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
     vo2roll: {
@@ -9928,8 +10015,14 @@ body.light .topbar::after{ opacity:.25; }
     'hrv score': 'hrvScore',
     stress: 'stress',
     energy: 'energy',
+    'energy (welltory)': 'energy',
     coherence: 'coherence',
     'ans load': 'ansLoad',
+    'rmssd vs baseline': 'recovIndex',
+    'low rmssd days': 'recovDebt',
+    'sns/psns over pnn50': 'otr',
+    'sns/psns over pnn50 (capped 500)': 'otr',
+    // The former labels still resolve, so an old label never falls back to a made-up grade.
     'recov index': 'recovIndex',
     recovery: 'recovIndex',
     'recov debt': 'recovDebt',
@@ -9969,6 +10062,7 @@ body.light .topbar::after{ opacity:.25; }
     'dfa α1~': 'dfaAlpha1',
     'dfa a1~': 'dfaAlpha1',
     'cai (ms)': 'cai',
+    'low rmssd days 14d': 'recovDebt',
     'recov debt 14d': 'recovDebt',
     'vo2 base': 'vo2',
     'vo₂ base': 'vo2',
@@ -12176,7 +12270,7 @@ body.light .topbar::after{ opacity:.25; }
    from `_spanMin` would turn an unknown length into a coverage number, so every item
    weighs 1 and `window.coverageWeighted` reads false. The flag says which it is.
 
-   Exposes window.HRVCross = { crossNight, crossNightBlock, ols, mannKendall,
+   Exposes window.HRVCross = { crossNight, crossNightBlock, selectRows, ols, mannKendall,
    bootstrapDeltaCI, METRICS, HRV_DEFS }.
    ═════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -12606,6 +12700,7 @@ body.light .topbar::after{ opacity:.25; }
   const _dsp = () => (global.HRVDex && global.HRVDex._bare) || {};
   const _allNight = (r) => typeof _dsp()._hrvIsAllNight === 'function' && _dsp()._hrvIsAllNight(r);
   const _atRest = (r) => typeof _dsp()._hrvAtRest === 'function' && _dsp()._hrvAtRest(r);
+  const _kindOf = (r) => (typeof _dsp()._hrvStatKind === 'function' ? _dsp()._hrvStatKind(r) : null);
   const METRICS = [
     { id: 'rmssd', label: 'rMSSD', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._rmssd) },
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
@@ -12655,10 +12750,53 @@ body.light .topbar::after{ opacity:.25; }
     const pool = generated ? list : real;
     const allNight = pool.filter(_allNight).length;
     const spot = pool.length - allNight;
-    const rowClass = pool.length ? (allNight >= spot ? 'all-night' : 'spot') : null;
-    const rows = pool.filter((r) => _allNight(r) === (rowClass === 'all-night'));
-    for (const r of pool) if (_allNight(r) !== (rowClass === 'all-night')) reasonOf.set(r, 'other-record-class');
-    return { rows, reasonOf, summary: { rowClass, rowsGiven: list.length, rowsTrended: rows.length, allNightRows: allNight, spotRows: spot, generatedExcluded: list.length - pool.length, generated } };
+    /* THE CLASS IS THE LENGTH AND THE KIND TOGETHER (#24191 D1). A whole-record SDNN and a median of
+       window SDNNs do not belong in one series. The class with more rows wins. On a tie a stated
+       whole-record class wins, then window medians, then a kind that no source states, and the
+       all-night class goes before the spot class. */
+    const KIND_RANK = ['whole-record', 'window-median', null];
+    const classes = [];
+    for (const kind of KIND_RANK)
+      for (const night of [true, false]) {
+        const n = pool.filter((r) => _allNight(r) === night && _kindOf(r) === kind).length;
+        if (n) classes.push({ night, kind, n });
+      }
+    const win = classes.reduce((best, c) => (best && best.n >= c.n ? best : c), /** @type {any} */ (null));
+    const rowClass = win ? (win.night ? 'all-night' : 'spot') : null;
+    const rows = pool.filter((r) => _allNight(r) === win.night && _kindOf(r) === win.kind);
+    for (const r of pool) {
+      if (_allNight(r) !== win.night) reasonOf.set(r, 'other-record-class');
+      else if (_kindOf(r) !== win.kind) reasonOf.set(r, 'other-statistic-kind');
+    }
+    /* A row with no stated length gets the spot treatment, and `spotRows` holds it. Its length is not
+       known to be short, so `unknownSpanRows` counts it too (#24191 D2). */
+    const unknownSpan = pool.filter((r) => !(r && typeof r._spanMin === 'number' && isFinite(r._spanMin))).length;
+    return {
+      rows,
+      reasonOf,
+      summary: {
+        rowClass,
+        statKind: win ? win.kind : null,
+        rowsGiven: list.length,
+        rowsTrended: rows.length,
+        allNightRows: allNight,
+        spotRows: spot,
+        unknownSpanRows: unknownSpan,
+        generatedExcluded: list.length - pool.length,
+        generated
+      }
+    };
+  }
+  /* Why a row of the trended class gives this metric no value. A score that the source rule left out was
+     a value, and a row with no stamp has no hour, so neither one is `no-value` or `not-at-rest`
+     (#24191 D3). */
+  function _importScoreOut(r) {
+    return !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null));
+  }
+  function _absentWhy(id, r) {
+    if (id === 'hrvScore' && _importScoreOut(r)) return 'import-score-excluded';
+    if (id !== 'hrRest' || !r || _v(r._hr) == null) return 'no-value';
+    return _v(r._tMs) == null ? 'no-stamp' : 'not-at-rest';
   }
   function _hrvDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
@@ -12678,7 +12816,7 @@ body.light .topbar::after{ opacity:.25; }
           continue;
         }
         dropped.n++;
-        const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
+        const why = out || _absentWhy(m.id, r);
         dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
@@ -12689,7 +12827,7 @@ body.light .topbar::after{ opacity:.25; }
          `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
       /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
          A row that still holds a score beside an import field counts too. */
-      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter(_importScoreOut).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
@@ -12739,7 +12877,7 @@ body.light .topbar::after{ opacity:.25; }
     return _hrvDroppedCensus(out, all, sel);
   }
 
-  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
+  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, selectRows: _hrvSelectRows, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="hrvdex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("hrvdex-dsp.js",function(__require,__exports){
@@ -12885,18 +13023,20 @@ body.light .topbar::after{ opacity:.25; }
      ONE CLASS OF ROW IN ONE WINDOW (#18900). SDNN grows with the record length (Task Force 1996,
      10.1161/01.CIR.93.5.1043), so an 8 h row and a 5-minute row are different measurement units.
      A window anchored on a spot row holds spot rows, and one anchored on an all-night row holds
-     all-night rows. Each count beside a value then counts that class. */
+     all-night rows. Each count beside a value then counts that class. The kind of the statistic is a
+     part of the class (#24191 D1): a window median never joins a window of whole-record values. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
-    const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
+    const anchor = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
     const allNight = _hrvIsAllNight(arr[i]);
+    const kind = _hrvStatKind(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
-      if (!isFinite(t)) continue;
+      if (!Number.isFinite(t)) continue; // the global isFinite(null) is true, and a null stamp became 1970
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
-      if (_hrvIsAllNight(arr[j]) !== allNight) continue;
+      if (_hrvIsAllNight(arr[j]) !== allNight || _hrvStatKind(arr[j]) !== kind) continue;
       const k = utcDayKey(t);
       const slot = kept.get(k);
       if (!slot) {
@@ -12915,7 +13055,7 @@ body.light .topbar::after{ opacity:.25; }
   /* The `days` calendar days BEFORE row `i`'s own day, each with a row that carries the reading. The
      row's own day stays out, so a value is never inside the baseline that it is compared with. */
   function _baselineDays(arr, i, days, carries) {
-    const own = arr[i] ? Math.floor(arr[i]._tMs / 86400000) : NaN;
+    const own = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : NaN;
     return _dayWindow(arr, i, days + 1, carries).filter((x) => Math.floor(x._tMs / 86400000) < own && carries(x));
   }
   // Calendar days from the first stamp to the last, both counted (#18899): 08:00 to 21:00 the next day is 2.
@@ -12961,7 +13101,12 @@ body.light .topbar::after{ opacity:.25; }
        thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
        safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
     if (s.indexOf(',') >= 0) return null;
-    var v = parseFloat(s);
+    /* ∅ — ONE CELL HOLDS ONE NUMBER (Tern #24406, item 7). `parseFloat` stops at the first character it
+       cannot read, so `3 245` with a space or a no-break space gave a total power of 3, and `60-70`
+       gave 60. A cell with a digit after its first number refuses. A unit such as `60 ms` has none. */
+    var m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(s);
+    if (!m || /\d/.test(s.slice(m[0].length))) return null;
+    var v = parseFloat(m[0]);
     return isFinite(v) ? v : null;
   }
 
@@ -12990,6 +13135,11 @@ body.light .topbar::after{ opacity:.25; }
      derived column that reads `_meanRR` already gates on `> 0`, so no derived number went wrong —
      the absence reached the export, not the arithmetic. Tern batch 106 A1. */
   function intervalOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
+  /* ∅ — A LENGTH OF 0 OR LESS IS NO LENGTH (Tern #24406, item 3). A stated `durationMin` of 0 hid the epoch
+     grid beside it, and one of -30 gave a recorded time of -1800 s. */
+  function lengthOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
   /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
@@ -13200,12 +13350,14 @@ body.light .topbar::after{ opacity:.25; }
       // every downstream composite currently rests on the coincidence that a real subjective score is
       // never exactly 0. The `_hasSubj` / `> 0` presence gates read `null > 0` as false, so the honest
       // seed changes nothing about which composites fire — it just stops the LIE being stored.
-      r._stress = _firstNum(r['Stress(HRV)'], r['Stress']);
-      r._energy = _firstNum(r['Energy(HRV)'], r['Energy']);
-      r._focus = _firstNum(r['Focus']);
-      r._sns = _firstNum(r['ANS balance(SNS)'], r['SNS']);
-      r._psns = _firstNum(r['ANS balance(PSNS)'], r['PSNS']);
-      r._coherence = _firstNum(r['Coherence index'], r['Coherence']);
+      /* A NEGATIVE VENDOR SCORE IS NO SCORE (Tern #24406, item 6). The export left it out and the row kept
+         it, so a stress of -1 gave a welfare index of Infinity on the page. */
+      r._stress = notNegativeOrNull(_firstNum(r['Stress(HRV)'], r['Stress']));
+      r._energy = notNegativeOrNull(_firstNum(r['Energy(HRV)'], r['Energy']));
+      r._focus = notNegativeOrNull(_firstNum(r['Focus']));
+      r._sns = notNegativeOrNull(_firstNum(r['ANS balance(SNS)'], r['SNS']));
+      r._psns = notNegativeOrNull(_firstNum(r['ANS balance(PSNS)'], r['PSNS']));
+      r._coherence = notNegativeOrNull(_firstNum(r['Coherence index'], r['Coherence']));
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
@@ -13219,6 +13371,11 @@ body.light .topbar::after{ opacity:.25; }
         r._upNode = 'PulseDex';
         r._upReason = 'upstream-emitted-no-validity';
         if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
+        /* THE ROW STATES ITS LENGTH (#24191 D1). Without it a night of 480 min from 23:00 read as an
+           evening spot reading: the evening factor moved its rMSSD, and it left the resting HR trend. */
+        const _durMin = numOrNull(r['Duration min']);
+        r._spanMin = _durMin != null && _durMin > 0 ? _durMin : null;
+        r._statKind = _hrvLogStatKind(r['Recording mode']);
         HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
           r[k] = null;
         });
@@ -13332,7 +13489,7 @@ body.light .topbar::after{ opacity:.25; }
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead', '_statKind'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -13342,6 +13499,24 @@ body.light .topbar::after{ opacity:.25; }
      envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
      null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
   const HRV_SCORE_REASONS = ['score-source-not-vendor'];
+  /* PRE-STATED AND CLOSED, THE KIND OF THE STATISTIC (#24191 D1). An SDNN of a whole night and the median
+     of its 5-minute windows are two different quantities, so one trend holds one kind. The PulseDex log
+     writes window medians for `overnight` and `continuous`, and whole-record values for its other
+     modes (`pulsedex-render.js` `wtRowObj`). `null` means that the source does not state the kind. */
+  const HRV_STAT_KINDS = ['whole-record', 'window-median'];
+  const HRV_LOG_MODE_KIND = { overnight: 'window-median', continuous: 'window-median', spot: 'whole-record', morning: 'whole-record', exercise: 'whole-record' };
+  function _hrvLogStatKind(mode) {
+    const k = String(mode || '')
+      .trim()
+      .toLowerCase();
+    return Object.prototype.hasOwnProperty.call(HRV_LOG_MODE_KIND, k) ? HRV_LOG_MODE_KIND[k] : null;
+  }
+  // A vendor row gives one value over its whole reading, and a stored vendor row holds no mark for it.
+  function _hrvStatKind(row) {
+    if (!row) return null;
+    if (HRV_STAT_KINDS.indexOf(row._statKind) >= 0) return row._statKind;
+    return _hrvVendorRow(row) ? 'whole-record' : null;
+  }
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -13388,21 +13563,10 @@ body.light .topbar::after{ opacity:.25; }
   // value-duplicates collapse ("skip if the values of the measurement are duplicate").
   // HS-2 (Tern batch 155 D1, D3): a re-encoded copy of one morning (`09:00` against `09:00:07`) keyed
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
-  // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
-  // its minute and its values.
+  // collapses it. The span is not in the key: `_hrvSameSpan` compares it, so a spot row never hides a
+  // whole-night row that shares its minute and its values.
   function _hrvMeasuredSig(r) {
-    return [
-      Math.floor(r._tMs / 60000),
-      _hrvNum(r._spanMin),
-      _hrvNum(r._hr),
-      _hrvNum(r._meanRR),
-      _hrvNum(r._sdnn),
-      _hrvNum(r._rmssd),
-      _hrvNum(r._pnn50),
-      _hrvNum(r._hf),
-      _hrvNum(r._lf),
-      _hrvNum(r._vlf)
-    ].join('|');
+    return [Math.floor(r._tMs / 60000), _hrvNum(r._hr), _hrvNum(r._meanRR), _hrvNum(r._sdnn), _hrvNum(r._rmssd), _hrvNum(r._pnn50), _hrvNum(r._hf), _hrvNum(r._lf), _hrvNum(r._vlf)].join('|');
   }
   function _hrvSig(r) {
     return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
@@ -13413,13 +13577,29 @@ body.light .topbar::after{ opacity:.25; }
      its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
      own choice: one or two values can be equal by chance. */
   const HRV_TWIN_MIN_VALUES = 3;
-  function _hrvTwinEvidence(r) {
-    return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
+  function _hrvTwinEvidence(r, x) {
+    return (
+      [_hrvNum(r._spanMin) === _hrvNum(x._spanMin) ? r._spanMin : null, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >=
+      HRV_TWIN_MIN_VALUES
+    );
   }
   // The writer of a row, or null when the row was stored before provenance travelled.
   function _hrvSource(r) {
     if (r._upNode != null) return r._upNode;
     return r._upReason === 'no-upstream-export' ? 'vendor' : null;
+  }
+  /* Two rows of one measurement have one span. The one exception is a PulseDex log row that was stored
+     before the parser read `Duration min`: it states no span, and the same line read again does. So an
+     absent span matches a stated span when the row with the span is a PulseDex row and the other names
+     PulseDex or no node. */
+  function _hrvSameSpan(a, b) {
+    const sa = _hrvNum(a._spanMin);
+    const sb = _hrvNum(b._spanMin);
+    if (sa === sb) return true;
+    if (sa !== '' && sb !== '') return false;
+    const stated = sa !== '' ? a : b;
+    const silent = sa !== '' ? b : a;
+    return stated._upNode === 'PulseDex' && (silent._upNode === 'PulseDex' || silent._upNode == null);
   }
   /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
@@ -13441,24 +13621,24 @@ body.light .topbar::after{ opacity:.25; }
     const out = { added: 0, dup: 0, replaced: 0 };
     add.forEach((r) => {
       const group = groupOf(r);
-      const enough = _hrvTwinEvidence(r);
+      const enough = (x) => _hrvTwinEvidence(r, x);
       const sig = _hrvSig(r);
       const from = _hrvSource(r);
       /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
       const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
       const isDup = (x) => {
-        if (bothStay(x)) return false;
-        if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
+        if (bothStay(x) || !_hrvSameSpan(x, r)) return false;
+        if (enough(x) && r._upNode == null && x._upNode === 'PulseDex') return true;
         if (_hrvSig(x) !== sig) return false;
         const other = _hrvSource(x);
-        return enough || from == null || other == null || from === other;
+        return enough(x) || from == null || other == null || from === other;
       };
-      if (enough && r._upNode === 'PulseDex') {
-        const old = group.find((x) => x._upNode == null && !bothStay(x));
+      if (r._upNode === 'PulseDex') {
+        const old = group.find((x) => x._upNode == null && !bothStay(x) && _hrvSameSpan(x, r) && enough(x));
         if (old) {
           group.splice(group.indexOf(old), 1);
           const at = rows.indexOf(old);
-          if (group.some((x) => x._upNode != null && _hrvSig(x) === sig)) rows.splice(at, 1);
+          if (group.some((x) => x._upNode != null && _hrvSameSpan(x, r) && _hrvSig(x) === sig)) rows.splice(at, 1);
           else {
             rows[at] = r;
             group.push(r);
@@ -13471,6 +13651,11 @@ body.light .topbar::after{ opacity:.25; }
       if (twin) {
         // The vendor file shows again that a row stored before the mark holds the vendor's own score.
         if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
+        // The same line read again gives a stored row the span and the kind that it did not hold.
+        if (twin._upNode === 'PulseDex' && r._upNode === 'PulseDex') {
+          if (twin._spanMin == null && r._spanMin != null) twin._spanMin = r._spanMin;
+          if (twin._statKind == null && r._statKind != null) twin._statKind = r._statKind;
+        }
         out.dup++;
         return;
       }
@@ -13546,6 +13731,7 @@ body.light .topbar::after{ opacity:.25; }
        those guards came back with `_hr: 0`. Measured: the bench printed "Resting HR 0 bpm" in the
        good band, the export wrote `hr: 0`, and the `hrRest` baseline read a mean of 30 over [0, 60].
        Every producer now meets one rule here, where each row is rebuilt. */
+    r._spanMin = lengthOrNull(r._spanMin);
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
     r._sdnn = notNegativeOrNull(r._sdnn);
@@ -13559,6 +13745,9 @@ body.light .topbar::after{ opacity:.25; }
     r._hf = notNegativeOrNull(r._hf);
     r._lf = notNegativeOrNull(r._lf);
     r._vlf = notNegativeOrNull(r._vlf);
+    HRV_VENDOR_ONLY.forEach((k) => {
+      r[k] = notNegativeOrNull(r[k]);
+    });
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -13691,7 +13880,8 @@ body.light .topbar::after{ opacity:.25; }
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
+        const lost = _dropNote(_rider) + (opts.noHrv ? ' (' + opts.noHrv + ' with no HRV values)' : '');
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + lost + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -13766,13 +13956,21 @@ body.light .topbar::after{ opacity:.25; }
    (and multiple sessions per day) land in one import; the dedup keeps re-imports
    idempotent. Welltory-app-only subjective metrics (Stress/Energy/Coherence) have
    no ECG equivalent → left NULL, so their derived cards read '—'. */
+  /* THE START STAMP OF AN ENVELOPE (Tern #24406, item 8). `clock.js` owns the plausible window. A 0, an
+     empty string and an epoch in seconds each gave a row in January 1970, and the page counted it. Only
+     a number in the window is a stamp. */
+  function _envStartMs(env) {
+    const v = env && typeof env === 'object' && env.recording ? env.recording.startEpochMs : null;
+    return typeof v === 'number' ? DexClock.eventSortKeyMs({ tMs: v }, null) : null;
+  }
   function _envToSeed(env) {
     if (!env || typeof env !== 'object') return null;
     const rec = env.recording || {},
       hrv = env.hrv || {};
     const tm = hrv.time || {},
       fq = hrv.frequency || {};
-    const tMs = rec.startEpochMs != null && isFinite(rec.startEpochMs) ? +rec.startEpochMs : NaN;
+    const _start = _envStartMs(env);
+    const tMs = _start == null ? NaN : _start;
     if (!isFinite(tMs)) return null;
     /* DEEP-AUDIT-FOLLOWUPS §B2 — absence seeds to NULL, not 0. This used to map every missing field to
      `0`, which is what collapsed HRVDex's n.u. denominator to an epsilon in §3 (`_totalPow − _vlf`
@@ -13790,7 +13988,7 @@ body.light .topbar::after{ opacity:.25; }
     const _epochs = (env.timeseries && env.timeseries.epochs) || null;
     const _stage = (env.sleep && env.sleep.stageMinutes) || null;
     let spanReason = null;
-    let spanMin = n(rec.durationMin); //  1 · an emitter that states it outright (PulseDex)
+    let spanMin = lengthOrNull(n(rec.durationMin)); //  1 · an emitter that states it outright (PulseDex)
     if (spanMin == null && _epochs && _epochs.length) spanMin = _epochs.length * 5; //  2 · 5-min epoch grid (ECGDex rich)
     if (spanMin == null && _stage) {
       //  3 · time in bed = every stage bucket, wake included
@@ -13837,6 +14035,13 @@ body.light .topbar::after{ opacity:.25; }
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
+    /* WHICH KIND DO THE SDNN AND THE rMSSD OF THIS ROW HOLD (#24191 D1)? PulseDex publishes whole-record
+       values in `hrv.time`. ECGDex publishes window medians there for a long record, and the whole-record
+       values beside them. A record that says it is short has one window, so its values are whole-record.
+       A row that takes one of each, or a long record of unknown length, does not state its kind. */
+    const _wholeSd = tm.wholeRecordSDNN != null;
+    const statKind =
+      upNode === 'PulseDex' || rec.longRecording === false || (usesWholeRmssd && _wholeSd) ? 'whole-record' : rec.longRecording === true && !usesWholeRmssd && !_wholeSd ? 'window-median' : null;
     const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
@@ -13849,6 +14054,7 @@ body.light .topbar::after{ opacity:.25; }
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
       _spanMin: spanMin,
       _spanReason: spanMin == null ? spanReason : null,
+      _statKind: statKind,
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
@@ -13917,6 +14123,11 @@ body.light .topbar::after{ opacity:.25; }
       seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
+    /* ∅ — AN ENVELOPE WITH NO HRV IS NOT A MEASUREMENT (Tern #24406, item 1). An OxyDex night has a start
+       and a length but no `hrv` block. It became an all-night row of nulls with no reason, and the page
+       counted it. A block that names why its numbers are absent keeps its row and that reason. */
+    const named = seed._valueReason != null || seed._pnn50Reason != null;
+    if (!env.hrv || (!named && HRV_VALUE_FIELDS.every((k) => seed[k] == null))) return null;
     return seed;
   }
   function ingestGangliorJSON(text, opts) {
@@ -13935,10 +14146,11 @@ body.light .topbar::after{ opacity:.25; }
     else if (data && (data.recording || data.hrv)) envs = [data]; // single envelope
     /* ∅ HS-2 (Tern batch 155 D2): an envelope that `_envToSeed` refuses leaves with a COUNT, in the
        shape the summary reader publishes. `.filter(Boolean)` dropped it silently, and the export
-       then published `rowsDropped: null`. An envelope with no finite start stamp counts under
-       `stamp`; a member that is not an object counts in `total` only. */
+       then published `rowsDropped: null`. An envelope with no plausible start stamp counts under
+       `stamp`; a member that is not an object, or one with no HRV value, counts in `total` only. */
     const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     const seeds = [];
+    let noHrv = 0;
     envs.forEach((e) => {
       const sd = _envToSeed(e);
       if (sd) {
@@ -13946,15 +14158,21 @@ body.light .topbar::after{ opacity:.25; }
         return;
       }
       _dropped.total++;
-      if (e && typeof e === 'object') _dropped.stamp++;
+      if (!e || typeof e !== 'object') return;
+      if (_envStartMs(e) == null) _dropped.stamp++;
+      else noHrv++;
     });
+    if (!seeds.length && noHrv) {
+      _ui.setStatus('⚠ No measurement added. ' + noHrv + ' recording' + (noHrv === 1 ? ' holds' : 's hold') + ' no HRV values.');
+      return;
+    }
     if (!seeds.length) {
       _ui.setStatus('⚠ No ECGDex/Ganglior HRV recordings found in that JSON (need recording.startEpochMs + hrv.time).');
       return;
     }
     const rows = seeds.map(_rowFromSeed).filter((r) => isFinite(r._tMs));
     /** @type {any} */ (rows).rowsDropped = _dropped;
-    commitRows(rows, opts || {});
+    commitRows(rows, Object.assign({}, opts, { noHrv: noHrv }));
   }
 
   /* computeDerived(rowsArg?) — derives every d_* column IN PLACE on `rowsArg`, defaulting to the module's
@@ -13996,7 +14214,7 @@ body.light .topbar::after{ opacity:.25; }
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
       // inputs are actually present (>0)". On a real summary file the six move as a group
-      // (all present); on a raw / ECGDex-ingest recording they are all seed-0 together. Every
+      // (all present); on a raw / ECGDex-ingest recording they are all null together. Every
       // composite FED by a subjective score must gate on this so a raw recording renders —
       // (NaN), never a fabricated 0 (§8 #2 "a guess in the clothes of a number"). The already-
       // gated composites below (d_ans_load/d_incoherent_stress/d_abs/d_efc/d_crs/d_welfare) use
@@ -14068,7 +14286,9 @@ body.light .topbar::after{ opacity:.25; }
        fabricated number. This is the spectral sibling of the _hasSubj gate above; same rule, same reason:
        gate on inputs being PRESENT, not on them being non-zero. */
       const _hasLfHf = r._lf > 0 && r._hf > 0;
-      const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;
+      /* A VLF OF 0 IS NO BAND EITHER (Tern #24406, item 4), the rule that HQ-1 below sets for HF and LF.
+         A 0 made n.u. a share of the whole total, and it published a VLF share of 0 %. */
+      const _hasNu = r._totalPow > 0 && r._vlf > 0 && r._totalPow > r._vlf;
       const _hasBands = r._hf > 0 && r._lf > 0 && r._vlf > 0;
       r.d_lfhf = _hasLfHf ? r._lf / r._hf : NaN;
       /* HQ-1 (Tern batch 203, 252 F1) — A BAND POWER OF 0 IS NO READING. `_all` accepts a literal 0,
@@ -14077,7 +14297,13 @@ body.light .topbar::after{ opacity:.25; }
          `_hasLfHf` asks: is the band above zero. */
       r.d_hfnu = _hasNu && r._hf > 0 ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
       r.d_lfnu = _hasNu && r._lf > 0 ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
-      r.d_vlf_pct = r._totalPow > 0 && r._vlf != null ? (r._vlf / r._totalPow) * 100 : NaN;
+      r.d_vlf_pct = r._totalPow > 0 && r._vlf > 0 ? (r._vlf / r._totalPow) * 100 : NaN;
+      /* A SHARE ABOVE 100 % IS NO SHARE (Tern #24406, item 5). One band is then larger than the total that
+         holds it, so the four cells do not belong together and no share of the row is safe. All three
+         refuse, and the field gives the page the reason. The margin is for float division only. The SUM
+         of the bands has no limit here, because no source states how the vendor makes its total. */
+      r._shareWhy = [r.d_hfnu, r.d_lfnu, r.d_vlf_pct].some((v) => v > 100 + 1e-9) ? 'band-above-total' : null;
+      if (r._shareWhy) r.d_hfnu = r.d_lfnu = r.d_vlf_pct = NaN;
       r.d_svi = _hasLfHf ? Math.log(r._lf) - Math.log(r._hf) : NaN;
       // spectral entropy over normalized [hf,lf,vlf] — needs all THREE bands; the old `||0.0001` floor
       // fabricated a VLF share for an export that never carried one.
@@ -14089,9 +14315,9 @@ body.light .topbar::after{ opacity:.25; }
       } else r.d_spectral_ent = NaN;
       r.d_lfhf_totpow = r._totalPow > 0 && _hasLfHf ? (r._lf + r._hf) / r._totalPow : NaN;
       // Composite
-      // Black-box composite — when the Welltory subjective inputs are ABSENT (a raw/ECGDex-ingest
-      // recording seeds SNS/Stress/PSNS/Energy = 0), DON'T surface a fabricated 0; require them
-      // PRESENT (>0), never just != null (SIGNAL-ADAPTER §8 #2 — a guess in the clothes of a number).
+      // The four vendor scores feed this composite. An absent score is null, so it gives NaN here. The
+      // test `> 0` also refuses a real 0 of the vendor. Nobody knows if the vendor writes one, so the
+      // test stays (Tern #25508).
       r.d_ans_load = r._sns > 0 && r._stress > 0 && r._psns > 0 && r._energy > 0 ? (r._sns * r._stress) / (r._psns * r._energy + 1) : NaN;
       r.d_coh_energy = _hasSubj ? (r._coherence * r._energy) / 100 : NaN;
       r.d_pti = _hasSubj && _all(r._rmssd) ? (r._psns * r._rmssd) / 100 : NaN;
@@ -14303,7 +14529,7 @@ body.light .topbar::after{ opacity:.25; }
     /* `_rows`, NOT `allRows` — this pass and the rolling-window pass below ignored the argument, so
        the header's promise above ("derives EVERY d_* column IN PLACE on rowsArg", "a PURE headless
        surface") held only for the first pass. `HRVDex.derive(rows)` returned d_rmssd_delta_pct,
-       d_ari, d_rmssd_rolling_ln, d_stress_auc, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
+       d_ari, d_rmssd_rolling_ln, d_stress_mean7, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
        d_hrv_momentum and d_recovery_debt as UNDEFINED — a third state beside the NaN this file uses
        everywhere else for "absent", and one that renders blank rather than absent. Worse, with a
        populated `allRows` it derived the windows over APP STATE and wrote them onto rows the caller
@@ -14337,7 +14563,7 @@ body.light .topbar::after{ opacity:.25; }
          time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
          date published a "day-to-day" delta that was the within-day difference. The gap now reads
          the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
+      const dayGap = Number.isFinite(r._tMs) && Number.isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
@@ -14358,7 +14584,7 @@ body.light .topbar::after{ opacity:.25; }
          safe only because `v > 0` happens to exclude null; this one was the sibling that pass did
          not reach.
          The visible cost is the all-absent window: `stress7.length` counted seven absent days, so
-         `d_stress_auc` summed them to **0** — "no stress" — for a week carrying no subjective data
+         `d_stress_auc` (a sum then) added them to **0** — "no stress" — for a week carrying no subjective data
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
@@ -14400,17 +14626,17 @@ body.light .topbar::after{ opacity:.25; }
       r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
       r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
-      /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
-         owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
-         publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
-         A sum stays defined over one reading, so the value travels with the count that produced it
-         and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
-         and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
-         null exactly when the AUC refuses, so no consumer can read a 0 as a covered window.
-         Row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22 (low). */
-      r.d_stress_auc = stress7.length ? stress7.reduce((a, b) => a + b, 0) : NaN;
-      r.d_stress_auc_n = stress7.length ? stress7.length : null;
+      /* ∅ — A 7-DAY MEAN OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
+         owner ruling of 2026-09-17 annotates here instead of refusing: the value travels with the
+         count that produced it (row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22, low).
+         It was a sum, `d_stress_auc`, until 2026-12-25. A sum over a different number of days does
+         not compare: 4 days at 50 gave 200 and 7 days at 30 gave 210, so the calmer week read
+         higher. The mean gives 50 and 30 (board #25062 sheet 14, owner #25469). The key changed with
+         the meaning, so an old export is not read as the new value. `_dayWindow` keeps one row for
+         each calendar day, so the count is DAYS with a score. It is null exactly when the mean
+         refuses, so no consumer can read a 0 as a covered window. */
+      r.d_stress_mean7 = stress7.length ? stress7.reduce((a, b) => a + b, 0) / stress7.length : NaN;
+      r.d_stress_mean7_n = stress7.length ? stress7.length : null;
       r.d_rmssd_cv7 = rmssd7.length > 1 ? (std(rmssd7) / mean7rmssd) * 100 : NaN;
 
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
@@ -14427,7 +14653,7 @@ body.light .topbar::after{ opacity:.25; }
          no placeholder for a day with no row, so a table with a gap paired Monday with Wednesday and
          published a lag-2 value under the lag-1 name. A pair now needs two rows whose UTC days are
          exactly one apart; `d_stress_ac_n` publishes the pairs behind the coefficient (null when none). */
-      const ac_day = _win14ac.map((x) => (isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
+      const ac_day = _win14ac.map((x) => (Number.isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
         /* §∅ — the same coercion in the 14-day autocorrelation: `!isNaN(null)` admitted absent days
@@ -14475,7 +14701,7 @@ body.light .topbar::after{ opacity:.25; }
          2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
-         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
+         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_mean7` above. */
       /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
@@ -14754,6 +14980,12 @@ body.light .topbar::after{ opacity:.25; }
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
+    /* A generated row marks its event as it marks its measurement (Tern #24406, item 9). A reader of the
+       bus sees events alone. The mark is a fact beside the grade, and the grade does not move. */
+    function _mark(r, meta) {
+      if (r._synthetic === true) meta.synthetic = true;
+      return meta;
+    }
     (rows || []).forEach(function (r) {
       if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
@@ -14765,7 +14997,7 @@ body.light .topbar::after{ opacity:.25; }
           impulse: 'hrv_low',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (20 - r._rmssd) / 20)).toFixed(2),
-          meta: { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' }
+          meta: _mark(r, { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' })
         });
       if (isFinite(r._stress) && r._stress >= 70)
         // high-stress: Welltory black-box composite (heuristic)
@@ -14775,7 +15007,7 @@ body.light .topbar::after{ opacity:.25; }
           impulse: 'stress_high',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (r._stress - 50) / 50)).toFixed(2),
-          meta: { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' }
+          meta: _mark(r, { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' })
         });
     });
     ev.sort(function (a, b) {
@@ -14953,7 +15185,17 @@ body.light .topbar::after{ opacity:.25; }
            null` — a point, which is honest. */
         coverage: {
           kind: 'sparse',
-          spanSec: t0 != null && last && last._tMs != null ? Math.round((last._tMs - t0) / 1000) : null,
+          /* THE ENVELOPE ENDS AT THE LATEST END OF ALL ROWS (Tern #24406, item 2). It ended at the last
+             START, so one night of 8 h had an envelope of 0 s beside 28,800 recorded seconds. The last
+             row is not always the last to end: a spot row can start inside a night. A row with no
+             length of its own ends where it starts. */
+          spanSec:
+            t0 != null && last && last._tMs != null
+              ? dated.reduce(function (end, r) {
+                  var len = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : 0;
+                  return Math.max(end, Math.round((r._tMs - t0) / 1000) + len);
+                }, 0)
+              : null,
           segments: dated.map(function (r) {
             var d = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : null;
             return { startMs: r._tMs, durSec: d };
@@ -15041,7 +15283,9 @@ body.light .topbar::after{ opacity:.25; }
              so without this key a refused score and a file with no score column read the same. A row that
              holds a score has no reason, and a row that never had one gives null. */
           scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
-          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
+          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null,
+          // Why the row states no length (`stage-block-partial`), null when nothing refused one.
+          spanReason: r._spanMin == null && typeof r._spanReason === 'string' && r._spanReason ? r._spanReason : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A
@@ -15226,6 +15470,8 @@ body.light .topbar::after{ opacity:.25; }
     ingestGangliorJSON,
     computeDerived,
     _hrvIsAllNight,
+    _hrvStatKind,
+    HRV_STAT_KINDS,
     _hrvAtRest,
     mean,
     std,
@@ -15319,7 +15565,7 @@ __exports.HRVDex = window.HRVDex;
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { smooth, getFilteredRows, computeCAMQ, camqSympMeasured, camqParaCount, _hrvUpdateExportHint } = window.HRVDex._bare;
+const { smooth, getFilteredRows, computeCAMQ, camqSympMeasured, camqParaCount, _hrvUpdateExportHint, _hrvIsAllNight, _hrvStatKind } = window.HRVDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via HrvRegistry (hrvdex-registry.js). Zero-touch; safe no-op if the
@@ -15490,6 +15736,50 @@ function hrvNavTo(id, btn) {
   // switchTab() already scrolls the active content into view; don't override it.
 }
 
+/* ONE KIND OF RECORDING IN ONE CHART LINE (Tern #24321). A median of window SDNNs and the SDNN of a
+   whole record are different statistics, so a line through both shows a step with no change in the
+   person. The all-night charts draw the class that the trend block selects, by the same function.
+   The table, the tiles and the exports keep every row. The other two scopes mix readings by the
+   reader's own choice, so they stay as they are. */
+function hrvChartRows(rows) {
+  const cross = typeof window !== 'undefined' ? window.HRVCross : null;
+  const scope = document.getElementById('measScope');
+  if (!rows.length || !scope || scope.value !== 'allnight' || !cross || typeof cross.selectRows !== 'function') return { rows, kind: null, otherKind: 0, generated: 0 };
+  const sel = cross.selectRows(rows);
+  const why = [...sel.reasonOf.values()];
+  const generated = why.filter((w) => w === 'generated').length;
+  return { rows: sel.rows, kind: sel.summary.statKind, otherKind: why.length - generated, generated };
+}
+
+const HRV_CHART_KIND_WORDS = { 'whole-record': 'SDNN of the whole recording', 'window-median': 'median SDNN of short windows' };
+
+/* The words for the rows that the charts leave out, or '' when they draw every row. */
+function hrvChartRowsText(plot) {
+  if (!plot || !(plot.otherKind + plot.generated)) return '';
+  const recs = (n) => n + (n === 1 ? ' recording' : ' recordings');
+  const out = [];
+  if (plot.otherKind) out.push(recs(plot.otherKind) + ' with a different kind of SDNN');
+  if (plot.generated) out.push(recs(plot.generated) + ' that a generator made');
+  return (
+    'The charts draw ' +
+    recs(plot.rows.length) +
+    ' (' +
+    (HRV_CHART_KIND_WORDS[plot.kind] || 'the source does not state the kind of SDNN') +
+    '). They leave out ' +
+    out.join(' and ') +
+    '. The table shows every recording.'
+  );
+}
+
+function hrvPaintChartRowsNote(plot) {
+  const el = document.getElementById('chartRowsNote');
+  if (!el) return;
+  const text = hrvChartRowsText(plot);
+  el.style.display = text ? '' : 'none';
+  if (text) el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text);
+  else el.innerHTML = '';
+}
+
 /* ===== MAIN RENDER ===== */
 function rerender() {
   const rows = getFilteredRows();
@@ -15504,10 +15794,12 @@ function rerender() {
   const kpiRows = hrvKpiRows(rows);
   renderKPIs(kpiRows);
   renderAlerts(kpiRows);
-  renderAllCharts(rows, sm);
+  const plot = hrvChartRows(rows);
+  hrvPaintChartRowsNote(plot);
+  renderAllCharts(plot.rows, sm);
   if (typeof renderCardiovascularResearch === 'function') {
     try {
-      renderCardiovascularResearch(rows);
+      renderCardiovascularResearch(plot.rows);
     } catch (e) {
       console.warn('Cardiovascular research render failed:', e);
     }
@@ -15525,8 +15817,7 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. The OTR
-   ladder keeps its own two constants (`otrRank`). */
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
@@ -15537,8 +15828,6 @@ const HRV_BANDS = {
   d_si: { dir: 'down', dp: 0, good: 150, warn: 250 },
   d_lfhf: { dir: 'in', dp: 2, lo: 0.4, hi: 2.5 },
   d_sd1_sd2: { dir: 'in', dp: 3, lo: 0.2, hi: 0.5 },
-  d_ans_load: { dir: 'down', dp: 2, good: 1, warn: 2 },
-  d_ari: { dir: 'up', dp: 2, good: 1, warn: 0.85 },
   d_sdnn_z: { dir: 'up', dp: 2, good: -0.5, warn: -1.5 },
   d_efc: { dir: 'up', dp: 3, good: 0.55, warn: 0.4 },
   d_vo2_hrv: { dir: 'up', dp: 1, good: 45, warn: 41, incl: true },
@@ -15552,8 +15841,6 @@ const HRV_BANDS = {
   // The tested direction: 1 rises, −1 falls, and 0 is no clear trend, which has no verdict.
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
-  // A slow fall lowers the baseline too, so a low count does not show recovery and has no verdict (Tern #23407).
-  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7, best: 'neutral' },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
@@ -15581,7 +15868,7 @@ function hrvShow(id, v) {
 }
 
 /* ∅ JAY-HRV-2 — A VENDOR 0 PRINTED AS THE WORST DAY ON THE SCALE. The DSP reads an rMSSD or an SDNN as
-   measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0 · Strained" and
+   measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0" in its lowest tier and
    "↓ 47.4ms vs prev" for the same row. The cards read this view of a row. A dispersion at or below 0
    is absent. A vendor score at or below 0 is absent when such a dispersion stands beside it, because
    the vendor wrote a blank row; a score of 0 beside real dispersions, or alone, is a reading. */
@@ -15621,7 +15908,7 @@ function hrvRmssdClass(v) {
 /* §RN render-harness + Shrike ABS-hrvdex-render-app A1 — the hero's headline band, hoisted so one
    TESTABLE function holds it. An import with no Welltory score is a MEASUREMENT missing one column,
    and not an absent import: the subscore grid under the headline fills from the row's own rMSSD,
-   SDNN, Stress and Recovery. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
+   SDNN, Stress and rMSSD vs baseline. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
    the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
    headline names the column it lacks (Tern decision, board #11586 A1). */
@@ -15629,11 +15916,11 @@ function hrvHeroTier(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
-  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'Primed · Peak readiness' : 'Ready · Train as planned' };
-  return { color, tier: color === 'warn' ? 'Moderate · Keep it easy' : 'Strained · Prioritize rest' };
+  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'High' : 'Good' };
+  return { color, tier: color === 'warn' ? 'Moderate' : 'Low' };
 }
 
-/* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `kgrade` and the Baevsky
+/* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `hrvTone` and the Baevsky
    SI cell already use for a value this row does not grade. */
 function hrvHeroCss(color) {
   return color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text)' : 'var(--status-concern)';
@@ -15642,25 +15929,18 @@ function hrvHeroCss(color) {
 /* The hero note, hoisted with A1's headline. The null-score arm names the absent column and asks for
    no upload: the rows this hero draws ARE the import.
 
-   AN ABSENT RECOVERY INDEX MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
-   The `score >= 55` arm used to accept a NULL index as equivalent to a passing one, so an absent
-   `d_ari` satisfied it and the user was told "strong parasympathetic recovery" on the strength of the
-   one input that names recovery being unavailable — while the subscore grid directly below rendered
-   Recovery as absent. The absence is deliberate and structural: `hrvdex-dsp.js` sets `d_ari = NaN`
-   when the row's own rMSSD is absent OR `window7.length < 4`, so the first three days of ANY series,
-   and every day with no rMSSD reading, arrive here as null. DEEP-AUDIT §Finding 5 introduced that
-   guard to stop a fabricated `d_ari = 0` firing a false RED "recovery collapse" alert, and the
-   permissive test converted that careful red into an equally fabricated GREEN, on a recommendation to
-   train harder. Requiring the measurement positively drops those rows to the next arm, "Balanced
-   autonomic state", which rests only on `score`, is measured, and claims nothing about recovery. */
-function hrvHeroNote(score, ari, reason) {
+   The note reads the vendor score only. A note of strong recovery stood on the rMSSD ratio, and a ratio
+   of rMSSD is no advice on training or rest, so that note left (Tern #25157). An absent ratio thus
+   cannot reach a note at all, which was the defect of DEEP-AUDIT-IV §3. */
+function hrvHeroNote(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
-  const band = hrvGrade('_hrv', score);
-  if (score >= HRV_BANDS._hrv.top && hrvGrade('d_ari', ari) === 'good') return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
-  if (band === 'good') return 'Balanced autonomic state — proceed with your planned training load.';
-  if (band === 'warn') return `The HRV score is in the moderate band (${HRV_BANDS._hrv.warn}–${HRV_BANDS._hrv.good}) — favour easy aerobic work and recovery.`;
-  return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+  /* The vendor does not publish how it computes the score, so the note names the score, its band and
+     the limits of the band. It names no autonomic state and gives no advice (Tern #25187 §3). */
+  const { warn, good, top } = HRV_BANDS._hrv;
+  const tier = hrvHeroTier(score).tier;
+  const limits = { High: `${top} or more`, Good: `${good} to below ${top}`, Moderate: `${warn} to below ${good}`, Low: `below ${warn}` }[tier];
+  return `The Welltory HRV score of ${hrvShow('_hrv', score)} is in the ${tier.toLowerCase()} band (${limits}).`;
 }
 
 /* Shrike A6 — the Resting HR cell passed the `good` class unconditionally, so an absent HR read in
@@ -15702,7 +15982,7 @@ function hrvRowWhen(r) {
 }
 
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
-   scope's verdict stayed on every surface: the hero kept its score and its "Primed · Peak readiness",
+   scope's verdict stayed on every surface: the hero kept its score and its top tier,
    the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
    no measurement in it. A scope is a VIEW, so this is reduced coverage and never a refusal: the page
    states the empty view and paints no number (Tern decision, board #11586 A2). */
@@ -15758,6 +16038,11 @@ function hrvClearSurfaces(doc, reg) {
     }
     const srb = d.getElementById('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
+    const rowsNote = d.getElementById('chartRowsNote');
+    if (rowsNote) {
+      rowsNote.innerHTML = '';
+      if (rowsNote.style) rowsNote.style.display = 'none';
+    }
   }
   return { cleared, destroyed: hrvDestroyCharts(reg) };
 }
@@ -15799,15 +16084,15 @@ function renderHero(r, prev) {
   const cssColor = hrvHeroCss(band.color);
 
   // Recommendation note
-  const ari = hrvRounded('d_ari', num(r.d_ari));
-  const note = hrvHeroNote(score, ari, r._valueReason);
+  const ari = num(r.d_ari);
+  const note = hrvHeroNote(score, r._valueReason);
 
   // Subscores (mirror KPI thresholds)
   const subs = [
     { v: num(r._rmssd), fmt: (v) => hrvShow('_rmssd', v), unit: '', label: 'rMSSD', cls: hrvRmssdClass },
     { v: num(r._sdnn), fmt: (v) => hrvShow('_sdnn', v), unit: '', label: 'SDNN', cls: (v) => hrvChip('_sdnn', v) },
     { v: num(r._stress), fmt: (v) => hrvShow('_stress', v), unit: '', label: 'Stress', cls: (v) => hrvChip('_stress', v) },
-    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'Recovery', cls: (v) => hrvChip('d_ari', v) }
+    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'rMSSD vs baseline', cls: () => 'neutral' }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
@@ -15829,12 +16114,11 @@ function renderHero(r, prev) {
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
-    const c = hrvChip('d_recovery_debt', debt);
-    /* ∅ — the denominator is the count of MEASURED Recovery Index days in the 14-day window, not
+    /* ∅ — the denominator is the count of MEASURED rMSSD-vs-baseline days in the 14-day window, not
        the window's name. A debt of 0 over one measured day printed the same green "0/14d" as a
        measured fortnight. An older row that carries no count prints the bare debt. */
     const debtN = num(r.d_recovery_debt_n);
-    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
+    chips += `<div class="readiness-zone-chip neutral">${evBadge('Low rMSSD days')}Low rMSSD days ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
   }
 
   const dateStr = r._date ? r._date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -15934,11 +16218,9 @@ function renderHrvBench(r) {
    measured, and the raw parsed fields answer null when the import carried no such column. A bare
    ladder compares that absence: NaN > 4.4 and null > 4.4 are both false, so the value falls to the
    LAST arm, and the kc mapping below paints a band that is not good, warn or neutral as --red. An
-   unmeasured number therefore read as the WORST possible reading. kgrade routes an absence to the
-   'neutral' band that the same mapping resolves to ordinary text, which is the idiom renderHrvBench
-   already uses for Baevsky SI and the LF/HF tile uses for an all-night row. The ladder itself is
-   untouched: a real value, 0 included, still reaches it. */
-const kgrade = (v, ladder) => (v == null || isNaN(v) ? 'neutral' : ladder(v));
+   unmeasured number therefore read as the WORST possible reading. `hrvTone` answers 'neutral'
+   for an absence, and the same mapping resolves that word to ordinary text. A real value, 0 included,
+   still reaches its band. */
 
 /* ∅ — A DELTA NEEDS BOTH MEMBERS MEASURED. Every value cell below guards `!= null`, and the five
    delta cells guarded only `prev`, so `(null - 42).toFixed(1)` printed '-42.0' and the chip read a
@@ -15949,21 +16231,9 @@ const kgrade = (v, ladder) => (v == null || isNaN(v) ? 'neutral' : ladder(v));
    reading and still yields a delta. ABSENCE-SURVEY row a67da4ab5c84. */
 const kdelta = (cur, prv, digits) => (Number.isFinite(cur) && Number.isFinite(prv) ? (cur - prv).toFixed(digits) : null);
 
-/* ── ONE OTR ladder · MUSE-HUNT-RECORD R-4 ───────────────────────────────────────────────────────
-   `d_otr` carried THREE ladders on one metric: the KPI strip cut at 50 and 150, this file's chart
-   cut once at 15, and the metrics table cut at 5 and 15. Heron measured the producer's own output
-   over the 30-measurement Welltory export (hrvdex-dsp.js:874, `min(500, (sns/(psns+0.001)) *
-   (100/(pnn50+0.01)))`): median 5.97, p75 9.68, p90 29.61, max 145.05, saturated 0. The 50/150
-   ladder graded 28 of those 30 rows 'good' and reached its top band on NO row, so it separated
-   nothing; 5 and 15 split the same 30 rows 13 / 12 / 5. So 5 and 15 are the ladder, and the two
-   agreeing sites were right for a reason nobody had measured.
-   Each site keeps its OWN palette and reads the RANK, so one edit here moves all three. Absence
-   answers null: the KPI strip draws 'neutral' through kgrade, the table never calls its own colour
-   callback on a non-finite value (guarded at the `Number.isFinite(raw)` arm below), and a non-finite
-   row draws no bar for the chart to colour. */
-const OTR_CAUTION = 5;
-const OTR_HIGH = 15;
-const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v < OTR_HIGH ? 1 : 2);
+/* `d_otr` HAS NO VERDICT (Tern #25222). The tile, the table and the chart graded it at 5 and 15. Those
+   limits split 30 rows of one export and had no other source. The number is a ratio of two vendor scores
+   over pNN50. It has no published limit, so no site gives it a verdict colour. */
 
 /* ∅ HS-1 (Tern batch 144 R2) — the SDNN tile printed `vs 7d baseline` and no count, so a z-score
    over two readings read like one over seven. The count is `d_sdnn7_n` (HT-1). With no count, the
@@ -15989,6 +16259,18 @@ function hrvCountNote(n, unit, of) {
   return Number.isFinite(n) ? ' (' + n + ' measured ' + unit + (n === 1 ? '' : 's') + ' of ' + of + ')' : ' (no count)';
 }
 
+/* SDNN and rMSSD have a change only between two rows of one length class and one statistic kind (Tern
+   #24342). A change across the two is a change of method. The tile then says why it shows none, and
+   never goes back to an older row, because its label says "vs prev". */
+const HRV_OTHER_KIND_NOTE = 'previous recording is of a different kind';
+function hrvSameClass(a, b) {
+  return _hrvIsAllNight(a) === _hrvIsAllNight(b) && _hrvStatKind(a) === _hrvStatKind(b);
+}
+function hrvKindDelta(r, prev, key) {
+  const delta = prev ? kdelta(r[key], prev[key], 1) : null;
+  return delta === null || hrvSameClass(r, prev) ? { delta } : { delta: null, noDelta: HRV_OTHER_KIND_NOTE };
+}
+
 function renderKPIs(rows) {
   const r = hrvCardRow(rows[rows.length - 1]);
   const prev = rows.length > 1 ? hrvCardRow(rows[rows.length - 2]) : null;
@@ -16011,7 +16293,7 @@ function renderKPIs(rows) {
       val: r._sdnn != null ? r._sdnn.toFixed(1) : undefined,
       sub: 'ms — ' + hrvRowDay(r),
       color: hrvTone('_sdnn', r._sdnn),
-      delta: prev ? kdelta(r._sdnn, prev._sdnn, 1) : null,
+      ...hrvKindDelta(r, prev, '_sdnn'),
       unit: 'ms'
     },
     {
@@ -16019,7 +16301,7 @@ function renderKPIs(rows) {
       val: r._rmssd != null ? r._rmssd.toFixed(1) : undefined,
       sub: 'ms — parasympathetic',
       color: hrvTone('_rmssd', r._rmssd),
-      delta: prev ? kdelta(r._rmssd, prev._rmssd, 1) : null,
+      ...hrvKindDelta(r, prev, '_rmssd'),
       unit: 'ms'
     },
     {
@@ -16032,7 +16314,7 @@ function renderKPIs(rows) {
       inverse: true
     },
     {
-      label: 'Energy',
+      label: 'Energy (Welltory)',
       val: r._energy != null ? hrvShow('_energy', r._energy) : undefined,
       sub: r._energy != null ? HRV_SCORE_SOURCE : 'no score in this row',
       color: hrvTone('_energy', r._energy),
@@ -16064,15 +16346,15 @@ function renderKPIs(rows) {
       label: 'ANS Load',
       val: r.d_ans_load != null ? r.d_ans_load.toFixed(2) : undefined,
       sub: 'composite burden',
-      color: hrvTone('d_ans_load', r.d_ans_load),
+      color: 'neutral', // no source gives a limit for this score, so no surface gives it a verdict (#25469)
       delta: null,
       unit: ''
     },
     {
-      label: 'Recov Index',
+      label: 'rMSSD vs baseline',
       val: r.d_ari != null ? r.d_ari.toFixed(2) : undefined,
-      sub: `>${HRV_BANDS.d_ari.good} = above baseline`,
-      color: hrvTone('d_ari', r.d_ari),
+      sub: '>1 = above baseline',
+      color: 'neutral', // arithmetic on rMSSD, so no verdict (Tern #25122, card 16)
       delta: null,
       unit: ''
     },
@@ -16170,10 +16452,10 @@ function renderKPIs(rows) {
       unit: ''
     },
     {
-      label: 'Recov Debt',
+      label: 'Low rMSSD days',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: hrvCountSub('low Recov Index days/14d', r.d_recovery_debt_n),
-      color: hrvTone('d_recovery_debt', r.d_recovery_debt),
+      sub: hrvCountSub('days under your usual spread/14d', r.d_recovery_debt_n),
+      color: 'neutral', // a count of low days, so no verdict (Tern #25122, card 17)
       delta: null,
       unit: 'd'
     },
@@ -16210,13 +16492,12 @@ function renderKPIs(rows) {
       unit: ''
     },
     {
-      label: 'Overtrain Risk',
+      label: 'SNS/PSNS over pNN50',
       val: r.d_otr_sat ? '500+' : r.d_otr != null && !isNaN(r.d_otr) ? r.d_otr.toFixed(0) : undefined,
-      sub: 'SNS/PSNS load',
-      color: kgrade(r.d_otr, (x) => ['good', 'warn', 'bad'][otrRank(x)]),
+      sub: 'no published limit',
+      color: 'neutral',
       delta: null,
-      unit: '',
-      inverse: true
+      unit: ''
     }
   ];
 
@@ -16229,7 +16510,7 @@ function renderKPIs(rows) {
         const cls = v === 0 ? 'neutral' : isGood ? 'up' : 'down';
         const arrow = v === 0 ? '→' : v > 0 ? '↑' : '↓';
         dHtml = `<div class="kpi-delta ${cls}">${arrow} ${Math.abs(v)}${k.unit} vs prev</div>`;
-      }
+      } else if (k.noDelta) dHtml = `<div class="kpi-delta neutral">${escapeHTML(k.noDelta)}</div>`;
       // 'neutral' = a real value with NO verdict, for a metric whose reference band does not apply
       // to this row (e.g. LF/HF on an all-night recording). It must render in the ordinary text
       // colour: the ternary below falls through to --red, so an ungraded value would otherwise
@@ -16373,9 +16654,9 @@ function _hrvProvenanceAlerts(rows) {
    ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
-/* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
-   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert keeps its
-   verdict and states its population. A row with no count adds nothing. */
+/* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
+   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert stays
+   and states its population. A row with no count adds nothing. */
 function _ariCoverage(r) {
   const n = r && Number.isFinite(r.d_ari_n) ? r.d_ari_n : null;
   return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
@@ -16391,11 +16672,11 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'red',
       icon: '🚨',
-      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowWhen(r)} exceeds 70. Consider breathwork or reduced training load.`
+      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowWhen(r)} exceeds 70.`
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
-    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy')}Low Energy ${r._energy}</strong> — Energy below 30. Recovery priority day.` });
+    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30.` });
   // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
   if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
@@ -16444,6 +16725,13 @@ function renderAlerts(rows) {
       msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
   }
+  // The DSP refuses the three shares together when one of them is above 100 % (#24406).
+  if (r._shareWhy)
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: '<strong>No HF n.u., LF n.u. or VLF% for this row</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.'
+    });
   if (hrvGrade('d_vlf_pct', r.d_vlf_pct) === 'bad')
     alerts.push({
       type: 'yellow',
@@ -16451,12 +16739,12 @@ function renderAlerts(rows) {
       msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
   /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
-     A low ratio inside the usual spread raises no alert; its tile still grades the value. */
+     A low ratio inside the usual spread raises no alert. The ratio has no verdict, so both of its alerts are neutral (Tern #25157). */
   if (r.d_ari_line === 'low')
     alerts.push({
-      type: 'yellow',
+      type: 'blue',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
+      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
     });
   if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
@@ -16468,13 +16756,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
+      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
-      type: 'green',
-      icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
+      type: 'blue',
+      icon: '📈',
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -16547,10 +16835,11 @@ function mkChart(id, labels, datasets, opts = {}) {
   });
 }
 
-/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the blue of 0. */
+/* The bar colour of the low-rMSSD day count. The count has no verdict, so each finite value takes one
+   colour. A non-finite count is absent and takes no colour, never the blue of 0. */
 function debtColor(v, a) {
   if (!Number.isFinite(v)) return 'rgba(0,0,0,0)';
-  return hrvGradeFill('d_recovery_debt', v, a);
+  return rgba('blue', a);
 }
 
 /* ∅ A10 — AN ABSENT POINT WORE A COLOUR. Every per-point fill below read its row field through a
@@ -16572,7 +16861,7 @@ function hrvLimitLine(id, key, label, rows, hue, applies) {
   const limit = HRV_BANDS[id][key];
   const data = rows.map((r) => (!applies || applies(r) ? limit : null));
   const alone = (i) => data[i] != null && data[i - 1] == null && data[i + 1] == null;
-  return { label: `${label} (${limit})`, data, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
+  return { label: `${label} (${limit})`, data, limit: true, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
 }
 /* The LF/HF band is a band for a morning reading. An all-night row keeps its value and gets no grade
    and no limit, as its tile says. */
@@ -16611,6 +16900,10 @@ function hileByMonth(rows) {
 function _hileBarTitle(count, measured) {
   if (!Number.isFinite(count) || !Number.isFinite(measured) || measured <= 0) return 'not measured';
   return count + ' of ' + measured + ' days with scores';
+}
+/* The chart engine has no tooltip, so the population of each bar stands in text under the chart. */
+function hileCountsText(hile) {
+  return hile.labels.map((l, i) => l + ': ' + _hileBarTitle(hile.counts[i], hile.measured[i])).join(' · ');
 }
 
 /* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
@@ -16653,7 +16946,7 @@ function renderAllCharts(sessionRows, sm) {
   // OVERVIEW
   mkChart('ch_stressEnergy', labs, [
     { label: 'Stress', data: S('_stress'), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: false },
-    { label: 'Energy', data: S('_energy'), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: false },
+    { label: 'Energy (Welltory)', data: S('_energy'), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: false },
     { label: 'Divergence', data: Sf((r) => r.d_se_div), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], fill: false }
   ]);
   mkChart('ch_hrv_sdnn', labs, [
@@ -16692,8 +16985,8 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_cv', labs, [{ label: 'CV %', data: Sf((r) => r.d_cv_calc), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_rmssd_sdnn', labs, [
     { label: 'rMSSD/SDNN', data: Sf((r) => r.d_rmssd_sdnn), borderColor: rgba('purple', 1), fill: false },
-    { label: 'Threshold 0.5', data: rows.map(() => 0.5), borderColor: rgba('yellow', 0.5), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Threshold 0.9', data: rows.map(() => 0.9), borderColor: rgba('green', 0.5), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Threshold 0.5', data: rows.map(() => 0.5), borderColor: rgba('yellow', 0.5), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: 'Threshold 0.9', data: rows.map(() => 0.9), borderColor: rgba('green', 0.5), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_mxdmn_meanrr', labs, [{ label: 'MxDMn/MeanRR', data: Sf((r) => r.d_mxdmn_meanrr), borderColor: rgba('blue', 1), fill: false }]);
   mkChart('ch_se_div', labs, [{ label: '|Stress−Energy|', data: Sf((r) => r.d_se_div), borderColor: rgba('yellow', 1), backgroundColor: rgba('yellow', 0.1), fill: true }]);
@@ -16720,7 +17013,7 @@ function renderAllCharts(sessionRows, sm) {
   ]);
   mkChart('ch_svi', labs, [
     { label: 'Sympathovagal Index', data: Sf((r) => r.d_svi), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Zero (balanced)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero (balanced)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_spectral_ent', labs, [{ label: 'Spectral Entropy', data: Sf((r) => r.d_spectral_ent), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_lfhf_total', labs, [{ label: '(LF+HF)/Total', data: Sf((r) => r.d_lfhf_totpow), borderColor: rgba('teal', 1), fill: false }]);
@@ -16730,8 +17023,8 @@ function renderAllCharts(sessionRows, sm) {
     {
       label: 'ANS Load Score',
       data: Sf((r) => r.d_ans_load),
-      borderColor: rgba('red', 1),
-      backgroundColor: rows.map((r) => hrvGradeFill('d_ans_load', r.d_ans_load, 0.15)),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.15),
       fill: true
     }
   ]);
@@ -16741,19 +17034,19 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_vei', labs, [{ label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false }, hrvLimitLine('d_vei', 'good', 'Optimal', rows, 'green')]);
   mkChart('ch_sdi', labs, [
     { label: 'Sympathetic Dominance', data: Sf((r) => r.d_sdi), borderColor: rgba('red', 1), fill: false },
-    { label: 'Balanced (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Balanced (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // ROLLING
   mkChart('ch_ari', labs, [
     {
-      label: 'Recovery Index',
+      label: 'rMSSD vs baseline',
       data: Sf((r) => r.d_ari),
-      borderColor: rgba('green', 1),
-      backgroundColor: rows.map((r) => hrvGradeFill('d_ari', r.d_ari, 0.15)),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.15),
       fill: true
     },
-    { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sdnn_z', labs, [
     {
@@ -16763,18 +17056,28 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_sdnn_z', hrvSdnnZGraded(r), 0.15, { good: 'blue' })),
       fill: true
     },
-    { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_rmssd_rolling', labs, [
     { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
     { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2 }
   ]);
-  mkChart('ch_stress_auc', labs, [{ label: '7-day Stress AUC', data: Sf((r) => r.d_stress_auc), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true }]);
+  /* ∅ — THE MEAN COVERS THE MEASURED DAYS ONLY. The day count is drawn beside it, from the rows and
+     never smoothed: a smoothed count is not a count. */
+  mkChart(
+    'ch_stress_mean7',
+    labs,
+    [
+      { label: 'Stress 7d mean', data: Sf((r) => r.d_stress_mean7), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true },
+      { label: 'Stress 7d n', data: rows.map((r) => r.d_stress_mean7_n), borderColor: rgba('blue', 0.8), borderDash: [4, 2], fill: false, yAxisID: 'y2' }
+    ],
+    { y2: { min: 0, max: 7 } }
+  );
   mkChart('ch_rmssd_cv', labs, [{ label: '7d rMSSD CV%', data: Sf((r) => r.d_rmssd_cv7), borderColor: rgba('purple', 1), fill: false }]);
   mkChart('ch_stress_ac', labs, [
     { label: 'Stress Autocorrelation lag-1', data: Sf((r) => r.d_stress_ac), borderColor: rgba('yellow', 1), fill: false },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // POINCARÉ & TOICHI
@@ -16853,7 +17156,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_abs', r.d_abs, 0.15)),
       fill: true
     },
-    { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sfd', labs, [
     {
@@ -16863,22 +17166,22 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_sfd', r.d_sfd, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_focus_eff', labs, [{ label: 'Focus Efficiency', data: Sf((r) => r.d_focus_eff), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_pns_eff', labs, [{ label: 'PNS Efficiency', data: Sf((r) => r.d_pns_eff), borderColor: rgba('purple', 1), fill: false }]);
   mkChart('ch_otr', labs, [
     {
-      label: 'OTR Index (capped 500)',
+      label: 'SNS/PSNS over pNN50 (capped 500)',
       data: Sf((r) => r.d_otr),
-      borderColor: rgba('orange', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_otr, (v) => (otrRank(v) === 2 ? rgba('red', 0.2) : rgba('orange', 0.1)))),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.1),
       fill: true,
-      pointBackgroundColor: rows.map((r) => (r.d_otr_sat ? rgba('red', 1) : rgba('orange', 1))),
+      pointBackgroundColor: rgba('blue', 1),
+      // A larger point marks a value at the cap. The size is a fact about the cap and not a verdict.
       pointRadius: rows.map((r) => (r.d_otr_sat ? 6 : 2))
     },
-    { label: `Caution (${OTR_HIGH})`, data: rows.map(() => OTR_HIGH), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('red', 0.2), borderDash: [2, 4], pointRadius: 0 }
+    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('blue', 0.3), limit: true, borderDash: [2, 4], pointRadius: 0 }
   ]);
   mkChart('ch_rmssd_circ', labs, [
     { label: 'rMSSD Raw', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [3, 2] },
@@ -16902,7 +17205,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'VO2 HRV-adj', data: S('d_vo2_hrv'), borderColor: rgba('green', 1), fill: false, borderWidth: 2 },
     { label: '7d Rolling Avg', data: S('d_vo2_roll7'), borderColor: rgba('cyan', 1), fill: false, borderDash: [5, 2], borderWidth: 2 },
     // ∅ — the profile answers 0 when no ground truth was entered, and 0 is not a VO₂. Then no line.
-    ...(vo2gt > 0 ? [{ label: 'VO₂ Ground Truth', data: rows.map(() => vo2gt), borderColor: rgba('yellow', 0.7), borderDash: [6, 3], pointRadius: 0, borderWidth: 1 }] : []),
+    ...(vo2gt > 0 ? [{ label: 'VO₂ Ground Truth', data: rows.map(() => vo2gt), borderColor: rgba('yellow', 0.7), limit: true, borderDash: [6, 3], pointRadius: 0, borderWidth: 1 }] : []),
     { ...hrvLimitLine('d_vo2_hrv', 'good', 'Excellent threshold', rows, 'teal'), borderDash: [2, 4], borderWidth: 1 }
   ]);
   // VO2max delta
@@ -16914,9 +17217,9 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_vo2_delta', r.d_vo2_delta, 0.2)),
       fill: true
     },
-    { label: '+3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.good), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: '-3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.warn), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.5), borderDash: [6, 2], pointRadius: 0 }
+    { label: '+3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.good), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: '-3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.warn), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.5), limit: true, borderDash: [6, 2], pointRadius: 0 }
   ]);
   // VO2 vs HR scatter
   if (charts['ch_vo2_hr_scatter']) charts['ch_vo2_hr_scatter'].destroy();
@@ -16968,7 +17271,7 @@ function renderAllCharts(sessionRows, sm) {
       }),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // BP CHARTS REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV is
@@ -16988,7 +17291,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_pnn50_slope', r.d_pnn50_slope, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   // New v2.5 rolling charts
   mkChart('ch_hrv_momentum', labs, [
@@ -16999,7 +17302,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_hrv_momentum_dir', r.d_hrv_momentum_dir, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_welfare', labs, [
     { label: 'Welfare Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
@@ -17011,7 +17314,7 @@ function renderAllCharts(sessionRows, sm) {
     labs,
     [
       {
-        label: 'Recovery Debt (days)',
+        label: 'Low rMSSD days',
         // An absent debt stays NaN, a gap, as every sibling chart keeps it. `|| 0` drew it as a green 0 bar.
         data: rows.map((r) => (Number.isFinite(r.d_recovery_debt) ? r.d_recovery_debt : NaN)),
         backgroundColor: rows.map((r) => debtColor(r.d_recovery_debt, 0.6)),
@@ -17029,19 +17332,15 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_rmssd_delta_pct', r.d_rmssd_delta_pct, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   // High-stress/low-energy bar
   const hile = hileByMonth(sessionRows);
   barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
-    type: 'bar',
-    extra: {
-      plugins: {
-        legend: { labels: { color: '#6e85a8', font: { size: 10 }, boxWidth: 12 } },
-        tooltip: { callbacks: { label: (ctx) => _hileBarTitle(hile.counts[ctx.dataIndex], hile.measured[ctx.dataIndex]) } }
-      }
-    }
+    type: 'bar'
   });
+  const hileNote = document.getElementById('hileCounts');
+  if (hileNote) hileNote.textContent = hileCountsText(hile);
 
   // DISTRIBUTIONS & PATTERNS tab (histograms, weekday rhythm, correlation explorer + matrix)
   if (typeof renderPatterns === 'function') {
@@ -17060,7 +17359,7 @@ const PATTERN_METRICS = [
   { key: '_sdnn', label: 'SDNN (ms)' },
   { key: '_hr', label: 'Resting HR (bpm)' },
   { key: '_stress', label: 'Stress' },
-  { key: '_energy', label: 'Energy' },
+  { key: '_energy', label: 'Energy (Welltory)' },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)' },
   { key: 'd_lfhf', label: 'LF/HF' },
   { key: 'd_hfnu', label: 'HFnu (%)' },
@@ -17071,7 +17370,7 @@ const PATTERN_METRICS = [
   { key: 'd_csi', label: 'CSI' },
   { key: 'd_ans_load', label: 'ANS Load' },
   { key: 'd_vei', label: 'Vagal Efficiency' },
-  { key: 'd_ari', label: 'Recovery Index' },
+  { key: 'd_ari', label: 'rMSSD vs baseline' },
   { key: 'd_spectral_ent', label: 'Spectral Entropy' },
   { key: 'd_cai', label: 'CAI' },
   { key: 'd_vo2_hrv', label: 'VO₂max (HRV-adj)' }
@@ -17145,7 +17444,7 @@ function _patFillSelect(sel, defKey) {
 }
 
 function renderHistogram() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('histMetric');
   _patFillSelect(sel, '_rmssd');
@@ -17193,7 +17492,7 @@ function renderHistogram() {
 }
 
 function renderScatterExplorer() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const selX = document.getElementById('corrX'),
     selY = document.getElementById('corrY');
@@ -17264,7 +17563,7 @@ function renderScatterExplorer() {
 
 const PATTERN_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function renderWeekday() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('wdMetric');
   _patFillSelect(sel, '_rmssd');
@@ -17305,17 +17604,18 @@ function renderWeekday() {
         }
       });
       // The third card of the same shape: two weekday averages of one series, so the series is named
-      // once and graded once.
+      // once and graded once. The two days carry no status colour: the highest day is the worst day for
+      // Stress and the best day for rMSSD.
       sub.innerHTML =
         evBadge(_patLabel(key)) +
         _patLabel(key) +
-        ' · highest <strong style="color:var(--status-ok)">' +
+        ' · highest <strong>' +
         hiD +
         '</strong> (' +
         hi.toFixed(1) +
         ', n ' +
         hiN +
-        ') · lowest <strong style="color:var(--status-concern)">' +
+        ') · lowest <strong>' +
         loD +
         '</strong> (' +
         lo.toFixed(1) +
@@ -17372,7 +17672,7 @@ function _patHeatHeader(key) {
 function renderHeatmap() {
   const el = document.getElementById('corrHeatmap');
   if (!el) return;
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) {
     el.innerHTML = '';
     return;
@@ -17407,6 +17707,9 @@ function renderPatterns() {
 }
 
 /* ===== TABLE ===== */
+/* `csv` keeps the header that the CSV export has always written, where the page shows a new name. A file
+   exported before the rename and one exported after it then have the same header, and the router still
+   knows the table as one of ours (signal-adapters.js reads its first names). */
 const TABLE_COLS = [
   {
     key: '_date',
@@ -17415,7 +17718,7 @@ const TABLE_COLS = [
   },
   { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
-  { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
+  { key: '_energy', label: 'Energy (Welltory)', csv: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
   { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
@@ -17427,16 +17730,16 @@ const TABLE_COLS = [
   { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_vlf_pct') },
   { key: 'd_svi', label: 'SVI', fmt: (v) => fmt2(v) },
   { key: 'd_spectral_ent', label: 'SpectralEnt', fmt: (v) => fmt3(v) },
-  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: hrvPill('d_ans_load') },
+  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v) },
   { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: hrvPill('d_vei') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
-  { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: hrvPill('d_ari') },
-  { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
+  { key: 'd_ari', label: 'rMSSD vs baseline', csv: 'Recov Index', fmt: (v) => fmt2(v) },
+  { key: 'd_ari_n', label: 'rMSSD vs baseline n', csv: 'Recov Index n', fmt: (v) => fmt0(v) },
   { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: hrvPill('d_sdnn_z') },
-  { key: 'd_stress_auc', label: 'Stress AUC 7d', fmt: (v) => fmt0(v) },
-  // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
+  { key: 'd_stress_mean7', label: 'Stress 7d mean', fmt: (v) => fmt1(v) },
+  // ∅ the mean covers the window's MEASURED days, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
-  { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
+  { key: 'd_stress_mean7_n', label: 'Stress 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_beats_n', label: 'rMSSD 7d beats n', fmt: (v) => fmt0(v) },
   { key: 'd_stress_ac_n', label: 'Stress AC n', fmt: (v) => fmt0(v) },
@@ -17454,7 +17757,7 @@ const TABLE_COLS = [
   { key: 'd_crs', label: 'Resilience', fmt: (v) => fmt4(v) },
   { key: 'd_sfd', label: 'Stress-Focus Δ', fmt: (v) => fmt1(v) },
   { key: 'd_focus_eff', label: 'Focus Eff', fmt: (v) => fmt3(v) },
-  { key: 'd_otr', label: 'OTR Index', fmt: (v) => fmt1(v), color: (v) => ['green', 'yellow', 'red'][otrRank(v)] },
+  { key: 'd_otr', label: 'SNS/PSNS over pNN50', csv: 'OTR Index', fmt: (v) => fmt1(v) },
   { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
@@ -17479,8 +17782,8 @@ const TABLE_COLS = [
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: hrvPill('d_rmssd_delta_pct') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: hrvPill('d_hrv_momentum_dir') },
-  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: hrvPill('d_recovery_debt') },
-  { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
+  { key: 'd_recovery_debt', label: 'Low rMSSD days 14d', csv: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)) },
+  { key: 'd_recovery_debt_n', label: 'Low rMSSD days n', csv: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
 // FOLLOWUPS-II §1: guard null explicitly. A nullable transparent field (_sdnn/_rmssd, numOrNull) reaches
 // these via renderTable's fmt; isNaN(null)===false would fall through to null.toFixed() and THROW (a crash
@@ -17550,7 +17853,7 @@ function renderTable(rows) {
              arm, because every comparison against NaN is false, and the cell wore that colour over
              an em-dash. Measured on this source: 54 columns, 25 of them graded, and a NaN took red
              on 20, green on 3 and yellow on 1. 23 of the 25 keys have a NaN-writing producer. The
-             KPI strip was repaired through `kgrade` (hunt-record row R-3) and the census that
+             KPI strip was repaired first (hunt-record row R-3) and the census that
              guards it reads `renderKPIs` alone, so the table kept the same defect.
              `Number.isFinite` is the predicate `kdelta` already uses. It also drops an Infinity,
              which is a fabrication rather than a reading. A real 0 stays a measurement and still
@@ -17578,9 +17881,23 @@ function renderCardiovascularResearch(rows) {
      The parasympathetic leg is marked too: a score over fewer than three indicators draws a triangle,
      a score that lacks both draws a star, and the tooltip states the count. */
   var camqPts = [];
+  var camqDay = function (r) {
+    return Math.floor(r._date.getTime() / 86400000);
+  };
+  var camqScored = {};
+  rows.forEach(function (r) {
+    if (computeCAMQ(r) != null) camqScored[camqDay(r)] = true;
+  });
   rows.forEach(function (r) {
     var v = computeCAMQ(r);
-    if (v == null) return;
+    if (v == null) {
+      /* A day with rows and no score keeps ONE empty slot. Without it the chart ended at the last score,
+         and the reader did not see that the newest days have none. */
+      if (camqScored[camqDay(r)]) return;
+      camqScored[camqDay(r)] = true;
+      camqPts.push({ _gap: true, _date: r._date, v: NaN });
+      return;
+    }
     camqPts.push({ _date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
   });
   /* ∅ A DAY WITH NO CAMQ SCORE IS A GAP. The canvas places point i by its index, so a day with no
@@ -17607,10 +17924,6 @@ function renderCardiovascularResearch(rows) {
     pointRadii: camqPts.map(function (p) {
       return p.symp && p.para === 3 ? 2 : 4;
     }),
-    pointNotes: camqPts.map(function (p) {
-      if (p._gap) return 'no CAMQ score on this day';
-      return p.para + ' of 3 parasympathetic indicators' + (p.symp ? '' : ' · no sympathetic correction');
-    }),
     bands: [
       { from: 60, to: 100, color: 'rgba(57,217,138,.06)' },
       { from: 30, to: 60, color: 'rgba(255,184,77,.06)' },
@@ -17618,7 +17931,26 @@ function renderCardiovascularResearch(rows) {
     ]
   });
 
+  var camqNote = document.getElementById('camqCounts');
+  if (camqNote) camqNote.textContent = camqCountsText(camqPts);
+
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
+}
+/* How many scores stand on 3, 2 or 1 indicators, and how many have no sympathetic correction. The
+   chart shows the case of each point by its shape, and this line gives the counts. */
+function camqCountsText(pts) {
+  const scored = pts.filter((p) => !p._gap);
+  if (!scored.length) return 'No CAMQ score.';
+  const parts = [3, 2, 1, 0].map((k) => [k, scored.filter((p) => p.para === k).length]).filter((x) => x[1] > 0);
+  const bare = scored.filter((p) => !p.symp).length;
+  return (
+    scored.length +
+    (scored.length === 1 ? ' score: ' : ' scores: ') +
+    parts.map((x) => x[1] + ' from ' + x[0] + ' of 3 parasympathetic indicators').join(', ') +
+    '. Without a sympathetic correction: ' +
+    bare +
+    '.'
+  );
 }
 
 /* HS-1 (Tern batch 144 F1) — the CAMQ card names three bands in its legend, and the chart drew
@@ -17701,16 +18033,7 @@ function drawSimpleLine(canvasId, dates, values, opts) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { display: false },
-        tooltip: {
-          mode: 'index',
-          intersect: false,
-          callbacks: {
-            afterLabel: function (c) {
-              return opts.pointNotes ? opts.pointNotes[c.dataIndex] : undefined;
-            }
-          }
-        }
+        legend: { display: false }
       },
       scales: {
         y: {
@@ -17739,6 +18062,8 @@ Object.assign(window, {
   hrvHeroCss,
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
+  hrvChartRows, // Tern #24321
+  hrvChartRowsText,
   hrvKpiRows, // Shrike A9; HS-1, Tern batch 152 F1
   hrvRowDay, // HS-1, Tern batch 152 F2
   hrvBaselineSub, // HS-1, Tern batch 144 R2
@@ -18192,7 +18517,7 @@ function hrvDerivedRows(p, hrVals) {
 
   // Derived values
   const bmi = p.weight / (p.height / 100) ** 2;
-  const bsa = Math.sqrt((p.height * p.weight) / 3600); // DuBois formula
+  const bsa = Math.sqrt((p.height * p.weight) / 3600); // Mosteller formula
   const ibw = p.sex === 'M' ? 50 + 2.3 * (p.height / 2.54 - 60) : 45.5 + 2.3 * (p.height / 2.54 - 60);
   const tanaka = Math.round(208 - 0.7 * p.age); // Tanaka 2001 HRmax
   // Guard implausible manual HRmax (must clear resting by a wide margin & sit in range)
@@ -18400,7 +18725,7 @@ function hrvDerivedRows(p, hrVals) {
         {
           label: 'BSA',
           value: _dv.height && _dv.weight ? bsa.toFixed(2) + ' m²' : '—',
-          formula: _dv.height && _dv.weight ? 'DuBois: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')
+          formula: _dv.height && _dv.weight ? 'Mosteller: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')
         },
         {
           label: 'BMR',
@@ -20675,7 +21000,7 @@ function exportCSV() {
   const rows = _hrvViewRowsOrRefuse('the CSV export');
   if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
-  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label), 'Time', 'Synthetic']];
+  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.csv || c.label), 'Time', 'Synthetic']];
   rows.forEach((r) => {
     const date = r._date instanceof Date ? r._date.toISOString().split('T')[0] : '';
     // keep 4-dp precision for finite numbers; missing→blank, real 0→"0" (csvCell)
@@ -21022,10 +21347,16 @@ if (window.DexActions)
     },
     hrvSmoothInput: function (el) {
       var o = document.getElementById('smoothVal');
-      if (o) o.textContent = el.value;
+      if (o) o.textContent = hrvSmoothText(+el.value);
       window.rerender();
     }
   });
+
+/* `smooth(arr, k)` takes the mean of a point and up to k points before it, so step 3 is up to 4 points.
+   Points are readings and not days: two sessions on one day are two points. */
+function hrvSmoothText(k) {
+  return k > 0 ? 'up to ' + (k + 1) : 'off';
+}
 
 // ESM-MIGRATION deep-3: app is now an ES module — publish the cross-file surface
 // (hrvdex-dsp's export/clear/progress reach-ins + the uploadZone element it inspects,
@@ -21089,7 +21420,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_spectral_ent: 'emerging',
     ch_lfhf_total: 'emerging',
     /* ── Composite scores (HRVDex-derived) ── */
-    ch_ans_load: 'experimental',
+    ch_ans_load: 'heuristic' /* = REGISTRY.ansLoad */,
     ch_coh_energy: 'experimental',
     ch_pti: 'experimental',
     ch_incoherent_stress: 'experimental',
@@ -21099,7 +21430,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_ari: 'experimental',
     ch_sdnn_z: 'emerging',
     ch_rmssd_rolling: 'validated',
-    ch_stress_auc: 'experimental',
+    ch_stress_mean7: 'experimental',
     ch_rmssd_cv: 'emerging',
     ch_stress_ac: 'experimental',
     ch_hrv_momentum: 'emerging',
@@ -21191,9 +21522,12 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_vlf_pct: ['vlfPct'],
     ch_spectral_ent: ['spectralEnt'],
     ch_ari: ['recovIndex'],
+    ch_recovery_debt: ['recovDebt'],
     ch_sdnn_z: ['sdnnZ'],
+    ch_stress_mean7: ['stressMean7', 'stressMean7N'],
     ch_sd1_sd2: ['sd1', 'sd2'],
     ch_sd1sd2_ratio: ['sd1sd2'],
+    ch_ans_load: ['ansLoad'],
     ch_efc: ['efc'],
     ch_crs: ['crs'],
     ch_abs: ['abs'],

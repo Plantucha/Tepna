@@ -640,9 +640,9 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <p class="md">A parasympathetic-efficiency ratio.</p><div class="fb"><div class="fl">Formula</div><div class="ft">PNSE = rMSSD / (SDNN &#xB7; pNN50)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; rMSSD/(SDNN&#xB7;pNN50) &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
-  <div class="mh"><div class="mi"><span class="ma">OTR</span><span class="mf">Overtraining-Risk Proxy</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A directional overtraining-risk estimate. It reads one record. It does not read a trend over days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">OTR = (SNS / PSNS) &#xD7; (100 / pNN50)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; Overtraining-risk proxy &#x2014; composite"></span></div>
+  <div class="mh"><div class="mi"><span class="ma">SNS/PSNS over pNN50</span><span class="mf">Ratio of Two Estimated Scores</span></div><span class="mt tr">Research</span></div>
+  <p class="md">The estimated SNS score against the estimated PSNS score, made larger when pNN50 is low. It reads one record and has no published limit.</p><div class="fb"><div class="fl">Formula</div><div class="ft">(SNS / PSNS) &#xD7; (100 / pNN50)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+<span class="ev-corner ev-heuristic" title="Heuristic &#x2014; SNS/PSNS over pNN50 &#x2014; internal composite with no published limit"></span></div>
 <!-- HTN Pattern card REMOVED 2026-12-22: pulsedex-dsp.js removed htnScore on 2026-06-22 and the result has no such field. -->
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Health</span><span class="mf">Data-Integrity Health</span></div><span class="mt ta">Advanced</span></div>
@@ -822,7 +822,7 @@ var abbrs=[
   ["PIP","% Inflection Points (fragmentation)"],["IALS","Inverse Average Segment Length"],
   ["PSS","% NN in Short Segments"],["PAS","% NN in Alternation Segments"],
   ["ANS","Autonomic Nervous System"],["SNS","Sympathetic Nervous System"],["PSNS","Parasympathetic Nervous System"],
-  ["ABS","Autonomic Balance Score"],["EFC","Energy-Focus-Coherence readiness"],["OTR","Overtraining Risk"],
+  ["ABS","Autonomic Balance Score"],["EFC","Energy-Focus-Coherence readiness"],["SNS/PSNS over pNN50","Ratio of two estimated scores"],
   ["VO₂max","Estimated Maximum Oxygen Uptake"]
 ];
 var abbrSectionMap={
@@ -831,7 +831,7 @@ var abbrSectionMap={
   "CV":"signal","AMo50":"rr-dist","MxDMn":"rr-dist","TP":"hrv-freq","VLF":"hrv-freq","LF":"hrv-freq","HF":"hrv-freq",
   "LF/HF":"hrv-freq","n.u.":"hrv-freq","SD1/SD2":"poincare","SI":"poincare","DFA":"nonlinear","SampEn":"nonlinear",
   "PRSA":"nonlinear","RSA":"nonlinear","PIP":"nonlinear","IALS":"nonlinear","PSS":"nonlinear","PAS":"nonlinear",
-  "ANS":"composites","SNS":"composites","PSNS":"composites","ABS":"composites","EFC":"composites","OTR":"composites",
+  "ANS":"composites","SNS":"composites","PSNS":"composites","ABS":"composites","EFC":"composites","SNS/PSNS over pNN50":"composites",
   "VO₂max":"projections"
 };
 

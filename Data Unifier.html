@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="745e8d54682d" data-compute-hash="2b38e358f731"><head>
+<html lang="en" data-manifest-hash="d1a84a2fcc86" data-compute-hash="1fe82e5cafe9"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0EL1A+4EE4BhuEHThtCR7AVHTUuUuJQK2LomVYzbcJQ=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5AecUc7uaahrJN3daul5JUj/lN/+RXMbsFW3HjymEp4=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NOekxJXGt+8mB7/9/dSZRJ+M4D+L5RXPhiDTaoMLFMA=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W3It7fpKVTdAYzRZ0a4KO1CEEgxrRrllZrroj/PWBHc=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mEspHrWnfiYUYu4s3b3NrelzFJBPdALcpM2X+Dddwk4=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5AecUc7uaahrJN3daul5JUj/lN/+RXMbsFW3HjymEp4=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W3It7fpKVTdAYzRZ0a4KO1CEEgxrRrllZrroj/PWBHc=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -21097,7 +21097,7 @@ __exports.OxyDex = window.OxyDex;
    from `_spanMin` would turn an unknown length into a coverage number, so every item
    weighs 1 and `window.coverageWeighted` reads false. The flag says which it is.
 
-   Exposes window.HRVCross = { crossNight, crossNightBlock, ols, mannKendall,
+   Exposes window.HRVCross = { crossNight, crossNightBlock, selectRows, ols, mannKendall,
    bootstrapDeltaCI, METRICS, HRV_DEFS }.
    ═════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -21527,6 +21527,7 @@ __exports.OxyDex = window.OxyDex;
   const _dsp = () => (global.HRVDex && global.HRVDex._bare) || {};
   const _allNight = (r) => typeof _dsp()._hrvIsAllNight === 'function' && _dsp()._hrvIsAllNight(r);
   const _atRest = (r) => typeof _dsp()._hrvAtRest === 'function' && _dsp()._hrvAtRest(r);
+  const _kindOf = (r) => (typeof _dsp()._hrvStatKind === 'function' ? _dsp()._hrvStatKind(r) : null);
   const METRICS = [
     { id: 'rmssd', label: 'rMSSD', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._rmssd) },
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
@@ -21576,10 +21577,53 @@ __exports.OxyDex = window.OxyDex;
     const pool = generated ? list : real;
     const allNight = pool.filter(_allNight).length;
     const spot = pool.length - allNight;
-    const rowClass = pool.length ? (allNight >= spot ? 'all-night' : 'spot') : null;
-    const rows = pool.filter((r) => _allNight(r) === (rowClass === 'all-night'));
-    for (const r of pool) if (_allNight(r) !== (rowClass === 'all-night')) reasonOf.set(r, 'other-record-class');
-    return { rows, reasonOf, summary: { rowClass, rowsGiven: list.length, rowsTrended: rows.length, allNightRows: allNight, spotRows: spot, generatedExcluded: list.length - pool.length, generated } };
+    /* THE CLASS IS THE LENGTH AND THE KIND TOGETHER (#24191 D1). A whole-record SDNN and a median of
+       window SDNNs do not belong in one series. The class with more rows wins. On a tie a stated
+       whole-record class wins, then window medians, then a kind that no source states, and the
+       all-night class goes before the spot class. */
+    const KIND_RANK = ['whole-record', 'window-median', null];
+    const classes = [];
+    for (const kind of KIND_RANK)
+      for (const night of [true, false]) {
+        const n = pool.filter((r) => _allNight(r) === night && _kindOf(r) === kind).length;
+        if (n) classes.push({ night, kind, n });
+      }
+    const win = classes.reduce((best, c) => (best && best.n >= c.n ? best : c), /** @type {any} */ (null));
+    const rowClass = win ? (win.night ? 'all-night' : 'spot') : null;
+    const rows = pool.filter((r) => _allNight(r) === win.night && _kindOf(r) === win.kind);
+    for (const r of pool) {
+      if (_allNight(r) !== win.night) reasonOf.set(r, 'other-record-class');
+      else if (_kindOf(r) !== win.kind) reasonOf.set(r, 'other-statistic-kind');
+    }
+    /* A row with no stated length gets the spot treatment, and `spotRows` holds it. Its length is not
+       known to be short, so `unknownSpanRows` counts it too (#24191 D2). */
+    const unknownSpan = pool.filter((r) => !(r && typeof r._spanMin === 'number' && isFinite(r._spanMin))).length;
+    return {
+      rows,
+      reasonOf,
+      summary: {
+        rowClass,
+        statKind: win ? win.kind : null,
+        rowsGiven: list.length,
+        rowsTrended: rows.length,
+        allNightRows: allNight,
+        spotRows: spot,
+        unknownSpanRows: unknownSpan,
+        generatedExcluded: list.length - pool.length,
+        generated
+      }
+    };
+  }
+  /* Why a row of the trended class gives this metric no value. A score that the source rule left out was
+     a value, and a row with no stamp has no hour, so neither one is `no-value` or `not-at-rest`
+     (#24191 D3). */
+  function _importScoreOut(r) {
+    return !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null));
+  }
+  function _absentWhy(id, r) {
+    if (id === 'hrvScore' && _importScoreOut(r)) return 'import-score-excluded';
+    if (id !== 'hrRest' || !r || _v(r._hr) == null) return 'no-value';
+    return _v(r._tMs) == null ? 'no-stamp' : 'not-at-rest';
   }
   function _hrvDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
@@ -21599,7 +21643,7 @@ __exports.OxyDex = window.OxyDex;
           continue;
         }
         dropped.n++;
-        const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
+        const why = out || _absentWhy(m.id, r);
         dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
@@ -21610,7 +21654,7 @@ __exports.OxyDex = window.OxyDex;
          `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
       /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
          A row that still holds a score beside an import field counts too. */
-      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter(_importScoreOut).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
@@ -21660,7 +21704,7 @@ __exports.OxyDex = window.OxyDex;
     return _hrvDroppedCensus(out, all, sel);
   }
 
-  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
+  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, selectRows: _hrvSelectRows, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="glucodex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -23104,18 +23148,20 @@ __exports.OxyDex = window.OxyDex;
      ONE CLASS OF ROW IN ONE WINDOW (#18900). SDNN grows with the record length (Task Force 1996,
      10.1161/01.CIR.93.5.1043), so an 8 h row and a 5-minute row are different measurement units.
      A window anchored on a spot row holds spot rows, and one anchored on an all-night row holds
-     all-night rows. Each count beside a value then counts that class. */
+     all-night rows. Each count beside a value then counts that class. The kind of the statistic is a
+     part of the class (#24191 D1): a window median never joins a window of whole-record values. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
-    const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
+    const anchor = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
     const allNight = _hrvIsAllNight(arr[i]);
+    const kind = _hrvStatKind(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
-      if (!isFinite(t)) continue;
+      if (!Number.isFinite(t)) continue; // the global isFinite(null) is true, and a null stamp became 1970
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
-      if (_hrvIsAllNight(arr[j]) !== allNight) continue;
+      if (_hrvIsAllNight(arr[j]) !== allNight || _hrvStatKind(arr[j]) !== kind) continue;
       const k = utcDayKey(t);
       const slot = kept.get(k);
       if (!slot) {
@@ -23134,7 +23180,7 @@ __exports.OxyDex = window.OxyDex;
   /* The `days` calendar days BEFORE row `i`'s own day, each with a row that carries the reading. The
      row's own day stays out, so a value is never inside the baseline that it is compared with. */
   function _baselineDays(arr, i, days, carries) {
-    const own = arr[i] ? Math.floor(arr[i]._tMs / 86400000) : NaN;
+    const own = arr[i] && Number.isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : NaN;
     return _dayWindow(arr, i, days + 1, carries).filter((x) => Math.floor(x._tMs / 86400000) < own && carries(x));
   }
   // Calendar days from the first stamp to the last, both counted (#18899): 08:00 to 21:00 the next day is 2.
@@ -23180,7 +23226,12 @@ __exports.OxyDex = window.OxyDex;
        thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
        safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
     if (s.indexOf(',') >= 0) return null;
-    var v = parseFloat(s);
+    /* ∅ — ONE CELL HOLDS ONE NUMBER (Tern #24406, item 7). `parseFloat` stops at the first character it
+       cannot read, so `3 245` with a space or a no-break space gave a total power of 3, and `60-70`
+       gave 60. A cell with a digit after its first number refuses. A unit such as `60 ms` has none. */
+    var m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(s);
+    if (!m || /\d/.test(s.slice(m[0].length))) return null;
+    var v = parseFloat(m[0]);
     return isFinite(v) ? v : null;
   }
 
@@ -23209,6 +23260,11 @@ __exports.OxyDex = window.OxyDex;
      derived column that reads `_meanRR` already gates on `> 0`, so no derived number went wrong —
      the absence reached the export, not the arithmetic. Tern batch 106 A1. */
   function intervalOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
+  /* ∅ — A LENGTH OF 0 OR LESS IS NO LENGTH (Tern #24406, item 3). A stated `durationMin` of 0 hid the epoch
+     grid beside it, and one of -30 gave a recorded time of -1800 s. */
+  function lengthOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
   /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
@@ -23419,12 +23475,14 @@ __exports.OxyDex = window.OxyDex;
       // every downstream composite currently rests on the coincidence that a real subjective score is
       // never exactly 0. The `_hasSubj` / `> 0` presence gates read `null > 0` as false, so the honest
       // seed changes nothing about which composites fire — it just stops the LIE being stored.
-      r._stress = _firstNum(r['Stress(HRV)'], r['Stress']);
-      r._energy = _firstNum(r['Energy(HRV)'], r['Energy']);
-      r._focus = _firstNum(r['Focus']);
-      r._sns = _firstNum(r['ANS balance(SNS)'], r['SNS']);
-      r._psns = _firstNum(r['ANS balance(PSNS)'], r['PSNS']);
-      r._coherence = _firstNum(r['Coherence index'], r['Coherence']);
+      /* A NEGATIVE VENDOR SCORE IS NO SCORE (Tern #24406, item 6). The export left it out and the row kept
+         it, so a stress of -1 gave a welfare index of Infinity on the page. */
+      r._stress = notNegativeOrNull(_firstNum(r['Stress(HRV)'], r['Stress']));
+      r._energy = notNegativeOrNull(_firstNum(r['Energy(HRV)'], r['Energy']));
+      r._focus = notNegativeOrNull(_firstNum(r['Focus']));
+      r._sns = notNegativeOrNull(_firstNum(r['ANS balance(SNS)'], r['SNS']));
+      r._psns = notNegativeOrNull(_firstNum(r['ANS balance(PSNS)'], r['PSNS']));
+      r._coherence = notNegativeOrNull(_firstNum(r['Coherence index'], r['Coherence']));
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
@@ -23438,6 +23496,11 @@ __exports.OxyDex = window.OxyDex;
         r._upNode = 'PulseDex';
         r._upReason = 'upstream-emitted-no-validity';
         if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
+        /* THE ROW STATES ITS LENGTH (#24191 D1). Without it a night of 480 min from 23:00 read as an
+           evening spot reading: the evening factor moved its rMSSD, and it left the resting HR trend. */
+        const _durMin = numOrNull(r['Duration min']);
+        r._spanMin = _durMin != null && _durMin > 0 ? _durMin : null;
+        r._statKind = _hrvLogStatKind(r['Recording mode']);
         HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
           r[k] = null;
         });
@@ -23551,7 +23614,7 @@ __exports.OxyDex = window.OxyDex;
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead', '_statKind'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -23561,6 +23624,24 @@ __exports.OxyDex = window.OxyDex;
      envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
      null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
   const HRV_SCORE_REASONS = ['score-source-not-vendor'];
+  /* PRE-STATED AND CLOSED, THE KIND OF THE STATISTIC (#24191 D1). An SDNN of a whole night and the median
+     of its 5-minute windows are two different quantities, so one trend holds one kind. The PulseDex log
+     writes window medians for `overnight` and `continuous`, and whole-record values for its other
+     modes (`pulsedex-render.js` `wtRowObj`). `null` means that the source does not state the kind. */
+  const HRV_STAT_KINDS = ['whole-record', 'window-median'];
+  const HRV_LOG_MODE_KIND = { overnight: 'window-median', continuous: 'window-median', spot: 'whole-record', morning: 'whole-record', exercise: 'whole-record' };
+  function _hrvLogStatKind(mode) {
+    const k = String(mode || '')
+      .trim()
+      .toLowerCase();
+    return Object.prototype.hasOwnProperty.call(HRV_LOG_MODE_KIND, k) ? HRV_LOG_MODE_KIND[k] : null;
+  }
+  // A vendor row gives one value over its whole reading, and a stored vendor row holds no mark for it.
+  function _hrvStatKind(row) {
+    if (!row) return null;
+    if (HRV_STAT_KINDS.indexOf(row._statKind) >= 0) return row._statKind;
+    return _hrvVendorRow(row) ? 'whole-record' : null;
+  }
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -23607,21 +23688,10 @@ __exports.OxyDex = window.OxyDex;
   // value-duplicates collapse ("skip if the values of the measurement are duplicate").
   // HS-2 (Tern batch 155 D1, D3): a re-encoded copy of one morning (`09:00` against `09:00:07`) keyed
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
-  // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
-  // its minute and its values.
+  // collapses it. The span is not in the key: `_hrvSameSpan` compares it, so a spot row never hides a
+  // whole-night row that shares its minute and its values.
   function _hrvMeasuredSig(r) {
-    return [
-      Math.floor(r._tMs / 60000),
-      _hrvNum(r._spanMin),
-      _hrvNum(r._hr),
-      _hrvNum(r._meanRR),
-      _hrvNum(r._sdnn),
-      _hrvNum(r._rmssd),
-      _hrvNum(r._pnn50),
-      _hrvNum(r._hf),
-      _hrvNum(r._lf),
-      _hrvNum(r._vlf)
-    ].join('|');
+    return [Math.floor(r._tMs / 60000), _hrvNum(r._hr), _hrvNum(r._meanRR), _hrvNum(r._sdnn), _hrvNum(r._rmssd), _hrvNum(r._pnn50), _hrvNum(r._hf), _hrvNum(r._lf), _hrvNum(r._vlf)].join('|');
   }
   function _hrvSig(r) {
     return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
@@ -23632,13 +23702,29 @@ __exports.OxyDex = window.OxyDex;
      its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
      own choice: one or two values can be equal by chance. */
   const HRV_TWIN_MIN_VALUES = 3;
-  function _hrvTwinEvidence(r) {
-    return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
+  function _hrvTwinEvidence(r, x) {
+    return (
+      [_hrvNum(r._spanMin) === _hrvNum(x._spanMin) ? r._spanMin : null, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >=
+      HRV_TWIN_MIN_VALUES
+    );
   }
   // The writer of a row, or null when the row was stored before provenance travelled.
   function _hrvSource(r) {
     if (r._upNode != null) return r._upNode;
     return r._upReason === 'no-upstream-export' ? 'vendor' : null;
+  }
+  /* Two rows of one measurement have one span. The one exception is a PulseDex log row that was stored
+     before the parser read `Duration min`: it states no span, and the same line read again does. So an
+     absent span matches a stated span when the row with the span is a PulseDex row and the other names
+     PulseDex or no node. */
+  function _hrvSameSpan(a, b) {
+    const sa = _hrvNum(a._spanMin);
+    const sb = _hrvNum(b._spanMin);
+    if (sa === sb) return true;
+    if (sa !== '' && sb !== '') return false;
+    const stated = sa !== '' ? a : b;
+    const silent = sa !== '' ? b : a;
+    return stated._upNode === 'PulseDex' && (silent._upNode === 'PulseDex' || silent._upNode == null);
   }
   /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
@@ -23660,24 +23746,24 @@ __exports.OxyDex = window.OxyDex;
     const out = { added: 0, dup: 0, replaced: 0 };
     add.forEach((r) => {
       const group = groupOf(r);
-      const enough = _hrvTwinEvidence(r);
+      const enough = (x) => _hrvTwinEvidence(r, x);
       const sig = _hrvSig(r);
       const from = _hrvSource(r);
       /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
       const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
       const isDup = (x) => {
-        if (bothStay(x)) return false;
-        if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
+        if (bothStay(x) || !_hrvSameSpan(x, r)) return false;
+        if (enough(x) && r._upNode == null && x._upNode === 'PulseDex') return true;
         if (_hrvSig(x) !== sig) return false;
         const other = _hrvSource(x);
-        return enough || from == null || other == null || from === other;
+        return enough(x) || from == null || other == null || from === other;
       };
-      if (enough && r._upNode === 'PulseDex') {
-        const old = group.find((x) => x._upNode == null && !bothStay(x));
+      if (r._upNode === 'PulseDex') {
+        const old = group.find((x) => x._upNode == null && !bothStay(x) && _hrvSameSpan(x, r) && enough(x));
         if (old) {
           group.splice(group.indexOf(old), 1);
           const at = rows.indexOf(old);
-          if (group.some((x) => x._upNode != null && _hrvSig(x) === sig)) rows.splice(at, 1);
+          if (group.some((x) => x._upNode != null && _hrvSameSpan(x, r) && _hrvSig(x) === sig)) rows.splice(at, 1);
           else {
             rows[at] = r;
             group.push(r);
@@ -23690,6 +23776,11 @@ __exports.OxyDex = window.OxyDex;
       if (twin) {
         // The vendor file shows again that a row stored before the mark holds the vendor's own score.
         if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
+        // The same line read again gives a stored row the span and the kind that it did not hold.
+        if (twin._upNode === 'PulseDex' && r._upNode === 'PulseDex') {
+          if (twin._spanMin == null && r._spanMin != null) twin._spanMin = r._spanMin;
+          if (twin._statKind == null && r._statKind != null) twin._statKind = r._statKind;
+        }
         out.dup++;
         return;
       }
@@ -23765,6 +23856,7 @@ __exports.OxyDex = window.OxyDex;
        those guards came back with `_hr: 0`. Measured: the bench printed "Resting HR 0 bpm" in the
        good band, the export wrote `hr: 0`, and the `hrRest` baseline read a mean of 30 over [0, 60].
        Every producer now meets one rule here, where each row is rebuilt. */
+    r._spanMin = lengthOrNull(r._spanMin);
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
     r._sdnn = notNegativeOrNull(r._sdnn);
@@ -23778,6 +23870,9 @@ __exports.OxyDex = window.OxyDex;
     r._hf = notNegativeOrNull(r._hf);
     r._lf = notNegativeOrNull(r._lf);
     r._vlf = notNegativeOrNull(r._vlf);
+    HRV_VENDOR_ONLY.forEach((k) => {
+      r[k] = notNegativeOrNull(r[k]);
+    });
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -23910,7 +24005,8 @@ __exports.OxyDex = window.OxyDex;
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
+        const lost = _dropNote(_rider) + (opts.noHrv ? ' (' + opts.noHrv + ' with no HRV values)' : '');
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + lost + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -23985,13 +24081,21 @@ __exports.OxyDex = window.OxyDex;
    (and multiple sessions per day) land in one import; the dedup keeps re-imports
    idempotent. Welltory-app-only subjective metrics (Stress/Energy/Coherence) have
    no ECG equivalent → left NULL, so their derived cards read '—'. */
+  /* THE START STAMP OF AN ENVELOPE (Tern #24406, item 8). `clock.js` owns the plausible window. A 0, an
+     empty string and an epoch in seconds each gave a row in January 1970, and the page counted it. Only
+     a number in the window is a stamp. */
+  function _envStartMs(env) {
+    const v = env && typeof env === 'object' && env.recording ? env.recording.startEpochMs : null;
+    return typeof v === 'number' ? DexClock.eventSortKeyMs({ tMs: v }, null) : null;
+  }
   function _envToSeed(env) {
     if (!env || typeof env !== 'object') return null;
     const rec = env.recording || {},
       hrv = env.hrv || {};
     const tm = hrv.time || {},
       fq = hrv.frequency || {};
-    const tMs = rec.startEpochMs != null && isFinite(rec.startEpochMs) ? +rec.startEpochMs : NaN;
+    const _start = _envStartMs(env);
+    const tMs = _start == null ? NaN : _start;
     if (!isFinite(tMs)) return null;
     /* DEEP-AUDIT-FOLLOWUPS §B2 — absence seeds to NULL, not 0. This used to map every missing field to
      `0`, which is what collapsed HRVDex's n.u. denominator to an epsilon in §3 (`_totalPow − _vlf`
@@ -24009,7 +24113,7 @@ __exports.OxyDex = window.OxyDex;
     const _epochs = (env.timeseries && env.timeseries.epochs) || null;
     const _stage = (env.sleep && env.sleep.stageMinutes) || null;
     let spanReason = null;
-    let spanMin = n(rec.durationMin); //  1 · an emitter that states it outright (PulseDex)
+    let spanMin = lengthOrNull(n(rec.durationMin)); //  1 · an emitter that states it outright (PulseDex)
     if (spanMin == null && _epochs && _epochs.length) spanMin = _epochs.length * 5; //  2 · 5-min epoch grid (ECGDex rich)
     if (spanMin == null && _stage) {
       //  3 · time in bed = every stage bucket, wake included
@@ -24056,6 +24160,13 @@ __exports.OxyDex = window.OxyDex;
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
+    /* WHICH KIND DO THE SDNN AND THE rMSSD OF THIS ROW HOLD (#24191 D1)? PulseDex publishes whole-record
+       values in `hrv.time`. ECGDex publishes window medians there for a long record, and the whole-record
+       values beside them. A record that says it is short has one window, so its values are whole-record.
+       A row that takes one of each, or a long record of unknown length, does not state its kind. */
+    const _wholeSd = tm.wholeRecordSDNN != null;
+    const statKind =
+      upNode === 'PulseDex' || rec.longRecording === false || (usesWholeRmssd && _wholeSd) ? 'whole-record' : rec.longRecording === true && !usesWholeRmssd && !_wholeSd ? 'window-median' : null;
     const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
@@ -24068,6 +24179,7 @@ __exports.OxyDex = window.OxyDex;
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
       _spanMin: spanMin,
       _spanReason: spanMin == null ? spanReason : null,
+      _statKind: statKind,
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
@@ -24136,6 +24248,11 @@ __exports.OxyDex = window.OxyDex;
       seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
+    /* ∅ — AN ENVELOPE WITH NO HRV IS NOT A MEASUREMENT (Tern #24406, item 1). An OxyDex night has a start
+       and a length but no `hrv` block. It became an all-night row of nulls with no reason, and the page
+       counted it. A block that names why its numbers are absent keeps its row and that reason. */
+    const named = seed._valueReason != null || seed._pnn50Reason != null;
+    if (!env.hrv || (!named && HRV_VALUE_FIELDS.every((k) => seed[k] == null))) return null;
     return seed;
   }
   function ingestGangliorJSON(text, opts) {
@@ -24154,10 +24271,11 @@ __exports.OxyDex = window.OxyDex;
     else if (data && (data.recording || data.hrv)) envs = [data]; // single envelope
     /* ∅ HS-2 (Tern batch 155 D2): an envelope that `_envToSeed` refuses leaves with a COUNT, in the
        shape the summary reader publishes. `.filter(Boolean)` dropped it silently, and the export
-       then published `rowsDropped: null`. An envelope with no finite start stamp counts under
-       `stamp`; a member that is not an object counts in `total` only. */
+       then published `rowsDropped: null`. An envelope with no plausible start stamp counts under
+       `stamp`; a member that is not an object, or one with no HRV value, counts in `total` only. */
     const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     const seeds = [];
+    let noHrv = 0;
     envs.forEach((e) => {
       const sd = _envToSeed(e);
       if (sd) {
@@ -24165,15 +24283,21 @@ __exports.OxyDex = window.OxyDex;
         return;
       }
       _dropped.total++;
-      if (e && typeof e === 'object') _dropped.stamp++;
+      if (!e || typeof e !== 'object') return;
+      if (_envStartMs(e) == null) _dropped.stamp++;
+      else noHrv++;
     });
+    if (!seeds.length && noHrv) {
+      _ui.setStatus('⚠ No measurement added. ' + noHrv + ' recording' + (noHrv === 1 ? ' holds' : 's hold') + ' no HRV values.');
+      return;
+    }
     if (!seeds.length) {
       _ui.setStatus('⚠ No ECGDex/Ganglior HRV recordings found in that JSON (need recording.startEpochMs + hrv.time).');
       return;
     }
     const rows = seeds.map(_rowFromSeed).filter((r) => isFinite(r._tMs));
     /** @type {any} */ (rows).rowsDropped = _dropped;
-    commitRows(rows, opts || {});
+    commitRows(rows, Object.assign({}, opts, { noHrv: noHrv }));
   }
 
   /* computeDerived(rowsArg?) — derives every d_* column IN PLACE on `rowsArg`, defaulting to the module's
@@ -24215,7 +24339,7 @@ __exports.OxyDex = window.OxyDex;
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
       // inputs are actually present (>0)". On a real summary file the six move as a group
-      // (all present); on a raw / ECGDex-ingest recording they are all seed-0 together. Every
+      // (all present); on a raw / ECGDex-ingest recording they are all null together. Every
       // composite FED by a subjective score must gate on this so a raw recording renders —
       // (NaN), never a fabricated 0 (§8 #2 "a guess in the clothes of a number"). The already-
       // gated composites below (d_ans_load/d_incoherent_stress/d_abs/d_efc/d_crs/d_welfare) use
@@ -24287,7 +24411,9 @@ __exports.OxyDex = window.OxyDex;
        fabricated number. This is the spectral sibling of the _hasSubj gate above; same rule, same reason:
        gate on inputs being PRESENT, not on them being non-zero. */
       const _hasLfHf = r._lf > 0 && r._hf > 0;
-      const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;
+      /* A VLF OF 0 IS NO BAND EITHER (Tern #24406, item 4), the rule that HQ-1 below sets for HF and LF.
+         A 0 made n.u. a share of the whole total, and it published a VLF share of 0 %. */
+      const _hasNu = r._totalPow > 0 && r._vlf > 0 && r._totalPow > r._vlf;
       const _hasBands = r._hf > 0 && r._lf > 0 && r._vlf > 0;
       r.d_lfhf = _hasLfHf ? r._lf / r._hf : NaN;
       /* HQ-1 (Tern batch 203, 252 F1) — A BAND POWER OF 0 IS NO READING. `_all` accepts a literal 0,
@@ -24296,7 +24422,13 @@ __exports.OxyDex = window.OxyDex;
          `_hasLfHf` asks: is the band above zero. */
       r.d_hfnu = _hasNu && r._hf > 0 ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
       r.d_lfnu = _hasNu && r._lf > 0 ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
-      r.d_vlf_pct = r._totalPow > 0 && r._vlf != null ? (r._vlf / r._totalPow) * 100 : NaN;
+      r.d_vlf_pct = r._totalPow > 0 && r._vlf > 0 ? (r._vlf / r._totalPow) * 100 : NaN;
+      /* A SHARE ABOVE 100 % IS NO SHARE (Tern #24406, item 5). One band is then larger than the total that
+         holds it, so the four cells do not belong together and no share of the row is safe. All three
+         refuse, and the field gives the page the reason. The margin is for float division only. The SUM
+         of the bands has no limit here, because no source states how the vendor makes its total. */
+      r._shareWhy = [r.d_hfnu, r.d_lfnu, r.d_vlf_pct].some((v) => v > 100 + 1e-9) ? 'band-above-total' : null;
+      if (r._shareWhy) r.d_hfnu = r.d_lfnu = r.d_vlf_pct = NaN;
       r.d_svi = _hasLfHf ? Math.log(r._lf) - Math.log(r._hf) : NaN;
       // spectral entropy over normalized [hf,lf,vlf] — needs all THREE bands; the old `||0.0001` floor
       // fabricated a VLF share for an export that never carried one.
@@ -24308,9 +24440,9 @@ __exports.OxyDex = window.OxyDex;
       } else r.d_spectral_ent = NaN;
       r.d_lfhf_totpow = r._totalPow > 0 && _hasLfHf ? (r._lf + r._hf) / r._totalPow : NaN;
       // Composite
-      // Black-box composite — when the Welltory subjective inputs are ABSENT (a raw/ECGDex-ingest
-      // recording seeds SNS/Stress/PSNS/Energy = 0), DON'T surface a fabricated 0; require them
-      // PRESENT (>0), never just != null (SIGNAL-ADAPTER §8 #2 — a guess in the clothes of a number).
+      // The four vendor scores feed this composite. An absent score is null, so it gives NaN here. The
+      // test `> 0` also refuses a real 0 of the vendor. Nobody knows if the vendor writes one, so the
+      // test stays (Tern #25508).
       r.d_ans_load = r._sns > 0 && r._stress > 0 && r._psns > 0 && r._energy > 0 ? (r._sns * r._stress) / (r._psns * r._energy + 1) : NaN;
       r.d_coh_energy = _hasSubj ? (r._coherence * r._energy) / 100 : NaN;
       r.d_pti = _hasSubj && _all(r._rmssd) ? (r._psns * r._rmssd) / 100 : NaN;
@@ -24522,7 +24654,7 @@ __exports.OxyDex = window.OxyDex;
     /* `_rows`, NOT `allRows` — this pass and the rolling-window pass below ignored the argument, so
        the header's promise above ("derives EVERY d_* column IN PLACE on rowsArg", "a PURE headless
        surface") held only for the first pass. `HRVDex.derive(rows)` returned d_rmssd_delta_pct,
-       d_ari, d_rmssd_rolling_ln, d_stress_auc, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
+       d_ari, d_rmssd_rolling_ln, d_stress_mean7, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
        d_hrv_momentum and d_recovery_debt as UNDEFINED — a third state beside the NaN this file uses
        everywhere else for "absent", and one that renders blank rather than absent. Worse, with a
        populated `allRows` it derived the windows over APP STATE and wrote them onto rows the caller
@@ -24556,7 +24688,7 @@ __exports.OxyDex = window.OxyDex;
          time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
          date published a "day-to-day" delta that was the within-day difference. The gap now reads
          the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
+      const dayGap = Number.isFinite(r._tMs) && Number.isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
@@ -24577,7 +24709,7 @@ __exports.OxyDex = window.OxyDex;
          safe only because `v > 0` happens to exclude null; this one was the sibling that pass did
          not reach.
          The visible cost is the all-absent window: `stress7.length` counted seven absent days, so
-         `d_stress_auc` summed them to **0** — "no stress" — for a week carrying no subjective data
+         `d_stress_auc` (a sum then) added them to **0** — "no stress" — for a week carrying no subjective data
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
@@ -24619,17 +24751,17 @@ __exports.OxyDex = window.OxyDex;
       r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
       r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
-      /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
-         owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
-         publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
-         A sum stays defined over one reading, so the value travels with the count that produced it
-         and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
-         and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
-         null exactly when the AUC refuses, so no consumer can read a 0 as a covered window.
-         Row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22 (low). */
-      r.d_stress_auc = stress7.length ? stress7.reduce((a, b) => a + b, 0) : NaN;
-      r.d_stress_auc_n = stress7.length ? stress7.length : null;
+      /* ∅ — A 7-DAY MEAN OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
+         owner ruling of 2026-09-17 annotates here instead of refusing: the value travels with the
+         count that produced it (row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22, low).
+         It was a sum, `d_stress_auc`, until 2026-12-25. A sum over a different number of days does
+         not compare: 4 days at 50 gave 200 and 7 days at 30 gave 210, so the calmer week read
+         higher. The mean gives 50 and 30 (board #25062 sheet 14, owner #25469). The key changed with
+         the meaning, so an old export is not read as the new value. `_dayWindow` keeps one row for
+         each calendar day, so the count is DAYS with a score. It is null exactly when the mean
+         refuses, so no consumer can read a 0 as a covered window. */
+      r.d_stress_mean7 = stress7.length ? stress7.reduce((a, b) => a + b, 0) / stress7.length : NaN;
+      r.d_stress_mean7_n = stress7.length ? stress7.length : null;
       r.d_rmssd_cv7 = rmssd7.length > 1 ? (std(rmssd7) / mean7rmssd) * 100 : NaN;
 
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
@@ -24646,7 +24778,7 @@ __exports.OxyDex = window.OxyDex;
          no placeholder for a day with no row, so a table with a gap paired Monday with Wednesday and
          published a lag-2 value under the lag-1 name. A pair now needs two rows whose UTC days are
          exactly one apart; `d_stress_ac_n` publishes the pairs behind the coefficient (null when none). */
-      const ac_day = _win14ac.map((x) => (isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
+      const ac_day = _win14ac.map((x) => (Number.isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
         /* §∅ — the same coercion in the 14-day autocorrelation: `!isNaN(null)` admitted absent days
@@ -24694,7 +24826,7 @@ __exports.OxyDex = window.OxyDex;
          2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
-         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
+         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_mean7` above. */
       /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
@@ -24973,6 +25105,12 @@ __exports.OxyDex = window.OxyDex;
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
+    /* A generated row marks its event as it marks its measurement (Tern #24406, item 9). A reader of the
+       bus sees events alone. The mark is a fact beside the grade, and the grade does not move. */
+    function _mark(r, meta) {
+      if (r._synthetic === true) meta.synthetic = true;
+      return meta;
+    }
     (rows || []).forEach(function (r) {
       if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
@@ -24984,7 +25122,7 @@ __exports.OxyDex = window.OxyDex;
           impulse: 'hrv_low',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (20 - r._rmssd) / 20)).toFixed(2),
-          meta: { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' }
+          meta: _mark(r, { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' })
         });
       if (isFinite(r._stress) && r._stress >= 70)
         // high-stress: Welltory black-box composite (heuristic)
@@ -24994,7 +25132,7 @@ __exports.OxyDex = window.OxyDex;
           impulse: 'stress_high',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (r._stress - 50) / 50)).toFixed(2),
-          meta: { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' }
+          meta: _mark(r, { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' })
         });
     });
     ev.sort(function (a, b) {
@@ -25172,7 +25310,17 @@ __exports.OxyDex = window.OxyDex;
            null` — a point, which is honest. */
         coverage: {
           kind: 'sparse',
-          spanSec: t0 != null && last && last._tMs != null ? Math.round((last._tMs - t0) / 1000) : null,
+          /* THE ENVELOPE ENDS AT THE LATEST END OF ALL ROWS (Tern #24406, item 2). It ended at the last
+             START, so one night of 8 h had an envelope of 0 s beside 28,800 recorded seconds. The last
+             row is not always the last to end: a spot row can start inside a night. A row with no
+             length of its own ends where it starts. */
+          spanSec:
+            t0 != null && last && last._tMs != null
+              ? dated.reduce(function (end, r) {
+                  var len = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : 0;
+                  return Math.max(end, Math.round((r._tMs - t0) / 1000) + len);
+                }, 0)
+              : null,
           segments: dated.map(function (r) {
             var d = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : null;
             return { startMs: r._tMs, durSec: d };
@@ -25260,7 +25408,9 @@ __exports.OxyDex = window.OxyDex;
              so without this key a refused score and a file with no score column read the same. A row that
              holds a score has no reason, and a row that never had one gives null. */
           scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
-          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
+          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null,
+          // Why the row states no length (`stage-block-partial`), null when nothing refused one.
+          spanReason: r._spanMin == null && typeof r._spanReason === 'string' && r._spanReason ? r._spanReason : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A
@@ -25445,6 +25595,8 @@ __exports.OxyDex = window.OxyDex;
     ingestGangliorJSON,
     computeDerived,
     _hrvIsAllNight,
+    _hrvStatKind,
+    HRV_STAT_KINDS,
     _hrvAtRest,
     mean,
     std,
@@ -25942,7 +26094,9 @@ __exports.HRVDex = window.HRVDex;
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
   const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
+    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split(
+      '|'
+    );
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
