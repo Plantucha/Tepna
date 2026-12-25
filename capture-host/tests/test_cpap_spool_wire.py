@@ -80,7 +80,7 @@ def test_armed_starts_the_task_labels_it_and_logs_the_window(tmp_path, caplog):
 
 
 class _Ctl:
-    _running = staticmethod(lambda: False)
+    _busy = staticmethod(lambda: False)
 
 
 # ── resolve_spool_root — no data path may depend on the daemon's cwd ─────────────────────────────────
@@ -1044,3 +1044,26 @@ def test_a_pull_with_no_key_keeps_the_post_therapy_trigger_and_runs_after_the_pa
         hour=6, end_mono=600.0, after_therapy_s=300.0, ticks=3, is_capturing=is_capturing, creds=held
     )
     assert len(calls) == 1 and states[0]["state"] == "waiting"
+
+
+def test_a_pull_WAITS_WHILE_a_live_stream_is_only_starting(tmp_path, monkeypatch):
+    """`_running` is false until the connect of a start ends. The pull went for the link in that time, and
+    the guard of the link then refused one of the two."""
+    import cpap_stream
+
+    rec = _record_supervised_wiring(monkeypatch)
+    ctl = cpap_stream.LiveStreamController.__new__(cpap_stream.LiveStreamController)
+    ctl._task, ctl._starting = None, False
+    before = capture.STATUS.get("cpap")
+    try:
+        capture._maybe_start_cpap_spool_pull(
+            ARMED, "cfg.yaml", str(tmp_path), ctl, [], load_creds=lambda _p: CREDS,
+            connect_factory=lambda: None, create_task=lambda coro: coro.close() or object(),
+        )  # fmt: skip
+    finally:
+        capture.STATUS["cpap"] = before
+        capture.STATUS.pop("cpap_spool", None)
+    held = rec["loop_kwargs"]["is_capturing"]
+    assert held() is False
+    ctl._starting = True
+    assert (ctl._running(), held()) == (False, True)

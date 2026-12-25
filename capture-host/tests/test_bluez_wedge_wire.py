@@ -584,3 +584,37 @@ def test_an_UNANSWERED_bluez_probe_is_said_as_such_not_reached_through_a_TypeErr
     msgs = [r.getMessage() for r in caplog.records]
     assert any("BlueZ did not answer about" in m for m in msgs), msgs
     assert not any("could not ask BlueZ" in m for m in msgs), msgs
+
+
+def _fires(root, *rows):
+    import bluez_wedge as BW
+
+    text = "fired_ms;device;reason;error_class\n" + "".join(
+        BW.fire_row(ms, dev, "why", None) + "\n" for ms, dev in rows
+    )
+    (root / "WEDGEFIRE.csv").write_text(text)
+
+
+def test_THE_WINDOW_IS_HALF_OPEN_AND_NO_WINDOW_KEEPS_EACH_FIRE(tmp_path):
+    _fires(tmp_path, (999, "cpap"), (1000, "cpap"), (1999, "cpap"), (2000, "cpap"))
+
+    def got(*window):
+        return [r["fired_ms"] for r in capture._wedge_recoveries(str(tmp_path), "", *window)]
+
+    assert got() == got(None, None) == [999, 1000, 1999, 2000]
+    assert got(1000, 2000) == [1000, 1999]
+    assert got(1000, None) == [1000, 1999, 2000]
+    assert got(None, 2000) == [999, 1000, 1999]
+
+
+def test_THE_ROW_OF_A_NIGHT_LISTS_THE_FIRES_OF_THAT_NIGHT_WITH_THEIR_DEVICE(tmp_path):
+    """The file holds each night, and the row of one night listed all of them. A reset of the radio had no
+    device in the row, so it read as a restart of bluetooth."""
+    since, until = capture._night_window_ms("2026-09-01")
+    _fires(tmp_path, (since - 1, "cpap"), (since + 5, "cpap"), (since + 9, "cpap-escalation"), (until, "cpap"))
+    (tmp_path / "SESSIONDETECT.csv").write_text("host_ms\n")
+    row = capture._cpap_stream_watch_row({"cpap": {"enabled": True}}, str(tmp_path), "2026-09-01")
+    assert [(r["fired_ms"], r["device"]) for r in row["wedge_recoveries"]] == [
+        (since + 5, "cpap"),
+        (since + 9, "cpap-escalation"),
+    ]

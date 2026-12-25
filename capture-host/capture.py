@@ -12018,8 +12018,11 @@ def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
     return cpap_harvest.due_now(now, digest_hour, last_sent_date, window_h=3)
 
 
-def _wedge_recoveries(root, journal_text):
-    """`[{fired_ms, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+def _wedge_recoveries(root, journal_text, since_ms=None, until_ms=None):
+    """`[{fired_ms, device, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+
+    `WEDGEFIRE.csv` holds the fires of all nights, so the row of one night asks for the half-open window
+    `[since, until)`. `device` separates a restart of bluetooth (`cpap`) from a reset of the radio (`cpap-escalation`).
 
     The outcome is DERIVED here rather than read from a stored verdict: the rung restarts bluetooth
     and can take the daemon with it, so a process owing a second write is the one least likely to
@@ -12043,8 +12046,18 @@ def _wedge_recoveries(root, journal_text):
             continue  # header or torn row
     out = []
     for f in fires:
+        if (since_ms is not None and f["fired_ms"] < since_ms) or (until_ms is not None and f["fired_ms"] >= until_ms):
+            continue
         outcome, detail = bluez_wedge.recovery_outcome(f["fired_ms"], obs)
-        out.append({"fired_ms": f["fired_ms"], "outcome": outcome, "detail": detail, "error_class": f["error_class"]})
+        out.append(
+            {
+                "fired_ms": f["fired_ms"],
+                "device": f["device"],
+                "outcome": outcome,
+                "detail": detail,
+                "error_class": f["error_class"],
+            }
+        )
     return out
 
 
@@ -12146,7 +12159,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # What the wedge rung did, and whether it worked. This is what will eventually license a
         # therapy ZERO: only a firing whose device never came back establishes "the machine was off"
         # rather than "bluez lost it" — see bluez_wedge.recovery_outcome.
-        recoveries = _wedge_recoveries(root, text)
+        recoveries = _wedge_recoveries(root, text, _since, _until)
         rows = cpap_live.journal_rows(text)
     except OSError:
         pass  # detector off, or journal absent — stays None, i.e. UNKNOWN
@@ -18050,7 +18063,8 @@ def _maybe_start_cpap_spool_pull(
                 # `as11_link` holds the one `maxSpoolSize`, and `sync_spool` keeps its round cap.
                 max_spool_size=scfg.get("max_spool_size"),
                 max_bytes=scfg.get("max_bytes"),
-                is_capturing=_either_busy(cpap_ctl._running, also_busy),
+                # BUSY, not _running, as the shadow detector: a start holds the link before `_running` is true.
+                is_capturing=_either_busy(cpap_ctl._busy, also_busy),
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
