@@ -670,10 +670,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
   /* ∅ 239 S2 (unit EZ-1), and F2 (Tern batch 255) — THREE REASONS REFUSE THE INTERVAL FAMILY AND
-     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run and the interval that
-     crosses a clock seam; the transform reads its own windows and names its own refusal
-     (`bandsAbsentReason`). So a spectral row takes the family reason for every cause except those
-     three. `zero-span` and `no-interval-series` still cover the bands too. */
+     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run; the transform reads
+     its own windows and names its own refusal, a clock seam included (`bandsAbsentReason`).
+     So a spectral row takes the family reason for every cause except those three. `zero-span` and `no-interval-series` still cover the bands too. */
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
   const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
   const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
