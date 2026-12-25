@@ -30,7 +30,9 @@ window.evBadge = evBadge;
 
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
 
-  function buildEnvelope(int16, factor) {
+  /* `absent` is an optional mask: 1 marks a sample that was no finite number. Such a sample enters
+     no block. A block with no sample at all keeps `mins > maxs`, and each reader draws nothing for it. */
+  function buildEnvelope(int16, factor, absent) {
     const n = Math.ceil(int16.length / factor);
     const mins = new Int16Array(n),
       maxs = new Int16Array(n);
@@ -40,6 +42,7 @@ window.evBadge = evBadge;
       const s = b * factor,
         e = Math.min(s + factor, int16.length);
       for (let i = s; i < e; i++) {
+        if (absent && absent[i]) continue;
         const v = int16[i];
         if (v < lo) lo = v;
         if (v > hi) hi = v;
@@ -101,14 +104,29 @@ window.evBadge = evBadge;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
+      /* ∅ A SAMPLE THAT IS NO NUMBER HAS NO PLACE ON THE SCOPE (row 2026-12-25, point 1). An Int16
+         cell cannot hold NaN, so such a sample became 0, and 0 is the centre line. A signal of only
+         NaN drew as a flat line. The mask keeps the absence: the trace breaks there, and no scale
+         reads the cell. With no finite sample at all, the scope draws no trace. */
+      if (!(hi >= lo)) lo = hi = 0;
       const rng = hi - lo || 1;
       const scale = 28000 / rng;
       const int16 = new Int16Array(this.N);
-      for (let i = 0; i < this.N; i++) int16[i] = Math.max(-32768, Math.min(32767, Math.round((r.disp[i] - (lo + hi) / 2) * scale)));
+      let absent = null;
+      for (let i = 0; i < this.N; i++) {
+        const v = r.disp[i];
+        if (!Number.isFinite(v)) {
+          if (!absent) absent = new Uint8Array(this.N);
+          absent[i] = 1;
+          continue;
+        }
+        int16[i] = Math.max(-32768, Math.min(32767, Math.round((v - (lo + hi) / 2) * scale)));
+      }
       this.int16 = int16;
+      this.absent = absent;
       const factors = [1, 8, 64, 512, 4096];
       this.pyr = {};
-      for (const f of factors) this.pyr[f] = f === 1 ? null : buildEnvelope(int16, f);
+      for (const f of factors) this.pyr[f] = f === 1 ? null : buildEnvelope(int16, f, absent);
       this.factors = factors;
       this.peakSamp = r.peakSamp || [];
       this.footSamp = r.footSamp || [];
@@ -129,10 +147,12 @@ window.evBadge = evBadge;
         yhi = -32768,
         step = Math.max(1, Math.floor(this.N / 40000));
       for (let i = 0; i < this.N; i += step) {
+        if (absent && absent[i]) continue;
         const v = int16[i];
         if (v < ylo) ylo = v;
         if (v > yhi) yhi = v;
       }
+      if (yhi < ylo) ylo = yhi = 0; // no sampled cell held a number
       const pad = (yhi - ylo) * 0.1 || 100;
       this.yLo = ylo - pad;
       this.yHi = yhi + pad;
@@ -185,6 +205,7 @@ window.evBadge = evBadge;
           i1 = Math.min(this.N - 1, Math.ceil(start + span));
         const step = Math.max(1, Math.floor((i1 - i0 + 1) / CAP));
         for (let i = i0; i <= i1; i += step) {
+          if (this.absent && this.absent[i]) continue;
           lows.push(this.int16[i]);
           highs.push(this.int16[i]);
         }
@@ -194,6 +215,7 @@ window.evBadge = evBadge;
           b1 = Math.min(env.mins.length - 1, Math.ceil((start + span) / f));
         const step = Math.max(1, Math.floor((b1 - b0 + 1) / CAP));
         for (let b = b0; b <= b1; b += step) {
+          if (env.mins[b] > env.maxs[b]) continue; // a block with no sample
           lows.push(env.mins[b]);
           highs.push(env.maxs[b]);
         }
@@ -305,6 +327,10 @@ window.evBadge = evBadge;
         let first = true;
         const breakAt = new Set(holes.map((h) => h.iAfter));
         for (let i = i0; i <= i1; i++) {
+          if (this.absent && this.absent[i]) {
+            first = true; // the trace stops here and starts again at the next sample
+            continue;
+          }
           const x = xAt(i),
             y = sy(this.int16[i]);
           if (first || breakAt.has(i)) {
@@ -318,6 +344,7 @@ window.evBadge = evBadge;
         const b0 = Math.max(0, Math.floor(start / f)),
           b1 = Math.min(env.mins.length - 1, Math.ceil((start + span) / f));
         for (let b = b0; b <= b1; b++) {
+          if (env.mins[b] > env.maxs[b]) continue;
           const x = xAt(b * f);
           ctx.moveTo(x, sy(env.maxs[b]));
           ctx.lineTo(x, sy(env.mins[b]));
@@ -366,6 +393,7 @@ window.evBadge = evBadge;
       const nB = env.mins.length;
       for (let px = 0; px < W; px++) {
         const b = Math.floor((px / W) * nB);
+        if (env.mins[b] > env.maxs[b]) continue;
         ctx.moveTo(px, sy(env.maxs[b]));
         ctx.lineTo(px, sy(env.mins[b]));
       }
@@ -591,7 +619,12 @@ window.evBadge = evBadge;
     /* The dashed median line is drawn only when a MEDIAN was measured: a NaN would print "NaN" into
        the axis instead of being omitted (the two arms below already test `med != null`). */
     const med = Number.isFinite(opts.med) ? opts.med : null;
-    const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
+    /* ∅ A mark that is no finite number draws no line (row 2026-12-25, point 3). A NaN mark printed
+       `x1="NaN"`, and a null mark sat at x = 0. */
+    const marks = (opts.marks || [])
+      .filter((m) => Number.isFinite(m))
+      .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`)
+      .join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
@@ -616,7 +649,7 @@ window.evBadge = evBadge;
     const xs = [],
       ys = [];
     for (let i = 1; i < n; i++) {
-      if (nn[i - 1] == null || nn[i] == null) continue; // a declined interval has no pair
+      if (!Number.isFinite(nn[i - 1]) || !Number.isFinite(nn[i])) continue; // a declined interval has no pair, and a NaN is no interval
       xs.push(nn[i - 1]);
       ys.push(nn[i]);
     }
@@ -629,7 +662,7 @@ window.evBadge = evBadge;
     mx += pad;
     const sc = (v) => P + ((v - mn) / (mx - mn)) * (W - 2 * P),
       scY = (v) => H - P - ((v - mn) / (mx - mn)) * (H - 2 * P);
-    const m = meanA(nn.filter((v) => v != null));
+    const m = meanA(nn.filter((v) => Number.isFinite(v)));
     const stepP = Math.max(1, Math.floor(xs.length / 2600));
     let dots = '';
     for (let i = 0; i < xs.length; i += stepP) {
