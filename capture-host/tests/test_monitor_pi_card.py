@@ -17,10 +17,10 @@ have passed throughout the period when the data was wrong.
 import os
 import re
 
+from _srcscan import module_source
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MON = os.path.join(HERE, "monitor.html")
-CAP = os.path.join(HERE, "capture.py")
-OXY = os.path.join(HERE, "oxyii.py")
 
 
 def _read(p):
@@ -64,7 +64,7 @@ def test_pi_and_motion_are_read_from_different_bytes():
 
 def test_capture_publishes_pi_on_the_bus():
     """`pi` was parsed and written to the sidecar but never pushed, so no card could exist."""
-    cap = _read(CAP)
+    cap = module_source("capture.py")
     assert 'BUS.push("pi_o2"' in cap, "capture.py must publish pi as a live stream"
 
 
@@ -72,7 +72,7 @@ def test_pi_is_pushed_wherever_motion_is():
     """The ring keeps reporting on the charger, so there are two push sites — the worn path and the
     not-worn path. A `pi` published on only one of them produces a card that goes silent for reasons a
     reader would attribute to the sensor rather than to us."""
-    cap = _read(CAP)
+    cap = module_source("capture.py")
     assert cap.count('BUS.push("motion_o2"') == cap.count('BUS.push("pi_o2"') == 2, (
         "pi must be published at every site motion is, or the card dies on the charger path"
     )
@@ -170,7 +170,7 @@ def test_acc_push_is_opt_in_via_the_same_streams_list_the_h10_uses():
     """Asking for 'acc' in the device's `streams` is how the H10 gets its chest ACC; the ring uses the
     same switch, so a reader configures both the same way — and a ring that was not asked keeps the
     byte-identical handshake it has always sent."""
-    cap = _read(CAP)
+    cap = module_source("capture.py")
     assert 'oxyii.RT_PUSH_ACC if "acc" in (dev.get("streams") or [])' in cap, (
         "the push bit must come from the device's streams list, not a separate config key"
     )
@@ -180,7 +180,7 @@ def test_acc_is_declared_with_three_channels_and_no_invented_unit():
     """The Polar straps declare mg because Polar publishes a scale. The vendor publishes none for this
     ring and no ring here has ever pushed this stream, so the unit must stay raw — a fabricated mg would
     be a number on a card that nothing measured."""
-    cap = _read(CAP)
+    cap = module_source("capture.py")
     m = re.search(r'BUS\.register\("acc_o2",\s*"[^"]+",\s*"([^"]+)",\s*0,\s*chans=(\d)', cap)
     assert m, "acc_o2 must be registered before it is pushed — the bus treats shape as declared"
     assert m.group(1) == "raw", f"unit must be raw, not {m.group(1)!r}"
@@ -190,6 +190,6 @@ def test_acc_is_declared_with_three_channels_and_no_invented_unit():
 def test_an_unrequested_acc_push_is_logged_once_and_not_parsed():
     """A frame nobody asked for is a fact about the ring worth seeing. Parsing it anyway would make a
     stream nobody enabled into data nobody can explain."""
-    cap = _read(CAP)
+    cap = module_source("capture.py")
     assert "_acc_unexpected = [False]" in cap, "the warn-once latch must exist, or this logs every frame"
     assert re.search(r"elif not _acc_unexpected\[0\]:", cap), "unrequested frames take the warn path"

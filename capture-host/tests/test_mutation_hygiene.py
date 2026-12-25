@@ -130,6 +130,39 @@ def _loader_source(call: ast.Call, aliases: dict[str, str], mods: set[str]) -> s
     return None
 
 
+# ⚠️ AND A PATH CONSTANT SPLITS THE NAME FROM THE READ. `CAP = os.path.join(HERE, "capture.py")` at module
+# level names the module and reads nothing; `_read(CAP)` in a test reads and names nothing, and the read
+# itself (`open(p)`) sits in a helper that names neither. Each call alone is clean, so all the shapes
+# above miss it. Measured 2026-12-25 (#25941): `test_monitor_pi_card.py` counted a call site in the
+# generated `capture.py` of PR #8916 and got a number no source holds, so 0 of 42 mutants were checked
+# while THIS gate stayed green.
+#
+# The constant is the signal: a module-level name bound to a built path (a call or a `/` join, never a
+# bare string or a tuple of names) that names a mutatable module. Any call that takes that name as an
+# argument is flagged, whatever its callee, because the helper that reads it can be called anything.
+# This over-flags in the same direction as the rest of the gate: a call that only tests the path
+# (`os.path.exists(CAP)`) is caught too, and the remedy, `module_source`, costs nothing on real source.
+
+
+def _path_constants(tree: ast.Module, src: str, mods: set[str]) -> dict[str, str]:
+    """`{name: module file}` for each module-level `NAME = <built path naming a mutatable module>`."""
+    out: dict[str, str] = {}
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, (ast.Call, ast.BinOp))):
+            continue
+        seg = ast.get_source_segment(src, node.value) or ""
+        if SANCTIONED in seg:
+            continue
+        probe = SELF_REF.sub('""', seg)
+        named = sorted(m for m in mods if f'"{m}"' in probe or f"'{m}'" in probe)
+        if not named:
+            continue
+        for t in node.targets:
+            if isinstance(t, ast.Name):
+                out[t.id] = named[0]
+    return out
+
+
 # The three read shapes the gate keys on, as CALL names. Kept beside `READ_CALL` (the text form) because
 # the AST scan below matches on the call's own callee, not on the whole segment — an outer call that
 # merely CONTAINS a read (`json.loads(open(...).read())`) must not be reported twice.
@@ -154,8 +187,19 @@ def raw_reads(src: str, mods: set[str]) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
     tree = ast.parse(src)
     aliases = _module_aliases(tree, mods)
+    consts = _path_constants(tree, src, mods)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
+            continue
+        held = [a.id for a in node.args if isinstance(a, ast.Name) and a.id in consts]
+        if held and not (isinstance(node.func, ast.Name) and node.func.id == "module_source"):
+            out.append(
+                (
+                    node.lineno,
+                    f"reads {consts[held[0]]} via the path constant `{held[0]}` — the constant names "
+                    f"the module and the call names no file, so neither alone is seen",
+                )
+            )
             continue
         loaded = _loader_source(node, aliases, mods)
         if loaded is not None:
@@ -307,6 +351,41 @@ def test_the_gate_sees_a_read_through_a_module_loader():
     assert raw_reads("s = store.get_source(7)\n", mods) == []  # a number names no module
     assert raw_reads("import json\ns = json.__loader__.get_source(json.__name__)\n", mods) == []
     assert raw_reads("s = _srcscan.module_source('capture.py')\n", mods) == []
+
+
+def test_the_gate_sees_a_read_through_a_path_constant():
+    """THE PLANT: the exact read `test_monitor_pi_card.py` held five times (#25941). The constant names
+    the module and reads nothing; the call reads through a helper and names no file. Under mutmut the
+    count came back wrong and 0 of 42 `capture.py` mutants were checked.
+
+    The mechanism is asserted beside the finding: each half alone is clean to every earlier shape."""
+    mods = {"capture.py", "writers.py"}
+    src = (
+        "import os\n"
+        "HERE = os.path.dirname(os.path.abspath(__file__))\n"
+        'CAP = os.path.join(HERE, "capture.py")\n'
+        "def _read(p):\n"
+        "    return open(p).read()\n"
+        "def test_x():\n"
+        "    assert _read(CAP).count('x') == 2\n"
+    )
+    hits = raw_reads(src, mods)
+    assert [n for n, _ in hits] == [7], hits
+    assert "capture.py" in hits[0][1] and "`CAP`" in hits[0][1], hits
+    # each half alone is clean: the helper's `open(p)` names no module, and the constant reads nothing
+    assert raw_reads(src.replace("_read(CAP)", "_read(OTHER)"), mods) == []
+    # the same read, spelled three more ways
+    assert [n for n, _ in raw_reads('W = Path(HERE) / "writers.py"\nW.read_text()\nopen(W)\n', mods)] == [3]
+    assert [n for n, _ in raw_reads('CAP = os.path.join(HERE, "capture.py")\nsrc = open(CAP).read()\n', mods)] == [2]
+    assert [n for n, _ in raw_reads('CAP = os.path.join(\n    HERE, "capture.py")\nx = scan(CAP)\n', mods)] == [3]
+    # controls: a non-mutatable file, a bare name string, a tuple of names, and the routed read
+    assert raw_reads('MON = os.path.join(HERE, "monitor.html")\nx = _read(MON)\n', mods) == []
+    assert raw_reads('MODULE = "capture.py"\nx = plant(MODULE)\n', mods) == []
+    assert raw_reads('MODS = ("capture.py", "writers.py")\nx = scan(MODS)\n', mods) == []
+    assert raw_reads('SRC = module_source("capture.py")\nx = scan(SRC)\n', mods) == []
+    assert raw_reads('def t():\n    CAP = os.path.join(HERE, "capture.py")\n    _read(CAP)\n', mods) == [], (
+        "a local constant is out of scope: the rule reads module-level bindings only"
+    )
 
 
 def test_the_helper_actually_skips_on_a_generated_file(tmp_path, monkeypatch):

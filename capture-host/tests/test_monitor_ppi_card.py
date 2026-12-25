@@ -18,10 +18,10 @@ rather than any one end of it.
 import os
 import re
 
+from _srcscan import module_source
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MON = os.path.join(HERE, "monitor.html")
-CAP = os.path.join(HERE, "capture.py")
-PMD = os.path.join(HERE, "polar_pmd.py")
 
 
 def _read(p):
@@ -34,7 +34,7 @@ def _read(p):
 def test_the_decoder_tuple_is_hr_first():
     """The upstream fact everything else compensates for. If Polar's frame layout is ever re-read as
     `(pp_ms, hr, ...)`, the reversing push below becomes the bug rather than the fix."""
-    src = _read(PMD)
+    src = module_source("polar_pmd.py")
     line = next(l for l in src.splitlines() if "ppi:(" in l.replace(" ", ""))
     assert re.search(r"ppi:\s*\(hr,\s*pp_ms", line.replace(" ", " ")), line
 
@@ -42,7 +42,7 @@ def test_the_decoder_tuple_is_hr_first():
 def test_the_bus_push_reverses_the_decoder_tuple():
     """`[s.values[1], s.values[0]]` — pp_ms first, hr second. This single expression is why the card's
     big number is an interval and not a heart rate."""
-    src = _read(CAP)
+    src = module_source("capture.py")
     line = next(l for l in src.splitlines() if "BUS.push" in l and "PPI" not in l and "values[1]" in l)
     assert "s.values[1], s.values[0]" in line, line
     assert "[PP-int ms, HR]" in line, "the wire order must stay documented at the push site"
@@ -51,7 +51,7 @@ def test_the_bus_push_reverses_the_decoder_tuple():
 def test_the_declared_labels_match_the_wire_order():
     """The labels are only correct RELATIVE to the push above; asserting them alone would pass just as
     happily against a reversed card."""
-    src = _read(CAP)
+    src = module_source("capture.py")
     line = next(l for l in src.splitlines() if l.strip().startswith('"ppi":'))
     assert '("PP-int", "HR")' in line, line
     assert line.index("PP-int") < line.index('"HR"'), "PP-int must be channel 0"
