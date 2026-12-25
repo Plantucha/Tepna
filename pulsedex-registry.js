@@ -20,7 +20,7 @@
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
      experimental : composites — Coherence score, rMSSD vs baseline,
-                    ANS SNS/PSNS, balances, ABS, OTR, health
+                    ANS SNS/PSNS, balances, ABS, OTR, clean signal
      heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -226,7 +226,14 @@
     abs: { label: 'ABS', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
     pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
     otr: { label: 'OTR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Overtraining-risk proxy — composite' },
-    health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
+    health: {
+      label: 'Clean signal',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Data-integrity score (100 − 2×artifact%), about the data and not about health — internal'
+    },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
        These eight labels used to resolve to nothing, so badgeForLabel's fallback drew a hollow
@@ -456,7 +463,8 @@
     abs: 'abs',
     'pns effic': 'pnse',
     otr: 'otr',
-    health: 'health',
+    'clean signal': 'health',
+    health: 'health', // the column name of the Welltory CSV
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'vo₂ adj': 'vo2',

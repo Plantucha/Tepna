@@ -418,7 +418,7 @@ function pdRespGrade(r) {
   return r.respRate != null && r.pb && r.pb.strong ? 'warn' : pdBand('resp', r.respRate);
 }
 /* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
-   lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
+   lost 30 % of its rows before the cleaner read "clean signal" and 100 OK in this row. With no clock the
    coverage is null, so the removed rows are the only trace of the loss. */
 function pdKeptGrade(r) {
   const kept = pdKeptPct(r);
@@ -619,12 +619,12 @@ function renderTable(r) {
     ['PSS', r.pss === null ? '—' : r.pss, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in short segments (informational)'],
     ['PAS', r.pas === null ? '—' : r.pas, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in alternation segments (informational)'],
     [
-      'Health',
+      'Clean signal',
       r.health,
       '0–100',
       '≥90 OK',
       pdIntegrityGrade(r),
-      'Real integrity = 100 − 2×artifact% (' +
+      'About the data, not your health: 100 − 2×artifact% (' +
         r.artifactPct +
         '% corrected, ' +
         (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') +
@@ -641,11 +641,11 @@ function renderTable(r) {
      are properties of the series itself, not readings against a 5-min norm. One pass over the built
      rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
-  /* The same pass serves the two quality holds. There the Health row keeps its grade: it is the row
+  /* The same pass serves the two quality holds. There the Clean signal row keeps its grade: it is the row
      that reports the fault. */
   if (hold)
     for (const row of rows) {
-      if (row[0] === 'Health' && hold.reason !== 'short-reading') continue;
+      if (row[0] === 'Clean signal' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
       if (!row[4] || row[4] === 'neutral') continue;
       row[4] = 'neutral';

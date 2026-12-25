@@ -191460,18 +191460,31 @@
             T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
             var noisy = page({ dispRm: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
             T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', noisy.hero.indexOf('>100 ms</div>') > 0 && !BAND.test(noisy.hero), noisy.hero.slice(0, 400));
-            T.eq('PULSE-3 · its rows are neutral, and Health still reports the fault', [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Health')[4]].join(' '), 'neutral bad bad');
+            T.eq(
+              'PULSE-3 · its rows are neutral, and Clean signal still reports the fault',
+              [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Clean signal')[4]].join(' '),
+              'neutral bad bad'
+            );
             T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).hero) && !BAND.test(page({ artifactPct: 20.01 }).hero));
             T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).hero) && !BAND.test(page({ coverage: 59.9 }).hero));
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
-            T.eq('PULSE-4 control · …and Health is ok', full.row('Health')[4], 'ok');
+            T.eq(
+              '#25122 · the table has no row named Health, and the CSV column keeps its grade',
+              [!full.row('Health'), !!(env.PulseRegistry || {}).badgeForLabel('Health', false)].join(' '),
+              'true true'
+            );
+            T.eq('PULSE-4 control · …and Clean signal is ok', full.row('Clean signal')[4], 'ok');
             var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
             T.eq('PULSE-4 · the status line names the removed rows and the coverage', cut.line, '1800 rows removed before the analysis (30.0%) · 70% coverage');
-            T.eq('PULSE-4 · Health takes the grade of the coverage row', [cut.row('Coverage')[4], cut.row('Health')[4]].join(' '), 'bad bad');
+            T.eq('PULSE-4 · Clean signal takes the grade of the coverage row', [cut.row('Coverage')[4], cut.row('Clean signal')[4]].join(' '), 'bad bad');
             var noClock = page({ N: 4200, nRemoved: 1800, coverage: null });
-            T.eq('PULSE-4 · with no clock the removed rows still reach the line and Health', noClock.line + ' | ' + noClock.row('Health')[4], '1800 rows removed before the analysis (30.0%) | bad');
+            T.eq(
+              'PULSE-4 · with no clock the removed rows still reach the line and Clean signal',
+              noClock.line + ' | ' + noClock.row('Clean signal')[4],
+              '1800 rows removed before the analysis (30.0%) | bad'
+            );
             T.ok('PULSE-4 · the hero states the kept share beside its value', /Recording kept: 70 %/.test(cut.hero) && /Recording kept: 70 %/.test(noClock.hero) && !/Recording kept/.test(full.hero));
             T.eq('PULSE-4 · an unmeasured removal count is not called clean (§∅)', page({ nRemoved: null, coverage: null }).line, 'no artifacts corrected');
           }
