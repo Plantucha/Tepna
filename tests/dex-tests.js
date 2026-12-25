@@ -31671,7 +31671,7 @@
 
       /* The readback moved night 1 of the ring, and the rate refuses night 2: night 2 is in `refused` alone. */
       var readRing = [
-        rec('OxyDex', 0, 1800, { rtcOffsetS: -1800 }),
+        rec('OxyDex', 0, 1800, { rtcOffsetS: -1800, rtcResetSuspect: false }),
         rec('OxyDex', 1, 1800, { series: { hr: rate(1, 0) } }),
         rec('ECGDex', 0, 0),
         rec('ECGDex', 1, 0),
@@ -31870,7 +31870,7 @@
       /* A readback that finds night 1 right says nothing about night 2 (rule 3 of T4). */
       ['CPAPDex', 'MotionDex'].forEach(function (node) {
         [false, true].forEach(function (swap) {
-          var own = [rec(node, 0, 0, { rtcOffsetS: 0 }), rec(node, 1, 1800)];
+          var own = [rec(node, 0, 0, { rtcOffsetS: 0, rtcResetSuspect: false }), rec(node, 1, 1800)];
           if (swap) own.reverse();
           var recs = own.concat(partners);
           T.eq(node + ', a read night 1 does not hide a late night 2, ' + (swap ? '2, 1' : '1, 2'), moved(fuse(recs), recs), node + '1.json:-30min:' + (node === 'CPAPDex' ? 'pooled' : 'pairwise'));
@@ -32051,7 +32051,7 @@
       });
 
       /* RULE 5: a readback of a node's own clock is a measurement and applies with one partner. */
-      var rtc = fuse([oxy(0, null, { rtcOffsetS: 1800 }), ecg(1800)]);
+      var rtc = fuse([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), ecg(1800)]);
       T.eq('an rtc-readback finding still moves its node, and only that node', moved(rtc), 'OxyDex:1800:rtc-readback');
       T.eq('…and its events then fuse', rtc.findings.length, 40);
       /* THE READBACK MOVES FIRST (Tern #21065, P2). The fits read the moved events, so the partner that
@@ -32061,7 +32061,7 @@
       };
       T.ok('control · two records with one delay do not cover the same span', !together(RF([oxy(0), cpap(1800)], { toleranceSec: 120, applyClockSkew: false })));
       [1800, 300, -1800].forEach(function (late) {
-        var f = fuse([oxy(0, null, { rtcOffsetS: late }), cpap(late)]);
+        var f = fuse([oxy(0, null, { rtcOffsetS: late, rtcResetSuspect: false }), cpap(late)]);
         var tag = 'a ring readback of ' + late + ' s beside CPAPDex · ';
         T.eq(tag + 'OxyDex alone moves', moved(f), 'OxyDex:' + late + ':rtc-readback');
         T.ok(tag + 'the two records cover the same span', together(f), JSON.stringify(f.pairs[0]));
@@ -32069,16 +32069,16 @@
         T.eq(tag + '…with the value of the readback', JSON.stringify([f.clockSkew.findings[0].offsetSec, f.clockSkew.findings[0].source]), JSON.stringify([late, 'rtc-readback']));
         T.eq(tag + 'no pair is left over, and nothing is held back', f.clockSkew.unattributed.length + f.clockSkew.notApplied.length, 0);
       });
-      var inTol = fuse([oxy(0, null, { rtcOffsetS: 100 }), cpap(0)]);
+      var inTol = fuse([oxy(0, null, { rtcOffsetS: 100, rtcResetSuspect: false }), cpap(0)]);
       T.eq('control · a readback under the match tolerance moves nothing', moved(inTol) + '|' + inTol.clockSkew.findings.length, '|0');
-      var both2 = fuse([oxy(0, null, { rtcOffsetS: 1800 }), cpap(3600)]);
+      var both2 = fuse([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), cpap(3600)]);
       T.eq('a readback and a CPAP that is late against the moved ring: each moves by its own delay', moved(both2).split(',').sort().join(','), 'CPAPDex:-1800:pooled,OxyDex:1800:rtc-readback');
       T.ok('…and the two records then cover the same span', together(both2), JSON.stringify(both2.pairs[0]));
-      var off = RF([oxy(0, null, { rtcOffsetS: 1800 }), ecg(1800)], { toleranceSec: 120, applyClockSkew: false });
+      var off = RF([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), ecg(1800)], { toleranceSec: 120, applyClockSkew: false });
       T.eq('control · with the correction off, the readback is declared and moves nothing', moved(off) + '|' + off.clockSkew.findings.length, '|1');
 
       /* A delay that is left after the readback is a disagreement with a measurement, never a second move. */
-      var left = fuse([oxy(0, null, { rtcOffsetS: 1800 }), ecg(2400), mot(2400)]);
+      var left = fuse([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), ecg(2400), mot(2400)]);
       T.eq('a delay left after the readback does not move the ring a second time', moved(left), 'OxyDex:1800:rtc-readback');
       T.eq(
         '…and it is listed as not applied, with its size and its reason',
@@ -32090,13 +32090,13 @@
          clock is right, so a pairwise finding or a pooled fit on this node moves nothing. */
       var holds = JSON.stringify([{ node: 'OxyDex', rec: 0, offsetSec: 1800, reason: 'readback-found-this-clock-right' }]);
       [2, 0, -120].forEach(function (o) {
-        var right = fuse([oxy(0, null, { rtcOffsetS: o }), ecg(1800), mot(1800)]);
+        var right = fuse([oxy(0, null, { rtcOffsetS: o, rtcResetSuspect: false }), ecg(1800), mot(1800)]);
         T.eq('a ring with a readback of ' + o + ' s does not move to two late partners', moved(right), '');
         T.eq('\u2026the finding stays in the output', right.clockSkew.findings.length, 1);
         T.eq('\u2026and is listed as not applied', JSON.stringify(right.clockSkew.notApplied), holds);
       });
       [null, NaN, undefined].forEach(function (o) {
-        var bare = fuse([withHr(oxy(0, null, { rtcOffsetS: o }), 0), withHr(ecg(1800), 1800), mot(1800)]);
+        var bare = fuse([withHr(oxy(0, null, { rtcOffsetS: o, rtcResetSuspect: false }), 0), withHr(ecg(1800), 1800), mot(1800)]);
         T.eq('control \u00b7 a ring with a readback of ' + o + ' still moves', moved(bare), 'OxyDex:1800:pairwise');
       });
       var doubt = fuse([oxy(0, null, { rtcOffsetS: 2, rtcResetSuspect: true }), withHr(oxy(0), 0), withHr(ecg(1800), 1800), mot(1800)]);
@@ -32117,7 +32117,7 @@
       var late = [withHr(oxy(0, irr), 0), withHr(ecg(1800, irr), 1800), mot(1800, irr)];
       T.eq('control · a quiet night with no readback: only the late record of the ring moves (T3)', moved(fuse([oxy(0, quiet)].concat(late))), 'OxyDex:1800:pairwise');
       [2, 1800].forEach(function (d) {
-        var f = fuse([oxy(0, quiet, { rtcOffsetS: d })].concat(late));
+        var f = fuse([oxy(0, quiet, { rtcOffsetS: d, rtcResetSuspect: false })].concat(late));
         var tag = 'a quiet night with a readback of ' + d + ' s, then a late night · ';
         T.eq(tag + 'the late record moves by the pairwise finding, the first by its readback alone', moved(f), (d > 120 ? 'OxyDex:1800:rtc-readback,' : '') + 'OxyDex:1800:pairwise');
         T.eq(tag + 'the 40 events fuse', f.findings.length, 40);
@@ -32138,12 +32138,12 @@
       var day0 = function (o) {
         return [withHr(oxy(0, quiet, o), 0, -1), withHr(ecg(0, quiet.slice(0, 1)), 0, -1)].concat(late);
       };
-      T.eq('a read night with a correct heart rate does not refuse the move of the late night', moved(fuse(day0({ rtcOffsetS: 2 }))), 'OxyDex:1800:pairwise');
+      T.eq('a read night with a correct heart rate does not refuse the move of the late night', moved(fuse(day0({ rtcOffsetS: 2, rtcResetSuspect: false }))), 'OxyDex:1800:pairwise');
       T.eq('the same night with no readback does not judge the late night either (T3)', moved(fuse(day0({}))), 'OxyDex:1800:pairwise');
-      var wholeRing = RF([withHr(oxy(0, null, { rtcOffsetS: 1800 }), 0), withHr(ecg(1800), 1800)], { toleranceSec: 120 });
+      var wholeRing = RF([withHr(oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), 0), withHr(ecg(1800), 1800)], { toleranceSec: 120 });
       T.eq('a readback leaves its two heart rates with nothing to search for', wholeRing.clockSkew.rateSearch.findings.length, 0);
       T.eq('…and its applied row has the shape of the other rows', JSON.stringify([wholeRing.clockSkew.applied[0].rateTests, wholeRing.clockSkew.applied[0].confirmed]), '[[],null]');
-      var wrongPartner = RF([withHr(oxy(0, null, { rtcOffsetS: 2 }), 0), withHr(ecg(0), 1800)], { toleranceSec: 120 });
+      var wrongPartner = RF([withHr(oxy(0, null, { rtcOffsetS: 2, rtcResetSuspect: false }), 0), withHr(ecg(0), 1800)], { toleranceSec: 120 });
       T.eq(
         'a read ring is a partner of the heart-rate search and never the suspect',
         JSON.stringify(
@@ -32164,7 +32164,7 @@
         return r;
       };
       var refusedBy = function (sec) {
-        return fuse([oxy(0, irr, { rtcOffsetS: 2 }), fast(ecg(1800, irr), 200), mot(1800, irr), fast(cpap(1670, irr), sec)]).clockSkew;
+        return fuse([oxy(0, irr, { rtcOffsetS: 2, rtcResetSuspect: false }), fast(ecg(1800, irr), 200), mot(1800, irr), fast(cpap(1670, irr), sec)]).clockSkew;
       };
       var no = refusedBy(300);
       T.eq(
@@ -32179,7 +32179,7 @@
       );
       T.eq('control · with a heart rate that agrees, the same pooled move is made', JSON.stringify([refusedBy(70).refused.length, refusedBy(70).applied.length]), '[0,1]');
       /* The first record moved by its readback. The heart rates agree already, so they refuse the late record. */
-      var movedRing = fuse([oxy(0, quiet, { rtcOffsetS: 1800 }), withHr(oxy(0, irr), 1800), late[1], late[2]]).clockSkew;
+      var movedRing = fuse([oxy(0, quiet, { rtcOffsetS: 1800, rtcResetSuspect: false }), withHr(oxy(0, irr), 1800), late[1], late[2]]).clockSkew;
       T.eq(
         'the finding of a readback stays when a rate refuses the move of the other record of its node',
         JSON.stringify([
@@ -32192,7 +32192,7 @@
         ]),
         '[["OxyDex"],["rtc-readback"]]'
       );
-      var afterMove = RF([withHr(oxy(0, null, { rtcOffsetS: 1800 }), 0), withHr(ecg(1800), 0)], { toleranceSec: 120 });
+      var afterMove = RF([withHr(oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false }), 0), withHr(ecg(1800), 0)], { toleranceSec: 120 });
       T.eq(
         'a ring that its readback moved is still a partner of the heart-rate search',
         JSON.stringify(
@@ -32204,7 +32204,7 @@
       );
       /* A quiet night: a heart rate and no event (Tern #24627). */
       var quietRing = function (o, ringSec, ecgSec) {
-        var ring = withHr(oxy(0, null, o == null ? { events: [] } : { events: [], rtcOffsetS: o }), ringSec);
+        var ring = withHr(oxy(0, null, o == null ? { events: [] } : { events: [], rtcOffsetS: o, rtcResetSuspect: false }), ringSec);
         var cs = RF([ring, withHr(ecg(0), ecgSec)], { toleranceSec: 120 }).clockSkew;
         return JSON.stringify([
           cs.applied.map(function (x) {
@@ -32218,16 +32218,16 @@
       };
       T.eq('a late ring with a readback, a heart rate and no event moves, and the search names nobody', quietRing(1800, 0, 1800), '[["OxyDex:1800:rtc-readback"],0,[]]');
       T.eq('the same ring with a right clock stays, and the search names the late ECG', quietRing(2, 0, 1800), '[[],0,["ECGDex"]]');
-      T.eq('a record with a readback and nothing else has no move to state', fuse([oxy(0, null, { rtcOffsetS: 1800, events: [] }), ecg(0)]).clockSkew.applied.length, 0);
+      T.eq('a record with a readback and nothing else has no move to state', fuse([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false, events: [] }), ecg(0)]).clockSkew.applied.length, 0);
       T.eq('control \u00b7 with no readback nothing moves, and the search names no culprit', quietRing(null, 0, 1800), '[[],0,[null]]');
-      T.eq('a record with a readback and no events holds nothing back', moved(fuse([oxy(0, null, { rtcOffsetS: 2, events: [] })].concat(late))), 'OxyDex:1800:pairwise');
-      var bare2 = fuse([oxy(0, null, { rtcOffsetS: 2, events: [] })].concat(late));
+      T.eq('a record with a readback and no events holds nothing back', moved(fuse([oxy(0, null, { rtcOffsetS: 2, rtcResetSuspect: false, events: [] })].concat(late))), 'OxyDex:1800:pairwise');
+      var bare2 = fuse([oxy(0, null, { rtcOffsetS: 2, rtcResetSuspect: false, events: [] })].concat(late));
       T.eq('…and is not listed, because it had nothing to move', bare2.clockSkew.notApplied.length, 0);
-      var cpapTwo = [rec('CPAPDex', ['apnea', 'hypopnea'], 0, irr.slice(0, 20), { rtcOffsetS: 2 }), cpap(0, irr.slice(20))];
+      var cpapTwo = [rec('CPAPDex', ['apnea', 'hypopnea'], 0, irr.slice(0, 20), { rtcOffsetS: 2, rtcResetSuspect: false }), cpap(0, irr.slice(20))];
       T.eq('two CPAPDex records of one night, one with a readback, one late partner: no pooled move', moved(fuse(cpapTwo.concat([oxy(1800, irr)]))), '');
       T.eq('control · the same two with no readback take the pooled move', moved(fuse([cpap(0, irr.slice(0, 20)), cpapTwo[1], oxy(1800, irr)])), 'CPAPDex:1800:pooled,CPAPDex:1800:pooled');
       [0, 1].forEach(function (first) {
-        var two = [oxy(0, irr.slice(0, 20), { rtcOffsetS: 2 }), oxy(0, irr.slice(20))];
+        var two = [oxy(0, irr.slice(0, 20), { rtcOffsetS: 2, rtcResetSuspect: false }), oxy(0, irr.slice(20))];
         var tag = 'two ring records of one night, the partners late, the one with a readback ' + (first ? 'last of all' : 'first') + ' · ';
         var pair = [ecg(1800, irr), mot(1800, irr)];
         var f = fuse(first ? pair.concat([two[1], two[0]]) : two.concat(pair));
@@ -32241,30 +32241,34 @@
           ])
         );
       });
-      T.eq('control \u00b7 a right ring does not stop the move of a late ECGDex', moved(fuse([withHr(oxy(0, null, { rtcOffsetS: 2 }), 0), withHr(ecg(1800), 1800), mot(0)])), 'ECGDex:-1800:pairwise');
-      T.eq('a node whose readback found it right takes no pooled move', moved(fuse([rec('CPAPDex', ['apnea', 'hypopnea'], 0, null, { rtcOffsetS: 2 }), oxy(1800)])), '');
-      var cpapRb = rec('CPAPDex', ['apnea', 'hypopnea'], 0, null, { rtcOffsetS: 1800 });
+      T.eq(
+        'control \u00b7 a right ring does not stop the move of a late ECGDex',
+        moved(fuse([withHr(oxy(0, null, { rtcOffsetS: 2, rtcResetSuspect: false }), 0), withHr(ecg(1800), 1800), mot(0)])),
+        'ECGDex:-1800:pairwise'
+      );
+      T.eq('a node whose readback found it right takes no pooled move', moved(fuse([rec('CPAPDex', ['apnea', 'hypopnea'], 0, null, { rtcOffsetS: 2, rtcResetSuspect: false }), oxy(1800)])), '');
+      var cpapRb = rec('CPAPDex', ['apnea', 'hypopnea'], 0, null, { rtcOffsetS: 1800, rtcResetSuspect: false });
       T.eq('a node with a readback takes no pooled move on top of it', moved(fuse([cpapRb, oxy(2400)])), 'CPAPDex:1800:rtc-readback');
-      var both3 = fuse([oxy(0, null, { rtcOffsetS: 1800, clockAlignment: { rungLevel: 1, rung: 'companion', shiftMs: 1800000 } }), ecg(1800)]);
+      var both3 = fuse([oxy(0, null, { rtcOffsetS: 1800, rtcResetSuspect: false, clockAlignment: { rungLevel: 1, rung: 'companion', shiftMs: 1800000 } }), ecg(1800)]);
       T.eq('a node that took a measured shift takes no readback on top of it', moved(both3) + '|' + both3.clockAlignment.applied.length + '|' + both3.findings.length, '|1|40');
 
       /* Each record moves by its OWN readback. */
       var half1 = base.slice(0, 20),
         half2 = base.slice(20);
-      var own = fuse([oxy(0, half1, { rtcOffsetS: 1800 }), oxy(0, half2, { rtcOffsetS: 600 }), ecg(1800, half1), ecg(600, half2)]);
+      var own = fuse([oxy(0, half1, { rtcOffsetS: 1800, rtcResetSuspect: false }), oxy(0, half2, { rtcOffsetS: 600, rtcResetSuspect: false }), ecg(1800, half1), ecg(600, half2)]);
       T.eq('two ring records with two readbacks: each moves by its own', moved(own), 'OxyDex:1800:rtc-readback,OxyDex:600:rtc-readback');
       T.eq('…and all 40 events fuse', own.findings.length, 40);
-      var small = fuse([oxy(0, half1, { rtcOffsetS: 1800 }), oxy(0, half2, { rtcOffsetS: 2 }), ecg(1800, half1), ecg(0, half2)]);
+      var small = fuse([oxy(0, half1, { rtcOffsetS: 1800, rtcResetSuspect: false }), oxy(0, half2, { rtcOffsetS: 2, rtcResetSuspect: false }), ecg(1800, half1), ecg(0, half2)]);
       T.eq('a second record with a readback of 2 s stays', moved(small), 'OxyDex:1800:rtc-readback');
       T.eq('…all 40 events fuse, and nothing is held back', small.findings.length + '|' + small.clockSkew.notApplied.length, '40|0');
-      var none = fuse([oxy(0, half1, { rtcOffsetS: 1800 }), oxy(0, half2), ecg(1800, half1), ecg(0, half2)]);
+      var none = fuse([oxy(0, half1, { rtcOffsetS: 1800, rtcResetSuspect: false }), oxy(0, half2), ecg(1800, half1), ecg(0, half2)]);
       T.eq('a second record with no readback stays', moved(none), 'OxyDex:1800:rtc-readback');
       T.eq(
         '…and is listed, with no offset, because nothing measured it',
         JSON.stringify(none.clockSkew.notApplied),
         JSON.stringify([{ node: 'OxyDex', rec: 1, offsetSec: null, reason: 'no-readback-on-this-record' }])
       );
-      var reset = fuse([oxy(0, half1, { rtcOffsetS: 1800 }), oxy(0, half2, { rtcResetSuspect: true, rtcOffsetS: 1800 }), ecg(1800, half1), ecg(0, half2)]);
+      var reset = fuse([oxy(0, half1, { rtcOffsetS: 1800, rtcResetSuspect: false }), oxy(0, half2, { rtcResetSuspect: true, rtcOffsetS: 1800 }), ecg(1800, half1), ecg(0, half2)]);
       T.eq(
         'a second record with a suspected clock reset stays, and its veto is its notice',
         moved(reset) + '|' + reset.clockSkew.notApplied.length + '|' + (reset.clockSkew.vetoes || []).length,
@@ -32920,6 +32924,7 @@
       var pairsOf = (F) => JSON.stringify(((F.heartRate && F.heartRate.pairs) || []).map((p) => [p.a, p.b, p.n, p.maeBpm]));
       var ring = mk('OxyDex', { eventSec: -2400, rateSec: -2400 });
       ring.rtcOffsetS = 2400;
+      ring.rtcResetSuspect = false; // R4 · a readback counts only beside a reset check that says false
       var rtc = RF([mk('ECGDex', {}), ring], { toleranceSec: 120 }),
         oneClock = RF([mk('ECGDex', {}), mk('OxyDex', {})], { toleranceSec: 120 });
       T.eq('a clock readback is applied on its own word', state(rtc.clockSkew), 'OxyDex rtc-readback  ');
@@ -117106,7 +117111,8 @@
       T.eq('a reset field that nobody declared vetoes nothing', JSON.parse(sources({}))[0], []);
       T.eq('a declared reset vetoes the ring', sources({ rtcResetSuspect: true }), '[["OxyDex:rtc-reset-suspect"],[]]');
       T.eq('a recorded seam vetoes the ring', sources({ validity: { seams: 1, seamsReason: null } }), '[["OxyDex:clock-seam"],[]]');
-      T.eq('a declared offset is a finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600 }), '[[],["OxyDex:rtc-readback"]]');
+      T.eq('a declared offset is a finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600, rtcVerifiedAtMs: t0 }), '[[],["OxyDex:rtc-readback"]]');
+      T.eq('R4 · an offset with no verified read and no reset field is no finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600 }), '[[],[]]');
       T.eq('control · a clean ring raises nothing', sources({}), '[[],[]]');
 
       // ∅ the block describes ONE recording, so several nights get null and a reason, never `false`
@@ -171558,6 +171564,117 @@
         discs('Typical difference').join() !== discs('SDNN').join() && discs('SDNN').length > 0,
         discs('Typical difference').join() + ' | ' + discs('SDNN').join()
       );
+    });
+
+    /* R1–R4 (Tern #26098 §5) — an absent stamp, count or reset check reads as absent in integrator-dsp, never as 0. */
+    group('Integrator: an undated run, an absent count and an unchecked readback stay absent (R1–R4)', 'integrator-dsp · absence · sleep · posture · hr · clock-skew', function (T) {
+      var D = env.IntegratorDSP || {};
+      T.ok('the adapters and the clock detector are available', typeof D.normalizeFile === 'function' && typeof D.detectClockSkew === 'function');
+      if (typeof D.normalizeFile !== 'function' || typeof D.detectClockSkew !== 'function') return;
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        MIN = 60000;
+      var one = function (node, body) {
+        var f = D.normalizeFile(
+          Object.assign({ schema: { name: 'ganglior.node-export', version: '1.0', bus: 'ganglior', node: node }, recording: { startEpochMs: t0, durationMin: 120 }, ganglior_events: [] }, body),
+          node + '.json'
+        );
+        return f.recs[0];
+      };
+      var why = function (r, key) {
+        return ((r && r.summary && r.summary.stageSeriesReasons) || {})[key] || null;
+      };
+
+      /* R1 — a run without a finite start or end is refused before the loop, and counted. */
+      var motion = function (runs) {
+        return one('MotionDex', { motion: { postureRuns: runs, postureStream: 'chestAcc' } });
+      };
+      var undated = motion([
+        { startMs: null, endMs: t0 + 10 * MIN, pos: 'supine' },
+        { startMs: t0 + 10 * MIN, endMs: null, pos: 'left' },
+        { startMs: t0 + 20 * MIN, endMs: t0 + 30 * MIN, pos: 'prone' }
+      ]).series.posture;
+      T.eq('R1 · two undated runs are counted and give no point', [undated.undatedRuns, undated.pts.length].join(), '2,20');
+      T.ok(
+        'R1 · no point sits before the night',
+        undated.pts.every(function (p) {
+          return p.tMs >= t0 + 20 * MIN;
+        })
+      );
+      var dated = motion([
+        { startMs: t0, endMs: t0 + 10 * MIN, pos: 'supine' },
+        { startMs: t0 + 10 * MIN, endMs: t0 + 20 * MIN, pos: 'left' }
+      ]).series.posture;
+      T.eq('R1 CONTROL · dated runs count 0 refused runs', [dated.undatedRuns, dated.pts.length].join(), '0,40');
+      var none = motion([{ startMs: null, endMs: t0 + 10 * MIN, pos: 'supine' }]);
+      T.eq('R1 · a list with no dated run refuses with its reason', [none.series.posture ? 'series' : 'none', why(none, 'posture')].join(), 'none,no-dated-window');
+
+      /* R2 — a ring segment without a finite tMin has no start, and the segment before it has no end. */
+      var ring = function (segments) {
+        return one('OxyDex', {
+          nights: [{ date: '2026-06-10', t0Ms: t0, stats: { durationMin: 120 }, newMetrics: { sleepWake: { method: 'test', epochSec: 30, nEpochs: 240, segments: segments } } }]
+        });
+      };
+      var holed = ring([
+        { tMin: 0, stage: 'Wake' },
+        { tMin: null, stage: 'Asleep' },
+        { tMin: 60, stage: 'Asleep' }
+      ]).series.stage;
+      T.eq('R2 · a null tMin refuses its segment and the one before it', [holed.undatedRuns, holed.pts.length, holed.pts[0].tMs - t0].join(), '2,120,' + 60 * MIN);
+      var whole = ring([
+        { tMin: 0, stage: 'Wake' },
+        { tMin: 30, stage: 'Asleep' },
+        { tMin: 60, stage: 'Asleep' }
+      ]).series.stage;
+      T.eq('R2 CONTROL · dated segments keep the wake at the start', [whole.undatedRuns, whole.pts.length, whole.pts[0].cls].join(), '0,240,wake');
+
+      /* R3 — a CPAP pulse window with an absent count gives a null rate. */
+      var cpap = function (nOf) {
+        var rows = Array.from({ length: 60 }, function (_, i) {
+          var c = nOf(i);
+          return { tMs: t0 + i * MIN, bpm: 60, n: c, of: c };
+        });
+        return one('CPAPDex', { metrics: {}, timeseries: { pulseEpochSec: 60, pulse: rows } });
+      };
+      var rated = function (r) {
+        return r.series.hr.pts.filter(function (p) {
+          return p.bpm != null;
+        }).length;
+      };
+      T.eq('R3 · 10 windows with an absent count give a null rate', rated(cpap((i) => (i < 10 ? null : 60))), 50);
+      T.eq('R3 CONTROL · counted windows keep their rate', rated(cpap(() => 60)), 60);
+
+      /* R4 — a readback with a null reset field moves nothing, and keeps its reason beside the offset. */
+      var rec = function (reset) {
+        var ev = Array.from({ length: 10 }, function (_, k) {
+          return { tMs: t0 + k * 10 * MIN, t: '00:00:00', impulse: 'desat_event', node: 'OxyDex', conf: 0.8 };
+        });
+        var r = { node: 'OxyDex', label: 'oxy.json', t0Ms: t0, dateUnknown: false, events: ev, rtcOffsetS: 1800 };
+        if (reset !== undefined) r.rtcResetSuspect = reset;
+        return r;
+      };
+      var rb = function (cs) {
+        return cs.findings
+          .filter(function (f) {
+            return f.source === 'rtc-readback';
+          })
+          .map(function (f) {
+            return f.offsetSec;
+          })
+          .join();
+      };
+      var unchecked = D.detectClockSkew([rec(null)], { toleranceSec: 120 });
+      T.eq('R4 · a null reset field declares no readback move', rb(unchecked), '');
+      T.eq('R4 · the refused offset keeps its reason', JSON.stringify(unchecked.readbackRefused), '[{"node":"OxyDex","rec":0,"offsetSec":1800,"reason":"readback-not-verified"}]');
+      T.eq('R4 · an absent reset field declares no readback move', rb(D.detectClockSkew([rec(undefined)], { toleranceSec: 120 })), '');
+      var checked = D.detectClockSkew([rec(false)], { toleranceSec: 120 });
+      T.eq('R4 CONTROL · a checked readback declares its offset, and nothing refuses it', [rb(checked), checked.readbackRefused.length].join('|'), '1800|0');
+      T.eq(
+        'R4 CONTROL · a reset suspect stays refused and is not a refused readback',
+        [rb(D.detectClockSkew([rec(true)], { toleranceSec: 120 })), D.detectClockSkew([rec(true)], { toleranceSec: 120 }).readbackRefused.length].join('|'),
+        '|0'
+      );
+      var fused = D.runFusion([rec(null)], { toleranceSec: 120 });
+      T.eq('R4 · the fusion does not move a record by an unchecked readback', ((fused.clockSkew && fused.clockSkew.applied) || []).length, 0);
     });
 
     /* INTEGRATOR-COMPARATORS A4 — nights that this test chose, through the real adapters. */

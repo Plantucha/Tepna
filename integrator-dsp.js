@@ -1225,13 +1225,29 @@ function _clsSeries(epochSec, pts, noneReason) {
   });
   return any ? { epochSec: epochSec, pts: dated } : { reason: _topReason(dated) };
 }
+/* A run needs a finite start and a finite end, with the end not before the start. Any other run is refused
+   BEFORE the loop and counted in `undated`: a null start read as 0 put points in 1970, and with a real end it
+   made tens of millions of them. */
 function _runPts(runs, stepMs) {
-  var out = [];
+  var out = [],
+    undated = 0;
   runs.forEach(function (r) {
+    if (!(typeof r.startMs === 'number' && isFinite(r.startMs) && typeof r.endMs === 'number' && isFinite(r.endMs) && r.endMs >= r.startMs)) {
+      undated++;
+      return;
+    }
     // Each point sits at the start of its step. A run is a whole number of steps long.
     for (var k = 0; k < Math.round((r.endMs - r.startMs) / stepMs); k++) out.push({ tMs: r.startMs + k * stepMs, cls: r.cls, reason: r.reason });
   });
-  return out;
+  return { pts: out, undated: undated };
+}
+/* The class series of a list of runs. `undatedRuns` counts the refused runs. When no run has a date, the
+   series refuses with `no-dated-window`. */
+function _runSeries(epochSec, runs, noneReason) {
+  var rp = _runPts(runs, epochSec * 1000);
+  var s = !rp.pts.length && rp.undated ? { reason: 'no-dated-window' } : _clsSeries(epochSec, rp.pts, noneReason);
+  s.undatedRuns = rp.undated;
+  return s;
 }
 function _ringSleepSeries(night, t0Ms) {
   var sw = night && night.newMetrics && night.newMetrics.sleepWake;
@@ -1240,14 +1256,18 @@ function _ringSleepSeries(night, t0Ms) {
   var runs = sw.segments.map(function (g, i) {
     var next = sw.segments[i + 1],
       cls = STAGE_CLS[String(g.stage).toLowerCase()] || null;
+    // A segment without a finite `tMin` has no start, and the segment before it has no end (R2).
+    var at = function (m) {
+      return typeof m === 'number' && isFinite(m) ? t0Ms + m * 60000 : null;
+    };
     return {
-      startMs: t0Ms + g.tMin * 60000,
-      endMs: t0Ms + (next ? next.tMin * 60000 : sw.nEpochs * sw.epochSec * 1000),
+      startMs: at(g.tMin),
+      endMs: next ? at(next.tMin) : t0Ms + sw.nEpochs * sw.epochSec * 1000,
       cls: cls,
       reason: cls ? null : 'no-pulse-and-no-motion'
     };
   });
-  return _clsSeries(sw.epochSec, _runPts(runs, sw.epochSec * 1000), 'no-stage-series-in-export');
+  return _runSeries(sw.epochSec, runs, 'no-stage-series-in-export');
 }
 function _stageSeries(json, node, t0Ms) {
   var ts = (json && json.timeseries) || {},
@@ -1305,14 +1325,11 @@ function _stageSeries(json, node, t0Ms) {
     var mo = json.motion || {},
       runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
     out.posture = runs
-      ? _clsSeries(
+      ? _runSeries(
           30,
-          _runPts(
-            runs.map(function (r) {
-              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
-            }),
-            30000
-          ),
+          runs.map(function (r) {
+            return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+          }),
           'no-posture-series-in-export'
         )
       : { reason: 'no-posture-series-in-export' };
@@ -1366,7 +1383,9 @@ function _hrSeries(json, node) {
     if (!(ts.pulseEpochSec > 0)) return { reason: 'hr-series-has-no-clock' };
     epochSec = ts.pulseEpochSec;
     ts.pulse.forEach(function (e) {
-      pts.push({ tMs: e.tMs, bpm: e.n >= HR_MIN_COVERED * e.of ? num(e.bpm) : null });
+      // An absent count is not a full window: `null >= 0` is true in JavaScript (R3).
+      var counted = num(e.n) != null && num(e.of) != null && e.of > 0;
+      pts.push({ tMs: e.tMs, bpm: counted && e.n >= HR_MIN_COVERED * e.of ? num(e.bpm) : null });
     });
   } else {
     if (!Array.isArray(ts.epochs)) return { reason: 'no-hr-series-in-export' };
@@ -5663,9 +5682,10 @@ function _legBestShift(legA, legB, spec, minWindows) {
   }
   return best ? { sec: best.sec, edge: !read[best.sec - SHIFT_STEP_SEC] || !read[best.sec + SHIFT_STEP_SEC] } : null;
 }
-/* The host read the clock of this record, so a comparison of signals does not move it. */
+/* The host read the clock of this record, so a comparison of signals does not move it. The reset field must
+   say `false`: a null field means that nobody looked, and an unchecked read is not a read (R4). */
 function _hasReadback(r) {
-  return !!r && r.rtcResetSuspect !== true && r.rtcOffsetS != null && isFinite(r.rtcOffsetS);
+  return !!r && r.rtcResetSuspect === false && r.rtcOffsetS != null && isFinite(r.rtcOffsetS);
 }
 /* Record `ri` against each partner record, before and after `offsetSec`. `skip` holds, by index, the records that
    have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
@@ -9909,6 +9929,13 @@ function detectClockSkew(recs, opts) {
      with `source:'rtc-readback'` (distinct from `pairwise`/`pooled`) so a consumer can tell where the
      number came from. Reset-suspect recs are excluded above; their placement is unmeasured, not
      off by a knowable amount. */
+  /* R4 — an offset that a readback states, refused because no reset check stands beside it. It keeps its
+     reason, so the screen and the export can say why the offset did not move the record. */
+  var readbackRefused = [];
+  (recs || []).forEach(function (r, ri) {
+    if (r && r.rtcResetSuspect == null && typeof r.rtcOffsetS === 'number' && isFinite(r.rtcOffsetS) && Math.abs(r.rtcOffsetS) > tolSec)
+      readbackRefused.push({ node: r.node, rec: ri, offsetSec: r.rtcOffsetS, reason: 'readback-not-verified' });
+  });
   (recs || []).forEach(function (r, ri) {
     var o = _readbackShiftSec(r, tolSec);
     if (o == null) return;
@@ -9924,7 +9951,16 @@ function detectClockSkew(recs, opts) {
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
-  return { pairs: pairs, pairsNotExamined: pairsNotExamined, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+  return {
+    pairs: pairs,
+    pairsNotExamined: pairsNotExamined,
+    findings: findings,
+    unattributed: unattributed,
+    beatCheck: _beatSkewCheck(recs, pairs, opts),
+    vetoes: vetoes,
+    seamCensus: seamCensus,
+    readbackRefused: readbackRefused
+  };
 }
 
 var RTC_READBACK_METHOD = 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)';
@@ -9933,7 +9969,7 @@ var RTC_READBACK_METHOD = 'device+host RTC readback (`_rtclog.csv` via capture-h
    nothing measured that, when the clock may have reset, or when the offset is inside the match
    tolerance. The detector declares this number and `runFusion` applies it, so both read it here. */
 function _readbackShiftSec(r, tolSec) {
-  if (!r || r.rtcResetSuspect === true) return null;
+  if (!r || r.rtcResetSuspect !== false) return null;
   var o = r.rtcOffsetS;
   return o != null && isFinite(o) && Math.abs(o) > tolSec ? o : null;
 }
@@ -11063,6 +11099,8 @@ function runFusion(recs, opts) {
          which is readable because a refusal names itself; the CENSUS is the opposite case — its
          absence is exactly the silence the owner's ruling forbids, so it ships even empty. */
       seamCensus: skew.seamCensus || [],
+      /* R4 — each readback offset that no reset check stands beside, with its reason. It ships even empty. */
+      readbackRefused: skew.readbackRefused || [],
       vetoes: skew.vetoes && skew.vetoes.length ? skew.vetoes : undefined
     },
     hrSource: hrSource,
