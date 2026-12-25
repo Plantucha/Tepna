@@ -57,6 +57,9 @@ def _reconnects(samples: list[tuple]) -> tuple[int, str | None]:
     rows. The edges of `connected` do not: the poller wrote no row while a radio recovered, and four
     recoveries in an hour then read as a measured 0 (board #25698, W3).
 
+    A restart of the daemon sets the counter back, and `counter_growth` counts increases only. So the first
+    connection after a restart is not in the count: the restart causes it, not the radio (Tern, board #25722).
+
     A file with no counter for this device keeps the edge count, and the reason says so."""
     counted = {path for *_, epoch, path in samples if epoch is not None}
     files = {path for *_, path in samples}
