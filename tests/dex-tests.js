@@ -105818,7 +105818,9 @@
             var _sg = (gated.oximetry || []).map(function (o) {
               return o.selfGate + '/' + o.pulseLane;
             });
-            T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present ungated/absent null/null');
+            T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present fall-rate-only/absent null/null');
+            var _old = CF.cpapBuildExport({ t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0), metrics: { residualAHI: 4.2 }, sessions: [{ oximetry: { available: true, odi: 4.7, analyzedHours: 6 } }] });
+            T.eq('∅ …and a lane that names no pulse state stays ungated, not fall-rate-only', [_old.oximetry[0].selfGate, _old.oximetry[0].pulseLane], ['ungated', null]);
             /* DESAT-SIDES (Tern #22845) — the export gave a lower `desatCount` and no count of what the rule removed. */
             var _lc = CF.cpapBuildExport({
               t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0),

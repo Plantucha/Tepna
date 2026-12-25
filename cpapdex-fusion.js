@@ -520,7 +520,8 @@
           // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
           ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
           ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
-          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
+          // With no pulse the fall rate alone judged the events (Tern #24935). A lane that names no state is 'ungated'.
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : o.pulseLane === 'absent' ? 'fall-rate-only' : 'ungated'
         };
       }),
       quality: {
