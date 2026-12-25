@@ -444,7 +444,7 @@
       cite: 'Beats that the classifier marks ventricular; it misses most PVCs against expert labels'
     },
     pac: { label: 'PACs (S)', unit: 'beats', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Beats that the classifier marks supraventricular; many real PVCs land here' },
-    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Consecutive pairs of marked PVCs; a missed PVC breaks the pair' },
+    couplets: { label: 'Couplets', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Runs of exactly two marked PVCs; a missed PVC breaks the pair' },
     runsGE3: {
       label: 'Ventr. runs ≥3',
       unit: 'count',

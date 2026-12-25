@@ -8429,7 +8429,7 @@
                appears only when a window refused, so a clean night keeps today's bytes. */
             ...(Array.isArray(r.morph.qtcTrendRefused) && r.morph.qtcTrendRefused.length ? { qtcTrendRefused: r.morph.qtcTrendRefused } : {}),
             qtcTrendNote: r.morph.qtcTrend
-              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — no sample before the window edge confirms the end, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose. A window that met a blanking run from the capture sidecar is listed in `qtcTrendRefused` with its minute, its beat count and the reason `blanking-run`.'
+              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — no sample before the window edge confirms the end, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose. A window with no value is listed in `qtcTrendRefused` with its minute, its beat count and its reason: `blanking-run` (a blanking run of the capture sidecar), `too-few-beats` (under 40), or the reason of the QT.'
               : 'Withheld — recording too short / too few clean windows for a QTc trend (single summary QTc in `intervals` only).',
             twa: r.morph.twa ? r.morph.twa.uv : null,
             tWaveAlternans: r.morph.twa
@@ -8449,6 +8449,9 @@
             afScreen: {
               verdict: r.morph.af.verdict,
               flaggedWindowsPct: r.morph.af.suspiciousPct,
+              // the share is over the scored windows, of all the 32-beat windows of the record
+              windowsScored: r.morph.af.windowsScored == null ? null : r.morph.af.windowsScored,
+              windowsTotal: r.morph.af.windowsTotal == null ? null : r.morph.af.windowsTotal,
               deltaRREntropy: r.morph.af.shannon,
               /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
                  refused because a dropout ran through them. `null` means the mask never arrived. */

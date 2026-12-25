@@ -658,6 +658,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      when the beat series spans no time, so every surface that printed them by concatenation read
      `null%` and graded the absence against a threshold. */
   const pv = (v, u) => (v == null || !isFinite(v) ? '—' : v + (u || ''));
+  // the share of the AF screen is over the scored windows, so both counts stand beside it
+  const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
      false and `(null / 60).toFixed(0)` is "0", so the bare ternary printed "0 min" over it. */
   const durTxt = (sec) => (sec == null || !isFinite(sec) ? 'an unmeasured duration' : sec >= 3600 ? (sec / 3600).toFixed(1) + ' h' : (sec / 60).toFixed(0) + ' min');
@@ -794,6 +796,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            screen through the dropouts" are not the same sentence. */
         sub:
           (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
+          afCover(r.morph.af) +
           (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : '') +
           ({
             'no-af': ' · does not exclude AF',
@@ -1199,6 +1202,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
   };
+  /* The reasons of the QTc windows with no value, each with its count. */
+  const QTC_WINDOW_WHY = { 'blanking-run': 'a blanking run', 'too-few-beats': 'under 40 beats' };
+  const qtcRefusedNote = (list) => {
+    const by = {};
+    for (const w of list || []) by[w.reason] = (by[w.reason] || 0) + 1; // absence-ok: a counter starts at 0
+    const parts = Object.keys(by).map((k) => by[k] + ' × ' + (QTC_WINDOW_WHY[k] || QT_WHY[k] || k));
+    return parts.length ? ' · no value in ' + list.length + ': ' + parts.join(', ') : '';
+  };
   const qtWhy = (d) => (d && d.qtReason ? QT_WHY[d.qtReason] || d.qtReason : '');
   const qtWhyNote = (d) => (qtWhy(d) ? ' · withheld: ' + qtWhy(d) : '');
   function renderMorph(r) {
@@ -1230,10 +1241,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('ectopyBody').innerHTML = `<div class="q-grid">
       ${eb('PVCs (V)', pv(m.nPVC), pv(m.pvcBurden, '% burden') + assessedSub, pvcSev)}
       ${eb('PACs (S)', pv(m.nPAC), pv(m.pacBurden, '% burden') + assessedSub, pacSev)}
-      ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
-      ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
+      ${eb('Couplets', pv(m.couplets), pv(m.runsGE3) + ' run(s) ≥3', m.couplets == null ? 'neutral' : m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
+      ${eb('Bigeminy', pv(m.bigeminyCycles), 'N-V cycles', m.bigeminyCycles == null ? 'neutral' : m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation. The template comes from the first 400 good beats of the record. Ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular runs ≥3.'}</div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -1280,15 +1291,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
-      if (!qt && !tw) return '';
-      return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">QTc trend: <b>${qt.length}</b> windows → export</div>` : `<div class="gang-pill" style="opacity:.7">QTc trend: too short for windows</div>`}</div>${chart}
+      if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
+      return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">${evBadge('QTc (Bazett)')}QTc trend: <b>${qt.length}</b> windows → export${qtcRefusedNote(m.qtcTrendRefused)}</div>` : `<div class="gang-pill" style="opacity:.7">${evBadge('QTc (Bazett)')}QTc trend: ${(m.qtcTrendRefused || []).length ? 'fewer than two windows gave a value' + qtcRefusedNote(m.qtcTrendRefused) : 'too short for windows'}</div>`}</div>${chart}
       <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it. The noise control reads the same beats in the order A, A, B, B, which cannot hold an alternans, so the two figures are read side by side. The page gives no limit and no verdict. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
       <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${afCover(af)}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
     </div>
     <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> It gives many false alarms: in short recordings at rest, it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %), and its plan permitted an upper limit of 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
     $('morphSection').style.display = 'block';
@@ -2276,9 +2287,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
             ],
             ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
-            ['Couplets', r.morph.couplets, 'count', '0', r.morph.couplets > 0 ? 'warn' : 'ok', 'Consecutive PVC pairs'],
-            ['Ventr. runs ≥3', r.morph.runsGE3, 'count', '0', r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
-            ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
+            ['Couplets', pv(r.morph.couplets), 'count', '0', r.morph.couplets == null ? 'neutral' : r.morph.couplets > 0 ? 'warn' : 'ok', 'Runs of exactly two PVCs'],
+            ['Ventr. runs ≥3', pv(r.morph.runsGE3), 'count', '0', r.morph.runsGE3 == null ? 'neutral' : r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
+            ['Bigeminy', pv(r.morph.bigeminyCycles), 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
@@ -2313,10 +2324,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
               r.morph.af.suspiciousPct != null
                 ? r.morph.af.suspiciousPct +
-                  '% windows irregular · ΔRR entropy ' +
+                  '% windows irregular' +
+                  afCover(r.morph.af) +
+                  ' · ΔRR entropy ' +
                   r.morph.af.shannon +
                   ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
-                : 'no window gave enough readable beats to screen'
+                : 'no window gave enough readable beats to screen' + afCover(r.morph.af)
             ]
           ]
         : []),

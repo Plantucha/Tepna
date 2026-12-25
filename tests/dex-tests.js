@@ -26612,6 +26612,152 @@
       T.eq('no limit and no verdict travels', JSON.stringify(['abnormal' in both, 'thresholdUv' in both]), '[false,false]');
     });
 
+    /* Ruling #25780, points 5, 6 and 7. */
+    group('ECGDex morphology — a couplet is a run of exactly two, and no assessed beat gives no pattern count', 'ecgdex-morph · couplets · absence', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed for the couplets', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* Made-up beats at 1 s. A beat in `runs` is early, wide and inverted. */
+      function count(runs, q) {
+        var fs = 130,
+          n = 70,
+          at = [],
+          rr = [],
+          t = 5 * fs,
+          strange = {},
+          k;
+        runs.forEach(function (r) {
+          for (var i = 0; i < r[1]; i++) strange[r[0] + i] = 1;
+        });
+        for (k = 0; k < n; k++) {
+          var ms = strange[k] ? 650 : strange[k - 1] ? 1350 : 1000;
+          if (k) t += (ms / 1000) * fs;
+          at.push(Math.round(t));
+          rr.push(ms);
+        }
+        var x = new Int16Array(Math.round(t) + 5 * fs);
+        at.forEach(function (c, b) {
+          var w = strange[b] ? 14 : 5;
+          for (var j = -w; j <= w; j++) x[c + j] = Math.round(900 * Math.cos((j / w) * 1.57) * (strange[b] ? -1 : 1));
+        });
+        return M.classifyBeats(
+          x,
+          x,
+          fs,
+          at,
+          rr,
+          rr.map(function () {
+            return q;
+          })
+        );
+      }
+      var pick = function (r) {
+        return JSON.stringify([r.nPVC, r.couplets, r.runsGE3, r.longestRun]);
+      };
+      T.eq('a run of two is one couplet', pick(count([[20, 2]], 0.9)), '[2,1,0,2]');
+      T.eq('a run of three is one run and no couplet', pick(count([[20, 3]], 0.9)), '[3,0,1,3]');
+      T.eq('a run of four is one run and no couplet', pick(count([[20, 4]], 0.9)), '[4,0,1,4]');
+      T.eq(
+        'two couplets and a run of three',
+        pick(
+          count(
+            [
+              [15, 2],
+              [30, 3],
+              [45, 2]
+            ],
+            0.9
+          )
+        ),
+        '[7,2,1,3]'
+      );
+      T.eq(
+        'CONTROL · single beats give 0, which is a count',
+        pick(
+          count(
+            [
+              [20, 1],
+              [40, 1]
+            ],
+            0.9
+          )
+        ),
+        '[2,0,0,1]'
+      );
+      var none = count([[20, 2]], 0.1);
+      T.eq(
+        'with no assessed beat each of the four counts is absent',
+        JSON.stringify([none.beatsAssessed, none.couplets, none.longestRun, none.runsGE3, none.bigeminyCycles]),
+        '[0,null,null,null,null]'
+      );
+    });
+
+    group('ECGDex QTc trend — each window with no value gives its reason', 'ecgdex-morph · qtc trend · refused', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.qtcTrend !== 'function') {
+        T.skip('ECGMorph.qtcTrend exposed for the refused list', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* Made-up beats at 0.8 s, windows of 1 min. `plan[m]` changes minute m: `few` keeps one beat of
+         three, `flat` has no T wave, so no T end comes before the window edge. `ect` marks each
+         beat as ectopic, so no median beat is built. */
+      function trend(plan, sec) {
+        var fs = 130,
+          at = [],
+          rr = [],
+          q = [],
+          x = new Float64Array((sec + 4) * fs),
+          last = null;
+        for (var k = 0; k * 0.8 < sec; k++) {
+          var t = 1 + k * 0.8,
+            m = plan[Math.floor((k * 0.8) / 60)];
+          for (var j = Math.round((t - 0.1) * fs); j < (t + 0.6) * fs; j++) {
+            var u = j / fs - t;
+            x[j] += 1000 * Math.exp(-Math.pow(u / 0.012, 2)) + (m === 'flat' ? 0 : 300) * Math.exp(-Math.pow((u - 0.28) / 0.045, 2));
+          }
+          if (m === 'few' && k % 3) continue;
+          at.push(t * fs);
+          rr.push(last == null ? 800 : Math.round((t - last) * 1000));
+          q.push(m === 'ect' ? 'V' : 'N');
+          last = t;
+        }
+        var refused = [];
+        var out = M.qtcTrend(
+          Int16Array.from(x, Math.round),
+          fs,
+          at,
+          rr,
+          rr.map(function () {
+            return 1;
+          }),
+          q,
+          1,
+          null,
+          { refused: refused }
+        );
+        return { n: out ? out.length : null, refused: refused };
+      }
+      var list = function (r) {
+        return JSON.stringify(
+          r.refused.map(function (w) {
+            return [w.tMin, w.nBeats, w.reason];
+          })
+        );
+      };
+      var clean = trend({}, 500);
+      T.eq('CONTROL · a clean record refuses nothing, and the cut last window is no refusal', JSON.stringify([clean.n, clean.refused]), '[8,[]]');
+      var got = trend({ 2: 'few', 4: 'flat', 6: 'ect' }, 500);
+      T.eq('three windows leave the trend', got.n, 5);
+      T.eq('and each one gives its minute, its beats and its reason', list(got), '[[2,25,"too-few-beats"],[4,75,"t-end-saturated"],[6,75,"no-median-beat"]]');
+      T.eq(
+        'with no value at all the list still travels',
+        JSON.stringify([trend({ 0: 'flat', 1: 'flat', 2: 'flat' }, 170).n, trend({ 0: 'flat', 1: 'flat', 2: 'flat' }, 170).refused.length]),
+        '[null,3]'
+      );
+    });
+
     group('ECGDex T-wave alternans — the export carries the windows and the noise control', 'ecgdex-dsp · alternans · export', function (T) {
       var E = env.ECGDSP || (env.ECGDex && env.ECGDex.ECGDSP);
       if (!E || typeof E.buildSummaryExport !== 'function') {
@@ -26641,6 +26787,9 @@
       T.eq('each figure travels beside its control', JSON.stringify([t.uv, t.controlUv, t.nWindows, t.nBeats, t.max, t.controlMaxUv]), '[40,12,3,128,{"uv":70,"tMin":8.5,"nBeats":90},15]');
       T.eq('the limit and its flag are gone', JSON.stringify(['abnormal' in t, 'thresholdUv' in t, 'reason' in t]), '[false,false,false]');
       var none = put({ uv: null, controlUv: null, nWindows: 0, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: 0, method: 'm', reason: 'too-few-beats' });
+      r.morph.af = Object.assign({}, r.morph.af, { windowsScored: 4, windowsTotal: 10 });
+      var af = put(null).afScreen;
+      T.eq('the AF block carries the scored count and the total', JSON.stringify([af.windowsScored, af.windowsTotal]), '[4,10]');
       T.eq(
         'a refusal travels with its reason and no number',
         JSON.stringify([none.twa, none.tWaveAlternans.uv, none.tWaveAlternans.max, none.tWaveAlternans.nWindows, none.tWaveAlternans.reason]),
@@ -76047,6 +76196,14 @@
       T.eq('when no window keeps an interval the verdict is insufficient, never `no-af`', [allS.verdict, allS.suspiciousPct, allS.irregIndex, allS.shannon], ['insufficient', null, null, null]);
       T.eq('and the count says how many windows gave no feature', allS.windowsNoFeature, 10);
       T.eq('CONTROL · a readable record counts none', M.afScreen(wild, good, normal).windowsNoFeature, 0);
+      /* Ruling #25780, point 5: the share travels with the scored count and the total. */
+      var third = good.map(function (g, i) {
+        return Math.floor(i / W) % 3 ? 0.1 : g;
+      });
+      var part = M.afScreen(wild, third, normal);
+      T.eq('the counts say how many of all the windows gave the share', [part.windowsScored, part.windowsTotal], [4, 10]);
+      T.eq('CONTROL · a readable record scores each window', [M.afScreen(wild, good, normal).windowsScored, M.afScreen(wild, good, normal).windowsTotal], [10, 10]);
+      T.eq('and with no readable interval the counts still travel', [allS.windowsScored, allS.windowsTotal], [10, 10]);
 
       /* The limits that the blind read judged. A change here is a different rule, and owes a new test set. */
       var src = String((env.sources || {})['ecgdex-morph.js'] || '');
@@ -181487,6 +181644,27 @@
       T.ok('ANTI-VACUITY · the app draws its pills with this markup', src.split('<div class="gang-pill"').length > 20);
       T.eq('no pill prints a value without a badge', JSON.stringify(bare(src)), '[]');
       T.eq('CONTROL · a bare pill is seen', bare('<div class="gang-pill">x ${a.b}</div>').length, 1);
+      /* Ruling #25780, points 5 and 7: the two notes that stand beside a result. */
+      var part = function (from, to) {
+        var i = src.indexOf(from);
+        return i < 0 ? '' : src.slice(i, src.indexOf(to, i));
+      };
+      var notes = new Function(
+        part('const pv = ', '\n') +
+          part('const afCover = ', '\n') +
+          part('const QT_WHY = ', '/* The reasons of the QTc') +
+          part('const QTC_WINDOW_WHY = ', 'const qtWhy = ') +
+          '; return { af: afCover, qtc: qtcRefusedNote };'
+      )();
+      T.eq('the AF share stands beside its scored count and the total', notes.af({ windowsScored: 4, windowsTotal: 900 }), ' · 4 of 900 windows scored');
+      T.eq('an older result with no count prints none', notes.af({}), '');
+      T.eq('each place that prints the AF share prints the counts', src.split('afCover(').length - 1, 4);
+      T.eq(
+        'the QTc windows with no value print each reason with its count',
+        notes.qtc([{ reason: 'too-few-beats' }, { reason: 'too-few-beats' }, { reason: 't-wave-absent' }]),
+        ' · no value in 3: 2 × under 40 beats, 1 × no T wave cleared the beat noise and the QRS share'
+      );
+      T.eq('and with no refusal nothing prints', notes.qtc([]), '');
       T.eq('CONTROL · a badged pill is not', bare('<div class="gang-pill">${evBadge(\'PIP\')}x ${a.b}</div>').length, 0);
       [
         ['RR irregularity', 'afIrregularity', 'experimental'],
