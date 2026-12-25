@@ -28588,10 +28588,16 @@
           JSON.stringify({ v: H.sqiTxt(measuredSqi), c: H.sqiCls(measuredSqi, 0.7, 0.5) })
         );
 
-        T.ok('🔴 an absent HR/HRV metric is UNGRADED, not the worst grade', H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral', JSON.stringify({ hr: H.hrStat(null), nan: H.hrStat(NaN) }));
-        T.ok('the app has no flat band helper for an HRV value', !/  const sc = /.test(app), 'the helper `sc` is back');
+        /* The flat band helper `sc` left the app with the flat 30 ms grade (Tern #25157 section 3). The rMSSD
+           takes no colour, and the SDNN takes its colour from `PPGProfile.sdnnBand`; each has legs of its own. */
         T.ok(
-          '...HR too, on both sides of its band',
+          '🔴 an absent HR is UNGRADED, not the worst grade',
+          H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral' && H.hrStat(undefined) === 'neutral',
+          JSON.stringify({ nul: H.hrStat(null), nan: H.hrStat(NaN), undef: H.hrStat(undefined) })
+        );
+        T.eq('the flat band helper is in no line of the app', (app.match(/\bsc\(/g) || []).length, 0);
+        T.ok(
+          'control: the HR band fires on measured values, on both sides',
           H.hrStat(55) === 'ok' && H.hrStat(35) === 'bad' && H.hrStat(95) === 'warn',
           JSON.stringify({ ok: H.hrStat(55), bad: H.hrStat(35), warn: H.hrStat(95) })
         );
@@ -69975,19 +69981,22 @@
         const dSrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
         T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
         const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
-        pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
+        pin('hero · a held record takes no tier word', pSrc, /\} else if \(hold\) tier = 'Not graded · this record ' \+ hold;/g);
         pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the card and its value take no class from the age
            value, so no hold is necessary for them. */
         pin('bench card · the rMSSD takes no class, with or without a hold', pSrc, /const sevShown = '';\s*const vcShown = '';/g);
-        pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
-        pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
-        pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
-        pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
+        T.eq('bench card · the two axes read no limit', (pSrc.match(/axisHold|sd1 >= 20|sd2 >= 40/g) || []).length, 0);
+        T.eq('bench card · no sentence names a flat 30 ms limit', (pSrc.match(/flat 30 ms because/g) || []).length, 0);
+        T.eq('bench card · no sentence gives the absent age as the cause of a colour', (pSrc.match(/take no colour because no age is entered/g) || []).length, 0);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the two axes take no colour on any arm. */
+        pin('bench card · SD1 takes no colour', pSrc, /f\('SD1', 'Poincaré short-axis', sd1 != null \? sd1\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
+        pin('bench card · SD2 takes no colour', pSrc, /sd2 != null \? sd2\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
+        pin('tiles · the rMSSD tile is neutral on each arm of the one rule', aSrc, /sub: hrvVerdictSub \|\| rmG\.text,\n\s*s: 'neutral'\n/g);
         pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
-        pin('table · the rMSSD row takes no pill', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic' \+ \(hold \? ' · ' \+ hold : r\.hrvLowConfidence \? ' · low confidence' : ''\), ''\],/g);
+        pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic · ' \+ rmG\.text, ''\],/g);
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -70142,7 +70151,8 @@
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
       /* DELIBERATE UPDATE (Tern #25157 section 3): no card grades the rMSSD, so no card reads this row. */
-      T.eq('rMSSD · no card grades it against the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')'), 0);
+      T.eq('rMSSD · no site of the app grades it against a flat limit', has('sc(r.rmssd') + (app.match(/r\.rmssd >=? \d/g) || []).length, 0);
+      T.eq('rMSSD · the band table states no limit and no rule of the age', [String(B.rmssd.ok), String(B.rmssd.warn), typeof B.rmssd.withAge].join(), 'undefined,undefined,undefined');
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
       T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
@@ -82878,6 +82888,214 @@
         var f = env.PpgDex.compute({ text: eq.input }, { rich: true }).hrv.frequency;
         T.ok('the rich export publishes hrv.frequency.respRate (was absent at any level)', 'respRate' in f, Object.keys(f).join(','));
         T.ok('…and respRateMethod beside it', 'respRateMethod' in f);
+      }
+    });
+
+    group('PpgDex — the removed HRV Score leaves an absent key, and the rMSSD headline has a colour limit (#19919)', 'ppgdex-profile · ppgdex-dsp · hrvdex-dsp · absence · removal', function (T) {
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._envToSeed !== 'function') T.skip('HRVDex reads the absent key as null', 'HRVDex._envToSeed not loaded');
+      else {
+        var envOf = function (pers) {
+          var e = {
+            schema: { name: 'ganglior.node-export', node: 'PpgDex' },
+            recording: { startEpochMs: Date.UTC(2026, 0, 2, 22, 0, 0), durationMin: 420, beats: 21000 },
+            hrv: { time: { hr: 61, rmssd: 44, sdnn: 96 } }
+          };
+          if (pers) e.personalization = pers;
+          return B._envToSeed(e);
+        };
+        var gone = envOf({ restingHR: 61 });
+        T.ok('ANTI-VACUITY · the envelope seeds a row', !!gone && gone._rmssd === 44, JSON.stringify(gone && gone._rmssd));
+        T.eq('HRVDex reads the absent key as null, never 0', gone && gone._hrv, null);
+        T.eq('…and an envelope with no personalization block reads null too', (envOf(null) || {})._hrv, null);
+        /* HRVDex on main (#8632) takes no score from an envelope: the scale is not the vendor's. An old
+           export that holds the key seeds null and names that reason; an absent key names none. */
+        var old = envOf({ ansReadinessScore: 68 }) || {};
+        T.eq('CONTROL · an old export that holds the key seeds null and names the reason (#8632)', JSON.stringify([old._hrv, old._scoreReason]), '[null,"score-source-not-vendor"]');
+        T.eq('…and the absent key names no reason', gone && gone._scoreReason, null);
+      }
+      var dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok('the DSP source is readable', dsp.length > 2000, String(dsp.length));
+      T.eq('the export block writes no ansReadinessScore key', (dsp.match(/ansReadinessScore\s*:/g) || []).length, 0);
+      var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('the limit is one named constant of 250 ms', /const RMSSD_GRADE_MAX_MS = 250;/.test(prof), 'constant missing');
+      /* Review of Jay (#20193): ONE function gives the grade or the named reason, and each surface
+         calls it. These legs call the function at the limit, so the limit has a known answer. */
+      var G = env.PPGProfile && env.PPGProfile.rmssdGrade;
+      if (typeof G !== 'function') T.ok('PPGProfile.rmssdGrade is exported', false);
+      else {
+        var rec = function (o) {
+          return Object.assign({ tier: 'short', hrvLowConfidence: false, ageEntered: true, expRmssd: 40 }, o || {});
+        };
+        var gr = function (o, rm) {
+          var g = G(rec(o), rm);
+          return g.grade + '|' + g.reason;
+        };
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the rule gives no grade against the age estimate. */
+        T.eq('250 ms with an entered age takes no grade from the app estimate', gr(null, 250), 'null|no-reference');
+        T.eq('251 ms with an entered age takes no grade, and the reason names the limit', gr(null, 251), 'null|above-limit');
+        T.eq('400 ms with an entered age takes no grade', gr(null, 400), 'null|above-limit');
+        T.eq('no entered age gives no grade at 60 ms', gr({ ageEntered: false }, 60), 'null|no-reference');
+        T.eq('no entered age gives no grade at 10 ms, so no flat limit colours it', gr({ ageEntered: false }, 10), 'null|no-reference');
+        T.eq('a record under 5 min gives no grade', gr({ tier: 'ultra-short' }, 60), 'null|short-record');
+        T.eq('low confidence gives no grade', gr({ hrvLowConfidence: true }, 60), 'null|low-confidence');
+        T.eq('an absent rMSSD gives no grade, and null is not 0', gr(null, null), 'null|no-rmssd');
+        T.eq('0 ms takes no grade, and the reason names it', gr(null, 0), 'null|not-positive');
+        T.eq('a negative value takes no grade', gr(null, -5), 'null|not-positive');
+        T.eq('0.1 ms is above 0 ms, so the last arm names it', gr(null, 0.1), 'null|no-reference');
+        T.eq('0 ms with no entered age names the value first', gr({ ageEntered: false }, 0), 'null|not-positive');
+        T.eq('a short record is named before the limit', gr({ tier: 'ultra-short' }, 400), 'null|short-record');
+        T.eq(
+          'no value takes a grade against the app estimate of 40 ms',
+          [40, 29, 28]
+            .map(function (v) {
+              return gr(null, v);
+            })
+            .join(),
+          'null|no-reference,null|no-reference,null|no-reference'
+        );
+        T.eq('the text of the last arm names the app estimate', G(rec(), 40).text, 'app estimate ~40 ms');
+        T.eq('…and with no entered age it names no figure', G(rec({ ageEntered: false }), 40).text, 'no reference with a source');
+        T.eq('the text of the limit names 250 ms', G(rec(), 251).text, 'above 250 ms');
+      }
+      var appS = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('the app source is readable', appS.length > 2000, String(appS.length));
+      T.eq('the hero and the age note read the one function, and the bench card reads no grade', (prof.match(/= rmssdGrade\(r, rm\)/g) || []).length, 1);
+      T.ok(
+        'the age note names why a value takes no grade of its own',
+        /else if \(rg\.reason !== 'no-reference'\)\s*(?:\/\*[\s\S]*?\*\/\s*)?ageNote = `rMSSD \$\{r\.dispRm\} ms takes no grade: /.test(prof),
+        'the note arm is missing'
+      );
+      T.eq('the tile and the table row read the one function', (appS.match(/window\.PPGProfile\.rmssdGrade\(r, r\.rmssd\)/g) || []).length, 2);
+      T.eq('no surface of the app holds a flat 30 ms grade of the rMSSD', (appS.match(/sc\(r\.rmssd, 30, 20\)/g) || []).length, 0);
+      T.eq('no surface of the profile holds a flat 30 ms norm', (prof.match(/r\.ageEntered \? r\.expRmssd : 30/g) || []).length, 0);
+      /* ONE PAGE AT 300 ms (Tern #20220). The profile module runs in its own realm with a made-up
+         record. The hero, the sidebar badge, the age note and the bench card must all show no grade. */
+      var fsR = null,
+        vmR = null;
+      try {
+        fsR = require('fs');
+        vmR = require('vm');
+      } catch (_) {}
+      if (!fsR || !vmR) T.skip('one page at 300 ms', 'Node-lane only');
+      else {
+        var page = function (rm, over) {
+          var els = {};
+          var mk = function (id) {
+            var e = {
+              id: id,
+              innerHTML: '',
+              textContent: '',
+              className: '',
+              style: {
+                vars: {},
+                setProperty: function (k, v) {
+                  this.vars[k] = v;
+                }
+              },
+              children: []
+            };
+            e.classList = { add: function () {}, remove: function () {}, toggle: function () {} };
+            e.appendChild = function (c) {
+              if (c && c.id) els[c.id] = c;
+              return c;
+            };
+            return e;
+          };
+          var doc = {
+            getElementById: function (id) {
+              return els[id] || (els[id] = mk(id));
+            },
+            createElement: mk
+          };
+          var sb = { document: doc, console: console };
+          sb.window = sb;
+          sb.global = sb;
+          vmR.createContext(sb);
+          vmR.runInContext(fsR.readFileSync(require('path').resolve('ppgdex-profile.js'), 'utf8'), sb, { filename: 'ppgdex-profile.js' });
+          var base = {
+            profile: { age: 40 },
+            ageEntered: true,
+            expRmssd: 40,
+            expRHR: 62,
+            tier: 'short',
+            hrvLowConfidence: false,
+            dispRm: rm,
+            rmssd: rm,
+            dispSd: 60,
+            rhrEff: 60,
+            perfusionIndex: 1.2,
+            site: 'wrist'
+          };
+          var rec = new Proxy(Object.assign(base, over || {}), {
+            get: function (t, k) {
+              return k in t ? t[k] : typeof k === 'symbol' ? undefined : null;
+            }
+          });
+          sb.__rec = rec;
+          vmR.runInContext('PPGProfile.renderHero(__rec); if (typeof PPGProfile.renderHrvBench === "function") PPGProfile.renderHrvBench(__rec);', sb);
+          var hero = String(els.heroWrap ? els.heroWrap.innerHTML : '');
+          var bench = String(els.heroBenchPpg ? els.heroBenchPpg.innerHTML : '');
+          return {
+            color: (/--readiness-color:([^"]+)"/.exec(hero) || [])[1],
+            tier: (/readiness-tier">([^<]*)</.exec(hero) || [])[1],
+            note: (/readiness-note">([^]*?)<span/.exec(hero) || [])[1],
+            side: els.srbScore ? els.srbScore.style.vars['--srb-color'] : undefined,
+            card: (/<div class="proj-card ([^"]*)"/.exec(bench) || [])[1],
+            val: (/<div class="proj-value ([^"]*)"/.exec(bench) || [])[1],
+            sd1: (/SD1 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            sd2: (/SD2 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            flat: /flat 30 ms/.test(bench),
+            noColour: /take no colour because no age is entered/.test(bench)
+          };
+        };
+        var hi = null,
+          ok = null,
+          noAge = null,
+          zero = null;
+        var ax = { sd1: 35, sd2: 60 };
+        try {
+          hi = page(300, ax);
+          ok = page(50, ax);
+          noAge = page(20, Object.assign({ ageEntered: false }, ax));
+          zero = page(0, ax);
+        } catch (e) {
+          T.ok('the profile module renders one page in a realm', false, String(e && e.stack).slice(0, 300));
+        }
+        if (hi && ok && noAge && zero) {
+          /* Grebe #21053, Tern #21065 — the two axes follow the grade of the rMSSD, a value of 0 takes
+             no grade, and no sentence names the removed flat limit. */
+          T.eq('50 ms · the two axes take no colour, as the rMSSD takes none', ok.sd1 + '|' + ok.sd2, 'neutral|neutral');
+          T.eq('300 ms · the two axes take no colour', hi.sd1 + '|' + hi.sd2, 'neutral|neutral');
+          T.eq('no entered age · the two axes take no colour', noAge.sd1 + '|' + noAge.sd2, 'neutral|neutral');
+          T.eq('no entered age · the card names no flat limit and no cause in the age', noAge.flat + '|' + noAge.noColour, 'false|false');
+          T.eq('an entered age · the card has no sentence about the age', ok.flat + '|' + ok.noColour, 'false|false');
+          T.eq('0 ms · the hero takes the neutral colour', zero.color, 'var(--text2)');
+          T.eq('0 ms · the hero line names the value', zero.tier, 'Not graded · rMSSD is not above 0 ms');
+          T.eq('0 ms · the bench card and the two axes take no colour', zero.card + '|' + zero.val + '|' + zero.sd1 + '|' + zero.sd2, '||neutral|neutral');
+          T.ok('0 ms · the age note says that the value is not above 0 ms', !!zero.note && zero.note.indexOf('not above 0 ms') > 0, String(zero.note));
+          T.eq('300 ms · the hero takes the neutral colour', hi.color, 'var(--text2)');
+          T.eq('300 ms · the hero line names the limit', hi.tier, 'Not graded · rMSSD is above 250 ms');
+          T.eq('300 ms · the sidebar badge takes the same neutral colour', hi.side, 'var(--text2)');
+          T.ok(
+            '300 ms · the age note calls the value neither above nor favourable',
+            !!hi.note && hi.note.indexOf('takes no grade') > 0 && !/favourable|<b>above<\/b>|typical<\/b>/.test(hi.note),
+            String(hi.note)
+          );
+          T.ok('300 ms · the age note names the limit', !!hi.note && hi.note.indexOf('above 250 ms') > 0, String(hi.note));
+          T.eq('300 ms · the bench card takes no class', hi.card, '');
+          T.eq('300 ms · the bench value takes no class', hi.val, '');
+          /* DELIBERATE UPDATE (Tern #25157 section 3): 50 ms beside an estimate of 40 ms takes no colour. */
+          T.eq('50 ms beside an estimate of 40 ms takes no colour on the hero', ok.color, 'var(--text2)');
+          T.eq('…and none on the bench card', ok.card + '|' + ok.val, '|');
+          T.ok(
+            '…and the note gives the two figures with no comparison word',
+            !!ok.note && ok.note.indexOf('rMSSD 50 ms. The app estimate for age') === 0 && !/<b>|favourable|watch recovery/.test(ok.note),
+            String(ok.note)
+          );
+          T.eq('no entered age · 20 ms takes no red on the hero', noAge.color, 'var(--text2)');
+          T.eq('no entered age · 20 ms takes no red on the bench card', noAge.card + '|' + noAge.val, '|');
+        }
       }
     });
 
@@ -158266,12 +158484,16 @@
       T.ok('the producer defines the ONE predicate beside the cascade', /function ageEntered\(p\)/.test(profSrc), 'predicate helper missing');
       T.ok('the hero note names the absence, never a blank line', /no age is entered, so the analysis ran on the population prior/.test(profSrc), 'the prior-note arm is missing');
       T.ok('…and it offers the remedy only where a measurement waits for it', /\(ratio == null \? '' : ' Enter your age/.test(profSrc), 'the remedy sentence is unconditional');
-      /* DELIBERATE UPDATE (Tern #25157 section 3): the rMSSD subscore takes no class from the age value,
-         with or without an entered age. One subscore still reads the age. */
+      /* 2026-12-23 (board #19919): the rMSSD subscore left the grid, because the hero headline is the
+         rMSSD now. DELIBERATE UPDATE (Tern #25157 section 3): the headline takes no colour on any arm. */
       /* DELIBERATE UPDATE (Tern #25230 section 2): the pulse HR subscore takes no class from the age value. */
       T.eq('no subscore takes a class from the age estimate', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
       T.ok('the pulse HR subscore takes no class', /label: 'Pulse HR',[\s\S]{0,400}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
-      T.ok('the rMSSD subscore takes no class', /label: 'rMSSD', cls: \(\) => 'neutral'/.test(profSrc), 'the rMSSD subscore has a class again');
+      T.ok(
+        'the rMSSD headline takes no colour on any arm',
+        /const css = 'var\(--text2\)';/.test(profSrc) && /else tier = 'ms · not graded · ' \+ rg\.text;/.test(profSrc) && !/color = rg\.grade/.test(profSrc),
+        'the headline has a colour again'
+      );
       T.ok(
         'the hero note gives the measured value and the app estimate, and places the value nowhere',
         /ageNote = `rMSSD \$\{r\.dispRm\} ms\. The app estimate for age \$\{p\.age\} is ~\$\{r\.expRmssd\} ms\.`/.test(profSrc) &&
@@ -158285,11 +158507,9 @@
       );
       T.ok('the bench card grades against no age value and no flat 30 ms', !/const exp = /.test(profSrc) && !/flat 30 ms because/.test(profSrc), 'the bench card reads a limit again');
       T.ok(
-        'the app rMSSD tile names the app estimate only for an entered age, and takes no class',
+        'the app rMSSD tile reads the text of the one rule, and takes no class',
         // #18394 — the verdict sub sits in front. Tern #25157 section 3 — no colour from the age value.
-        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'app estimate ~' \+ r\.expRmssd \+ ' ms' : 'no reference with a source'\),\s*s: 'neutral'/.test(appSrc) &&
-          !/≥30 good/.test(appSrc) &&
-          !/r\.rmssd >= r\.expRmssd/.test(appSrc),
+        /sub: hrvVerdictSub \|\| rmG\.text,\s*s: 'neutral'/.test(appSrc) && !/≥30 good/.test(appSrc) && !/r\.rmssd >= r\.expRmssd/.test(appSrc),
         'the rMSSD tile has a class or an age norm again'
       );
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
@@ -158394,16 +158614,17 @@
       T.eq('PPG · optical resting HR = round(dispHr)', pp.autoRHR, 55);
       T.approx('PPG · VO₂max base = 15.3·HRmax/RHR', pp.vo2base, 50.1, 0.05);
       T.approx('PPG · VO₂max HRV-adjusted', pp.vo2adj, 51.5, 0.05);
-      T.eq('PPG · HRV score = 1.494·rMSSD − 13.37', pp.hrvScore, 46);
+      /* The HRV Score of PpgDex is REMOVED (owner ruling 2026-12-23, board #19919). The record carries
+         no score key and no reason key at any rMSSD, and the module exports no score function. */
+      T.ok('PPG · the personalised record carries no HRV score key', !('hrvScore' in pp) && !('hrvScoreReason' in pp), JSON.stringify(Object.keys(pp)));
+      T.eq('PPG · the profile module exports no score function', typeof env.PPGProfile.hrvScore, 'undefined');
+      T.ok(
+        'PPG · no rMSSD brings the key back (250, 251, 0, absent)',
+        [250, 251, 0, null].every(function (rm) {
+          return !('hrvScore' in env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 }));
+        })
+      );
       T.eq('PPG · age-expected rMSSD (age 40)', pp.expRmssd, 40);
-      var scoreAt = function (rm) {
-        var q = env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 });
-        return JSON.stringify([q.hrvScore, q.hrvScoreReason]);
-      };
-      T.eq('PPG · an rMSSD of 250 ms still scores, with no reason', scoreAt(250), '[100,null]');
-      T.eq('PPG · an rMSSD above 250 ms gives no score, and says why', scoreAt(251), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an rMSSD of 0 gives no score, and says why', scoreAt(0), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an absent rMSSD gives no score and keeps its own cause', scoreAt(null), '[null,null]');
 
       // ── GlucoDex · type-1 on MDI · lab A1c 7.0 % (age 50) ────────────────────────────
       P._setStore(mk());
@@ -196957,23 +197178,11 @@
         );
       }
 
-      /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
-         ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
-      var a6 = site('A6', /l: 'HRV Score',[\s\S]*?s: (r\.hrvScore == null \|\| r\.hrvLowConfidence \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad')\s*\}/, 'r');
-      T.ok(
-        '🔴 A6 · an HRV score of exactly 45 is OK — the floor is inclusive and scores are integers',
-        a6.all(function (f) {
-          return f({ hrvScore: 45 }) === 'ok';
-        }),
-        JSON.stringify({ got: a6.one({ hrvScore: 45 }) })
-      );
-      T.ok(
-        'A6 · CONTROL · 44 warn · 33 warn · 32 bad · absent neutral',
-        a6.all(function (f) {
-          return f({ hrvScore: 44 }) === 'warn' && f({ hrvScore: 33 }) === 'warn' && f({ hrvScore: 32 }) === 'bad' && f({ hrvScore: null }) === 'neutral';
-        }),
-        JSON.stringify({ a: a6.one({ hrvScore: 44 }), b: a6.one({ hrvScore: 33 }), c: a6.one({ hrvScore: 32 }) })
-      );
+      /* A6 — the HRV-score ladder is REMOVED with the tile (owner ruling 2026-12-23, board #19919). The
+         leg holds the removal: no tile, no score read and no score label in the shipped app source. */
+      var a6Src = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('A6 · the app source is readable', a6Src.length > 2000, String(a6Src.length));
+      T.eq('A6 · the app draws no HRV Score tile and reads no score', (a6Src.match(/l: 'HRV Score'|r\.hrvScore\b|hrvScoreReason/g) || []).length, 0);
 
       /* A7 :659 — the correction-rate ladder. Mutant: `< 5` → `<= 5`, moving the band boundary
          into the ok region while the printed percentage does not move. */

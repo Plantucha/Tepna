@@ -17,7 +17,7 @@
                     motion-rejected %, % analyzable, correction %, mean SQI
      validated    : established HRV from PPI — rMSSD, SDNN, ln rMSSD, pNN50
      emerging     : device-dependent — dicrotic notch, augmentation index, CVHR index, DFA α1
-     experimental : PpgDex composite — HRV Score
+     experimental : (the HRV Score composite was REMOVED 2026-12-23, board #19919)
      heuristic    : population projections — VO₂max estimate (ANS age REMOVED
                     2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE ppgdex-render.js.
@@ -228,7 +228,7 @@
     },
 
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
-    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
+    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
     /* The Allan-deviation slope of the disagreement between our beat detector and the device firmware's.
        EMERGING, not validated: overlapping Allan deviation is itself a standard, cited instrument
@@ -645,7 +645,6 @@
     },
 
     /* ── EXPERIMENTAL — PpgDex composite ───────────────────────────────────── */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'PpgDex autonomic-readiness composite — internal' },
 
     /* ── HEURISTIC — population projection / proxy ─────────────────────────── */
     /* ANS Age REMOVED 2026-06-21 (external-review WP-A) — a population age
@@ -751,7 +750,6 @@
     'total power': 'totalPower',
     sampen: 'sampEn',
     'sample entropy': 'sampEn',
-    'hrv score': 'hrvScore',
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'est. vo₂max': 'vo2',
@@ -920,7 +918,10 @@
     /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
        on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
     sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
-    rmssd: { label: 'rMSSD', unit: 'ms', ok: 30, warn: 20, else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
+    /* The rMSSD has NO flat limit. It takes no grade at all: `PPGProfile.rmssdGrade` names
+       why, and the age estimate of the app has no source (Tern #25157 section 3). The pair 30 and 20 stood here
+       until the HRV Score left the page, and after that no line read it (Tern #20964). */
+    rmssd: { label: 'rMSSD', unit: 'ms', else: 'bad' },
     dfa1: { label: 'DFA α1', unit: '', okLo: 0.9, okHi: 1.2, else: 'warn' }
   };
   global.PPG_REGISTRY = PPG_REGISTRY;

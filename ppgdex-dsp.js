@@ -12510,7 +12510,8 @@
             note: 'NOT a measurement of this person.'
           };
         })(),
-        ansReadinessScore: r.hrvScore,
+        /* `ansReadinessScore` REMOVED 2026-12-23 (owner ruling, board #19919): a linear map of rMSSD with
+           no external source. The key is absent, not null, so no reader takes a default from it. */
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); null for node-export back-compat. */,
         restingHR: r.rhrEff,
         vo2maxEst: r.vo2adj,
