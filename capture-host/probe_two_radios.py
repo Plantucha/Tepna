@@ -18,8 +18,9 @@ THE OWNER RUNS THIS, between 10:00 and 17:30, with both sensors worn and a spare
 
 READING IT. A round counts only when BOTH single connects worked, because only then does a failed pair say
 something about the pair. PASS is at most 1 failed pair in 20 counted rounds. That still allows a true failure
-rate of about 14 % with no failed pair, and of about 22 % with one. The output gives the limit. The probe finds each sensor first, and then it times the
-connect. So it does not test a scan on one radio during a connect on the other.
+rate of about 14 % with no failed pair, and of about 22 % with one. The output gives the limit. The probe
+finds each sensor first, and then it times the connect. So it does not test a scan on one radio during a
+connect on the other.
 """
 
 from __future__ import annotations
