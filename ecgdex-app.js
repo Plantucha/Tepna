@@ -1815,7 +1815,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return `<section class="section-card" data-tier="secondary" id="accRRCard">
     <div class="section-card-title">${evBadge('ACC Respiratory Rate (RRacc)')}ACC Respiratory Rate (RRacc)</div>
     ${chart}${summary}
-    <div class="q-note" style="margin-top:8px">Independent breathing rate from chest-axis accelerometer magnitude — detrended, the dominant FFT frequency in 0.15–0.45 Hz per 30-s epoch. Low-confidence epochs (resp-band SNR &lt; 3 dB, usually motion) are greyed and excluded from the line &amp; summary.</div>
+    <div class="q-note" style="margin-top:8px">Independent breathing rate from chest-axis accelerometer magnitude — detrended, the dominant FFT frequency in 0.15–0.45 Hz per 30-s epoch. Low-confidence epochs (resp-band SNR &lt; ${DSP.rraccSnrDb} dB, the level that 5% of noise epochs reach) are greyed and excluded from the line &amp; summary.</div>
   </section>`;
   }
   function _accRRChart(ex) {
@@ -1868,18 +1868,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!ag) {
       body = `<div class="q-note"><span class="pill pill-gray">No EDR available</span> Needs both ECG-derived respiration (EDR) epochs and confident RRacc epochs to compare.</div>`;
     } else {
-      /* ∅ A refused r grades on the Bland–Altman half alone. `null >= 0.85` and `null >= 0.65` are
-         both false and `null < 0.65` is TRUE, so the old expressions read a measured low correlation:
-         the card printed "Poor — check sensor contact" and the note below explained a low r that
-         does not exist. The mean Δ and the limits are measured, so they still grade. */
+      /* ∅ A refused r is not a low one: `null < 0.65` is TRUE, so the note below explained a low r that
+         does not exist. The verdict reads the mean absolute error, the one rule of the export. */
       const _rKnown = ag.r != null && isFinite(ag.r);
-      const strong = (_rKnown && ag.r >= 0.85) || (ag.mae <= 1.5 && Math.abs(ag.meanDelta) <= 1.5);
-      const moderate = !strong && ((_rKnown && ag.r >= 0.65) || ag.mae <= 3.0);
-      const pill = strong
-        ? '<span class="pill pill-green">Strong agreement</span>'
-        : moderate
-          ? '<span class="pill pill-yellow">Moderate</span>'
-          : '<span class="pill pill-red">Poor — check sensor contact</span>';
+      const verdict = DSP.edrAgreementVerdict(ag);
+      const pill =
+        verdict === 'strong'
+          ? '<span class="pill pill-green">Strong agreement</span>'
+          : verdict === 'moderate'
+            ? '<span class="pill pill-yellow">Moderate</span>'
+            : '<span class="pill pill-red">Poor — check sensor contact</span>';
       /* THE SPAN IS THE QUANTITY, NOT THE MAE (residue 2026-11-11). This note called the limits
          "tight" and said the two methods "agree closely" behind an `ag.mae <= 2.0` gate — the mean
          absolute error, never the width of the interval printed beside the claim. A night with

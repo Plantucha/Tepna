@@ -7417,7 +7417,7 @@
     return y;
   }
   // Feature 1 — RRacc per 30-s epoch: detrend (5-s moving avg) → Hann → FFT →
-  // dominant bin in 0.15–0.45 Hz; SNR = peak / mean(out-of-band), gate at 3 dB.
+  // dominant bin in 0.15–0.45 Hz; SNR = peak / mean(out-of-band), gate at EC_RRACC_SNR_DB.
   // The rate is the peak bin refined by a parabola through the log power of the peak bin and its two
   // neighbours (Gaussian interpolation; Hann-windowed bias under 0.05 bin). The bare bin quantised RRacc
   // to 8 Hz ÷ 256 = 1.875 br/min steps, which drew diagonal lines on the RRacc − EDR Bland–Altman plot.
@@ -7429,6 +7429,20 @@
       wfs = useRs ? WR : fs,
       N = wr.length;
     const half = Math.max(1, Math.round(2.5 * wfs)),
+  /* THE LIMIT COMES FROM NOISE (Tern #25222, point 6). The peak is the largest of about ten bins, so it
+     stands above the mean on noise also: at the old 3 dB, 73 % of the epochs of white noise read `high`.
+     The 95 % point of 12 000 noise epochs is 8.5 dB at 4 and 5 Hz, 8.2 at 8 Hz and 8.1 at 25 Hz. Above
+     8.5 Hz the stream runs at 8 Hz, so the rate of the file does not move it. One limit of 8.6 keeps each
+     rate at 5 % or less. Its cost on a breath in noise of 5 mg: 11 % of the correct epochs at 1.5 mg, 49 %
+     at 1 mg, 1 % at 2 mg and none from 3 mg. True motion noise is not white, so the mark is no proof of a breath. */
+  const EC_RRACC_SNR_DB = 8.6;
+  /* The verdict on the two breathing rates reads the mean absolute error, which is never smaller than the
+     bias: one limit on it holds both. A high r with a bias of 5 br/min is no agreement (Tern #25222,
+     point 13), so r stays beside the verdict and has no vote. */
+  function edrAgreementVerdict(ag) {
+    if (ag.mae <= 1.5) return 'strong';
+    return ag.mae <= 3.0 ? 'moderate' : 'poor';
+  }
       d = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
@@ -7494,7 +7508,7 @@
           den = la - 2 * lb + lc;
         if (den < 0) frac = Math.max(-0.5, Math.min(0.5, (0.5 * (la - lc)) / den));
       }
-      out.push({ tStartMin: +((e * 30 + off) / 60).toFixed(2), rr: +((peakBin + frac) * df * 60).toFixed(1), snrDb: +snrDb.toFixed(1), conf: snrDb >= 3 ? 'high' : 'low' });
+      out.push({ tStartMin: +((e * 30 + off) / 60).toFixed(2), rr: +((peakBin + frac) * df * 60).toFixed(1), snrDb: +snrDb.toFixed(1), conf: snrDb >= EC_RRACC_SNR_DB ? 'high' : 'low' });
     }
     return out;
   }
@@ -7824,9 +7838,8 @@
           de += ve * ve;
         }
         /* ∅ ABSENCE IS NULL. Zero variance on one side leaves no correlation to compute, and 0 is
-           a LEGAL r — "the two rates do not track each other". The card reads `ag.r` for its strong
-           and moderate verdicts and prints it as a Pearson r, so the old 0 published a measured
-           disagreement over a pairing no correlation came out of. */
+           a LEGAL r — "the two rates do not track each other". The card prints `ag.r` as a Pearson
+           r, so the old 0 published a measured disagreement over a pairing no correlation came out of. */
         const _rOk = da > 0 && de > 0;
         const r = _rOk ? num / Math.sqrt(da * de) : null,
           disagree = deltas.filter((x) => Math.abs(x) > 3).length;
@@ -8585,7 +8598,10 @@
                   sd: accEx.rraccSummary.sd,
                   highConfidencePct: accEx.rraccSummary.highPct,
                   nEpochs30s: accEx.rraccSummary.nEpochs,
-                  method: 'chest-axis ACC magnitude → detrend → FFT dominant 0.15–0.45 Hz per 30-s epoch; resp-band SNR ≥ 3 dB = high-confidence',
+                  method:
+                    'chest-axis ACC magnitude → detrend → FFT dominant 0.15–0.45 Hz per 30-s epoch; resp-band SNR ≥ ' +
+                    EC_RRACC_SNR_DB +
+                    ' dB = high-confidence (at most 5 % of white-noise epochs reach it)',
                   note: 'Independent of the ECG-derived EDR (see edrAgreement for cross-validation). Per-5-min values ride on timeseries.epochs[].accResp.'
                 }
               : null,
@@ -8598,13 +8614,8 @@
                   sdDelta: accEx.agreement.sdDelta,
                   limitsOfAgreement: accEx.agreement.loa,
                   disagreementRatePct: accEx.agreement.disagreeRate,
-                  verdict:
-                    accEx.agreement.r >= 0.85 || (accEx.agreement.mae <= 1.5 && Math.abs(accEx.agreement.meanDelta) <= 1.5)
-                      ? 'strong'
-                      : accEx.agreement.r >= 0.65 || accEx.agreement.mae <= 3.0
-                        ? 'moderate'
-                        : 'poor',
-                  note: 'RRacc vs ECG-derived respiration (EDR), paired at the 5-min epoch cadence. Verdict is MAE/bias-aware (Bland–Altman) because a narrow EDR range deflates Pearson r.'
+                  verdict: edrAgreementVerdict(accEx.agreement),
+                  note: 'RRacc vs ECG-derived respiration (EDR), paired at the 5-min epoch cadence. The verdict reads the mean absolute error only, which is never smaller than the bias. Pearson r has no vote: a high r with a large bias is no agreement.'
                 }
               : null,
             sleepStageConsensus: accEx.consensus
@@ -13136,6 +13147,8 @@
   global.ECGDSP.buildSummaryExport = ecgBuildSummaryExport; // the app's old `buildV2`, headless and fixture-backed
   global.ECGDSP.buildSeriesExport = ecgBuildSeriesExport;
   global.ECGDSP.fsReadable = ecgFsReadable;
+  global.ECGDSP.edrAgreementVerdict = edrAgreementVerdict;
+  global.ECGDSP.rraccSnrDb = EC_RRACC_SNR_DB;
   global.ECGDSP.accRespAt = ecgAccRespAt;
   // ONE namespaced global (brief §1A). ECGDex leaks nothing bare (the whole DSP is in this
   // IIFE) → no __DEX_NAMESPACED__ suppression gate needed; this is an explicit named global,
