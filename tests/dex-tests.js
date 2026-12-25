@@ -16452,6 +16452,65 @@
       var none = P.validateBeats([], dev, { fs: 125 });
       T.eq('no series of our own REFUSES by name', [none.ok, none.reason].join('/'), 'false/no-series');
       T.ok('a refusal publishes no statistic at all, rather than a 0', none.latencyMedianMs === undefined, JSON.stringify(none));
+
+      /* D14 (Tern #25230) · A FALSE FOOT BEFORE THE TRUE ONE. 600 beats at 0.8 s, the marker 192 ms
+         after each true foot, and a false foot 80 ms before the true one on beats 0 to 59. With one
+         pass the false foot took the marker: the first window read 272 ms and the spread 80 ms. */
+      var feet6 = [],
+        dev6 = [];
+      for (i = 0; i < 600; i++) {
+        var t6 = 10 + i * 0.8;
+        if (i < 60) feet6.push(t6 - 0.08);
+        feet6.push(t6);
+        dev6.push(t6 + 0.192);
+      }
+      var ff = P.validateBeats(feet6, dev6, { fs: 125 });
+      T.eq('D14 · each marker takes the true foot, so the first window reads the planted lag', ff.byWindow && ff.byWindow[0], 192);
+      T.eq('D14 · …and the fan has no spread', ff.latencySpreadMs, 0);
+      T.eq('D14 · each marker pairs one time, and the 60 false feet stay unmatched', [ff.matched, ff.unmatchedSelf, ff.unmatchedDevice].join('/'), '600/60/0');
+      T.eq('D14 · the interval view does not move', ff.ppiDeltaWithinOneSample, true);
+    });
+
+    /* Tern #25230 · THE CAUSE OF A RECORD WITH NO BEAT NAMES THE TEST THAT REMOVED THE BEATS. The
+       detector places 150 beats, and a rejected sample at each third row then removes each of them.
+       The old reason said "no beats were detected", which belongs to an empty detection. */
+    group('PpgDex names the gap test when it removes each detected beat', 'ppgdex-dsp · no-beat-cause', function (T) {
+      var P = env.PPGDSP || env.PpgDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG and analyze available', 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+      var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 55 * 120; i++) {
+        var t = i / 55;
+        var ph = (t * 1.25) % 1;
+        var pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2));
+        var row = [new Date(T0 + t * 1000).toISOString().replace('Z', ''), Math.round(t * 1e9 + 5e12)];
+        [1, 1.1, 0.9].forEach(function (g) {
+          row.push(Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(i * 1.7 + g)));
+        });
+        row.push(650500);
+        L.push(row.join(';'));
+      }
+      var text = L.join('\n');
+      var clean = P.analyze(P.parsePPG(text));
+      T.ok('CONTROL · the made-up record has beats and names no cause', clean.nBeats > 100 && clean.nBeatsReason === undefined, 'nBeats=' + clean.nBeats + ' reason=' + clean.nBeatsReason);
+      var rec = P.parsePPG(text);
+      rec.gap = new Uint8Array(rec.n);
+      for (var g = 0; g < rec.n; g += 3) rec.gap[g] = 1;
+      var r = P.analyze(rec);
+      T.eq('the gap test removes each beat', [r.nBeats, r.nGapBeats > 100].join('/'), '0/true');
+      T.ok(
+        'the cause names the gap test and its count',
+        new RegExp('^every detected beat left the list — ' + r.nGapBeats + ' detected, ' + r.nGapBeats + ' at a rejected sample of the stream \\(gap test\\)$').test(String(r.nBeatsReason)),
+        String(r.nBeatsReason)
+      );
+      T.ok(
+        '…and no reason of the record says that the detection was empty',
+        !/no beats were detected/.test(JSON.stringify([r.nBeatsReason, r.meanSQIReason, r.cleanBeatPctReason, r.hrvLowConfidenceReason])),
+        JSON.stringify([r.meanSQIReason, r.hrvLowConfidenceReason])
+      );
     });
 
     /* ════ DETECTOR STABILITY — A THIRD ALLAN IMPLEMENTATION, PINNED TO THE OTHER TWO ════
@@ -28779,7 +28838,8 @@
          true, which is exactly why the arm is documented as intent rather than as a new verdict. */
       T.ok(
         'the low-confidence flag stays RAISED over the absence, naming it',
-        dead.hrvLowConfidence === true && /no beats were detected/.test(dead.hrvLowConfidenceReason || ''),
+        /* DELIBERATE UPDATE (Tern #25230): the reason starts with the cause that `noBeatCause` names. */
+        dead.hrvLowConfidence === true && /^no optical channel was usable — /.test(dead.hrvLowConfidenceReason || '') && dead.hrvLowConfidenceReason.indexOf(dead.nBeatsReason) === 0,
         'flag=' + dead.hrvLowConfidence + ' reason=' + dead.hrvLowConfidenceReason
       );
       T.ok('...and it never prints a fabricated "analyzable 0%" to explain itself', !/analyzable 0%/.test(dead.hrvLowConfidenceReason || ''), dead.hrvLowConfidenceReason);
@@ -69740,7 +69800,7 @@
       const card = app.slice(hr, hr + 500);
       T.ok('CONTROL · the pulse-rate card is in the app', hr > 0);
       T.ok('L3 · with no rate, the card prints the cause that the DSP names', /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason :/.test(card), card);
-      T.ok("CONTROL · with a rate, the sub-line is as before ('mean' or the age norm)", /r\.ageEntered && r\.expRHR \? 'age norm ~' \+ r\.expRHR : 'mean'/.test(card));
+      T.ok("CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)", /r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm' : 'mean'/.test(card));
       // #19488 item 3 · one band table: each card literal equals the registry table.
       const B = env.PpgRegistry && env.PpgRegistry.BANDS;
       T.ok('item 3 · the registry publishes the band table', !!(B && B.hr && B.analyzablePct && B.correctionRate && B.rmssd && B.dfa1));
@@ -95774,7 +95834,11 @@
       // ── AND THE DEAD PLANT KEEPS ITS OWN, EARLIER SENTENCE ──
       var dead = run(file(300, 0));
       T.eq('ANTI-VACUITY · the dead plant measured no envelope at all', dead.coveragePct, 0);
-      T.ok('a record with NO beats still names the beats, which is the stronger fact', /no beats were detected/.test(String(dead.hrvLowConfidenceReason)), 'reason=' + dead.hrvLowConfidenceReason);
+      T.ok(
+        'a record with NO beats still names the beats, which is the stronger fact',
+        String(dead.hrvLowConfidenceReason).indexOf(dead.nBeatsReason + ' — analyzable and clean-beat shares') === 0,
+        'reason=' + dead.hrvLowConfidenceReason
+      );
       T.eq('...while the record still reads as low confidence', dead.hrvLowConfidence, true);
     });
     group('∅ PpgDex absence — motion rejection refuses when the gate never ran, plus four pinned fs refusals', 'ppgdex-dsp · ppgdex-app · ppgdex-profile · absence', function (T) {
@@ -157863,7 +157927,9 @@
       T.ok('…and it offers the remedy only where a measurement waits for it', /\(ratio == null \? '' : ' Enter your age/.test(profSrc), 'the remedy sentence is unconditional');
       /* DELIBERATE UPDATE (Tern #25157 section 3): the rMSSD subscore takes no class from the age value,
          with or without an entered age. One subscore still reads the age. */
-      T.eq('the one subscore that reads an age falls to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 1);
+      /* DELIBERATE UPDATE (Tern #25230 section 2): the pulse HR subscore takes no class from the age value. */
+      T.eq('no subscore takes a class from the age estimate', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
+      T.ok('the pulse HR subscore takes no class', /label: 'Pulse HR',[\s\S]{0,400}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
       T.ok('the rMSSD subscore takes no class', /label: 'rMSSD', cls: \(\) => 'neutral'/.test(profSrc), 'the rMSSD subscore has a class again');
       T.ok(
         'the hero note gives the measured value and the app estimate, and places the value nowhere',
@@ -157888,8 +157954,8 @@
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
       T.ok(
         'the app Pulse-HR tile guards its age-norm label',
-        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc),
-        'Pulse HR tile unguarded'
+        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc),
+        'Pulse HR tile unguarded, or it names an age norm again'
       );
       T.ok('no card label still reads the age norm unguarded', !/sub: r\.expRHR \?|sub: r\.expRmssd \?/.test(appSrc), 'an unguarded age-norm label remains');
     });
@@ -201220,7 +201286,7 @@
       T.eq('F017 · the empty sidecar names its own token on the record', rec.seamsSidecarErr, 'sidecar-empty');
       T.ok('F017 · the seam state reads that token before no-seam-sidecar', /\(rec && rec\.seamsSidecarErr\) \|\| 'no-seam-sidecar'/.test(src));
       // F020 — beats with no envelope census are not "no beats".
-      T.ok('F020 · the low-confidence reason splits on the clean-beat share', /cleanBeatPct == null\s*\?\s*'no beats were detected/.test(src));
+      T.ok('F020 · the low-confidence reason splits on the clean-beat share', /cleanBeatPct == null\s*\?\s*\(noBeatCause \|\| 'no beats were detected'\)/.test(src));
       // F021 — the own-export loader guards its reach for the shared clock.
       T.eq('F021 · no unguarded sortEventsByClock call in the loader', (src.match(/= Array\.isArray\(json\.ganglior_events\) \? DexClock\./g) || []).length, 0);
       T.ok(
