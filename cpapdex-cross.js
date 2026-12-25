@@ -1046,7 +1046,7 @@
     }
     /* ∅ No lag scored (each one too short or zero-variance, as on a flat or dead live channel), so
        no lag was determined: null, never the initial 0. */
-    return bestScore > -Infinity ? best : null;
+    return bestScore > -Infinity ? { lag: best, score: bestScore } : null;
   }
 
   // a, b = { t0Ms, fs, values }. `a` is the LIVE side, `b` the SD side.
@@ -1118,7 +1118,8 @@
     var bi0 = Math.round(((startMs - b.t0Ms) / 1000) * fs);
     var overlapN = Math.floor(((endMs - startMs) / 1000) * fs);
     // Fine lag: correlate the clock-aligned overlap at 1 Hz; apply it on top of the clock alignment.
-    var lagSamp = _fineLag(a.values, ai0, b.values, bi0, overlapN, Math.round(maxLagSec * fs));
+    var fine = _fineLag(a.values, ai0, b.values, bi0, overlapN, Math.round(maxLagSec * fs));
+    var lagSamp = fine && fine.lag;
     /* ∅ An undetermined fine lag pairs on the header clock alone and publishes no lag. */
     var lag = lagSamp == null ? null : lagSamp / fs; // seconds, for the offset report
     var bi = bi0 + (lagSamp == null ? 0 : lagSamp);
@@ -1145,7 +1146,9 @@
       diffs = [];
     for (var k = 0; k < A.length; k++) {
       if (_regOk) resid.push(B[k] - (reg.slope * A[k] + reg.intercept));
-      diffs.push(B[k] - A[k]);
+      /* Live minus SD, as the tile, the registry and the guide say. A bias above 0 means that the
+         live path reads higher. */
+      diffs.push(A[k] - B[k]);
     }
     var residSD = _regOk ? sd(resid) : null,
       bias = mean(diffs),
@@ -1187,6 +1190,11 @@
       alignmentOffsetSec: lag == null ? clockOffsetSec : clockOffsetSec + lag, // total device-clock offset the comparator applied
       clockOffsetSec: clockOffsetSec, // the header disagreement alone (the finding)
       appliedLagSec: lag,
+      /* CX-3 — the correlation at the applied lag, and the reach of the search. The search takes the
+         best lag inside its reach, also when the true offset is outside it. The scale, the bias and
+         the limits then compare breaths that do not belong together, and a low score shows that. */
+      appliedLagScore: fine ? fine.score : null,
+      lagSearchSec: maxLagSec,
       scale: _scale,
       // RIDER 4 (direction ambiguity). Roles are assigned by POSITION and cannot be sniffed (the
       // capture-host writes a byte-compatible ResMed BRP). The lead's literal guard — scale far from 1
