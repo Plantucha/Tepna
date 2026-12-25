@@ -520,7 +520,8 @@
           // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
           ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
           ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
-          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
+          // With no pulse the fall rate alone judged the events (Tern #24935). A lane that names no state is 'ungated'.
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : o.pulseLane === 'absent' ? 'fall-rate-only' : 'ungated'
         };
       }),
       quality: {
@@ -609,6 +610,74 @@
       nights: chrono.map(function (n) {
         return cpapBuildExport(n);
       })
+    };
+  }
+
+  // Which sessions gave a value of the night: k of n. No text for a night with one session.
+  function sessionSpan(k, n) {
+    return n < 2 || !k ? '' : k === n ? 'pooled over ' + n + ' sessions' : 'from ' + k + ' of ' + n + ' sessions';
+  }
+
+  /* The SpO₂ values of one night over each session with a live oximetry lane. Each value has the text
+     that states its sessions: none for a night with one session, else "pooled over" or "from k of n". */
+  function poolSpo2(sessions) {
+    var lanes = (sessions || [])
+      .filter(function (s) {
+        return s.oximetry && s.oximetry.available;
+      })
+      .map(function (s) {
+        return s.oximetry;
+      });
+    var n = lanes.length;
+    function num(v) {
+      return typeof v === 'number' && isFinite(v);
+    }
+    function out(v, k) {
+      var t = sessionSpan(k, n);
+      return { v: v, span: t ? ' · ' + t : '' };
+    }
+    function having(key) {
+      return lanes.filter(function (o) {
+        return num(o[key]);
+      });
+    }
+    function total(key) {
+      var have = having(key);
+      return out(
+        have.length
+          ? have.reduce(function (a, o) {
+              return a + o[key];
+            }, 0)
+          : null,
+        have.length
+      );
+    }
+    var nadirs = having('spo2Nadir').map(function (o) {
+      return o.spo2Nadir;
+    });
+    // One mean needs no weight. Two or more need the count of valid samples of each session.
+    var means = having('spo2Mean');
+    if (means.length > 1)
+      means = means.filter(function (o) {
+        return num(o.validSamples) && o.validSamples > 0;
+      });
+    var mean = null;
+    if (means.length === 1) mean = means[0].spo2Mean;
+    else if (means.length) {
+      var w = 0,
+        ws = 0;
+      means.forEach(function (o) {
+        w += o.validSamples;
+        ws += o.validSamples * o.spo2Mean;
+      });
+      mean = ws / w;
+    }
+    return {
+      n: n,
+      nadir: out(nadirs.length ? Math.min.apply(null, nadirs) : null, nadirs.length),
+      mean: out(mean, means.length),
+      artifacts: total('artifactCount'),
+      levels: total('levelChangeCount')
     };
   }
 
@@ -770,14 +839,16 @@
       sec('Oximetry QC Lane (SA2 · self-gated)');
       r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
       r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
-      var oxiS = (night.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      })[0];
-      if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
-        r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
-        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
+      /* The ODI and T90 rows above pool each session with oximetry, so these rows pool them too. They
+         read the first session only, and a lower nadir in a later session was then not on the page.
+         The mean is weighted by the valid samples, which are its own denominator. A session that does
+         not carry a value is not a 0: it stays out, and the note states how many sessions answered. */
+      var oxiP = poolSpo2(night.sessions);
+      if (oxiP.n) {
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiP.nadir.v, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiP.nadir.v), 'Lowest valid SpO₂' + oxiP.nadir.span);
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiP.mean.v, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiP.mean.v), 'Mean valid SpO₂' + oxiP.mean.span);
+        r(null, 'Artifact desats', _fmt(oxiP.artifacts.v), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)' + oxiP.artifacts.span);
+        r(null, 'Level changes', _fmt(oxiP.levels.v), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it' + oxiP.levels.span);
       }
     } else {
       sec('Oximetry QC Lane (SA2)');
@@ -937,6 +1008,8 @@
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
     cpapFullMetricsTable: cpapFullMetricsTable,
+    poolSpo2: poolSpo2,
+    sessionSpan: sessionSpan,
     // SELF-INGEST (SELF-INGEST-FOLLOWUPS-2026-07-03): the pure self-reload surface, exposed on the
     // namespace so BOTH the app (handleFileList routing) and the test runners reach the SAME function.
     cpapLoadOwnExport: cpapLoadOwnExport

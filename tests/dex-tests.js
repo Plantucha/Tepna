@@ -5046,6 +5046,197 @@
         }
       }
     );
+    group('CPAPDex full table — the SpO₂ rows pool the sessions of the night', 'cpapdex-fusion', function (T) {
+      var F = env.CpapFusion;
+      if (!F || typeof F.cpapFullMetricsTable !== 'function') {
+        T.skip('CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
+        return;
+      }
+      var oxi = function (nadir, mean, valid, art, lev) {
+        return {
+          available: true,
+          coverage: 1,
+          odi: 1,
+          desatCount: 2,
+          analyzedHours: 2,
+          below90Samples: 0,
+          t90Pct: 0,
+          spo2Nadir: nadir,
+          spo2Mean: mean,
+          validSamples: valid,
+          artifactCount: art,
+          levelChangeCount: lev
+        };
+      };
+      // [value, note] of one row, found by its label
+      var row = function (lanes, label) {
+        var html = F.cpapFullMetricsTable({
+          t0Ms: 0,
+          nSessions: lanes.length,
+          metrics: {},
+          sessions: lanes.map(function (o) {
+            return { t0Ms: 0, metrics: {}, oximetry: o };
+          })
+        });
+        var tr = (html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []).filter(function (x) {
+          return x.indexOf(label) >= 0;
+        })[0];
+        if (!tr) return null;
+        var td = (tr.match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(function (x) {
+          return x.replace(/<[^>]*>/g, '').trim();
+        });
+        return [td[1], td[td.length - 1]];
+      };
+      var LEV = 'Removed from ODI: SpO₂ did not fall into the event and come back out of it';
+      var two = [oxi(91, 96, 3000, 1, 2), oxi(84, 92, 1000, 3, 4)];
+      T.eq('the nadir is the lowest of the two sessions', row(two, 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the order of the sessions does not change it', row([two[1], two[0]], 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the mean is weighted by the valid samples, 95 and not 94', row(two, 'Mean SpO₂'), ['95.0', 'Mean valid SpO₂ · pooled over 2 sessions']);
+      T.eq('the artifact counts add', row(two, 'Artifact desats'), ['4', 'Self-gated out of ODI (perfusion/kinetics) · pooled over 2 sessions']);
+      T.eq('the level changes add', row(two, 'Level changes'), ['6', LEV + ' · pooled over 2 sessions']);
+      T.eq(
+        'CONTROL · one session keeps its values and its note',
+        [row([two[0]], 'SpO₂ Nadir'), row([two[0]], 'Mean SpO₂')],
+        [
+          ['91', 'Lowest valid SpO₂'],
+          ['96.0', 'Mean valid SpO₂']
+        ]
+      );
+      T.eq('CONTROL · a session with no live lane does not count', row([{ available: false, reason: 'low-coverage' }, two[1]], 'SpO₂ Nadir'), ['84', 'Lowest valid SpO₂']);
+      var part = [two[0], oxi(null, null, null, null, null)];
+      T.eq('∅ an absent nadir is not a 0, and the note counts the sessions', row(part, 'SpO₂ Nadir'), ['91', 'Lowest valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('∅ one mean needs no weight', row(part, 'Mean SpO₂'), ['96.0', 'Mean valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('∅ a count that one session does not carry says so', row(part, 'Artifact desats'), ['1', 'Self-gated out of ODI (perfusion/kinetics) · from 1 of 2 sessions']);
+      var noW = [oxi(91, 96, null, 0, 0), oxi(84, 92, 1000, 0, 0)];
+      T.eq('∅ a mean with no sample count stays out of a pooled mean', row(noW, 'Mean SpO₂'), ['92.0', 'Mean valid SpO₂ · from 1 of 2 sessions']);
+      T.eq('two measured counts of 0 stay 0', row(noW, 'Artifact desats'), ['0', 'Self-gated out of ODI (perfusion/kinetics) · pooled over 2 sessions']);
+      var none = [oxi(null, null, null, null, null), oxi(null, null, null, null, null)];
+      T.eq('∅ no session with a nadir gives a dash and never a number', row(none, 'SpO₂ Nadir'), ['—', 'Lowest valid SpO₂']);
+      T.eq('∅ no session with a count gives a dash and not 0', row(none, 'Artifact desats'), ['—', 'Self-gated out of ODI (perfusion/kinetics)']);
+    });
+    group('CPAPDex card, summary and table give one oximetry value for one night', 'cpapdex-render · cpapdex-fusion', function (T) {
+      var F = env.CpapFusion,
+        CR = env.CpapRender;
+      if (!F || typeof F.poolSpo2 !== 'function' || !CR || typeof CR.oximetryCard !== 'function') {
+        T.skip('CpapRender.oximetryCard', 'the CPAPDex render is not co-loaded in this runner');
+        return;
+      }
+      // 30 desats in 2 h and 6 in 6 h: 36 / 8 = 4.5 per hour. The first session alone is 15.
+      var A = {
+        available: true,
+        coverage: 0.98,
+        odi: 15,
+        desatCount: 30,
+        analyzedHours: 2,
+        validSamples: 1000,
+        below90Samples: 100,
+        t90Pct: 10,
+        spo2Nadir: 91,
+        spo2Mean: 92,
+        artifactCount: 1,
+        levelChangeCount: 2,
+        pulseMedian: 58,
+        pulseLane: 'present'
+      };
+      var B = {
+        available: true,
+        coverage: 0.72,
+        odi: 1,
+        desatCount: 6,
+        analyzedHours: 6,
+        validSamples: 3000,
+        below90Samples: 0,
+        t90Pct: 0,
+        spo2Nadir: 84,
+        spo2Mean: 96,
+        artifactCount: 3,
+        levelChangeCount: 4,
+        pulseMedian: 64,
+        pulseLane: 'present'
+      };
+      var night = function (lanes) {
+        return {
+          t0Ms: 0,
+          nSessions: lanes.length,
+          metrics: { residualAHI: 2 },
+          sessions: lanes.map(function (o) {
+            return { t0Ms: 0, metrics: {}, oximetry: o };
+          })
+        };
+      };
+      var strip = function (x) {
+        return x
+          .replace(/<[^>]*>/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      };
+      var tiles = function (h) {
+        return (h.match(/<div class="m-val[^"]*">[\s\S]*?<\/div>/g) || []).map(strip);
+      };
+      var kpis = function (el) {
+        var h = CR.cpapClinicalSummary({ elements: [el] }),
+          o = {};
+        h.split('<div class="ccl-kpi">')
+          .slice(1)
+          .forEach(function (x) {
+            var v = strip((/<div class="k-val[^"]*">[\s\S]*?<\/div>/.exec(x) || [''])[0]);
+            var n = strip((/<div class="k-note">[\s\S]*?<\/div>/.exec(x) || [''])[0]);
+            if (/ODI/.test(x)) o.odi = [v, n];
+            else if (/T90/.test(x)) o.t90 = [v, n];
+            else if (/Nadir/.test(x)) o.nadir = [v, n];
+          });
+        return o;
+      };
+      var exp = function (lanes) {
+        return {
+          recording: { startEpochMs: 0, therapyHours: 8 },
+          metrics: { residualAHI: 2 },
+          crossMetrics: F.cpapCrossMetrics(night(lanes)),
+          oximetry: lanes.map(function (o) {
+            // the keys that the export writes: no hours and no count of samples
+            return { available: o.available, coverage: o.coverage, odi: o.odi, t90Pct: o.t90Pct, spo2Nadir: o.spo2Nadir, spo2Mean: o.spo2Mean, artifactCount: o.artifactCount };
+          })
+        };
+      };
+      [
+        ['A then B', [A, B]],
+        ['B then A', [B, A]]
+      ].forEach(function (c) {
+        var card = CR.oximetryCard(night(c[1])),
+          v = tiles(card);
+        T.eq(c[0] + ' · the card gives the pooled ODI, T90, nadir and mean, and no median pulse', v.map(parseFloat).slice(0, 4).concat(v[4].charAt(0)), [4.5, 2.5, 84, 95, '—']);
+        T.ok(c[0] + ' · the card says why it has no median pulse', card.indexOf('no night median from 2 session medians') >= 0);
+        T.ok(c[0] + ' · the card adds the artifact counts and the level changes', /4 desaturations self-gated/.test(card) && /6 removed as a change of level/.test(card));
+        var k = kpis(exp(c[1]));
+        T.eq(c[0] + ' · the summary gives the same ODI', k.odi, ['4.5/hr', 'SA2 lane · pooled over 2 sessions']);
+        T.eq(c[0] + ' · the summary gives the same T90 and nadir', [k.t90[0], k.nadir[0]], ['2.5%', '84%']);
+        T.ok(c[0] + ' · the full table gives the same ODI', />\s*4\.50?\s*</.test(F.cpapFullMetricsTable(night(c[1]))));
+      });
+      T.ok('the card prints the coverage of each session in order', CR.oximetryCard(night([A, B])).indexOf('98% / 72% coverage by session') >= 0);
+      var old = exp([A, B]);
+      delete old.crossMetrics;
+      T.eq('an old export with no night value prints each session, not the first one', kpis(old).odi, ['15.0 / 1.0/hr', 'SA2 lane · each session · no night value']);
+      T.eq('…and its nadir is still the lowest one', kpis(old).nadir[0], '84%');
+      var C = Object.assign({}, B, { odi: null, analyzedHours: null });
+      T.ok('∅ a session with no ODI is counted out in the note', /from 1 of 2 sessions/.test(CR.oximetryCard(night([A, C]))));
+      var noP = function (o) {
+        return Object.assign({}, o, { pulseLane: 'absent', artifactCount: 0 });
+      };
+      var CLEAN = /every counted desat had a valid pulse/;
+      var one = CR.oximetryCard(night([noP(A)]));
+      T.ok(
+        '∅ one session with no pulse channel says that the pulse check did not run',
+        /The pulse check did not run: no measured pulse/.test(one) && !CLEAN.test(one) && /coverage · no pulse check/.test(one) && !/coverage · self-gated/.test(one)
+      );
+      var half = CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 }), noP(B)]));
+      T.ok('∅ two sessions, one with no pulse channel, name the count', /did not run in 1 of 2 sessions/.test(half) && /No artifact in the sessions with a pulse\./.test(half) && !CLEAN.test(half));
+      var halfArt = CR.oximetryCard(night([A, noP(B)]));
+      T.ok('∅ …and a counted artifact does not hide it', /1 desaturation self-gated/.test(halfArt) && /did not run in 1 of 2 sessions/.test(halfArt));
+      T.ok('CONTROL · a pulse channel and no artifact keep the text', CLEAN.test(CR.oximetryCard(night([Object.assign({}, A, { artifactCount: 0 })]))));
+      T.eq('CONTROL · one session keeps its own card', tiles(CR.oximetryCard(night([A]))).map(parseFloat), [15, 10, 91, 92, 58]);
+      T.ok('CONTROL · …with its coverage text and no session text', /98% coverage · self-gated/.test(CR.oximetryCard(night([A]))) && !/pooled over|by session/.test(CR.oximetryCard(night([A]))));
+      T.eq('CONTROL · one session keeps its own summary', kpis(exp([A])).odi, ['15.0/hr', 'SA2 lane']);
+    });
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
@@ -50180,6 +50371,26 @@
         rates.push(re.fallRate);
         T.eq(name + ' · A1 · an absent end row is no fall (not 97 − null)', re.artifact, false);
         T.ok(name + ' · A1 · …the fall rate stays at the measured glide', re.fallRate <= 1.5, String(re.fallRate));
+        /* Tern #24884 — the fall-rate test reads SpO2 only, so an absent pulse does not skip it. */
+        [
+          ['a null pulse', null],
+          ['an empty pulse', []]
+        ].forEach(function (np) {
+          var bare = function (c, series) {
+            return sg(Object.assign({}, c.ev), np[1], series === undefined ? c.s : series);
+          };
+          var c1 = bare(cliff(8, 1));
+          T.eq(name + ' · ∅ ' + np[0] + ' · a cliff of 8 % is dropped by its fall rate', [c1.artifact, c1.reason, c1.pulseValid], [true, 'nonphysiologic-kinetics', null]);
+          var g1 = bare(ramp(1, 0));
+          T.eq(name + ' · ∅ ' + np[0] + ' · a 1 %/s fall stays, with no pulse verdict', [g1.artifact, g1.reason, g1.pulseValid], [false, undefined, null]);
+          // With no SpO2 series the depth over the duration is the rate that is left.
+          var n1 = bare(cliff(8, 1), null);
+          var n2 = bare(ramp(1, 0), null);
+          T.eq(name + ' · ∅ ' + np[0] + ' · no SpO2 series reads the event itself', [n1.artifact, n1.fallRate, n2.artifact], [true, 8, false]);
+          var n3 = sg({ onset: 100, nadirIdx: 110, endIdx: 120 }, np[1], null);
+          T.eq(name + ' · ∅ ' + np[0] + ' · …and an event with no depth has no fall rate, not a rate of 0', [n3.artifact, n3.fallRate], [false, null]);
+          rates.push(c1.fallRate, g1.fallRate, n1.fallRate, n2.fallRate, n3.fallRate);
+        });
         parity.push(rates);
       });
       if (parity.length === 2) T.eq('MIRROR · OxyDex and CPAPDex read the same fall rate on every series', JSON.stringify(parity[1]), JSON.stringify(parity[0]));
@@ -105072,7 +105283,8 @@
       T.eq('GATED ODI-3 count keeps only the real desats (the fix)', gat3, N_REAL);
       T.eq('the ODI-3 exclusion count equals the ODI-4 exclusion count — the SAME artifacts', ung3 - gat3, ung4 - gat4);
       T.eq('and that shared exclusion count is exactly the 3 artifacts', ung3 - gat3, N_ART);
-      T.eq('no pulse series ⇒ wrapper is a no-op (returns the ungated set, back-compat)', gatedFn(spo2Full, { dropPct: 3, exitPct: 3 }).length, ung3);
+      // Tern #24884 reversed the old pin (no pulse ⇒ no gate): the three artifacts are cliffs, and the fall rate needs no pulse.
+      T.eq('no pulse series ⇒ the fall rate alone still drops the three cliffs', gatedFn(spo2Full, { dropPct: 3, exitPct: 3 }).length, N_REAL);
 
       // ── odi3 via detectODI: pulseSeries (the ODI-3 call) gates; ODI-4 (no pulse arg) stays ungated ──
       var odi3Ungated = odiFn(spo2Full, 3, N, null),
@@ -105643,7 +105855,9 @@
             var _sg = (gated.oximetry || []).map(function (o) {
               return o.selfGate + '/' + o.pulseLane;
             });
-            T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present ungated/absent null/null');
+            T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present fall-rate-only/absent null/null');
+            var _old = CF.cpapBuildExport({ t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0), metrics: { residualAHI: 4.2 }, sessions: [{ oximetry: { available: true, odi: 4.7, analyzedHours: 6 } }] });
+            T.eq('∅ …and a lane that names no pulse state stays ungated, not fall-rate-only', [_old.oximetry[0].selfGate, _old.oximetry[0].pulseLane], ['ungated', null]);
             /* DESAT-SIDES (Tern #22845) — the export gave a lower `desatCount` and no count of what the rule removed. */
             var _lc = CF.cpapBuildExport({
               t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0),
@@ -106138,6 +106352,84 @@
       var emptyP = DC.oximetryLane({ signals: { SpO2: { data: spo2 }, Pulse: { data: new Float32Array(0) } } }, N);
       T.eq('F7 · a zero-length Pulse channel is absent too', emptyP.pulseLane, 'absent');
       T.eq('F7 · …and keeps the five desats', emptyP.desatCount, 5);
+    });
+
+    /* Tern #24852 — six desaturations of 8 % in 20 s in one hour. An absent pulse cell (NaN, or the
+       device's -1) is not a dead pulse, so it cannot remove an event. A measured 0 still does. */
+    group('CPAPDex — an absent pulse cell does not remove a desaturation', 'cpapdex-dsp · oximetry · fabricated-absence', function (T) {
+      var DC = env.CpapDsp,
+        N = 3600,
+        ONS = [300, 850, 1400, 1950, 2500, 3050];
+      var spo2 = new Float32Array(N).fill(96);
+      ONS.forEach(function (st) {
+        for (var i = 0; i <= 20; i++) spo2[st + i] = Math.round(96 - 0.4 * i);
+        for (var j = 21; j < 30; j++) spo2[st + j] = 88;
+        for (var k = 0; k < 20; k++) spo2[st + 30 + k] = Math.round(88 + 0.4 * k);
+      });
+      var lane = function (paint, s) {
+        var p = new Float32Array(N).fill(60);
+        if (paint) paint(p);
+        return DC.oximetryLane({ signals: { SpO2: { data: s || spo2 }, Pulse: { data: p } } }, N);
+      };
+      var near = function (v) {
+        return function (p) {
+          ONS.forEach(function (st) {
+            p.fill(v, st - 30, st + 90);
+          });
+        };
+      };
+      var got = function (l) {
+        return [l.odi, l.artifactCount, l.pulseLane];
+      };
+      var base = lane();
+      T.eq('CONTROL · 60 bpm in each cell counts the six', got(base), [6, 0, 'present']);
+      var nadirs = base.events.map(function (e) {
+        return e.nadirIdx;
+      });
+      [NaN, -1].forEach(function (v) {
+        T.eq('∅ ' + v + ' in each cell keeps the six, and the lane has no pulse', got(lane((p) => p.fill(v))), [6, 0, 'absent']);
+        var nr = lane(near(v));
+        T.eq('∅ ' + v + ' near each event only keeps the six', got(nr), [6, 0, 'present']);
+        T.ok(
+          '∅ …and each event states no pulse verdict',
+          nr.events.every((e) => e.pulseValid === null)
+        );
+        T.eq('∅ ' + v + ' for 2 s at each nadir keeps the six', got(lane((p) => nadirs.forEach((x) => p.fill(v, x, x + 2)))), [6, 0, 'present']);
+      });
+      T.eq('CONTROL · a measured 0 in each cell is a dead pulse', got(lane((p) => p.fill(0))), [0, 6, 'present']);
+      T.eq('CONTROL · a measured 0 near each event is a dead pulse', got(lane(near(0))), [0, 6, 'present']);
+      T.eq('CONTROL · 250 bpm near each event is a dead pulse', got(lane(near(250))), [0, 6, 'present']);
+      T.eq('CONTROL · a measured 0 at each nadir is an edge collapse', got(lane((p) => nadirs.forEach((x) => p.fill(0, x, x + 2)))), [0, 6, 'present']);
+      // A row with no valid SpO2 takes no part: the pulse is dead only where the oximeter read no SpO2.
+      var gap = spo2.slice();
+      ONS.forEach((st) => gap.fill(-1, st + 50, st + 90));
+      var gapLane = DC.oximetryLane({ signals: { SpO2: { data: gap }, Pulse: { data: Float32Array.from(gap, (v) => (v < 0 ? 0 : 60)) } } }, N);
+      T.ok('∅ the zeros of rows with no SpO2 do not enter the pulse window', gapLane.artifactCount === 0 && gapLane.events.every((e) => e.pulseValid === 1), JSON.stringify(gapLane.events));
+      // The kinetics half: the device's -1 in the SpO2 lane is no fall of 97 %.
+      [-1, NaN].forEach(function (v) {
+        var cut = spo2.slice();
+        ONS.forEach((st) => cut.fill(v, st + 5, st + 6));
+        var cl = lane(null, cut);
+        T.eq('∅ one ' + v + ' in SpO2 near each onset is not a fast fall', [cl.desatCount, cl.artifactCount], [6, 0]);
+      });
+      var cliff = new Float32Array(N).fill(96);
+      ONS.forEach((st) => cliff.fill(88, st, st + 30));
+      T.eq('CONTROL · a measured cliff of 8 % is still not physiologic', got(lane(null, cliff)), [0, 6, 'present']);
+      var bareCliff = DC.oximetryLane({ signals: { SpO2: { data: cliff } } }, N);
+      T.eq('∅ …also with no Pulse channel (#24884)', got(bareCliff), [0, 6, 'absent']);
+      T.eq('∅ …and with a pulse of -1 in each cell', got(lane((p) => p.fill(-1), cliff)), [0, 6, 'absent']);
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.oximetryCard !== 'function') {
+        T.skip('CpapRender.oximetryCard · the absent-pulse card legs', 'the CPAPDex render is not co-loaded in this runner');
+        return;
+      }
+      var card = (l) => CR.oximetryCard({ sessions: [{ oximetry: l }] });
+      T.ok(
+        '∅ the card names the events with no pulse check',
+        /6 counted desaturations had no pulse check/.test(card(lane(near(-1)))) && !/every counted desat had a valid pulse/.test(card(lane(near(-1))))
+      );
+      T.ok('∅ …and a lane of -1 says that the check did not run', /did not run: no measured pulse/.test(card(lane((p) => p.fill(-1)))));
+      T.ok('CONTROL · a full pulse keeps the text', /every counted desat had a valid pulse/.test(card(base)) && !/no pulse check/.test(card(base)));
     });
 
     group('CPAPDex §7 — periodicBreathingPct is null, not 0, on a zero-duration session', 'cpapdex-dsp · fabricated-absence', function (T) {
@@ -137157,6 +137449,28 @@
         T.eq('Integrator: ambulatory estAHI is absent (null, not 0)', ambRec.summary.estAHI, null);
         T.ok('Integrator: ambulatory remFraction absent (not 0)', ambRec.summary.remFraction == null, 'remFraction=' + ambRec.summary.remFraction);
         T.ok('Integrator: summary flags ambulatory', ambRec.summary.ambulatory === true);
+        // ∅ an undecided record is null with a reason, never `false`
+        var ambOf = function (recording, extra) {
+          var s = A(
+            Object.assign(
+              { schema: { node: 'ECGDex' }, recording: Object.assign({ startEpochMs: t0, durationMin: 144 }, recording), hrv: { time: { rmssd: 32, sdnn: 46 } }, ganglior_events: [] },
+              extra || {}
+            ),
+            'ECGDex',
+            'amb3.json'
+          )[0].summary;
+          return [s.ambulatory, s.ambulatoryReason];
+        };
+        var noAcc = 'no usable accelerometer stream in the record — activity not measured';
+        var noWord = 'the export states no ambulatory decision';
+        T.eq('Integrator: ambulatory null stays null and carries the reason of the node', ambOf({ ambulatory: null, activityScoreReason: noAcc }), [null, noAcc]);
+        T.eq('Integrator: ambulatory null with no reason in the export names that', ambOf({ ambulatory: null }), [null, noWord]);
+        T.eq('Integrator: an export with no ambulatory key is undecided too', ambOf({}), [null, noWord]);
+        T.eq('Integrator: a text "false" is not a decision', ambOf({ ambulatory: 'false' }), [null, noWord]);
+        T.eq('Integrator: CONTROL · a decided false stays false with no reason', ambOf({ ambulatory: false }), [false, undefined]);
+        T.eq('Integrator: CONTROL · a decided true stays true with no reason', ambOf({ ambulatory: true }), [true, undefined]);
+        T.eq('Integrator: CONTROL · a suppressed apnea block alone reads as ambulatory', ambOf({ ambulatory: null }, { apnea: { reportable: false } }), [true, undefined]);
+        T.eq('Integrator: CONTROL · a suppressed sleep block alone reads as ambulatory', ambOf({}, { sleep: { suppressed: true } }), [true, undefined]);
         // control: a normal overnight ECGDex export still folds its apnea index
         var onRec = A(
           {
