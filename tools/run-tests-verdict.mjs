@@ -25,6 +25,7 @@
  *   node tools/run-tests-verdict.mjs --selftest
  *   node tools/run-tests-verdict.mjs --verdict-sample     the union over three scratch shards, one dead
  */
+import { spawn } from 'node:child_process';
 import { aggregateChildren, makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 
@@ -211,7 +212,22 @@ export function verdictSample() {
   );
 }
 
-function selftest() {
+/** Run node on `args` and resolve `{ code, out, err }`, each stream decoded as ONE text.
+ * `spawn` has no `encoding` option, so its chunks are Buffers. `out += chunk` decodes each chunk alone, and a
+ * character of two or more bytes that falls on a chunk edge becomes U+FFFD. The JSON of a shard then still
+ * parses, with a changed test name. `setEncoding` keeps the partial bytes until the next chunk. */
+export function captureChild(args) {
+  return new Promise((res) => {
+    const c = spawn(process.execPath, args);
+    let out = '';
+    let err = '';
+    c.stdout.setEncoding('utf8').on('data', (d) => (out += d));
+    c.stderr.setEncoding('utf8').on('data', (d) => (err += d));
+    c.on('close', (code) => res({ code, out, err }));
+  });
+}
+
+async function selftest() {
   let n = 0;
   const eq = (a, b, msg) => {
     n++;
@@ -383,11 +399,19 @@ function selftest() {
   eq(undeclaredSkipCount({ status: 'NOT_RUN' }), 0, 'skip arm control · an object with no result counts no skip');
   const sample = verdictSample();
   eq(sample.status === 'UNKNOWN' && sample.population.checked === 2 && sample.producedBy.commit === null, true, '§3d · --verdict-sample: three shards, one dead ⇒ UNKNOWN over 2/3, no commit');
+  /* one character over two chunks: the child writes the first byte, waits, then writes the rest */
+  const cut = await captureChild([
+    '-e',
+    "const b = Buffer.from('⊘'); for (const s of [process.stdout, process.stderr]) { s.write(b.subarray(0, 1)); setTimeout(() => s.write(b.subarray(1)), 300); } process.exitCode = 3;"
+  ]);
+  eq(cut.out, '⊘', 'captureChild · a character cut over two stdout chunks stays one character');
+  eq(cut.err, '⊘', 'captureChild · a character cut over two stderr chunks stays one character');
+  eq(cut.code, 3, 'captureChild · the exit code of the child is kept');
   console.log(`all ${n} selftests passed`);
 }
 
 if (isCliEntry(import.meta.url)) {
-  if (process.argv.includes('--selftest')) selftest();
+  if (process.argv.includes('--selftest')) await selftest();
   else if (process.argv.includes('--verdict-sample')) console.log(JSON.stringify(verdictSample()));
   else {
     console.error('usage: node tools/run-tests-verdict.mjs --selftest | --verdict-sample   (the builders are called by tests/run-tests.mjs)');

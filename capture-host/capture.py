@@ -36,12 +36,12 @@ from writers import (
     append_daemon_start,
     append_pmd_negotiation,
     capture_filename,
+    writer_health,
     missing_identity,
     night_dir,
     open_sample_writers,
     phone_stamp,
     sample_writers_idle_epoch,
-    write_health,
 )
 import writers  # the MODULE too: the live loss guard asks it for the open set
 from typing import TYPE_CHECKING, Any, Callable, Iterable
@@ -2824,37 +2824,50 @@ async def _connect_scan(addr: str, timeout: float = 15.0, adapter: str | None = 
     #
     # BOUNDED, as `_connect`'s note demands: the lock is held only for the scan's own `timeout`, so a
     # wedged scan cannot freeze every other device task the way an unbounded hold would.
-    if _O2_PASSIVE_SCAN:
-        try:
+    # COUNTED AS ITS OWN OP, beside `connect` (BLE-TRANSPORT-REDESIGN §1.5). A ring that does not
+    # advertise never reaches a connect, so one shared counter would mix "nobody wears it" with "the
+    # radio could not connect", and no rate could be read from it.
+    blestats.attempt("scan", addr)
+    try:
+        if _O2_PASSIVE_SCAN:
+            try:
+                async with _CONNECT_LOCK:
+                    device = await _BS.find_device_by_filter(_match, timeout=timeout, **_passive_scan_kw(akw))
+            except _BErr as exc:
+                # Only a "this stack can't do passive" refusal downgrades. A real scan failure (adapter wedged,
+                # D-Bus gone) must stay an error the caller retries + the watchdogs can see, not be masked by a
+                # second scan on the same broken radio. The refusal CLASS is logged so the box names the
+                # knob that is missing: `or_patterns` is code (fixed), `experimental` is the bluetoothd
+                # drop-in (the owner's). One line per process — the flag is per-process by design.
+                why = oxy_presence.passive_refusal(exc)
+                if why is None:
+                    raise
+                _O2_PASSIVE_SCAN = False
+                log.info("passive BLE scan unsupported here [%s] (%s) — using active scan for the O2Ring", why, exc)
+        if device is None and not _O2_PASSIVE_SCAN:
             async with _CONNECT_LOCK:
-                device = await _BS.find_device_by_filter(_match, timeout=timeout, **_passive_scan_kw(akw))
-        except _BErr as exc:
-            # Only a "this stack can't do passive" refusal downgrades. A real scan failure (adapter wedged,
-            # D-Bus gone) must stay an error the caller retries + the watchdogs can see, not be masked by a
-            # second scan on the same broken radio. The refusal CLASS is logged so the box names the
-            # knob that is missing: `or_patterns` is code (fixed), `experimental` is the bluetoothd
-            # drop-in (the owner's). One line per process — the flag is per-process by design.
-            why = oxy_presence.passive_refusal(exc)
-            if why is None:
-                raise
-            _O2_PASSIVE_SCAN = False
-            log.info("passive BLE scan unsupported here [%s] (%s) — using active scan for the O2Ring", why, exc)
-    if device is None and not _O2_PASSIVE_SCAN:
-        async with _CONNECT_LOCK:
-            device = await _BS.find_device_by_filter(_match, timeout=timeout, **akw)
-    if device is None:
-        raise _NotFound(addr, "O2Ring not advertising (wear it finger-in + close the phone app)")
+                device = await _BS.find_device_by_filter(_match, timeout=timeout, **akw)
+        if device is None:
+            raise _NotFound(addr, "O2Ring not advertising (wear it finger-in + close the phone app)")
+    except BaseException as exc:
+        blestats.fail("scan", addr, type(exc).__name__)  # the CLASS, never the message
+        raise
+    blestats.ok("scan", addr)
     log.info("O2Ring %s advertising as %r — connecting", addr, getattr(device, "name", None))
     client = _BC(device, **akw)
     async with _CONNECT_LOCK:  # same bound as _connect — see the note there
+        blestats.attempt("connect", addr)
         try:
             await asyncio.wait_for(client.connect(), _BLE_CONNECT_TIMEOUT_S)
         except asyncio.TimeoutError:
+            blestats.fail("connect", addr, "timeout")
             await _safe_disconnect(client)
             raise _connect_timeout(addr) from None
-        except BaseException:
+        except BaseException as exc:
+            blestats.fail("connect", addr, type(exc).__name__)
             await _safe_disconnect(client)
             raise
+        blestats.ok("connect", addr)
     try:
         yield client
     finally:
@@ -2961,10 +2974,11 @@ _CEILING_SIGNS = (
 )
 
 
-# The three sites that report a failed connect, NAMED rather than counted. `link_error_text`'s own
+# The sites that report a failed connect, NAMED rather than counted, one for each runner of `_spawn` that
+# owns a link (tests/test_runner_duties.py reads the runners from the dispatch). `link_error_text`'s own
 # docstring already warns that "a grep that stopped at the first two sites" would miss one; this makes
 # that a gate rather than a caution.
-LINK_ERROR_SITES = ("run_polar", "run_viatom", "run_oxyii")
+LINK_ERROR_SITES = ("run_polar", "run_viatom", "run_oxyii", "run_muse_athena")
 
 
 def _log_link_error(name: str, addr: str, exc: BaseException) -> None:
@@ -5125,11 +5139,11 @@ async def run_polar(dev: dict, root: str):
                     # is a night that will read as complete and be short.
                     # `rows_lost` is the third leg (§S1): a row the writer REFUSED at `write()` — ENOSPC,
                     # a closed handle — which `rows` no longer counts and `flush_failures` never sees.
-                    # Over ALL files of this device (`write_health`): a failure is on one file, and the
+                    # Over ALL files of this device (`writer_health`): a failure is on one file, and the
                     # next packet of another stream must not hide it.
                     _set(
                         name,
-                        **write_health([*writers.values(), hr_writer, arr_wr]),
+                        **writer_health([*writers.values(), hr_writer, arr_wr]),
                         **{f"rows_{meas}": wr.rows, "last_sample": samples[-1].phone.isoformat()},
                     )
 
@@ -6155,6 +6169,13 @@ async def run_muse_athena(dev: dict, root: str):
     backoff: float = 5
     attempt = 0
     while not _STOP.is_set():
+        # Idle while the watchdog resets the radio, as the other runners do: a connect here would take
+        # the global connect lock against a radio that is powering off.
+        if _RECOVER.is_set():
+            _set(name, connected=False, last_error="adapter recovering")
+            while _RECOVER.is_set() and not _STOP.is_set():
+                await asyncio.sleep(0.3)
+            continue
         started = _now()
         ndir = night_dir(root, started)
         if _RESUME_WINDOW_S > 0:
@@ -6302,6 +6323,7 @@ async def run_muse_athena(dev: dict, root: str):
                                     mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
                     # A refused packet is still written: the raw frame is the record, the decode is not.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
+                    _set(name, rows=wr.rows)
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
                         _set(name, **drift_fields(_DRIFT[name]))
                     if pkt is None:
@@ -6315,7 +6337,7 @@ async def run_muse_athena(dev: dict, root: str):
                         arr_wr.write(arrival, name, "MUSE_FRAME", first_ns, last_ns, n_rec, None)
                     except Exception:  # telemetry must never disturb the data callback
                         pass
-                    _set(name, **write_health([wr, mot_wr, arr_wr]))
+                    _set(name, **writer_health([wr, mot_wr, arr_wr]))
                     _wear_tick(mono)
 
                 def on_ctrl(_c, data):
@@ -6329,13 +6351,14 @@ async def run_muse_athena(dev: dict, root: str):
 
                 for ch in muse_athena.NOTIFY_CHARS:
                     await _bounded_setup(client.start_notify(ch, on_data if ch == muse_athena.DATA_CHAR else on_ctrl))
+                await _gatt_record_rail(client, addr, name)  # after `start_notify`, where the tree is proven
                 for i, cmd in enumerate(muse_athena.start_sequence(preset)):
                     await _bounded_setup(
                         client.write_gatt_char(muse_athena.CONTROL_CHAR, muse_athena.command(cmd), response=False)
                     )
                     await asyncio.sleep(MUSE_SETTLE_S if i == 2 else MUSE_CMD_GAP_S)
                 log.info("%s: Muse stream started, preset %s", name, preset)
-                while not _STOP.is_set():
+                while not _STOP.is_set() and not _RECOVER.is_set():
                     await asyncio.sleep(1.0)
                     if not client.is_connected:
                         raise ConnectionError("link lost")
@@ -6346,6 +6369,8 @@ async def run_muse_athena(dev: dict, root: str):
                         stalled = True
                         break
                 for cmd in muse_athena.STOP_SEQUENCE:  # best effort: the link may already be gone
+                    if _RECOVER.is_set():
+                        break  # the radio is on its way down, and each write would wait for its limit
                     try:
                         await _bounded_setup(
                             client.write_gatt_char(muse_athena.CONTROL_CHAR, muse_athena.command(cmd), response=False)
@@ -6354,8 +6379,8 @@ async def run_muse_athena(dev: dict, root: str):
                         log.debug("%s: stop command %s not sent: %r", name, cmd, e)
                         break
         except Exception as e:
-            log.warning("%s: Muse session ended: %r", name, e)
             _set(name, connected=False, last_error=repr(e))
+            _log_link_error(name, addr, e)
         finally:
             if arr_wr is not None:
                 arr_wr.close()
@@ -6455,7 +6480,7 @@ async def run_muse(dev: dict, root: str):
             # `os.getpgid` can no longer tell us which group to sweep.
             pgid = proc.pid
             # The child writes its own file, so this daemon has no counter for it: each value is null.
-            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out, **write_health([]))
+            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out, **writer_health([]))
             try:
                 while proc.returncode is None and not _STOP.is_set():
                     try:
@@ -6600,7 +6625,7 @@ async def run_viatom(dev: dict, root: str):
                         _set(
                             name,
                             rows=wr.rows,
-                            **write_health([wr]),
+                            **writer_health([wr]),
                             spo2=pkt["spo2"],
                             pr=pkt["pr"],
                             battery=pkt["batt"],
@@ -7455,6 +7480,9 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
             ppgwr.write_ppg(ph, ns_of[i], 0.0, (v,), 0)
         BUS.push("o2ppg", ppg)
     live = oxyii.parse_live(r[1])
+    # Before the no-vitals return, so a ring that is off the finger still reports a write that failed.
+    link_files = [wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr, cx.rtcwr, oxyflagwr, oxy_arr_wr]
+    _set(name, **writer_health(link_files))
     if not live:
         return
     frames[0] += 1
@@ -7612,7 +7640,7 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
         )
         _power_observe(name, worn=live["worn"], battery=live["batt"])
     # After both branches: a ring on the charger still writes its frame log, and that write can fail too.
-    _set(name, **write_health([wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr, cx.rtcwr, oxyflagwr, oxy_arr_wr]))
+    _set(name, **writer_health(link_files))
 
 
 def _oxyii_on_data(cx: _OxyiiLink, _s, d) -> None:

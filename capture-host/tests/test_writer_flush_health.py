@@ -513,20 +513,25 @@ def _counted(flush=0, lost=0, slowest=None, fsync=0):
 def test_the_write_health_of_a_device_is_the_sum_of_its_files_and_the_slowest_barrier():
     files = [_counted(1, 20, 3.0, 5), None, _counted(2, 30, 9.0, 6), _counted(4, 40, None, 7)]
     want = {"flush_failures": 7, "rows_lost": 90, "fsync_max_ms": 9.0, "fsync_failures": 18}
-    assert writers.write_health(files) == want
-    assert writers.write_health(f for f in files) == want, "a generator is read one time"
+    assert writers.writer_health(files) == want
+    assert writers.writer_health(f for f in files) == want, "a generator is read one time"
 
 
 def test_a_device_with_no_timed_barrier_has_no_slowest_one_and_a_device_with_no_file_has_no_count():
-    assert writers.write_health([_counted(), _counted()]) == {
+    assert writers.writer_health([_counted(), _counted()]) == {
         "flush_failures": 0,
         "rows_lost": 0,
         "fsync_max_ms": None,
         "fsync_failures": 0,
     }, "zero is a measured count; no barrier completed, so no time"
     for none_open in ([], [None, None]):
-        assert set(writers.write_health(none_open).values()) == {None}, none_open
-        assert set(writers.write_health(none_open)) == {"flush_failures", "rows_lost", "fsync_max_ms", "fsync_failures"}
+        assert set(writers.writer_health(none_open).values()) == {None}, none_open
+        assert set(writers.writer_health(none_open)) == {
+            "flush_failures",
+            "rows_lost",
+            "fsync_max_ms",
+            "fsync_failures",
+        }
 
 
 @pytest.mark.parametrize(
@@ -544,6 +549,6 @@ def test_each_sidecar_of_a_link_counts_its_failed_barriers(tmp_path, make):
         assert w.fsync_failures == 0
         w._health.fsync_failures = 3
         assert w.fsync_failures == 3
-        assert writers.write_health([w])["fsync_failures"] == 3
+        assert writers.writer_health([w])["fsync_failures"] == 3
     finally:
         w.close()

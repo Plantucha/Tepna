@@ -535,12 +535,33 @@ def _status_calls_with_a_counter_of_one_file(src: str) -> list[int]:
 
 
 def test_NO_RUNNER_PUBLISHES_A_WRITE_COUNTER_OF_ONE_FILE():
-    """A status row is per device and a counter is per file, so each runner publishes `write_health` over all
+    """A status row is per device and a counter is per file, so each runner publishes `writer_health` over all
     its files. The runner tests drive each site that exists; this one holds the rule for the next one."""
     found = _status_calls_with_a_counter_of_one_file
-    assert found(module_source("capture.py")) == [], "use writers.write_health"
+    assert found(module_source("capture.py")) == [], "use writers.writer_health"
     assert found("_set(name, rows_lost=wr.rows_lost)") == [1], "the scan finds the form it forbids"
-    assert found("_set(name, **write_health([wr]))\nemit(rows_lost=wr.rows_lost)") == []
+    assert found("_set(name, **writer_health([wr]))\nemit(rows_lost=wr.rows_lost)") == []
+
+
+class _W:
+    def __init__(self, failures=0, lost=0, slow=None, barriers=0):
+        self.flush_failures, self.rows_lost, self.fsync_max_ms = failures, lost, slow
+        self.fsync_failures = barriers
+
+
+def test_WRITER_HEALTH_covers_every_writer_of_the_link():
+    """A loss on one stream does not hide behind a healthy sibling, whichever one wrote last. That every
+    runner calls the helper is `tests/test_runner_duties.py`."""
+    bad, good = _W(2, 5, 40.0, 6), _W(1, 0, 7.5, 1)
+    want = {"flush_failures": 3, "rows_lost": 5, "fsync_max_ms": 40.0, "fsync_failures": 7}
+    assert writers.writer_health([bad, good]) == want
+    assert writers.writer_health([good, None, bad]) == want, "a stream that is not open is skipped"
+
+
+def test_WRITER_HEALTH_with_no_timed_barrier_is_NULL_and_not_zero():
+    want = {"flush_failures": 0, "rows_lost": 0, "fsync_max_ms": None, "fsync_failures": 0}
+    assert writers.writer_health([_W(), None]) == want
+    assert writers.writer_health([_W(), _W(slow=0.0)])["fsync_max_ms"] == 0.0, "a measured zero stays"
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════
