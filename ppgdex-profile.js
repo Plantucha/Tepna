@@ -707,6 +707,34 @@
     }
   }
 
+  /* ∅ A SHARE OVER FEW BEATS CARRIES ITS COUNT (Tern #24953, D15). When the inertial file covers only
+     part of the record, the motion gate examines only the beats it covers and only those get a
+     score. The analyzable share, the clean-beat share, the mean SQI and the motion-rejected share
+     then describe those beats, and "100 %" with nothing beside it reads as the whole record. Reduced
+     coverage annotates and does not refuse (owner ruling 2026-09-17): the value stays, and its count
+     goes beside it. The DSP publishes the counts as `nBeatsScored`, `nBeatsMotionUncovered` and
+     `nBeatsMotionExamined`; the export names them `beatsScored`, `beatsMotionUncovered` and
+     `beatsMotionExamined`. This helper reads the two forms. It answers '' when each beat has a
+     score, so a fully covered record draws as before. */
+  function beatCountNote(r, which) {
+    if (!r) return '';
+    const pick = (a, b) => (r[a] != null ? r[a] : r[b]);
+    const unc = pick('nBeatsMotionUncovered', 'beatsMotionUncovered'),
+      scored = pick('nBeatsScored', 'beatsScored');
+    if (!Number.isFinite(unc) || unc <= 0 || !Number.isFinite(scored)) return '';
+    const total = scored + unc;
+    if (which === 'examined') {
+      const ex = pick('nBeatsMotionExamined', 'beatsMotionExamined');
+      return Number.isFinite(ex) ? ex + ' of ' + total + ' beats examined' : '';
+    }
+    return scored + ' of ' + total + ' beats scored';
+  }
+  // The one join for all the places that draw the four values: the text, then the count.
+  function withBeatCount(text, r, which) {
+    const note = beatCountNote(r, which);
+    return note ? (text ? text + ' \u00b7 ' + note : note) : text;
+  }
+
   global.PPGProfile = {
     init,
     render,
@@ -725,7 +753,9 @@
     durText,
     durMinText,
     hoursText,
-    minOf
+    minOf,
+    beatCountNote,
+    withBeatCount
   };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
