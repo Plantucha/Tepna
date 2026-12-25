@@ -132,6 +132,9 @@
   const COMPANIONS = new Map();
   const RUNS_NAME = /RUNS\.txt$/i;
   const companionOf = (file) => (file ? COMPANIONS.get(file.name.replace(/\.txt$/i, 'RUNS.txt')) || null : null);
+  /* The seam file of a stream, by the same rule: `…_ECG.txt` has `…_ECGSEAMS.txt` beside it. */
+  const SEAMS_NAME = /SEAMS\.txt$/i;
+  const seamsOf = (file) => (file ? COMPANIONS.get(file.name.replace(/\.txt$/i, 'SEAMS.txt')) || null : null);
 
   /* TWO CAPTURE LAYOUTS, ONE RULE EACH — identical to sensor-trio-power-analysis.js: the phone app
      writes `Polar_H10_<id>_YYYYMMDD_HHMMSS_<KIND>.txt`, the capture host the same bytes with one
@@ -316,13 +319,17 @@
     const fore = nearest(C.forehead);
     nt.forehead = fore ? fore.file : null;
     nt.o2ppgRuns = companionOf(nt.o2ppg);
+    nt.o2ppgSeams = seamsOf(nt.o2ppg);
     nt.h10ecgRuns = companionOf(nt.h10ecg);
+    nt.h10ecgSeams = seamsOf(nt.h10ecg);
     nt.verityPPGRuns = companionOf(nt.verityPPG);
+    nt.verityPPGSeams = seamsOf(nt.verityPPG);
     /* The Muse companion needs NO new lookup. `companionOf` derives `<base>RUNS.txt` from a chosen
        stream's own name, and the headband's companion is `…_RAWRUNS.txt` beside `…_RAW.txt`, which is
        that derivation exactly. The `foreheadruns` role above exists only so the ingest does not
        drop the file before it reaches `COMPANIONS`: an unclassified file never gets that far. */
     nt.foreheadRuns = companionOf(nt.forehead);
+    nt.foreheadSeams = seamsOf(nt.forehead);
   }
   /* A NIGHT IS ELIGIBLE WITH ANY THREE CORNERS (owner ruling 2026-11-29). The forehead counts like any
      other corner; the hat needs three streams, never a particular three. */
@@ -342,7 +349,7 @@
       const f = list[i];
       /* The validity companion comes first: `classify` gives it no role, so a role test above this
          line drops each one and the corner reads as fully valid (∅). */
-      if (RUNS_NAME.test(f.name)) {
+      if (RUNS_NAME.test(f.name) || SEAMS_NAME.test(f.name)) {
         COMPANIONS.set(f.name, f);
         continue;
       }
@@ -537,12 +544,16 @@
         verityHR: nt.verityHR || null,
         /* the validity companions, each paired by name to the file above it */
         o2ppgRuns: nt.o2ppgRuns || null,
+        o2ppgSeams: nt.o2ppgSeams || null,
         h10ecgRuns: nt.h10ecgRuns || null,
+        h10ecgSeams: nt.h10ecgSeams || null,
         verityPPGRuns: nt.verityPPGRuns || null,
+        verityPPGSeams: nt.verityPPGSeams || null,
         /* the forehead stream and its own companion — absent on a night with no Muse file, where the
            worker names the corner in `absent` and the hero says so rather than staying blank */
         forehead: nt.forehead || null,
-        foreheadRuns: nt.foreheadRuns || null
+        foreheadRuns: nt.foreheadRuns || null,
+        foreheadSeams: nt.foreheadSeams || null
       }
     });
     const real = (r && r.real) || { skip: true, reason: (r && r.error) || 'no result' };
@@ -655,6 +666,7 @@
       'measured',
       'median σ of each corner against a two-detector firmware-RR reference over the published record’s nights (tools/tch-firmware-reference.mjs) — for the H10 a lower bound, because the reference is built from its own detections'
     ],
+    clockStep: ['experimental', 'the lag between the heart rates of the devices, before and after each 5 min border — tested on made-up nights only'],
     gate: ['experimental', "the suite's own corner gates (Verity harmonic, H10 lead) — a rule, not a measurement"],
     consFlag: [
       'measured',
@@ -726,6 +738,7 @@
     corner($('kOverlap'), 'count');
     corner($('kMethod'), 'hat');
     corner($('kGate'), 'gate');
+    corner($('kClock'), 'clockStep');
     corner($('kSource'), 'source');
     corner($('kSum'), 'hat');
     corner($('kR'), 'corr');
@@ -861,6 +874,16 @@
       reason: null
     };
   }
+  /* The check as the download has it. `read` and `readBy` are parts of 1, and the names with S are seconds. */
+  function clockStepOut(c) {
+    if (!c) return null;
+    return { state: c.state, read: c.read, readBy: c.readBy, moveS: c.moveS, moved: c.moved, limitS: c.limitS, rangeS: c.rangeS };
+  }
+  /* The clock step check in the words of the worker. A night that stopped before the check has a dash. */
+  function clockCard(real) {
+    const t = real && real.clockText;
+    kpi('kClock', t ? t.val : '—', t ? t.sub : 'the night stopped before the check', t ? t.tone : '');
+  }
   function gateEvidence(real) {
     const txt = gateRatioText(real && real.hrRatio);
     /* THE BADGE RIDES THE PAGE'S EXISTING INLINE-BADGE HELPER rather than a sink of its own.
@@ -879,7 +902,16 @@
        there, so the absence is what the card has to show: a `1.00` would manufacture the agreement the
        verdict claims, and a `0.00` would manufacture a disagreement. `textContent`, so this line is not a
        sink either. */
-    el.textContent = [txt ? '' : 'no HR ratio — the H10 median was not positive, so the gate ruled on no number', cons.reason || ''].filter(Boolean).join(' · ');
+    el.textContent = [
+      txt
+        ? ''
+        : real && real.failure === 'clock-step'
+          ? 'no HR ratio — a clock step stopped the night before this gate'
+          : 'no HR ratio — the H10 median was not positive, so the gate ruled on no number',
+      cons.reason || ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
   /* ── WHAT THE REFERENCE SAYS ABOUT EACH HERO — COMPOSED FROM THE PUBLISHED RECORD, NEVER TYPED ──────
      `codegen/generated/tch-reference-record.js` (generated by tools/tch-reference-record.mjs from the record under
@@ -1150,7 +1182,9 @@
     renderReferenceNote(nt.key);
     kpi('kOverlap', '—', 'no overlap of three or more corners solved', 'bad');
     kpi('kMethod', 'not solved', real.reason || 'no result', 'bad');
-    kpi('kGate', real.failure ? 'Verity: ' + real.failure : '—', real.failure ? 'the Verity gate skipped the night' : '', real.failure ? 'warn' : '');
+    const vFail = real.failure && real.failure !== 'clock-step' ? real.failure : null;
+    kpi('kGate', vFail ? 'Verity: ' + vFail : '—', vFail ? 'the Verity gate skipped the night' : '', vFail ? 'warn' : '');
+    clockCard(real);
     gateEvidence(real);
     kpi('kSource', '—', polarityText(real.polarity));
     kpi('kSum', '—', '');
@@ -1594,6 +1628,7 @@
       real.h10Unreliable ? 'bad' : dropped.length || !(G.verity && G.h10) ? 'warn' : 'good'
     );
     gateEvidence(real);
+    clockCard(real);
     // every corner's source, because a σ̂ is only comparable across nights that read the same inputs
     const short = (x) =>
       x
@@ -1978,6 +2013,8 @@
       night: RESULT.night,
       skip: !!real.skip,
       reason: real.skip ? real.reason || null : null,
+      clockStep: clockStepOut(real.clockStep),
+      seamFiles: real.seamFiles || null,
       n: real.n == null ? null : real.n,
       source: real.source || null,
       sourceRefused: real.sourceRefused || null,

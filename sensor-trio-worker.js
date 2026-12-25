@@ -1773,6 +1773,297 @@ function confAt(map, sec, whole) {
   var c = map.get(sec);
   return Number.isFinite(c) ? c : null;
 }
+/* ── A CLOCK STEP BETWEEN TWO DEVICES (TR-1, Tern #26603 and #26656) ──────────────────────────────
+   The hat subtracts two heart rates of the SAME second. After a step in one time column each later second
+   of that device is a different second, and the σ̂ grows with no word on the page. The seam files cannot
+   find it: the capture writes a row only above 60 s.
+   So the check reads the lag between the devices. Each block of `STEP_BLOCK_S` gives one correlation curve
+   for each device pair, over lags of ±`STEP_LAG_S`, after the breathing rhythm and the slow part of the heart rate go out. At each
+   block border the curves of up to `STEP_SIDE_S` on each side are averaged, and the peak is the lag.
+   A side is READ when all three pairs of a triple have a lag that holds (`_stepLag`) and the three add up
+   (a>b plus b>c is a>c, within `STEP_CLOSE_S`). It needs STEP_BLOCKS blocks, so the first and the last 20 min
+   of a night have no border that is read. On made-up nights a step 12 min from an end was never found, at 20 min
+   about half, at 30 min nearly all; a step that goes back after 30 min was never found, after 60 min always.
+   A STEP is a pair whose lag differs by `STEP_LIMIT_S` or more between two read sides. Below that limit a
+   steady drift of 100 ppm looks the same (made-up nights, #26655).
+   ∅ No read border is `state: 'unread'`, never "no step". `read` is the part of all block borders that was
+   read, for the device with the least; the first and the last borders of a night count as not read. */
+var STEP_BLOCK_S = 300,
+  STEP_SIDE_S = 3600,
+  STEP_LAG_S = 75,
+  STEP_TREND_S = 30,
+  STEP_MEAN_S = 2,
+  STEP_Z = 4,
+  STEP_CLOSE_S = 0.6,
+  STEP_ERR_S = 0.35,
+  STEP_BLOCKS = 4,
+  STEP_LIMIT_S = 1.5,
+  STEP_LABEL = { h10: 'H10', verity: 'Verity', o2: 'O2Ring', forehead: 'Muse' };
+function _stepMedian(a) {
+  var s = Float64Array.from(a).sort(),
+    n = s.length;
+  return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN;
+}
+/* The size of a move from the three pair moves ab, ac, bc, and the device that made it (0, 1, 2, or null).
+   The three do not add up exactly, so the largest one alone carries the error of its own peak. A one-second
+   device whose clock drifts moves by a whole second when it crosses one, and on a calm night that error took
+   the largest pair over the limit on 23 of 40 made-up nights. One pair still: the mean of the other two.
+   No pair still: the largest pair after the three are made to add up. */
+function _stepMove(ab, ac, bc) {
+  var A = Math.abs;
+  if (A(bc) <= STEP_CLOSE_S) return { s: A(ab + ac) / 2, of: 0 };
+  if (A(ac) <= STEP_CLOSE_S) return { s: A(bc - ab) / 2, of: 1 };
+  if (A(ab) <= STEP_CLOSE_S) return { s: A(ac + bc) / 2, of: 2 };
+  var e = (ab + bc - ac) / 3;
+  return { s: Math.max(A(ab - e), A(ac + e), A(bc - e)), of: null };
+}
+/* One second per cell from `t0`: the mean of the seconds within STEP_MEAN_S, less the mean of the seconds within
+   STEP_TREND_S. NaN = fewer than half of those seconds have a value. The maps hold one value per BEAT, so the
+   breathing rhythm is in them. It repeats every few seconds and gives a peak at every breath, and without the
+   short mean no made-up night could be read. The mean also spans the seconds that hold no beat. */
+function _stepSeries(map, t0, n) {
+  var S = new Float64Array(n + 1),
+    C = new Float64Array(n + 1),
+    r = new Float64Array(n).fill(NaN),
+    i,
+    v;
+  for (i = 0; i < n; i++) {
+    v = map.get(t0 + i);
+    S[i + 1] = S[i] + (v == null ? 0 : v);
+    C[i + 1] = C[i] + (v == null ? 0 : 1);
+  }
+  var meanOver = function (at, side) {
+    var a = Math.max(0, at - side),
+      b = Math.min(n, at + side + 1),
+      m = C[b] - C[a];
+    return m > side ? (S[b] - S[a]) / m : NaN;
+  };
+  for (i = 0; i < n; i++) r[i] = meanOver(i, STEP_MEAN_S) - meanOver(i, STEP_TREND_S);
+  return r;
+}
+/* correlation of `a` in one block with `b` moved by each lag; null when too few lags have their seconds */
+function _stepCurve(a, b, from) {
+  var L = STEP_LAG_S,
+    r = new Float64Array(2 * L + 1),
+    bad = 0;
+  for (var l = -L; l <= L; l++) {
+    var n = 0,
+      aa = 0,
+      bb = 0,
+      ab = 0,
+      lo = Math.max(from, -l),
+      hi = Math.min(from + STEP_BLOCK_S, b.length - l);
+    for (var t = lo; t < hi; t++) {
+      var x = a[t],
+        y = b[t + l];
+      if (Number.isNaN(x) || Number.isNaN(y)) continue;
+      n++;
+      aa += x * x;
+      bb += y * y;
+      ab += x * y;
+    }
+    if (n < 0.4 * STEP_BLOCK_S || !aa || !bb) {
+      r[l + L] = NaN;
+      bad++;
+    } else r[l + L] = ab / Math.sqrt(aa * bb);
+  }
+  return bad > r.length / 3 ? null : r;
+}
+/* the mean of a set of curves and the place of its peak between two seconds; `lag` null when the peak is at an end */
+function _stepPeak(curves) {
+  var L = STEP_LAG_S,
+    y = new Float64Array(2 * L + 1),
+    top = -1,
+    i;
+  for (i = 0; i < y.length; i++) {
+    var sum = 0,
+      n = 0;
+    for (var c = 0; c < curves.length; c++)
+      if (!Number.isNaN(curves[c][i])) {
+        sum += curves[c][i];
+        n++;
+      }
+    y[i] = n ? sum / n : NaN;
+    if (n && (top < 0 || y[i] > y[top])) top = i;
+  }
+  if (top < 1 || top > y.length - 2 || Number.isNaN(y[top - 1]) || Number.isNaN(y[top + 1])) return { y: y, top: top, lag: null };
+  var q = y[top - 1] - 2 * y[top] + y[top + 1];
+  return { y: y, top: top, lag: top - L + (q < 0 ? (0.5 * (y[top - 1] - y[top + 1])) / q : 0) };
+}
+/* The lag of a set of curves, or null when it is not known well enough to judge a step of STEP_LIMIT_S.
+   Two tests. The peak stands STEP_Z robust SDs above the rest. And its place holds: each block goes out in
+   turn, and the error of the place from those (jackknife) is STEP_ERR_S or less. The first test alone passed
+   peaks with an error of 1 s on a flat heart rate, and 17 of 40 made-up nights with no step were refused. */
+function _stepLag(curves) {
+  var p = _stepPeak(curves),
+    rest = [],
+    i;
+  if (curves.length < STEP_BLOCKS || p.lag == null) return null;
+  for (i = 0; i < p.y.length; i++) if (Math.abs(i - p.top) > 8 && !Number.isNaN(p.y[i])) rest.push(p.y[i]);
+  if (!rest.length) return null;
+  var mid = _stepMedian(rest),
+    sd =
+      1.4826 *
+      _stepMedian(
+        rest.map(function (v) {
+          return Math.abs(v - mid);
+        })
+      );
+  if (!(sd > 0) || !(p.y[p.top] - mid >= STEP_Z * sd)) return null;
+  var out = [],
+    mu = 0,
+    ss = 0,
+    m = curves.length;
+  for (i = 0; i < m; i++) {
+    var one = _stepPeak(curves.slice(0, i).concat(curves.slice(i + 1))).lag;
+    if (one == null) return null;
+    out.push(one);
+    mu += one / m;
+  }
+  for (i = 0; i < m; i++) ss += (out[i] - mu) * (out[i] - mu);
+  return Math.sqrt((ss * (m - 1)) / m) <= STEP_ERR_S ? p.lag : null;
+}
+/* `maps`: device name to its per-second heart rate (key = second). `names`: three or more of them.
+   Returns { state: 'step' | 'none' | 'unread', read, readBy, moveS, moved, limitS, rangeS }. `moved` names ONE device
+   when one pair of its triple stays; two equal steps look like one step of the third, so it names a fact
+   about the lags and not a cause. */
+function clockStep(maps, names) {
+  var t0 = -Infinity,
+    t1 = Infinity,
+    i,
+    j,
+    k;
+  names.forEach(function (nm) {
+    var lo = Infinity,
+      hi = -Infinity;
+    maps[nm].forEach(function (_, sec) {
+      if (sec < lo) lo = sec;
+      if (sec > hi) hi = sec;
+    });
+    t0 = Math.max(t0, lo);
+    t1 = Math.min(t1, hi);
+  });
+  var out = { state: 'unread', read: 0, moveS: null, moved: null, limitS: STEP_LIMIT_S, rangeS: STEP_LAG_S, readBy: {} },
+    nb = Math.floor((t1 - t0 + 1) / STEP_BLOCK_S);
+  if (!(nb >= 4)) return out;
+  var ser = names.map(function (nm) {
+      return _stepSeries(maps[nm], t0, nb * STEP_BLOCK_S);
+    }),
+    curves = {};
+  for (i = 0; i < names.length; i++)
+    for (j = i + 1; j < names.length; j++) {
+      curves[i + '|' + j] = [];
+      for (k = 0; k < nb; k++) curves[i + '|' + j].push(_stepCurve(ser[i], ser[j], k * STEP_BLOCK_S));
+    }
+  var K = Math.round(STEP_SIDE_S / STEP_BLOCK_S),
+    seen = names.map(function () {
+      return 0;
+    }),
+    lagMemo = {};
+  /* the lag of one pair over the blocks from..to-1; null when it is not known well enough */
+  var lagOf = function (pair, from, to) {
+    var id = pair + ':' + from + ':' + to;
+    if (!(id in lagMemo)) {
+      var c = curves[pair].slice(from, to).filter(Boolean);
+      lagMemo[id] = _stepLag(c);
+    }
+    return lagMemo[id];
+  };
+  var side = function (T, from, to) {
+    var ab = lagOf(T[0] + '|' + T[1], from, to),
+      ac = lagOf(T[0] + '|' + T[2], from, to),
+      bc = lagOf(T[1] + '|' + T[2], from, to);
+    return ab == null || ac == null || bc == null || Math.abs(ab + bc - ac) > STEP_CLOSE_S ? null : [ab, ac, bc];
+  };
+  for (var cut = 1; cut < nb; cut++) {
+    var readHere = {};
+    for (i = 0; i < names.length; i++)
+      for (j = i + 1; j < names.length; j++)
+        for (k = j + 1; k < names.length; k++) {
+          var before = side([i, j, k], Math.max(0, cut - K), cut),
+            after = side([i, j, k], cut, Math.min(nb, cut + K));
+          if (!before || !after) continue;
+          readHere[i] = readHere[j] = readHere[k] = true;
+          var move = _stepMove(after[0] - before[0], after[1] - before[1], after[2] - before[2]);
+          if (move.s < STEP_LIMIT_S || move.s <= out.moveS) continue;
+          out.moveS = move.s;
+          out.moved = move.of == null ? null : names[[i, j, k][move.of]];
+        }
+    for (i = 0; i < names.length; i++) if (readHere[i]) seen[i]++;
+  }
+  names.forEach(function (nm, q) {
+    out.readBy[nm] = seen[q] / (nb - 1);
+  });
+  out.read = Math.min.apply(null, seen) / (nb - 1);
+  out.state = out.moveS != null ? 'step' : out.read > 0 ? 'none' : 'unread';
+  return out;
+}
+/* What both pages say about the check: { val, sub, tone }. The worker writes it, so the two pages agree.
+   It always names the part of the night that was read and what the check cannot see (Tern #26656). */
+function clockStepText(step, seams, names) {
+  var LABEL = STEP_LABEL,
+    pct = Math.round(step.read * 100),
+    unread = names.filter(function (k) {
+      return !(step.readBy[k] > 0);
+    }),
+    blind =
+      'It cannot see a step below ' +
+      step.limitS +
+      ' s or above about ' +
+      step.rangeS +
+      ' s, a step of all devices together, a step that goes back within about an hour, or a step in the first or the last 15 min.',
+    files =
+      'Recorded clock seams: ' +
+      names
+        .map(function (k) {
+          var s = seams[k];
+          return LABEL[k] + ' ' + (s.count == null ? 'unknown (' + s.reason + ')' : s.count + (s.limitS == null ? ' (the file names no limit)' : ' (only steps above ' + s.limitS + ' s have a row)'));
+        })
+        .join(' · ') +
+      '.';
+  if (step.state === 'step')
+    return {
+      val: step.moveS.toFixed(1) + ' s step',
+      sub:
+        (step.moved ? 'The ' + LABEL[step.moved] + ' moved against the other two. Two devices that step by the same time look the same.' : 'The lag moved between each pair of three devices.') +
+        ' The night has no figure. ' +
+        files,
+      tone: 'bad'
+    };
+  if (step.state === 'unread')
+    return {
+      val: 'not checked',
+      sub:
+        'clock step not checked: no lag could be read for ' +
+        unread
+          .map(function (k) {
+            return LABEL[k];
+          })
+          .join(', ') +
+        '. A flat heart rate, slow and even breathing or a short night does that. The figure stays, and a step can be in it. ' +
+        files,
+      tone: 'warn'
+    };
+  return { val: 'no step found', sub: pct + ' % of the night was read. ' + blind + ' ' + files, tone: step.read < 0.5 ? 'warn' : 'good' };
+}
+/* The count and the limit that one seam file states. It places no seam; the node parsers do that. `count: null`
+   always has a reason, and `limitS` is null when the file names no limit (§∅). */
+function seamFileCount(text) {
+  if (text == null) return { count: null, limitS: null, reason: 'no seam file' };
+  var limit = null,
+    looked = false,
+    rows = 0;
+  String(text)
+    .split(/\r?\n/)
+    .forEach(function (ln) {
+      if (!ln.trim()) return;
+      var b = /^#.*\bbound_ms=(\d+(?:\.\d+)?)/.exec(ln);
+      if (b) limit = +b[1] / 1000;
+      if (b || /^phone_ts\s*;/.test(ln)) looked = true;
+      else if (ln.charAt(0) !== '#' && ln.split(';').length >= 7) rows++;
+    });
+  return looked || rows ? { count: rows, limitS: limit, reason: null } : { count: null, limitS: null, reason: 'the seam file could not be read' };
+}
 async function runRealNight(m) {
   var pg = function (ph) {
     self.postMessage({ type: 'progress', reqId: m.reqId, label: m.label, phase: ph });
@@ -1792,6 +2083,12 @@ async function runRealNight(m) {
        leaves these null and every parse below keeps its no-sidecar behaviour. */
     var _runsOf = async function (file) {
       return file && typeof file.text === 'function' ? await file.text() : null;
+    };
+    var seamFiles = {
+      h10: seamFileCount(await _runsOf(f.h10ecgSeams)),
+      verity: seamFileCount(await _runsOf(f.verityPPGSeams)),
+      o2: seamFileCount(await _runsOf(f.o2ppgSeams)),
+      forehead: seamFileCount(await _runsOf(f.foreheadSeams))
     };
     if (f.o2ppg && HAVE_PPGDSP) {
       var _ot = await f.o2ppg.text();
@@ -1912,6 +2209,31 @@ async function runRealNight(m) {
         return a - b;
       });
       if (ks.length < 1000) return { skip: true, reason: ks.length + ' s overlap < 1000' };
+      pg('clock step check');
+      var step = clockStep(maps, names),
+        seams = {};
+      names.forEach(function (k) {
+        seams[k] = seamFiles[k];
+      });
+      var stepText = clockStepText(step, seams, names);
+      /* A discontinuity refuses the night (§∅, owner 2026-09-17). The time of the step is not known well
+         enough to solve each side, so the night has no figure (Tern #26603). */
+      if (step.state === 'step')
+        return {
+          skip: true,
+          failure: 'clock-step',
+          clockStep: step,
+          clockText: stepText,
+          seamFiles: seams,
+          reason:
+            'clock-step: the lag between two devices moved by ' +
+            step.moveS.toFixed(1) +
+            ' s during the night' +
+            (step.moved ? ', and the ' + STEP_LABEL[step.moved] + ' moved against the other two' : '') +
+            ' (limit ' +
+            step.limitS +
+            ' s)'
+        };
       var ser = {},
         cnf = {},
         i;
@@ -2017,7 +2339,7 @@ async function runRealNight(m) {
            Verity stream, and a reader cannot tell a harmonic-double read over a corrected stream from one
            read over a stream whose channels never agreed. `hrRatio` ships on this path for the same
            reason (row 2026-09-27-verity-gate-verdict-has-no-number-behind-it). */
-        var vSkip = { skip: true, failure: _fail, hrRatio: hrRatio, polarity: Vpol, reason: 'Verity unreliable (' + _sig + ') — ' + _why };
+        var vSkip = { skip: true, failure: _fail, hrRatio: hrRatio, polarity: Vpol, clockStep: step, clockText: stepText, seamFiles: seams, reason: 'Verity unreliable (' + _sig + ') — ' + _why };
         if (names.length <= 3) return vSkip;
         var dropV = {};
         for (var dk in dropped) dropV[dk] = dropped[dk];
@@ -2133,6 +2455,9 @@ async function runRealNight(m) {
         polarity: Vpol,
         /* THE MATRIX PANEL: the solver's full result over `corners` — pairwise variances, sub-hats and
            residual — with its own second count. It ships on every solved night. */
+        clockStep: step, // 'none' or 'unread' here; a step refuses above
+        clockText: stepText,
+        seamFiles: seams,
         nhat: nhat
       };
       if (m.wantSeries) {

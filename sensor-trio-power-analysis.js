@@ -1971,7 +1971,7 @@
           ? 'no DSP confidence in this window — no fused diagnostic'
           : 'this row carries no fused diagnostic';
       tr.innerHTML =
-        `<td title="${fdTxt}">${wn.label}</td><td class="num">${wn.n.toLocaleString()}</td>` +
+        `<td title="${fdTxt}">${wn.label}<br><span style="color:${wn.clockText && wn.clockText.tone === 'good' ? '#8A94A6' : '#FFB84D'}" title="${wn.clockText ? wn.clockText.sub : ''}">clock step: ${wn.clockText ? wn.clockText.val : 'this row carries no check'}</span></td><td class="num">${wn.n.toLocaleString()}</td>` +
         `<td class="num" style="color:#FFB84D">${f2(wn.sigma.o2)}</td>` +
         `<td class="num" style="color:#3DE0D0">${f2(wn.sigma.h10)}</td>` +
         `<td class="num" style="color:#B98AFF">${f2(wn.sigma.verity)}</td>` +
@@ -2029,6 +2029,7 @@
       coverage: r.coverage || null,
       absent: r.absent || null,
       dropped: r.dropped || null,
+      clockText: r.clockText || null,
       fusedDiag: r.fusedDiag || null
     };
   } // end realRowOf
@@ -2152,6 +2153,9 @@
   const COMPANIONS = new Map();
   const RUNS_NAME = /RUNS\.txt$/i;
   const companionOf = (file) => (file ? COMPANIONS.get(file.name.replace(/\.txt$/i, 'RUNS.txt')) || null : null);
+  /* The seam file of a stream, by the same rule: `…_ECG.txt` has `…_ECGSEAMS.txt` beside it. */
+  const SEAMS_NAME = /SEAMS\.txt$/i;
+  const seamsOf = (file) => (file ? COMPANIONS.get(file.name.replace(/\.txt$/i, 'SEAMS.txt')) || null : null);
 
   /* TWO CAPTURE LAYOUTS, ONE RULE EACH. The phone app (Polar Sensor Logger / the O2Ring app) writes
      `Polar_H10_<id>_YYYYMMDD_HHMMSS_<KIND>.txt`, `Polar_Sense_…`, `O2Ring…_<14 digits>.csv`; the capture
@@ -2329,8 +2333,11 @@
     nt.verityPPI = vppi ? vppi.file : null;
     nt.verityHR = vhr ? vhr.file : null;
     nt.o2ppgRuns = companionOf(nt.o2ppg);
+    nt.o2ppgSeams = seamsOf(nt.o2ppg);
     nt.h10ecgRuns = companionOf(nt.h10ecg);
+    nt.h10ecgSeams = seamsOf(nt.h10ecg);
     nt.verityPPGRuns = companionOf(nt.verityPPG);
+    nt.verityPPGSeams = seamsOf(nt.verityPPG);
   }
   async function ingestFiles(list) {
     let keyedByName = 0,
@@ -2339,7 +2346,7 @@
       const f = list[i];
       /* The validity companion comes first: `classify` gives it no role, so a role test above this
          line drops each one and the corner reads as fully valid (∅). */
-      if (RUNS_NAME.test(f.name)) {
+      if (RUNS_NAME.test(f.name) || SEAMS_NAME.test(f.name)) {
         COMPANIONS.set(f.name, f);
         continue;
       }
@@ -2469,8 +2476,11 @@
             verityPPI: nt.verityPPI || null,
             verityHR: nt.verityHR || null,
             o2ppgRuns: nt.o2ppgRuns || null,
+            o2ppgSeams: nt.o2ppgSeams || null,
             h10ecgRuns: nt.h10ecgRuns || null,
-            verityPPGRuns: nt.verityPPGRuns || null
+            h10ecgSeams: nt.h10ecgSeams || null,
+            verityPPGRuns: nt.verityPPGRuns || null,
+            verityPPGSeams: nt.verityPPGSeams || null
           }
         });
         doneN++;
