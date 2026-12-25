@@ -68,7 +68,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     if a.out:
-        dest = os.path.abspath(a.out)
+        dest = os.path.realpath(a.out)  # the night is a real path too: a link into it is still inside it
         for n in a.nights:
             root = os.path.realpath(n)
             if os.path.commonpath([dest, root]) == root:

@@ -415,7 +415,7 @@ def test_the_session_opens_the_link_with_the_address_and_timeout_it_was_given(tm
     ring = _Ring()
     _install(monkeypatch, ring)
     assert _run(probe.main("AA:BB:CC:DD:EE:01", 1.0, 2.0, str(tmp_path / "b.txt"))) == 0
-    assert ring.ctor == ("AA:BB:CC:DD:EE:01", {"timeout": 25.0})
+    assert ring.ctor == ("AA:BB:CC:DD:EE:01", {"timeout": 25.0, "bluez": {}})
 
 
 def test_every_write_goes_to_the_oxyii_write_characteristic_with_no_response(tmp_path, monkeypatch):

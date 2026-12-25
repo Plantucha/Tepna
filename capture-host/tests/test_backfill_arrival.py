@@ -140,6 +140,14 @@ def test_main_REFUSES_to_write_inside_a_night_it_is_reading(tmp_path, capsys):
     assert not os.path.exists(os.path.join(d, "QC-SUMMARY.json")), "and it must not have created it"
 
 
+def test_a_path_through_a_LINK_into_the_night_is_refused_too(tmp_path, capsys):
+    d = _night(tmp_path)
+    (tmp_path / "here").symlink_to(d)
+    before = sorted(os.listdir(d))
+    assert backfill_arrival.main(["--json", str(tmp_path / "here" / "report.json"), str(tmp_path / "here")]) == 2
+    assert "refusing to write inside" in capsys.readouterr().err and sorted(os.listdir(d)) == before
+
+
 def test_it_is_runnable_as_a_script():
     """The entry guard is the whole interface — an operator runs this, nothing imports it."""
     src = open(

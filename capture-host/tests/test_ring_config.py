@@ -427,7 +427,7 @@ def test_a_write_runs_EXACTLY_this_conversation_with_the_ring(monkeypatch, capsy
     monkeypatch.setattr(rc, "BleakClient", client)
     monkeypatch.setattr(rc.asyncio, "sleep", sleep)
     assert _run(rc.run_set("AA:BB", "brightness", 1)) == 0
-    assert opened == [("AA:BB", {"timeout": 25.0})]
+    assert opened == [("AA:BB", {"timeout": 25.0, "bluez": {}})]
     w = oxyii.OXYII_WRITE
     assert ring.writes == [
         (w, oxyii.encode(oxyii.OP_AUTH, b"", 0), False),

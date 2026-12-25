@@ -163,7 +163,7 @@ def test_jsonl_sink_appends_one_sorted_row_per_line_and_creates_the_directory(tm
     sink2 = probe.JsonlSink(str(path))
     sink2.write({"c": 3})
     sink2.close()
-    assert len(probe.load_rows(str(path))) == 3
+    assert len(probe.load_rows(str(path))[0]) == 3
 
 
 # ── run_probe ──────────────────────────────────────────────────────────────────────────────────────────
@@ -252,6 +252,7 @@ def test_run_probe_writes_ring_and_candidates_counts_strangers_and_stops_at_dura
     assert res == {"written": 3, "dropped": 3, "other_addresses": 2, "expected_seen": 2}
     assert [r["address"] for r in sink.rows] == [RING, "11:22:33:44:55:66", RING]
     assert [r["label"] for r in sink.rows] == ["worn", "worn", "removed"]  # label read per sighting
+    assert len({r["run"] for r in sink.rows}) == 1 and sink.rows[0]["run"]  # one id for the whole run
     assert log == ["start", "stop"] and sink.closed
     assert len(shown) == 3 and "rssi=-50" in shown[0]
     assert sleeps == [1.0, 1.0, 1.0]  # bounded by duration, not by feed
@@ -363,6 +364,47 @@ def test_summarize_span_of_two_rows_is_their_distance_and_of_one_row_is_zero():
     assert one["span_s"] == 0.0 and one["interval_s"] is None
 
 
+def _worn(*monos, run="r1", label="worn"):
+    return [{**_row(RING, label, m), "run": run} for m in monos]
+
+
+def test_the_pause_between_two_runs_is_not_an_interval_of_the_ring():
+    g = probe.summarize(_worn(10.0, 11.0, 12.5) + _worn(3600.0, 3602.0, run="r2"))["groups"][0]
+    assert g["n"] == 5 and g["stretches"] == 2
+    assert g["interval_s"] == {"median": 1.5, "p90": 2.0, "max": 2.0} and g["span_s"] == 4.5
+
+
+def test_the_time_under_another_label_is_not_an_interval_of_the_first_one():
+    rows = _worn(10.0, 11.0) + _worn(12.0, 90.0, label="charger") + _worn(100.0, 103.0)
+    other = {**_row("11:22:33:44:55:66", "charger", 101.0), "run": "r1"}
+    g = {(x["address"], x["label"]): x for x in probe.summarize(rows[:-1] + [other] + rows[-1:])["groups"]}
+    assert g[(RING, "worn")]["interval_s"]["max"] == 3.0 and g[(RING, "worn")]["stretches"] == 2
+    assert g[(RING, "charger")]["interval_s"]["max"] == 78.0 and g[(RING, "charger")]["stretches"] == 1
+
+
+def test_a_row_with_no_run_starts_a_new_stretch_when_the_clock_steps_back():
+    # A file from before the `run` field, over a boot: `host_mono` starts again near zero.
+    g = probe.summarize([_row(RING, "worn", m) for m in (500.0, 501.0, 501.0, 5.0, 7.0)])["groups"][0]
+    assert g["stretches"] == 2 and g["span_s"] == 3.0 and g["interval_s"]["max"] == 2.0
+
+
+def test_a_torn_row_is_counted_and_the_rows_on_both_sides_stay(tmp_path, capsys):
+    path = tmp_path / "adv.jsonl"
+    for run, mono in (("r1", 1.0), ("r2", 50.0)):
+        sink = probe.JsonlSink(str(path))
+        for row in _worn(mono, mono + 2.0, run=run):
+            sink.write(row)
+        sink.close()
+        with open(path, "ab") as fh:
+            fh.write(b'{"address":"AA:B\xff')  # the power cut
+    rows, unreadable = probe.load_rows(str(path))
+    assert [r["host_mono"] for r in rows] == [1.0, 3.0, 50.0, 52.0] and unreadable == 2
+    assert probe._print_summary(str(path)) == 0
+    s = json.loads(capsys.readouterr().out)
+    assert s["unreadable_rows"] == 2 and s["groups"][0]["interval_s"]["max"] == 2.0
+    assert probe.summarize(rows)["unreadable_rows"] == 0
+
+
 def test_summarize_payload_identity_ignores_key_order():
     # the same two manufacturer ids in either insertion order are ONE distinct payload — the summary
     # must not report a "new payload" because a dict was built in a different order
@@ -389,8 +431,8 @@ def test_load_rows_and_print_summary_round_trip(tmp_path, capsys):
     path.write_text(
         json.dumps(_row(RING, "worn", 1.0)) + "\n\n" + json.dumps(_row(RING, "worn", 2.0)) + "\n", encoding="utf-8"
     )
-    rows = probe.load_rows(str(path))
-    assert len(rows) == 2
+    rows, unreadable = probe.load_rows(str(path))
+    assert len(rows) == 2 and unreadable == 0
     assert probe._print_summary(str(path)) == 0
     text = capsys.readouterr().out
     # exactly the summary, indent=1 (one line per key: greppable on the box, no wide terminal needed)

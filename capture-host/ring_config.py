@@ -131,8 +131,8 @@ def show(cfg: dict, raw: bytes):
     print(f"  raw: {raw.hex()}")
 
 
-async def run_get(address: str) -> int:
-    async with BleakClient(address, timeout=25.0) as c:
+async def run_get(address: str, adapter: str | None = None) -> int:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
@@ -151,9 +151,9 @@ async def run_get(address: str) -> int:
         return 0
 
 
-async def run_set(address: str, field: str, value: int) -> int:
+async def run_set(address: str, field: str, value: int, adapter: str | None = None) -> int:
     frame = oxyii.set_config_frame(field, value)  # raises BEFORE any radio work on a bad request
-    async with BleakClient(address, timeout=25.0) as c:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
@@ -194,11 +194,12 @@ async def run_set(address: str, field: str, value: int) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--address", required=True)
+    ap.add_argument("--adapter", help="hciN: the radio that the ring is bonded to (default: the BlueZ default)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--get", action="store_true")
     g.add_argument("--set", nargs=2, metavar=("FIELD", "VALUE"))
     a = ap.parse_args()
     require_free_link()
     if a.get:
-        sys.exit(asyncio.run(run_get(a.address)))
-    sys.exit(asyncio.run(run_set(a.address, a.set[0], int(a.set[1]))))
+        sys.exit(asyncio.run(run_get(a.address, a.adapter)))
+    sys.exit(asyncio.run(run_set(a.address, a.set[0], int(a.set[1]), a.adapter)))

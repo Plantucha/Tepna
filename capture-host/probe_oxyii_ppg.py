@@ -11,16 +11,19 @@
 #     python probe_oxyii_ppg.py [--address AA:BB:CC:DD:E0:10] [--frames 12]
 from __future__ import annotations
 import argparse, asyncio
+from typing import Any
+
 from bleak import BleakClient, BleakScanner
 import oxyii
 import oxy_presence
 
 
-async def main(address: str, nframes: int):
+async def main(address: str, nframes: int, adapter: str | None = None):
+    bluez: Any = {"adapter": adapter} if adapter else {}
     # ADDRESS-ONLY (standing ruling 2026-08-27 — see `oxy_presence.is_expected_ring`): a probe that
     # accepted any "o2ring"-named beacon would connect to a stranger's device as readily as the daemon.
     dev = await BleakScanner.find_device_by_filter(
-        lambda d, adv: oxy_presence.is_expected_ring(d.address, address), timeout=25
+        lambda d, adv: oxy_presence.is_expected_ring(d.address, address), timeout=25, bluez=bluez
     )
     if dev is None:
         print("ring not advertising — wear it (finger in), phone app closed, daemon stopped.")
@@ -35,7 +38,7 @@ async def main(address: str, nframes: int):
             if r and r[0] == oxyii.OP_LIVE:
                 frames.append(r[1])
 
-    async with BleakClient(dev, timeout=25) as c:
+    async with BleakClient(dev, timeout=25, bluez=bluez) as c:
         mtu = getattr(c, "mtu_size", "?")
         print(f"connected {dev.address}  MTU={mtu}")
         await c.start_notify(oxyii.OXYII_NOTIFY, on_notify)
@@ -78,6 +81,7 @@ async def main(address: str, nframes: int):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--address", required=True, help="the ring's BLE address, from the box's config.yaml")
+    ap.add_argument("--adapter", help="hciN: the radio that the ring is bonded to (default: the BlueZ default)")
     ap.add_argument("--frames", type=int, default=12)
     a = ap.parse_args()
-    asyncio.run(main(a.address, a.frames))
+    asyncio.run(main(a.address, a.frames, a.adapter))

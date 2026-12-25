@@ -200,10 +200,11 @@ async def main(
     sync: bool = False,
     stream: str = "raw",
     out_pleth: str | None = None,
+    adapter: str | None = None,
 ) -> int:
     import datetime as _dt
 
-    async with BleakClient(address, timeout=25.0) as c:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         await ch.write(oxyii.auth_frame())
@@ -293,6 +294,7 @@ async def main(
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--address", required=True)
+    ap.add_argument("--adapter", help="hciN: the radio that the ring is bonded to (default: the BlueZ default)")
     ap.add_argument("--pre", type=float, default=5.0)
     ap.add_argument("--post", type=float, default=10.0)
     ap.add_argument("--out", default="buzz_fiducial.txt")
@@ -301,4 +303,4 @@ if __name__ == "__main__":
     ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
     a = ap.parse_args()
     require_free_link()
-    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth)))
+    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth, a.adapter)))
