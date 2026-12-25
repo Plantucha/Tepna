@@ -1263,11 +1263,38 @@ function _ecgApneaScreen(ap) {
   return out;
 }
 
+/* §∅ (Tern #23957, Lark #23953 A1) — THE CSV CELL FOLLOWS THE CARD. The cell divided the confirmed count
+   by EVERY desaturation of the night and printed beside it a percent of the ECG-COVERED ones, so a pairing
+   whose ECG overlapped no desaturation read `0 / 12`, the same as a covered night with no apnea, and a
+   partial pairing read `3 / 12 (75%)`. The fraction now uses the covered count, as `confPct` and the card
+   do. An unknown or empty coverage gives its reason and no fraction, and a count at or below chance says
+   so, as the card does. Each count of the two denominators has its own line. No text holds a comma. */
+function oxyConfirmedApneaCsv(F) {
+  if (!F) return [];
+  var desN = F.desN,
+    cov = F.coveredDesats,
+    cell;
+  if (!desN) cell = 'no scored desaturations this night';
+  else if (cov == null) cell = 'not asserted: the paired ECG has no usable recording window';
+  else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
+  else {
+    cell = F.confirmed + ' / ' + cov + (F.confPct != null ? ' (' + F.confPct + '%)' : '');
+    if (F.confirmed > 0 && F.belowChance) cell += ' at or below chance (expected ' + F.expectedConfirmed + '; p ' + F.pSpurious + '): not asserted';
+  }
+  return ['  Confirmed Apnea,' + cell, '  ECG-Covered Desaturations,' + (cov != null ? cov : ''), '  Desaturations (whole night),' + (desN != null ? desN : '')];
+}
+
 function oxyEcgFusionBlock(F) {
   if (!F) return null;
   return {
     pairedEcgDate: typeof _oxyEcgDate === 'function' && F.rec ? _oxyEcgDate(F.rec.startEpochMs) : null,
-    confirmedApnea: { confirmed: F.confirmed, desaturations: F.desN, pct: F.confPct, indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null },
+    confirmedApnea: {
+      confirmed: F.confirmed,
+      desaturations: F.desN,
+      coveredDesaturations: F.coveredDesats != null ? F.coveredDesats : null,
+      pct: F.confPct,
+      indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null
+    },
     desatArousalLatencySec: F.medLat,
     apneaType: F.apneaType,
     pairedEvents: F.latencies.length,
@@ -1301,6 +1328,7 @@ Object.assign(window, {
   oxyHeroBenchCard,
   oxyComputeFusion,
   oxyEcgFusionBlock,
+  oxyConfirmedApneaCsv,
   oxyEcgFusionSection,
   buildFullMetricsTable,
   oxyFrontFullTable
