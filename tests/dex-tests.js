@@ -184709,6 +184709,74 @@
       T.ok('CONTROL · and its effort epochs still clear the floor', (effR2.series || []).length > 0 && effR2.amplitudeG > effR2.floorG, 'amp=' + effR2.amplitudeG + ' floor=' + effR2.floorG);
     });
 
+    /* Tern #26073 on the read #26057 of motiondex-render.js. An absent share printed the caption of a
+       measured value behind a raw token, an absent value with no reason kept that caption alone, and a
+       record with chest data and no reason token said that it had no chest ACC. */
+    group('MotionDex — an absent value takes no caption of a measured value (#26073)', 'motiondex-render · kpi · ∅', function (T) {
+      var MU = env.MOTIONUI;
+      if (!(MU && typeof MU.supineNote === 'function' && typeof MU.actNote === 'function' && typeof MU.respAbsenceWhy === 'function')) {
+        T.ok('env.MOTIONUI supineNote, actNote and respAbsenceWhy', false, 'not exported in this runner');
+        return;
+      }
+      var target = 'positional-OSA target ↓';
+      T.eq('control · a measured share with all postures known prints its caption alone', MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0 }, target), target);
+      T.eq(
+        'control · a measured share keeps the unknown share before its caption',
+        MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0.25 }, target),
+        '25% of epochs have no known posture · ' + target
+      );
+      T.eq(
+        'M1 · no-covered-epoch has words, and no caption follows',
+        MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' }, target),
+        'no epoch holds a recorded sample'
+      );
+      T.eq(
+        'M1 · no-known-posture prints its words alone',
+        MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-known-posture', unknownFrac: 1 }, 'stored posture share'),
+        'no epoch has a known posture'
+      );
+      T.eq('M1 · a new token prints itself, with no caption', MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'made-up-token' }, target), 'made-up-token');
+      T.eq('M1 · an absent share with no reason says so', MU.supineNote({ hasData: true, supineFrac: null }, target), 'no reason stated');
+      T.eq('M1 · a block that did not run gives its own reason', MU.supineNote({ hasData: false, reason: 'unit-unknown' }, target), 'ACC unit unknown');
+      T.eq('M1 · a block with too few rows says that', MU.supineNote({ hasData: false }, target), 'too few ACC rows');
+      var rowForm = MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' }, '');
+      T.eq('M1 · the row form ends with the separator, and the population text follows it', rowForm, 'no epoch holds a recorded sample · ');
+      T.eq('M1 · the row form of a measured share adds nothing', MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0 }, ''), '');
+      var cap = 'per-epoch activity';
+      T.eq('control · a measured value prints its caption', MU.actNote({ hasData: true }, 0.12, null, cap), cap);
+      T.eq('control · a measured 0 is a value', MU.actNote({ hasData: true }, 0, null, cap), cap);
+      T.eq('M2 · an absent value with no reason says so', MU.actNote({ hasData: true }, null, null, cap), 'no reason stated');
+      T.eq('M2 · …and keeps the count of refused epochs', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, null, null, cap), 'no reason stated · 4 epochs refused as sensor off');
+      T.eq('M2 · an absent value with a reason prints the reason', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, null, 'sensor-off', cap), 'sensor-off');
+      T.eq('M2 · no-covered-epoch has words here also', MU.actNote({ hasData: true }, null, 'no-covered-epoch', cap), 'no epoch holds a recorded sample');
+      T.eq('M2 · one epoch is "1 epoch"', MU.actNote({ hasData: true, sensorOffEpochs: 1 }, 0.12, null, cap), cap + ' · 1 epoch refused as sensor off');
+      T.eq('M2 · four epochs are "4 epochs"', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, 0.12, null, cap), cap + ' · 4 epochs refused as sensor off');
+      T.eq('M2 · a count that is no number prints nothing', MU.actNote({ hasData: true, sensorOffEpochs: '3' }, 0.12, null, cap), cap);
+      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'counter-lost-time');
+      T.eq('chest data, a null rate and no token: no reason stated', MU.respAbsenceWhy({ hasData: true, rateBrpm: null }), 'no reason stated');
+      T.eq('…and no effort block still says that there is no chest stream', JSON.stringify([MU.respAbsenceWhy(null), MU.respAbsenceWhy({ hasData: false })]), '["no chest ACC","no chest ACC"]');
+      T.eq('…and a token keeps its words', MU.respAbsenceWhy({ hasData: true, rateBrpm: null, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
+      if (typeof MU.reviewKpiHtml === 'function') {
+        var html = MU.reviewKpiHtml({
+          position: { hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' },
+          activity: { hasData: true, immobileFrac: null, movementIndex: null, sensorOffEpochs: 1 },
+          effort: { hasData: true, rateBrpm: null }
+        });
+        // The badge tooltip of a tile can hold the same words, so the leg reads the caption cells alone.
+        var subs = (html.match(/<div class="kpi-sub">[^<]*/g) || []).join(' | ');
+        T.ok(
+          'the stored KPI row prints no caption of a measured value',
+          subs.length > 0 && subs.indexOf('stored posture share') === -1 && subs.indexOf('per-epoch activity') === -1 && subs.indexOf('below movement threshold') === -1,
+          subs
+        );
+        T.ok(
+          '…and it prints the words and the stated absence',
+          html.indexOf('no epoch holds a recorded sample') >= 0 && html.indexOf('no reason stated · 1 epoch refused as sensor off') >= 0,
+          'words absent'
+        );
+      } else T.skip('the stored KPI row', 'reviewKpiHtml not exported in this runner');
+    });
+
     /* ════ MotionDex · no covered epoch publishes NO posture distribution (§∅) ════
      Row `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`. `covered` counts only the
      epochs that HELD samples (DEEP-AUDIT-II §7.4), and the denominator guard then published 0 for every
