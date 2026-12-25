@@ -44333,6 +44333,24 @@
         T.eq('🔴 1 · the page adds the message of the worker with no error', foldErr, '');
         T.eq('🔴 1 · ...each trial has a median or is counted as one with none', acc.medN.o2 + acc.medNone.o2, 3);
         T.eq('🔴 1 · ...and each window is counted', acc.negTot.o2 + '|' + (acc.medFrom.o2 + acc.negCount.o2), '6|6');
+        /* The real answer above has no trial without a median, so a made-up one reads each count. */
+        var six = ['negCount', 'negTot', 'medFrom', 'medN', 'medThin', 'medNone'],
+          made = { med: { o2: [], h10: [], verity: [] } },
+          acc6 = cells.newAccCell();
+        six.forEach(function (f, i) {
+          made[f] = { o2: i + 1, h10: 0, verity: 0 };
+        });
+        cells.foldWorkerBlock(acc6, made);
+        cells.foldWorkerBlock(acc6, made);
+        T.eq(
+          '🔴 1 · ...and the fold adds each of the six counts',
+          six
+            .map(function (f) {
+              return acc6[f].o2;
+            })
+            .join('|'),
+          '2|4|6|8|10|12'
+        );
       }
 
       /* 1b · A block that the page cannot add ends the run with the error. */
@@ -44419,7 +44437,7 @@
 
       /* 3, 4, 10 · The checkpoint. */
       function ckRig(over) {
-        var o = Object.assign({ DUR: [60, 120], RHO: [0, 0.3], sigma: 2.7, gen: function genWindow() {} }, over || {});
+        var o = Object.assign({ N: [1, 2], DUR: [60, 120], RHO: [0, 0.3], sigma: 2.7, ar1: 0.9, sdRest: 1.35, sdDyn: 0.3, bins: 10, hi: 100, gen: function genWindow() {} }, over || {});
         var f = function () {};
         return new Function(
           'DKEYS',
@@ -44438,7 +44456,7 @@
           'genWindow',
           'tchSigmas',
           cut(src, '  const CKPT_MAX_AGE_MS', '  /* The Run button') + cut(src, '  function hashStr(', '  /* §2.7 — THE FILENAME STAMP') + '\nreturn { sigOf: sigOf, usableCk: usableCk };'
-        )(['o2'], { o2: { sigmaRest: o.sigma, resp: 0.45 } }, { ar1: 0.9 }, [1, 2], o.DUR, o.RHO, 1.35, 0.3, 10, 100, f, f, f, o.gen, f);
+        )(['o2'], { o2: { sigmaRest: o.sigma, resp: 0.45 } }, { ar1: o.ar1 }, o.N, o.DUR, o.RHO, o.sdRest, o.sdDyn, o.bins, o.hi, f, f, f, o.gen, f);
       }
       var base = ckRig(),
         now = 1e9,
@@ -44452,6 +44470,12 @@
         ['window lengths', { DUR: [60, 300] }],
         ['correlations', { RHO: [0, 0.5] }],
         ['device constants', { sigma: 2.8 }],
+        ['window counts', { N: [1, 3] }],
+        ['autocorrelation', { ar1: 0.8 }],
+        ['resting heart-rate spread', { sdRest: 1.4 }],
+        ['dynamic heart-rate spread', { sdDyn: 0.4 }],
+        ['histogram bins', { bins: 20 }],
+        ['histogram limit', { hi: 50 }],
         [
           'generator code',
           {
@@ -44478,6 +44502,8 @@
       var off = { 1: { half: 0.1, ciLo: 1.2, ciHi: 1.4 }, 2: { half: 0.05, ciLo: 1.25, ciHi: 1.35 } };
       T.eq('CONTROL · the width alone passes at N = 1', truth.minN(off, 0.25), 1);
       T.eq('🔴 6 · with the bias, no N reaches the target', truth.minNTrue(off, 0.25, 1.86), null);
+      T.eq('🔴 6 · an interval that is far off on its lower side only does not reach it', truth.minNTrue({ 1: { ciLo: 0.5, ciHi: 1.4 } }, 0.25, 1.3), null);
+      T.eq('🔴 6 · ...nor one that is far off on its upper side only', truth.minNTrue({ 1: { ciLo: 1.2, ciHi: 2.1 } }, 0.25, 1.3), null);
       T.eq('CONTROL · an interval around the planted value reaches it', truth.minNTrue(off, 0.25, 1.3), 1);
       T.eq('an empty cell reaches nothing', truth.minNTrue({ 1: { ciLo: null, ciHi: null } }, 0.25, 0), null);
       var noteOf = new Function('DKEYS', 'TARGETS', 'DEV', cut(src, '  function minNoteText(', '  function fillMinNote(') + '\nreturn minNoteText;')(['o2', 'h10'], [0.5, 0.25], {
