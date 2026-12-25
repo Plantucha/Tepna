@@ -1362,8 +1362,9 @@ import './glucodex-profile.js';
       if (twa != null)
         morph.twa = {
           uv: twa,
+          controlUv: mo.tWaveAlternans && mo.tWaveAlternans.controlUv != null ? mo.tWaveAlternans.controlUv : null,
           abnormal: null,
-          note: 'T-wave alternans from the ECGDex export, shown as it arrived. The 47 µV limit of the clinical test has no noise floor for this figure, so GlucoDex does not judge it.'
+          note: 'T-wave alternans from the ECGDex export, shown as it arrived. `controlUv` is the noise control from the same beats, and null says that the export holds none. The 47 µV limit of the clinical test has no noise floor for this figure, so GlucoDex does not judge it.'
         };
       morph.trendAvailable = !!morph.qtcTrend;
       morph.twaAvailable = twa != null;
@@ -1614,7 +1615,7 @@ import './glucodex-profile.js';
       ${(() => {
         const t = m.qtcTrend,
           tw = m.twa;
-        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b></div>` : '';
+        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b> · ${tw.controlUv == null ? 'no noise control in this export' : `noise control ${tw.controlUv} µV`}</div>` : '';
         if (t) {
           const pts = t.pairs.map((p, i) => ({ x: i, y: p.qtc }));
           const rstr = t.r == null ? '—' : t.r;
