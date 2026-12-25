@@ -793,7 +793,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # that the sampler counts by. +1, which is the whole delta.
     # 397 → 398 on 2026-12-24 (a failed 31-day stitch is seen, board #23726 P1): `_publish_stitch` puts the
     # stitch of a poll in the journal and in the status. +1, which is the whole delta.
-    assert n == 398, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 398 → 400 on 2026-12-25 (a free spare goes before the BlueZ default, owner, board #25469):
+    # `_cpap_free_radio` names the radio and `_cpap_pin_is_gone` reads both views of the box.
+    # tests/test_ble_discovery.py judges both. +2, which is the whole delta.
+    assert n == 400, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

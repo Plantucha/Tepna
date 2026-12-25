@@ -374,6 +374,8 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
     # (a 2026-08-25 reboot moved one dongle hci3 -> hci1 and another hci1 -> hci2), and a MAC names the
     # RADIO rather than an index that drifts. A MAC is resolved to the current hciN on every connect, so
     # a renumber self-heals with no restart. A bare `hciN` still works and is passed through unchanged.
+    # When the radio of this MAC is gone, the connect uses one that is up and that no wearable holds. With no
+    # such radio it uses the BlueZ default. The log names the radio in both cases. Pairing refuses.
     adapter: "AA:BB:CC:DD:E0:1F"   # or: hci1
     # creds_path: as11_creds.json   # AS11 pairing creds (masterPairKey/clientId/ble_addr); default is
                                      # beside this config file. Written by the pairing flow / operator probe.

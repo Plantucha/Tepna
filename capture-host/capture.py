@@ -1989,7 +1989,7 @@ async def adapter_kw(spec: str | None = None) -> dict:
 
 
 async def resolve_adapter(
-    spec: str | None, *, fallback: str | None = None, label: str = "configured adapter"
+    spec: str | None, *, fallback: str | None = None, label: str = "configured adapter", spare=None
 ) -> str | None:
     """THE adapter resolver — one for every path (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, item 1).
 
@@ -2010,6 +2010,9 @@ async def resolve_adapter(
     silently masquerading as a working pin is how a device ends up on the onboard controller that
     cannot hear it, with no error naming the cause.
 
+    `spare` is asked for a free radio before that default (`_cpap_free_radio`, owner 2026-12-25). Only
+    the CPAP connect passes it; the wearables and the pairing keep the default and the refusal.
+
     A MAC is resolved on EVERY call with `refresh=True`, never cached, because hci indices RE-ENUMERATE:
     on 2026-07-18 a controller power-cycle swapped hci0/hci2 and the BlueZ default became the onboard
     radio. `_looks_like_mac` is defined further down this module and resolves at call time."""
@@ -2020,6 +2023,10 @@ async def resolve_adapter(
         return sp  # already an hciN name — both bleak and PS-FTP take it verbatim
     hci = await link_rssi.resolve_hci(sp, refresh=True)
     if not hci:
+        radio = await spare(sp) if spare else None
+        if radio:
+            log.warning("%s %s not found — using the free radio %s (%s)", label, sp, radio["mac"], radio["hci"])
+            return radio["hci"]
         log.warning("%s %s not found — falling back to the BlueZ default", label, sp)
         return None
     return hci
@@ -18332,7 +18339,36 @@ def _looks_like_mac(s) -> bool:
     return isinstance(s, str) and len(s) == 17 and s.count(":") == 5
 
 
-async def _resolve_cpap_adapter(spec):
+async def _cpap_free_radio(spec, radios=None) -> dict | None:
+    """The radio for a CPAP link whose configured radio is gone: `{hci, mac, up}` of a free one, or None.
+
+    OWNER RULING, 2026-12-25 (board #25469): a free spare goes before the BlueZ default. That default
+    can be the radio that the wearables capture on. FREE = up, with an address, not the wearables' pin
+    and not the pin of one device. None leaves the ruling of 2026-08-26: the BlueZ default, with its
+    warning. `radios` is a list the caller already read; without it the list is read here."""
+    if radios is None:
+        radios = await list_adapters() or []
+    held = {r for r in [ADAPTER, *(device_adapter(d) for d in (_CFG or {}).get("devices") or [])] if r}
+    mac = failover_target(spec, radios, held)
+    row = next((a for a in radios if mac and a.get("mac") == mac), None)
+    return None if row is None or _reservation_holds(held, row["mac"], row["hci"]) else row
+
+
+async def _cpap_pin_is_gone(pinned, radios) -> bool:
+    """Was the radio list read, and is the configured CPAP radio in neither view of the box?
+
+    TWO VIEWS, because `list_adapters` reads `hciconfig`, which gives a dongle with only a static
+    address no `mac` at all. BlueZ still knows that address, so `resolve_hci` must miss it too. A list
+    that was not read, or that is empty, says nothing about one radio."""
+    if not pinned or not radios:
+        return False
+    want = str(pinned).strip().lower()
+    if any(want in (str(a.get("hci")).lower(), str(a.get("mac")).lower()) for a in radios):
+        return False
+    return not _looks_like_mac(pinned) or await link_rssi.resolve_hci(pinned, refresh=True) is None
+
+
+async def _resolve_cpap_adapter(spec, spare=None):
     """`cpap.ble_stream.adapter` may be an hciN NAME **or a MAC** → always returns an hciN for bleak.
 
     WHY THIS EXISTS: bleak pins by BlueZ adapter NAME (`bluez={"adapter": "hciN"}`), but hciN
@@ -18344,11 +18380,12 @@ async def _resolve_cpap_adapter(spec):
     Resolved on EVERY connect with `refresh=True` — never cached — so a renumber (or a controller
     power-cycle) self-heals at the next reconnect with no restart and no terminal. If the MAC is not
     present the caller gets None, i.e. BlueZ's default adapter, and the reason is logged: an ABSENT
-    radio must not silently masquerade as a working pin.
+    radio must not silently masquerade as a working pin. A connect passes `spare=_cpap_free_radio`, so
+    a free radio goes before that default. The pairing passes none, because it refuses an absent radio.
 
     One line of its own since PER-DEVICE-ADAPTER-PINNING §5 item 1: every rule lives in
     `resolve_adapter()`, and this path inherits no global pin because it carries its own config key."""
-    return await resolve_adapter(spec, label="CPAP adapter")
+    return await resolve_adapter(spec, label="CPAP adapter", spare=spare)
 
 
 async def _cpap_connect_any_adapter(
@@ -18369,6 +18406,9 @@ async def _cpap_connect_any_adapter(
     next adapter — the difference is what may be WRITTEN DOWN afterwards, which `absence_verdict`
     decides. Only a clean sweep of empty scans is absence.
 
+    A CONFIGURED RADIO THAT IS GONE GETS NO TRY (`_cpap_pin_is_gone`). Its try would go to another radio
+    under its name. A free spare leads instead, and the reserved radio stays last with its warning.
+
     `on_attempt(adapter, kind, exc)` is called per failure so a caller can journal the attempt rather
     than only its conclusion."""
     import ble_discovery
@@ -18376,13 +18416,23 @@ async def _cpap_connect_any_adapter(
     connect = connect or _cpap_ble_connect
     names: dict[str, str] = {}
     listed = True
+    lead = pinned
     if adapters is None:
         radios = await list_adapters()
         listed = radios is not None  # None = not obtained, which is not "no other radio"
         found = [a for a in (radios or []) if a.get("mac")]
         names = {a["hci"]: a["mac"] for a in found}
         adapters = [a["mac"] for a in found if a.get("up")]
-    order = ble_discovery.discovery_order(pinned, adapters, reserved, names)
+        # With no radio up, the pin keeps its try: the connect then takes the BlueZ default (owner, 2026-08-26).
+        if any(adapters) and await _cpap_pin_is_gone(pinned, radios):
+            spare = await _cpap_free_radio(pinned, radios)
+            lead = spare["mac"] if spare else None
+            log.warning(
+                "CPAP adapter %s is not on this box — the first try goes to %s",
+                pinned,
+                f"the free radio {lead}" if lead else "a radio that the wearables use, because no radio is free",
+            )
+    order = ble_discovery.discovery_order(lead, adapters, reserved, names)
     attempts, first_exc = [], None
     for adapter in order:
         try:
@@ -18413,15 +18463,17 @@ async def _cpap_connect_any_adapter(
             # 22:39 EDT) was a bare `BleakError`, whose class says nothing — bleak raises it for
             # "failed to discover services, device disconnected" (a link drop, mechanism (b)) and
             # for a dozen unrelated things. The text was in hand and discarded, again.
-            text = "" if first_exc is None else " ".join(str(first_exc).split())[:160]
-            hint = "" if first_exc is None else f"; {pinned} raised {type(first_exc).__name__}({text!r})"
-            log.warning(
-                "CPAP discovery failed over: %s did not answer, found on %s (%s)%s",
-                pinned,
-                adapter,
-                ", ".join(f"{a}={k}" for a, k in attempts),
-                hint,
-            )
+            # `order[0]` is the pinned radio, or the free spare that leads for a radio that is gone. No
+            # line when the first try answers: that radio did not fail over from anything.
+            if attempts:
+                text = " ".join(str(first_exc).split())[:160]
+                log.warning(
+                    "CPAP discovery failed over: %s did not answer, found on %s (%s)%s",
+                    order[0],
+                    adapter,
+                    ", ".join(f"{a}={k}" for a, k in attempts),
+                    f"; {order[0]} raised {type(first_exc).__name__}({text!r})",
+                )
             # ⚠️ SEPARATE LINE, deliberately, when the fallback is the RESERVED radio.
             # `config.example.yaml` states the intent as "The FREE radio — never the one the
             # wearables capture on", and a failover onto it undoes that setting silently — it is
@@ -18829,7 +18881,8 @@ async def _cpap_ble_connect(
     from as11_pull import As11Error
     from bleak import BleakClient as _BC
 
-    hci = await _resolve_cpap_adapter(hci)  # MAC → current hciN, re-read every connect (see above)
+    # MAC → current hciN, re-read every connect (see above); a free radio when the MAC is gone
+    hci = await _resolve_cpap_adapter(hci, _cpap_free_radio)
     # Conditional construction rather than `**({"bluez": ...} if hci else {})`: the splat is what
     # mypy fans out across BleakClient's overloads (5 errors from this one line), but passing
     # `bluez={}` unconditionally is NOT equivalent here — `_cpap_ble_connect` is pinned by

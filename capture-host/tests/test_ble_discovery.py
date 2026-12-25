@@ -209,6 +209,7 @@ def test_the_PRODUCTION_path_discovers_its_own_adapters(monkeypatch):
     async def fake_list():
         return [
             {"hci": "hci0", "mac": "hci0", "up": True},
+            {"hci": "hci1", "mac": "hci1", "up": True},
             {"hci": "hci9", "mac": "hci9", "up": False},
             {"hci": "hci3", "mac": None, "up": True},
             {"hci": "hci2", "mac": "hci2", "up": True},
@@ -432,3 +433,184 @@ def test_A_LIST_WITH_ONE_RADIO_IS_A_FULL_LOOK(monkeypatch, caplog):
     with caplog.at_level("INFO"), pytest.raises(_NotFound):
         _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn))
     assert "CPAP not found on any adapter" in caplog.text and "INCONCLUSIVE" not in caplog.text
+
+
+# ── the configured radio is gone: a free spare goes before the BlueZ default (owner, 2026-12-25) ─────
+
+
+def _box(monkeypatch, *macs, wearables=_WORN, devices=(), known=()):
+    """A box with these radios up. `known` is what BlueZ resolves besides the list. No radio is touched."""
+    _list(monkeypatch, *macs)
+    asked = []
+
+    async def resolve(mac, refresh=False):
+        asked.append((mac, refresh))
+        return dict(known).get(mac)
+
+    monkeypatch.setattr(capture.link_rssi, "resolve_hci", resolve)
+    monkeypatch.setattr(capture, "ADAPTER", wearables)
+    monkeypatch.setattr(capture, "_CFG", {"devices": list(devices)})
+    return asked
+
+
+def test_A_GONE_RADIO_RESOLVES_TO_THE_FREE_SPARE_AND_SAYS_SO(monkeypatch, caplog):
+    asked = _box(monkeypatch, _WORN, _SPARE)
+    with caplog.at_level("WARNING"):
+        assert _run(capture._resolve_cpap_adapter(_OWN, capture._cpap_free_radio)) == "hci1"
+    assert asked == [(_OWN, True)]
+    assert f"CPAP adapter {_OWN} not found — using the free radio {_SPARE} (hci1)" in caplog.text
+    assert "BlueZ default" not in caplog.text
+
+
+@pytest.mark.parametrize("spare", [None, "free"])
+def test_WITH_NO_FREE_RADIO_THE_BLUEZ_DEFAULT_STAYS_AND_IS_LOUD(monkeypatch, caplog, spare):
+    """`spare=None` is the pairing: it reads this None as a refusal, even with a free radio on the box."""
+    _box(monkeypatch, _WORN, *([] if spare else [_SPARE]))
+    with caplog.at_level("WARNING"):
+        assert _run(capture._resolve_cpap_adapter(_OWN, spare and capture._cpap_free_radio)) is None
+    assert f"CPAP adapter {_OWN} not found — falling back to the BlueZ default" in caplog.text
+
+
+def test_A_RADIO_THAT_IS_THERE_NEVER_ASKS_FOR_A_SPARE(monkeypatch):
+    _box(monkeypatch, _WORN, _OWN, _SPARE, known={_OWN: "hci1"}.items())
+
+    async def spare(_spec):
+        raise AssertionError("the configured radio is there")
+
+    assert _run(capture._resolve_cpap_adapter(_OWN, spare)) == "hci1"
+    assert _run(capture._resolve_cpap_adapter("hci7", spare)) == "hci7"
+    assert _run(capture._resolve_cpap_adapter(None, spare)) is None
+
+
+@pytest.mark.parametrize("held", [_SPARE, _SPARE.lower(), "second"])
+def test_A_RADIO_THAT_THE_WEARABLES_OR_ONE_DEVICE_HOLDS_IS_NOT_FREE(monkeypatch, held):
+    _box(monkeypatch, _WORN, _SPARE)
+    assert _run(capture._cpap_free_radio(_OWN)) == {"hci": "hci1", "mac": _SPARE, "up": True}
+    named = {"adapters": {"second": _SPARE}}
+    monkeypatch.setattr(capture, "_CFG", {**named, "devices": [{"name": "x", "adapter": held}]})
+    assert _run(capture._cpap_free_radio(_OWN)) is None, "one device is pinned to it"
+    monkeypatch.setattr(capture, "_CFG", {})
+    monkeypatch.setattr(capture, "ADAPTER", "hci1" if held == "second" else held)
+    radios = [{"hci": "hci1", "mac": _SPARE, "up": True}]
+    assert _run(capture._cpap_free_radio(_OWN, radios)) is None, "the wearables use it"
+
+
+@pytest.mark.parametrize(
+    "radios",
+    [
+        [],
+        [{"hci": "hci1", "mac": _SPARE, "up": False}],
+        [{"hci": "hci1", "mac": None, "up": True}],
+        [{"hci": "hci1", "mac": _OWN, "up": True}],
+    ],
+)
+def test_A_RADIO_THAT_IS_DOWN_NAMELESS_OR_THE_PIN_IS_NOT_FREE(monkeypatch, radios):
+    _box(monkeypatch, _SPARE)  # a free radio on the box, which a caller's own list must not read
+    assert _run(capture._cpap_free_radio(_OWN, radios)) is None
+
+
+def test_AN_UNREAD_RADIO_LIST_NAMES_NO_FREE_RADIO(monkeypatch):
+    _box(monkeypatch)
+
+    async def unread():
+        return None
+
+    monkeypatch.setattr(capture, "list_adapters", unread)
+    monkeypatch.setattr(capture, "_CFG", None)
+    assert _run(capture._cpap_free_radio(_OWN)) is None
+
+
+@pytest.mark.parametrize(
+    "pin, radios, known, gone",
+    [
+        (_OWN, [_WORN], {}, True),
+        ("hci4", [_WORN], {}, True),
+        (_OWN, [_WORN], {_OWN: "hci1"}, False),  # a static address: only BlueZ lists it
+        (_OWN.lower(), [_WORN, _OWN], {}, False),
+        ("HCI1", [_WORN, _OWN], {}, False),
+        (None, [_WORN], {}, False),
+        (_OWN, [], {}, False),
+        (_OWN, None, {}, False),
+    ],
+)
+def test_A_PIN_IS_GONE_ONLY_WHEN_BOTH_VIEWS_OF_THE_BOX_MISS_IT(monkeypatch, pin, radios, known, gone):
+    asked = _box(monkeypatch, known=known.items())
+    rows = None if radios is None else [{"hci": f"hci{i}", "mac": m, "up": False} for i, m in enumerate(radios)]
+    assert _run(capture._cpap_pin_is_gone(pin, rows)) is gone
+    assert all(refresh is True for _mac, refresh in asked), "a cached index is a radio that was there"
+
+
+@pytest.mark.parametrize("pin", [_OWN, "hci4"])
+def test_THE_FREE_SPARE_LEADS_WHEN_THE_PIN_IS_GONE(monkeypatch, caplog, pin):
+    """The try of a gone radio went to the BlueZ default, and the log gave it the name of the pin."""
+    _box(monkeypatch, _WORN, _SPARE)
+    conn, seen = _conn(good=_SPARE)
+    with caplog.at_level("WARNING"):
+        _g, used, attempts = _run(capture._cpap_connect_any_adapter("04:CD", pin, 8.0, connect=conn, reserved=_WORN))
+    assert used == _SPARE and seen == [_SPARE] and attempts == []
+    assert f"CPAP adapter {pin} is not on this box — the first try goes to the free radio {_SPARE}" in caplog.text
+    assert "failed over" not in caplog.text and "RESERVED" not in caplog.text
+
+
+def test_AFTER_THE_SPARE_THE_WEARABLES_RADIO_IS_LAST_WITH_ITS_WARNING(monkeypatch, caplog):
+    _box(monkeypatch, _WORN, _SPARE)
+    conn, seen = _conn(good=_WORN)
+    with caplog.at_level("WARNING"):
+        _g, used, _a = _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=_WORN))
+    assert used == _WORN and seen == [_SPARE, _WORN]
+    assert f"failed over: {_SPARE} did not answer, found on {_WORN} ({_SPARE}=absent)" in caplog.text
+    assert f"{_SPARE} raised BleakDeviceNotFoundError(" in caplog.text
+    assert f"used the RESERVED wearables radio {_WORN}" in caplog.text
+
+
+def test_A_RADIO_THAT_ONE_DEVICE_HOLDS_DOES_NOT_LEAD(monkeypatch, caplog):
+    third = "AA:BB:CC:DD:E0:1F"
+    _box(monkeypatch, _SPARE, third, _WORN, devices=[{"name": "x", "adapter": _SPARE}])
+    conn, seen = _conn(good=third)
+    _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=_WORN))
+    assert seen == [third]
+
+
+def test_WITH_NO_FREE_RADIO_THE_LOG_NAMES_THE_WEARABLES_RADIO(monkeypatch, caplog):
+    _box(monkeypatch, _WORN)
+    conn, seen = _conn(good=_WORN)
+    with caplog.at_level("WARNING"):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=_WORN))
+    assert seen == [_WORN]
+    assert "the first try goes to a radio that the wearables use, because no radio is free" in caplog.text
+    assert f"used the RESERVED wearables radio {_WORN}" in caplog.text
+
+
+def test_WITH_NO_RADIO_UP_THE_PIN_KEEPS_ITS_TRY(monkeypatch, caplog):
+    _box(monkeypatch)
+
+    async def down():
+        return [{"hci": "hci0", "mac": _WORN, "up": False}]
+
+    monkeypatch.setattr(capture, "list_adapters", down)
+    conn, seen = _conn(good=_OWN)
+    with caplog.at_level("WARNING"):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=_WORN))
+    assert seen == [_OWN] and "not on this box" not in caplog.text
+
+
+def test_A_STATIC_ADDRESS_THAT_ONLY_BLUEZ_LISTS_KEEPS_THE_LEAD(monkeypatch, caplog):
+    _box(monkeypatch, _WORN, _SPARE, known={_OWN: "hci2"}.items())
+    conn, seen = _conn(good=_OWN)
+    with caplog.at_level("WARNING"):
+        _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn, reserved=_WORN))
+    assert seen == [_OWN] and caplog.text == ""
+
+
+def test_THE_CONNECT_ITSELF_ASKS_FOR_THE_SPARE(monkeypatch):
+    """The direct paths (the panel's Start, the spool pull) make one connect with no radio list."""
+    seen = []
+
+    async def resolve(spec, spare=None):
+        seen.append((spec, spare))
+        raise OSError("stop before the radio")
+
+    monkeypatch.setattr(capture, "_resolve_cpap_adapter", resolve)
+    with pytest.raises(OSError, match="stop before the radio"):
+        _run(capture._cpap_ble_connect("04:CD", _OWN))
+    assert seen == [(_OWN, capture._cpap_free_radio)]
