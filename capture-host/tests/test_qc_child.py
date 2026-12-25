@@ -20,6 +20,7 @@ import loss_audit
 import nightqc
 import qc_child
 import solid_night
+import verdict
 
 
 def _audit(d, *, mtime=None):
@@ -511,3 +512,82 @@ def test_lower_priority_loads_libc_itself_when_none_is_given(monkeypatch):
 
     monkeypatch.setattr(qc_child.ctypes, "CDLL", gone)
     assert qc_child.lower_priority("x86_64")["ioprio"] is None
+
+
+# ── the run of the newest night, after an older verdict changed ──────────────────────────────────────
+def _solid_file(d, status, run=None):
+    d.mkdir(parents=True, exist_ok=True)
+    obj = verdict.make(
+        gate="solid-night",
+        status=status,
+        population={"checked": 1, "eligible": 1, "excluded": 0},
+        criterion={"name": "x", "threshold": 1, "unit": "x", "direction": "gte"},
+        result={"run": run},
+        reason=None if status == "PASS" else "a bar",
+        evidence=["x"],
+        tool="capture-host/solid_night.py",
+        commit="abc1234",
+    )
+    (d / solid_night.VERDICT_NAME).write_text(json.dumps(obj))
+
+
+def _two_nights(tmp_path, monkeypatch):
+    """The newest night was judged first, and then the older FAIL becomes a PASS in the same batch."""
+    first, last = tmp_path / "2026-10-11", tmp_path / "2026-10-12"
+    old = solid_night.consecutive([("2026-10-11", "FAIL", "a bar"), ("2026-10-12", "PASS", None)])
+    _solid_file(last, "PASS", old)
+    _solid_file(first, "FAIL")
+    monkeypatch.setattr(qc_child, "compose_due", lambda nd: True)
+    monkeypatch.setattr(qc_child, "_stitch", lambda *a: [{"stitch": {}}])
+
+    def write_night(nd, devices, **_kw):
+        _solid_file(first, "PASS")
+        return {"status": "PASS", "reason": None}, {"statement": "1 solid of 1", "solid": 1, "exit": False}
+
+    monkeypatch.setattr(solid_night, "write_night", write_night)
+    return [_job(first, "2026-10-11", audit=False, why="judge moved")], ["2026-10-11", "2026-10-12"]
+
+
+def test_an_older_night_that_got_its_pass_gives_the_newest_night_a_second_row(tmp_path, monkeypatch):
+    jobs, nights = _two_nights(tmp_path, monkeypatch)
+    out = qc_child.audit_and_compose(jobs, DEV, nights, set(), "abc1234")
+    assert [r.get("night") for r in out] == ["2026-10-11", "2026-10-12", None], "after the jobs, before the stitch"
+    assert out[1] == {
+        "night": "2026-10-12",
+        "loss": None,
+        "loss_error": None,
+        "solid": {
+            "status": "PASS",
+            "reason": None,
+            "statement": "2 solid of 2 nights over 2 days",
+            "solid": 2,
+            "exit": False,
+        },
+        "solid_error": None,
+        "skipped": None,
+    }
+    assert out[1].keys() == out[0].keys(), "the parent reads the two rows alike"
+
+
+def test_a_batch_that_composed_nothing_counts_no_run(tmp_path, monkeypatch):
+    jobs, nights = _two_nights(tmp_path, monkeypatch)
+    monkeypatch.setattr(qc_child, "compose_due", lambda nd: False)
+    seen: list = []
+    monkeypatch.setattr(solid_night, "recount_run", lambda *a: seen.append(a))
+    assert len(qc_child.audit_and_compose(jobs, DEV, nights, set(), None)) == 2 and seen == []
+
+
+def test_a_run_that_cannot_be_counted_is_an_error_row_of_the_newest_job(tmp_path, monkeypatch):
+    jobs, nights = _two_nights(tmp_path, monkeypatch)
+    got: list = []
+
+    def broken(*args):
+        got.append(args)
+        raise RuntimeError("the run broke")
+
+    monkeypatch.setattr(solid_night, "recount_run", broken)
+    out = qc_child.audit_and_compose(jobs, DEV, nights, {"x"}, None)
+    assert got == [(str(tmp_path), nights, {"x"})]
+    assert out[1]["night"] == "2026-10-11" and out[1]["solid"] is None
+    assert "the run broke" in out[1]["solid_error"]
+    assert out[2] == {"stitch": {}}, "the stitch still runs"

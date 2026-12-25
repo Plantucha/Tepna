@@ -13,6 +13,7 @@ import pytest
 
 import solid_night as sn
 import solid_night_inputs as si
+import verdict
 from tests.test_verdict import js_validate
 
 EV = ["capture-host/solid_night.py", "captures/2026-09-20"]
@@ -1485,6 +1486,98 @@ def test_A_VERDICT_THAT_WILL_NOT_PARSE_RANKS_WITH_THE_UNDECIDED_NIGHTS(tmp_path)
         d.mkdir(parents=True)
         (d / sn.VERDICT_NAME).write_text(body)
     assert sn.rejudge_order(str(captures), ["2026-09-17", "2026-09-18"]) == ["2026-09-17", "2026-09-18"]
+
+
+# ── `recount_run`: an older verdict that changed leaves the newest run old (#23715, P4) ───────────────
+def _judged_file(captures, night, status, run=None, reason=None):
+    d = captures / night
+    d.mkdir(parents=True, exist_ok=True)
+    obj = verdict.make(
+        gate="solid-night",
+        status=status,
+        population={"checked": 1, "eligible": 1, "excluded": 0},
+        criterion={"name": "x", "threshold": 1, "unit": "x", "direction": "gte"},
+        result=None if status == "NOT_APPLICABLE" else {"bands": [], "run": run},
+        reason=reason,
+        evidence=["x"],
+        tool="capture-host/solid_night.py",
+        commit="abc1234",
+        at="2026-09-21T00:00:00Z",
+    )
+    path = d / sn.VERDICT_NAME
+    path.write_text(json.dumps(obj, indent=1))
+    os.utime(path, ns=(1_700_000_000_000_000_001, 1_700_000_000_000_000_002))
+    return path
+
+
+def test_an_older_verdict_that_changed_counts_the_newest_run_again(tmp_path):
+    """Three nights, judged newest first. The newest run was counted while the middle night was a FAIL."""
+    cap, nights = tmp_path / "captures", ["2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20"]
+    old = sn.consecutive([(nights[0], "PASS", None), (nights[1], "FAIL", "a bar"), (nights[2], "PASS", None)])
+    assert old["solid"] == 1
+    _judged_file(cap, nights[0], "PASS")
+    _judged_file(cap, nights[1], "PASS")
+    path = _judged_file(cap, nights[2], "PASS", run=old)
+    before = json.loads(path.read_text())
+
+    got = sn.recount_run(str(cap), nights, {nights[3]})  # the active night has no verdict and no part in it
+    assert got is not None
+    night, obj, run = got
+    assert (night, run["solid"], run["statement"]) == (nights[2], 3, "3 solid of 3 nights over 3 days")
+    assert run["pending"] is None and "recounted_at" not in run
+
+    after = json.loads(path.read_text())
+    assert after == obj
+    stamp = after["result"]["run"].pop("recounted_at")
+    assert dt.datetime.fromisoformat(stamp).tzinfo is not None and stamp.endswith("Z") and "." not in stamp
+    assert after["result"]["run"] == run
+    before["result"]["run"] = run
+    assert after == before, "the judgement, its time and its commit stay"
+    assert os.stat(path).st_mtime_ns == 1_700_000_000_000_000_002, "`compose_due` reads the time of the judgement"
+    assert sorted(p.name for p in path.parent.iterdir()) == [sn.VERDICT_NAME]
+
+    assert sn.recount_run(str(cap), nights, {nights[3]}) is None, "a second count finds the same run"
+
+
+def test_the_recounted_verdict_goes_through_a_side_file_in_the_published_format(tmp_path, monkeypatch):
+    """A reader sees the old verdict or the new one, never a part. The format is that of `write_night`."""
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "PASS")
+    calls, real_open, real_replace = [], open, os.replace
+
+    def spy_open(file, mode="r", **kw):
+        if "w" in mode:
+            calls.append((str(file), mode, kw))
+        return real_open(file, mode, **kw)
+
+    def spy_replace(a, b):
+        calls.append((str(a), str(b)))
+        real_replace(a, b)
+
+    monkeypatch.setattr("builtins.open", spy_open)
+    monkeypatch.setattr(sn.os, "replace", spy_replace)
+    got = sn.recount_run(str(cap), ["2026-09-19"], set())
+    assert got is not None and got[2]["solid"] == 1
+    side = f"{path}.tmp"
+    assert calls == [(side, "w", {"encoding": "utf-8"}), (side, str(path))]
+    assert path.read_text(encoding="utf-8") == json.dumps(got[1], indent=1)
+
+
+def test_a_run_that_holds_is_not_written_again(tmp_path):
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "PASS", run=sn.consecutive([("2026-09-19", "PASS", None)]))
+    text = path.read_bytes()
+    assert sn.recount_run(str(cap), ["2026-09-19"], set()) is None
+    assert path.read_bytes() == text
+
+
+def test_a_newest_verdict_with_no_place_for_a_run_is_left_alone(tmp_path):
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "NOT_APPLICABLE", reason="nobody wore a device")
+    text = path.read_bytes()
+    assert sn.recount_run(str(cap), ["2026-09-19"], set()) is None
+    assert path.read_bytes() == text
+    assert sn.recount_run(str(cap), ["2026-09-18"], set()) is None, "no verdict at all"
 
 
 # ── `contributions`: which band on which device (VERDICT-CONTRIBUTIONS-2026-10-04 §2) ────────────────

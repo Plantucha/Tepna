@@ -171,6 +171,8 @@ def audit_and_compose(
     the derivation this function has always used, `<root>/stitched` over the night's own path, so a
     caller that passes nothing stitches where it did before.
 
+    THE NEWEST NIGHT CAN HAVE A SECOND ROW, after the rows of the jobs: see `_recount`.
+
     AT MOST ONE STITCH, AT THE END OF THE BATCH, when `stitch_31d.stitch_due` says that the outputs are not
     those of the solid nights on disk. Its row is `{"stitch": {...}}` and names no night, because the outputs
     are those of the whole window. `captures_dir` lets a poll with no job stitch too: a run that failed is
@@ -214,20 +216,46 @@ def audit_and_compose(
             res["solid_error"] = traceback.format_exc()
             out.append(res)
             continue
-        res["solid"] = {
-            "status": obj2["status"],
-            "reason": obj2["reason"],
-            "statement": run["statement"],
-            "solid": run["solid"],
-            "exit": run["exit"],
-        }
+        res["solid"] = _solid_row(obj2, run)
         composed = composed or obj2["status"] == "PASS"
         out.append(res)
     if captures_dir is None and jobs:
         captures_dir = os.path.dirname(jobs[0]["dir"])
     if captures_dir is not None:
+        out += _recount(out, nights, active, captures_dir)
         out += _stitch(captures_dir, stitched_dir or stitch_31d.stitch_dir(os.path.dirname(captures_dir)), composed)
     return out
+
+
+def _recount(done: list, nights: list, active: set, captures_dir: str) -> list:
+    """The row of the newest judged night when its run is old after this batch, or no row.
+
+    The batch judges the newest night first, so an older verdict that changed after it leaves its run old.
+    The row has the shape of a judged night, so the parent publishes it as one. Its announcement is latched
+    by night and status, so the same verdict is not sent twice."""
+    if not any(r["solid"] for r in done):
+        return []
+    row: dict = {"loss": None, "loss_error": None, "solid": None, "solid_error": None, "skipped": None}
+    try:
+        got = solid_night.recount_run(captures_dir, nights, active)
+    except Exception:  # noqa: BLE001 — a run that does not count must not lose the rows of the batch
+        return [{"night": max(r["night"] for r in done), **row, "solid_error": traceback.format_exc()}]
+    if got is None:
+        return []
+    night, obj, run = got
+    row["solid"] = _solid_row(obj, run)
+    return [{"night": night, **row}]
+
+
+def _solid_row(obj: dict, run: dict) -> dict:
+    """What the parent publishes of one verdict: never the object itself."""
+    return {
+        "status": obj["status"],
+        "reason": obj["reason"],
+        "statement": run["statement"],
+        "solid": run["solid"],
+        "exit": run["exit"],
+    }
 
 
 def _stitch(captures_dir: str, stitched_dir: str, composed: bool) -> list:
