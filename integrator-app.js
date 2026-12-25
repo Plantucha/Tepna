@@ -77,20 +77,35 @@
      reader cannot see is what §3.1 forbids, so each applied node that no finding already names gets
      one line: the offset, the estimator that produced it and its spread. Negative `offsetSec` moves
      the events EARLIER, so that device's clock runs AHEAD of the others. */
+  /* Two records of one node: the line names the night that the finding is about (T3). */
+  function skewNight(nodes, f) {
+    var same = (nodes || []).filter(function (n) {
+      return n && n.node === f.node;
+    }).length;
+    var n = same > 1 && f.rec != null ? nodes[f.rec] : null;
+    return n ? ' in the record of ' + (n.date || n.label || 'an unknown date') : '';
+  }
   function skewAppliedLines(cs) {
     var out = [];
     if (!cs || !cs.applied || !cs.applied.length) return out;
+    /* By RECORD (T3): a finding on one night says nothing about a shift of another night of the node. */
+    var key = function (x) {
+      return x.node + '#' + (x.rec != null ? x.rec : '');
+    };
     var named = {};
     (cs.findings || []).forEach(function (f) {
-      if (f && f.node) named[f.node] = true;
+      if (f && f.node) named[key(f)] = true;
     });
     var _pairSpoke = (cs.findings && cs.findings.length) || (cs.unattributed && cs.unattributed.length);
     cs.applied.forEach(function (a) {
-      if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
+      if (!a || !a.node || named[key(a)] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
       var fit = cs.fits && cs.fits[a.node];
       var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
       if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      var stayed = (cs.notApplied || []).filter(function (n) {
+        return n.node === a.node && n.reason === 'no-confident-fit-on-this-record';
+      }).length;
       out.push(
         '⏱ ' +
           a.node +
@@ -102,7 +117,8 @@
           how.join(', ') +
           '). ' +
           (_pairSpoke ? 'The pairwise check did not name this node.' : 'The pairwise check named no node, so this line is the only notice of the correction.') +
-          ' Fix the device clock — this correction is fitted from the data, not authoritative.'
+          ' Fix the device clock — this correction is fitted from the data, not authoritative.' +
+          (stayed ? ' ' + stayed + ' other record' + (stayed === 1 ? '' : 's') + ' of ' + a.node + ' gave no confident fit, so nothing moved there.' : '')
       );
     });
     /* A shift that no rate confirmed says so, also when a finding already names the node. */
@@ -188,7 +204,7 @@
 
   /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
      two devices can stand on different clocks, so each refused shift gets one line with its reason. */
-  function skewRefusedLines(cs) {
+  function skewRefusedLines(cs, nodes) {
     var why = {
       'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
       'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
@@ -200,9 +216,15 @@
     };
     return ((cs && cs.refused) || []).map(function (r) {
       var abs = Math.abs(r.offsetSec);
+      // Two records of one node: the line names the date of the refused one (T3).
+      var same = (nodes || []).filter(function (n) {
+        return n && n.node === r.node;
+      }).length;
+      var night = same > 1 && r.rec != null ? nodes[r.rec] : null;
       return (
         '⏱ The events of ' +
         r.node +
+        (night ? ' in the record of ' + (night.date || night.label || 'an unknown date') : '') +
         ' fit the other nodes better after a shift of ' +
         (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
         (r.offsetSec > 0 ? ' later' : ' earlier') +
@@ -371,19 +393,20 @@
           return;
         }
         var mins = Math.abs(f.offsetSec) / 60;
+        /* A readback holds the finding of its node; the pooled fit holds the finding of one record (T3). */
         var held = (cs.notApplied || []).filter(function (n) {
-          return n.node === f.node && n.reason !== 'no-readback-on-this-record';
+          return n.node === f.node && (/^readback-/.test(n.reason) || (/^pooled-fit-/.test(n.reason) && n.rec === f.rec));
         })[0];
         var byReadback = held && (held.reason === 'readback-moved-this-node' || held.reason === 'readback-found-this-clock-right');
         /* The finding moved the records that nothing read. The records with a readback stayed. */
         var partly =
           byReadback &&
           (cs.applied || []).some(function (a) {
-            return a.node === f.node && a.source !== 'rtc-readback';
+            return a.rec === f.rec && a.source !== 'rtc-readback';
           });
         var own = partly
           ? cs.notApplied.filter(function (n) {
-              return n.node === f.node && n.reason !== 'no-readback-on-this-record';
+              return n.node === f.node && /^readback-/.test(n.reason);
             }).length
           : 0;
         if (byReadback && !partly) {
@@ -393,7 +416,9 @@
         warnAll.push(
           '⏱ ' +
             f.node +
-            "'s internal clock is WRONG — its timestamps run " +
+            "'s internal clock is WRONG" +
+            skewNight(FUSION.nodes, f) +
+            ' — its timestamps run ' +
             (mins >= 1 ? mins.toFixed(mins < 10 ? 1 : 0) + ' min' : Math.round(Math.abs(f.offsetSec)) + ' s') +
             ' ' +
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
@@ -467,7 +492,7 @@
        that guard is false because every rec was vetoed. */
     var _silence = skewSilenceLines(cs);
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
-    var _refused = skewRefusedLines(cs);
+    var _refused = skewRefusedLines(cs, FUSION.nodes);
     for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
     var _search = rateSearchLines(cs);
     for (var _q = 0; _q < _search.length; _q++) warnAll.push(_search[_q]);

@@ -2112,7 +2112,15 @@ function adaptEnvelopeNode(json, node, filename) {
     // field is ABSENT, not a zero — do NOT fold it into any confirmed finding or baseline.
     var _apneaSuppressed = !!(json.apnea && json.apnea.reportable === false);
     var _sleepSuppressed = !!(json.sleep && json.sleep.suppressed === true);
-    summary.ambulatory = !!(json.recording && json.recording.ambulatory) || _apneaSuppressed || _sleepSuppressed;
+    /* ∅ THREE ANSWERS, NOT TWO. ECGDex writes `recording.ambulatory: null` when it cannot decide, for
+       example with no accelerometer. `!!` made that null a `false`, which says "measured, and the
+       person did not walk". Only a boolean is a decision here. A suppressed sleep or apnea block is one
+       too, because the node suppresses on `ambulatory` alone. Any other value stays null, and the
+       reason of the node travels beside it. */
+    var _ambRec = json.recording && typeof json.recording.ambulatory === 'boolean' ? json.recording.ambulatory : null;
+    summary.ambulatory = _apneaSuppressed || _sleepSuppressed ? true : _ambRec;
+    if (summary.ambulatory == null)
+      summary.ambulatoryReason = json.recording && json.recording.activityScoreReason ? String(json.recording.activityScoreReason) : 'the export states no ambulatory decision';
     summary.cvhrIndex = json.apnea && !_apneaSuppressed && json.apnea.cvhrIndex != null ? json.apnea.cvhrIndex : null;
     /* ECGDex's `apnea.estimatedAHI` is RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and is NOT read
        into `summary.estAHI` any more — not even when a LEGACY export still carries it.

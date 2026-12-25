@@ -436,6 +436,7 @@ def test_the_top_level_blocks_are_projected_verbatim(tmp_path):
     assert set(body) == {
         "adapter",
         "adapter_present",
+        "adapter_listed",
         "devices",
         "streams",
         "host_clock",
@@ -772,3 +773,28 @@ def test_a_PUBLISHED_null_adapter_wins_over_the_start_up_pin():
     """The status loop publishes `None` when the process holds no pin. That is the live answer, so the
     start-up value never fills it."""
     assert webmon._adapter_now({"adapter": None}, "AA:AA:AA:AA:AA:AA") == (None, None)
+
+
+def test_the_ADAPTER_says_whether_bluez_lists_it_and_null_where_nothing_measured_it():
+    pin = "AA:AA:AA:AA:AA:AA"
+
+    def said(row):
+        return webmon._adapter_listed({"adapter_hci": {pin: row}}, pin.lower())
+
+    assert [said({"hci": "hci1", "bluez_lists": v}) for v in (True, False, None, 0)] == [True, False, None, None]
+    assert said({"hci": "hci1"}) is None and said("hci1") is None
+    assert webmon._adapter_listed({}, pin) is None and webmon._adapter_listed({"adapter_hci": {}}, None) is None
+
+
+def test_api_state_carries_the_bluez_answer_for_the_live_radio(tmp_path):
+    pin = "BB:BB:BB:BB:BB:BB"
+    st = {"adapter": pin, "adapter_hci": {pin: {"hci": "hci1", "up": True, "responds": True, "bluez_lists": False}}}
+    app = webmon.make_app(
+        telemetry.TelemetryBus(), {"clock": {"sudo": False}}, str(tmp_path / "c.yaml"), None, st, None
+    )
+
+    async def go(c):
+        return await (await c.get("/api/state")).json()
+
+    body = _serve(app, go)
+    assert (body["adapter_present"], body["adapter_listed"]) == (True, False)

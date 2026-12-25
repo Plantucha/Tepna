@@ -6713,6 +6713,62 @@
       "key": "- return abs(norm - 1.0) <= MOTION_GRAVITY_TOL_G | + return abs(norm - 1.0) < MOTION_GRAVITY_TOL_G",
       "probe": "The two predicates can only disagree where `abs(norm - 1.0)` EQUALS the tolerance, and `norm` is `sqrt(sq) / 16384.0` where `sq` is a sum of three squares of int16 fields — so `sq` is always a non-negative integer and the reachable domain is enumerable. Scanned every integer `sq` within 1e6 of each boundary on 2026-11-29 (4,000,002 values, three orders of magnitude wider than the band one ULP of `sq` can move the norm across, which is ~2e-9 g): 0 values where `<=` and `<` disagree. Also printed the 5 nearest doubles to each boundary with their `abs(norm - 1.0)`: none equals the tolerance.",
       "why": "MOTION_GRAVITY_TOL_G is 0.02, which is not a dyadic rational: as a double it is the ODD multiple 5764607523034235 x 2**-58. For any `norm` in [0.5, 2] the subtraction `norm - 1.0` is EXACT (Sterbenz), so its result is a multiple of 2**-53 and can never equal an odd multiple of 2**-58; outside [0.5, 2] the difference exceeds 0.5. The boundary case is therefore unreachable in float arithmetic, for every input, and the tolerance itself is the measured number from brief §2.6 rather than something a test may choose."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "_scan_replies",
+      "key": "- in_text = escaped = False | + in_text = escaped = None",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. Python reads this name only as a condition (`if in_text`, `if escaped`), and None and False take the same branch. The name is local and no caller receives it."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "_scan_replies",
+      "key": "- escaped = False | + escaped = None",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. Python reads this name only as a condition (`if in_text`, `if escaped`), and None and False take the same branch. The name is local and no caller receives it."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "_scan_replies",
+      "key": "- in_text = False | + in_text = None",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. Python reads this name only as a condition (`if in_text`, `if escaped`), and None and False take the same branch. The name is local and no caller receives it."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "_scan_replies",
+      "key": "- prev = \"\" # the last character that is not a space | + prev = None # the last character that is not a space",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. `prev` is read in one place, at a `{` with depth 1 or more. The depth leaves 0 only at an earlier `{`, and the last line of that same pass sets `prev` to that brace. So no input reads the first value."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "TickClock.__init__",
+      "key": "- self._broken = False # the packet counter broke since the last EEG record | + self._broken = None # the packet counter broke since the last EEG record",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. `packet` reads `_broken` in one place only, `if self._broken and self._eeg is not None`, as a condition. None and False take the same branch, and the field is private to the class."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "TickClock.__init__",
+      "key": "- self._broken = False # the packet counter broke since the last EEG record | + self._broken = True # the packet counter broke since the last EEG record",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. The one read is `if self._broken and self._eeg is not None`. `_eeg` is None until the first packet with an EEG record, and that packet sets `_broken` to False after the read. So while the first value stands, the second condition is false and the result is 0 for each input."
+    },
+    {
+      "brief": "#8868, findings M1 and M2 of read 24 (board #23685)",
+      "class": "no-distinguishing-input",
+      "function": "TickClock.packet",
+      "key": "- self._broken = False | + self._broken = None",
+      "probe": "Planted the mutant by hand in the worktree and ran tests/test_muse_athena.py with no bytecode: green, the same as with no plant. The plant `prev not in \"XX:,[XX\"` in the same run failed test_a_letter_before_a_brace_is_a_torn_reply by name, so the run can fail. Run 2026-12-25 on the rig.",
+      "why": "A PROOF over the reads. `packet` reads `_broken` in one place only, `if self._broken and self._eeg is not None`, as a condition. None and False take the same branch, and the field is private to the class."
     }
   ],
   "seal_anchor.py": [
