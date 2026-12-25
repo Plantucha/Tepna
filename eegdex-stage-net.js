@@ -49,8 +49,8 @@
  * node may not hold two refusal thresholds.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
- * It is not the shipped stager and it surfaces no number. `eegdex-dsp.js` holds
- * the band-power stager, and that stays the default.
+ * It is not a second stager beside another one. It is the only stager that this
+ * node ships since 2026-12-10, and `eegdex-dsp.js` holds no band-power stager.
  */
 (function (root) {
   'use strict';

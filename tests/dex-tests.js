@@ -56596,6 +56596,96 @@
       T.eq('epochAbsence names a whole flat epoch flat-signal, as before', D.epochAbsence(new Float64Array(step), 0, step, fs), 'flat-signal');
       T.eq('epochBands refuses the epoch with the flat span', D.epochBands(x, 3 * step, 4 * step, fs), null);
     });
+    /* Tern #26250 E4 and E5, and residue 2026-12-24-one-sample-of-a-flat-run-refuses-the-next-eeg-epoch. */
+    group('An EEGDex run that crosses an epoch edge has one rule, flat and rail, and three float32 levels are one run', 'eegdex · epoch · flat-run · rail · edge', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var fs = 256,
+        step = D.EPOCH_SEC * fs,
+        E = 2 * step, // the edge between epoch 1 and epoch 2
+        range = { lo: -200, hi: 200 };
+      /* Integer counts. Two neighbours differ by 5 counts or more, so no run exists before a plant, and
+         the two samples of one count at the start fix the count of the record at 1. */
+      function record() {
+        var x = new Float64Array(4 * step);
+        for (var j = 0; j < x.length; j++) x[j] = (j % 2 ? 1 : -1) * (20 + ((j * 7) % 31));
+        x[10] = 60;
+        x[11] = 61;
+        return x;
+      }
+      function put(x, from, to, f) {
+        for (var j = from; j < to; j++) x[j] = typeof f === 'function' ? f(j - from) : f;
+        return x;
+      }
+      function why(x, rng) {
+        return [0, 1, 2, 3]
+          .map(function (e) {
+            var r = D.epochAbsence(x, e * step, (e + 1) * step, fs, rng || null),
+              b = D.epochBands(x, e * step, (e + 1) * step, fs, rng ? { range: rng } : null);
+            return r === 'no-spectrum' ? (b ? '-' : 'NO BANDS') : b ? 'BANDS' : r;
+          })
+          .join(',');
+      }
+      T.eq('control: the record with no plant refuses no epoch', why(record(), range), '-,-,-,-');
+      // the flat limit is 128 samples at 256 Hz
+      T.eq('a flat run of 0.6 s, 0.3 s on each side, refuses the two epochs', why(put(record(), E - 77, E + 77, 7)), '-,flat-run,flat-run,-');
+      T.eq('a flat run of 0.4 s across the edge refuses no epoch', why(put(record(), E - 51, E + 51, 7)), '-,-,-,-');
+      T.eq('a flat epoch and one more sample behind it: only the flat epoch refuses', why(put(record(), step, E + 1, 7)), '-,flat-signal,-,-');
+      T.eq('a flat epoch and one more sample before it: only the flat epoch refuses', why(put(record(), step - 1, E, 7)), '-,flat-signal,-,-');
+      T.eq('127 samples on each side are both under the limit: the two epochs refuse', why(put(record(), E - 127, E + 127, 7)), '-,flat-run,flat-run,-');
+      T.eq('128 before the edge and 1 behind it: only the first epoch refuses', why(put(record(), E - 128, E + 1, 7)), '-,flat-run,-,-');
+      T.eq('1 before the edge and 128 behind it: only the second epoch refuses', why(put(record(), E - 1, E + 128, 7)), '-,-,flat-run,-');
+      T.eq('exactly 128 samples across the edge reach the limit', why(put(record(), E - 64, E + 64, 7)), '-,flat-run,flat-run,-');
+      T.eq('127 samples across the edge do not', why(put(record(), E - 64, E + 63, 7)), '-,-,-,-');
+      /* Behind the edge 128 samples hold the levels 8 and 10. The outside holds 7, so a walk that starts
+         with the outside breaks at the first 10 and finds no run that reaches the limit. */
+      var split = put(record(), E - 128, E, 7);
+      put(split, E, E + 128, function (k) {
+        return k === 40 ? 10 : 8;
+      });
+      T.eq('the outside samples do not split a run that reaches the limit inside', why(split), '-,flat-run,flat-run,-');
+
+      // the rail limit is 26 samples at 256 Hz
+      T.eq('a rail run of 30 samples, 15 on each side, refuses the two epochs', why(put(record(), E - 15, E + 15, 200), range), '-,rail-run,rail-run,-');
+      T.eq('a rail run of 20 samples across the edge refuses no epoch', why(put(record(), E - 10, E + 10, 200), range), '-,-,-,-');
+      T.eq('a rail run of 26 before the edge and 1 behind it: only the first epoch refuses', why(put(record(), E - 26, E + 1, 200), range), '-,rail-run,-,-');
+      T.eq('a rail run of 1 before the edge and 26 behind it: only the second epoch refuses', why(put(record(), E - 1, E + 26, -200), range), '-,-,rail-run,-');
+      T.eq(
+        'exactly 26 rail samples across the edge reach the limit, and 25 do not',
+        why(put(record(), E - 13, E + 13, 200), range) + ' ' + why(put(record(), E - 13, E + 12, 200), range),
+        '-,rail-run,rail-run,- -,-,-,-'
+      );
+      T.eq('a short rail run away from the edge does not join the rail samples outside it', why(put(put(record(), E - 15, E, 200), E + 1000, E + 1015, 200), range), '-,-,-,-');
+      var shares = D.compute({ samples: put(record(), E - 77, E + 77, 7), fs: fs }).hypnogram.map(function (h) {
+        return h.flatShare;
+      });
+      T.eq('each side counts its own 77 samples of 7680 one time', JSON.stringify(shares), '[0,0.01,0.01,0]');
+      T.eq('a run at the last sample of the record looks at nothing behind it', why(put(record(), 4 * step - 15, 4 * step, 200), range), '-,-,-,-');
+
+      /* E5 · the EDF road stores (count * 0.1 + offset) as float32. The smallest step is then less than
+         one true count, so twice that step is under the spread of three true levels. */
+      function edf(levels) {
+        var x = record(),
+          y = new Float32Array(x.length);
+        put(x, step + 1000, step + 1200, function (k) {
+          return 1003 + (k % levels);
+        });
+        for (var j = 0; j < x.length; j++) y[j] = x[j] * 0.1 + 0.05;
+        return y;
+      }
+      var y3 = edf(3),
+        q = Infinity;
+      for (var j = 1; j < y3.length; j++) {
+        var d = Math.abs(y3[j] - y3[j - 1]);
+        if (d > 0 && d < q) q = d;
+      }
+      T.ok('control: the three levels of the float32 record spread over more than twice its smallest step', y3[step + 1002] - y3[step + 1000] > 2 * q, String(q));
+      T.eq('three levels of a float32 record are one flat run', why(y3), '-,flat-run,-,-');
+      T.eq('four levels are signal', why(edf(4)), '-,-,-,-');
+    });
     group('An EEGDex header range that the samples go past is a scale, and the rail is the stored full scale', 'eegdex · epoch · rail · declared-range · census', function (T) {
       var D = env.EEGDSP;
       if (!D || !env.CpapEdf) {
@@ -60962,20 +61052,47 @@
         return;
       }
       function rel(d, t, a, s, b) {
-        return { rel: { delta: d, theta: t, alpha: a, sigma: s, beta: b } };
+        return { rel: { delta: d, theta: t, alpha: a, sigma: s, beta: b }, bandCover: 1 };
       }
       var bands = [rel(0.1, 0.2, 0.5, 0.1, 0.1), rel(0.4, 0.3, 0.1, 0.1, 0.1), rel(0.6, 0.2, 0.1, 0.05, 0.05), null, rel(0.9, 0.05, 0.02, 0.02, 0.01)];
       var r = D.stageBands(bands, ['wake', 'light', 'light', 'light', null]);
       T.eq('the night reads no reason when a stage holds a scored epoch', r.reason, null);
-      T.eq('wake reads its one epoch as a percent share', JSON.stringify(r.byStage.wake), JSON.stringify({ epochs: 1, rel: { delta: 10, theta: 20, alpha: 50, sigma: 10, beta: 10 }, reason: null }));
+      T.eq(
+        'wake reads its one epoch as a percent share',
+        JSON.stringify(r.byStage.wake),
+        JSON.stringify({ epochs: 1, noBandPowerEpochs: 0, rel: { delta: 10, theta: 20, alpha: 50, sigma: 10, beta: 10 }, reason: null })
+      );
       T.eq('light reads the median of its two epochs with bands, and the holed epoch is in no count', r.byStage.light.epochs, 2);
       T.eq('light delta is the even-count median of 40 and 60', r.byStage.light.rel.delta, 50);
-      T.eq('a stage with no epoch reads null with its reason, never a row of zeros', JSON.stringify(r.byStage.deep), JSON.stringify({ epochs: 0, rel: null, reason: 'no-epoch-of-stage' }));
+      T.eq(
+        'a stage with no epoch reads null with its reason, never a row of zeros',
+        JSON.stringify(r.byStage.deep),
+        JSON.stringify({ epochs: 0, noBandPowerEpochs: 0, rel: null, reason: 'no-epoch-of-stage' })
+      );
       T.eq('an unscored epoch reaches no stage', r.byStage.REM.epochs, 0);
       T.eq('a band series of another length refuses', D.stageBands(bands, ['wake']).reason, 'no-epoch-bands');
       T.eq('absent bands refuse', D.stageBands(null, []).reason, 'no-epoch-bands');
       var none = D.stageBands([null, rel(0.5, 0.2, 0.1, 0.1, 0.1)], ['light', null]);
       T.eq('no scored epoch with bands reads null by stage with its reason', [none.byStage, none.reason].join(','), ',no-scored-epoch-with-bands');
+      /* Tern #26250 E1. A cover of 0.0004 is under the floor of 0.0005, and 0.0005 is at it. */
+      function cover(row, c) {
+        row.bandCover = c;
+        return row;
+      }
+      var low = cover(rel(0.0004, 0, 0, 0, 0), 0.0004),
+        mixed = D.stageBands([rel(0.4, 0.3, 0.1, 0.1, 0.1), low, low, null, null, cover(rel(0.2, 0.2, 0.2, 0.2, 0.2), 0.0005)], ['light', 'light', 'deep', 'deep', 'REM', 'wake']);
+      T.eq(
+        'an epoch under the band-cover floor leaves the median, and its row counts it',
+        JSON.stringify([mixed.byStage.light.epochs, mixed.byStage.light.noBandPowerEpochs, mixed.byStage.light.rel.delta]),
+        '[1,1,40]'
+      );
+      T.eq('an epoch at the floor stays in the row', JSON.stringify([mixed.byStage.wake.epochs, mixed.byStage.wake.noBandPowerEpochs, mixed.byStage.wake.rel.delta]), '[1,0,20]');
+      T.eq(
+        '∅ a stage with a spectrum and no band power names that, not an absent stage',
+        JSON.stringify(mixed.byStage.deep),
+        JSON.stringify({ epochs: 0, noBandPowerEpochs: 1, rel: null, reason: 'no-band-power' })
+      );
+      T.eq('∅ a stage whose epochs have no spectrum says so', JSON.stringify(mixed.byStage.REM), JSON.stringify({ epochs: 0, noBandPowerEpochs: 0, rel: null, reason: 'no-spectrum' }));
 
       if (!env.stageNet || typeof D.buildNodeExport !== 'function' || typeof D.loadOwnExport !== 'function') {
         T.skip('env.stageNet, buildNodeExport and loadOwnExport available', 'the stage model did not reach this lane');
