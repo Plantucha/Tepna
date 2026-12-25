@@ -291,8 +291,6 @@ const HRV_BANDS = {
   // The tested direction: 1 rises, −1 falls, and 0 is no clear trend, which has no verdict.
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
-  // A slow fall lowers the baseline too, so a low count does not show recovery and has no verdict (Tern #23407).
-  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7, best: 'neutral' },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
@@ -360,7 +358,7 @@ function hrvRmssdClass(v) {
 /* §RN render-harness + Shrike ABS-hrvdex-render-app A1 — the hero's headline band, hoisted so one
    TESTABLE function holds it. An import with no Welltory score is a MEASUREMENT missing one column,
    and not an absent import: the subscore grid under the headline fills from the row's own rMSSD,
-   SDNN, Stress and Recovery. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
+   SDNN, Stress and rMSSD vs baseline. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
    the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
    headline names the column it lacks (Tern decision, board #11586 A1). */
@@ -381,11 +379,11 @@ function hrvHeroCss(color) {
 /* The hero note, hoisted with A1's headline. The null-score arm names the absent column and asks for
    no upload: the rows this hero draws ARE the import.
 
-   AN ABSENT RECOVERY INDEX MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
+   AN ABSENT rMSSD RATIO MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
    The `score >= 55` arm used to accept a NULL index as equivalent to a passing one, so an absent
    `d_ari` satisfied it and the user was told "strong parasympathetic recovery" on the strength of the
    one input that names recovery being unavailable — while the subscore grid directly below rendered
-   Recovery as absent. The absence is deliberate and structural: `hrvdex-dsp.js` sets `d_ari = NaN`
+   the ratio as absent. The absence is deliberate and structural: `hrvdex-dsp.js` sets `d_ari = NaN`
    when the row's own rMSSD is absent OR `window7.length < 4`, so the first three days of ANY series,
    and every day with no rMSSD reading, arrive here as null. DEEP-AUDIT §Finding 5 introduced that
    guard to stop a fabricated `d_ari = 0` firing a false RED "recovery collapse" alert, and the
@@ -551,7 +549,7 @@ function renderHero(r, prev) {
     { v: num(r._rmssd), fmt: (v) => hrvShow('_rmssd', v), unit: '', label: 'rMSSD', cls: hrvRmssdClass },
     { v: num(r._sdnn), fmt: (v) => hrvShow('_sdnn', v), unit: '', label: 'SDNN', cls: (v) => hrvChip('_sdnn', v) },
     { v: num(r._stress), fmt: (v) => hrvShow('_stress', v), unit: '', label: 'Stress', cls: (v) => hrvChip('_stress', v) },
-    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'Recovery', cls: (v) => hrvChip('d_ari', v) }
+    { v: ari, fmt: (v) => v.toFixed(2), unit: '', label: 'rMSSD vs baseline', cls: () => 'neutral' }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
@@ -573,12 +571,11 @@ function renderHero(r, prev) {
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
-    const c = hrvChip('d_recovery_debt', debt);
-    /* ∅ — the denominator is the count of MEASURED Recovery Index days in the 14-day window, not
+    /* ∅ — the denominator is the count of MEASURED rMSSD-vs-baseline days in the 14-day window, not
        the window's name. A debt of 0 over one measured day printed the same green "0/14d" as a
        measured fortnight. An older row that carries no count prints the bare debt. */
     const debtN = num(r.d_recovery_debt_n);
-    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
+    chips += `<div class="readiness-zone-chip neutral">${evBadge('Low rMSSD days')}Low rMSSD days ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
   }
 
   const dateStr = r._date ? r._date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -788,7 +785,7 @@ function renderKPIs(rows) {
       inverse: true
     },
     {
-      label: 'Energy',
+      label: 'Energy (Welltory)',
       val: r._energy != null ? hrvShow('_energy', r._energy) : undefined,
       sub: r._energy != null ? HRV_SCORE_SOURCE : 'no score in this row',
       color: hrvTone('_energy', r._energy),
@@ -825,10 +822,10 @@ function renderKPIs(rows) {
       unit: ''
     },
     {
-      label: 'Recov Index',
+      label: 'rMSSD vs baseline',
       val: r.d_ari != null ? r.d_ari.toFixed(2) : undefined,
       sub: `>${HRV_BANDS.d_ari.good} = above baseline`,
-      color: hrvTone('d_ari', r.d_ari),
+      color: 'neutral', // arithmetic on rMSSD, so no verdict (Tern #25122, card 16)
       delta: null,
       unit: ''
     },
@@ -926,10 +923,10 @@ function renderKPIs(rows) {
       unit: ''
     },
     {
-      label: 'Recov Debt',
+      label: 'Low rMSSD days',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: hrvCountSub('low Recov Index days/14d', r.d_recovery_debt_n),
-      color: hrvTone('d_recovery_debt', r.d_recovery_debt),
+      sub: hrvCountSub('days under your usual spread/14d', r.d_recovery_debt_n),
+      color: 'neutral', // a count of low days, so no verdict (Tern #25122, card 17)
       delta: null,
       unit: 'd'
     },
@@ -1129,7 +1126,7 @@ function _hrvProvenanceAlerts(rows) {
    ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
-/* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
+/* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
    days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert keeps its
    verdict and states its population. A row with no count adds nothing. */
 function _ariCoverage(r) {
@@ -1151,7 +1148,7 @@ function renderAlerts(rows) {
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
-    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy')}Low Energy ${r._energy}</strong> — Energy below 30. Recovery priority day.` });
+    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30. Recovery priority day.` });
   // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
   if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
@@ -1219,7 +1216,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
+      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
     });
   if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
@@ -1231,13 +1228,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
+      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
       type: 'green',
       icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -1310,10 +1307,11 @@ function mkChart(id, labels, datasets, opts = {}) {
   });
 }
 
-/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the blue of 0. */
+/* The bar colour of the low-rMSSD day count. The count has no verdict, so each finite value takes one
+   colour. A non-finite count is absent and takes no colour, never the blue of 0. */
 function debtColor(v, a) {
   if (!Number.isFinite(v)) return 'rgba(0,0,0,0)';
-  return hrvGradeFill('d_recovery_debt', v, a);
+  return rgba('blue', a);
 }
 
 /* ∅ A10 — AN ABSENT POINT WORE A COLOUR. Every per-point fill below read its row field through a
@@ -1420,7 +1418,7 @@ function renderAllCharts(sessionRows, sm) {
   // OVERVIEW
   mkChart('ch_stressEnergy', labs, [
     { label: 'Stress', data: S('_stress'), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: false },
-    { label: 'Energy', data: S('_energy'), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: false },
+    { label: 'Energy (Welltory)', data: S('_energy'), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: false },
     { label: 'Divergence', data: Sf((r) => r.d_se_div), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], fill: false }
   ]);
   mkChart('ch_hrv_sdnn', labs, [
@@ -1514,10 +1512,10 @@ function renderAllCharts(sessionRows, sm) {
   // ROLLING
   mkChart('ch_ari', labs, [
     {
-      label: 'Recovery Index',
+      label: 'rMSSD vs baseline',
       data: Sf((r) => r.d_ari),
-      borderColor: rgba('green', 1),
-      backgroundColor: rows.map((r) => hrvGradeFill('d_ari', r.d_ari, 0.15)),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.15),
       fill: true
     },
     { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), limit: true, borderDash: [4, 2], pointRadius: 0 }
@@ -1788,7 +1786,7 @@ function renderAllCharts(sessionRows, sm) {
     labs,
     [
       {
-        label: 'Recovery Debt (days)',
+        label: 'Low rMSSD days',
         // An absent debt stays NaN, a gap, as every sibling chart keeps it. `|| 0` drew it as a green 0 bar.
         data: rows.map((r) => (Number.isFinite(r.d_recovery_debt) ? r.d_recovery_debt : NaN)),
         backgroundColor: rows.map((r) => debtColor(r.d_recovery_debt, 0.6)),
@@ -1833,7 +1831,7 @@ const PATTERN_METRICS = [
   { key: '_sdnn', label: 'SDNN (ms)' },
   { key: '_hr', label: 'Resting HR (bpm)' },
   { key: '_stress', label: 'Stress' },
-  { key: '_energy', label: 'Energy' },
+  { key: '_energy', label: 'Energy (Welltory)' },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)' },
   { key: 'd_lfhf', label: 'LF/HF' },
   { key: 'd_hfnu', label: 'HFnu (%)' },
@@ -1844,7 +1842,7 @@ const PATTERN_METRICS = [
   { key: 'd_csi', label: 'CSI' },
   { key: 'd_ans_load', label: 'ANS Load' },
   { key: 'd_vei', label: 'Vagal Efficiency' },
-  { key: 'd_ari', label: 'Recovery Index' },
+  { key: 'd_ari', label: 'rMSSD vs baseline' },
   { key: 'd_spectral_ent', label: 'Spectral Entropy' },
   { key: 'd_cai', label: 'CAI' },
   { key: 'd_vo2_hrv', label: 'VO₂max (HRV-adj)' }
@@ -2181,6 +2179,9 @@ function renderPatterns() {
 }
 
 /* ===== TABLE ===== */
+/* `csv` keeps the header that the CSV export has always written, where the page shows a new name. A file
+   exported before the rename and one exported after it then have the same header, and the router still
+   knows the table as one of ours (signal-adapters.js reads its first names). */
 const TABLE_COLS = [
   {
     key: '_date',
@@ -2189,7 +2190,7 @@ const TABLE_COLS = [
   },
   { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
-  { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
+  { key: '_energy', label: 'Energy (Welltory)', csv: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
   { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
@@ -2204,8 +2205,8 @@ const TABLE_COLS = [
   { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v) },
   { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: hrvPill('d_vei') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
-  { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: hrvPill('d_ari') },
-  { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
+  { key: 'd_ari', label: 'rMSSD vs baseline', csv: 'Recov Index', fmt: (v) => fmt2(v) },
+  { key: 'd_ari_n', label: 'rMSSD vs baseline n', csv: 'Recov Index n', fmt: (v) => fmt0(v) },
   { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: hrvPill('d_sdnn_z') },
   { key: 'd_stress_mean7', label: 'Stress 7d mean', fmt: (v) => fmt1(v) },
   // ∅ the mean covers the window's MEASURED days, so its coverage count travels beside it
@@ -2253,8 +2254,8 @@ const TABLE_COLS = [
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: hrvPill('d_rmssd_delta_pct') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: hrvPill('d_hrv_momentum_dir') },
-  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: hrvPill('d_recovery_debt') },
-  { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
+  { key: 'd_recovery_debt', label: 'Low rMSSD days 14d', csv: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)) },
+  { key: 'd_recovery_debt_n', label: 'Low rMSSD days n', csv: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
 // FOLLOWUPS-II §1: guard null explicitly. A nullable transparent field (_sdnn/_rmssd, numOrNull) reaches
 // these via renderTable's fmt; isNaN(null)===false would fall through to null.toFixed() and THROW (a crash

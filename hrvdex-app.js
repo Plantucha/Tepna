@@ -614,7 +614,7 @@ function exportCSV() {
   const rows = _hrvViewRowsOrRefuse('the CSV export');
   if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
-  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label), 'Time', 'Synthetic']];
+  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.csv || c.label), 'Time', 'Synthetic']];
   rows.forEach((r) => {
     const date = r._date instanceof Date ? r._date.toISOString().split('T')[0] : '';
     // keep 4-dp precision for finite numbers; missing→blank, real 0→"0" (csvCell)

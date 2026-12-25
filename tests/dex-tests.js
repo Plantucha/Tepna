@@ -29373,7 +29373,7 @@
              declaration would be a second excuse list, which is the objection `emittedAt` already had
              to answer.
              🔴 EVERY ONE OF THE SIX WAS CONFIRMED BY ITS LABEL, NOT BY ITS NAME. Registry label ≡
-             render label: `sd1sd2`/`d_sd1_sd2` both "SD1/SD2"; `recovIndex`/`d_ari` both "Recov Index".
+             render label: `sd1sd2`/`d_sd1_sd2` both "SD1/SD2"; `recovIndex`/`d_ari` both "rMSSD vs baseline".
              The same check REFUTED a seventh I had guessed — `ortho`→`d_sai` reads "Orthostatic Load"
              against "Spec.Asym", two different quantities — so `ortho` stays in the baseline. Name
              similarity proposes a binding; the label is what confirms one. */
@@ -72208,7 +72208,8 @@
       });
       // 25 → 22 (board #19172, #19175): CVI, CSI and the DFA proxy have no published band, so no rule.
       // 22 → 21 (board #25469): the ANS Load has no sourced limit either.
-      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 21, 'graded column count ' + graded.length);
+      // 21 → 19 (Tern #25122): the rMSSD ratio and the count of low days have no verdict.
+      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 19, 'graded column count ' + graded.length);
 
       var painted = { nan: [], nul: [], und: [] };
       graded.forEach(function (c) {
@@ -72636,7 +72637,7 @@
       if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
       var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
       T.eq('a real debt of 0 takes the neutral colour', debtColor(0, 1), 'blue:1');
-      T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
+      T.eq('a debt of 7 takes the same colour: the count has no verdict', debtColor(7, 1), 'blue:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
       T.eq('an undefined debt takes no colour', debtColor(undefined, 1), 'rgba(0,0,0,0)');
       T.eq('a NaN debt takes no colour', debtColor(NaN, 1), 'rgba(0,0,0,0)');
@@ -72702,7 +72703,13 @@
         ['SpectralEnt', 'spectralEnt'],
         ['DFA α1~', 'dfaAlpha1'],
         ['CAI (ms)', 'cai'],
+        ['Low rMSSD days 14d', 'recovDebt'],
+        ['rMSSD vs baseline', 'recovIndex'],
+        ['Low rMSSD days', 'recovDebt'],
+        ['Energy (Welltory)', 'energy'],
+        // The former labels still resolve.
         ['Recov Debt 14d', 'recovDebt'],
+        ['Recov Index', 'recovIndex'],
         ['VO2 Base', 'vo2'],
         ['VO2 HRV-adj', 'vo2'],
         ['VO2 Delta GT', 'vo2'],
@@ -73084,7 +73091,7 @@
           ['SD2 (ms)', 'sd2', 'validated'],
           ['Vagal Efficiency', 'vei', 'emerging'],
           ['Spectral Entropy', 'spectralEnt', 'emerging'],
-          ['Recovery Index', 'recovIndex', 'experimental'],
+          ['rMSSD vs baseline', 'recovIndex', 'experimental'],
           ['VO₂max (HRV-adj)', 'vo2', 'heuristic']
         ].forEach(function (row) {
           T.eq('M3 · pattern label resolves: ' + row[0] + ' → ' + row[1], R.idForLabel(row[0]), row[1]);
@@ -96614,13 +96621,13 @@
         T.eq('a null count adds nothing, it does not print a 0', cov({ d_ari_n: null }), '');
         T.eq('a row with no count adds nothing', cov({}), '');
       }
-      T.eq('both Recovery Index alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
+      T.eq('both rMSSD-vs-baseline alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
       T.ok('the below-baseline alert states its coverage', /over the 7 days before\$\{_ariCoverage\(r\)\}/.test(rnd));
       T.ok('the above-baseline alert states its coverage', /usual day-to-day spread\$\{_ariCoverage\(r\)\}/.test(rnd));
-      T.ok('the debt chip no longer prints a fixed /14d denominator', !/Recovery debt \$\{debt\}\/14d/.test(rnd));
+      T.ok('the debt chip no longer prints a fixed /14d denominator', !/Low rMSSD days \$\{debt\}\/14d/.test(rnd));
       T.ok(
         '…it prints the measured-day count the DSP published',
-        /num\(r\.d_recovery_debt_n\)/.test(rnd) && /Recovery debt \$\{debt\}\$\{debtN != null \? '\/' \+ debtN \+ ' measured days \(14d window\)' : ''\}/.test(rnd)
+        /num\(r\.d_recovery_debt_n\)/.test(rnd) && /Low rMSSD days \$\{debt\}\$\{debtN != null \? '\/' \+ debtN \+ ' measured days \(14d window\)' : ''\}/.test(rnd)
       );
       T.ok('the rMSSD coverage count is a TABLE_COLS column', /key: 'd_rmssd7_n'/.test(rnd));
       T.ok('the debt coverage count is a TABLE_COLS column', /key: 'd_recovery_debt_n'/.test(rnd));
@@ -148940,7 +148947,7 @@
         /* hrvdex-render.js builds the readiness chips inside an unexported function, so this leg reads
          the source text. It pins the call, not a value — the cohesion groups resolve the label. */
         var hsrc = (env.sources || {})['hrvdex-render.js'] || '';
-        if (hsrc) T.ok('HRV hero · the recovery-debt chip leads with the recovDebt disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('Recov Debt'\)\}Recovery debt/.test(hsrc));
+        if (hsrc) T.ok('HRV hero · the low-day chip leads with the recovDebt disc', /readiness-zone-chip neutral">\$\{evBadge\('Low rMSSD days'\)\}Low rMSSD days/.test(hsrc));
         else T.skip('hrvdex-render.js source reaches this lane', 'env.sources carries no hrvdex-render.js');
         if (hsrc) {
           T.ok('HRV hero · the momentum chip leads with its disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('HRV Momentum'\)\}\$\{a\} \$\{t\}/.test(hsrc));
@@ -166637,9 +166644,17 @@
         // The header of HRVDex comes from the shipped `TABLE_COLS`, so a renamed or moved column fails here.
         var hrvCols = /const TABLE_COLS = \[([\s\S]*?)\n\];/.exec(String((env.sources || {})['hrvdex-render.js'] || ''));
         if (hrvCols) {
-          var hrvLabels = (hrvCols[1].match(/label: '[^']+'/g) || []).map(function (l) {
-            return l.slice(8, -1);
+          // The export writes `csv` where a column has one, and the label otherwise.
+          var hrvLabels = (hrvCols[1].match(/label: '[^']+'(?:, csv: '[^']+')?/g) || []).map(function (l) {
+            return /'([^']+)'$/.exec(l)[1];
           });
+          T.ok(
+            'the export keeps its former headers under the new names of the page',
+            ['Energy', 'Recov Index', 'Recov Index n', 'Recov Debt 14d', 'Recov Debt n'].every(function (n) {
+              return hrvLabels.indexOf(n) > 0;
+            })
+          );
+          T.ok('…and the CSV export reads that field', /\.map\(\(c\) => c\.csv \|\| c\.label\)/.test(String(env.sources['hrvdex-app.js'] || '')));
           var hrvHead = function (sep, q) {
             return (
               hrvLabels
@@ -183226,7 +183241,7 @@
         T.eq('∅ · HRVDex `CV%` carries the tier of its own chart card', tierOf(H, 'CV%'), 'validated');
         T.eq('∅ · HRVDex `RSA Proxy` carries the sibling grade', tierOf(H, 'RSA Proxy'), 'emerging');
         T.eq('∅ · HRVDex `BAP (full)` is a population regression', tierOf(H, 'BAP (full)'), 'heuristic');
-        ['Stress 7d n', 'rMSSD 7d n', 'Recov Debt n'].forEach(function (l) {
+        ['Stress 7d n', 'rMSSD 7d n', 'Low rMSSD days n', 'rMSSD vs baseline n'].forEach(function (l) {
           T.eq('∅ · HRVDex `' + l + '` is a direct count', tierOf(H, l), 'measured');
         });
         T.eq('∅ · PpgDex `PPI fiducials` is a direct quality statistic', tierOf(P, 'PPI fiducials'), 'measured');
@@ -191935,7 +191950,7 @@
             T.eq('bands · a score of ' + c[0] + ' takes one band in the hero and in the tile', x.tileBand('HRV Score') + ' ' + (x.hero.indexOf(c[2]) >= 0), c[1] + ' true');
           });
           T.ok('bands · the LF/HF caption prints the limits that grade it', full.tile('LF/HF').indexOf('0.4–2.5 optimal') >= 0, full.tile('LF/HF').slice(0, 300));
-          T.ok('bands · the Recov Index caption prints its good limit', full.tile('Recov Index').indexOf('>1 = above baseline') >= 0, full.tile('Recov Index').slice(0, 300));
+          T.ok('bands · the rMSSD vs baseline caption prints its limit', full.tile('rMSSD vs baseline').indexOf('>1 = above baseline') >= 0, full.tile('rMSSD vs baseline').slice(0, 300));
           T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
           T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33–45)') >= 0);
           /* THE PLANT: one moved limit moves each surface that shows the metric. */
@@ -191945,24 +191960,30 @@
             before.heroSub('SDNN'),
             before.tileBand('SDNN'),
             before.cell('SDNN'),
-            before.heroSub('Recovery'),
-            before.tileBand('Recov Index'),
+            before.heroSub('rMSSD vs baseline'),
+            before.tileBand('rMSSD vs baseline'),
             before.pill('d_ari'),
             before.tileBand('LF/HF')
           ].join(',');
           H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_ari.good = 1.15; HRV_BANDS.d_lfhf.hi = 2.3;');
           var after = surfaces(probe);
-          var now = [after.heroSub('SDNN'), after.tileBand('SDNN'), after.cell('SDNN'), after.heroSub('Recovery'), after.tileBand('Recov Index'), after.pill('d_ari'), after.tileBand('LF/HF')].join(
-            ','
-          );
+          var now = [
+            after.heroSub('SDNN'),
+            after.tileBand('SDNN'),
+            after.cell('SDNN'),
+            after.heroSub('rMSSD vs baseline'),
+            after.tileBand('rMSSD vs baseline'),
+            after.pill('d_ari'),
+            after.tileBand('LF/HF')
+          ].join(',');
           var caps = [
-            after.tile('Recov Index').indexOf('>1.15 = above') >= 0,
+            after.tile('rMSSD vs baseline').indexOf('>1.15 = above') >= 0,
             after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0,
             H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0
           ].join(',');
           H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_ari.good = 1; HRV_BANDS.d_lfhf.hi = 2.5;');
-          T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,ok,good,green,good');
-          T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,warn,warn,yellow,warn');
+          T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,neutral,neutral,none,good');
+          T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,neutral,neutral,none,warn');
           T.eq('bands · PLANT: and so do the three captions', caps, 'true,true,true');
           /* ── THE GUIDE, THE PAGE CAPTIONS AND THE DRAWN LIMITS · board #19212 F1–F4, #19191 F1–F3 ──
              The guide held its own limits (rMSSD 42 beside a tile at 35) and a formula for scores that the
@@ -191990,13 +192011,48 @@
                   .join(' | ')
               : 'NO TABLE';
           };
-          /* A slow fall lowers the baseline too, so a low debt shows no recovery and takes no green (Tern #23407). */
+          /* ── CARDS 14, 16, 17 · Tern #25122 ──────────────────────────────────────────────────────────
+             The ratio and the day count are arithmetic on rMSSD, and nobody measured a recovery. So each
+             surface names the arithmetic and gives no verdict colour, at a low, a middle and a high value. */
+          var cardProbe = [
+            [0.5, 14],
+            [0.9, 5],
+            [1.4, 0]
+          ].map(function (p) {
+            var x = surfaces({ d_ari: p[0], d_ari_n: 7, d_recovery_debt: p[1], d_recovery_debt_n: 14 });
+            var chip = (/readiness-zone-chip (\w+)">(?:(?!readiness-zone-chip).)*Low rMSSD days (\S+) measured days/.exec(x.hero) || []).slice(1).join(' ');
+            return [x.heroSub('rMSSD vs baseline'), x.tileBand('rMSSD vs baseline'), x.pill('d_ari'), x.tileBand('Low rMSSD days'), x.pill('d_recovery_debt'), chip].join(',');
+          });
           T.eq(
-            'recovery debt 0, 2, 3, 6, 7: the chip, the tile and the table share one grade, and none is good',
-            H.run("[0, 2, 3, 6, 7].map((v) => [hrvChip('d_recovery_debt', v), hrvTone('d_recovery_debt', v), hrvPill('d_recovery_debt')(v)].join('/')).join(' ')"),
-            'neutral/neutral/ neutral/neutral/ warn/warn/yellow warn/warn/yellow bad/bad/red'
+            'cards 16, 17 · hero, chip, tile and table give no verdict colour, and the numbers stay',
+            cardProbe.join(' | '),
+            'neutral,neutral,none,neutral,none,neutral 14/14 | neutral,neutral,none,neutral,none,neutral 5/14 | neutral,neutral,none,neutral,none,neutral 0/14'
           );
-          T.eq('…and its chart bars take the same bands', H.run("[2, 3, 7].map((v) => debtColor(v, 1) === rgba({ 2: 'blue', 3: 'yellow', 7: 'red' }[v], 1)).join(' ')"), 'true true true');
+          T.eq('…and the day-count bars take one colour', H.run("[0, 2, 3, 7, 14].every((v) => debtColor(v, 1) === rgba('blue', 1))"), true);
+          var ratioChart = (/mkChart\('ch_ari'[\s\S]*?\n  \]\);/.exec(env.sources['hrvdex-render.js']) || [''])[0];
+          T.ok('ANTI-VACUITY · the ratio chart is visible', ratioChart.length > 100);
+          T.ok('…and its fill reads no band', !/hrvGradeFill|hrvFillFor/.test(ratioChart));
+          var energyTile = surfaces({ _energy: 80 });
+          T.eq('card 14 · the Energy tile names the vendor, and its colour stays', energyTile.tileBand('Energy (Welltory)'), 'good');
+          T.eq('card 14 · no tile prints the bare name', energyTile.tile('Energy'), '');
+          T.eq(
+            'cards 14, 16, 17 · each table column carries the new name',
+            H.run("TABLE_COLS.filter((c) => ['_energy', 'd_ari', 'd_ari_n', 'd_recovery_debt', 'd_recovery_debt_n'].includes(c.key)).map((c) => c.label).join('|')"),
+            'Energy (Welltory)|rMSSD vs baseline|rMSSD vs baseline n|Low rMSSD days 14d|Low rMSSD days n'
+          );
+          var oldNames = /Recov(?:ery)? (?:Index|Debt)|Recovery above baseline|HRV-Derived Energy/i;
+          T.ok('ANTI-VACUITY · the scan finds a former name', oldNames.test('Recov Index') && oldNames.test('Autonomic Recovery Index'));
+          [
+            ['guide', guide],
+            ['page', page],
+            // The `csv` headers are the export field, and that field keeps its name.
+            ['renderer', env.sources['hrvdex-render.js'].replace(/csv: '[^']+'/g, '')]
+          ].forEach(function (d) {
+            T.eq('cards 14, 16, 17 · the ' + d[0] + ' prints no former name', (oldNames.exec(d[1]) || [''])[0], '');
+          });
+          ['Energy (Welltory)', 'rMSSD vs baseline', 'Low rMSSD days'].forEach(function (n) {
+            T.ok('guide · the card is named ' + n, guide.indexOf('<span class="ma">' + n + '</span>') > 0);
+          });
           var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
           var mn = function (v) {
             return String(v).replace('-', '−');
@@ -192014,7 +192070,7 @@
             var at = guide.indexOf('<span class="ma">' + name + '</span>');
             return at < 0 ? '' : plain(guide.slice(at, guide.indexOf('ev-corner', at)));
           };
-          ['HRV Score', 'Stress', 'Energy', 'Coherence'].forEach(function (n) {
+          ['HRV Score', 'Stress', 'Energy (Welltory)', 'Coherence'].forEach(function (n) {
             var c = card(n);
             T.ok('guide · ' + n + ' is a vendor score with no method of ours', /its method is not published/.test(c) && !/Formula|Method|blend/.test(c), c.slice(0, 300) || 'NO CARD');
           });
@@ -192251,7 +192307,7 @@
           T.ok('CONTROL · a row with no share reason says nothing', alertsFor({ _shareWhy: null, d_vlf_pct: 30, _date: d0 }).indexOf(noShare) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
           var ariLow = 'below your usual day-to-day spread',
-            ariHigh = 'Recovery above baseline';
+            ariHigh = 'rMSSD above baseline';
           var ari = function (v, line) {
             return alertsFor({ d_ari: v, d_ari_line: line, _rmssd: 40, _date: d0 });
           };
@@ -192614,7 +192670,11 @@
           );
           S7.run('renderKPIs(allRows)');
           var debtN = debt[4].d_recovery_debt_n;
-          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('low Recov Index days/14d · n=' + debtN + '<') >= 0, String(debtN));
+          T.ok(
+            '🔴 S7-8 · the Low rMSSD days tile prints its count of measured days',
+            debtN > 0 && s7html('kpiStrip').indexOf('days under your usual spread/14d · n=' + debtN + '<') >= 0,
+            String(debtN)
+          );
 
           /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
           s7load(

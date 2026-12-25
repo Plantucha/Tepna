@@ -145,6 +145,7 @@
     ch_vlf_pct: ['vlfPct'],
     ch_spectral_ent: ['spectralEnt'],
     ch_ari: ['recovIndex'],
+    ch_recovery_debt: ['recovDebt'],
     ch_sdnn_z: ['sdnnZ'],
     ch_stress_mean7: ['stressMean7', 'stressMean7N'],
     ch_sd1_sd2: ['sd1', 'sd2'],

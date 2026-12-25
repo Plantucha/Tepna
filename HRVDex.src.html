@@ -971,7 +971,7 @@ body.light .topbar::after{ opacity:.25; }
   <div class="tab-content" id="tab-timeDomain">
     <div class="chart-grid">
       <div class="chart-card" data-cat="stress">
-        <h4>Stress vs Energy (HRV)</h4>
+        <h4>Stress vs Energy (Welltory)</h4>
         <p>Divergence gap = autonomic dysregulation signal</p>
         <canvas id="ch_stressEnergy"></canvas>
       </div>
@@ -1084,8 +1084,8 @@ body.light .topbar::after{ opacity:.25; }
   <div class="tab-content" id="tab-rolling">
     <div class="chart-grid">
       <div class="chart-card">
-        <h4>Autonomic Recovery Index (rMSSD ratio)</h4>
-        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline</p>
+        <h4>rMSSD vs baseline (ratio)</h4>
+        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline. The ratio does not measure recovery.</p>
         <canvas id="ch_ari"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
@@ -1124,8 +1124,8 @@ body.light .topbar::after{ opacity:.25; }
         <canvas id="ch_welfare"></canvas>
       </div>
       <div class="chart-card">
-        <h4>Recovery Debt (low Recov Index days in 14d window)</h4>
-        <p>Counts the days whose Recovery Index is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
+        <h4>Low rMSSD days (in a 14d window)</h4>
+        <p>Counts the days whose rMSSD is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
         <canvas id="ch_recovery_debt"></canvas>
       </div>
       <div class="chart-card">
