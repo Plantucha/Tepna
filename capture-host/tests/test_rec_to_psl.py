@@ -939,3 +939,13 @@ def test_a_frame_stamp_of_zero_is_no_frame_even_when_the_header_reads_the_epoch_
     gives no time for that stamp, and a row needs one."""
     data = _acc_frame(0) + _acc_frame(1_000_000_000)
     assert [ns for _o, _m, ns in r2p.find_frames(data, POLAR_EPOCH)] == [1_000_000_000]
+
+
+def test_the_first_nanosecond_of_the_device_clock_is_a_time_and_zero_is_not():
+    """A stamp of 0 is an absent time. The next value is a real one, at the lower edge of the window."""
+
+    def one(ns):
+        return bytes([2]) + struct.pack("<Q", ns) + b"\xff" * 4
+
+    assert r2p.find_frames(one(0), r2p.POLAR_EPOCH) == []
+    assert r2p.find_frames(one(1), r2p.POLAR_EPOCH) == [(0, 2, 1)]

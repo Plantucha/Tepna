@@ -329,6 +329,190 @@ def test_THE_RING_CLI_EXITS_1_ONLY_WHEN_THE_PASS_LOST_SOMETHING(tmp_path, monkey
     assert exc.value.code == 1 and "do not erase the ring" in out and lost[0] in out
 
 
+# ── what the operator reads, and the row that the ledger keeps ──────────────────────────────────────
+def _said(monkeypatch):
+    """Each `print` of the module with its arguments. A line with no `flush` stays in a pipe until the end."""
+    calls = []
+    monkeypatch.setattr(pull_session, "print", lambda *a, **k: calls.append((a, k)), raising=False)
+    return calls
+
+
+def _line(text):
+    return ((text,), {"flush": True})
+
+
+def _paced(monkeypatch, tmp_path, ring, which="new", resume=0):
+    """One pass, with each pause that it asked for."""
+    _install(monkeypatch, ring)
+    pauses, report = [], {}
+
+    async def sleep(s):
+        pauses.append(s)
+
+    monkeypatch.setattr(pull_session.asyncio, "sleep", sleep)
+    got = _run(pull_session._pull_once(RING, str(tmp_path), which, resume, None, "0000", report=report))
+    return got, report["incomplete"], pauses
+
+
+def test_A_MUTE_SESSION_IS_SAID_AT_ONCE_AND_ITS_ROW_IS_WHOLE(tmp_path, monkeypatch):
+    said = _said(monkeypatch)
+    blobs = {A: _blob(1), B: _blob(2)}
+    _, _, pauses = _paced(monkeypatch, tmp_path, MuteRing(blobs, mute=[B]))
+    assert _line(f"  ⚠ {B}: the ring gave no reply to START — skipping this session.") in said
+    row = [r for r in _rows(tmp_path) if r["state"] == oxy_inventory.FAILED][-1]
+    want = {"session": B, "reason": "no reply to START", "failure": "start_unanswered"}
+    assert {k: row[k] for k in want} == want, row
+    good = [r for r in _rows(tmp_path) if r["session"] == A][-1]
+    assert row["device_id"] == good["device_id"] and row["device_id"], "the two rows are of one ring"
+    assert row["path"] == str(tmp_path / f"Wellue_O2Ring-S_{B}_STORED.dat.part")
+    assert [p for p in pauses if p != 0.5] == [0.3, 0.3], "one pause between two tries; 0.5 s is the link setup"
+
+
+def test_THE_ROW_OF_A_MUTE_RESUME_NAMES_ITS_PART(tmp_path, monkeypatch):
+    """The two callers of `_mute` each hand over the part. This is the caller after the seek."""
+    blobs = {A: _blob(1), B: _blob(2)}
+    part = tmp_path / f"Wellue_O2Ring-S_{A}_STORED.dat.part"
+    part.write_bytes(blobs[A][:300])
+
+    class Turns(MuteRing):
+        def _reply(self, op, payload):
+            if op == oxyii.OP_FILE_START and self.starts[-1][0] == A and len(self.starts) > 1:
+                return None
+            return super()._reply(op, payload)
+
+    _, lost, _ = _paced(monkeypatch, tmp_path, Turns(blobs), resume=1)
+    assert lost == [f"session {A}: no reply to START"]
+    row = [r for r in _rows(tmp_path) if r["state"] == oxy_inventory.FAILED][-1]
+    assert row["session"] == A and row["path"] == str(part)
+
+
+def test_EACH_START_THAT_NO_REPLY_ANSWERED_IS_ASKED_ONE_MORE_TIME(tmp_path, monkeypatch):
+    """The count adds up over the connection. One mute session costs one more START, and two cost two."""
+    blobs = {A: _blob(1), B: _blob(2), C: _blob(3), D: _blob(4)}
+    ring = MuteRing(blobs, mute=[A, C])
+    files, _ = _pull(monkeypatch, tmp_path, ring)
+    assert [ts for ts, _ in ring.starts] == [A] + [B] * 2 + [C] + [D] * 3 and len(files) == 2
+
+
+def test_EACH_SESSION_AFTER_THE_STOP_IS_COUNTED_AND_SAID(tmp_path, monkeypatch):
+    said = _said(monkeypatch)
+    e, f = "20260721010000", "20260722010000"
+    blobs = {ts: _blob(n) for n, ts in enumerate((A, B, C, D, e, f), 1)}
+    _, lost = _pull(monkeypatch, tmp_path, MuteRing(blobs, mute=[B, C]))
+    assert lost[-1] == "the pass stopped after two mute sessions, with 3 session(s) not tried"
+    assert _line("  ⚠ two sessions in a row gave no reply — 3 session(s) not tried.") in said
+
+
+def test_A_CUT_LIST_IS_SAID_AT_ONCE(tmp_path, monkeypatch):
+    said = _said(monkeypatch)
+    _pull(monkeypatch, tmp_path, CutListRing({A: _blob(1)}, b"\x02" + A.encode()[:5]))
+    assert _line("  ⚠ the session list is cut: the ring declared 2, and 0 could be read") in said
+
+
+def test_AN_ID_THAT_LEAVES_THE_FOLDER_IS_NAMED(tmp_path, monkeypatch):
+    said = _said(monkeypatch)
+    bad = "/../../x"
+    _, lost = _pull(monkeypatch, tmp_path, MuteRing({A: _blob(1)}), which=bad)
+    assert lost == [f"session id {bad!r} was refused"]
+    assert any("escapes the output dir" in a[0] for a, _k in said), "the control: this is the first of the two guards"
+
+
+def test_A_RING_THAT_DOES_NOT_APPEAR_IS_SCANNED_FOR_UNTIL_THE_DEADLINE(tmp_path, monkeypatch):
+    """Each pause moves the made-up clock. At exactly the deadline the call stops."""
+    said, pauses = _said(monkeypatch), []
+
+    class Loop:
+        now = 100.0
+
+        def time(self):
+            return self.now
+
+    loop = Loop()
+
+    async def nobody(*_a, **_k):
+        raise pull_session.BleakDeviceNotFoundError(RING)
+
+    async def sleep(s):
+        pauses.append(s)
+        loop.now += s
+
+    monkeypatch.setattr(pull_session, "_pull_once", nobody)
+    monkeypatch.setattr(pull_session.asyncio, "get_running_loop", lambda: loop)
+    monkeypatch.setattr(pull_session.asyncio, "sleep", sleep)
+    report = {}
+    call = pull_session.pull(RING, str(tmp_path), wait=4, report=report)
+    with pytest.raises(StopIteration) as done:  # driven by hand, because the loop above is not a real one
+        call.send(None)
+    assert done.value.value == [] and report["left"] == ["absent"]
+    assert pauses == [2, 2]
+    again = _line("ring not seen; scanning again … wear it (finger-in) with the phone app closed.")
+    end = _line("ring never appeared — wake it (USB charger / press button / re-wear) and rerun.")
+    assert said == [again, again, end]
+
+
+def _cli(monkeypatch, *args):
+    monkeypatch.setattr(sys, "argv", ["pull_session.py", "--address", RING, "--out", "unused", *args])
+    return pull_session.main()
+
+
+def test_THE_RING_CLI_SAYS_EACH_LOSS_AT_ONCE(monkeypatch):
+    async def pull(*_a, report=None, **_k):
+        report["incomplete"].extend(["session x: one", "session y: two"])
+
+    monkeypatch.setattr(pull_session, "pull", pull)
+    said = _said(monkeypatch)
+    with pytest.raises(SystemExit):
+        _cli(monkeypatch)
+    head = _line("INCOMPLETE — do not erase the ring on this run:")
+    assert said == [head, _line("  · session x: one"), _line("  · session y: two")]
+
+
+def test_THE_REFUSED_FAMILY_SAYS_SO_AT_ONCE_AND_SHOWS_ITS_FRAME(monkeypatch):
+    said = _said(monkeypatch)
+    with pytest.raises(SystemExit) as exc:
+        _cli(monkeypatch, "--family", "ppg", "--list")
+    assert exc.value.code == 0 and len(said) == 2
+    assert said[0][0][0].startswith("--family ppg: ") and said[0][1] == {"flush": True}
+    assert said[1] == _line(f"  would send: {oxyii.ppg_file_list_frame().hex()}")
+
+
+def test_THE_RING_CLI_KNOWS_TWO_FAMILIES_AND_TAKES_THE_PROBED_ONE(monkeypatch, capsys):
+    seen = []
+    real = pull_session.argparse.ArgumentParser.parse_args
+
+    def parse(self, *a, **k):
+        seen.append(real(self, *a, **k))
+        return seen[-1]
+
+    async def pull(*_a, **_k):
+        return []
+
+    monkeypatch.setattr(pull_session, "pull", pull)
+    monkeypatch.setattr(pull_session.argparse.ArgumentParser, "parse_args", parse)
+    _cli(monkeypatch)
+    assert seen[0].family == "oxy" and seen[0].which == "latest"
+    with pytest.raises(SystemExit) as exc:
+        _cli(monkeypatch, "--family", "other")
+    assert exc.value.code == 2 and "invalid choice: 'other'" in capsys.readouterr().err
+
+
+def test_THE_HELP_OF_THE_RING_CLI_SAYS_WHAT_EACH_FLAG_DOES(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "400")
+    with pytest.raises(SystemExit) as exc:
+        _cli(monkeypatch, "--help")
+    text = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    for part in (
+        "latest | all | new | <YYYYMMDDhhmmss>",
+        "which stored-file COMMAND FAMILY to speak: oxy (0xF1-0xF4, the default and the only probed one)",
+        "list the store and exit — the dry path, sends no START/DATA frames",
+        "BlueZ adapter e.g. hci1 (omit = default)",
+        "seconds to keep retrying if the ring is asleep",
+        "OWNER-AUTHORISED FIRST CONTACT: send cmd 0x06 LIST to the raw-PPG family and print the raw reply.",
+    ):
+        assert part in text, part
+
+
 # ── Polar: a retry after a file landed ──────────────────────────────────────────────────────────────
 def _polar(monkeypatch, files):
     c = PT.FakeClient()
@@ -367,10 +551,13 @@ def test_A_RETRY_KEEPS_THE_FILE_THAT_THE_FIRST_ATTEMPT_LANDED(tmp_path, monkeypa
 
 # ── Polar: a name that leaves the folder ────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("name", ("../../OUT.REC", "../OUT.REC", "/OUT.REC", "X/../../OUT.REC"))
-def test_A_NAME_THAT_LEAVES_THE_FOLDER_IS_REFUSED_AND_THE_REST_IS_PULLED(tmp_path, monkeypatch, name):
+def test_A_NAME_THAT_LEAVES_THE_FOLDER_IS_REFUSED_AND_THE_REST_IS_PULLED(tmp_path, monkeypatch, caplog, name):
     c = _polar(monkeypatch, {name: b"x" * 40, "HR.REC": b"h" * 70})
     out = tmp_path / "a" / "b" / "c"
-    m = _run(ps.pull_recording("AA:BB", REC, str(out)))
+    with caplog.at_level("WARNING"):
+        m = _run(ps.pull_recording("AA:BB", REC, str(out)))
+    want = f"PS-FTP {REC}: the name {name!r} goes outside the output folder — not pulled"
+    assert [r.getMessage() for r in caplog.records if "outside" in r.getMessage()] == [want]
     assert m["refused"] == [name] and m["ok"] is False and m["new_files"] == ["HR.REC"]
     assert REC + name not in c.requested, "nothing reads a file that has no place to go"
     outside = [f for d, _s, fs in os.walk(tmp_path) for f in fs if not d.startswith(str(out))]
@@ -399,6 +586,21 @@ def test_THE_POLAR_CLI_EXITS_1_ONLY_WHEN_A_RECORDING_IS_NOT_WHOLE(tmp_path, monk
         ps.main()
     out = capsys.readouterr().out
     assert exc.value.code == 1 and "REFUSED" in out and "../OUT.REC" in out and "do not wipe the device" in out
+
+
+def test_THE_POLAR_CLI_NAMES_THE_FOLDER_AFTER_THE_WHOLE_SESSION_PATH(tmp_path, monkeypatch):
+    """Only the slashes at the two ends go. A letter at an end is a part of the name."""
+    asked = []
+
+    async def pull(_address, session, out, _adapter):
+        asked.append((session, out))
+        return {"files": [], "total_bytes": 0, "ok": True, "refused": [], "unenumerated": 0}
+
+    monkeypatch.setattr(ps, "pull_recording", pull)
+    argv = ["polar_psftp.py", "--address", "AA:BB", "pull", "--session", "/X0/E/1X/", "--out", str(tmp_path)]
+    monkeypatch.setattr(sys, "argv", argv)
+    ps.main()
+    assert asked == [("/X0/E/1X/", str(tmp_path / "X0_E_1X"))]
 
 
 # ── the readers ─────────────────────────────────────────────────────────────────────────────────────

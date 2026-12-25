@@ -1723,6 +1723,25 @@ def test_a_clock_reply_without_milliseconds_is_whole(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("cut", ("date", "time"))
+def test_a_clock_reply_with_a_member_cut_after_its_last_number_is_no_time(monkeypatch, cut):
+    """Each required number is there, and one more member starts and does not end. The outer lengths fit,
+    so only the strict read of the inner message sees the cut."""
+    torn = b"\x2a\x05ab"  # member 5 declares 5 bytes and holds 2
+    date, hms = ps._pb_date(2026, 7, 19), ps._pb_time(13, 45, 30, 0)
+    c = FakeClient()
+    c.time_reply = ps._pb_msg(1, date + (torn if cut == "date" else b"")) + ps._pb_msg(
+        2, hms + (torn if cut == "time" else b"")
+    )
+    _install(monkeypatch, c)
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            return await fs.get_local_time()
+
+    assert _run(go()) is None
+
+
 @pytest.mark.parametrize("field", (1, 2, 3))
 def test_a_clock_reply_that_lacks_a_REQUIRED_component_is_no_time(monkeypatch, field):
     """Each one alone, in the date and in the time. A default for one of them is an invented clock."""
