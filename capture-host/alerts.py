@@ -21,6 +21,8 @@ import time as _time
 import unicodedata as _unicodedata
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+import polar_pmd as pmd
+
 _log = logging.getLogger("tepna-capture")
 
 
@@ -1043,16 +1045,49 @@ def sample_rows(st: dict) -> int | None:
     return sum(got) if got else None
 
 
-def arrival_snapshot(live: dict) -> dict[str, tuple[int | None, int | None]]:
-    """The (sample rows, sidecar rows) of each connected device, for `arrival_canary` at the next poll."""
+# (sample rows, sidecar rows) of a device by its name, and of one of its streams by (name, number).
+RowCounts = dict[str | tuple[str, str], tuple[int | None, int | None]]
+
+
+def _stream_counts(st: dict) -> dict[str, tuple[int | None, int | None]]:
+    """The (sample rows, sidecar rows) of each stream that publishes a sidecar count of its own.
+
+    The key is the PMD measurement number as text: `rows_2` and `arrival_rows_2` are of stream "2"."""
     out = {}
-    for name, st in (live or {}).items():
-        if isinstance(st, dict) and st.get("connected"):
-            out[name] = (sample_rows(st), _whole_count(st.get("arrival_rows")))
+    for key, value in st.items():
+        if isinstance(key, str) and key.startswith("arrival_rows_"):
+            num = key[len("arrival_rows_") :]
+            out[num] = (_whole_count(st.get(f"rows_{num}")), _whole_count(value))
     return out
 
 
-def arrival_canary(qc: dict, live: dict, prev: dict | None = None) -> list[str]:
+def _stream_name(num: str) -> str:
+    """`ACC` for "2". A number that the PMD table does not hold stays a number."""
+    return pmd.MEAS_NAME.get(int(num), num).upper() if num.isdigit() else num
+
+
+def _sidecar_fault(rows: int | None, arr: int | None, before: tuple | None) -> str | None:
+    """What a pair of counts says about the sidecar: no rows, a stop since `before`, or None for no fault."""
+    if rows and arr == 0:
+        return "has no rows"
+    rows_before, arr_before = before or (None, None)
+    if rows is None or rows_before is None or arr is None:
+        return None
+    return f"stopped at {arr} rows" if rows > rows_before and arr == arr_before else None
+
+
+def arrival_snapshot(live: dict) -> RowCounts:
+    """The counts of each connected device and of its streams, for `arrival_canary` at the next poll."""
+    out: RowCounts = {}
+    for name, st in (live or {}).items():
+        if isinstance(st, dict) and st.get("connected"):
+            out[name] = (sample_rows(st), _whole_count(st.get("arrival_rows")))
+            for num, counts in _stream_counts(st).items():
+                out[(name, num)] = counts
+    return out
+
+
+def arrival_canary(qc: dict, live: dict, prev: RowCounts | None = None) -> list[str]:
     """THE CANARY for the packet-arrival sidecar — streams whose offset floor has stopped being a floor.
 
     The sidecar exists so `min(arrival - device)` recovers the per-connection BLE offset, which works
@@ -1086,6 +1121,10 @@ def arrival_canary(qc: dict, live: dict, prev: dict | None = None) -> list[str]:
     `prev` and the sidecar rows are equal to those of `prev`. A sidecar that stops after its first row
     passes the first test, and only the second one finds it. A count below that of `prev` is a new
     session, which is no fault.
+
+    A Polar device also publishes a sidecar count for each stream, `arrival_rows_<number>`. The same two
+    tests run on each stream, because the count of the device grows while one stream of two still adds
+    rows. A fault of the whole device gives one message, and its streams give none.
     """
     out = []
     for name, st in (live or {}).items():
@@ -1098,17 +1137,18 @@ def arrival_canary(qc: dict, live: dict, prev: dict | None = None) -> list[str]:
             raise TypeError(f"live status for {name!r} is {type(st).__name__}, not dict: {st!r:.120}")
         if not st or not st.get("connected"):
             continue
-        rows, arr = sample_rows(st), st.get("arrival_rows")
+        before = prev or {}
         # Only a device that is DEMONSTRABLY producing data can have a dead sidecar. `arrival_rows` is
         # absent on non-PMD devices and None before the first frame — neither is a fault.
-        if arr is not None and rows and arr == 0:
-            out.append(f"{name} — writing samples but the arrival sidecar has no rows")
+        fault = _sidecar_fault(sample_rows(st), _whole_count(st.get("arrival_rows")), before.get(name))
+        if fault:
+            # The whole sidecar is dead, so each stream is. One message says it.
+            out.append(f"{name} — writing samples but the arrival sidecar {fault}")
             continue
-        rows_before, arr_before = (prev or {}).get(name) or (None, None)
-        if rows is None or rows_before is None or arr_before is None:
-            continue
-        if rows > rows_before and _whole_count(arr) == arr_before:
-            out.append(f"{name} — writing samples but the arrival sidecar stopped at {arr_before} rows")
+        for num, (rows, arr) in _stream_counts(st).items():
+            fault = _sidecar_fault(rows, arr, before.get((name, num)))
+            if fault:
+                out.append(f"{name} — writing {_stream_name(num)} samples but its arrival sidecar {fault}")
     return out
 
 
