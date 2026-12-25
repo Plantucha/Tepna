@@ -17,5 +17,10 @@ Each other state gives the full job: no earlier run, a red run, a cancelled run,
 did not end. A job that the earlier run skipped also runs in full. An error in the tool gives the
 full job for both.
 
-The merge-queue batch does not start on `ready_for_review`. Thus `mutation (diff-scoped)` always
-runs in full there before the merge.
+The skip stays safe at the merge. A merge-queue batch does not start on `ready_for_review`, so
+`mutation (diff-scoped)` runs in full there. A PR that merges with no batch already holds main in
+its head: 102 of 787 merged PRs (board #25652). Thus the earlier run of that head tested the same
+tree.
+
+The tool does not compare the base branch. If a PR changes its base between the two runs, the
+earlier run read another difference, and the tool still gives a skip.

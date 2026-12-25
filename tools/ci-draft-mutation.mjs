@@ -33,9 +33,16 @@
  *
  * WHAT A SKIP DOES NOT RE-EXAMINE. The head is the same, so the merge base of the PR is the same
  * and the mutants are the same. Main can move between the two runs, and the earlier run killed
- * the mutants with the tests of the earlier main. The merge-queue batch is a `synchronize` or
- * `opened` event on a `mergify/merge-queue/` head, never `ready_for_review`, so its
- * `mutation (diff-scoped)` job always runs in full before the merge.
+ * the mutants with the tests of the earlier main. Two facts bound that:
+ *   - A PR that merges in a merge-queue batch. The batch is a `synchronize` or `opened` event on a
+ *     `mergify/merge-queue/` head, never `ready_for_review`, so `mutation (diff-scoped)` runs in
+ *     full there.
+ *   - A PR that merges with no batch: 102 of 787 merged PRs (board #25652). Its head already holds
+ *     main, so the earlier run of that head tested the same tree.
+ *
+ * THE BASE BRANCH IS NOT COMPARED (Tern, board #25666 section 1). If a PR changes its base branch
+ * between the two runs, the earlier run read another difference, and this tool still gives a skip.
+ * That is rare. It is a known limit, and no code guards it.
  *
  * WRITE-ROOT READING (briefs/WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md §3): this tool takes no root
  * for a write. Every write lands OUTSIDE the work tree: the two files the runner names in

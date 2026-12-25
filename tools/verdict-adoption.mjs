@@ -1419,7 +1419,11 @@ export function pickEmitted(payload, emits) {
    n = 167, median 22 ms, p90 114 ms, p95 995 ms, and 166 of them at most 6.4 s. ONE outlier,
    `tools/xerj-load.mjs` at 25.5 s idle against 108.7 s at load 44, a 4.3x stretch. So the default
    below stands three orders of magnitude above the population it governs, and the outlier declares
-   its own `emits.timeoutMs` rather than dragging every other producer's cap up with it. */
+   its own `emits.timeoutMs` rather than dragging every other producer's cap up with it.
+
+   2026-12-25 (board #25666 section 5): that cap did not last. The same walk took 341 s, over its
+   240 s cap. The row of `tools/xerj-load.mjs` now samples with `--limit 50` and declares no cap, so
+   NO committed row declares one today. `emits.timeoutMs` stays for the next producer that needs it. */
 export const DEFAULT_EMITS_TIMEOUT_MS = 120_000;
 export const MAX_EMITS_TIMEOUT_MS = 900_000;
 
@@ -1796,12 +1800,13 @@ function selftest() {
     ok(real.ok, 'the committed manifest: every decides producer is gated or in the ratchet, and nothing in the ratchet is gated (' + real.errors.join(' | ') + ')');
   }
   /* The committed caps, DERIVED rather than frozen: a count written here would age the day another
-     producer outgrows the default, so the leg reads whatever the manifest declares. The floor is
-     anti-vacuity — at least one row must declare a cap, or this leg examines nothing. */
+     producer outgrows the default, so the leg reads whatever the manifest declares. Zero rows is a
+     legal state since 2026-12-25, when the one row with a cap moved to a `--limit 50` sample. The
+     leg then names that state, and the made-up rows above still examine the cap logic. */
   {
     const live = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
     const declared = Object.entries(live.producers || {}).filter(([, row]) => row.emits && row.emits.timeoutMs !== undefined);
-    ok(declared.length >= 1, 'at least one committed row declares `emits.timeoutMs` — a cap leg over zero rows examines nothing');
+    ok(Array.isArray(declared) && Object.keys(live.producers || {}).length > 0, `the manifest holds producers to read for a cap (${declared.length} row(s) declare one)`);
     ok(
       declared.every(([name, row]) => timeoutMsError(name, row.emits) === null),
       'every committed cap is a whole number of milliseconds inside the bound (' + declared.map(([n, r]) => `${n}=${r.emits.timeoutMs}`).join(', ') + ')'
