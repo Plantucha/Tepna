@@ -3799,8 +3799,12 @@
      reached the reader as a perfect 0 s alignment, indistinguishable from a stream that really began
      with the ECG. A stamp of exactly 0 ms is a legal stamp too, and `&&` read it as absent.
      Placement is a DISCONTINUITY question, so a refusal returns `offSec: null` with a named reason
-     (owner ruling 2026-09-17: a discontinuity refuses, reduced coverage annotates). */
-  function _accPlace(deviceACC, ecgT0Ms, durSec) {
+     (owner ruling 2026-09-17: a discontinuity refuses, reduced coverage annotates).
+     THE TWO SPANS DECIDE, NOT THE START ALONE (Tern #25222, point 15 and the 2 s question). Until
+     2026-12-25 a start more than 2 s before the ECG was called a non-overlap, so a strap that opened
+     its motion stream 5 s early lost posture, motion and breathing. The refusal now needs the END of
+     the stream: its last stamp, or the row count over the rate when no later stamp stands. */
+  function _accPlace(deviceACC, ecgT0Ms, durSec, fs) {
     const t0 = ecgT0Ms != null && isFinite(ecgT0Ms) ? +ecgT0Ms : null;
     const a0 = deviceACC && deviceACC.length && deviceACC[0] && deviceACC[0].tsMs != null && isFinite(deviceACC[0].tsMs) ? +deviceACC[0].tsMs : null;
     if (t0 == null || a0 == null)
@@ -3811,7 +3815,14 @@
       };
     if (!(durSec > 0) || !isFinite(durSec)) return { offSec: null, measuredSec: null, reason: 'no-ecg-duration' };
     const measured = (a0 - t0) / 1000;
-    if (!(measured >= -2 && measured <= durSec)) return { offSec: null, measuredSec: measured, reason: 'acc-ecg-disjoint' };
+    let spanSec = fs > 0 ? (deviceACC.length - 1) / fs : 0;
+    for (let i = deviceACC.length - 1; i > 0; i--) {
+      const t = deviceACC[i] && deviceACC[i].tsMs;
+      if (t == null || !isFinite(t)) continue;
+      if (+t > a0) spanSec = (+t - a0) / 1000;
+      break;
+    }
+    if (!(measured < durSec && measured + spanSec > 0)) return { offSec: null, measuredSec: measured, reason: 'acc-ecg-disjoint' };
     return { offSec: measured, measuredSec: measured, reason: null };
   }
 
@@ -3914,7 +3925,7 @@
     const N = deviceACC.length;
     const vm = new Float64Array(N);
     for (let i = 0; i < N; i++) vm[i] = Math.hypot(deviceACC[i].x, deviceACC[i].y, deviceACC[i].z);
-    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec);
+    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec, fs);
     if (_pl.offSec == null) return null; // §∅ — unplaced motion is absent motion, never 0 s
     const off = _pl.offSec;
     // GROSS motion from jerk (|Δ vector-magnitude|): suppresses the always-present respiratory
@@ -4691,9 +4702,16 @@
     return r;
   }
 
-  /* The second, from `t0Ms`, on which the beat axis of a result ends. `durSec` is active seconds. */
+  /* The second, from `t0Ms`, on which the beat axis of a result ends: the last beat. `durSec` is ACTIVE
+     seconds, so a hole of 1 h ended the axis 1 h early, and every motion reader stopped there. The active
+     seconds stay the answer only for a result that holds no beat time. */
+  function _axisEnd(times, durSec, baseSec) {
+    const last = times && times.length ? times[times.length - 1] : null;
+    if (last != null && isFinite(last) && last > 0) return +last;
+    return durSec == null ? null : durSec + baseSec;
+  }
   function axisEndSec(r) {
-    return r.durSec == null ? null : r.durSec + (r.settle && r.settle.applied ? r.settle.baseSec : 0);
+    return _axisEnd(r.times, r.durSec, r.settle && r.settle.applied ? r.settle.baseSec : 0);
   }
 
   /* The export side of item 3: where the compute started and stopped, and the floor that set it. */
@@ -5136,9 +5154,8 @@
        and `analyze` dropped it, so the three fields below carry it.
        ∅ `null`, never 0, where the parser published no length of its own. */
     const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
-    /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis, and the axis of
-       a settled record opens at the start floor, so the active seconds alone end it too early. */
-    const _axisEndSec = durSec == null ? null : durSec + _axisBaseSec;
+    /* The second the beat axis ends on, from `t0Ms`. Motion is placed against the axis. */
+    const _axisEndSec = _axisEnd(times, durSec, _axisBaseSec);
     /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
        stray beat after the parser's last sample would make the subtraction negative, and a negative
        edge is not a measurement. */
@@ -5558,7 +5575,7 @@
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
-    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, _axisEndSec) : null;
+    const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, _axisEndSec, rec.accFs) : null;
     /* THE STAGE ANSWER, ONCE PER NIGHT (unit KL-4c-2). The span the beats cover sets the epoch count,
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
@@ -7019,7 +7036,7 @@
     const xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
       zs = deviceACC.map((d) => d.z);
-    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec);
+    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec, fs);
     if (_pl.offSec == null) {
       /* §∅ — the same two absences this function already separates, plus the MEASURED
          non-overlap. An unplaced stream cannot say which epoch it observed. */
@@ -7088,7 +7105,7 @@
     // vector-magnitude + timeline alignment
     const vm = new Float64Array(deviceACC.length);
     for (let i = 0; i < deviceACC.length; i++) vm[i] = Math.hypot(xs[i], ys[i], zs[i]);
-    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec);
+    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec, fs);
     /* §∅ — an UNPLACED stream does not lose this whole analysis. The fields that need no
        alignment keep their value; every ECG-relative field below withholds and names why. */
     const _placed = _pl.offSec != null;
@@ -7676,7 +7693,7 @@
       zs = deviceACC.map((d) => d.z);
     const vm = new Float64Array(N);
     for (let i = 0; i < N; i++) vm[i] = Math.hypot(xs[i], ys[i], zs[i]);
-    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec);
+    const _pl = _accPlace(deviceACC, ecgT0Ms, durSec, fs);
     /* §∅ — an UNPLACED stream does not lose this whole analysis. The fields that need no
        alignment keep their value; every ECG-relative field below withholds and names why. */
     const _placed = _pl.offSec != null;
@@ -8501,6 +8518,9 @@
         ? {
             sampleRateHz: _fs2(accEx.accFs),
             durationMin: accEx.durMin,
+            /* Why the stream was not placed against the ECG. Each field that needs the placement is then
+               null, and without this key the null had no cause beside it. Absent on a placed stream. */
+            ...(accEx.offReason ? { offReason: accEx.offReason } : {}),
             respiratoryRate: accEx.rraccSummary
               ? {
                   mean: accEx.rraccSummary.mean,
