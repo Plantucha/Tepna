@@ -38,14 +38,20 @@
 # btmon records into a folder that only root can enter, and the OWNER of the tree writes the copy. A
 # path that goes somewhere else then fails with the rights of that user.
 set -uo pipefail
-MAX_S=${TEPNA_BTMON_MAX_S:-43200}                 # 12 h — one night, not more
-# On TEPNA_BTMON_SYSFS / TEPNA_BTMON_OUTROOT: they exist so the tests can drive a fake tree without a
-# real adapter or a real /srv, exactly as tepna-btreset.sh's TEPNA_USB_SYSFS does. They are overrides
-# for TESTS, never for operators: both default to the real paths, and the confinement check below is
-# applied to whatever OUTROOT resolves to, so overriding it cannot widen the guard in production.
-SYSFS="${TEPNA_BTMON_SYSFS:-/sys/class/bluetooth}"
-OUTROOT="${TEPNA_BTMON_OUTROOT:-/srv/tepna/captures}"
-SPOOL_PARENT="${TEPNA_BTMON_SPOOL:-/var/tmp}"     # on the disk: a night can be larger than a RAM /tmp
+MAX_S=43200                       # 12 h — one night, not more
+SYSFS=/sys/class/bluetooth
+OUTROOT=/srv/tepna/captures
+SPOOL_PARENT=/var/tmp             # on the disk: a night can be larger than a RAM /tmp
+# The seams of the tests: a made-up tree in place of a real adapter and a real /srv. Root ignores them, as
+# in tepna-cpap-wifi.sh, so no caller can move the cap or the folder checks below.
+if [ "$EUID" -ne 0 ]; then
+  MAX_S="${TEPNA_BTMON_MAX_S:-$MAX_S}"
+  SYSFS="${TEPNA_BTMON_SYSFS:-$SYSFS}"
+  OUTROOT="${TEPNA_BTMON_OUTROOT:-$OUTROOT}"
+  SPOOL_PARENT="${TEPNA_BTMON_SPOOL:-$SPOOL_PARENT}"
+else
+  export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+fi
 hci="${1:?usage: tepna-btmon.sh <hciN> <seconds> <out.btsnoop>}"
 secs="${2:?usage: tepna-btmon.sh <hciN> <seconds> <out.btsnoop>}"
 out="${3:?usage: tepna-btmon.sh <hciN> <seconds> <out.btsnoop>}"

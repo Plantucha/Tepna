@@ -4,21 +4,14 @@
 # The box's Wi-Fi UPLINK: scan, join, leave, status — plus the 0600 store for a remembered network.
 # Every DECISION lives in `wifi_join` (pure, gate-backed); this file is the I/O around it.
 #
-# 🔴 DO NOT RUN `tepna-wifi.sh` FROM AN SSH SHELL. IT WEDGES THE MONITOR'S Wi-Fi CONTROLS.
-# Measured 2026-08-30, and it cost the release verification an hour of false negatives.
+# 🔴 DO NOT RUN `tepna-wifi.sh` FROM AN SSH SHELL. USE THE API (`POST /api/wifi/…`).
+# Measured 2026-08-30: `wpa_cli` put its CLIENT REPLY SOCKET under /tmp, and the daemon has a /tmp of its
+# own (`PrivateTmp=yes`). A supplicant started from ssh could then never answer the daemon, and each Scan
+# timed out while the radio was healthy. `leave` from ssh could not clear it either.
 #
-# The daemon runs with `PrivateTmp=yes`, and `wpa_cli` puts its CLIENT REPLY SOCKET under /tmp. So a
-# supplicant started from an ssh shell lives in the HOST /tmp namespace and can never answer a
-# `wpa_cli` running inside the daemon's private one — the call simply hangs until the 25 s timeout,
-# leaving a `wpa_cli` process behind as the only visible tell. Every Scan then fails with
-# "scan timed out" while the radio is perfectly healthy.
-#
-# ⚠️ AND `leave` FROM SSH CANNOT CLEAR IT EITHER: the split is symmetric, so an ssh `wpa_cli` cannot
-# talk to a DAEMON-started supplicant any more than the reverse. The only reliable clear is
-# `POST /api/wifi/disconnect`, which runs inside the daemon's namespace.
-#
-# Debugging on the box therefore goes through the API, not the helper. That is the opposite of the
-# usual instinct — reach for the script to bypass the web layer — and it is exactly backwards here.
+# Since 2026-12-25 the helper keeps the reply socket in its own folder (`wpa_cli -s`), which both sides
+# see. Nobody has measured that on a box yet. One reason stays in any case: a supplicant started from ssh
+# is not in the daemon's unit, so a stop of the daemon does not end it.
 #
 # ⚠️ THIS IS NOT THE EZ-SHARE HARVEST LINK. `cpap_harvest` associates the SAME radio with the CPAP SD
 # card's own access point, using its own supplicant and control directory. One radio cannot hold two
@@ -129,13 +122,17 @@ async def join(ssid, passphrase, security=wifi_join.SECURED, runner=None, ssid_h
         return {"ok": False, "error": error}
     raw, _ = wifi_join.name_bytes(ssid, ssid_hex)
     psk = "OPEN" if security == wifi_join.OPEN else wifi_join.derive_psk(raw, passphrase)
-    # The hexadecimal form goes only when the text is not the name. A helper from before this argument
-    # (it is root-owned, so a merge does not replace it) then joins each plain name as it always did.
-    args = [ssid] if raw == ssid.encode("utf-8") else [ssid, raw.hex()]
-    rc, out, err = await _run("join", args, stdin_text=psk + "\n", timeout=JOIN_TIMEOUT, runner=runner)
+    # The name goes as hex: no byte of it can then add a line to the config that root starts on.
+    text = f"{raw.hex()}\n{psk}\n"
+    rc, out, err = await _run("join", stdin_text=text, timeout=JOIN_TIMEOUT, runner=runner)
     if rc != 0:
-        return {"ok": False, "error": err.strip() or f"could not join {ssid} (rc={rc})"}
-    return {"ok": True, "ssid": ssid, "detail": out.strip()}
+        return {"ok": False, "error": f"could not join {ssid}: {err.strip() or f'rc={rc}'}"}
+    joined = {"ok": True, "ssid": ssid, "detail": out.strip()}
+    if not _address(out):
+        # Joined is still the truth, and the key is right, so the caller keeps it. A link with no address
+        # carries nothing, so the answer names that too.
+        joined["warning"] = f"joined {ssid}, but the link has no address from that network yet"
+    return joined
 
 
 async def leave(runner=None):
@@ -164,6 +161,13 @@ async def status(runner=None):
         if m:
             st["ip"] = m.group(1)
     return st
+
+
+def _address(out):
+    """The IPv4 address that the network gave, from the `ip -br addr` line of a join, or None. PURE.
+
+    169.254.x.x is no answer of a network: `dhcpcd` takes such an address itself when nobody answers."""
+    return next((a for a in _IPV4_CIDR.findall(out) if not a.startswith("169.254.")), None)
 
 
 # ── the remembered network ────────────────────────────────────────────────────────────────────────
@@ -275,4 +279,4 @@ async def resume_after_harvest(root, suspended, harvest_ok=None, runner=None):
     )
     if not r.get("ok"):
         return False, f"could not restore the uplink: {r.get('error')}"
-    return True, detail
+    return True, f"{detail} — {r['warning']}" if r.get("warning") else detail

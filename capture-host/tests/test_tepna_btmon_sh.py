@@ -16,8 +16,12 @@ import signal
 import subprocess
 import time
 
+import pytest
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-btmon.sh")
+
+pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the seams, so it would reach the real adapter")
 
 
 def _setup(tmp_path, *args, btmon_body=None, btmon_rc=0, stubs=None):
@@ -250,3 +254,21 @@ def test_a_btmon_that_failed_hands_over_the_part_it_wrote(tmp_path):
 def test_an_empty_recording_leaves_no_file_in_the_tree(tmp_path):
     _run(tmp_path, "hci1", "1", "@OUT@/empty.btsnoop", btmon_body=': > "$out"')
     assert list((tmp_path / "captures").iterdir()) == []
+
+
+def test_root_ignores_each_seam():
+    """A seam that root obeys lets the caller move the cap and the folder checks. bash makes EUID read-only,
+    so this reads the source: each seam stands in the branch that is not root, and root sets its own PATH."""
+    src = open(SH, encoding="utf-8").read()
+    head, rest = src.split('if [ "$EUID" -ne 0 ]; then\n')
+    seams, root = rest.split("else\n", 1)
+    assert "TEPNA_" not in head.split("set -uo pipefail")[1] and "TEPNA_" not in root
+    assert seams.count("TEPNA_") == 4
+    assert root.startswith("  export PATH=/usr/sbin:/usr/bin:/sbin:/bin\nfi\n")
+    for default in (
+        "MAX_S=43200 ",
+        "SYSFS=/sys/class/bluetooth\n",
+        "OUTROOT=/srv/tepna/captures\n",
+        "SPOOL_PARENT=/var/tmp ",
+    ):
+        assert f"\n{default}" in head

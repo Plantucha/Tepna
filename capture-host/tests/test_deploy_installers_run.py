@@ -93,9 +93,28 @@ def test_the_clock_installer_asks_the_guard_as_the_service_user_before_it_change
     assert calls.index("systemctl daemon-reload") < calls.index("systemctl restart tepna-capture")
     dropin = (box.etc / "tepna-capture.service.d" / "clock-control.conf").read_text()
     assert "\nNoNewPrivileges=no\n" in dropin
-    assert "\nReadWritePaths=-/etc/chrony -/etc/systemd/timesyncd.conf.d -/run/chrony\n" in dropin
+    assert (
+        "\nReadWritePaths=-/etc/chrony -/etc/systemd/timesyncd.conf.d -/run/chrony -/var/lib/tepna-uplink\n" in dropin
+    )
+    folder = "install -d -o root -g root -m 0700 /var/lib/tepna-uplink"
+    assert calls.index(guard) < calls.index(folder) < calls.index("systemctl restart tepna-capture")
+    assert "sudo -u vigil rm -f /srv/tepna/run/tepna-uplink.conf" in calls, "it can hold a key, and root does not"
     assert "unit           : active / " in r.stdout
     assert "✗" not in r.stdout
+
+
+def test_no_folder_for_the_uplink_is_exit_1_before_the_restart(tmp_path):
+    box = Box(tmp_path, fail=["*install*tepna-uplink"])
+    r = _clock(box)
+    assert r.returncode == 1 and "✗ could not make /var/lib/tepna-uplink" in r.stdout
+    assert not box.etc.exists() and not [c for c in box.calls if c.startswith("systemctl")]
+
+
+def test_an_old_uplink_config_that_stays_is_named(tmp_path):
+    box = Box(tmp_path, fail=["*rm*tepna-uplink.conf"])
+    r = _clock(box)
+    assert r.returncode == 0
+    assert "⚠ could not remove /srv/tepna/run/tepna-uplink.conf: it can hold a Wi-Fi key" in r.stdout
 
 
 @pytest.mark.parametrize("rc", [4, 3, 2, 1, 127])

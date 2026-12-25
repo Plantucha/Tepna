@@ -27,6 +27,8 @@ CAPTURES=/srv/tepna/captures
 GUARD_MIN=15
 DST=/usr/local/lib/tepna          # helper_path.SYSTEM_DIRS[0] — checked BEFORE the in-repo copy
 USER_=vigil
+UPLINK_DIR=/var/lib/tepna-uplink                    # tepna-wifi.sh and the drop-in below name it too
+OLD_UPLINK_CONF=/srv/tepna/run/tepna-uplink.conf
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 say "0/4  the recording guard"
@@ -52,6 +54,13 @@ for h in tepna-clock.sh tepna-rssi.sh tepna-btreset.sh tepna-wifi.sh; do
   install -D -o root -g root -m 0755 "$SRC/$h" "$DST/$h" || { echo "  ✗ could not install $DST/$h"; exit 1; }
   echo "  ✓ $DST/$h  $(stat -c'%U:%G %a' "$DST/$h")"
 done
+# The folder in which tepna-wifi.sh writes the config of its supplicant. Only root can write it, and only
+# root can write its parent. The helper runs in the sandbox of the daemon, so it cannot make it itself.
+install -d -o root -g root -m 0700 "$UPLINK_DIR" || { echo "  ✗ could not make $UPLINK_DIR"; exit 1; }
+echo "  ✓ $UPLINK_DIR  root:root 700"
+# Until 2026-12-25 that config was here, and it can hold a Wi-Fi key. The service user owns this folder, so
+# the service user removes it.
+sudo -u "$USER_" rm -f "$OLD_UPLINK_CONF" || echo "  ⚠ could not remove $OLD_UPLINK_CONF: it can hold a Wi-Fi key"
 
 say "2/4  scoped sudoers grant (validated before install)"
 TMP=$(mktemp)
@@ -95,7 +104,9 @@ NoNewPrivileges=no
 # with "chronyc could not be reached — is chronyd running?" on a box where chronyd was running fine and
 # NTPSynchronized was already yes. The prose was right; the script did not implement it.
 # The `-` prefix makes each path optional, so a box without chrony still starts.
-ReadWritePaths=-/etc/chrony -/etc/systemd/timesyncd.conf.d -/run/chrony
+# The last path is the folder of tepna-wifi.sh, made in step 1. The service user owns each path of the unit
+# itself, and root must not start a supplicant on a config that this user can exchange.
+ReadWritePaths=-/etc/chrony -/etc/systemd/timesyncd.conf.d -/run/chrony -/var/lib/tepna-uplink
 DROPIN
 wrote=$?
 [ "$wrote" = 0 ] || { echo "  ✗ could not write $UNIT_DIR/clock-control.conf — the daemon was not restarted"; exit 1; }

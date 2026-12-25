@@ -891,8 +891,9 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     # tepna-wifi.sh added 2026-08-30 — the sixth NOPASSWD helper, and the first that touches the box's
     # own NETWORK rather than a device. The confirmation covers three seams, and `_run()` sets all three
     # unconditionally so no test can reach a real one:
-    #   • every WRITE is to $CONF / $CTRL, both derived from $TEPNA_WIFI_RUNDIR, which `_run()` points at
+    #   • every WRITE is to $CONF / $CTRL, both derived from $TEPNA_WIFI_RUNDIR, which `Box.run()` points at
     #     tmp_path. There is no other write in the file — no install, no systemctl, no mount, no udevadm;
+    #     root ignores the three seams, so the module skips when euid == 0;
     #   • every privileged COMMAND (ip, wpa_supplicant, wpa_cli, dhcpcd) is resolved through $PATH, and
     #     `_run()` prepends a stub bin/ holding all four, so the real binaries are unreachable;
     #   • $TEPNA_WIFI_IFACE is set to a NON-EXISTENT interface, so even an unstubbed `ip link set … up`
