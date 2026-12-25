@@ -376,14 +376,18 @@ export function verdict(results) {
   const failing = results.filter((r) => !r.unexamined && !allLegsPass(r));
   let status = 'PASS';
   let reason = null;
-  if (unexamined.length) {
-    /* Shrike 490, extra — one timed-out child must not hide the real failures from `reason`. */
-    status = 'UNKNOWN';
-    reason = `${unexamined.length} child(ren) did not finish inside the cap: ${unexamined.map((r) => r.tool).join(', ')}`;
-    if (failing.length) reason += `; and ${failing.length} tool(s) were not driven past the risk: ${failing.map((r) => r.tool).join(', ')}`;
-  } else if (failing.length) {
+  /* A REAL FAILURE WINS OVER A TIME-OUT (Tern #25883 §4). A drive that read a tool and found it
+     wrong is exit 1 whatever else the box did; UNKNOWN (exit 2) is only for a run in which every
+     miss is a child that hit the cap. The reason still names the timed-out children either way, so
+     one cap hit cannot hide a failure and one failure cannot hide a cap hit (Shrike 490, extra). */
+  const timedOut = unexamined.length ? `${unexamined.length} child(ren) did not finish inside the cap: ${unexamined.map((r) => r.tool).join(', ')}` : null;
+  if (failing.length) {
     status = 'FAIL';
     reason = `${failing.length} tool(s) were not driven past the risk: ${failing.map((r) => `${r.tool} (${r.reason})`).join('; ')}`;
+    if (timedOut) reason += `; and ${timedOut}`;
+  } else if (unexamined.length) {
+    status = 'UNKNOWN';
+    reason = timedOut;
   }
   return {
     schema: 'tepna.verdict/1',
@@ -569,7 +573,18 @@ function selftest(parse = jsParse()) {
   ok('…and the verdict is FAIL and names it', goneV.status === 'FAIL' && /no-such-recipe-tool-490/.test(goneV.reason));
   const mixed = verdict(RECIPES.map((r, i) => (i === 0 ? { tool: r.tool, legs: {}, unexamined: true } : i === 1 ? gone : { ...good, tool: r.tool })));
   ok('exitOf maps PASS 0, UNKNOWN 2, NOT_RUN 2, FAIL 1', exitOf('PASS') === 0 && exitOf('UNKNOWN') === 2 && exitOf('NOT_RUN') === 2 && exitOf('FAIL') === 1);
-  ok('an UNKNOWN run still names its failing drives in reason', mixed.status === 'UNKNOWN' && /no-such-recipe-tool-490/.test(mixed.reason));
+  ok('a real failure beside a time-out is FAIL (exit 1), never UNKNOWN', mixed.status === 'FAIL' && exitOf(mixed.status) === 1, mixed.status);
+  ok(
+    '…and its reason names the failing drive and the timed-out child',
+    /no-such-recipe-tool-490/.test(mixed.reason) && mixed.reason.includes(`did not finish inside the cap: ${RECIPES[0].tool}`),
+    mixed.reason
+  );
+  const onlyCap = verdict(RECIPES.map((r, i) => (i === 0 ? { tool: r.tool, legs: {}, unexamined: true } : { ...good, tool: r.tool })));
+  ok(
+    'a run whose only miss is a time-out is UNKNOWN (exit 2)',
+    onlyCap.status === 'UNKNOWN' && exitOf(onlyCap.status) === 2 && /did not finish inside the cap/.test(onlyCap.reason),
+    `${onlyCap.status} ${onlyCap.reason}`
+  );
 
   console.log(fail ? `flag-exit-drive selftest: ${pass} passed, ${fail} failed` : `all ${pass} selftests passed`);
   return fail ? 1 : 0;

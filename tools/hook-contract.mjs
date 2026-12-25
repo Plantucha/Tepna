@@ -281,13 +281,20 @@ export function evaluate(findings, producedBy, extras = {}) {
   const eligible = findings.length;
   const undeclared = findings.filter((f) => !f.declared);
   const bad = findings.filter((f) => f.problems.length);
-  const status = eligible === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : 'PASS';
+  /* A real failure wins: UNKNOWN only when every miss is a rig time-out (Tern #25883 §4). */
+  const unexamined = findings.filter((f) => (f.timedOut ?? 0) > 0);
+  const status = eligible === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : unexamined.length ? 'UNKNOWN' : 'PASS';
+  const capText = unexamined.length
+    ? `${unexamined.length} hook(s) hit the rig cap and were never read: ${unexamined.map((f) => `${f.name} (${f.timedOut} trial(s) ${RIG_TIMEOUT})`).join(', ')}. Box load or a hook that never ends looks the same`
+    : null;
   const reason =
     status === 'NOT_RUN'
       ? `no hook was examined — \`${HOOK_DIR}\` holds no \`*.sh\` outside \`*.test.sh\`, so this gate decided nothing`
       : status === 'FAIL'
-        ? `${bad.length} hook(s) break the contract: ${bad.map((f) => `${f.name} (${f.problems.join('; ')})`).join(' · ')}`
-        : null;
+        ? `${bad.length} hook(s) break the contract: ${bad.map((f) => `${f.name} (${f.problems.join('; ')})`).join(' · ')}${capText ? `; and ${capText}` : ''}`
+        : status === 'UNKNOWN'
+          ? capText
+          : null;
   const v = Verdict.make({
     gate: 'hook-stdin-contract',
     status,
@@ -300,13 +307,14 @@ export function evaluate(findings, producedBy, extras = {}) {
       probeBytes: probeBytes(),
       probeTrials: PROBE_TRIALS,
       writerEpipe: findings.filter((f) => f.epipe > 0).length,
+      rigTimedOut: unexamined.length,
       ambientNonHookEntries: extras.ambientNonHook ?? []
     },
     evidence: ['tools/hook-contract.mjs', ...findings.map((f) => `.claude/hooks/${f.name}`)],
     reason,
     producedBy
   });
-  return { status, bad, undeclared, verdict: v };
+  return { status, bad, undeclared, unexamined, verdict: v };
 }
 
 /* ── side-effecting shell ─────────────────────────────────────────────────────────────────── */
@@ -366,16 +374,24 @@ export function writePayload(bytes = probeBytes()) {
   return file;
 }
 
-export function probeWriter(hookPath, env, payloadFile = writePayload(), trials = PROBE_TRIALS) {
+/* A RIG THAT HIT ITS CAP IS NOT A DEAD WRITER (Tern #25883 §4). `RIG:ETIMEDOUT` says the trial did
+   not end inside `timeoutMs`: under box load that is contention, and the trial never read the
+   writer's fate, so it counts in `timedOut` and never in `epipe`. A hook that never ends gives the
+   same code, so a time-out is UNEXAMINED (exit 2), never a pass. Every other `RIG:` code (no `bash`,
+   a spawn error) and every non-zero writer code stays in `epipe`, a real red (exit 1). */
+export const RIG_TIMEOUT = 'RIG:ETIMEDOUT';
+export function probeWriter(hookPath, env, payloadFile = writePayload(), trials = PROBE_TRIALS, opts = {}) {
   const file = payloadFile;
   let epipe = 0;
+  let timedOut = 0;
   const codes = new Set();
   for (let i = 0; i < trials; i++) {
-    const rc = probeWriterOnce(hookPath, env, file);
+    const rc = probeWriterOnce(hookPath, env, file, opts);
     codes.add(rc);
-    if (rc !== 0) epipe++;
+    if (rc === RIG_TIMEOUT) timedOut++;
+    else if (rc !== 0) epipe++;
   }
-  return { epipe, trials, codes: [...codes] };
+  return { epipe, timedOut, trials, codes: [...codes] };
 }
 
 function hookFiles() {
@@ -420,19 +436,21 @@ export function collect(files = hookFiles()) {
     if (scan.drain == null) problems.push('STATIC: no stdin drain at all');
     else if (scan.before.length) problems.push(`STATIC: ${scan.before.length} executable line(s) precede the drain — ${scan.before.map((b) => `${name}:${b.line} \`${b.text}\``).join(', ')}`);
     let epipe = 0;
+    let timedOut = 0;
     if (!declared) problems.push('UNDECLARED: no row in PROBES, so its earliest exit was never staged');
     else {
       const r = probeWriter(path, PROBES[name].env, payload);
       epipe = r.epipe;
+      timedOut = r.timedOut;
       if (epipe > 0)
         problems.push(
-          `BEHAVIOURAL: the writer exited ${r.codes.filter((c) => c !== 0).join('/')} on ${epipe} of ${r.trials} trial(s) at ${probeBytes()} bytes with ${PROBES[name].exit} staged (141 = SIGPIPE)`
+          `BEHAVIOURAL: the writer exited ${r.codes.filter((c) => c !== 0 && c !== RIG_TIMEOUT).join('/')} on ${epipe} of ${r.trials} trial(s) at ${probeBytes()} bytes with ${PROBES[name].exit} staged (141 = SIGPIPE)`
         );
       /* The two readings must agree. A drain the static pass can see and the writer cannot feel is
          not a drain, and a hook the writer survives with an executable line ahead of its drain is a
          rule this gate has mis-stated. Either way the tree and the gate disagree, which is a
          finding — the one shape a two-reading gate exists to surface. */
-      if (epipe === 0 && scan.drain == null) problems.push('DISAGREEMENT: the writer survived a hook with no drain this pass can find');
+      if (epipe === 0 && timedOut < r.trials && scan.drain == null) problems.push('DISAGREEMENT: the writer survived a hook with no drain this pass can find');
     }
     const testName = name.replace(/\.sh$/, '.test.sh');
     if (chain != null) {
@@ -443,7 +461,7 @@ export function collect(files = hookFiles()) {
     if (guards != null && namedUnderFixtureHome(guards, `.claude/hooks/${testName}`) === 'ambient')
       problems.push(`ENUMERATION: \`test:guards\` names ${testName} outside a fixture HOME, so it judges the operator's own home directory`);
     if (chain == null) problems.push('ENUMERATION: package.json was unreadable, so the chain could not be read');
-    out.push({ name, declared, drain: scan.drain, before: scan.before, epipe, problems });
+    out.push({ name, declared, drain: scan.drain, before: scan.before, epipe, timedOut, problems });
   }
   return out;
 }
@@ -480,7 +498,7 @@ function run() {
   const pkgPath = join(ROOT, 'package.json');
   const pkgText = existsSync(pkgPath) ? readFileSync(pkgPath, 'utf-8') : '';
   const ambientNonHook = [...new Set([...ambientNonHookEntries(enumeratedTests(pkgText) ?? ''), ...ambientNonHookEntries(enumeratedGuards(pkgText) ?? '')])];
-  const { status, bad, undeclared, verdict } = evaluate(findings, producedBy(), { ambientNonHook });
+  const { status, bad, undeclared, unexamined, verdict } = evaluate(findings, producedBy(), { ambientNonHook });
   const chk = Verdict.validate(verdict);
   if (!chk.ok) throw new Error(`hook-contract produced an invalid verdict: ${chk.errors.join('; ')}`);
   process.stdout.write(`${JSON.stringify(verdict, null, 1)}\n`);
@@ -497,6 +515,13 @@ function run() {
       `✓ ${files.length} hook(s) drain stdin before any exit — static + ${PROBE_TRIALS} writer trials at ${probeBytes()} bytes each, and both chains name every self-test inside a fixture HOME`
     );
     return 0;
+  }
+  if (status === 'UNKNOWN') {
+    /* EXIT 2 IS "I COULD NOT LOOK" (CLAUDE.md §4c). Only a `RIG:ETIMEDOUT` lands here; any other
+       rig code is in `epipe` and reds below with exit 1. */
+    console.error(`⏱ UNEXAMINED tools/hook-contract.mjs — ${unexamined.length} hook(s) hit the 10 s rig cap and were never read: ${unexamined.map((f) => f.name).join(', ')}`);
+    console.error('  Box load gives this, and a hook that never ends looks the same. Re-run `npm run verify:hook-contract` at an idle load.');
+    return 2;
   }
   console.error(`✗ ${bad.length} of ${files.length} hook(s) break the stdin contract:`);
   for (const f of bad) for (const p of f.problems) console.error(`   · ${f.name} — ${p}`);
@@ -560,6 +585,20 @@ function selftest() {
       return p.checked + p.excluded === p.eligible && p.checked === 1;
     })()
   );
+
+  /* PLANT 2c · A RIG TIME-OUT IS UNEXAMINED, NEVER A DEAD WRITER (Tern #25883 §4). Each pair differs
+     in ONE property: a time-out alone is UNKNOWN, the same time-out beside a real problem is FAIL. */
+  const rT = evaluate([F({ timedOut: PROBE_TRIALS })], PB);
+  ok('a hook whose only miss is a rig time-out is UNKNOWN, not FAIL or PASS', rT.status === 'UNKNOWN' && rT.unexamined.length === 1, rT.status);
+  ok(
+    '…and the reason names the hook and says a hook that never ends looks the same',
+    /x\.sh \(\d+ trial\(s\) RIG:ETIMEDOUT\)/.test(rT.verdict.reason || '') && /never ends looks the same/.test(rT.verdict.reason || ''),
+    rT.verdict.reason
+  );
+  ok('…and the verdict it writes is valid', Verdict.validate(rT.verdict).ok, JSON.stringify(Verdict.validate(rT.verdict).errors));
+  const rTF = evaluate([F({ timedOut: 1 }), F({ name: 'y.sh', problems: ['STATIC: no stdin drain at all'] })], PB);
+  ok('a real failure beside a rig time-out is FAIL, so exit 1 wins', rTF.status === 'FAIL', rTF.status);
+  ok('…and its reason still names the timed-out hook', /hit the rig cap and were never read: x\.sh/.test(rTF.verdict.reason || ''), rTF.verdict.reason);
 
   // PLANT 3 · the sizing, which is where a sensitive probe is won or lost.
   ok('the payload clears the kernel ceiling that absorbs it', probeBytes() > pipeMaxSize(), `${probeBytes()} vs ${pipeMaxSize()}`);
@@ -633,6 +672,15 @@ function selftest() {
   );
   ok('…and its drained twin never does', pr2.epipe === 0, `stranded on ${pr2.epipe} of ${pr2.trials}, codes ${JSON.stringify(pr2.codes)}`);
   ok('…so the two readings agree on the plants', scanHook(readFileSync(nodrain, 'utf-8')).drain === null && scanHook(readFileSync(drained, 'utf-8')).drain === 2);
+
+  /* PLANT 5a · THE REAL RIG CAP. A drained hook that sleeps past a 300 ms cap must count as a time-out
+     and never as a dead writer; a rig with no `bash` must stay a real red (epipe), never a time-out. */
+  const sleeper = join(dir, 'sleeper.sh');
+  writeFileSync(sleeper, 'set -u\npayload="$(cat 2>/dev/null)" || exit 0\nsleep 5\n');
+  const prT = probeWriter(sleeper, {}, undefined, 1, { timeoutMs: 300 });
+  ok('a rig that hits its cap counts as timedOut, never as epipe', prT.timedOut === 1 && prT.epipe === 0 && prT.codes[0] === RIG_TIMEOUT, JSON.stringify(prT));
+  const prB = probeWriter(drained, { PATH: join(dir, 'no-such-bin') }, undefined, 1);
+  ok('…and another rig code (no `bash` on PATH) stays epipe, a real red', prB.epipe === 1 && prB.timedOut === 0 && String(prB.codes[0]).startsWith('RIG:'), JSON.stringify(prB));
 
   /* PLANT 5b · SCRATCH CLEANUP. A payload written here must be gone after removeScratch(), and its
      control (the file existed first) keeps the assertion from passing over nothing. */
