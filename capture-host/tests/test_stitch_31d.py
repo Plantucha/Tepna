@@ -1612,3 +1612,25 @@ def test_a_skew_that_is_not_finite_is_absent(tmp_path, skew):
     """JSON has no such number, so the runner could not read the sidecar of ANY night."""
     night = _clock_night(tmp_path, "t;H10;a;resynced;1.500;", f"t;H10;a;resynced;{skew};")
     assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "resynced", "skew_sec": 1.5}}
+
+
+@pytest.mark.parametrize("column", ["device", "skew_sec"])
+def test_a_clock_file_that_lacks_one_of_the_two_columns_gives_no_note(tmp_path, column):
+    names = [c for c in ("Phone timestamp", "device", "address", "event", "skew_sec") if c != column]
+    body = ";".join(names) + "\n" + ";".join("H10" if c == "device" else "1.5" for c in names) + "\n"
+    night = _make_night(str(tmp_path), "2026-10-19", None, {"CLOCKSYNC.csv": body})
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {}
+
+
+def test_a_source_that_fails_between_two_rows_is_named_unreadable():
+    """The header was read, and the disk gave an error later. The reason goes into the manifest."""
+
+    def source():
+        yield "first row\n"
+        raise OSError(5, "Input/output error")
+
+    rows = stitch_31d._rows(source())
+    assert next(rows) == "first row\n"
+    with pytest.raises(stitch_31d._LostFile) as lost:
+        next(rows)
+    assert lost.value.args == ("unreadable",)

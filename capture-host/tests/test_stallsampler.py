@@ -1248,3 +1248,40 @@ def test_the_LOOP_thread_is_walked_FIRST_wherever_it_stands_in_the_frame_table(m
     s = _s(loop_ident=22)
     s.tick(100.6, 100.0)
     assert list(s.tick(100.7, 100.65)["stacks"]) == ["22", "11", "33"]
+
+
+def test_a_sampler_that_nobody_told_the_night_names_an_empty_one():
+    """The empty name is one journal bucket. It is not a failure, and it is no made-up night."""
+    s = _s()
+    assert s._which_night() == "" and s.errors == 0
+
+
+def test_EACH_failed_look_at_the_night_adds_one_error():
+    def night():
+        raise OSError("the folder is gone")
+
+    s = _s(night=night)
+    assert [s._which_night(), s._which_night()] == [None, None]
+    assert s.errors == 2
+
+
+def test_EACH_failed_stack_sample_adds_one_error(monkeypatch):
+    def boom(*_a, **_k):
+        raise RuntimeError("frames unavailable")
+
+    monkeypatch.setattr(ss, "thread_stacks", boom)
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.65)])
+    s = _s()
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert len(rows) == 2 and s.errors == 2
+
+
+def test_the_first_look_at_an_ended_night_does_not_wait(monkeypatch):
+    """A monotonic clock can start near zero. The closing row of a night that is over is due at once."""
+    s = _s(night=lambda: "2026-12-02")
+    closed = []
+    monkeypatch.setattr(s, "_close_cap", lambda _sink, night: closed.append(night))
+    s._held["2026-12-01"] = ({}, False)
+    s._close_ended_nights(None, 0.5)
+    assert closed == ["2026-12-01"]

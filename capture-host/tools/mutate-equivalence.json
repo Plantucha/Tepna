@@ -6877,5 +6877,21 @@
       "probe": "PR #8887: planted by hand in as11_pull.py, then tests/test_as11_pull.py ran in full: 131 passed. The suite passes because no line reads the flag except as a truth value.",
       "why": "`pull_spool_round` reads `named` and `took_unnamed` only in `if named:` and `if took_unnamed:`, and later sets each to True. None and False are both false, so no input gives a different branch."
     }
+  ],
+  "stitch_31d.py": [
+    {
+      "brief": "claude/capture-host-part-2-hro — the stitch reads the clock notes of a night",
+      "class": "no-distinguishing-input",
+      "function": "collect_sidecars",
+      "key": "- row = dict(zip(cols, (c.strip() for c in line.split(\";\")), strict=False)) | + row = dict(zip(cols, (c.strip() for c in line.split(\";\")), strict=None))",
+      "probe": "`zip` reads `strict` for its truth only, and False is its default. False, None and no argument at all give the same object. Planted by hand on 2026-12-25 (`python -B`): tests/test_stitch_31d.py passes in full (102). The control `strict=True` fails it, because a short or long row then raises."
+    },
+    {
+      "brief": "claude/capture-host-part-2-hro — the stitch reads the clock notes of a night",
+      "class": "no-distinguishing-input",
+      "function": "collect_sidecars",
+      "key": "- row = dict(zip(cols, (c.strip() for c in line.split(\";\")), strict=False)) | + row = dict(zip(cols, (c.strip() for c in line.split(\";\")), ))",
+      "probe": "`zip` reads `strict` for its truth only, and False is its default. False, None and no argument at all give the same object. Planted by hand on 2026-12-25 (`python -B`): tests/test_stitch_31d.py passes in full (102). The control `strict=True` fails it, because a short or long row then raises."
+    }
   ]
 }

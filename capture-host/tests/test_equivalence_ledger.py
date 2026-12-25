@@ -376,6 +376,7 @@ RATCHET = {
     "adapter_hci.py": 3,
     "solid_night.py": 2,
     "solid_night_inputs.py": 34,
+    "stitch_31d.py": 2,
     "storage_targets.py": 2,
     "telemetry.py": 1,
     "timeline.py": 1,

@@ -188,12 +188,11 @@ def collect_sidecars(night_dir: str) -> dict[str, Any]:
         with open(cpath, encoding="utf-8", errors="replace") as fh:
             # Column names are stripped, so a CRLF header still finds its last column.
             cols = [c.strip() for c in fh.readline().split(";")]
-            if "device" in cols and "skew_sec" in cols:
-                for line in fh:
-                    row = dict(zip(cols, (c.strip() for c in line.split(";")), strict=False))
-                    note = _clock_note(row)
-                    if note is not None:
-                        sidecars["clock_notes"][row["device"]] = note
+            for line in fh:
+                row = dict(zip(cols, (c.strip() for c in line.split(";")), strict=False))
+                note = _clock_note(row)  # None for a file with no such column too
+                if note is not None:
+                    sidecars["clock_notes"][row["device"]] = note
     except OSError:
         pass  # no clock record: no notes
 
