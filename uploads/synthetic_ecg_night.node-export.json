@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-24T15:22:46.395Z",
+    "generated": "2026-12-25T17:52:02.859Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -708,10 +708,10 @@
         "inputNote": "this node ingests no motion channel on this recording",
         "coverage": {
           "value": null,
-          "unit": "% of the recording span outside the box’s held-value runs",
+          "unit": "% of the motion stream’s span outside the box’s held-value runs",
           "reason": "this node ingests no motion channel on this recording",
           "blankMs": null,
-          "spanMs": 6757608.4036174975,
+          "spanMs": null,
           "samples": null,
           "fs": null,
           "complementOf": "flatline",
@@ -736,7 +736,7 @@
         },
         "flatline": {
           "value": null,
-          "unit": "% of the recording span inside the box’s held-value runs",
+          "unit": "% of the motion stream’s span inside the box’s held-value runs",
           "reason": "this node ingests no motion channel on this recording",
           "runs": null,
           "source": "the box’s run sidecar, not a census this node computes",
@@ -28004,6 +28004,9 @@
     "method": "CVHR index (cyclic variation of HR, Hayano) + CPC band shares (Thomas 2005). NOT an apnea–hypopnea index: against device-scored residual AHI over 39 paired nights the CVHR index did not track it (r = −0.151, p = 0.36); only cpc.hfcPct did (r = −0.408, p = 0.009). Screen-adjacent signal, not diagnosis.",
     "cpc": {
       "windows": 25,
+      "windowsLeftOut": 0,
+      "drawnPct": 0,
+      "reason": null,
       "windowSec": 512,
       "freqResHz": 0.00195,
       "hfcPct": 85.9,
