@@ -151501,6 +151501,80 @@
       );
     });
 
+    /* ════ Tern #24094, R2 + R3 — an inherited name is not a registry id, and one row declares no direction ════
+       Eight node resolvers read `REGISTRY[label]` with no own-key test, so `constructor` resolved as an
+       id. EEGDex has another lookup line and is outside this change; it has no leg here. */
+    group('Registry ∅ — an inherited name resolves to no id at eight nodes, and the device beat lag declares no direction (Tern #24094)', 'registry · badges · §∅ · §🎫 · known-answer', function (T) {
+      var MR = env.MetricRegistry;
+      var NODES = [
+        ['OxyDex', env.OxyRegistry],
+        ['ECGDex', env.EcgRegistry],
+        ['PpgDex', env.PpgRegistry],
+        ['PulseDex', env.PulseRegistry],
+        ['HRVDex', env.HrvRegistry],
+        ['GlucoDex', env.GlucoRegistry],
+        ['CPAPDex', env.CpapRegistry],
+        ['MotionDex', env.MotionRegistry]
+      ];
+      var wired = NODES.filter(function (n) {
+        return n[1] && n[1].REGISTRY && typeof n[1].idForLabel === 'function' && typeof n[1].badgeForLabel === 'function';
+      });
+      T.eq('the eight node resolvers and the engine are wired', [wired.length, !!(MR && MR.entry)], [8, true]);
+      if (wired.length !== 8 || !(MR && MR.entry)) return;
+      var NAMES = ['constructor', 'Constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', 'isPrototypeOf'];
+      wired.forEach(function (n) {
+        var R = n[1];
+        var ids = NAMES.map(function (x) {
+          return R.idForLabel(x);
+        });
+        T.eq(
+          n[0] + ' · no inherited name resolves to an id',
+          ids,
+          NAMES.map(function () {
+            return null;
+          })
+        );
+        T.eq(
+          n[0] + ' · an inherited name gets the answer of an unknown label, not a made-up disc',
+          NAMES.map(function (x) {
+            return R.badgeForLabel(x, false);
+          }),
+          NAMES.map(function () {
+            return R.badgeForLabel('zz no such metric zz', false);
+          })
+        );
+        if (typeof R.depthForLabel === 'function') {
+          T.eq(
+            n[0] + ' · an inherited name has no depth',
+            NAMES.map(function (x) {
+              return R.depthForLabel(x);
+            }),
+            NAMES.map(function () {
+              return R.depthForLabel('zz no such metric zz');
+            })
+          );
+        }
+        var miss = Object.keys(R.REGISTRY).filter(function (id) {
+          return R.idForLabel(id) !== id;
+        });
+        T.ok(n[0] + ' · each real id still resolves to itself', miss.length === 0, miss.length ? 'lost: ' + miss.slice(0, 5).join(', ') : Object.keys(R.REGISTRY).length + ' ids');
+        var lost = Object.keys(R.REGISTRY).filter(function (id) {
+          var e = R.REGISTRY[id];
+          return e && e.label && R.idForLabel(e.label) == null;
+        });
+        T.ok(n[0] + ' · each declared label still resolves to an id', lost.length === 0, 'lost: ' + lost.slice(0, 5).join(', '));
+      });
+      /* R2: an absent `goodDirection` reads as 'up' in the engine; only '' declares that there is none. */
+      var P = env.PpgRegistry.REGISTRY;
+      T.eq(
+        'PpgDex · the device beat lag declares the empty direction as its own field',
+        [Object.prototype.hasOwnProperty.call(P.beatLatency, 'goodDirection'), P.beatLatency.goodDirection],
+        [true, '']
+      );
+      T.eq('PpgDex · the engine reads no good direction for the device beat lag', MR.entry(P, 'beatLatency').goodDirection, '');
+      T.eq('PpgDex · a row with a declared direction keeps it', MR.entry(P, 'beatLatencyMad').goodDirection, P.beatLatencyMad.goodDirection);
+    });
+
     /* ════ Shrike MUT item 34 — the registry survivors (2026-12-01) ════
        `MUT-2026-12-01-*-registry.md` planted the same arms in all nine node registries. Each leg below
        is the one a REAL survivor needed; the equivalent arms (M3 everywhere, M4 where no label resolves

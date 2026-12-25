@@ -629,10 +629,13 @@
        only ADDS resolution for tokens that are literally registry keys; every prose label still
        takes the normalise-then-alias path exactly as before. Applied to all EIGHT registry clones
        together — a lone fixed sibling is how the next audit re-finds half of one bug. */
-    if (label != null && HRV_REGISTRY[label]) return String(label);
+    /* OWN KEYS ONLY (Tern #24094, R3). A plain lookup also finds an inherited name, so the label
+       `constructor` or `toString` resolved as an id and took a fabricated grade. Each lookup below
+       tests the key as an own key first, as `MetricRegistry.entry` does. */
+    if (label != null && Object.prototype.hasOwnProperty.call(HRV_REGISTRY, label) && HRV_REGISTRY[label]) return String(label);
     var k = _norm(label);
-    if (HRV_REGISTRY[k]) return k;
-    if (HRV_LABEL_ALIAS[k]) return HRV_LABEL_ALIAS[k];
+    if (Object.prototype.hasOwnProperty.call(HRV_REGISTRY, k) && HRV_REGISTRY[k]) return k;
+    if (Object.prototype.hasOwnProperty.call(HRV_LABEL_ALIAS, k) && HRV_LABEL_ALIAS[k]) return HRV_LABEL_ALIAS[k];
     /* A REGISTRY ENTRY'S OWN `label` IS AN AUTHORITY (DEEP-AUDIT-V §2.8). Resolution checked the
        key and the alias map but never the entries' declared labels — so OXY_REGISTRY.meanPi,
        whose label is literally 'Perfusion Idx' and whose grade is `measured`, did not resolve
@@ -645,11 +648,11 @@
         var _le = HRV_REGISTRY[_lk];
         if (_le && _le.label) {
           var _ln = _norm(_le.label);
-          if (_ln && !(_ln in _labelIdx)) _labelIdx[_ln] = _lk;
+          if (_ln && !Object.prototype.hasOwnProperty.call(_labelIdx, _ln)) _labelIdx[_ln] = _lk;
         }
       }
     }
-    return _labelIdx[k] || null;
+    return (Object.prototype.hasOwnProperty.call(_labelIdx, k) && _labelIdx[k]) || null;
   }
 
   /* 🎫 `measurements` IS A COUNT, NOT A METRIC. The review card's KPI grid publishes the number of

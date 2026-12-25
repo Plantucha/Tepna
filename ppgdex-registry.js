@@ -175,6 +175,7 @@
     beatLatency: {
       label: 'Device beat lag',
       unit: 'ms',
+      goodDirection: '', // '' declares no good direction; an absent field reads as 'up' in MetricRegistry.entry
       depth: 'advanced',
       evidence: 'measured',
       cite: "Median firmware-marker minus our detected foot — the ring's own detection latency, not an error (O2RING-PROTOCOL §156)"
@@ -786,10 +787,13 @@
        only ADDS resolution for tokens that are literally registry keys; every prose label still
        takes the normalise-then-alias path exactly as before. Applied to all EIGHT registry clones
        together — a lone fixed sibling is how the next audit re-finds half of one bug. */
-    if (label != null && PPG_REGISTRY[label]) return String(label);
+    /* OWN KEYS ONLY (Tern #24094, R3). A plain lookup also finds an inherited name, so the label
+       `constructor` or `toString` resolved as an id and took a fabricated grade. Each lookup below
+       tests the key as an own key first, as `MetricRegistry.entry` does. */
+    if (label != null && Object.prototype.hasOwnProperty.call(PPG_REGISTRY, label) && PPG_REGISTRY[label]) return String(label);
     var k = _norm(label);
-    if (PPG_REGISTRY[k]) return k;
-    if (PPG_LABEL_ALIAS[k]) return PPG_LABEL_ALIAS[k];
+    if (Object.prototype.hasOwnProperty.call(PPG_REGISTRY, k) && PPG_REGISTRY[k]) return k;
+    if (Object.prototype.hasOwnProperty.call(PPG_LABEL_ALIAS, k) && PPG_LABEL_ALIAS[k]) return PPG_LABEL_ALIAS[k];
     /* A REGISTRY ENTRY'S OWN `label` IS AN AUTHORITY (DEEP-AUDIT-V §2.8). Resolution checked the
        key and the alias map but never the entries' declared labels — so OXY_REGISTRY.meanPi,
        whose label is literally 'Perfusion Idx' and whose grade is `measured`, did not resolve
@@ -802,11 +806,11 @@
         var _le = PPG_REGISTRY[_lk];
         if (_le && _le.label) {
           var _ln = _norm(_le.label);
-          if (_ln && !(_ln in _labelIdx)) _labelIdx[_ln] = _lk;
+          if (_ln && !Object.prototype.hasOwnProperty.call(_labelIdx, _ln)) _labelIdx[_ln] = _lk;
         }
       }
     }
-    return _labelIdx[k] || null;
+    return (Object.prototype.hasOwnProperty.call(_labelIdx, k) && _labelIdx[k]) || null;
   }
 
   var _META_DENY = {
