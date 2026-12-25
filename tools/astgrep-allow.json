@@ -92,6 +92,12 @@
       },
       {
         "file": "capture-host/capture.py",
+        "match": "no_sample.get(meas, 0)",
+        "ordinal": 0,
+        "why": "tally"
+      },
+      {
+        "file": "capture-host/capture.py",
         "match": "_OXYII_RESTART_TOTAL.get(addr, 0)",
         "ordinal": 0,
         "why": "tally"
@@ -245,24 +251,6 @@
         "match": "SAMPLE_HZ.get(meas, 0)",
         "ordinal": 0,
         "why": "rate-table"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(1, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(2, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(3, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
       },
       {
         "file": "capture-host/polar_psftp.py",

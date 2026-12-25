@@ -95,11 +95,6 @@ def unredacted_files(root: str) -> list[str]:
     return sorted(found)
 
 
-def _leaves_the_folder(path: str) -> bool:
-    """A name of the DEVICE decides where this tool writes, so a path with a `..` is refused, not followed."""
-    return ".." in path.split("/")
-
-
 def ensure_trusted(address: str) -> str:
     """Bonded is not enough — PS-FTP needs TRUSTED, and says `UNLIKELY_ERROR` when it is missing."""
     try:
@@ -145,7 +140,7 @@ async def fetch_all(fs, out, root, redact):
     files = [(p + e["name"], e["size"]) for p, es in out["dirs"].items() for e in es if not e["name"].endswith("/")]
     out["n_files_seen"] = len(files)
     for path, size in files:
-        if _leaves_the_folder(path):
+        if psftp.leaves_the_folder(path.lstrip("/")):  # a name of the DEVICE decides where this tool writes
             out["files"][path] = {"declared": size, "status": "REFUSED — the path goes outside the mirror folder"}
             continue
         dest = os.path.join(root, path.lstrip("/"))
