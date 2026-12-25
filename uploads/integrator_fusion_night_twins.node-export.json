@@ -67,6 +67,7 @@
         "applied": [],
         "beatCheck": {
           "pairs": [],
+          "pairsNotExamined": 0,
           "reason": "fewer than two nodes carry a usable beat series"
         },
         "findings": [],
@@ -148,6 +149,7 @@
             "skewed": false
           }
         ],
+        "pairsNotExamined": 0,
         "rateSearch": {
           "findings": [],
           "pairs": [],
@@ -2084,6 +2086,7 @@
         "applied": [],
         "beatCheck": {
           "pairs": [],
+          "pairsNotExamined": 0,
           "reason": "fewer than two nodes carry a usable beat series"
         },
         "findings": [],
@@ -2173,6 +2176,7 @@
             "skewed": false
           }
         ],
+        "pairsNotExamined": 0,
         "rateSearch": {
           "findings": [],
           "pairs": [],
@@ -3132,12 +3136,14 @@
         "applied": [],
         "beatCheck": {
           "pairs": [],
+          "pairsNotExamined": 0,
           "reason": "fewer than two nodes carry a usable beat series"
         },
         "findings": [],
         "fits": {},
         "notApplied": [],
         "pairs": [],
+        "pairsNotExamined": 0,
         "rateSearch": {
           "findings": [],
           "pairs": [],

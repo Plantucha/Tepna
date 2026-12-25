@@ -379,6 +379,7 @@
     "refused": "card",
     "rateSearch": "card",
     "pairs": "export-only",
+    "pairsNotExamined": "export-only",
     "fits": "card",
     "beatCheck": "export-only",
     "seamCensus": "card",
@@ -390,6 +391,7 @@
     "notApplied": "card — `recompute()` in integrator-app.js reads it to say that a pairwise finding was held back because the pooled fit moved another node (#20964, OV-1), or because the readback of the node already moved it or found its clock right (`heldByReadbackLine`, #21125). `readbackLine(cs, f)` and `heldByReadbackLine` count the records that have no readback (#21065, #21181).",
     "unattributed": "card — `skewPairLines(cs, al)` in integrator-app.js prints one line for each skewed pair that names no node (#20964, OV-1). The line gives the size only when `fitAgrees` is true (#21065, P1). `reason` is `one-pair-only`, or `no-single-clock` when both nodes have two or more partners and no finding names either (#21029, P4).",
     "pairs": "export-only — the raw per-pair evidence behind a finding, carried for an offline reader and never drawn.",
+    "pairsNotExamined": "export-only — the count of pairs of two nodes whose records lie too far apart in time to compare. An offline reader needs it, because such a pair is not agreement (#21252, T4).",
     "fits": "card — integrator-app.js:116 refines the banner to seconds per node, with the spread and the z beside it.",
     "beatCheck": "export-only — wired into a consumed block rather than deleted, per the publish-site comment; no reader branches on it today.",
     "seamCensus": "card — integrator-app.js:46 reads it through the forwarded hop and reports every UNKNOWN channel by the node’s own reason token.",
@@ -411,6 +413,7 @@
       "againstNodes": "card",
       "method": "export-only",
       "node": "card",
+      "rec": "card",
       "note": "export-only",
       "offsetSec": "card",
       "peakOverFloor": "card",
@@ -425,6 +428,7 @@
       "offsetSec": "integrator-app.js:91, :98 and :100 — the magnitude and the direction of the correction",
       "peakOverFloor": "integrator-app.js:104 — the evidence ratio the banner quotes as `N× over chance`",
       "rtcVerifiedAtMs": "no realm reads it off an element. The RTC readback's own stamp rides the export so a consumer can age the claim",
+      "rec": "the place of the record in `FUSION.nodes`. The banner callback in integrator-app.js matches it against the held and the applied entries, and `skewNight` prints the date of that record when its node has two (#24459, T3)",
       "source": "integrator-app.js reads it in the banner callback, so that an `rtc-readback` finding gets its own line from `readbackLine` and never the partner sentence (#21065). It also separates the two passes for a consumer of the export"
      }
     },
