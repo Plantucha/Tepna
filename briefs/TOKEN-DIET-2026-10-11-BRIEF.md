@@ -120,3 +120,7 @@ Heron's launcher reads this file. The bird writes it back before it exits. A han
 - [x] the skills PR lands (Magpie) — #3453, extended in #3464
 - [ ] `fleet-turns.mjs` run on the first full day under the rules shows three things on every bird. Narration is below 20 %. Tools per turn are at or above 2.0. The window median is at or below 300k. If not, the brief records why not.
 - [ ] the owner has set the compaction value that caps the window near 300k (today it reached 967k)
+      **2026-12-25 (Plover):** the value is on main. `.claude/settings.json` has
+      `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` at 20 since #3447 (2026-10-11). The status line says that no
+      compaction key exists there, and that was wrong on 2026-11-04 too: the key is in the file at 4ca6b91cc.
+      The box stays open, because no record that I found shows the owner's word on the value.
