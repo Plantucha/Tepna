@@ -59843,6 +59843,28 @@
       var bad = convert('a;b\n' + file(3));
       T.eq('a refused row is tallied by reason', JSON.stringify(bad.info.refusedRows), '{"column-count":1}');
 
+      /* THE HEADER LINE IS NO ROW (Tern #24654, item H of #24641). The recorder writes it first in each
+         file, and it counted as one damaged row on each complete night. */
+      var HEAD = 'Phone timestamp;sensor timestamp [ns];counter;bytes;hex';
+      var told = (r) => JSON.stringify([r.reason, r.info.rows, r.info.records, r.info.refusedRows]);
+      var headed = convert(HEAD + '\n' + file(60));
+      T.eq('the header of the recorder is not a refused row', told(headed), JSON.stringify([null, 60, 60, {}]));
+      T.ok('…and the samples are the samples of the same file without it', headed.text === clean.text);
+      T.eq('a header cut in two chunks is still the header', told(convert(HEAD + '\n' + file(60), 20)), JSON.stringify([null, 60, 60, {}]));
+      T.eq('a header with CRLF is still the header', told(convert((HEAD + '\n' + file(60)).replace(/\n/g, '\r\n'))), JSON.stringify([null, 60, 60, {}]));
+      T.eq('the same text in a later line is a refused row', told(convert(file(3) + HEAD + '\n' + file(3))), JSON.stringify([null, 7, 6, { 'payload-not-hex': 1 }]));
+      T.eq('a second header line is a refused row', told(convert(HEAD + '\n' + HEAD + '\n' + file(3))), JSON.stringify([null, 4, 3, { 'payload-not-hex': 1 }]));
+      T.eq('another first line of five columns is a refused row', told(convert('a;b;c;d;e\n' + file(3))), JSON.stringify([null, 4, 3, { 'payload-not-hex': 1 }]));
+      T.eq('a file with only a header holds no row', told(convert(HEAD + '\n')), JSON.stringify(['no-row', 0, 0, {}]));
+      T.eq('…with no newline after it either', told(convert(HEAD)), JSON.stringify(['no-row', 0, 0, {}]));
+      /* The text is the recorder's, so the two files are held together. */
+      var writer = (env.sources || {})['capture-host/writers.py'];
+      if (!writer) T.skip('the source of the recorder available', 'Node lane only');
+      else {
+        var said = /^\s*"muse": "([^"]*)",$/m.exec(writer);
+        T.eq('the header text is the text that the recorder writes', JSON.stringify([said && said[1], M.RAW_HEADER]), JSON.stringify([HEAD, HEAD]));
+      }
+
       if (!P || typeof P.parsePPG !== 'function') {
         T.skip('PPGDSP.parsePPG available', 'ppgdex-dsp.js is not executed by this lane');
         return;
@@ -60207,6 +60229,21 @@
       T.eq('an empty file in the night changes nothing', D.ingestMuseRaw([txt, '']).samples.length, whole.samples.length);
       T.eq('a night of empty files refuses', D.ingestMuseRaw(['', '']).reason, 'no-row');
       T.eq('an empty night refuses', D.ingestMuseRaw([]).reason, 'no-row');
+
+      /* EACH FILE STARTS WITH THE HEADER OF THE RECORDER (Tern #24654). It counted as a damaged row, so
+         each complete night read as cut. */
+      var HEAD = 'Phone timestamp;sensor timestamp [ns];counter;bytes;hex\n',
+        said = (r) => JSON.stringify([r.ok, r.truncated, r.frames.rows, r.frames.refusedRows]),
+        headed = D.ingestMuseRaw(HEAD + txt),
+        both = D.ingestMuseRaw([HEAD + lines.slice(0, cut).join('\n') + '\n', HEAD + lines.slice(cut).join('\n')]);
+      T.eq('a complete file with its header is not truncated', said(headed), JSON.stringify([true, false, 600, {}]));
+      T.eq('…and neither is a night of two files with two headers', said(both), JSON.stringify([true, false, 600, {}]));
+      T.eq('the header adds no sample', JSON.stringify([headed.samples.length, both.samples.length]), JSON.stringify([whole.samples.length, whole.samples.length]));
+      T.eq('a header with CRLF is still the header', said(D.ingestMuseRaw((HEAD + txt).replace(/\n/g, '\r\n'))), JSON.stringify([true, false, 600, {}]));
+      T.eq('a damaged row below the header still marks the night', said(D.ingestMuseRaw(HEAD + txt + 'a;b\n')), JSON.stringify([true, true, 600, { 'column-count': 1 }]));
+      T.eq('the header text in a later line still marks the night', said(D.ingestMuseRaw(txt + HEAD)), JSON.stringify([true, true, 600, { 'payload-not-hex': 1 }]));
+      var bare = D.ingestMuseRaw([HEAD, HEAD]);
+      T.eq('a night of files with only a header has no row', JSON.stringify([bare.reason, bare.refusedRows]), JSON.stringify(['no-row', {}]));
     });
 
     group('The EEGDex epoch times are placed on the host axis, and say which axis they ride', 'eegdex · clock · epoch-placement', function (T) {
