@@ -72207,7 +72207,8 @@
         return c.color && !c.noColor;
       });
       // 25 → 22 (board #19172, #19175): CVI, CSI and the DFA proxy have no published band, so no rule.
-      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 22, 'graded column count ' + graded.length);
+      // 22 → 21 (board #25469): the ANS Load has no sourced limit either.
+      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 21, 'graded column count ' + graded.length);
 
       var painted = { nan: [], nul: [], und: [] };
       graded.forEach(function (c) {
@@ -151363,13 +151364,13 @@
           T.ok('A4 · the table slices by the named cap', rsrc.indexOf('.reverse().slice(0, HRV_TABLE_CAP)') >= 0);
           T.ok('A4 · ANTI-VACUITY: the literal 60 is gone from the slice', rsrc.indexOf('.reverse().slice(0, 60)') < 0);
           T.ok('A4 · the caption takes textContent, so no markup reaches it', rsrc.indexOf('cnt.textContent = hrvTableCountText(rows.length)') >= 0);
-          /* A10 · THE SWEEP. Tern named six sites; the file holds fifteen `rows.map` fills. Each one
+          /* A10 · THE SWEEP. Tern named six sites; the file holds fourteen `rows.map` fills (fifteen before the ANS Load lost its bands, #25469). Each one
            must read its value through `hrvFillFor`, through `debtColor` (guarded since the
            recovery-debt fix), or inside a block that computes and guards its own value. */
           var fillLines = rsrc.split(String.fromCharCode(10)).filter(function (l) {
             return /backgroundColor: (session[Rr]|r)ows\.map\(/.test(l); // the two scatter fills read the session rows, not the day axis
           });
-          T.eq('A10 · the sweep population is the fifteen per-point fills the file holds', fillLines.length, 15);
+          T.eq('A10 · the sweep population is the fourteen per-point fills the file holds', fillLines.length, 14);
           var unguarded = fillLines.filter(function (l) {
             return l.indexOf('hrvFillFor(') < 0 && l.indexOf('hrvGradeFill(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
           });
@@ -191845,7 +191846,7 @@
 
           /* ── ONE BAND TABLE · board #19107, #19111 ── */
           var ids = H.run('Object.keys(HRV_BANDS)');
-          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 34, String(ids.length));
+          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 33, String(ids.length));
           T.eq(
             'bands · an absent value has no grade, for each metric',
             ids
@@ -192494,6 +192495,30 @@
           })[0];
           var aucAxis = aucCard && aucCard.options && aucCard.options.scales && aucCard.options.scales.y2;
           T.eq('the day count has a fixed axis from 0 to 7', aucAxis ? aucAxis.min + ' to ' + aucAxis.max : 'no axis', '0 to 7');
+
+          /* Bodovat, board #25469: no source gives a limit for the ANS Load, so no surface grades it. */
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' },
+            { d: '2026-06-03', t: '07:00:00' }
+          ]);
+          var ansTile = function (v) {
+            S7.run('allRows.forEach((r) => { r.d_ans_load = ' + v + '; }); renderKPIs(allRows)');
+            var t = s7html('kpiStrip')
+              .split('<div class="kpi ')
+              .filter(function (x) {
+                return x.indexOf('ANS Load</div>') > 0;
+              })[0];
+            return t ? t.slice(0, t.indexOf('"')) + ':' + (t.indexOf(v.toFixed(2)) > 0) : 'no tile';
+          };
+          T.eq('the ANS Load tile is neutral at 0.5, 1.5 and 9, and it prints the value', [ansTile(0.5), ansTile(1.5), ansTile(9)], ['neutral:true', 'neutral:true', 'neutral:true']);
+          S7.run('allRows.forEach((r, i) => { r.d_ans_load = [0.5, 1.5, 9][i]; }); renderAllCharts(allRows, 0)');
+          var ansSet = s7series('ANS Load Score');
+          T.eq('…its chart draws the three values', ansSet.length === 1 ? ansSet[0].data : ansSet.length, [0.5, 1.5, 9]);
+          T.ok('…with one fill, and no colour for each value', ansSet.length === 1 && typeof ansSet[0].backgroundColor === 'string', JSON.stringify(ansSet[0] && ansSet[0].backgroundColor));
+          T.eq('…in the blue that has no verdict', ansSet.length === 1 && ansSet[0].borderColor, S7.run("rgba('blue', 1)"));
+          T.eq('…its table column has no colour rule', S7.run("TABLE_COLS.filter((c) => c.key === 'd_ans_load').map((c) => typeof c.color).join(',')"), 'undefined');
+          T.eq('CONTROL · a column with limits keeps its colour rule', S7.run("TABLE_COLS.filter((c) => c.key === 'd_ari').map((c) => typeof c.color).join(',')"), 'function');
 
           /* Item 1: no ground truth entered means no line. */
           s7load([

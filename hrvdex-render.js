@@ -277,7 +277,6 @@ const HRV_BANDS = {
   d_si: { dir: 'down', dp: 0, good: 150, warn: 250 },
   d_lfhf: { dir: 'in', dp: 2, lo: 0.4, hi: 2.5 },
   d_sd1_sd2: { dir: 'in', dp: 3, lo: 0.2, hi: 0.5 },
-  d_ans_load: { dir: 'down', dp: 2, good: 1, warn: 2 },
   d_ari: { dir: 'up', dp: 2, good: 1, warn: 0.85 },
   d_sdnn_z: { dir: 'up', dp: 2, good: -0.5, warn: -1.5 },
   d_efc: { dir: 'up', dp: 3, good: 0.55, warn: 0.4 },
@@ -821,7 +820,7 @@ function renderKPIs(rows) {
       label: 'ANS Load',
       val: r.d_ans_load != null ? r.d_ans_load.toFixed(2) : undefined,
       sub: 'composite burden',
-      color: hrvTone('d_ans_load', r.d_ans_load),
+      color: 'neutral', // no source gives a limit for this score, so no surface gives it a verdict (#25469)
       delta: null,
       unit: ''
     },
@@ -1498,8 +1497,8 @@ function renderAllCharts(sessionRows, sm) {
     {
       label: 'ANS Load Score',
       data: Sf((r) => r.d_ans_load),
-      borderColor: rgba('red', 1),
-      backgroundColor: rows.map((r) => hrvGradeFill('d_ans_load', r.d_ans_load, 0.15)),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rgba('blue', 0.15),
       fill: true
     }
   ]);
@@ -2202,7 +2201,7 @@ const TABLE_COLS = [
   { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_vlf_pct') },
   { key: 'd_svi', label: 'SVI', fmt: (v) => fmt2(v) },
   { key: 'd_spectral_ent', label: 'SpectralEnt', fmt: (v) => fmt3(v) },
-  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: hrvPill('d_ans_load') },
+  { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v) },
   { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: hrvPill('d_vei') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
   { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: hrvPill('d_ari') },
