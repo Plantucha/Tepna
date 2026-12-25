@@ -1261,6 +1261,7 @@ def test_cpap_ble_connect_wires_write_recv_and_disconnect(monkeypatch):
 
     _FakeBleak.instances.clear()
     monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
+    monkeypatch.setattr(capture.blestats, "_FAILURES", {})
 
     async def go():
         write, recv_frame, disconnect = await capture._cpap_ble_connect("AA:BB:CC:DD:E0:29", "hci1")
@@ -1274,6 +1275,12 @@ def test_cpap_ble_connect_wires_write_recv_and_disconnect(monkeypatch):
         client.notify_cb(None, frame)
         vcid, payload = await recv_frame()
         assert vcid == L.VCID_ENC_RX and payload == b'{"id":1}'
+        # one corrupt frame before a frame in three parts is one count in the published failures
+        client.notify_cb(None, frame[:-1] + b"?")
+        for part in (frame[:9], frame[9:20], bytearray(frame[20:])):
+            client.notify_cb(None, part)
+        assert await recv_frame() == (L.VCID_ENC_RX, b'{"id":1}')
+        assert capture.blestats.failures("fig_crc", "AA:BB:CC:DD:E0:29") == {"payload": 1}
         await disconnect()
         assert not client.connected
 

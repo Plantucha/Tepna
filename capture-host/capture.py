@@ -18855,22 +18855,16 @@ async def _cpap_ble_connect(
         else _BC(ble_addr, timeout=timeout, disconnected_callback=_on_disconnect)
     )
     await client.connect()
-    rx = bytearray()
+    # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into `status.json` `ble`,
+    # which an operator reads directly — the same surface #2670 had to repair after `link`/`offline_op`
+    # counted failures into a dict `snapshot()` could not enumerate. A CRC that fails silently is a
+    # filter that discards data and tells nobody.
+    reader = _L.FigReader(on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
     q: asyncio.Queue = asyncio.Queue()
 
     def _on_notify(_h, data):
-        rx.extend(bytes(data))
-        while True:
-            # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into
-            # `status.json` `ble`, which an operator reads directly — the same surface #2670 had to
-            # repair after `link`/`offline_op` counted failures into a dict `snapshot()` could not
-            # enumerate. A CRC that fails silently is a filter that discards data and tells nobody.
-            r = _L.fig_unframe(bytes(rx), on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
-            if not r:
-                break
-            vcid, payload, rest = r
-            rx[:] = rest
-            q.put_nowait((vcid, payload))
+        for frame in reader.feed(data):
+            q.put_nowait(frame)
 
     # LEAK GUARD. Everything between `client.connect()` and the RETURN below runs with the BLE link
     # ALREADY OPEN, and the caller's try/finally cannot cover it — the caller has not received the
