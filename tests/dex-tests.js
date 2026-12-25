@@ -5795,8 +5795,8 @@
         return Object.assign({}, rec, o);
       };
       T.eq('a value that read the cut series states the share', P.pdCutNote(rec, 'rMSSD'), ' · 1.67 % of beats left out');
-      T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'Coherence'), ' · 1.67 % of beats left out');
-      T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'Coherence'), '');
+      T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'ln(rMSSD)'), ' · 1.67 % of beats left out');
+      T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'ln(rMSSD)'), '');
       T.eq('the mean rate reads every beat, so it states nothing', P.pdCutNote(rec, 'Mean RR'), '');
       T.eq('a refused record has no value to annotate', P.pdCutNote(with_({ hrvReason: 'ectopic-run' }), 'rMSSD'), '');
       T.eq('a record with no cut states nothing', P.pdCutNote(with_({ beatsExcluded: 0 }), 'rMSSD'), '');
@@ -8994,11 +8994,6 @@
         'an unguarded toFixed throws on the refusal instead of publishing it'
       );
       T.ok(
-        'the composites refuse together, because an estimator over two nulls answers a number and `cohEst` returns NaN',
-        /_hrvRefused = cRm == null \|\| cSd == null/.test(app) && /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) && /_scoreRefused \? null : cohEst/.test(app),
-        'a composite still reads a refused input'
-      );
-      T.ok(
         'the KPI strip prints an em-dash instead of concatenating the absence into its unit',
         // The live strip is `renderKpiGridPx` in pulsedex-overview.js. Its formatter keeps a null, and its
         // emitter prints the em-dash. The old `renderKPI` in pulsedex-render.js had no caller (residue
@@ -9123,20 +9118,6 @@
         return;
       }
 
-      // ── A5 + A9 · the scores refuse on a constant train, and the variability rows keep the zero
-      T.ok(
-        'a series with no dispersion refuses the eight scores, and names its own token',
-        /const _constantTrain = !_hrvRefused && \(cSd === 0 \|\| cRm === 0\)/.test(app) &&
-          /const _scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
-          /scoreReason: _constantTrain \? 'constant-train' : null/.test(app),
-        'a constant train still scores, or it refuses with no reason the reader can read'
-      );
-      T.ok(
-        'and the measured zero itself still publishes — the refusal covers the ESTIMATES only',
-        !/sdnn = _scoreRefused/.test(app) && !/rm = _scoreRefused/.test(app) && !/pn = _scoreRefused/.test(app),
-        'the variability rows were refused too, which turns a real answer about a real series into an absence'
-      );
-
       // ── A3 · the research rows, split on what the window pass published
       T.ok(
         'the whole-series research rows refuse with the record',
@@ -9196,28 +9177,11 @@
         T.ok('A3 · …and that they refuse too when no window was adopted, because the window IS the record', /DFA α1 and SampEn refuse too/.test(_norep), JSON.stringify(_norep).slice(0, 240));
         T.ok('A3 control · a refused record with no research reason says nothing about those rows', !/fragmentation indices/.test(_note({ hrvReason: 'clock-seam' })));
 
-        var _score = _note({ scoreReason: 'constant-train' });
-        T.ok('A9 · the constant train reaches the reader as its own token', _score.indexOf('constant-train') >= 0, JSON.stringify(_score).slice(0, 200));
-        T.ok('A9 · …and the line says the coherence estimate refused, not that the heart was calm', /coherence estimate refused/i.test(_score), JSON.stringify(_score).slice(0, 200));
-        T.ok('A9 · …and that the variability rows keep the measured zero', /measured zero/.test(_score), JSON.stringify(_score).slice(0, 240));
-        T.ok('A9 · a reason token reaches the markup escaped, never as live tags', _note({ scoreReason: '<b>x</b>' }).indexOf('<b>x</b>') < 0);
-
-        /* A record can hold a seam and a constant stretch at once. The two lines are independent, so
-           the banner prints BOTH — the earlier single-line shape dropped whichever lost. */
-        var _both = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: true, scoreReason: 'constant-train' });
-        T.ok(
-          'two independent refusals both reach the reader',
-          _both.indexOf('clock-seam') >= 0 && _both.indexOf('constant-train') >= 0 && /DFA α1 and SampEn stay/.test(_both),
-          JSON.stringify(_both).slice(0, 320)
-        );
         /* The UNKNOWN-sidecar line keeps its old precedence: it prints only when no refusal already
-           explains the em-dashes, and A9's line is such a refusal. */
+           explains the em-dashes. */
         var _sideOnly = _note({ seamState: { seams: null, reason: 'seam-rows-unplaced' } });
         T.ok('the UNKNOWN-sidecar line still prints when nothing else explains the absences', _sideOnly.indexOf('seam-rows-unplaced') >= 0, JSON.stringify(_sideOnly).slice(0, 200));
-        T.ok(
-          '…and yields to a score refusal, which explains them',
-          _note({ scoreReason: 'constant-train', seamState: { seams: null, reason: 'seam-rows-unplaced' } }).indexOf('seam-rows-unplaced') < 0
-        );
+        T.ok('…and yields to a refusal, which explains them', _note({ hrvReason: 'clock-seam', seamState: { seams: null, reason: 'seam-rows-unplaced' } }).indexOf('seam-rows-unplaced') < 0);
         T.eq('a record with nothing to report renders no banner text', _note({}), '');
       }
 
@@ -10665,10 +10629,9 @@
 
     /* §2e — the composites must refuse too. After a clock-seam refusal nulls rMSSD, the
        composites computed from cRm=null FABRICATED: stressEst → 100 (the clamp eats the
-       1.2295*null term), hrvEst → 0 (1.494*null-13.37 clamps to 0), lnR(null) → −Infinity,
-       cohEst(null,null) → NaN. A seam-refused recording must export every composite null
+       1.2295*null term), hrvEst → 0 (1.494*null-13.37 clamps to 0), lnR(null) → −Infinity. A seam-refused recording must export every composite null
        with the reason named — never a number. */
-    group('∅ clock seam — the COMPOSITES refuse too (coherence/lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
+    group('∅ clock seam — the COMPOSITES refuse too (lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (!P || typeof P.pdComputeResult !== 'function') {
         T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
@@ -10691,20 +10654,20 @@
            −Infinity as null, which is exactly the fabrication this test hunts. */
         T.eq(
           'a seam-refused recording exports every composite null (raw, not JSON-masked)',
-          [seamed.coherence, seamed.lnrmssd]
+          [seamed.lnrmssd]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
             .join(','),
-          'null,null'
+          'null'
         );
         T.eq('…with the reason NAMED — an absent figure a reader cannot explain is half a refusal', seamed.hrvReason, 'record-discontinuous');
         T.ok(
           'never a fabricated number, −Infinity, or NaN',
-          ![seamed.coherence, seamed.lnrmssd].some(function (v) {
+          ![seamed.lnrmssd].some(function (v) {
             return typeof v === 'number';
           }),
-          JSON.stringify({ coherence: seamed.coherence, lnrmssd: seamed.lnrmssd })
+          JSON.stringify({ lnrmssd: seamed.lnrmssd })
         );
       }
     });
@@ -10738,7 +10701,7 @@
           return P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
         };
         var fam = function (R) {
-          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.coherence]
+          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
@@ -10751,12 +10714,12 @@
           back.windows && back.windows.length === 35 && back.clockSeamWindows && back.clockSeamWindows.length === 1,
           JSON.stringify({ nWin: back.windows && back.windows.length, seam: back.clockSeamWindows })
         );
-        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null');
+        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null');
         var clean = rec(12000, 0, 0);
-        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number');
+        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number');
         T.eq('control · …with the measured figures it had before this change', JSON.stringify([clean.rmssd, clean.lnrmssd]), '[5.65,1.723]');
         var fwd = rec(12000, 180000, 6000);
-        T.eq('control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing', JSON.stringify([fwd.hrvReason, fam(fwd)]), '[null,"number,number,number,number,number"]');
+        T.eq('control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing', JSON.stringify([fwd.hrvReason, fam(fwd)]), '[null,"number,number,number,number"]');
         /* CONTROL · PU-4, pinned in the drop-lane group above: an ectopic run drops the windows it
            touches and the composites read the median over the rest. This change must not reach it. */
         var runRec = new Array(7200);
@@ -10767,11 +10730,7 @@
         T.eq('control · an ectopic run still names itself, and still refuses the whole-record rmssd', JSON.stringify([pRun.hrvReason, pRun.rmssd]), '["ectopic-run",null]');
         /* The base swings by 8 ms steps, so the window median is not 0 and `lnR` has a value to read.
            A flat 900 ms base gives a median of 0, and `lnR(0)` refuses by N1-35 for its own reason. */
-        T.ok(
-          'control · …and its composites still read the median over the windows the run did not touch',
-          pRun.lnrmssd > 0 && pRun.coherence != null,
-          JSON.stringify({ lnrmssd: pRun.lnrmssd, coherence: pRun.coherence })
-        );
+        T.ok('control · …and its composites still read the median over the windows the run did not touch', pRun.lnrmssd > 0, JSON.stringify({ lnrmssd: pRun.lnrmssd }));
       }
     });
 
@@ -10818,7 +10777,7 @@
         T.ok('a constant RR record computes at all', !!r0, 'pdComputeResult returned null over 600 intervals');
         if (r0) {
           T.eq('a constant RR record refuses rMSSD and names the zero variance', [sv(r0.rmssd), sv(r0.hrvReason)].join(','), 'null,zero-variance');
-          T.eq('…and the refusal reaches SDNN, pNN50 and the coherence with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.coherence)].join(','), 'null,null,null');
+          T.eq('…and the refusal reaches SDNN and pNN50 with it', [sv(r0.sdnn), sv(r0.pnn50)].join(','), 'null,null');
           T.eq('…and the spectrum refuses with them, rather than publishing a band with no reason', [sv(r0.tp), sv(r0.hf), sv(r0.lf), sv(r0.lfhf)].join(','), 'null,null,null,null');
           T.eq('…and the run-length tripwire names what it measured: one run of 600', JSON.stringify([r0.flatRuns.maxRun, r0.flatRuns.nRuns, r0.flatRuns.pct, r0.zeroVariance]), '[600,1,100,true]');
           T.eq('…and its logarithm refuses, raw, never −Infinity dressed as null by the serializer', sv(r0.lnrmssd), 'null');
@@ -11066,11 +11025,8 @@
         T.ok('CONTROL · and its peak keeps a frequency and a band', spRsa.peakHz > 0 && typeof spRsa.peakBand === 'string', JSON.stringify({ hz: spRsa.peakHz, band: spRsa.peakBand }));
 
         // ── N1-35 · the published estimators answer null, and still answer numbers ─────
-        T.eq('cohEst over a zero SDNN is null, never the 100 that Infinity clamps to', P.cohEst(30, 0), null);
-        T.eq('cohEst over two absent inputs is null, never NaN', P.cohEst(null, null), null);
         T.eq('nu over a zero band total is null, never 0 nu', P.nu(0, 0), null);
         T.eq('lfHf over a zero HF is null, never 0', P.lfHf(120, 0), null);
-        T.eq('CONTROL · cohEst keeps its answer', P.cohEst(30, 50), 42);
         T.eq('CONTROL · nu keeps its share', P.nu(100, 400), 25);
         T.eq('CONTROL · lfHf keeps its quotient', P.lfHf(120, 60), 2);
 
@@ -73365,25 +73321,11 @@
        ⚠️ AN `_RR.txt` HAS NO SUCH COLUMN, so RR parsing must be provably untouched. That is the
        second case below, and it is the one that would catch a veto keyed on position instead of
        header text. */
-    /* ════ TWO PSEUDO-TESTED PulseDex FUNCTIONS (measured 2026-08-12) ═════════════════════════
-       `cohEst` is a coherence index surfaced to the user; `_pdForeignUnitCol` is the §B1 guard
-       that stops the RR column-scanner choosing an accelerometer or temperature column. Both ran
-       on every file and nothing asserted an output. */
-    group('PulseDex cohEst + the §B1 foreign-unit veto — known-answer', 'pulsedex-dsp · coh · foreign-unit', function (T) {
+    /* ════ A PSEUDO-TESTED PulseDex FUNCTION (measured 2026-08-12) ═════════════════════════
+       `_pdForeignUnitCol` is the §B1 guard that stops the RR column-scanner choosing an accelerometer
+       or temperature column. It ran on every file and nothing asserted an output. */
+    group('PulseDex · the §B1 foreign-unit veto — known-answer', 'pulsedex-dsp · foreign-unit', function (T) {
       var P = env.PulseDex && env.PulseDex._bare;
-      var coh = P && P.cohEst;
-      T.ok('PulseDex.cohEst reachable', typeof coh === 'function', 'export cohEst from pulsedex-dsp.js');
-      if (typeof coh === 'function') {
-        /* round(min(100, rm/sd × 100 × 0.7)) — a ratio, a 0.7 scale and a 100 ceiling. */
-        T.eq('rm = sd ⇒ ratio 1 scaled by 0.7 ⇒ 70, not 100', coh(50, 50), 70);
-        T.eq('rm = 2·sd ⇒ 140 clipped to the 100 CEILING', coh(100, 50), 100);
-        /* 0.65 × 70 = 45.5 — the one input where round and floor disagree. */
-        T.eq('45.5 ROUNDS to 46, it is not truncated to 45', coh(65, 100), 46);
-        /* Ratio orientation: inverted, this same input gives 100 rather than 46. */
-        T.eq('the ratio is rm ÷ sd, not sd ÷ rm', coh(65, 100) < coh(100, 65), true);
-        T.eq('zero mean ⇒ 0, never NaN', coh(0, 50), 0);
-      }
-
       var PR = P && P.parseRRInput;
       T.ok('PulseDex.parseRRInput reachable', typeof PR === 'function', 'export parseRRInput');
       if (typeof PR === 'function') {
@@ -171946,14 +171888,14 @@
         T.skip('PulseRegistry is wired', 'pulsedex-registry.js not loaded in this lane');
         return;
       }
-      /* THE SIX THE ROW REPORTED, with the tier each must inherit. The row read the cause as six
+      /* THREE OF THE SIX THE ROW REPORTED, with the tier each must inherit. The other
+         three left PulseDex. The row read the cause as six
          MISSING registry rows; it was the header-to-id mapping for all six — every metric was already
          graded, under the fleet's shorter label. The expected tier is therefore the EXISTING entry's,
          pinned here so an alias can never quietly re-tier a metric. */
       var WANT = {
         'ANS balance(SNS)': 'experimental',
         'ANS balance(PSNS)': 'experimental',
-        'Coherence index': 'experimental',
         'Measurement HR': 'measured'
       };
       Object.keys(WANT).forEach(function (h) {
@@ -171987,13 +171929,13 @@
         .filter(Boolean);
       /* 'Date' and 'Time' are stamps, not measurements — `_META_DENY` denies them on purpose, and the
          row counted them as the 2 metadata columns. Every OTHER header is a number a reader trusts. */
-      /* #19919 · #19931 · the header keeps five vendor scores that PulseDex does not compute. Their cells are empty
+      /* #19919 · #19931 · #25469 · the header keeps six vendor scores that PulseDex does not compute. Their cells are empty
          and the page table leaves them out, so they carry no disc. */
-      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'Energy(HRV)': 1, Focus: 1, 'HRV Score': 1, Health: 1 };
+      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'Energy(HRV)': 1, Focus: 1, 'Coherence index': 1, 'HRV Score': 1, Health: 1 };
       T.eq(
-        '#19919 · #19931 · the page table leaves out exactly the vendor scores of the header',
+        '#19919 · #19931 · #25469 · the page table leaves out exactly the vendor scores of the header',
         (/const WT_NOT_OURS = \[([^\]]*)\]/.exec(psrc2) || [])[1],
-        "'Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'"
+        "'Stress(HRV)', 'Energy(HRV)', 'Focus', 'Coherence index', 'HRV Score', 'Health'"
       );
       var bare = cols.filter(function (h) {
         return !DENY[h] && !PR.badgeForLabel(h, false);
@@ -191319,13 +191261,21 @@
             var made = PS1.compute(wave);
             T.ok('#19919 control · the made-up record computes', made && made.hrv && made.hrv.time.rmssd > 0, JSON.stringify(made && made.hrv).slice(0, 200));
             T.eq('#19919 · the export holds no HRV Score and no Stress', ['stress', 'hrvScore', 'hrvScoreReason'].filter((k) => k in made.summary).join(' '), '');
-            T.eq('#19931 · the export holds no Energy and no Focus, and the balances stay', ['energy', 'focus', 'snsBal', 'psnsBal'].filter((k) => k in made.summary).join(' '), 'snsBal psnsBal');
             T.eq(
-              '#19931 · the registry holds none of the four, and the coherence stays',
-              ['energy', 'focus', 'efc', 'fe', 'coherence'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '),
-              'coherence'
+              '#19931 · the export holds no Energy, no Focus and no Coherence, and the balances stay',
+              ['energy', 'focus', 'coherence', 'snsBal', 'psnsBal'].filter((k) => k in made.summary).join(' '),
+              'snsBal psnsBal'
             );
-            T.eq('#19931 · the functions of the four left the surface', ['energyEst', 'focusEst', 'efcIdx', 'cohEst'].filter((k) => k in ((env.PulseDex || {})._bare || {})).join(' '), 'cohEst');
+            T.eq('#19931 · the registry holds none of the four, and no coherence', ['energy', 'focus', 'efc', 'fe', 'coherence'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
+            T.eq(
+              '#19931 · the functions of the four and of the coherence left the surface',
+              ['energyEst', 'focusEst', 'efcIdx', 'cohEst'].filter((k) => k in ((env.PulseDex || {})._bare || {})).join(' '),
+              ''
+            );
+            /* #25469: the Coherence left the page too. A page of a record that still holds the field prints none. */
+            var pc = page({ coherence: 60 });
+            T.ok('#25469 · an old record that holds a Coherence gives no row and no tile', !pc.row('Coherence') && !/>Coherence</.test(pc.hero + pc.kpi));
+            T.ok('CONTROL · that page keeps its Baevsky SI row', !!pc.row('Baevsky SI'));
             T.eq('#19919 · the registry holds neither entry', ['hrvScore', 'stress', 'recovery', 'recovIndex'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
 
             // ── #19919 · Recovery and Recov Index are one entry, over the loaded log only ──
@@ -191402,7 +191352,6 @@
             [
               ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
               ['rmssd', 'dispRm', 'rMSSD', 'rMSSD', '≥35', [35, 32, 19]],
-              ['coherence', 'coherence', 'Coherence', 'Coherence', '≥50', [50, 40, 29]],
               ['si', 'si', 'Baevsky SI', 'Baevsky SI', '≤150', [150, 200, 220]]
             ].forEach(function (m) {
               var at = m[5].map(function (v) {
@@ -191469,8 +191418,9 @@
             T.ok('#25122 · the table has no row named Health', !full.row('Health'));
             // #25157 · the CSV row is built by the shipped function: the Health cell is absent, and a measured cell stands.
             var rowSrc = /\nfunction wtRowObj\(r\) \{[\s\S]*?\n\}\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
-            var csvRow = rowSrc ? new Function(rowSrc[0] + 'return wtRowObj;')()({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
+            var csvRow = rowSrc ? new Function(rowSrc[0] + 'return wtRowObj;')()({ health: 97, coherence: 60, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
             T.eq('#25157 · the Welltory CSV row has no Health value, and keeps the rMSSD', ['Health' in csvRow, csvRow.rMSSD].join(' '), 'false 41');
+            T.eq('#25469 · …and it has no Coherence index value', 'Coherence index' in csvRow, false);
             T.eq('PULSE-4 control · …and Clean signal is ok', full.row('Clean signal')[4], 'ok');
             var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
             T.eq('PULSE-4 · the status line names the removed rows and the coverage', cut.line, '1800 rows removed before the analysis (30.0%) · 70% coverage');

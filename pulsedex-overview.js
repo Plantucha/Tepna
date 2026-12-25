@@ -580,7 +580,6 @@ function renderKpiGridPx(r) {
     { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
     { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
     { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
     { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },

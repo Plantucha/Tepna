@@ -416,7 +416,7 @@
   /* The rows that read the cut series. On a long record the composites read window medians, which never
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
-  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|OTR|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
+  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|OTR|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -658,18 +658,10 @@
       psnsBal: +(1 / ratio).toFixed(3)
     };
   }
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. `cohEst` used to reach a number from nulls: NaN, or
-     100 over a zero SD, where `rm / 0` is Infinity. It is a published surface (`PulseDex._bare`), and a
-     caller outside this file cannot tell a fabricated 100 from a measured one. The estimates of stress
-     and of the HRV Score left on 2026-12-22 (#19919), and those of energy and focus left on 2026-12-24
-     (#19931, D3): each one was a line on SDNN and rMSSD with no source. Do not bring them back. The two
-     in-tree call sites keep their own `_hrvRefused` arm: it names the refusal in `hrvReason`, and the
-     suite pins its shape. */
-  const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function cohEst(rm, sd) {
-    if (!_estOk(rm) || !_estOk(sd) || sd <= 0) return null; // `rm / 0` is Infinity, which used to clamp to a perfect 100
-    return Math.round(Math.min(100, (rm / sd) * 100 * 0.7));
-  } // PulseDex-native — Welltory Coherence index is not derivable from summary HRV (R²≈0)
+  /* THE ESTIMATES ON SDNN AND rMSSD ARE GONE. Stress and the HRV Score left on 2026-12-22 (#19919),
+     energy and focus on 2026-12-24 (#19931, D3), and the coherence on 2026-12-25 (#25062 sheet 12, owner
+     #25469). It was min(100, 70 × rMSSD/SDNN), a function of SD1/SD2, which the page already shows: white
+     noise read 93 and a regular 0.1 Hz sine read 43. Do not bring them back. */
   // VO2 / BP / cognitive
   function vo2Base(hrRest, hrmax) {
     return (15.3 * hrmax) / hrRest;
@@ -3450,7 +3442,6 @@
 
     let win = null,
       dispRm = rm,
-      dispSd = sdnn,
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
@@ -3461,8 +3452,7 @@
     if (longRec) {
       win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
-        const rmA = win.wins.map((w) => w.rmssd),
-          sdA = win.wins.map((w) => w.sdnn);
+        const rmA = win.wins.map((w) => w.rmssd);
         /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
            windows they describe, so a median over the windows that remain is a real measurement
            and §2e below is right to let it stand. A flat record has no such window: every window
@@ -3477,7 +3467,8 @@
            COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
            second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
            discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
-           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls.
+           The SDNN median left this road with the coherence (#25469). `pulsedex-app.js` still computes it. */
         /* The representative window is a PICK over the window population, never a published
            figure, so it reads the median even where the record refuses to publish one. A null here
            made `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
@@ -3485,7 +3476,6 @@
         const _pdDiscont = _drop.discontinuous === true;
         const _pdNoMedian = _pdZeroVar || _pdDiscont;
         dispRm = _pdNoMedian ? null : _rmMedian;
-        dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
         let bi = 0,
           bd = Infinity;
         for (let i = 0; i < rmA.length; i++) {
@@ -3587,7 +3577,7 @@
        Three window-median statistics sat here with no reader: `_dispHr`, `dispMeanRR`, and the
        `_cMeanRR` the composite road built from `dispMeanRR`. The node computed the night median HR
        and the night median mean RR, then dropped both. The `disp*` family that survives feeds the
-       composite estimators alone (`cRm`/`cSd`/`cPn`), and no estimator takes a rate or an interval.
+       composite estimators alone (`cRm`/`cPn`), and no estimator takes a rate or an interval.
        The record and the export publish `hr = 60000 / mean(RR)` and `meanRR = mean(RR)` over the
        whole record, and `hrv.time.windowNote` names that convention in words.
        ECGDex and PpgDex publish the epoch median in the same export slot, so the three nodes differ.
@@ -3596,22 +3586,19 @@
        data. I removed the dead statistics rather than wiring them: wiring `hr` moves a published
        number against its own note, and wiring `meanRR` disagrees with both siblings. A test group
        pins the convention, so a later session reads this note first. */
-    const cSd = longRec ? dispSd : sdnn,
-      cRm = longRec ? dispRm : rm;
+    const cRm = longRec ? dispRm : rm;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
        three refusal reasons carry into those medians and the third drops its own windows:
          · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
-           drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
+           drops the windows the seam falls in, so `dispRm` follows the whole-record null (when
            every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
          · `ectopic-run` — `windowAnalysis` drops each window that holds a beat of a refused run
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into them fabricates: cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
+       The composite over a null is null; the named hrvReason (exported
        below) explains it. */
-    const _hrvRefused = cRm == null || cSd == null;
-    const coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -3787,7 +3774,6 @@
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      coherence: coh,
       sns: ans.sns,
       psns: ans.psns,
       snsBal: ans.snsBal,
@@ -3871,7 +3857,7 @@
              1 ms divisor here, so every window of a flat record cleared `0 < 0.7`. The bus then took
              one maximum-confidence `hrv_drop` per window, each carrying `medianRMSSD: 1`. Nobody
              measured that 1. The median stays measured now. The `med > 0` arm below refuses the drop
-             instead, and it guards the divisor the way `_estOk` guards its arguments above. The
+             instead, and it guards the divisor the way `lnR` guards its argument. The
              in-tree producer writes `rmssd` from an RMS, so it cannot reach a zero median. A caller
              of the published `eventsFromResult` can, and `(0.7 * med - w.rmssd) / (0.7 * med)` is
              then Infinity. */
@@ -4361,7 +4347,6 @@
     lfHf,
     nu,
     ansBalance,
-    cohEst,
     vo2Base,
     vo2Adj,
     altVO2Factor,

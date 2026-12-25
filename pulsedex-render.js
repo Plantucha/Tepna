@@ -144,13 +144,6 @@ function seamContextNote(r) {
         (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they refuse — <code>' + escapeHTML(String(r.freqReason)) + '</code>.' : '')
     );
   }
-  /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
-  if (r.scoreReason)
-    parts.push(
-      '∅ <b>The coherence estimate refused</b> — <code>' +
-        escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
-    );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
     parts.push(
@@ -392,7 +385,6 @@ const PD_BANDS = {
   rmssd: { dir: 'up', ok: 35, warn: 20 },
   pnn50: { dir: 'up', ok: 15, warn: 5 },
   sdann: { dir: 'up', ok: 50, warn: 30 },
-  coherence: { dir: 'up', ok: 50, warn: 30 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -545,7 +537,6 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -699,7 +690,7 @@ const WT_COLS = [
 ];
 // Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
 // cell, and the preview table on the page leaves them out.
-const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'];
+const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'Coherence index', 'HRV Score', 'Health'];
 const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
@@ -739,14 +730,13 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // Five columns stay empty. PulseDex does not have these four scores: 'Stress(HRV)' and 'HRV Score'
-    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). 'Health' stays empty
+    // Six columns stay empty. PulseDex does not have these five scores: 'Stress(HRV)' and 'HRV Score'
+    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3), 'Coherence index' (#25469). 'Health' stays empty
     // too: the vendor column can hold a health score, and the PulseDex figure is about the data
     // (#25157). The header keeps them, because
     // the page appends rows to a vendor log that has these columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
-    'Coherence index': r.coherence,
     CV: r.expCv,
     'Measurement HR': useHr,
     'Mean RR': useRR,

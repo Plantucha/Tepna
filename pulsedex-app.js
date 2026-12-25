@@ -36,7 +36,6 @@ const {
   lnR,
   nu,
   ansBalance,
-  cohEst,
   vo2Adj,
   altitudeVO2,
   periodicBreathingIndex,
@@ -1072,20 +1071,6 @@ function calculate() {
   const cCv = cSd == null ? null : +((cSd / cMeanRR) * 100).toFixed(2);
   const expSd1 = cRm == null ? null : +sd1(cRm).toFixed(2),
     expSd2 = cSd == null || cRm == null ? null : +sd2(cSd, cRm).toFixed(2);
-  /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
-     exactly when the variability metrics refused: on a long recording they hold the surviving window
-     medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimator fabricates rather than failing — `cohEst` returns NaN. The composite is null and `hrvReason` below names why. */
-  const _hrvRefused = cRm == null || cSd == null;
-  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF THE SCORE SCALE. A series with no
-     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. `cohEst`
-     then returns the end of its own range, 0. That describes the scale's endpoint rather than the
-     heart. The score refuses under its own name, and
-     `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
-     is a real answer about a real series (§∅: a measured zero keeps its grade). */
-  const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
-  const _scoreRefused = _hrvRefused || _constantTrain;
-  const coh = _scoreRefused ? null : cohEst(cRm, cSd);
   const satP = ans.psns >= 100; // ceiling-saturation flag
   const sd1v = rm == null ? null : +sd1(rm).toFixed(2),
     sd2v = sdnn == null || rm == null ? null : +sd2(sdnn, rm).toFixed(2);
@@ -1315,7 +1300,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    coherence: coh,
     sns: ans.sns,
     psns: ans.psns,
     snsBal: ans.snsBal,
@@ -1370,7 +1354,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        which rows stayed, rather than leaving the reader to infer it from an em-dash. */
     researchReason: _pdRefuses ? _drop.reason : null,
     repSurvives: _pdRefuses ? _repIsWindow : null,
-    scoreReason: _constantTrain ? 'constant-train' : null,
     triIdxSpanMin: triIdxSpanMin == null ? null : +triIdxSpanMin.toFixed(1),
     triIdxNorm,
     pip: frag.pip,

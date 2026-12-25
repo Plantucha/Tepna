@@ -19,7 +19,7 @@
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
-     experimental : composites — Coherence score, rMSSD vs baseline,
+     experimental : composites — rMSSD vs baseline,
                     ANS SNS/PSNS, balances, ABS, OTR, clean signal
      heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
@@ -210,7 +210,6 @@
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
     /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
-    coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
     rmssdVsBaseline: {
       label: 'rMSSD vs baseline',
       unit: '×',
@@ -338,8 +337,8 @@
        `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
        `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
        missing registry entries; that is wrong for all six. Every one of these metrics was already in
-       the registry — `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
-       own shorter labels ('Coherence', 'ANS SNS', …), and Welltory writes its own longer header for the
+       the registry — `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('ANS SNS', …), and Welltory writes its own longer header for the
        same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
        an alias adds no tier: it points a rendered label at the entry that already owns it. The other
        two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
@@ -349,7 +348,6 @@
        2026-12-24 (#19931): the page does not show those columns. */
     'ans balance(sns)': 'ansSns',
     'ans balance(psns)': 'ansPsns',
-    'coherence index': 'coherence',
     /* Welltory's per-measurement mean HR, which is the quantity `hr` owns (the 'mean hr' alias three
        keys up points at the same entry). The tier grades the METRIC, and the table's PulseDex row and
        Welltory reference row hold the same quantity from two producers. */
@@ -444,7 +442,6 @@
     'δ rmssd': 'cmpDRmssd',
     'rmssd ratio': 'cmpRmssdRatio',
     'transit-time variability': 'cmpPttv',
-    coherence: 'coherence',
     'rmssd vs baseline': 'rmssdVsBaseline',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
