@@ -9930,7 +9930,7 @@ function detectClockSkew(recs, opts) {
      number came from. Reset-suspect recs are excluded above; their placement is unmeasured, not
      off by a knowable amount. */
   /* R4 — an offset that a readback states, refused because no reset check stands beside it. It keeps its
-     reason, so the screen and the export can say why the offset did not move the record. */
+     reason in `clockSkew.readbackRefused` of the fusion result. No screen and no export reads it yet. */
   var readbackRefused = [];
   (recs || []).forEach(function (r, ri) {
     if (r && r.rtcResetSuspect == null && typeof r.rtcOffsetS === 'number' && isFinite(r.rtcOffsetS) && Math.abs(r.rtcOffsetS) > tolSec)
