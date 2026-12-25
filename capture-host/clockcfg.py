@@ -101,8 +101,16 @@ async def status() -> dict:
     }
 
 
-def _valid_servers(servers):
-    return [s for s in servers if s and _SERVER_RE.match(s)]
+def _split_servers(servers):
+    """(good, bad) of the entries that the person typed. A blank entry is neither. PURE."""
+    if not isinstance(servers, (list, tuple)):
+        return [], [servers]
+    good, bad = [], []
+    for s in servers:
+        if s == "":
+            continue
+        (good if isinstance(s, str) and _SERVER_RE.fullmatch(s) else bad).append(s)
+    return good, bad
 
 
 async def _helper(*args, sudo=True, timeout=20):
@@ -114,12 +122,16 @@ async def _helper(*args, sudo=True, timeout=20):
 
 
 async def set_ntp(servers, poll_max_sec, sudo=True) -> dict:
-    servers = _valid_servers(servers)
+    servers, bad = _split_servers(servers)
+    # One bad entry refuses the whole request. The good ones alone would show a check mark, and the person
+    # would believe that every server on the line is set.
+    if bad:
+        return {"ok": False, "detail": ("not a valid NTP server: " + ", ".join(str(s) for s in bad))[:400]}
     if not servers:
-        return {"ok": False, "detail": "no valid NTP server"}
+        return {"ok": False, "detail": "no NTP server given"}
     try:
         poll_max = max(64, min(86400, int(poll_max_sec)))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):  # OverflowError: JSON may carry `Infinity`
         return {"ok": False, "detail": "bad interval"}
     r = await _helper("ntp", str(poll_max), *servers, sudo=sudo)
     r.update(servers=servers, poll_max_sec=poll_max)
@@ -131,7 +143,7 @@ async def sync_now(sudo=True) -> dict:
 
 
 async def set_tz(zone, sudo=True) -> dict:
-    zone = (zone or "").strip()
+    zone = zone.strip() if isinstance(zone, str) else ""
     if not _TZ_RE.match(zone):
         return {"ok": False, "detail": "bad timezone"}
     r = await _helper("tz", zone, sudo=sudo)

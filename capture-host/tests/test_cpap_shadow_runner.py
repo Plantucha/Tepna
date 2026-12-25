@@ -181,7 +181,7 @@ def test_loop_defers_while_capturing():
         R.run_shadow_loop(
             connect=None,
             creds=CREDS,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: True,
             session_writer=sw,
             clock_writer=cw,
@@ -210,7 +210,7 @@ def test_loop_polls_writes_both_sidecars_and_on_cycle():
         R.run_shadow_loop(
             connect=None,
             creds=CREDS,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=sw,
             clock_writer=cw,
@@ -237,7 +237,7 @@ def test_loop_clock_offset_none_when_device_unparsed():
         R.run_shadow_loop(
             connect=None,
             creds=CREDS,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=sw,
             clock_writer=cw,
@@ -261,7 +261,7 @@ def test_loop_connect_failure_skips_cycle():
         R.run_shadow_loop(
             connect=None,
             creds=CREDS,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=sw,
             clock_writer=cw,
@@ -307,7 +307,7 @@ def test_a_cancel_that_a_poll_swallows_still_stops_the_loop(raised):
             R.run_shadow_loop(
                 connect=None,
                 creds=CREDS,
-                supervisor=None,
+                supervisor=CPAPSessionSupervisor(),
                 is_capturing=lambda: False,
                 session_writer=sw,
                 clock_writer=cw,
@@ -389,7 +389,7 @@ def test_loop_unexpected_error_survives_and_logs(caplog):
             R.run_shadow_loop(
                 connect=None,
                 creds=CREDS,
-                supervisor=None,
+                supervisor=CPAPSessionSupervisor(),
                 is_capturing=lambda: False,
                 session_writer=sw,
                 clock_writer=cw,
@@ -533,7 +533,7 @@ def test_the_loop_hands_each_seam_exactly_what_it_was_given(caplog):
     replace a forwarded argument with None, or drop it, survived the tests above: they asserted that
     a seam was CALLED, not WHAT it was handed. Each assertion below names the seam it pins."""
     sw, cw = _Writer(), _Writer()
-    connect, supervisor = object(), object()
+    connect, supervisor = object(), CPAPSessionSupervisor()
     host_epoch = _epochs(start=1000.0, step=0.0)
     decision, anchor = object(), (1000.0, 990.0)
     os_err, other_err = OSError("connect refused"), RuntimeError("Device was not found.")
@@ -637,6 +637,12 @@ def _cells(decision):
     return dict(zip(Decision.ROW_FIELDS, decision.as_row().split(";")))
 
 
+def test_the_poll_journals_the_state_word_AS_SERVED():
+    get_items, _seen = _leak_seam({"FGState": "MaskFit"}, {"Leak": 0.0})
+    decision, _calls = _poll_with(get_items)
+    assert _cells(decision)["fg_state"] == "" and _cells(decision)["fg_raw"] == "MaskFit"
+
+
 def test_the_poll_asks_for_Leak_on_a_SECOND_Get_and_records_the_number():
     """The brief's open item needs `Leak` in the poll before its flip timing can be asked. The item is
     named here: two Gets per poll, `FGState`/`MaskPressure`/`MachineMetrics` then `Leak`."""
@@ -709,12 +715,13 @@ def test_a_FAILED_PRIMARY_READ_NEVER_ASKS_FOR_Leak():
 
 def test_the_tail_columns_leave_every_POSITIONAL_READER_untouched():
     """Every reader of this journal takes `[0]`, `[5]`, `[7]`, `[8]` behind a `len(parts) < 9` guard,
-    so the two new columns must sit at the END and nowhere else."""
+    so the three later columns must sit at the END and nowhere else."""
     import cpap_live
     import cpap_stream_watch
     from cpap_supervisor import Decision
 
-    assert Decision.ROW_FIELDS[-2:] == ("leak", "leak_state")
+    assert Decision.ROW_FIELDS[-3:] == ("leak", "leak_state", "fg_raw")
+    assert Decision.ROW_FIELDS[:9][0::8] == ("host_ms", "fg_state")
     get_items, _seen = _leak_seam(THERAPY_GR, {"Leak": 12.5})
     decision, _calls = _poll_with(get_items)
     row = decision.as_row()
@@ -855,7 +862,7 @@ def _failing_loop(exc, host_value=1787000000.5):
         R.run_shadow_loop(
             connect=None,
             creds=CREDS,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=sw,
             clock_writer=_Writer(),
@@ -999,3 +1006,98 @@ def test_a_failed_clock_read_still_stamps_its_row_at_the_middle_of_the_read():
     (_decision, anchor, row), _sup = _poll_with_clock(get_date_time, [1000.0, 1010.0, 1010.5])
     assert anchor is None
     assert row == (1010.25, None, None)
+
+
+# ── no pairing key: an Unpair empties `creds` in place (board #23192, F1) ───────────────────────────
+def _keyless_run(creds, polls, *, stop_after, on_sleep=None, on_no_key=None, poll=None):
+    sw, cw = _Writer(), _Writer()
+    slept, unreachable = [], []
+
+    async def sleep(s):
+        slept.append(s)
+        if on_sleep:
+            on_sleep(len(slept))
+
+    async def fake_poll(**kw):
+        polls.append(dict(kw["creds"]))
+        raise OSError("off")
+
+    sup = _SpySupervisor()
+    _run(
+        R.run_shadow_loop(
+            connect=None,
+            creds=creds,
+            supervisor=sup,
+            is_capturing=lambda: False,
+            session_writer=sw,
+            clock_writer=cw,
+            host_epoch=_epochs(),
+            sleep=sleep,
+            poll_interval_s=5.0,
+            should_stop=_stopper(stop_after),
+            on_unreachable=unreachable.append,
+            poll_cycle=fake_poll,
+            **({} if on_no_key is None else {"on_no_key": on_no_key}),
+        )
+    )
+    return sw, slept, unreachable, sup
+
+
+class _SpySupervisor:
+    def __init__(self):
+        self.seen = []
+
+    def observe(self, obs):
+        self.seen.append(obs.reachable)
+
+
+def test_loop_with_no_key_opens_no_link_and_starts_again_after_a_pairing(caplog):
+    creds, polls, hook = {}, [], []
+
+    def pair_on_the_third(n):
+        if n == 3:
+            creds.update(CREDS)
+
+    with caplog.at_level("INFO"):
+        sw, slept, unreachable, sup = _keyless_run(
+            creds, polls, stop_after=4, on_sleep=pair_on_the_third, on_no_key=lambda: hook.append(1)
+        )
+    assert polls == [CREDS], "three cycles with no key, then one poll with the new key"
+    assert slept == [5.0] * 4 and hook == [1, 1, 1]
+    assert len(sw.rows) == 1 and len(unreachable) == 1, "only the real poll is a failure on record"
+    assert sup.seen == [False] * 4, "a Standby run must not span the time with no key"
+    assert caplog.text.count("no pairing key") == 1 and caplog.text.count("a pairing key is present") == 1
+
+
+def test_loop_with_no_key_needs_no_hook():
+    polls = []
+    _keyless_run({}, polls, stop_after=2)
+    assert polls == []
+
+
+def test_poll_cycle_reads_the_key_before_the_connect():
+    """An Unpair that lands during the connect must not become a KeyError on an open link."""
+    creds, got = dict(CREDS), []
+    connect, _est, cipher = _seams([])
+
+    async def connect_and_forget():
+        conn = await connect()
+        creds.clear()
+        return conn
+
+    async def establish(pk, cid, _w, _r):
+        got.append((pk, cid))
+        raise R.as11_pull.As11Error("stop here")
+
+    with pytest.raises(R.as11_pull.As11Error, match="stop here"):
+        _run(
+            R.poll_cycle(
+                connect=connect_and_forget,
+                creds=creds,
+                supervisor=CPAPSessionSupervisor(),
+                host_epoch=_epochs(),
+                establish=establish,
+                cipher_factory=cipher,
+            )
+        )
+    assert got == [(bytes.fromhex(CREDS["masterPairKey"]), CREDS["clientId"])]

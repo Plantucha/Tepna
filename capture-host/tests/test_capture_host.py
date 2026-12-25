@@ -128,6 +128,6 @@ def test_ntp_message_parser_reads_the_real_systemd_line():
         "Ignored=no, PacketCount=16, Jitter=170us }"
     )
     assert m["Stratum"] == "1" and m["Reference"] == "PPS" and m["Ignored"] == "no"
-    assert host_clock._num(m["RootDispersion"]) == 1.113
-    assert host_clock._num(m["Jitter"]) == 170.0
+    assert host_clock._span_us(m["RootDispersion"]) == 1113.0
+    assert host_clock._span_us(m["Jitter"]) == 170.0
     assert host_clock._num(None) is None  # absent stays None, never a fabricated 0

@@ -3,7 +3,7 @@
 """ONE NIGHT'S STREAM MUST NOT BE DIVIDED BY A WEEK'S THERAPY.
 
 `SESSIONDETECT.csv` is a single append-only journal for the box — not per night, never rotated.
-`stream_minutes` was already night-scoped (the EDF walk reads DATALOG/<d-1|d0|d+1>); `therapy_minutes`
+`stream_minutes` already read a few date folders only (DATALOG/<d-1|d0|d+1>); `therapy_minutes`
 was not scoped at all. So `cover` compared one night's numerator against the whole journal's
 denominator, and could only shrink as the journal grew.
 
@@ -45,10 +45,10 @@ def test_SCOPING_TO_THE_NIGHT_LEAVES_ONLY_THAT_NIGHT(tmp_path):
     since, until = capture._night_window_ms("2026-08-31")
     scoped = cpap_stream_watch.therapy_minutes(text, since_ms=since, until_ms=until)
     whole = cpap_stream_watch.therapy_minutes(text)
-    # The window is d-1..d+1, matching the EDF walk — so it holds 08-30 and 08-31, not all seven.
+    # Noon of 08-31 to noon of 09-01: one run of 120 polls 30 s apart.
     assert scoped is not None and whole is not None
     assert scoped < whole / 2, f"scoping changed nothing: {scoped} vs {whole}"
-    assert 100 < scoped < 130, f"expected ~2 nights x 60 min, got {scoped}"
+    assert scoped == 59.5, f"expected the one night, got {scoped}"
 
 
 def test_A_SINGLE_NIGHT_JOURNAL_READS_THE_SAME_EITHER_WAY(tmp_path):
@@ -105,10 +105,10 @@ def test_THE_CALLER_SCOPES_IT_NOT_JUST_THE_PURE_FUNCTION(tmp_path):
     got = capture._cpap_stream_watch_row(
         {"cpap": {"ble_stream": {"edf_dir": str(tmp_path / "edf")}}}, str(tmp_path), "2026-08-31"
     )
-    # d-1..d+1 holds 08-30 and 08-31 => ~2 x 60 min. Seven nights would be ~7 x 60.
+    # Noon to noon holds the run of 08-31 alone. Seven nights would be ~7 x 60.
     assert got["therapy_min"] is not None
     assert got["therapy_min"] < 200, f"the caller is still summing the whole journal: {got}"
-    assert 100 < got["therapy_min"] < 130, got
+    assert got["therapy_min"] == 59.5, got
 
 
 def test_LATER_NIGHTS_IN_THE_JOURNAL_DO_NOT_COUNT_EITHER(tmp_path):

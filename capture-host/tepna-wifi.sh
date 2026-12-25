@@ -117,15 +117,30 @@ case "${1:-}" in
     wcli scan_results
     ;;
   join)
-    # usage: join <ssid>   ...with the 64-hex PSK (or the word OPEN) on stdin
+    # usage: join <ssid> [<ssid in hex>]   ...with the 64-hex PSK (or the word OPEN) on stdin
+    #
+    # The name goes into the config as HEX, with no quotes. wpa_supplicant takes both forms, and in this
+    # one no character of a name can end the line. This script checks the name itself: the monitor page
+    # is not its only caller. The second argument is the name when it is not the text (a scan prints
+    # `Caf\xc3\xa9` for `Café`).
+    LC_ALL=C                    # a name is bytes: count and match it as bytes
     SSID="${2:-}"
     [ -n "$SSID" ] || die "join needs an ssid" 4
+    case "$SSID" in *[[:cntrl:]]*) die "that network name cannot be written safely" 4 ;; esac
+    if [ "$#" -ge 3 ]; then
+      SSID_HEX="$3"
+    else
+      SSID_HEX="$(printf '%s' "$SSID" | od -An -v -tx1 | tr -d ' \n')"
+    fi
+    case "$SSID_HEX" in '' | *[!0-9a-fA-F]*) die "the ssid is not hexadecimal" 4 ;; esac
+    [ $(( ${#SSID_HEX} % 2 )) -eq 0 ] || die "the ssid is not hexadecimal" 4
+    [ "${#SSID_HEX}" -le 64 ] || die "the ssid is longer than 32 bytes" 4
     read -r PSK || true
     case "$PSK" in
-      OPEN) NETBLOCK=$(printf 'network={\n\tssid="%s"\n\tkey_mgmt=NONE\n}\n' "$SSID") ;;
+      OPEN) NETBLOCK=$(printf 'network={\n\tssid=%s\n\tkey_mgmt=NONE\n}\n' "$SSID_HEX") ;;
       [0-9a-fA-F]*)
         [ "${#PSK}" -eq 64 ] || die "psk must be 64 hex characters (derive it with wpa_passphrase)" 5
-        NETBLOCK=$(printf 'network={\n\tssid="%s"\n\tpsk=%s\n}\n' "$SSID" "$PSK") ;;
+        NETBLOCK=$(printf 'network={\n\tssid=%s\n\tpsk=%s\n}\n' "$SSID_HEX" "$PSK") ;;
       *) die "psk must be 64 hex characters, or the word OPEN" 5 ;;
     esac
     mkdir -p "$CTRL"

@@ -111,6 +111,11 @@ def test_recovery_outranks_everything_else():
     assert why == "adapter mid-recovery"
 
 
+def test_a_missing_key_outranks_a_recovery_because_no_wait_repairs_it():
+    why = C.pull_blocked(recovering=True, streaming=["H10"], cpap_capturing=True, paired=False)
+    assert why == "no pairing key: pair the CPAP again"
+
+
 def test_the_live_controller_outranks_a_merely_nearby_wearable():
     why = C.pull_blocked(recovering=False, streaming=["H10"], cpap_capturing=True)
     assert "one connection" in why, "the AS11's single socket is the tighter constraint"
@@ -182,6 +187,35 @@ async def _sync_ok(pull_round, root, **kw):
 
 async def _never_called(*_a, **_k):  # pragma: no cover — bound, never driven by these tests
     raise AssertionError("pull_round must be reached only through sync's injected seam")
+
+
+def test_a_cycle_reads_the_key_before_the_connect():
+    """An Unpair that lands during the connect must not become a KeyError on an open link."""
+    link, creds, got = _Link(), dict(CREDS), []
+
+    async def connect_and_forget():
+        conn = await link()
+        creds.clear()
+        return conn
+
+    async def establish(key, cid, _w, _r):
+        got.append((key, cid))
+        return b"k" * 32
+
+    out = _run(
+        C.spool_pull_cycle(
+            connect=connect_and_forget,
+            creds=creds,
+            root="/tmp/x",
+            epoch_start=C.SPOOL_EPOCH_START_DEFAULT,
+            establish=establish,
+            cipher_factory=_cipher,
+            pull_round=_never_called,
+            sync=_sync_ok,
+        )
+    )
+    assert out["rounds_committed"] == 1 and link.disconnected == 1
+    assert got == [(bytes.fromhex(CREDS["masterPairKey"]), CREDS["clientId"])]
 
 
 def test_a_cycle_returns_syncs_summary_and_always_disconnects():
@@ -894,9 +928,14 @@ def test_stated_limits_are_read_as_numbers():
 
 
 @pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])
-@pytest.mark.parametrize("bad", ["long", None, True, 0, -1, float("inf"), float("nan"), [5], 10**400])
+@pytest.mark.parametrize(
+    "bad", ["long", None, True, 0, -1, float("inf"), float("nan"), [5], 10**400, 5e-324, 0.099, 86401, 1e308]
+)
 def test_a_limit_that_bounds_nothing_refuses_by_name(key, bad):
-    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={C.shown(bad)} is not a number of seconds above 0")
+    assert C.harvest_limits({key: bad}) == (
+        None,
+        f"cpap.{key}={C.shown(bad)} is not a number of seconds from 0.1 to 86400",
+    )
 
 
 @pytest.mark.parametrize("bad", ["few", None, True, 2.5, -1])
@@ -1076,8 +1115,8 @@ def test_each_reason_of_the_spool_pull_cuts_a_long_value(cpap, why):
     "key,rule",
     [
         ("retries", "is not a whole number of 0 or more"),
-        ("timeout_sec", "is not a number of seconds above 0"),
-        ("max_run_sec", "is not a number of seconds above 0"),
+        ("timeout_sec", "is not a number of seconds from 0.1 to 86400"),
+        ("max_run_sec", "is not a number of seconds from 0.1 to 86400"),
     ],
 )
 def test_each_reason_of_the_harvest_limits_cuts_a_long_value(key, rule):
@@ -1086,3 +1125,78 @@ def test_each_reason_of_the_harvest_limits_cuts_a_long_value(key, rule):
 
 def test_a_negative_hour_as_text_is_no_whole_number():
     assert C.harvest_hour({"at_hour": "-1"}) == (None, "cpap.at_hour='-1' is not a whole number")
+
+
+# ── the small limits of the caller (Dipper, board #22604) ───────────────────────────────────────────
+@pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])
+@pytest.mark.parametrize("edge", [0.1, 86400])
+def test_a_time_limit_at_each_bound_is_legal(key, edge):
+    limits, why = C.harvest_limits({key: edge})
+    assert (limits[key], why) == (float(edge), "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "null",
+        "3",
+        "{}",
+        "[]",
+        '{"error": "no store"}',
+        '{"files": [{"file": "a"}], "problems": []}',
+        '{"files": [{"new": "yes"}], "problems": []}',
+        '{"files": []}',
+        '{"files": null, "problems": []}',
+        '{"files": {}, "problems": []}',
+        '{"files": [], "problems": "x"}',
+    ],
+)
+def test_an_archive_edf_answer_with_another_shape_is_stated_and_does_not_raise(text):
+    assert _edf((0, text))[0] == {"files": None, "new": None, "problems": [f"exit 0: {text}"]}
+
+
+def test_an_archive_edf_step_with_no_text_is_stated():
+    assert _edf((1, None))[0] == {"files": None, "new": None, "problems": ["exit 1: None"]}
+
+
+class _StuckLink(_Link):
+    async def _disc(self):
+        self.disconnected += 1
+        raise OSError("the adapter is gone")
+
+
+_STUCK = ("tepna.cpap", 30, "CPAP spool pull: the disconnect failed: OSError: the adapter is gone")
+
+
+def test_a_disconnect_that_raises_keeps_the_summary_and_is_logged(caplog):
+    link = _StuckLink()
+    assert _run(_cycle(link))["rounds_committed"] == 1
+    assert link.disconnected == 1 and caplog.record_tuples == [_STUCK]
+
+
+def test_a_disconnect_that_raises_does_not_replace_the_error_of_the_pull(caplog):
+    """`LinkBusy` gives the day back, so the caller must see it and not the fault of the close."""
+
+    async def _busy(*_a, **_k):
+        raise BlockingIOError("the link is busy")
+
+    with pytest.raises(BlockingIOError, match="^the link is busy$"):
+        _run(_cycle(_StuckLink(), sync=_busy))
+    assert caplog.record_tuples == [_STUCK]
+
+
+def test_a_transport_stop_of_one_type_still_asks_each_type_after_it():
+    """One word covers a lost link and a time-out, so a slow type must not block the others."""
+    asked = []
+
+    async def _sync(_pull_round, _root, **kw):
+        asked.append(kw["spool_type"])
+        return {"rounds_committed": 0, "bytes": 0, "cursor": "c", "stopped": "transport", "failure": "x"}
+
+    _run(_cycle(_Link(), sync=_sync, spool_type=["Summary", "TypeB", "TypeC"]))
+    assert asked == ["Summary", "TypeB", "TypeC"]
+
+
+def test_a_round_with_no_body_ranks_between_a_refusal_and_a_missing_address():
+    assert C.weakest_stopped(["no-next-cursor", "no-body"]) == "no-body"
+    assert C.weakest_stopped(["no-body", "data-unavailable"]) == "data-unavailable"

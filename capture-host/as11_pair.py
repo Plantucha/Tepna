@@ -182,6 +182,7 @@ class PairingSession:
     `radios() -> [{mac, hci, up, …}]` (both optional; absent → the action says this daemon cannot),
     `creds_path`, `other_busy()` (the live-stream controller — pairing must not fight it for the AS11's
     one link), `on_paired(creds) -> bool` (adopt the new key live; True means no restart is needed),
+    `on_forgotten() -> int` (empty each copy of the key that a running task holds; the count of them),
     `adapter` (the radio this session pairs ON — reported so the operator is not guessing which of three
     radios a key belongs to), `clock`/`sleep`/`srp_factory` for tests. `busy()` is what the shadow
     detector defers on, and it is True from start-INTENT, for the same reason
@@ -194,6 +195,7 @@ class PairingSession:
         *,
         other_busy=None,
         on_paired=None,
+        on_forgotten=None,
         default_addr=None,
         passkey_timeout_s: float = DEFAULT_PASSKEY_TIMEOUT_S,
         clock=time.monotonic,
@@ -220,6 +222,7 @@ class PairingSession:
         # made "no controller" and "a controller that says idle" one value no test could tell apart.
         self._other_busy = other_busy
         self._on_paired = on_paired
+        self._on_forgotten = on_forgotten
         self._default_addr = default_addr  # () -> the stored ble_addr, for a RE-pair
         self._timeout = float(passkey_timeout_s)
         self._clock = clock
@@ -337,20 +340,33 @@ class PairingSession:
         REFUSES while the live stream holds the link: that stream authenticates with this key, and
         pulling it mid-session would fail the next reconnect with a decrypt error rather than an
         honest 'not paired'. Refuses with a pending exchange for the same reason — cancel that first,
-        which is the action that exists for it."""
+        which is the action that exists for it.
+
+        THE FILE IS NOT THE ONLY COPY. The detector and the stored-spool pull each hold the key in memory
+        for the life of their loop, so until 2026-12-24 an Unpair removed the file and both went on with
+        the key until a restart. `on_forgotten` empties those copies. It runs when no file is left too,
+        because a file that somebody removed by hand leaves the same copies. A poll or a pull that is
+        already on the link ends its own session."""
         if self._pending is not None:
             return {"ok": False, "error": "a pairing exchange is open — cancel it before forgetting the key"}
         if self._stream_busy():
             return {"ok": False, "error": "the live CPAP stream holds the link — stop it before forgetting the key"}
         before = self._creds_view()
         if not before["paired"]:
+            held = self._forget_live()
             # Not an error: the end state the caller asked for is the state we are in. Reporting a
             # failure here would make a second click look like a fault.
-            return {"ok": True, "forgotten": False, "detail": "no stored key to forget", **self.status()}
+            detail = (
+                "no key file — removed the key that the running daemon still held"
+                if held
+                else "no stored key to forget"
+            )
+            return {"ok": True, "forgotten": held > 0, "detail": detail, **self.status()}
         try:
             os.unlink(self._creds_path)
         except OSError as e:
             return {"ok": False, "error": f"could not remove {self._creds_path}: {e}"}
+        self._forget_live()  # after the unlink: a file that stays must keep its live copies too
         if before["creds_addr"]:
             self._last_addr = before["creds_addr"]
         return {
@@ -360,6 +376,10 @@ class PairingSession:
             "detail": "stored key removed — the CPAP must be re-paired before the next session",
             **self.status(),
         }
+
+    def _forget_live(self) -> int:
+        """Empty each copy of the key that a running task holds. The number of copies that held one."""
+        return self._on_forgotten() if self._on_forgotten else 0
 
     # ── finding the CPAP ────────────────────────────────────────────────────────────────────────
     async def _list_radios(self) -> dict:
