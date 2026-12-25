@@ -23,12 +23,14 @@ ADDR = "AA:BB:CC:DD:EE:01"
 def _clean():
     capture._STOP = asyncio.Event()
     capture._CONNECT_LOCK = asyncio.Lock()
+    capture._RECOVER = asyncio.Event()
     capture.STATUS.clear()
     capture.STATUS["devices"] = {}
     capture._LAST_DATA.clear()
     yield
     capture._STOP.set()
     capture._STOP.clear()
+    capture._RECOVER.clear()
 
 
 def _dev(**kw):
@@ -172,6 +174,37 @@ def test_a_session_subscribes_starts_the_preset_records_raw_frames_and_stops(tmp
     # counted in STATUS so a night the decoder refused says so.
     assert arows[3][3:6] == ["", "", ""], arows[3]
     assert (st["frames_refused"], sum(st["refused_reasons"].values())) == (1, 1), st.get("refused_reasons")
+
+
+def test_the_motion_file_keeps_the_length_of_a_silence_with_lost_packets(tmp_path, monkeypatch):
+    """The motion file holds no packet header, so its device column is the only length a reader has.
+    One second of packets is lost. The folded tick alone reads that second as -0.074 s."""
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    n_start = len(M.start_sequence("p1045"))
+
+    def pkt(counter, index, ns):
+        tick = ns % (1 << 28) // 100
+        body = _rec(M.TAG_EEG, index, tick, 28) + _motion(0, tick, index=index)[M.HEADER_LEN :]
+        head = b"\0" + (ns >> 28).to_bytes(5, "little") + b"\0"
+        return bytes([M.HEADER_LEN + len(body), counter]) + head + body
+
+    t0 = (6_600_000_000 << 28) + 100_000_000
+
+    def on_sleep(n, _secs):
+        if n == n_start:
+            data = c.cbs[M.DATA_CHAR]
+            data(M.DATA_CHAR, bytearray(pkt(1, 0, t0)))
+            data(M.DATA_CHAR, bytearray(pkt(60, 128, t0 + 1_000_000_000)))
+        if n == n_start + 1:
+            capture._STOP.set()
+
+    _sleeps(monkeypatch, on_sleep)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    (mot,) = _files(tmp_path, "*_MOTION.txt")
+    ns = [int(ln.split(";")[1]) for ln in open(mot).read().splitlines()[1:]]
+    assert len(ns) == 2 * M.MOTION_SAMPLES
+    assert abs(ns[-1] - ns[0] - 1_000_000_000) < 100
 
 
 def test_a_silent_data_channel_behind_a_live_link_is_a_stall_and_the_header_only_file_goes(tmp_path, monkeypatch):
@@ -635,3 +668,92 @@ def test_PLANT_a_block_closes_when_its_time_is_exactly_due(tmp_path, monkeypatch
     monkeypatch.setattr(capture._time, "monotonic", lambda: 5.0)
     asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
     assert fake.closed == 2 and rec[-1][3] is True
+
+
+def test_the_session_publishes_a_write_that_failed_on_either_of_its_files(tmp_path, monkeypatch):
+    """The monitor's write chip reads these fields. The Muse published none of them, so a refused write
+    was in the journal only."""
+    real = capture.StreamWriter
+
+    class Refuses(real):
+        def __init__(self, path, stream, **kw):
+            super().__init__(path, stream, **kw)
+            if stream == "musemotion":
+                self._health.rows_lost = 4
+
+    monkeypatch.setattr(capture, "StreamWriter", Refuses)
+    _live_session(monkeypatch, [_eeg(1, 1000), _eeg(2, 160000)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    assert (st["rows"], st["rows_lost"], st["flush_failures"]) == (2, 4, 0)
+
+
+def test_the_runner_makes_no_connect_while_the_radio_recovers(tmp_path, monkeypatch):
+    connects = []
+
+    @contextlib.asynccontextmanager
+    async def ctx(addr, adapter=None):
+        connects.append(capture._RECOVER.is_set())
+        capture._STOP.set()
+        raise RuntimeError("no link")
+        yield
+
+    monkeypatch.setattr(capture, "_connect", ctx)
+    capture._RECOVER.set()
+    seen = []
+
+    def on_sleep(n, _secs):
+        seen.append(dict(capture.STATUS["devices"]["Muse"]))
+        if n == 3:
+            capture._RECOVER.clear()
+
+    _sleeps(monkeypatch, on_sleep)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert connects == [False], "one connect, and only after the recovery ended"
+    assert seen[0]["connected"] is False and seen[0]["last_error"] == "adapter recovering"
+
+
+def test_a_stop_of_the_daemon_ends_the_recovery_wait(tmp_path, monkeypatch):
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    capture._RECOVER.set()
+    _sleeps(monkeypatch, lambda n, _s: capture._STOP.set())
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert c.writes == [] and c.cbs == {}
+
+
+def test_a_recovery_during_a_session_ends_it_with_no_stop_command(tmp_path, monkeypatch):
+    """Each write to a radio that powers off would wait for its own limit."""
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    n_start = len(M.start_sequence(capture.MUSE_DEFAULT_PRESET))
+
+    def on_sleep(n, _secs):
+        if n == n_start + 1:
+            capture._RECOVER.set()
+        elif n > n_start + 1:
+            capture._STOP.set()
+
+    _sleeps(monkeypatch, on_sleep)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert c.writes == [M.command(x) for x in M.start_sequence(capture.MUSE_DEFAULT_PRESET)]
+
+
+def test_a_failed_link_is_counted_and_the_gatt_table_is_recorded_after_the_subscribe(tmp_path, monkeypatch):
+    import blestats
+
+    c = FakeMuse()
+    _inject(monkeypatch, c)
+    order = []
+
+    async def record(client, addr, name):
+        order.append((client is c, addr, name, set(c.cbs) == set(M.NOTIFY_CHARS), list(c.writes)))
+        capture._STOP.set()
+        raise ConnectionError("link lost")
+
+    monkeypatch.setattr(capture, "_gatt_record_rail", record)
+    _sleeps(monkeypatch, lambda n, _s: None)
+    before = blestats.failures("link", ADDR).get("ConnectionError", 0)
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert order == [(True, ADDR, "Muse", True, [])]
+    assert blestats.failures("link", ADDR)["ConnectionError"] == before + 1

@@ -224,9 +224,13 @@ export function merge3(oText, aText, bText) {
       const r = pick(label(id), O.byId.get(id), A.byId.get(id), B.byId.get(id));
       if (!r.drop) list.push(r.value);
     }
+    /* A side that had the module and has it no more DELETED its name. With no entry left, the name goes
+       too: `RATCHET` counts each name in the ledger, so an empty list that came back reds a clean rebase. */
+    const nameDeleted = idsOf(O, k) != null && (aIds == null || bIds == null);
+    if (nameDeleted && !list.length) continue;
     /* A group both sides emptied is still a group: keep the key with its empty list rather than
        deleting a module name neither side deleted. */
-    if (aIds != null || bIds != null) out[k] = list;
+    out[k] = list;
   }
   if (conflicts.length) return { conflict: conflicts.join('\n') };
   return { text: serialize(A.indent, A.nl, out) };
@@ -345,6 +349,25 @@ function selftest() {
   A('a deletion on one side is honoured', !r5.conflict && JSON.parse(r5.text)['a-dsp.js'].length === 0, r5.conflict);
   const r6 = merge3(base, oursEdit, empty);
   A('an edit against a deletion is a conflict', !!r6.conflict, r6.text);
+
+  // The NAME of a module is deleted with its last entry, from either side, and only then.
+  const two = JSON.stringify({ ...JSON.parse(base), 'b-dsp.js': [ent(40, 'if (g >= h) {', 'real-gap')] }, null, 2) + '\n';
+  const names = (m) => (m.text ? Object.keys(JSON.parse(m.text)).join(',') : m.conflict);
+  const twoPlus = JSON.stringify({ ...JSON.parse(oursAdd), 'b-dsp.js': [ent(40, 'if (g >= h) {', 'real-gap')] }, null, 2) + '\n';
+  A('a module name that THEIRS deletes stays deleted', names(merge3(two, twoPlus, base)) === '_README,a-dsp.js', names(merge3(two, twoPlus, base)));
+  A('a module name that OURS deletes stays deleted', names(merge3(two, base, twoPlus)) === '_README,a-dsp.js', names(merge3(two, base, twoPlus)));
+  const noA = JSON.stringify({ _README: ['a readme line'] }, null, 2) + '\n';
+  const rKept = merge3(base, noA, theirsAdd);
+  A(
+    'a deleted module name comes back with an entry the other side added',
+    !rKept.conflict &&
+      JSON.parse(rKept.text)
+        ['a-dsp.js'].map((e) => e.line)
+        .join(',') === '30',
+    rKept.conflict
+  );
+  A('an empty module that both sides carry stays', names(merge3(empty, empty, empty)) === '_README,a-dsp.js', names(merge3(empty, empty, empty)));
+  A('an empty module that one side ADDS stays', names(merge3(noA, noA, empty)) === '_README,a-dsp.js', names(merge3(noA, noA, empty)));
 
   // Literals: carried, and taken from the side that changed them.
   const r7 = merge3(base, J('a-dsp.js', [ent(10, 'if (a >= b) {', 'no-distinguishing-input')], ['a readme line', 'and one more']), theirsAdd);

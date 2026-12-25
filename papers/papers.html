@@ -11,6 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tepna — Working Preprints</title>
 <link rel="stylesheet" href="../licensing/dex-license.css">
+<link rel="stylesheet" href="../dex-badges.css">
 <link rel="stylesheet" href="paper.css">
 <style>
   .plist{list-style:none;padding:0;margin:18px 0 0;}
@@ -195,6 +196,23 @@
       <div class="tags"><span class="tag persp">perspective</span><span class="tag">no new tool</span><span class="tag">out of current scope</span></div>
     </li>
   </ul>
+
+  <h2 class="sec">Real records against synthetic patients</h2>
+  <table class="data" id="realVsSynthetic">
+    <caption class="tbl-cap"><b>ODI-4 against the AHI, on synthetic patients and on real sleep studies.</b> The disc before a slope or a bias is the evidence grade of ODI-4 itself (validated, <code>oxydex-registry.js</code>). It is not a grade of the agreement. A count is measured.</caption>
+    <thead><tr><th>Quantity</th><th>Synthetic</th><th>Real (SHHS1)</th></tr></thead>
+    <tbody>
+      <tr><td>Slope of ODI-4 against the AHI</td><td><span style="white-space:nowrap"><span class="ev ev-validated" title="Validated — grade of ODI-4 in oxydex-registry.js"></span> <!-- CLAIM ixRobustnessBenchmarkRobAbSlope20 = 0.812 FROM analysis/published-numbers/robustness-benchmark-2026-11-25.json#claims/slopeCg20 -->0.812</span><br>
+        <span style="white-space:nowrap"><span class="ev ev-measured" title="Measured — a count of the population"></span> <!-- CLAIM ixRobustnessBenchmarkRobAbNights = 114934 FROM analysis/published-numbers/robustness-benchmark-2026-11-25.json#claims/nights -->114,934&nbsp;nights</span></td><td><span style="white-space:nowrap"><span class="ev ev-validated" title="Validated — grade of ODI-4 in oxydex-registry.js"></span> <!-- CLAIM ixOdi4AhiBiasShhsSlopeAhi = 0.107 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/olsSlopeVsAhi -->0.107</span> against the scored AHI<br>
+        <span style="white-space:nowrap"><span class="ev ev-measured" title="Measured — a count of the population"></span> <!-- CLAIM ixOdi4AhiBiasShhsNAhi = 5136 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/nVsScoredAhi -->5,136&nbsp;records</span><br>
+        <span style="white-space:nowrap"><span class="ev ev-validated" title="Validated — grade of ODI-4 in oxydex-registry.js"></span> <!-- CLAIM ixOdi4AhiBiasShhsSlopeDesat = 0.536 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/olsSlopeVsDesat -->0.536</span> against the expert desaturation index<br>
+        <span style="white-space:nowrap"><span class="ev ev-measured" title="Measured — a count of the population"></span> <!-- CLAIM ixOdi4AhiBiasShhsNDesat = 4932 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/nVsExpertDesat -->4,932&nbsp;records</span></td></tr>
+      <tr><td>Mean bias of ODI-4 in the severe stratum (AHI ≥ 30), events/h</td><td><span style="white-space:nowrap"><span class="ev ev-validated" title="Validated — grade of ODI-4 in oxydex-registry.js"></span> <!-- CLAIM ixRobustnessBenchmarkRobAbSevereBias20 = -7.24 FROM analysis/published-numbers/robustness-benchmark-2026-11-25.json#claims/severeBiasCg20 -->−7.24</span><br>
+        <span style="white-space:nowrap"><span class="ev ev-measured" title="Measured — a count of the population"></span> <!-- CLAIM ixRobustnessBenchmarkRobAbSevereNights = 29564 FROM analysis/published-numbers/robustness-benchmark-2026-11-25.json#claims/severeNights -->29,564&nbsp;nights</span></td><td><span style="white-space:nowrap"><span class="ev ev-validated" title="Validated — grade of ODI-4 in oxydex-registry.js"></span> <!-- CLAIM ixOdi4AhiBiasShhsSevBias = -50.4 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/realSevereBias -->−50.4</span><br>
+        <span style="white-space:nowrap"><span class="ev ev-measured" title="Measured — a count of the population"></span> <!-- CLAIM ixOdi4AhiBiasShhsSevN = 3008 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/realSevereN -->3,008&nbsp;records</span></td></tr>
+    </tbody>
+  </table>
+  <p class="tbl-cap"><b>Sources.</b> Synthetic: <code>analysis/published-numbers/robustness-benchmark-2026-11-25.json</code>. Real: <code>analysis/published-numbers/odi4-shhs-2026-09-22.json</code>. <b>How to read it.</b> ODI-4 follows the AHI more closely on the synthetic patients than on the real records in both rows. Three things differ between the columns, so the gap is not detector error alone. SHHS scored a hypopnea with no need for a desaturation, but the generator gives each synthetic event a desaturation. The two runs used different versions of the detector. The severe stratum of the synthetic patients was fitted to the AHI values of SHHS1, so that stratum is not an independent population.</p>
 
   <div class="pipe">
     <h3>Candidate papers in the backlog (forward agenda — see <code>PAPERS-ROADMAP-2026-06-24-BRIEF.md</code>)</h3>

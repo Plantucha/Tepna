@@ -366,7 +366,6 @@ function exportCSV() {
         'DESATURATION PROFILE',
         '  Delta-Index,' + n.desat.deltaIndex,
         '  SpO2 CoV %,' + n.desat.spo2CoV,
-        '  T-AUC Weighted,' + n.desat.tAucWeighted,
         '  AUC-90 Total (%-min),' + n.desat.auc90Total,
         '  AUC-90 Rate (%-min/hr),' + n.desat.auc90Rate,
         '  Dip-3 Rate (/hr),' + n.desat.dip3Rate,
@@ -385,7 +384,7 @@ function exportCSV() {
       lines.push(
         '',
         'HR PROFILE',
-        '  Circadian Score (bpm),' + _hpv(n.hrProf.circadianScore),
+        '  Pulse end minus start (bpm),' + _hpv(n.hrProf.circadianScore),
         '  Deceleration Capacity (bpm),' + _hpv(n.hrProf.decCapacity),
         '  Approx Entropy (ApEn),' + _hpv(n.hrProf.apEn),
         '  Bradycardia Events,' + n.hrProf.bradyCount,
@@ -505,7 +504,7 @@ function exportCSV() {
       lines.push('', 'ODI-1', '  ODI-1 (events/hr),' + n.odi1.odi1Rate, '  ODI-1 total events,' + n.odi1.odi1Total);
     }
     if (n.mos) {
-      lines.push('', 'McGILL OxiMetry Score (MOS)', '  MOS (0-4),' + n.mos.mos, '  MOS Label,' + n.mos.mosLabel);
+      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + n.mos.mos, '  Grade limits,' + n.mos.mosLabel);
     }
     if (n.ahiEst) {
       lines.push(
@@ -539,7 +538,7 @@ function exportCSV() {
            never reported. A bare concatenation writes the word "null" into the cell, so each goes
            through the helper the seven lines above already use. */
         '  Motion Bursts,' + _exCell(ex.motionBursts),
-        '  Longest Clean Run (min),' + _exCell(ex.longestCleanRun),
+        '  Longest run above 95 % (min),' + _exCell(ex.longestCleanRun),
         '  Nadir Density (/hr),' + _exCell(ex.nadirDensity),
         '  T95 Burden Score,' + (ex.t95BurdenScore !== null ? ex.t95BurdenScore : ''),
         '  ODI-4/ODI-1 Ratio,' + (ex.odi41ratio !== null ? ex.odi41ratio : '')
@@ -556,13 +555,12 @@ function exportCSV() {
         '  CDI (/hr),' + csvNum(ro.cdi),
         '  Post-Dip HR Response (bpm),' + (ro.postDipHrResponse !== null ? ro.postDipHrResponse : ''),
         '  HR Decel Runs,' + csvNum(ro.hrDecelRuns),
-        '  SpO2-HR Decoupling (%),' + csvNum(ro.spo2HrDecouplingPct),
         '  Intra-Night NSI (E/M/L),' + (ro.intraNightNSI ? ro.intraNightNSI.join('/') : '')
       );
     }
     if (n.patScore) {
       var ps = n.patScore;
-      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel, '  UARS Score (0-3),' + ps.uarsScore, '  UARS Label,' + ps.uarsLabel);
+      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel);
     }
     var _hasSP = n.dfa || n.fft || n.hrEnt || n.spo2Ent || n.ssi;
     if (_hasSP) {
@@ -617,18 +615,12 @@ function exportCSV() {
     if (n.hypLoad) {
       lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad), '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || ''));
     }
-    var _hasCI = n.vagal || n.recIdx || n.sleepP || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
+    var _hasCI = n.recIdx || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
     if (_hasCI) {
       lines.push('', 'COMPOSITE INDICES');
     }
-    if (n.vagal) {
-      lines.push('  Vagal Index,' + n.vagal.vagalIndex, '  Vagal Label,' + n.vagal.vagalLabel);
-    }
     if (n.recIdx) {
       lines.push('  Recovery Index,' + n.recIdx.recoveryIndex, '  Recovery Label,' + n.recIdx.riLabel);
-    }
-    if (n.sleepP) {
-      lines.push('  Sleep Pressure Index,' + n.sleepP.spi, '  SPI Label,' + n.sleepP.spiLabel);
     }
     if (n.breathI) {
       lines.push('  Breathing Irregularity CV (%),' + csvNum(n.breathI.biCV), '  BI Label,' + (n.breathI.biLabel || n.breathI.biReason || ''));

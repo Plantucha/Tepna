@@ -128,7 +128,7 @@ def test_boot_start_state_recovers_a_session_the_detector_LOST_SIGHT_of():
     text = _j([(began + i * 30_000, "Therapy") for i in range(10)]) + "\n" + _unreach(began + 10 * 30_000) + "\n"
     watch, why = L.boot_start_state(L.journal_rows(text), None, None, began + 11 * 30_000)
     assert watch.began_at_ms == float(began), why
-    assert "therapy appears to be running" in why
+    assert "the journal ends in therapy" in why
 
 
 def test_the_end_is_the_FIRST_non_therapy_row_not_the_last_therapy_one():

@@ -2112,7 +2112,15 @@ function adaptEnvelopeNode(json, node, filename) {
     // field is ABSENT, not a zero — do NOT fold it into any confirmed finding or baseline.
     var _apneaSuppressed = !!(json.apnea && json.apnea.reportable === false);
     var _sleepSuppressed = !!(json.sleep && json.sleep.suppressed === true);
-    summary.ambulatory = !!(json.recording && json.recording.ambulatory) || _apneaSuppressed || _sleepSuppressed;
+    /* ∅ THREE ANSWERS, NOT TWO. ECGDex writes `recording.ambulatory: null` when it cannot decide, for
+       example with no accelerometer. `!!` made that null a `false`, which says "measured, and the
+       person did not walk". Only a boolean is a decision here. A suppressed sleep or apnea block is one
+       too, because the node suppresses on `ambulatory` alone. Any other value stays null, and the
+       reason of the node travels beside it. */
+    var _ambRec = json.recording && typeof json.recording.ambulatory === 'boolean' ? json.recording.ambulatory : null;
+    summary.ambulatory = _apneaSuppressed || _sleepSuppressed ? true : _ambRec;
+    if (summary.ambulatory == null)
+      summary.ambulatoryReason = json.recording && json.recording.activityScoreReason ? String(json.recording.activityScoreReason) : 'the export states no ambulatory decision';
     summary.cvhrIndex = json.apnea && !_apneaSuppressed && json.apnea.cvhrIndex != null ? json.apnea.cvhrIndex : null;
     /* ECGDex's `apnea.estimatedAHI` is RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and is NOT read
        into `summary.estAHI` any more — not even when a LEGACY export still carries it.
@@ -7206,18 +7214,18 @@ function _legBestShift(legA, legB, spec, minWindows) {
 function _hasReadback(r) {
   return !!r && r.rtcResetSuspect !== true && r.rtcOffsetS != null && isFinite(r.rtcOffsetS);
 }
-/* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
+/* Record `ri` against each partner record, before and after `offsetSec`. `skip` holds, by index, the records that
    have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
    reset or a recorded seam cannot judge either: `detectClockSkew` leaves the same records out of the fit. */
-function testClockShift(recs, node, offsetSec, skip) {
+function testClockShift(recs, ri, offsetSec, skip) {
   var tests = /** @type {any[]} */ ([]);
   var usable = function (r) {
     return r && !r.dateUnknown && r.series;
   };
-  (recs || []).forEach(function (r) {
-    if (!usable(r) || r.node !== node || _hasReadback(r)) return; // a read record does not move, so it tests no move
-    recs.forEach(function (o) {
-      if (!usable(o) || o.node === node || (skip && skip[o.node]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
+  [recs[ri]].forEach(function (r) {
+    if (!usable(r) || _hasReadback(r)) return; // a read record does not move, so it tests no move
+    recs.forEach(function (o, oi) {
+      if (!usable(o) || o.node === r.node || (skip && skip[oi]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
       [
         { key: 'hr', spec: HR_SPEC },
         { key: 'resp', spec: RESP_SPEC }
@@ -7281,8 +7289,8 @@ function testClockShift(recs, node, offsetSec, skip) {
    that record before this search (`clockAlignmentApplied`), so it is a partner and not the suspect. The mark is on
    the record, because a second file of the same node can have no measurement. When two nodes or more disagree with
    the measured clock by one shift, two late devices and one wrong measurement look the same. The finding then
-   names no culprit: `node` is null, and `offsetSec` is the shift of the first node in `nodes`. `skip` holds the nodes
-   with a proposed shift, which the veto tests.
+   names no culprit: `node` is null, and `offsetSec` is the shift of the first node in `nodes`. `skip` holds, by
+   index, the records with a proposed shift, which the veto tests.
    The search reads the heart rate only. A CPAP with no heart rate gets no search. */
 var SHIFT_SEARCH_MIN_WINDOWS = 48;
 /* 48 windows is 4 h. The search takes the best of 49 steps, and the veto tests one shift, so the 12 windows of the
@@ -7291,8 +7299,8 @@ var SHIFT_SEARCH_MIN_WINDOWS = 48;
    under it has no answer, which is not "the clock is correct". */
 function searchClockShifts(recs, skip) {
   var usable = (recs || [])
-    .filter(function (r) {
-      return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
+    .filter(function (r, ri) {
+      return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[ri]);
     })
     .map(function (r) {
       return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied || _hasReadback(r), leg: _rateLeg(r.series.hr, HR_SPEC) };
@@ -11188,6 +11196,34 @@ function fitClockOffsetPooled(anchorTimes, channels, opts) {
    compared with, by a consistent sign — one device disagreeing with all the
    others is the one that is wrong, whereas two nodes disagreeing only with each
    other names nobody (reported, not attributed). */
+/* CAN TWO RECORDS MEET? (T4, Tern #21252) The lag search looks `maxLagSec` to each side. Two records whose
+   events lie further apart than that share no candidate lag, so nothing can compare their clocks: such a
+   pair is NOT EXAMINED, and that is not agreement. */
+function _recsCanMeet(a, b, opts) {
+  var span = function (r) {
+    return _stampSpan((r && r.events) || [], function (e) {
+      return e.tMs;
+    });
+  };
+  return _spansCanMeet(span(a), span(b), opts);
+}
+/* The first and the last finite stamp of a list. A list with none gives `lo > hi`. */
+function _stampSpan(list, stampOf) {
+  var lo = Infinity,
+    hi = -Infinity;
+  for (var i = 0; i < list.length; i++) {
+    var t = stampOf(list[i]);
+    if (t == null || !isFinite(t)) continue;
+    if (t < lo) lo = t;
+    if (t > hi) hi = t;
+  }
+  return { lo: lo, hi: hi };
+}
+function _spansCanMeet(x, y, opts) {
+  var maxMs = (opts && opts.maxLagSec != null ? opts.maxLagSec : 5400) * 1000;
+  if (x.lo > x.hi || y.lo > y.hi) return false;
+  return Math.max(x.lo, y.lo) - Math.min(x.hi, y.hi) <= maxMs;
+}
 function detectClockSkew(recs, opts) {
   opts = opts || {};
   var tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
@@ -11263,8 +11299,13 @@ function detectClockSkew(recs, opts) {
       });
   };
   var pairs = [];
+  var pairsNotExamined = 0;
   for (var i = 0; i < dated.length; i++)
     for (var j = i + 1; j < dated.length; j++) {
+      if (!_recsCanMeet(dated[i], dated[j], opts)) {
+        if (dated[i].node !== dated[j].node) pairsNotExamined++;
+        continue;
+      }
       var est = estimateEventLag(times(dated[i]), times(dated[j]), opts);
       if (!est) continue;
       pairs.push({
@@ -11283,35 +11324,39 @@ function detectClockSkew(recs, opts) {
         skewed: Math.abs(est.lagSec) > tolSec && est.peakOverFloor != null && est.peakOverFloor >= minPeak
       });
     }
-  // attribute: a node skewed against EVERY partner, all with the same sign
-  var byNode = {};
+  /* attribute: a RECORD skewed against EVERY partner it can meet, all with the same sign. The record is the
+     unit (T4, Tern #21252). A node can have two records, of two nights or of two sides of a clock set, and
+     the good one voted for the late one. */
+  var byRec = {};
   pairs.forEach(function (p) {
     /* `estimateEventLag(A, B).lagSec` is the shift that must be ADDED TO A to line it up with B.
        So A's own correction is +lag and B's is its negation — getting this backwards inverts the
        sign of every reported skew, which is why the gate pins the direction and not just the size. */
-    (byNode[p.a] = byNode[p.a] || []).push({ other: p.b, lagSec: p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
-    (byNode[p.b] = byNode[p.b] || []).push({ other: p.a, lagSec: -p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
+    (byRec[p.aRec] = byRec[p.aRec] || []).push({ other: p.b, lagSec: p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
+    (byRec[p.bRec] = byRec[p.bRec] || []).push({ other: p.a, lagSec: -p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
   });
   /* ONE PAIR NAMES NO CLOCK (board #20964, OV-1). A lag between two nodes is one number about BOTH
      clocks. With a single partner, the two sides each pass every test below with opposite signs, so
      both got a finding, both moved, and the delay came back inverted. A finding needs two DISTINCT
      partner nodes; a second record of the same node is not a second witness. */
-  var _partners = function (node) {
+  var _partners = function (ri) {
     var seen = {};
-    (byNode[node] || []).forEach(function (r) {
-      if (r.other !== node) seen[r.other] = 1;
+    (byRec[ri] || []).forEach(function (r) {
+      if (r.other !== recs[ri].node) seen[r.other] = 1;
     });
     return Object.keys(seen).length;
   };
   var findings = [];
-  Object.keys(byNode).forEach(function (node) {
+  Object.keys(byRec).forEach(function (key) {
+    var ri = +key;
+    var node = recs[ri].node;
     /* The pair of two records of this node is not a partner of it: both halves of a late node share its
        clock, so that pair shows no lag and `every` below refused the finding (Petrel #21029, P3). */
-    var rel = byNode[node].filter(function (r) {
+    var rel = byRec[ri].filter(function (r) {
       return r.other !== node;
     });
     if (
-      _partners(node) < 2 ||
+      _partners(ri) < 2 ||
       !rel.every(function (r) {
         return r.skewed;
       })
@@ -11348,6 +11393,7 @@ function detectClockSkew(recs, opts) {
     if (rel.length > 1 && spread > agreeTol) return;
     findings.push({
       node: node,
+      rec: ri,
       // The correction to ADD to this node's timestamps to align it with the rest.
       offsetSec: medLag,
       againstNodes: rel
@@ -11376,14 +11422,14 @@ function detectClockSkew(recs, opts) {
                         Three clocks that all disagree give three such pairs, and gave no word. */
   var _named = {};
   findings.forEach(function (f) {
-    _named[f.node] = 1;
+    _named[f.rec] = 1;
   });
   var _onePair = function (p) {
-    return _partners(p.a) < 2 || _partners(p.b) < 2;
+    return _partners(p.aRec) < 2 || _partners(p.bRec) < 2;
   };
   var unattributed = pairs
     .filter(function (p) {
-      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
+      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.aRec] && !_named[p.bRec]));
     })
     .map(function (p) {
       /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
@@ -11410,11 +11456,12 @@ function detectClockSkew(recs, opts) {
      with `source:'rtc-readback'` (distinct from `pairwise`/`pooled`) so a consumer can tell where the
      number came from. Reset-suspect recs are excluded above; their placement is unmeasured, not
      off by a knowable amount. */
-  (recs || []).forEach(function (r) {
+  (recs || []).forEach(function (r, ri) {
     var o = _readbackShiftSec(r, tolSec);
     if (o == null) return;
     findings.push({
       node: r.node,
+      rec: ri,
       offsetSec: o,
       againstNodes: [],
       peakOverFloor: null,
@@ -11424,7 +11471,7 @@ function detectClockSkew(recs, opts) {
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
-  return { pairs: pairs, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+  return { pairs: pairs, pairsNotExamined: pairsNotExamined, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
 }
 
 var RTC_READBACK_METHOD = 'device+host RTC readback (`_rtclog.csv` via capture-host/writers.RingClockLogWriter, matched within \u00b112 h of the recording start)';
@@ -11461,12 +11508,27 @@ function _beatSkewCheck(recs, pairs, opts) {
   var withBeats = (recs || []).filter(function (r) {
     return r && r.beats && r.beats.n >= minBeats && !r.dateUnknown;
   });
-  if (withBeats.length < 2) return { pairs: [], reason: 'fewer than two nodes carry a usable beat series' };
+  if (withBeats.length < 2) return { pairs: [], pairsNotExamined: 0, reason: 'fewer than two nodes carry a usable beat series' };
+  /* A record can carry beats and no event, so its beats say when it ran. Each span is read ONE time: a night
+     holds tens of thousands of beats, and a span for each pair cost 40 s over 60 nights (Tern #24618). */
+  var spans = withBeats.map(function (r) {
+    return _stampSpan(r.beats.tMs, function (t) {
+      return t;
+    });
+  });
   var out = [];
+  var notExamined = 0;
   for (var i = 0; i < withBeats.length; i++)
     for (var j = i + 1; j < withBeats.length; j++) {
       var A = withBeats[i],
         B = withBeats[j];
+      /* Two nights share no beat, so a fit over them compares nothing (T4). The pair is counted, not dropped. */
+      if (!_spansCanMeet(spans[i], spans[j], opts)) {
+        if (A.node !== B.node) notExamined++;
+        continue;
+      }
+      var aRec = recs.indexOf(A),
+        bRec = recs.indexOf(B);
       /* A PAIR WHOSE EITHER SIDE CARRIES A DECLARED CLOCK DEFECT REFUSES BEFORE THE FIT (D17, #3989).
          `fitClockDrift` fits an offset AND a rate across the whole span, so a device-clock step
          inside it lands in both numbers — and `confident:true` over a stepped span is the shape
@@ -11478,6 +11540,8 @@ function _beatSkewCheck(recs, pairs, opts) {
         out.push({
           a: A.node,
           b: B.node,
+          aRec: aRec,
+          bRec: bRec,
           offsetSec: null,
           driftPpm: null,
           wrappedDriftPpm: null,
@@ -11497,6 +11561,8 @@ function _beatSkewCheck(recs, pairs, opts) {
         out.push({
           a: A.node,
           b: B.node,
+          aRec: aRec,
+          bRec: bRec,
           offsetSec: null,
           driftPpm: null,
           wrappedDriftPpm: null,
@@ -11512,13 +11578,16 @@ function _beatSkewCheck(recs, pairs, opts) {
          compared directly. `estimateEventLag(A,B)` and `fitClockDrift(A,B)` share the a→b direction. */
       var ev = null;
       for (var k = 0; k < (pairs || []).length; k++) {
-        if (pairs[k].a === A.node && pairs[k].b === B.node) ev = pairs[k].lagSec;
-        else if (pairs[k].a === B.node && pairs[k].b === A.node) ev = -pairs[k].lagSec;
+        /* By RECORD: a node has one record for each night, and each night has its own lag (T3). */
+        if (pairs[k].aRec === aRec && pairs[k].bRec === bRec) ev = pairs[k].lagSec;
+        else if (pairs[k].aRec === bRec && pairs[k].bRec === aRec) ev = -pairs[k].lagSec;
       }
       var beatSec = fit.offsetMs / 1000;
       out.push({
         a: A.node,
         b: B.node,
+        aRec: aRec,
+        bRec: bRec,
         offsetSec: +beatSec.toFixed(3),
         nBeats: Math.min(A.beats.n, B.beats.n),
         correspondence: fit.medianCorrespondence,
@@ -11551,7 +11620,7 @@ function _beatSkewCheck(recs, pairs, opts) {
         disagrees: ev == null || fit.confident !== true ? null : Math.abs(beatSec - ev) > 2 * (opts.matchSec != null ? opts.matchSec : 60)
       });
     }
-  return { pairs: out };
+  return { pairs: out, pairsNotExamined: notExamined };
 }
 
 /* P8/kernel: compare each node's stamped physiology-kernel hash against THIS
@@ -11699,7 +11768,7 @@ function runFusion(recs, opts) {
       var ok = !!(a && a.ca);
       _nodeOk[r.node] = _nodeOk[r.node] == null ? ok : _nodeOk[r.node] && ok;
     });
-    recs = (recs || []).map(function (r) {
+    recs = (recs || []).map(function (r, ri) {
       var a = _alignOf(r);
       if (!a) return r;
       if (a.refuse || !_nodeOk[r.node]) {
@@ -11711,6 +11780,7 @@ function runFusion(recs, opts) {
       _measuredNodes[r.node] = true;
       alignApplied.push({
         node: r.node,
+        rec: ri,
         rung: a.ca.rung || null,
         rungLevel: a.ca.rungLevel,
         shiftMs: a.ca.shiftMs,
@@ -11732,12 +11802,12 @@ function runFusion(recs, opts) {
      Each record moves by its OWN readback. A second record of the node can be of another night, or can
      follow a clock set, so the offset of its neighbour says nothing about it. */
   if (opts.applyClockSkew !== false) {
-    recs = (recs || []).map(function (r) {
+    recs = (recs || []).map(function (r, ri) {
       var o = _readbackShiftSec(r, _tolSec);
       if (o == null || !_movesByReadback(r)) return r;
       var copy = _shiftRec(r, o * 1000);
       copy.clockSkewApplied = { offsetSec: o, peakOverFloor: null, method: RTC_READBACK_METHOD, source: 'rtc-readback', z: null, pValue: null, spreadSec: null };
-      skewApplied.push({ node: r.node, offsetSec: o, source: 'rtc-readback', spreadSec: null, rateTests: [], confirmed: null, notConfirmedReason: null });
+      skewApplied.push({ node: r.node, rec: ri, offsetSec: o, source: 'rtc-readback', spreadSec: null, rateTests: [], confirmed: null, notConfirmedReason: null });
       return copy;
     });
   }
@@ -11752,12 +11822,6 @@ function runFusion(recs, opts) {
   function _movesByReadback(r) {
     var hr = r && r.series && r.series.hr;
     return _ownReadback(r) || (_hasReadback(r) && !_measuredNodes[r.node] && !!(hr && hr.pts && hr.pts.length));
-  }
-  var _heldNodes = {};
-  if (opts.applyClockSkew !== false) {
-    (recs || []).forEach(function (r) {
-      if (_ownReadback(r)) _heldNodes[r.node] = true;
-    });
   }
   var skew = detectClockSkew(recs, { toleranceSec: _tolSec, minPeakOverFloor: opts.minPeakOverFloor });
   /* REFINE the coarse skew to seconds, and ATTRIBUTE it per contributing sensor.
@@ -11815,30 +11879,37 @@ function runFusion(recs, opts) {
         return { node: r.node, channel: imp, times: byImpulse[imp] };
       });
   };
-  var _fitFor = function (node) {
-    /** @type {any} */ var anchor = null;
+  /* ONE FIT FOR EACH RECORD (T3, Tern #21252). The anchor was the LAST record of the node, and its shift
+     moved each record of the node: with two nights, the order of the files decided if a correct night
+     moved. The partners are the records of other nodes that this record can meet. */
+  var _fitFor = function (rec) {
+    var anchor = _timesOf(rec);
     /** @type {any[]} */ var chans = [];
     (recs || []).forEach(function (r) {
-      if (!r || r.dateUnknown || !r.events || !r.events.length) return;
-      if (r.node === node) {
-        anchor = _timesOf(r);
-        return;
-      }
-      chans = chans.concat(_chansOf(r));
+      if (!r || r.dateUnknown || !r.events || !r.events.length || r.node === rec.node) return;
+      if (_recsCanMeet(rec, r, opts)) chans = chans.concat(_chansOf(r));
     });
     /* POOLED, not voted (POOLED-CLOCK-FIT-2026-07-31-BRIEF §5.5). A REPORTED refinement only —
        `skewApplied` below shifts events by `skew.findings[].offsetSec` from `detectClockSkew`, never by
        anything computed here — so the cutover changes what a reader is TOLD, not what is done to the
        data. On the 31-night corpus it put 29/29 pre-correction nights in the expected band against
        22/25 for the vote, and resolved 4 nights no single channel could fit at all. */
-    return anchor && anchor.length && chans.length ? fitClockOffsetPooled(anchor, chans, opts) : null;
+    return anchor.length && chans.length ? fitClockOffsetPooled(anchor, chans, opts) : null;
   };
-  var _fitNodes = {};
-  (recs || []).forEach(function (r) {
-    if (!r || r.dateUnknown || !r.events || !r.events.length || _fitNodes[r.node]) return;
-    _fitNodes[r.node] = 1;
-    var fit = _fitFor(r.node);
-    if (fit) skewFits[r.node] = fit;
+  /** @type {any[]} */ var recFits = (recs || []).map(function (r) {
+    return r && !r.dateUnknown && r.events && r.events.length ? _fitFor(r) : null;
+  });
+  /* `clockSkew.fits` names ONE fit for each node, for the reader. With two records it is the confident one
+     with the largest z, so the order of the files does not decide it. Nothing moves by this map. */
+  recFits.forEach(function (fit, ri) {
+    if (!fit) return;
+    var cur = skewFits[recs[ri].node];
+    var rank = function (f) {
+      return [f.confident ? 1 : 0, f.z != null && isFinite(f.z) ? f.z : -Infinity, f.offsetSec != null && isFinite(f.offsetSec) ? f.offsetSec : -Infinity];
+    };
+    var a = rank(fit),
+      b = cur ? rank(cur) : null;
+    if (!b || a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])))) skewFits[recs[ri].node] = fit;
   });
 
   /* THE CORRECTION THAT IS APPLIED (EXPORT-PATH-UNREACHABLE-FOLLOWUPS-V).
@@ -11895,12 +11966,30 @@ function runFusion(recs, opts) {
       return s.fit.confident === true && s.fit.offsetSec != null && isFinite(s.fit.offsetSec) && Math.abs(s.fit.offsetSec - s.want) <= _tolSec;
     });
   });
-  var _cands = Object.keys(skewFits)
-    .filter(function (n) {
-      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n] && !_heldNodes[n];
+  /* A read record of the same node that is skewed against a partner of record `ri`: its good clock shows
+     that the PARTNER is the late one, so `ri` takes no shift from that partner (M1, Tern #21181). A read
+     record that met none of these partners says nothing about `ri` (T4). */
+  var _readSaysPartnerIsLate = function (ri) {
+    var mine = {};
+    skew.pairs.forEach(function (p) {
+      if (p.a === p.b) return;
+      if (p.aRec === ri) mine[p.bRec] = 1;
+      if (p.bRec === ri) mine[p.aRec] = 1;
+    });
+    return skew.pairs.some(function (p) {
+      if (p.a === p.b || !p.skewed) return false;
+      var sib = function (own, other) {
+        return own !== ri && recs[own].node === recs[ri].node && _ownReadback(recs[own]) && mine[other] === 1;
+      };
+      return sib(p.aRec, p.bRec) || sib(p.bRec, p.aRec);
+    });
+  };
+  var _cands = recFits
+    .map(function (fit, ri) {
+      return { node: recs[ri] ? recs[ri].node : null, rec: ri, fit: fit };
     })
-    .map(function (n) {
-      return { node: n, fit: skewFits[n] };
+    .filter(function (c) {
+      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, c.node) && !_measuredNodes[c.node] && !_ownReadback(recs[c.rec]) && !_readSaysPartnerIsLate(c.rec);
     })
     .filter(function (c) {
       return c.fit && c.fit.confident && c.fit.offsetSec != null && isFinite(c.fit.offsetSec) && Math.abs(c.fit.offsetSec) > _tolSec;
@@ -11942,12 +12031,15 @@ function runFusion(recs, opts) {
   /* A readback moved its record before this point, so its finding proposes no shift. */
   var _searchSkip = {};
   skew.findings.forEach(function (f) {
-    if (f.source !== 'rtc-readback') _searchSkip[f.node] = true;
+    if (f.source !== 'rtc-readback') _searchSkip[f.rec] = true;
   });
-  if (_pooledPick) _searchSkip[_pooledPick.node] = true;
+  _cands.forEach(function (c) {
+    if (c.node === _cands[0].node) _searchSkip[c.rec] = true;
+  });
   var rateSearch = searchClockShifts(recs, _searchSkip);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
-    var byNode = {};
+    var byRec = {};
+    var _listedRead = {};
     skew.findings.forEach(function (f) {
       /* The coarse finding's own number is superseded by the pooled one for the SAME node — same
          correction, measured better — so a night the coarse detector did accept is not shifted twice
@@ -11957,61 +12049,73 @@ function runFusion(recs, opts) {
          `rtc-readback` finding already moved its record, before the fits ran. A pairwise finding on
          that node is what is left over: it disagrees with a measurement, so it is listed, not applied. */
       if (f.source === 'rtc-readback') return;
-      /* M1 (Tern #21181): a readback is a fact about ONE record. When a read record of this node made a
-         pair of the finding, its good clock shows that the partners are the late ones, so no record moves.
-         When none did, the finding is about the records that nothing read, and those move. */
+      /* M1 (Tern #21181): a readback is a fact about ONE record. When a read record made a pair with a
+         partner of the finding, its good clock shows that the partners are the late ones, so no record
+         moves. When none did, the finding is about a record that nothing read, and that record moves. */
       var _listRead = function () {
-        recs.forEach(function (r) {
-          if (!_ownReadback(r) || r.node !== f.node) return;
-          skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: Math.abs(r.rtcOffsetS) > _tolSec ? 'readback-moved-this-node' : 'readback-found-this-clock-right' });
+        recs.forEach(function (r, ri) {
+          if (!_ownReadback(r) || r.node !== f.node || _listedRead[ri]) return;
+          _listedRead[ri] = true;
+          skewNotApplied.push({ node: f.node, rec: ri, offsetSec: f.offsetSec, reason: Math.abs(r.rtcOffsetS) > _tolSec ? 'readback-moved-this-node' : 'readback-found-this-clock-right' });
         });
       };
-      var _readMadeIt = skew.pairs.some(function (p) {
-        return p.a !== p.b && ((p.a === f.node && _ownReadback(recs[p.aRec])) || (p.b === f.node && _ownReadback(recs[p.bRec])));
-      });
-      if (_readMadeIt) {
+      if (_ownReadback(recs[f.rec]) || _readSaysPartnerIsLate(f.rec)) {
         _listRead();
         _heldFindings[f.node] = true;
         return;
       }
-      if (_pooledPick && f.node !== _pooledPick.node) {
-        skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
+      /* Held only when a record of the chosen node that MOVES can meet this one: a fit of another night
+         says nothing about this record (T3). */
+      var _heldBy =
+        _pooledPick && f.node !== _pooledPick.node
+          ? _cands.find(function (c) {
+              return c.node === _cands[0].node && _recsCanMeet(recs[f.rec], recs[c.rec], opts);
+            })
+          : null;
+      if (_heldBy) {
+        skewNotApplied.push({ node: f.node, rec: f.rec, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _heldBy.node });
         return;
       }
       _listRead();
-      byNode[f.node] = f;
+      byRec[f.rec] = f;
     });
-    if (_pooledPick) {
-      byNode[_pooledPick.node] = {
-        node: _pooledPick.node,
+    /* Each record of the chosen node moves by its OWN confident fit (T3). A record with none stays. */
+    _cands.forEach(function (c) {
+      if (!_pooledPick || c.node !== _pooledPick.node) return;
+      byRec[c.rec] = {
+        node: c.node,
+        rec: c.rec,
         /* `fitClockOffsetPooled` returns the shift that must be ADDED to the ANCHOR (this node) to
            line it up with the others — the same direction detectClockSkew's offsetSec carries, which
            is why it can be substituted here without a sign flip. The gate pins that direction. */
-        offsetSec: _pooledPick.fit.offsetSec,
-        peakOverFloor: _pooledPick.fit.z != null ? _pooledPick.fit.z : null,
+        offsetSec: c.fit.offsetSec,
+        peakOverFloor: c.fit.z != null ? c.fit.z : null,
         method: 'pooled joint fit across every partner channel (POOLED-CLOCK-FIT §5.5)',
         source: 'pooled',
-        z: _pooledPick.fit.z,
-        pValue: _pooledPick.fit.pValue,
-        spreadSec: _pooledPick.fit.spreadSec,
-        note: _pooledPick.fit.reason || null
+        z: c.fit.z,
+        pValue: c.fit.pValue,
+        spreadSec: c.fit.spreadSec,
+        note: c.fit.reason || null
       };
-    }
+    });
     /* THE VETO. A pairwise shift needs a rate that confirms it. A pooled shift reads many channels against its
        own null, so it applies until a rate contradicts it. Only a node of UNDISCIPLINED_NODES gets a pooled
        shift: the CPAP runs on its own clock and nothing sets it, so a real offset is likely there. No other
        device gets this exception. A pooled shift that no rate confirmed carries `confirmed: false` and why. An RTC readback is a measurement of the device
        clock, so no rate judges it. A refused shift leaves `findings`, because the banner says "realigned" for
-       each one, and it stays in `refused` with its reason and its tests. */
-    var _proposed = Object.assign({}, byNode);
-    Object.keys(_proposed).forEach(function (n) {
-      var f = _proposed[n];
-      var w = testClockShift(recs, n, f.offsetSec, _proposed);
-      f = byNode[n] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
+       each one, and it stays in `refused` with its reason and its tests.
+       Each record has its own shift, so each record has its own test (T3): the rates of one night do not judge another. */
+    var _proposed = Object.assign({}, byRec);
+    Object.keys(_proposed).forEach(function (key) {
+      var ri = +key,
+        f = _proposed[ri];
+      var w = testClockShift(recs, ri, f.offsetSec, _proposed);
+      f = byRec[ri] = Object.assign({}, f, { rateTests: w.tests, confirmed: w.confirmed, notConfirmedReason: w.reason });
       if (f.source === 'pooled' ? !w.contradicted : w.confirmed) return;
-      delete byNode[n];
+      delete byRec[ri];
       skewRefused.push({
-        node: n,
+        node: f.node,
+        rec: ri,
         offsetSec: f.offsetSec,
         source: f.source || 'pairwise',
         reason: w.reason,
@@ -12020,13 +12124,15 @@ function runFusion(recs, opts) {
     });
     /* The rate refused the pooled shift, so the outranked finding was held back for a move that did not happen.
        Its reason says so: neither clock moved (Tern #22957). */
-    if (_pooledPick && !byNode[_pooledPick.node]) {
-      var _refusedNode = _pooledPick.node;
-      skewNotApplied = skewNotApplied.map(function (m) {
-        if (m.reason !== 'pooled-fit-moved-another-node') return m; // a readback held this one, and it still does
-        return { node: m.node, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: _refusedNode };
+    skewNotApplied = skewNotApplied.map(function (m) {
+      if (m.reason !== 'pooled-fit-moved-another-node') return m; // a readback held this one, and it still does
+      /* Only the records of the chosen node that can meet this one held it. One of them still moves: the reason stands. */
+      var stillHeld = _cands.some(function (c) {
+        return byRec[c.rec] && c.node === _cands[0].node && _recsCanMeet(recs[m.rec], recs[c.rec], opts);
       });
-    }
+      if (stillHeld) return m;
+      return { node: m.node, rec: m.rec, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: m.movedNode };
+    });
     if (skewRefused.length) {
       skew = Object.assign({}, skew, {
         /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). A readback
@@ -12035,14 +12141,14 @@ function runFusion(recs, opts) {
           return (
             f.source === 'rtc-readback' ||
             !skewRefused.some(function (x) {
-              return x.node === f.node;
+              return x.rec === f.rec;
             })
           );
         })
       });
     }
-    recs = recs.map(function (r) {
-      var f = r && byNode[r.node];
+    recs = recs.map(function (r, ri) {
+      var f = r && byRec[ri];
       if (!f || !r.events || !r.events.length) return r;
       if (_ownReadback(r)) return r;
       var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true);
@@ -12060,6 +12166,7 @@ function runFusion(recs, opts) {
       };
       skewApplied.push({
         node: r.node,
+        rec: ri,
         offsetSec: f.offsetSec,
         source: f.source || 'pairwise',
         spreadSec: f.spreadSec != null ? f.spreadSec : null,
@@ -12070,21 +12177,37 @@ function runFusion(recs, opts) {
       return copy;
     });
   }
-  /* A record that nothing read, beside a record of its node that a readback moved or that held a finding.
-     It is listed when it stayed. */
-  (recs || []).forEach(function (r) {
+  /* A record that stayed beside a record of its node that moved, or that held a finding. It is listed with the
+     reason, because the clock of its neighbour says nothing about it. A record whose own confident fit is
+     inside the tolerance has a clock that agrees, so it is not listed. */
+  (recs || []).forEach(function (r, ri) {
     if (!r || !r.events || !r.events.length || r.rtcResetSuspect === true || r.clockSkewApplied || _ownReadback(r)) return;
-    var beside = skewApplied.some(function (a) {
-      return a.node === r.node && a.source === 'rtc-readback';
+    // A refused shift is in `refused` with its own reason.
+    if (
+      skewRefused.some(function (x) {
+        return x.rec === ri;
+      })
+    )
+      return;
+    var sib = skewApplied.filter(function (a) {
+      return a.node === r.node;
     });
-    if (beside || _heldFindings[r.node]) skewNotApplied.push({ node: r.node, offsetSec: null, reason: 'no-readback-on-this-record' });
+    var read = sib.some(function (a) {
+      return a.source === 'rtc-readback';
+    });
+    if (read || _heldFindings[r.node]) {
+      skewNotApplied.push({ node: r.node, rec: ri, offsetSec: null, reason: 'no-readback-on-this-record' });
+      return;
+    }
+    var fit = recFits[ri];
+    if (sib.length && !(fit && fit.confident)) skewNotApplied.push({ node: r.node, rec: ri, offsetSec: null, reason: 'no-confident-fit-on-this-record' });
   });
   /* THE CHECK ON THE MEASUREMENT (CPAP-CLOCK-CONSUMER §5). The pooled fit on a measured node ran on
      the shifted events, so its offset is the RESIDUAL. Both numbers are shown when the fit is
      confident; a residual over CLOCK_ALIGN_FLAG_SEC (one scoreable event, #9603 rule 3) flags. No
      confident fit ⇒ the residual is null and the flag is null: not checked, never "agreed" (§∅). */
   alignApplied.forEach(function (a) {
-    var fit = skewFits[a.node] || null;
+    var fit = recFits[a.rec] || null;
     var ok = !!(fit && fit.confident && fit.offsetSec != null && isFinite(fit.offsetSec));
     a.residualSec = ok ? fit.offsetSec : null;
     a.rung3EquivalentSec = ok ? a.shiftMs / 1000 + fit.offsetSec : null;
@@ -12479,6 +12602,8 @@ function runFusion(recs, opts) {
       refused: skewRefused,
       rateSearch: rateSearch,
       pairs: skew.pairs,
+      /* Pairs of two nodes whose records lie too far apart in time to compare. Not agreement (T4). */
+      pairsNotExamined: skew.pairsNotExamined,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
       /* UNCONDITIONAL, unlike `vetoes` beside it (D17). `vetoes` is absent when nothing was refused,

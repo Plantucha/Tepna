@@ -872,10 +872,10 @@ var OXY_RESEARCH_GROUPS = [
       'oxyCrash'
     ]
   ],
-  ['Heart Rate / HRV — Extended', ['hrFreq', 'respRate', 'hrAsym', 'hrQuart', 'hrCV', 'circHR', 'hrEnt', 'poincare', 'rmssdArc', 'hrNadirT', 'hrnDip', 'vagal', 'ssi', 'dfa', 'hrFlat', 'spo2HRLag']],
+  ['Heart Rate / HRV — Extended', ['hrFreq', 'respRate', 'hrAsym', 'hrQuart', 'hrCV', 'circHR', 'hrEnt', 'poincare', 'rmssdArc', 'hrNadirT', 'hrnDip', 'ssi', 'dfa', 'hrFlat', 'spo2HRLag']],
   ['HR Spike Kinematics', ['spkDecay', 'spkUnder', 'spkRise', 'spk50Rec']],
   ['Periodic Breathing & Pattern Probability', ['pbMet', 'fft', 'spo2Ent', 'patScore']],
-  ['Sleep Architecture — Extended', ['stageProxy', 'lcsp', 'recIdx', 'sleepP', 'breathI', 'rolling']],
+  ['Sleep Architecture — Extended', ['stageProxy', 'lcsp', 'recIdx', 'breathI', 'rolling']],
   ['Derived Indices & Recording QA', ['mos', 'ahiEst', 'extras', 'dataGaps', 'sbii', 'pred3p', 'desSev', 'ctPrec', 'tIdx', 'period', 'cross', 'spo2Adv', 'hrAdv', 'comp']]
 ];
 

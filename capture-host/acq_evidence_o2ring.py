@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from typing import Literal
+from typing import Literal, TypeGuard
 
 import acq_evidence as ae
 
@@ -49,6 +49,16 @@ def _start_ms(trailer: dict | None) -> float | None:
     if not math.isfinite(v) or v <= 0:
         return None
     return float(v)
+
+
+def _is_count(v) -> TypeGuard[int]:
+    """A whole number. A bool is a flag, and the parser and `len` give an int for a count."""
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+#: The reason word for a live span whose last row is stamped before its first row. Both stamps are
+#: the host clock's, so the host clock stepped back in the session and the two do not bound one stretch.
+SPAN_REFUSED_CLOCK_SEAM = "clock-seam"
 
 
 def clock_status_for_dat(trailer: dict | None) -> str:
@@ -135,10 +145,26 @@ def assemble_dat(
     # is SHORTER than the live-observed session is still a PARTIAL acquisition — the §6 VALID+PARTIAL
     # case: intact, hash-valid bytes that captured only part of what was observed. And a .dat can be
     # COMPLETE + INVALID (finalised but hash-mismatched). The two axes never collapse. ──
-    if not (trailer and trailer.get("finalized")):
+    #
+    # NO TRAILER IS NOT A TRAILER THAT SAYS "NOT FINALISED". A caller that holds no trailer read no
+    # finalisation flag, so this function has nothing to conclude from (invariant 1) and says UNKNOWN.
+    # The one measured word it can still pass on is the inventory's: a row whose `state` or
+    # `classified` reads PARTIAL was held against the device's own size or trailer by the classifier.
+    #
+    # THE BYTES ON DISK ARE HELD AGAINST THE TRAILER'S OWN COUNT. `total_seconds` is the ring's
+    # sample count (`oxyii.parse_oxy_trailer`), at `_RECORD_LEN` bytes each between the header and the
+    # trailer. A finalised trailer that declares 3600 over 1200 records read COMPLETE, with both
+    # numbers in the same envelope. A body shorter than the declared records is a PARTIAL acquisition.
+    # The test is on the bytes and not on `sample_count`, which is absent for a body with no whole grid.
+    if not isinstance(trailer, dict):
+        row_partial = "PARTIAL" in (inventory_row.get("state"), inventory_row.get("classified"))
+        completeness = ae.PARTIAL if (row_partial and size) else ae.UNKNOWN
+    elif not trailer.get("finalized"):
         completeness = ae.PARTIAL if size else ae.UNKNOWN
     elif duration_check.agrees is False:
         completeness = ae.PARTIAL  # finalised artifact, but shorter than the observed session
+    elif _is_count(size) and _is_count(stored_s) and size - _HEADER_LEN - _TRAILER_LEN < stored_s * _RECORD_LEN:
+        completeness = ae.PARTIAL  # finalised artifact, but fewer bytes than its trailer declares
     else:
         completeness = ae.COMPLETE
 
@@ -271,9 +297,15 @@ def assemble_live(
     sample_count = None if resumed else artifact_rows
     end_time_ms = None
     observed_s = None
+    # A LAST ROW BEFORE THE FIRST ROW IS A CLOCK SEAM, and a seam refuses (owner ruling 2026-09-17).
+    # It gave an end before the start and a negative observed duration under the source `observed`.
+    span_refused = None
     if artifact_start is not None and last_row_ms is not None:
-        end_time_ms = last_row_ms + 1000  # the CSV is 1 Hz, so its last row covers one second
-        observed_s = round((end_time_ms - artifact_start) / 1000)
+        if last_row_ms < artifact_start:
+            span_refused = SPAN_REFUSED_CLOCK_SEAM
+        else:
+            end_time_ms = last_row_ms + 1000  # the CSV is 1 Hz, so its last row covers one second
+            observed_s = round((end_time_ms - artifact_start) / 1000)
 
     return ae.AcquisitionEvidence(
         session_id=session_id,
@@ -312,5 +344,7 @@ def assemble_live(
             "resumed": resumed,
             # what `sample_count` cannot say on a resume: the rows THIS instance wrote
             "rows_this_instance": artifact_rows,
+            # why `end_time_ms` and the observed duration are absent beside two stamps; None otherwise
+            "span_refused": span_refused,
         },
     )

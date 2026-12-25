@@ -36,6 +36,7 @@ from writers import (
     append_daemon_start,
     append_pmd_negotiation,
     capture_filename,
+    writer_health,
     missing_identity,
     night_dir,
     open_sample_writers,
@@ -2819,37 +2820,50 @@ async def _connect_scan(addr: str, timeout: float = 15.0, adapter: str | None = 
     #
     # BOUNDED, as `_connect`'s note demands: the lock is held only for the scan's own `timeout`, so a
     # wedged scan cannot freeze every other device task the way an unbounded hold would.
-    if _O2_PASSIVE_SCAN:
-        try:
+    # COUNTED AS ITS OWN OP, beside `connect` (BLE-TRANSPORT-REDESIGN §1.5). A ring that does not
+    # advertise never reaches a connect, so one shared counter would mix "nobody wears it" with "the
+    # radio could not connect", and no rate could be read from it.
+    blestats.attempt("scan", addr)
+    try:
+        if _O2_PASSIVE_SCAN:
+            try:
+                async with _CONNECT_LOCK:
+                    device = await _BS.find_device_by_filter(_match, timeout=timeout, **_passive_scan_kw(akw))
+            except _BErr as exc:
+                # Only a "this stack can't do passive" refusal downgrades. A real scan failure (adapter wedged,
+                # D-Bus gone) must stay an error the caller retries + the watchdogs can see, not be masked by a
+                # second scan on the same broken radio. The refusal CLASS is logged so the box names the
+                # knob that is missing: `or_patterns` is code (fixed), `experimental` is the bluetoothd
+                # drop-in (the owner's). One line per process — the flag is per-process by design.
+                why = oxy_presence.passive_refusal(exc)
+                if why is None:
+                    raise
+                _O2_PASSIVE_SCAN = False
+                log.info("passive BLE scan unsupported here [%s] (%s) — using active scan for the O2Ring", why, exc)
+        if device is None and not _O2_PASSIVE_SCAN:
             async with _CONNECT_LOCK:
-                device = await _BS.find_device_by_filter(_match, timeout=timeout, **_passive_scan_kw(akw))
-        except _BErr as exc:
-            # Only a "this stack can't do passive" refusal downgrades. A real scan failure (adapter wedged,
-            # D-Bus gone) must stay an error the caller retries + the watchdogs can see, not be masked by a
-            # second scan on the same broken radio. The refusal CLASS is logged so the box names the
-            # knob that is missing: `or_patterns` is code (fixed), `experimental` is the bluetoothd
-            # drop-in (the owner's). One line per process — the flag is per-process by design.
-            why = oxy_presence.passive_refusal(exc)
-            if why is None:
-                raise
-            _O2_PASSIVE_SCAN = False
-            log.info("passive BLE scan unsupported here [%s] (%s) — using active scan for the O2Ring", why, exc)
-    if device is None and not _O2_PASSIVE_SCAN:
-        async with _CONNECT_LOCK:
-            device = await _BS.find_device_by_filter(_match, timeout=timeout, **akw)
-    if device is None:
-        raise _NotFound(addr, "O2Ring not advertising (wear it finger-in + close the phone app)")
+                device = await _BS.find_device_by_filter(_match, timeout=timeout, **akw)
+        if device is None:
+            raise _NotFound(addr, "O2Ring not advertising (wear it finger-in + close the phone app)")
+    except BaseException as exc:
+        blestats.fail("scan", addr, type(exc).__name__)  # the CLASS, never the message
+        raise
+    blestats.ok("scan", addr)
     log.info("O2Ring %s advertising as %r — connecting", addr, getattr(device, "name", None))
     client = _BC(device, **akw)
     async with _CONNECT_LOCK:  # same bound as _connect — see the note there
+        blestats.attempt("connect", addr)
         try:
             await asyncio.wait_for(client.connect(), _BLE_CONNECT_TIMEOUT_S)
         except asyncio.TimeoutError:
+            blestats.fail("connect", addr, "timeout")
             await _safe_disconnect(client)
             raise _connect_timeout(addr) from None
-        except BaseException:
+        except BaseException as exc:
+            blestats.fail("connect", addr, type(exc).__name__)
             await _safe_disconnect(client)
             raise
+        blestats.ok("connect", addr)
     try:
         yield client
     finally:
@@ -2956,10 +2970,11 @@ _CEILING_SIGNS = (
 )
 
 
-# The three sites that report a failed connect, NAMED rather than counted. `link_error_text`'s own
+# The sites that report a failed connect, NAMED rather than counted, one for each runner of `_spawn` that
+# owns a link (tests/test_runner_duties.py reads the runners from the dispatch). `link_error_text`'s own
 # docstring already warns that "a grep that stopped at the first two sites" would miss one; this makes
 # that a gate rather than a caution.
-LINK_ERROR_SITES = ("run_polar", "run_viatom", "run_oxyii")
+LINK_ERROR_SITES = ("run_polar", "run_viatom", "run_oxyii", "run_muse_athena")
 
 
 def _log_link_error(name: str, addr: str, exc: BaseException) -> None:
@@ -5109,9 +5124,9 @@ async def run_polar(dev: dict, root: str):
                         name,
                         **{
                             f"rows_{meas}": wr.rows,
-                            "flush_failures": wr.flush_failures,
-                            "rows_lost": wr.rows_lost,
-                            "fsync_max_ms": wr.fsync_max_ms,
+                            # EVERY writer of this link, not `wr` alone: one key served all streams, so a
+                            # healthy ACC packet wrote 0 over the loss of the ECG a moment before.
+                            **writer_health([*writers.values(), hr_writer]),
                             "last_sample": samples[-1].phone.isoformat(),
                         },
                     )
@@ -6119,6 +6134,13 @@ async def run_muse_athena(dev: dict, root: str):
     backoff: float = 5
     attempt = 0
     while not _STOP.is_set():
+        # Idle while the watchdog resets the radio, as the other runners do: a connect here would take
+        # the global connect lock against a radio that is powering off.
+        if _RECOVER.is_set():
+            _set(name, connected=False, last_error="adapter recovering")
+            while _RECOVER.is_set() and not _STOP.is_set():
+                await asyncio.sleep(0.3)
+            continue
         started = _now()
         ndir = night_dir(root, started)
         if _RESUME_WINDOW_S > 0:
@@ -6215,9 +6237,9 @@ async def run_muse_athena(dev: dict, root: str):
                     n_rec = None
                     if pkt is not None:
                         n_rec = len(pkt.records)
-                        # One clock read per record, in order: TickClock unwraps by the step from the
-                        # previous read, so each record's tick is fed exactly once.
-                        rec_ns = [clock.ns(r.tick) for r in pkt.records]
+                        # One call per packet: TickClock feeds each record's tick once, in order, and
+                        # reads the header time after a break in the packet counter.
+                        rec_ns = clock.packet(pkt, mono)
                         first_ns, last_ns = rec_ns[0], rec_ns[-1]
                         for r, r_ns in zip(pkt.records, rec_ns, strict=True):
                             gauge = muse_athena.gauge(r)
@@ -6266,6 +6288,7 @@ async def run_muse_athena(dev: dict, root: str):
                                     mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
                     # A refused packet is still written: the raw frame is the record, the decode is not.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
+                    _set(name, rows=wr.rows, **writer_health([wr, mot_wr]))
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
                         _set(name, **drift_fields(_DRIFT[name]))
                     if pkt is None:
@@ -6292,13 +6315,14 @@ async def run_muse_athena(dev: dict, root: str):
 
                 for ch in muse_athena.NOTIFY_CHARS:
                     await _bounded_setup(client.start_notify(ch, on_data if ch == muse_athena.DATA_CHAR else on_ctrl))
+                await _gatt_record_rail(client, addr, name)  # after `start_notify`, where the tree is proven
                 for i, cmd in enumerate(muse_athena.start_sequence(preset)):
                     await _bounded_setup(
                         client.write_gatt_char(muse_athena.CONTROL_CHAR, muse_athena.command(cmd), response=False)
                     )
                     await asyncio.sleep(MUSE_SETTLE_S if i == 2 else MUSE_CMD_GAP_S)
                 log.info("%s: Muse stream started, preset %s", name, preset)
-                while not _STOP.is_set():
+                while not _STOP.is_set() and not _RECOVER.is_set():
                     await asyncio.sleep(1.0)
                     if not client.is_connected:
                         raise ConnectionError("link lost")
@@ -6309,6 +6333,8 @@ async def run_muse_athena(dev: dict, root: str):
                         stalled = True
                         break
                 for cmd in muse_athena.STOP_SEQUENCE:  # best effort: the link may already be gone
+                    if _RECOVER.is_set():
+                        break  # the radio is on its way down, and each write would wait for its limit
                     try:
                         await _bounded_setup(
                             client.write_gatt_char(muse_athena.CONTROL_CHAR, muse_athena.command(cmd), response=False)
@@ -6317,8 +6343,8 @@ async def run_muse_athena(dev: dict, root: str):
                         log.debug("%s: stop command %s not sent: %r", name, cmd, e)
                         break
         except Exception as e:
-            log.warning("%s: Muse session ended: %r", name, e)
             _set(name, connected=False, last_error=repr(e))
+            _log_link_error(name, addr, e)
         finally:
             if arr_wr is not None:
                 arr_wr.close()
@@ -6562,9 +6588,7 @@ async def run_viatom(dev: dict, root: str):
                         _set(
                             name,
                             rows=wr.rows,
-                            flush_failures=wr.flush_failures,
-                            rows_lost=wr.rows_lost,
-                            fsync_max_ms=wr.fsync_max_ms,
+                            **writer_health([wr]),
                             spo2=pkt["spo2"],
                             pr=pkt["pr"],
                             battery=pkt["batt"],
@@ -7419,6 +7443,8 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
             ppgwr.write_ppg(ph, ns_of[i], 0.0, (v,), 0)
         BUS.push("o2ppg", ppg)
     live = oxyii.parse_live(r[1])
+    # Before the no-vitals return, so a ring that is off the finger still reports a write that failed.
+    _set(name, **writer_health([wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr]))
     if not live:
         return
     frames[0] += 1
@@ -9839,7 +9865,9 @@ async def _restart_radio() -> bool:
     return False
 
 
-async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None) -> list[dict]:
+async def _record_adapter_hci(
+    cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None, pinned_unlisted=None
+) -> list[dict]:
     """Probe every enumerated radio but the pinned one (whose verdict the caller already holds), append
     one `ADAPTERHCI.csv` row per radio, publish the roster on STATUS["adapter_hci"]. Returns the rows
     as dicts. Never raises: a record about the radios must not disturb the watchdog.
@@ -9858,7 +9886,13 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
       from an unpinned box. It moves no status: reduced coverage annotates (owner ruling 2026-09-17).
 
     `pinned_mac=None` keeps the pre-existing behaviour, reading the process global as the fallback row
-    always has — the watchdog passes its own loop-local, which is the one the decision above acted on."""
+    always has — the watchdog passes its own loop-local, which is the one the decision above acted on.
+
+    `bluez_lists` on the published roster is what BlueZ says of the radio, beside the two kernel answers.
+    A radio can be `up` and `responds` while BlueZ does not list it, and then no sensor can connect on it
+    (vigil 2026-12-24). True, False, or None when BlueZ gave no answer or the row has no controller.
+    `pinned_unlisted` is the caller's own verdict, so the row and the decision cannot differ. Each
+    row of ADAPTERHCI.csv carries it too."""
     pm = ((pinned_mac if pinned_mac is not None else ADAPTER) or "").upper() or None
     try:
         adapters = await list_adapters()
@@ -9933,16 +9967,28 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
         rows.append(
             {"probed_ms": t_ms, "hci": "", "mac": "", "pinned": False, "up": None, "responds": None, "probe_ms": None}
         )
+    try:
+        unlisted = await bonding.radios_unlisted([r["hci"] for r in rows if r["hci"] != pinned_hci])
+    except Exception as e:  # noqa: BLE001 — the rows are measured already; this field alone is lost
+        log.warning("watchdog: BlueZ was not asked which radios it lists: %r", e)
+        unlisted = {}
+    if pinned_hci:
+        unlisted[pinned_hci] = pinned_unlisted
+    for r in rows:
+        said = unlisted.get(r["hci"])
+        r["bluez_lists"] = None if said is None else not said
     _ahci.append_rows(
         cfg.get("root") or "",
         [
-            _ahci.row(r["probed_ms"], r["hci"], r["mac"], r["pinned"], r["up"], r["responds"], r["probe_ms"])
+            _ahci.row(
+                r["probed_ms"], r["hci"], r["mac"], r["pinned"], r["up"], r["responds"], r["probe_ms"], r["bluez_lists"]
+            )
             for r in rows
         ],
         log=log,
     )
     STATUS["adapter_hci"] = {
-        (r["mac"] or r["hci"]): {"hci": r["hci"], "pinned": r["pinned"], "up": r["up"], "responds": r["responds"]}
+        (r["mac"] or r["hci"]): {k: r[k] for k in ("hci", "pinned", "up", "responds", "bluez_lists")}
         for r in rows
         if r["mac"] or r["hci"]
     }
@@ -10099,7 +10145,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # the `adapter-hci` verdict. REPORT only: nothing here resets a non-pinned radio; the ladder
         # below acts on the pinned one exactly as before. A failed enumeration records nothing rather
         # than a fabricated roster (§∅), and the pinned row is still written from what was measured.
-        await _record_adapter_hci(cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac)
+        # BlueZ is asked first, so that the row carries the answer the decision below acts on.
+        _unlisted = await bonding.radio_unlisted(_hci_now)
+        await _record_adapter_hci(
+            cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac, pinned_unlisted=_unlisted
+        )
         h = classify_adapter_health(devs, adapter_up=adapter_up, adapter_responds=adapter_responds)
         # ── THE PIN IS GONE AND EVERY SIGNAL ABOVE READS HEALTHY ─────────────────────────────
         # Residue 2026-11-01-a-vanished-radio-reconnects-on-the-bluez-default. `adapter_hci()` has
@@ -10112,7 +10162,6 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # half-way leaves the pin resolvable, UP and answering, while BlueZ does not list it, so no
         # sensor can connect. `grace` polls in a row, because a bluetoothd restart empties the list for
         # a moment. ∅ `None` is no evidence, so it moves the count in neither direction.
-        _unlisted = await bonding.radio_unlisted(_hci_now)
         if _unlisted is not None or _hci_now is None:
             unlisted_run = unlisted_run + 1 if _unlisted else 0
         _pin_unlisted = unlisted_run > 0 and unlisted_run >= grace
@@ -17249,6 +17298,9 @@ def _cpap_autostart_record(root):
 def _cpap_autostart_load(root, session_ms):
     """`(manual_stop_for, attempts)` for THIS session, or `(None, 0)`. Never raises.
 
+    `session_ms` is the ONSET that the caller holds: the journal stamp of the first Therapy row. The
+    answer names that onset, not the key of the record, so it equals the `began_at_ms` of the watch.
+
     ⚠️ KEYED BY THERAPY-START, and that is what makes it safe rather than merely tidy. A record whose
     `session_ms` is not tonight's session is IGNORED — not aged out, not compared against a window,
     simply not matched. So last night's four failed attempts can never be counted toward tonight's
@@ -17261,7 +17313,15 @@ def _cpap_autostart_load(root, session_ms):
     try:
         with open(_cpap_autostart_path(root)) as fh:
             rec = json.load(fh)
-        if float(rec["session_ms"]) != float(session_ms):
+        # THE KEY OF A LIVE RECORD IS THE LOOP TICK, NOT THE JOURNAL STAMP (read 55, S1). `observe_start`
+        # keys a session that the loop saw first on its own tick. `_cpap_autostart_boot` asks here with the
+        # stamp of the first Therapy row of the journal, which the detector wrote a moment earlier. The two
+        # numbers were compared for equality, so the record of a live session never matched after a restart:
+        # the manual stop of the operator and the count of failed starts were lost. The record is ours when
+        # its key is AT OR AFTER the onset and within `_AUTOSTART_KEY_SLACK_MS` of it, the rule that
+        # `_autostart_record_in_night` already uses. A key BEFORE the onset is an earlier run, never this one.
+        behind = float(rec["session_ms"]) - float(session_ms)
+        if not (0.0 <= behind <= _AUTOSTART_KEY_SLACK_MS):
             return None, 0  # a different session's record: not ours, not an error
         return (float(session_ms) if rec.get("manual_stop") else None), int(rec.get("attempts", 0))
     except FileNotFoundError:
@@ -17318,7 +17378,7 @@ def _cpap_autostart_boot(root, now_ms):
     watch, why = cpap_live.boot_start_state(rows, None, None, now_ms)
     if watch.began_at_ms is not None:
         manual, attempts = _cpap_autostart_load(root, watch.began_at_ms)
-        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None)
+        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None, watch.awaiting_sighting)
     log.info("cpap auto-start boot: %s", why)
     return watch
 

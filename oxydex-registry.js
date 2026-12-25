@@ -212,7 +212,7 @@
          · everything else — internal composites or detector-derived descriptors, same class as the
            `nsi` entry below, which already reads `experimental` with an "internal" cite. */
     mos: {
-      label: 'MOS',
+      label: 'Oximetry grade',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
@@ -317,7 +317,7 @@
     solTrend: { label: 'SOL Trend', unit: 'min/night', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'OLS slope of estimated sleep-onset latency across nights' },
     posShifts: { label: 'Pos Shifts', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Posture-shift count derived from the accelerometer' },
     lcsp: {
-      label: 'LCSP',
+      label: 'Longest still period',
       unit: 'min',
       goodDirection: 'up',
       depth: 'advanced',
@@ -342,14 +342,6 @@
       cite: 'Resting pulse rate — a direct reading, same class as the registered Min HR / Max HR'
     },
     hrMaxKpi: { label: 'HR Max', unit: 'bpm', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Peak pulse rate — direct reading' },
-    vo2Conf: {
-      label: 'Confidence',
-      unit: '%',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'heuristic',
-      cite: 'Confidence attached to the VO₂ estimate — a self-assessment of another metric, not a measurement'
-    },
     dfaAlpha1: {
       label: 'DFA',
       unit: 'α1',
@@ -378,7 +370,6 @@
     recIdx: { label: 'RecIdx', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Recovery index, bespoke' },
     oxyCrash: { label: 'OxyCrash', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Bespoke rapid-desaturation rate' },
     spo2CoV: { label: 'SpO₂ CoV', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Coefficient of variation of the sensed SpO₂ series' },
-    tAucWeighted: { label: 'T-AUC Wt', unit: '%·min', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: "Weighted time-area below threshold — the WEIGHTING is this suite's" },
     auc90Rate: {
       label: 'AUC-90 Rate',
       unit: '%·min/h',
@@ -398,7 +389,14 @@
     nadirCount: { label: 'Nadir Count', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nadir events below the stated threshold' },
     nadirDepth: { label: 'Nadir Depth', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Mean depth of those nadirs, in the sensed unit' },
     nadirRecov: { label: 'Nadir Recov', unit: 's', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Mean recovery time after a nadir — the recovery definition is ours' },
-    circadianScore: { label: 'Circadian', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Circadian score, bespoke composite' },
+    circadianScore: {
+      label: 'Pulse, end minus start',
+      unit: 'bpm',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Mean pulse of the last 60 minutes minus the mean of the first 60 — a difference, with no direction that is good (#25122, card 3)'
+    },
     decelCap: {
       label: 'Decel Cap',
       unit: 'ms',
@@ -845,7 +843,7 @@
       cite: "Ground (Kestrel, 2026-09-02): the dfaAlpha1 precedent verbatim — an established method TRANSFERRED to oximeter pulse rate keeps the transfer named rather than inheriting the method's standing. DFT band power 0.04-0.15 Hz (LF) and 0.15-0.40 Hz (HF) (oxydex-dsp.js:4934) — the Task-Force HRV bands applied to oximeter PULSE rate, a transfer this suite has not validated"
     },
     longestCleanRun: {
-      label: 'Longest Clean Run',
+      label: 'Longest run above 95 %',
       unit: 'min',
       goodDirection: 'up',
       depth: 'advanced',
@@ -916,14 +914,6 @@
       evidence: 'heuristic',
       cite: 'Mean rate of resaturation from nadir to event close — descriptive of the detected event set'
     },
-    sleepPressureIdx: {
-      label: 'Sleep Pressure Index (SPI)',
-      unit: '',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Ground (Kestrel, 2026-09-02): §🎫 composite→experimental. Weighted composite of WASO (0.4), motion bursts (0.15) and sleep-onset latency — a bespoke construction with authored weights'
-    },
     spo2Autocorr1: {
       label: 'SpO₂ Autocorrelation lag-1',
       unit: 'r',
@@ -956,14 +946,6 @@
       evidence: 'experimental',
       cite: 'Sample entropy of the SpO2 series — an established complexity measure applied to oximetry, a transfer this suite has not validated'
     },
-    spo2HrDecouplingPct: {
-      label: 'SpO₂–HR Decoupling %',
-      unit: '%',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Percentage of 30-s windows in which SpO2 and HR move in the same direction; two unrelated channels give about 50 (oxydex-dsp.js:1654) — a constructed agreement statistic, not a sensed quantity'
-    },
     spo2HrLag: {
       label: 'SpO₂–HR Lag',
       unit: 's',
@@ -979,22 +961,6 @@
       depth: 'advanced',
       evidence: 'heuristic',
       cite: 'Count of 5-min windows with SpO2 SD < 1% (oxydex-dsp.js:1566) — a single tuned threshold'
-    },
-    uarsScore: {
-      label: 'UARS Score',
-      unit: '/3',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Constructed 0-3 indicator count for upper-airway resistance (cycle <40 s + AAI>=3 + low-ODI/oscillations + SFI>=2). Not a likelihood and not validated'
-    },
-    vagalIndex: {
-      label: 'Vagal Index',
-      unit: '',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Ground (Kestrel, 2026-09-02): §🎫 composite→experimental. Weighted composite of pNN3, HR floor and longest clean run — a bespoke construction with authored weights'
     },
     worst10MinSpo2: {
       label: 'Worst 10-min SpO₂',
@@ -1220,6 +1186,7 @@
   var OXY_LABEL_ALIAS = {
     // §6.5 — the labels these metrics actually render with
     mos: 'mos',
+    'oximetry grade': 'mos',
     'δ-index': 'deltaIndex',
     'delta index': 'deltaIndex',
     'pb episodes': 'pbEpisodes',
@@ -1268,11 +1235,11 @@
     'sol trend': 'solTrend',
     'pos shifts': 'posShifts',
     lcsp: 'lcsp',
+    'longest still period': 'lcsp',
     'rem ~est': 'remProxy',
     'deep ~est': 'deepProxy',
     'hr rest': 'hrRest',
     'hr max': 'hrMaxKpi',
-    confidence: 'vo2Conf',
     dfa: 'dfaAlpha1',
     ssi: 'ssiIdx',
     cdi: 'cdiIdx',
@@ -1280,13 +1247,14 @@
     recidx: 'recIdx',
     oxycrash: 'oxyCrash',
     'spo₂ cov': 'spo2CoV',
-    't-auc wt': 'tAucWeighted',
     'auc-90 rate': 'auc90Rate',
     'dip-3/hr': 'dip3Rate',
     'nadir count': 'nadirCount',
     'nadir depth': 'nadirDepth',
     'nadir recov': 'nadirRecov',
     circadian: 'circadianScore',
+    'pulse, end minus start': 'circadianScore',
+    'longest run above 95 %': 'longestCleanRun',
     'decel cap': 'decelCap',
     apen: 'apEn',
     bradycardia: 'bradyCount',

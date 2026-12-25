@@ -133,6 +133,17 @@ def size_kb(s: str) -> float:
     return v / 1024 if "B" in u else v
 
 
+# A printed zero: `0KB`, `0B`, `0 MB`. An empty size and a number that does not read are not zeros.
+_ZERO_SIZE = re.compile(r"0+\s*[KMG]?B", re.I)
+
+
+def lists_empty(s: str) -> bool:
+    """True when the listing PRINTED a zero size. PURE. `size_kb` answers 0.0 for an absent size and for
+    a number it cannot read too, so it cannot tell "the card says empty" from "the card says nothing".
+    The card rounds its sizes up (`size_window_kb`), so a printed zero is a file of 0 bytes."""
+    return _ZERO_SIZE.fullmatch(s.strip()) is not None
+
+
 def local_name(name: str) -> str:
     """On-disk name. `STR.EDF` MUST become `STR.edf`: the card serves the 8.3 uppercase form and both
     OSCAR and the `resmed-edf` adapter expect lowercase. On a case-sensitive filesystem the wrong case
@@ -272,7 +283,8 @@ def should_fetch(entry: dict, dest_path: str) -> bool:
         # size: a 0-byte file holds no capture. Before this arm the card's occasional size-less row
         # kept a 0-byte destination file forever, because every later run read it as present and
         # unjudgeable (row `2026-12-02-cpap-harvest-trusts-a-size-less-listing-over-an-empty-file`).
-        return os.path.getsize(dest_path) == 0
+        # A printed `0KB` is a size, and the 0-byte file matches it, so that pair is complete.
+        return os.path.getsize(dest_path) == 0 and not lists_empty(sz)
     have = os.path.getsize(dest_path) / 1024.0
     lo, hi = size_window_kb(sz)
     return not (lo < have <= hi)
@@ -289,7 +301,9 @@ def short_read(entry: dict, got_bytes: int, content_length: int | None = None) -
     `IncompleteRead`, `_get` retries, and the failure already lands in `st['errors']` with the file
     absent.
 
-    `content_length`, when the caller has it, settles the question outright — see below."""
+    `content_length`, when the caller has it, settles the question outright — see below. None is a
+    length the server did not declare. A declared 0 is a measured value, and it is enough for an empty
+    body only when the listing prints a zero too: one of the two alone can be a fault of the card."""
     # CONTENT-LENGTH FIRST, because it is EXACT and this card sends it. The listing prints a
     # ceil-rounded KB string ("104KB" for 105810 bytes); comparing received bytes against display text
     # is what made half of every download look truncated. When the server has declared the exact
@@ -297,6 +311,8 @@ def short_read(entry: dict, got_bytes: int, content_length: int | None = None) -
     if content_length is not None and content_length > 0:
         return got_bytes < content_length
     sz = entry.get("size") or ""  # one read, no hidden default — see `should_fetch`
+    if content_length == 0 and got_bytes == 0 and lists_empty(sz):
+        return False
     want = size_kb(sz)
     if want <= 0:
         # The same exception as `should_fetch`, on the body this time. With no declared length and no
@@ -424,17 +440,17 @@ class EzShare:
 
     def _get(self, url: str, want_length: bool = False):
         """Bytes, or (bytes, declared_length) when `want_length` — the exact size the server promised,
-        which beats the listing's ceil-rounded display string for deciding completeness."""
-        last = None
+        which beats the listing's ceil-rounded display string for deciding completeness. The length is
+        None when the server declared none, or none that reads. A declared 0 stays 0."""
         for attempt in range(self.retries):
             try:
                 with urllib.request.urlopen(url, timeout=self.timeout) as r:
                     body = r.read()
                     if want_length:
                         try:
-                            return body, int(r.headers.get("Content-Length") or 0)
+                            return body, int(r.headers.get("Content-Length"))
                         except (TypeError, ValueError):  # a server that declares nothing usable
-                            return body, 0
+                            return body, None
                     return body
             except Exception as e:  # noqa: BLE001 — every transport error is retryable
                 last = e
