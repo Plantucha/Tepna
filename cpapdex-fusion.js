@@ -317,7 +317,7 @@
         leakNote = 'high leak + elevated residual AHI — the leak likely corrupts scoring; treat the seal before titrating pressure';
       } else if (largeLeak > 10) {
         leakImpact = 'leak-high-ahi-ok';
-        leakNote = 'high leak but residual AHI controlled — watch the seal, therapy still effective';
+        leakNote = 'high leak, so the low residual AHI is also in doubt — a large leak can hide events from the device';
       } else {
         leakImpact = 'leak-ok';
         leakNote = 'leak within validity threshold — AHI is trustworthy';
@@ -373,6 +373,7 @@
     var cross = cpapCrossMetrics(night);
     var D = global.CpapDsp;
     var usageH = _usageH(night);
+    var seal = D.nightSealScore(night);
     return {
       // P8/kernel: stamp THIS build's physiology-kernel hash so the Integrator's
       // kernel audit can detect a CPAPDex built against a different rulebook.
@@ -529,21 +530,11 @@
            unassessable session as 1 let a night with no leak channel at all report a perfect seal;
            it also silently diluted a genuinely leaky night toward 1. If nothing was assessable the
            night's sqi is null, and `sqiSessions` publishes the basis either way. */
-        sqi: (function () {
-          var m = (night.sessions || []).filter(function (s) {
-            return s.sqi != null && isFinite(s.sqi);
-          });
-          if (!m.length) return null;
-          return +(
-            m.reduce(function (a, s) {
-              return a + s.sqi;
-            }, 0) / m.length
-          ).toFixed(3);
-        })(),
-        sqiSessions: (night.sessions || []).filter(function (s) {
-          return s.sqi != null && isFinite(s.sqi);
-        }).length,
-        sqiBasis: 'leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only',
+        sqi: seal.value == null ? null : +seal.value.toFixed(3),
+        sqiSessions: seal.sessions,
+        sqiBasis:
+          'leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only, ' +
+          (seal.sessions > 1 && !seal.weighted ? 'not weighted: a session carries no leak sample count' : 'weighted by their mask-on leak samples'),
         /* §∅ · hunt-record R-8 — "usage" is the MASK-ON figure, so this flag graded the wrong
            quantity. `night.therapyHours` sums wall spans, so a night that recorded 6 h and wore the
            mask for 1.5 h answered `false`. The flag also answered `false` when the DSP measured no
@@ -814,25 +805,26 @@
     );
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
+    // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
-    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', m.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', m.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(m.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
-    r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
-    r('minVentMedian', 'Minute Ventilation', _fmt(m.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
+    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
+    r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note
        carries the node's own token rather than repeating a claim the row did not measure. A
        measured share keeps the note that states its threshold. */
     r(
       'flowLimitedPct',
       'Flow-Limited %',
-      _fmt(m.flowLimitedPct, 1),
+      _fmt(nm.flowLimitedPct, 1),
       '%',
       '—',
       '',
-      m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
+      nm.flowLimitedPct == null && nm.flowLimReason ? 'no share: ' + nm.flowLimReason : '% therapy with flow-limitation >0.3'
     );
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '—', '', m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
+    r('snorePct', 'Snore %', _fmt(nm.snorePct, 1), '%', '—', '', nm.snorePct == null && nm.snoreReason ? 'no share: ' + nm.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {

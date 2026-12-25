@@ -53,8 +53,8 @@
       unit: '0–1',
       goodDirection: 'up',
       depth: 'advanced',
-      evidence: 'measured',
-      cite: 'Seal score of the mask over the assessed sessions — 1 minus the share of mask-on leak samples over 24 L/min'
+      evidence: 'heuristic',
+      cite: 'Seal score of the mask over the assessed sessions — 1 minus the share of mask-on leak samples over 24 L/min. A rule on the leak channel, not a validated quality score'
     },
     coverage: {
       label: 'Coverage',
@@ -203,7 +203,7 @@
       goodDirection: 'up',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'Nights ≥4 h / nights with a usage datum, over the last 30 calendar nights that end at the last loaded one; the recorded and calendar counts travel beside it. CMS PAP adherence: ≥4 h on ≥70% of nights across any 90-day window'
+      cite: 'Nights ≥4 h / nights with a usage datum, over the last 30 calendar nights that end at the last loaded one; the recorded and calendar counts travel beside it. CMS PAP adherence: ≥4 h per night on 70% of nights in a consecutive 30-day period, in the first 3 months of use (CMS fact sheet ICN 905064)'
     },
     maskOnLatency: { label: 'Mask-On Latency', unit: 'min', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Time to first delivered pressure — direct' },
 
@@ -417,7 +417,7 @@
       goodDirection: 'up',
       depth: 'basic',
       evidence: 'measured',
-      cite: 'Count of recordings folded into the multi-night view — directly observed, same class as ECG_REGISTRY.couplets (measured).'
+      cite: 'Count of recordings folded into the multi-night view — directly observed, a count of files and not of marked events.'
     },
     eventConf: {
       label: 'Event confidence',
@@ -469,7 +469,7 @@
       goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Bland–Altman mean difference (live − SD) over the overlap. 0 = no systematic offset; the sign says which path reads higher.'
+      cite: 'Bland–Altman mean difference (live − SD) over the overlap. 0 = no systematic offset; above 0 the live path reads higher. L/s for the flow, cmH₂O for the pressure.'
     },
     cmpLoA: {
       label: 'Limits of Agreement',
@@ -477,7 +477,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Bland–Altman ±1.96·SD span (half-width) around the bias — where 95% of sample differences fall. Narrower = the two paths agree more tightly.'
+      cite: 'Bland–Altman ±1.96·SD span (half-width) around the bias — where 95% of sample differences fall. Narrower = the two paths agree more tightly. L/s for the flow, cmH₂O for the pressure.'
     },
     /* BD-1 (Shrike 309 F1) — THE NIGHT CLOCK OFFSET IS A GRADED NUMBER, and its grade lived as a
        literal in `cpapdex-app.js`. That literal read `measured` on rung 1 and `emerging` on rung 2,

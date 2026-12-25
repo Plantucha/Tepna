@@ -5123,16 +5123,164 @@
           var tab = F.cpapFullMetricsTable({
             t0Ms: T0,
             nSessions: 1,
-            metrics: {},
-            sessions: [{ t0Ms: T0, metrics: { flowLimitedPct: null, flowLimReason: 'flow-limitation-lane-no-finite-sample', snorePct: null, snoreReason: 'snore-lane-empty' } }]
+            metrics: { flowLimitedPct: null, flowLimReason: 'flow-limitation-lane-no-finite-sample', snorePct: null, snoreReason: 'snore-lane-empty' },
+            sessions: [{ t0Ms: T0, metrics: {} }]
           });
           T.ok('S2 · the full table carries the node token instead of the threshold it did not measure', /no share: flow-limitation-lane-no-finite-sample/.test(tab));
           T.ok('S2 · …on the snore row too', /no share: snore-lane-empty/.test(tab));
-          var tabOk = F.cpapFullMetricsTable({ t0Ms: T0, nSessions: 1, metrics: {}, sessions: [{ t0Ms: T0, metrics: { flowLimitedPct: 12.5, snorePct: 2 } }] });
+          var tabOk = F.cpapFullMetricsTable({ t0Ms: T0, nSessions: 1, metrics: { flowLimitedPct: 12.5, snorePct: 2 }, sessions: [{ t0Ms: T0, metrics: {} }] });
           T.ok('S2 · a measured share keeps the note that states its threshold', /% therapy with flow-limitation &gt;0\.3/.test(tabOk) && !/no share:/.test(tabOk));
         }
       }
     );
+    group('CX-1..3 CPAPDex compare card — sign of the bias, unit of the channel, score of the lag', 'cpapdex-cross · cpapdex-render', function (T) {
+      var CX = env.CPAPCross;
+      if (!CX || typeof CX.compareChannel !== 'function') {
+        T.skip('env.CPAPCross.compareChannel available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      // A flow whose breath length changes, so that one lag only is right.
+      var FS = 25,
+        N = 400 * FS;
+      var flowAt = function (i) {
+        var t = i / FS;
+        return 0.5 * Math.sin(2 * Math.PI * (t / 4 + 3 * Math.sin(t / 37)));
+      };
+      var make = function (shiftSec, add) {
+        var v = [];
+        for (var i = 0; i < N; i++) v.push(flowAt(i + shiftSec * FS) + add);
+        return { t0Ms: 1e6, fs: FS, values: v };
+      };
+      var live = make(0, 0);
+      // PRE-STATED: SD = live + 0.2, so live − SD is −0.2. The live path reads lower.
+      var hi = CX.compareChannel(live, make(0, 0.2));
+      T.ok('SD above live gives a bias below 0', Math.abs(hi.blandAltman.bias + 0.2) < 1e-9, String(hi.blandAltman.bias));
+      var lo = CX.compareChannel(live, make(0, -0.2));
+      T.ok('SD below live gives a bias above 0', Math.abs(lo.blandAltman.bias - 0.2) < 1e-9, String(lo.blandAltman.bias));
+      // The difference live − SD is −0.1·v − 0.1 here, so the limits lie around −0.1 and in order.
+      var gain = CX.compareChannel(live, {
+        t0Ms: 1e6,
+        fs: FS,
+        values: live.values.map(function (v) {
+          return 1.1 * v + 0.1;
+        })
+      }).blandAltman;
+      T.ok(
+        'the two limits turn with the bias and stay in order',
+        gain.loLoA < gain.bias && gain.bias < gain.hiLoA && Math.abs((gain.loLoA + gain.hiLoA) / 2 - gain.bias) < 1e-9 && gain.bias < 0,
+        JSON.stringify(gain)
+      );
+      // The score: 1 where the search reaches the offset, low where it does not.
+      var in3 = CX.compareChannel(live, make(-3, 0)),
+        out30 = CX.compareChannel(live, make(-30, 0));
+      T.ok('an offset inside the search has a score near 1', Math.abs(in3.appliedLagSec - 3) < 1e-9 && in3.appliedLagScore > 0.99, in3.appliedLagSec + ' / ' + in3.appliedLagScore);
+      T.ok('an offset outside the search has a low score', out30.ok === true && out30.appliedLagScore < 0.8 && out30.appliedLagScore > -1, out30.appliedLagSec + ' / ' + out30.appliedLagScore);
+      T.eq('the reach of the search is published', out30.lagSearchSec, 5);
+      var flat = CX.compareChannel(live, {
+        t0Ms: 1e6,
+        fs: FS,
+        values: live.values.map(function () {
+          return 0;
+        })
+      });
+      T.eq('∅ no lag scored, so the score is null and not 0', [flat.appliedLagSec, flat.appliedLagScore], [null, null]);
+
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.comparatorPanel !== 'function') {
+        T.skip('CpapRender.comparatorPanel wired', 'Node lane only');
+        return;
+      }
+      var card = function (lab, c) {
+        var ch = {};
+        ch[lab] = c;
+        return CR.comparatorPanel({ ok: true, channels: ch });
+      };
+      var same = CX.compareChannel(live, make(0, 0.01));
+      var flow = card('Flow.40ms', same),
+        press = card('Press.40ms', same);
+      // The badge titles name the two units, so they are not a part of the count.
+      flow = flow.replace(/title="[^"]*"/g, '');
+      press = press.replace(/title="[^"]*"/g, '');
+      T.eq('the flow card has three values in L/s and none in cmH₂O', [(flow.match(/L\/s/g) || []).length, (flow.match(/cmH₂O/g) || []).length], [3, 0]);
+      T.eq('the pressure card has three values in cmH₂O and none in L/s', [(press.match(/cmH₂O/g) || []).length, (press.match(/L\/s/g) || []).length], [3, 0]);
+      // The bias is the one tile that differs in grade: the same numbers, one green less for a pressure.
+      var greens = function (h) {
+        return (h.match(/\bgood\b/g) || []).length;
+      };
+      T.eq('a pressure bias gets no grade, a small flow bias does', greens(flow) - greens(press), 1);
+      T.ok('the card prints the correlation at the best lag', /correlation at the best lag 1\.00/.test(flow), 'no score on the card');
+      T.ok('∅ a card with no scored lag prints no correlation', !/correlation at the best lag/.test(card('Flow.40ms', flat)));
+      var far = card('Flow.40ms', out30);
+      T.ok('the red note names the clock as a third cause, with the reach', out30.scaleFarFromUnity === true && /two clocks differ by more than the ±5 s/.test(far), 'scale=' + out30.scale.a);
+    });
+
+    group('CF-1/CF-2/CF-3 CPAPDex — the night pools its ventilation rows and its seal score', 'cpapdex-fusion · cpapdex-dsp', function (T) {
+      var F = env.CpapFusion,
+        D = env.CpapDsp;
+      if (!F || !D || typeof F.cpapFullMetricsTable !== 'function') {
+        T.skip('CpapFusion + CpapDsp', 'not co-loaded in this runner');
+        return;
+      }
+      var cell = function (html, label) {
+        var tr = (html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []).filter(function (x) {
+          return x.indexOf(label) >= 0;
+        })[0];
+        var td = ((tr || '').match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(function (x) {
+          return x.replace(/<[^>]*>/g, '').trim();
+        });
+        return td[1];
+      };
+      var first = { respRateMedian: 22, breathRate: 23, ieRatio: 0.9, tidVolMedian: 0.31, minVentMedian: 9, flowLimitedPct: 40, snorePct: 30, eprDelta: 2 };
+      var pool = { respRateMedian: 14, breathRate: 15, ieRatio: 0.5, tidVolMedian: 0.52, minVentMedian: 7, flowLimitedPct: 4, snorePct: 3 };
+      var tab = F.cpapFullMetricsTable({
+        t0Ms: 0,
+        nSessions: 2,
+        metrics: pool,
+        sessions: [
+          { t0Ms: 0, metrics: first },
+          { t0Ms: 1, metrics: {} }
+        ]
+      });
+      T.eq(
+        'the seven rows show the night and not session 1',
+        ['Resp Rate', 'Breath Rate', 'I:E Ratio', 'Tidal Volume', 'Minute Ventilation', 'Flow-Limited %', 'Snore %'].map(function (l) {
+          return cell(tab, l);
+        }),
+        ['14.0', '15.0', '0.50', '0.52', '7.0', '4.0', '3.0']
+      );
+      T.eq('CONTROL · the EPR row stays on session 1, which its note names', cell(tab, 'EPR Delta'), '2.0');
+
+      var ses = function (sqi, n) {
+        return { t0Ms: 0, sqi: sqi, metrics: {}, _pool: n == null ? undefined : { leakMaskOn: new Array(n).fill(0) } };
+      };
+      var score = function (list) {
+        return D.nightSealScore({ sessions: list });
+      };
+      // PRE-STATED: (0.2·100 + 1·900) / 1000 = 0.92. The plain mean is 0.6.
+      T.ok('a short session weighs by its samples', Math.abs(score([ses(0.2, 100), ses(1, 900)]).value - 0.92) < 1e-12, JSON.stringify(score([ses(0.2, 100), ses(1, 900)])));
+      T.eq('CONTROL · one session keeps its value', score([ses(0.137, 77)]).value, 0.137);
+      T.eq('CONTROL · an unassessed session does not count', score([ses(0.137, 77), ses(null, 0)]), { value: 0.137, sessions: 1, weighted: true });
+      T.eq('a session with no sample count gives the plain mean, and says so', score([ses(0.25, 100), ses(0.75)]), { value: 0.5, sessions: 2, weighted: false });
+      T.eq('∅ no assessed session gives null', score([ses(null, 0)]).value, null);
+      T.eq('∅ no session gives null', D.nightSealScore({}).value, null);
+      var night = { t0Ms: Date.UTC(2026, 0, 1, 22), endMs: Date.UTC(2026, 0, 2, 6), metrics: {}, sessions: [ses(0.2, 100), ses(1, 900)] };
+      var q = F.cpapBuildExport(night).quality;
+      T.eq('the export publishes the weighted score', [q.sqi, q.sqiSessions, /weighted by their mask-on leak samples/.test(q.sqiBasis)], [0.92, 2, true]);
+      var plain = F.cpapBuildExport({ t0Ms: night.t0Ms, endMs: night.endMs, metrics: {}, sessions: [ses(0.25), ses(0.75)] }).quality;
+      T.ok('the export says when it is not weighted', plain.sqi === 0.5 && /not weighted/.test(plain.sqiBasis), JSON.stringify(plain.sqiBasis));
+
+      if (env.CPAPDex && typeof env.CPAPDex.buildNightFromSets === 'function') {
+        var built = env.CPAPDex.buildNightFromSets({ edfSets: [D._synthEdfSet({}), D._synthEdfSet({})] });
+        T.ok('a night that the DSP built carries the sample counts', built.sessions.length === 2 && D.nightSealScore(built).weighted === true, JSON.stringify(D.nightSealScore(built)));
+      } else T.skip('CPAPDex.buildNightFromSets', 'not co-loaded in this runner');
+
+      var note = function (leak, ahi) {
+        return F.cpapCrossMetrics({ metrics: { largeLeakPct: leak, residualAHI: ahi }, sessions: [] }).leakNote;
+      };
+      T.ok('a large leak puts the low AHI in doubt, and the note gives no advice', /in doubt/.test(note(30, 1)) && !/watch|effective/.test(note(30, 1)), String(note(30, 1)));
+      T.ok('CONTROL · a small leak keeps its own note', /within validity/.test(note(2, 1)), String(note(2, 1)));
+    });
+
     group('CPAPDex full table — the SpO₂ rows pool the sessions of the night', 'cpapdex-fusion', function (T) {
       var F = env.CpapFusion;
       if (!F || typeof F.cpapFullMetricsTable !== 'function') {
@@ -59490,10 +59638,15 @@
       scored.sessions[2].sqi = null;
       var sc = D.signalQuality(scored).channels;
       T.ok(
-        'the seal score is the mean of the assessed sessions',
+        'the seal score is the mean of the assessed sessions where no sample count is known',
         sc.leak.nodeSqi.value === 0.75 && sc.leak.nodeSqi.assessedSessions === 2 && sc.leak.nodeSqi.sessions === 3,
         JSON.stringify(sc.leak.nodeSqi)
       );
+      // CF-2 · with the sample counts known, a session of 100 samples weighs half of one of 200.
+      scored.sessions[0]._pool.leakMaskOn = new Array(100).fill(0);
+      scored.sessions[1]._pool.leakMaskOn = new Array(200).fill(0);
+      var scHalf = D.signalQuality(scored).channels.leak.nodeSqi.value;
+      T.ok('the table weighs a session by its mask-on leak samples', Math.abs(scHalf - 2.5 / 3) < 0.001, String(scHalf));
       T.ok('…and no other channel borrows it', sc.flow.nodeSqi.state === 'not-applicable' && /^no-score/.test(sc.flow.nodeSqi.reason));
       T.ok('∅ · no assessed session is a named failure and no 0', sq.channels.leak.nodeSqi.state === 'failed' && sq.channels.leak.nodeSqi.value === null);
 
@@ -59556,10 +59709,10 @@
         T.ok('the card draws the airflow and the leak', html.indexOf('airflow:flow') > 0 && html.indexOf('airflow:leak') > 0);
         T.ok('…and the ledger row of the clock companion', html.indexOf('Tepna_CPAPCLOCK.json') > 0);
         T.eq(
-          'every id the card badges is a measured registry entry',
+          'every id the card badges is a measured registry entry, and the seal score is a rule',
           Object.keys(ids)
             .filter(function (id) {
-              return !REG[id] || REG[id].evidence !== 'measured';
+              return !REG[id] || REG[id].evidence !== (id === 'meanSQI' ? 'heuristic' : 'measured');
             })
             .join(','),
           ''
@@ -99131,7 +99284,7 @@
       var r = CX.compareChannel(ser(A), ser(B));
       T.ok('recovers the scale a≈0.9', r.ok && Math.abs(r.scale.a - 0.9) < 1e-3, 'a=' + (r.ok && r.scale.a));
       T.ok('recovers the offset b≈0.1', r.ok && Math.abs(r.scale.b - 0.1) < 1e-3, 'b=' + (r.ok && r.scale.b));
-      T.ok('Bland-Altman bias≈0.1 (mean SD−live)', r.ok && Math.abs(r.blandAltman.bias - 0.1) < 1e-3);
+      T.ok('Bland-Altman bias≈−0.1 (mean live−SD)', r.ok && Math.abs(r.blandAltman.bias + 0.1) < 1e-3, 'bias=' + (r.ok && r.blandAltman.bias));
       T.ok('LoA straddle the bias (lo<bias<hi)', r.ok && r.blandAltman.loLoA <= r.blandAltman.bias && r.blandAltman.bias <= r.blandAltman.hiLoA);
       T.ok('overlapMin ≈ 5.0 for a 300 s pair', r.ok && Math.abs(r.overlapMin - 5) < 0.05, 'overlapMin=' + (r.ok && r.overlapMin));
       // a small clock offset is REPORTED, still aligns
@@ -99267,7 +99420,7 @@
         );
         T.ok('DSP flags scaleFarFromUnity for a genuine 1.3× gain (near-1 pairs stay unflagged)', farOk.ok && farOk.scaleFarFromUnity === true && setR.channels.Flow.scaleFarFromUnity === false);
         var farPanel = CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': farOk } });
-        T.ok('panel names BOTH explanations + shows the reciprocal for a far-from-identity scale (rider 4)', /reciprocal \(live\/SD\)/.test(farPanel) && /swapped/.test(farPanel));
+        T.ok('panel names the explanations + shows the reciprocal for a far-from-identity scale (rider 4)', /reciprocal \(live\/SD\)/.test(farPanel) && /swapped/.test(farPanel));
       } else {
         T.skip('CpapRender.comparatorPanel wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
       }

@@ -639,6 +639,33 @@
     return Math.max(0, Math.min(1, 1 - ll / 100));
   }
 
+  /* CF-2 — the seal score of a NIGHT. Each assessed session counts by its mask-on leak samples, as
+     `largeLeakPct` of the night does. A plain mean gave a 12-minute session the weight of a 7-hour
+     one. A night with one assessed session keeps the score of that session. A session without the
+     sample count cannot be weighted, so the night then takes the plain mean and `weighted` is false. */
+  function nightSealScore(night) {
+    var got = ((night && night.sessions) || []).filter(function (s) {
+      return s && s.sqi != null && isFinite(s.sqi);
+    });
+    var cells = got.map(function (s) {
+      return s._pool && s._pool.leakMaskOn ? s._pool.leakMaskOn.length : 0;
+    });
+    var weighted =
+      got.length > 0 &&
+      cells.every(function (n) {
+        return n > 0;
+      });
+    if (got.length < 2) return { value: got.length ? got[0].sqi : null, sessions: got.length, weighted: weighted };
+    var sum = 0,
+      of = 0;
+    got.forEach(function (s, i) {
+      var w = weighted ? cells[i] : 1;
+      sum += w * s.sqi;
+      of += w;
+    });
+    return { value: sum / of, sessions: got.length, weighted: weighted };
+  }
+
   /* ∅ Tern batch 180 (189 A2) — ONE BODY FOR THE MASK-ON RUNS OF A SESSION. The EDF road's
      `durMin` is the WALL span of the record, so a mask-off stretch INSIDE one session sat inside a
      covered span: `offMaskGaps` models only the gaps BETWEEN sessions, and every consumer that
@@ -2962,24 +2989,12 @@
       );
     }
     function leakScore() {
-      var sc = (night.sessions || [])
-        .map(function (s) {
-          return s && s.sqi;
-        })
-        .filter(function (v) {
-          return v != null && isFinite(v);
-        });
-      // the same mean over ASSESSED sessions that `quality.sqi` of the export publishes
-      return _sqCell(
-        sc.length
-          ? sc.reduce(function (a, b) {
-              return a + b;
-            }, 0) / sc.length
-          : NaN,
-        'seal score of the mask, 0 to 1',
-        'no-score: no session of this night measured its leak while the mask was on',
-        { assessedSessions: sc.length, sessions: ses.length }
-      );
+      // the same score over ASSESSED sessions that `quality.sqi` of the export publishes
+      var seal = nightSealScore(night);
+      return _sqCell(seal.value == null ? NaN : seal.value, 'seal score of the mask, 0 to 1', 'no-score: no session of this night measured its leak while the mask was on', {
+        assessedSessions: seal.sessions,
+        sessions: ses.length
+      });
     }
     function column(L) {
       var cs = ses
@@ -4720,6 +4735,7 @@
     prepare: prepare,
     computeMetrics: computeMetrics,
     leakSqi: leakSqi,
+    nightSealScore: nightSealScore,
     buildSession: buildSession,
     buildNight: buildNight,
     buildLongitudinal: buildLongitudinal,
