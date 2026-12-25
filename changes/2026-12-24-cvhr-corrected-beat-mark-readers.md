@@ -6,7 +6,7 @@ brief: none
 
 The Integrator, OxyDex and CPAPDex show how many CVHR events rest mainly on corrected beats.
 
-Early beats alone can give such events. ECGDex states the count beside its index, and no other node read it. Now the count stands beside the index in these places:
+Early beats alone can give such events. A later version of ECGDex states the count in its export, and no other node read it. When an export has the count, it stands beside the index in these places:
 
 - the note and the sources of the periodic-breathing finding of the Integrator
 - the note and the corroborators of its finger CVHR check
