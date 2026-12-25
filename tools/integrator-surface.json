@@ -282,7 +282,7 @@
      ],
      "builtBy": "fuseCvhrCorroboration",
      "mappedFrom": "checked",
-     "enumeratedWith": "the `.map` return literal of the ONE `var checked =` declaration inside fuseCvhrCorroboration(), at integrator-dsp.js:3695, read by `mapShapes` because that statement is the array's own declaration. 5 keys on one line. The refusal route at :3677 maps the SAME five key names inline inside its own return literal, where the one-declaration rule of this reader cannot reach it, so the element layer rests on the measured route alone. Both routes write `node`, `channel` and `cvhrIndex` from the corroborator, and they differ only in the VALUES of `gapPerH` and `agree`, which the refusal route writes as null because no reference exists to measure against.",
+     "enumeratedWith": "the `.map` return literal of the ONE `var checked =` declaration inside fuseCvhrCorroboration(), at integrator-dsp.js:3695, read by `mapShapes` because that statement is the array's own declaration. 7 keys. The refusal route at :3677 maps the SAME seven key names inline inside its own return literal, where the one-declaration rule of this reader cannot reach it, so the element layer rests on the measured route alone. Both routes write `node`, `channel` and `cvhrIndex` from the corroborator, and they differ only in the VALUES of `gapPerH` and `agree`, which the refusal route writes as null because no reference exists to measure against.",
      "readAs": "an anchored ELEMENT read: a callback or an indexed loop bound on `<alias-or-whole-path>.corroborators` in a declared realm, and a read of that parameter inside the call. No realm holds one, because no realm names `cvhrCorroboration` at all.",
      "seededFrom": "hand-checked on 2026-11-15 against both map callbacks, line by line. `integrator-app.js:674` writes `apnea: { cvhrIndex: ... }`, which carries one of these element key names inside a DIFFERENT object, so a token reader would credit a card on a line that belongs to another subtree.",
      "shapeNote": "one line, so the element reader accepts it. The refusal route's twin literal is also one line, and it is unread for the declaration reason above and not for its shape.",
@@ -291,14 +291,18 @@
       "channel": "export-only",
       "cvhrIndex": "export-only",
       "gapPerH": "export-only",
-      "agree": "export-only"
+      "agree": "export-only",
+      "cvhrEventsOnCorrected": "export-only",
+      "cvhrEvents": "export-only"
      },
      "notes": {
       "node": "Which node produced the corroborating cardiac CVHR index. No realm reads it off an element.",
       "channel": "Which channel of that node carried the reading, so two channels of one node stay distinct.",
       "cvhrIndex": "The corroborator's own index in events per hour, never averaged with the finger leg.",
       "gapPerH": "The absolute gap against the finger-PPI reference, in events per hour. Null on the refusal route, where no reference exists to measure against.",
-      "agree": "Whether that gap is within `CVHR_AGREE_PER_H`. Null on the refusal route, which says `not assessed` and never `disagrees`."
+      "agree": "Whether that gap is within `CVHR_AGREE_PER_H`. Null on the refusal route, which says `not assessed` and never `disagrees`.",
+      "cvhrEventsOnCorrected": "The number of CVHR events that rest mainly on corrected beats, as ECGDex stated it. Absent from the JSON when the source stated none.",
+      "cvhrEvents": "All CVHR events of that source, the total beside the mark. Null when the mark came without a total, absent when there is no mark."
      }
     }
    },
@@ -335,7 +339,7 @@
     "corroboratorsExcluded": "ID-1. Each candidate corroborator that overlaps the reference record nowhere, as `{ node, cvhrIndex, reason }` with reason `no-overlap`. Null means none was dropped, and the gate always runs. No realm reads it."
    },
    "nullWhen": "`fusion.cvhrCorroboration` is null when there is no finger-PPI index and no refusal to report: `integrator-dsp.js:3691` returns null when `wave` is absent or no O2Ring record is present, and the refusal route at :3667 needs both a reason and an O2Ring record. Both export routes attach the key only when the object is non-null, so a night with no finger PpgDex leg omits it entirely.",
-   "depthNote": "Depth 3 is judged for this subtree. `corroborators` is an array of objects built by two `.map` callbacks, at integrator-dsp.js:3677 and :3695, and the `elements` block above declares the five keys of the measured route. No realm iterates the array, so every element key is `export-only` and no element read is credited. ONE KEY STAYS IN THE GATE’S OWN DIAGNOSTIC, AND IT OWES NOTHING: `literalKeysNoLayerReadsWhere` names `cvhrCorroboration.note`, because `builderCandidates` counts a key whose value text holds a brace anywhere, and this note is a STRING concatenation that embeds a `.map(function (c) {` callback. The brace belongs to that callback and not to an object the subtree carries, so the diagnostic names a key that can never own a shape layer. The count is non-blocking and it moved from 0 to 1 with this declaration, which is the honest place to record it rather than silence it here."
+   "depthNote": "Depth 3 is judged for this subtree. `corroborators` is an array of objects built by two `.map` callbacks, at integrator-dsp.js:3677 and :3695, and the `elements` block above declares the seven keys of the measured route. No realm iterates the array, so every element key is `export-only` and no element read is credited. ONE KEY STAYS IN THE GATE’S OWN DIAGNOSTIC, AND IT OWES NOTHING: `literalKeysNoLayerReadsWhere` names `cvhrCorroboration.note`, because `builderCandidates` counts a key whose value text holds a brace anywhere, and this note is a STRING concatenation that embeds a `.map(function (c) {` callback. The brace belongs to that callback and not to an object the subtree carries, so the diagnostic names a key that can never own a shape layer. The count is non-blocking and it moved from 0 to 1 with this declaration, which is the honest place to record it rather than silence it here."
   },
   "clockAlignment": {
    "inline": true,

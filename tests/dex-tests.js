@@ -5324,7 +5324,6 @@
       T.ok('CONTROL · …with its coverage text and no session text', /98% coverage · self-gated/.test(CR.oximetryCard(night([A]))) && !/pooled over|by session/.test(CR.oximetryCard(night([A]))));
       T.eq('CONTROL · one session keeps its own summary', kpis(exp([A])).odi, ['15.0/hr', 'SA2 lane']);
     });
-    /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
        Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
@@ -23102,6 +23101,27 @@
       T.eq('M2 CONTROL · a corroborator on the SAME night is still corroborated', cvOk && cvOk.corroborators.length, 1);
       T.eq('M2 CONTROL · …and the excluded list is null, which says none was dropped', cvOk && cvOk.corroboratorsExcluded, null);
       T.eq('M2 CONTROL · …and the gap against it is measured', cvOk && cvOk.corroborators[0].gapPerH, 1.6);
+      /* The corrected-beat mark of ECGDex travels with its index, and an export with no mark gains no key. */
+      T.ok('an ECG with no corrected-beat mark adds no key', !!cvOk && !/cvhrEventsOnCorrected|mark/.test(JSON.stringify(cvOk.corroborators)) && !/corrected beats/.test(cvOk.note));
+      var ecgMarked = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          apnea: { cvhrIndex: 14, cvhrEvents: 112, cvhrEventsOnCorrected: 90 },
+          hrv: { time: { rmssd: 40, sdnn: 58 } },
+          ganglior_events: ev('ECGDex', D1)
+        },
+        'ECGDex',
+        'e1m.json'
+      )[0];
+      var cvM = I.fuseCvhrCorroboration([f1, ring(D1, 61), ecgMarked]);
+      T.eq('a corroborator carries the corrected-beat mark', cvM && [cvM.corroborators[0].cvhrEventsOnCorrected, cvM.corroborators[0].cvhrEvents], [90, 112]);
+      T.ok('…the note says it beside the gap', /Δ1\.6, 90 of 112 CVHR events mainly on corrected beats\)/.test((cvM && cvM.note) || ''), cvM && cvM.note);
+      T.eq('…and the agreement itself does not move', cvM && [cvM.corroborators[0].gapPerH, cvM.corroborators[0].agree], [cvOk.corroborators[0].gapPerH, cvOk.corroborators[0].agree]);
+      var fRefused = Object.assign({}, f1, { summary: Object.assign({}, f1.summary, { cvhrIndexWave: null, cvhrWaveReason: 'too few beats' }) });
+      var cvR = I.fuseCvhrCorroboration([fRefused, ring(D1, 61), ecgMarked]);
+      T.eq('a refused finger leg still lists the mark of the other source', cvR && [cvR.cvhrIndex, cvR.corroborators[0].agree, cvR.corroborators[0].cvhrEventsOnCorrected], [null, null, 90]);
 
       /* ── I1 · the re-sourced note never prints the word null ─────────────────────────────────── */
       var noSdnn = I.fuseHrvResource([finger(D1, {}), ring(D1, 61)]);
@@ -25428,6 +25448,45 @@
       // (3) ECGDex cardiac CVHR is an observer ONLY above the PB_CVHR_MIN floor
       T.ok('OxyDex + elevated-CVHR ECGDex corroborate', !!(FPB(oxy().concat(ecgCvhr(12))) && FPB(oxy().concat(ecgCvhr(12))).blocks.length === 1));
       T.ok('OxyDex + sub-threshold CVHR does NOT corroborate', FPB(oxy().concat(ecgCvhr(2))) === null);
+      /* (3b) A CVHR INDEX THAT RESTS ON CORRECTED BEATS SAYS SO. Early beats alone can give the events, so the
+         finding carries the mark. The floor, the confidence and an export with no mark do not move. */
+      var pbWith = function (apnea) {
+        var recs = A(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: t0, durationMin: 480, offsetMin: null },
+            apnea: apnea,
+            hrv: { time: { rmssd: 35, sdnn: 50 } },
+            ganglior_events: [{ t: '22:40:00', tMs: t0 + 2400000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.7 }]
+          },
+          'ECGDex',
+          'ecg.json'
+        );
+        var out = FPB(oxy().concat(recs));
+        var blk = out && out.blocks[0];
+        var src =
+          blk &&
+          blk.sources.filter(function (s) {
+            return s.node === 'ECGDex';
+          })[0];
+        return { blk: blk, src: src, summary: recs[0].summary };
+      };
+      var pbPlain = pbWith({ cvhrIndex: 12, cvhrEvents: 96 });
+      var pbMarked = pbWith({ cvhrIndex: 12, cvhrEvents: 96, cvhrEventsOnCorrected: 70 });
+      T.eq('the PB observer carries the corrected-beat mark', pbMarked.src && [pbMarked.src.cvhrEventsOnCorrected, pbMarked.src.cvhrEvents], [70, 96]);
+      T.ok('…and the note says it beside the index', /CVHR 12\/h, 70 of 96 CVHR events mainly on corrected beats\)/.test(pbMarked.blk.note), pbMarked.blk.note);
+      T.eq('…and the confidence does not move', pbMarked.blk.conf, pbPlain.blk.conf);
+      T.ok(
+        'an export with no mark gains no key and no words',
+        !/cvhrEventsOnCorrected/.test(JSON.stringify(pbPlain.src)) && !('cvhrEventsOnCorrected' in pbPlain.summary) && !/corrected/.test(pbPlain.blk.note)
+      );
+      var pbZero = pbWith({ cvhrIndex: 12, cvhrEvents: 96, cvhrEventsOnCorrected: 0 });
+      T.ok('a mark of 0 is kept as a number and adds no words', pbZero.src.cvhrEventsOnCorrected === 0 && !/corrected/.test(pbZero.blk.note));
+      var pbNoTotal = pbWith({ cvhrIndex: 12, cvhrEventsOnCorrected: 70 });
+      T.ok('a mark with no total prints the count alone', pbNoTotal.src.cvhrEvents === null && /, 70 CVHR events mainly/.test(pbNoTotal.blk.note), pbNoTotal.blk.note);
+      ['', '70', true, -1, null].forEach(function (bad) {
+        T.ok('a mark of ' + JSON.stringify(bad) + ' is not a count', pbWith({ cvhrIndex: 12, cvhrEvents: 96, cvhrEventsOnCorrected: bad }).src.cvhrEventsOnCorrected === undefined);
+      });
       // (4) runFusion threads a periodic_breathing finding; buildFusionExport carries the block
       if (typeof RF === 'function') {
         var fus = RF(oxy().concat(cpap()), { toleranceSec: 120 });
@@ -90148,6 +90207,89 @@
       CN.reset();
     });
 
+    group('CPAPDex co-import — the CVHR index shows its corrected-beat mark', 'cpapdex-coimport · autonomicCorroboration · cpapdex-render', function (T) {
+      var CN = env.CpapCoimport,
+        CR2 = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0),
+        night = { t0Ms: T0, therapyHours: 8, metrics: { residualAHI: 10 }, sessions: [{ t0Ms: T0, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] };
+      function withMark(mark) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42 } },
+            apnea: Object.assign({ cvhrIndex: 12, cvhrEvents: 96 }, mark),
+            ganglior_events: []
+          },
+          'ecg.json'
+        );
+        var aut = CN.autonomicCorroboration(night);
+        var card = CR2 && typeof CR2.crossNodeCard === 'function' ? CR2.crossNodeCard(night) : null;
+        CN.reset();
+        return { aut: aut, card: card };
+      }
+      var marked = withMark({ cvhrEventsOnCorrected: 70 }),
+        plain = withMark({}),
+        text = withMark({ cvhrEventsOnCorrected: '70' }),
+        zero = withMark({ cvhrEventsOnCorrected: 0 }),
+        markup = withMark({ cvhrEventsOnCorrected: 70, cvhrEvents: '<img src=x>' });
+      T.eq('an event count that is text is absent', markup.aut && markup.aut.cvhrEvents, null);
+      T.eq('the mark reaches the corroboration record', marked.aut && marked.aut.cvhrEventsOnCorrected, 70);
+      T.eq('a mark of 0 stays a number', zero.aut && zero.aut.cvhrEventsOnCorrected, 0);
+      T.ok('an export with no mark adds no key', !!plain.aut && !('cvhrEventsOnCorrected' in plain.aut));
+      T.ok('a mark that is text is not a count', !!text.aut && !('cvhrEventsOnCorrected' in text.aut));
+      if (marked.card === null) T.skip('the cross-node card renders', 'CpapRender not reachable');
+      else {
+        T.ok('the card prints the mark under the index', /not an apnea count · 70 of 96 events mainly on corrected beats/.test(marked.card), marked.card);
+        T.ok('…and a text in the event count never reaches the page', /70 events mainly on corrected beats/.test(markup.card) && markup.card.indexOf('<img') < 0, markup.card);
+        T.ok('…and prints nothing for an absent mark or a mark of 0', /not an apnea count/.test(plain.card) && !/corrected beats/.test(plain.card + zero.card));
+      }
+    });
+
+    group('CPAPDex co-import — the CVHR index shows the hours it rests on', 'cpapdex-coimport · autonomicCorroboration · cpapdex-render', function (T) {
+      var CN = env.CpapCoimport,
+        CR2 = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0),
+        night = { t0Ms: T0, therapyHours: 8, metrics: { residualAHI: 10 }, sessions: [{ t0Ms: T0, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] };
+      function withApnea(apnea) {
+        CN.reset();
+        CN.ingest({ schema: { node: 'ECGDex' }, recording: { startEpochMs: T0, durationMin: 480 }, hrv: { time: { rmssd: 42 } }, apnea: apnea, ganglior_events: [] }, 'ecg.json');
+        var aut = CN.autonomicCorroboration(night);
+        var card = CR2 && typeof CR2.crossNodeCard === 'function' ? CR2.crossNodeCard(night) : null;
+        CN.reset();
+        return { aut: aut, card: card };
+      }
+      var part = withApnea({ cvhrIndex: 12, cvhrEvents: 26, cvhrHours: 2.17 }),
+        short = withApnea({ cvhrIndex: 12, cvhrEvents: 6, cvhrHours: 0.54 }),
+        both = withApnea({ cvhrIndex: 12, cvhrEvents: 26, cvhrEventsOnCorrected: 20, cvhrHours: 2.17 }),
+        plain = withApnea({ cvhrIndex: 12, cvhrEvents: 96 }),
+        refused = withApnea({ cvhrIndex: null, reportable: false, suppressedReason: 'ambulatory', cvhrHours: 2.17 });
+      T.eq('the hours reach the corroboration record', part.aut && part.aut.cvhrHours, 2.17);
+      T.ok('an export with no hours adds no key', !!plain.aut && !('cvhrHours' in plain.aut));
+      T.ok('a refused index carries no hours', !!refused.aut && refused.aut.cvhrIndex === null && !('cvhrHours' in refused.aut));
+      ['2.17', '<img src=x>', 0, -1, NaN, Infinity, null].forEach(function (bad) {
+        var r = withApnea({ cvhrIndex: 12, cvhrEvents: 96, cvhrHours: bad });
+        T.ok('hours of ' + String(bad) + ' are absent', !!r.aut && !('cvhrHours' in r.aut) && (r.card === null || !/h in use|<img/.test(r.card)));
+      });
+      if (part.card === null) T.skip('the cross-node card renders', 'CpapRender not reachable');
+      else {
+        T.ok('the tile prints the hours beside the index', /not an apnea count · over 2\.2 h in use</.test(part.card), part.card);
+        T.ok('…with two decimals under one hour', /over 0\.54 h in use/.test(short.card), short.card);
+        T.ok('…and before the corrected-beat mark', /over 2\.2 h in use · 20 of 26 events mainly on corrected beats/.test(both.card), both.card);
+        T.ok('…and prints none when the export states none', /not an apnea count</.test(plain.card) && !/h in use/.test(plain.card), plain.card);
+        T.ok('…and none beside a refused index', /withheld: ambulatory/.test(refused.card) && !/h in use/.test(refused.card), refused.card);
+      }
+    });
+
     group('CPAPDex co-import CC-1/F3 — three SA2 oximetry refusals are three sentences', 'cpapdex-coimport · borrowedOximetry · cpapdex-render', function (T) {
       var CN = env.CpapCoimport,
         /* The browser lane does not put CpapRender in `env` (it renders inside iframe rigs), but
@@ -135747,7 +135889,7 @@
         'diff --git a/tools/x.mjs b/tools/x.mjs',
         '--- a/tools/x.mjs',
         '+++ b/tools/x.mjs',
-        '@@ -1,0 +1,6 @@',
+        ' -1,0 +1,6 ',
         '+const RING_WITNESS_TOL_S = 2;',
         '+export function witness_judges(a) {',
         '+  return hostAxisFor(a); // the running median, never a fit',
@@ -139663,6 +139805,12 @@
          no-null-key discipline ECGDex applies on its own side. */
       var noBasis = blockOf({ ap: { cvhrIndex: null, cvhrEvents: null }, latencies: [], stageAgg: {}, t: {} });
       T.ok('a CVHR refusal carries no cvhrHours key at all, not a null one', !('cvhrHours' in noBasis.ecgApnea), 'ecgApnea = ' + JSON.stringify(noBasis.ecgApnea));
+      var markOf = function (v) {
+        return blockOf({ ap: { cvhrIndex: 3, cvhrEvents: 6, cvhrEventsOnCorrected: v }, latencies: [], stageAgg: {}, t: {} }).ecgApnea;
+      };
+      T.eq('the corrected-beat mark travels with the index', markOf(4).cvhrEventsOnCorrected, 4);
+      T.eq('…a mark of 0 is a count and travels too', markOf(0).cvhrEventsOnCorrected, 0);
+      T.ok('…and a mark that is absent or not a number adds no key', !('cvhrEventsOnCorrected' in markOf(null)) && !('cvhrEventsOnCorrected' in markOf('4')));
 
       /* The extraction itself: the mapping lives in oxydex-fusion.js, and oxydex-app.js CALLS it. An app
          that rebuilds the mapping inline puts the block back out of a regen's reach, which is what made
@@ -139685,7 +139833,7 @@
     group('OxyDex fusion · an unmeasured window, depth or stamp is not a measured 0', 'oxydex-fusion · absence', function (T) {
       // fusion's PUBLISHED surface only (its window / stamp helpers are module-private): node reads env, browser globals
       var W = typeof globalThis !== 'undefined' ? globalThis : {};
-      var names = ['oxyComputeFusion', 'oxyEcgFusionSection', 'oxyEcgForNight'];
+      var names = ['oxyComputeFusion', 'oxyEcgFusionSection', 'oxyEcgForNight', 'buildFullMetricsTable'];
       var G = {};
       names.forEach(function (k) {
         G[k] = typeof env[k] === 'function' ? env[k] : W[k];
@@ -139821,6 +139969,29 @@
       } finally {
         setByDate(undefined);
       }
+      /* The two places that print the index also print its corrected-beat mark. */
+      if (typeof G.oxyEcgFusionSection === 'function' && typeof G.buildFullMetricsTable === 'function') {
+        var paired = function (mark) {
+          var e = ecg({ startEpochMs: t0, durationMin: 600 }, []);
+          e.apnea = Object.assign({ cvhrIndex: 12, cvhrEvents: 96 }, mark);
+          var n = nightAt([{ tMs: t0 + 1800000, depth: 12 }]);
+          setByDate({ '2026-06-12': e });
+          try {
+            return [G.oxyEcgFusionSection(n, e), G.buildFullMetricsTable(n)];
+          } finally {
+            setByDate(undefined);
+          }
+        };
+        var withMark = paired({ cvhrEventsOnCorrected: 70 }),
+          noMark = paired({});
+        T.ok('the CVHR tile prints the corrected-beat mark', /96 events · 70 mainly on corrected beats/.test(withMark[0]), withMark[0]);
+        T.ok('the CVHR row of the full table prints it', /96 cyclic events · 70 mainly on corrected beats/.test(withMark[1]));
+        var hostile = paired({ cvhrEvents: '<img src=x>' });
+        T.ok('a text in the event count reaches neither the tile nor the table as HTML', /CVHR index \(ECG\)/.test(hostile[0]) && hostile.join('').indexOf('<img') < 0, hostile[0]);
+        var badIndex = paired({ cvhrIndex: '<img src=x>' });
+        T.ok('…and a text in the index draws no tile', badIndex.join('').indexOf('<img') < 0 && !/CVHR index \(ECG\)/.test(badIndex[0]), badIndex[0]);
+        T.ok('…and neither prints it when the export states none', /96 events/.test(noMark[0]) && /96 cyclic events/.test(noMark[1]) && !/corrected beats/.test(noMark.join('')));
+      } else T.skip('the OxyDex fusion section renders', 'oxydex-fusion.js not co-loaded');
       /* OXF-1 (Shrike 320) · the export's stage depth mean divides by the events that carry a depth, a stage
          with no depth exports null instead of throwing, and a desat placed on the 1 Hz row index is counted. */
       var block = typeof env.oxyEcgFusionBlock === 'function' ? env.oxyEcgFusionBlock : W.oxyEcgFusionBlock;
