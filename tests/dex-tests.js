@@ -136277,6 +136277,28 @@
         T.eq('CONTROL · every row stamped, no hole: the rate is 55 Hz and the count is 0', run(0, 0, none), '["host-span-rows",55,0,0]');
         T.eq('CONTROL · every row stamped, a hole of 400 s refuses', run(100, 500, none), 'REFUSED host-span-split');
         T.eq('one unreadable stamp does not remove the refusal of a hole of 400 s', run(100, 500, row7), 'REFUSED host-span-split');
+        /* THE ZONE (Tern #25275, Plover #25270). A stamp with a zone gave no row stamp at all, so the
+         file lost the gap check and a hole of 400 s went out at a wrong rate. */
+        var zoned = function (a, b, zone) {
+          try {
+            var rec = P.parsePPG(
+              build(a, b, none)
+                .split('\n')
+                .map(function (ln, li) {
+                  return li ? ln.replace(';;', zone + ';;') : ln;
+                })
+                .join('\n')
+            );
+            return JSON.stringify([rec.fsBasis, Math.round(rec.fs), rec.hostStampAbsentRows, rec.hostSpan ? Math.round(rec.hostSpan.maxGapMs / 1000) : null]);
+          } catch (e) {
+            return 'REFUSED ' + (e && e.reason);
+          }
+        };
+        ['+02:00', 'Z', '-0530'].forEach(function (zone) {
+          T.eq('stamps with the zone ' + zone + ' and a hole of 400 s refuse', zoned(100, 500, zone), 'REFUSED host-span-split');
+          T.eq('stamps with the zone ' + zone + ' and no hole give the result of the stamps with no zone', zoned(0, 0, zone), run(0, 0, none));
+        });
+        T.ok('a tail that is no zone is still no stamp, so the file has no rate', /^REFUSED /.test(zoned(0, 0, 'x')), zoned(0, 0, 'x'));
         T.eq('one unreadable stamp and no hole: the gap check runs and the count is 1', run(0, 0, row7), '["host-span-rows",55,1,0]');
         T.eq('a run of 300 rows with no stamp is not a hole: the largest gap stays under 1 s', run(0, 0, block), '["host-span-rows",55,300,0]');
         T.eq('a hole of 120 s keeps its rate and publishes the hole, with one stamp unreadable', run(120, 240, row7), '["host-span-rows",44,1,120]');
@@ -147666,6 +147688,111 @@
       }
       T.eq('a 1 h view produces NO duplicate axis labels — tick and label agree on the regime', dup, 0);
       T.ok('…because minute ticks are whole minutes', U.scopeAxisTick(600) % 60 === 0 && U.scopeAxisTick(3600) % 60 === 0, 'ticks: ' + U.scopeAxisTick(600) + ', ' + U.scopeAxisTick(3600));
+    });
+
+    /* ∅ THREE DRAWINGS GIVE AN ABSENT VALUE NO PLACE (row 2026-12-25-four-ppgdex-drawings-show-an-absent-
+       value-as-a-place, points 1, 3 and 4). The scope wrote 0 for a NaN sample, and 0 is its centre
+       line. `lineChart` printed a NaN mark into the SVG and put a null mark at x = 0. `poincare`
+       dropped a null interval and kept a NaN one. */
+    group('PpgDex drawings give no place to a sample, a mark or an interval that is no number', 'ppgdex-render · absence · render-harness', function (T) {
+      var U = env.PPGUI;
+      if (!U || !U.PPGScope || typeof U.buildEnvelope !== 'function' || typeof U.lineChart !== 'function' || typeof U.poincare !== 'function') {
+        T.skip('env.PPGUI available', 'PPGUI not co-loaded in this runner');
+        return;
+      }
+      function fakeCtx() {
+        var c = { ops: [], fillStyle: '' };
+        ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'fillRect', 'fillText', 'save', 'restore', 'rect', 'clip', 'arc', 'fill', 'strokeRect'].forEach(function (k) {
+          c[k] = function () {
+            c.ops.push({ op: k, a: [].slice.call(arguments) });
+          };
+        });
+        return c;
+      }
+      function scope(disp) {
+        var s = Object.create(U.PPGScope.prototype);
+        s.ctx = fakeCtx();
+        s.canvas = {
+          width: 1008,
+          height: 200,
+          getBoundingClientRect: function () {
+            return { width: 1008, height: 200, left: 0 };
+          }
+        };
+        s.mini = null;
+        s.mctx = null;
+        s.setData({ fs: 50, disp: disp, peakSamp: [], footSamp: [], sqi: [] });
+        return s;
+      }
+      // Point 1 — 200 samples of a sine, with NaN at 50 to 79.
+      var N = 200,
+        i,
+        d = new Float64Array(N),
+        clean = new Float64Array(N);
+      for (i = 0; i < N; i++) {
+        clean[i] = Math.sin((2 * Math.PI * i) / 40);
+        d[i] = i >= 50 && i < 80 ? NaN : clean[i];
+      }
+      var sc = scope(d),
+        sc0 = scope(clean);
+      T.eq('CONTROL · a signal with each sample finite has no mask', sc0.absent, null);
+      var nMask = 0;
+      for (i = 0; i < N; i++) nMask += sc.absent ? sc.absent[i] : 0;
+      T.eq('the mask marks the 30 samples that are NaN', nMask, 30);
+      T.ok('…and the finite samples keep the values of the clean signal', sc.int16[10] === sc0.int16[10] && sc.int16[120] === sc0.int16[120], sc.int16[10] + ' ' + sc0.int16[10]);
+      function trace(s) {
+        s.ctx.ops.length = 0;
+        s.view = { start: 0, span: N };
+        s.draw();
+        var o = s.ctx.ops,
+          k0 = -1;
+        for (var k = 0; k < o.length; k++) if (o[k].op === 'clip') k0 = k;
+        var seg = [];
+        for (k = k0 + 1; k < o.length && o[k].op !== 'stroke'; k++) if (o[k].op === 'moveTo' || o[k].op === 'lineTo') seg.push(o[k].op);
+        return { moves: seg.filter((x) => x === 'moveTo').length, pts: seg.length };
+      }
+      T.eq('CONTROL · the clean trace is one path of 200 points', JSON.stringify(trace(sc0)), '{"moves":1,"pts":200}');
+      T.eq('the trace with the NaN run is two paths of 170 points', JSON.stringify(trace(sc)), '{"moves":2,"pts":170}');
+      var vs = U.PPGScope.prototype._viewScale.call(sc, 50, 29, 1);
+      T.eq('a view of only absent samples takes the scale of the record, not a scale of 0', JSON.stringify([vs.lo, vs.hi]), JSON.stringify([sc.yLo, sc.yHi]));
+      // The envelope: a block of only absent samples holds no range.
+      var a16 = new Int16Array(32),
+        mk = new Uint8Array(32);
+      for (i = 0; i < 32; i++) a16[i] = 100 + i;
+      for (i = 8; i < 16; i++) mk[i] = 1;
+      mk[0] = 1;
+      var e = U.buildEnvelope(a16, 8, mk);
+      T.ok('a block of only absent samples keeps mins above maxs', e.mins[1] > e.maxs[1], e.mins[1] + ' ' + e.maxs[1]);
+      T.eq('a block with one absent sample reads the other seven', JSON.stringify([e.mins[0], e.maxs[0]]), '[101,107]');
+      T.eq('CONTROL · with no mask the envelope is the former one', JSON.stringify([U.buildEnvelope(a16, 8).mins[1], U.buildEnvelope(a16, 8).maxs[1]]), '[108,115]');
+      // A signal of only NaN draws no trace.
+      var allNaN = new Float64Array(N);
+      for (i = 0; i < N; i++) allNaN[i] = NaN;
+      var sn = scope(allNaN);
+      T.eq('a signal of only NaN draws no point', JSON.stringify(trace(sn)), '{"moves":0,"pts":0}');
+      T.ok('…and its y range is finite', Number.isFinite(sn.yLo) && Number.isFinite(sn.yHi) && sn.yHi > sn.yLo, sn.yLo + ' ' + sn.yHi);
+      // Point 3 — marks.
+      var pts = [
+        { x: 0, y: 1 },
+        { x: 1, y: 2 }
+      ];
+      var red = U.COLORS.red;
+      var nLines = function (svg) {
+        return svg.split('stroke="' + red + '"').length - 1;
+      };
+      var svgM = U.lineChart(pts, '#fff', { marks: [NaN, null, undefined, 0.5] });
+      T.eq('of four marks only the finite one draws a line', nLines(svgM), 1);
+      T.ok('…and the SVG holds no NaN', svgM.indexOf('NaN') < 0, 'NaN in the SVG');
+      T.eq('CONTROL · two finite marks draw two lines', nLines(U.lineChart(pts, '#fff', { marks: [0, 0.5] })), 2);
+      // Point 4 — intervals.
+      var dots = function (svg) {
+        return (svg.match(/<circle/g) || []).length;
+      };
+      var pcNaN = U.poincare([800, NaN, 810, 820, 805], 10, 20),
+        pcNull = U.poincare([800, null, 810, 820, 805], 10, 20);
+      T.ok('a NaN interval puts no NaN into the SVG', pcNaN.indexOf('NaN') < 0, 'NaN in the SVG');
+      T.eq('…and it removes its two pairs, as a null interval does', dots(pcNaN) + '=' + dots(pcNull), '2=2');
+      T.eq('CONTROL · five finite intervals draw four pairs', dots(U.poincare([800, 815, 810, 820, 805], 10, 20)), 4);
     });
 
     /* ════ PPGScope Y SCALE IS PER-WINDOW — owner report 2026-11-07 ════
