@@ -5081,7 +5081,11 @@
         _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
       }
     }
-    const _rrOnly = _dropIv.some((v) => v) ? nn.filter((_, i) => !_dropIv[i]) : nn;
+    /* ∅ THE SEAM INTERVAL LEAVES THIS SET TOO (Tern #25222, point 7). It is a repaired value over a step
+       of the counter. `_rrMeasured` dropped it, and MSE, the short-record spectrum, DFA, SampEn and the
+       Poincaré plot still read it here as a beat. `_pairBad` is the one mask of all three absences. */
+    const _cutAny = _pairBad.some((v) => v);
+    const _rrOnly = _cutAny ? nn.filter((_, i) => !_pairBad[i]) : nn;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
     const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
@@ -5090,10 +5094,10 @@
        (j-1, j) is an adjacency the filter fabricated. `_rrOnly` answers a DISTRIBUTION question on
        its own; a PAIR statistic reading it needs this mask beside it. */
     const _rrSplice = [];
-    if (_dropIv.some((v) => v)) {
+    if (_cutAny) {
       let _prevKept = -2;
       for (let i = 0; i < nn.length; i++) {
-        if (_dropIv[i]) continue;
+        if (_pairBad[i]) continue;
         _rrSplice.push(_prevKept === i - 1 ? 0 : 1);
         _prevKept = i;
       }
@@ -5101,7 +5105,7 @@
     /* §∅ EC-7b — the beat offsets OF `_rrOnly`, filtered by the same predicate so index j of one
        array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
        this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
-    const _rrT = _dropIv.some((v) => v) ? tt.filter((_, i) => !_dropIv[i]) : tt;
+    const _rrT = _cutAny ? tt.filter((_, i) => !_pairBad[i]) : tt;
     /* ∅ F1 (Tern batch 186) — A FALLBACK THAT KEEPS THE COUNT MUST NOT KEEP THE RATE. `_rrOnly`
        drops every interval that crosses a removed span. When fewer than two survive, the line below
        hands the whole gap-carrying `nn` back, and the DISTRIBUTION rows then read spans that are no
@@ -5127,8 +5131,10 @@
     const _rrMeasured = [];
     let nBlankedIntervals = 0,
       nSeamIntervals = 0;
+    let nKeptIntervals = 0;
     for (let i = 0; i < nn.length; i++) {
       if (_dropIv[i]) continue; // not in `_rrOnly` either, and counted by `nSpansGap`
+      nKeptIntervals++;
       if (_seamIv.length && _seamIv[i]) {
         nSeamIntervals++;
         continue;
@@ -5145,7 +5151,7 @@
     const noInterval = _rrMeasured.length < 2;
     const noIntervalReason = !noInterval
       ? null
-      : _rrOnly.length < 2
+      : nKeptIntervals < 2
         ? 'no-interval-series'
         : nSeamIntervals === 0
           ? 'blanking-span'
@@ -5578,9 +5584,11 @@
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
     const tinnMs = tinn(_base);
-    const dc = prsaCapacity(nn, 1, nnSpansGap),
-      ac = prsaCapacity(nn, -1, nnSpansGap);
-    const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
+    /* `_pairBad` marks slot 0 (a copy of the first interval) and the seam intervals beside the dropouts
+       (Tern #25222, point 10). Both functions take the mask of INTERVALS, and this is one. */
+    const dc = prsaCapacity(nn, 1, _pairBad),
+      ac = prsaCapacity(nn, -1, _pairBad);
+    const frag = fragmentation(nn, _pairBad) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
@@ -6049,12 +6057,11 @@
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      /* ∅ 239 S2, and F2 (Tern batch 255) — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN
-         OR A CLOCK SEAM. The transform reads `_rrOnly` and the epochs, never `_base`, and both of
-         those absences are filtered out of `_base` alone. So `blanking-span`, `clock-seam` and the
-         pair of them are the interval family's reasons and not this block's: only the removed-span
-         refusal (`no-interval-series`) reaches here. */
-      bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
+      /* ∅ 239 S2, and F2 (Tern batch 255) — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN.
+         The transform reads `_rrOnly` and the epochs, never `_base`, and a blanking run is filtered
+         out of `_base` alone. A dropout and a seam interval leave `_rrOnly` also, so an empty set
+         takes the reason of the interval family, which names the cause. */
+      bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? noIntervalReason : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
@@ -7422,13 +7429,6 @@
   // neighbours (Gaussian interpolation; Hann-windowed bias under 0.05 bin). The bare bin quantised RRacc
   // to 8 Hz ÷ 256 = 1.875 br/min steps, which drew diagonal lines on the RRacc − EDR Bland–Altman plot.
   // The SNR and the confidence gate still read the unrefined bin powers.
-  function _rraccEpochs(vm, fs, off) {
-    const WR = 8,
-      useRs = fs > WR + 0.5,
-      wr = useRs ? _resampleMag(vm, fs, WR) : Float64Array.from(vm),
-      wfs = useRs ? WR : fs,
-      N = wr.length;
-    const half = Math.max(1, Math.round(2.5 * wfs)),
   /* THE LIMIT COMES FROM NOISE (Tern #25222, point 6). The peak is the largest of about ten bins, so it
      stands above the mean on noise also: at the old 3 dB, 73 % of the epochs of white noise read `high`.
      The 95 % point of 12 000 noise epochs is 8.5 dB at 4 and 5 Hz, 8.2 at 8 Hz and 8.1 at 25 Hz. Above
@@ -7443,6 +7443,13 @@
     if (ag.mae <= 1.5) return 'strong';
     return ag.mae <= 3.0 ? 'moderate' : 'poor';
   }
+  function _rraccEpochs(vm, fs, off) {
+    const WR = 8,
+      useRs = fs > WR + 0.5,
+      wr = useRs ? _resampleMag(vm, fs, WR) : Float64Array.from(vm),
+      wfs = useRs ? WR : fs,
+      N = wr.length;
+    const half = Math.max(1, Math.round(2.5 * wfs)),
       d = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
@@ -13140,6 +13147,8 @@
   global.ECGDSP.baevskyGeom = baevskyGeom; // FOLLOWUP-FINDINGS P4 — ONE source for both node-export builders (app buildV2 + orchestrate); pure, so the two are gateable against each other
   global.ECGDSP.compute = compute;
   global.ECGDSP.axisEndSec = axisEndSec;
+  global.ECGDSP.edrAgreementVerdict = edrAgreementVerdict;
+  global.ECGDSP.rraccSnrDb = EC_RRACC_SNR_DB;
   global.ECGDSP.analyzeSettled = analyzeSettled; // the app's road and `compute`'s road, one floor
   global.ECGDSP.settlePlan = settlePlan;
   global.ECGDSP.computeResult = ecgComputeResult; // the `r` that `buildSummaryExport` reads — the fixture's only road to it
@@ -13147,8 +13156,6 @@
   global.ECGDSP.buildSummaryExport = ecgBuildSummaryExport; // the app's old `buildV2`, headless and fixture-backed
   global.ECGDSP.buildSeriesExport = ecgBuildSeriesExport;
   global.ECGDSP.fsReadable = ecgFsReadable;
-  global.ECGDSP.edrAgreementVerdict = edrAgreementVerdict;
-  global.ECGDSP.rraccSnrDb = EC_RRACC_SNR_DB;
   global.ECGDSP.accRespAt = ecgAccRespAt;
   // ONE namespaced global (brief §1A). ECGDex leaks nothing bare (the whole DSP is in this
   // IIFE) → no __DEX_NAMESPACED__ suppression gate needed; this is an explicit named global,
