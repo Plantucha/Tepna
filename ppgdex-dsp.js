@@ -1348,7 +1348,9 @@
     const sc = rec && rec.seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: (rec && rec.seamsSidecarErr) || 'no-seam-sidecar' };
     if (_ppgSeamSidecarUnreadable(sc)) {
-      return { deviceAxis: null, seams: null, examined: null, placed: 0, unplaced: 0, boundMs: null, reason: 'seam-sidecar-unreadable' };
+      /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
+         file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
+      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: 'seam-sidecar-unreadable' };
     }
     if (sc.placedNone) {
       return {

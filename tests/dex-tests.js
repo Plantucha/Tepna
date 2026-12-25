@@ -112026,7 +112026,13 @@
         Object.keys(UNREADABLE).forEach(function (k) {
           var u = ppgState(UNREADABLE[k]);
           T.eq('PpgDex · ' + k + ' gives seams null under the new reason, never 0', u.st.seams + '/' + u.st.examined + '/' + u.st.reason, 'null/null/seam-sidecar-unreadable');
-          if (u.ex) T.eq('PpgDex · ' + k + ' reaches the export the same way', u.ex.seams + '/' + u.ex.seamsReason, 'null/seam-sidecar-unreadable');
+          T.eq('PpgDex · ' + k + ' placed no row and left none unplaced: both are null, as with no sidecar', u.st.placed + '/' + u.st.unplaced, 'null/null');
+          if (u.ex)
+            T.eq(
+              'PpgDex · ' + k + ' reaches the export the same way',
+              u.ex.seams + '/' + u.ex.seamsPlaced + '/' + u.ex.seamsUnplaced + '/' + u.ex.seamsReason,
+              'null/null/null/seam-sidecar-unreadable'
+            );
         });
         var pNone = ppgState(null);
         T.eq('PpgDex · no sidecar keeps its own reason', pNone.st.seams + '/' + pNone.st.reason, 'null/no-seam-sidecar');
@@ -112051,6 +112057,7 @@
               row.state === 'not-read' && /could not read the file/.test(row.reason) && /seam-sidecar-unreadable/.test(row.reason),
               JSON.stringify(row)
             );
+          if (row) T.ok('PpgDex · the ledger row prints no "null"', !/\bnull\b/.test(String(row.reason)), String(row.reason));
         }
       }
       // ── PulseDex ──────────────────────────────────────────────────────────────────────────────
@@ -112076,6 +112083,7 @@
         Object.keys(UNREADABLE).forEach(function (k) {
           var u = pdState(UNREADABLE[k]);
           T.eq('PulseDex · ' + k + ' gives seams null under the new reason, not a borrowed one', u.ann.seams + '/' + u.ann.reason + '/' + u.refuses, 'null/seam-sidecar-unreadable/false');
+          T.eq('PulseDex · ' + k + ' placed no row and left none unplaced: both are null, as with no sidecar', u.ann.placed + '/' + u.ann.unplaced, 'null/null');
         });
         /* `rr` is the one PulseDex stream with a device clock (`PD_SEAM_NO_DEVICE_CLOCK` names `ppi` and `hr`). */
         var dFull = pdState(['# stream=rr rule=clock-seam bound_ms=60000 unit=ms basis=device-minus-host', COLS, '# final stream=rr seams=0 examined=39999'].join('\n'));
@@ -112118,6 +112126,7 @@
             /seam-sidecar-unreadable/.test(say('seam-sidecar-unreadable')) && /could not read it/.test(say('seam-sidecar-unreadable')),
             say('seam-sidecar-unreadable').slice(0, 200)
           );
+          T.ok('PulseDex page · the banner prints no "null"', !/\bnull\b/.test(say('seam-sidecar-unreadable')), say('seam-sidecar-unreadable').slice(0, 300));
           T.ok(
             'PulseDex page control · a different reason keeps the text it has today',
             /could not place it/.test(say('seam-rows-unplaced')) && !/could not read it/.test(say('seam-rows-unplaced')),
