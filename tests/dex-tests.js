@@ -94223,7 +94223,8 @@
             var _between = _iBoot > 0 && _iRoute > _iBoot ? _runSrc.slice(_iBoot, _iRoute) : null;
             T.ok(
               'OV-3 · the run does not stop between the host boot and the routing',
-              _between != null && !/\breturn\b\s*;/.test(_between),
+              // one return is right there: a drop made during the boot owns the page (Shrike OV-1)
+              _between != null && !/\breturn\b\s*;/.test(_between.replace('if (seq !== DROP_SEQ) return;', '')),
               _between == null ? 'markers absent' : 'no return in ' + _between.length + ' chars'
             );
             T.ok(
@@ -149337,7 +149338,7 @@
       T.eq('OW-1 F1 · no arm of the walk resolves a bare [] any more', (owWalkSrc.match(/resolve\(\[\]\)/g) || []).length, 0);
       T.eq('OW-1 F2 · a refused listing becomes ONE named folder refusal, and the walk goes on', /path: here \+ '\/', reason: reasonOf\(e\)/.test(owWalkSrc), true);
       T.eq('OW-1 F2 · the drop handler holds a rejection arm that names the error', /could not read the drop: /.test(owAppSrc), true);
-      T.eq('OW-1 · ingest hands the walk refusals to ingestFiles', /ingestFiles\(ex\.files, ex\.refused, unreadable\)/.test(owAppSrc), true);
+      T.eq('OW-1 · ingest hands the walk refusals to ingestFiles', /ingestFiles\(ex\.files, ex\.refused, unreadable, seq\)/.test(owAppSrc), true);
       T.eq('OW-1 · an unreadable path reaches the manifest as an error item', /the browser refused this path: /.test(owAppSrc), true);
     });
 
@@ -149746,6 +149747,11 @@
          older calls below read as a run with no failed host. */
       var hostLineBody = cut(OA, '  function hostFailLine(hostFail) {', '\n  }\n');
       var hostLineSrc = hostLineBody ? hostLineBody + '\n  }' : null;
+      /* Both blocks also call `fileTallyLine(ITEMS)` since Shrike OV-2; ITEMS is the LAST parameter,
+         and with none passed the line is empty, as it is for a run in which each file was used. */
+      var tallyBody = cut(OA, '  function fileTallyLine(items) {', '\n  }\n');
+      T.ok('OV-2 · fileTallyLine is found by anchor', !!tallyBody, 'an anchor moved — re-read overdex-app.js');
+      if (tallyBody) hostLineSrc += '\n' + tallyBody + '\n  }\n';
       T.ok(
         'F1 · the three shipped blocks were extracted by anchor (emit arm, empty guard, done pill)',
         !!(emitArm && nothingFusible && pill && hostLineSrc),
@@ -149757,9 +149763,9 @@
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
           runEmit = new Function('ORCH', 'frame', 'valid', 'it', 'sigType', 'hostFail', 'exports', 'noExport', emitArm + '\nreturn { exports: exports, noExport: noExport, it: it };');
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
-          runGuard = new Function('exports', 'noExport', 'setStatus', 'renderManifest', 'renderFusion', 'hostFail', hostLineSrc + '\n' + nothingFusible);
+          runGuard = new Function('exports', 'noExport', 'setStatus', 'renderManifest', 'renderFusion', 'hostFail', 'ITEMS', hostLineSrc + '\n' + nothingFusible);
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
-          runPill = new Function('RECS', 'FUSION', 'noExport', 'setStatus', 'hostFail', hostLineSrc + '\n' + pill + '\n    );');
+          runPill = new Function('RECS', 'FUSION', 'noExport', 'setStatus', 'hostFail', 'ITEMS', hostLineSrc + '\n' + pill + '\n    );');
         } catch (e) {
           T.ok('F1 · the extracted blocks evaluate', false, String(e && e.message));
         }
@@ -180489,6 +180495,314 @@
         var none = open(new ArrayBuffer(0));
         T.eq('an EMPTY file was read, and it is refused as such', none.res && none.res.outcome.status, 'FAIL');
       }
+    });
+
+    /* ══ THE NEWEST DROP WINS, AND THE END STATUS COUNTS EACH FILE (Shrike OV-1, OV-2; board #25868) ══
+       Two drops read at the same time and the last one to FINISH took the page. The end status said
+       "fused 1 recording" over a file that failed and a file that waited for its vendor. The shipped
+       functions run here with a synchronous promise that each leg settles by hand, and `await` becomes
+       a `yield`, so each order of events is chosen and none is timed. ══════════════════════════════ */
+    group('OverDex app · the newest drop wins, and the end status counts each file', 'overdex-app · drop-order · absence · known-answer', function (T) {
+      var app = (env.sources || {})['overdex-app.js'] || '';
+      if (!app) {
+        T.skip('overdex-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var lift = function (name) {
+        var m = app.match(new RegExp('\\n {2}(?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}'));
+        return m ? m[0] : null;
+      };
+      var names = ['clearRunState', 'hostNote', 'hostFailLine', 'fileTallyLine', 'expandSeals', 'ingest', 'ingestFiles', 'classifyStatus', 'tally', 'runAndFuse'];
+      var parts = names.map(lift);
+      T.ok(
+        'the ten functions are extractable',
+        parts.every(Boolean),
+        'missing: ' +
+          names
+            .filter(function (_n, i) {
+              return !parts[i];
+            })
+            .join(', ')
+      );
+      if (!parts.every(Boolean)) return;
+      var body = parts
+        .join('\n')
+        .replace('async function runAndFuse', 'function* runAndFuse')
+        .replace(/\bawait /g, 'yield ');
+
+      // a promise settled by hand: `then` callbacks run inside settle(), in the caller's own turn
+      var deferred = function () {
+        var cbs = [],
+          state = null;
+        var d = {
+          settle: function (ok, v) {
+            if (ok && v && v.then) {
+              v.then(
+                function (x) {
+                  d.settle(true, x);
+                },
+                function (e) {
+                  d.settle(false, e);
+                }
+              );
+              return;
+            }
+            state = { ok: ok, v: v };
+            cbs.splice(0).forEach(function (f) {
+              f();
+            });
+          },
+          then: function (yes, no) {
+            var next = deferred();
+            var run = function () {
+              var f = state.ok ? yes : no;
+              if (!f) return next.settle(state.ok, state.v);
+              var out;
+              try {
+                out = f(state.v);
+              } catch (e) {
+                return next.settle(false, e);
+              }
+              next.settle(true, out);
+            };
+            if (state) run();
+            else cbs.push(run);
+            return next;
+          }
+        };
+        return d;
+      };
+      var P = {
+        resolve: function (v) {
+          var d = deferred();
+          d.settle(true, v);
+          return d;
+        },
+        all: function (list) {
+          var d = deferred(),
+            out = [],
+            left = list.length;
+          if (!left) d.settle(true, out);
+          list.forEach(function (p, i) {
+            p.then(
+              function (v) {
+                out[i] = v;
+                if (!--left) d.settle(true, out);
+              },
+              function (e) {
+                d.settle(false, e);
+              }
+            );
+          });
+          return d;
+        }
+      };
+      var page = function () {
+        var w = { reads: {}, status: null, tone: null, ready: null, fused: 0, seals: {} };
+        var deps = {
+          Promise: P,
+          WALK: {
+            relOf: function (f) {
+              return f.name;
+            }
+          },
+          isSeal: function (f) {
+            return /\.tepna$/.test(f.name);
+          },
+          openSeal: function (f) {
+            return (w.seals[f.name] = deferred());
+          },
+          sealText: function () {
+            return null;
+          },
+          readText: function (f) {
+            return (w.reads[f.name] = deferred());
+          },
+          readBuffer: function () {
+            return P.resolve(null);
+          },
+          wantsBytes: function () {
+            return false;
+          },
+          classify: function (f, t) {
+            if (/^amb/.test(f.name)) return { file: f, relPath: f.name, klass: 'ambiguous' };
+            if (/json$/.test(f.name)) return { file: f, relPath: f.name, klass: 'export', node: 'OxyDex', json: { t: t } };
+            return { file: f, relPath: f.name, klass: 'raw', signalType: 'rr', adapter: { id: 'x' } };
+          },
+          renderManifest: function () {},
+          renderFusion: function (f) {
+            if (f) w.fused++;
+          },
+          setRunReady: function (ok) {
+            w.ready = ok;
+          },
+          setStatus: function (t, tone) {
+            w.status = t;
+            w.tone = tone;
+          },
+          ORCH: {
+            canEmit: function () {
+              return true;
+            },
+            companionKinds: function () {
+              return [];
+            },
+            bootHosts: function (types) {
+              w.booted = types;
+              return null;
+            },
+            emitNodeExport: function (f) {
+              return f.text === 'EMPTY' ? null : { schema: { ingest: {} } };
+            }
+          },
+          REG: {
+            runAdapter: function (_a, t) {
+              if (t === 'BAD') throw new Error('no beat in this file');
+              return { usable: true, text: t, provenance: { adapter: 'x' } };
+            }
+          },
+          SF: {
+            validateFrame: function () {
+              return { ok: true, errors: [] };
+            }
+          },
+          D: {
+            normalizeFile: function (j) {
+              return { recs: [j] };
+            },
+            dedupeRecs: function (_have, r) {
+              return { kept: r };
+            },
+            runFusion: function () {
+              return { findings: [] };
+            },
+            buildFusionExport: function () {
+              return {};
+            }
+          }
+        };
+        var keys = Object.keys(deps);
+        var make = new Function(
+          keys.join(','),
+          'var ITEMS = [], FUSION = null, FUSED_EXPORT = null, SEALS = [], DROP_SEQ = 0;\n' +
+            body +
+            '\nreturn { ingest: ingest, run: runAndFuse, items: function () { return ITEMS; }, fusion: function () { return FUSION; } };'
+        );
+        w.api = make.apply(
+          null,
+          keys.map(function (k) {
+            return deps[k];
+          })
+        );
+        w.names = function () {
+          return w.api
+            .items()
+            .map(function (i) {
+              return i.relPath;
+            })
+            .join(' ');
+        };
+        // one whole run with every host booted; returns the end status
+        w.run = function () {
+          var g = w.api.run(),
+            st = g.next();
+          if (!st.done) g.next([{ type: 'rr', ok: true, win: {} }]);
+          return w.status;
+        };
+        return w;
+      };
+      var F = function (n) {
+        return { name: n };
+      };
+
+      /* OV-1 · the order of the drops decides, not the order in which the reads end */
+      var a = page();
+      a.api.ingest([F('night1.txt')]);
+      a.api.ingest([F('night2.txt')]);
+      a.reads['night2.txt'].settle(true, 'x');
+      T.eq('OV-1 · control: the second drop is on the page', a.names() + ' ' + a.ready, 'night2.txt true');
+      a.reads['night1.txt'].settle(true, 'x');
+      T.eq('OV-1 · a slow first drop that ends last does not replace it', a.names(), 'night2.txt');
+
+      var b = page();
+      b.api.ingest([F('night1.txt')]);
+      b.api.ingest([F('night2.txt')]);
+      b.reads['night1.txt'].settle(true, 'x');
+      T.eq('OV-1 · a first drop that ends first is not shown while the second one reads', [b.names(), b.ready, b.status], ['', false, 'reading 1 file…']);
+
+      var c = page();
+      c.api.ingest([F('night1.txt')]);
+      c.api.ingest([]);
+      c.reads['night1.txt'].settle(true, 'x');
+      T.eq('OV-1 · an empty pick clears the page, and the older drop does not fill it again', [c.names(), c.ready, /held no file/.test(c.status)], ['', false, true]);
+
+      // a seal still opening when the next drop comes: neither its files nor its failure reach the page
+      var s1 = page();
+      s1.api.ingest([F('n1.tepna')]);
+      s1.api.ingest([F('night2.txt')]);
+      s1.reads['night2.txt'].settle(true, 'x');
+      s1.seals['n1.tepna'].settle(true, { files: [F('from-seal.txt')], outcome: {} });
+      T.eq('OV-1 · a seal of the older drop that opens late is not read', [s1.names(), !!s1.reads['from-seal.txt']], ['night2.txt', false]);
+      var s2 = page();
+      s2.api.ingest([F('n1.tepna')]);
+      s2.api.ingest([F('night2.txt')]);
+      s2.seals['n1.tepna'].settle(false, new Error('late'));
+      T.eq('OV-1 · a seal of the older drop that fails late does not take the status', s2.status, 'reading 1 file…');
+      var s3 = page();
+      s3.api.ingest([F('n1.tepna')]);
+      s3.seals['n1.tepna'].settle(false, new Error('now'));
+      T.eq('OV-1 · control: the newest drop still reports its own failure', s3.status, 'could not read the files: now');
+
+      /* OV-1 · a drop made while the hosts of a run boot */
+      var d = page();
+      d.api.ingest([F('night1.txt')]);
+      d.reads['night1.txt'].settle(true, 'x');
+      var g = d.api.run();
+      T.ok('OV-1 · the run waits for its hosts', g.next().done === false && String(d.booted) === 'rr', String(d.booted));
+      d.api.ingest([F('night2.txt')]);
+      d.reads['night2.txt'].settle(true, 'x');
+      var said = d.status;
+      g.next([{ type: 'rr', ok: true, win: {} }]);
+      T.eq('OV-1 · a run whose drop was replaced fuses nothing and says nothing', [d.fused, d.api.fusion(), d.status === said, d.names()], [0, null, true, 'night2.txt']);
+      T.eq('OV-1 · control: the next run fuses the new drop', [d.run(), d.fused], ['fused 1 recording · 0 findings', 1]);
+
+      /* OV-2 · the end status of a mixed drop, over the shipped run */
+      var m = page();
+      var texts = { 'ok.txt': 'x', 'bad.txt': 'BAD', 'amb.txt': 'BAD', 'none.txt': 'EMPTY' };
+      m.api.ingest(Object.keys(texts).concat('lost.txt').map(F), [{ path: 'dir/x', reason: 'NotReadableError' }]);
+      Object.keys(texts).forEach(function (n) {
+        m.reads[n].settle(true, texts[n]);
+      });
+      m.reads['lost.txt'].settle(false, new Error('gone'));
+      T.eq(
+        'OV-2 · one good, one failed, one empty, one unconfirmed and two unreadable files are each counted',
+        m.run(),
+        'fused 1 recording · 0 findings · 1 file(s) measured nothing · 1 file(s) failed · 1 file(s) wait for confirmation · 2 unreadable'
+      );
+      m.api.items()[2].resolvedTo = { adapter: { id: 'x' }, signalType: 'rr', vendor: 'V' };
+      T.ok('OV-2 · a confirmed file that then fails moves from waiting to failed', / · 2 file\(s\) failed · 2 unreadable$/.test(m.run()), m.status);
+      m.api.items()[2].resolvedTo = null;
+      m.api.items()[2].skipped = true;
+      T.ok('OV-2 · a file the reader skipped waits for nothing', / · 1 file\(s\) failed · 2 unreadable$/.test(m.run()), m.status);
+      var q = page();
+      q.api.ingest([F('amb.txt')]);
+      q.reads['amb.txt'].settle(true, 'x');
+      T.eq('OV-2 · with nothing to fuse the status names the file that waits', q.run(), 'nothing fusible — drop raw RR / O2Ring files or node-export JSON · 1 file(s) wait for confirmation');
+
+      var tallyOf = new Function(parts[3] + '\nreturn fileTallyLine;')();
+      T.eq(
+        'OV-2 · a folded file did not fail, and a file set aside or a node-export has no count',
+        tallyOf([{ klass: 'raw', outcome: 'folded', runNote: 'folded into the CPAP session' }, { klass: 'unknown' }, { klass: 'export' }, { klass: 'raw', computed: {} }]),
+        ''
+      );
+      var runSrc = parts[9];
+      T.eq('OV-2 · both folds (CPAP set, arm motion file) mark the row', (runSrc.match(/outcome = 'folded'/g) || []).length, 2);
+      T.eq('OV-2 · each place that counts an empty export marks the row', [(runSrc.match(/outcome = 'empty'/g) || []).length, (runSrc.match(/noExport\.push\(/g) || []).length], [2, 2]);
+      T.ok(
+        'OV-1 · a seal reports to the list of its own drop',
+        /var seals = SEALS;/.test(app) && /seals\.push\(res\.outcome\)/.test(app) && !/SEALS\.push\(/.test(app),
+        'openSeal writes to the list of the page'
+      );
     });
 
     group('OverDex app · mutation-kill · 8 real survivors of the 0-killed app lane', 'overdex-app · mutation-kill · absence · §∅', function (T) {

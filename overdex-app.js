@@ -92,6 +92,7 @@
     (items || []).forEach(function (it) {
       if (!it) return;
       it.runNote = null;
+      it.outcome = null;
       it.computed = null;
       it.frame = null;
       it.valid = null;
@@ -115,6 +116,23 @@
         })
         .join('; ')
     );
+  }
+  /* `fileTallyLine` — the end status names the files that gave the fusion nothing (Shrike OV-2). It
+     replaced the classification line, so "fused 1 recording" stood over a file that failed, a file
+     that waits for its vendor and a file the browser could not read, and only the rows told it.
+     A file folded into the run of another file did not fail (`outcome` "folded"). A file whose node
+     measured nothing (`outcome` "empty") has its own count beside this line. */
+  function fileTallyLine(items) {
+    var failed = 0,
+      waiting = 0,
+      unread = 0;
+    (items || []).forEach(function (it) {
+      if (!it) return;
+      if (it.klass === 'error') unread++;
+      else if (it.klass === 'ambiguous' && !it.resolvedTo) waiting += it.skipped ? 0 : 1;
+      else if ((it.klass === 'raw' || it.klass === 'ambiguous') && !it.computed && !it.outcome) failed++;
+    });
+    return (failed ? ' · ' + failed + ' file(s) failed' : '') + (waiting ? ' · ' + waiting + ' file(s) wait for confirmation' : '') + (unread ? ' · ' + unread + ' unreadable' : '');
   }
   /* `runDetail` — the raw row printed its run note and the ambiguous row did not, so a confirmed
      vendor whose file then failed showed only the two candidates. One helper serves both rows. */
@@ -469,6 +487,7 @@
   function openSeal(file) {
     var NS = window.NightSeal;
     var rel = WALK.relOf(file);
+    var seals = SEALS; // the list of the drop that opened this seal; a later drop starts its own
     var outcome = { file: rel, status: 'NOT_RUN', streams: { opened: 0, verified: 0, tampered: [] } };
     if (!NS) {
       outcome.detail = 'night-seal.js not loaded';
@@ -588,7 +607,7 @@
       .then(function (res) {
         res.outcome.verdict = NS ? NS.verdict(res.outcome) : null;
         res.outcome.badge = NS ? NS.badge(res.outcome) : null;
-        SEALS.push(res.outcome);
+        seals.push(res.outcome);
         return res;
       });
   }
@@ -629,7 +648,12 @@
     var b = document.getElementById('runBtn');
     if (b) b.disabled = !ok;
   }
+  /* THE NEWEST DROP WINS (Shrike OV-1). Two drops read their files at the same time, and the one that
+     finished last took the page: a slow night 1 replaced the night 2 that the reader dropped after it.
+     Each drop takes a number, and a result that is not from the newest drop is not shown. */
+  var DROP_SEQ = 0;
   function ingest(files, unreadable) {
+    var seq = ++DROP_SEQ;
     files = files || [];
     unreadable = unreadable || [];
     /* ∅ AN EMPTY PICK CLEARS THE BOARD, and it states what happened. This returned ahead of the
@@ -657,15 +681,16 @@
     SEALS = [];
     expandSeals(files).then(
       function (ex) {
-        return ingestFiles(ex.files, ex.refused, unreadable);
+        if (seq === DROP_SEQ) ingestFiles(ex.files, ex.refused, unreadable, seq);
       },
       function (e) {
+        if (seq !== DROP_SEQ) return;
         setRunReady(ITEMS.length > 0);
         setStatus('could not read the files: ' + ((e && e.message) || e), 'bad'); // 'err' had no .pill rule, so a failure drew the neutral pill
       }
     );
   }
-  function ingestFiles(files, refused, unreadable) {
+  function ingestFiles(files, refused, unreadable, seq) {
     refused = refused || [];
     unreadable = unreadable || [];
     if (!files.length && !refused.length && !unreadable.length) {
@@ -689,6 +714,7 @@
         );
       })
     ).then(function (items) {
+      if (seq !== DROP_SEQ) return;
       // a refused seal is an item too: listed under `error` with its refusal kind, never dropped silently
       refused.forEach(function (rf) {
         var b = sealText(rf.outcome, rf.outcome.badge) || {};
@@ -740,6 +766,7 @@
     // vanished from exports[]. The needed hosts are now derived from what was actually dropped, so a
     // signal the orchestrator advertises via canEmit() is a signal it has really booted.
     clearRunState(ITEMS);
+    var seq = DROP_SEQ;
     var needTypes = [];
     ITEMS.forEach(function (it) {
       var st = it.klass === 'raw' ? it.signalType : it.klass === 'ambiguous' && it.resolvedTo ? it.resolvedTo.signalType : null;
@@ -750,6 +777,8 @@
     if (needTypes.length) {
       setStatus('loading compute for ' + needTypes.join(', ') + '…', 'run');
       var booted = await ORCH.bootHosts(needTypes);
+      // a drop made during the boot owns the page: this run would fuse that drop with the hosts of this one
+      if (seq !== DROP_SEQ) return;
       booted.forEach(function (b) {
         if (b.ok) wins[b.type] = b.win;
         else hostFail[b.type] = b.error;
@@ -799,6 +828,7 @@
              than left blank: a file that was consumed must say so, never vanish from the manifest. */
           if (sigType === 'cpap') {
             if (_cpapRan) {
+              it.outcome = 'folded';
               it.runNote = 'folded into the CPAP session run above (one night = one EDF set)';
               continue;
             }
@@ -862,9 +892,13 @@
                   exports.push({ json: aexp, label: afr.__item.relPath, from: 'computed ' + afr.provenance.adapter });
                 } else {
                   afr.__item.runNote = 'the MotionDex compute answered no export — this file reached the fusion with no document';
+                  afr.__item.outcome = 'empty';
                   noExport.push(afr.__item.relPath);
                 }
-                if (afr.partner) afr.partner.__item.runNote = 'folded into the MotionDex run of ' + afr.__item.relPath + ' (the two ACC streams of one night are one recording)';
+                if (afr.partner) {
+                  afr.partner.__item.outcome = 'folded';
+                  afr.partner.__item.runNote = 'folded into the MotionDex run of ' + afr.__item.relPath + ' (the two ACC streams of one night are one recording)';
+                }
               } catch (ae) {
                 afr.__item.runNote = 'run error: ' + ae.message;
               }
@@ -898,6 +932,7 @@
               exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
             } else {
               it.runNote = 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
+              it.outcome = 'empty';
               noExport.push(it.relPath);
             }
           } else {
@@ -917,7 +952,8 @@
             ? noExport.length + ' file(s) ran and their node compute answered no export — nothing fusible: ' + noExport.slice(0, 3).join(', ') + (noExport.length > 3 ? ', …' : '')
             : _hfNone
               ? 'nothing fusible'
-              : 'nothing fusible — drop raw RR / O2Ring files or node-export JSON'),
+              : 'nothing fusible — drop raw RR / O2Ring files or node-export JSON') +
+          fileTallyLine(ITEMS),
         'bad'
       );
       renderManifest();
@@ -958,6 +994,7 @@
         ' finding' +
         (FUSION.findings.length === 1 ? '' : 's') +
         (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : '') +
+        fileTallyLine(ITEMS) +
         (hostFailLine(hostFail) ? ' · ' + hostFailLine(hostFail) : ''),
       'done'
     );
