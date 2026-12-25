@@ -37,6 +37,11 @@
 set -uo pipefail                    # NOT -e: a failing gate must not abort the run
 cd "$(dirname "$0")" || exit 2
 
+# THIS RUN'S OWN OBJECT GOES FIRST. A kill, or a writer that fails, leaves the file of the run before, and
+# that file can say PASS about a run that never ended. The two adopted children do the same below.
+CHECK_VERDICT="${CHECK_VERDICT_OUT:-.check-verdict.json}"
+rm -f "$CHECK_VERDICT"
+
 # ── THE INTERPRETER: one resolution, every worktree ──────────────────────────────────────────────
 # The candidates, in order, and why that order:
 #   1. `$PYTHON` — the explicit hand. It wins over every derivation, and the tests script it.
@@ -120,7 +125,7 @@ if [ "${#preflight_missing[@]}" -ne 0 ]; then
   printf '  Hand it an interpreter that has requirements-dev.txt, or name one in %s:\n' 'DEX_PYTHON'
   printf '    PYTHON=<primary checkout>/capture-host/.venv/bin/python ./check.sh\n'
   printf '  Or install them here: %s -m pip install -r requirements-dev.txt\n' "$PY"
-  "$PY" checkverdict.py --write "${CHECK_VERDICT_OUT:-.check-verdict.json}" \
+  "$PY" checkverdict.py --write "$CHECK_VERDICT" \
     --refused "the interpreter carries none of: ${preflight_missing[*]} — nothing was examined" \
     ruff shellcheck pytest unwired covscope format \
     || printf '  verdict: NOT WRITTEN — checkverdict.py exited %s (nothing ran either way)\n' "$?"
@@ -558,7 +563,7 @@ done
 # what a reader keys on instead of "all gates green". `CHECK_VERDICT_OUT` relocates the file (tests).
 child_pairs=(); for i in "${!names[@]}"; do child_pairs+=("${names[$i]}=${codes[$i]}"); done
 adv_args=();    for i in "${!adv_names[@]}"; do adv_args+=(--advisory "${adv_names[$i]}=${adv_states[$i]:-UNSPECIFIED}"); done
-"$PY" checkverdict.py --write "${CHECK_VERDICT_OUT:-.check-verdict.json}" "${adv_args[@]}" \
+"$PY" checkverdict.py --write "$CHECK_VERDICT" "${adv_args[@]}" \
   --object "unwired=$UNWIRED_VERDICT" --object "covscope=$COVSCOPE_VERDICT" "${child_pairs[@]}" \
   || printf '  verdict: NOT WRITTEN — checkverdict.py exited %s (the exit code below is still the gate)\n' "$?"
 
