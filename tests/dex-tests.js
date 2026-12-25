@@ -62411,7 +62411,10 @@
          `sourceRefused`, the Verity sources that refused before `source` won, and `unknownBlocker`, the device
          intervals dropped for an unreadable blocker flag. The night page reads both in its
          `veritySourceNote` helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 46, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* qrs-equiv-worker.js 2 -> 1 on 2026-12-25 (RESIDUE 2026-12-24-the-qrs-equiv-file-and-chart-hide-the-source-of-a-point):
+         the page now reads `reqId` in the handler body, as the seed of the made-up patient that the CSV names.
+         So that key became decidable. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 46, 'qrs-equiv-worker.js': 1, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -102527,6 +102530,27 @@
       T.eq('CONTROL · a measured spread that is not wider stays 0', jitter(wide, tight), 0);
       T.eq('no ECG comparison gives no figure, not 0', jitter(refused, wide), null);
       T.eq('no optical comparison gives no figure, not 0', jitter(tight, refused), null);
+    });
+
+    /* RESIDUE 2026-12-24-the-qrs-equiv-file-and-chart-hide-the-source-of-a-point — the CSV names the made-up
+       patient and the refusal reason of each window, and a point past the 160 ms edge is told apart. */
+    group('QRS study — the CSV names the patient and the reason; an off-axis point is marked', 'qrs-equiv-analysis · absence', function (T) {
+      var QE = env.QrsEquiv;
+      T.ok('ANTI-VACUITY · the shipped csvText and offAxis are here', !!(QE && typeof QE.csvText === 'function' && typeof QE.offAxis === 'function'), 'QrsEquiv.csvText / offAxis missing');
+      if (!QE || typeof QE.csvText !== 'function' || typeof QE.offAxis !== 'function') return;
+      var lines = QE.csvText([
+        { patient: 7, ahi: 12.5, cpap: false, nBeats: 540, pulse: 41.2, pulseReason: null, ecg: 40.9, ppg: 43 },
+        { patient: 8, ahi: 3, cpap: true, nBeats: 500, pulse: null, pulseReason: 'too-few-beats', ecg: 22.1, ppg: null },
+        { patient: 0, ahi: 0, cpap: false, nBeats: 480, pulse: 0, pulseReason: null, ecg: 0, ppg: 0 }
+      ]).split('\n');
+      T.eq('the header names the patient and the reason', lines[0], 'patient,ahi,cpap,nBeats,pulseRmssd,pulseReason,ecgRmssd,ppgRmssd');
+      T.eq('a measured row keeps its patient and an empty reason', lines[1], '7,12.5,0,540,41.2,,40.9,43');
+      T.eq('a refused PulseDex window names its reason, and an absent value is an empty cell', lines[2], '8,3,1,500,,too-few-beats,22.1,');
+      T.eq('CONTROL · patient 0 and a measured 0 print as 0, not as empty', lines[3], '0,0,0,480,0,,0,0');
+      T.eq('the x axis stops at 160 ms', QE.AXIS_MAX, 160);
+      T.ok('a window above the edge is off the axis', QE.offAxis(161, 50, 160, 0, 160) && QE.offAxis(50, 170, 160, 0, 160));
+      T.ok('CONTROL · a window of exactly 160 ms is on the axis', !QE.offAxis(160, 160, 160, 0, 160));
+      T.ok('a difference past the Bland-Altman span is off the axis, both ways', QE.offAxis(40, 31, 160, -30, 30) && QE.offAxis(40, -31, 160, -30, 30) && !QE.offAxis(40, -30, 160, -30, 30));
     });
 
     /* ABS-2 — the two ECGDex exports. The app module binds the DOM, so each function is cut from the shipped

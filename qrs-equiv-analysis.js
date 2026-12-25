@@ -151,7 +151,9 @@
              worker-boundary gate's key extractor to inline postMessage literals — `error` was one of the
              keys crossing unread. */
           if (m.error) JOB_ERRORS.push(String(m.error));
-          if (m.result && !m.result.skip) out.push(m.result);
+          /* The seed is the made-up patient. It rides the reply id, so the CSV can name the patient of each row
+             (RESIDUE 2026-12-24-the-qrs-equiv-file-and-chart-hide-the-source-of-a-point). */
+          if (m.result && !m.result.skip) out.push(Object.assign({ seed: m.reqId }, m.result));
           done++;
           onProg(done / total);
           rec.busy = false;
@@ -281,7 +283,16 @@
       var r = raw[i];
       var pr = await callPdx(r.rrText);
       var pulse = pr && pr.score && pr.score.rmssd != null && isFinite(pr.score.rmssd) ? pr.score.rmssd : null;
-      WIN.push({ ahi: r.ahi, cpap: r.cpap, nBeats: r.nBeats, pulse: pulse, pulseReason: pulse == null ? pulseRefusal(pr) : null, ecg: r.ecgRmssd, ppg: r.ppgRmssd });
+      WIN.push({
+        patient: r.seed != null ? r.seed : null,
+        ahi: r.ahi,
+        cpap: r.cpap,
+        nBeats: r.nBeats,
+        pulse: pulse,
+        pulseReason: pulse == null ? pulseRefusal(pr) : null,
+        ecg: r.ecgRmssd,
+        ppg: r.ppgRmssd
+      });
       setProg(0.6 + (0.4 * (i + 1)) / raw.length);
       if (i % 4 === 0) {
         setStatus('PulseDex ' + (i + 1) + '/' + raw.length, 'run');
@@ -516,6 +527,39 @@
     }
   }
 
+  /* A point past the edge of an axis is drawn ON the edge, so it must look different from a point that is
+     at the edge (RESIDUE 2026-12-24-the-qrs-equiv-file-and-chart-hide-the-source-of-a-point). The x axis of
+     both charts stops at AXIS_MAX ms. `offAxis` is true for a point outside [lo, hi] on either axis. Such a
+     point is drawn as an open square, and the chart counts them. */
+  var AXIS_MAX = 160;
+  function offAxis(x, y, xhi, ylo, yhi) {
+    return x > xhi || x < 0 || y > yhi || y < ylo;
+  }
+  function openDot(ctx, x, y) {
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x - 3, y - 3, 6, 6);
+  }
+  function offNote(n) {
+    return n ? n + ' point(s) off the axis, drawn as open squares on its edge' : '';
+  }
+  /* The CSV of the windows. Each row names its made-up patient (the seed) and, when PulseDex gave no rMSSD,
+     the reason. An absent value is an empty cell, never 0. */
+  function csvText(wins) {
+    var cell = function (v) {
+      return v == null ? '' : v;
+    };
+    var rows = [['patient', 'ahi', 'cpap', 'nBeats', 'pulseRmssd', 'pulseReason', 'ecgRmssd', 'ppgRmssd']];
+    wins.forEach(function (wd) {
+      rows.push([cell(wd.patient), cell(wd.ahi), wd.cpap ? 1 : 0, cell(wd.nBeats), cell(wd.pulse), cell(wd.pulseReason), cell(wd.ecg), cell(wd.ppg)]);
+    });
+    return rows
+      .map(function (r) {
+        return r.join(',');
+      })
+      .join('\n');
+  }
+
   // Fig 1 — agreement scatter: PulseDex (x) vs ECG + PPG (y), identity
   function drawScatter(pulse, ecg, ppg) {
     var cv = $('scatter'),
@@ -536,7 +580,7 @@
       ctx.fillText('run to populate', 20, 40);
       return;
     }
-    var hi = Math.min(160, Math.ceil(Math.max.apply(null, vals) / 10) * 10 + 5);
+    var hi = Math.min(AXIS_MAX, Math.ceil(Math.max.apply(null, vals) / 10) * 10 + 5);
     axes(
       ctx,
       P,
@@ -573,24 +617,30 @@
     ctx.fillStyle = '#9fb0c4';
     ctx.font = '10px ui-monospace';
     ctx.fillText('identity', X(hi) - 70, Y(hi) + 14);
-    var st = ptStyle();
+    var st = ptStyle(),
+      nOff = 0;
+    var put = function (xv, yv, color) {
+      if (offAxis(xv, yv, hi, 0, hi)) {
+        ctx.fillStyle = color;
+        openDot(ctx, X(xv), Y(yv));
+        nOff++;
+      } else {
+        ctx.fillStyle = hexA(color, st.a);
+        dot(ctx, X(xv), Y(yv), st);
+      }
+    };
     for (var k = 0; k < pulse.length; k++) {
       if (pulse[k] == null) continue;
-      if (ecg[k] != null && isFinite(ecg[k])) {
-        ctx.fillStyle = hexA(COL.ecg, st.a);
-        dot(ctx, X(pulse[k]), Y(ecg[k]), st);
-      }
-      if (ppg[k] != null && isFinite(ppg[k])) {
-        ctx.fillStyle = hexA(COL.ppg, st.a);
-        dot(ctx, X(pulse[k]), Y(ppg[k]), st);
-      }
+      if (ecg[k] != null && isFinite(ecg[k])) put(pulse[k], ecg[k], COL.ecg);
+      if (ppg[k] != null && isFinite(ppg[k])) put(pulse[k], ppg[k], COL.ppg);
     }
     $('scatterLeg').innerHTML =
       '<span class="chip" style="background:' +
       COL.ecg +
       '"></span>ECGDex &nbsp; <span class="chip" style="background:' +
       COL.ppg +
-      '"></span>PpgDex &nbsp;·&nbsp; vs PulseDex reference (x). On-identity = agreement.';
+      '"></span>PpgDex &nbsp;·&nbsp; vs PulseDex reference (x). On-identity = agreement.' +
+      (nOff ? ' &nbsp;·&nbsp; ' + offNote(nOff) + '.' : '');
   }
 
   // Bland–Altman panel
@@ -607,7 +657,7 @@
       ctx.fillText('run to populate', 20, 40);
       return;
     }
-    var xhi = Math.min(160, Math.ceil(Math.max.apply(null, b.m) / 10) * 10 + 5);
+    var xhi = Math.min(AXIS_MAX, Math.ceil(Math.max.apply(null, b.m) / 10) * 10 + 5);
     var span = Math.max(Math.abs(b.loLoA), Math.abs(b.hiLoA)) * 1.25 + 2;
     var ylo = -span,
       yhi = span;
@@ -656,10 +706,22 @@
     hline(b.bias, color, [], 'bias ' + b.bias.toFixed(1));
     hline(b.loLoA, 'rgba(255,107,122,.6)', [5, 4], '−1.96 SD ' + b.loLoA.toFixed(1));
     hline(b.hiLoA, 'rgba(255,107,122,.6)', [5, 4], '+1.96 SD ' + b.hiLoA.toFixed(1));
-    var stB = ptStyle();
+    var stB = ptStyle(),
+      nOff = 0;
     for (var i = 0; i < b.d.length; i++) {
+      if (offAxis(b.m[i], b.d[i], xhi, ylo, yhi)) {
+        ctx.fillStyle = color;
+        openDot(ctx, X(b.m[i]), Y(b.d[i]));
+        nOff++;
+        continue;
+      }
       ctx.fillStyle = hexA(color, stB.a - 0.05 > 0.08 ? stB.a - 0.05 : 0.08);
       dot(ctx, X(b.m[i]), Y(b.d[i]), stB);
+    }
+    if (nOff) {
+      ctx.fillStyle = '#9fb0c4';
+      ctx.font = '10px ui-monospace';
+      ctx.fillText(offNote(nOff), P + 6, 14);
     }
   }
 
@@ -676,23 +738,11 @@
   }
   // TEST-COVERAGE-FOLLOWUPS-II §3 (Route A): expose the pure statistical kernel so a known-answer group
   // can assert the SHIPPED functions (Pearson r · Bland-Altman) — not a copy. Additive; no behavior change.
-  (typeof window !== 'undefined' ? window : this).QrsEquiv = { pearson: pearson, ba: ba, sd: sd, mean: mean };
+  (typeof window !== 'undefined' ? window : this).QrsEquiv = { pearson: pearson, ba: ba, sd: sd, mean: mean, csvText: csvText, offAxis: offAxis, AXIS_MAX: AXIS_MAX };
   // Guard the top-level button wiring so the module also loads headlessly ($()→null in the test realm).
   if ($('dlCsv'))
     $('dlCsv').onclick = function () {
-      var rows = [['ahi', 'cpap', 'nBeats', 'pulseRmssd', 'ecgRmssd', 'ppgRmssd']];
-      WIN.forEach(function (wd) {
-        rows.push([wd.ahi, wd.cpap ? 1 : 0, wd.nBeats, wd.pulse, wd.ecg, wd.ppg]);
-      });
-      dl(
-        'rmssd-equivalence-results.csv',
-        rows
-          .map(function (r) {
-            return r.join(',');
-          })
-          .join('\n'),
-        'text/csv'
-      );
+      dl('rmssd-equivalence-results.csv', csvText(WIN), 'text/csv');
     };
   if ($('dlStats'))
     $('dlStats').onclick = function () {
