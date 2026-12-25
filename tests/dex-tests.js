@@ -83699,7 +83699,9 @@
       T.ok('it does not call the value a median', !!line && !/median|Nunan/.test(line[0]), line ? line[0] : 'not found');
       T.ok(
         'card 25 · the hero line gets its badge from the name alone, with no count of epochs in it',
-        /badge: floorName, label: floorName \+ ' · p5 of ' \+ r\.hrFloorEpochs/.test(prof) && /evBadge\([^\n]*\.badge \|\| s\.label\)/.test(prof) && /const floorName = r\.hrFloorName \|\| 'Night HR floor';/.test(prof)
+        /badge: floorName, label: floorName \+ ' · p5 of ' \+ r\.hrFloorEpochs/.test(prof) &&
+          /evBadge\([^\n]*\.badge \|\| s\.label\)/.test(prof) &&
+          /const floorName = r\.hrFloorName \|\| 'Night HR floor';/.test(prof)
       );
 
       var ER = env.EcgRegistry,
