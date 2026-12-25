@@ -212,7 +212,7 @@
          · everything else — internal composites or detector-derived descriptors, same class as the
            `nsi` entry below, which already reads `experimental` with an "internal" cite. */
     mos: {
-      label: 'MOS',
+      label: 'Oximetry grade',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
@@ -317,7 +317,7 @@
     solTrend: { label: 'SOL Trend', unit: 'min/night', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'OLS slope of estimated sleep-onset latency across nights' },
     posShifts: { label: 'Pos Shifts', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Posture-shift count derived from the accelerometer' },
     lcsp: {
-      label: 'LCSP',
+      label: 'Longest still period',
       unit: 'min',
       goodDirection: 'up',
       depth: 'advanced',
@@ -398,7 +398,14 @@
     nadirCount: { label: 'Nadir Count', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nadir events below the stated threshold' },
     nadirDepth: { label: 'Nadir Depth', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Mean depth of those nadirs, in the sensed unit' },
     nadirRecov: { label: 'Nadir Recov', unit: 's', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Mean recovery time after a nadir — the recovery definition is ours' },
-    circadianScore: { label: 'Circadian', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Circadian score, bespoke composite' },
+    circadianScore: {
+      label: 'Pulse, end minus start',
+      unit: 'bpm',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Mean pulse of the last 60 minutes minus the mean of the first 60 — a difference, with no direction that is good (#25122, card 3)'
+    },
     decelCap: {
       label: 'Decel Cap',
       unit: 'ms',
@@ -845,7 +852,7 @@
       cite: "Ground (Kestrel, 2026-09-02): the dfaAlpha1 precedent verbatim — an established method TRANSFERRED to oximeter pulse rate keeps the transfer named rather than inheriting the method's standing. DFT band power 0.04-0.15 Hz (LF) and 0.15-0.40 Hz (HF) (oxydex-dsp.js:4934) — the Task-Force HRV bands applied to oximeter PULSE rate, a transfer this suite has not validated"
     },
     longestCleanRun: {
-      label: 'Longest Clean Run',
+      label: 'Longest run above 95 %',
       unit: 'min',
       goodDirection: 'up',
       depth: 'advanced',
@@ -1220,6 +1227,7 @@
   var OXY_LABEL_ALIAS = {
     // §6.5 — the labels these metrics actually render with
     mos: 'mos',
+    'oximetry grade': 'mos',
     'δ-index': 'deltaIndex',
     'delta index': 'deltaIndex',
     'pb episodes': 'pbEpisodes',
@@ -1268,6 +1276,7 @@
     'sol trend': 'solTrend',
     'pos shifts': 'posShifts',
     lcsp: 'lcsp',
+    'longest still period': 'lcsp',
     'rem ~est': 'remProxy',
     'deep ~est': 'deepProxy',
     'hr rest': 'hrRest',
@@ -1287,6 +1296,8 @@
     'nadir depth': 'nadirDepth',
     'nadir recov': 'nadirRecov',
     circadian: 'circadianScore',
+    'pulse, end minus start': 'circadianScore',
+    'longest run above 95 %': 'longestCleanRun',
     'decel cap': 'decelCap',
     apen: 'apEn',
     bradycardia: 'bradyCount',

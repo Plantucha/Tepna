@@ -1254,15 +1254,10 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-emerging" title="Emerging — faithful implementation of the published Hui 2024 SBII (Respirology 29:825, SHHS-calibrated); oximetry-derived, single-cohort, not yet consensus-standard"></span></div>
 
 <div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">MOS</span><span class="mf">McGill-style Oximetry Grade (custom, 1&#x202F;&#x2013;&#x202F;4)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A custom adult oximetry severity grade based on ODI-4 rate and CT&lt;90. <strong>Not the published McGill Oximetry Score</strong>, which is a <em>pediatric</em> tool (Brouillette/Nixon) scored by visual <em>clusters</em> of desaturations plus nadir depth (&#x2265;3 clusters with &#x2265;3 drops &lt;90 / &lt;85 / &lt;80%). This proxy is inspired by it but uses different inputs and is not validated. Grade &#x2265;&#x202F;2 = abnormal nocturnal oximetry.</p>
-  <div class="fb"><div class="fl">Scoring logic (ODI-4 events/hr &amp; CT&lt;90)</div><div class="ft">Grade 1 (Normal):    ODI-4 &lt; 5 AND CT&lt;90 &lt; 1 min&#x0A;Grade 2 (Borderline): ODI-4 5&#x202F;&#x2013;&#x202F;14 OR CT&lt;90 1&#x202F;&#x2013;&#x202F;4 min (either)&#x0A;Grade 3 (Abnormal):  ODI-4 &#x2265;&#x202F;15 OR CT&lt;90 &#x2265;&#x202F;5 min (either)&#x0A;Grade 4 (Severe):    ODI-4 &#x2265;&#x202F;15 AND CT&lt;90 &#x2265;&#x202F;5 min (both)</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Score</th><th>Grade</th><th>Clinical action</th></tr>
-  <tr class="ok"><td>1</td><td class="nr">Normal</td><td>No action</td></tr>
-  <tr class="wn"><td>2</td><td class="nr">Borderline</td><td>Repeat or monitor</td></tr>
-  <tr class="bd"><td>3</td><td class="nr">Abnormal</td><td>Clinical evaluation recommended</td></tr>
-  <tr class="cr"><td>4</td><td class="nr">Severely Abnormal</td><td>Urgent sleep specialist referral</td></tr></table></div>
-<span class="ev-corner ev-heuristic" title="Heuristic — inspired by Brouillette 2000, adult-adapted, not directly validated"></span></div>
+  <div class="mh"><div class="mi"><span class="ma">Oximetry grade</span><span class="mf">Grade 1&#x202F;&#x2013;&#x202F;4 from ODI-4 and CT&lt;90 (custom)</span></div><span class="mt ta">Advanced</span></div>
+  <p class="md">A custom adult oximetry severity grade based on ODI-4 rate and CT&lt;90. <strong>Not the published McGill Oximetry Score</strong>, which is a <em>pediatric</em> tool (Brouillette/Nixon) scored by visual <em>clusters</em> of desaturations plus nadir depth (&#x2265;3 clusters with &#x2265;3 drops &lt;90 / &lt;85 / &lt;80%). This grade is inspired by it but uses different inputs and is not validated. The grade names which limits the night passed. It is no clinical grade.</p>
+  <div class="fb"><div class="fl">Scoring logic (ODI-4 events/hr &amp; CT&lt;90)</div><div class="ft">Grade 1: ODI-4 &lt; 5 AND CT&lt;90 &lt; 1 min&#x0A;Grade 2: ODI-4 5&#x202F;&#x2013;&#x202F;14 OR CT&lt;90 1&#x202F;&#x2013;&#x202F;4 min (either)&#x0A;Grade 3: ODI-4 &#x2265;&#x202F;15 OR CT&lt;90 &#x2265;&#x202F;5 min (either)&#x0A;Grade 4: ODI-4 &#x2265;&#x202F;15 AND CT&lt;90 &#x2265;&#x202F;5 min (both)</div></div>
+  <span class="ev-corner ev-heuristic" title="Heuristic — inspired by Brouillette 2000, adult-adapted, not directly validated"></span></div>
 </div><!-- /clin-valid -->
 
 <!-- ═══ HYPOXIC BURDEN ═══ -->
@@ -1703,11 +1698,11 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
-    <div class="mi"><span class="ma">Longest Clean Run</span><span class="mf">Longest Run with SpO&#x2082; above 95&#x202F;% (minutes)</span></div>
+    <div class="mi"><span class="ma">Longest run above 95&#x202F;%</span><span class="mf">Longest run with SpO&#x2082; above 95&#x202F;% (minutes)</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Longest uninterrupted run of samples with SpO&#x2082; &gt; 95%. It tests SpO&#x2082; alone &#x2014; motion and HR-artifact flags are <em>not</em> consulted, so &ldquo;clean&rdquo; here means &ldquo;not desaturated&rdquo;, not &ldquo;artifact-free&rdquo;. Indicates the best-quality data window in the recording. Short clean runs (&lt;10 min) indicate poor recording quality throughout and reduce confidence in all derived metrics.</p>
-  <div class="nt-wrap"><table class="nt"><tr><th>Longest Clean Run (min)</th><th>Data quality</th></tr><tr class="ok"><td>&gt;&#x202F;60</td><td class="nr">Excellent &#x2014; &gt;60 min clean window</td></tr><tr class="wn"><td>30&#x202F;&#x2013;&#x202F;60</td><td class="nr">Good</td></tr><tr class="bd"><td>10&#x202F;&#x2013;&#x202F;30</td><td class="nr">Fair &#x2014; interpret with caution</td></tr><tr class="cr"><td>&lt;&#x202F;10</td><td class="nr">Poor &#x2014; metrics unreliable</td></tr></table></div>
+  <p class="md">Longest uninterrupted run of samples with SpO&#x2082; &gt; 95%. It tests SpO&#x2082; alone &#x2014; motion and HR-artifact flags are <em>not</em> consulted, so &ldquo;clean&rdquo; here means &ldquo;not desaturated&rdquo;, not &ldquo;artifact-free&rdquo;. It tests no artifact, so it says nothing about the quality of the recording.</p>
+  
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary" data-id="recIdx">
   <div class="mh">
@@ -1916,7 +1911,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Percentage of the scored nights where the Sleep Stability Score falls below 50. This limit is lower than the start of the &#x201C;Fair&#x201D; band, which is 60. A high poor-nights percentage despite acceptable average metrics reveals that bad nights are being averaged away by good nights &#x2014; clinically important for CPAP titration monitoring.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">PoorNightsPct = count(stabilityScore &lt; 50) / scoredNights &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Poor Nights %</th><th>Interpretation</th></tr><tr class="ok"><td>< 20</td><td class="nr">Most nights adequate</td></tr><tr class="wn"><td>20 &#x2013; 40</td><td class="nr">Frequent poor nights</td></tr><tr class="bd"><td>> 40</td><td class="nr">Majority poor &#x2014; treatment inadequate</td></tr></table></div>
+  <div class="no-norm-note">The page prints the share with no colour. The limits 20 and 50 had no source.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 
     
@@ -1967,14 +1962,10 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 
 <div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">LCSP</span><span class="mf">Longest Continuous Still Period</span></div><span class="mt ta">Advanced</span></div>
+  <div class="mh"><div class="mi"><span class="ma">Longest still period</span><span class="mf">Longest run with no motion (LCSP)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Longest uninterrupted run (min) of samples with no motion. A short LCSP means that motion breaks the night into short still periods. It does not read the SpO&#x2082; level.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">LCSP = max run length (s) where motion = 0, converted to minutes</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>LCSP (min)</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>&#x2265;&#x202F;90</td><td class="nr">Good</td></tr>
-  <tr class="wn"><td>45&#x202F;&#x2013;&#x202F;90</td><td class="nr">Moderate</td></tr>
-  <tr class="bd"><td>20&#x202F;&#x2013;&#x202F;45</td><td class="nr">Fragmented</td></tr>
-  <tr class="cr"><td>&lt;&#x202F;20</td><td class="nr">Severely fragmented</td></tr></table><div class="no-norm-note">LCSP reads the motion channel of the ring; the 20/45/90-minute boundaries have <strong>no published equivalent</strong>. Read them relative to your own nights.</div></div>
+  <div class="no-norm-note">The page prints the minutes with no verdict. No published limit exists for a still period read from the motion channel of the ring. Read it relative to your own nights.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 
 </div></div><!-- /sig-qual -->
@@ -2777,7 +2768,7 @@ var abbrs=[
   ["HL","Hypoxic Load \u2014 event-based approximation of Azarbarzin 2019 HB"],["HR","Heart Rate"],["HRR","Heart Rate Reserve"],["HRV","Heart Rate Variability"],
   ["IEI","Inter-Event Interval"],["IQR","Interquartile Range (p75\u2013p25)"],["LCSP","Longest Continuous Still Period (no motion)"],
   ["LF","Low Frequency (0.04\u20130.15\u202fHz)"],["LTHR","Lactate Threshold Heart Rate"],["MAF","Maffetone Aerobic Threshold HR"],
-  ["MODL","Mean Oxygen Desaturation Level"],["MOS","McGill-style Oximetry Grade (custom, 1\u20134)"],["NREM","Non-Rapid Eye Movement sleep"],["NSI","Nocturnal Stress Index"],
+  ["MODL","Mean Oxygen Desaturation Level"],["MOS","Oximetry grade from ODI-4 and CT<90 (custom, 1\u20134)"],["NREM","Non-Rapid Eye Movement sleep"],["NSI","Nocturnal Stress Index"],
   ["ODI","Oxygen Desaturation Index"],["ODRI","ODI Ratio Index (ODI-3\u202f/\u202fODI-1)"],["OLS","Ordinary Least Squares regression"],
   ["OSA","Obstructive Sleep Apnea"],["PB","Periodic Breathing"],["PLM","Periodic Limb Movement"],
   ["pNN3","% HR pairs with \u0394HR \u2265\u202f3\u202fbpm"],["pRED-3p","% Recording with Desaturation Events (Kulkas)"],

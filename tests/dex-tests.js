@@ -12422,7 +12422,7 @@
          branch to score 1, "Normal". A McGill grade is a CLINICAL claim and that one was made about a
          night neither input described. */
       T.eq('absent ODI-4 and CT90 refuse — they do not score "Normal"', JSON.stringify(OD.computeMOS(null, null)), '{"mos":null,"mosLabel":null,"reason":"inputs-absent"}');
-      T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"Normal"}');
+      T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"both under the lower limits"}');
       T.eq('CONTROL · a high ODI-4 still grades Abnormal', JSON.stringify(OD.computeMOS(40, 0).mos), '3');
 
       /* ── computeAHIestimates ALREADY refused on null — the defect was the CALLER feeding it 0.
