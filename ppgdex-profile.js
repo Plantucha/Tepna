@@ -467,7 +467,7 @@
         fmt: (v) => v.toFixed(0),
         label: 'Pulse HR',
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
-           with no source, so it grades nothing. The value stays on the result and in the export. */
+           with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
         cls: () => 'neutral'
       },
       { v: r.perfusionIndex, fmt: (v) => (v == null ? '—' : v.toFixed(1)), label: 'Perfusion %', cls: () => pb.sev }
