@@ -62732,6 +62732,147 @@
       T.eq('after Clear all an older read adds nothing', s.api.all() + s.shown + s.chip + s.err, 'nullnull');
     });
 
+    group('GlucoDex app — the newest act owns the page, and the chip names the file on it', 'glucodex-app · drop-order · clear-all · file-chip', function (T) {
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { shown: null, chip: null, err: '', review: null, rig: rig };
+        st.api = new Function(
+          '$',
+          'document',
+          'window',
+          'DSP',
+          'UI',
+          'SYNTH',
+          'DexPatientGen',
+          'FileReader',
+          'setTimeout',
+          'st',
+          'var RESULT = null, SCOPE = null, ECGJSON = null, FUSION = null, LASTPARSED = null, NUTRITION = null, CORR = {}, MEALS = [], SEQ = 0, VIEW_SEQ = 0;\n' +
+            'function showChip(n) { st.chip = n; }\nfunction showOK() {}\nfunction showErr(m) { st.err = m; }\nfunction progress() {}\nfunction clearAlerts() {}\n' +
+            'function clearAlertsExceptInfo() {}\n' +
+            'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
+            'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
+            'function renderAll(r) { st.shown = r.id; }\n' +
+            ['loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
+              .map(function (n) {
+                return _appSlice(T, src, n);
+              })
+              .join('\n') +
+            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll };'
+        )(
+          rig.el,
+          {
+            body: rig.el('body'),
+            getElementById: rig.el,
+            querySelectorAll: function () {
+              return [];
+            }
+          },
+          {
+            DexPatientGen: 1,
+            SYNTH: 1,
+            GlucoDex: {
+              loadOwnExport: function () {
+                return { ok: true };
+              }
+            }
+          },
+          {
+            parseCSV: function (t) {
+              if (t === 'bad') throw new Error('no glucose column');
+              return { id: t };
+            }
+          },
+          {
+            activeText: String,
+            durText: String,
+            pctText: String
+          },
+          {
+            renderGlucoAll: function () {
+              return 'demo';
+            }
+          },
+          {
+            resolve: function () {
+              return {};
+            },
+            chip: function () {
+              return 'synthetic';
+            }
+          },
+          rig.Reader,
+          rig.timer,
+          st
+        );
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.api.load(r.file('a.csv', 'a'));
+      T.eq('the chip holds no name while the read runs', s.chip, null);
+      r.end('a.csv');
+      T.eq('…and takes the name with the figures', s.shown + ' ' + s.chip, 'a a.csv');
+      s.api.load(r.file('b.csv', 'bad'));
+      r.end('b.csv');
+      T.eq('a refused file does not name the figures of another', s.shown + ' ' + s.chip, 'a a.csv');
+      T.eq('…and its message names it', s.err, 'b.csv: no glucose column');
+      s.api.load(r.file('h.csv', 'hollow'));
+      r.end('h.csv');
+      T.eq('a file that the analysis refuses does not name them either', s.shown + ' ' + s.chip, 'a a.csv');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('slow.csv', 'slow'));
+      s.api.load(r.file('fast.csv', 'fast'));
+      r.end('fast.csv');
+      r.end('slow.csv');
+      T.eq('a slow older drop does not take the page', s.shown + ' ' + s.chip, 'fast fast.csv');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('gone.csv', 'x'));
+      s.api.load(r.file('fast.csv', 'fast'));
+      r.end('fast.csv');
+      r.fail('gone.csv');
+      T.eq('an older read that fails writes no alert over a newer recording', s.err, '');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('slow.csv', 'slow'));
+      s.api.load(r.file('b.csv', 'bad'));
+      r.end('b.csv');
+      r.end('slow.csv');
+      T.eq('a newer drop that was refused does not hold the page', s.shown + ' ' + s.chip, 'slow slow.csv');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('slow.csv', 'slow'));
+      s.api.load(r.file('own.json', '{"schema":{"name":"ganglior.node-export"}}'));
+      r.end('own.json');
+      r.end('slow.csv');
+      T.eq('a stored export stays on the page with its name', s.review + ' ' + s.shown + ' ' + s.chip, 'shown null own.json');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('slow.csv', 'slow'));
+      s.api.demo();
+      r.end('slow.csv');
+      T.eq('a synthetic run keeps the page when an older read ends', s.shown + ' ' + s.chip, 'demo synthetic');
+
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('slow.csv', 'slow'));
+      s.api.clear();
+      r.end('slow.csv');
+      T.eq('after Clear all an older read shows nothing', s.shown + ' ' + s.chip, 'null null');
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
