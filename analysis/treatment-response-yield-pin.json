@@ -21,7 +21,7 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
@@ -32,9 +32,9 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "a5f8d4233b34"
+      "pulsedex-dsp.js": "2fb336fee65d"
     }
   },
   "yield": {
@@ -1123,11 +1123,25 @@
       "old": "5cfde43332da",
       "new": "a5f8d4233b34",
       "reason": "The label OTR became SNS/PSNS over pNN50 in the list of rows that carry a note on excluded beats. No calculation changed. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "clock.js",
+      "old": "14cfe2fde372",
+      "new": "5e63a1ee8d7c",
+      "reason": "The host axis judges a drawn stream by the share of its steps that lie on one grid, over 20 deltas or more, and a numeric stamp has 10 or 13 digits. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "pulsedex-dsp.js",
+      "old": "a5f8d4233b34",
+      "new": "2fb336fee65d",
+      "reason": "The ULF power has an absolute scale. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-25T17:05:50.692Z",
+  "measuredAt": "2026-12-25T21:06:54.949Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "82254ed950"
+    "commit": "168aec79c8"
   }
 }
