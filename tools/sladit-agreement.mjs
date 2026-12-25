@@ -31,6 +31,7 @@
  *   · a source file whose SHA-256 is absent from the list of the publisher, or different from it;
  *   · an `--out` inside the repository (no file of the set goes into the tree);
  *   · a run with no `--prestatement` (its hash goes into the report);
+ *   · an `--out` that already holds a `report.json`: the study has one read;
  *   · an R leg that died: each card is then NOT_RUN. A dead reference is not a difference of 0.
  * It writes no number in place of a "Low" or "High" cell, and none in place of an absent card.
  *
@@ -455,6 +456,21 @@ function checkedOrThrow(v) {
  * records: [{ id, person, eligible:true, refused:null|reason, censored:n, gd:{…}|null, ref:{…}|null }]
  * The population is the eligible days. Each excluded day carries one named reason.
  */
+/** §4 by COUNTS, never by a rounded share: 395 of 399 is 98.997 %, and two decimals make it 99. */
+export const reachesPassShare = (inside, checked) => checked > 0 && inside * 100 >= PASS_SHARE * checked;
+/* The plain words of each cause of exclusion, for a reason that a reader takes alone. */
+const EXCLUSION_WORDS = {
+  'gd-refused': 'GlucoDex refused the record',
+  'censored-cell': 'the record has a Low or High cell',
+  'ref-not-run': 'iglu did not run on the record',
+  'gd-card-absent': 'GlucoDex gave no value for this card',
+  'ref-card-absent': 'iglu gave no value for this card'
+};
+/** The largest cause of exclusion with its count, or the statement that no record was excluded. */
+export function largestExclusion(excluded) {
+  const top = Object.entries(excluded).sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0];
+  return top ? `the largest cause of exclusion is ${top[0]} (${EXCLUSION_WORDS[top[0]] || top[0]}) on ${top[1]} record(s)` : 'no record was excluded';
+}
 export function cardVerdict(card, records, ctx) {
   const c = ctx || {};
   const excluded = {};
@@ -514,14 +530,14 @@ export function cardVerdict(card, records, ctx) {
     /* §8: a day with a Low or High cell is not in a range share or in GRI, so these cards have no test at the extremes. */
     limit: card.censored ? 'no test at the extremes: each day with a Low or High cell is excluded from this card (pre-statement §8)' : null
   };
-  const status = c.refDead ? 'NOT_RUN' : checked < MIN_CHECKED ? 'UNDERPOWERED' : share >= PASS_SHARE ? 'PASS' : 'FAIL';
+  const status = c.refDead ? 'NOT_RUN' : checked < MIN_CHECKED ? 'UNDERPOWERED' : reachesPassShare(inside, checked) ? 'PASS' : 'FAIL';
   const reason =
     status === 'NOT_RUN'
       ? 'the iglu leg did not run: ' + c.refDead
       : status === 'UNDERPOWERED'
-        ? `the pre-stated minimum is ${MIN_CHECKED} checked records and this card has ${checked} of ${eligible} eligible`
+        ? `the pre-stated minimum is ${MIN_CHECKED} checked records and this card has ${checked} of ${eligible} eligible; ${largestExclusion(excluded)}`
         : status === 'FAIL'
-          ? `${inside} of ${checked} checked records are inside the margin (${share} %), under the line of ${PASS_SHARE} %`
+          ? `${inside} of ${checked} checked records are inside the margin, and the line of ${PASS_SHARE} % needs ${Math.ceil((PASS_SHARE * checked) / 100)}`
           : null;
   return checkedOrThrow(
     V.make({
@@ -900,6 +916,73 @@ function selftest(rscript) {
   ok('98 of 100 is FAIL, with the count in the reason', vFail.status === 'FAIL' && /98 of 100/.test(vFail.reason), vFail.reason);
   const vUnder = cardVerdict(cMean, mk(99, 0), ctx);
   ok('99 checked records is UNDERPOWERED, with no PASS', vUnder.status === 'UNDERPOWERED' && /100 checked records and this card has 99/.test(vUnder.reason), vUnder.reason);
+  const vRound = cardVerdict(cMean, mk(399, 4), ctx);
+  ok(
+    '395 of 399 is 98.997 %: FAIL by the counts, where two decimals read 99',
+    vRound.status === 'FAIL' && vRound.result.shareInsideMargin === 99 && /395 of 399/.test(vRound.reason) && /needs 396/.test(vRound.reason),
+    vRound.reason
+  );
+  ok('296 of 299 is FAIL and 297 of 300 is PASS', cardVerdict(cMean, mk(299, 3), ctx).status === 'FAIL' && cardVerdict(cMean, mk(300, 3), ctx).status === 'PASS');
+  ok(
+    'the line by counts: 99 of 100 and 396 of 400 reach it, 395 of 399 and 0 of 0 do not',
+    reachesPassShare(99, 100) && reachesPassShare(396, 400) && !reachesPassShare(395, 399) && !reachesPassShare(0, 0)
+  );
+  const noRef = [];
+  for (let i = 0; i < 140; i++) noRef.push({ id: 'n' + i, person: 'p' + (i % 16), refused: null, censored: 0, gd: { mean: 120 }, ref: { mean: null } });
+  const vNoRef = cardVerdict(cMean, mk(60, 0, noRef), ctx);
+  ok(
+    'iglu gives no value on 140 days: UNDERPOWERED, and the reason names iglu and the count',
+    vNoRef.status === 'UNDERPOWERED' && vNoRef.population.checked === 60 && /ref-card-absent \(iglu gave no value for this card\) on 140 record/.test(vNoRef.reason),
+    vNoRef.reason
+  );
+  ok('with no excluded record the UNDERPOWERED reason says so', /no record was excluded/.test(vUnder.reason), vUnder.reason);
+  ok(
+    'the largest cause wins, and a tie goes to the first name',
+    /^the largest cause of exclusion is censored-cell .* on 3 record/.test(largestExclusion({ 'gd-refused': 2, 'censored-cell': 3 })) &&
+      /is censored-cell /.test(largestExclusion({ 'gd-refused': 2, 'censored-cell': 2 }))
+  );
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sladit-oneread-'));
+    try {
+      const before = holdsAReport(dir);
+      writeFileSync(path.join(dir, 'report.json'), '{}');
+      ok('a folder with a report.json is known, and an empty folder is not', before === false && holdsAReport(dir) === true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  /* The eight days of the cuts (Tern, board 25565): 252 cells of 100 mg/dL and 36 cells of one value. The share of
+     36 cells is small on purpose: with half of the cells under 54 the GRI is 100 on both sides and hides the sign. */
+  const CUT_DAYS = [
+    [53, 'below54', 37.5],
+    [54, 'below70', 30],
+    [69, 'below70', 30],
+    [70, 'inRange', 0],
+    [180, 'inRange', 0],
+    [181, 'above180', 10],
+    [250, 'above180', 10],
+    [251, 'above250', 20]
+  ].map(([value, band, gri]) => {
+    const rows = madeUpRows('2031-02-09', 288, 5, (i) => (i >= 126 && i < 162 ? value : 100));
+    return { value, band, gri, rows, g: gdRecord(recordFileText('mg/dL', rows)) };
+  });
+  const SHARE_KEYS = ['below54', 'below70', 'inRange', 'above180', 'above250'];
+  const wantShare = (d, k) => (d.band === 'inRange' ? (k === 'inRange' ? 100 : 0) : k === d.band ? 12.5 : k === 'inRange' ? 87.5 : 0);
+  ok(
+    'on each of the eight days of the cuts GlucoDex keeps 288 cells',
+    CUT_DAYS.every((d) => !d.g.refused && d.g.kept.length === 288),
+    CUT_DAYS.map((d) => [d.value, d.g.refused, d.g.kept && d.g.kept.length])
+  );
+  ok(
+    'GlucoDex puts 53 under 54, 54 and 69 in the low band, 70 and 180 in range, 181 and 250 in the high band, 251 over 250',
+    CUT_DAYS.every((d) => SHARE_KEYS.every((k) => d.g.cards[k] === wantShare(d, k))),
+    CUT_DAYS.map((d) => [d.value, SHARE_KEYS.map((k) => d.g.cards[k])])
+  );
+  ok(
+    'the GRI of GlucoDex on the eight days is 37.5, 30, 30, 0, 0, 10, 10, 20',
+    CUT_DAYS.every((d) => d.g.cards.gri === d.gri),
+    CUT_DAYS.map((d) => [d.value, d.g.cards.gri])
+  );
   const extra = [
     { id: 'x_refused', person: 'p0', refused: 'Too few analyzable readings', censored: 0, gd: null, ref: null },
     { id: 'x_censored', person: 'p1', refused: null, censored: 3, gd: { mean: 120, below54: 1 }, ref: { mean: 120, below_54: 0 } },
@@ -1003,7 +1086,8 @@ function selftest(rscript) {
         { record: 'mmol', leg: 'kept', path: put('mmol.kept.csv', keptFileText(gM.kept)) },
         { record: 'mmol', leg: 'raw', path: put('mmol.raw.csv', recordFileText('mmol/L', rowsM)) },
         { record: 'cens', leg: 'kept', path: put('cens.kept.csv', keptFileText(gC.kept)) },
-        { record: 'cens', leg: 'raw', path: put('cens.raw.csv', recordFileText('mg/dL', rowsC)) }
+        { record: 'cens', leg: 'raw', path: put('cens.raw.csv', recordFileText('mg/dL', rowsC)) },
+        ...CUT_DAYS.map((d) => ({ record: 'cut' + d.value, leg: 'kept', path: put(`cut${d.value}.kept.csv`, keptFileText(d.g.kept)) }))
       ];
       const rr = runR(rscript, manifest, dir, G.MGDL_PER_MMOL);
       ok('the R leg runs and names its versions', rr.ok && !!rr.versions, rr.reason);
@@ -1046,6 +1130,18 @@ function selftest(rscript) {
         ok('iglu omits a Low or High cell: it reads 273 cells of the raw day', rr.ref['raw|cens']._n === 273 && rr.ref['kept|cens']._n === 273, [rr.ref['raw|cens']._n, rr.ref['kept|cens']._n]);
         ok('so iglu gives 0 under 54 where GlucoDex gives 3.5: the reason for the censored-cell rule', rr.ref['kept|cens'].below_54 === 0 && gC.cards.below54 === 3.5);
         ok('on the censored day the mean card still agrees', insideMargin(cMean, gC.cards.mean, rr.ref['kept|cens'].mean), [gC.cards.mean, rr.ref['kept|cens'].mean]);
+        const cutRef = (d) => rr.ref['kept|cut' + d.value];
+        const shareCards = SHARE_KEYS.map((k) => CARDS_A.find((c) => c.key === k));
+        ok(
+          'iglu puts each of the eight values in the band of the pre-statement: the sign at each cut',
+          CUT_DAYS.every((d) => cutRef(d) && shareCards.every((c) => near(c.ref(cutRef(d)), wantShare(d, c.key), 1e-6))),
+          CUT_DAYS.map((d) => [d.value, cutRef(d) && shareCards.map((c) => c.ref(cutRef(d)))])
+        );
+        ok(
+          'the GRI of iglu on the eight days is the GRI of GlucoDex',
+          CUT_DAYS.every((d) => cutRef(d) && near(cutRef(d).gri, d.gri, 1e-6)),
+          CUT_DAYS.map((d) => [d.value, cutRef(d) && cutRef(d).gri, d.gri])
+        );
         const bGiven = CARDS_B.filter((c) => num(c.ref(k5)) != null).map((c) => c.key);
         ok('iglu gives a number for each class B quantity of one day', bGiven.length === CARDS_B.length, { given: bGiven, errors: rr.errors.filter((e) => e.record === 'd5' && e.leg === 'kept') });
         rNote = `the iglu leg ran on made-up records: iglu ${rr.versions.iglu}, R ${rr.versions.R}`;
@@ -1063,6 +1159,8 @@ function selftest(rscript) {
 
 /* ── the run ──────────────────────────────────────────────────────────────────────────────────── */
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+/** The study has one read: a folder that holds a report is never written a second time. */
+export const holdsAReport = (dir) => existsSync(path.join(dir, 'report.json'));
 export function outsideRepo(dir) {
   const real = (p) => {
     let cur = path.resolve(p);
@@ -1118,6 +1216,7 @@ function run(o) {
   if (!o.src || !existsSync(o.src)) die(`input path does not exist: ${o.src}\n  Pass --src <dir>.`);
   if (!o.out) die('--out <dir> is required');
   if (!outsideRepo(o.out)) die(`--out is inside the repository: ${o.out}\n  No file of the set goes into the tree.`);
+  if (holdsAReport(o.out)) die(`--out already holds a report.json: ${o.out}\n  The study has one read. Nothing was written.`);
   if (!o.rscript || !existsSync(o.rscript)) die(`--rscript does not exist: ${o.rscript}`);
   if (!o.prestatement || !existsSync(o.prestatement)) die('--prestatement <file> is required: the report carries its hash');
   const sumsFile = o.sha256 || path.join(o.src, 'SHA256SUMS.txt');
