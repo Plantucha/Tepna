@@ -14,6 +14,7 @@ SENSE = {"name": "Sense TEST", "model": "VeritySense", "address": "AA:BB:CC:DD:E
 STRAP = {"name": "Strap TEST", "model": "H10", "address": "AA:BB:CC:DD:EE:03"}
 HDR = "Phone timestamp;device;connected;rssi_dbm;battery_pct;frames_dropped;frames_duplicated;link_epoch;address\n"
 T0 = dt.datetime(2026, 9, 1, 22, 0)
+EMPTY: dict = {"nights": {}, "noise": {}}
 
 
 def _rows(start, n, pct0, per_row=0.0, step_s=120):
@@ -151,7 +152,7 @@ def test_update_reads_ageing_devices_by_address_or_name_across_midnight(tmp_path
     st = bh.update(str(caps), [RING, {**SENSE, "address": "AA:BB:CC:DD:EE:FF"}, STRAP], dt.date(2026, 9, 3), None)
     # 22:00 -> 05:58 in whole-percent steps: 3.013 and 4.017 %/h
     assert st["Ring TEST"]["nights"] == {"2026-09-01": 3.013} and st["Sense TEST"]["nights"] == {"2026-09-01": 4.017}
-    assert "Strap TEST" not in st and st["done"] == ["2026-09-01", "2026-09-02"]
+    assert "Strap TEST" not in st and st["Ring TEST"]["done"] == ["2026-09-01", "2026-09-02"]
     assert st["Ring TEST"]["noise"] == {"2026-09-01": 0} and st["Sense TEST"]["noise"] == {}
     # an address match is case-blind
     assert bh._device_of("x", "aa:bb:cc:dd:ee:ff", [{**SENSE, "address": "AA:BB:CC:DD:EE:FF"}])["name"] == "Sense TEST"
@@ -163,21 +164,23 @@ def test_update_skips_unsettled_done_and_foreign_folders_and_reads_each_once(tmp
     _night(caps, 1, RING, 3.0)
     (caps / "stored").mkdir()
     (caps / "2026-09-05").mkdir()  # not settled on 2026-09-03
-    st = bh.update(str(caps), [RING], dt.date(2026, 9, 3), {"done": ["2026-09-02"]})
-    assert st["done"] == ["2026-09-01", "2026-09-02"]
+    st = bh.update(str(caps), [RING], dt.date(2026, 9, 3), {"Ring TEST": {**EMPTY, "done": ["2026-09-02"]}})
+    assert st["Ring TEST"]["done"] == ["2026-09-01", "2026-09-02"]
     assert bh.update(str(caps), [RING], dt.date(2026, 9, 3), st) == st
-    assert bh.update(str(caps), [STRAP], dt.date(2026, 9, 3), None) == {"done": []}
+    assert bh.update(str(caps), [STRAP], dt.date(2026, 9, 3), None) == {}
     assert bh.update(str(tmp_path / "absent"), [RING], dt.date(2026, 9, 3), {"x": 1}) == {"x": 1}
     # a night marked done is never read again, and the nights after it still are
-    st = bh.update(str(caps), [RING], dt.date(2026, 9, 3), {"done": ["2026-09-01"]})
-    assert st == {"Ring TEST": {"nights": {}, "noise": {}}, "done": ["2026-09-01", "2026-09-02"]}
+    # (the one shared list is the state from before 2026-12-25)
+    st = bh.update(str(caps), [RING], dt.date(2026, 9, 3), {"Ring TEST": dict(EMPTY), "done": ["2026-09-01"]})
+    done = ["2026-09-01", "2026-09-02"]
+    assert st == {"Ring TEST": {**EMPTY, "done": done, "address": RING["address"].lower()}}
 
 
 def test_a_device_without_a_model_string_is_not_read(tmp_path):
     caps = tmp_path / "captures"
     _night(caps, 1, RING, 3.0)
     for dev in ({"name": "Ring TEST"}, {**RING, "model": None}, {**RING, "model": 7}):
-        assert bh.update(str(caps), [dev], dt.date(2026, 9, 3), None) == {"done": []}
+        assert bh.update(str(caps), [dev], dt.date(2026, 9, 3), None) == {}
 
 
 def test_two_rings_share_one_span_read(tmp_path, monkeypatch):
@@ -323,7 +326,7 @@ def test_the_step_reads_a_corrupt_state_as_none(tmp_path):
     caps.mkdir()
     (caps / bh.STATE_NAME).write_text("[1, 2]")
     asyncio.run(capture._battery_health_step(str(caps), [RING], None, dt.date(2026, 9, 3)))
-    assert json.loads((caps / bh.STATE_NAME).read_text()) == {"done": []}
+    assert json.loads((caps / bh.STATE_NAME).read_text())["Ring TEST"]["nights"] == {}
 
 
 # ── the `battery_mv` tail column: both readers keep working, on old files and on new ─────────────────
@@ -368,3 +371,98 @@ def test_both_LINK_READERS_still_read_a_file_from_BEFORE_the_voltage_column(tmp_
     assert lows[RING["name"]] and min(lows[RING["name"]].values()) == 76
     rows = bh._band_rows([str(night)], "2026-09-01", [RING])
     assert [b for _t, b in rows[RING["name"]]] == [80, 79, 78, 77, 76]
+
+
+# ── a new device, a new unit, a new cell ────────────────────────────────────────────────────────────────
+
+
+def test_a_device_that_joins_later_gets_its_earlier_nights(tmp_path):
+    caps = tmp_path / "captures"
+    _night(caps, 1, RING, 3.0)
+    _night(caps, 1, SENSE, 4.0)
+    first = bh.update(str(caps), [RING], dt.date(2026, 9, 3), None)
+    assert "Sense TEST" not in first
+    first["Ring TEST"]["nights"]["2026-09-01"] = 9.9  # a second read of the ring would replace this
+    st = bh.update(str(caps), [RING, SENSE], dt.date(2026, 9, 3), first)
+    assert st["Sense TEST"]["nights"] == {"2026-09-01": 4.017}
+    assert st["Ring TEST"]["nights"] == {"2026-09-01": 9.9}
+
+
+def test_a_state_with_one_shared_list_gives_it_to_each_device_it_knows(tmp_path):
+    caps = tmp_path / "captures"
+    _night(caps, 1, RING, 3.0)
+    _night(caps, 1, SENSE, 4.0)
+    old = {"Ring TEST": {"nights": {"2026-09-01": 9.9}, "noise": {}}, "done": ["2026-09-01", "2026-09-02"]}
+    st = bh.update(str(caps), [RING, SENSE], dt.date(2026, 9, 3), old)
+    assert "done" not in st and st["Ring TEST"]["nights"] == {"2026-09-01": 9.9}
+    assert st["Sense TEST"]["nights"] == {"2026-09-01": 4.017}, "it was not in the state, so no night of it is done"
+
+
+def test_a_new_address_under_an_old_name_starts_again(tmp_path):
+    caps = tmp_path / "captures"
+    _night(caps, 1, RING, 3.0)
+    rec = {"nights": {"2026-08-01": 3.0}, "noise": {"2026-08-01": 4}, "alerted_capacity": 80, "alerted_noise": 4}
+    rec |= {"done": ["2026-08-01", "2026-09-01"], "address": RING["address"].lower()}
+    args = (str(caps), dt.date(2026, 9, 2))
+    same = bh.update(args[0], [RING], args[1], {"Ring TEST": rec})
+    assert same["Ring TEST"] == rec, "the address is the same in another case: nothing starts again"
+    none = bh.update(args[0], [{**RING, "address": ""}], args[1], {"Ring TEST": rec})
+    assert none["Ring TEST"] == rec, "a config without an address is no new unit"
+    new = {**RING, "address": "AA:BB:CC:DD:EE:FF"}
+    st = bh.update(args[0], [new], args[1], {"Ring TEST": rec})
+    units = {"other_units": {rec["address"]: {k: v for k, v in rec.items() if k != "done"}}}
+    assert st["Ring TEST"] == {**EMPTY, "done": rec["done"], "address": "aa:bb:cc:dd:ee:ff", **units}
+
+
+def test_an_address_that_comes_back_finds_its_old_figures(tmp_path):
+    """Two units change places twice under one name. Each keeps its own figures and its own latch."""
+    caps, day = tmp_path / "captures", dt.date(2026, 9, 3)
+    one, two = RING, {**RING, "address": "AA:BB:CC:DD:EE:FF"}
+    _night(caps, 1, one, 3.0)
+    first = bh.update(str(caps), [one], day, None)
+    first["Ring TEST"]["alerted_capacity"] = 70
+    second = bh.update(str(caps), [two], day, first)
+    assert second["Ring TEST"]["nights"] == {} and "alerted_capacity" not in second["Ring TEST"]
+    second["Ring TEST"]["nights"]["2026-09-02"] = 5.0
+    back = bh.update(str(caps), [one], day, second)["Ring TEST"]
+    assert back.pop("other_units") == {
+        "aa:bb:cc:dd:ee:ff": {"nights": {"2026-09-02": 5.0}, "noise": {}, "address": "aa:bb:cc:dd:ee:ff"}
+    }
+    assert back == first["Ring TEST"] and back["nights"], "the first unit reads as it did before"
+
+
+def _drains(*parts):
+    vals = [v for v, n in parts for _ in range(n)]
+    return {f"2026-{7 + i // 28:02d}-{1 + i % 28:02d}": v for i, v in enumerate(vals)}
+
+
+def test_a_new_cell_opens_the_latch_so_the_next_ageing_can_push(tmp_path):
+    aged = _drains((3.0, 14), (4.0, 7))
+    [push] = bh.due({"Ring TEST": {"nights": aged, "noise": {}}}, [RING])
+    assert push[1] == "alerted_capacity" and push[4] == 75
+
+    def after(nights, latch=75):
+        st = bh.update(
+            str(tmp_path),
+            [RING],
+            dt.date(2026, 9, 3),
+            {"Ring TEST": {**EMPTY, "nights": nights, "alerted_capacity": latch}},
+        )
+        return st["Ring TEST"].get("alerted_capacity")
+
+    assert after(aged) == 75, "the same cell keeps its latch"
+    assert after(_drains((3.0, 14), (4.0, 7), (3.0, 7))) is None, "a good cell"
+    assert after(_drains((3.0, 14))) == 75, "too few nights say nothing"
+    again = _drains((3.0, 14), (4.0, 7), (3.0, 7), (4.0, 7))
+    [push] = bh.due({"Ring TEST": {"nights": again, "noise": {}}}, [RING])
+    assert push[4] == 75
+
+
+def test_the_recovery_needs_a_full_step_and_a_figure_out_of_the_ageing_range():
+    def cell(present):
+        return _drains((3.0, 14), (present, 7))
+
+    assert bh.recovered(cell(3.0), 90) and not bh.recovered(cell(3.0), 91)  # 100 %: a full step and one less
+    assert bh._capacity(cell(3.75))[0] == 80 and not bh.recovered(cell(3.75), 60)  # still at the ageing limit
+    assert bh.recovered(cell(3.7), 60)  # 81 %, out of the range
+    assert not bh.recovered({}, 60)

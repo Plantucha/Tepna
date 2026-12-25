@@ -120,19 +120,26 @@ def capacity_pct(baseline: float, present: float) -> int | None:
     return round(100 * baseline / present)
 
 
-def ageing_due(nights: dict[str, float], alerted_pct: int | None) -> tuple[int, float, float] | None:
-    """`(capacity %, baseline, present)` when a push is due, else None. PURE.
-
-    Due when the present drain reaches AGEING_DRAIN_RATIO x baseline AND the capacity sits a full
-    CAPACITY_STEP_PCT under the last pushed figure (or none was pushed)."""
+def _capacity(nights: dict[str, float]) -> tuple[int, float, float] | None:
+    """`(capacity %, baseline, present)` of one device, or None while it has too few nights. PURE."""
     vals = [nights[k] for k in sorted(nights)]
     if len(vals) < BASELINE_NIGHTS + RECENT_MIN:
         return None
     base = statistics.median(vals[:BASELINE_NIGHTS])
     present = statistics.median(vals[BASELINE_NIGHTS:][-RECENT_NIGHTS:])
     cap = capacity_pct(base, present)
-    if cap is None or present < AGEING_DRAIN_RATIO * base:
+    return None if cap is None else (cap, base, present)
+
+
+def ageing_due(nights: dict[str, float], alerted_pct: int | None) -> tuple[int, float, float] | None:
+    """`(capacity %, baseline, present)` when a push is due, else None. PURE.
+
+    Due when the present drain reaches AGEING_DRAIN_RATIO x baseline AND the capacity sits a full
+    CAPACITY_STEP_PCT under the last pushed figure (or none was pushed)."""
+    got = _capacity(nights)
+    if got is None or got[2] < AGEING_DRAIN_RATIO * got[1]:
         return None
+    cap, base, present = got
     if alerted_pct is not None and cap > alerted_pct - CAPACITY_STEP_PCT:
         return None
     return cap, base, present
@@ -236,27 +243,55 @@ def _ring_spans(dirs: list[str]) -> list[tuple[_dt.datetime, _dt.datetime]]:
     return spans
 
 
+def recovered(nights: dict[str, float], alerted_pct: int) -> bool:
+    """Is the cell good again after a push: a new cell in the same device? PURE. The capacity must be a full
+    CAPACITY_STEP_PCT over the pushed figure AND out of the ageing range, so a figure that moves about the
+    limit does not push again and again."""
+    got = _capacity(nights)
+    return got is not None and got[0] >= alerted_pct + CAPACITY_STEP_PCT and got[2] < AGEING_DRAIN_RATIO * got[1]
+
+
 def update(captures: str, devices: list[dict], today: _dt.date, state: dict | None) -> dict:
     """Add every settled night not yet in `state` (a first run reads the whole history once). Returns the new
-    state: `{device name: {"nights": {night: drain}, "noise": {night: rise}, ...latches}}` plus `"done"`."""
+    state: `{device name: {"nights": {night: drain}, "noise": {night: rise}, "done": [night], ...latches}}`.
+
+    `done` is one list PER DEVICE, so a device that joins the config later still gets its earlier nights.
+    A device whose config address changes is another unit under an old name: its figures and its latches start
+    again, and the nights of the old unit are not read a second time. The figures of the old unit stay in
+    `other_units` under their address, and come back when the config names that address again. A cell that is
+    good again after a push (`recovered`) opens its latch, so the next cell can push too."""
     state = copy.deepcopy(state or {})
-    done = set(state.get("done") or [])
+    shared = state.pop("done", None) or []  # one list for all devices, in a state from before 2026-12-25
+    for rec in state.values():
+        if isinstance(rec, dict):
+            rec.setdefault("done", list(shared))
     ageing = [d for d in devices if _model_has(d, *AGEING_MODELS)]
     try:
         folders = sorted(n for n in os.listdir(captures) if is_night(n))
     except OSError:
         return state
+    for d in ageing:
+        rec = state.setdefault(d["name"], {"nights": {}, "noise": {}, "done": []})
+        addr = (d.get("address") or "").lower()
+        if addr and rec.get("address", addr) != addr:
+            done, units = rec.pop("done"), rec.pop("other_units", {})
+            units[rec["address"]] = rec
+            back = units.pop(addr, {"nights": {}, "noise": {}})
+            rec = state[d["name"]] = {**back, "done": done, "other_units": units}
+        if addr:
+            rec["address"] = addr
     last_settled = (today - _dt.timedelta(days=1)).isoformat()
     for night in folders:
-        if night in done or night > last_settled or not ageing:
+        todo = [d for d in ageing if night not in state[d["name"]]["done"]]
+        if night > last_settled or not todo:
             continue
         nxt = (_dt.date.fromisoformat(night) + _dt.timedelta(days=1)).isoformat()
         dirs = [os.path.join(captures, n) for n in (night, nxt)]  # an absent folder globs to nothing
         rows = _band_rows(dirs, night, ageing)
         spans = None
-        for d in ageing:
+        for d in todo:
             r = rows.get(d["name"]) or []
-            rec = state.setdefault(d["name"], {"nights": {}, "noise": {}})
+            rec = state[d["name"]]
             drain = night_drain(r)
             if drain is not None:
                 rec["nights"][night] = drain
@@ -265,8 +300,11 @@ def update(captures: str, devices: list[dict], today: _dt.date, state: dict | No
                 rise = worn_max_rise(r, spans)
                 if rise is not None:
                     rec["noise"][night] = rise
-        done.add(night)
-    state["done"] = sorted(done)
+            rec["done"] = sorted([*rec["done"], night])
+    for d in ageing:
+        rec = state[d["name"]]
+        if rec.get("alerted_capacity") is not None and recovered(rec["nights"], rec["alerted_capacity"]):
+            del rec["alerted_capacity"]
     return state
 
 
