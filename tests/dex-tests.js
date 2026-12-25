@@ -61249,11 +61249,24 @@
       var bands = [rel(0.1, 0.2, 0.5, 0.1, 0.1), rel(0.4, 0.3, 0.1, 0.1, 0.1), rel(0.6, 0.2, 0.1, 0.05, 0.05), null, rel(0.9, 0.05, 0.02, 0.02, 0.01)];
       var r = D.stageBands(bands, ['wake', 'light', 'light', 'light', null]);
       T.eq('the night reads no reason when a stage holds a scored epoch', r.reason, null);
-      T.eq('wake reads its one epoch as a percent share', JSON.stringify(r.byStage.wake), JSON.stringify({ epochs: 1, rel: { delta: 10, theta: 20, alpha: 50, sigma: 10, beta: 10 }, reason: null }));
-      T.eq('light reads the median of its two epochs with bands, and the holed epoch is in no count', r.byStage.light.epochs, 2);
+      T.eq(
+        'wake reads its one epoch as a percent share',
+        JSON.stringify(r.byStage.wake),
+        JSON.stringify({ epochs: 1, stageEpochs: 1, rel: { delta: 10, theta: 20, alpha: 50, sigma: 10, beta: 10 }, reason: null })
+      );
+      T.eq('light reads the median of its two epochs with bands, and the holed epoch is not behind the shares', r.byStage.light.epochs, 2);
       T.eq('light delta is the even-count median of 40 and 60', r.byStage.light.rel.delta, 50);
-      T.eq('a stage with no epoch reads null with its reason, never a row of zeros', JSON.stringify(r.byStage.deep), JSON.stringify({ epochs: 0, rel: null, reason: 'no-epoch-of-stage' }));
+      T.eq(
+        'a stage with no epoch reads null with its reason, never a row of zeros',
+        JSON.stringify(r.byStage.deep),
+        JSON.stringify({ epochs: 0, stageEpochs: 0, rel: null, reason: 'no-epoch-of-stage' })
+      );
       T.eq('an unscored epoch reaches no stage', r.byStage.REM.epochs, 0);
+      T.eq('a stage counts all its epochs beside those with a spectrum', [r.byStage.light.epochs, r.byStage.light.stageEpochs].join(' of '), '2 of 3');
+      /* Two deep epochs, and no spectrum in either. The night had deep sleep, so the row must not deny it. */
+      var dark = D.stageBands([bands[0], null, { rel: null }], ['light', 'deep', 'deep']).byStage;
+      T.eq('a stage that has epochs and no spectrum says so, and counts them', JSON.stringify(dark.deep), JSON.stringify({ epochs: 0, stageEpochs: 2, rel: null, reason: 'no-spectrum-in-stage' }));
+      T.eq('CONTROL · a stage with no epoch in the same night keeps the first reason', dark.REM.reason + ' ' + dark.REM.stageEpochs, 'no-epoch-of-stage 0');
       T.eq('a band series of another length refuses', D.stageBands(bands, ['wake']).reason, 'no-epoch-bands');
       T.eq('absent bands refuse', D.stageBands(null, []).reason, 'no-epoch-bands');
       var none = D.stageBands([null, rel(0.5, 0.2, 0.1, 0.1, 0.1)], ['light', null]);
@@ -82174,7 +82187,9 @@
       var rise = chart([1, 5, 20, 100], 40, -20);
       T.approx('a rising fit starts on the zero line', rise.line[1], foot, 0.11);
       T.approx('…half a stretch after the first', rise.line[0], rise.bars[0].mid + 0.5 * (rise.bars[1].mid - rise.bars[0].mid), 0.3);
-      T.ok('a fit that is below zero at each stretch draws no line', chart([1, 1], -1, -5).line === null);
+      var under = chart([1, 1], -1, -5);
+      T.ok('a fit that is below zero at each stretch draws no line', under.line === null);
+      T.ok('…and the note says so, and names no dashed line', under.html.indexOf('so no line is drawn') >= 0 && under.html.indexOf('The dashed line') < 0);
 
       /* The six time labels, in order. */
       function labels(n, t0Ms) {

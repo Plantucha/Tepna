@@ -803,7 +803,9 @@
      null there and drops out here; it never reads as a zero share.
 
      ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
-     reason `no-epoch-of-stage`. A night where no scored epoch carries bands reads `byStage: null`.
+     reason `no-epoch-of-stage`. A stage that has epochs, none of them with a spectrum, is a different fact and
+     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those with a
+     spectrum, which are the ones behind the shares. A night where no scored epoch carries bands reads `byStage: null`.
      Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
      row, so a reader sees a share over three epochs as a share over three epochs. */
   function stageBands(bands, stages) {
@@ -816,12 +818,15 @@
       bk = Object.keys(BANDS);
     for (i = 0; i < TRANSITION_KEYS.length; i++) {
       var key = TRANSITION_KEYS[i],
-        rows = [];
+        rows = [],
+        inStage = 0;
       for (j = 0; j < stages.length; j++) {
-        if (stages[j] === key && bands[j] && bands[j].rel) rows.push(bands[j].rel);
+        if (stages[j] !== key) continue;
+        inStage++;
+        if (bands[j] && bands[j].rel) rows.push(bands[j].rel);
       }
       if (!rows.length) {
-        byStage[key] = { epochs: 0, rel: null, reason: 'no-epoch-of-stage' };
+        byStage[key] = { epochs: 0, stageEpochs: inStage, rel: null, reason: inStage ? 'no-spectrum-in-stage' : 'no-epoch-of-stage' };
         continue;
       }
       any += rows.length;
@@ -835,7 +840,7 @@
           )
         );
       }
-      byStage[key] = { epochs: rows.length, rel: rel, reason: null };
+      byStage[key] = { epochs: rows.length, stageEpochs: inStage, rel: rel, reason: null };
     }
     if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
     return { byStage: byStage, reason: null };
