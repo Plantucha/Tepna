@@ -506,7 +506,7 @@ def test_a_join_refuses_an_unreadable_name_and_gives_the_helper_its_own_time_lim
     calls = []
 
     async def helper(action, args=(), **kw):
-        calls.append((action, args, kw["timeout"]))
+        calls.append((action, args, kw["stdin_text"].split("\n")[0], kw["timeout"]))
         return 0, " wlan0 UP 192.0.2.7/24 \n", ""
 
     monkeypatch.setattr(wifi_uplink, "_run", helper)
@@ -514,7 +514,8 @@ def test_a_join_refuses_an_unreadable_name_and_gives_the_helper_its_own_time_lim
     assert bad == {"ok": False, "error": "that network name is not readable — scan again"}
     good = _run(wifi_uplink.join("net", "made-up-pass"))
     assert good == {"ok": True, "ssid": "net", "detail": "wlan0 UP 192.0.2.7/24"}
-    assert calls == [("join", ["net"], wifi_uplink.JOIN_TIMEOUT)]
+    # The name goes on stdin as hex, never as an argument.
+    assert calls == [("join", (), b"net".hex(), wifi_uplink.JOIN_TIMEOUT)]
 
 
 def test_a_saved_network_with_no_security_word_comes_back_as_a_secured_one(tmp_path, monkeypatch):
