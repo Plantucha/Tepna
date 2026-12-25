@@ -82,6 +82,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { findings as steFindings, readGlossary, scan as steScan } from './ste-lint.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -437,6 +438,45 @@ function printRows(rows) {
   }
 }
 
+/* ── the refusal before a stamp ────────────────────────────────────────── */
+
+/* A text cannot change after its stamp: one changed byte makes each stamp false. A finding of the
+   writing rules in a stamped text therefore has no repair, and `tools/pr-compliance.mjs` check 7
+   reads each new Markdown file. So `stamp` reads the text with the same rules BEFORE it sends a
+   hash (Kestrel, board #26322). A text that already has a stamp is not read: its bytes are fixed,
+   and a refusal there would only stop its remaining proof. */
+
+/** Pure: why `stamp` refuses this text, or null. The same two rules as check 7 of the PR gate. */
+export function lintRefusal(text, glossary) {
+  const found = steFindings(text, glossary);
+  if (found.length) {
+    const named = found
+      .slice(0, 3)
+      .map((x) => 'line ' + x.line + ' ' + x.rule)
+      .join(', ');
+    return found.length + ' finding(s) of the writing rules (tools/ste-lint.mjs): ' + named + (found.length > 3 ? ', …' : '');
+  }
+  if (steScan(text).checked === 0 && text.split('\n').some((l) => l.trim())) return 'the writing rules examined 0 lines of this text, so nothing was checked';
+  return null;
+}
+
+/** True when a service stamp or a Bitcoin proof already sits beside the text. */
+export function hasStamp(file) {
+  const base = basename(file);
+  return existsSync(file + '.ots') || readdirSync(dirname(file)).some((n) => n.startsWith(base + '.') && n.endsWith('.tsr'));
+}
+
+/** The texts `stamp` refuses, each with its reason. An absent file is left to the stamp step, which names it. */
+export function stampRefusals(files, glossary = readGlossary()) {
+  const out = [];
+  for (const file of files) {
+    if (!existsSync(file) || hasStamp(file)) continue;
+    const why = lintRefusal(readFileSync(file, 'utf8'), glossary);
+    if (why) out.push({ file, why });
+  }
+  return out;
+}
+
 /* ── the network verbs ─────────────────────────────────────────────────── */
 
 async function serviceStamp(file, openssl) {
@@ -568,6 +608,13 @@ async function main(argv) {
   const verb = args[0];
   const files = args.slice(1).map((p) => resolve(p));
   if (verb === 'stamp' && files.length) {
+    /* The refusal comes first: no hash of ANY named text leaves this host when one text is refused. */
+    const refused = stampRefusals(files);
+    if (refused.length) {
+      for (const r of refused) console.log('pre-statement-stamp: REFUSED ' + basename(r.file) + ' — ' + r.why);
+      console.log('  No hash was sent. Repair the text, then stamp it: a text cannot change after its stamp.');
+      return 2;
+    }
     const openssl = resolveOpenssl();
     if (!openssl) {
       console.log('pre-statement-stamp: no openssl program');
@@ -811,6 +858,31 @@ function selftest() {
     r = verify([good], { openssl: null, caArgs, pins });
     ck('no openssl: NOT_RUN, checked 0, result null (§∅)', [r.verdict.status, r.verdict.population.checked, r.verdict.result], ['NOT_RUN', 0, null]);
     ck('… exit 2', exitFor('NOT_RUN'), 2);
+    /* THE REFUSAL BEFORE A STAMP. Made-up texts only. */
+    const glossary = readGlossary();
+    const BAD = 'The value was measured by the tool.\n';
+    const CLEAN = 'The tool reads the file.\n';
+    ck('a text with a passive sentence is refused, by line and rule', /^1 finding\(s\).*line 1 passive/.test(lintRefusal(BAD, glossary) || ''), true);
+    ck('CONTROL: a clean text is not refused', lintRefusal(CLEAN, glossary), null);
+    ck('a text whose prose sits in a table is refused: 0 lines examined', /examined 0 lines/.test(lintRefusal('| a |\n|---|\n| The value was measured by the tool. |\n', glossary) || ''), true);
+    ck('CONTROL: an empty text has nothing to examine and is not refused', lintRefusal('\n', glossary), null);
+    const badNew = kase('lint-bad', [], BAD);
+    const badStamped = kase('lint-stamped', ['alpha'], BAD);
+    const badProof = kase('lint-proof', [], BAD);
+    writeFileSync(badProof + '.ots', 'x');
+    const cleanNew = kase('lint-clean', [], CLEAN);
+    ck(
+      'stampRefusals names the bad text that has no stamp, and only it',
+      stampRefusals([cleanNew, badNew, badStamped, badProof, join(tmp, 'lint-bad', 'absent.md')], glossary).map((x) => x.file),
+      [badNew]
+    );
+    ck('hasStamp: a .tsr or an .ots beside the text counts, none does not', [hasStamp(badStamped), hasStamp(badProof), hasStamp(badNew)], [true, true, false]);
+    /* The command itself. `OPENSSL` names no program, so a broken refusal ends at "no openssl" and never reaches a service. */
+    const cli = (f) => spawnSync(process.execPath, [join(ROOT, TOOL), 'stamp', f], { encoding: 'utf8', env: { ...process.env, OPENSSL: join(tmp, 'no-such-openssl') } });
+    let c = cli(badNew);
+    ck('`stamp` on the bad text: exit 2, REFUSED, and no stamp file', [c.status, /REFUSED synthetic\.txt — 1 finding/.test(c.stdout), hasStamp(badNew)], [2, true, false]);
+    c = cli(cleanNew);
+    ck('CONTROL: `stamp` on the clean text passes the refusal (it stops at the absent openssl)', [c.status, /REFUSED/.test(c.stdout), /no openssl program/.test(c.stdout)], [2, false, true]);
     r = verify([], { openssl, caArgs, pins });
     ck('no text at all: NOT_APPLICABLE, result null, exit 0', [r.verdict.status, r.verdict.result, exitFor(r.verdict.status)], ['NOT_APPLICABLE', null, 0]);
     ck(
