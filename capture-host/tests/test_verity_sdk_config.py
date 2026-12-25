@@ -161,12 +161,12 @@ def test_body_indent_refuses_a_block_with_no_body_keys():
 # ── the edit ──────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_edit_inserts_sdk_mode_after_streams_and_moves_the_rate():
+def test_the_edit_inserts_sdk_mode_before_streams_and_moves_the_rate():
     out, notes = VT.edit(lines(BASE), 176)
     assert notes == ["sdk_mode: ABSENT -> true (inserted)", "rates.ppg: 55 -> 176"]
     text = "".join(out)
     assert "    sdk_mode: true\n" in text
-    assert text.index("sdk_mode") > text.index("streams: [ppg")
+    assert text.index("sdk_mode") < text.index("streams: [ppg")
     assert "      ppg: 176\n" in text
     assert "      acc: 52\n" in text  # the sibling rate never moves
     assert yaml.safe_load(text)["devices"][1]["name"] == "H10-01"
@@ -287,22 +287,63 @@ def test_the_proof_names_the_rate_when_the_rates_block_is_absent_entirely():
 
 
 def test_the_warnings_name_the_streams_sdk_mode_silences():
-    w = VT.warn_about(lines(BASE))
+    w = VT.warn_about(lines(BASE), LOAD)
     assert "SDK mode disables ppi + hr" in w[0]
     assert any("8.60 %/h" in x for x in w)
     assert any("PMD START" in x for x in w)
     assert any("44-55 Hz" in x for x in w)
 
 
+@pytest.mark.parametrize(
+    "listed",
+    [
+        "\n      - ppg\n      - ppi  # a note\n      - gyro",
+        "\n    - ppg\n    - ppi\n    - gyro",
+        " [ppg,\n      ppi, gyro]",
+        " [ppg, ppi, gyro]",
+    ],
+)
+def test_the_warnings_read_a_streams_list_in_each_form_yaml_allows(listed):
+    text = BASE.replace(" [ppg, acc, ppi, hr]", listed)
+    w = VT.warn_about(lines(text), LOAD)
+    assert "SDK mode disables ppi on a Verity" in w[0]
+    assert w[1].startswith("`gyro` is in `streams`")
+    assert len(w) == 5
+
+
+@pytest.mark.parametrize(
+    "listed", ["\n      - ppg\n      - hr", "\n    - ppg\n    - hr", " [ppg,\n      hr]", " [ppg, hr]"]
+)
+def test_the_edit_keeps_a_streams_list_in_each_form_yaml_allows(listed):
+    text = BASE.replace(" [ppg, acc, ppi, hr]", listed)
+    after, _ = VT.edit(lines(text), 176)
+    assert VT.only_two_keys_moved(text, "".join(after), 176, LOAD) == []
+    assert VT.verity_streams("".join(after), LOAD) == ["ppg", "hr"]
+
+
+def test_the_streams_come_from_the_verity_device_only():
+    two = "devices:\n  - name: H10-01\n    streams: [ecg, hr]\n  - name: VERITY-01\n    streams: [ppg]\n"
+    assert VT.verity_streams(two, LOAD) == ["ppg"]
+
+
+def test_one_bare_stream_name_is_one_stream():
+    assert VT.verity_streams("devices:\n  - name: VERITY-01\n    streams: ppi\n", LOAD) == ["ppi"]
+
+
+def test_the_warnings_refuse_a_config_with_no_verity_block():
+    with pytest.raises(VT.Refusal, match="no device block"):
+        VT.warn_about(lines("devices:\n  - name: H10-01\n"), LOAD)
+
+
 def test_the_warnings_name_gyro_and_mag_when_the_config_asks_for_them():
     text = BASE.replace("[ppg, acc, ppi, hr]", "[ppg, acc, gyro, mag]")
-    w = VT.warn_about(lines(text))
+    w = VT.warn_about(lines(text), LOAD)
     assert [x for x in w if "`gyro`" in x] and [x for x in w if "`mag`" in x]
     assert not [x for x in w if "SDK mode disables" in x]
 
 
 def test_the_warnings_still_carry_the_measured_costs_with_no_streams_key():
-    w = VT.warn_about(lines("devices:\n  - name: VERITY-01\n    rates:\n      ppg: 55\n"))
+    w = VT.warn_about(lines("devices:\n  - name: VERITY-01\n    rates:\n      ppg: 55\n"), LOAD)
     assert len(w) == 3
     assert not [x for x in w if "SDK mode disables" in x]
 
