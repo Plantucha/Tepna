@@ -111,8 +111,10 @@ def test_a_quarantined_session_is_left_alone_and_does_not_end_the_walk(tmp_path,
 
 # ── COMMIT recovery: the COMMITTED row names its reason, sizes and path ─────────────────────────────
 def test_the_commit_recovery_row_records_its_reason_the_disk_size_and_the_final_path(tmp_path, monkeypatch):
-    """The recovered file is a different length from anything the ring serves, so the sizes in the
-    row can only come from the file on disk. The ring is never asked for this session's bytes."""
+    """The recovered file is a different length from anything the ring serves, so the size in the
+    row can only come from the file on disk. The reported size is the ring's, from the VERIFIED row,
+    and that row holds none here, so it is null (Rook #24166 R2). The ring is never asked for this
+    session's bytes."""
     ts = "20260721030000"
     on_disk = b"\x01\x03" + b"q" * 40
     (tmp_path / f"Wellue_O2Ring-S_{ts}_STORED.dat").write_bytes(on_disk)
@@ -131,7 +133,7 @@ def test_the_commit_recovery_row_records_its_reason_the_disk_size_and_the_final_
     assert row["id"] == inv.identity(DEV, ts), row
     assert row["reason"] == "verified but never committed — commit recorded on restart", row
     assert row["size"] == len(on_disk), row
-    assert row["reported_size"] == len(on_disk), row
+    assert row["reported_size"] is None, "the disk size must not stand in for the ring's reported size"
     assert row["path"] == _dat_path(tmp_path, ts), row
 
 
