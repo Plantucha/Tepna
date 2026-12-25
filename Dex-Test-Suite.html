@@ -2164,7 +2164,15 @@ const APP_COVERAGE = [
         const appExp = await captureAppExport(win, ()=>win.exportGanglior());
         add(g, 'HRVDex app export captured (no download side-effect)', !!appExp);
         if(appExp && cmp){
-          const d=[]; _eqDiff(_eqClone(cmp), _eqClone(appExp), '', d);
+          /* ONE FIELD DIFFERS BY DESIGN, so it is asserted by name and then left out of the diff.
+             `compute()` merges the list it gets and counts the repeats it took out: 0 here, because the
+             app table holds none. The app table joins many files, and no merge counted that list, so
+             its own export says `null` (∅ — not a 0). */
+          const cmpC = _eqClone(cmp), appC = _eqClone(appExp);
+          add(g, 'recording.rowsRepeated: compute({rows}) counts 0 over the app table, the app export says null',
+            cmpC.recording.rowsRepeated === 0 && appC.recording.rowsRepeated === null, cmpC.recording.rowsRepeated + ' / ' + appC.recording.rowsRepeated);
+          delete cmpC.recording.rowsRepeated; delete appC.recording.rowsRepeated;
+          const d=[]; _eqDiff(cmpC, appC, '', d);
           add(g, 'app exportGanglior() ≡ compute({rows}) on the FULL recording (vol/profile excluded)', d.length===0, d.length?d.slice(0,8).join(' · '):'byte-identical');
         }
       }
