@@ -103511,6 +103511,47 @@
       var spikeHtml = M.nightDetail(spikeNight, 0);
       T.eq('L4086 · a rise above the ruler is CLAMPED to the 100 % track', (spikeHtml.match(/spike-fill" style="width:(\d+)%/) || [])[1], '100');
       T.eq('CONTROL · …and the badge still states the measured rise', (spikeHtml.match(/spike-badge">\+(\d+)</) || [])[1], '150');
+      /* ∅ Asleep / Awake over an unusable motion column (Tern #25055 §3): the page names the refusal
+         where the chart would be, and a strip with unscored epochs names their minutes. */
+      var swT0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var swSp = [];
+      for (var swI = 0; swI < 7200; swI++) swSp.push(96);
+      var swBase = {
+        date: '2026-01-01',
+        t0Ms: swT0,
+        spo2Series: swSp,
+        hrSeries: swSp.map(function () {
+          return 58;
+        }),
+        stats: spikeNight.stats,
+        spikes: []
+      };
+      var swRefused = M.nightDetail(Object.assign({}, swBase, { sleepWake: null, sleepWakeReason: 'motion-column-absent' }), 0);
+      T.ok(
+        'Asleep/Awake · a refused night says why where the chart would be',
+        /Asleep \/ Awake · <span class="cite-note">not scored — the night has no motion column/.test(swRefused),
+        swRefused.slice(0, 200)
+      );
+      var swStuck = M.nightDetail(Object.assign({}, swBase, { sleepWake: null, sleepWakeReason: 'motion-column-stuck' }), 0);
+      T.ok('Asleep/Awake · …and a stuck column says stuck', /not scored — the motion column is stuck at one value/.test(swStuck));
+      var swStrip = {
+        method: 'x',
+        epochSec: 30,
+        nEpochs: 240,
+        segments: [
+          { tMin: 0, stage: 'Asleep' },
+          { tMin: 30, stage: null },
+          { tMin: 60, stage: 'Asleep' }
+        ],
+        asleepMin: 90,
+        wakeMin: 0,
+        onsetMin: 0,
+        finalWakeMin: 120
+      };
+      var swHoled = M.nightDetail(Object.assign({}, swBase, { sleepWake: swStrip }), 0);
+      T.ok('Asleep/Awake · a strip with 30 unscored minutes names them', /90 min asleep · 0 min awake · 30 min not scored \(no motion reading\)/.test(swHoled));
+      var swFull = M.nightDetail(Object.assign({}, swBase, { sleepWake: Object.assign({}, swStrip, { asleepMin: 120 }) }), 0);
+      T.ok('CONTROL · Asleep/Awake · a fully scored strip adds no clause', /120 min asleep · 0 min awake · over-counts sleep/.test(swFull) && !/not scored/.test(swFull));
 
       /* RG-1 (Tern batch 141 F2 and F1, batch 125 A4) — absence prints as absence. */
       var noDetail = M.nightDetail({ date: '2026-11-01', stats: spikeNight.stats, spikes: [{ time: '01:02:03', baseline: null, peak: null, duration: null, spo2: null }] }, 0);
@@ -179337,6 +179378,76 @@
       T.eq('under 1 h ⇒ no strip', B.computeSleepWake(rows.slice(0, 3000), t0), null);
     });
 
+    /* ── ∅ WAKE NEEDS MOTION (Plover #25019, Tern #25055 §3) ─────────────────────────────────────
+       Both arms of the Wake rule read motion, so an epoch with a pulse and no motion value had no test,
+       and a night with no usable motion column read Asleep from end to end: a made-up 7 h night gave
+       420 min asleep and 0 awake. Such an epoch is null now, and such a night refuses with the fault
+       named. A still night of measured zeros is a CONTROL: it keeps its strip. */
+    group('OxyDex ∅ · Asleep/Awake needs motion: an epoch without it is null, a night without it refuses', 'oxydex-dsp · sleepWake · absence · motion', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeSleepWake !== 'function' || typeof B.processNight !== 'function') {
+        T.ok('OxyDex._bare.computeSleepWake and processNight are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var at = function (s, min) {
+        var cur = null;
+        for (var k = 0; k < s.segments.length && s.segments[k].tMin <= min; k++) cur = s.segments[k].stage;
+        return cur;
+      };
+      // 2 h still at 1 Hz; motion unread from 30 to 60 min, the pulse kept
+      var mk = function (motionAt) {
+        var rows = [];
+        for (var i = 0; i < 7200; i++) rows.push({ tMs: t0 + i * 1000, hr: 58, spo2: 96, motion: motionAt(i) });
+        return rows;
+      };
+      var holed = B.computeSleepWake(
+        mk(function (i) {
+          return i >= 1800 && i < 3600 ? null : 0;
+        }),
+        t0
+      );
+      T.eq('an epoch with a pulse and no motion value is null, not Asleep', holed && at(holed, 45), null);
+      T.eq('…the 30 unread minutes are in neither sum', holed && [holed.asleepMin, holed.wakeMin].join(' '), '90 0');
+      T.eq('…and a still epoch beside them stays Asleep', holed && at(holed, 15), 'Asleep');
+      var still = B.computeSleepWake(
+        mk(function () {
+          return 0;
+        }),
+        t0
+      );
+      T.eq('CONTROL · the same night with measured stillness sleeps 120 min', still && still.asleepMin, 120);
+      var none = B.computeSleepWake(
+        mk(function () {
+          return null;
+        }),
+        t0
+      );
+      T.eq('a night where no epoch has a motion value gives no strip, not 0 asleep and 0 awake', none, null);
+
+      // processNight: the night refuses on an unusable column, with the fault named
+      var night = function (motionAt) {
+        var rows = [];
+        for (var s = 0; s < 4 * 3600; s++) rows.push({ tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: 96, hr: 58 + (s % 7 === 0 ? 1 : 0), motion: motionAt(s) });
+        return B.processNight(rows, 'sw.csv');
+      };
+      var absent = night(function () {
+        return null;
+      });
+      T.eq('a night with no motion column has no Asleep/Awake', absent.sleepWake, null);
+      T.eq('…and names why', absent.sleepWakeReason, 'motion-column-absent');
+      var stuck = night(function () {
+        return 5;
+      });
+      T.eq('a night with a stuck motion column has no Asleep/Awake', stuck.sleepWake, null);
+      T.eq('…and names why', stuck.sleepWakeReason, 'motion-column-stuck');
+      var ok = night(function (s) {
+        return s >= 7200 && s < 7500 && s % 4 === 0 ? 3 : 0;
+      });
+      T.ok('CONTROL · a night with a measured motion column keeps its strip', !!(ok.sleepWake && ok.sleepWake.segments && ok.sleepWake.segments.length));
+      T.ok('CONTROL · …and carries no reason key, so its export is unchanged', !('sleepWakeReason' in ok));
+    });
+
     group('OxyDex B3 · a derived metric over an unmeasured input is no metric', 'oxydex-dsp · derived · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
       if (!B || typeof B.computeVagalIndex !== 'function') {
@@ -189474,8 +189585,7 @@
       var r2n = OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2);
       T.eq('case 2 · a report with no event lists counts no join and no split as null', [r2n.nJoined, r2n.nSplit, r2n.eventsReason], [null, null, 'no-event-lists']);
       var r2e = OA.sensitivityReport({ odi3: 1, events: [] }, { odi3: 2, events: [] }, 2);
-      T.eq('case 2 CONTROL · a report with two empty event lists counts no join and no split', [r2e.nJoined, r2e.nSplit], [0, 0]
-      );
+      T.eq('case 2 CONTROL · a report with two empty event lists counts no join and no split', [r2e.nJoined, r2e.nSplit], [0, 0]);
       /* Case 3 · a value on a limit is in the band above it; each passed limit is named. */
       T.eq('case 3 · ODI 5 to 5.1 crosses no limit', OA.sensitivityReport({ odi4: 5 }, { odi4: 5.1 }, -1).deltas.odi4.boundaryCross, null);
       T.eq('case 3 · ODI 5.1 to 5 crosses no limit', OA.sensitivityReport({ odi4: 5.1 }, { odi4: 5 }, 1).deltas.odi4.boundaryCross, null);

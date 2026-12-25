@@ -3479,9 +3479,26 @@ function nightTraces(n) {
   if (sw && Array.isArray(sw.segments) && sw.segments.length) {
     var swCite = 'Motion + pulse-rate heuristic, 2 states. Like any motion-led detector it reads still, quiet wake as asleep, so it over-counts sleep. Not sleep staging.';
     html += '<div class="chart-wrap"><div class="chart-title">' + _ntBadge('heuristic', swCite) + 'Asleep / Awake · 30-s epochs';
-    html += ' <span class="cite-note">' + Math.round(sw.asleepMin) + ' min asleep · ' + Math.round(sw.wakeMin) + ' min awake · over-counts sleep</span></div>';
+    /* ∅ An epoch with no motion reading is unscored, so the two sums need not fill the night. The rest
+       is named, never folded into either state; the clause is absent when nothing was unscored. */
+    var swUnscored = isFinite(sw.nEpochs) ? sw.nEpochs / 2 - sw.asleepMin - sw.wakeMin : 0;
+    html +=
+      ' <span class="cite-note">' +
+      Math.round(sw.asleepMin) +
+      ' min asleep · ' +
+      Math.round(sw.wakeMin) +
+      ' min awake' +
+      (swUnscored >= 1 ? ' · ' + Math.round(swUnscored) + ' min not scored (no motion reading)' : '') +
+      ' · over-counts sleep</span></div>';
     html += sleepWakeSvg(sw, t0, nSec);
     html += '</div>';
+  } else if (n.sleepWakeReason) {
+    /* ∅ The night refused Asleep / Awake: Wake needs motion, and this night's motion column is absent
+       or stuck. Say so where the chart would be, rather than drop the chart in silence. */
+    html +=
+      '<div class="chart-wrap"><div class="chart-title">Asleep / Awake · <span class="cite-note">not scored — ' +
+      (n.sleepWakeReason === 'motion-column-stuck' ? 'the motion column is stuck at one value' : 'the night has no motion column') +
+      ', and Wake needs motion</span></div></div>';
   }
   // SpO₂ — fixed top at 100 %, the floor follows the night's own low end so a deep nadir stays on the plot.
   var spLo = _ntPct(sp, 0.002);
