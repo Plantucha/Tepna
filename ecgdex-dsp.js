@@ -10708,16 +10708,20 @@
      Pure and app-free so it can be gated at all — the graft decision previously lived inside a
      DOM-mutating handler where no test could reach it, which is why a cross-night leak that reaches
      the EXPORT (the ACC leg re-stamps `ev.meta.position`) shipped unnoticed.
-     Returns { graft, remaining }: `graft` is what this recording should take, `remaining` is what
-     stays parked. Never mutates either argument. */
+     Returns { graft, remaining, apart }: `graft` is what this recording should take, `remaining` is what
+     stays parked, and `apart` names the slots that it lacks and refused, because the companion has no
+     time in common with it (`companionShares`). Never mutates either argument. */
   function planCompanionGraft(pending, rec) {
     var p = pending || {},
       r = rec || {};
     var graft = {},
-      tookACC = false;
-    if (p.deviceRR && !r.deviceRR) graft.deviceRR = p.deviceRR;
-    if (p.deviceHR && !r.deviceHR) graft.deviceHR = p.deviceHR;
-    if (p.deviceACC && !r.deviceACC) {
+      tookACC = false,
+      apart = ['deviceRR', 'deviceHR', 'deviceACC'].filter(function (k) {
+        return p[k] && !r[k] && companionShares(r, p[k]) === false;
+      });
+    if (p.deviceRR && !r.deviceRR && apart.indexOf('deviceRR') < 0) graft.deviceRR = p.deviceRR;
+    if (p.deviceHR && !r.deviceHR && apart.indexOf('deviceHR') < 0) graft.deviceHR = p.deviceHR;
+    if (p.deviceACC && !r.deviceACC && apart.indexOf('deviceACC') < 0) {
       graft.deviceACC = p.deviceACC;
       graft.accFs = p.accFs != null ? p.accFs : null;
       tookACC = true;
@@ -10729,8 +10733,34 @@
         deviceHR: graft.deviceHR ? null : p.deviceHR || null,
         deviceACC: tookACC ? null : p.deviceACC || null,
         accFs: tookACC ? null : p.accFs != null ? p.accFs : null
-      }
+      },
+      apart: apart
     };
+  }
+  /* DOES A COMPANION SHARE TIME WITH A RECORDING? (DI-3) A name can pair two nights: the RR of one evening
+     and the ECG of the next are less than a day apart. The index alignment reads no stamp, so it pairs any
+     two trains. → true | false | null. `null` is unknown (no stamp on one side), and unknown is no refusal.
+     The recording is a parsed one (`int16`, `gaps`) or a result (`times`). Its end is the later of its two
+     readings, so a hole or a stepped clock never makes it too short. */
+  function companionShares(rec, rows) {
+    if (!rec || rec.t0Ms == null || !rows || !rows.length || rows._relBase) return null;
+    var endSec = rec.times && rec.times.length ? axisEndSec(rec) : null;
+    if (endSec == null && rec.int16 && rec.fs > 0) {
+      endSec = rec.int16.length / rec.fs;
+      (rec.gaps || []).forEach(function (g) {
+        if (g && Number.isFinite(g.ms)) endSec += g.ms / 1000;
+      });
+      if (Number.isFinite(rec.endEpochMs)) endSec = Math.max(endSec, (rec.endEpochMs - rec.t0Ms) / 1000);
+    }
+    if (endSec == null) return null;
+    var stamped = false,
+      endMs = rec.t0Ms + endSec * 1000;
+    for (const o of rows) {
+      if (o.tsMs == null) continue;
+      stamped = true;
+      if (o.tsMs >= rec.t0Ms && o.tsMs <= endMs) return true;
+    }
+    return stamped ? false : null;
   }
 
   // accFs } — fs inferred from the median stamp dt. A stampless file is relative-from-0
@@ -13201,6 +13231,7 @@
   global.ECGDSP.parseDeviceRR = parseDeviceRR;
   global.ECGDSP.parseDeviceHR = parseDeviceHR;
   global.ECGDSP.parseDeviceACC = parseDeviceACC;
+  global.ECGDSP.companionShares = companionShares; // DI-3
   global.ECGDSP.planCompanionGraft = planCompanionGraft; // §10.4 — pure, so the graft rule is gateable
   global.ECGDSP.hrvStability = hrvStability; // DEEP-AUDIT-II #39 — pure, so the per-window epoch count n is gateable
   /* TRIO-ARTIFACT-GATE §1 — pure, so "an absent per-beat SQI yields a null epoch sqi, never a

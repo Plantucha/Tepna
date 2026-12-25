@@ -495,6 +495,82 @@
     }
     return best;
   }
+  /* WHICH RECORDING TAKES WHICH COMPANION (DI-3, DI-4). Every companion of a drop went into one lane for
+     all its recordings, and the page kept the last one read. In a drop of two nights the first recording
+     took the RR of the second, and in a drop of two straps the device was no guard, because each strap was
+     in the anchor. Now a companion goes to the recording that is nearest to it by stamp, and a recording
+     takes the nearest one of those that came to it.
+     - One recording: each file that passed the device filter can pair with it, as before.
+     - Two or more: `_pairsWithPrimary` decides, the rule that PpgDex uses.
+     - Two stamps more than a day apart never pair (`PICK_MAX_GAP_MS`).
+     - A companion with no stamp pairs when exactly one recording can take it. No order of files decides.
+     The choice of the firmware RR over the PPI is made for each recording: a night with a PPI only keeps it
+     when another night of the drop has an RR.
+     → { taken: [{rr,hr,acc,runs,seams,accruns}], leftOut: Map(group → 'unpaired' | 'supersededppi') } */
+  function _companionsByGroup(ecgGroups, lanes, isPPI) {
+    var leftOut = new Map(),
+      nameOf = function (g) {
+        return g[0].name;
+      },
+      gapMs = function (a, b) {
+        if (_sessionBase(a) === _sessionBase(b)) return 0;
+        var sa = stampMs(a),
+          sb = stampMs(b);
+        return sa == null || sb == null ? null : Math.abs(sa - sb);
+      };
+    var pick = function (groups) {
+      var best = ecgGroups.map(function () {
+        return null;
+      });
+      groups.forEach(function (c) {
+        var at = -1,
+          gap = null,
+          unknown = [];
+        ecgGroups.forEach(function (g, i) {
+          if (ecgGroups.length > 1 && !_pairsWithPrimary(nameOf(c), nameOf(g))) return;
+          var d = gapMs(nameOf(c), nameOf(g));
+          if (d == null) unknown.push(i);
+          else if (d <= PICK_MAX_GAP_MS && (gap == null || d < gap)) {
+            at = i;
+            gap = d;
+          }
+        });
+        if (at < 0 && unknown.length === 1) at = unknown[0];
+        var prior = at < 0 ? null : best[at];
+        if (at < 0 || (prior && (gap == null || (prior.gap != null && prior.gap <= gap)))) {
+          leftOut.set(c, 'unpaired');
+          return;
+        }
+        if (prior) leftOut.set(prior.group, 'unpaired');
+        best[at] = { group: c, gap: gap };
+      });
+      return best.map(function (b) {
+        return b && b.group;
+      });
+    };
+    var byLane = {
+      ppi: pick(
+        lanes.rr.filter(function (g) {
+          return isPPI(nameOf(g));
+        })
+      ),
+      rr: pick(
+        lanes.rr.filter(function (g) {
+          return !isPPI(nameOf(g));
+        })
+      )
+    };
+    ['hr', 'acc', 'runs', 'seams', 'accruns'].forEach(function (k) {
+      byLane[k] = pick(lanes[k]);
+    });
+    var taken = ecgGroups.map(function (_g, i) {
+      var rr = byLane.rr[i],
+        ppi = byLane.ppi[i];
+      if (rr && ppi) leftOut.set(ppi, 'supersededppi');
+      return { rr: rr || ppi, hr: byLane.hr[i], acc: byLane.acc[i], runs: byLane.runs[i], seams: byLane.seams[i], accruns: byLane.accruns[i] };
+    });
+    return { taken: taken, leftOut: leftOut };
+  }
   // items: [{name, …}] (the whole drop; the SAME references flow into the returned groups).
   // opts.activeDeviceKey : the loaded recording's device key (RESULT.deviceKey) — the anchor for a
   //        companions-ONLY drop (no ECG present). null = none.
@@ -504,7 +580,8 @@
   // → { ecgGroups: [[item,…],…],                                  // ordered part-groups, one recording each
   //     companionLanes: { rr:[[item,…]], hr:[[…]], acc:[[…]], runs:[[…]], seams:[[…]], accruns:[[…]] },  // deduped part-groups per lane
   //                                                               // ⚠️ step (5) device-filters rr/hr/acc ONLY
-  //     skipped: [{name, kind, device?}] }                        // skip-bucket + sniff-foreign + foreign-device + dup-night
+  //     companionsByGroup: [{ rr, hr, acc, runs, seams, accruns }],  // one per ecgGroup, in its order: the part-group it takes, or null
+  //     skipped: [{name, kind, device?}] }                        // skip-bucket + sniff-foreign + foreign-device + dup-night + unpaired
   function planIngest(items, opts) {
     opts = opts || {};
     var pk = opts.partKey || _partKey,
@@ -584,11 +661,13 @@
         byKind[kind] = keep;
       });
     }
-    // (6) _RR over _PPI: a Polar H10 session ships both → prefer firmware _RR; use _PPI only when no _RR
+    // (6) _RR over _PPI: a Polar H10 session ships both → prefer firmware _RR; use _PPI only when no _RR.
+    //     With an ECG in the drop, step (9) makes this choice for each recording.
     var isPPI = function (n) {
       return /_PPI\b|_PPI\./i.test(_wholeName(n));
     };
     if (
+      !realEcg.length &&
       byKind.rr.some(function (it) {
         return !isPPI(it.name);
       })
@@ -601,8 +680,19 @@
         return false;
       });
     // (7) companion lanes: part-group, then de-dupe a duplicated same-device-session sidecar group
+    var _rrGroups = function (ppi) {
+      return _dedupeGroups(
+        _groupParts(
+          byKind.rr.filter(function (it) {
+            return isPPI(it.name) === ppi;
+          }),
+          pk
+        )
+      );
+    };
     var companionLanes = {
-      rr: _dedupeGroups(_groupParts(byKind.rr, pk)),
+      // an `_RR` and a `_PPI` of one session share device and stamp, so each kind is de-duped on its own
+      rr: _rrGroups(false).concat(_rrGroups(true)),
       hr: _dedupeGroups(_groupParts(byKind.hr, pk)),
       acc: _dedupeGroups(_groupParts(byKind.acc, pk)),
       // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `_ECGRUNS.txt` validity sidecar, device-filtered and
@@ -632,7 +722,20 @@
       skipped.push({ name: g[0].name, kind: 'duplicate' });
     });
     var ecgGroups = _ecgDed.kept;
-    return { ecgGroups: ecgGroups, companionLanes: companionLanes, skipped: skipped };
+    // (9) each recording takes its OWN companions; the lanes then hold the taken groups only.
+    var companionsByGroup = _companionsByGroup(ecgGroups, companionLanes, isPPI);
+    if (ecgGroups.length)
+      Object.keys(companionLanes).forEach(function (kind) {
+        companionLanes[kind] = companionLanes[kind].filter(function (g) {
+          var why = companionsByGroup.leftOut.get(g);
+          if (why)
+            g.forEach(function (it) {
+              skipped.push({ name: it.name, kind: why });
+            });
+          return !why;
+        });
+      });
+    return { ecgGroups: ecgGroups, companionLanes: companionLanes, companionsByGroup: companionsByGroup.taken, skipped: skipped };
   }
 
   // ── §1 (ECG-INGEST-FOLLOWUPS-III) · PpgDex DROP-PLAN — pure, DOM-free, NAME-ONLY ────────────────

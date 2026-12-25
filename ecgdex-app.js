@@ -318,10 +318,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     showChip('synthetic · ' + (o.durSec >= 3600 ? (o.durSec / 3600).toFixed(1) + ' h' : o.durSec / 60 + ' min'));
     setTimeout(() => {
       const rec = DSP.genSynthetic(o);
-      DEVICE_RR = rec.deviceRR; // ground-truth RR for validation
-      DEVICE_HR = rec.deviceHR;
-      DEVICE_ACC = rec.deviceACC;
-      ACC_FS = rec.accFs;
+      // the recording carries its own ground truth; a copy in the slots reached the next file (§10.4)
+      DEVICE_RR = DEVICE_HR = DEVICE_ACC = ACC_FS = null;
       setLoad('rr', '✅ ground-truth RR (' + rec.deviceRR.length + ' beats)');
       setLoad('hr', '✅ ground-truth HR (' + rec.deviceHR.length + ' s)');
       setLoad('acc', '✅ ground-truth ACC (' + rec.deviceACC.length + ' samples @ ' + rec.accFs + ' Hz)');
@@ -381,10 +379,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
              HR/ACC have no shared-axis renderer, so they stay null rather than being carried over
              from a previous night — a stale companion grafted onto the wrong night is the DEEP-AUDIT-II
              §10.4 bug, and `planCompanionGraft` is the thing that must decide, not this loop. */
-          DEVICE_RR = rec.deviceRR;
-          DEVICE_HR = null;
-          DEVICE_ACC = null;
-          ACC_FS = null;
+          DEVICE_RR = DEVICE_HR = DEVICE_ACC = ACC_FS = null; // the recording carries its own RR
           setLoad('rr', '✅ ground-truth RR (' + rec.deviceRR.length + ' beats)');
           runPipeline(rec, 'synthetic_' + r.profile + '_night' + n);
         } catch (e) {
@@ -418,6 +413,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // floating wall-clock, a missing stamp stays null). The old app-local parseRows used a locale
   // Date-parse (viewer-timezone-dependent) and loadDeviceHR fabricated a wall-clock now() for a stampless row, both
   // diverging from the twins the Unifier/OverDex routed path already calls. ONE parser now, no fork.
+  /* true when a file loaded late has no time in common with the recording on the page (DI-3). It is not
+     attached: it waits in its slot for the recording that it belongs to, and the page says so. */
+  function _apartFromResult(name, rows) {
+    if (DSP.companionShares(RESULT, rows) !== false) return false;
+    showErr(name + ' has no time in common with the recording on the page, so it is not used there. It waits for the next recording.');
+    return true;
+  }
   function loadDeviceRR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
@@ -431,7 +433,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_RR = out;
       setLoad('rr', '✅ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
       if (RESULT) {
+        if (_apartFromResult(file.name, out)) return;
         RESULT.deviceRR = DEVICE_RR;
+        DEVICE_RR = null; // this recording took it (§10.4)
         renderValidation(RESULT);
       }
     };
@@ -450,7 +454,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_HR = out;
       setLoad('hr', '✅ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
       if (RESULT) {
+        if (_apartFromResult(file.name, out)) return;
         RESULT.deviceHR = DEVICE_HR;
+        DEVICE_HR = null; // this recording took it (§10.4)
         renderHRValidation(RESULT);
       }
     };
@@ -498,6 +504,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         '✅ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
       );
       if (RESULT) {
+        if (_apartFromResult(file.name, out)) return;
         RESULT.deviceACC = DEVICE_ACC;
         RESULT.accFs = ACC_FS;
         // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
@@ -535,6 +542,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            panel above them now contradicts. A review-mode RESULT carries its ingested object, and
            `_sqObject` returns that object unchanged. */
         renderQuality(RESULT);
+        DEVICE_ACC = ACC_FS = null; // this recording took it (§10.4)
       }
     };
     fr.readAsText(file);
@@ -560,20 +568,58 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          DEVICE, so two nights from the same H10 share it exactly. The decision now lives in the DSP
          as a pure function (ECGDSP.planCompanionGraft) so it can be gated at all; this handler keeps
          only the DOM-side work and the re-base, then releases whatever was taken. */
-      const _cg = DSP.planCompanionGraft({ deviceRR: DEVICE_RR, deviceHR: DEVICE_HR, deviceACC: DEVICE_ACC, accFs: ACC_FS }, rec);
-      if (_cg.graft.deviceRR) rec.deviceRR = _cg.graft.deviceRR;
-      if (_cg.graft.deviceHR) rec.deviceHR = _cg.graft.deviceHR;
-      if (_cg.graft.deviceACC) {
-        // stampless ACC loaded before the ECG finished → re-base its relative clock onto this recording
-        if (_cg.graft.deviceACC._relBase && rec.t0Ms != null) {
-          _cg.graft.deviceACC.forEach((o) => {
-            o.tsMs += rec.t0Ms;
-          });
-          _cg.graft.deviceACC._relBase = false;
-        }
-        rec.deviceACC = _cg.graft.deviceACC;
-        rec.accFs = _cg.graft.accFs;
+      /* …and the companions that the plan gave to THIS recording come first (DI-3). They are read here, one
+         recording at a time, so a folder of nights never holds every ACC at once. */
+      if (job && job.own && (job.own.rr || job.own.hr || job.own.acc)) {
+        const own = job.own;
+        job.own = null;
+        _readOwn(own, () => _jobLive(job)).then(
+          (got) => {
+            if (!_jobLive(job)) return;
+            job.got = got;
+            runPipeline(rec, primaryName, job);
+          },
+          (err) => {
+            if (_jobLive(job)) failRun(err);
+          }
+        );
+        return;
       }
+      const _LANE = { deviceRR: 'RR', deviceHR: 'HR', deviceACC: 'ACC' };
+      const takeGraft = (cg, nameOf) => {
+        const g = cg.graft;
+        if (g.deviceRR) rec.deviceRR = g.deviceRR;
+        if (g.deviceHR) rec.deviceHR = g.deviceHR;
+        if (g.deviceACC) {
+          // stampless ACC loaded before the ECG finished → re-base its relative clock onto this recording
+          if (g.deviceACC._relBase && rec.t0Ms != null) {
+            g.deviceACC.forEach((o) => {
+              o.tsMs += rec.t0Ms;
+            });
+            g.deviceACC._relBase = false;
+          }
+          rec.deviceACC = g.deviceACC;
+          rec.accFs = g.accFs;
+        }
+        // a companion with no time in common is not grafted, and the page says which one
+        (cg.apart || []).forEach((k) => {
+          if (job) _queueFails.push('Not used, because it has no time in common with ' + primaryName + ': ' + nameOf(k) + '.');
+        });
+      };
+      if (job && job.got) {
+        const got = job.got;
+        job.got = null;
+        takeGraft(DSP.planCompanionGraft(got, rec), (k) => got.names[k]);
+        [
+          ['rr', rec.deviceRR, 'RR beats'],
+          ['hr', rec.deviceHR, 'HR samples'],
+          ['acc', rec.deviceACC, 'ACC samples']
+        ].forEach(([k, rows, what]) => {
+          if (rows) setLoad(k, '✅ ' + rows.length.toLocaleString() + ' ' + what + ' loaded' + _dropNote(rows));
+        });
+      }
+      const _cg = DSP.planCompanionGraft({ deviceRR: DEVICE_RR, deviceHR: DEVICE_HR, deviceACC: DEVICE_ACC, accFs: ACC_FS }, rec);
+      takeGraft(_cg, (k) => 'the ' + _LANE[k] + ' file loaded before it');
       // …and release what this recording took, so the NEXT one cannot inherit it.
       DEVICE_RR = _cg.remaining.deviceRR;
       DEVICE_HR = _cg.remaining.deviceHR;
@@ -607,7 +653,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         renderCrossNight();
         document.body.classList.add('has-data');
         $('exportBar').classList.add('show');
-        showOK('Analyzed ' + r.nBeats + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable');
+        showOK('Analyzed ' + r.nBeats + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable' + (job && job.drop.note ? '.' + job.drop.note : ''));
         setTimeout(() => {
           $('prog').classList.remove('show');
           $('proc').textContent = '';
@@ -2712,6 +2758,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     otherdevice: 'other-device sensor',
     duplicate: 'duplicate ECG',
     supersededppi: 'PPI (the firmware RR file is used instead)',
+    unpaired: 'companion file of no recording in this drop',
     skip: 'non-ECG stream'
   };
   function _deviceName(key) {
@@ -2766,19 +2813,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       sniffedForeign,
       partKey: DSP.partKey
     });
-    // Companions (RR/HR/ACC): each lane is deduped part-groups — a single file loads directly, a
-    // multi-part stream is concatenated first (header from part 1 only) into one File the loader takes.
-    [
-      ['rr', loadDeviceRR],
-      ['hr', loadDeviceHR],
-      ['acc', loadDeviceACC]
-    ].forEach(([kind, loader]) => {
-      plan.companionLanes[kind].forEach((parts) => {
-        if (parts.length === 1)
-          loader(parts[0]); // unchanged single-file path
-        else mergeFileParts(parts).then(loader); // concatenated multi-part stream
+    /* Companions (RR/HR/ACC) of a drop with NO recording go to the page's own slots: the shown recording
+       takes them, or the next one. A drop WITH recordings leaves the slots alone (DI-3, DI-4). The slots hold
+       one file of a kind, so the last one read won, for all recordings of the drop and for the one already
+       on the page. Each queue entry carries its own companions instead, and `_readOwn` reads them. */
+    if (!plan.ecgGroups.length)
+      [
+        ['rr', loadDeviceRR],
+        ['hr', loadDeviceHR],
+        ['acc', loadDeviceACC]
+      ].forEach(([kind, loader]) => {
+        plan.companionLanes[kind].forEach((parts) => {
+          if (parts.length === 1)
+            loader(parts[0]); // unchanged single-file path
+          else mergeFileParts(parts).then((f) => loader(f)); // concatenated multi-part stream
+        });
       });
-    });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
@@ -2788,8 +2838,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       _replaceMode = false;
     }
     if (!_loadQueue.length) _queueFails = [];
-    const drop = { runs: [], seams: [], ready: false };
-    _loadQueue = _loadQueue.concat(ecgGroups.map((parts) => ({ parts, drop, started: false })));
+    const drop = { runs: [], seams: [], ready: false, note: ING.unpairedNote(plan.skipped) };
+    _loadQueue = _loadQueue.concat(ecgGroups.map((parts, i) => ({ parts, drop, own: plan.companionsByGroup[i], started: false })));
     /* The runs and seams lanes are resolved BEFORE the queue drains, unlike RR/HR/ACC which are
        applied to an already-parsed rec. A validity span or a recorded seam has to be known at parse
        time or the refusal cannot be applied at all, so the ECG start waits on these reads — and only
@@ -2802,37 +2852,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       _processQueue();
       return;
     }
-    /* A sidecar that will not read is NOT a reason to lose the night, so the ECG still loads. It is a
-       reason to say so: the gap rows it held are not in the result. */
-    const sidecarLost = (name) => {
-      // a reset takes the drop off the queue, and its late failure belongs to no recording on the page
-      if (_loadQueue.some((j) => j.drop === drop)) _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
-      return null;
-    };
-    const _readLane = (groups) =>
-      Promise.all(
-        groups.map((parts) => {
-          const f = parts.length === 1 ? Promise.resolve(parts[0]) : mergeFileParts(parts);
-          return Promise.resolve(f).then(
-            (file) =>
-              new Promise((res) => {
-                const fr = new FileReader();
-                /* `stampMs` is a PROPERTY the picker reads off the candidate — it does not derive one
-                   from the name. Omitting it makes every candidate unscoreable (§10.3) and the pick
-                   returns null, i.e. the sidecar silently never pairs. Measured that way first. */
-                fr.onload = (e) =>
-                  res({
-                    name: file.name,
-                    text: String(e.target.result || ''),
-                    stampMs: typeof DexIngest !== 'undefined' && typeof DexIngest.stampMs === 'function' ? DexIngest.stampMs(file.name) : null
-                  });
-                fr.onerror = () => res(sidecarLost(file.name));
-                fr.readAsText(file);
-              }),
-            () => sidecarLost(parts[0].name)
-          );
-        })
-      ).then((loaded) => loaded.filter(Boolean));
+    const inQueue = () => _loadQueue.some((j) => j.drop === drop);
+    const _readLane = (groups) => Promise.all(groups.map((g) => _readParts(g, inQueue))).then((loaded) => loaded.filter(Boolean));
     Promise.all([_readLane(_runsGroups), _readLane(_seamsGroups)]).then((lanes) => {
       drop.runs = lanes[0];
       drop.seams = lanes[1];
@@ -3148,17 +3169,69 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return new File([text], pk ? pk.base : parts[0].name, { type: 'text/plain' });
     });
   }
+  /* One companion or sidecar (a group of parts) as text, or null. A file that will not read is NOT a reason
+     to lose the night, so the ECG still loads. It is a reason to say so, but only while `live()` is true:
+     a reset takes the drop off the queue, and its late failure belongs to no recording on the page. */
+  function _readParts(parts, live) {
+    const lost = (name) => {
+      if (live()) _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
+      return null;
+    };
+    return (parts.length === 1 ? Promise.resolve(parts[0]) : mergeFileParts(parts)).then(
+      (file) =>
+        new Promise((res) => {
+          const fr = new FileReader();
+          /* `stampMs` is a PROPERTY the picker reads off the candidate — it does not derive one
+             from the name. Omitting it makes every candidate unscoreable (§10.3) and the pick
+             returns null, i.e. the sidecar silently never pairs. Measured that way first. */
+          fr.onload = (e) =>
+            res({
+              parts,
+              name: file.name,
+              text: String(e.target.result || ''),
+              stampMs: typeof DexIngest !== 'undefined' && typeof DexIngest.stampMs === 'function' ? DexIngest.stampMs(file.name) : null
+            });
+          fr.onerror = () => res(lost(file.name));
+          fr.readAsText(file);
+        }),
+      () => lost(parts[0].name)
+    );
+  }
+  /* The RR, HR and ACC that the plan gave to ONE recording, parsed, in the shape of the parked slots.
+     `names` keeps the file of each, so a refusal can name it. */
+  function _readOwn(own, live) {
+    const read = (g) => (g ? _readParts(g, live) : Promise.resolve(null));
+    return Promise.all([read(own.rr), read(own.hr), read(own.acc), read(own.acc && own.accruns)]).then(([rr, hr, acc, runs]) => {
+      const got = { deviceRR: null, deviceHR: null, deviceACC: null, accFs: null, names: {} };
+      const take = (key, file, rows, what) => {
+        if (rows && rows.length) {
+          got[key] = rows;
+          got.names[key] = file.name;
+        } else if (live()) _queueFails.push('No ' + what + ' values in ' + file.name + (rows ? _dropNote(rows) : '') + '. The recording is analyzed without it.');
+      };
+      if (rr) take('deviceRR', rr, DSP.parseDeviceRR(rr.text), 'RR');
+      if (hr) take('deviceHR', hr, DSP.parseDeviceHR(hr.text), 'HR');
+      if (acc) {
+        const p = runs ? DSP.parseDeviceACC(acc.text, { runsText: runs.text }) : DSP.parseDeviceACC(acc.text);
+        take('deviceACC', acc, p.acc, 'ACC');
+        if (p.acc) got.accFs = p.accFs;
+      }
+      return got;
+    });
+  }
   /* THE QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1). Only a good analysis removed the head,
      so one file that could not be read, or held no ECG, blocked every later file and every later drop,
      and the page said nothing. Each end of a load now calls `_finishJob`: a result, a refusal of the
      parser, a failed read, a worker that died. An entry starts once, and only when the sidecars of its
      own drop are read. */
   function _processQueue() {
+    /* the sidecar of another recording is not offered: the pick by stamp reads no device (DI-4) */
+    const ownOf = (list, group) => list.filter((s) => s.parts === group);
     const job = _loadQueue[0];
     if (!job || job.started || !job.drop.ready) return;
     job.started = true;
-    _runsFiles = job.drop.runs;
-    _seamsFiles = job.drop.seams;
+    _runsFiles = ownOf(job.drop.runs, job.own.runs);
+    _seamsFiles = ownOf(job.drop.seams, job.own.seams);
     loadECGFile(job.parts, job);
   }
   /* false for a load whose entry a reset took away: its late answer is not shown on the cleared page. */
@@ -3228,11 +3301,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!r) return;
     activeKey = key;
     RESULT = r;
-    // restore this recording's own device-lane attachments (per-recording, not global)
-    DEVICE_RR = r.deviceRR || null;
-    DEVICE_HR = r.deviceHR || null;
-    DEVICE_ACC = r.deviceACC || null;
-    ACC_FS = r.accFs || null;
+    /* The result holds its own companions, and the page draws them from there. The slots hold only the
+       files that WAIT for a recording, so a switch writes nothing to them: the next ECG took the companions
+       of the recording that was on the page. */
     renderAll(r);
     renderRecSwitcher();
     renderCrossNight();

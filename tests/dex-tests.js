@@ -92999,10 +92999,10 @@
         var m = app.match(new RegExp('\\n {2}(?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}(?=\\n)'));
         return m ? m[0] : null;
       };
-      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_processQueue', '_jobLive', '_finishJob', 'resetAll'];
+      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_processQueue', '_jobLive', '_finishJob', '_readParts', '_readOwn', 'resetAll'];
       var parts = names.map(lift);
       T.ok(
-        'the nine functions are extractable',
+        'the eleven functions are extractable',
         parts.every(Boolean),
         'missing: ' +
           names
@@ -93013,11 +93013,11 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[8].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
+      var clear = (parts[10].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
-        .slice(0, 8)
+        .slice(0, 10)
         .join('\n')
         .replace('async function loadFiles', 'function* loadFiles')
         .replace(/\bawait /g, 'yield ');
@@ -93090,8 +93090,21 @@
         });
       };
 
+      // one row that carries its text; `name@120` is stamped at second 120, and '' holds no row
+      var rows = function (text) {
+        var at = /@(\d+)/.exec(text);
+        return text ? [{ from: text, tsMs: at ? at[1] * 1000 : null }] : [];
+      };
+      var dev = function (rec) {
+        return ['RR', 'HR', 'ACC']
+          .map(function (k) {
+            var d = rec['device' + k];
+            return d ? ' ' + k + '=' + d[0].from : '';
+          })
+          .join('');
+      };
       var page = function () {
-        var w = { grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], err: null };
+        var w = { global: [], grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], err: null };
         function FR() {}
         FR.prototype.readAsText = function (f) {
           this.f = f;
@@ -93109,11 +93122,28 @@
             partKey: ECG.partKey,
             parseECG: function (text, opts) {
               if (text === 'THROW') throw new Error('parser stopped');
-              return { text: text, runs: opts ? opts.runsText : null, seams: opts ? opts.seamsText : null };
+              var at = /@(\d+)$/.exec(text); // `name@120` starts at second 120 and lasts 60 s
+              return {
+                text: text,
+                runs: opts ? opts.runsText : null,
+                seams: opts ? opts.seamsText : null,
+                t0Ms: at ? at[1] * 1000 : null,
+                fs: 1,
+                int16: { length: 60 }
+              };
             },
-            planCompanionGraft: function () {
+            planCompanionGraft: function (pending, rec) {
               w.grafts++;
-              return { graft: {}, remaining: {} };
+              return ECG.planCompanionGraft(pending, rec);
+            },
+            parseDeviceRR: function (text) {
+              return rows(text);
+            },
+            parseDeviceHR: function (text) {
+              return rows(text);
+            },
+            parseDeviceACC: function (text, opts) {
+              return { acc: rows(text + (opts ? '+' + opts.runsText : '')), accFs: 52 };
             },
             analyzeSettled: function (rec) {
               if (rec.text === 'NO BEATS') throw new Error('Too few R-peaks detected');
@@ -93138,7 +93168,9 @@
           window: {},
           showChip: function () {},
           progress: function () {},
-          showOK: function () {},
+          showOK: function (m) {
+            w.ok = m;
+          },
           showErr: function (m) {
             w.errs.push(m);
             w.err = m;
@@ -93160,11 +93192,21 @@
               rej(new Error('part lost'));
             });
           },
-          loadDeviceRR: function () {},
-          loadDeviceHR: function () {},
-          loadDeviceACC: function () {},
+          loadDeviceRR: function (f) {
+            w.global.push(f.name);
+          },
+          loadDeviceHR: function (f) {
+            w.global.push(f.name);
+          },
+          loadDeviceACC: function (f) {
+            w.global.push(f.name);
+          },
           ecgDeviceKey: function () {
             return 'k';
+          },
+          setLoad: function () {},
+          _dropNote: function () {
+            return '';
           },
           durTxt: function () {
             return '';
@@ -93173,7 +93215,7 @@
             return '';
           },
           renderAll: function (r) {
-            w.shown.push(r.rec.text + (r.rec.runs ? ' runs=' + r.rec.runs : '') + (r.rec.seams ? ' seams=' + r.rec.seams : ''));
+            w.shown.push(r.rec.text + (r.rec.runs ? ' runs=' + r.rec.runs : '') + (r.rec.seams ? ' seams=' + r.rec.seams : '') + dev(r.rec));
             if (r.rec.text === 'BAD CARD') throw new Error('a card threw');
           },
           renderRecSwitcher: function () {},
@@ -93187,7 +93229,7 @@
             body +
             '\nfunction reset() {' +
             clear +
-            '\n}\nreturn { load: loadFiles, run: runPipeline, reset: reset, left: function () { return _loadQueue.length; } };'
+            '\n}\nreturn { park: function (rr) { DEVICE_RR = rr; }, parked: function () { return DEVICE_RR; }, load: loadFiles, run: runPipeline, reset: reset, left: function () { return _loadQueue.length; } };'
         ).apply(
           null,
           keys.map(function (k) {
@@ -93368,6 +93410,135 @@
       z2.drop(N(2));
       z2.read(N(2), 'two');
       T.eq('  …and the next drop loads', z2.shown, ['two']);
+
+      /* DI-3 and DI-4: each recording takes its own companions, through the page's own queue */
+      var X = function (id, day, k) {
+        return 'Polar_H10_' + id + '_202606' + day + '_010000_' + k + '.txt';
+      };
+      [false, true].forEach(function (rev) {
+        var at = rev ? ' (files in reverse order)' : '';
+        var run = function (names, texts) {
+          var w = page();
+          w.drop.apply(null, rev ? names.slice().reverse() : names);
+          // two rounds: a companion is read only when its recording is parsed
+          for (var i = 0; i < 6; i++)
+            names.forEach(function (n) {
+              if (w.reads[n] && w.reads[n].length) w.read(n, texts[n]);
+            });
+          return w;
+        };
+        var text = function (names) {
+          var o = {};
+          names.forEach(function (n) {
+            var m = /H10_(\w+)_202606(\d\d)_010000_(\w+)\./.exec(n);
+            o[n] = m[1][0] + m[2] + m[3];
+          });
+          return o;
+        };
+        var nights = [X('AAAA', '17', 'ECG'), X('AAAA', '17', 'RR'), X('AAAA', '17', 'ACC'), X('AAAA', '18', 'ECG'), X('AAAA', '18', 'RR'), X('AAAA', '18', 'HR')];
+        var n2 = run(nights, text(nights));
+        T.eq('DI-3 · two nights of one strap: each takes its own files' + at, n2.shown.slice().sort(), ['A17ECG RR=A17RR ACC=A17ACC', 'A18ECG RR=A18RR HR=A18HR']);
+        T.eq('  …and no file goes through the slots of the page' + at, n2.global, []);
+        var straps = [X('AAAA', '17', 'ECG'), X('BBBB', '17', 'ECG'), X('BBBB', '17', 'RR'), X('BBBB', '17', 'ACC'), X('BBBB', '17', 'ACCRUNS'), X('BBBB', '17', 'ECGSEAMS')];
+        T.eq('DI-4 · two straps of one night: the files of B stay with B, its gap files included' + at, run(straps, text(straps)).shown.slice().sort(), [
+          'A17ECG',
+          'B17ECG seams=B17ECGSEAMS RR=B17RR ACC=B17ACC+B17ACCRUNS'
+        ]);
+        var ppi = [X('AAAA', '17', 'ECG'), X('AAAA', '17', 'PPI'), X('AAAA', '18', 'ECG'), X('AAAA', '18', 'PPI'), X('AAAA', '18', 'RR')];
+        T.eq('DI-3 · RR over PPI is a choice for each night' + at, run(ppi, text(ppi)).shown.slice().sort(), ['A17ECG RR=A17PPI', 'A18ECG RR=A18RR']);
+      });
+      var apart = page();
+      apart.drop(X('AAAA', '17', 'ECG'), X('AAAA', '18', 'RR'));
+      apart.read(X('AAAA', '17', 'ECG'), 'one@1000');
+      apart.read(X('AAAA', '18', 'RR'), 'rr@9000');
+      T.eq(
+        'DI-3 · an RR with no time in common is not used, and the page names it',
+        [apart.shown, apart.err],
+        [['one@1000'], 'Not used, because it has no time in common with ' + X('AAAA', '17', 'ECG') + ': ' + X('AAAA', '18', 'RR') + '.']
+      );
+      var same = page();
+      same.drop(X('AAAA', '17', 'ECG'), X('AAAA', '18', 'RR'));
+      same.read(X('AAAA', '17', 'ECG'), 'one@1000');
+      same.read(X('AAAA', '18', 'RR'), 'rr@1030');
+      T.eq('  …and one that shares time is used, with no message', [same.shown, same.err], [['one@1000 RR=rr@1030'], null]);
+      var far = page();
+      far.drop(X('AAAA', '17', 'ECG'), X('AAAA', '25', 'RR'));
+      far.read(X('AAAA', '17', 'ECG'), 'one');
+      T.ok('DI-3 · an RR of another week is not read, and the result line names it', String(far.shown) === 'one' && far.ok.indexOf(X('AAAA', '25', 'RR')) > 0, far.ok);
+      var bad = page();
+      bad.drop(X('AAAA', '17', 'ECG'), X('AAAA', '17', 'RR'), X('AAAA', '17', 'HR'));
+      bad.read(X('AAAA', '17', 'ECG'), 'one');
+      T.eq('DI-3 · the recording waits for its companions', bad.shown, []);
+      bad.read(X('AAAA', '17', 'RR'), null);
+      bad.read(X('AAAA', '17', 'HR'), '');
+      T.eq(
+        '  …a companion that will not read, or is empty, does not lose the night, and both are named',
+        [bad.shown, bad.err],
+        [['one'], 'Could not read ' + X('AAAA', '17', 'RR') + '. The recording is analyzed without it. No HR values in ' + X('AAAA', '17', 'HR') + '. The recording is analyzed without it.']
+      );
+      var park = page();
+      var waits = rows('parked@1010');
+      park.api.park(waits);
+      park.drop(N(1), N(2));
+      park.read(N(1), 'one@5000');
+      T.ok('DI-3 · a parked RR of another time stays parked', park.api.parked() === waits && String(park.shown) === 'one@5000', String(park.shown));
+      park.read(N(2), 'two@1000');
+      T.eq('  …the recording that shares its time takes it, once', [park.shown, park.api.parked()], [['one@5000', 'two@1000 RR=parked@1010'], null]);
+      var solo = page();
+      solo.drop(X('AAAA', '17', 'RR'));
+      T.eq('a drop with no ECG still loads through the page', solo.global, [X('AAAA', '17', 'RR')]);
+      /* a file loaded late, with a recording on the page */
+      var lateLoad = ['_apartFromResult', 'loadDeviceRR'].map(lift);
+      T.ok('the late loader is extractable', lateLoad.every(Boolean));
+      var onPage = function (text) {
+        var o = { err: null, drawn: 0 };
+        function FR() {}
+        FR.prototype.readAsText = function () {
+          this.onload({ target: { result: text } });
+        };
+        new Function(
+          'o,DSP,FileReader,showErr,setLoad,_dropNote,renderValidation',
+          'var RESULT = { t0Ms: 1e6, times: [1, 60] }, DEVICE_RR = null;\n' + lateLoad.join('\n') + "\nloadDeviceRR({ name: 'late_RR.txt' }); o.took = !!RESULT.deviceRR; o.waits = !!DEVICE_RR;"
+        )(
+          o,
+          { parseDeviceRR: rows, companionShares: ECG.companionShares },
+          FR,
+          function (m) {
+            o.err = m;
+          },
+          function () {},
+          function () {
+            return '';
+          },
+          function () {
+            o.drawn++;
+          }
+        );
+        return [o.took, o.waits, o.drawn, o.err && o.err.indexOf('late_RR.txt has no time in common') === 0];
+      };
+      T.eq('DI-3 · a late RR that shares time is taken, and waits for no other recording', onPage('rr@1030'), [true, false, 1, null]);
+      T.eq('  …one with no time in common is not attached, waits, and is named', onPage('rr@9000'), [false, true, 0, true]);
+      T.eq('  …one with no stamp is taken, as before', onPage('rr'), [true, false, 1, null]);
+      T.ok('a switch of the recording writes nothing to the slots that wait', !/DEVICE_\w+ = /.test(lift('selectRecording') || 'DEVICE_RR = '));
+      var gone = page(),
+        stays = rows('rr');
+      gone.api.park(stays);
+      gone.drop(X('AAAA', '17', 'ECG'), X('AAAA', '17', 'RR'));
+      gone.read(X('AAAA', '17', 'ECG'), 'one');
+      gone.api.reset();
+      gone.read(X('AAAA', '17', 'RR'), 'rr');
+      T.eq('reset · a companion read that ends after the reset shows nothing', gone.shown, []);
+      [null, ''].forEach(function (text) {
+        var late = page();
+        late.drop(X('AAAA', '17', 'ECG'), X('AAAA', '17', 'RR'));
+        late.read(X('AAAA', '17', 'ECG'), 'one');
+        late.api.reset();
+        late.drop(N(2));
+        late.read(X('AAAA', '17', 'RR'), text);
+        late.read(N(2), 'two');
+        T.eq('reset · an RR that ' + (text == null ? 'fails' : 'is empty') + ' late is not named beside the next recording', [late.shown, late.err], [['two'], null]);
+      });
+      T.ok('  …and takes no file that waits', gone.grafts === 0 && gone.api.parked() === stays, gone.grafts + ' graft(s)');
     });
     group('∅ GlucoDex file loads — an unreadable or foreign file says so', 'glucodex-app · load refusal', function (T) {
       /* Shrike report 2313: three FileReaders had no error handler (A1-A3), and any JSON object was
@@ -109038,6 +109209,66 @@
       var pBp = DI.planIngest([nm('Polar_H10_AAAA_20260617_010000_ECG.txt'), nm('Polar_H10_AAAA_20260617_010000_PPI.txt')], { partKey: pk });
       T.eq('(b) a _PPI that is used is not in skipped', pBp.skipped.length, 0);
       T.eq('(b) _PPI feeds the rr lane when no _RR is dropped', JSON.stringify(laneNames(pBp.companionLanes.rr)), JSON.stringify([['Polar_H10_AAAA_20260617_010000_PPI.txt']]));
+
+      // (b2) DI-3 / DI-4: one entry per recording, by name only.
+      var H1 = 'Polar_H10_AAAA_20260617_010000_',
+        H2 = 'Polar_H10_AAAA_20260618_010000_',
+        B1 = 'Polar_H10_BBBB_20260617_010000_';
+      var own = function (names) {
+        var p = DI.planIngest(names.map(nm), {});
+        return JSON.stringify([
+          p.companionsByGroup.map(function (c) {
+            return Object.keys(c)
+              .filter(function (k) {
+                return c[k];
+              })
+              .map(function (k) {
+                return k + ':' + c[k][0].name;
+              });
+          }),
+          p.skipped.map(function (s) {
+            return s.kind + ':' + s.name;
+          })
+        ]);
+      };
+      [
+        ['a companion 5 s after its ECG', [H1 + 'ECG.txt', H2 + 'ECG.txt', 'Polar_H10_AAAA_20260618_010005_RR.txt'], [[], ['rr:Polar_H10_AAAA_20260618_010005_RR.txt']], []],
+        [
+          'two RR files near one recording: the nearest',
+          [H1 + 'ECG.txt', 'Polar_H10_AAAA_20260617_030000_RR.txt', H1 + 'RR.txt'],
+          [['rr:' + H1 + 'RR.txt']],
+          ['unpaired:Polar_H10_AAAA_20260617_030000_RR.txt']
+        ],
+        [
+          'the same two RR files, the nearest first',
+          [H1 + 'ECG.txt', H1 + 'RR.txt', 'Polar_H10_AAAA_20260617_030000_RR.txt'],
+          [['rr:' + H1 + 'RR.txt']],
+          ['unpaired:Polar_H10_AAAA_20260617_030000_RR.txt']
+        ],
+        ['two bare recordings and one bare RR: no order decides', ['a_ECG.txt', 'b_ECG.txt', 'c_RR.txt'], [[], []], ['unpaired:c_RR.txt']],
+        ['two bare recordings: the one of the same session name', ['a_ECG.txt', 'b_ECG.txt', 'b_RR.txt'], [[], ['rr:b_RR.txt']], []],
+        ['one keyed recording and one bare RR, as before', [H1 + 'ECG.txt', 'c_RR.txt'], [['rr:c_RR.txt']], []],
+        ['more than a day apart', [H1 + 'ECG.txt', 'Polar_H10_AAAA_20260619_010000_RR.txt'], [[]], ['unpaired:Polar_H10_AAAA_20260619_010000_RR.txt']],
+        [
+          'the PPI of a strap whose own RR is absent',
+          [H1 + 'ECG.txt', B1 + 'ECG.txt', H1 + 'PPI.txt', B1 + 'RR.txt', B1 + 'PPI.txt'],
+          [['rr:' + H1 + 'PPI.txt'], ['rr:' + B1 + 'RR.txt']],
+          ['supersededppi:' + B1 + 'PPI.txt']
+        ],
+        ['no recording', [H1 + 'RR.txt'], [], []]
+      ].forEach(function (c) {
+        T.eq('(b2) ' + c[0], own(c[1]), JSON.stringify([c[2], c[3]]));
+        // the order of the companions changes nothing
+        T.eq(
+          '(b2) ' + c[0] + ', companions first and in reverse',
+          own(
+            c[1].slice().sort(function (x, y) {
+              return /_ECG\./.test(x) - /_ECG\./.test(y) || (/_ECG\./.test(x) ? 0 : x < y ? 1 : -1);
+            })
+          ),
+          JSON.stringify([c[2], c[3]])
+        );
+      });
 
       // (c) duplicate-night set-aside vs genuine multi-night (device id + structured start second).
       var pC = DI.planIngest([nm('Polar_H10_AAAA_20260617_010000_ECG.txt'), nm('Polar_H10_AAAA_20260617_010000_ECG (2).txt')], { partKey: pk });
@@ -131427,6 +131658,32 @@
         var d = plan({ deviceRR: rrA, deviceHR: null, deviceACC: accA, accFs: 52 }, { deviceRR: own, t0Ms: 4000 });
         T.eq('§10.4 · the ACC is taken…', d.graft.deviceACC, accA);
         T.eq('§10.4 · …while the untaken RR remains pending (consumption is per-companion)', d.remaining.deviceRR, rrA);
+        /* DI-3: a companion with no time in common is refused, stays parked, and is named. */
+        var night = { t0Ms: 1e6, fs: 1, int16: { length: 60 }, gaps: [] };
+        var rrAt = function (sec) {
+          return [{ tsMs: null }, { tsMs: 1e6 + sec * 1000, rr: 900 }];
+        };
+        var far = plan({ deviceRR: rrAt(61), deviceHR: null, deviceACC: null, accFs: null }, night);
+        T.eq('DI-3 · an RR after the end is not grafted, and is named', [far.graft.deviceRR, far.apart], [undefined, ['deviceRR']]);
+        T.ok('DI-3 · …and it stays parked', far.remaining.deviceRR && far.remaining.deviceRR.length === 2);
+        var shares = E.companionShares;
+        T.eq(
+          'DI-3 · shared time: before, at the start, at the end, after',
+          [-1, 0, 60, 61].map(function (x) {
+            return shares(night, rrAt(x));
+          }),
+          [false, true, true, false]
+        );
+        T.eq('DI-3 · a hole moves the end', shares({ t0Ms: 1e6, fs: 1, int16: { length: 60 }, gaps: [{ idx: 9, ms: 30000 }] }, rrAt(80)), true);
+        T.eq('DI-3 · a recorded end later than the samples counts', shares({ t0Ms: 1e6, fs: 1, int16: { length: 60 }, endEpochMs: 1e6 + 90000 }, rrAt(80)), true);
+        T.eq('DI-3 · a result ends at its last beat', [shares({ t0Ms: 1e6, times: [1, 60] }, rrAt(59)), shares({ t0Ms: 1e6, times: [1, 60] }, rrAt(61))], [true, false]);
+        var rel = [{ tsMs: 0 }];
+        rel._relBase = true;
+        T.eq(
+          'DI-3 · no stamp on one side is unknown, not a refusal',
+          [shares(night, [{ tsMs: null }]), shares({ t0Ms: null }, rrAt(1)), shares({ t0Ms: 1e6 }, rrAt(1)), shares(night, rel)],
+          [null, null, null, null]
+        );
         // Purity: the caller\'s objects are never mutated.
         var pend = { deviceRR: rrA, deviceHR: null, deviceACC: null, accFs: null };
         plan(pend, { t0Ms: 5000 });
