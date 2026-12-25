@@ -55,8 +55,19 @@
  * the tool root for the commit of the verdict. The file under test loads from that same root, and the
  * stamp carries its SHA-256. `tools/write-root-adoption.json` has the two rows under `exempt`.
  *
+ * THE SECOND STUDY (ShanghaiT2DM; its own pre-statement) has a second reader in this file, and the
+ * first reader does not change. The set is one zip of Excel tables at a step of 15 min. A Python text
+ * (`PY_SRC`, with xlrd and openpyxl) reads the `Date` column and the `CGM` column of each table of one
+ * folder and no other column. Its rules are constants too: the floor of 68 cells of 96, a day that two
+ * periods of one person hold is refused for both, a day on which each tool gives zero leaves the
+ * checked days as `both-zero`, and when more than half of the tables are refused no card gets a status.
+ * The zip must have the SHA-256 that the pre-statement names. The selftest makes its own tables with
+ * xlwt and openpyxl; it opens no table of the set.
+ *
  * USAGE
- *   node tools/sladit-agreement.mjs --selftest [--rscript <Rscript>]   made-up records only
+ *   node tools/sladit-agreement.mjs --selftest [--rscript <Rscript>] [--python <python>]   made-up records only
+ *   node tools/sladit-agreement.mjs --stamp --rscript <Rscript> --python <python>           the second study
+ *   node tools/sladit-agreement.mjs --zip <file> --out <dir> --rscript <Rscript> --python <python> --prestatement <file>
  *   node tools/sladit-agreement.mjs --verdict-sample                   the object alone
  *   node tools/sladit-agreement.mjs --stamp [--rscript <Rscript>]      the hashes that the stamp names
  *   node tools/sladit-agreement.mjs --src <dir> --out <dir> --rscript <Rscript> --prestatement <file>
@@ -116,6 +127,20 @@ export const CARD_PERSON = { key: 'modd', label: 'MODD', gd: (r) => r.modd, ref:
 export const LEFT_THE_STUDY = [
   { cards: ['aucBelow70', 'aucAbove180'], reason: 'iglu 4.2.2 has no function for the area below 70 or above 180; its `auc` is the mean hourly area under the whole trace (pre-statement §5)' }
 ];
+
+/* ── the second study: ShanghaiT2DM, one value each 15 min, Excel tables in one zip ─────────────── */
+export const FLOOR_15 = 68; // cells in a day of 15 min: 70 % of 96, rounded up (second pre-statement §3)
+export const SHANGHAI = {
+  gate: 'sladit-agreement:shanghai',
+  folder: 'Shanghai_T2DM',
+  zipSha256: '59b5f5c4053a32bb6b7827844a0191597dc82228fe88ce332a189fdfc659c4cb',
+  lowLimit: 39.6, // the smallest number of the set, 2.2 mmol/L times 18: the report counts the days that hold it
+  highLimit: 500,
+  set: 'ShanghaiT2DM in diabetes_datasets.zip, doi:10.6084/m9.figshare.21600933.v5, collection doi:10.6084/m9.figshare.c.6310860; Zhao and others, Scientific Data 10, 35 (2023), doi:10.1038/s41597-023-01940-7; licence CC BY 4.0'
+};
+/* ADRR and MODD need more than one day, so their record in the second study is one period of one person. */
+export const CARDS_B_DAY_15 = CARDS_B.filter((c) => c.key !== 'adrr');
+export const CARDS_PERIOD = [CARDS_B.find((c) => c.key === 'adrr'), CARD_PERSON];
 
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 function diff(a, b) {
@@ -219,6 +244,207 @@ export function atTheCuts(unit, rows) {
   for (const r of rows) if (NUM_RE.test(r.cell) && Object.hasOwn(counts, String(+r.cell))) counts[+r.cell]++;
   return { counts, reason: null };
 }
+
+/* ── the second reader: the Excel tables of ShanghaiT2DM ──────────────────────────────────────── */
+/* The Python text below reads the tables. xlrd and openpyxl are separate programs in an environment
+   outside the repository; no line of them is here. The text gives the `Date` and the `CGM` column of
+   each table in the one folder and no other column, no other folder and no summary sheet. */
+export const PY_SRC = String.raw`
+import datetime, json, io, re, sys, zipfile
+import openpyxl, xlrd
+
+zip_path, folder, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def cell(kind, v):
+    if kind == "empty":
+        return ["empty", None]
+    if kind == "date":
+        if isinstance(v, datetime.datetime):
+            v = (v + datetime.timedelta(microseconds=500000)).replace(microsecond=0)
+            return ["date", v.strftime("%Y-%m-%d %H:%M:%S")]
+        return ["date-only", None]
+    if kind == "number":
+        f = float(v)
+        if f != f or f in (float("inf"), float("-inf")):
+            return ["other", None]
+        return ["number", str(int(f)) if f.is_integer() and abs(f) < 1e15 else repr(f)]
+    if kind == "text":
+        s = str(v).strip()
+        return ["text", s] if s else ["empty", None]
+    return [kind, None]
+
+def rows_xls(data):
+    book = xlrd.open_workbook(file_contents=data)
+    sheet = book.sheet_by_index(0)
+    kinds = {0: "empty", 1: "text", 2: "number", 3: "date", 4: "bool", 5: "error", 6: "empty"}
+    out = []
+    for r in range(sheet.nrows):
+        row = []
+        for c in range(sheet.ncols):
+            x = sheet.cell(r, c)
+            kind, value = kinds.get(x.ctype, "other"), x.value
+            if kind == "date":
+                try:
+                    value = xlrd.xldate_as_datetime(value, book.datemode)
+                except Exception:
+                    value = None
+            row.append((kind, value))
+        out.append(row)
+    return out
+
+def rows_xlsx(data):
+    book = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
+    sheet = book[book.sheetnames[0]]
+    out = []
+    for raw in sheet.iter_rows(values_only=True):
+        row = []
+        for value in raw:
+            if value is None:
+                kind = "empty"
+            elif isinstance(value, bool):
+                kind = "bool"
+            elif isinstance(value, (datetime.datetime, datetime.date)):
+                kind = "date"
+            elif isinstance(value, (int, float)):
+                kind = "number"
+            elif isinstance(value, str):
+                kind = "text"
+            else:
+                kind = "other"
+            row.append((kind, value))
+        out.append(row)
+    book.close()
+    return out
+
+def find_col(header, word):
+    hits = [i for i, (_, v) in enumerate(header) if isinstance(v, str) and v.strip().lower().startswith(word)]
+    return hits[0] if len(hits) == 1 else None
+
+pat = re.compile(r"^(?:[^/]+/)*" + re.escape(folder) + r"/[^/]+\.(xls|xlsx)$")
+n = 0
+with zipfile.ZipFile(zip_path) as z, open(out_path, "w", encoding="utf-8") as out:
+    for info in sorted(z.infolist(), key=lambda i: i.filename):
+        name = info.filename
+        base = name.rsplit("/", 1)[-1]
+        m = pat.match(name)
+        if not m or name.startswith("__MACOSX") or base.startswith("."):
+            continue
+        n += 1
+        rec = {"name": base, "ok": False, "reason": None, "cgmHeader": None, "rows": []}
+        try:
+            rows = (rows_xls if m.group(1) == "xls" else rows_xlsx)(z.read(info))
+        except Exception as e:
+            rec["reason"] = "table-not-read:" + type(e).__name__
+            rows = None
+        if rows is not None:
+            if not rows:
+                rec["reason"] = "empty-sheet"
+            else:
+                di, gi = find_col(rows[0], "date"), find_col(rows[0], "cgm")
+                if di is None:
+                    rec["reason"] = "no-date-column"
+                elif gi is None:
+                    rec["reason"] = "no-cgm-column"
+                else:
+                    rec["ok"] = True
+                    rec["cgmHeader"] = str(rows[0][gi][1])
+                    for row in rows[1:]:
+                        d = cell(*row[di]) if di < len(row) else ["empty", None]
+                        g = cell(*row[gi]) if gi < len(row) else ["empty", None]
+                        rec["rows"].append(d + g)
+        out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+print("SLADIT-PY tables", n, "python", sys.version.split()[0], "xlrd", xlrd.__VERSION__, "openpyxl", openpyxl.__version__)
+`;
+
+const PY_VER_RE = /SLADIT-PY tables (\d+) python (\S+) xlrd (\S+) openpyxl (\S+)/;
+/** runPy(python, zip, dir) → { ok, reason, tables, versions }. A dead reader is `ok: false`, never an empty set. */
+export function runPy(python, zip, dir, folder) {
+  const pFile = path.join(dir, 'sladit-tables.py');
+  const oFile = path.join(dir, 'tables.jsonl');
+  writeFileSync(pFile, PY_SRC);
+  rmSync(oFile, { force: true });
+  const res = spawnSync(python, ['-I', pFile, zip, folder || SHANGHAI.folder, oFile], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const ver = PY_VER_RE.exec(res.stdout || '');
+  if (res.error || res.status !== 0 || !ver || !existsSync(oFile)) {
+    const why = res.error
+      ? String(res.error.message)
+      : `python exited ${res.status}: ${
+          String(res.stderr || '')
+            .trim()
+            .split('\n')
+            .slice(-1)[0] || 'no stderr'
+        }`;
+    return { ok: false, reason: why, tables: [], versions: null };
+  }
+  const tables = readFileSync(oFile, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l));
+  if (tables.length !== +ver[1]) return { ok: false, reason: `the reader named ${ver[1]} tables and wrote ${tables.length}`, tables: [], versions: null };
+  return { ok: true, reason: null, tables, versions: { python: ver[2], xlrd: ver[3], openpyxl: ver[4] } };
+}
+
+/** The person and the period of a table, from its name `person_period_date`. The date of the name is not used. */
+export function tableIdentity(name) {
+  const m = /^(\d+)_(\d+)_\d+\.xlsx?$/i.exec(String(name || ''));
+  return m ? { person: m[1], period: m[2] } : null;
+}
+
+const UNIT_TABLE_RE = /\(\s*(mg\s*\/\s*dl|mmol\s*\/\s*l)\s*\)/i;
+/**
+ * readTable(t) → { ok, reason, unit, rows:[{ stamp, day, cell }], skipped:{…} }, the shape of `readSource`.
+ * `t` is one line of the Python reader. The unit comes from the header cell of the CGM column and never
+ * from the values. A number keeps each decimal that the table gives. An empty cell is an absent cell.
+ */
+export function readTable(t) {
+  const skipped = { noStamp: 0, noValue: 0, badStamp: 0, badValue: 0 };
+  const fail = (reason) => ({ ok: false, reason, unit: null, rows: [], skipped });
+  if (!t || t.ok !== true) return fail((t && t.reason) || 'table-not-read');
+  const um = UNIT_TABLE_RE.exec(String(t.cgmHeader || ''));
+  if (!um) return fail('no-unit-in-table');
+  const unit = /^mg/i.test(um[1]) ? 'mg/dL' : 'mmol/L';
+  const rows = [];
+  for (const [dk, dv, gk, gv] of t.rows || []) {
+    if (dk === 'empty') {
+      skipped.noStamp++;
+      continue;
+    }
+    const m = dk === 'date' || dk === 'text' ? STAMP_RE.exec(String(dv || '')) : null;
+    if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31 || +m[4] > 23 || +m[5] > 59) {
+      skipped.badStamp++;
+      continue;
+    }
+    if (gk === 'empty') {
+      skipped.noValue++;
+      continue;
+    }
+    const cell = gk === 'number' || gk === 'text' ? String(gv) : '';
+    if (!CENSORED_RE.test(cell) && !NUM_RE.test(cell)) {
+      skipped.badValue++;
+      continue;
+    }
+    rows.push({ stamp: `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6] || '00'}`, day: `${m[1]}-${m[2]}-${m[3]}`, cell });
+  }
+  return { ok: true, reason: null, unit, rows, skipped };
+}
+
+/**
+ * daysOfPerson([{ period, rows }]) → { days, refused }, each `{ period, day, rows }`.
+ * A calendar day that two periods of one person hold is refused for both: `day-in-two-periods`.
+ */
+export function daysOfPerson(periods) {
+  const holders = new Map();
+  const split = periods.map((p) => ({ period: p.period, days: splitDays(p.rows) }));
+  for (const p of split) for (const day of p.days.keys()) holders.set(day, (holders.get(day) || 0) + 1);
+  const days = [];
+  const refused = [];
+  for (const p of split) for (const [day, rows] of p.days) (holders.get(day) > 1 ? refused : days).push({ period: p.period, day, rows });
+  return { days, refused };
+}
+
+export const isEligibleAt = (nCells, floor) => nCells >= floor;
+/** The number cells of a day that are equal to one value, such as a limit of the sensor. */
+export const cellsAt = (rows, value) => rows.filter((r) => NUM_RE.test(r.cell) && +r.cell === value).length;
 
 /* ── the GlucoDex leg ─────────────────────────────────────────────────────────────────────────── */
 let _gludsp = null;
@@ -464,7 +690,8 @@ const EXCLUSION_WORDS = {
   'censored-cell': 'the record has a Low or High cell',
   'ref-not-run': 'iglu did not run on the record',
   'gd-card-absent': 'GlucoDex gave no value for this card',
-  'ref-card-absent': 'iglu gave no value for this card'
+  'ref-card-absent': 'iglu gave no value for this card',
+  'both-zero': 'GlucoDex and iglu each gave zero, so the record holds no quantity for this card'
 };
 /** The largest cause of exclusion with its count, or the statement that no record was excluded. */
 export function largestExclusion(excluded) {
@@ -481,6 +708,7 @@ export function cardVerdict(card, records, ctx) {
   const worst = [];
   let checked = 0;
   let inside = 0;
+  let refAbove2 = 0;
   for (const rec of records) {
     people.eligible.add(rec.person);
     if (rec.refused) {
@@ -505,7 +733,13 @@ export function cardVerdict(card, records, ctx) {
       ex('ref-card-absent');
       continue;
     }
+    /* second study §4: a day on which each tool gives zero holds no quantity for the card. Two zeros, never a null. */
+    if (c.bothZero && a === 0 && b === 0) {
+      ex('both-zero');
+      continue;
+    }
     checked++;
+    if (b > 2) refAbove2++;
     people.checked.add(rec.person);
     if (insideMargin(card, a, b)) inside++;
     else {
@@ -530,6 +764,11 @@ export function cardVerdict(card, records, ctx) {
     /* §8: a day with a Low or High cell is not in a range share or in GRI, so these cards have no test at the extremes. */
     limit: card.censored ? 'no test at the extremes: each day with a Low or High cell is excluded from this card (pre-statement §8)' : null
   };
+  /* second study §4: under an iglu figure of 2 the margin of LBGI and HBGI is 0.1 units, and 5 % decides only above it. */
+  if (c.bothZero && (card.key === 'lbgi' || card.key === 'hbgi')) {
+    result.checkedWithRefAbove2 = refAbove2;
+    result.marginNote = refAbove2 < MIN_CHECKED ? `${refAbove2} checked records have an iglu figure above 2, fewer than ${MIN_CHECKED}: the margin of 0.1 units decides this status` : null;
+  }
   const status = c.refDead ? 'NOT_RUN' : checked < MIN_CHECKED ? 'UNDERPOWERED' : reachesPassShare(inside, checked) ? 'PASS' : 'FAIL';
   const reason =
     status === 'NOT_RUN'
@@ -541,7 +780,7 @@ export function cardVerdict(card, records, ctx) {
           : null;
   return checkedOrThrow(
     V.make({
-      gate: 'sladit-agreement:' + card.key,
+      gate: (c.gate || 'sladit-agreement') + ':' + card.key,
       status,
       scope: 'internal',
       population: { checked: status === 'NOT_RUN' ? 0 : checked, eligible, excluded: status === 'NOT_RUN' ? eligible : eligible - checked },
@@ -631,11 +870,11 @@ export function studyVerdict(p) {
   const pairsChecked = cards.reduce((s, c) => s + (c.result ? c.result.days.checked : 0), 0);
   const pairsInside = cards.reduce((s, c) => s + (c.result ? c.result.days.inside : 0), 0);
   const eligible = p.eligibleDays || 0;
-  const read = p.refDead ? 0 : p.readDays || 0;
+  const read = p.refDead || p.stop ? 0 : p.readDays || 0;
   const none = read === 0;
   return checkedOrThrow(
     V.make({
-      gate: 'sladit-agreement',
+      gate: p.gate || 'sladit-agreement',
       status: none ? 'NOT_RUN' : 'UNKNOWN',
       scope: 'internal',
       population: { checked: read, eligible, excluded: eligible - read },
@@ -643,20 +882,23 @@ export function studyVerdict(p) {
       result: none
         ? null
         : {
-            byCard: Object.fromEntries(cards.map((c) => [c.gate.split(':')[1], c.population.checked + ' checked, ' + (c.result ? c.result.shareInsideMargin : null) + ' % inside'])),
+            byCard: Object.fromEntries(cards.map((c) => [c.gate.split(':').pop(), c.population.checked + ' checked, ' + (c.result ? c.result.shareInsideMargin : null) + ' % inside'])),
             cards,
             pooledPairs: { checked: pairsChecked, inside: pairsInside, sharePct: pairsChecked ? +((pairsInside / pairsChecked) * 100).toFixed(2) : null, note: 'a description, not a status' },
             classB: p.classB || [],
             modd: p.modd || null,
+            ...(p.extra || {}),
             leftTheStudy: LEFT_THE_STUDY,
             counts: p.counts || null,
             stamp: p.stamp || null
           },
       evidence: [SELF, ...(p.evidence || [])],
       reason: none
-        ? p.refDead
-          ? 'the iglu leg did not run: ' + p.refDead
-          : `no eligible day was read (${read} of ${eligible})`
+        ? p.stop
+          ? p.stop
+          : p.refDead
+            ? 'the iglu leg did not run: ' + p.refDead
+            : `no eligible day was read (${read} of ${eligible})`
         : 'the study gives no status for the set of cards: each card has its own object in result.cards, and the pooled share of pairs is a description (pre-statement §4)',
       producedBy: producedBy(p.commit),
       at: p.at
@@ -705,7 +947,52 @@ function verdictSample() {
 }
 
 /* ── selftest: made-up records only ───────────────────────────────────────────────────────────── */
-function selftest(rscript) {
+/* The made-up tables of the selftest: xlwt and openpyxl write them from a list that the selftest gives. */
+const PY_MAKE = String.raw`
+import datetime, io, json, sys, zipfile
+import openpyxl, xlwt
+
+spec = json.load(open(sys.argv[1], encoding="utf-8"))
+val = lambda v: datetime.datetime.strptime(v["d"], "%Y-%m-%d %H:%M:%S") + datetime.timedelta(microseconds=v.get("us", 0)) if isinstance(v, dict) else v
+
+def xls(t):
+    book = xlwt.Workbook()
+    sh = book.add_sheet("s")
+    st = xlwt.easyxf(num_format_str="yyyy-mm-dd hh:mm:ss")
+    for c, h in enumerate(t["header"]):
+        sh.write(0, c, h)
+    for r, row in enumerate(t["rows"], 1):
+        for c, v in enumerate(row):
+            if v is None:
+                continue
+            if isinstance(v, dict):
+                sh.write(r, c, val(v), st)
+            else:
+                sh.write(r, c, v)
+    buf = io.BytesIO()
+    book.save(buf)
+    return buf.getvalue()
+
+def xlsx(t):
+    book = openpyxl.Workbook()
+    sh = book.active
+    sh.append(t["header"])
+    for row in t["rows"]:
+        sh.append([val(v) for v in row])
+    buf = io.BytesIO()
+    book.save(buf)
+    return buf.getvalue()
+
+with zipfile.ZipFile(sys.argv[2], "w") as z:
+    for t in spec:
+        if "junk" in t:
+            z.writestr(t["path"], t["junk"])
+        else:
+            z.writestr(t["path"], (xls if t["path"].endswith(".xls") else xlsx)(t))
+print("made", len(spec))
+`;
+
+function selftest(rscript, python) {
   let ran = 0;
   let bad = 0;
   const ok = (name, cond, detail) => {
@@ -1152,7 +1439,377 @@ function selftest(rscript) {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+  /* 11 · the second study: the reader of the tables, on made-up lines of the Python reader */
+  const T = (name, cgmHeader, rows) => ({ name, ok: true, reason: null, cgmHeader, rows });
+  const t1 = readTable(
+    T('7001_0_20310105.xls', 'CGM (mg / dl)', [
+      ['date', '2031-01-05 00:00:00', 'number', '100.8'],
+      ['date', '2031-01-05 00:16:00', 'number', '250.2'],
+      ['empty', null, 'number', '99'],
+      ['date', '2031-01-05 00:30:00', 'empty', null],
+      ['date', '2031-01-05 00:45:00', 'text', 'Low'],
+      ['date', '2031-01-05 01:00:00', 'text', 'abc'],
+      ['date-only', null, 'number', '99'],
+      ['date', '2031-01-05 01:15:00', 'bool', null],
+      ['text', '2031-01-06 00:00', 'number', '180']
+    ])
+  );
+  ok('the reader of the tables finds the unit in the header cell `CGM (mg / dl)`', t1.ok && t1.unit === 'mg/dL', t1);
+  ok('it keeps each row with a stamp and a value cell', t1.rows.length === 4, t1.rows);
+  ok('a number keeps its decimals: 250.2 stays 250.2', t1.rows[1].cell === '250.2' && t1.rows[0].cell === '100.8');
+  ok('a stamp 1 min off the grid of 15 min stays as the table gives it', t1.rows[1].stamp === '2031-01-05 00:16:00');
+  ok('a text stamp with no seconds gets them, and its day comes from the stamp', t1.rows[3].stamp === '2031-01-06 00:00:00' && t1.rows[3].day === '2031-01-06', t1.rows[3]);
+  ok('a Low cell of a table stays as text, with no number in its place', t1.rows[2].cell === 'Low' && censoredCells(t1.rows) === 1);
+  ok(
+    'an empty date cell is an absent row, an empty CGM cell is an absent cell, and each other row is counted by cause',
+    t1.skipped.noStamp === 1 && t1.skipped.noValue === 1 && t1.skipped.badStamp === 1 && t1.skipped.badValue === 2,
+    t1.skipped
+  );
+  ok(
+    'a table with no unit in the header of its CGM column is refused: no-unit-in-table',
+    readTable(T('7002_0_20310105.xlsx', 'CGM ', [['date', '2031-01-05 00:00:00', 'number', '468']])).reason === 'no-unit-in-table'
+  );
+  ok('a header in mmol / L gives that unit', readTable(T('x', 'CGM (mmol / L)', [])).unit === 'mmol/L');
+  ok(
+    'a table that the Python reader refused keeps that reason',
+    readTable({ name: 'x', ok: false, reason: 'no-cgm-column', rows: [] }).reason === 'no-cgm-column' && readTable(null).reason === 'table-not-read'
+  );
+  const idn = tableIdentity('7001_0_20310105.xls');
+  ok('the person and the period come from the name of the table', idn && idn.person === '7001' && idn.period === '0' && tableIdentity('7001_1_20310107.XLSX').period === '1');
+  ok('a name of a different form gives no person', tableIdentity('Shanghai_T2DM_summary.xlsx') === null && tableIdentity('7001_20310105.xls') === null);
+  ok(
+    'at 15 min the floor is 68 cells, 70 % of 96 rounded up: 68 is eligible and 67 is not',
+    FLOOR_15 === Math.ceil(0.7 * 96) && FLOOR_15 === 68 && isEligibleAt(68, FLOOR_15) && !isEligibleAt(67, FLOOR_15)
+  );
+  const few = (day, n) => madeUpRows(day, n, 15, () => 100);
+  const two = daysOfPerson([
+    { period: '0', rows: [...few('2031-01-05', 3), ...few('2031-01-06', 3), ...few('2031-01-07', 2)] },
+    { period: '1', rows: [...few('2031-01-07', 3), ...few('2031-01-08', 3)] }
+  ]);
+  ok(
+    'a day that two periods of one person hold is refused for both',
+    two.refused.length === 2 &&
+      two.refused.every((r) => r.day === '2031-01-07') &&
+      two.refused.map((r) => r.period).join() === '0,1' &&
+      two.days.map((d) => d.period + ':' + d.day).join() === '0:2031-01-05,0:2031-01-06,1:2031-01-08',
+    two
+  );
+  ok('one period refuses no day', daysOfPerson([{ period: '0', rows: few('2031-01-05', 3) }]).refused.length === 0);
+  const lim = madeUpRows('2031-01-09', 5, 15, (i) => ['39.6', '39.7', 'Low', '500', '39.6'][i]);
+  ok('the cells at a limit value are counted by the number, and a Low cell is not one', cellsAt(lim, SHANGHAI.lowLimit) === 2 && cellsAt(lim, SHANGHAI.highLimit) === 1 && SHANGHAI.lowLimit === 39.6);
+  const cutsD = atTheCuts(
+    'mg/dL',
+    madeUpRows('2031-01-09', 6, 15, (i) => ['54', '54.2', '70.2', '180', '181.8', '250.2'][i])
+  );
+  ok('a cell of 54.2, 70.2, 181.8 or 250.2 is not on a cut, and a cell of 54 or 180 is', cutsD.counts[54] === 1 && cutsD.counts[70] === 0 && cutsD.counts[180] === 1 && cutsD.counts[250] === 0, cutsD);
+  ok(
+    'the second study has six class B cards of one day, and ADRR and MODD on a period',
+    CARDS_B_DAY_15.length === 6 && !CARDS_B_DAY_15.some((c) => c.key === 'adrr') && CARDS_PERIOD.map((c) => c.key).join() === 'adrr,modd'
+  );
+
+  /* 12 · the second study: a day on which each tool gives zero holds no quantity */
+  const cB54 = CARDS_A.find((c) => c.key === 'below54');
+  const mkz = (n, gd, ref) =>
+    Array.from({ length: n }, (_, i) => ({ id: `z${gd}_${ref}_${i}`, person: 'p' + (i % 10), refused: null, censored: 0, gd: { below54: gd, lbgi: gd }, ref: { below_54: ref, lbgi: ref } }));
+  const ctxZ = { ...ctx, bothZero: true, gate: SHANGHAI.gate };
+  const zRecs = [...mkz(100, 2.1, 2.08), ...mkz(50, 0, 0), ...mkz(1, 0, null), ...mkz(1, null, 0), ...mkz(1, 0, 1.5), ...mkz(1, 1, 0)];
+  const vZ = cardVerdict(cB54, zRecs, ctxZ);
+  ok(
+    'a day with two zeros leaves the checked days with the reason both-zero',
+    vZ.result.excludedByReason['both-zero'] === 50 && vZ.population.checked === 102 && vZ.population.excluded === 52 && vZ.population.eligible === 154 && V.validate(vZ).ok,
+    vZ.population
+  );
+  ok('a null and a zero is the rule of a null, never both-zero', vZ.result.excludedByReason['ref-card-absent'] === 1 && vZ.result.excludedByReason['gd-card-absent'] === 1, vZ.result.excludedByReason);
+  ok('a zero against a figure is a checked day: 101 of 102 inside is PASS', vZ.status === 'PASS' && vZ.result.days.inside === 101, [vZ.status, vZ.result.days]);
+  ok('the card object of the second study names the study in its gate', vZ.gate === 'sladit-agreement:shanghai:below54');
+  const vZ1 = cardVerdict(cB54, zRecs, ctx);
+  ok(
+    'the first study keeps its rule: the same days with no flag are 152 checked, and no reason both-zero',
+    vZ1.population.checked === 152 && !('both-zero' in vZ1.result.excludedByReason) && vZ1.gate === 'sladit-agreement:below54',
+    vZ1.population
+  );
+  const vZU = cardVerdict(cB54, [...mkz(99, 2.1, 2.08), ...mkz(150, 0, 0)], ctxZ);
+  ok('99 days with a quantity and 150 with two zeros is UNDERPOWERED, and the reason names both-zero', vZU.status === 'UNDERPOWERED' && /both-zero \(.*\) on 150 record/.test(vZU.reason), vZU.reason);
+  const vL = cardVerdict(cL, [...mkz(100, 2.5, 2.5), ...mkz(20, 1, 1), ...mkz(5, 2, 2)], ctxZ);
+  ok('LBGI gives the count of checked days with an iglu figure above 2, and exactly 2 is not above', vL.result.checkedWithRefAbove2 === 100 && vL.result.marginNote === null, vL.result);
+  const vL2 = cardVerdict(cL, [...mkz(99, 2.5, 2.5), ...mkz(21, 1, 1)], ctxZ);
+  ok(
+    'with 99 such days the object says that the margin of 0.1 units decides',
+    vL2.result.checkedWithRefAbove2 === 99 && /^99 checked records .* margin of 0\.1 units decides/.test(vL2.result.marginNote),
+    vL2.result.marginNote
+  );
+  ok(
+    'a card other than LBGI and HBGI has no such count, and the first study has none',
+    !('checkedWithRefAbove2' in vZ.result) && !('checkedWithRefAbove2' in cardVerdict(cL, mkz(100, 2.5, 2.5), ctx).result)
+  );
+  const svStop = studyVerdict({
+    gate: SHANGHAI.gate,
+    cards: [],
+    stop: 'the tool refused 3 of 4 tables, which is more than half: no card gets a status',
+    eligibleDays: 0,
+    readDays: 5,
+    commit: null,
+    at: AT
+  });
+  ok(
+    'with more than half of the tables refused the study object is NOT_RUN with that reason',
+    svStop.status === 'NOT_RUN' && /more than half/.test(svStop.reason) && svStop.result === null && svStop.gate === SHANGHAI.gate && V.validate(svStop).ok,
+    svStop
+  );
+
+  /* 13 · the second study: the cuts at 15 min, at the values of the set (steps of 1.8 mg/dL). 84 cells of 100 and 12 of one value. */
+  const CUT15 = [
+    [52.2, 'below54', 37.5],
+    [54, 'below70', 30],
+    [68.4, 'below70', 30],
+    [70.2, 'inRange', 0],
+    [180, 'inRange', 0],
+    [181.8, 'above180', 10],
+    [248.4, 'above180', 10],
+    [250.2, 'above250', 20]
+  ].map(([value, band, gri]) => {
+    const rows = madeUpRows('2031-02-10', 96, 15, (i) => (i >= 42 && i < 54 ? value : 100));
+    return { value, band, gri, rows, g: gdRecord(recordFileText('mg/dL', rows)) };
+  });
+  ok(
+    'on each of the eight days of 15 min GlucoDex keeps 96 cells',
+    CUT15.every((d) => d.g.ok && d.g.kept.length === 96),
+    CUT15.map((d) => [d.value, d.g.reason, d.g.kept.length, d.g.removed])
+  );
+  ok('GlucoDex keeps the decimals of a cell: 250.2 and 52.2', CUT15[7].g.ok && CUT15[7].g.kept[42].v === 250.2 && CUT15[0].g.kept[42].v === 52.2);
+  ok(
+    'GlucoDex puts 52.2 under 54, 54 and 68.4 in the low band, 70.2 and 180 in range, 181.8 and 248.4 in the high band, 250.2 over 250',
+    CUT15.every((d) => SHARE_KEYS.every((k) => d.g.cards[k] === wantShare(d, k))),
+    CUT15.map((d) => [d.value, SHARE_KEYS.map((k) => d.g.cards[k])])
+  );
+  ok(
+    'the GRI of GlucoDex on these eight days is 37.5, 30, 30, 0, 0, 10, 10, 20',
+    CUT15.every((d) => d.g.cards.gri === d.gri),
+    CUT15.map((d) => [d.value, d.g.cards.gri])
+  );
+  const cA250 = CARDS_A.find((c) => c.key === 'above250');
+  const oneCell = gdRecord(
+    recordFileText(
+      'mg/dL',
+      madeUpRows('2031-02-11', 96, 15, (i) => (i === 48 ? 260 : 100))
+    )
+  );
+  ok(
+    'one cell of 96 over 250 is 1.04 points, and the GlucoDex card gives 1',
+    oneCell.ok && oneCell.nKept === 96 && oneCell.cards.above250 === 1,
+    oneCell.ok ? [oneCell.nKept, oneCell.removed, oneCell.cards.above250] : oneCell.reason
+  );
+  ok('one different cell, iglu at one cell and GlucoDex at none: outside the margin of 1 point', !insideMargin(cA250, 0, 100 / 96));
+  ok('one different cell, GlucoDex at one cell and iglu at none: the card gives 1, which is equal to the margin and inside it', insideMargin(cA250, 1, 0));
+  ok('one cell against two is outside the margin on each side', !insideMargin(cA250, 1, 200 / 96) && !insideMargin(cA250, 2.1, 100 / 96));
+  if (rscript) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sladit-selftest15-'));
+    try {
+      const manifest = CUT15.map((d) => {
+        const f = path.join(dir, `cut${d.value}.kept.csv`);
+        writeFileSync(f, keptFileText(d.g.kept));
+        return { record: 'cut' + d.value, leg: 'kept', path: f };
+      });
+      const rr = runR(rscript, manifest, dir, gludsp().MGDL_PER_MMOL);
+      const cutRef = (d) => rr.ref['kept|cut' + d.value];
+      const shareCards = SHARE_KEYS.map((k) => CARDS_A.find((c) => c.key === k));
+      ok('the R leg runs on the eight days of 15 min and reads 96 cells of each', rr.ok && CUT15.every((d) => cutRef(d) && cutRef(d)._n === 96), rr.reason);
+      ok(
+        'iglu puts each of the eight values with decimals in the band of the pre-statement',
+        rr.ok && CUT15.every((d) => cutRef(d) && shareCards.every((c) => near(c.ref(cutRef(d)), wantShare(d, c.key), 1e-6))),
+        rr.ok && CUT15.map((d) => [d.value, cutRef(d) && shareCards.map((c) => c.ref(cutRef(d)))])
+      );
+      ok(
+        'the GRI of iglu on these eight days is the GRI of GlucoDex',
+        rr.ok && CUT15.every((d) => cutRef(d) && near(cutRef(d).gri, d.gri, 1e-6)),
+        rr.ok && CUT15.map((d) => [d.value, cutRef(d) && cutRef(d).gri, d.gri])
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  /* 14 · the second study: made-up Excel tables in a made-up zip, when a Python with xlrd, openpyxl and xlwt is given */
+  let pNote = 'the reader of the Excel tables was NOT examined: no --python was given';
+  if (python) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'sladit-selftest-zip-'));
+    try {
+      const HEAD = ['Date', 'CGM (mg / dl)', 'CBG (mg / dl)', 'Dietary intake'];
+      const w15 = (i) => +(100.8 + 30.6 * Math.sin((2 * Math.PI * i) / 96)).toFixed(1);
+      const dayRows = (day, n, valueAt) => madeUpRows(day, n, 15, valueAt).map((r) => [{ d: r.stamp }, /^-?\d/.test(r.cell) ? +r.cell : r.cell, 5.5, 'made-up']);
+      const aRows = [...dayRows('2031-01-05', 96, w15), ...dayRows('2031-01-06', 96, w15), ...dayRows('2031-01-07', 96, w15)];
+      aRows[97][0] = { d: '2031-01-06 00:16:00' };
+      aRows.push([null, 55, null, null], [{ d: '2031-01-07 23:59:00' }, null, null, null]);
+      const dRows = [...dayRows('2031-01-05', 67, (i) => (i === 3 ? 'Low' : 100.8)), ...dayRows('2031-01-06', 68, (i) => (i === 10 ? 39.6 : i === 20 ? 250.2 : i === 30 ? 180 : 120.6))];
+      dRows.push([{ d: '2031-01-06 23:00:00' }, 'abc', null, null]);
+      const bRows = [...dayRows('2031-01-07', 96, w15), ...dayRows('2031-01-08', 96, w15), ...dayRows('2031-01-09', 96, w15)];
+      bRows[100][0] = { d: '2031-01-08 01:00:00', us: 600000 };
+      const top = 'diabetes_datasets/';
+      const spec = [
+        { path: top + 'Shanghai_T2DM/7001_0_20310105.xls', header: HEAD, rows: aRows },
+        { path: top + 'Shanghai_T2DM/7001_1_20310107.xlsx', header: HEAD, rows: bRows },
+        { path: top + 'Shanghai_T2DM/7002_0_20310105.xlsx', header: ['Date', 'CGM ', 'CBG ', 'Dietary intake'], rows: dayRows('2031-01-05', 96, w15) },
+        { path: top + 'Shanghai_T2DM/7003_0_20310105.xls', header: HEAD, rows: dRows },
+        { path: top + 'Shanghai_T1DM/1001_0_20310105.xls', header: HEAD, rows: dayRows('2031-01-05', 96, w15) },
+        { path: top + 'Shanghai_T2DM_summary.xlsx', header: ['Patient Number', 'HbA1c'], rows: [['7001_0_20310105', 7.1]] },
+        { path: '__MACOSX/' + top + 'Shanghai_T2DM/._7001_0_20310105.xls', junk: 'not a table' }
+      ];
+      const mkZip = (name, list) => {
+        const sf = path.join(dir, name + '.json');
+        const zf = path.join(dir, name + '.zip');
+        writeFileSync(sf, JSON.stringify(list));
+        writeFileSync(path.join(dir, 'make.py'), PY_MAKE);
+        const r = spawnSync(python, ['-I', path.join(dir, 'make.py'), sf, zf], { encoding: 'utf8' });
+        return r.status === 0 && existsSync(zf) ? zf : null;
+      };
+      const zip = mkZip('made-up', spec);
+      ok('the made-up zip is written', !!zip);
+      const py = zip ? runPy(python, zip, dir) : { ok: false, reason: 'no zip', tables: [] };
+      ok('the Python reader runs and names its versions', py.ok && !!py.versions && !!py.versions.xlrd && !!py.versions.openpyxl, py.reason);
+      if (py.ok) {
+        ok(
+          'it reads the four tables of the folder Shanghai_T2DM: not the other folder, not the summary sheet, not a hidden file',
+          py.tables.map((t) => t.name).join() === '7001_0_20310105.xls,7001_1_20310107.xlsx,7002_0_20310105.xlsx,7003_0_20310105.xls',
+          py.tables.map((t) => t.name)
+        );
+        ok(
+          'each line holds the Date cell and the CGM cell of a row and no other column',
+          py.tables.every((t) => Object.keys(t).join() === 'name,ok,reason,cgmHeader,rows' && t.rows.every((r) => r.length === 4)) &&
+            !/made-up/.test(JSON.stringify(py.tables)) &&
+            !/CBG|Dietary/.test(JSON.stringify(py.tables))
+        );
+        const ra = readTable(py.tables[0]);
+        const rb = readTable(py.tables[1]);
+        const rd = readTable(py.tables[3]);
+        const wantCells = aRows.slice(0, 288).map((r) => String(r[1]));
+        ok(
+          'from the .xls table each of the 288 cells comes back with its decimals',
+          ra.ok && ra.rows.length === 288 && ra.rows.every((r, i) => r.cell === wantCells[i]),
+          ra.ok ? ra.rows.filter((r, i) => r.cell !== wantCells[i]).slice(0, 3) : ra.reason
+        );
+        ok(
+          'from the .xlsx table each of the 288 cells comes back with its decimals',
+          rb.ok && rb.rows.length === 288 && rb.rows.every((r, i) => r.cell === wantCells[i]),
+          rb.ok ? rb.rows.filter((r, i) => r.cell !== wantCells[i]).slice(0, 3) : rb.reason
+        );
+        ok(
+          'each stamp comes back to the second, and the stamp off the grid stays 00:16',
+          ra.ok &&
+            ra.rows[0].stamp === '2031-01-05 00:00:00' &&
+            ra.rows[97].stamp === '2031-01-06 00:16:00' &&
+            ra.rows[287].stamp === '2031-01-07 23:45:00' &&
+            rb.rows[95].stamp === '2031-01-07 23:45:00',
+          ra.ok && [ra.rows[97], ra.rows[287]]
+        );
+        ok(
+          'a stamp with 0.6 s after the second comes back at the next second',
+          rb.ok && rb.rows[100].stamp === '2031-01-08 01:00:01' && rb.rows[101].stamp === '2031-01-08 01:15:00',
+          rb.ok && rb.rows[100]
+        );
+        ok('the empty date cell and the empty CGM cell of the table are counted, and no number is in their place', ra.ok && ra.skipped.noStamp === 1 && ra.skipped.noValue === 1, ra.skipped);
+        ok('the table with no unit in its header is refused', readTable(py.tables[2]).reason === 'no-unit-in-table');
+        ok(
+          'a Low text cell, a cell of 39.6 and a cell of 250.2 come back as the table gives them, and a different text is counted',
+          rd.ok &&
+            rd.rows.length === 135 &&
+            rd.rows[3].cell === 'Low' &&
+            rd.skipped.badValue === 1 &&
+            cellsAt(rd.rows, 39.6) === 1 &&
+            rd.rows.some((r) => r.cell === '250.2') &&
+            rd.rows.some((r) => r.cell === '180'),
+          rd.ok ? rd.skipped : rd.reason
+        );
+        pNote = `the reader of the Excel tables ran on made-up tables: python ${py.versions.python}, xlrd ${py.versions.xlrd}, openpyxl ${py.versions.openpyxl}`;
+      }
+      const deadPy = runPy(path.join(dir, 'no-such-python'), zip || 'x', dir);
+      ok('an absent Python is a dead reader with a reason, not an empty set of tables', deadPy.ok === false && !!deadPy.reason);
+      if (py.ok && rscript) {
+        const pre = path.join(dir, 'made-up-prestatement.md');
+        writeFileSync(pre, 'made-up\n');
+        const quiet = (f) => {
+          const keep = console.log;
+          console.log = () => {};
+          try {
+            return f();
+          } finally {
+            console.log = keep;
+          }
+        };
+        const out = path.join(dir, 'out');
+        const code = quiet(() => runShanghai({ zip, out, rscript, python, prestatement: pre, zipSha256: sha256(readFileSync(zip)) }));
+        const rep = existsSync(path.join(out, 'report.json')) ? JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8')) : null;
+        const k = rep && rep.counts;
+        ok('the run on the made-up zip ends with exit 0 and one report', code === 0 && !!rep && rep.study === 'shanghai' && holdsAReport(out), code);
+        ok(
+          'the report counts 4 tables, 3 read and 1 refused with no-unit-in-table',
+          !!k && k.tables === 4 && k.tablesRead === 3 && k.tablesRefused['no-unit-in-table'] === 1 && Object.keys(k.tablesRefused).length === 1,
+          k && k.tablesRefused
+        );
+        ok('it counts 2 people, one with one period and one with two', !!k && k.people === 2 && k.periods === 3 && k.periodsPerPerson[1] === 1 && k.periodsPerPerson[2] === 1, k && k.periodsPerPerson);
+        ok(
+          'of 8 days, 2 are refused as a day in two periods, 1 is short and 5 are eligible',
+          !!k && k.days === 8 && k.daysInTwoPeriods === 2 && k.shortDays === 1 && k.eligibleDays === 5 && rep.records.filter((r) => r.refused === 'day-in-two-periods').length === 2,
+          k && [k.days, k.daysInTwoPeriods, k.shortDays, k.eligibleDays]
+        );
+        ok('it counts the one eligible day with a cell at 39.6, and none at 500', !!k && k.eligibleDaysWithCellAtLowLimit === 1 && k.eligibleDaysWithCellAtHighLimit === 0);
+        const cs = rep ? (rep.verdict.result ? rep.verdict.result.cards : []) : [];
+        ok(
+          'the study object names the second study, and each of its 13 cards is UNDERPOWERED on 5 eligible days',
+          !!rep &&
+            rep.verdict.gate === SHANGHAI.gate &&
+            rep.verdict.status === 'UNKNOWN' &&
+            cs.length === 13 &&
+            cs.every((c) => c.status === 'UNDERPOWERED' && c.population.eligible === 5 && c.population.checked + c.population.excluded === 5),
+          rep && [rep.verdict.status, rep.verdict.reason, cs.map((c) => c.status)]
+        );
+        const cm = cs.find((c) => c.gate.endsWith(':mean'));
+        ok(
+          'on the made-up days the mean card of GlucoDex is inside its margin of iglu on each checked day',
+          !!cm && cm.result.days.checked >= 4 && cm.result.days.inside === cm.result.days.checked,
+          cm && cm.result.days
+        );
+        const cz = cs.find((c) => c.gate.endsWith(':below54'));
+        ok('a made-up day with no cell under 54 leaves that card with the reason both-zero', !!cz && cz.result.excludedByReason['both-zero'] >= 4, cz && cz.result.excludedByReason);
+        ok(
+          'the stamp of the report names the hash of the Python text, its versions and the hash of the zip',
+          !!rep && rep.stamp.pySha256 === sha256(PY_SRC) && !!rep.stamp.pyVersions && rep.stamp.zipSha256 === sha256(readFileSync(zip)) && rep.stamp.study === 'shanghai'
+        );
+        ok(
+          'the report gives ADRR and MODD on the period, as a description',
+          !!rep && rep.verdict.result.periodCards.map((c) => c.card).join() === 'adrr,modd' && rep.verdict.result.periodCards.every((c) => !('status' in c) && c.records === 3)
+        );
+        const wrong = spawnSync(
+          process.execPath,
+          [fileURLToPath(import.meta.url), '--zip', zip, '--out', path.join(dir, 'out-wrong'), '--rscript', rscript, '--python', python, '--prestatement', pre],
+          { encoding: 'utf8' }
+        );
+        ok(
+          'from the command line a zip with a different SHA-256 is refused with exit 2, and nothing is written',
+          wrong.status === 2 && /differs from the SHA-256 of the pre-statement/.test(wrong.stderr) && !existsSync(path.join(dir, 'out-wrong')),
+          [wrong.status, wrong.stderr]
+        );
+        const noUnit = (n) => ({ path: top + `Shanghai_T2DM/800${n}_0_20310105.xls`, header: ['Date', 'CGM ', 'CBG '], rows: dayRows('2031-01-05', 96, w15).map((r) => r.slice(0, 3)) });
+        const zip2 = mkZip('made-up-stop', [spec[0], noUnit(1), noUnit(2)]);
+        const out2 = path.join(dir, 'out-stop');
+        const code2 = zip2 ? quiet(() => runShanghai({ zip: zip2, out: out2, rscript, python, prestatement: pre, zipSha256: sha256(readFileSync(zip2)) })) : null;
+        const rep2 = existsSync(path.join(out2, 'report.json')) ? JSON.parse(readFileSync(path.join(out2, 'report.json'), 'utf8')) : null;
+        ok(
+          'with 2 of 3 tables refused the run ends with exit 2, the report says so, and no card gets a status',
+          code2 === 2 &&
+            !!rep2 &&
+            rep2.verdict.status === 'NOT_RUN' &&
+            /refused 2 of 3 tables/.test(rep2.verdict.reason) &&
+            rep2.verdict.result === null &&
+            rep2.counts.tablesRefused['no-unit-in-table'] === 2,
+          rep2 && rep2.verdict
+        );
+      } else pNote += '; the run on the made-up zip was NOT examined: it needs --rscript and --python';
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   console.log(`  note: ${rNote}`);
+  console.log(`  note: ${pNote}`);
   console.log(`${bad ? '✗' : '✓'} sladit-agreement selftest: ${ran - bad}/${ran} assertions passed`);
   return bad ? 1 : 0;
 }
@@ -1192,6 +1849,20 @@ function findSources(src) {
   };
   walk(src, 0);
   return out.sort((a, b) => a.person.localeCompare(b.person));
+}
+/** The stamp of the second study: the stamp of the first, and the reader of the tables with its versions. */
+function stampBlock15(rscript, python) {
+  const b = { ...stampBlock(rscript), study: 'shanghai', pySha256: sha256(PY_SRC), zipSha256: SHANGHAI.zipSha256, pyVersions: null, pyVersionsReason: null };
+  if (!python) b.pyVersionsReason = 'no --python was given';
+  else {
+    const r = spawnSync(python, ['-I', '-c', 'import sys, xlrd, openpyxl; print("SLADIT-PY tables 0 python", sys.version.split()[0], "xlrd", xlrd.__VERSION__, "openpyxl", openpyxl.__version__)'], {
+      encoding: 'utf8'
+    });
+    const ver = PY_VER_RE.exec(r.stdout || '');
+    if (ver) b.pyVersions = { python: ver[2], xlrd: ver[3], openpyxl: ver[4] };
+    else b.pyVersionsReason = 'python did not give its versions';
+  }
+  return b;
 }
 function stampBlock(rscript) {
   const b = { tool: SELF, toolSha256: sha256(readFileSync(fileURLToPath(import.meta.url))), commit: headCommit(), filesUnderTest: {}, rSha256: sha256(R_SRC), versions: null, versionsReason: null };
@@ -1353,11 +2024,231 @@ function run(o) {
   return refDead ? 2 : 0;
 }
 
+/**
+ * The run of the second study. `o.zipSha256` exists for the selftest alone, which reads a made-up zip;
+ * the command line gives no way to set it, so a real run holds the zip against the pre-stated hash.
+ */
+export function runShanghai(o) {
+  if (!o.zip || !existsSync(o.zip)) die(`the zip does not exist: ${o.zip}\n  Pass --zip <file>.`);
+  if (!o.out) die('--out <dir> is required');
+  if (!outsideRepo(o.out)) die(`--out is inside the repository: ${o.out}\n  No file of the set goes into the tree.`);
+  if (holdsAReport(o.out)) die(`--out already holds a report.json: ${o.out}\n  The study has one read. Nothing was written.`);
+  if (!o.rscript || !existsSync(o.rscript)) die(`--rscript does not exist: ${o.rscript}`);
+  if (!o.python || !existsSync(o.python)) die(`--python does not exist: ${o.python}`);
+  if (!o.prestatement || !existsSync(o.prestatement)) die('--prestatement <file> is required: the report carries its hash');
+  const wantZip = o.zipSha256 || SHANGHAI.zipSha256;
+  if (sha256(readFileSync(o.zip)) !== wantZip) die(`the zip differs from the SHA-256 of the pre-statement: ${o.zip}\n  Nothing was read.`);
+  for (const d of ['days', 'kept', 'period']) mkdirSync(path.join(o.out, d), { recursive: true });
+  const py = runPy(o.python, o.zip, o.out, SHANGHAI.folder);
+  if (!py.ok) die(`the reader of the tables did not run: ${py.reason}\n  No report was written.`);
+  const G = gludsp();
+  const stamp = { ...stampBlock15(o.rscript, o.python), zipSha256: wantZip, prestatementSha256: sha256(readFileSync(o.prestatement)), set: SHANGHAI.set };
+  if (!stamp.pyVersions || ['python', 'xlrd', 'openpyxl'].some((k) => stamp.pyVersions[k] !== py.versions[k])) die('the versions of the reader of the tables changed inside one run');
+
+  const counts = {
+    tables: py.tables.length,
+    tablesRead: 0,
+    tablesRefused: {},
+    people: 0,
+    periodsPerPerson: {},
+    periods: 0,
+    days: 0,
+    daysInTwoPeriods: 0,
+    eligibleDays: 0,
+    shortDays: 0,
+    rowsNotRead: {},
+    gdRefused: [],
+    keptUnderFloor: 0,
+    daysWithWarmupRemoved: 0,
+    daysWithSuspectOpening: 0,
+    censoredRecords: 0,
+    bridgedCells: 0,
+    eligibleDaysWithCellAtLowLimit: 0,
+    eligibleDaysWithCellAtHighLimit: 0,
+    lowLimit: SHANGHAI.lowLimit,
+    highLimit: SHANGHAI.highLimit
+  };
+  const refuse = (why) => {
+    counts.tablesRefused[why] = (counts.tablesRefused[why] || 0) + 1;
+  };
+  const byPerson = new Map();
+  for (const t of py.tables) {
+    const idn = tableIdentity(t.name);
+    if (!idn) {
+      refuse('name-has-no-person');
+      continue;
+    }
+    const src = readTable(t);
+    if (!src.ok) {
+      refuse(src.reason);
+      continue;
+    }
+    if (!byPerson.has(idn.person)) byPerson.set(idn.person, new Map());
+    if (byPerson.get(idn.person).has(idn.period)) {
+      refuse('period-named-twice');
+      continue;
+    }
+    byPerson.get(idn.person).set(idn.period, src);
+    counts.tablesRead++;
+    for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v;
+  }
+  const nRefused = counts.tables - counts.tablesRead;
+  const stop = nRefused * 2 > counts.tables ? `the tool refused ${nRefused} of ${counts.tables} tables, which is more than half: no card gets a status` : null;
+
+  const records = [];
+  const periods = [];
+  const manifest = [];
+  const perRecord = [];
+  for (const person of stop ? [] : [...byPerson.keys()].sort()) {
+    const P = byPerson.get(person);
+    counts.people++;
+    counts.periodsPerPerson[P.size] = (counts.periodsPerPerson[P.size] || 0) + 1;
+    const list = [...P.keys()].sort().map((period) => ({ period, unit: P.get(period).unit, rows: P.get(period).rows }));
+    for (const p of list) {
+      /* the table of one period, for ADRR and MODD: a description only (pre-statement §5) */
+      counts.periods++;
+      const id = `${person}_${p.period}`;
+      const pg = gdRecord(recordFileText(p.unit, p.rows));
+      periods.push({ id, person, refused: pg.ok ? null : pg.reason, censored: censoredCells(p.rows), gd: pg.cards, ref: null });
+      if (pg.ok) {
+        const pf = path.join(o.out, 'period', `${id}.kept.csv`);
+        writeFileSync(pf, keptFileText(pg.kept));
+        manifest.push({ record: 'P' + id, leg: 'period', path: pf });
+      }
+    }
+    const split = daysOfPerson(list);
+    counts.days += split.days.length + split.refused.length;
+    counts.daysInTwoPeriods += split.refused.length;
+    for (const r of split.refused)
+      perRecord.push({ id: `${person}_${r.period}_${r.day}`, person, period: r.period, day: r.day, nCells: r.rows.length, eligible: false, refused: 'day-in-two-periods' });
+    for (const d of split.days) {
+      const unit = P.get(d.period).unit;
+      const rows = d.rows;
+      const id = `${person}_${d.period}_${d.day}`;
+      const row = {
+        id,
+        person,
+        period: d.period,
+        day: d.day,
+        unit,
+        nCells: rows.length,
+        eligible: isEligibleAt(rows.length, FLOOR_15),
+        censoredCells: censoredCells(rows),
+        atTheCuts: atTheCuts(unit, rows),
+        cellsAtLowLimit: cellsAt(rows, SHANGHAI.lowLimit),
+        cellsAtHighLimit: cellsAt(rows, SHANGHAI.highLimit)
+      };
+      perRecord.push(row);
+      if (!row.eligible) {
+        counts.shortDays++;
+        continue;
+      }
+      counts.eligibleDays++;
+      if (row.cellsAtLowLimit > 0) counts.eligibleDaysWithCellAtLowLimit++;
+      if (row.cellsAtHighLimit > 0) counts.eligibleDaysWithCellAtHighLimit++;
+      const dayFile = path.join(o.out, 'days', `${id}.csv`);
+      const text = recordFileText(unit, rows);
+      writeFileSync(dayFile, text);
+      manifest.push({ record: id, leg: 'raw', path: dayFile });
+      const g = gdRecord(text);
+      const rec = { id, person, refused: g.ok ? null : g.reason, censored: row.censoredCells, gd: g.cards, ref: null };
+      records.push(rec);
+      if (row.censoredCells > 0) counts.censoredRecords++;
+      if (!g.ok) {
+        counts.gdRefused.push({ record: id, reason: g.reason });
+        row.gdRefused = g.reason;
+        continue;
+      }
+      Object.assign(row, {
+        gd: g.cards,
+        nKept: g.nKept,
+        nBridged: g.nBridged,
+        removed: g.removed,
+        removedSharePct: +(((g.nCells - g.nKept) / g.nCells) * 100).toFixed(2),
+        cadence: g.cadence,
+        warmupMin: g.warmupMin,
+        suspectOpenings: g.suspectOpenings,
+        gdAbsentReasons: g.absentReasons
+      });
+      if (g.nKept < FLOOR_15) counts.keptUnderFloor++;
+      if (g.removed.warmup > 0) counts.daysWithWarmupRemoved++;
+      if (g.suspectOpenings) counts.daysWithSuspectOpening++;
+      counts.bridgedCells += g.nBridged;
+      const kf = path.join(o.out, 'kept', `${id}.csv`);
+      writeFileSync(kf, keptFileText(g.kept));
+      manifest.push({ record: id, leg: 'kept', path: kf });
+    }
+  }
+
+  const rr = stop ? { ok: false, reason: stop, ref: {}, errors: [], versions: null } : runR(o.rscript, manifest, o.out, G.MGDL_PER_MMOL);
+  const refDead = stop || rr.ok ? null : rr.reason;
+  if (rr.ok) {
+    for (const rec of records) rec.ref = rr.ref[`kept|${rec.id}`] || null;
+    for (const p of periods) p.ref = rr.ref[`period|P${p.id}`] || null;
+    for (const row of perRecord) {
+      if (rr.ref[`kept|${row.id}`]) row.igluKept = rr.ref[`kept|${row.id}`];
+      if (rr.ref[`raw|${row.id}`]) row.igluRaw = rr.ref[`raw|${row.id}`];
+    }
+    if (stamp.versions && (stamp.versions.iglu !== rr.versions.iglu || stamp.versions.R !== rr.versions.R)) die('the versions of the R leg changed inside one run');
+  }
+  const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const reportFile = path.join(o.out, 'report.json');
+  const ctx = { commit: stamp.commit, at, evidence: [reportFile], refDead, bothZero: true, gate: SHANGHAI.gate };
+  const cards = stop ? [] : CARDS_A.map((c) => cardVerdict(c, records, ctx));
+  const classB = stop ? [] : CARDS_B_DAY_15.map((c) => describePairs(c, records));
+  const periodCards = stop ? [] : CARDS_PERIOD.map((c) => ({ ...describePairs(c, periods), note: 'the record is the table of one period of one person: a description only' }));
+  const readDays = records.filter((r) => !r.refused && r.ref).length;
+  const verdict = studyVerdict({
+    gate: SHANGHAI.gate,
+    cards,
+    classB,
+    extra: { periodCards },
+    counts,
+    stamp,
+    eligibleDays: counts.eligibleDays,
+    readDays,
+    refDead,
+    stop,
+    commit: stamp.commit,
+    at,
+    evidence: [reportFile]
+  });
+  writeFileSync(reportFile, JSON.stringify({ schema: 'tepna.sladit-agreement/1', study: 'shanghai', verdict, counts, stamp, igluErrors: rr.errors, records: perRecord }, null, 1));
+
+  console.log(`sladit-agreement (ShanghaiT2DM) · ${counts.tables} tables · ${counts.tablesRead} read · refused ${JSON.stringify(counts.tablesRefused)}`);
+  console.log(
+    `  ${counts.people} people · ${counts.periods} periods · ${counts.days} days · ${counts.eligibleDays} eligible (≥ ${FLOOR_15} cells) · ${counts.shortDays} short · ${counts.daysInTwoPeriods} in two periods`
+  );
+  console.log(`  GlucoDex refused ${counts.gdRefused.length} eligible days · kept fewer than ${FLOOR_15} cells on ${counts.keptUnderFloor} · ${counts.censoredRecords} days hold a Low or High cell`);
+  if (stop) console.log(`  ⏱ UNEXAMINED ${SELF}: ${stop}`);
+  if (refDead) console.log(`  ⏱ UNEXAMINED iglu: ${refDead}`);
+  console.log('\n  class A — card · status · inside/checked days · people checked · excluded');
+  for (const c of cards) {
+    const r = c.result;
+    console.log(
+      `    ${c.gate.split(':').pop().padEnd(9)} ${c.status.padEnd(12)} ${r ? `${r.days.inside}/${r.days.checked} (${r.shareInsideMargin} %)` : '—'} · ${r ? r.people.checked : '—'} · ${c.population.excluded}`
+    );
+  }
+  console.log('\n  class B — card · n · bias · limits of agreement · rank correlation (no status)');
+  for (const b of [...classB, ...periodCards]) console.log(`    ${b.card.padEnd(9)} n=${b.n} · ${b.bias} · ${b.loa ? b.loa.join(' .. ') : null} · ${b.spearman}`);
+  console.log(`\n  report: ${reportFile}`);
+  console.log('VERDICT (tepna.verdict/1): ' + JSON.stringify(verdict));
+  return stop || refDead ? 2 : 0;
+}
+
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
-  refuseUnknownArgvOrExit(argv, { valued: ['--src', '--out', '--rscript', '--prestatement', '--sha256'], boolean: ['--selftest', '--verdict-sample', '--stamp'] }, { tool: SELF });
+  refuseUnknownArgvOrExit(argv, { valued: ['--src', '--out', '--rscript', '--prestatement', '--sha256', '--zip', '--python'], boolean: ['--selftest', '--verdict-sample', '--stamp'] }, { tool: SELF });
   const opt = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);
-  if (argv.includes('--selftest')) process.exit(selftest(opt('--rscript')));
+  if (argv.includes('--selftest')) process.exit(selftest(opt('--rscript'), opt('--python')));
+  if (argv.includes('--stamp') && argv.includes('--python')) {
+    console.log(JSON.stringify(stampBlock15(opt('--rscript'), opt('--python')), null, 1));
+    process.exit(0);
+  }
+  if (argv.includes('--zip')) {
+    if (argv.includes('--src') || argv.includes('--sha256')) die('--zip starts the run of the second study, and it takes no --src and no --sha256');
+    process.exit(runShanghai({ zip: opt('--zip'), out: opt('--out'), rscript: opt('--rscript'), python: opt('--python'), prestatement: opt('--prestatement') }));
+  }
   if (argv.includes('--verdict-sample')) {
     console.log(JSON.stringify(verdictSample(), null, 1));
     process.exit(0);
