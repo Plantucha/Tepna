@@ -41750,6 +41750,16 @@
       // ANTI-VACUITY: with no `threeCorr` at all the section must be ABSENT, not empty — otherwise the
       // three assertions above would pass on a page that always renders the heading.
       T.ok('ANTI-VACUITY · with no floored hat the section is absent entirely', !/three-floor hat/.test(html), 'the heading renders unconditionally, so the tests above prove nothing');
+      // ── the clock-seam line: a refused count, a solve that did not run, and no list are three different sentences ──
+      var seamLine = function (count, chest) {
+        var o = { seams: { streams: { chest: { recorded: chest } }, text: 'chest <b>' } };
+        if (count != null) o.three = Object.assign({}, night().three, { windowsRefusedAtSeam: count });
+        return draw(night(o));
+      };
+      T.ok('seam line · the count of the solve', /2 window\(s\) refused before the classic solve/.test(seamLine(2, 1)));
+      T.ok('seam line · a solve with no count does not say that nothing was refused', /did not reach its windows/.test(seamLine(null, 1)) && !/no window was refused/.test(seamLine(null, 1)));
+      T.ok('seam line · no list was read', /No seam list was read, so no window was refused/.test(seamLine(null, null)));
+      T.ok('seam line · the text is escaped', /chest &lt;b&gt;/.test(seamLine(2, 1)));
       // ── the intake: sidecars and ACC reach the worker, both or neither ──
       var I = load(),
         f = function (n) {
@@ -41788,6 +41798,41 @@
       J.P.onPick([f('Polar_H10_1_x_ECG.txt'), f('Polar_VeritySense_2_x_PPG.txt'), f('Wellue_O2Ring-S_3_x_PPG.txt'), f('Polar_H10_1_x_PMDARRIVAL.csv')]);
       J.P.run();
       var job2 = J.posted[0] || {};
+      /* The clock-seam sidecars: each to its own slot, and only from the session of its waveform. */
+      var S = load();
+      S.P.onPick(
+        [
+          'Polar_H10_1_20200101230000_ECG.txt',
+          'Polar_VeritySense_2_20200101230000_PPG.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPG.txt',
+          'Polar_H10_1_20200101230000_ECGSEAMS.txt',
+          'Polar_VeritySense_2_20200101230000_PPGSEAMS.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPGSEAMS.txt'
+        ].map(f)
+      );
+      S.P.run();
+      var js = S.posted[0] || {},
+        nm = function (x) {
+          return x ? x.name : null;
+        };
+      T.eq(
+        'each clock-seam file reaches the worker in the slot of its own device',
+        JSON.stringify([nm(js.ecgSeamsFile), nm(js.ppgSeamsFile), nm(js.fingerSeamsFile)]),
+        '["Polar_H10_1_20200101230000_ECGSEAMS.txt","Polar_VeritySense_2_20200101230000_PPGSEAMS.txt","Wellue_O2Ring-S_3_20200101230000_PPGSEAMS.txt"]'
+      );
+      var S2 = load();
+      S2.P.onPick(
+        [
+          'Polar_H10_1_20200101230000_ECG.txt',
+          'Polar_VeritySense_2_20200101230000_PPG.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPG.txt',
+          'Polar_H10_1_20200101210000_ECGSEAMS.txt',
+          'Polar_VeritySense_2_20200101230000_PPGSEAMS.txt'
+        ].map(f)
+      );
+      S2.P.run();
+      var js2 = S2.posted[0] || {};
+      T.ok('a clock-seam file of a different session is not sent, and the matching one is', js2.ecgFile && !js2.ecgSeamsFile && !!js2.ppgSeamsFile, JSON.stringify(Object.keys(js2)));
       T.ok('one device’s sidecar alone is NOT sent (the corrected axis needs both)', job2.ecgFile && !job2.ecgArrFile && !job2.ppgArrFile, JSON.stringify(Object.keys(job2)));
       T.ok('…and the picker says which device is missing its sidecar', /no arrival sidecar for the Verity/.test(J.els.picked.textContent), J.els.picked.textContent);
       /* ── THE LIVE 2026-09-26 HANDOFF, in the order the monitor sent it (measured on the served page 2026-09-28): the
@@ -63413,7 +63458,9 @@
          `veritySourceNote` helper. Surfaced on purpose. */
       /* sensor-trio-worker.js 46 -> 47 on 2026-12-23: the payload gains `cornerReason`, why each null corner
          of `sigma` is null. The night page reads it in its `whyNoSigma` helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 47, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* pat-feasibility-worker.js 28 -> 29 on 2026-12-25 (recorded clock seams): the payload gains `seams`, what
+         each stream's seam file says. Both PAT pages read `seams.text` in a helper. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 47, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -65112,6 +65159,391 @@
       });
     });
 
+    /* ── A RECORDED CLOCK SEAM REFUSES ITS WINDOW ON THE PAT PAGES (owner ruling 2026-09-17; Tern #26321) ──
+       The whole worker runs here, handler included, on three made-up 12-min files and the box's own sidecar
+       text. `Promise` is a synchronous stand-in, so the group reads the posted payload. */
+    group('PAT and a recorded clock seam — the window goes out, the pooled figures stay', 'pat · pat-gate · pat-align · pat-feasibility-worker · seam · known-answer · plant', function (T) {
+      var G = env.PATGate,
+        wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!G || !env.PATAlign || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent || !env.AnalysisStats) {
+        T.ok('the worker source and its modules are in this lane', false, 'PATGate / PATAlign / ECGDSP / PPGDSP / DexClock / ConsensusDissent / AnalysisStats / worker source');
+        return;
+      }
+      /* ── the reader of one record ── */
+      T.eq('seamsOf · no file is unknown, with a name', JSON.stringify(G.seamsOf({})), '{"ms":null,"reason":"no-seam-sidecar","unplaced":0}');
+      T.eq('seamsOf · a file that found none is an empty list, not unknown', JSON.stringify(G.seamsOf({ recordedSeams: [] })), '{"ms":[],"reason":null,"unplaced":0}');
+      T.eq(
+        'seamsOf · a seam file of a different stream is unknown, with its own name',
+        JSON.stringify(G.seamsOf({ recordedSeams: [], seamsSidecar: { streamKnown: false, rejected: 2 } })),
+        '{"ms":null,"reason":"seam-foreign-stream","unplaced":2}'
+      );
+      T.eq(
+        'seamsOf · a row with no time is counted, and is never a seam at 0',
+        JSON.stringify(G.seamsOf({ recordedSeams: [{ tMs: 5 }, { tMs: null }], seamsSidecar: { rejected: 1 } })),
+        '{"ms":[5],"reason":null,"unplaced":2}'
+      );
+      var u = G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), finger: null, ankle: G.seamsOf({}) });
+      T.eq('seamUnion · one known stream gives its seams, and the unknown one keeps its name', JSON.stringify([u.ms, u.text]), '[[5],"chest 1 · ankle unknown (no-seam-sidecar)"]');
+      T.eq(
+        'seamUnion · two streams with a seam each give both seams',
+        JSON.stringify(G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), ankle: G.seamsOf({ recordedSeams: [{ tMs: 9 }] }) }).ms),
+        '[5,9]'
+      );
+      T.eq(
+        'seamsOf · one of the four marks is enough to call a file readable: a column header, a parameter line, a final line',
+        JSON.stringify(
+          [{ sawHeader: true }, { params: 'stream=ecg bound_ms=250' }, { sessions: [{}] }, {}].map(function (sc) {
+            return G.seamsOf({ recordedSeams: [], seamsSidecar: sc }).reason;
+          })
+        ),
+        '[null,null,null,"seam-sidecar-unreadable"]'
+      );
+      T.eq('seamUnion · no known stream gives null, not an empty list', JSON.stringify(G.seamUnion({ chest: G.seamsOf({}) }).ms), 'null');
+
+      /* ── the whole worker ── */
+      var posted = [],
+        shim = {
+          postMessage: function (x) {
+            posted.push(x);
+          }
+        },
+        SyncPromise = {
+          all: function (a) {
+            return {
+              then: function (f) {
+                f(a);
+                return { catch: function () {} };
+              }
+            };
+          }
+        },
+        W = null;
+      shim.self = shim;
+      try {
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'ConsensusDissent',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          'Promise',
+          wsrc + '\nreturn { ppg: ppgFootTimes, ecg: ecgRpeakTimes, coupledPAT: coupledPAT, threeHat: threeHat, legWindows: legWindows, foreText: foreheadSeamsText };'
+        )(
+          env.ECGDSP,
+          env.PPGDSP,
+          G,
+          env.PATAlign,
+          env.DexClock,
+          env.AnalysisStats,
+          env.ConsensusDissent,
+          shim,
+          function () {},
+          function () {},
+          SyncPromise
+        );
+      } catch (e) {
+        T.ok('the worker body evaluates', false, e.message);
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2020, 0, 1, 23, 0, 0),
+        DUR = 12 * M,
+        beats = [],
+        seed = 11,
+        iso = function (ms) {
+          return new Date(T0 + ms).toISOString().slice(0, 23);
+        },
+        rnd = function () {
+          return (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+        },
+        bell = function (x, m, w) {
+          return Math.exp(-((x - m) * (x - m)) / (2 * w * w));
+        };
+      for (var t = 500, k = 0; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var file = function (head, hz, wave, tail) {
+          var L = [head],
+            at = 0;
+          for (var i = 0; (i * 1000) / hz < DUR; i++) {
+            var ms = (i * 1000) / hz;
+            while (at + 1 < beats.length && beats[at + 1] <= ms) at++;
+            var v = 0;
+            for (var j = Math.max(0, at - 1); j <= Math.min(beats.length - 1, at + 1); j++) v += wave(ms - beats[j]);
+            L.push(iso(ms) + ';' + (6e17 + Math.round(ms * 1e6)) + ';' + tail(v, ms));
+          }
+          return L.join('\n') + '\n';
+        },
+        optical = function (foot, hz) {
+          return file(
+            'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+            hz || 55,
+            function (x) {
+              return 4000 * bell(x, foot, 60) + 1200 * bell(x, foot + 210, 90);
+            },
+            function (v) {
+              return (
+                [1, 1.1, 1.2]
+                  .map(function (c) {
+                    return Math.round(300000 + v * c + rnd() * 20);
+                  })
+                  .join(';') + ';100'
+              );
+            }
+          );
+        },
+        chestTxt = file(
+          'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]',
+          130,
+          function (x) {
+            return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+          },
+          function (v, ms) {
+            return ms.toFixed(1) + ';' + Math.round(v + rnd() * 15);
+          }
+        ),
+        ankleTxt = optical(450),
+        fingerTxt = optical(380),
+        seamTxt = function (stream, atMs) {
+          return (
+            '# stream=' +
+            stream +
+            ' rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host device_axis=device-clock host_axis=floating-civil-ms\n' +
+            'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n' +
+            atMs
+              .map(function (ms) {
+                return iso(ms) + ';1;908.000;8.000;900.000;0.000;' + ms + '.000\n';
+              })
+              .join('') +
+            '# final stream=' +
+            stream +
+            ' seams=' +
+            atMs.length +
+            ' examined=9000 failures=0\n'
+          );
+        },
+        asFile = function (x) {
+          return {
+            text: function () {
+              return x;
+            }
+          };
+        },
+        night = function (extra) {
+          var job = { type: 'job', key: 'n', label: 'n', detail: true, ecgFile: asFile(chestTxt), ppgFile: asFile(ankleTxt), fingerFile: asFile(fingerTxt) };
+          Object.keys(extra).forEach(function (f) {
+            job[f] = asFile(extra[f]);
+          });
+          posted.length = 0;
+          shim.onmessage({ data: job });
+          return posted[0] || {};
+        };
+
+      var bare = night({});
+      T.ok(
+        'CONTROL · the made-up night couples on all three legs, with 3 bins each',
+        !bare.error &&
+          !bare.fingerError &&
+          bare.cp.ok &&
+          bare.cpF.ok &&
+          bare.cpFA.ok &&
+          [bare.cp, bare.cpF, bare.cpFA].every(function (c) {
+            return c.binMed.length === 3;
+          }),
+        String(bare.error || bare.fingerError || JSON.stringify([bare.cp && bare.cp.reason, bare.cpF && bare.cpF.reason, bare.cpFA && bare.cpFA.reason]))
+      );
+      if (bare.error || bare.fingerError || !bare.cp.ok || !bare.cpF.ok || !bare.cpFA.ok) return;
+      T.eq(
+        'no seam file · the count is null, not 0, and each stream has its reason',
+        JSON.stringify([bare.cp.binsRefusedAtSeam, bare.three.windowsRefusedAtSeam, bare.seams.text]),
+        JSON.stringify([null, null, 'chest unknown (no-seam-sidecar) · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)'])
+      );
+
+      var bins = function (c) {
+          return c.binMed
+            .map(function (b) {
+              return b.bin;
+            })
+            .join();
+        },
+        pooled = function (c) {
+          return JSON.stringify([c.med, c.p25, c.p75, c.matchRate, c.nCoupled, c.residIQR, c.censoredPct]);
+        },
+        // each figure of a payload with no seam key in it
+        plain = function (m) {
+          return JSON.stringify(m, function (key, v) {
+            return /^seams$|RefusedAtSeam$/.test(key) ? undefined : v;
+          });
+        };
+      var none = night({ ecgSeamsFile: seamTxt('ecg', []), ppgSeamsFile: seamTxt('ppg', []), fingerSeamsFile: seamTxt('ppg', []) });
+      T.eq('files with no seam in them · each figure is the same as with no file', plain(none), plain(bare));
+      T.eq(
+        'files with no seam in them · the count is a measured 0',
+        JSON.stringify([none.cp.binsRefusedAtSeam, none.three.windowsRefusedAtSeam, none.seams.text]),
+        '[0,0,"chest 0 · finger 0 · ankle 0"]'
+      );
+
+      // the seam at minute 7 is in the second bin, whichever file recorded it
+      var AT = [7 * M],
+        c = night({ ecgSeamsFile: seamTxt('ecg', AT) }),
+        a = night({ ppgSeamsFile: seamTxt('ppg', AT) }),
+        f = night({ fingerSeamsFile: seamTxt('ppg', AT) });
+      T.eq('a chest seam · it refuses its bin on the two chest legs only', [bins(c.cp), bins(c.cpF), bins(c.cpFA)].join(' / '), '0,2 / 0,2 / 0,1,2');
+      T.eq('an ankle seam · it refuses its bin on the two ankle legs only', [bins(a.cp), bins(a.cpF), bins(a.cpFA)].join(' / '), '0,2 / 0,1,2 / 0,2');
+      T.eq('a finger seam · it refuses its bin on the two finger legs only', [bins(f.cp), bins(f.cpF), bins(f.cpFA)].join(' / '), '0,1,2 / 0,2 / 0,2');
+      T.eq('a seam · the pooled lag and match rate keep all beats', [pooled(c.cp), pooled(a.cp), pooled(f.cpF)].join(), [pooled(bare.cp), pooled(bare.cp), pooled(bare.cpF)].join());
+      T.eq('a seam · the bins that stay keep their medians', JSON.stringify(c.cp.binMed), JSON.stringify([bare.cp.binMed[0], bare.cp.binMed[2]]));
+      T.ok(
+        'a seam · the drift has no step across the refused bin, and the slope says why it is absent',
+        c.cp.nSteps === 0 && /1 refused: clock-seam/.test(c.cp.slopeReason),
+        c.cp.nSteps + ' · ' + c.cp.slopeReason
+      );
+      T.eq(
+        'a seam in any one of the three files refuses a window of the raw hat and of the fused hat',
+        [c, a, f]
+          .map(function (m) {
+            return [m.three.windowsRefusedAtSeam, m.three.windows.length, m.threeFused.windowsRefusedAtSeam, m.threeFused.windows.length].join();
+          })
+          .join(' / '),
+        [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join() +
+          ' / ' +
+          [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join() +
+          ' / ' +
+          [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join()
+      );
+      T.ok('…and the reason of the hat names the seam', /1 refused: clock-seam/.test(a.three.reason), a.three.reason);
+      T.eq('…and the page gets the count by stream', c.seams.text, 'chest 1 · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)');
+
+      var wrong = night({ ppgSeamsFile: seamTxt('acc', AT) }),
+        empty = night({ ecgSeamsFile: '' });
+      T.ok('the seam file of a different stream refuses nothing and is named', bins(wrong.cp) === '0,1,2' && /ankle unknown \(seam-foreign-stream\)/.test(wrong.seams.text), wrong.seams.text);
+      var junk = night({ ecgSeamsFile: 'junk\n', ppgSeamsFile: '<html><body>404</body></html>\n', fingerSeamsFile: seamTxt('ppg', []).split('\n').slice(0, 2).join('\n') + '\n' });
+      T.eq(
+        'a seam file that nobody could read is unknown on both parsers, and a file with a header and no row is a 0',
+        junk.seams.text,
+        'chest unknown (seam-sidecar-unreadable) · finger 0 · ankle unknown (seam-sidecar-unreadable)'
+      );
+      T.ok('an empty seam file is not an absent one, and refuses nothing', bins(empty.cp) === '0,1,2' && /chest unknown \(seam sidecar present and empty/.test(empty.seams.text), empty.seams.text);
+
+      /* ── the corrected axis: each device on its own arrival floor, 36 min for the 3 floor windows ── */
+      DUR = 36 * M;
+      for (; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var packets = function (meas, stepMs, n, ring) {
+          var L = ['arrival_utc;anchor_us;meas;first_sensor_ns;last_sensor_ns;n_samples;first_sample_idx'],
+            ns = function (ms) {
+              return 6e17 + Math.round(ms * 1e6);
+            };
+          for (var q = 0; (q + 1) * stepMs <= DUR; q++) {
+            var last = (q + 1) * stepMs - (ring ? stepMs / n : 0);
+            L.push(iso(last + 40) + ';;' + meas + ';' + (ring ? ';' : ns(q * stepMs) + ';' + ns(last)) + ';' + n + ';' + q * n);
+          }
+          return L.join('\n') + '\n';
+        },
+        longFiles = {
+          ecgFile: file(
+            'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]',
+            130,
+            function (x) {
+              return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+            },
+            function (v, ms) {
+              return ms.toFixed(1) + ';' + Math.round(v + rnd() * 15);
+            }
+          ),
+          ppgFile: optical(450),
+          fingerFile: optical(380, 125),
+          ecgArrFile: packets('ecg', 1000, 130),
+          ppgArrFile: packets('ppg', 1000, 55),
+          ringArrFile: packets('PPG_FRAME', 1000, 125, true)
+        },
+        floored = function (extra) {
+          return night(Object.assign({}, longFiles, extra));
+        },
+        L0 = floored({}),
+        whole = '0,1,2,3,4,5,6,7',
+        cut = '0,1,3,4,5,6,7';
+      T.ok(
+        'CONTROL · the longer night solves on the corrected axis for all three legs',
+        !!(L0.cpCorr && L0.cpCorr.ok && L0.cpFCorr && L0.cpFCorr.ok && L0.cpFACorr && L0.cpFACorr.ok && L0.threeCorr && L0.threeSide),
+        JSON.stringify([L0.error, L0.fingerError, L0.floorSync, L0.cpCorr && L0.cpCorr.reason])
+      );
+      if (L0.cpCorr && L0.cpFCorr && L0.cpFACorr && L0.threeCorr && L0.threeSide) {
+        var legs3 = function (m) {
+          return [bins(m.cpCorr), bins(m.cpFCorr), bins(m.cpFACorr)].join(' / ');
+        };
+        T.eq('CONTROL · …with each bin present', legs3(L0), [whole, whole, whole].join(' / '));
+        var AT2 = [12 * M],
+          Lc = floored({ ecgSeamsFile: seamTxt('ecg', AT2) }),
+          La = floored({ ppgSeamsFile: seamTxt('ppg', AT2) }),
+          Lf = floored({ fingerSeamsFile: seamTxt('ppg', AT2) });
+        T.eq('corrected axis · a chest seam refuses its bin on the two chest legs', legs3(Lc), [cut, cut, whole].join(' / '));
+        T.eq('corrected axis · an ankle seam refuses its bin on the two ankle legs', legs3(La), [cut, whole, cut].join(' / '));
+        T.eq('corrected axis · a finger seam refuses its bin on the two finger legs', legs3(Lf), [whole, cut, cut].join(' / '));
+        T.eq(
+          'corrected axis · a seam in any file refuses one window of the three-floor hat and of the side-stage hat',
+          JSON.stringify(
+            [Lc, La, Lf].map(function (m) {
+              return [m.threeCorr.windowsRefusedAtSeam, L0.threeSide.windows.length - m.threeSide.windows.length];
+            })
+          ),
+          '[[1,1],[1,1],[1,1]]'
+        );
+      }
+
+      /* ── the headband: its frame file declares `stream=muse` ── */
+      var muse = seamTxt('muse', AT);
+      T.eq('the headband seam file, as it is, reads as a different stream', W.ppg(ankleTxt, null, { seamsText: muse }).seams.reason, 'seam-foreign-stream');
+      T.eq('…and the forehead leg reads it as its own', JSON.stringify(W.ppg(ankleTxt, null, { seamsText: W.foreText(muse) }).seams.ms), JSON.stringify([T0 + AT[0]]));
+      T.eq('…an absent file stays absent', W.foreText(null), null);
+
+      /* ── the solved hat and the forehead lag line, on 15 windows ── */
+      var WIN = 300000,
+        leg = function (lag) {
+          var q = [];
+          for (var w = 0; w < 15; w++) for (var b = 0; b < 60; b++) q.push({ t: w * WIN + 1000 + b * 4000, lag: lag + ((w * 7) % 5) });
+          return { ok: true, patAtR: q };
+        },
+        h0 = W.threeHat(leg(220), leg(300), leg(80)),
+        h1 = W.threeHat(leg(220), leg(300), leg(80), null, null, null, [4 * WIN]),
+        times = function (ws) {
+          return ws.map(function (w) {
+            return Math.floor(w.t / WIN);
+          });
+        };
+      T.ok(
+        'the solved hat · a seam on the first instant of window 4 takes window 4 and no other',
+        h0.ok && h1.ok && h1.windowsRefusedAtSeam === 1 && times(h1.windows).join() === '0,1,2,3,5,6,7,8,9,10,11,12,13,14',
+        String(times(h1.windows || []))
+      );
+      T.eq('the forehead lag line · the same window is a gap', times(W.legWindows(leg(120).patAtR, [4 * WIN])).join(), '0,1,2,3,5,6,7,8,9,10,11,12,13,14');
+      T.eq('the forehead lag line · with no list it keeps all 15', W.legWindows(leg(120).patAtR).length, 15);
+
+      /* ── the Feasibility page hands the files over (its intake runs only in a browser, so this is a source scan) ── */
+      var fsrc = (env.sources && env.sources['pat-feasibility.js']) || '';
+      T.ok('the Feasibility page source is in this lane', fsrc.length > 1000);
+      [
+        ['ecgSeamsFile', 'ecgSeams', 'ese', 'ecgseams', 'e'],
+        ['ppgSeamsFile', 'ppgSeams', 'pse', 'ppgseams', 'p'],
+        ['fingerSeamsFile', 'fingerSeams', 'fse', 'fingerseams', 'fg']
+      ].forEach(function (r) {
+        T.eq(r[0] + ' · both job posts of the page send it', fsrc.split(r[0] + ': nt.' + r[1] + ' || null').length - 1, 2);
+        T.ok(
+          r[0] + ' · it comes from the session of its own waveform',
+          fsrc.indexOf(r[2] + ' = sameStamp(nt.cand.' + r[3] + ', ' + r[4] + ')') > 0 && fsrc.indexOf('nt.' + r[1] + ' = ' + r[2] + ' ? ' + r[2] + '.file : null') > 0
+        );
+      });
+      T.ok('the page prints the count by stream', /seamNote\(m\)/.test(fsrc) && /m\.seams\.text/.test(fsrc));
+    });
+
     group(
       'PAT hat — a negative corner says WHICH negative, and the drift-removed hat recovers a shared drift (PAT-HAT-DRIFT-DIFFERENCED)',
       'analysis-stats · pat · hat · known-answer · plant',
@@ -65393,7 +65825,7 @@
             foreSeams = null;
           Wk.setFoot(function (text, runsText, opts) {
             gotOpts = { opts: opts, runsText: runsText, text: text };
-            return { t0Ms: 0, fs: 55, n: foreT.length, durSec: NW * 300, validity: null, times: foreT, recordedSeams: foreSeams, recordedSeamsReason: foreSeams ? null : 'no sidecar was given' };
+            return { t0Ms: 0, fs: 55, n: foreT.length, durSec: NW * 300, validity: null, times: foreT, seams: env.PATGate.seamsOf({ recordedSeams: foreSeams }) };
           });
           function runFore(fin4) {
             return Wk.foreheadCorner({
@@ -65456,7 +65888,7 @@
           );
           T.ok(
             'an absent seam sidecar refuses nothing and says so by name — it never passes as a seam-free stream',
-            f4.seams.recorded === null && f4.seams.refusedWindows === 0 && /sidecar/.test(f4.seams.reason),
+            f4.seams.streams.forehead.recorded === null && f4.seams.refusedWindows === null && /no-seam-sidecar/.test(f4.seams.text),
             JSON.stringify(f4.seams)
           );
           /* A DISCONTINUITY REFUSES (owner ruling 2026-09-17). One recorded seam inside window 4 takes
@@ -65466,7 +65898,7 @@
           var fS = runFore(true);
           T.ok(
             'a recorded clock seam refuses its own window before the solve, and the loss is counted',
-            fS.seams.recorded === 1 && fS.seams.refusedWindows === 1 && fS.windows === NW - 1 && fS.ok === true,
+            fS.seams.streams.forehead.recorded === 1 && fS.seams.refusedWindows === 1 && fS.windows === NW - 1 && fS.ok === true,
             JSON.stringify({ seams: fS.seams, windows: fS.windows, ok: fS.ok })
           );
           /* TWO seams in two different windows leave 11, under the 12-window floor, so the hat

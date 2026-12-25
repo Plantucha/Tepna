@@ -166,7 +166,9 @@ function ecgRpeakTimes(text, runsText, opts) {
   if (opts && 'axis' in opts && !opts.axis) throw new Error('ecgRpeakTimes: axis is piecewise, counter or linear, never ' + String(opts.axis) + ' — omit the opts object to take the default');
   var axis = (opts && opts.axis) || 'piecewise';
   if (ECG_AXES.indexOf(axis) < 0) throw new Error('ecgRpeakTimes: axis is piecewise, counter or linear, never ' + axis);
-  var rec = runsText ? ECGDSP.parseECG(text, { runsText: runsText }) : ECGDSP.parseECG(text);
+  // `opts.seamsText` (OPTIONAL): the `_ECGSEAMS.txt` companion. An empty file is not an absent one (∅).
+  var seamsText = opts && opts.seamsText != null ? opts.seamsText : null;
+  var rec = runsText || seamsText != null ? ECGDSP.parseECG(text, { runsText: runsText || null, seamsText: seamsText }) : ECGDSP.parseECG(text);
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
   var bp = ECGDSP.bandpass(rec.int16, rec.fs);
   var raw = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
@@ -330,7 +332,8 @@ function ecgRpeakTimes(text, runsText, opts) {
           dropped: null,
           wouldDrop: null,
           unmeasuredSec: null
-        }
+        },
+    seams: PATGate.seamsOf(rec)
   };
 }
 /* `runsText` (OPTIONAL, LAST — §🧪) is the `_PPGRUNS.txt` companion's bytes. This function serves BOTH
@@ -414,8 +417,8 @@ function ppgFootTimes(text, runsText, opts) {
      So both companions travel INLINE here. `parsePinnedRuns` and `parsePpgSeams` read `null` and an
      absent key alike, and a caller supplying neither takes the second arm and reaches `parsePPG`
      with no options at all, exactly as every caller before 2026-11-26 did. */
-  var _seams = (opts && opts.seamsText) || null;
-  var rec = runsText || _seams ? PPGDSP.parsePPG(text, { runsText: runsText || null, seamsText: _seams }) : PPGDSP.parsePPG(text);
+  var _seams = opts && opts.seamsText != null ? opts.seamsText : null;
+  var rec = runsText || _seams != null ? PPGDSP.parsePPG(text, { runsText: runsText || null, seamsText: _seams }) : PPGDSP.parsePPG(text);
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
   if (opts && opts.footHiHz > 0) rec.footHiHz = opts.footHiHz;
   /* ── ∅ THE SENTINEL GAPS REACH THIS DETECTOR AS SIGNAL, AND THE NODE HOLDS THEM OVER FIRST ──────
@@ -749,8 +752,28 @@ function ppgFootTimes(text, runsText, opts) {
             wouldPartial: _annotateOnly ? nPartPinned : null,
             unmeasuredSec: null,
             wouldUnmeasuredSec: _wouldUnmeasured
-          }
+          },
+    seams: PATGate.seamsOf(rec)
   };
+}
+/* The Muse writes its optics inside the frame file, and that file's seam sidecar says `stream=muse`.
+   `parsePPG` takes only a `ppg` stream, so it refused every headband seam as foreign. The caller here
+   paired the sidecar to the frame file by its stamp and decoded the optics from those frames. */
+function foreheadSeamsText(text) {
+  return text == null ? null : String(text).replace(/^(#\s*stream=)muse\b/m, '$1ppg');
+}
+/* A DISCONTINUITY REFUSES (owner ruling 2026-09-17): `windows` that hold a recorded seam go out, by the one
+   method in `PATAlign`. `seamsMs` null or omitted: nothing was read, so nothing goes out and the count is null. */
+function refuseSeams(windows, seamsMs, startOf, winMs) {
+  if (!seamsMs) return { kept: windows, nRefused: null };
+  var starts = windows.map(function (w) {
+      return { t0: startOf(w) };
+    }),
+    a = PATAlign.applySeamRefusals(windows, PATAlign.seamRefusals(starts, seamsMs, { winMs: winMs }));
+  return { kept: a.kept, nRefused: a.nRefused };
+}
+function seamTail(n) {
+  return n ? ', ' + n + ' refused: clock-seam' : '';
 }
 function overlap(ecg, ppg) {
   return PATGate.overlapOf(ecg, ppg);
@@ -800,7 +823,9 @@ function orderFault(t, what) {
    pulse-foot; the finger → ankle leg passes its own, because its first list is finger feet, not R-peaks. */
 /* `holes` (optional, `[{ fromMs, toMs }]`): the holes of the SECOND file. A beat whose whole window lies in one
    could not pair, so it leaves the denominator of `matchRate` and is counted in `nInHole`. */
-function coupledPAT(rTimes, fTimes, band, names, holes) {
+/* `seamsMs` (optional): the recorded clock seams of BOTH files. A 5-min bin that holds one goes out before the
+   drift figures. The pooled lag and the match rate keep every beat, and `binsRefusedAtSeam` goes beside them. */
+function coupledPAT(rTimes, fTimes, band, names, holes, seamsMs) {
   var fault = orderFault(rTimes, (names && names.start) || 'R-peak') || orderFault(fTimes, (names && names.end) || 'pulse-foot');
   if (fault) return { ok: false, reason: fault };
   var PLO = band ? band.lo : PHYS_LO,
@@ -961,6 +986,15 @@ function coupledPAT(rTimes, fTimes, band, names, holes) {
       matchRate: nR ? v.length / nR : 0
     };
   });
+  var atSeam = refuseSeams(
+    binMed,
+    seamsMs,
+    function (d) {
+      return t0 + d.min * 60000;
+    },
+    BIN_MIN * 60000
+  );
+  binMed = atSeam.kept;
   var medVals = binMed.map(function (x) {
     return x.med;
   });
@@ -977,15 +1011,15 @@ function coupledPAT(rTimes, fTimes, band, names, holes) {
      the span, nothing from re-selecting beats, and no covariate (ρ against heart rate runs −0.63…+0.32
      with the sign flipping, and removing the lag~RR fit leaves the range unchanged: 72 → 78). */
   var driftRange = medVals.length ? Math.max.apply(null, medVals) - Math.min.apply(null, medVals) : NaN;
-  var driftRangeReason = medVals.length ? null : 'drift range not measurable: ' + medVals.length + ' bin medians (< 1)';
+  var driftRangeReason = medVals.length ? null : 'drift range not measurable: ' + medVals.length + ' bin medians (< 1)' + seamTail(atSeam.nRefused);
   /* THE GATED QUANTITY comes from PATGate.driftStats — single-sourced there because this file is in
      no test lane. Absent pat-gate.js the drift fields go undefined and PATGate.verdict falls back to
      `driftRange`, i.e. exactly the pre-2026-08-10 behaviour. */
   var ds = typeof PATGate !== 'undefined' && PATGate.driftStats ? PATGate.driftStats(binMed) : { stepP95: NaN, nSteps: 0, binsQualified: 0, binsTotal: binMed.length, driftRangeQual: NaN };
   var slope = NaN,
     linR2 = NaN;
-  var slopeReason = binMed.length >= 3 ? null : 'drift slope not measurable: ' + binMed.length + ' bin medians (< 3)',
-    linR2Reason = binMed.length >= 3 ? null : 'drift shape not measurable: ' + binMed.length + ' bin medians (< 3)';
+  var slopeReason = binMed.length >= 3 ? null : 'drift slope not measurable: ' + binMed.length + ' bin medians (< 3)' + seamTail(atSeam.nRefused),
+    linR2Reason = binMed.length >= 3 ? null : 'drift shape not measurable: ' + binMed.length + ' bin medians (< 3)' + seamTail(atSeam.nRefused);
   if (binMed.length >= 3) {
     var n = binMed.length,
       sx = 0,
@@ -1041,6 +1075,7 @@ function coupledPAT(rTimes, fTimes, band, names, holes) {
     residIQR: residIQR,
     residIQRReason: residIQRReason,
     binMed: binMed,
+    binsRefusedAtSeam: atSeam.nRefused,
     censoredPctReason: censoredPctReason,
     censoredPct: censoredPct, // GATED: share of beats the PHYS window discards (NaN if too few beats)
     censoredN: censTot,
@@ -1090,7 +1125,9 @@ var HAT_WIN_MS = 300000,
    2026-09-26 — the classic column IS this function, not a reproduction of it. Supplied ⇒ each window
    median is the WEIGHTED median of the same pairs, and the solve below is unchanged. One hat solver;
    `tch-parity` reds any page that grows a private one. */
-function threeHat(cAB, cAC, cBC, wAB, wAC, wBC) {
+/* `seamsMs` (OPTIONAL, LAST): the recorded clock seams of the three streams. One seam refuses its window for all
+   three pairs, because the solve needs the three medians of one window. */
+function threeHat(cAB, cAC, cBC, wAB, wAC, wBC, seamsMs) {
   /* Name WHICH leg refused and why — "a leg did not couple" hid an axis defect behind a coupling word. */
   var legs = [
       ['chest → finger', cAB],
@@ -1139,7 +1176,17 @@ function threeHat(cAB, cAC, cBC, wAB, wAC, wBC) {
       if (bAB[b] && bBC[b] && bAB[b].length >= HAT_MIN_BEATS && bAC[b].length >= HAT_MIN_BEATS && bBC[b].length >= HAT_MIN_BEATS)
         win.push({ t: (b + 0.5) * HAT_WIN_MS, ab: winMed(bAB[b]), ac: winMed(bAC[b]), bc: winMed(bBC[b]) });
     });
-  if (win.length < HAT_MIN_WINDOWS) return { ok: false, reason: win.length + ' windows with all three legs coupled (< ' + HAT_MIN_WINDOWS + ')', windows: win };
+  var atSeam = refuseSeams(
+    win,
+    seamsMs,
+    function (w) {
+      return w.t - HAT_WIN_MS / 2;
+    },
+    HAT_WIN_MS
+  );
+  win = atSeam.kept;
+  if (win.length < HAT_MIN_WINDOWS)
+    return { ok: false, reason: win.length + ' windows with all three legs coupled (< ' + HAT_MIN_WINDOWS + ')' + seamTail(atSeam.nRefused), windows: win, windowsRefusedAtSeam: atSeam.nRefused };
   function sd(k) {
     var v = win.map(function (w) {
       return w[k];
@@ -1183,6 +1230,7 @@ function threeHat(cAB, cAC, cBC, wAB, wAC, wBC) {
     variance: v2,
     sigma: sigma,
     windows: win,
+    windowsRefusedAtSeam: atSeam.nRefused,
     ci: ci,
     corners: AnalysisStats.patHatCornerStatus(v2, ci),
     /* ADDITIVE (VERDICT-CONTRIBUTIONS-2026-10-04 §2 row 1): every corner says WHICH leg moved it.
@@ -1762,8 +1810,8 @@ function accFloorCheck(h10AccText, verAccText, fA, fB, t0, t1) {
 /* ONE PAIR'S LAG ACROSS THE NIGHT, on the hat's own grid (`PATAlign.HAT`: 5-min windows, ≥ 50 beats).
    The page draws the forehead legs beside the classic three from this. It is per PAIR, so a window where
    only one forehead leg coupled still draws that leg; a window under the beat floor is ABSENT from the
-   list, never a 0, and the chart draws the gap (§∅). */
-function legWindows(patAtR) {
+   list, never a 0, and the chart draws the gap (§∅). So is a window with a recorded seam. */
+function legWindows(patAtR, seamsMs) {
   var win = PATAlign.HAT.winMs,
     minB = PATAlign.HAT.minBeats,
     bk = {},
@@ -1772,7 +1820,7 @@ function legWindows(patAtR) {
     var b = Math.floor(patAtR[i].t / win);
     (bk[b] || (bk[b] = [])).push(patAtR[i].lag);
   }
-  return Object.keys(bk)
+  var out = Object.keys(bk)
     .map(Number)
     .sort(function (x, y) {
       return x - y;
@@ -1783,22 +1831,38 @@ function legWindows(patAtR) {
     .map(function (b) {
       return { t: (b + 0.5) * win, ms: median(bk[b]), n: bk[b].length };
     });
+  return refuseSeams(
+    out,
+    seamsMs,
+    function (w) {
+      return w.t - win / 2;
+    },
+    win
+  ).kept;
 }
 function foreheadCorner(o) {
   var dec = o.dec;
   if (!dec || dec.text == null)
     return { ok: false, n: 0, names: null, reason: (dec && dec.reason) || 'no-forehead-optics', info: dec ? dec.info : null, hat: null, lag: null, stream: null, seams: null, windows: 0 };
-  var fo = ppgFootTimes(dec.text, o.runsText, { sign: PATAlign.FOREHEAD.sign, footHiHz: PATAlign.FOREHEAD.footHiHz, seamsText: o.seamsText });
+  var fo = ppgFootTimes(dec.text, o.runsText, { sign: PATAlign.FOREHEAD.sign, footHiHz: PATAlign.FOREHEAD.footHiHz, seamsText: foreheadSeamsText(o.seamsText) });
   var four = !!(o.fin && o.fin.times && o.fin.times.length && o.cpF && o.cpFA),
     names = four ? ['chest', 'forehead', 'finger', 'ankle'] : ['chest', 'forehead', 'ankle'],
-    pairs = {};
+    pairs = {},
+    sm = { chest: o.ecg.seams, forehead: fo.seams, finger: four ? o.fin.seams : null, ankle: o.ppg.seams },
+    pairSeams = function (key) {
+      var u = {};
+      key.split('|').forEach(function (s) {
+        u[s] = sm[s];
+      });
+      return PATGate.seamUnion(u).ms;
+    };
   pairs['chest|ankle'] = o.cp;
-  pairs['chest|forehead'] = coupledPAT(o.ecg.times, fo.times, CHEST_FOREHEAD_BAND, { start: 'chest-R', end: 'forehead-foot' }, fo.holes);
-  pairs['forehead|ankle'] = coupledPAT(fo.times, o.ppg.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'ankle-foot' }, o.ppg.holes);
+  pairs['chest|forehead'] = coupledPAT(o.ecg.times, fo.times, CHEST_FOREHEAD_BAND, { start: 'chest-R', end: 'forehead-foot' }, fo.holes, pairSeams('chest|forehead'));
+  pairs['forehead|ankle'] = coupledPAT(fo.times, o.ppg.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'ankle-foot' }, o.ppg.holes, pairSeams('forehead|ankle'));
   if (four) {
     pairs['chest|finger'] = o.cpF;
     pairs['finger|ankle'] = o.cpFA;
-    pairs['forehead|finger'] = coupledPAT(fo.times, o.fin.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'finger-foot' }, o.fin.holes);
+    pairs['forehead|finger'] = coupledPAT(fo.times, o.fin.times, FOREHEAD_SITE_BAND, { start: 'forehead-foot', end: 'finger-foot' }, o.fin.holes, pairSeams('forehead|finger'));
   }
   /* THE OBSERVED LAG OF EVERY PAIR, whether or not the hat ran. This is what narrows the stated
      bands later, so it travels even from a refused night — a band is read off this, never fitted. */
@@ -1810,7 +1874,7 @@ function foreheadCorner(o) {
       var lv = c.patAtR.map(function (q) {
         return q.lag;
       });
-      lag[keys[a]] = { n: lv.length, medianMs: median(lv), iqrMs: quantile(lv, 0.75) - quantile(lv, 0.25), reason: null, windows: legWindows(c.patAtR) };
+      lag[keys[a]] = { n: lv.length, medianMs: median(lv), iqrMs: quantile(lv, 0.75) - quantile(lv, 0.25), reason: null, windows: legWindows(c.patAtR, pairSeams(keys[a])) };
     } else lag[keys[a]] = { n: 0, medianMs: null, iqrMs: null, reason: (c && c.reason) || 'not coupled', windows: [] };
   }
   var res = {
@@ -1830,16 +1894,18 @@ function foreheadCorner(o) {
     res.reason = win.reason;
     return res;
   }
-  /* `recordedSeams` is `null` when the sidecar's rows could not be placed, and `[]` when it examined
-     intervals and recorded none — §∅, and the two must not read alike. A null refuses nothing and
-     says so by name; it never passes as a seam-free stream. */
-  var seams = fo.recordedSeams
-      ? fo.recordedSeams.map(function (r) {
-          return r.tMs;
-        })
-      : null,
-    kept = seams ? PATAlign.applySeamRefusals(win.windows, PATAlign.seamRefusals(win.windows, seams)) : { ok: true, kept: win.windows, refused: [], nRefused: 0, reason: null };
-  res.seams = { recorded: seams ? seams.length : null, reason: seams ? null : fo.recordedSeamsReason || 'no-seam-sidecar', refusedWindows: kept.nRefused };
+  /* EVERY CORNER'S SEAMS, not the forehead's alone: the solve needs all the pairs of one window, so a
+     seam in any stream refuses it. A stream that could not be read refuses nothing and is named. */
+  var all = PATGate.seamUnion(sm),
+    kept = refuseSeams(
+      win.windows,
+      all.ms,
+      function (w) {
+        return w.t0;
+      },
+      PATAlign.HAT.winMs
+    );
+  res.seams = { streams: all.streams, text: all.text, refusedWindows: kept.nRefused };
   var hat = AnalysisStats.nCornerHat(AnalysisStats.nCornerPairVar(PATAlign.pairWindowValues(kept.kept, names), names), names, { windows: kept.kept.length });
   res.windows = kept.kept.length;
   res.hat = hat;
@@ -1927,15 +1993,25 @@ self.onmessage = function (e) {
     reads.push(m.foreheadSeamsFile.text());
     iSeamsFh = reads.length - 1;
   }
+  /* the clock-seam sidecars of the chest, the ankle and the finger, each on its own and after all the others */
+  var iSeams = { ecgSeamsFile: -1, ppgSeamsFile: -1, fingerSeamsFile: -1 };
+  Object.keys(iSeams).forEach(function (k) {
+    if (m[k]) iSeams[k] = reads.push(m[k].text()) - 1;
+  });
   Promise.all(reads)
     .then(function (t) {
       try {
         /* `m.ecgAxis` (OPTIONAL) is the page's axis request, and an absent one takes this surface's
            own default. Until 2026-11-26 the leg held the axis privately, so no page could ask. */
-        var ecg = ecgRpeakTimes(t[0], iRunsE >= 0 ? t[iRunsE] : null, m.ecgAxis ? { axis: m.ecgAxis } : null),
-          ppg = ppgFootTimes(t[1], iRunsP >= 0 ? t[iRunsP] : null);
+        var seamOpt = function (k, o) {
+          if (iSeams[k] < 0) return o;
+          return Object.assign({ seamsText: t[iSeams[k]] }, o || {});
+        };
+        var ecg = ecgRpeakTimes(t[0], iRunsE >= 0 ? t[iRunsE] : null, seamOpt('ecgSeamsFile', m.ecgAxis ? { axis: m.ecgAxis } : null)),
+          ppg = ppgFootTimes(t[1], iRunsP >= 0 ? t[iRunsP] : null, seamOpt('ppgSeamsFile', null)),
+          seamAC = PATGate.seamUnion({ chest: ecg.seams, ankle: ppg.seams });
         var ov = overlap(ecg, ppg),
-          cp = coupledPAT(ecg.times, ppg.times, null, null, ppg.holes),
+          cp = coupledPAT(ecg.times, ppg.times, null, null, ppg.holes, seamAC.ms),
           sc = sharedClock(ecg, ppg, ov),
           /* THE AXIS THE GATE JUDGES ON. Both parsers now forward theirs; `worstAxis` picks the leg that
              decides (drawn > non-independent > either), because a PAT number is only as good as the
@@ -1961,6 +2037,7 @@ self.onmessage = function (e) {
             nCoupled: c.nCoupled,
             residIQR: c.residIQR,
             nInHole: c.nInHole,
+            binsRefusedAtSeam: c.binsRefusedAtSeam,
             censoredPct: c.censoredPct,
             censoredPctReason: c.censoredPctReason,
             censoredN: c.censoredN,
@@ -2022,6 +2099,7 @@ self.onmessage = function (e) {
           ov: ov,
           sc: sc,
           vd: vd,
+          seams: { streams: seamAC.streams, text: seamAC.text },
           driftSource: 'raw', // §1.5 — `vd` reflects UNCORRECTED drift; see `vdCorr` for the arrival-floor-corrected gate
 
           cp: packCp(cp, ov)
@@ -2031,11 +2109,15 @@ self.onmessage = function (e) {
           cpFA = null;
         if (hasFinger) {
           try {
-            var fin = ppgFootTimes(t[iFinger], iRunsF >= 0 ? t[iRunsF] : null),
+            var fin = ppgFootTimes(t[iFinger], iRunsF >= 0 ? t[iRunsF] : null, seamOpt('fingerSeamsFile', null)),
+              seamAB = PATGate.seamUnion({ chest: ecg.seams, finger: fin.seams }),
+              seamBC = PATGate.seamUnion({ finger: fin.seams, ankle: ppg.seams }),
+              seamABC = PATGate.seamUnion({ chest: ecg.seams, finger: fin.seams, ankle: ppg.seams }),
               ovF = overlap(ecg, fin),
               scF = sharedClock(ecg, fin, ovF);
-            cpF = coupledPAT(ecg.times, fin.times, null, null, fin.holes);
-            cpFA = coupledPAT(fin.times, ppg.times, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, ppg.holes);
+            cpF = coupledPAT(ecg.times, fin.times, null, null, fin.holes, seamAB.ms);
+            cpFA = coupledPAT(fin.times, ppg.times, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, ppg.holes, seamBC.ms);
+            out.seams = { streams: seamABC.streams, text: seamABC.text };
             var ovFA = overlap(fin, ppg); // the finger→ankle leg's OWN span — neither end of it is the chest
             /* `fin.polarity` is NOT sent. The finger panel renders no provenance line, so the stamp
                would cross the boundary unread — the `detailCorr` defect the comment at the payload's
@@ -2047,7 +2129,7 @@ self.onmessage = function (e) {
                the lag is still computed and shown, signed NOT CERTIFIED with the gate's own reason */
             out.vdF = PATGate.verdict(ovF, cpF, scF, PATGate.worstAxis(ecg.hostAxis, fin.hostAxis));
             out.cpFA = packCp(cpFA, ovFA);
-            out.three = threeHat(cpF, cp, cpFA);
+            out.three = threeHat(cpF, cp, cpFA, null, null, null, seamABC.ms);
             /* ── THE FUSED TWIN, on the FULL accepted set of each leg ──────────────────────────────────
                Corners: A = chest (H10 ECG, `ecg.conf`), B = finger (O2Ring, `fin.conf`), C = ankle
                (Verity, `ppg.conf`). Legs pair the two ends they actually join, so each leg's weight is the
@@ -2068,7 +2150,7 @@ self.onmessage = function (e) {
             };
             out.threeFused =
               lwF.ok && lwAC.ok && lwFA.ok
-                ? threeHat(cpF, cp, cpFA, lwF.w, lwAC.w, lwFA.w)
+                ? threeHat(cpF, cp, cpFA, lwF.w, lwAC.w, lwFA.w, seamABC.ms)
                 : {
                     ok: false,
                     reason:
@@ -2111,7 +2193,7 @@ self.onmessage = function (e) {
           else {
             var R = floorTimes(devE, ecg.pos, fE),
               F = floorTimes(devP, ppg.feetIdx, fP);
-            cpCorr = coupledPAT(R.hostMs, F.hostMs, null, null, floorHoles(devP, ppg.holes, fP));
+            cpCorr = coupledPAT(R.hostMs, F.hostMs, null, null, floorHoles(devP, ppg.holes, fP), seamAC.ms);
             out.cpCorr = packCp(cpCorr, ov);
             // the same gate, on the corrected coupling; the primary `vd` stays on the raw legs (an owner call)
             out.vdCorr = PATGate.verdict(ov, cpCorr, sc, ax);
@@ -2155,12 +2237,12 @@ self.onmessage = function (e) {
                 if (ringBad) ringLeg = ringBad;
                 else {
                   var FR = floorTimes(devR.dev, fin.feetIdx, fR),
-                    cpFCorr = coupledPAT(R.hostMs, FR.hostMs, null, null, floorHoles(devR.dev, fin.holes, fR)),
-                    cpFACorr = coupledPAT(FR.hostMs, F.hostMs, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, floorHoles(devP, ppg.holes, fP));
+                    cpFCorr = coupledPAT(R.hostMs, FR.hostMs, null, null, floorHoles(devR.dev, fin.holes, fR), seamAB.ms),
+                    cpFACorr = coupledPAT(FR.hostMs, F.hostMs, FINGER_ANKLE_BAND, { start: 'finger-foot', end: 'ankle-foot' }, floorHoles(devP, ppg.holes, fP), seamBC.ms);
                   out.cpFCorr = packCp(cpFCorr, ovF);
                   out.cpFACorr = packCp(cpFACorr, ovFA);
                   // The hat on three floor axes — the thing none of this could produce before.
-                  out.threeCorr = threeHat(cpFCorr, cpCorr, cpFACorr);
+                  out.threeCorr = threeHat(cpFCorr, cpCorr, cpFACorr, null, null, null, seamABC.ms);
                   ringLeg = {
                     ok: true,
                     stream: 'PPG_FRAME',
@@ -2203,7 +2285,7 @@ self.onmessage = function (e) {
                 sAB = ringFloored ? cpFCorr : shiftLeg(cpF, ecg.times, dE, null, null),
                 sBC = ringFloored ? cpFACorr : shiftLeg(cpFA, null, null, ppg.times, dP),
                 drp = droppedOf({ 'chest → ankle': sAC, 'chest → finger': sAB, 'finger → ankle': sBC }),
-                hs = threeHat(sAB, cpCorr, sBC);
+                hs = threeHat(sAB, cpCorr, sBC, null, null, null, seamABC.ms);
               out.threeSide = {
                 ok: !!hs.ok,
                 reason: hs.ok ? null : hs.reason,

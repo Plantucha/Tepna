@@ -408,6 +408,46 @@
      of row i, `n` the row count, `stepMs` the sample step. `rows` (OPTIONAL) names the rows to look at,
      each the FIRST ROW AFTER a hole (the `gaps[].idx` rule of ECGDex); omitted, every row is read. */
   var HOLE_STEPS = 2; // the same bound as `TIME_GAP_STEPS` in ppgdex-dsp.js
+  /* THE RECORDED CLOCK SEAMS OF ONE STREAM, as the parser put them on the record. `ms: null` is UNKNOWN and
+     always has a reason; `[]` is a file that looked and found none. An unknown stream refuses nothing, and
+     the reason goes beside the figures, so it never reads as a stream with no seam. */
+  function seamsOf(rec) {
+    var sc = rec && rec.seamsSidecar;
+    if (sc && sc.streamKnown === false) return { ms: null, reason: 'seam-foreign-stream', unplaced: sc.rejected || 0 };
+    if (!rec || !Array.isArray(rec.recordedSeams)) return { ms: null, reason: (rec && rec.recordedSeamsReason) || 'no-seam-sidecar', unplaced: (sc && sc.rejected) || 0 };
+    /* A sidecar that nobody could read has an empty list too, and an empty list says "no seam". It is unreadable
+       when it has no parameter line, no column header, no final line and no row (Tern #26544). */
+    if (sc && !rec.recordedSeams.length && !sc.params && !sc.sawHeader && !(sc.sessions && sc.sessions.length) && !sc.rejected) return { ms: null, reason: 'seam-sidecar-unreadable', unplaced: 0 };
+    var bad = 0,
+      ms = [];
+    rec.recordedSeams.forEach(function (r) {
+      if (r && isFinite(r.tMs) && r.tMs != null) ms.push(r.tMs);
+      else bad++;
+    });
+    return { ms: ms, reason: null, unplaced: ((sc && sc.rejected) || 0) + bad };
+  }
+  /* The seams of a pair, or of all the corners of a hat: one seam in ANY stream refuses the window.
+     `streams`: `{ name: seamsOf(…) }`. `ms` is null when no stream could be read. */
+  function seamUnion(streams) {
+    var ms = null,
+      by = {};
+    Object.keys(streams).forEach(function (k) {
+      var s = streams[k];
+      if (!s) return;
+      by[k] = { recorded: s.ms ? s.ms.length : null, reason: s.reason, unplaced: s.unplaced };
+      if (s.ms) ms = (ms || []).concat(s.ms);
+    });
+    return { ms: ms, streams: by, text: seamText(by) };
+  }
+  /* One line for the page and nothing else: `chest 1, ankle unknown (no-seam-sidecar)`. */
+  function seamText(streams) {
+    return Object.keys(streams || {})
+      .map(function (k) {
+        var s = streams[k];
+        return k + ' ' + (s.recorded == null ? 'unknown (' + s.reason + ')' : s.recorded) + (s.unplaced ? ', ' + s.unplaced + ' with no usable time' : '');
+      })
+      .join(' · ');
+  }
   function timeHoles(timeAt, n, stepMs, rows) {
     var out = [],
       m = rows ? rows.length : n;
@@ -765,6 +805,8 @@
     sharedClock: sharedClock,
     overlapOf: overlapOf,
     timeHoles: timeHoles,
+    seamsOf: seamsOf,
+    seamUnion: seamUnion,
     simultaneityWhy: simultaneityWhy,
     dropArtifactPeaks: dropArtifactPeaks,
     runRanges: runRanges,
