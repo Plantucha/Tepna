@@ -27139,6 +27139,111 @@
       }
     });
 
+    /* Rulings #25199, #25222 — the odd and the even template keep their beats when a beat leaves the train.
+       Made-up beats at 130 Hz, median RR 800 ms, a true alternans of 60 µV, no noise. */
+    group('ECGDex T-wave alternans — the turn moves by the time since the last used beat, and a long gap starts the templates again', 'ecgdex-morph · alternans · elapsed beats', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.tWaveAlternans !== 'function') {
+        T.skip('ECGMorph.tWaveAlternans exposed for the turn', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var FS = 130;
+      /* o.ect / o.miss: each Nth beat is ectopic / not detected. o.early: the ectopic beat comes after
+         0.45 RR and the pause is 1.55 RR. o.gap: that many beats are absent, 20 before the end, at a
+         rate 10 % faster. o.holes: 6 of each 36 beats are absent. o.lost: the strap loses that many
+         beats of samples, 20 before the end; the intervals keep the time and `refIdx` does not. */
+      function run(o) {
+        var nb = o.nb || 280,
+          t = 1,
+          at = [],
+          ref = [],
+          rr = [],
+          types = [],
+          lastT = 0,
+          lostS = 0,
+          k;
+        for (k = 0; k < nb; k++) {
+          var inGap = !!o.gap && k >= nb - 20 - o.gap && k < nb - 20,
+            isEct = !!o.ect && k % o.ect === o.ect - 1,
+            step = 0.8 * (inGap ? 0.9 : 1);
+          at.push(t);
+          var out = (o.miss && k % o.miss === o.miss - 1) || inGap || (o.holes && k % 36 >= 30);
+          if (o.lost && k >= nb - 20 && k < nb - 20 + o.lost) {
+            out = true;
+            lostS += 0.8;
+          }
+          if (!out) {
+            rr.push(ref.length ? Math.round((t - lastT) * 1000) : 800);
+            lastT = t;
+            ref.push((t - lostS) * FS);
+            types.push(isEct ? 'V' : 'N');
+          }
+          if (o.early && (k + 1) % o.ect === o.ect - 1) step *= 0.45;
+          if (o.early && isEct) step = 0.8 * 1.55;
+          t += step;
+        }
+        var x = new Float64Array(Math.round((t + 2) * FS));
+        at.forEach(function (t1, b) {
+          var amp = 300 + ((b % 2 ? 1 : -1) * (o.alt == null ? 60 : o.alt)) / 2;
+          for (var j = Math.round((t1 - 0.1) * FS); j < (t1 + 0.6) * FS; j++) {
+            var u = j / FS - t1;
+            if (j >= 0 && j < x.length) x[j] += 1000 * Math.exp(-Math.pow(u / 0.012, 2)) + amp * Math.exp(-Math.pow((u - 0.28) / 0.045, 2));
+          }
+        });
+        if (o.lost) {
+          var c0 = Math.round((at[nb - 21] + 0.5) * FS);
+          x.copyWithin(c0, c0 + Math.round(lostS * FS));
+          x = x.slice(0, x.length - Math.round(lostS * FS));
+        }
+        if (o.change) o.change(rr);
+        return (
+          M.tWaveAlternans(
+            Int16Array.from(x, Math.round),
+            FS,
+            ref,
+            rr,
+            ref.map(function () {
+              return 1;
+            }),
+            types,
+            null
+          ) || {}
+        );
+      }
+      T.eq('control · no beat is out: the figure is the true one', run({}).uv, 60);
+      T.ok('control · no alternans gives about 0, with beats out', run({ alt: 0, ect: 11, early: 1 }).uv <= 2);
+      T.eq('one ectopic beat in 21, on time', run({ ect: 21 }).uv, 60);
+      T.eq('one ectopic beat in 21, after 0.45 of an RR', run({ ect: 21, early: 1 }).uv, 60);
+      T.eq('one beat in 21 that the detector did not find', run({ miss: 21 }).uv, 60);
+      T.eq('one early beat in 17 and one beat in 21 not detected', run({ ect: 17, early: 1, miss: 21 }).uv, 59);
+      [4, 6, 8, 11].forEach(function (g) {
+        T.eq('a gap of ' + g + ' beats at a faster rate, 20 beats before the end', run({ nb: 400, gap: g }).uv, 60);
+      });
+      [1, 3, 5].forEach(function (g) {
+        T.eq('the strap lost the samples of ' + g + ' beats: the time comes from the intervals', run({ nb: 400, lost: g }).uv, 60);
+      });
+      var whole = run({ nb: 400 }),
+        cut = run({ nb: 400, gap: 6 });
+      T.ok('a gap starts the count of beats again: `nBeats` is the count of the last long stretch', cut.nBeats >= 40 && cut.nBeats < whole.nBeats - 10, cut.nBeats + ' of ' + whole.nBeats);
+      T.eq('a figure carries no reason', 'reason' in cut, false);
+      var none = run({ nb: 400, holes: 1 });
+      T.eq('no stretch of 40 beats: the figure is absent, with its reason', JSON.stringify([none.uv, none.abnormal, none.nBeats, none.reason]), '[null,null,null,"no-stretch-with-a-known-turn"]');
+      var few = run({
+        change: function (rr) {
+          for (var i = 30; i < rr.length; i++) rr[i] = 5000;
+        }
+      });
+      T.eq('under 40 used beats in all: another reason', JSON.stringify([few.uv, few.reason]), '[null,"too-few-beats"]');
+      [null, NaN, undefined, 0].forEach(function (v) {
+        var got = run({
+          change: function (rr) {
+            rr[150] = v;
+          }
+        });
+        T.eq('an absent interval (' + v + ') loses the turn: the count starts again after it', JSON.stringify([got.uv, got.nBeats]), JSON.stringify([60, run({}).nBeats - 149]));
+      });
+    });
+
     /* ∅ A1 — the alternans screen reads the ST-T samples of every beat it accepts, so a run inside
        that window reached both running templates and the 47 µV flag they decide. */
     group('ECGDex morphology ∅ A1 — the alternans flag never reads a sample the box did not write', 'ecgdex-morph · absence · blanking-runs · alternans', function (T) {
