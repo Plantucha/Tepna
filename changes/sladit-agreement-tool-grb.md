@@ -15,3 +15,7 @@ brief: none
   in mmol/L and for the "Low" and "High" cells, because no real file of the study tests them.
 - The tool refuses an output folder inside the repository, a source file that differs from the SHA-256
   list of the publisher, and a file with no unit in its header.
+- The tool has a second reader for the study "Sladit 2". It reads Excel tables in one zip at a step of
+  15 min, through a separate Python program. The floor of that study is 68 of 96 readings on one day.
+- The second reader refuses a zip with a different SHA-256, a table with no unit, and the two tables of
+  a period that has two.
