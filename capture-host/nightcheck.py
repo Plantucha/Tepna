@@ -1132,6 +1132,8 @@ USAGE = (
     "       nightcheck.py --sample <out_dir>\n"
     f"       nightcheck.py --sample-json <{'|'.join(GATES)}>\n"
 )
+# The usage text is the ONE list of the flags, so a flag that it does not name is a flag nobody reads.
+FLAGS = frozenset(re.findall(r"--[a-z-]+", USAGE))
 
 
 def _parse(args: Sequence[str]) -> tuple[dict[str, str], list[str]]:
@@ -1145,6 +1147,10 @@ def _parse(args: Sequence[str]) -> tuple[dict[str, str], list[str]]:
         if not arg.startswith("--"):
             rest.append(arg)
             continue
+        if arg not in FLAGS:
+            # `--rooot <dir>` read the default root and exited 0, and the reader took the report for the
+            # other folder (row `2026-12-24-nightcheck-accepts-a-flag-it-does-not-know`).
+            raise ValueError(f"unknown flag {arg}")
         value = next(it, None)
         if value is None:
             raise ValueError(f"{arg} needs a value")

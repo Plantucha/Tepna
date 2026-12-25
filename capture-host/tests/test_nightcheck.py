@@ -1077,11 +1077,21 @@ def test_a_real_night_is_read_from_the_box_paths_the_flags_name(tmp_path, capsys
         (["2026-11-01", "2026-11-02"], "usage:"),
         (["not-a-date"], "is not a night date"),
         (["--out"], "--out needs a value"),
+        (["2026-11-01", "--rooot", "/x"], "nightcheck: unknown flag --rooot\n"),
+        (["--sampel"], "nightcheck: unknown flag --sampel\n"),
+        (["2026-11-01", "--root=/x"], "nightcheck: unknown flag --root=/x\n"),
     ],
 )
 def test_a_usage_error_or_an_unreadable_night_exits_2_and_says_which(args, needle, capsys):
     assert nc.main(args) == 2
     assert needle in capsys.readouterr().err
+
+
+def test_the_flags_are_those_of_the_usage_text_and_each_one_is_accepted():
+    """The set is read from the usage text, so the text and the parser cannot differ."""
+    assert nc.FLAGS == {"--root", "--config", "--out", "--sample", "--sample-json"}
+    args = [part for flag in sorted(nc.FLAGS) for part in (flag, "v")]
+    assert nc._parse([*args, "2026-11-01"]) == (dict.fromkeys(nc.FLAGS, "v"), ["2026-11-01"])
 
 
 def test_every_gate_name_is_registered_in_the_adoption_manifest():

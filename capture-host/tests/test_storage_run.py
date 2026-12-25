@@ -10,6 +10,7 @@
 
 import asyncio
 
+import pytest
 import storage_targets as st
 
 
@@ -252,6 +253,26 @@ def test_the_ssh_probe_is_batch_mode_and_bounded(recorded_exec, fake_proc):
     assert "ConnectTimeout=10" in joined
     assert "StrictHostKeyChecking=accept-new" in joined
     assert ssh[-4:] == ["--", "nas", "test", "-d"] or "test" in ssh, "the probe is `test -d <share>`"
+
+
+@pytest.mark.parametrize(
+    "user,host,login",
+    [
+        ("", "[fd00::7]", "fd00::7"),
+        ("sam", "[fd00::7]", "sam@fd00::7"),
+        ("sam", "nas", "sam@nas"),
+        ("", "192.0.2.1", "192.0.2.1"),
+    ],
+)
+def test_ssh_gets_an_ipv6_address_with_no_brackets(recorded_exec, fake_proc, user, host, login):
+    """`validate` accepts `[IPv6]` alone, and `ssh` cannot resolve a name in brackets. So the test of a
+    good target failed. The text for the reader keeps the form that the person typed."""
+    seq = iter([fake_proc(0, b"rsync 3.2\n", b""), fake_proc(0, b"", b"")])
+    recorded_exec.reply = lambda argv: next(seq)
+    out = _run(st.test_target({"protocol": "rsync", "host": host, "share": "/vol", "user": user}))
+    assert recorded_exec.calls[1].argv[-5:] == ["--", login, "test", "-d", "/vol"]
+    typed = f"{user}@{host}" if user else host
+    assert out["ok"] is True and out["detail"].startswith(f"{typed}:/vol is reachable")
 
 
 def test_an_identity_file_is_passed_when_configured(recorded_exec, fake_proc):

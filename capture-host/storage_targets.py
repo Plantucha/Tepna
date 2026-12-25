@@ -752,8 +752,12 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     ]
     if target.get("identity"):
         ssh += ["-i", target["identity"]]
-    who = f"{target['user']}@{target['host']}" if target.get("user") else target["host"]
-    rc, out = await _run(ssh + ["--", who, "test", "-d", target["share"]], timeout)
+    user = f"{target['user']}@" if target.get("user") else ""
+    who = f"{user}{target['host']}"
+    # `validate` wants an IPv6 address in brackets, because rsync needs them before the `:` of the path.
+    # `ssh` has no path there: it reads the brackets as part of the name and cannot resolve it.
+    login = f"{user}{target['host'].removeprefix('[').removesuffix(']')}"
+    rc, out = await _run(ssh + ["--", login, "test", "-d", target["share"]], timeout)
     if rc == 0:
         # THE SAME OVERSTATEMENT AS THE MOUNT ARM, one branch down, and the row that named the mount arm
         # (`2026-11-28-test-target-claims-writable-without-a-write-probe`) did not reach it. The command
