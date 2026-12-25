@@ -5263,8 +5263,6 @@
       T.ok('CONTROL · …with its coverage text and no session text', /98% coverage · self-gated/.test(CR.oximetryCard(night([A]))) && !/pooled over|by session/.test(CR.oximetryCard(night([A]))));
       T.eq('CONTROL · one session keeps its own summary', kpis(exp([A])).odi, ['15.0/hr', 'SA2 lane']);
     });
-    /*@@NEWGROUPS@@*/
-    /*NEWGROUPS*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
        Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
