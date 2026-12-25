@@ -6255,6 +6255,7 @@
       };
       T.eq('a value that read the cut series states the share', P.pdCutNote(rec, 'rMSSD'), ' · 1.67 % of beats left out');
       T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'Coherence'), ' · 1.67 % of beats left out');
+      T.eq('…and so does the ratio SNS/PSNS over pNN50, under its new name', P.pdCutNote(rec, 'SNS/PSNS over pNN50'), ' · 1.67 % of beats left out');
       T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'Coherence'), '');
       T.eq('the mean rate reads every beat, so it states nothing', P.pdCutNote(rec, 'Mean RR'), '');
       T.eq('a refused record has no value to annotate', P.pdCutNote(with_({ hrvReason: 'ectopic-run' }), 'rMSSD'), '');
@@ -193126,6 +193127,21 @@
             );
             T.eq('PULSE-2 · …and in the tile', [11, 12, 20, 21].map((v) => page({ respRate: v }).tile('Resp Rate')).join(' '), 'warn good good warn');
             T.eq('PULSE-2 · an absent breath rate stays neutral in both', [page({ respRate: null }).row('Resp Rate')[4], page({ respRate: null }).tile('Resp Rate')].join(' '), 'neutral neutral');
+
+            // ── #25222 · SNS/PSNS over pNN50 has no norm and no verdict ──
+            T.eq('#25222 · no value of the ratio takes a colour', [2, 10, 40, null].map((v) => page({ otr: v }).row('SNS/PSNS over pNN50')[4]).join(' '), 'neutral neutral neutral neutral');
+            T.eq('#25222 · the row prints the number and no norm', [1, 3].map((i) => page({ otr: 10 }).row('SNS/PSNS over pNN50')[i]).join(' '), '10 —');
+            T.eq('#25222 · an absent ratio prints a dash', page({ otr: null }).row('SNS/PSNS over pNN50')[1], '—');
+            T.eq('#25222 · the badge is heuristic, as in HRVDex', [env.PULSE_REGISTRY, env.HRV_REGISTRY].map((R) => R && R.otr && R.otr.evidence).join(), 'heuristic,heuristic');
+            var pdGuide = fs.readFileSync(env.repoRoot + '/PulseDex Reference.html', 'utf8');
+            [
+              ['guide', pdGuide],
+              ['renderer', env.sources['pulsedex-render.js']],
+              ['page', fs.readFileSync(env.repoRoot + '/PulseDex.src.html', 'utf8')]
+            ].forEach(function (d) {
+              T.eq('#25222 · the ' + d[0] + ' names no training load', (/[Oo]ver-?train|[Oo]ver-?reach|\bOTR\b/.exec(d[1]) || [''])[0], '');
+            });
+            T.ok('#25222 · the guide has the card and the abbreviation under the new name', pdGuide.split('SNS/PSNS over pNN50').length >= 5);
 
             // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
             [
