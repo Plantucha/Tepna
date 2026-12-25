@@ -519,30 +519,23 @@ def test_THE_DRAIN_IS_A_NO_OP_WHEN_NOTHING_EVER_STARTED():
     writers._drain_fsync(timeout=0.1)
 
 
-def test_THE_RUNNERS_PUBLISH_THE_TWO_NEW_COUNTERS_BESIDE_FLUSH_FAILURES():
-    """The counters are only evidence if they reach status.json — and both row-count publish sites (the
-    Polar PMD handler and the Viatom packet handler) must carry them, not just the one I tested.
+class _W:
+    def __init__(self, failures=0, lost=0, slow=None):
+        self.flush_failures, self.rows_lost, self.fsync_max_ms = failures, lost, slow
 
-    ⚠️ MEASURES ADJACENCY, NOT A MODULE-WIDE COUNT, and the difference is a measured defect rather than
-    a preference. This asserted `src.count("rows_lost=wr.rows_lost") == 2` over the whole of
-    `capture.py`, so the claim it actually tested was "this expression appears exactly twice in the
-    module" — which an honest third reader of the same counter breaks. On 2026-10-21
-    `_emit_polar_live_evidence` became that third reader (the acquisition envelope carries the
-    write-side counters in `provenance`) and this test reded on a change that satisfied every word of
-    its docstring. The docstring says BESIDE `flush_failures`, so the scan now measures that: the trio
-    must appear adjacent, twice, in either the dict-literal or the keyword spelling. A fourth publish
-    site still reds it; an unrelated use of one counter no longer does."""
-    import re
 
-    src = module_source("capture.py")
-    trio = re.compile(
-        r"""["']?flush_failures["']?[=:]\s*wr\.flush_failures,\s*"""
-        r"""["']?rows_lost["']?[=:]\s*wr\.rows_lost,\s*"""
-        r"""["']?fsync_max_ms["']?[=:]\s*wr\.fsync_max_ms""",
-    )
-    assert len(trio.findall(src)) == 2, (
-        "rows_lost and fsync_max_ms must ride BESIDE flush_failures at BOTH publish sites"
-    )
+def test_WRITER_HEALTH_covers_every_writer_of_the_link():
+    """A loss on one stream does not hide behind a healthy sibling, whichever one wrote last. That every
+    runner calls the helper is `tests/test_runner_duties.py`."""
+    bad, good = _W(2, 5, 40.0), _W(1, 0, 7.5)
+    want = {"flush_failures": 3, "rows_lost": 5, "fsync_max_ms": 40.0}
+    assert writers.writer_health([bad, good]) == want
+    assert writers.writer_health([good, None, bad]) == want, "a stream that is not open is skipped"
+
+
+def test_WRITER_HEALTH_with_no_timed_barrier_is_NULL_and_not_zero():
+    assert writers.writer_health([_W(), None]) == {"flush_failures": 0, "rows_lost": 0, "fsync_max_ms": None}
+    assert writers.writer_health([_W(), _W(slow=0.0)])["fsync_max_ms"] == 0.0, "a measured zero stays"
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════
