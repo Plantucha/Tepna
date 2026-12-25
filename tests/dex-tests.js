@@ -2720,6 +2720,54 @@
         env.HRVDex.allRows = savedRows;
       }
     });
+    group('HRVDex cells — one cell holds one number, and a negative vendor score is no score (#24406)', 'hrvdex-dsp · parse · absence', function (T) {
+      var D = env.HRVDex,
+        H = D && D._bare;
+      if (!H || typeof D.parseRows !== 'function' || typeof H._rowFromSeed !== 'function') {
+        T.skip('HRVDex internals reachable', 'env.HRVDex._bare is absent in this lane');
+        return;
+      }
+      var cell = function (v) {
+        return D.parseRows('Date,Time,HR,SDNN,rMSSD,Total power\n2026-01-05,07:00,60,50,40,' + v)[0]._totalPow;
+      };
+      ['3 245', '3\u00a0245', '3\u202f245', "3'245", '60-70', '1.000.5', '12:30', 'n/a', '-', '60 (55-70)'].forEach(function (v) {
+        T.eq('∅ the cell ' + JSON.stringify(v) + ' refuses', cell(v), null);
+      });
+      [
+        ['60', 60],
+        ['60 ms', 60],
+        ['60ms', 60],
+        ['42.5 %', 42.5],
+        ['3245 ms²', 3245],
+        ['+7', 7],
+        ['.5', 0.5],
+        ['12.', 12],
+        ['1.2e3', 1200],
+        ['0', 0]
+      ].forEach(function (p) {
+        T.eq('CONTROL · the cell ' + JSON.stringify(p[0]) + ' reads', cell(p[0]), p[1]);
+      });
+      var KEYS = ['_stress', '_energy', '_focus', '_sns', '_psns', '_coherence'];
+      var row = function (a) {
+        return D.parseRows('Date,Time,HR,SDNN,rMSSD,Stress,Energy,Focus,SNS,PSNS,Coherence\n2026-01-05,07:00,60,50,40,' + a.join(','))[0];
+      };
+      var pick = function (r) {
+        return KEYS.map(function (k) {
+          return r[k];
+        }).join('/');
+      };
+      KEYS.forEach(function (k, i) {
+        var a = [40, 50, 60, 30, 70, 80];
+        a[i] = -1;
+        T.eq('∅ a negative ' + k.slice(1) + ' reads as absent', row(a)[k], null);
+        var seed = { tMs: Date.UTC(2026, 0, 5), _rmssd: 40, _upReason: 'no-upstream-export' };
+        seed[k] = -1;
+        T.eq('∅ …and a stored one comes back absent', H._rowFromSeed(seed)[k], null);
+      });
+      T.eq('CONTROL · scores of 0 and more stand', pick(row([0, 50, 60, 30, 70, 80])), '0/50/60/30/70/80');
+      var neg = D.derive([row([-1, 50, 60, 30, 70, 80])])[0];
+      T.ok('∅ a stress of -1 gives no welfare index and no stress sum', Number.isNaN(neg.d_welfare) && Number.isNaN(neg.d_stress_auc), neg.d_welfare + '/' + neg.d_stress_auc);
+    });
     group(
       'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
       'hrvdex-dsp · hrvdex-render · absence · import · export',
@@ -143963,7 +144011,7 @@
            subjective columns now parse absent → null, and the renderer omits the subscore. */
         T.ok(
           'subjective Welltory columns parse absent → null, NOT a fabricated 0 (§B3 — reverses the old ||0 rule)',
-          /_stress\s*=\s*_firstNum\(/.test(dsp) && /_energy\s*=\s*_firstNum\(/.test(dsp) && !/_stress\s*=\s*parseFloat\(.*\|\|\s*0\)/.test(dsp)
+          /_stress\s*=\s*notNegativeOrNull\(_firstNum\(/.test(dsp) && /_energy\s*=\s*notNegativeOrNull\(_firstNum\(/.test(dsp) && !/_stress\s*=\s*parseFloat\(.*\|\|\s*0\)/.test(dsp)
         );
         T.ok(
           'SDNN rolling filter is symmetric with rmssd7 (drops null/≤0)',

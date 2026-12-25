@@ -218,7 +218,12 @@
        thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
        safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
     if (s.indexOf(',') >= 0) return null;
-    var v = parseFloat(s);
+    /* ∅ — ONE CELL HOLDS ONE NUMBER (Tern #24406, item 7). `parseFloat` stops at the first character it
+       cannot read, so `3 245` with a space or a no-break space gave a total power of 3, and `60-70`
+       gave 60. A cell with a digit after its first number refuses. A unit such as `60 ms` has none. */
+    var m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(s);
+    if (!m || /\d/.test(s.slice(m[0].length))) return null;
+    var v = parseFloat(m[0]);
     return isFinite(v) ? v : null;
   }
 
@@ -462,12 +467,14 @@
       // every downstream composite currently rests on the coincidence that a real subjective score is
       // never exactly 0. The `_hasSubj` / `> 0` presence gates read `null > 0` as false, so the honest
       // seed changes nothing about which composites fire — it just stops the LIE being stored.
-      r._stress = _firstNum(r['Stress(HRV)'], r['Stress']);
-      r._energy = _firstNum(r['Energy(HRV)'], r['Energy']);
-      r._focus = _firstNum(r['Focus']);
-      r._sns = _firstNum(r['ANS balance(SNS)'], r['SNS']);
-      r._psns = _firstNum(r['ANS balance(PSNS)'], r['PSNS']);
-      r._coherence = _firstNum(r['Coherence index'], r['Coherence']);
+      /* A NEGATIVE VENDOR SCORE IS NO SCORE (Tern #24406, item 6). The export left it out and the row kept
+         it, so a stress of -1 gave a welfare index of Infinity on the page. */
+      r._stress = notNegativeOrNull(_firstNum(r['Stress(HRV)'], r['Stress']));
+      r._energy = notNegativeOrNull(_firstNum(r['Energy(HRV)'], r['Energy']));
+      r._focus = notNegativeOrNull(_firstNum(r['Focus']));
+      r._sns = notNegativeOrNull(_firstNum(r['ANS balance(SNS)'], r['SNS']));
+      r._psns = notNegativeOrNull(_firstNum(r['ANS balance(PSNS)'], r['PSNS']));
+      r._coherence = notNegativeOrNull(_firstNum(r['Coherence index'], r['Coherence']));
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
@@ -855,6 +862,9 @@
     r._hf = notNegativeOrNull(r._hf);
     r._lf = notNegativeOrNull(r._lf);
     r._vlf = notNegativeOrNull(r._vlf);
+    HRV_VENDOR_ONLY.forEach((k) => {
+      r[k] = notNegativeOrNull(r[k]);
+    });
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
