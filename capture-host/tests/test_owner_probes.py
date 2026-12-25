@@ -1209,6 +1209,11 @@ def test_presence_after_a_refused_stop(spec, want):
     assert calls.presence(scans, {"t": BASE + 100_000}) == want
 
 
+def test_the_report_holds_the_refused_stops():
+    rows = _rows((10, "StartDiscovery", None, 0.1, None), (16, "StopDiscovery", None, 0.1, NOT_READY))
+    assert calls.report(rows, [], {})["P5_scan_against_connect"]["scan_stops_refused"] == {"NotReady": 1}
+
+
 def test_the_whole_report():
     """0.75 h from the first row to the last; the daemon started at each end of it."""
     end = BASE + 2_700_000

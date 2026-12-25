@@ -338,7 +338,7 @@ def presence(scans: list[dict], op: dict) -> str:
     operation started counts from its start, if the record never ends it or a stop of it failed before."""
 
     def at(s: dict) -> int:
-        open_then = s["end"] is None or s.get("stop_failed", op["t"] + 1) <= op["t"] < s["end"]
+        open_then = s["end"] is None or s.get("stop_failed", math.inf) <= op["t"] < s["end"]
         return s["t"] if open_then else s["end"]
 
     before = [s for s in scans if not s["passive"] and op["t"] - OP_LOOKBACK_MS <= at(s) <= op["t"]]
