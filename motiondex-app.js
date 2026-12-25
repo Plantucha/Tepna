@@ -51,6 +51,14 @@ import { MOTIONUI } from './motiondex-render.js';
      the single-session export are unchanged. */
   var SESSIONS = {};
   var _mxSeq = 0;
+  /* THE NEWEST ACT OF THE READER OWNS THE PAGE, whichever read ends last (Tern #25744, M1), as on
+     EEGDex. A slow earlier drop used to paint over a later one, and a night came back after Clear all.
+     `SEQ` counts each drop, Demo and Clear all, and a read keeps the count that it began under.
+     `NIGHT_SEQ` is the count of the act that owns the page. `CLEAR_SEQ` is the count of the last Clear
+     all. A night that ends late still goes into the store, but not when it is older than Clear all. */
+  var SEQ = 0,
+    NIGHT_SEQ = 0,
+    CLEAR_SEQ = 0;
   function keepSession(summary) {
     if (!summary) return;
     var k = summary.t0Ms != null && isFinite(summary.t0Ms) ? 't' + summary.t0Ms : 'u' + ++_mxSeq;
@@ -140,13 +148,28 @@ import { MOTIONUI } from './motiondex-render.js';
     return rv.ok ? { ok: true, review: rv } : { ok: false, why: rv.message };
   }
 
+  // the slots that hold a recording; a sidecar slot carries the name of its stream in front
+  var STREAM_SLOTS = ['acc', 'gyro', 'mag', 'chestAcc'];
+
+  function setAsideReason(why) {
+    if (why === 'no-shared-time') return 'it shares no time with the first recording of the drop, so drop it alone';
+    if (why === 'sidecar-of-other-session') return 'sidecar-of-other-session: each row lies outside its ACC file';
+    return why;
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
-    var input = {},
-      names = [],
-      aside = [],
-      stored = [];
+    var seq = ++SEQ;
+    /* A drop with a recording takes the page at once. A stored export takes it when it is accepted,
+       because a refused one leaves the page as it was. */
+    if (
+      files.some(function (f) {
+        return STREAM_SLOTS.indexOf(slotFor(f.name)) >= 0;
+      })
+    )
+      NIGHT_SEQ = seq;
+    setStatus('Reading ' + files.length + ' file(s)…');
     Promise.all(
       files.map(function (f) {
         var slot = slotFor(f.name);
@@ -155,77 +178,157 @@ import { MOTIONUI } from './motiondex-render.js';
         });
       })
     ).then(function (read) {
-      /* Placed in DROP order, which `Promise.all` preserves in its resolved array. Each per-file
+      if (seq < CLEAR_SEQ) return;
+      /* One bad file used to end the read with an error that nobody caught, and the page kept the line
+         of the act before it (M6). */
+      try {
+        takeDrop(read, files, seq);
+      } catch (e) {
+        if (seq < NIGHT_SEQ) return;
+        RESULT = null;
+        setStatus('The read of ' + files.length + ' file(s) stopped: ' + ((e && e.message) || String(e)) + heldNote());
+        setExportReady(Object.keys(SESSIONS).length > 0);
+        MOTIONUI.renderSummary(null);
+      }
+    });
+  }
+
+  function takeDrop(read, files, seq) {
+    var input = {},
+      placed = [],
+      aside = [],
+      stored = [];
+    /* Placed in DROP order, which `Promise.all` preserves in its resolved array. Each per-file
          `.then` used to place its own slot in READ-COMPLETION order, so two parts for one slot
          overwrote each other by whichever read finished last, and the loser stayed counted in the
          status line. The first file in the drop wins the slot now, and a later one is set aside. */
-      read.forEach(function (r) {
-        /* SELF-INGEST: a `.json` is never an IMU stream, so it is held apart and judged below,
+    read.forEach(function (r) {
+      /* SELF-INGEST: a `.json` is never an IMU stream, so it is held apart and judged below,
            after the drop has said whether it also carries a recording. */
-        if (/\.json$/i.test(r.name)) {
-          stored.push(r);
-          return;
-        }
-        if (!r.slot || !r.txt) {
-          aside.push({ name: r.name, why: asideReason(r.name, r.slot, r.txt) });
-          return;
-        }
-        if (Object.prototype.hasOwnProperty.call(input, r.slot)) {
-          aside.push({ name: r.name, why: 'a second file for the `' + r.slot + '` slot — the first one in the drop is read' });
-          return;
-        }
-        input[r.slot] = r.txt;
-        names.push(r.name);
-      });
-      /* A RECORDING IN THE SAME DROP WINS, as it does on EEGDex: the recording is the richer answer,
-         and each stored export is named as set aside. With no recording, the FIRST stored export in
-         the drop is shown and a later one is named. */
-      var hasRecording = Object.keys(input).length > 0;
-      stored.forEach(function (r, i) {
-        if (hasRecording) aside.push({ name: r.name, why: 'a stored export beside a recording in one drop — the recording is read' });
-        else if (i > 0) aside.push({ name: r.name, why: 'a second stored export — the first one in the drop is shown' });
-      });
-      var asideNote = aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
-      if (stored.length && !hasRecording) {
-        var own = readOwnExport(stored[0]);
-        if (!own.ok) {
-          // a refused file leaves the screen as it was, and the status line carries the reason
-          setStatus(stored[0].name + ' — ' + own.why + asideNote);
-          return;
-        }
-        /* The stored session REPLACES the one on screen. RESULT is dropped and the export is
-           disarmed, because a review holds no live result to write, and a second export of a view
-           would re-stamp a past computation. The held live sessions stay in the store untouched. */
-        RESULT = null;
-        setExportReady(false);
-        MOTIONUI.renderReview(own.review);
-        var nEl = own.review.elements.length;
-        setStatus(stored[0].name + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote);
+      if (/\.json$/i.test(r.name)) {
+        stored.push(r);
         return;
       }
-      if (!Object.keys(input).length) {
-        MOTIONUI.renderSummary(null);
-        setStatus('No ACC / GYRO / MAGN stream read from ' + files.length + ' dropped file(s) — set aside ' + asideList(aside));
+      if (!r.slot || !r.txt) {
+        aside.push({ name: r.name, why: asideReason(r.name, r.slot, r.txt) });
         return;
       }
-      RESULT = MOTIONDSP.compute(input);
-      /* A FILE WITH NO PARSED ROW IS NOT A SESSION. It was kept under a sequence key, so the status
+      if (Object.prototype.hasOwnProperty.call(input, r.slot)) {
+        aside.push({ name: r.name, why: 'a second file for the `' + r.slot + '` slot — the first one in the drop is read' });
+        return;
+      }
+      input[r.slot] = r.txt;
+      placed.push(r);
+    });
+    /* ONLY A STREAM IS A RECORDING (M4). A sidecar alone used to count as one, so a stored export
+         beside it was set aside. A sidecar whose stream is not in the drop has nothing to describe. */
+    placed = placed.filter(function (r) {
+      var stream = r.slot.replace(/(Runs|Seams)$/, '');
+      if (Object.prototype.hasOwnProperty.call(input, stream)) return true;
+      delete input[r.slot];
+      aside.push({ name: r.name, why: 'a sidecar, and its ACC file is not in the drop' });
+      return false;
+    });
+    /* A RECORDING IN THE SAME DROP WINS, as it does on EEGDex: the recording is the richer answer,
+         and each stored export is named as set aside. With no recording, the FIRST stored export that
+         reads is shown. Each refused one is named with its own reason (M3), and so is a later one. */
+    var hasRecording = placed.length > 0,
+      own = null,
+      ownName = null,
+      refused = 0;
+    stored.forEach(function (r) {
+      if (hasRecording) {
+        aside.push({ name: r.name, why: 'a stored export beside a recording in one drop — the recording is read' });
+        return;
+      }
+      if (own) {
+        aside.push({ name: r.name, why: 'a second stored export — the first one that reads is shown' });
+        return;
+      }
+      var o = readOwnExport(r);
+      if (o.ok) {
+        own = o;
+        ownName = r.name;
+        return;
+      }
+      refused++;
+      aside.push({ name: r.name, why: o.why });
+    });
+    var asideNote = function () {
+      return aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
+    };
+    if (!hasRecording && seq < NIGHT_SEQ) return; // a newer act owns the page, and nothing here is a night to keep
+    if (own) {
+      /* The stored session REPLACES the one on screen. RESULT is dropped, because a review holds no
+           live result to write. Export writes the held live sessions, which stay in the store, and never
+           the review: a second export of a view would re-stamp a past computation. So the button stays on
+           while the store holds a night, and the line says what it writes (M5). */
+      NIGHT_SEQ = seq;
+      RESULT = null;
+      setExportReady(Object.keys(SESSIONS).length > 0);
+      MOTIONUI.renderReview(own.review);
+      var nEl = own.review.elements.length;
+      setStatus(ownName + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote() + heldNote());
+      return;
+    }
+    if (refused) {
+      // a refused file leaves the screen as it was, and the status line carries each reason
+      setStatus('No stored export was read' + asideNote());
+      return;
+    }
+    if (!hasRecording) {
+      RESULT = null;
+      MOTIONUI.renderSummary(null);
+      setStatus('No ACC / GYRO / MAGN stream read from ' + files.length + ' dropped file(s) — set aside ' + asideList(aside) + heldNote());
+      setExportReady(Object.keys(SESSIONS).length > 0);
+      return;
+    }
+    var result = MOTIONDSP.compute(input);
+    // a file of another session was read and then set aside, so the line must not count it as read
+    ((result && result.setAside) || []).forEach(function (a) {
+      placed = placed.filter(function (r) {
+        if (r.slot !== a.input) return true;
+        aside.push({ name: r.name, why: setAsideReason(a.reason) });
+        return false;
+      });
+    });
+    var untimed = placed.filter(function (r) {
+      return ((result && result.timeUnknown) || []).indexOf(r.slot) >= 0;
+    });
+    var names = placed.map(function (r) {
+      return r.name;
+    });
+    var untimedNote = untimed.length
+      ? ' · time unknown, so not compared with the other files: ' +
+        untimed
+          .map(function (r) {
+            return r.name;
+          })
+          .join(', ')
+      : '';
+    // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
+    if (result && names.length) result.fname = names[0];
+    var kept = hasRows(result);
+    if (kept) keepSession(result);
+    if (seq < NIGHT_SEQ) {
+      // a late night is in the store and can be exported, and the page stays with the newer act (M1)
+      if (kept) setExportReady(true);
+      return;
+    }
+    /* A FILE WITH NO PARSED ROW IS NOT A SESSION. It was kept under a sequence key, so the status
          line and the crossNight window counted a night that nobody recorded (Swift F18). The page still
          names what it dropped, and the held sessions stay ready to export. */
-      if (!hasRows(RESULT)) {
-        MOTIONUI.renderSummary(RESULT);
-        RESULT = null;
-        setStatus('No row parsed from ' + names.join(', ') + ' — not kept as a session' + asideNote + heldNote());
-        setExportReady(Object.keys(SESSIONS).length > 0);
-        return;
-      }
-      // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
-      if (RESULT && names.length) RESULT.fname = names[0];
-      keepSession(RESULT);
-      MOTIONUI.renderSummary(RESULT);
-      setStatus(names.length + ' of ' + files.length + ' file(s): ' + names.join(', ') + asideNote + sessionNote());
-      setExportReady(true);
-    });
+    if (!kept) {
+      RESULT = null;
+      MOTIONUI.renderSummary(result);
+      setStatus('No row parsed from ' + names.join(', ') + ' — not kept as a session' + asideNote() + heldNote());
+      setExportReady(Object.keys(SESSIONS).length > 0);
+      return;
+    }
+    RESULT = result;
+    MOTIONUI.renderSummary(RESULT);
+    setStatus(names.length + ' of ' + files.length + ' file(s): ' + names.join(', ') + asideNote() + untimedNote + sessionNote());
+    setExportReady(true);
   }
 
   function hasRows(summary) {
@@ -242,6 +345,7 @@ import { MOTIONUI } from './motiondex-render.js';
     // deterministic synthetic: a supine, quiet-breathing night (wrist ACC + chest ACC)
     var acc = MOTIONDSP.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 });
     var chest = MOTIONDSP.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 });
+    NIGHT_SEQ = ++SEQ;
     RESULT = null;
     MOTIONUI.renderSummary(MOTIONDSP.compute({ acc: acc, chestAcc: chest }));
     setStatus('Demo — deterministic synthetic (supine, 15 br/min). Not kept as a session, and not exported' + heldNote());
@@ -330,6 +434,8 @@ import { MOTIONUI } from './motiondex-render.js';
     if (input)
       input.addEventListener('change', function (e) {
         ingestFiles(e.target.files);
+        // `ingestFiles` copied the list, and an empty value lets the same file be chosen again
+        e.target.value = '';
       });
     if (zone) {
       zone.addEventListener('dragover', function (e) {
@@ -358,6 +464,7 @@ import { MOTIONUI } from './motiondex-render.js';
     // clear-all — drop the result + collapse every section back to its empty state
     if ($('mxClear'))
       $('mxClear').addEventListener('click', function () {
+        CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
         RESULT = null;
         SESSIONS = {};
         _mxSeq = 0;
