@@ -312,6 +312,11 @@ for §8 releases.
       tick. **Open until** the owner deploys and sets `seal.enabled`. That is the same switch as the
       phase B box above (vigil read-only 2026-11-29: there is no `/srv/tepna/outbox`, so sealing is off).
       The owner's script `deploy/enable-night-seal.sh` (2026-11-30, above) also installs these units.
+      **CODE CHANGED 2026-12-24 (#8810).** The audit now also refuses a seal whose file name is not the box
+      and night of its header, with the kind `name`. That kind belongs to the audit only, and the three
+      readers do not have it. The three readers refuse bytes after the payload, with the kind `payload`. A
+      night that holds fewer captured files or bytes than its seal keeps that seal, and the verdict is
+      UNKNOWN. So the re-issue of §11 does not replace a complete seal with a smaller one.
 - [ ] Residue rows, if any, in `briefs/RESIDUE.md`; header flipped to DONE with the measured numbers.
 
 ## 13 · Phase B — the three box-side decisions (Wren, 2026-09-21, written BEFORE building)
