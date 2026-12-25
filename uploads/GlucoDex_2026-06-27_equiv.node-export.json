@@ -42244,7 +42244,8 @@
           28.12,
           28.12
         ],
-        "gmiShortRecords": 0,
+        "gmiShortDays": 0,
+        "gmiUnknownDays": 0,
         "gmiLabel": "GMI"
       },
       "cv": {

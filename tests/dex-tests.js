@@ -1488,14 +1488,25 @@
         fusionLegend: function () {
           return '<fusion-legend/>';
         },
-        riskGauge: function () {
-          return '<gauge/>';
-        },
         durText: function (r) {
           return r.durDays == null ? 'active duration not measured' : r.durDays + ' d';
         },
         activeText: function (r) {
           return r.activeMin == null ? 'no rate' : 'hours';
+        },
+        /* 2026-12-25: the app calls these four for a signed change, a rate, a grade class and the
+           overlap sentence; the stub mirrors their contract. */
+        signedText: function (v) {
+          return v == null ? '\u2014' : (v > 0 ? '+' : '') + v;
+        },
+        rateText: function (v) {
+          return v == null ? '\u2014' : v + ' mg/dL/min';
+        },
+        sevHigh: function (v, okAt, warnAt) {
+          return v == null ? '' : v >= okAt ? 'ok' : v >= warnAt ? 'warn' : 'bad';
+        },
+        alignedText: function () {
+          return 'shared time';
         },
         cadText: function () {
           return 'cadence not measured';
@@ -1841,6 +1852,56 @@
       };
       T.eq('the fusion card prints an unmeasured dawn as a dash, not as "none"', dawnText(noDawn), '—');
       T.eq('CONTROL · a measured absence of a rise still prints "none"', dawnText(flatDawn), 'none');
+      /* Board #25122, card 19: the fusion holds no IR-risk band, in the result, the event or the card. */
+      var fNoBand = termsOf(riseDawn, 80);
+      T.eq(
+        'the fusion result holds no IR-risk key',
+        ['irBand', 'irScore', 'irSev'].filter(function (k) {
+          return k in fNoBand;
+        }),
+        []
+      );
+      T.eq('the fusion event keeps three meta keys and no band', Object.keys(fNoBand.events[0].meta).sort().join(','), 'autoRisk,concordance,glyVar');
+      var cardHtml = Object.keys(els)
+        .map(function (k) {
+          return els[k].innerHTML;
+        })
+        .join(' ');
+      T.ok('CONTROL · the rendered fusion card holds the plot title', cardHtml.indexOf('Autonomic ⟷ Glycemic') > 0, cardHtml.length + ' chars');
+      T.ok(
+        'the rendered card names no IR-risk and draws no gauge',
+        !/IR-risk|ir-band|rg-track|insulin-resistance/.test(cardHtml),
+        (/.{20}(IR-risk|ir-band|rg-track|insulin-resistance).{20}/.exec(cardHtml) || [''])[0]
+      );
+
+      /* F2 (board #25187) · a T-wave alternans over 47 µV draws its value, with no colour and no word. */
+      var twaHtml = function (uv) {
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.mage = 80;
+        fx.dawn = riseDawn;
+        var ej = ecgJson(CGM0, { durSec: 3600 });
+        ej.morphology.twa = uv;
+        fx.fusion = cap.computeFusion(fx, ej);
+        cap.renderFusion(fx);
+        var all = Object.keys(els)
+          .map(function (k) {
+            return els[k].innerHTML;
+          })
+          .join(' ');
+        var m = /<div class="gang-pill"[^>]*><b>TWA [^<]*<\/b>[^<]*<\/div>/.exec(all);
+        return {
+          pill: m ? m[0] : 'no TWA pill rendered',
+          flag: fx.fusion.morph && fx.fusion.morph.twa ? fx.fusion.morph.twa.abnormal : 'no twa',
+          note: fx.fusion.morph && fx.fusion.morph.twa ? fx.fusion.morph.twa.note : 'no twa'
+        };
+      };
+      var twaHigh = twaHtml(80),
+        twaLow = twaHtml(10);
+      T.eq('F2 · a TWA of 80 µV draws its value with no colour and no word', twaHigh.pill, '<div class="gang-pill"><b>TWA 80 µV</b></div>');
+      T.eq('F2 · a TWA of 10 µV draws the same plain pill', twaLow.pill, '<div class="gang-pill"><b>TWA 10 µV</b></div>');
+      T.eq('F2 CONTROL · the export flag stays for its readers', [twaHigh.flag, twaLow.flag], [true, false]);
+      T.eq('F2 · the note of the flag gives no verdict (board #25222)', twaHigh.note, 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.');
 
       /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
       var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });
@@ -84143,7 +84204,7 @@
       T.ok('F2 · and that is under the 14-day consensus floor', six.daily[0].gmiDays < 14, String(six.daily[0].gmiDays));
       var sixB = X.crossNightBlock(six.daily);
       T.eq('F2 · the short-record GMI label now fires on the shipped road', sixB.metrics.gmi.gmiLabel, 'GMI (under 14 d)');
-      T.eq('F2 · and the short record is counted', sixB.metrics.gmi.gmiShortRecords, 1);
+      T.eq('F2 · and the short record is counted', sixB.metrics.gmi.gmiShortDays, 1);
       T.eq('F2 · and the days ride beside the number, never as a null', JSON.stringify(sixB.metrics.gmi.gmiDays), JSON.stringify([six.gmiDays]));
       /* CONTROL · a record whose cadence nobody measured writes a null, and the label does not
            read a null as a short record. */
@@ -84303,7 +84364,7 @@
       }
       var blk = X.crossNightBlock([item(6.0, 3, 1e12), item(6.2, 5, 2e12), item(6.1, 9, 3e12)]);
       var g = blk.metrics.gmi;
-      T.eq('the short records are counted', g.gmiShortRecords, 3);
+      T.eq('the short records are counted', g.gmiShortDays, 3);
       T.eq('the days of wear travel beside the trend', JSON.stringify(g.gmiDays), '[3,5,9]');
       T.eq('the short-record label prints under 14 days', g.gmiLabel, 'GMI (under 14 d)');
       T.eq(
@@ -84314,7 +84375,7 @@
         'validated'
       );
       var long = X.crossNightBlock([item(6.0, 14, 1e12), item(6.2, 20, 2e12)]).metrics.gmi;
-      T.eq('CONTROL · 14 days and over reads the plain label', [long.gmiShortRecords, long.gmiLabel].join('|'), '0|GMI');
+      T.eq('CONTROL · 14 days and over reads the plain label', [long.gmiShortDays, long.gmiLabel].join('|'), '0|GMI');
       var absent = X.crossNightBlock([item(6.0, null, 1e12), item(6.2, null, 2e12)]).metrics.gmi;
       T.eq('an absent day count is null, not 0, and no short label', JSON.stringify([absent.gmiDays, absent.gmiLabel]), '[[null,null],"GMI"]');
     });
@@ -84704,7 +84765,7 @@
         T.eq('CONTROL · a measured 200-cell 5-min export keeps its hours', U.activeText(meas), Math.round(meas.activeMin / 60) + 'h');
         T.ok(
           'CONTROL · a measured ZERO stays a number, it is not swept up as absence',
-          U.activeText({ activeMin: 0, cadence: 5 }) === '0h',
+          U.activeText({ activeMin: 0, cadence: 5 }) === '0 min',
           'activeText=' + JSON.stringify(U.activeText({ activeMin: 0, cadence: 5 }))
         );
 
@@ -131275,33 +131336,28 @@
         T.skip('glucodex-app.js source', 'sources not provided in this runner');
         return;
       }
-      var start = src.indexOf('function regressLnRmssd(');
-      var end = src.indexOf('\n  function ', start + 10);
-      T.ok('regressLnRmssd is extractable', start >= 0 && end > start, 'extraction is testing nothing');
+      /* 2026-12-25 · the fallback is now `lnRmssdSdSlope`: the trend of the SD of ln RMSSD in each
+         30-minute window, with the floors of the producer. The guard on the time is the same guard,
+         so the same five shapes are held out of the new fit. */
+      var start = src.indexOf('function lnRmssdSdSlope(');
+      var end = src.indexOf('\n  const SLOPE_WHY', start + 10);
+      T.ok('lnRmssdSdSlope is extractable', start >= 0 && end > start, 'extraction is testing nothing');
       if (!(start >= 0 && end > start)) return;
-      var run = new Function('epochs', src.slice(start, end) + '; return regressLnRmssd(epochs);');
-      /* Four epochs at 10/20/30/40 min with a clean downward lnRMSSD trend; the fifth carries a bad tMin.
-         If the bad one is admitted it lands at x=0 and bends the slope — so the assertion is on the FIT,
-         not merely on a count, which is what a reader of this page would actually see. */
-      var good = [
-        { tMin: 10, rmssd: 60 },
-        { tMin: 20, rmssd: 50 },
-        { tMin: 30, rmssd: 42 },
-        { tMin: 40, rmssd: 35 }
-      ];
-      /* It returns the slope PER HOUR as a number (`+(slopePerMin * 60).toFixed(4)`), or null. */
-      var base = run(good.slice());
-      T.ok('the clean four-epoch regression fits', typeof base === 'number' && Number.isFinite(base), JSON.stringify(base));
+      var run = new Function('epochs', src.slice(start, end) + '; return lnRmssdSdSlope(epochs);');
+      /* 18 epochs at 5 min, so three windows of six. The spread grows by window, so the fit has a slope.
+         The bad epoch carries a large RMSSD: admitted at any place, it changes the SD of a window. */
+      var good = [];
+      for (var gi = 0; gi < 18; gi++) good.push({ tMin: gi * 5, rmssd: 40 * Math.exp((gi % 2 ? 1 : -1) * 0.05 * (Math.floor(gi / 6) + 1)) });
+      var base = run(good.slice()).slope;
+      T.ok('the clean 18-epoch fit gives a slope', typeof base === 'number' && Number.isFinite(base) && base > 0, JSON.stringify(base));
       ['null', 'array', 'string', 'nan', 'absent'].forEach(function (kind) {
         var bad = kind === 'null' ? null : kind === 'array' ? [] : kind === 'string' ? '25' : kind === 'nan' ? NaN : undefined;
-        var withBad = good.concat([{ tMin: bad, rmssd: 45 }]);
-        var got = run(withBad);
+        var got = run(good.concat([{ tMin: bad, rmssd: 400 }])).slope;
         T.ok('a tMin of ' + kind + ' does not enter the fit', typeof got === 'number' && Math.abs(got - base) < 1e-12, kind + ': slope ' + got + ' vs ' + base);
       });
-      /* ANTI-VACUITY: the guard must not reject everything — a fifth WELL-FORMED epoch must move the fit,
-         or every assertion above would pass on a function that always returns the same answer. */
-      var withGood = run(good.concat([{ tMin: 50, rmssd: 30 }]));
-      T.ok('a fifth well-formed epoch DOES move the fit', typeof withGood === 'number' && Math.abs(withGood - base) > 1e-12, 'slope ' + withGood + ' vs ' + base);
+      /* ANTI-VACUITY: a well-formed epoch inside the third window must move the fit. */
+      var withGood = run(good.concat([{ tMin: 88, rmssd: 400 }])).slope;
+      T.ok('a well-formed epoch DOES move the fit', typeof withGood === 'number' && Math.abs(withGood - base) > 1e-6, 'slope ' + withGood + ' vs ' + base);
       /* And the loose form is gone from the CODE — block-stripped, because this comment quotes it. */
       var code = src.replace(/\/\*[\s\S]*?\*\//g, '');
       T.ok('the bare isFinite on tMin is gone from the code', !/[^.\w]isFinite\(e\.tMin\)/.test(code), 'still present in code (not comment)');
@@ -150443,6 +150499,55 @@
           dsp.indexOf('GluDisp') < 0 && dsp.indexOf('_gluDispUnit') < 0 && dsp.indexOf('glucodex_dispUnit') < 0
         );
         T.ok('internal storage/normalisation still mg/dL (MGDL_PER_MMOL = 18.018)', dsp.indexOf('MGDL_PER_MMOL = 18.018') >= 0);
+      }
+    });
+
+    /* Tern #24367 · R3 R4 — a GlucoDex chart writes its labels in the display unit. The line chart wrote
+       raw mg/dL numbers below a header in mmol/L, and the AGP column title wrote a raw median with no
+       unit. The points stay in mg/dL. */
+    group('GlucoDex chart labels follow the display unit — the points stay in mg/dL', 'glucodex-render · glucodex-app · render-harness · known-answer · units', function (T) {
+      var GU = env.GLUUI;
+      var app = (env.sources || {})['glucodex-app.js'];
+      if (app) {
+        T.eq('R3 · the two glucose line charts of the app pass the axis formatter', app.split('yfmt: window.GluDisp.axis').length - 1, 2);
+        T.ok(
+          'R3 · the two limits in the patterns card follow the unit',
+          app.indexOf('&lt;${window.GluDisp.tick(70)} ${window.GluDisp.label()}') >= 0 && app.indexOf('~${window.GluDisp.tick(20)} ${window.GluDisp.label()}') >= 0,
+          'a literal mg/dL limit'
+        );
+      }
+      if (!(GU && GU.lineChart && GU.agpChart && GU.disp && typeof GU.disp.axis === 'function')) {
+        T.skip('env.GLUUI lineChart, agpChart and disp.axis wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var labels = function (svg) {
+        return (svg.match(/text-anchor="end"[^>]*>[^<]+</g) || []).map(function (m) {
+          return m.replace(/^.*>/, '').replace('<', '');
+        });
+      };
+      var pts = [
+        { x: 0, y: 12 },
+        { x: 1, y: 34 },
+        { x: 2, y: 25 }
+      ];
+      var hourly = [];
+      for (var b = 0; b < 48; b++) hourly.push({ h: b / 2, n: 20, p10: 100, p25: 120, p50: 142, p75: 160, p90: 185 });
+      var was = GU.disp.unit;
+      try {
+        GU.disp.set('mgdl');
+        var mg = GU.lineChart(pts, '#fff', { ymn: 0, med: 20, yfmt: GU.disp.axis });
+        T.eq('control · mg/dL labels are whole numbers', labels(mg), ['34', '0']);
+        T.ok('control · the AGP title names mg/dL', GU.agpChart(hourly).indexOf('<title>00:00 · median 142 mg/dL · n=20</title>') >= 0, 'no unit in the title');
+        GU.disp.set('mmol');
+        var mm = GU.lineChart(pts, '#fff', { ymn: 0, med: 20, yfmt: GU.disp.axis });
+        T.eq('R3 · mmol/L labels: 34 mg/dL is 1.9 and 0 is 0.0', labels(mm), ['1.9', '0.0']);
+        T.eq('R3 · the path of the chart is the same in the two units', (mm.match(/ d="[^"]*"/g) || []).join('|'), (mg.match(/ d="[^"]*"/g) || []).join('|'));
+        T.ok('R4 · the AGP title gives 142 mg/dL as 7.9 mmol/L', GU.agpChart(hourly).indexOf('<title>00:00 · median 7.9 mmol/L · n=20</title>') >= 0, 'a raw median');
+        T.eq('R3 · a negative difference keeps its sign', GU.disp.axis(-18.018), '-1.0');
+        T.eq('R3 · an absent value is a dash', [GU.disp.axis(null), GU.disp.axis(NaN)], ['\u2014', '\u2014']);
+        T.eq('control · a chart with no formatter keeps whole numbers', labels(GU.lineChart(pts, '#fff', { ymn: 0 })), ['34', '0']);
+      } finally {
+        GU.disp.set(was);
       }
     });
 
@@ -195015,7 +195120,7 @@
 
       /* S2 · the distribution draws one count series. */
       T.eq('S2 · a reading gives the distribution legend one disc', tiers(GU.distributionLegend([100])).join(','), 'measured');
-      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'readings per bin'), 'measured');
+      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'cells per bin'), 'measured');
       T.eq('S2 · no reading has no legend', GU.distributionLegend([]), '');
       T.eq('S2 · an absent reading has no legend', GU.distributionLegend([null]), '');
 
@@ -195040,7 +195145,7 @@
       );
       T.ok(
         'S2 · the distribution title borrows no disc, and its legend follows the chart',
-        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals\)\}/.test(app),
+        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals, dBridged\)\}/.test(app),
         'distribution site'
       );
       T.ok(
@@ -195152,7 +195257,7 @@
       T.eq('A1 · …and every one of the five measured columns is still a point', count(/[ML]/g, med), 5);
       T.eq('A1 · the 10-90 and IQR bands each break there too', count(/M/g, /<path d="([^"]*)" fill="[^"]*" opacity="\.12"/.exec(agp)[1]), 2);
       /* A8 · each column states its own n, and the absent one says it has no median. */
-      T.ok('A8 · a measured column states its n', /00:30 · median 105 · n=40/.test(agp), 'no column title');
+      T.ok('A8 · a measured column states its n', /00:30 · median 105 mg\/dL · n=40/.test(agp), 'no column title');
       T.ok('A8 · the absent column says so, with its n', /01:00 · no median \(n=1\)/.test(agp), 'no absent title');
       var lone = GU.agpChart([hr(0, 100), hr(0.5, null), hr(1, 105), hr(1.5, null), hr(2, 110), hr(2.5, null), hr(3, 115)]);
       T.eq('A1 · a measured column between two holes is a dot, not an invisible path', count(/<circle /g, lone), 4);
@@ -195245,6 +195350,238 @@
       T.eq('A2 · …from cell 10 to cell 20 of 40 across 400 px', [shade[0] && shade[0].x, shade[0] && shade[0].w], [100, 100]);
     });
 
+    /* Tern #24367 · R1 R2 — a wide view of the scope keeps a short low and breaks at a censored run. The
+       scope drew each k-th cell, so a 60 min low in a 90 d view was in the trace at about half of its
+       positions, and a censored run of that length was joined across. Made-up series only. */
+    group('GlucoScope wide view — a short low stays in the trace and a censored run breaks it', 'glucodex-render · render-harness · known-answer · absence', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.GlucoScope && GU.GlucoScope.prototype.draw)) {
+        T.skip('env.GLUUI.GlucoScope wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var FLAG = { WARMUP: 1, GAP: 2, GAP_LONG: 3, COMPRESSION: 4, BELOW: 5, ABOVE: 6 };
+      var H = 300;
+      var yOf = function (v) {
+        return 8 + ((260 - v) / 220) * (H - 28);
+      };
+      var yMini = function (v) {
+        return 2 + ((260 - v) / 220) * 36;
+      };
+      var near = function (a, b) {
+        return Math.abs(a - b) < 1e-6;
+      };
+      var run = function (N, mut, start, span) {
+        var gT = new Float64Array(N),
+          gV = new Float64Array(N),
+          gF = new Uint8Array(N);
+        for (var i = 0; i < N; i++) {
+          gT[i] = i * 300000;
+          gV[i] = 110;
+        }
+        mut(gV, gF);
+        var calls = [];
+        var ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '' };
+        ['clearRect', 'beginPath', 'fillText', 'strokeRect', 'stroke', 'setLineDash'].forEach(function (m) {
+          ctx[m] = function () {};
+        });
+        ['moveTo', 'lineTo', 'fillRect'].forEach(function (m) {
+          ctx[m] = function (a, b, c) {
+            calls.push({ m: m, x: a, y: b, w: c, fill: ctx.fillStyle });
+          };
+        });
+        var rec = {
+          ctx: ctx,
+          mctx: ctx,
+          canvas: { width: 1000, height: H },
+          mini: { width: 1000, height: 40 },
+          gV: gV,
+          gT: gT,
+          gF: gF,
+          FLAG: FLAG,
+          N: N,
+          cad: 5,
+          yLo: 40,
+          yHi: 260,
+          view: { start: start || 0, span: span || N }
+        };
+        GU.GlucoScope.prototype.draw.call(rec);
+        var main = calls.slice();
+        calls.length = 0;
+        GU.GlucoScope.prototype.drawMini.call(rec);
+        return { main: main, mini: calls.slice() };
+      };
+      var N90 = 90 * 288;
+      var lowMain = 0,
+        lowMini = 0,
+        highMain = 0,
+        liftMain = 0,
+        liftMini = 0,
+        shadeOk = 0,
+        panned = 0;
+      for (var off = 0; off < 60; off++) {
+        (function (at) {
+          var low = run(N90, function (gV) {
+            for (var k = 0; k < 12; k++) gV[at + k] = 45;
+          });
+          if (
+            low.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(45));
+            })
+          )
+            lowMain++;
+          if (
+            low.mini.some(function (c) {
+              return c.m === 'lineTo' && near(c.y, yMini(45));
+            })
+          )
+            lowMini++;
+          var pan = run(
+            N90,
+            function (gV) {
+              for (var k = 0; k < 12; k++) gV[at + k] = 45;
+            },
+            5000.4,
+            12000
+          );
+          if (
+            pan.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(45));
+            })
+          )
+            panned++;
+          var high = run(N90, function (gV) {
+            gV[at] = 240;
+          });
+          if (
+            high.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(240));
+            })
+          )
+            highMain++;
+          var cens = run(N90, function (gV, gF) {
+            for (var k = 0; k < 12; k++) {
+              gV[at + k] = NaN;
+              gF[at + k] = FLAG.BELOW;
+            }
+          });
+          if (
+            cens.main.filter(function (c) {
+              return c.m === 'moveTo' && near(c.y, yOf(110));
+            }).length === 2
+          )
+            liftMain++;
+          if (
+            cens.mini.filter(function (c) {
+              return c.m === 'moveTo' && near(c.y, yMini(110));
+            }).length >= 2
+          )
+            liftMini++;
+          var shade = cens.main.filter(function (c) {
+            return c.m === 'fillRect' && c.fill === 'rgba(255,107,122,.22)';
+          });
+          if (shade.length === 1 && shade[0].w >= 1) shadeOk++;
+        })(12960 + off);
+      }
+      T.eq('R1 · a 60 min low at 45 in a 90 d view is in the trace at each of 60 positions', lowMain, 60);
+      T.eq('R1 · …and in a view moved to a fraction of a cell', panned, 60);
+      T.eq('R1 · …and in the minimap', lowMini, 60);
+      T.eq('R1 · one high cell at 240 is in the trace at each of 60 positions', highMain, 60);
+      T.eq('R2 · a 60 min censored run lifts the pen at each of 60 positions', liftMain, 60);
+      T.eq('R2 · …and in the minimap', liftMini, 60);
+      T.eq('R2 · the censored run has one shade of one pixel or more', shadeOk, 60);
+      var flat = run(N90, function () {});
+      T.eq(
+        'control · a record with no hole draws with one pen-down',
+        flat.main.filter(function (c) {
+          return c.m === 'moveTo' && near(c.y, yOf(110));
+        }).length,
+        1
+      );
+      T.ok(
+        'control · a flat record puts no point off its level',
+        !flat.main.some(function (c) {
+          return c.m === 'lineTo' && c.x > 44 && !near(c.y, yOf(110)) && !near(c.y, yOf(70)) && !near(c.y, yOf(180)) && !near(c.y, 8 + H - 28);
+        }),
+        'a point off 110'
+      );
+      var near1 = run(40, function (gV) {
+        gV[17] = 45;
+      });
+      T.eq(
+        'control · with one cell for each bucket the trace has a line to each of the 39 cells after the first',
+        near1.main.filter(function (c) {
+          return c.m === 'lineTo' && (near(c.y, yOf(110)) || near(c.y, yOf(45)));
+        }).length,
+        39
+      );
+    });
+    /* Tern #24367 · R5 R7 R8 R9 — four small faults of the GlucoDex render. A record under 30 min printed
+       `0h`, the AGP drew each column at its left edge, the histogram legend called filled cells a direct
+       count of readings, and one zoom step made the view wider than a short record. */
+    group(
+      'GlucoDex render — minutes under one hour, AGP at the column middle, filled cells named, zoom inside the record',
+      'glucodex-render · glucodex-app · glucodex-profile · render-harness · known-answer',
+      function (T) {
+        var GU = env.GLUUI;
+        var src = env.sources || {};
+        if (src['glucodex-app.js']) {
+          T.ok(
+            'R5 · the app header reads the one text for a record under one day',
+            src['glucodex-app.js'].indexOf('r.durDays < 1 ? UI.activeText(r) : UI.durText(r)') >= 0 && src['glucodex-app.js'].indexOf("Math.round(r.activeMin / 60) + ' h'") < 0,
+            'a second rounding to hours'
+          );
+          T.ok('R8 · the app counts the filled cells of its own list', src['glucodex-app.js'].indexOf('UI.distributionLegend(dvals, dBridged)') >= 0, 'no count passed');
+        }
+        if (src['glucodex-profile.js']) T.ok('R5 · the profile reads the same text', src['glucodex-profile.js'].indexOf("Math.round(r.activeMin / 60) + ' h'") < 0, 'a second rounding to hours');
+        if (!(GU && GU.activeText && GU.agpChart && GU.distributionLegend && GU.GlucoScope)) {
+          T.skip(
+            'env.GLUUI activeText, agpChart, distributionLegend and GlucoScope wired',
+            'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+          );
+          return;
+        }
+        var at = function (m) {
+          return GU.activeText({ activeMin: m, cadence: 5 });
+        };
+        T.eq('R5 · 10, 25 and 59 active minutes print minutes', [at(10), at(25), at(59)], ['10 min', '25 min', '59 min']);
+        T.eq('control · 60 min, 90 min and 2 days keep their forms', [at(60), at(90), at(2880)], ['1h', '2h', '2.0d']);
+        T.eq('control · a refused rate still names itself', GU.activeText({ activeMin: null, cadence: null, cadenceReason: 'cadence-unmeasurable: x' }), 'no rate');
+
+        var hourly = [];
+        for (var b = 0; b < 48; b++) hourly.push({ h: b / 2, n: 20, p10: 100, p25: 120, p50: 142, p75: 160, p90: 185 });
+        var agp = GU.agpChart(hourly);
+        var med = (agp.match(/<path d="([^"]*)" fill="none"/) || [])[1] || '';
+        var xs = (med.match(/[ML][0-9.]+/g) || []).map(function (s) {
+          return +s.slice(1);
+        });
+        /* plot from x 42 to x 706, 664 wide: the middle of 00:00 to 00:30 is 42 + 664 × 0.25 / 24 */
+        T.eq('R7 · the first median sits at the middle of 00:00 to 00:30', xs[0], 48.9);
+        T.eq('R7 · the last median sits at the middle of 23:30 to 24:00', xs[xs.length - 1], 699.1);
+        T.eq('R7 · 48 columns give 48 points', xs.length, 48);
+        T.ok('control · the shade of a column still starts at its left edge', agp.indexOf('<rect x="42.0" y="14"') >= 0, 'the column moved');
+        var lone = GU.agpChart([hourly[0], { h: 0.5, n: 1, p50: null }, hourly[2], { h: 1.5, n: 1, p50: null }, hourly[4], { h: 2.5, n: 1, p50: null }, hourly[6]]);
+        T.ok('R7 · a lone column draws its dot at the column middle', /<circle cx="(\d+\.\d)"/.test(lone) && +RegExp.$1 > 42, lone.slice(0, 80));
+
+        var leg = function (n) {
+          return GU.distributionLegend([100, 110, 120], n).replace(/<[^>]+>/g, '');
+        };
+        T.ok('R8 · the legend names cells and gives the count of the filled ones', leg(7) === 'cells per bin \u00b7 7 of them filled across short gaps', leg(7));
+        T.ok('R8 · no filled cell is stated', leg(0) === 'cells per bin \u00b7 none filled across a gap', leg(0));
+        T.ok('R8 · an absent count is not a zero', leg(undefined) === 'cells per bin \u00b7 the count of cells filled across short gaps is not known', leg(undefined));
+        T.eq('control · no value, no legend', GU.distributionLegend([null, NaN], 0), '');
+
+        var zoom = function (N, span, factor) {
+          var rec = { view: { start: 0, span: span }, N: N, cad: 5, draw: function () {}, drawMini: function () {}, _emit: function () {} };
+          GU.GlucoScope.prototype.zoom.call(rec, factor, 0.5);
+          return rec.view;
+        };
+        T.eq('R9 · a record of 5 cells keeps a view of 5 cells or fewer', zoom(5, 5, 0.8).span, 5);
+        T.eq('R9 · …and the view starts at 0', zoom(5, 5, 0.8).start, 0);
+        T.eq('control · a long record still stops at the 120 min floor', zoom(1000, 100, 0.1).span, 24);
+        T.eq('control · a zoom out stops at the record', zoom(1000, 900, 1.25).span, 1000);
+      }
+    );
+
     /* Tern batch 71 · GR-2 — an absent number is not drawn and not graded (A4, A5, A6, A7). The scatter
        drops a point with an absent axis value, the TIR card prints its reading count, a null GMI prints a
        dash and grades neutral, and an empty distribution is a refusal. */
@@ -195304,9 +195641,9 @@
       'glucodex-render · render-harness · absence · RG-1',
       function (T) {
         var GU = env.GLUUI;
-        if (!(GU && GU.lineChart && GU.distribution && GU.riskGauge && GU.agpChart && GU.agpColumnDrawn)) {
+        if (!(GU && GU.lineChart && GU.distribution && GU.agpChart && GU.agpColumnDrawn)) {
           T.skip(
-            'env.GLUUI lineChart, distribution, riskGauge, agpChart and agpColumnDrawn wired',
+            'env.GLUUI lineChart, distribution, agpChart and agpColumnDrawn wired',
             'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
           );
           return;
@@ -195372,10 +195709,8 @@
           GU.distribution([100, 110, 120, 45, 45, 45]).length !== barsOf(without) || GU.distribution([100, 110, 120, 45, 45, 45]) !== without,
           'no change'
         );
-        /* A3 */
-        var gNull = GU.riskGauge(null, 'low', '#0f0');
-        T.ok('A3 · a null score draws no fill and no marker', gNull.indexOf('rg-fill') < 0 && gNull.indexOf('rg-marker') < 0, gNull);
-        T.ok('A3 control · a measured zero still draws its sliver', GU.riskGauge(0, 'low', '#0f0').indexOf('rg-fill') >= 0, 'zero lost its fill');
+        /* A3 · the gauge left with the IR-risk band (board #25188). No surface draws it, so no helper stays. */
+        T.eq('A3 · GLUUI carries no risk gauge', typeof GU.riskGauge, 'undefined');
         /* F1 */
         var floor = GU.AGP_MIN_COLUMN_N;
         T.ok('F1 · the floor is named and above the engine minimum of 2', typeof floor === 'number' && floor > 2, String(floor));
@@ -195398,6 +195733,272 @@
         T.ok('F1 · a night where every column is thin refuses the envelope', thinAll.indexOf('Not enough coverage') >= 0, thinAll.slice(0, 80));
       }
     );
+
+    /* Tern #24493 on the read #24476 of glucodex-app.js. A1: the fallback slope was the trend of the
+       LEVEL of ln RMSSD under the name of the trend of its SD. A2: the green banner said `same night`
+       while the glucose terms describe the full record. A3: a fall printed `+-10`. Four more points
+       printed mg/dL numbers in mmol/L mode, or gave an absent value the worst colour or a 0. */
+    group('GlucoDex fusion — the fallback slope is the slope of the window SD, and the words match the values', 'glucodex-app · glucodex-render · fusion · ∅', function (T) {
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var GU = env.GLUUI;
+      if (!src.trim()) T.skip('glucodex-app.js source', 'sources not provided in this runner');
+      else {
+        var start = src.indexOf('function lnRmssdSdSlope(');
+        var end = src.indexOf('\n  const SLOPE_WHY', start + 10);
+        T.ok('lnRmssdSdSlope is extractable', start >= 0 && end > start, 'extraction is testing nothing');
+        if (start >= 0 && end > start) {
+          var run = new Function('epochs', src.slice(start, end) + '; return lnRmssdSdSlope(epochs);');
+          /* 96 epochs at 5 min = 8 h. `level` in ln units per hour moves the level; `grow` moves the spread. */
+          var night = function (n, level, grow) {
+            var out = [];
+            for (var i = 0; i < n; i++) {
+              var h = (i * 5) / 60;
+              out.push({ tMin: i * 5, rmssd: 30 * Math.exp(level * h + (i % 2 ? 1 : -1) * (0.1 + grow * Math.floor(i / 6))) });
+            }
+            return out;
+          };
+          var up = run(night(96, 0.05, 0));
+          T.ok('A1 · a rising LEVEL with a constant spread gives a slope of 0', up.slope != null && Math.abs(up.slope) < 0.001, JSON.stringify(up));
+          var down = run(night(96, -0.1, 0));
+          T.ok('A1 · a falling level with a constant spread gives a slope of 0 also', down.slope != null && Math.abs(down.slope) < 0.001, JSON.stringify(down));
+          var wide = run(night(96, 0, 0.01));
+          T.ok('A1 · a growing SPREAD at a constant level gives a positive slope', wide.slope > 0.01, JSON.stringify(wide));
+          T.eq('A1 · the answer carries the count of windows in the fit', up.nWindows, 16);
+          var short11 = run(night(11, 0.05, 0.01));
+          T.ok('A1 · 11 epochs give null with the reason', short11.slope === null && short11.reason === 'under-12-timed-epochs', JSON.stringify(short11));
+          var two = run(night(12, 0.05, 0.01));
+          T.ok('A1 · 12 epochs in two windows give null with the reason', two.slope === null && two.reason === 'under-3-windows' && two.nWindows === 2, JSON.stringify(two));
+          var none = run(null);
+          T.ok('A1 · no epoch list gives null with a reason, never 0', none.slope === null && typeof none.reason === 'string', JSON.stringify(none));
+          /* TWO ROUTES, ONE QUANTITY: the producer and this fallback agree on the same epochs. */
+          var ED = env.ECGDSP;
+          if (ED && typeof ED.hrvStability === 'function') {
+            var ep = night(96, 0.03, 0.004);
+            ep[7].rmssd = null; // one epoch with no RMSSD leaves both fits
+            var prod = ED.hrvStability(ep);
+            var mine = run(ep);
+            T.ok(
+              'A1 · the fallback equals ECGDSP.hrvStability on the same epochs',
+              prod && mine.slope === prod.sigma_lnRMSSD_slope,
+              'fallback ' + mine.slope + ' vs producer ' + (prod && prod.sigma_lnRMSSD_slope)
+            );
+            T.ok('A1 · the producer refuses 11 epochs also', ED.hrvStability(night(11, 0.05, 0.01)) === null, 'the two floors differ');
+          } else T.skip('A1 · agreement with ECGDSP.hrvStability', 'ECGDSP not wired in this runner');
+        }
+        var code = src.replace(/\/\*[\s\S]*?\*\//g, '');
+        T.ok('A1 · the level fit is gone from the code', code.indexOf('regressLnRmssd') === -1, 'still present');
+        T.ok('A1 · the risk reads the new fit', code.indexOf('lnRmssdSdSlope(epochs)') >= 0 && code.indexOf('slopeReason') >= 0, 'computeFusion does not call it');
+        T.ok(
+          'A2 · the banner no longer says that the ECG falls inside the CGM window',
+          code.indexOf('falls inside the CGM window') === -1 && code.indexOf('UI.alignedText(') >= 0,
+          'old sentence present'
+        );
+        T.ok(
+          'A3 · no fixed plus before the dawn median',
+          code.indexOf('median +${window.GluDisp.val(r.dawn.medianDelta)}') === -1 && code.indexOf("'+' + window.GluDisp.val(r.dawn.medianDelta) + ' '") === -1,
+          'fixed plus present'
+        );
+        T.ok('the day table converts its mean', code.indexOf('<td class="mono">${d.mean}</td>') === -1 && code.indexOf('window.GluDisp.val(d.mean)') >= 0, 'raw d.mean');
+        T.ok('the excursion row prints the rate with a unit', code.indexOf('${e.rateMgMin}/min') === -1 && code.indexOf('UI.rateText(e.rateMgMin)') >= 0, 'bare rate');
+        T.ok('the table notes convert the calibration values', code.indexOf('r.calib.sensorMean +') === -1 && code.indexOf('r.calib.labEAG +') === -1, 'raw calibration value');
+        T.ok('an absent match of the nutrition log is not 0 shared days', code.indexOf('(n ? n.matchedDays : 0)') === -1, 'the 0 default is present');
+        T.ok('an absent TIR of a meal has no grade class', code.indexOf("m.tir >= 70 ? 'ok'") === -1 && code.indexOf('UI.sevHigh(m.tir, 70, 50)') >= 0, 'old class chain');
+        T.ok('an absent return percentage is not red', code.indexOf("ret == null ? 'var(--text2)'") >= 0, 'no null branch');
+      }
+      if (!(GU && GU.signedText && GU.rateText && GU.sevHigh && GU.alignedText && env.GluDisp)) {
+        T[env.GLUUI ? 'ok' : 'skip'](
+          'env.GLUUI signedText, rateText, sevHigh and alignedText wired',
+          env.GLUUI ? false : 'Node-lane only (dex-coload executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+        return;
+      }
+      env.GluDisp.set('mgdl');
+      T.eq('A3 · a fall of 10 prints its own sign', GU.signedText(-10), '-10');
+      T.eq('A3 · a rise of 12 prints a plus', GU.signedText(12), '+12');
+      T.eq('A3 · no change prints 0 with no sign', GU.signedText(0), '0');
+      T.eq('A3 · an absent change prints the dash', GU.signedText(null), '\u2014');
+      T.eq('the rate carries its unit in mg/dL', GU.rateText(1.5), '1.5 mg/dL/min');
+      T.eq('an absent rate prints the dash', GU.rateText(null), '\u2014');
+      env.GluDisp.set('mmol');
+      var fall = GU.signedText(-36.036);
+      var rate = GU.rateText(1.5);
+      env.GluDisp.set('mgdl');
+      T.eq('A3 · the fall keeps its sign in mmol/L', fall, '-2');
+      T.eq('the rate converts with two decimals in mmol/L', rate, '0.08 mmol/L/min');
+      T.eq('an absent percentage has no grade class', GU.sevHigh(null, 70, 50), '');
+      T.eq('…and a low one is bad', GU.sevHigh(10, 70, 50), 'bad');
+      T.eq('…and a high one is ok', GU.sevHigh(80, 70, 50), 'ok');
+      T.eq('…and 0 is a value, graded bad', GU.sevHigh(0, 70, 50), 'bad');
+      var oneMin = GU.alignedText(60000, 8 * 3600000);
+      T.ok('A2 · an overlap of one minute prints one minute of the 480', oneMin.indexOf('covers 1 min of the 480 min') >= 0, oneMin);
+      T.ok('A2 · it names the full CGM record as the glucose side', oneMin.indexOf('full CGM record') >= 0 && oneMin.indexOf('same night') === -1, oneMin);
+      var whole = GU.alignedText(8 * 3600000, 8 * 3600000);
+      T.ok('A2 · a full overlap says that the whole ECG is covered', whole.indexOf('covers the whole ECG recording (480 min)') >= 0 && whole.indexOf('full CGM record') >= 0, whole);
+    });
+
+    /* Tern #24627 on the read #24615 of glucodex-cross.js. The count of short GMI rows had the name
+       of a count of records, a row of unknown wear had no count, the list of wear lengths kept the
+       order of arrival beside a series in date order, and a null row stopped the block. */
+    group('GlucoDex cross — the GMI wear list follows the series, and its counts say what they count', 'glucodex-cross · crossnight · ∅', function (T) {
+      var GC = env.GluCross;
+      if (!(GC && typeof GC.crossNightBlock === 'function')) {
+        T.skip('env.GluCross.crossNightBlock', 'GluCross not wired in this runner');
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 0, 1);
+      var day = function (i, o) {
+        var r = { startMs: T0 + i * D, mean: 100 + i, gmi: 5.7, cv: 20, tir: 80, tbr: 1, tar: 19, coveragePct: 95, gmiDays: 20 };
+        for (var k in o || {}) r[k] = o[k];
+        return r;
+      };
+      /* C4 · day 0 is the short record, and it arrives second. */
+      var g = GC.crossNightBlock([day(3), day(0, { gmiDays: 2 }), day(1), day(2)]).metrics.gmi;
+      T.eq('C4 · the wear list has the order of the dates', JSON.stringify(g.gmiDays), '[2,20,20,20]');
+      var u = GC.crossNightBlock([day(1), day(0, { startMs: null, gmiDays: 3 }), day(0, { gmiDays: 5 }), day(2)]).metrics.gmi;
+      T.eq('C4 · an undated row goes last, as in the series', JSON.stringify(u.gmiDays), '[5,20,20,3]');
+      /* C1 · one record of 6 days: six day rows, each with the wear of the record. */
+      var six = GC.crossNightBlock(
+        [0, 1, 2, 3, 4, 5].map(function (i) {
+          return day(i, { gmiDays: 6 });
+        })
+      ).metrics.gmi;
+      T.eq('C1 · six day rows of one short record count as 6 days', six.gmiShortDays, 6);
+      T.ok('C1 · no key calls that count a count of records', !('gmiShortRecords' in six), Object.keys(six).join(','));
+      /* C2 · unknown wear has its own count beside the short count. */
+      var unk = GC.crossNightBlock([day(0, { gmiDays: null }), day(1, { gmiDays: null }), day(2), day(3, { gmiDays: 2 })]).metrics.gmi;
+      T.eq('C2 · two rows of unknown wear are counted', unk.gmiUnknownDays, 2);
+      T.eq('C2 · and they are not in the short count', unk.gmiShortDays, 1);
+      T.eq('C2 · CONTROL · a list with every wear known counts 0 unknown', six.gmiUnknownDays, 0);
+      var allUnk = GC.crossNightBlock(
+        [0, 1, 2, 3].map(function (i) {
+          return day(i, { gmiDays: null });
+        })
+      ).metrics.gmi;
+      T.eq('C2 · four unknown rows: 0 short, 4 unknown, plain label', [allUnk.gmiShortDays, allUnk.gmiUnknownDays, allUnk.gmiLabel].join('|'), '0|4|GMI');
+      /* C3 · a null row is a row with no value. */
+      var withNull = null,
+        threw = null;
+      try {
+        withNull = GC.crossNightBlock([day(0), null, day(2), day(3)]);
+      } catch (e) {
+        threw = e && e.message;
+      }
+      T.ok('C3 · a null row does not stop the block', threw === null && !!withNull, String(threw));
+      if (withNull) {
+        T.eq('C3 · the three rows with a value are in the mean', withNull.metrics.mean.n, 3);
+        T.eq('C3 · the null row is in the census of dropped items', withNull.metrics.mean.droppedItems.n, 1);
+        T.eq('C3 · and its wear is unknown', withNull.metrics.gmi.gmiUnknownDays, 1);
+      }
+    });
+
+    /* The owner ruled "lower depth" for the GlucoDex Stability Score on 2026-12-23 (board #19919). The
+       score is a blend of GlucoDex's own weights with no outside source, so it is not a first-view
+       card. The registry holds the depth, and the guide card shows the same tier. */
+    group('GlucoDex Stability Score — the registry and the guide hold it at the advanced depth', 'glucodex · registry · depth · guide-tier', function (T) {
+      var R = env.GlucoRegistry;
+      var e = R && R.REGISTRY && R.REGISTRY.stability;
+      T.ok('the GlucoDex registry carries a stability entry', !!e, e ? e.label : 'no entry');
+      if (!e) return;
+      T.eq('its depth is advanced', e.depth, 'advanced');
+      T.eq('its grade stays experimental', e.evidence, 'experimental');
+      var basic = Object.keys(R.REGISTRY)
+        .filter(function (id) {
+          return R.REGISTRY[id] && R.REGISTRY[id].depth === 'basic' && R.REGISTRY[id].evidence === 'experimental';
+        })
+        .sort();
+      T.eq('no experimental entry of GlucoDex is at the basic depth', basic, []);
+      var guide = env.docs && env.docs['GlucoDex Reference.html'];
+      T.ok('the GlucoDex guide reached this lane with text', typeof guide === 'string' && guide.length > 1000, typeof guide);
+      if (typeof guide !== 'string') return;
+      var at = guide.indexOf('<span class="ma">Stability Score</span>');
+      T.ok('the guide carries the Stability Score card', at > 0, 'index ' + at);
+      if (at < 0) return;
+      var open = guide.lastIndexOf('<div class="mc"', at);
+      var tag = guide.slice(open, guide.indexOf('>', open) + 1);
+      var chip = /<span class="mt([^"]*)">([^<]*)<\/span>/.exec(guide.slice(at, at + 400));
+      T.eq('the card opens with the advanced tier attribute', tag, '<div class="mc" data-tier="secondary">');
+      T.eq('the chip of the card reads Advanced', chip ? [chip[1].trim(), chip[2].trim()] : null, ['ta', 'Advanced']);
+    });
+
+    /* Board #25122, card 19: the IR-risk band is removed. It gave a three-word verdict under the name of
+       a disease from weights that GlucoDex chose, and no study holds it. The removal takes the card,
+       the table row, the KPI, the export field, the event `meta` keys and the guide entry. */
+    group('GlucoDex — the IR-risk band is gone from the registry, the export, the page and the guide', 'glucodex · removal · irBand · export · guide', function (T) {
+      var R = env.GlucoRegistry;
+      T.ok('the GlucoDex registry is wired', !!(R && R.REGISTRY && typeof R.idForLabel === 'function'));
+      if (!(R && R.REGISTRY)) return;
+      T.ok('CONTROL · the registry still resolves a label that stays', R.idForLabel('Stability Score') === 'stability', String(R.idForLabel('Stability Score')));
+      T.ok('the registry holds no irBand entry', !('irBand' in R.REGISTRY));
+      T.ok('…and the old label resolves to no entry', R.idForLabel('IR-risk band') == null || !(R.idForLabel('IR-risk band') in R.REGISTRY), String(R.idForLabel('IR-risk band')));
+
+      /* The export, on a made-up record with a made-up fusion result that still carries the old keys. */
+      var G = env.GLUDSP,
+        GD = env.GlucoDex;
+      T.ok('the GlucoDex engine and its export builder are wired', !!(G && G.analyze && GD && GD.buildSummaryExport));
+      if (G && G.analyze && GD && GD.buildSummaryExport) {
+        var T0 = Date.UTC(2026, 5, 12, 0, 0, 0),
+          f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0 };
+        for (var i = 0; i < 2000; i++) {
+          f.tMs.push(T0 + i * 5 * 60000);
+          f.vMgdl.push(110 + Math.round(25 * Math.sin(i / 20)) + (i % 2 ? 2 : 0));
+        }
+        var r = G.analyze(f, null, {});
+        var single = JSON.stringify(GD.buildSummaryExport(r, {}));
+        T.ok('CONTROL · the single-node export states that no fusion ran', /"available":false/.test(single));
+        T.ok('the single-node export names no IR-risk', !/IR-risk|irRisk|insulin-resist/i.test(single), (/.{30}(IR-risk|irRisk|insulin-resist).{30}/i.exec(single) || [''])[0]);
+        r.fusion = {
+          inputs: { usedSlope: false, nEpochs: 0 },
+          slopeRecomputed: false,
+          slope: null,
+          autoRisk: 0.9,
+          glyVar: 0.9,
+          irBand: 'Higher',
+          irScore: 0.9,
+          irSev: 'bad',
+          concordance: 'concordant-high',
+          nightOverlap: true,
+          morph: null
+        };
+        var fused = null,
+          threw = null;
+        try {
+          fused = JSON.stringify(GD.buildSummaryExport(r, {}));
+        } catch (e) {
+          threw = String((e && e.message) || e);
+        }
+        T.ok('the export of a record with a fusion result builds', threw === null && !!fused, String(threw));
+        if (fused) {
+          T.ok('CONTROL · that export carries the fusion block', fused.indexOf('"autonomicRiskVector"') > 0 && fused.indexOf('"concordance":"concordant-high"') > 0);
+          T.ok(
+            'it carries no irRisk field, no band and no disease name',
+            !/irRisk|irBand|irScore|"Higher"|insulin-resist/i.test(fused),
+            (/.{30}(irRisk|irBand|irScore|"Higher"|insulin-resist).{30}/i.exec(fused) || [''])[0]
+          );
+        }
+      }
+
+      /* The page text. Node lane only: `glucodexAppSource` is a run-tests.mjs seam. */
+      var app = env.glucodexAppSource;
+      if (typeof app === 'string' && app.length > 1000) {
+        T.ok('CONTROL · the app source still computes the fusion', app.indexOf('glucose_autonomic_correlation') > 0);
+        T.ok(
+          'the app source names no IR-risk band',
+          !/irBand|irScore|irSev|IR-risk|insulin-resistance/.test(app),
+          (/.{20}(irBand|irScore|irSev|IR-risk|insulin-resistance).{20}/.exec(app) || [''])[0]
+        );
+        T.ok('the fusion event carries the three keys that stay', app.indexOf('meta: { concordance, autoRisk, glyVar }') > 0);
+        T.ok('CONTROL · the table still has the glycemic variability row', app.indexOf("['Glycemic variability', f.glyVar,") > 0);
+        T.ok('…and that row has no colour from a limit of the app', /\['Glycemic variability', f\.glyVar, '0–1', '—', 'neutral',/.test(app) && !/f\.glyVar < 0\.\d+ \? 'ok'/.test(app));
+      } else T.skip('the app source is read', 'Node-lane only (glucodexAppSource is a Node-lane seam)');
+
+      var guide = env.docs && env.docs['GlucoDex Reference.html'];
+      T.ok('the GlucoDex guide reached this lane with text', typeof guide === 'string' && guide.length > 1000, typeof guide);
+      if (typeof guide === 'string') {
+        T.ok('CONTROL · the guide still carries the Stability Score card', guide.indexOf('<span class="ma">Stability Score</span>') > 0);
+        T.ok('the guide carries no IR-risk card and no such name', !/IR-risk|insulin-resistance/i.test(guide), (/.{20}(IR-risk|insulin-resistance).{20}/i.exec(guide) || [''])[0]);
+      }
+    });
 
     group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {
       var src = env.sources || {};

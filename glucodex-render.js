@@ -4,8 +4,8 @@
    GlucoDex · RENDER  (glucodex-render.js)
    ────────────────────────────────────────────────────────────────────────
    · GlucoScope — canvas glucose-trace explorer: TIR background bands, greyed
-     gap/warm-up spans, pan/zoom + minimap. Decimation is render-only (the
-     ECGDex envelope-pyramid idea, applied to one CGM channel).
+     gap/warm-up spans, pan/zoom + minimap. Decimation is render-only: a wide view draws the lowest
+     and the highest cell of each bucket (the ECGDex envelope idea, applied to one CGM channel).
    · hand-rolled inline-SVG charts: AGP percentile envelope · TIR stacked bar ·
      daily overlay · glucose distribution · the autonomic⟷glycemic fusion plot.
    Exposes window.GLUUI.
@@ -87,6 +87,12 @@ window.evBadge = evBadge;
     tick(mgdl) {
       return _gluDispUnit === 'mmol' ? _GLU_MMOL_LABEL[mgdl] || (+mgdl / _GLU_MMOL).toFixed(1) : String(mgdl);
     },
+    /* R3 · an axis label of a chart whose points stay in mg/dL: a whole number in mg/dL, one decimal
+       in mmol/L. The sign stays, so a signed difference uses it too. An absent value prints a dash. */
+    axis(mgdl) {
+      if (mgdl == null || !isFinite(+mgdl)) return '\u2014';
+      return _gluDispUnit === 'mmol' ? (+mgdl / _GLU_MMOL).toFixed(1) : (+mgdl).toFixed(0);
+    },
     range(lo, hi) {
       return GluDisp.tick(lo) + '–' + GluDisp.tick(hi);
     },
@@ -155,8 +161,46 @@ window.evBadge = evBadge;
   }
   function activeText(r) {
     const m = r && r.activeMin;
-    if (m != null) return m >= 1440 ? (m / 1440).toFixed(1) + 'd' : Math.round(m / 60) + 'h';
+    /* R5 · under one hour the text gives minutes. A record of 25 min printed `0h`, which reads as no
+       active time. */
+    if (m != null) return m >= 1440 ? (m / 1440).toFixed(1) + 'd' : m < 60 ? Math.round(m) + ' min' : Math.round(m / 60) + 'h';
     return cadState(r) === 'refused' ? 'no rate' : CAD_UNKNOWN;
+  }
+  /* A3 · a change of glucose with its own sign, in the display unit. The pages printed a fixed `+`
+     before the value, so a fall of 10 printed `+-10`. An absent value gives the dash. */
+  function signedText(mgdl) {
+    if (mgdl == null || !isFinite(+mgdl)) return '\u2014';
+    const v = GluDisp.delta(mgdl);
+    return (v > 0 ? '+' : '') + v;
+  }
+  /* A rate of change with its unit. The rate is stored in mg/dL per minute; the excursion row printed
+     that number bare beside values in mmol/L. Two decimals in mmol/L, because one decimal turns
+     1.5 mg/dL per minute into 0.1. */
+  function rateText(mgPerMin) {
+    if (mgPerMin == null || !isFinite(+mgPerMin)) return '\u2014';
+    return GluDisp.isMmol() ? (+mgPerMin / _GLU_MMOL).toFixed(2) + ' mmol/L/min' : +mgPerMin + ' mg/dL/min';
+  }
+  /* The grade class of a percentage where a high value is good. An absent value has no grade: the
+     comparison `null >= 70` is false, so an absent value took the worst class. */
+  function sevHigh(v, okAt, warnAt) {
+    if (v == null || !isFinite(+v)) return '';
+    return v >= okAt ? 'ok' : v >= warnAt ? 'warn' : 'bad';
+  }
+  /* A2 · the sentence under a measured overlap of the ECG span and the CGM record. It gives the shared
+     minutes, and it says which side is the ECG night and which side is the full CGM record. The page
+     said `falls inside the CGM window` and `the same night` for an overlap of one minute, and the
+     glucose terms of the score (CV, MAGE, dawn rise) describe every day of the record. */
+  function alignedText(overlapMs, ecgSpanMs) {
+    const min = (ms) => Math.round(ms / 60000);
+    const whole = ecgSpanMs != null && overlapMs >= ecgSpanMs;
+    const share = whole
+      ? 'The CGM record covers the whole ECG recording (' + min(ecgSpanMs) + ' min).'
+      : 'The CGM record covers ' + min(overlapMs) + ' min' + (ecgSpanMs != null ? ' of the ' + min(ecgSpanMs) + ' min' : '') + ' of the ECG recording.';
+    return (
+      '\u2713 <b>Shared time.</b> ' +
+      share +
+      ' The autonomic values are from this ECG night. The glucose values (CV, MAGE, dawn rise, night CV) are from the full CGM record, not from this night only.'
+    );
   }
   /* An episode list is null when the rate was refused: the detectors time a run, so nothing was looked
      for. The pill prints the token; a 0 here would say that the nights were searched. */
@@ -424,7 +468,12 @@ window.evBadge = evBadge;
           const x0 = sxCell(runS),
             x1 = sxCell(i);
           ctx.fillStyle = exCol[runFlag] || 'rgba(150,160,175,.14)';
-          ctx.fillRect(Math.max(padL, x0), padT, Math.min(padL + plotW, x1) - Math.max(padL, x0), plotH);
+          /* R2 · a run in the view shades one device pixel or more. A censored run in a wide view was
+             narrower than a pixel, and the page showed no mark for it. */
+          const xa = Math.max(padL, x0),
+            xb = Math.min(padL + plotW, x1);
+          const sw = Math.max(dpr, xb - xa);
+          ctx.fillRect(Math.min(xa, padL + plotW - sw), padT, sw, plotH);
           runS = ex ? i : null;
           runFlag = ex ? f : null;
         }
@@ -436,25 +485,25 @@ window.evBadge = evBadge;
       let pen = false,
         prevCol = null;
       const colOf = (v) => (v < CUT.vlow ? BAND.vlow : v < CUT.low ? BAND.low : v <= CUT.high ? C.teal : v <= CUT.vhigh ? BAND.high : BAND.vhigh);
-      // decimate: at most ~2px per sample
+      /* R1 · a wide view draws the LOWEST and the HIGHEST cell of each bucket, never each k-th cell. A
+         stride dropped the cells between two drawn cells, so a short low was absent from the trace at a
+         part of the pan positions. A bucket sits on the absolute cell index, so a pan does not change the
+         cells that a bucket holds.
+         R2 · a bucket splits at each change of class, and a cell with no value lifts the pen. A censored
+         run shorter than a bucket thus breaks the line. With one cell for each bucket this draws each
+         cell, as before. */
       const stepDraw = Math.max(1, Math.floor(((span / plotW) * dpr) / 1.2));
-      ctx.beginPath();
-      for (let i = i0; i <= i1; i += stepDraw) {
-        const x = sxCell(i),
-          y = sy(this.gV[i]);
-        const isGap = this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i]);
-        if (isGap) {
-          if (pen) {
-            ctx.stroke();
-            pen = false;
-          }
-          continue;
-        }
-        const col = colOf(this.gV[i]);
+      const clsOf = (i) => {
+        const f = this.gF[i];
+        if (f === this.FLAG.WARMUP || !isFinite(this.gV[i])) return 'none';
         /* A2 · a bridged cell was never measured. GAP_LONG draws as a thin dashed line at low opacity and a
            short GAP at reduced opacity, so the pen never reads a carried value as a reading. */
-        const f = this.gF[i];
-        const cls = f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+        return f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+      };
+      const point = (i, cls) => {
+        const x = sxCell(i),
+          y = sy(this.gV[i]);
+        const col = colOf(this.gV[i]);
         const key = col + '|' + cls;
         const style = () => {
           ctx.strokeStyle = col;
@@ -476,7 +525,32 @@ window.evBadge = evBadge;
           ctx.moveTo(x, y);
           prevCol = key;
         } else ctx.lineTo(x, y);
+      };
+      let lo = -1,
+        hi = -1,
+        runCls = null;
+      const flush = () => {
+        if (lo < 0) return;
+        point(Math.min(lo, hi), runCls);
+        if (lo !== hi) point(Math.max(lo, hi), runCls);
+        lo = hi = -1;
+      };
+      ctx.beginPath();
+      for (let i = i0; i <= i1; i++) {
+        const cls = clsOf(i);
+        if (cls !== runCls || i % stepDraw === 0) flush();
+        runCls = cls;
+        if (cls === 'none') {
+          if (pen) {
+            ctx.stroke();
+            pen = false;
+          }
+          continue;
+        }
+        if (lo < 0 || this.gV[i] < this.gV[lo]) lo = i;
+        if (hi < 0 || this.gV[i] > this.gV[hi]) hi = i;
       }
+      flush();
       if (pen) ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.setLineDash([]);
@@ -495,24 +569,46 @@ window.evBadge = evBadge;
       ctx.lineWidth = 1;
       ctx.beginPath();
       let pen = false;
+      /* R1 · each pixel column draws from its highest cell to its lowest cell. One cell for each column
+         dropped a short low. R2 · a column that holds a cell with no value lifts the pen after it. */
+      const colCells = (px) => {
+        const a = Math.floor((px / W) * this.N);
+        return [a, Math.max(a, Math.min(this.N, Math.floor(((px + 1) / W) * this.N)) - 1)];
+      };
       for (let px = 0; px < W; px++) {
-        const i = Math.floor((px / W) * this.N);
-        if (this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i])) {
+        const [a, b] = colCells(px);
+        let lo = Infinity,
+          hi = -Infinity,
+          hole = false;
+        for (let i = a; i <= b; i++) {
+          if (this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i])) {
+            hole = true;
+            continue;
+          }
+          if (this.gV[i] < lo) lo = this.gV[i];
+          if (this.gV[i] > hi) hi = this.gV[i];
+        }
+        if (hi === -Infinity) {
           pen = false;
           continue;
         }
-        const y = sy(this.gV[i]);
         if (!pen) {
-          ctx.moveTo(px, y);
+          ctx.moveTo(px, sy(hi));
           pen = true;
-        } else ctx.lineTo(px, y);
+        } else ctx.lineTo(px, sy(hi));
+        if (lo !== hi) ctx.lineTo(px, sy(lo));
+        if (hole) pen = false;
       }
       ctx.stroke();
       // A2 · the minimap marks each GAP_LONG run, which the line above bridges.
       ctx.fillStyle = 'rgba(150,160,175,.3)';
       let gapS = null;
       for (let px = 0; px <= W; px++) {
-        const longGap = px < W && this.gF[Math.floor((px / W) * this.N)] === this.FLAG.GAP_LONG;
+        let longGap = false;
+        if (px < W) {
+          const [a, b] = colCells(px);
+          for (let i = a; i <= b && !longGap; i++) longGap = this.gF[i] === this.FLAG.GAP_LONG;
+        }
         if (longGap && gapS === null) gapS = px;
         if (!longGap && gapS !== null) {
           ctx.fillRect(gapS, 0, Math.max(1, px - gapS), H);
@@ -529,7 +625,9 @@ window.evBadge = evBadge;
     }
     zoom(factor, frac) {
       const c = this.view.start + this.view.span * (frac == null ? 0.5 : frac);
-      let span = Math.max(Math.round(120 / this.cad), Math.min(this.N, this.view.span * factor));
+      /* R9 · the span is never larger than the record. The 120 min floor was larger than a record of a
+         few cells, and the view then showed cells that do not exist. */
+      let span = Math.min(this.N, Math.max(Math.round(120 / this.cad), Math.min(this.N, this.view.span * factor)));
       let start = Math.max(0, Math.min(this.N - span, c - span * (frac == null ? 0.5 : frac)));
       this.view = { start, span };
       this.draw();
@@ -639,6 +737,9 @@ window.evBadge = evBadge;
       ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    /* R7 · a column holds the readings of its full width, so its percentiles draw at its MIDDLE. They
+       drew at its left edge, 15 min early for a half-hour column, and the band stopped at 23:30. */
+    const mx = (b) => sx(b.h + 12 / hourly.length);
     /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
        the median break at each absent column, so no line is drawn through hours nobody measured. */
     const runs = [];
@@ -654,19 +755,19 @@ window.evBadge = evBadge;
     const band = (key0, key1) =>
       runs
         .map((run) => {
-          const up = run.map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+          const up = run.map((b) => mx(b).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
           const dn = run
             .slice()
             .reverse()
-            .map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
+            .map((b) => mx(b).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
           return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
         })
         .join(' ');
-    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
+    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + mx(b).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
     // A single measured column between two holes has no neighbour to join, so it gets a dot.
     const dots = runs
       .filter((run) => run.length === 1)
-      .map((run) => `<circle cx="${sx(run[0].h).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
+      .map((run) => `<circle cx="${mx(run[0]).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
       .join('');
     // Each column states its own n; an absent column is shaded and says so.
     const colW = (W - P.l - P.r) / hourly.length;
@@ -677,7 +778,9 @@ window.evBadge = evBadge;
         const tip =
           clock(b.h) +
           ' · ' +
-          (absent ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+          (absent
+            ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')'
+            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n);
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -747,6 +850,9 @@ window.evBadge = evBadge;
       P = { l: 46, r: 14, t: 14, b: 24 },
       n = pts.length;
     if (!n) return '';
+    /* R3 · the points stay in the stored unit, and `opts.yfmt` writes the two axis labels. A glucose
+       chart passes `GluDisp.axis`, so its labels follow the display unit of its header. */
+    const yfmt = opts.yfmt || ((v) => v.toFixed(0));
     /* RG-1 A1 · a point with no y is a HOLE. It never reaches toFixed, never draws at 0 mg/dL, and the
        path breaks there, so no stroke joins the two measured neighbours across it. */
     const runs = [];
@@ -793,8 +899,8 @@ window.evBadge = evBadge;
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${opts.med != null ? `<line x1="${P.l}" y1="${sy(opts.med).toFixed(1)}" x2="${W - P.r}" y2="${sy(opts.med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
-    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymx.toFixed(0)}</text>
-    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymn.toFixed(0)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${yfmt(ymx)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${yfmt(ymn)}</text>
     ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
@@ -912,9 +1018,20 @@ window.evBadge = evBadge;
     if (!Array.isArray(daysCells) || !dayOverlayDrawn(daysCells)) return '';
     return seriesLegend([{ ev: rawDisc('One day of sensor glucose readings on the 24-h clock — direct readings'), col: C.teal, op: '.5', label: 'one day of readings' }]);
   }
-  function distributionLegend(vals) {
+  /* R8 · the list holds grid cells, and a part of them can be cells that the cleaner filled across a
+     short gap. The legend said "a direct count" of readings. It now names the cells and gives the count
+     of the filled ones, as the TIR card does. An absent count says that it is absent. */
+  function distributionLegend(vals, nBridged) {
     if (!Array.isArray(vals) || !vals.some((v) => v != null && Number.isFinite(v))) return '';
-    return seriesLegend([{ ev: rawDisc('Count of sensor glucose readings in each glucose bin — a direct count'), col: BAND.tir, label: 'readings per bin' }]);
+    const known = nBridged != null && Number.isFinite(nBridged);
+    const tail = !known
+      ? ' \u00b7 the count of cells filled across short gaps is not known'
+      : nBridged > 0
+        ? ' \u00b7 ' + nBridged.toLocaleString() + ' of them filled across short gaps'
+        : ' \u00b7 none filled across a gap';
+    return seriesLegend([
+      { ev: rawDisc('Count of grid cells with a glucose value in each glucose bin. A cell filled across a short gap is in the count'), col: BAND.tir, label: 'cells per bin' + tail }
+    ]);
   }
   function fusionLegend(items) {
     if (!(items || []).some((i) => Number.isFinite(i.x) && Number.isFinite(i.y))) return '';
@@ -958,13 +1075,6 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
-  // risk gauge bar (directional IR-risk band)
-  function riskGauge(pct, band, col) {
-    /* RG-1 A3 · no value draws no gauge. `Math.max(3, null)` drew the 3 % sliver a measured zero gets. */
-    if (pct == null || !Number.isFinite(pct)) return '<div class="rg-track" title="not measured"></div>';
-    return `<div class="rg-track"><div class="rg-fill" style="width:${Math.max(3, Math.min(100, pct))}%;background:${col}"></div><div class="rg-marker" style="left:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
-  }
-
   global.GLUUI = {
     GlucoScope,
     agpChart,
@@ -980,7 +1090,6 @@ window.evBadge = evBadge;
     dayOverlayLegend,
     distributionLegend,
     fusionLegend,
-    riskGauge,
     cadToken,
     hypoCountHtml,
     refusalBlock,
@@ -994,6 +1103,10 @@ window.evBadge = evBadge;
     cadText,
     durText,
     activeText,
+    signedText,
+    rateText,
+    sevHigh,
+    alignedText,
     cadNote,
     CAD_UNKNOWN,
     COLORS: C,
