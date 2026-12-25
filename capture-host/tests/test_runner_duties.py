@@ -47,3 +47,15 @@ def test_every_runner_meets_the_duty(duty):
 
 def test_the_link_error_list_is_the_dispatch():
     assert set(capture.LINK_ERROR_SITES) == _runners() - EXEMPT_RUNNERS
+
+
+# `run_viatom` serves an older ring that no configuration of this box names, and the ring advertises in
+# short bursts only: a scan of 6 s would miss it more often than its connect does.
+FIND_EXEMPT = {"run_viatom"}
+
+
+def test_every_runner_finds_its_sensor_before_it_connects():
+    bare = {r for r in _runners() - EXEMPT_RUNNERS if "_connect" in _names(r)}
+    assert bare == FIND_EXEMPT
+    finds = {r for r in _runners() if {"_connect_found", "_connect_scan"} & _names(r)}
+    assert finds == _runners() - EXEMPT_RUNNERS - FIND_EXEMPT

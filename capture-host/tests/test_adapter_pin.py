@@ -553,7 +553,11 @@ def test_every_bonding_and_connect_site_in_a_device_task_asks_device_adapter():
     conns = [
         (i, ln)
         for i, ln in enumerate(lines, 1)
-        if "async with _connect(addr" in ln or "async with _connect_scan(addr" in ln
+        if any(f"async with {c}(addr" in ln for c in ("_connect", "_connect_found", "_connect_scan"))
     ]
-    assert len(conns) == 4, [i for i, _ in conns]
-    assert [i for i, ln in conns if "adapter=device_adapter(dev)" not in ln] == []
+    assert len(conns) == 5, [i for i, _ in conns]
+    # Four are the device tasks. The fifth is inside `_connect_found`, which hands on the adapter that its
+    # caller gave it: `test_find_before_connect.py` holds that the scan and the connect both get it.
+    assert [ln.strip() for _, ln in conns if "adapter=device_adapter(dev)" not in ln] == [
+        "async with _connect(addr, adapter=adapter) as client:"
+    ]

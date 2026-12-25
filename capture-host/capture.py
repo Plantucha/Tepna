@@ -2750,6 +2750,79 @@ async def _connect(addr: str, adapter: str | None = None):
         await _safe_disconnect(client)
 
 
+# ── FIND BEFORE CONNECT, for the Polar sensors and the Muse ───────────────────────────────────────
+#
+# A connect to a sensor that nobody wears held `_CONNECT_LOCK` for its whole 30 s limit, and each other
+# sensor waited behind it. A scan answers the same question in a short fixed time. It runs UNDER the lock,
+# because a scan beside a connect of another sensor is what BlueZ refuses with `InProgress`.
+_FIND_SCAN_S = 6.0  # the lock time of one scan. No measurement of a worn sensor's answer time exists yet (P1)
+_FIND_EMPTY_LIMIT = 5  # after this many empty scans in sequence, one connect goes with no scan before it
+_FIND_EMPTY: dict[str, int] = {}  # address -> empty scans in sequence
+
+
+async def _sensor_has_link(addr: str) -> bool:
+    """Does the daemon or BlueZ hold a link to this address? A linked sensor does not advertise, so a scan
+    would call it absent. False also when BlueZ does not answer: the scan then runs, and the full connect
+    after `_FIND_EMPTY_LIMIT` empty scans covers the rest."""
+    if any(st.get("connected") and st.get("address") == addr for st in STATUS.get("devices", {}).values()):
+        return True
+    try:
+        info = await bonding._btctl(f"info {addr}\nquit\n", timeout=6)
+    except Exception as e:
+        log.debug("%s: could not ask BlueZ for a link before the scan (%r)", addr, e)
+        return False
+    return info is not None and "Connected: yes" in info
+
+
+async def _find_sensor(addr: str, adapter: str | None = None) -> int:
+    """Decide if a connect to `addr` is worth the lock. Raises `BleakDeviceNotFoundError` when a scan ran
+    and did not see it. Returns the number of empty scans that this connect overrides: 0 for a usual one."""
+    from bleak.exc import BleakDeviceNotFoundError as _NotFound
+
+    empty = _FIND_EMPTY.get(addr, 0)
+    if empty >= _FIND_EMPTY_LIMIT:
+        _FIND_EMPTY.pop(addr, None)
+        return empty
+    if await _sensor_has_link(addr):
+        return 0
+    blestats.attempt("scan", addr)
+    seen = await _device_on_air(addr, _FIND_SCAN_S, adapter)
+    if seen is False:
+        _FIND_EMPTY[addr] = empty + 1
+        blestats.fail("scan", addr, _NotFound.__name__)
+        raise _NotFound(addr, f"{addr} not advertising (asleep / out of range / held by phone)")
+    _FIND_EMPTY.pop(addr, None)
+    if seen is None:
+        blestats.fail("scan", addr, "unanswered")  # not "absent": connect, as before this step existed
+    else:
+        blestats.ok("scan", addr)
+    return 0
+
+
+@contextlib.asynccontextmanager
+async def _connect_found(addr: str, adapter: str | None = None):
+    """`_connect`, after `_find_sensor`. A connect that overrides empty scans is counted as its own
+    operation, `connect_unseen`: each success there is a sensor that was present and that the scan missed."""
+    unseen = await _find_sensor(addr, adapter)
+    if unseen:
+        blestats.attempt("connect_unseen", addr)
+        n = blestats.attempts("connect_unseen", addr)
+        if n == 1 or n % 10 == 0:  # an unworn sensor gets here some hundred times in a day
+            log.info("%s: %d empty scans in sequence; full connect with no scan (number %d)", addr, unseen, n)
+    linked = False
+    try:
+        async with _connect(addr, adapter=adapter) as client:
+            linked = True
+            if unseen:
+                blestats.ok("connect_unseen", addr)
+                log.info("%s: the full connect reached a sensor that %d scans did not see", addr, unseen)
+            yield client
+    except BaseException as exc:
+        if unseen and not linked:
+            blestats.fail("connect_unseen", addr, type(exc).__name__)
+        raise
+
+
 # The O2Ring advertises only in SHORT bursts while worn (finger-in), so a bare BleakClient(addr).connect()
 # (fixed-timeout resolve) routinely misses the window after a drop → BleakDeviceNotFoundError. Mirror
 # pull_session.py: an EARLY-EXIT scan that returns the instant the ring advertises. The Polar straps are
@@ -4659,7 +4732,7 @@ async def run_polar(dev: dict, root: str):
         # the connected session — an UnboundLocalError on every device that never reached the PMD path.)
         try:
             _set(name, connected=False, address=addr, last_error=None)
-            async with _connect(addr, adapter=device_adapter(dev)) as client:
+            async with _connect_found(addr, adapter=device_adapter(dev)) as client:
                 _set(name, connected=True)
                 _OPT_QUIET.discard(addr)
                 log.info("%s connected", name)
@@ -6153,7 +6226,7 @@ async def run_muse_athena(dev: dict, root: str):
         stalled = False
         try:
             _set(name, connected=False, address=addr, last_error=None)
-            async with _connect(addr, adapter=device_adapter(dev)) as client:
+            async with _connect_found(addr, adapter=device_adapter(dev)) as client:
                 _set(name, connected=True, preset=preset)
                 eeg_key = _live_key("eeg", _dev_tag(dev))
                 BUS.register(
@@ -9126,12 +9199,15 @@ class DeviceNotAdvertising(Exception):
     string, which is the mistake this whole line of work has been correcting."""
 
 
-async def _device_on_air(address: str, budget_s: float) -> bool | None:
+async def _device_on_air(address: str, budget_s: float, adapter: str | None = None) -> bool | None:
     """Is this address advertising? True / False / None when the question could not be asked.
 
     None is NOT False, and the distinction is the safety property: a scan that errors, or a bleak that
     cannot be imported, must leave the caller doing exactly what it did before. Only a definitive
-    "nothing on the air" is allowed to skip work."""
+    "nothing on the air" is allowed to skip work.
+
+    THE SCAN HOLDS `_CONNECT_LOCK`, for `budget_s` and at most 3 s more when BlueZ does not end it. It ran
+    with no lock until 2026-12-24, and a scan then broke the connect of another sensor (`InProgress`)."""
     try:
         import bleak
 
@@ -9140,13 +9216,14 @@ async def _device_on_air(address: str, budget_s: float) -> bool | None:
         # work. Written as two whole calls rather than a `**kwargs` splat: bleak's signature is
         # overloaded, and a dict splat there produces FIVE new errors instead of fixing one (measured).
         # Same shape `polar_psftp` already uses at its BleakClient call.
-        hci = await adapter_hci()
-        scan = (
-            bleak.BleakScanner.find_device_by_address(address, timeout=budget_s, adapter=hci)
-            if hci
-            else bleak.BleakScanner.find_device_by_address(address, timeout=budget_s)
-        )
-        dev = await asyncio.wait_for(scan, timeout=budget_s + 3.0)
+        hci = await (adapter_hci(adapter) if adapter else adapter_hci())
+        async with _CONNECT_LOCK:
+            scan = (
+                bleak.BleakScanner.find_device_by_address(address, timeout=budget_s, adapter=hci)
+                if hci
+                else bleak.BleakScanner.find_device_by_address(address, timeout=budget_s)
+            )
+            dev = await asyncio.wait_for(scan, timeout=budget_s + 3.0)
         return dev is not None
     except Exception as e:  # scan failed, adapter busy, bleak absent — cannot tell
         log.debug("presence check for %s could not be answered (%r)", address, e)
@@ -9189,9 +9266,7 @@ async def polar_offline_op(address: str, op, timeout: float | None = None, prese
     # certainly present.
     if presence_check_s and not (name and STATUS["devices"].get(name, {}).get("connected")):
         if await _device_on_air(address, presence_check_s) is False:
-            raise DeviceNotAdvertising(
-                f"{address} is not advertising — skipped the offline op without taking the connect lock"
-            )
+            raise DeviceNotAdvertising(f"{address} is not advertising — skipped the offline op with no connect")
     # ONE download at a time across ALL devices (see offline_lock) — raises OfflineBusy if another device
     # is mid-download, instead of letting two pulls fight over the single radio.
     async with offline_lock.slot(name or address):
