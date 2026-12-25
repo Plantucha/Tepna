@@ -15988,6 +15988,42 @@
         fused.confirmedAHI != null && fused.confirmedAHIReason == null,
         JSON.stringify({ ahi: fused.confirmedAHI, why: fused.confirmedAHIReason })
       );
+
+      /* ── AR-1 (Tern #26047 §3) · a refused index tested nothing, so it has no p-value. Before the
+         repair both refusals published `pAtLeastObserved: 1`, and the tile printed "p(spurious)=1". */
+      var nm = function (a) {
+        return (a && a.nullModel) || {};
+      };
+      T.eq('AR-1 · no surge: the p-value is null, not 1', nm(noSurge).pAtLeastObserved, null);
+      T.eq('AR-1 · …and belowChance does not change', nm(noSurge).belowChance, true);
+      // A MotionDex record shares the OxyDex night, so the fusion runs; the ECGDex night shares no time with it.
+      var late = { node: 'ECGDex', t0Ms: t0 + 9 * H, endMs: t0 + 17 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: {}, series: {} };
+      var apart = RF([rec('OxyDex', ds), rec('MotionDex', []), late], {}).apnea;
+      T.eq('AR-1 · no common time: the reason is no-overlap', apart && apart.confirmedAHIReason, 'no-overlap');
+      T.eq('AR-1 · …and the p-value is null, not 1', nm(apart).pAtLeastObserved, null);
+      T.eq('AR-1 · …and belowChance does not change', nm(apart).belowChance, true);
+      // CONTROL — surges 5 min after each desat confirm nothing, and the null still ran: the p stays.
+      var far = [];
+      for (i = 0; i < 12; i++) far.push(surge(t0 + i * 600000 + 300000));
+      var none = RF([rec('OxyDex', ds), rec('ECGDex', far)], {}).apnea;
+      T.ok(
+        'AR-1 · CONTROL · surges and no confirmed event keep a p-value and no reason',
+        none && none.findings.length === 0 && none.confirmedAHIReason == null && typeof nm(none).pAtLeastObserved === 'number',
+        JSON.stringify({ n: none && none.findings.length, why: none && none.confirmedAHIReason, p: nm(none).pAtLeastObserved })
+      );
+      T.ok('AR-1 · CONTROL · a fused night keeps its p-value', typeof nm(fused).pAtLeastObserved === 'number', String(nm(fused).pAtLeastObserved));
+      var CT = env.IntegratorRender && env.IntegratorRender.confirmedEventsTile;
+      if (typeof CT !== 'function') {
+        T.skip('AR-1 · the tile text', 'IntegratorRender not co-loaded in this runner');
+        return;
+      }
+      var tNo = CT(noSurge),
+        tApart = CT(apart),
+        tNone = CT(none);
+      T.eq('AR-1 · tile · no surge prints the reason, and no p-value', tNo.sub, 'no autonomic surge in the overlap · ' + noSurge.overlapHours + ' h overlap');
+      T.eq('AR-1 · tile · no common time prints the reason, and no p-value', tApart.sub, 'no recorded overlap to score · 0 h overlap');
+      T.ok('AR-1 · tile · a refused index is not "unconfirmed"', tNo.value === '0' && tApart.value === '0', tNo.value + ' / ' + tApart.value);
+      T.ok('AR-1 · tile · CONTROL · a night that ran the null prints its p', /^p\(spurious\)=0?\.?\d/.test(tNone.sub) && tNone.value === '0 (unconfirmed)', tNone.value + ' | ' + tNone.sub);
     });
 
     group('IZ-1 · one zone rule for the three overlap readers, and a derived anchor dates no clock-only row', 'integrator-dsp · iz1-overlap-zone · iz1-derived-anchor', function (T) {

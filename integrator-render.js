@@ -626,6 +626,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
      headline, so the headline does not count them in. */
+  /* ∅ AR-1 (Tern #26047 §3) — THE TILE OF CONFIRMED EVENTS. A refused index (`confirmedAHIReason`
+     set) tested nothing, so the tile prints the reason of `_ahiText`, and no p-value and no lone dash.
+     A night that ran the null prints its p. Pure and exported, so the text is pinned with no DOM. */
+  function _confirmedEventsTile(a) {
+    var below = !!(a.nullModel && a.nullModel.belowChance);
+    var hours = a.overlapHours != null ? a.overlapHours + ' h overlap' : 'overlap not stated';
+    if (a.confirmedAHIReason != null) return { value: String(a.findings.length), sub: _ahiText(a).why + ' · ' + hours };
+    var p = a.nullModel && a.nullModel.pAtLeastObserved != null ? a.nullModel.pAtLeastObserved : null;
+    if (!below) return { value: String(a.findings.length), sub: hours };
+    return { value: a.findings.length + ' (unconfirmed)', sub: (p != null ? 'p(spurious)=' + p : 'p(spurious) not published') + ' · ' + hours };
+  }
   function _recordingCount(n, w) {
     var out = ((w && w.nodesExcluded) || []).length + ((w && w.nodesEndUnknown) || []).length;
     return (out > 0 ? n - out + ' of ' : '') + n + ' recordings';
@@ -659,9 +670,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
          measurement nor an absence a reader can act on. `nullModel.pAtLeastObserved` is the night's
          own p-value, and a dash stands where the model published none. */
-      var _pNull = a.nullModel && a.nullModel.pAtLeastObserved != null ? a.nullModel.pAtLeastObserved : null;
-      var cSub = below ? 'p(spurious)=' + (_pNull != null ? _pNull : '—') + ' · ' + a.overlapHours + ' h' : a.overlapHours + ' h overlap';
-      k.push(kpi('Confirmed events', a.findings.length + (below ? ' (unconfirmed)' : ''), cSub, below ? 'neutral' : 'good', 'confirmed_apnea'));
+      var _ce = _confirmedEventsTile(a);
+      k.push(kpi('Confirmed events', _ce.value, _ce.sub, below ? 'neutral' : 'good', 'confirmed_apnea'));
       /* ∅ F1 (Tern batch 127) — A RATE NEEDS BOTH OF ITS COUNTS. The guard read the
          denominator alone, so a null numerator reached `100 * null`, which is 0, and the tile
          printed "0%" over the sub-line "null/2 desats paired". A match rate of zero is a real
@@ -2743,6 +2753,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchNote,
     apneaGapText: _apneaGapText,
     recordingCount: _recordingCount,
+    confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,
     respCompareHtml,
     hrCompareHtml,

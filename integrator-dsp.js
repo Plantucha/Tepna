@@ -2965,7 +2965,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
          and an expectation over that empty population are absences, not measured zeros. */
       nullModel: {
         expectedConfirmed: null,
-        pAtLeastObserved: 1,
+        /* ∅ AR-1 (Tern #26047 §3) — no surrogate ran over an empty pool, so there is no p-value.
+           `belowChance` stays true, because other pages read it. */
+        pAtLeastObserved: null,
         belowChance: true,
         surgeRatePerHr: null,
         directionalWindowSec: leadMaxSec + trailMaxSec,
@@ -3311,7 +3313,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
          rounds to 0.012 at 3 dp — i.e. the exported p would sit BELOW the exported pFloor, which is
          incoherent on its face and exactly what the floor exists to rule out. Caught by this
          change's own test group, not by review. */
-      pAtLeastObserved: +pAtLeast.toFixed(4),
+      /* ∅ AR-1 — a refused index (`no-overlap`, `no-surge-population`) tested nothing: its p is null.
+         A night with surges and no confirmed event keeps its p. */
+      pAtLeastObserved: _ahiReason == null ? +pAtLeast.toFixed(4) : null,
       belowChance: belowChance,
       surgeRatePerHr: +(surgeRate * 3600).toFixed(1),
       // which observer the rate came from, and who else saw surges — so a reader can tell a
