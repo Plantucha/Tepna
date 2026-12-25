@@ -98,6 +98,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "source": f"{ACC}.txt",
                 "stream_id": 1,
                 "refused": None,
+                "no_device_stamp_rows": 0,
                 "rate": 10,
                 "rate_from": "recorded",
                 "rows": 35,
@@ -112,6 +113,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "source": f"{BASE}.txt",
                 "stream_id": 3,
                 "refused": None,
+                "no_device_stamp_rows": 0,
                 "rate": 10,
                 "rate_from": "recorded",
                 "rows": 45,
@@ -163,6 +165,14 @@ def test_headers_footers_and_offsets(tmp_path):
             "sample_count": str(len(x["t"])),
         }
     assert mk["v"] == ["run-start samples=30"] and mk["t"] == [sig["t"][0]]
+
+
+def test_the_entry_counts_the_rows_with_no_device_stamp(tmp_path):
+    lines = rows(40)
+    host, _dev, value = lines[35].split(";")
+    lines[35] = f"{host};;{value}"
+    m, _streams = export(night(tmp_path, lines), tmp_path)
+    assert m["files"][0]["no_device_stamp_rows"] == 1 and m["files"][0]["dropped"]["absent-row"] == 1
 
 
 def test_a_gap_stays_a_hole_and_each_run_is_marked(tmp_path):

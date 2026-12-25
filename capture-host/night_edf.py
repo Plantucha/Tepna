@@ -119,13 +119,16 @@ class Stream:
         self.values = [array(code) for _ in names]
         self.rows = 0  # every data row the file holds, readable or not
         self.bad_bytes = 0  # the data rows with a byte that is not UTF-8: each one is an absent row
+        self.no_stamp = 0  # the whole data rows with an empty device stamp: each one is an absent row
 
 
 def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
     """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
     the header (the O2Ring `# timebase=` note) is a comment, as it is between rows. A last row with no
     line end is an absent row: the cut can go through its value, and `-1` of `-1234` is still a number.
-    A byte that is not UTF-8 reads as U+FFFD, so its row is absent and counted, and the night goes on."""
+    A byte that is not UTF-8 reads as U+FFFD, so its row is absent and counted, and the night goes on.
+    A row with an empty device stamp has samples but no place on the device axis. It is absent too, and
+    `no_stamp` counts it, so that a reader can tell a hole of the clock from a damaged row."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         head: list[str] = []
         for line in fh:  # a for, never a while: a mutant of a while condition hangs the gate
@@ -141,7 +144,9 @@ def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
                 continue
             st.bad_bytes += "\ufffd" in line
             whole = line.endswith("\n")
-            got = _row(line.split(";"), len(head), cols, num) if whole else None  # int() reads past the line end
+            fields = line.split(";")
+            got = _row(fields, len(head), cols, num) if whole else None  # int() reads past the line end
+            st.no_stamp += whole and len(fields) == len(head) and not fields[1].strip()
             if got is not None:
                 st.pos.append(st.rows)
                 st.host_ms.append(got[0])
@@ -484,6 +489,7 @@ def export_file(path: str, out_dir: str) -> dict:
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
         return entry
     entry["bad_byte_rows"] = st.bad_bytes
+    entry["no_device_stamp_rows"] = st.no_stamp
     if len(set(st.dev_ns)) < MIN_ANCHORS:
         entry["refused"] = "no-device-clock"  # one constant device stamp (O2Ring writes 0): no second clock
         return entry
