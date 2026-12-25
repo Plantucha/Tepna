@@ -151272,13 +151272,14 @@
           T.ok('A4 · the table slices by the named cap', rsrc.indexOf('.reverse().slice(0, HRV_TABLE_CAP)') >= 0);
           T.ok('A4 · ANTI-VACUITY: the literal 60 is gone from the slice', rsrc.indexOf('.reverse().slice(0, 60)') < 0);
           T.ok('A4 · the caption takes textContent, so no markup reaches it', rsrc.indexOf('cnt.textContent = hrvTableCountText(rows.length)') >= 0);
-          /* A10 · THE SWEEP. Tern named six sites; the file holds fourteen `rows.map` fills (fifteen before the ANS Load lost its bands, #25469). Each one
+          /* A10 · THE SWEEP. Tern named six sites; the file holds twelve `rows.map` fills. The ANS Load (#25469), and SNS/PSNS
+           over pNN50 with the rMSSD ratio (#25222), have one fill and no bands. Each one
            must read its value through `hrvFillFor`, through `debtColor` (guarded since the
            recovery-debt fix), or inside a block that computes and guards its own value. */
           var fillLines = rsrc.split(String.fromCharCode(10)).filter(function (l) {
             return /backgroundColor: (session[Rr]|r)ows\.map\(/.test(l); // the two scatter fills read the session rows, not the day axis
           });
-          T.eq('A10 · the sweep population is the thirteen per-point fills the file holds', fillLines.length, 13);
+          T.eq('A10 · the sweep population is the twelve per-point fills the file holds', fillLines.length, 12);
           var unguarded = fillLines.filter(function (l) {
             return l.indexOf('hrvFillFor(') < 0 && l.indexOf('hrvGradeFill(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
           });
@@ -191764,7 +191765,7 @@
 
           /* ── ONE BAND TABLE · board #19107, #19111 ── */
           var ids = H.run('Object.keys(HRV_BANDS)');
-          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 32, String(ids.length));
+          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 31, String(ids.length));
           T.eq(
             'bands · an absent value has no grade, for each metric',
             ids
@@ -192498,7 +192499,7 @@
           T.ok('…with one fill, and no colour for each value', ansSet.length === 1 && typeof ansSet[0].backgroundColor === 'string', JSON.stringify(ansSet[0] && ansSet[0].backgroundColor));
           T.eq('…in the blue that has no verdict', ansSet.length === 1 && ansSet[0].borderColor, S7.run("rgba('blue', 1)"));
           T.eq('…its table column has no colour rule', S7.run("TABLE_COLS.filter((c) => c.key === 'd_ans_load').map((c) => typeof c.color).join(',')"), 'undefined');
-          T.eq('CONTROL · a column with limits keeps its colour rule', S7.run("TABLE_COLS.filter((c) => c.key === 'd_ari').map((c) => typeof c.color).join(',')"), 'function');
+          T.eq('CONTROL · a column with limits keeps its colour rule', S7.run("TABLE_COLS.filter((c) => c.key === 'd_si').map((c) => typeof c.color).join(',')"), 'function');
 
           /* Item 1: no ground truth entered means no line. */
           s7load([
