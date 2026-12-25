@@ -50371,6 +50371,26 @@
         rates.push(re.fallRate);
         T.eq(name + ' · A1 · an absent end row is no fall (not 97 − null)', re.artifact, false);
         T.ok(name + ' · A1 · …the fall rate stays at the measured glide', re.fallRate <= 1.5, String(re.fallRate));
+        /* Tern #24884 — the fall-rate test reads SpO2 only, so an absent pulse does not skip it. */
+        [
+          ['a null pulse', null],
+          ['an empty pulse', []]
+        ].forEach(function (np) {
+          var bare = function (c, series) {
+            return sg(Object.assign({}, c.ev), np[1], series === undefined ? c.s : series);
+          };
+          var c1 = bare(cliff(8, 1));
+          T.eq(name + ' · ∅ ' + np[0] + ' · a cliff of 8 % is dropped by its fall rate', [c1.artifact, c1.reason, c1.pulseValid], [true, 'nonphysiologic-kinetics', null]);
+          var g1 = bare(ramp(1, 0));
+          T.eq(name + ' · ∅ ' + np[0] + ' · a 1 %/s fall stays, with no pulse verdict', [g1.artifact, g1.reason, g1.pulseValid], [false, undefined, null]);
+          // With no SpO2 series the depth over the duration is the rate that is left.
+          var n1 = bare(cliff(8, 1), null);
+          var n2 = bare(ramp(1, 0), null);
+          T.eq(name + ' · ∅ ' + np[0] + ' · no SpO2 series reads the event itself', [n1.artifact, n1.fallRate, n2.artifact], [true, 8, false]);
+          var n3 = sg({ onset: 100, nadirIdx: 110, endIdx: 120 }, np[1], null);
+          T.eq(name + ' · ∅ ' + np[0] + ' · …and an event with no depth has no fall rate, not a rate of 0', [n3.artifact, n3.fallRate], [false, null]);
+          rates.push(c1.fallRate, g1.fallRate, n1.fallRate, n2.fallRate, n3.fallRate);
+        });
         parity.push(rates);
       });
       if (parity.length === 2) T.eq('MIRROR · OxyDex and CPAPDex read the same fall rate on every series', JSON.stringify(parity[1]), JSON.stringify(parity[0]));
@@ -105226,7 +105246,8 @@
       T.eq('GATED ODI-3 count keeps only the real desats (the fix)', gat3, N_REAL);
       T.eq('the ODI-3 exclusion count equals the ODI-4 exclusion count — the SAME artifacts', ung3 - gat3, ung4 - gat4);
       T.eq('and that shared exclusion count is exactly the 3 artifacts', ung3 - gat3, N_ART);
-      T.eq('no pulse series ⇒ wrapper is a no-op (returns the ungated set, back-compat)', gatedFn(spo2Full, { dropPct: 3, exitPct: 3 }).length, ung3);
+      // Tern #24884 reversed the old pin (no pulse ⇒ no gate): the three artifacts are cliffs, and the fall rate needs no pulse.
+      T.eq('no pulse series ⇒ the fall rate alone still drops the three cliffs', gatedFn(spo2Full, { dropPct: 3, exitPct: 3 }).length, N_REAL);
 
       // ── odi3 via detectODI: pulseSeries (the ODI-3 call) gates; ODI-4 (no pulse arg) stays ungated ──
       var odi3Ungated = odiFn(spo2Full, 3, N, null),
@@ -106355,6 +106376,9 @@
       var cliff = new Float32Array(N).fill(96);
       ONS.forEach((st) => cliff.fill(88, st, st + 30));
       T.eq('CONTROL · a measured cliff of 8 % is still not physiologic', got(lane(null, cliff)), [0, 6, 'present']);
+      var bareCliff = DC.oximetryLane({ signals: { SpO2: { data: cliff } } }, N);
+      T.eq('∅ …also with no Pulse channel (#24884)', got(bareCliff), [0, 6, 'absent']);
+      T.eq('∅ …and with a pulse of -1 in each cell', got(lane((p) => p.fill(-1), cliff)), [0, 6, 'absent']);
       var CR = env.CpapRender;
       var card = (l) => CR.oximetryCard({ sessions: [{ oximetry: l }] });
       T.ok(

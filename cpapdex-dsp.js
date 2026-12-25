@@ -1332,7 +1332,10 @@
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
@@ -1361,7 +1364,7 @@
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -1373,7 +1376,7 @@
           s1 = spo2Series[k];
         if (!_spo2Valid(s0) || !_spo2Valid(s1)) continue; // the device's -1 is absent too
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = Math.max(fallRate || 0, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -1388,7 +1391,7 @@
       var atBad = _pulseMeasured(pAt) && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -1397,7 +1400,7 @@
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     return desat;
   }
@@ -1699,7 +1702,7 @@
     return {
       available: true,
       // 'present' ⇒ the perfusion/edge self-gate ran; 'absent' ⇒ no measured pulse, desats are
-      // kinetics-ungated (F7). A consumer must not read artifactCount 0 as "no artifacts" when absent.
+      // judged by the fall rate alone (#24884). A consumer must not read artifactCount 0 as "no artifacts" when absent.
       pulseLane: pulse ? 'present' : 'absent',
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,

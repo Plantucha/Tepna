@@ -6696,7 +6696,10 @@
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
     var endIdx = desat.endIdx != null ? desat.endIdx : nadir;
     desat.artifact = false;
-    if (onset == null || !pulseSeries || !pulseSeries.length) return desat;
+    if (onset == null) return desat;
+    /* No pulse series leaves the two pulse tests with no verdict. The fall-rate test reads SpO2 only,
+       so it still runs (Tern #24884). */
+    if (!pulseSeries) pulseSeries = [];
     var W = SELFGATE.WIN_SEC,
       N = pulseSeries.length;
     var lo = Math.max(0, onset - W),
@@ -6746,7 +6749,7 @@
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    var fallRate = null; // stays null when no pair of samples was measured: no verdict, not a rate of 0
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
@@ -6758,7 +6761,7 @@
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d = (s0 - s1) / 2;
-        if (d > fallRate) fallRate = d;
+        fallRate = Math.max(fallRate || 0, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -6777,7 +6780,7 @@
       var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallRate != null && fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -6786,7 +6789,7 @@
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
-    desat.fallRate = +fallRate.toFixed(3);
+    desat.fallRate = fallRate != null ? +fallRate.toFixed(3) : null;
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     /* ∅ (OX-3) — published only when it fires, so a healthy night's export is byte-identical.
@@ -6805,11 +6808,10 @@
      superset (~2.4× inflation). This wrapper runs the SAME tested SELFGATE kinetics/perfusion verdict
      on the drop:3 detections and drops the flagged artifacts, so the whole ODI-3 family inherits the
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
-     drop:4 set. Returns the SURVIVING (non-artifact) events; a no-op returning ALL events when no
-     pulse series is available to judge them (same honesty as selfGateDesat's own no-pulse guard). */
+     drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
+     test alone judges them, because it reads SpO2 only (Tern #24884). */
   function detectDesatEventsGated(spo2, opts, pulseSeries) {
     var events = detectDesatEvents(spo2, opts);
-    if (!pulseSeries || !pulseSeries.length) return events;
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
       selfGateDesat(e, pulseSeries, spo2);

@@ -915,7 +915,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       ? ''
       : many && !allNoPulse
         ? 'The pulse check did not run in ' + nNoPulse + ' of ' + oxiLanes.length + ' sessions: no measured pulse.'
-        : 'The pulse check did not run: no measured pulse. No desaturation was tested as an artifact.';
+        : 'The pulse check did not run: no measured pulse. Only the fall rate was tested.';
     // A counted event with no measured pulse near it was not tested, although its session has a pulse.
     var nUntested = 0;
     oxiLanes.forEach(function (o) {
