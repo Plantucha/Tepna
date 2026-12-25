@@ -137297,6 +137297,28 @@
         T.eq('Integrator: ambulatory estAHI is absent (null, not 0)', ambRec.summary.estAHI, null);
         T.ok('Integrator: ambulatory remFraction absent (not 0)', ambRec.summary.remFraction == null, 'remFraction=' + ambRec.summary.remFraction);
         T.ok('Integrator: summary flags ambulatory', ambRec.summary.ambulatory === true);
+        // ∅ an undecided record is null with a reason, never `false`
+        var ambOf = function (recording, extra) {
+          var s = A(
+            Object.assign(
+              { schema: { node: 'ECGDex' }, recording: Object.assign({ startEpochMs: t0, durationMin: 144 }, recording), hrv: { time: { rmssd: 32, sdnn: 46 } }, ganglior_events: [] },
+              extra || {}
+            ),
+            'ECGDex',
+            'amb3.json'
+          )[0].summary;
+          return [s.ambulatory, s.ambulatoryReason];
+        };
+        var noAcc = 'no usable accelerometer stream in the record — activity not measured';
+        var noWord = 'the export states no ambulatory decision';
+        T.eq('Integrator: ambulatory null stays null and carries the reason of the node', ambOf({ ambulatory: null, activityScoreReason: noAcc }), [null, noAcc]);
+        T.eq('Integrator: ambulatory null with no reason in the export names that', ambOf({ ambulatory: null }), [null, noWord]);
+        T.eq('Integrator: an export with no ambulatory key is undecided too', ambOf({}), [null, noWord]);
+        T.eq('Integrator: a text "false" is not a decision', ambOf({ ambulatory: 'false' }), [null, noWord]);
+        T.eq('Integrator: CONTROL · a decided false stays false with no reason', ambOf({ ambulatory: false }), [false, undefined]);
+        T.eq('Integrator: CONTROL · a decided true stays true with no reason', ambOf({ ambulatory: true }), [true, undefined]);
+        T.eq('Integrator: CONTROL · a suppressed apnea block alone reads as ambulatory', ambOf({ ambulatory: null }, { apnea: { reportable: false } }), [true, undefined]);
+        T.eq('Integrator: CONTROL · a suppressed sleep block alone reads as ambulatory', ambOf({}, { sleep: { suppressed: true } }), [true, undefined]);
         // control: a normal overnight ECGDex export still folds its apnea index
         var onRec = A(
           {
