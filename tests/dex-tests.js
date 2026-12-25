@@ -29345,7 +29345,6 @@
       rec.clockResyncs = [{ idx: Math.round(base.stageBeats.t[K] * rec.fs) }];
       var r = E.analyze(rec),
         nn = r.stageBeats.nn,
-        tt = r.stageBeats.t,
         s = r.nn.map(function (_, i) {
           return i === 0 || i === K ? 1 : 0;
         });
@@ -29357,7 +29356,6 @@
         });
       };
       var x = keep(nn),
-        t = keep(tt),
         mark = x.map(function (_, i) {
           return i === 0 || i === K - 1 ? 1 : 0;
         });
@@ -29375,7 +29373,49 @@
       var bands = function (q) {
         return [q.tp, q.lf, q.hf];
       };
-      both('the band powers', bands(r), bands(E.lombScargle(x, t)), bands(E.lombScargle(old, tt.slice(1))));
+      T.eq('the seam is inside the transformed span, so the bands refuse', JSON.stringify([bands(r), r.vlf, r.lfhf, r.lfPeakHz, r.hfPeakHz, r.vhf]), '[[null,null,null],null,null,null,null,null]');
+      T.eq('…and each one names the seam', [r.bandsAbsentReason, r.lfPeakReason, r.hfPeakReason, r.vhfReason].join(), 'clock-seam,clock-seam,clock-seam,clock-seam');
+      T.ok('CONTROL · the same record with no seam has bands', bands(base).every(Number.isFinite), JSON.stringify(bands(base)));
+      // A record of five windows adopts one of them. A seam in a different window leaves its bands alone.
+      var opt5 = { durSec: 1500, seed: 20261225 },
+        b5 = E.analyze(E.genSynthetic(opt5)),
+        rec5 = E.genSynthetic(opt5),
+        away = b5.poincareRepTMin === 20 ? 5 : 20,
+        k5 = b5.stageBeats.t.findIndex(function (v) {
+          return v >= (away + 2) * 60;
+        });
+      rec5.clockResyncs = [{ idx: Math.round(b5.stageBeats.t[k5] * rec5.fs) }];
+      var r5 = E.analyze(rec5);
+      T.eq('ANTI-VACUITY · the seam is in the record, and an epoch refused for it', JSON.stringify([r5.nSeamIntervals, r5.longRec, r5.epochs.length]), '[1,false,4]');
+      T.ok(
+        'a seam outside the adopted window leaves the bands',
+        bands(r5).every(Number.isFinite) && r5.bandsAbsentReason === null,
+        JSON.stringify([bands(r5), r5.bandsAbsentReason, r5.poincareRepTMin])
+      );
+
+      // Slot 0 is a copy of the first interval. Seeds are tried until the first window is the adopted one.
+      var first = null;
+      for (var sd = 1; sd <= 12 && !first; sd++) {
+        var c0 = E.analyze(E.genSynthetic({ durSec: 900, seed: sd }));
+        if (c0.poincareRepTMin === 0) first = c0;
+      }
+      T.ok('ANTI-VACUITY · one of 12 seeds adopts the first window', !!first);
+      if (first) {
+        var st = first.stageBeats,
+          pick = function (from) {
+            var a = [],
+              b = [];
+            st.nn.forEach(function (v, i) {
+              if (i >= from && st.t[i] < 300) {
+                a.push(v);
+                b.push(st.t[i]);
+              }
+            });
+            return bands(E.lombScargle(a, b, 300));
+          };
+        T.eq('the first window leaves slot 0 out of its bands', JSON.stringify(bands(first)), JSON.stringify(pick(1)));
+        T.ok('…and slot 0 moved them', JSON.stringify(pick(0)) !== JSON.stringify(pick(1)), JSON.stringify(pick(0)));
+      }
       /* The two functions of point 10. The seam interval is a jump in the raw series, so an anchor and a
          turn on it are of the counter and not of the heart. */
       var none = nn.map(function () {
@@ -29460,7 +29500,7 @@
         T.ok('the card prints the limit that the code uses', /SNR &lt; \$\{DSP\.rraccSnrDb\} dB/.test(app));
       } else T.skip('the ecgdex sources', 'not available in this runner');
     });
-    group('ECGDex coupling over a hole — a window that touches a drawn cell has no vote', 'ecgdex-dsp · cardiorespCoupling · _cpc · Tern #25222 points 1 and 2', function (T) {
+    group('ECGDex coupling over a hole — a window with too many drawn cells has no vote', 'ecgdex-dsp · cardiorespCoupling · _cpc · Tern #25222 points 1 and 2', function (T) {
       var D = env.ECGDSP,
         H = 3600;
       /* `hours` of beats near 60/min, one breath of 4 s in the interval and in the R amplitude. No beat
@@ -29501,6 +29541,27 @@
       T.eq('…and the windows add up to the windows of the whole night', holed.cpc.windows + holed.cpc.windowsLeftOut, 55);
       T.ok('…with a real count on each side', holed.cpc.windows >= 20 && holed.cpc.windowsLeftOut >= 20, holed.cpc.windows + ' and ' + holed.cpc.windowsLeftOut);
       T.eq('…and names no reason', holed.cpc.reason, null);
+      /* Losses of 12 s, one in each `gap` seconds. At 10 % of a window or below, the window votes. */
+      var losses = function (gap) {
+        var h = [];
+        for (var a = gap / 2; a < 4 * H; a += gap) h.push([a, a + 12]);
+        return run(4, h).cpc;
+      };
+      T.eq('with no hole no cell is drawn', whole.cpc.drawnPct, 0);
+      [
+        [1800, 55, 0],
+        [600, 55, 0],
+        [300, 55, 0]
+      ].forEach(function (c) {
+        var l = losses(c[0]);
+        T.eq('a loss of 12 s in each ' + c[0] + ' s keeps each window', [l.windows, l.windowsLeftOut, l.reason].join(' '), c[1] + ' ' + c[2] + ' ');
+        T.ok('…with a high band share near that of the whole night', Math.abs(l.hfcPct - whole.cpc.hfcPct) <= 8, l.hfcPct + ' against ' + whole.cpc.hfcPct);
+        T.ok('…and it names the drawn share', l.drawnPct > 0 && l.drawnPct <= 10, l.drawnPct + ' %');
+      });
+      var dense = losses(100);
+      T.eq('a loss of 12 s in each 100 s leaves no window', [dense.windows, dense.windowsLeftOut, dense.hfcPct, dense.drawnPct].join(' '), '0 55  ');
+      T.eq('…and the reason names the limit', dense.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
+      T.ok('the swing of the rate reads measured cells only', Math.abs(holed.rsaAmplitudeBpm - whole.rsaAmplitudeBpm) <= 0.1, holed.rsaAmplitudeBpm + ' against ' + whole.rsaAmplitudeBpm);
       T.ok('the phase lock is that of the measured windows', Math.abs(holed.crcPLV - whole.crcPLV) <= 0.01, holed.crcPLV + ' against ' + whole.crcPLV);
       T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows);
       T.eq('an epoch inside the hole has no value, the other 24 have one', holed.epochCRC.length, 24);
@@ -29521,7 +29582,7 @@
       for (var s = 45; s < H; s += 45) many.push([s, s + 12]);
       var none = run(1, many);
       T.eq('no window left: the shares are null', JSON.stringify([none.cpc.windows, none.cpc.hfcPct, none.cpc.lfcPct, none.cpc.vlfcPct]), '[0,null,null,null]');
-      T.eq('…and the reason names the hole', none.cpc.reason, 'each 512 s window touches a hole in the beat series');
+      T.eq('…and the reason names the hole', none.cpc.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
       T.eq('the phase lock and the coupling strength are null', none.crcPLV + ' ' + none.couplingStrength, 'null null');
       T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole in the beat series — phase locking not computable');
       T.eq(
