@@ -81173,7 +81173,7 @@
         T.ok(
           'the small-file path delegates to ECGDSP.parseECG on BOTH branches (the third copy is deleted)',
           (app.match(/DSP\.parseECG\(e\.target\.result/g) || []).length === 2 &&
-            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name\s*\)/.test(app),
+            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name,\s*job\s*\)/.test(app),
           'the small-file branch must reach ECGDSP.parseECG with and without a sidecar, never a local parse'
         );
         T.ok('no app-local timestamp parser survives — one parse site, in the DSP', !/function parseTSfloat/.test(app), 'parseTSfloat is back; an unused parser is a mirror waiting for a caller');
@@ -93758,7 +93758,7 @@
         T.skip('the ECGDex load refusals', 'sources not provided in this runner');
         return;
       }
-      var src = (app.match(/\n {2}function loadECGFile\(files\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+      var src = (app.match(/\n {2}function loadECGFile\(files, job\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
       T.ok('ANTI-VACUITY · loadECGFile was extracted from ecgdex-app.js', src.length > 0, 'extracted ' + src.length + ' chars');
       if (!src) return;
       var run = function (size, failRead) {
@@ -93821,6 +93821,386 @@
         /self\.onmessage = \(e\) => \{ _ecgRun\(e\)\.catch\(\(err\) => self\.postMessage\(\{ type:'error'/.test(app),
         'no catch around the async worker body'
       );
+    });
+    /* ══ THE LOAD QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1; board #25869, #25883) ═════════
+       Only a good analysis removed the head of the queue. One unreadable or empty file then blocked
+       every later file, with no message. The gap and seam texts were one list for the page, so a second
+       drop could load before its own list, or change the list of the first. The shipped functions run
+       here on a synchronous promise, hand-settled reads and a hand-turned timer. ══════════════════ */
+    group('ECGDex load queue — one bad file blocks nothing, and each drop keeps its own sidecars', 'ecgdex-app · load queue · sidecar · known-answer', function (T) {
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      var ING = env.DexIngest,
+        ECG = env.ECGDSP;
+      if (!app.trim() || !ING || !ECG) {
+        T.skip('the ECGDex load queue', 'ecgdex-app.js, DexIngest or ECGDSP is not in this runner');
+        return;
+      }
+      var lift = function (name) {
+        var m = app.match(new RegExp('\\n {2}(?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}(?=\\n)'));
+        return m ? m[0] : null;
+      };
+      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_processQueue', '_jobLive', '_finishJob', 'resetAll'];
+      var parts = names.map(lift);
+      T.ok(
+        'the nine functions are extractable',
+        parts.every(Boolean),
+        'missing: ' +
+          names
+            .filter(function (_n, i) {
+              return !parts[i];
+            })
+            .join(', ')
+      );
+      if (!parts.every(Boolean)) return;
+      // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
+      var clear = (parts[8].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
+      T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
+      if (!clear) return;
+      var body = parts
+        .slice(0, 8)
+        .join('\n')
+        .replace('async function loadFiles', 'function* loadFiles')
+        .replace(/\bawait /g, 'yield ');
+
+      // a promise whose callbacks run in the turn that settles it
+      var P = function (ex) {
+        var self = this,
+          cbs = [],
+          st = null;
+        var end = function (ok, v) {
+          if (st) return;
+          if (ok && v && v.then) {
+            v.then(
+              function (x) {
+                end(true, x);
+              },
+              function (e) {
+                end(false, e);
+              }
+            );
+            return;
+          }
+          st = { ok: ok, v: v };
+          cbs.splice(0).forEach(function (f) {
+            f();
+          });
+        };
+        self.then = function (yes, no) {
+          return new P(function (res, rej) {
+            var run = function () {
+              var f = st.ok ? yes : no;
+              if (!f) return (st.ok ? res : rej)(st.v);
+              var out;
+              try {
+                out = f(st.v);
+              } catch (e) {
+                return rej(e);
+              }
+              res(out);
+            };
+            if (st) run();
+            else cbs.push(run);
+          });
+        };
+        ex(
+          function (v) {
+            end(true, v);
+          },
+          function (e) {
+            end(false, e);
+          }
+        );
+      };
+      P.resolve = function (v) {
+        return new P(function (res) {
+          res(v);
+        });
+      };
+      P.all = function (list) {
+        return new P(function (res, rej) {
+          var out = [],
+            left = list.length;
+          if (!left) res(out);
+          list.forEach(function (p, i) {
+            p.then(function (v) {
+              out[i] = v;
+              if (!--left) res(out);
+            }, rej);
+          });
+        });
+      };
+
+      var page = function () {
+        var w = { grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], err: null };
+        function FR() {}
+        FR.prototype.readAsText = function (f) {
+          this.f = f;
+          (w.reads[f.name] = w.reads[f.name] || []).push(this);
+        };
+        var deps = {
+          Promise: P,
+          FileReader: FR,
+          DexIngest: ING,
+          ING: ING,
+          setTimeout: function (f) {
+            w.timers.push(f);
+          },
+          DSP: {
+            partKey: ECG.partKey,
+            parseECG: function (text, opts) {
+              if (text === 'THROW') throw new Error('parser stopped');
+              return { text: text, runs: opts ? opts.runsText : null, seams: opts ? opts.seamsText : null };
+            },
+            planCompanionGraft: function () {
+              w.grafts++;
+              return { graft: {}, remaining: {} };
+            },
+            analyzeSettled: function (rec) {
+              if (rec.text === 'NO BEATS') throw new Error('Too few R-peaks detected');
+              return { rec: rec, t0Ms: null, nBeats: 1 };
+            }
+          },
+          getWorker: function () {
+            var k = {
+              dead: false,
+              terminate: function () {
+                this.dead = true;
+              },
+              postMessage: function () {}
+            };
+            w.workers.push(k);
+            return k;
+          },
+          $: function () {
+            return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
+          },
+          document: { body: { classList: { add: function () {} } } },
+          window: {},
+          showChip: function () {},
+          progress: function () {},
+          showOK: function () {},
+          showErr: function (m) {
+            w.errs.push(m);
+            w.err = m;
+          },
+          clearAlerts: function () {
+            w.err = null;
+          },
+          classifyECG:
+            ING.classifyECG ||
+            function (n) {
+              return /_ECG/.test(n) ? 'ecg' : 'other';
+            },
+          sniffEcgKind: function () {
+            return 'ecg';
+          },
+          reportSkipped: function () {},
+          mergeFileParts: function () {
+            return new P(function (_res, rej) {
+              rej(new Error('part lost'));
+            });
+          },
+          loadDeviceRR: function () {},
+          loadDeviceHR: function () {},
+          loadDeviceACC: function () {},
+          ecgDeviceKey: function () {
+            return 'k';
+          },
+          durTxt: function () {
+            return '';
+          },
+          pv: function () {
+            return '';
+          },
+          renderAll: function (r) {
+            w.shown.push(r.rec.text + (r.rec.runs ? ' runs=' + r.rec.runs : '') + (r.rec.seams ? ' seams=' + r.rec.seams : ''));
+            if (r.rec.text === 'BAD CARD') throw new Error('a card threw');
+          },
+          renderRecSwitcher: function () {},
+          renderCrossNight: function () {}
+        };
+        var keys = Object.keys(deps);
+        w.api = new Function(
+          keys.join(','),
+          'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
+            '  _loadQueue = [], _queueFails = [], _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
+            body +
+            '\nfunction reset() {' +
+            clear +
+            '\n}\nreturn { load: loadFiles, run: runPipeline, reset: reset, left: function () { return _loadQueue.length; } };'
+        ).apply(
+          null,
+          keys.map(function (k) {
+            return deps[k];
+          })
+        );
+        w.drop = function () {
+          var files = [].slice.call(arguments).map(function (n) {
+            return typeof n === 'string' ? { name: n, size: 10 } : n;
+          });
+          var g = w.api.load(files),
+            st = g.next();
+          while (!st.done) st = g.next(st.value);
+        };
+        // turn the timer until nothing waits; a card that throws ends its own timer only
+        w.turn = function () {
+          while (w.timers.length) {
+            try {
+              w.timers.shift()();
+            } catch (_e) {
+              w.cardThrew = true;
+            }
+          }
+        };
+        w.read = function (n, text) {
+          var fr = (w.reads[n] || []).shift();
+          if (!fr) return false;
+          if (text == null) {
+            fr.error = { message: 'no permission' };
+            fr.onerror();
+          } else fr.onload({ target: { result: text } });
+          w.turn();
+          return true;
+        };
+        return w;
+      };
+      var N = function (d, kind) {
+        return 'Polar_H10_AAAA0001_2026010' + d + '_220000_' + (kind || 'ECG') + '.txt';
+      };
+
+      var c = page();
+      c.drop(N(1), N(2));
+      T.ok('control · the second file of a drop waits for the first', !c.reads[N(2)], 'both reads started at once');
+      c.read(N(1), 'one');
+      c.read(N(2), 'two');
+      T.eq('control · two good files of one drop both load, in order, with no error', [c.shown, c.err, c.api.left()], [['one', 'two'], null, 0]);
+
+      /* EQ-1 · a bad file first, then a good one: in the same drop, and in a later drop */
+      [
+        ['a file the browser cannot read', null, 'Could not read ' + N(1) + ': no permission.'],
+        ['a file with no beats', 'NO BEATS', N(1) + ': Too few R-peaks detected'],
+        ['a file that stops the parser', 'THROW', 'Could not read ' + N(1) + ': parser stopped.']
+      ].forEach(function (row) {
+        var a = page();
+        a.drop(N(1), N(2));
+        a.read(N(1), row[1]);
+        T.ok('EQ-1 · ' + row[0] + ', then a good one in the SAME drop: the good one loads', a.read(N(2), 'good') && String(a.shown) === 'good', JSON.stringify(a.shown));
+        T.eq('  …and the page still names the bad file after it', a.err, row[2]);
+        var b = page();
+        b.drop(N(1));
+        b.read(N(1), row[1]);
+        b.drop(N(2));
+        T.ok('EQ-1 · ' + row[0] + ', then a good one in a LATER drop: the good one loads', b.read(N(2), 'good') && String(b.shown) === 'good', JSON.stringify(b.shown));
+        T.eq('  …with no old error beside it', b.err, null);
+      });
+      var two = page();
+      two.drop(N(1), N(2), N(3));
+      two.read(N(1), null);
+      two.read(N(2), 'NO BEATS');
+      two.read(N(3), 'good');
+      T.ok('EQ-1 · two bad files of one drop are both named', two.err.indexOf(N(1)) >= 0 && two.err.indexOf(N(2)) >= 0 && String(two.shown) === 'good', two.err);
+      var card = page();
+      card.drop(N(1), N(2));
+      card.read(N(1), 'BAD CARD');
+      T.ok('EQ-1 · a card that throws does not hold the next file', card.cardThrew === true && card.read(N(2), 'good') && String(card.shown) === 'BAD CARD,good', JSON.stringify(card.shown));
+
+      /* the worker lane: an error message, a crash, and a clock step that throws */
+      [
+        [
+          'posts an error',
+          function (k) {
+            k.onmessage({ data: { type: 'error', message: 'denied' } });
+          }
+        ],
+        [
+          'crashes',
+          function (k) {
+            k.onerror({ message: 'script error' });
+          }
+        ],
+        [
+          'gives a scan the clock step refuses',
+          function (k) {
+            k.onmessage({ data: { type: 'done' } });
+          }
+        ]
+      ].forEach(function (row) {
+        var k = page();
+        k.drop({ name: N(1), size: 6e6 }, N(2));
+        row[1](k.workers[0]);
+        k.turn();
+        T.ok(
+          'EQ-1 · a worker that ' + row[0] + ': the next file loads and the bad one is named',
+          k.read(N(2), 'good') && String(k.shown) === 'good' && k.err.indexOf(N(1)) >= 0,
+          JSON.stringify([k.shown, k.err])
+        );
+      });
+
+      var syn = page();
+      syn.drop(N(1), N(2));
+      syn.api.run({ text: 'synthetic' });
+      syn.turn();
+      T.eq('EQ-1 · a synthetic recording drawn during a load takes no file off the queue', syn.api.left(), 2);
+      syn.read(N(1), 'one');
+      syn.read(N(2), 'two');
+      T.eq('  …and both files still load', syn.shown, ['synthetic', 'one', 'two']);
+
+      /* the sidecar lists belong to their drop */
+      var s = page();
+      s.drop(N(1), N(1, 'ECGRUNS'), N(1, 'ECGSEAMS'));
+      T.ok('sidecar · an ECG waits for the sidecars of its own drop', !s.reads[N(1)], 'the ECG read started first');
+      s.read(N(1, 'ECGRUNS'), 'R1');
+      s.read(N(1, 'ECGSEAMS'), 'S1');
+      s.drop(N(2), N(2, 'ECGRUNS'));
+      s.read(N(2, 'ECGRUNS'), 'R2');
+      T.eq('EQ-1 · a second drop does not start the loading file again', s.reads[N(1)].length, 1);
+      s.read(N(1), 'one');
+      s.read(N(2), 'two');
+      T.eq('sidecar · a second drop read while the first ECG loads: each ECG gets its own rows', s.shown, ['one runs=R1 seams=S1', 'two runs=R2']);
+      var late = page();
+      late.drop(N(1));
+      late.drop(N(2), N(2, 'ECGRUNS'));
+      late.read(N(1), 'one');
+      T.ok('sidecar · the first ECG ends before the rows of the second drop are read: the second ECG waits', !late.reads[N(2)], 'the ECG started with no gap rows');
+      late.read(N(2, 'ECGRUNS'), 'R2');
+      late.read(N(2), 'two');
+      T.eq('  …and then loads with them', late.shown, ['one', 'two runs=R2']);
+      var none = page();
+      none.drop(N(1), N(1, 'ECGRUNS'));
+      none.read(N(1, 'ECGRUNS'), 'R1');
+      none.read(N(1), 'one');
+      none.drop(N(2));
+      none.read(N(2), 'two');
+      T.eq('sidecar · a later drop with no sidecar takes no rows of an earlier drop', none.shown, ['one runs=R1', 'two']);
+      var lost = page();
+      lost.drop(N(1), N(1, 'ECGRUNS'));
+      lost.read(N(1, 'ECGRUNS'), null);
+      lost.read(N(1), 'one');
+      T.eq(
+        'sidecar · an unreadable gap file does not lose the night, and the page says it is absent',
+        [lost.shown, lost.err],
+        [['one'], 'Could not read ' + N(1, 'ECGRUNS') + '. The recording is analyzed without it.']
+      );
+
+      /* a reset during a load */
+      var z = page();
+      z.drop({ name: N(1), size: 6e6 }, N(2));
+      z.api.reset();
+      T.eq('reset · the worker of the load stops, and the queue is empty', [z.workers[0].dead, z.api.left()], [true, 0]);
+      var z2 = page();
+      z2.drop(N(1));
+      z2.api.reset();
+      z2.read(N(1), 'one');
+      T.eq('reset · …and it takes no device file that waits for the next recording', z2.grafts, 0);
+      var z3 = page();
+      z3.drop(N(1));
+      z3.api.reset();
+      z3.read(N(1), null);
+      T.eq('reset · a read that fails after the reset puts no error on the cleared page', z3.err, null);
+      T.eq('reset · a read that ends after the reset shows nothing on the cleared page', z2.shown, []);
+      z2.drop(N(2));
+      z2.read(N(2), 'two');
+      T.eq('  …and the next drop loads', z2.shown, ['two']);
     });
     group('∅ GlucoDex file loads — an unreadable or foreign file says so', 'glucodex-app · load refusal', function (T) {
       /* Shrike report 2313: three FileReaders had no error handler (A1-A3), and any JSON object was
