@@ -168,15 +168,17 @@ Prior work that this brief extends: `CONNECT-LOCK-DUTY-CYCLE-2026-08-09-BRIEF.md
 
 ## 6 · Deeper probes
 
-P1 to P5 wait for the owner's word, because each one needs a scan, a change on the box or a deploy. P6 to P8 do not.
+P1 to P5 wait for the owner's word. P1 and P3 need worn sensors and a stop of the daemon in the day. P2, P4 and P5 need one root command, and P6 to P8 need nothing from the owner.
+
+**Correction, 2026-12-25:** this table said that P2, P4 and P5 each need a code change and a deploy. They do not. Each scan and connect of the daemon is a call on the system bus, so one passive record gives all three. The scripts are in `capture-host/`: `probe_find_time.py` (P1), `probe_two_radios.py` (P3) and `probe_bluez_calls.py` (P2, P4, P5). They have their own PR. No probe ran yet.
 
 | Key | Question | Method | Needs |
 |---|---|---|---|
 | P1 | How fast does a worn sensor answer a scan? | 20 scans for each sensor, worn and not linked; record the time to the first answer. Report the slowest, not the mean. | sensors worn in the day; a scan on the box; no night in progress |
-| P2 | How long does a sensor wait for the lock? | Add the lock wait to the radio counter (U4), then read 7 nights. | a code change and a deploy |
-| P3 | Can two connects on two radios run at the same time? | Two sensors on two radios, 20 pairs, against 20 single connects. | worn sensors; a scan matrix; a change on the box |
-| P4 | Why do offline operations of the H10 fail? 17 of 406 worked; 307 ended by the limit. The Verity gives 104 of 404. | Log the answer of the presence check beside each result. It can be yes, no or no answer. | a code change and a deploy |
-| P5 | Is D2 a true collision? | Record the start and the end of each scan and connect for 3 nights. Compare overlaps with errors. | a code change and a deploy |
+| P2 | How long does a sensor wait for the lock? | Compare the planned time of each retry with the connect call, over 3 nights or more. This is an upper limit of the lock wait, and it leaves out the O2Ring. | a passive bus record; root for the monitor |
+| P3 | Can two connects on two radios run at the same time? | Two sensors on two radios, 20 pairs, against 20 single connects. | worn sensors; two radios; a stop of the daemon in the day |
+| P4 | Why do offline operations of the H10 fail? 17 of 406 worked; 307 ended by the limit. The Verity gives 104 of 404. | Read the scan and the connect before each offline operation from the same record. | the same record |
+| P5 | Is D2 a true collision? | Read the start and the end of each scan and connect from the same record. Compare overlaps with errors, and with the same data moved in time. | the same record |
 | P6 | Does the write chip light for each sensor? | Refuse a write in a test, with a synthetic device. | nothing on the box; it belongs in U2 |
 | P7 | Is a silence limit of 20 s right for the Muse? | From the arrival sidecars, give the distribution of gaps between frames, for each device. | a read of the sidecars; counts only |
 | P8 | Which link drops does the 25 s row step hide? | Compare `LINK.csv` with the journal's disconnect lines for 5 nights. | a read only |
