@@ -73610,7 +73610,7 @@
         .filter(function (s) {
           return /^[A-Za-z_$][\w$]*$/.test(s);
         });
-      var draw = function (published, reason) {
+      var draw = function (published, reason, kinds, noStamps) {
         var els = { cmpCard: { style: {}, innerHTML: '' }, slCmp: { style: {} } };
         var doc = {
           getElementById: function (id) {
@@ -73633,8 +73633,8 @@
         var args = ['document', 'lastResult', 'cmpData', 'compareIntervalSeries', 'escapeHTML', 'window'].concat(published);
         var vals = [
           doc,
-          { fname: 'a.txt', hrvReason: reason || null, _series: { vals: a, tsMs: ts, kind: 'rr' } },
-          { vals: b, tsMs: ts, kind: 'ppi', label: 'b.txt' },
+          { fname: 'a.txt', hrvReason: reason || null, _series: { vals: a, tsMs: noStamps ? null : ts, kind: kinds ? kinds[0] : 'rr' } },
+          { vals: b, tsMs: noStamps ? null : ts, kind: kinds ? kinds[1] : 'ppi', label: 'b.txt' },
           B.compareIntervalSeries,
           String,
           {}
@@ -73658,6 +73658,21 @@
       T.eq('the card draws with the published names alone', out.err, null);
       T.ok('…and it states the matched beats behind a badge', /ev-probe"><\/i> <b>300<\/b> beats matched/.test(out.html), out.html.slice(0, 300));
       T.ok('…with the table and the agreement tiles', out.html.indexOf('whole series') >= 0 && /Bias/i.test(out.html), out.html.slice(0, 300));
+      // CS-2 to CS-4 — the card states the sign, the pairing road and the count behind the grade
+      var same = draw(names, null, ['rr', 'rr']),
+        order = draw(names, null, null, true);
+      T.ok('one ECG and one pulse: the tile reads PRV − HRV', /PRV − HRV over 300 matched beats/.test(out.html), '');
+      T.ok(
+        'two ECG files: the tile reads reference − loaded, and the transit time says why it is absent',
+        /reference − loaded over 300 matched beats/.test(same.html) && /the two signals are of one kind/.test(same.html),
+        same.err || ''
+      );
+      T.eq('the bias and the mean difference each show their count', (out.html.match(/300 of 300 beats of the shorter file/g) || []).length, 2);
+      T.ok(
+        'no shared clock: the beats pair by their order, and no match rate is printed',
+        /<b>300<\/b> beats paired/.test(order.html) && /pair by their order/.test(order.html) && !/beats matched \(/.test(order.html),
+        order.err || ''
+      );
       var without = draw(
         names.filter(function (n) {
           return n !== 'tierBadge';
@@ -73714,6 +73729,8 @@
       };
       var A = mk(200, 1000, 0),
         C = mk(200, 1000, 0);
+      A.kind = 'rr';
+      C.kind = 'ppi';
 
       // ── the identity case: the same recording twice must agree perfectly ──
       var same = B.compareIntervalSeries(A, C);
@@ -73733,6 +73750,9 @@
          the tile paints green at ≤15 ms, so a failed surrogate read as a perfectly steady transit
          time. Two alternating series on one absolute axis: equal stamps, so the matcher pairs every
          beat, and only the amplitude differs (60 ms vs 20 ms ⇒ rMSSD 60 vs 20). */
+      var as = function (o, kind) {
+        return { vals: o.vals, tsMs: o.tsMs, kind: kind };
+      };
       var alt = function (n, amp) {
         var v = [],
           ts = [];
@@ -73742,7 +73762,7 @@
         }
         return { vals: v, tsMs: ts };
       };
-      var less = B.compareIntervalSeries(alt(200, 60), alt(200, 20));
+      var less = B.compareIntervalSeries(as(alt(200, 60), 'rr'), as(alt(200, 20), 'ppi'));
       T.ok('…while a pulse carrying LESS variance than the primary REFUSES the surrogate', less && less.discrepancy.pttvMs === null, 'got ' + (less && less.discrepancy.pttvMs));
       T.ok('…and the paired rMSSD difference is still published (a measurement, not a surrogate)', less && less.discrepancy.dRMSSD < 0, 'got ' + (less && less.discrepancy.dRMSSD));
       T.ok('…and the same-series control keeps its exact 0 (that root is real)', same.discrepancy.pttvMs === 0, 'got ' + same.discrepancy.pttvMs);
@@ -73762,18 +73782,49 @@
       T.eq('with no timestamps the matcher falls back to 1:1 beat correspondence', cum && cum.matched, 200);
       T.eq('…and says so rather than implying a shared clock', cum && cum.haveAbs, false);
       T.eq('…agreeing perfectly on identical input', cum && cum.agreement.biasMs, 0);
-      /* ⚠️ A LENGTH-MISMATCHED tsMs MATCHES NOTHING — 0 of 200 — AND THAT IS A REAL INCONSISTENCY,
-         pinned here as behaviour rather than endorsed as design. Two decisions use DIFFERENT
-         criteria: `haveAbs` is true whenever both sides merely HAVE a tsMs whose [0] is finite, but
-         `endTs` independently falls back to a cumulative axis when tsMs.length !== vals.length. So a
-         short tsMs puts one side on a cumulative axis starting at 0 while the other stays on
-         absolute wall-clock ms, the two can never come within the tolerance, and the result is a
-         confident "0 matched" rather than a refusal or a fallback.
-         Asserted so the behaviour cannot change unnoticed; whether `haveAbs` should agree with
-         `endTs` is a question for the node's owner, not for this test. */
+      /* A stamp column that is not one-for-one with its beats is no axis. `haveAbs` used to read the
+         first stamp only, so this pair claimed a shared clock and matched 0 of 200. */
       var mismatched = B.compareIntervalSeries({ vals: A.vals, tsMs: [1, 2, 3] }, { vals: C.vals, tsMs: C.tsMs });
-      T.eq('a length-mismatched tsMs strands the two axes and matches nothing (see the note above)', mismatched && mismatched.matched, 0);
-      T.eq('…while still claiming a shared clock — the inconsistency, made visible', mismatched && mismatched.haveAbs, true);
+      T.eq('a length-mismatched tsMs claims no shared clock', mismatched && mismatched.haveAbs, false);
+      T.eq('…so the beats pair by their order', mismatched && mismatched.matched, 200);
+
+      // ── CS-3 · one unreadable stamp costs one beat, on either side, and at the first beat too ──
+      var holed = function (o, at) {
+        var ts = o.tsMs.slice();
+        ts[at] = NaN;
+        return { vals: o.vals, tsMs: ts, kind: o.kind };
+      };
+      [0, 50, 199].forEach(function (at) {
+        var p1 = B.compareIntervalSeries(holed(A, at), C),
+          p2 = B.compareIntervalSeries(A, holed(C, at));
+        T.eq('a stamp absent at beat ' + at + ' of the loaded file costs that beat only', [p1.matched, p1.haveAbs, p1.agreement.biasMs], [199, true, 0]);
+        T.eq('…and the same at beat ' + at + ' of the reference', [p2.matched, p2.haveAbs, p2.agreement.biasMs], [199, true, 0]);
+      });
+      T.eq('the result carries the beats that the match was read over', [same.matched, same.beatsCompared], [200, 200]);
+
+      // ── CS-2 · the kinds give the sign, not the order of loading ──
+      var ecg = as(alt(200, 20), 'rr'),
+        pulse = as(alt(200, 60), 'ppi');
+      var fwd = B.compareIntervalSeries(ecg, pulse).discrepancy,
+        rev = B.compareIntervalSeries(pulse, ecg).discrepancy;
+      T.eq('ECG loaded, pulse as reference: pulse minus ECG', [fwd.dRMSSD, fwd.pttvMs, fwd.pttvReason, fwd.dRMSSDSign], [40, 56.6, null, 'pulse-minus-ecg']);
+      T.eq('the same two files loaded the other way give the same figures', [rev.dRMSSD, rev.dSDNN, rev.pttvMs, rev.pttvReason, rev.dRMSSDSign], [40, fwd.dSDNN, 56.6, null, 'pulse-minus-ecg']);
+      var noisy = B.compareIntervalSeries(as(alt(200, 20), 'ppi'), as(alt(200, 60), 'rr')).discrepancy;
+      T.eq('noise of the ECG is no transit time', [noisy.dRMSSD, noisy.pttvMs, noisy.pttvReason], [-40, null, 'no-excess-variance']);
+      var twin = B.compareIntervalSeries(ecg, as(alt(200, 60), 'rr')).discrepancy;
+      T.eq('two ECG files: reference minus loaded, and no transit time', [twin.dRMSSD, twin.pttvMs, twin.pttvReason, twin.dRMSSDSign], [40, null, 'same-kind', 'reference-minus-primary']);
+      T.eq('a kind that no caller stated is not guessed', B.compareIntervalSeries(alt(200, 20), as(alt(200, 60), 'ppi')).discrepancy.pttvReason, 'kind-not-stated');
+
+      // ── CS-5 · a constant delay beyond the match limit is a cause of its own ──
+      var late = B.compareIntervalSeries(A, {
+        vals: C.vals,
+        kind: 'ppi',
+        tsMs: C.tsMs.map(function (t) {
+          return t + 400;
+        })
+      });
+      T.eq('a pulse 400 ms late matches no beat', [late.weak, late.matched, late.beatsCompared], [true, 0, 200]);
+      T.ok('…and the note names the delay', /constant delay of the pulse/.test(late.note), late.note);
 
       // ── the ≥5-clean-interval floor, from both sides ──
       var short4 = B.compareIntervalSeries({ vals: [1000, 1000, 1000, 1000] }, A);
@@ -116404,6 +116455,181 @@
         T.ok('CONTROL · a file with no numeric row keeps the reason it had', /columns present but no interval rows/.test(String(hdrOnly.reason)), String(hdrOnly.reason));
       }
     );
+
+    group('PulseDex · a comma-separated RR file is read by its columns, and an unknown column is refused', 'pulsedex-dsp · parser · absence · §∅', function (T) {
+      var P = env.PulseDex && env.PulseDex._bare;
+      T.ok('PulseDex parser co-loaded', !!(P && typeof P.parseRRInput === 'function'));
+      if (!(P && typeof P.parseRRInput === 'function')) return;
+      var N = 60;
+      var clock = function (i) {
+        return '22:' + String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0');
+      };
+      var rr = function (i) {
+        return 800 + (i % 40);
+      };
+      var file = function (head, row, n) {
+        var out = head ? [head] : [];
+        for (var i = 0; i < (n || N); i++) out.push(row(i));
+        return out.join('\n');
+      };
+      var T0 = Date.UTC(2026, 0, 10, 22, 0, 0);
+      var short = function (r) {
+        return JSON.stringify([r.usable, r.vals.length, r.vals[0], r.vals[1], r.t0Ms]);
+      };
+      var read = JSON.stringify([true, N, 800, 801, T0]),
+        noClock = JSON.stringify([true, N, 800, 801, null]);
+      var stampRow = function (sep) {
+        return function (i) {
+          return '2026-01-10 ' + clock(i) + sep + rr(i);
+        };
+      };
+      // the file that our Wahoo and COOSPO guides ask for: it gave 2026, 22 and 800 as intervals
+      T.eq('a date column and an RR column give one interval for each row', short(P.parseRRInput(file('Timestamp,RR(ms)', stampRow(',')))), read);
+      T.eq('CONTROL · the semicolon twin gives the same', short(P.parseRRInput(file('Timestamp;RR(ms)', stampRow(';')))), read);
+      T.eq('with no label row the column is found by its range', short(P.parseRRInput(file('', stampRow(',')))), read);
+      T.eq('two stamped rows are a table', P.parseRRInput(file('', stampRow(','), 2)).vals.join(), '800,801');
+      T.eq(
+        'cells in quotes are read',
+        short(
+          P.parseRRInput(
+            file('"Timestamp","RR(ms)"', function (i) {
+              return '"2026-01-10 ' + clock(i) + '","' + rr(i) + ',0"';
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a comma at the end of each row opens no column',
+        short(
+          P.parseRRInput(
+            file('Timestamp,RR(ms)', function (i) {
+              return stampRow(',')(i) + ',';
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a date column beside a clock column is one stamp',
+        short(
+          P.parseRRInput(
+            file('Date,Time,RR', function (i) {
+              return '2026-01-10,' + clock(i) + ',' + rr(i);
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a heart rate column is not a column of intervals',
+        short(
+          P.parseRRInput(
+            file('HR,RR', function (i) {
+              return '75,' + rr(i);
+            })
+          )
+        ),
+        noClock
+      );
+      // the running time is itself inside the band here, so only the label can tell the two apart
+      T.eq(
+        'a running time in seconds inside the interval band is not read for RR(ms)',
+        short(
+          P.parseRRInput(
+            file('t,RR(ms)', function (i) {
+              return 700 + i * 0.8 + ',' + rr(i);
+            })
+          )
+        ),
+        noClock
+      );
+      T.eq(
+        'an interval column before the stamp keeps the start time (semicolon)',
+        short(
+          P.parseRRInput(
+            file('RR(ms);Timestamp', function (i) {
+              return rr(i) + ';2026-01-10 ' + clock(i);
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a decimal comma in a semicolon file stays a decimal comma',
+        P.parseRRInput(
+          file('Timestamp;RR(ms)', function (i) {
+            return '2026-01-10 ' + clock(i) + ';' + rr(i) + ',5';
+          })
+        )
+          .vals.slice(0, 2)
+          .join(),
+        '800.5,801.5'
+      );
+      // refusals: no number of such a file is read as an interval
+      [
+        [
+          'a decimal comma in one column',
+          '',
+          function (i) {
+            return rr(i) + ',5';
+          }
+        ],
+        [
+          'a decimal comma with three decimals (one cell in the file starts with 0)',
+          '',
+          function (i) {
+            return rr(i) + ',' + (i === 7 ? '045' : 300 + i);
+          }
+        ],
+        [
+          'a running time and an interval with no label',
+          '',
+          function (i) {
+            return i * 0.8 + ',' + rr(i);
+          }
+        ],
+        [
+          'an unquoted decimal comma beside a stamp',
+          'Timestamp,RR(ms)',
+          function (i) {
+            return '2026-01-10 ' + clock(i) + ',' + rr(i) + ',5';
+          }
+        ],
+        [
+          'a stamp and an interval with only a space between',
+          '',
+          function (i) {
+            return '2026-01-10 ' + clock(i) + ' ' + rr(i);
+          }
+        ]
+      ].forEach(function (c) {
+        var r = P.parseRRInput(file(c[1], c[2]));
+        T.ok(
+          'refused with a reason · ' + c[0],
+          r.usable === false && r.vals.length === 0 && r.tsMs === null && /^rr-columns-unidentified — /.test(String(r.reason)),
+          JSON.stringify([r.usable, r.vals.length, r.reason])
+        );
+      });
+      // a plain list stays a plain list
+      T.eq(
+        'CONTROL · a value in seconds with a decimal comma keeps its reading',
+        P.parseRRInput(
+          file('', function (i) {
+            return '0,' + rr(i);
+          })
+        )
+          .vals.slice(0, 2)
+          .join(),
+        '800,801'
+      );
+      T.eq('CONTROL · a list on one line', P.parseRRInput('800, 810, 805').vals.join(), '800,810,805');
+      T.eq('CONTROL · a list on two lines of three', P.parseRRInput('800, 810, 805\n790, 795, 801').vals.join(), '800,810,805,790,795,801');
+      T.eq('CONTROL · one value in ten outside the band does not refuse a list', P.parseRRInput('800, 810\n790, 60\n805, 802\n801, 803\n800, 799').vals.length, 10);
+      T.eq('CONTROL · a title line with a comma above a list', P.parseRRInput('RR intervals (ms), chest strap\n800, 810, 805\n790, 795, 801').vals.join(), '800,810,805,790,795,801');
+      T.eq('CONTROL · two short lines in such a list make no table', P.parseRRInput('RR intervals (ms), chest strap\n800, 810, 805\n790, 795, 801\n802, 803, 804\n805, 806\n807, 808').vals.length, 13);
+      T.eq('CONTROL · one value on each line', P.parseRRInput('RR\n800\n810').vals.join(), '800,810');
+    });
 
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
