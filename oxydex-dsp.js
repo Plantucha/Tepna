@@ -6802,14 +6802,6 @@
       }, 0) / measured.length;
     var spo2CoV = meanSpo2 > 0 ? +((stdDev(measured) / meanSpo2) * 100).toFixed(2) : 0;
 
-    // T-Index AUC weighted: each threshold weighted by its clinical severity
-    var weights = { 95: 1, 94: 2, 93: 3, 92: 4, 91: 5, 90: 6, 89: 8, 88: 10, 85: 15, 80: 25 };
-    var tAucWeighted = 0;
-    Object.keys(weights).forEach(function (t) {
-      if (tIdx[+t]) tAucWeighted += weights[+t] * tIdx[+t].secs;
-    });
-    tAucWeighted = isFinite(tAucWeighted) ? +tAucWeighted.toFixed(0) : 0;
-
     // AUC-90 (hypoxic burden below 90%) — absent seconds contribute nothing
     // (`null < 90` is TRUE; `90 - null` is 90, so without the guard a dropout
     // fabricates maximal burden)
@@ -6948,7 +6940,6 @@
     return {
       deltaIndex: deltaIndex,
       spo2CoV: spo2CoV,
-      tAucWeighted: tAucWeighted,
       auc90Total: auc90Total,
       auc90Rate: auc90Rate,
       /* §∅ — `recoveredCount` is meanRecovery's DENOMINATOR, published beside it: a mean over 2 of

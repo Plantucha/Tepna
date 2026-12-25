@@ -366,7 +366,6 @@ function exportCSV() {
         'DESATURATION PROFILE',
         '  Delta-Index,' + n.desat.deltaIndex,
         '  SpO2 CoV %,' + n.desat.spo2CoV,
-        '  T-AUC Weighted,' + n.desat.tAucWeighted,
         '  AUC-90 Total (%-min),' + n.desat.auc90Total,
         '  AUC-90 Rate (%-min/hr),' + n.desat.auc90Rate,
         '  Dip-3 Rate (/hr),' + n.desat.dip3Rate,
