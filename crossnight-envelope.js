@@ -167,7 +167,7 @@
           zSt = CN(series.filter((p) => p.t == null).concat(dated), { good: m.goodDirection || 'up' });
           zLast = dated[dated.length - 1];
         } else {
-          zSt = { zLatest: null, baselineMean: null, baselineSd: null, zSaturated: false };
+          zSt = { zLatest: null, baselineMean: null, baselineSd: null, zSaturated: false, zReason: null };
           zLast = null;
           zReason = 'no-dated-item';
         }
@@ -395,7 +395,9 @@
     // C1 — additive, present only when the trend refused for want of a dated order.
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
-    if (zReason) out.baseline.zReason = zReason;
+    // E2 (Tern #25409) — the engine names a baseline with no spread; the same field carries it.
+    const zWhy = zReason || (zs && zs.zReason) || null;
+    if (zWhy) out.baseline.zReason = zWhy;
     // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;

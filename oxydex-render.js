@@ -2129,7 +2129,16 @@ function renderAll() {
             var st = window.OXYCross.crossNight(ser, { good: def.good });
             var zsev = st.zLatest == null ? '' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'good';
             var ciSig = st.ci && (st.ci[0] > 0 || st.ci[1] < 0) ? ' · Δ sig' : '';
-            var sub = 'τ ' + (st.tau == null ? '—' : st.tau) + ' · p ' + (st.p == null ? '—' : st.p) + ' · ' + st.trendLabel + ciSig;
+            // E2 (Tern #25409) — a baseline with no spread gives no z; the tile names the cause below the dash.
+            var sub =
+              'τ ' +
+              (st.tau == null ? '—' : st.tau) +
+              ' · p ' +
+              (st.p == null ? '—' : st.p) +
+              ' · ' +
+              st.trendLabel +
+              ciSig +
+              (st.zReason === 'no-spread-in-the-baseline' ? ' · no spread in the baseline' : '');
             _rbHtml += metric(
               rd.label + ' z',
               st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ',

@@ -247,6 +247,7 @@
         trendDirDisagree: null,
         zLatest: null,
         zSaturated: false,
+        zReason: null,
         baselineMean: null,
         baselineSd: null,
         deltaHalves: null,
@@ -300,6 +301,7 @@
     // personal baseline = mean±SD of all-but-latest; z of latest
     let zLatest = null;
     let zSaturated = false;
+    let zReason = null;
     let baselineMean = null,
       baselineSd = null;
     if (n >= 3) {
@@ -324,8 +326,18 @@
          diverged by more than 20 sigma from a baseline that measured nothing. A saturation flag is
          a finding about a MEASURED ratio; there is no ratio here. Both fields stay null. */
       const psFloor = psRaw == null ? null : Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
-      baselineSd = r1(psFloor);
-      let z = psFloor == null ? null : (vals[n - 1] - pm) / psFloor;
+      /* §∅ — A BASELINE WITH NO SPREAD GIVES NO RATIO (Tern #25409, E2). When each prior value is
+         the same number the spread is 0, and the floor above then made a divisor from nothing: the
+         priors 60, 60 and a latest 61 gave `baselineSd` 0 and "≥ 20 σ". Rounded priors can hide a
+         true spread, so 20 is no lower bound there. The test compares the VALUES that carry a
+         weight above 0, because a weighted spread of equal decimals can be about 1e-15 and not 0. `zLatest` is null,
+         `zSaturated` is false, `baselineSd` is the measured 0, and `zReason` names the cause. A
+         spread above 0 keeps the floor and the saturation flag of the block below. */
+      const priorUsed = prior.filter((_v, i) => priorW[i] > 0);
+      const priorFlat = psRaw != null && priorUsed.length > 0 && priorUsed.every((v) => v === priorUsed[0]);
+      if (priorFlat) zReason = 'no-spread-in-the-baseline';
+      baselineSd = priorFlat ? 0 : r1(psFloor);
+      let z = psFloor == null || priorFlat ? null : (vals[n - 1] - pm) / psFloor;
       /* §∅ — AN UNMEASURABLE RATIO IS ABSENT, NEVER 0σ. This read `if (!isFinite(z)) z = 0`, which
          published the strongest possible claim — "the newest night sits EXACTLY on its baseline" —
          for a baseline that produced no number at all. It was reachable: a coverage BLOCK divided by
@@ -392,6 +404,7 @@
       trendDirDisagree: dirDisagree, // §9.3 — OLS slope and Mann-Kendall τ point opposite ways (endpoint leverage)
       zLatest,
       zSaturated,
+      zReason,
       baselineMean,
       baselineSd,
       deltaHalves: boot.delta,

@@ -114183,7 +114183,9 @@
       var pt = function (i, v) {
         return { x: i, t: D0 + i * 86400000, v: v, w: 1 };
       };
-      var KEYS = 'n mean sd median iqr min max cv slope slopePerDay slopePerRecording slopeBasis r2 r2date tau p trendDirDisagree zLatest zSaturated baselineMean baselineSd deltaHalves ci trendLabel';
+      // E2 (Tern #25409) — `zReason` is the 25th key: null on every road but the baseline with no spread.
+      var KEYS =
+        'n mean sd median iqr min max cv slope slopePerDay slopePerRecording slopeBasis r2 r2date tau p trendDirDisagree zLatest zSaturated zReason baselineMean baselineSd deltaHalves ci trendLabel';
       var NULL_AT_ONE = 'sd median iqr min max cv slope slopePerDay slopePerRecording slopeBasis r2 r2date tau p trendDirDisagree zLatest baselineMean baselineSd deltaHalves ci'.split(' ');
       Object.keys(ALL).forEach(function (file) {
         if (!srcs[file]) {
@@ -114198,9 +114200,9 @@
         var two = M.crossNight([pt(0, 40), pt(1, 44)], { good: 'up' });
         var one = M.crossNight([pt(0, 41.234)], { good: 'up' });
         var none = M.crossNight([], { good: 'up' });
-        T.eq(file + ' · A6 two items publish the 24 keys', Object.keys(two).join(' '), KEYS);
-        T.eq(file + ' · A6 ONE item publishes the same 24 keys, in the same order', Object.keys(one).join(' '), KEYS);
-        T.eq(file + ' · A6 NO item publishes the same 24 keys too', Object.keys(none).join(' '), KEYS);
+        T.eq(file + ' · A6 two items publish the 25 keys', Object.keys(two).join(' '), KEYS);
+        T.eq(file + ' · A6 ONE item publishes the same 25 keys, in the same order', Object.keys(one).join(' '), KEYS);
+        T.eq(file + ' · A6 NO item publishes the same 25 keys too', Object.keys(none).join(' '), KEYS);
         T.eq(file + ' · A6 every key survives the JSON of a one-item metric', Object.keys(JSON.parse(JSON.stringify(one))).join(' '), KEYS);
         T.eq(file + ' · A6 one item states its count', one.n, 1);
         T.eq(file + ' · A6 one item is its own mean', one.mean, 41.23);
@@ -114322,7 +114324,7 @@
            27. The count stays per node, because the `crossNight` engine region is byte-identical
            across the six SHARED_ENGINE files (group "Cross-Dex constant drift (P12)") and every
            annotation lives outside it. */
-        var a6Keys = 27;
+        var a6Keys = 28; // E2 (Tern #25409) added `zReason` to the engine result, so 27 became 28.
         T.eq(n + ' · A6 a one-item metric in the fallback block keeps ' + a6Keys + ' keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, a6Keys);
       });
       /* ECGDex exports its date helpers, and they share the guard. */
@@ -133770,6 +133772,110 @@
     });
 
     /* ════ 16 · CROSS-DEX CONSTANT DRIFT (P12) ════ */
+    /* E2 (Tern #25409) — a baseline with no spread gives no ratio. The engine floored a spread of 0
+       into a divisor, so the priors 60, 60 and a latest 61 read "≥ 20 σ". All input is made up. */
+    group('A cross-session baseline with no spread gives no z, in the eight engines', 'cross', function (T) {
+      var CLONES = [
+        { name: 'PulseDex', cross: env.PulseCross },
+        { name: 'PpgDex', cross: env.PPGCross },
+        { name: 'ECGDex', cross: env.ECGCross },
+        { name: 'HRVDex', cross: env.HRVCross },
+        { name: 'GlucoDex', cross: env.GluCross },
+        { name: 'MotionDex', cross: env.MotionCross },
+        { name: 'OxyDex', cross: env.OXYCross },
+        { name: 'CPAPDex', cross: env.CPAPCross }
+      ];
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 10, 22, 0);
+      var ser = function (vals, w) {
+        return vals.map(function (v, i) {
+          return { x: i, t: T0 + i * D, v: v, w: w ? w[i] : 1 };
+        });
+      };
+      var ran = 0;
+      CLONES.forEach(function (c) {
+        if (!(c.cross && typeof c.cross.crossNight === 'function')) return;
+        ran++;
+        var cn = function (vals, w) {
+          return c.cross.crossNight(ser(vals, w), { good: 'up' });
+        };
+        var a = cn([60, 60, 61]);
+        T.eq(c.name + ' · priors 60, 60 and a latest 61 give no z', a.zLatest, null);
+        T.eq(c.name + ' · …and no saturation flag, because no clamp ran', a.zSaturated, false);
+        T.eq(c.name + ' · …and the reason names the baseline', a.zReason, 'no-spread-in-the-baseline');
+        T.eq(c.name + ' · …and the spread is the measured 0, not the floor', a.baselineSd, 0);
+        T.eq(c.name + ' · …and the baseline mean stays, so a reader sees the change', a.baselineMean, 60);
+        var b = cn([52.1, 52.1, 94]);
+        T.ok(
+          c.name + ' · priors 52.1, 52.1 and a latest 94 give no z',
+          b.zLatest === null && b.zSaturated === false && b.zReason === 'no-spread-in-the-baseline',
+          JSON.stringify([b.zLatest, b.zSaturated, b.zReason])
+        );
+        var w3 = cn([0.1, 0.1, 0.1, 0.3], [0.3, 0.6, 0.9, 1]);
+        T.ok(
+          c.name + ' · equal decimals under unequal weights give no z',
+          w3.zLatest === null && w3.zReason === 'no-spread-in-the-baseline' && w3.baselineSd === 0,
+          JSON.stringify([w3.zLatest, w3.zReason, w3.baselineSd])
+        );
+        var z0 = cn([10, 60, 60, 61], [0, 1, 1, 1]);
+        T.ok(c.name + ' · a prior of weight 0 adds no spread', z0.zLatest === null && z0.zReason === 'no-spread-in-the-baseline', JSON.stringify([z0.zLatest, z0.zReason]));
+        var same = cn([60, 60, 60]);
+        T.ok(c.name + ' · three equal values give no z and not 0 σ', same.zLatest === null && same.zReason === 'no-spread-in-the-baseline', JSON.stringify([same.zLatest, same.zReason]));
+        var ctl = cn([52.0, 52.1, 52.0, 94]);
+        T.ok(
+          c.name + ' · CONTROL · a spread above 0 keeps the bound 20 with its flag',
+          ctl.zLatest === 20 && ctl.zSaturated === true && ctl.zReason === null,
+          JSON.stringify([ctl.zLatest, ctl.zSaturated, ctl.zReason])
+        );
+        var ctl2 = cn([60, 61, 60, 61]);
+        T.ok(
+          c.name + ' · CONTROL · an ordinary baseline keeps its z and names no reason',
+          typeof ctl2.zLatest === 'number' && Math.abs(ctl2.zLatest) < 20 && ctl2.zReason === null,
+          JSON.stringify([ctl2.zLatest, ctl2.zReason])
+        );
+        var two = cn([60, 61]);
+        T.ok(c.name + ' · CONTROL · two items give no z and no reason of this kind', two.zLatest === null && two.zReason == null, JSON.stringify([two.zLatest, two.zReason]));
+      });
+      T.eq('all eight engines ran, so no leg above was vacuous', ran, 8);
+      var CNE = env.CrossNightEnvelope;
+      if (!(CNE && env.ECGCross)) {
+        T.skip('the envelope carries the reason', 'CrossNightEnvelope is not in this lane');
+      } else {
+        var VDEF = {
+          id: 'v',
+          label: 'V',
+          unit: '',
+          goodDirection: 'up',
+          evidence: 'measured',
+          get: function (e) {
+            return e.v;
+          }
+        };
+        var B = function (vals) {
+          return CNE.build({
+            node: 'TEST',
+            unit: 'night',
+            items: vals.map(function (v, i) {
+              return { t0Ms: T0 + i * D, v: v };
+            }),
+            metrics: [VDEF],
+            crossNight: env.ECGCross.crossNight
+          });
+        };
+        var flat = B([60, 60, 61]).metrics.v.baseline;
+        T.ok('envelope · the flat baseline gives a null z with the reason', flat.zLatest === null && flat.zReason === 'no-spread-in-the-baseline' && flat.zSaturated === false, JSON.stringify(flat));
+        T.ok('envelope · …and no flag and no item for a z that is absent', flat.flag == null && flat.zItem === null, JSON.stringify([flat.flag, flat.zItem]));
+        T.eq('envelope · …and the mean stays', flat.mean, 60);
+        var live = B([60, 61, 60, 61]).metrics.v.baseline;
+        T.ok('envelope · CONTROL · an ordinary baseline has no reason key', typeof live.zLatest === 'number' && !('zReason' in live), JSON.stringify(live));
+      }
+      var src = env.sources || {};
+      ['ecgdex-app.js', 'pulsedex-app.js', 'ppgdex-app.js', 'oxydex-render.js'].forEach(function (f) {
+        if (!src[f]) return T.skip(f + ' prints the reason beside the dash', f + ' is not in env.sources');
+        T.ok(f + ' prints the reason beside the dash', src[f].indexOf("st.zReason === 'no-spread-in-the-baseline'") >= 0 && src[f].indexOf('no spread in the baseline') >= 0);
+      });
+    });
+
     group('Cross-Dex constant drift (P12)', 'sources', function (T) {
       var s = env.sources || {};
       // (a) the mirrored cross-night significance rule must be byte-identical across nodes

@@ -3216,7 +3216,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         p: M.trend.mannKendall.p,
         trendLabel: M.trend.label,
         zLatest: M.baseline.zLatest,
-        zSaturated: !!M.baseline.zSaturated
+        zSaturated: !!M.baseline.zSaturated,
+        // E2 (Tern #25409) — a baseline with no spread gives no z; the card prints the cause beside the dash.
+        zReason: M.baseline.zReason || null
       };
       const col = st.trendLabel === 'improving' ? UI2.COLORS.green : st.trendLabel === 'declining' ? UI2.COLORS.red : UI2.COLORS.blue;
       /* ∅ — THE SPARK KEEPS EVERY RECORDING ON ITS AXIS. The statistics above read the measured
@@ -3271,7 +3273,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         zCol +
         '">' +
         // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
-        (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
+        (st.zLatest == null
+          ? st.zReason === 'no-spread-in-the-baseline'
+            ? '— · no spread in the baseline'
+            : '—'
+          : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
         '</span></td></tr>';
     });
     $('crossNightTable').innerHTML = !nRows

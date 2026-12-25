@@ -1673,7 +1673,11 @@ function renderCrossNightPx() {
       zCol +
       '">' +
       // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
-      (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
+      (st.zLatest == null
+        ? st.zReason === 'no-spread-in-the-baseline'
+          ? '— · no spread in the baseline'
+          : '—'
+        : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
       '</span></td></tr>';
     /* 166 F3 — the callouts stay HERE, over the block's own metric population. Three peer
        surfaces (ppgdex-app, ecgdex-app, oxydex-render) build this headline in the same place under
