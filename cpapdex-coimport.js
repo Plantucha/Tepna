@@ -336,20 +336,23 @@
     if (!(nw.b > nw.a)) return null;
     var overlap = Math.max(0, Math.min(nw.b, p.endMs) - Math.max(nw.a, p.t0Ms));
     var span = nw.b - nw.a;
-    return +(Math.min(1, overlap / span) * 100).toFixed(0);
+    return Math.min(1, overlap / span) * 100; // not rounded: the limit compares this share, and `_peerSpan` rounds it
   }
   /* How the peer record stands against this night, and whether its values may be read as values of the
-     night. ONE rule for both peers. `refusal` is null when the overlap reaches the limit. The two
+     night. ONE rule for both peers. `refusal` is null when the overlap reaches the limit, and that test
+     reads the share BEFORE the round step: 9.5 % is below 10 %. A refused share is cut to one decimal,
+     never rounded up, so the card cannot print the limit as the share that failed it. The two
      distances name a refused record in time: `startOffsetMin` from start to start, and `gapMin` for
      two measured spans that share no time (positive when the peer comes after the night). */
   function _peerSpan(night, p) {
     var nw = _nightWindow(night),
-      pct = _overlapPct(nw, p),
+      share = _overlapPct(nw, p),
+      below = share != null && share < MIN_CONCORD_OVERLAP_PCT,
       gap = null;
     if (nw && p.endMs != null && nw.b > nw.a) gap = p.t0Ms >= nw.b ? p.t0Ms - nw.b : p.endMs <= nw.a ? p.endMs - nw.a : null;
     return {
-      overlapPct: pct,
-      refusal: pct == null ? 'peer-overlap-not-measured' : pct < MIN_CONCORD_OVERLAP_PCT ? 'peer-overlap-below-' + MIN_CONCORD_OVERLAP_PCT + '-pct' : null,
+      overlapPct: share == null ? null : below ? Math.floor(share * 10) / 10 : Math.round(share),
+      refusal: share == null ? 'peer-overlap-not-measured' : below ? 'peer-overlap-below-' + MIN_CONCORD_OVERLAP_PCT + '-pct' : null,
       peerStartMs: p.t0Ms,
       startOffsetMin: nw ? +((p.t0Ms - nw.a) / 60000).toFixed(1) : null,
       gapMin: gap == null ? null : +(gap / 60000).toFixed(1)
