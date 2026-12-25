@@ -7267,9 +7267,14 @@
       nDev = deviceSec ? deviceSec.length : 0;
     if (!nSelf || !nDev) return { ok: false, reason: 'no-series', nSelf, nDevice: nDev };
     const dev = Array.prototype.slice.call(deviceSec).sort((a, b) => a - b);
-    const lagMs = [],
-      atSec = [],
-      pairIdx = [],
+    /* TWO PASSES (Tern #25230, D14). The first pass gives each foot its nearest free marker, and it
+       serves only for the median lag. With one pass, the first foot in the tolerance took the marker:
+       a false foot 80 ms before the true one added its lead to the latency (272 ms for a lag of
+       192 ms), and the true foot counted as unmatched. The second pass gives each marker to the free
+       foot whose lag is nearest to that median, inside the same tolerance.
+       THE LIMIT: the rule cannot repair a record with false feet on more than half of its beats.
+       The first median is then the lag of the false feet, and the second pass follows it. */
+    const firstLagMs = [],
       usedDev = new Uint8Array(dev.length);
     for (let k = 0; k < nSelf; k++) {
       const t = selfSec[k];
@@ -7290,11 +7295,49 @@
       // in our own train pairs two feet to one marker and the lag spread reads as detector jitter.
       if (best < tol && !usedDev[bi]) {
         usedDev[bi] = 1;
-        lagMs.push((dev[bi] - t) * 1000); // POSITIVE = the device detected LATER, which is the expectation
-        atSec.push(t);
-        // Both indices, so the interval view can require a pair to be CONSECUTIVE in both trains.
-        pairIdx.push([k, bi]);
+        firstLagMs.push((dev[bi] - t) * 1000);
       }
+    }
+    if (firstLagMs.length < BEAT_ALIGN_MIN_PAIRS) {
+      return { ok: false, reason: 'under-min-pairs', nSelf, nDevice: nDev, matched: firstLagMs.length, minPairs: BEAT_ALIGN_MIN_PAIRS };
+    }
+    const firstMedMs = _medianOf(firstLagMs);
+    // The feet in time order, so that the second pass reads a window of them for each marker.
+    const order = [];
+    for (let k = 0; k < nSelf; k++) order.push(k);
+    order.sort((a, b) => selfSec[a] - selfSec[b]);
+    const usedSelf = new Uint8Array(nSelf),
+      pairs = [];
+    let from = 0;
+    for (const [bi, d] of dev.entries()) {
+      while (from < nSelf && selfSec[order[from]] <= d - tol) from++;
+      let pick = -1,
+        pickOff = Infinity;
+      for (let q = from; q < nSelf; q++) {
+        const k = order[q];
+        const t = selfSec[k];
+        if (t >= d + tol) break;
+        if (usedSelf[k]) continue;
+        const off = Math.abs((d - t) * 1000 - firstMedMs);
+        if (off < pickOff) {
+          pickOff = off;
+          pick = k;
+        }
+      }
+      if (pick >= 0) {
+        usedSelf[pick] = 1;
+        pairs.push([pick, bi]);
+      }
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const lagMs = [],
+      atSec = [],
+      pairIdx = [];
+    for (const [k, bi] of pairs) {
+      lagMs.push((dev[bi] - selfSec[k]) * 1000); // POSITIVE = the device detected LATER, which is the expectation
+      atSec.push(selfSec[k]);
+      // Both indices, so the interval view can require a pair to be CONSECUTIVE in both trains.
+      pairIdx.push([k, bi]);
     }
     const matched = lagMs.length;
     if (matched < BEAT_ALIGN_MIN_PAIRS) {
@@ -8310,6 +8353,10 @@
     // timing would rest on held values. Drop it. This is the same discipline the 3-LED path applies
     // to a 1-of-3 beat: dropped, never median-filled, never interpolated.
     let nGapBeats = 0;
+    /* What the three removals below took, of how many (Tern #25230). A record whose every beat left
+       the list here is not a record with an empty detection, and `noBeatCause` must say so. */
+    const nBeatsBeforeRemoval = cons.peaks.length;
+    let nBeatsRemoved = 0;
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
@@ -8318,6 +8365,7 @@
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
+      nBeatsRemoved = bad.size;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -8953,13 +9001,22 @@
        voter test had already declared unreadable, which is a different defect with a different fix.
        The CAUSE is the phrase; each refusal below appends its own consequence, so the detector case
        reproduces the sentence every consumer already reads and only the two new states differ. */
+    /* A FOURTH STATE (Tern #25230). The detector placed beats, and the gap test or the flat test of
+       the reference channel then removed each one. The cause names each test with its count. The
+       counts can overlap, because one beat can fail two tests. */
+    const _removalParts = [];
+    if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
+    if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
+    if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
-      : cons.nVoters === 0
-        ? 'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
-        : cons.nDropped > 0
-          ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
-          : 'no beats were detected';
+      : nBeatsBeforeRemoval > 0 && nBeatsRemoved >= nBeatsBeforeRemoval
+        ? 'every detected beat left the list — ' + nBeatsBeforeRemoval + ' detected, ' + _removalParts.join(', ')
+        : cons.nVoters === 0
+          ? 'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
+          : cons.nDropped > 0
+            ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
+            : 'no beats were detected';
     const meanSQIReason = _sqiScored.length
       ? null
       : sqi.length
@@ -9335,7 +9392,8 @@
         ' ms. Two causes give this order: detector errors that alternate short and long intervals, or fast breathing at a slow heart rate. This test cannot tell which one → the whole-record short-term HRV is not certain; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? cleanBeatPct == null
-          ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
+          ? (noBeatCause || 'no beats were detected') +
+            ' — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
           : /* API sweep F020 — beats exist; the envelope share is what is missing. */
             analyzablePctReason + ', so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
         : /* PG-4 · C7 · NAME THE EMPTY POPULATION BEFORE THE REPAIR ARM. `correctionRate` divides the
