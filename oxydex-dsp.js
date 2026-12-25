@@ -903,11 +903,12 @@
             if (nights.length) {
               /* ∅ Shrike 2628 F2 — name the lines that did not load beside the nights that did. */
               var _u = /** @type {any} */ (nights).unloaded,
-                _lost = _u ? _u.malformed + _u.noNight + _u.failed : 0;
+                _lost = _u ? _u.malformed + _u.noNight + _u.badDate + _u.failed : 0;
               if (_lost) {
                 var _why = [];
                 if (_u.malformed) _why.push(_u.malformed + ' do not parse');
                 if (_u.noNight) _why.push(_u.noNight + ' hold no night');
+                if (_u.badDate) _why.push(_u.badDate + ' hold a date that is not YYYY-MM-DD');
                 if (_u.failed) _why.push(_u.failed + ' could not be read as a night');
                 if (!window._csvParseErrors) window._csvParseErrors = [];
                 window._csvParseErrors.push(
@@ -924,13 +925,16 @@
             var _jsonWhy = 'JSON with no night in it \u2014 no date field and no OxyDex export envelope, so it was not loaded.';
             try {
               var single = JSON.parse(text);
-              if (single && single.date) {
+              if (single && single.date && oxyNightDateOk(single.date)) {
                 resolve([single]);
                 return;
               }
+              if (single && single.date) _jsonWhy = 'the date of its night is not YYYY-MM-DD, so it was not loaded.';
             } catch (e2) {
               _jsonWhy = 'starts like JSON but does not parse (' + String((e2 && e2.message) || e2) + '), so it was not loaded.';
             }
+            var _uAll = /** @type {any} */ (nights).unloaded;
+            if (_uAll && _uAll.badDate) _jsonWhy = _uAll.badDate + ' of ' + _uAll.lines + ' lines hold a date that is not YYYY-MM-DD, and no line loaded.';
             if (!window._csvParseErrors) window._csvParseErrors = [];
             window._csvParseErrors.push((file && file.name ? escHTML(file.name) + ': ' : '') + escHTML(_jsonWhy));
             resolve(null);
@@ -10706,6 +10710,11 @@
   // ═══════════════════════════════════════════
   // JSONL IMPORT — load pre-processed night summaries
   // ═══════════════════════════════════════════
+  /* The night key is `YYYY-MM-DD` from the clock, or the word this node writes when no row held a
+     stamp. No other text is a date, so the loader refuses it and never prints it. */
+  function oxyNightDateOk(d) {
+    return d === 'Unknown' || (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+  }
   function parseJSONL(text) {
     var results = [];
     // Accept a top-level JSON array (the unified _summary.json export) by
@@ -10728,7 +10737,7 @@
     /* ∅ Shrike 2628 F2 — each line that did not load is counted by its reason, so a file that
        loads one night does not lose its other lines in silence. The count rides on the array as
        `unloaded`, which no array method or JSON copy carries on. */
-    var unloaded = { lines: 0, malformed: 0, noNight: 0, failed: 0 };
+    var unloaded = { lines: 0, malformed: 0, noNight: 0, badDate: 0, failed: 0 };
     Object.defineProperty(results, 'unloaded', { value: unloaded, enumerable: false });
     lines.forEach(function (line) {
       line = line.trim();
@@ -10741,6 +10750,10 @@
         // Must have date + stats to be valid
         if (!obj || !obj.date || !obj.stats) {
           unloaded.noNight++;
+          return;
+        }
+        if (!oxyNightDateOk(obj.date)) {
+          unloaded.badDate++;
           return;
         }
         var s = obj.stats;
@@ -11093,6 +11106,10 @@
     //     parse path, no recompute beyond the deterministic stored-scalar MOS/AHI derive parseJSONL
     //     already does (every nights[] element carries obj.date && obj.stats, so each rebuilds).
     var carrier = Array.isArray(json.nights) ? json.nights : json.date && json.stats ? [json] : [];
+    var badDates = carrier.filter(function (el) {
+      return el && el.date && el.stats && !oxyNightDateOk(el.date);
+    }).length;
+    if (badDates) return { ok: false, reason: 'bad-date', message: 'This export holds ' + badDates + ' night(s) with a date that is not YYYY-MM-DD, so OxyDex did not load it.' };
     var nights = typeof parseJSONL === 'function' ? parseJSONL(JSON.stringify(carrier)) : [];
     // Mark review-mode on each reconstructed night (the renderer greys raw-only panels + the dashboard
     // takes the review chrome) and PREFER the export's STORED summary over parseJSONL's deterministic

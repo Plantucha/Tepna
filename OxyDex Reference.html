@@ -1901,10 +1901,10 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">PB Episode Trend</span><span class="mf">OLS Slope of PB Episode Count Across Nights</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Ordinary least-squares slope of the periodic breathing oscillation episode count plotted against recording date. Negative slope = fewer PB episodes over time (treatment response). Positive slope = worsening trend. Shown with 95% confidence bound when &ge;5 nights are available.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">PB_trend = OLS slope (episodes/hr vs. date)</div>
+  <p class="md">Ordinary least-squares slope of the periodic breathing oscillation episode count plotted against recording date. Negative slope = fewer PB episodes over time (treatment response). Positive slope = worsening trend. The card names the number of nights that the fit read.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">PB_trend = OLS slope (episode count vs. date) [episodes/day]</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Slope (episodes/night)</th><th>Interpretation</th></tr><tr class="ok"><td>< &#x2212;0.5</td><td class="nr">Improving PB burden</td></tr><tr class="ok"><td>&#x2212;0.5 to +0.5</td><td class="nr">Stable</td></tr><tr class="bd"><td>> +0.5</td><td class="nr">Worsening PB trend</td></tr></table></div>
+  <p class="md">The page reads the nights oldest first and leaves out a night with no date. No published limit exists for this value, so the card has no colour.</p>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 
     
@@ -1925,10 +1925,10 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">ODI-4 First&#x2192;Last &#x0394;</span><span class="mf">CPAP Efficacy Delta Across Uploaded Nights</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Difference in ODI-4 rate between the most recent and oldest uploaded nights (positive = worsening, negative = improvement). Used as a simple treatment-effect marker for CPAP users. Interpret alongside PB trend and NSI mean for a complete efficacy picture.</p>
+  <p class="md">Difference in ODI-4 rate between the most recent and oldest uploaded nights (positive = worsening, negative = improvement). The card prints both dates. Two nights do not show an effect of a treatment. Interpret alongside PB trend and NSI mean for a complete efficacy picture.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">&#x0394;ODI-4 = ODI-4_last &#x2212; ODI-4_first</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>&#x0394;ODI-4 (events/hr)</th><th>Interpretation</th></tr><tr class="ok"><td>< &#x2212;5</td><td class="nr">Significant improvement</td></tr><tr class="ok"><td>&#x2212;5 to 0</td><td class="nr">Mild improvement or stable</td></tr><tr class="wn"><td>0 &#x2013; +5</td><td class="nr">Stable to mildly worse</td></tr><tr class="bd"><td>> +5</td><td class="nr">Worsening &#x2014; review CPAP settings</td></tr></table></div>
+  <p class="md">The page reads the nights oldest first and leaves out a night with no date. No published limit exists for this value, so the card has no colour.</p>
 <span class="ev-corner ev-experimental" title="Experimental — established, externally validated, clinically meaningful derived metric"></span></div>
 
     
@@ -1940,7 +1940,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Ordinary least-squares slope of nightly sleep onset latency (minutes) vs. date. A negative slope indicates improving sleep initiation over time (sleep hygiene, CPAP adaptation). A positive slope suggests accumulating sleep-onset difficulty (anxiety, medication change, poor sleep pressure).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">SOL_trend = OLS slope (SOL_min vs. date) [min/day]</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SOL Trend (min/night)</th><th>Interpretation</th></tr><tr class="ok"><td>< &#x2212;0.5</td><td class="nr">Improving sleep onset</td></tr><tr class="ok"><td>&#x2212;0.5 to +0.5</td><td class="nr">Stable</td></tr><tr class="bd"><td>> +0.5</td><td class="nr">Worsening sleep onset &#x2014; investigate</td></tr></table></div>
+  <p class="md">The fit reads the nights oldest first and leaves out a night with no date. No published limit exists for this slope, so the card has no colour.</p>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 
   </div>

@@ -297,7 +297,14 @@
     },
     scoreTrend: { label: 'Trend', unit: 'pts/night', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the nightly composite score across the loaded nights' },
     spo2NightCV: { label: 'SpO2 Night CV', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Between-night coefficient of variation of mean SpO₂' },
-    pbTrend: { label: 'PB Trend', unit: '/night', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the periodic-breathing index across nights' },
+    pbTrend: {
+      label: 'PB Trend',
+      unit: 'episodes/day',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'OLS slope of the periodic-breathing episode count over the days since the first night'
+    },
     poorNightsPct: {
       label: 'Poor Nights (<50)',
       unit: '%',
@@ -312,9 +319,16 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Difference between first and last night ODI-4 — the DIFFERENCE is ours; ODI-4 itself is the standard 4% criterion'
+      cite: 'Difference between the ODI-4 of the oldest and the newest night — the DIFFERENCE is ours; ODI-4 itself is the standard 4% criterion'
     },
-    solTrend: { label: 'SOL Trend', unit: 'min/night', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'OLS slope of estimated sleep-onset latency across nights' },
+    solTrend: {
+      label: 'SOL Trend',
+      unit: 'min/day',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'OLS slope of estimated sleep-onset latency over the days since the first night'
+    },
     posShifts: { label: 'Pos Shifts', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Posture-shift count derived from the accelerometer' },
     lcsp: {
       label: 'LCSP',

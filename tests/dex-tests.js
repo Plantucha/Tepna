@@ -110772,6 +110772,199 @@
        label rather than an absent one, and that label rides into every event's meta.position and
        weights OSA confidence downstream. Measured on the planted night below: a blanked 5 minutes in
        the middle of a supine night reported `lateral` — a posture change the wearer never made. */
+    group('OxyDex page — each stored value of a loaded night is escaped, and the trends read the dates', 'oxydex-render · oxydex-fusion · oxydex-dsp · made-up input · adversarial', function (T) {
+      var OXY = env.OxyDex || {},
+        bare = OXY._bare || null;
+      var src = String((env.sources || {})['oxydex-render.js'] || '');
+      T.ok('ANTI-VACUITY · the render source, the loader and the DSP reach this lane', src.length > 100000 && !!bare && !!bare.parseCSV && !!bare.processNight && !!OXY.loadOwnExport);
+      if (!(src && bare && bare.parseCSV && OXY.loadOwnExport)) return;
+      var els = {};
+      function el(id) {
+        if (!els[id])
+          els[id] = {
+            style: { setProperty: function () {} },
+            classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+            dataset: {},
+            children: [],
+            innerHTML: '',
+            appendChild: function () {},
+            insertBefore: function () {},
+            setAttribute: function () {},
+            addEventListener: function () {},
+            querySelector: function () {
+              return null;
+            },
+            querySelectorAll: function () {
+              return [];
+            }
+          };
+        return els[id];
+      }
+      var doc = {
+        getElementById: el,
+        querySelector: function () {
+          return null;
+        },
+        querySelectorAll: function () {
+          return [];
+        },
+        createElement: function () {
+          return el('made');
+        },
+        addEventListener: function () {},
+        body: el('body'),
+        head: el('head')
+      };
+      var shelf = {};
+      var win = { OxyDex: OXY, addEventListener: function () {}, document: doc, allNights: shelf, UP: {}, _gcWin: 999, _gcSmooth: false, _lineChartCache: {}, _hrvChartUid: 0 };
+      win.window = win.self = win.globalThis = win;
+      win.localStorage = {
+        getItem: function () {
+          return null;
+        },
+        setItem: function () {}
+      };
+      win.requestAnimationFrame = function () {};
+      win.DexKernel = env.DexKernel || env.KERNEL;
+      win.MetricRegistry = env.MetricRegistry;
+      win.OxyRegistry = env.OxyRegistry;
+      /* The real page modules share one scope through `window`. The fusion and the render file call each
+         other, so a lookup resolves at the call, as in the page. */
+      var scope = new Proxy(win, {
+        has: function (o, k) {
+          return typeof k === 'string' && k in o && !(k in Object.prototype);
+        }
+      });
+      var hooks = OXY.setHooks;
+      OXY.setHooks = function () {};
+      var esc = null,
+        M = null,
+        realmErr = '';
+      try {
+        ['dex-escape.js', 'oxydex-util.js', 'sq-table.js', 'oxydex-profile.js', 'oxydex-fusion.js', 'oxydex-render.js'].forEach(function (f) {
+          var code = String((env.sources || {})[f] || '');
+          if (!code) throw new Error('no source: ' + f);
+          var tail = '';
+          if (f === 'oxydex-util.js') tail = '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname });';
+          if (f === 'oxydex-render.js') tail = '\nreturn { renderAll: renderAll, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
+          var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
+            scope
+          );
+          if (out) M = out;
+        });
+        esc = win.escHTML;
+      } catch (e) {
+        realmErr = String((e && e.stack) || e);
+      }
+      OXY.setHooks = hooks;
+      T.ok('the render module loads in this realm', !!M, realmErr);
+      if (!M) return;
+
+      // ── a made-up night, seven hours at one row a second ──
+      function p2(v) {
+        return String(v).padStart(2, '0');
+      }
+      var csv = 'Time,Oxygen Level,Pulse Rate,Motion\n',
+        t0 = Date.UTC(2024, 2, 20, 22, 0, 0),
+        rnd = 7;
+      for (var i = 0; i < 7 * 3600; i++) {
+        rnd = (rnd * 1103515245 + 12345) % 2147483648;
+        var D = new Date(t0 + i * 1000),
+          c = i % 600;
+        var sp = 96 - (rnd / 2147483648 > 0.9 ? 1 : 0) - (c > 300 && c < 330 ? 5 : 0);
+        var hr = 58 + Math.round(4 * Math.sin(i / 700)) + (c > 325 && c < 340 ? 9 : 0);
+        csv += p2(D.getUTCHours()) + ':' + p2(D.getUTCMinutes()) + ':' + p2(D.getUTCSeconds()) + ' ' + p2(D.getUTCDate()) + '/03/2024,' + sp + ',' + hr + ',' + (i % 50 ? 0 : 9) + '\n';
+      }
+      var parsed = bare.parseCSV(csv, { name: 'made-up.csv' });
+      var clean = JSON.stringify(bare.oxyBuildNightElement(bare.processNight(parsed.rows || parsed, 'made-up.csv')));
+      function load(night) {
+        return OXY.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '1' }, recording: { startEpochMs: 0 }, nights: [night] });
+      }
+      function page(night) {
+        var r = load(night);
+        if (!r.ok) return null;
+        Object.keys(shelf).forEach(function (k) {
+          delete shelf[k];
+        });
+        r.nights.forEach(function (n) {
+          shelf[n.date] = n;
+        });
+        win._oxyReview = r;
+        el('results').innerHTML = '';
+        M.renderAll();
+        return el('results').innerHTML;
+      }
+      var MARK = '<i data-x="1">';
+      var base = page(JSON.parse(clean)) || '';
+      T.ok('ANTI-VACUITY · the made-up night draws a page with its detail', base.indexOf('ndh-date') > 0 && base.length > 50000 && base.indexOf('Error') < 0, base.length + ' ' + base.slice(0, 300));
+      // each field, whatever its type; of a list the first member
+      var paths = [];
+      (function walk(o, p) {
+        Object.keys(o).forEach(function (k) {
+          if (Array.isArray(o) && +k > 0) return;
+          if (o[k] && typeof o[k] === 'object') walk(o[k], p.concat(k));
+          else paths.push(p.concat(k));
+        });
+      })(JSON.parse(clean), []);
+      var raw = [],
+        refused = [],
+        shown = 0;
+      paths.forEach(function (p) {
+        var n = JSON.parse(clean),
+          o = n;
+        for (var j = 0; j < p.length - 1; j++) o = o[p[j]];
+        var last = p[p.length - 1];
+        o[last] = (o[last] == null ? '' : o[last]) + MARK;
+        var h = null;
+        try {
+          h = page(n);
+        } catch (_e) {
+          h = '';
+        }
+        if (h === null) refused.push(p.join('.'));
+        else if (h.indexOf(MARK) >= 0) raw.push(p.join('.'));
+        else if (h.indexOf(esc(MARK)) >= 0) shown++;
+      });
+      T.ok('ANTI-VACUITY · the walk marks each field, and many of them reach the page as text', paths.length > 500 && shown > 60, paths.length + ' fields, ' + shown + ' shown');
+      T.eq('#26018-2 · no field of a stored night reaches the page as markup', raw.join(' '), '');
+      T.eq('#26018-2 · the loader refuses one field, the date', refused.join(' '), 'date');
+
+      // ── the date itself ──
+      function withDate(d) {
+        var n = JSON.parse(clean);
+        n.date = d;
+        return n;
+      }
+      var no = load(withDate('20/03/2024'));
+      T.eq('#26018-2 · an export with a date in another form is refused by name', JSON.stringify([no.ok, no.reason]), '[false,"bad-date"]');
+      T.ok('CONTROL · a date of the clock loads', load(withDate('2024-03-20')).ok === true);
+      T.ok('CONTROL · the word for a night with no stamp loads', load(withDate('Unknown')).ok === true);
+      var lines = bare.parseJSONL([JSON.stringify({ date: '2024-03-20', stats: {} }), JSON.stringify({ date: '20 March', stats: {} })].join('\n'));
+      T.eq('#26018-2 · a line file skips the line and counts it', JSON.stringify([lines.length, lines.unloaded.badDate, lines.unloaded.failed]), '[1,1,0]');
+
+      // ── point 1 · the page holds its nights newest first ──
+      function val(h) {
+        return (/m-val[^>]*>([^<]*)</.exec(h) || [])[1];
+      }
+      function unit(h) {
+        return (/m-unit[^>]*>([^<]*)</.exec(h) || [])[1];
+      }
+      function night(date, v) {
+        return { date: date, osc: { episodeCount: v }, sleepArch: { solMin: v }, odi4: { rate: v } };
+      }
+      // 1 per day: day 0, 1 and 11, so a fit over the list index reads 5.5
+      var up = [night('2024-03-31', 21), night('2024-03-21', 11), night('2024-03-20', 10)];
+      T.eq('#26018-1 · PB Trend: a rise has a plus sign and the slope per day', JSON.stringify([val(M.pb(up)), unit(M.pb(up))]), '["+1","episodes per day · 3 nights"]');
+      T.eq('#26018-1 · SOL Trend: the same', JSON.stringify([val(M.sol(up)), unit(M.sol(up))]), '["+1","min per day · 3 nights"]');
+      T.eq('#26018-1 · ODI-4 Δ: newest less oldest, with both dates', JSON.stringify([val(M.odi4(up)), unit(M.odi4(up))]), '["+11","/hr change · 2024-03-20 → 2024-03-31"]');
+      var down = [night('2024-03-31', 10), night('2024-03-21', 20), night('2024-03-20', 21)];
+      T.eq('CONTROL · a fall has a minus sign', JSON.stringify([val(M.pb(down)), val(M.odi4(down))]), '["-1","-11"]');
+      T.eq('#26018-1 · a night with no date is left out', M.pb(up.concat([night('Unknown', 900)])) + M.odi4(up.concat([night('Unknown', 900)])), M.pb(up) + M.odi4(up));
+      T.eq('#26018-1 · the order of the list does not matter', M.pb([up[1], up[2], up[0]]), M.pb(up));
+      T.eq('#26018-1 · nights of one date make no trend', M.pb([up[0], up[0], up[0]]) + M.odi4([up[0], up[0]]), '');
+      T.ok('#26018-1 · the three cards have no colour', !/m-val[^"]*(good|warn|bad)/.test(M.pb(up) + M.sol(up) + M.odi4(up) + M.pb(down) + M.odi4(down)));
+    });
+
     /* ════ SEAM-SIDECAR-NODE-COVERAGE §6.1 — THE OXYDEX LEG IS AN ANNOTATION, NEVER A READER ═════
        (board #3933, the D17 seam audit; the four groups above are ECGDex #4406, PpgDex #4441,
        MotionDex #4453 and PulseDex.) Four nodes publish the `recording.validity` seam keys and
@@ -196121,7 +196314,7 @@
         'oxyLoadOwnExport',
         '_o2SplitSessions',
         'console',
-        src.slice(a, b) + '\nreturn readFile;'
+        src.slice(a, b) + '\n' + src.slice(src.indexOf('  function oxyNightDateOk('), src.indexOf('  function parseJSONL(')) + '\nreturn readFile;'
       );
       function run(name, text, own) {
         var win = {};
@@ -196192,6 +196385,14 @@
       var part = run('nights.jsonl', [L1, '{"date": "2026-06-12", "stats": ', '{"note": "no night"}', L2].join('\n'));
       T.ok('MSX-28 · a JSONL file with two good lines still loads both nights', part.got.value && part.got.value.length === 2, JSON.stringify(part.got.value && part.got.value.length));
       T.eq('MSX-28 · …and leaves exactly one parse error for the two lost lines', part.errs.length, 1);
+      var dated = run('one.json', '{"date": "13 June", "stats": {"meanSpo2": 95}}');
+      T.ok(
+        '#26018-2 · one night with a date in another form does not load, and the entry names the date',
+        dated.got.value === null && dated.errs.length === 1 && /not YYYY-MM-DD/.test(String(dated.errs[0])),
+        JSON.stringify([dated.got.value, dated.errs])
+      );
+      var bareNight = run('one.json', '{"date": "13 June", "meanSpo2": 95}');
+      T.ok('#26018-2 · …the same for an object with no stats', bareNight.got.value === null && /not YYYY-MM-DD/.test(String(bareNight.errs[0])), JSON.stringify([bareNight.got.value, bareNight.errs]));
       T.ok(
         'MSX-28 · …which names the file, the lost count over the lines read, and each reason',
         /^\[nights\.jsonl\]: \[2 of 4 lines did not load \(1 do not parse, 1 hold no night\); the other 2 loaded\.\]$/.test(String(part.errs[0])),
