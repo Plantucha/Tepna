@@ -30,6 +30,7 @@ from collections.abc import Callable
 from typing import Any
 
 import helper_path
+import proc_util
 
 HELPER = "tepna-restart.sh"
 # The adapter re-bind rung lives in its OWN helper, and the two allowlists are disjoint on purpose:
@@ -209,7 +210,7 @@ def timeout_for(verb, default: float = 30.0) -> float:
     return _TIMEOUT.get(verb, default)
 
 
-def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> dict:
+def run(verb, minutes=None, *, timeout: float = 30.0, runner=None) -> dict:
     """Invoke the helper and report what happened. Never raises for an operational failure.
 
     `runner` is injected so the decision logic is testable without a privileged helper on the box —
@@ -224,7 +225,14 @@ def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> 
         return {"ok": False, "verb": verb, "error": str(e)}
     try:
         # `errors="replace"`: one byte of the helper that is not UTF-8 raised, after the helper had run.
-        r = runner(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        text: dict[str, Any] = {"text": True, "encoding": "utf-8", "errors": "replace", "timeout": timeout}
+        if runner is not None:
+            r = runner(argv, capture_output=True, **text)
+        elif verb == "deploy":
+            # No early stop here: a stop in the middle of a deploy can be worse than a late end (Tern, #23284).
+            r = subprocess.run(argv, capture_output=True, **text)
+        else:
+            r = proc_util.run_sudo(argv, **text)
     except FileNotFoundError:
         return {"ok": False, "verb": verb, "error": "sudo not found — not a capture host"}
     except subprocess.TimeoutExpired:
