@@ -1803,6 +1803,54 @@ function selftest(rscript, python) {
             rep2.counts.tablesRefused['no-unit-in-table'] === 2,
           rep2 && rep2.verdict
         );
+        /* two tables with one person and one period, and a table with a name of a different form */
+        const twiceRows = dayRows('2031-01-05', 96, w15);
+        twiceRows.push([null, 77, null, null]);
+        const twoA = { path: top + 'Shanghai_T2DM/7004_0_20310105.xls', header: HEAD, rows: twiceRows };
+        const twoB = { path: top + 'Shanghai_T2DM/7004_0_20310106.xlsx', header: HEAD, rows: dayRows('2031-01-06', 96, w15) };
+        const badName = { path: top + 'Shanghai_T2DM/notes_20310105.xls', header: HEAD, rows: dayRows('2031-01-05', 96, w15) };
+        const zip3 = mkZip('made-up-twice', [spec[0], twoA, spec[1], badName, spec[3], twoB]);
+        const out3 = path.join(dir, 'out-twice');
+        const code3 = zip3 ? quiet(() => runShanghai({ zip: zip3, out: out3, rscript, python, prestatement: pre, zipSha256: sha256(readFileSync(zip3)) })) : null;
+        const rep3 = existsSync(path.join(out3, 'report.json')) ? JSON.parse(readFileSync(path.join(out3, 'report.json'), 'utf8')) : null;
+        const k3 = rep3 && rep3.counts;
+        ok(
+          'two tables with one person and one period are refused, the two of them, and a table with a bad name is refused',
+          code3 === 0 &&
+            !!k3 &&
+            k3.tables === 6 &&
+            k3.tablesRead === 3 &&
+            k3.tablesRefused['period-named-twice'] === 2 &&
+            k3.tablesRefused['name-has-no-person'] === 1 &&
+            Object.keys(k3.tablesRefused).length === 2,
+          k3 && [code3, k3.tables, k3.tablesRead, k3.tablesRefused]
+        );
+        ok(
+          'no day and no period of that person is in the report, and the days of the other people are the days of the first run',
+          !!rep3 &&
+            !!rep &&
+            k3.people === 2 &&
+            k3.periods === 3 &&
+            k3.days === k.days &&
+            k3.eligibleDays === k.eligibleDays &&
+            !rep3.records.some((r) => r.person === '7004') &&
+            rep3.records.length === rep.records.length,
+          k3 && [k3.people, k3.periods, k3.days, k3.eligibleDays]
+        );
+        ok(
+          'the rows of a table that the tool refused are not in the count of rows not read',
+          !!rep3 && !!rep && JSON.stringify(k3.rowsNotRead) === JSON.stringify(k.rowsNotRead),
+          k3 && [k3.rowsNotRead, k && k.rowsNotRead]
+        );
+        const zip4 = mkZip('made-up-twice-stop', [spec[0], twoA, twoB]);
+        const out4 = path.join(dir, 'out-twice-stop');
+        const code4 = zip4 ? quiet(() => runShanghai({ zip: zip4, out: out4, rscript, python, prestatement: pre, zipSha256: sha256(readFileSync(zip4)) })) : null;
+        const rep4 = existsSync(path.join(out4, 'report.json')) ? JSON.parse(readFileSync(path.join(out4, 'report.json'), 'utf8')) : null;
+        ok(
+          'the stop rule counts the two tables of one period: 2 of 3 refused is exit 2 with no status',
+          code4 === 2 && !!rep4 && rep4.verdict.status === 'NOT_RUN' && /refused 2 of 3 tables/.test(rep4.verdict.reason) && rep4.counts.tablesRefused['period-named-twice'] === 2,
+          rep4 && [code4, rep4.verdict.reason, rep4.counts.tablesRefused]
+        );
       } else pNote += '; the run on the made-up zip was NOT examined: it needs --rscript and --python';
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -2071,7 +2119,9 @@ export function runShanghai(o) {
   const refuse = (why) => {
     counts.tablesRefused[why] = (counts.tablesRefused[why] || 0) + 1;
   };
-  const byPerson = new Map();
+  /* Two tables with one person and one period: the tool refuses the two of them (Tern, board #26108).
+     A rule that keeps the first lets the order of the names in the zip decide what the study reads. */
+  const named = new Map();
   for (const t of py.tables) {
     const idn = tableIdentity(t.name);
     if (!idn) {
@@ -2083,11 +2133,18 @@ export function runShanghai(o) {
       refuse(src.reason);
       continue;
     }
-    if (!byPerson.has(idn.person)) byPerson.set(idn.person, new Map());
-    if (byPerson.get(idn.person).has(idn.period)) {
-      refuse('period-named-twice');
+    const key = idn.person + '|' + idn.period;
+    if (!named.has(key)) named.set(key, []);
+    named.get(key).push({ idn, src });
+  }
+  const byPerson = new Map();
+  for (const group of named.values()) {
+    if (group.length > 1) {
+      for (const _ of group) refuse('period-named-twice');
       continue;
     }
+    const { idn, src } = group[0];
+    if (!byPerson.has(idn.person)) byPerson.set(idn.person, new Map());
     byPerson.get(idn.person).set(idn.period, src);
     counts.tablesRead++;
     for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v;
