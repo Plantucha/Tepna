@@ -644,6 +644,20 @@
         reason: 'seam-foreign-stream'
       };
     }
+    /* Each row lies outside the stream, so the file is of another session (Tern #25744, M2). Its counts
+       are about that session, as with a foreign stream, and the seams of this one are unknown. */
+    if (rows._seamsOtherSession) {
+      return {
+        seams: null,
+        deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
+        examined: null,
+        placed: 0,
+        unplaced: sc.rows.length,
+        boundMs: sc.boundMs != null ? sc.boundMs : null,
+        stream: stream || null,
+        reason: 'sidecar-of-other-session'
+      };
+    }
     return {
       seams: sc.rows.length,
       deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
@@ -3485,6 +3499,7 @@
      last. */
   function _mdRunsSidecarState(rows) {
     var rs = rows && rows._runsSidecar;
+    if (rs && rows._runsOtherSession) return { usable: false, reason: 'sidecar-of-other-session' };
     if (rs && rs.comparable) return { usable: true, reason: null };
     if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
     return { usable: false, reason: 'no-runs-sidecar' };
@@ -3501,12 +3516,97 @@
     };
   }
 
+  // first and last stamp of a stream, or null when no row has one
+  function _mdStampSpan(rows) {
+    var lo = Infinity,
+      hi = -Infinity;
+    for (var i = 0; rows && i < rows.length; i++) {
+      var t = rows[i] ? rows[i].tMs : null;
+      if (t == null || !isFinite(t)) continue;
+      if (t < lo) lo = t;
+      if (t > hi) hi = t;
+    }
+    return hi >= lo ? { lo: lo, hi: hi } : null;
+  }
+
+  /* ONE SESSION PER CALL (Tern #25744, M2). Two files of different nights in one drop gave one session
+     of 86 700 s, with the posture of one night and the breathing of the other. A stream that shares no
+     time with the FIRST stream of the input gives no result, and `setAside` names it. The rule has no
+     permitted gap, because no source gives one. The input keeps the order of the drop.
+     A stream with no stamp cannot be compared: it stays, and `timeUnknown` names it. When the first
+     stream has no stamp, the first stream that has one is the reference.
+     A sidecar whose rows all lie outside its stream is of another session, so it is taken off the
+     stream. A sidecar with no row says nothing about its time, and it stays. */
+  function _mdOneSession(input, rows) {
+    var out = { rows: rows, setAside: /** @type {{input:string, reason:string}[]} */ ([]), timeUnknown: /** @type {string[]} */ ([]) };
+    var names = Object.keys(input).filter(function (k) {
+      return rows[k] && rows[k].length;
+    });
+    var ref = null;
+    names.forEach(function (k) {
+      var sp = _mdStampSpan(rows[k]);
+      if (!sp) {
+        if (names.length > 1) out.timeUnknown.push(k);
+        return;
+      }
+      if (!ref) ref = sp;
+      if (sp.lo > ref.hi || sp.hi < ref.lo) {
+        rows[k] = null;
+        [k, k + 'Runs', k + 'Seams'].forEach(function (n) {
+          if (input[n]) out.setAside.push({ input: n, reason: 'no-shared-time' });
+        });
+        return;
+      }
+      _mdForeignSidecars(rows[k], sp).forEach(function (kind) {
+        out.setAside.push({ input: k + kind, reason: 'sidecar-of-other-session' });
+      });
+    });
+    return out;
+  }
+
+  /* Takes a sidecar of another session off its rows, and returns which. `_mdRunsSidecarState` and
+     `_mdSeamState` read the two flags, so the export says why the channel is unknown. */
+  function _mdForeignSidecars(rows, sp) {
+    var gone = [];
+    var runs = rows._runsSidecar && rows._runsSidecar.spans;
+    rows._runsOtherSession = !!(
+      runs &&
+      runs.length &&
+      runs.every(function (r) {
+        return r.t0Ms > sp.hi || r.t1Ms < sp.lo;
+      })
+    );
+    if (rows._runsOtherSession) {
+      rows._blankSpans = null;
+      gone.push('Runs');
+    }
+    var seams = rows._seamsSidecar && rows._seamsSidecar.rows;
+    rows._seamsOtherSession = !!(
+      seams &&
+      seams.length &&
+      seams.every(function (r) {
+        return r.tMs > sp.hi || r.tMs < sp.lo;
+      })
+    );
+    if (rows._seamsOtherSession) {
+      rows._recordedSeams = null;
+      gone.push('Seams');
+    }
+    return gone;
+  }
+
   function compute(input) {
     input = input || {};
-    var acc = asRows(input.acc, input.accRuns, input.accSeams),
-      gyro = asRows(input.gyro),
-      mag = asRows(input.mag),
-      chest = asRows(input.chestAcc, input.chestAccRuns, input.chestAccSeams);
+    var _one = _mdOneSession(input, {
+      acc: asRows(input.acc, input.accRuns, input.accSeams),
+      gyro: asRows(input.gyro),
+      mag: asRows(input.mag),
+      chestAcc: asRows(input.chestAcc, input.chestAccRuns, input.chestAccSeams)
+    });
+    var acc = _one.rows.acc,
+      gyro = _one.rows.gyro,
+      mag = _one.rows.mag,
+      chest = _one.rows.chestAcc;
     /* ∅ AN UNDETERMINED UNIT IS NOT MILLI-G. The parse boundary above already refuses to guess —
        `inferAccUnit` ends `return null; // nothing gravity-like — do not guess`, and `_unit` is left
        null when neither the header nor the magnitude oracle could decide. Defaulting to 'mg' HERE
@@ -3596,6 +3696,9 @@
       durSec: durMeasured == null ? null : Math.round(durMeasured),
       // Present only when a counter lost time, so every other night keeps its bytes.
       ...(_lost.length ? { counterLoss: _lost } : {}),
+      // Present only when a file of the drop was set aside, or has no stamp to compare (M2).
+      ...(_one.setAside.length ? { setAside: _one.setAside } : {}),
+      ...(_one.timeUnknown.length ? { timeUnknown: _one.timeUnknown } : {}),
       /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
