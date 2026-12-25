@@ -150,8 +150,8 @@ Two proposals of the result files wait for the owner. They do not hold this brie
 2. A sentence in the AF citation of `ecgdex-registry.js`: a clear result does not exclude atrial
    fibrillation. The ECGDex page and its hover text say it already.
 
-VERIFIED-BY tests/dex-tests.js#tools/af-screen-rhythm-study.mjs --selftest exits 0
-VERIFIED-BY tests/dex-tests.js#tools/eeg-night-summary-study.mjs --selftest exits 0
+VERIFIED-BY tests/dex-tests.js#Finch · AF screen study — the scoring tool proves its window cut, its gates and its verdict on known answers
+VERIFIED-BY tests/dex-tests.js#Finch · EEG night summary study — the scoring tool proves its summaries, its rule and its status on known answers
 
 ## Trigger
 
