@@ -93349,7 +93349,7 @@
       T.eq('CI-1 · a record with no ODI says that', run(oxy(T0, 8, {}), night(20)).cn.concordanceReason, 'peer-states-no-odi');
       T.ok('CI-1 · ODI-4 has its own registry row', !!(env.CPAP_REGISTRY && env.CPAP_REGISTRY.odi4) || /\n    odi4: \{/.test((env.sources || {})['cpapdex-registry.js'] || ''));
 
-      /* CI-2 — one limit for each borrowed value. 0.7 h of 8 h is 9 %, and 0.9 h is 11 %. */
+      /* CI-2 — one limit for each borrowed value. 0.7 h of 8 h is 8.75 %, and 0.9 h is 11 %. */
       var OXV = ['odi', 'odi4', 't90', 'mean', 'nadir'],
         ECV = ['cvhrIndex', 'cvhrEvents', 'estAHI', 'rmssd', 'sdnn', 'hr', 'surges', 'matched', 'matchedExpected', 'matchedP', 'corroboratedPct', 'apneasInWindow'];
       var held = function (o, keys) {
@@ -93359,12 +93359,14 @@
       };
       var lowO = run(oxy(T0 - 7.3 * H, 8, { odi3: { rate: 20 }, odi4: { rate: 9 } }), night(20)),
         lowE = run(ecg(T0 - 7.3 * H, 8, [100]), night(20, [95]));
-      T.eq('CI-2 · 9 % overlap: no oximetry value stands', [lowO.cn.oximetry.overlapPct, held(lowO.cn.oximetry, OXV), lowO.cn.oximetry.valuesReason], [9, [], 'peer-overlap-below-10-pct']);
+      T.eq('CI-2 · 8.75 % overlap: no oximetry value stands', [lowO.cn.oximetry.overlapPct, held(lowO.cn.oximetry, OXV), lowO.cn.oximetry.valuesReason], [8.7, [], 'peer-overlap-below-10-pct']);
       T.eq('CI-2 · …and no verdict, for the same reason', [lowO.cn.concordance, lowO.cn.concordanceReason], [null, 'peer-overlap-below-10-pct']);
-      T.eq('CI-2 · 9 % overlap: no ECG value stands', [lowE.cn.autonomic.overlapPct, held(lowE.cn.autonomic, ECV), lowE.cn.autonomic.cvhrReason], [9, [], 'peer-overlap-below-10-pct']);
+      T.eq('CI-2 · 8.75 % overlap: no ECG value stands', [lowE.cn.autonomic.overlapPct, held(lowE.cn.autonomic, ECV), lowE.cn.autonomic.cvhrReason], [8.7, [], 'peer-overlap-below-10-pct']);
       T.ok(
         'CI-2 · the card has no tile, and names the record and its distance',
-        !/metric-val|RMSSD/.test(lowE.card) && /Not used: the ECGDex record of 2026-01-10 14:42 starts 7\.3 h before this night starts/.test(lowE.card) && /It covers 9% of this night/.test(lowE.card),
+        !/metric-val|RMSSD/.test(lowE.card) &&
+          /Not used: the ECGDex record of 2026-01-10 14:42 starts 7\.3 h before this night starts/.test(lowE.card) &&
+          /It covers 8\.7% of this night/.test(lowE.card),
         lowE.card
       );
       T.ok('CI-2 · …the same for the oximetry record', !/\bT90\b/.test(lowO.card) && /Not used: the OxyDex record of 2026-01-10 14:42/.test(lowO.card), lowO.card);
@@ -93375,6 +93377,14 @@
         [okO.oximetry.overlapPct, okO.oximetry.odi, okO.oximetry.valuesReason, okE.autonomic.rmssd, okE.autonomic.valuesReason],
         [11, 20, null, 42, null]
       );
+      /* The limit reads the share before the round step. 0.76 h of 8 h is 9.5 %, which rounds to 10. */
+      var near = run(oxy(T0 - 7.24 * H, 8, { odi3: { rate: 20 } }), night(20)),
+        nearE = run(ecg(T0 - 7.24 * H, 8, [100]), night(20, [95])).cn.autonomic;
+      T.eq('CI-2 · 9.5 % is below the limit for both peers', [near.cn.oximetry.overlapPct, held(near.cn.oximetry, OXV), nearE.overlapPct, held(nearE, ECV)], [9.5, [], 9.5, []]);
+      T.ok('CI-2 · …and the card prints 9.5%, never 10%', /It covers 9\.5% of this night, and the limit is 10%/.test(near.card), near.card);
+      T.eq('CI-2 · 9.99 % does not print as the limit', run(oxy(T0 - 7.2008 * H, 8, { odi3: { rate: 20 } }), night(20)).cn.oximetry.overlapPct, 9.9);
+      var edge = run(oxy(T0 - 7.2 * H, 8, { odi3: { rate: 20 } }), night(20)).cn.oximetry;
+      T.eq('CI-2 CONTROL · exactly 10 % keeps the values', [edge.overlapPct, edge.odi, edge.valuesReason], [10, 20, null]);
       var after = run(oxy(T0 + 11 * H, 8, { odi3: { rate: 20 } }), night(20));
       T.eq('CI-2 · a record 3 h after the night states that gap', [after.cn.oximetry.gapMin, after.cn.oximetry.startOffsetMin, held(after.cn.oximetry, OXV)], [180, 660, []]);
       T.ok('CI-2 · …and the card says it', /starts 3\.0 h after this night ends/.test(after.card), after.card);
