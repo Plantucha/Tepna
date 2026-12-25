@@ -875,12 +875,18 @@ something it never examined.**
       (`clock.js` 3 · `ppgdex-dsp.js` 41 · `hrvdex-dsp.js` 69), all re-derived by running a committed
       battery. Open: `motiondex-dsp.js` · `capture.run_polar` · the un-familied functions in
       hrvdex (81 survivors) and ppgdex.
+      **Update 2026-12-25:** these figures are old. The file now holds 411 entries, and 406 of them
+      record a probe. `motiondex-dsp.js` has 100 entries, `ppgdex-dsp.js` 111 and `hrvdex-dsp.js` 62.
+      The five entries with no probe are four of `ecgdex-dsp.js` and one of `pulsedex-dsp.js`. The box
+      stays open, because nobody measured what is left for `capture.run_polar` and the other functions.
 - [x] **`hrvdex-dsp.js` — DONE 2026-08-09 (§2c).** 6 families, 217/298 survivors probed, 84/84
       controls separated, 69 emitted, 148 left in the denominator as debt. `killed / distinguishable`
       is quotable for this file for the first time.
 - [x] §7.2/§7.3 for **hrvdex** — 191/489 = 39.1 %, canary PASSED, measured not added up (§2a), then
       **re-measured from scratch to the same 298 survivors by key** (§2c).
 - [ ] §7.2/§7.3 for **ppgdex** (still arithmetic) and **motiondex** (measured but uncontrolled).
+      **Update 2026-12-25:** `tools/mutate-canaries.json` now has a canary for each of the two files.
+      The box stays open until a read confirms the measurement behind each canary.
 - [ ] §7.7 — the two corpus-informed passes (`oxyii.parse_live`, `polar_pmd.decode_frame`) are
       unblocked now the corpus is located; the hermetic-suite constraint still stands.
 - [ ] §7.4 — the 13 loop-condition timeouts recorded as real or artefact. **Nothing is written for
