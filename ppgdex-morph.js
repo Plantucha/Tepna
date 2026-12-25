@@ -494,7 +494,8 @@
     const nSpan = Math.min(raw.length, bp.length);
     let acc = 0,
       c = 0;
-    for (let i = 0; i < raw.length; i++) {
+    // DC and AC read one span: a raw tail that `bp` does not cover has no pulse to divide.
+    for (let i = 0; i < nSpan; i++) {
       const d = amb ? raw[i] - amb[i] : raw[i];
       if (!Number.isFinite(d)) continue;
       acc += d < 0 ? -d : d;

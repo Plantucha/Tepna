@@ -2201,6 +2201,25 @@
       }
     });
 
+    /* Finding #18926 — equal values take variance from S. The expected p values are worked by hand
+       from z = (|S| − 1) / sqrt(varS), with varS = (n(n−1)(2n+5) − Σ t(t−1)(2t+5)) / 18. */
+    group('Mann-Kendall — each engine corrects its variance for equal values', '*-cross.js · known-answer', function (T) {
+      ['CPAPCross', 'ECGCross', 'GluCross', 'HRVCross', 'MotionCross', 'OXYCross', 'PPGCross', 'PulseCross'].forEach(function (name) {
+        var C = env[name] || (typeof window !== 'undefined' ? window[name] : null);
+        if (!C || typeof C.mannKendall !== 'function') {
+          T.ok(name + '.mannKendall is reachable', false, 'the engine is not loaded, so this leg examined nothing');
+          return;
+        }
+        // S 9, varS (510 − 132) / 18 = 21, z 8 / 4.5826 = 1.7457
+        T.approx(name + ' · a clean step of three and three gives p 0.081, not 0.133', C.mannKendall([58, 58, 58, 64, 64, 64]).p, 0.081, 6e-4);
+        T.approx(name + ' · the falling step gives the same p', C.mannKendall([64, 64, 64, 58, 58, 58]).p, 0.081, 6e-4);
+        // S 15, varS 510 / 18 = 28.333, z 14 / 5.3229 = 2.6302
+        T.approx(name + ' · CONTROL · six different values keep p 0.009', C.mannKendall([58, 58.1, 58.2, 64, 64.1, 64.2]).p, 0.009, 6e-4);
+        var flat = C.mannKendall([5, 5, 5, 5]);
+        T.eq(name + ' · a flat series has S 0 and p 1, never NaN', flat.S + '/' + flat.p, '0/1');
+      });
+    });
+
     /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
        gap from `Math.round` of the elapsed time, so two readings of one date 12 h to 36 h apart read
        as consecutive days. F2: a bare `split(',')` cut a quoted cell with a comma in two, so every
@@ -18416,6 +18435,12 @@
       var pop3 = {};
       T.eq('§∅ · a band-passed trace with nothing finite reports null, never a 0 perfusion', PM.perfusionIndex(new Float64Array(N).fill(Number.NaN), raw, amb, pop3), null);
       T.eq('…and it names the refusal rather than leaving the reader to guess', pop3.reason, 'ac-span-under-two-finite-samples');
+      var longRaw = new Float64Array(2 * N).fill(-1550000);
+      longRaw.set(raw);
+      var longAmb = new Float64Array(2 * N).fill(-650000);
+      var pop4 = {};
+      T.eq('a raw tail with no band-passed sample does not move the index', PM.perfusionIndex(bp, longRaw, longAmb, pop4), 1);
+      T.eq('…and the DC count stays inside the span', [pop4.nSpan, pop4.nCoveredDc], [N, N]);
     });
 
     /* PPGDEX-ALGORITHM-DEEP-DIVE §4 item 6 — the reference channel is chosen for the WHOLE night, so
@@ -67326,6 +67351,7 @@
         T.eq('a cut record reads the analysed span of the recorded span', PF.durText(cut), '21.2 of 30 min analysed');
         T.eq('...in hours when the file is long', PF.durText({ durMin: 111.2, durSec: 6670, settle: { applied: true, startSec: 270, endSec: 6940, recordedDurSec: 7200 } }), '1.9 of 2.0 h analysed');
         T.eq('CONTROL · a record with no cut reads as before', PF.durText({ durMin: 10, durSec: 600, settle: { applied: false, recordedDurSec: 600 } }), '10 min');
+        T.eq('a record with minutes and no seconds reads its minutes, never NaN', [PF.durText({ durMin: 120 }), PF.durText({ durMin: 10 })], ['2.0 h', '10 min']);
         T.eq('CONTROL · a record with no settle block reads as before', PF.durText({ durMin: 120, durSec: 7200 }), '2.0 h');
         // residue row 2026-12-23-ppgdex-prints-90-min-for-a-record-graded-as-short · made-up records only
         T.eq('a record of 5399.9 s, tier short, reads 89.9 min and never 1.5 h', PF.durText({ durMin: 90, durSec: 5399.9 }), '89.9 min');
@@ -67349,6 +67375,10 @@
         T.eq('CONTROL · hours away from the edge keep their rounding', PF.hoursText(5000), '1.4 h');
         T.eq('CONTROL · ...and above it too', PF.hoursText(6670), '1.9 h');
         const ppgApp = (env.sources || {})['ppgdex-app.js'] || '';
+        // Tern #23140 · the cell runs as the page has it, on a null CV and on a number.
+        const cvCell = (/<td class="mono">\$\{(st\.cv[^}]*)\}(%?)<\/td>/.exec(ppgApp) || []).slice(1);
+        const cvText = (v) => (cvCell.length ? String(new Function('st', 'return ' + cvCell[0])({ cv: v })) + cvCell[1] : 'no cell');
+        T.eq('the CV cell of the cross-night table prints a dash for a null CV', [cvText(null), cvText(17.5)], ['—', '17.5%']);
         if (!ppgApp) T.skip('the two page call sites read the edge rule', 'ppgdex-app.js source not wired in this lane');
         else {
           T.ok('the Duration row of the table prints durMinText, not the rounded durMin', /\['Duration', window\.PPGProfile\.durMinText\(r\), 'min'/.test(ppgApp));
@@ -99021,7 +99051,7 @@
           return { x: i, t: T0 + i * step * D, v: v, w: 1 };
         });
       };
-      /* τ = S / (n(n−1)/2) = 312/2080 = 0.15 EXACTLY, with p 0.078 under SIGNIF_P 0.1. Two levels and
+      /* τ = S / (n(n−1)/2) = 312/2080 = 0.15 EXACTLY, with p 0.041 under SIGNIF_P 0.1. Two levels and
          33 highs among 65 items put exactly 684 low-before-high pairs in order, which is the only
          reason the boundary is reachable at all (Shrike measured n = 65, 80, 81, 96, 145, 160, 161, 176). */
       var TAU_015 = [];
@@ -99086,7 +99116,8 @@
         // O19 / H15 — `|τ| > SIGNIF_TAU` → `>=`. At exactly 0.15 the label must NOT flip.
         var edge = c.cross.crossNight(ser(TAU_015), { good: 'up' });
         T.eq(N + 'τ is exactly the 0.15 threshold', edge.tau, 0.15);
-        T.eq(N + '…and p is below SIGNIF_P', edge.p, 0.078);
+        // 0.078 → 0.041 (#18926): the series is made of equal values, and the variance now subtracts their term.
+        T.eq(N + '…and p is below SIGNIF_P', edge.p, 0.041);
         T.eq(N + '…so the label stays stable: the threshold is STRICT', edge.trendLabel, 'stable');
 
         // H16 / O20 — direction from the OLS slope, not τ. Nine rising items and one −1000 outlier:
@@ -114313,6 +114344,23 @@
         var W0 = [1, 1, 1, 1, 1, 1, 1, 0];
         T.eq(file + ' · F-4 a zero-weight outlier leaves the weighted delta', M.bootstrapDeltaCI(V, W0).delta, 0);
         T.eq(file + ' · F-4 control · with no weight the outlier moves the delta', M.bootstrapDeltaCI(V).delta, 10);
+        /* Tern #22613 · two guards of the shared engine. */
+        var signed = M.crossNight(pts([-10, 12, -8, 9, -1]), { good: 'up' });
+        T.eq(file + ' · a series that goes below 0 has a spread and no CV', [signed.cv, signed.sd > 0], [null, true]);
+        T.ok(file + ' · CONTROL · a series at or above 0 keeps its CV', M.crossNight(pts([0, 12, 8, 9, 1]), { good: 'up' }).cv > 0);
+        var weighed = function (w) {
+          return JSON.stringify(
+            M.crossNight(
+              [1, 2, 3].map(function (v, i) {
+                return { x: i, t: Date.UTC(2026, 0, 1 + i), v: v, w: w[i] };
+              }),
+              { good: 'up' }
+            )
+          );
+        };
+        T.eq(file + ' · a weight below 0 counts as a weight of 0', weighed([3, -2, 1]), weighed([3, 0, 1]));
+        T.eq(file + ' · …and the mean stays inside its values', JSON.parse(weighed([3, -2, 1])).mean, 1.5);
+        T.eq(file + ' · weights that are all below 0 measure nothing', JSON.parse(weighed([-1, -2, -1])).mean, null);
         T.eq(file + ' · F-4 control · unit weights give the unweighted answer exactly', JSON.stringify(M.bootstrapDeltaCI(RISE8, [1, 1, 1, 1, 1, 1, 1, 1])), JSON.stringify(M.bootstrapDeltaCI(RISE8)));
         T.eq(file + ' · F-4 the engine passes its weights to the delta', M.crossNight(pts(V, W0), { good: 'up' }).deltaHalves, 0);
         // F-6

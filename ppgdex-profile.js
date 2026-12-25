@@ -325,8 +325,9 @@
   function durText(r) {
     const span = (sec) => (sec >= 5400 ? hoursText(sec) : +(sec / 60).toFixed(1) + ' min');
     const cut = settleCut(r);
-    const long = Number.isFinite(r.durSec) ? r.durSec >= 5400 : r.durMin >= 90;
-    if (!cut) return long ? hoursText(r.durSec) : durMinText(r) + ' min';
+    // A record with `durMin` and no `durSec` is one length in minutes, not an absent length.
+    const lenSec = Number.isFinite(r.durSec) ? r.durSec : r.durMin * 60;
+    if (!cut) return lenSec >= 5400 ? hoursText(lenSec) : durMinText(r) + ' min';
     const both = cut.recordedSec >= 5400;
     return both ? hoursText(r.durSec).slice(0, -2) + ' of ' + span(cut.recordedSec) + ' analysed' : durMinText(r) + ' of ' + span(cut.recordedSec) + ' analysed';
   }
