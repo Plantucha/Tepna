@@ -61,6 +61,9 @@ GATE = "seal-audit"
 CRITERION = {"name": "seals_refused", "threshold": 0, "unit": "seals", "direction": "eq"}
 AUDIT_DIR = "seal-audit"
 DECIDED = ("verified", "refused")  # a seal in any other state was not judged: excluded, never a pass
+# The one refusal kind of the audit itself, beside the readers' `unseal.KINDS`: a reader opens bytes and
+# never sees the name of the file that holds them.
+NAME_KIND = "name"
 
 
 def sha256_file(path: str) -> str:
@@ -204,7 +207,8 @@ def audit_one(
     pin: str,
     referenced: bool = True,
 ) -> dict:
-    """One seal's state: `verified` (by `hash` or by `unseal`) · `refused` with the reader's kind ·
+    """One seal's state: `verified` (by `hash` or by `unseal`) · `refused` with the reader's kind, or
+    with `name` when the file name is not the box and night of its header ·
     `unverifiable` (its keyId is not in the store) · `unreadable` · `unknown` (the reader crashed, or
     the bytes moved under the reader) · `unreferenced` (a reader PASS with no outbox revision to hold
     the copy against: `referenced=False`)."""
@@ -218,14 +222,22 @@ def audit_one(
     # The anchor state is RE-DERIVED from the bytes beside the seal, never read back from the
     # sidecar's stored verdict: a proof adopted for an earlier revision must not read as current.
     entry = {"sha256": sha, "kind": None, "reason": None, "anchor": _anchor.read(path, sha)}
-    if ref_sha is not None and sha == ref_sha:
-        return {**entry, "state": "verified", "how": "hash"}
     try:
-        key_id = unseal.read_header(path).get("keyId")
+        header = unseal.read_header(path)
     except unseal.SealRefused as e:
         return {**entry, "state": "refused", "how": "unseal", "kind": e.kind, "reason": e.detail}
     except OSError as e:  # gone between the hash and the header (a sync client moving it)
         return {**entry, "state": "unreadable", "how": None, "reason": str(e)}
+    # BEFORE the hash road (Tern #23726 S1). A copy of night B under the name of night A holds verified
+    # bytes, and its write-time record can travel with it, so the hash agrees. The audit then said that A
+    # had a good copy when no copy of A existed.
+    named = f"{header.get('boxId')}-{header.get('night')}.tepna"
+    if os.path.basename(path) != named:
+        why = f"the file name is not {named}, the box and night in its header"
+        return {**entry, "state": "refused", "how": "name", "kind": NAME_KIND, "reason": why}
+    if ref_sha is not None and sha == ref_sha:
+        return {**entry, "state": "verified", "how": "hash"}
+    key_id = header.get("keyId")
     card_key = sealbox.card_key_for(store, key_id) if isinstance(key_id, int) else None
     if card_key is None:
         return {**entry, "state": "unverifiable", "how": None, "reason": f"keyId {key_id!r} is not in the card store"}

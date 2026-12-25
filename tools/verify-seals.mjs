@@ -82,6 +82,8 @@ function split(blob) {
     p += 8;
     payload = blob.subarray(p, p + plen);
     if (payload.length !== plen) throw new SealRefused('payload', `payload truncated: ${payload.length} of ${plen} bytes`);
+    // The signature holds the header and the payload only: bytes after them are outside every check.
+    if (blob.length !== p + plen) throw new SealRefused('payload', `${blob.length - p - plen} bytes follow the payload, outside the signature`);
   } catch (e) {
     if (e instanceof SealRefused) throw e;
     throw new SealRefused('header', `cannot parse the clear header: ${e.message}`);

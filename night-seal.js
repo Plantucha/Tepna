@@ -178,6 +178,8 @@
       p += 8;
       payload = blob.subarray(p, p + plen);
       if (payload.length !== plen) throw SealRefused('payload', 'payload truncated: ' + payload.length + ' of ' + plen + ' bytes');
+      // The signature holds the header and the payload only: bytes after them are outside every check.
+      if (blob.length !== p + plen) throw SealRefused('payload', blob.length - p - plen + ' bytes follow the payload, outside the signature');
     } catch (e) {
       if (e && e.refused) throw e;
       throw SealRefused('header', 'cannot parse the clear header: ' + (e && e.message));
