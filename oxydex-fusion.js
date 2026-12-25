@@ -409,7 +409,7 @@ function oxyComputeFusion(n, ecg) {
 
   // ── metric 2: hypoxic dose per confirmed CVHR event (%·min / event) ──
   var hbTotal = n.hb && n.hb.total != null ? n.hb.total : null;
-  var cvhrEv = ap && ap.cvhrEvents != null ? ap.cvhrEvents : null;
+  var cvhrEv = _cvhrNum(ap, 'cvhrEvents');
   // MSX-30 (Tern #17067) — an export with no `cvhrEvents` has no denominator: null, never a measured 0.
   // The dose guard below reads `doseDenom > 0`, which is false for null as it is for 0.
   var doseDenom = confirmed > 0 ? confirmed : cvhrEv;
@@ -632,12 +632,12 @@ function oxyEcgFusionSection(n, ecg) {
      AHI. A LEGACY export still carries the field, so re-keying on `cvhrIndex` is what actually stops
      the old number reaching the screen. Uncoloured on purpose — a severity class needs a validated
      threshold and §9 found none. */
-  if (ap && ap.cvhrIndex != null) {
+  if (_cvhrNum(ap, 'cvhrIndex') !== null) {
     html += tile(
       ap.cvhrIndex + '<span style="font-size:13px;color:var(--text3)"> /h</span>',
       'blue',
       'CVHR index (ECG)',
-      'cyclic HR variation — not an apnea count' + (ap.cvhrEvents != null ? ' · ' + ap.cvhrEvents + ' events' : '')
+      'cyclic HR variation — not an apnea count' + (_cvhrNum(ap, 'cvhrEvents') !== null ? ' · ' + ap.cvhrEvents + ' events' : '') + _cvhrMarkText(ap)
     );
   }
   // HR cross-check
@@ -1025,7 +1025,7 @@ function buildFullMetricsTable(n) {
     // 'ECG-estimated AHI' row retired (§10) — it carried a `<5` clinical target, which is AHI's
     // cut-point applied to a CVHR index that does not track AHI (r = −0.151). The row below is the
     // measured quantity, and it has no target to miss.
-    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '');
+    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', (ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '') + _cvhrMarkText(ap));
   }
 
   // ── Flags ──
@@ -1249,6 +1249,17 @@ function handleEcgJson(file) {
    (residue 2026-10-06-no-committed-fixture-pairs-an-ecg). It lives here, beside the computation it
    maps, so the app and the fixture regenerator build the SAME block from ONE source. The mapping is
    byte-for-byte the app's — moving it is not an occasion to change a field. */
+/* One CVHR number of an ECGDex file, or null. The file is input from outside and the tile below goes into
+   the page as HTML, so a text in one of these fields must never reach it. */
+function _cvhrNum(ap, key) {
+  var v = ap ? ap[key] : null;
+  return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+}
+/* The mark in words, for the two places that print the index. An absent mark and a mark of 0 print nothing. */
+function _cvhrMarkText(ap) {
+  var v = _cvhrNum(ap, 'cvhrEventsOnCorrected');
+  return v ? ' · ' + v + ' mainly on corrected beats' : '';
+}
 /* ECGDex's `estimatedAHI` and `riskCategory` are RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and
    ECGDex REMOVES them rather than nulling them (`ecgdex-dsp.js`), so a CURRENT export carries neither
    key and reading them here dropped out of `JSON.stringify` by luck. A LEGACY export still carrying
@@ -1260,6 +1271,9 @@ function handleEcgJson(file) {
 function _ecgApneaScreen(ap) {
   var out = { cvhrIndex: ap.cvhrIndex, cvhrEvents: ap.cvhrEvents };
   if (ap.cvhrHours != null) out.cvhrHours = ap.cvhrHours;
+  /* The count of events that rest mainly on corrected beats travels with the index, only where ECGDex
+     stated it. */
+  if (_cvhrNum(ap, 'cvhrEventsOnCorrected') !== null) out.cvhrEventsOnCorrected = ap.cvhrEventsOnCorrected;
   return out;
 }
 

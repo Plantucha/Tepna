@@ -4152,6 +4152,7 @@ async function main() {
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
     oxyEcgForNight: ctx.oxyEcgForNight,
     oxyConfirmedApneaCsv: ctx.oxyConfirmedApneaCsv, // the CSV lines of the confirmed-apnea count (Tern #23957)
+    buildFullMetricsTable: ctx.buildFullMetricsTable,
     oxyEcgFusionBlock: ctx.oxyEcgFusionBlock, // the export-block mapping, extracted out of oxydex-app.js so a headless regen can build it
     setEcgByDate: function (m) {
       ctx._ecgByDate = m;
