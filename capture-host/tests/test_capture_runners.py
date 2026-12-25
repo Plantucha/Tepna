@@ -443,12 +443,22 @@ def test_host_clock_poller_records_state(tmp_path, monkeypatch):
     assert capture.STATUS["host_clock"]["trust"] == "disciplined"
 
 
+def _reading(fake):
+    """A stand-in that gives a dBm value or None, as the `Reading` of `link_rssi.read_rssi`."""
+
+    async def read(adapter, addr):
+        dbm = await fake(adapter, addr)
+        return capture.link_rssi.Reading(dbm, None if dbm is not None else "hci0: direct: exit 3, no connection")
+
+    return read
+
+
 # ── rssi_poller ─────────────────────────────────────────────────────────────────────────────────────
 def test_rssi_poller_logs_a_connected_device(tmp_path, monkeypatch):
     async def fake_rssi(adapter, addr):
         return -55
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_rssi)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_rssi))
     _stop_after(monkeypatch, 1)
     cfg = {"link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25}}
     capture.STATUS["devices"]["H10"] = {"connected": True}
@@ -478,7 +488,7 @@ def test_a_radio_failover_starts_a_new_LINK_file_that_names_the_new_radio(tmp_pa
         return -60
 
     monkeypatch.setattr(capture.link_rssi, "resolve_hci", fake_hci)
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_read)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_read))
     start = _dt.datetime(2026, 1, 5, 22, 0, 0)
     polls = [0]
 
@@ -1682,7 +1692,7 @@ def test_rssi_poller_logs_a_disconnected_device_and_rssi_unavailable(tmp_path, m
     async def no_rssi(adapter, addr):
         return None  # RSSI can't be read -> misses
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", no_rssi)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(no_rssi))
     _stop_after(monkeypatch, 1)
     cfg = {"link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25}}
     capture.STATUS["devices"]["H10"] = {"connected": True}
@@ -3733,7 +3743,7 @@ def test_rssi_poller_rolls_the_link_at_midnight(tmp_path, monkeypatch):
 
 
 def test_rssi_poller_skips_while_paused(tmp_path, monkeypatch):
-    """The mid-pull skip (1425-1426), observed on the radio read it must not make: a connected device
+    """A pause makes no radio read: a connected device
     gets no RSSI read while _POLAR_PAUSED is set, and one read from the same setup once it is cleared."""
     reads = []
 
@@ -3741,7 +3751,7 @@ def test_rssi_poller_skips_while_paused(tmp_path, monkeypatch):
         reads.append(addr)
         return -60
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_read)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_read))
     cfg = {"link": {"rssi_enabled": True, "log_enabled": False, "rssi_interval_sec": 25}, "devices": [_dev(name="H10")]}
     capture.STATUS["devices"]["H10"] = {"connected": True, "address": "AA:BB:CC:DD:E0:1A"}
     capture._POLAR_PAUSED.add("x")
@@ -3765,7 +3775,7 @@ def test_rssi_poller_reads_and_logs_the_configured_devices(tmp_path, monkeypatch
     async def fake_rssi(adapter, addr):
         return -60
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_rssi)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_rssi))
     _stop_after(monkeypatch, 1)
     cfg = {
         "link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25},
@@ -3791,7 +3801,7 @@ def test_rssi_poller_blanks_the_battery_of_a_disconnected_device(tmp_path, monke
     async def fake_rssi(adapter, addr):
         return -60
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_rssi)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_rssi))
     _stop_after(monkeypatch, 1)
     cfg = {
         "link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25},
@@ -3820,7 +3830,7 @@ def test_rssi_poller_goes_idle_then_resumes(tmp_path, monkeypatch):
     async def fake_rssi(adapter, addr):
         return seq.pop(0) if seq else -55
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_rssi)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(fake_rssi))
     _stop_after(monkeypatch, 5)
     cfg = {
         "link": {
@@ -6815,7 +6825,7 @@ def test_an_unreadable_rssi_poll_writes_a_blank_not_the_last_good_value(tmp_path
     async def _read(_adapter, _addr):
         return next(reads, None)
 
-    monkeypatch.setattr(capture.link_rssi, "read_rssi", _read)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", _reading(_read))
 
     async def _hci(mac, refresh=False):
         return "hci0"

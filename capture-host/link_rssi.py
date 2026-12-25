@@ -20,6 +20,7 @@ import proc_util
 import helper_path
 
 import logging
+from typing import NamedTuple
 
 _log = logging.getLogger("tepna-capture")
 
@@ -136,17 +137,44 @@ def sysfs_hci(base: str = "/sys/class/bluetooth") -> dict[str, str]:
     return out
 
 
+# What each exit code of `tepna-rssi.sh` says. A code that is not here gives the last line of the output:
+# `sudo` keeps 1 for its own refusal and passes the code of the helper through.
+_HELPER_EXIT: dict[int | None, str] = {
+    2: "the radio or the address has a bad form",
+    3: "this radio holds no connection to the sensor",
+    4: "the radio did not run Read_RSSI",
+    5: "the reply of the radio does not parse",
+    6: "hcitool does not list the connections of this radio",
+}
+
+
+class Reading(NamedTuple):
+    """One RSSI read. `dbm` is None when nobody measured a value, and then `why` says the reason."""
+
+    dbm: int | None
+    why: str | None
+
+
 async def _run(cmd: list[str], timeout: float = 4.0) -> str | None:
+    return (await _run_why(cmd, timeout))[0]
+
+
+async def _run_why(cmd: list[str], timeout: float = 4.0) -> tuple[str | None, str | None]:
+    """`(output, None)`, or `(None, reason)` for a command that gave no answer."""
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
         )
         out, _ = await proc_util.communicate(proc, timeout)
+        text = (out or b"").decode("utf-8", "replace")
         if proc.returncode != 0:
-            return None
-        return (out or b"").decode("utf-8", "replace")
-    except (asyncio.TimeoutError, FileNotFoundError, OSError):
-        return None
+            said = _HELPER_EXIT.get(proc.returncode) or text.strip().rpartition("\n")[2].strip() or "no output"
+            return None, f"exit {proc.returncode}, {said}"
+        return text, None
+    except asyncio.TimeoutError:
+        return None, f"no answer in {timeout:g} s"
+    except OSError as exc:
+        return None, f"cannot start: {exc.strerror}"
 
 
 async def resolve_hci(adapter_mac: str | None, refresh: bool = False) -> str | None:
@@ -192,9 +220,12 @@ async def resolve_hci(adapter_mac: str | None, refresh: bool = False) -> str | N
     return hci
 
 
-async def read_rssi(adapter_mac: str | None, dev_mac: str) -> int | None:
-    """Connection RSSI (dBm) of a connected sensor, or None if it can't be read (no privilege / not
+async def read_rssi(adapter_mac: str | None, dev_mac: str) -> Reading:
+    """Connection RSSI (dBm) of a connected sensor, or no value and the reason (no privilege / not
     connected / helper missing). Never raises; safe to poll on a cadence.
+
+    The reason names each path that was tried. One sentence for all of them said "no privileged helper"
+    for a read that asked the wrong radio (Wren, board #25698).
 
     TWO privilege paths, tried in order and then remembered:
       • DIRECT — the appliance case. The systemd unit grants the daemon
@@ -206,22 +237,27 @@ async def read_rssi(adapter_mac: str | None, dev_mac: str) -> int | None:
     The working mode is cached so we don't pay two subprocesses per poll, and cleared on failure so a
     capability or grant that appears later is picked up without a restart."""
     global _MODE
-    if not dev_mac or not os.path.exists(_HELPER):
-        return None
+    if not dev_mac:
+        return Reading(None, "the sensor has no address")
+    if not os.path.exists(_HELPER):
+        return Reading(None, f"no helper at {_HELPER}")
     hci = await resolve_hci(adapter_mac)
     if not hci:
-        return None
+        return Reading(None, f"no radio answers for {adapter_mac or 'the default adapter'}")
+    why = []
     order = ([_MODE] if _MODE else []) + [m for m in ("direct", "sudo") if m != _MODE]
     for mode in order:
         cmd = [_HELPER, hci, dev_mac] if mode == "direct" else ["sudo", "-n", _HELPER, hci, dev_mac]
-        val = parse_rssi(await _run(cmd) or "")
+        out, fault = await _run_why(cmd)
+        val = parse_rssi(out or "")
         if val is not None:
             _MODE = mode
-            return val
+            return Reading(val, None)
+        why.append(f"{mode}: {fault or 'the answer holds no valid value'}")
     _MODE = None  # both failed — re-probe both next time
     # Drop the cached index too. A controller power cycle re-numbers the radios while the address stays
     # listed, so `resolve_hci` keeps the stale entry; every later poll would then ask the wrong radio
     # and read as "no reading" for good. The next poll pays one lookup and finds the right index. The
     # default absorbs a concurrent poll on the same adapter that already dropped it.
     _HCI_CACHE.pop((adapter_mac or "").upper(), None)
-    return None
+    return Reading(None, f"{hci}: " + " · ".join(sorted(why)))

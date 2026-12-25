@@ -130,8 +130,8 @@ def test_resolve_hci_evicts_a_vanished_adapter_from_the_cache(monkeypatch):
 
 def test_read_rssi_returns_none_without_a_helper_or_device(monkeypatch):
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda _p: False)
-    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
-    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")).dbm is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "")).dbm is None
 
 
 # ── pull_session: the best-effort MTU acquire ───────────────────────────────────────────────────────
@@ -296,11 +296,11 @@ def test_read_rssi_parses_a_helper_reading(monkeypatch):
     monkeypatch.setattr(link_rssi, "resolve_hci", fake_resolve)
 
     async def fake_run(cmd, timeout=4.0):
-        return "RSSI return value: -63"
+        return "RSSI return value: -63", None
 
-    monkeypatch.setattr(link_rssi, "_run", fake_run)
+    monkeypatch.setattr(link_rssi, "_run_why", fake_run)
     monkeypatch.setattr(link_rssi, "_MODE", None)
-    v = _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A"))
+    v = _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")).dbm
     assert v == -63
 
 
@@ -311,7 +311,7 @@ def test_read_rssi_none_when_the_adapter_cannot_be_resolved(monkeypatch):
         return None
 
     monkeypatch.setattr(link_rssi, "resolve_hci", no_hci)
-    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")).dbm is None
 
 
 def test_read_rssi_none_when_both_privilege_modes_fail(monkeypatch):
@@ -323,11 +323,11 @@ def test_read_rssi_none_when_both_privilege_modes_fail(monkeypatch):
     monkeypatch.setattr(link_rssi, "resolve_hci", fake_resolve)
 
     async def fake_run(cmd, timeout=4.0):
-        return ""  # helper yields nothing -> parse None
+        return "", None  # helper yields nothing -> parse None
 
-    monkeypatch.setattr(link_rssi, "_run", fake_run)
+    monkeypatch.setattr(link_rssi, "_run_why", fake_run)
     monkeypatch.setattr(link_rssi, "_MODE", "direct")
-    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")) is None
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:E0:1F", "AA:BB:CC:DD:E0:1A")).dbm is None
     assert link_rssi._MODE is None, "both modes failing must clear the cached mode for a fresh re-probe"
 
 

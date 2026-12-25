@@ -11071,6 +11071,10 @@ async def rssi_poller(cfg: dict, root: str | None = None):
     link_rssi) and backs off when unavailable; the LOG must keep ticking regardless, because connection
     state, battery and frame-drop counters are worth recording even with no RSSI at all. Conflating them
     meant a box without the sudoers grant logged nothing.
+
+    A PAUSE STOPS THE READ AND NOT THE LOG (Tern, board #25706). A radio recovery or a pull is the time in
+    which links drop, and with no row there `adapter_ab` counted 0 reconnects over a span that no row
+    covered. A row of a pause has the live `connected` and a blank RSSI, and costs no radio call.
     """
     lcfg = cfg.get("link") or {}
     interval = float(lcfg.get("rssi_interval_sec", 25))
@@ -11115,23 +11119,30 @@ async def rssi_poller(cfg: dict, root: str | None = None):
     misses = 0
     idle = False  # RSSI reads idle; the LOG never idles
     next_rssi = 0.0
+    said: dict[str, set[str]] = {}  # the reasons already logged for the present link of each device
     try:
         while not _STOP.is_set():
             await asyncio.sleep(interval)
-            if _RECOVER.is_set() or _OXYII_PAUSE.is_set() or _POLAR_PAUSED:
-                continue  # don't poke the radio mid-pull / mid-recovery
+            # don't poke the radio mid-pull / mid-recovery — `resolve_hci` below is a radio call too, so a
+            # new file waits for the end of the pause
+            paused = _RECOVER.is_set() or _OXYII_PAUSE.is_set() or bool(_POLAR_PAUSED)
             # A FAILOVER ROLLS THE FILE AS MIDNIGHT DOES. The radio is written ONCE per file, in its header, and
             # every reader keys a rate on that header — so after a switch the old file went on counting the
             # NEW radio's reconnects against the old one until the date turned (row
             # `2026-12-24-a-link-file-keeps-the-old-adapter-after-a-failover`).
-            if log_link and root and (night_dir(root, _now()) != writer_night or writer_radio != ADAPTER):
+            if (
+                log_link
+                and root
+                and not paused
+                and (night_dir(root, _now()) != writer_night or writer_radio != ADAPTER)
+            ):
                 # Re-resolve before rolling: the new file's stamp must name the radio capturing NOW,
                 # not the one that was there at boot. This is the only moment it matters, because the
                 # stamp is written once per file.
                 hci_now[0] = await link_rssi.resolve_hci(ADAPTER, refresh=True) if ADAPTER else None
                 roll_writer()  # midnight crossed, or another radio captures — start its LINK.csv
             now_mono = _time.monotonic()
-            do_rssi = want_rssi and (not idle or now_mono >= next_rssi)
+            do_rssi = want_rssi and not paused and (not idle or now_mono >= next_rssi)
             any_link = got_any = False
             for d in cfg.get("devices", []):
                 name, addr = d.get("name"), d.get("address")
@@ -11155,13 +11166,22 @@ async def rssi_poller(cfg: dict, root: str | None = None):
                 rssi = None
                 if not connected:
                     _set(name, rssi=None)  # a stale reading must not linger on a dropped device
+                    said.pop(name, None)  # the next link says its reasons again
                 elif do_rssi:
                     any_link = True
-                    rssi = await link_rssi.read_rssi(ADAPTER, addr)  # the radio that captures NOW
+                    # The radio that holds THIS device now: its own pin, else the live process pin. A pin
+                    # that names no radio already warns at each connect, so here it falls back in silence.
+                    radio = ADAPTER if device_adapter_pin_spec(d, cfg) else device_adapter(d, cfg)
+                    rssi, why = await link_rssi.read_rssi(radio, addr)
                     if rssi is not None:
                         got_any = True
+                    elif why and why not in said.setdefault(name, set()):
+                        said[name].add(why)  # once for each link, or an alternating read fills the journal
+                        log.info("%s: no link RSSI — %s", name, why)
                     _set(name, rssi=rssi)  # None included — an unreadable poll is not a reading
-                if writer:
+                # The header of the file names ONE radio. After a failover inside a pause the open file
+                # still names the old one, so its next row waits for the new file.
+                if writer and (not paused or writer_radio == ADAPTER):
                     st = STATUS["devices"].get(name, {})
                     # `rssi` from THIS poll, not STATUS: while idle we do not read at all, and carrying
                     # STATUS's value forward is what fabricated the run of identical readings.
@@ -11199,7 +11219,7 @@ async def rssi_poller(cfg: dict, root: str | None = None):
                 if misses >= 3 and not idle:
                     idle = True
                     log.info(
-                        "link RSSI unavailable (no privileged helper / sudoers grant) — logging "
+                        "link RSSI unavailable on each connected device — logging "
                         "connection state only; re-probing every %.0fs",
                         retry_idle,
                     )
