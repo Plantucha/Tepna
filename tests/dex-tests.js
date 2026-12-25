@@ -58426,7 +58426,7 @@
       T.eq('truth and output are epoch-aligned on the same grid', JSON.stringify([night.truth.epochSec, res.epochSec]), JSON.stringify([30, 30]));
     });
 
-    group('EEGDex refuses the three metrics one channel cannot measure, each with its own reason', 'eegdex · refusals · named', function (T) {
+    group('EEGDex refuses the two metrics one channel cannot measure, each with its own reason', 'eegdex · refusals · named', function (T) {
       var D = env.EEGDSP;
       if (!D) {
         T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
@@ -58436,7 +58436,13 @@
         keys = Object.keys(ref || {}),
         reasons = [],
         i;
-      T.eq('the three declared-but-unmeasurable metrics are named', keys.join(','), 'contactPct,frontalAsym,calmScore');
+      T.eq('the two declared-but-unmeasurable metrics are named', keys.join(','), 'contactPct,frontalAsym');
+      // Ruling #25122, card 18: the calm score had no weights, so no part of the node names it.
+      if (!env.EegRegistry) T.skip('the registry names no calm score', 'the generated registry is not loaded in this lane');
+      else {
+        T.ok('CONTROL · the registry names % Contact', !!env.EegRegistry.REGISTRY.contactPct && env.EegRegistry.idForLabel('% Contact') === 'contactPct');
+        T.ok('the registry names no calm score', !env.EegRegistry.REGISTRY.calmScore && !env.EegRegistry.idForLabel('Calm'));
+      }
       for (i = 0; i < keys.length; i++) {
         T.eq('refused ' + keys[i] + ' is null, never 0', ref[keys[i]].value, null);
         T.ok('refused ' + keys[i] + ' carries a reason', !!ref[keys[i]].reason);
@@ -58444,7 +58450,7 @@
       }
       /* §∅ — a BORROWED reason is the defect this leg guards. A null whose reason says "no
          recording" reads downstream as absent input, which is a different fact from an instrument
-         that cannot see the quantity at all. Three refusals, three distinct reasons. */
+         that cannot see the quantity at all. Two refusals, two distinct reasons. */
       T.eq(
         'no refusal borrows another refusal’s reason',
         reasons
@@ -58455,7 +58461,7 @@
           }).length,
         0
       );
-      T.eq('the reasons, in the order the engine declares them', reasons.join(','), 'no-contact-sidecar,single-channel-ingest,depends-on-refused-inputs');
+      T.eq('the reasons, in the order the engine declares them', reasons.join(','), 'no-contact-sidecar,single-channel-ingest');
     });
 
     /* ════ THE SHARED SIGNAL-QUALITY TABLE, THIRD ADOPTER (SIGNAL-QUALITY-TABLE-2026-11-14 §7, board
@@ -61189,11 +61195,11 @@
       T.ok('the note names the epochs the medians cover', bh.indexOf('over 60 of 60 epochs') >= 0);
       T.eq('one hypnogram cell per epoch', (hh.match(/class="eg-ep/g) || []).length, 60);
       T.ok('…and the strip names who staged them', hh.indexOf('model ') >= 0 || hh.indexOf('no model file reached this node') >= 0, hh.slice(0, 200));
-      T.ok(
-        'the quality table carries one row per refusal, with its own reason',
-        qh.indexOf('no contact sidecar') >= 0 && qh.indexOf('one EEG channel') >= 0 && qh.indexOf('a derived score over the two refusals above') >= 0,
-        qh.slice(0, 240)
-      );
+      T.ok('the quality table carries one row per refusal, with its own reason', qh.indexOf('no contact sidecar') >= 0 && qh.indexOf('one EEG channel') >= 0, qh.slice(0, 240));
+      T.ok('…and no row of the page names a calm score', !/calm/i.test(qh), qh.slice(0, 240));
+      // A review stored before the removal still carries the old key. The page draws no row for it.
+      var oldRes = Object.assign({}, res, { refused: Object.assign({}, res.refused, { calmScore: { value: null, reason: 'depends-on-refused-inputs' } }) });
+      T.eq('a stored review with the old key draws the same quality table', U.qualityHtml(oldRes) === qh, true);
       T.ok('a summary with no spectrum says so instead of drawing an empty bar', U.bandHtml({}).indexOf('No spectrum in this summary') >= 0);
       T.ok('nothing analyzed renders as nothing analyzed', U.qualityHtml(null).indexOf('Nothing analyzed') >= 0);
       /* `renderSummary` is the only function here that touches the DOM. In this lane
