@@ -39,6 +39,7 @@ repair a text after its stamp.
 
 Some texts got their stamps before this check. The PR gate reads each new Markdown file with the same rules.
 It lets a text of this folder keep its findings only when the stamps of two authorities verify over its bytes.
+Each stamp must also show a time before 2026-12-26 00:00 UTC, so no later text gets this exception.
 The gate names each such text in its output.
 
 ## The upgrade batch

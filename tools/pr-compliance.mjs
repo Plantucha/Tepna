@@ -753,7 +753,7 @@ export function selftest() {
     const headOf = (dir, stamps, text = fx('synthetic.txt')) => {
       const blobs = { [`${dir}/t.md`]: text };
       for (const st of stamps) blobs[`${dir}/t.md.${st}.tsr`] = fx(`synthetic.txt.${st}.tsr`);
-      return { read: (p) => blobs[p], list: () => Object.keys(blobs).map((k) => k.slice(dir.length + 1)), openssl, caArgs, pins };
+      return { read: (p) => blobs[p], list: () => Object.keys(blobs).map((k) => k.slice(dir.length + 1)), openssl, caArgs, pins, limitMs: Date.UTC(2100, 0, 1) };
     };
     const finding = [{ line: 4, rule: 'passive', detail: '"was written"' }];
     const entry = (path, io) => withStamp({ path, findings: finding, checked: 3, nonBlank: 3 }, io);
@@ -782,6 +782,41 @@ export function selftest() {
       outside.stamp === undefined && has(checkCompliance({ body: good, files: null, newDocs: [outside] }), 'new file briefs/t.md'),
       'two good stamps in ANOTHER folder: no stamp is read and the finding fails'
     );
+    /* THE LIMIT IN TIME, one test on each side. The times come from the two committed stamps themselves. */
+    const good2 = headOf('pre-statements', ['alpha', 'beta']);
+    const fxDir = mkdtempSync(join(tmpdir(), 'prc-limit-'));
+    for (const n of ['synthetic.txt', 'synthetic.txt.alpha.tsr', 'synthetic.txt.beta.tsr']) writeFileSync(join(fxDir, n), fx(n));
+    const times = checkText(join(fxDir, 'synthetic.txt'), { openssl, caArgs, pins }).stamps.map((st) => stampTimeMs(st.time));
+    rmSync(fxDir, { recursive: true, force: true });
+    ok(times.length === 2 && times.every((t) => Number.isFinite(t)), 'the gate reads the time of both synthetic stamps');
+    const latest = Math.max(...times);
+    ok(stampsHold(P, { ...good2, limitMs: latest + 1000 }).ok === true, 'BEFORE the limit: both stamps are older by one second, and the exemption holds');
+    const late = entry(P, { ...good2, limitMs: latest });
+    ok(late.stamp?.ok === false && late.stamp.why.includes('the exemption ends at'), 'AT the limit: the later stamp is not before it, so no exemption');
+    ok(has(checkCompliance({ body: good, files: null, newDocs: [late] }), 'the exemption ends at'), '…and the failure of the gate says so');
+    /* The committed stamps share one second, so the mixed cases use made-up stamp rows. */
+    const LIM = STAMPED_TEXT_LIMIT_MS;
+    const before = { service: 'alpha', time: 'Dec 25 18:42:31 2026 GMT' };
+    const after = { service: 'beta', time: 'Dec 26 00:00:00 2026 GMT' };
+    ok(stampAfterLimit([before, { service: 'beta', time: 'Dec 25 23:59:59 2026 GMT' }], LIM) === null, 'two made-up stamps of 25 December are before the limit');
+    ok(
+      /the stamp "beta" shows Dec 26 00:00:00 2026 GMT, and the exemption ends at 2026-12-26 00:00:00 UTC/.test(stampAfterLimit([before, after], LIM) || ''),
+      'the SECOND stamp at midnight: refused, by name and time'
+    );
+    ok(/the stamp "beta"/.test(stampAfterLimit([after, before], LIM) || ''), 'the FIRST stamp at midnight: refused');
+    ok(/the stamp "gamma"/.test(stampAfterLimit([before, before, { service: 'gamma', time: 'Jan  3 10:00:00 2027 GMT' }], LIM) || ''), 'a THIRD stamp after the limit: refused');
+    ok(/cannot read the time of the stamp "beta"/.test(stampAfterLimit([before, { service: 'beta', time: null }], LIM) || ''), 'a stamp with no readable time: refused, never passed');
+    ok(stampAfterLimit([], LIM) === null, 'CONTROL: no stamp gives no time reason (the two-authority rule refuses that text first)');
+    ok(stampsHold(P, { ...good2, limitMs: undefined }).ok === latest < STAMPED_TEXT_LIMIT_MS, 'with no limit given, the limit of the gate applies');
+    ok(STAMPED_TEXT_LIMIT_MS === 1798243200000, 'the limit of the gate is 2026-12-26 00:00:00 UTC');
+    ok(stampTimeMs('Dec 25 18:42:31 2026 GMT') === Date.UTC(2026, 11, 25, 18, 42, 31), 'the time line of openssl reads as its UTC instant');
+    ok(stampTimeMs('Jan  5 00:00:00.123 2027 GMT') === Date.UTC(2027, 0, 5), '…with a one-digit day and a fraction of a second');
+    ok(
+      stampTimeMs('Dec 25 23:59:59 2026 GMT') < STAMPED_TEXT_LIMIT_MS && stampTimeMs('Dec 26 00:00:00 2026 GMT') === STAMPED_TEXT_LIMIT_MS,
+      'the last second of 25 December is before the limit, and midnight is the limit'
+    );
+    for (const badTime of ['2026-12-25T18:42:31Z', 'Dec 25 18:42:31 2026', 'Feb 30 10:00:00 2026 GMT', 'Dec 25 24:00:00 2026 GMT', 'Foo 25 10:00:00 2026 GMT', '', null])
+      ok(stampTimeMs(badTime) === null, `a time the gate cannot read is null, never a number: ${JSON.stringify(badTime)}`);
     /* A sub-folder. The head gives the text there and both stamps where the check looks for them, so only the path rule can refuse. */
     const flat = headOf('pre-statements', ['alpha', 'beta']);
     const sub = stampsHold('pre-statements/sub/t.md', { ...flat, read: (p) => flat.read(p.replace('/sub/', '/')) });
@@ -1001,8 +1036,51 @@ export function newDocEntry(path, text, glossary) {
    two pinned authorities over the bytes this PR adds. One stamp, two stamps of one authority, a
    changed byte, a file in another folder and a host with no openssl all get no exemption, and the
    failure names the reason. `tools/pre-statement-stamp.mjs stamp` refuses a new text with a
-   finding, so this path is for the texts that have their stamps already. */
+   finding, so this path is for the texts that have their stamps already.
+
+   THE EXEMPTION HAS AN END (Tern, board #26339). Without one, a later author gets two stamps with an
+   old checkout, or with a plain request to the two services, and a new text keeps its findings. So
+   each stamp must show a time BEFORE the limit below. The authority writes that time and signs it,
+   so an author cannot set it. A stamp at the limit or after it gives no exemption. */
 export const STAMPED_TEXT_RE = /^pre-statements\/[^/]+\.md$/;
+/** 2026-12-26 00:00:00 UTC. The texts that got stamps before the refusal in `stamp` existed are all older. */
+export const STAMPED_TEXT_LIMIT_MS = Date.UTC(2026, 11, 26);
+const STAMP_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The instant of a stamp, from the line openssl prints (`Dec 25 18:42:31 2026 GMT`, with or without
+ * a fraction of a second). Read by regex, never by `Date.parse`. Null when the line has another form
+ * or names no real day: a time that the gate cannot read gives no exemption. PURE.
+ */
+export function stampTimeMs(when) {
+  const m = /^([A-Z][a-z]{2}) {1,2}(\d{1,2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d+)? (\d{4}) GMT$/.exec(String(when ?? '').trim());
+  if (!m) return null;
+  const mon = STAMP_MONTHS.indexOf(m[1]);
+  const [day, h, mi, sec, year] = [m[2], m[3], m[4], m[5], m[6]].map(Number);
+  if (mon < 0 || h > 23 || mi > 59 || sec > 59) return null;
+  const ms = Date.UTC(year, mon, day, h, mi, sec);
+  const d = new Date(ms);
+  return d.getUTCFullYear() === year && d.getUTCMonth() === mon && d.getUTCDate() === day ? ms : null;
+}
+
+/**
+ * Why the stamps of a text do not all sit before the limit, or null when they do. It reads EVERY
+ * stamp of the text, not only two of them: one late stamp shows that the text was still open to a
+ * stamp after the limit. A time that the gate cannot read is a refusal, never a pass. PURE.
+ *
+ * @param {Array<{service: string, time: string|null}>} stamps
+ * @param {number} limitMs
+ * @returns {string|null}
+ */
+export function stampAfterLimit(stamps, limitMs) {
+  const limit = `${new Date(limitMs).toISOString().slice(0, 19).replace('T', ' ')} UTC`;
+  for (const st of stamps) {
+    const at = stampTimeMs(st.time);
+    if (at === null) return `the gate cannot read the time of the stamp "${st.service}" (${st.time}), and the exemption ends at ${limit}`;
+    if (at >= limitMs) return `the stamp "${st.service}" shows ${st.time}, and the exemption ends at ${limit}`;
+  }
+  return null;
+}
 
 /**
  * Do two stamps hold the bytes of this text? `read(path)` gives the bytes of a file of the head and
@@ -1011,7 +1089,7 @@ export const STAMPED_TEXT_RE = /^pre-statements\/[^/]+\.md$/;
  *
  * @returns {{ok: boolean, why: string}}
  */
-export function stampsHold(path, { read, list, openssl = resolveOpenssl(), caArgs = systemCaArgs(), pins = STAMP_PINS }) {
+export function stampsHold(path, { read, list, openssl = resolveOpenssl(), caArgs = systemCaArgs(), pins = STAMP_PINS, limitMs = STAMPED_TEXT_LIMIT_MS }) {
   if (!STAMPED_TEXT_RE.test(path)) return { ok: false, why: 'the file is not a text in pre-statements/' };
   if (!openssl) return { ok: false, why: 'this host has no openssl program, so no stamp was read' };
   const base = path.slice(path.lastIndexOf('/') + 1);
@@ -1020,8 +1098,10 @@ export function stampsHold(path, { read, list, openssl = resolveOpenssl(), caArg
     writeFileSync(join(tmp, base), read(path));
     for (const n of list()) if (!n.includes('/') && n.startsWith(`${base}.`) && n.endsWith('.tsr')) writeFileSync(join(tmp, n), read(`pre-statements/${n}`));
     const row = checkText(join(tmp, base), { openssl, caArgs, pins });
-    const ok = row.outcome === 'ok' && row.authorities.length >= 2;
-    return { ok, why: ok ? row.authorities.join(' and ') : row.why.join('; ') || 'fewer than two authorities signed it' };
+    if (!(row.outcome === 'ok' && row.authorities.length >= 2)) return { ok: false, why: row.why.join('; ') || 'fewer than two authorities signed it' };
+    const late = stampAfterLimit(row.stamps, limitMs);
+    if (late) return { ok: false, why: late };
+    return { ok: true, why: row.authorities.join(' and ') };
   } catch (e) {
     return { ok: false, why: `the stamps could not be read (${e instanceof Error ? e.message : String(e)})` };
   } finally {
