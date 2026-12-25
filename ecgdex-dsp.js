@@ -12848,7 +12848,7 @@
         ...(r._accEx && r._accEx.motionCoverage && r._accEx.motionCoverage.rowsAdded != null
           ? { motionRowsAdded: r._accEx.motionCoverage.rowsAdded, motionRowsLeftOut: r._accEx.motionCoverage.rowsLeftOut }
           : {}),
-        doc: 'Per-5-min-epoch aggregates — the primary cross-node feed (posture rides on epochs[].position; motionIndex = chest-ACC activity, night-normalised median→0 p95→100, null where the ACC did not observe that epoch; vlf·lf·hf·totalPower are absolute band powers in ms² on ONE scale, mirroring the night-level frequency block, so tp = vlf+lf+hf holds per epoch and a consumer can form VLF/LF or normalized units without a collapsed denominator — lfhf alone cannot see the VLF band where CVHR lives).',
+        doc: 'Per-5-min-epoch aggregates — the primary cross-node feed (posture rides on epochs[].position; motionIndex = chest-ACC activity, night-normalised median→0 p95→100, null where the ACC did not observe that epoch, and on each epoch of a night with no motion range (motionIndexReason); vlf·lf·hf·totalPower are absolute band powers in ms² on ONE scale, mirroring the night-level frequency block, so tp = vlf+lf+hf holds per epoch and a consumer can form VLF/LF or normalized units without a collapsed denominator — lfhf alone cannot see the VLF band where CVHR lives).',
         // §D2: the internal epoch already carried `resp` (ls.respRate) — this map dropped it, so no
         // per-epoch respiration ever reached the bus. It is the per-epoch series any cross-node
         // respiration work needs (a night median cannot be correlated against anything).
@@ -12861,6 +12861,7 @@
         epochs: (r.epochs || []).map(function (e) {
           var _ax = r._accEx; // analyze() carries it on its return; it is NOT a local here
           var _mot = _ax && _ax.motionByTMin ? _ax.motionByTMin.get(e.tMin.toFixed(1)) : undefined;
+          var _noRange = !!_ax && _ax.motionVoteReason === 'no-motion-range';
           /* ALL FOUR BANDS ride here, not just the ratio (DEEP-STAGE-DESAT-CONFOUND §9, and
              DEEP-AUDIT-2026-07-11 §10 applied one level down). The epoch already carried vlf/lf/hf/tp;
              this map published only `lfhf`, which is structurally blind to the VLF band — so a consumer
@@ -12914,8 +12915,13 @@
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
-            motionIndex: _mot == null ? null : +_mot.toFixed(1),
-            // Present only where absent strap rows cost this epoch its motion value.
+            /* ∅ The index is a place between the median and the 95th percentile of the night. With no
+               range between them it stretches noise from 0 to 100, so it is null with the reason of the
+               vote (Tern's ruling of 2026-12-25, residue 2026-12-22-the-ecgdex-motion-index-reads-high-
+               on-a-night-with-no-motion). */
+            motionIndex: _mot == null || _noRange ? null : +_mot.toFixed(1),
+            // Present only where the night has no range, or absent strap rows cost this epoch its value.
+            ...(_mot != null && _noRange ? { motionIndexReason: 'no-motion-range' } : {}),
             ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
             ...epochMotionVote(_mot, _ax && _ax.motionVoteReason),
             position: e.position || 'unknown',
