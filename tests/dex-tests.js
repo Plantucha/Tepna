@@ -8320,7 +8320,7 @@
        Wellue confirmed (2026-05-14) a timer-driven firmware routine near the top of each clock hour
        that transiently double-counts cardiac cycles: HR steps +21..25 BPM in ONE 1 Hz sample, SpO2
        flat, motion zero, plateau ~8-13 s. It clears every guard in detectSpikes and was counted as a
-       genuine arousal, feeding hrSpikes -> nsi/sfi/sleep-stability/vagalIndex.
+       genuine arousal, feeding hrSpikes -> nsi/sfi/sleep-stability.
        The rule that shipped was the vendor's advice — drop anything within +-2 min of an hour. Measured
        over 37 O2Ring nights it missed 1 of 44 artifacts and DELETED 11 of 35 genuine arousals (31 %),
        because +-4 min of every hour is 6.7 % of the night. This group locks the physiologic rule that
@@ -12622,8 +12622,6 @@
       T.eq('∅ · a clean run over an unmeasured SpO2 channel is null, not 0 minutes', ex.longestCleanRun, null);
       T.ok('∅ · the nadir-density KEY is present', 'nadirDensity' in ex);
       T.eq('∅ · …and its rate is null, not 0.00/hr', ex.nadirDensity, null);
-      T.ok('∅ · the vagal KEY is present', 'vagal' in pulseOnly);
-      T.eq('∅ · so the vagal index refuses instead of publishing 0 labelled "Low" over no signal', pulseOnly.vagal, null);
 
       /* ── 2 · MEASURED, NO DESATURATION. Nine hundred one-second samples at 97 %: the control that
          the fix did not turn a measured night’s real zeros into nulls. */
@@ -12801,15 +12799,6 @@
         })
       );
       T.eq('L1584 · CONTROL one sample short of a full final window IS absent onset', archShort && archShort.solMin, null);
-
-      /* ── L3100 · the vagal-index Low/Moderate cut (cmp < → <=) ───────────────────────────────────
-         `vi < 0.01 ? 'Low'` puts a vagal index of exactly 0.0100 in Moderate. `<=` moves the whole
-         band edge and relabels the boundary night Low. */
-      var vag = OD.computeVagalIndex({ pnn3: (0.01 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
-      T.eq('L3100 · the index at the Low/Moderate edge is the published 0.0100', vag && vag.vagalIndex, 0.01);
-      T.eq('L3100 · …and 0.0100 is Moderate — the cut is `vi < 0.01`, exclusive', vag && vag.vagalLabel, 'Moderate');
-      var vagLo = OD.computeVagalIndex({ pnn3: (0.0099 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
-      T.eq('L3100 · CONTROL just below the edge IS Low', vagLo && vagLo.vagalLabel, 'Low');
 
       /* ── L6359 · the SpO2 drift Stable/Rising cut (cmp > → >=) ───────────────────────────────────
          `driftPerHr > 0.3 ? 'Rising'` keeps a drift of exactly +0.3 %/h Stable. `>=` calls the
@@ -178600,7 +178589,7 @@
 
     group('OxyDex B3 · a derived metric over an unmeasured input is no metric', 'oxydex-dsp · derived · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
-      if (!B || typeof B.computeVagalIndex !== 'function') {
+      if (!B || typeof B.computeOxyCrash !== 'function') {
         T.skip('OxyDex._bare derived-metric functions exposed', 'not on the bare surface');
         return;
       }
@@ -178614,9 +178603,6 @@
         }
         return out;
       };
-      // 791f528789a3 — an unmeasured HR floor is not 60 bpm
-      T.eq('B3 · vagal index with the HR floor unmeasured ⇒ null', B.computeVagalIndex({ pnn3: 10, hrFloor: null }, { longestCleanRun: 600 }), null);
-      T.ok('B3 · CONTROL · every factor measured ⇒ an index', !!B.computeVagalIndex({ pnn3: 10, hrFloor: 52 }, { longestCleanRun: 600 }));
       // 93912aa2a698 — under a minute no crash search ran
       T.eq('B3 · 30 s of data ⇒ no crash result, not a count of 0', B.computeOxyCrash(mkRows(30)), null);
       var oc = B.computeOxyCrash(mkRows(600));
@@ -185998,14 +185984,6 @@
         var out = NS._bare.computeHypoxicLoad(null, 1);
         T.eq('OxyDex._bare.computeHypoxicLoad(null,1) → out.hl_meanDurSec', JSON.stringify(out.hl_meanDurSec), 'null');
       }
-      /* mutant: bool || → &&  @ var pnn3 = hrv.pnn3 || 0;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The vagal index value correctly computed instead of being null due to incorrect logical operator usage. */
-      {
-        var out = NS._bare.computeVagalIndex(1, 1);
-        // ⚠ RECONCILED (ABSENCE-SURVEY 791f528789a3) — this recorded the 0 the `||` defaults built from inputs carrying
-        // no pNN3, floor or clean run; those defaults (and the mutants this draft guarded) are gone
-        T.eq('OxyDex._bare.computeVagalIndex(1,1) → null (no factor measured)', JSON.stringify(out), 'null');
-      }
       /* mutant: cmp > → >=  @ if (nadirEvents > 0 && spikes.length > 0) {
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The behavior that ensures the sfi field is properly initialized to 0 instead of causing a runtime error when n */
       {
@@ -186659,13 +186637,6 @@
         {
           var out = NS._bare.computeHypoxicLoad(null, 1);
           T.eq('NS._bare.computeHypoxicLoad(null,1) → out.hl_meanDurSec', JSON.stringify(out.hl_meanDurSec), 'null');
-        }
-        /* mutant: bool || → &&  @ var pnn3 = hrv.pnn3 || 0;
-         qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The vagal index value correctly computed as 0 instead of null when input is [1,1] */
-        {
-          var out = NS._bare.computeVagalIndex(1, 1);
-          // ⚠ RECONCILED (ABSENCE-SURVEY 791f528789a3) — as above: the recorded 0 was built from absent factors
-          T.eq('NS._bare.computeVagalIndex(1,1) → null (no factor measured)', JSON.stringify(out), 'null');
         }
         /* mutant: cmp > → >=  @ if (nadirEvents > 0 && spikes.length > 0) {
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly returns a null couplingScore instead of throwing an error when processing empty input a */
