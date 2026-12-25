@@ -660,6 +660,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const pv = (v, u) => (v == null || !isFinite(v) ? '—' : v + (u || ''));
   // the share of the AF screen is over the scored windows, so both counts stand beside it
   const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
+  // a scored window can still give no figure, when no two sinus intervals stand side by side in it
+  const afNoShare = (af) => (af && af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
      false and `(null / 60).toFixed(0)` is "0", so the bare ternary printed "0 min" over it. */
   const durTxt = (sec) => (sec == null || !isFinite(sec) ? 'an unmeasured duration' : sec >= 3600 ? (sec / 3600).toFixed(1) + ' h' : (sec / 60).toFixed(0) + ' min');
@@ -2329,7 +2331,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                   ' · ΔRR entropy ' +
                   r.morph.af.shannon +
                   ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
-                : 'no window gave enough readable beats to screen' + afCover(r.morph.af)
+                : afNoShare(r.morph.af) + afCover(r.morph.af)
             ]
           ]
         : []),

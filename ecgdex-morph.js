@@ -558,16 +558,18 @@
       while (k0 < n && tSec(k0) < w0) k0++;
       const idxs = [];
       for (let k = k0; k < n && tSec(k) < w1; k++) idxs.push(k);
+      /* ∅ F2 — A WINDOW THAT MEETS A BLANKING RUN REFUSES, AND IT SAYS SO. The template below
+         reads the samples of 40 or more beats, so one blanked stretch inside the window delineates
+         a QT the device never recorded. Dropping the window silently left a trend whose gap a
+         reader took for a quiet hour. The reason is the one the epoch engine already publishes.
+         This test comes before the beat count, because a long run also takes the beats away.
+         The end of the record cuts the last window, and a cut window with few beats is no refusal. */
+      const _ws0 = Math.round(w0 * fs);
+      if ((idxs.length >= 40 || w1 <= tN) && _runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
+        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+        continue;
+      }
       if (idxs.length >= 40) {
-        /* ∅ F2 — A WINDOW THAT MEETS A BLANKING RUN REFUSES, AND IT SAYS SO. The template below
-           reads the samples of 40 or more beats, so one blanked stretch inside the window delineates
-           a QT the device never recorded. Dropping the window silently left a trend whose gap a
-           reader took for a quiet hour. The reason is the one the epoch engine already publishes. */
-        const _ws0 = Math.round(w0 * fs);
-        if (_runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-          _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
-          continue;
-        }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         const d = delineate(mb);
         // each window with no QT gives its reason. `nBeats` is the used beats, or all of them with no template
@@ -576,7 +578,6 @@
           out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
       } else if (w1 <= tN) {
-        // the end of the record cuts the last window, and that is no refusal
         _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'too-few-beats' });
       }
     }

@@ -26712,7 +26712,7 @@
       /* Made-up beats at 0.8 s, windows of 1 min. `plan[m]` changes minute m: `few` keeps one beat of
          three, `flat` has no T wave, so no T end comes before the window edge. `ect` marks each
          beat as ectopic, so no median beat is built. */
-      function trend(plan, sec) {
+      function trend(plan, sec, blank) {
         var fs = 130,
           at = [],
           rr = [],
@@ -26727,6 +26727,7 @@
             x[j] += 1000 * Math.exp(-Math.pow(u / 0.012, 2)) + (m === 'flat' ? 0 : 300) * Math.exp(-Math.pow((u - 0.28) / 0.045, 2));
           }
           if (m === 'few' && k % 3) continue;
+          if (blank && t >= blank[0] && t < blank[0] + blank[1]) continue;
           at.push(t * fs);
           rr.push(last == null ? 800 : Math.round((t - last) * 1000));
           q.push(m === 'ect' ? 'V' : 'N');
@@ -26744,7 +26745,7 @@
           q,
           1,
           null,
-          { refused: refused }
+          { refused: refused, blankSpans: blank ? [{ first: blank[0] * fs, n: blank[1] * fs }] : [] }
         );
         return { n: out ? out.length : null, refused: refused };
       }
@@ -26765,6 +26766,13 @@
         JSON.stringify([trend({ 0: 'flat', 1: 'flat', 2: 'flat' }, 170).n, trend({ 0: 'flat', 1: 'flat', 2: 'flat' }, 170).refused.length]),
         '[null,3]'
       );
+      if (!(env.ECGDSP && env.ECGDSP.intersectsRun)) {
+        T.skip('a blanked window names the run', 'ECGDSP not co-loaded in this runner');
+        return;
+      }
+      T.eq('a run of 10 s gives the run as the reason', list(trend({}, 500, [130, 10])), '[[2,63,"blanking-run"]]');
+      T.eq('and a run of 45 s gives it too, although it leaves few beats', list(trend({}, 500, [130, 45])), '[[2,19,"blanking-run"]]');
+      T.eq('a run in the cut last window is no refusal', list(trend({}, 500, [482, 10])), '[]');
     });
 
     group('ECGDex T-wave alternans — the export carries the windows and the noise control', 'ecgdex-dsp · alternans · export', function (T) {
@@ -181661,12 +181669,16 @@
       var notes = new Function(
         part('const pv = ', '\n') +
           part('const afCover = ', '\n') +
+          part('const afNoShare = ', '\n') +
           part('const QT_WHY = ', '/* The reasons of the QTc') +
           part('const QTC_WINDOW_WHY = ', 'const qtWhy = ') +
-          '; return { af: afCover, qtc: qtcRefusedNote };'
+          '; return { af: afCover, afNone: afNoShare, qtc: qtcRefusedNote };'
       )();
       T.eq('the AF share stands beside its scored count and the total', notes.af({ windowsScored: 4, windowsTotal: 900 }), ' · 4 of 900 windows scored');
       T.eq('an older result with no count prints none', notes.af({}), '');
+      T.eq('no share with 0 scored windows names the beats', notes.afNone({ windowsScored: 0, windowsTotal: 10 }), 'no window gave enough readable beats to screen');
+      T.eq('no share with scored windows names the interval change', notes.afNone({ windowsScored: 10, windowsTotal: 10 }), 'no window gave a readable interval change');
+      T.eq('the table takes its text from this helper', src.split('afNoShare(').length - 1, 1);
       T.eq('each place that prints the AF share prints the counts', src.split('afCover(').length - 1, 4);
       T.eq(
         'the QTc windows with no value print each reason with its count',
