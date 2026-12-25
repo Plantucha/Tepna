@@ -463,9 +463,13 @@
     return exp;
   }
 
-  /* pairMotionFrames(frames) → [frame], each chest frame carrying `.partner` = the arm frame nearest
-     to it in t0Ms, within MAX_COMPANION_GAP_MS (a different night is never a partner). An arm frame
-     no chest frame claimed runs on its own. A frame without a t0Ms is never paired: no clock, no match.
+  /* pairMotionFrames(frames) → [frame], each chest frame carrying `.partner` = the arm frame that was
+     recorded with it, or null. Two frames pair only when their time spans overlap: a start less than
+     a day away is not evidence of one night, and an arm file of the NEXT night once joined a chest file
+     whose own arm file was absent. All pairs are compared before one is taken, longest overlap first,
+     so the input order of the files decides nothing. The nearest start breaks a tie only.
+     An arm frame that no chest frame claimed runs on its own. A frame with no t0Ms or no spanSec is
+     never paired: its span is not known, so no overlap is shown.
      Pure: it sets `.partner` and returns the frames to emit, in input order. */
   function pairMotionFrames(frames) {
     var chest = [],
@@ -473,20 +477,26 @@
     (frames || []).forEach(function (f) {
       if (f) (f.site === 'chest' ? chest : arm).push(f);
     });
-    var taken = [];
+    function overlapMs(a, b) {
+      if (a.t0Ms == null || b.t0Ms == null || a.spanSec == null || b.spanSec == null) return null;
+      return Math.min(a.t0Ms + a.spanSec * 1000, b.t0Ms + b.spanSec * 1000) - Math.max(a.t0Ms, b.t0Ms);
+    }
+    var pairs = [];
     chest.forEach(function (c) {
-      var best = null,
-        bestGap = Infinity;
+      c.partner = null;
       arm.forEach(function (a) {
-        if (taken.indexOf(a) >= 0 || c.t0Ms == null || a.t0Ms == null) return;
-        var gap = Math.abs(a.t0Ms - c.t0Ms);
-        if (gap <= MAX_COMPANION_GAP_MS && gap < bestGap) {
-          best = a;
-          bestGap = gap;
-        }
+        var ov = overlapMs(c, a);
+        if (ov != null && ov > 0) pairs.push({ c: c, a: a, ov: ov, gap: Math.abs(a.t0Ms - c.t0Ms) });
       });
-      c.partner = best;
-      if (best) taken.push(best);
+    });
+    pairs.sort(function (x, y) {
+      return y.ov - x.ov || x.gap - y.gap;
+    });
+    var taken = [];
+    pairs.forEach(function (p) {
+      if (p.c.partner || taken.indexOf(p.a) >= 0) return;
+      p.c.partner = p.a;
+      taken.push(p.a);
     });
     return (frames || []).filter(function (f) {
       return f && taken.indexOf(f) < 0;

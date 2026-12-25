@@ -100468,6 +100468,38 @@
       far.t0Ms = fc.t0Ms + 25 * 3600000;
       var fc2 = SA.runAdapter(ad, chestT, { files: [chestN], parseSensorXYZ: MD.parseSensorXYZ });
       T.eq('  an arm ACC more than a day away is a different recording (two runs)', ORCH.pairMotionFrames([fc2, far]).length, 2);
+      /* A PAIR NEEDS AN OVERLAP (Shrike SO-1). The nearest start within 24 h was taken, chest file by
+         chest file: the arm file of the next night joined this night, and with two chest files the
+         input order chose the pair. Frames here are the fields the pairing reads, in hours. */
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 1, 22, 0);
+      var mf = function (id, site, h, spanH) {
+        return { id: id, site: site, t0Ms: h == null ? null : T0 + h * H, spanSec: spanH == null ? null : spanH * 3600 };
+      };
+      // the pairs of a run as text, sorted, so two input orders compare directly
+      var pairsOf = function (frames) {
+        return ORCH.pairMotionFrames(frames)
+          .map(function (f) {
+            return f.id + (f.partner ? '+' + f.partner.id : '');
+          })
+          .sort()
+          .join(' ');
+      };
+      T.eq('SO-1 · control: chest and arm of one night, one minute apart, pair', pairsOf([mf('c1', 'chest', 0, 8), mf('a1', 'arm', 1 / 60, 8)]), 'c1+a1');
+      T.eq('SO-1 · an arm file that starts 23.5 h later does not join the chest file', pairsOf([mf('c1', 'chest', 0, 8), mf('a2', 'arm', 23.5, 8)]), 'a2 c1');
+      T.eq('SO-1 · two chest nights and the arm of night 2: the arm joins night 2', pairsOf([mf('c1', 'chest', 0, 8), mf('c2', 'chest', 23.4, 8), mf('a2', 'arm', 23.5, 8)]), 'c1 c2+a2');
+      T.eq('  …in the other input order too', pairsOf([mf('c2', 'chest', 23.4, 8), mf('c1', 'chest', 0, 8), mf('a2', 'arm', 23.5, 8)]), 'c1 c2+a2');
+      // both chest files overlap the arm file, so only the comparison of ALL pairs finds the right one
+      var short1 = function () {
+        return mf('cs', 'chest', 0, 1);
+      };
+      T.eq('SO-1 · two chest files overlap one arm file: the longest overlap wins', pairsOf([short1(), mf('cl', 'chest', 1, 7), mf('a1', 'arm', 0, 8)]), 'cl+a1 cs');
+      T.eq('  …in the other input order too', pairsOf([mf('cl', 'chest', 1, 7), short1(), mf('a1', 'arm', 0, 8)]), 'cl+a1 cs');
+      T.eq('SO-1 · a short arm file with the nearer start loses to the long arm file of the night', pairsOf([mf('c1', 'chest', 0, 8), mf('as', 'arm', 0, 0.1), mf('al', 'arm', 0.2, 7.8)]), 'as c1+al');
+      T.eq('SO-1 · equal overlaps: the nearer start wins', pairsOf([mf('c1', 'chest', 1, 2), mf('afar', 'arm', 0, 4), mf('anear', 'arm', 0.5, 3)]), 'afar c1+anear');
+      T.eq('SO-1 · spans that only touch do not overlap', pairsOf([mf('c1', 'chest', 0, 1), mf('a1', 'arm', 1, 1)]), 'a1 c1');
+      T.eq('SO-1 · an unknown span shows no overlap, so the file runs alone', pairsOf([mf('c1', 'chest', 0, 8), mf('a1', 'arm', 0, null)]), 'a1 c1');
+      T.eq('SO-1 · an unknown start shows no overlap either', pairsOf([mf('c1', 'chest', null, 8), mf('a1', 'arm', 0, 8)]), 'a1 c1');
       var exp = ORCH.emitAccNodeExport(emit[0], { MotionDex: MD, DexKernel: env.DexKernel || null });
       T.eq('the export is a MotionDex node-export', exp && exp.schema && exp.schema.node, 'MotionDex');
       T.ok(

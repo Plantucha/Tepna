@@ -820,7 +820,7 @@
           }
           /* ACC → MotionDex (2026-10-18). MotionDex reads a chest ACC and an arm ACC as ONE recording, so
              every ACC item is parsed in one pass and ORCH.pairMotionFrames joins each chest frame to the
-             nearest arm frame of the same night. The arm item a chest run consumed is marked as folded,
+             arm frame whose time span overlaps it longest. The arm item a chest run consumed is marked as folded,
              never left blank. Each ACC also stays an ECG/PPG companion: pairCompanions reads the whole drop. */
           if (sigType === 'acc') {
             if (_accRan) continue; // already parsed in the pass below; its runNote/computed are set there
