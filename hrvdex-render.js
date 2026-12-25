@@ -1144,10 +1144,18 @@ function renderAlerts(rows) {
       msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
     });
   };
-  refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'Mode does not settle the unit, so the Stress Index and the MxDMn ratio stay empty.');
-  refusedLine('_ratioRefused', null, 'No MxDMn ratio', 'The row has no Mode, and Mean RR does not settle the unit.');
+  refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'No Mode or Mean RR settles the unit, so the Stress Index and the MxDMn ratio stay empty.');
+  refusedLine('_ratioRefused', null, 'No MxDMn ratio', 'The row has no Mode, and no Mean RR in seconds settles the unit.');
   // Baevsky unit guard (DexUnits.guardBaevsky) — surface ms-vs-s normalization instead of silently scaling (-III §1)
-  if (r.d_si_flagged && Number.isFinite(r.d_si))
+  /* QB-2 (Tern #26398): a unit that Mode or Mean RR settled is not a value outside its range, so it has its own
+     line. A plausible Mode that settled the unit leaves no value outside the range. */
+  if (r._mxdmnSettledBy)
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of the row is in seconds, so MxDMn is too.`
+    });
+  if (r.d_si_flagged && r._mxdmnSettledBy !== 'mode' && Number.isFinite(r.d_si))
     alerts.push({
       type: 'yellow',
       icon: '📐',
