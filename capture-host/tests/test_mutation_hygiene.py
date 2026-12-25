@@ -140,15 +140,27 @@ def _loader_source(call: ast.Call, aliases: dict[str, str], mods: set[str]) -> s
 # The constant is the signal: a module-level name bound to a built path (a call or a `/` join, never a
 # bare string or a tuple of names) that names a mutatable module. Any call that takes that name as an
 # argument is flagged, whatever its callee, because the helper that reads it can be called anything.
+# The name counts as a positional argument, a keyword argument (`_read(p=CAP)`) or the receiver of a
+# method (`CAP.read_text()`, `CAP.open()` on a `Path`); the binding counts plain or annotated
+# (`CAP: str = ...`). Tern #25992 found the last three missing from the first cut.
 # This over-flags in the same direction as the rest of the gate: a call that only tests the path
 # (`os.path.exists(CAP)`) is caught too, and the remedy, `module_source`, costs nothing on real source.
+# ⚠️ NAMED LIMITS: an f-string path (`f"{HERE}/capture.py"`) holds the name without its quotes, so the
+# filename match cannot see it; and a constant bound inside a function is out of scope. Neither form
+# is in the suite today.
 
 
 def _path_constants(tree: ast.Module, src: str, mods: set[str]) -> dict[str, str]:
     """`{name: module file}` for each module-level `NAME = <built path naming a mutatable module>`."""
     out: dict[str, str] = {}
     for node in tree.body:
-        if not (isinstance(node, ast.Assign) and isinstance(node.value, (ast.Call, ast.BinOp))):
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets = [node.target]
+        else:
+            continue
+        if not isinstance(node.value, (ast.Call, ast.BinOp)):
             continue
         seg = ast.get_source_segment(src, node.value) or ""
         if SANCTIONED in seg:
@@ -157,7 +169,7 @@ def _path_constants(tree: ast.Module, src: str, mods: set[str]) -> dict[str, str
         named = sorted(m for m in mods if f'"{m}"' in probe or f"'{m}'" in probe)
         if not named:
             continue
-        for t in node.targets:
+        for t in targets:
             if isinstance(t, ast.Name):
                 out[t.id] = named[0]
     return out
@@ -191,7 +203,10 @@ def raw_reads(src: str, mods: set[str]) -> list[tuple[int, str]]:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        held = [a.id for a in node.args if isinstance(a, ast.Name) and a.id in consts]
+        passed = [*node.args, *(k.value for k in node.keywords)]
+        if isinstance(node.func, ast.Attribute):
+            passed.append(node.func.value)  # the receiver: `CAP.read_text()`
+        held = [a.id for a in passed if isinstance(a, ast.Name) and a.id in consts]
         if held and not (isinstance(node.func, ast.Name) and node.func.id == "module_source"):
             out.append(
                 (
@@ -375,9 +390,14 @@ def test_the_gate_sees_a_read_through_a_path_constant():
     # each half alone is clean: the helper's `open(p)` names no module, and the constant reads nothing
     assert raw_reads(src.replace("_read(CAP)", "_read(OTHER)"), mods) == []
     # the same read, spelled three more ways
-    assert [n for n, _ in raw_reads('W = Path(HERE) / "writers.py"\nW.read_text()\nopen(W)\n', mods)] == [3]
+    assert [n for n, _ in raw_reads('W = Path(HERE) / "writers.py"\nW.read_text()\nopen(W)\n', mods)] == [2, 3]
     assert [n for n, _ in raw_reads('CAP = os.path.join(HERE, "capture.py")\nsrc = open(CAP).read()\n', mods)] == [2]
     assert [n for n, _ in raw_reads('CAP = os.path.join(\n    HERE, "capture.py")\nx = scan(CAP)\n', mods)] == [3]
+    # the receiver of a method, a keyword argument, and an annotated binding (Tern #25992)
+    assert [n for n, _ in raw_reads('W = Path(HERE) / "writers.py"\nsrc = W.open().read()\n', mods)] == [2]
+    assert [n for n, _ in raw_reads('CAP = os.path.join(HERE, "capture.py")\nx = _read(p=CAP)\n', mods)] == [2]
+    assert [n for n, _ in raw_reads('CAP: str = os.path.join(HERE, "capture.py")\nx = _read(CAP)\n', mods)] == [2]
+    assert raw_reads("CAP: str\nx = _read(CAP)\n", mods) == [], "a bare annotation binds no path"
     # controls: a non-mutatable file, a bare name string, a tuple of names, and the routed read
     assert raw_reads('MON = os.path.join(HERE, "monitor.html")\nx = _read(MON)\n', mods) == []
     assert raw_reads('MODULE = "capture.py"\nx = plant(MODULE)\n', mods) == []
