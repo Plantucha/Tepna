@@ -97968,7 +97968,9 @@
         for (var i = 0; i < 55 * 60; i++) {
           var t = i / 55;
           var v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
-          L.push((stamp ? new Date(T0 + Math.round(t * 1000)).toISOString().replace('Z', '') : 'junk') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + (one ? '' : ';' + (v + 3) + ';' + (v - 2) + ';650500'));
+          L.push(
+            (stamp ? new Date(T0 + Math.round(t * 1000)).toISOString().replace('Z', '') : 'junk') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + (one ? '' : ';' + (v + 3) + ';' + (v - 2) + ';650500')
+          );
         }
         return L.join('\n');
       };
