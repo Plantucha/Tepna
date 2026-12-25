@@ -115,7 +115,9 @@ def test_fired_for_is_NOT_persisted_so_a_reboot_mid_session_still_starts(tmp_pat
     _in_therapy(tmp_path)
     capture._cpap_autostart_save(str(tmp_path), float(T0), attempts=0)
     w = capture._cpap_autostart_boot(str(tmp_path), T0 + 20 * 30_000)
-    assert w.fired_for is None and L.autostart_due(w, T0 + 20 * 30_000)[0] is True
+    assert w.fired_for is None and w.awaiting_sighting is True
+    w = L.observe_start(w, True, T0 + 20 * 30_000)
+    assert L.autostart_due(w, T0 + 20 * 30_000)[0] is True
 
 
 def test_no_journal_seeds_nothing(tmp_path):
@@ -215,6 +217,20 @@ def test_the_loop_starts_the_stream_at_the_first_sighting_and_only_once(tmp_path
     """EAGER: one start, on the first tick that sees therapy — not after a gate."""
     _in_therapy(tmp_path)
     assert _loop(tmp_path, [True] * 8, [{"ok": True}], running_seq=[False, True]) == ["start"]
+
+
+@pytest.mark.parametrize(
+    ("readings", "want"),
+    [
+        ([None, None, None], []),  # the detector never answered: the journal alone starts nothing
+        ([None, None, False, None], []),  # it saw Standby: the old Therapy row described an ended session
+        ([None, None, True], ["start"]),  # it saw therapy: a true night starts there
+    ],
+)
+def test_after_a_restart_the_journal_alone_starts_nothing(tmp_path, readings, want):
+    """Row 2026-12-25-the-boot-auto-start-reads-an-old-therapy-row-as-running, through the whole loop."""
+    _in_therapy(tmp_path)
+    assert _loop(tmp_path, readings, [{"ok": True}], running_seq=[False]) == want
 
 
 def test_a_FALSE_START_is_discarded_journalled_and_costs_an_attempt(tmp_path):

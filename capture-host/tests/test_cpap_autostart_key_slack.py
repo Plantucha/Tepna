@@ -60,7 +60,8 @@ def test_a_live_record_with_no_stop_and_no_failure_lets_the_boot_start(tmp_path)
     capture._cpap_autostart_save(str(tmp_path), TICK, manual_stop=False, attempts=0)
     boot = capture._cpap_autostart_boot(str(tmp_path), ONSET + 90_000)
     assert (boot.manual_stop_for, boot.attempts, boot.fired_for) == (None, 0, None)
-    assert cpap_live.autostart_due(boot, ONSET + 90_000)[0] is True
+    seen = cpap_live.observe_start(boot, True, ONSET + 90_000)
+    assert cpap_live.autostart_due(seen, ONSET + 90_000)[0] is True
 
 
 @pytest.mark.parametrize("before_ms", [1.0, 30_000.0, 60_000.0, 119_999.0, SLACK])
