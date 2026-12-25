@@ -144,7 +144,7 @@
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · generated from eegdex.manifest.json<br>
-        38 metrics · 4 sections
+        37 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -157,14 +157,14 @@
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      38 metrics total: 13 Core · 19 Advanced · 6 Research
+      37 metrics total: 13 Core · 18 Advanced · 6 Research
     </p>
   </div>
 
   
   <div class="co co-w">
     <span class="co-ic">&#x26A0;&#xFE0F;</span>
-    <div><strong>Important:</strong> EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
+    <div><strong>Important:</strong> EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute two metrics of this guide (% Contact and FAA), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
   </div>
 
   
@@ -176,7 +176,7 @@
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">38 metrics · 4 sections</span>
+    <span class="qj-count">37 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -216,7 +216,7 @@
           Sleep Architecture
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
-        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
+        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
       </div>
 
       <div class="qj-group">
@@ -554,24 +554,6 @@
     </div>
     
     <span class="ev-corner ev-experimental" title="FAA — Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support"></span>
-  </div>
-
-  <div class="mc" data-tier="secondary">
-    <div class="mh">
-      <div class="mi">
-        <span class="ma">Calm</span>
-        <span class="mf">Composite relaxation index blended from band ratios</span>
-      </div>
-      <span class="mt ta">Advanced</span>
-    </div>
-    
-    <div class="fb">
-      <div class="fl">Formula</div>
-      <div class="ft">Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined</div>
-      
-    </div>
-    
-    <span class="ev-corner ev-heuristic" title="Calm — Calm score — heuristic wellness composite, not a validated EEG metric"></span>
   </div>
 
   <div class="mc">

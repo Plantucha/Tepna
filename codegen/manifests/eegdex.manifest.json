@@ -7,7 +7,7 @@
   "accentHex": "#B98AFF",
   "version": "0.1.0",
   "description": "Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.",
-  "warning": "EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.",
+  "warning": "EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute two metrics of this guide (% Contact and FAA), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.",
 
   "dataModel": {
     "fields": {
@@ -87,9 +87,6 @@
         { "id": "frontalAsym", "abbr": "FAA", "name": "Frontal Alpha Asymmetry", "fullName": "ln(α right) − ln(α left) over frontal channels (AF7/AF8)",
           "tier": "research", "unit": "", "evidence": "experimental", "goodDirection": "neutral",
           "formula": "Not computed (reason: single-channel-ingest). Intended formula: ln(αAF8) − ln(αAF7)", "cite": "Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support" },
-        { "id": "calmScore", "abbr": "Calm", "name": "Calm Score", "fullName": "Composite relaxation index blended from band ratios",
-          "tier": "secondary", "unit": "", "evidence": "heuristic", "goodDirection": "up",
-          "formula": "Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined", "cite": "Calm score — heuristic wellness composite, not a validated EEG metric" },
         { "id": "hypnogram", "abbr": "Hypnogram", "name": "Hypnogram", "fullName": "Per-epoch stage series from the fitted stage formula over one EEG channel",
           "tier": "core", "unit": "", "evidence": "experimental", "goodDirection": "neutral",
           "formula": "35 feature columns per 30 s epoch, evaluated by the coefficients of the model file the page carries or the reader drops", "cite": "The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. Three of the fit's own thresholds carry no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported, the width of its short running mean and the width of its long one. the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier" },
