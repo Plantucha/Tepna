@@ -28,7 +28,6 @@ PY="${VIGIL_PY:-$VIGIL_DIR/.venv/bin/python}"
 [ -x "$PY" ] || PY="python3"
 PIDFILE="${VIGIL_PIDFILE:-${XDG_RUNTIME_DIR:-/tmp}/vigil-monitor.pid}"
 LOGFILE="${VIGIL_LOG:-${XDG_RUNTIME_DIR:-/tmp}/vigil-monitor.log}"
-RUNCFG="${VIGIL_RUNCFG:-${XDG_RUNTIME_DIR:-/tmp}/vigil-monitor.config.yaml}"
 
 # --- read a key from the `web:` block of the YAML config (no yaml dependency) --------------
 read_web() {  # $1 = host|port
@@ -40,29 +39,12 @@ read_web() {  # $1 = host|port
 WEB_HOST="$(read_web host)"; WEB_HOST="${WEB_HOST:-127.0.0.1}"
 WEB_PORT="$(read_web port)"; WEB_PORT="${WEB_PORT:-8760}"
 
-# --- optional LAN exposure via a run-time config (never edits the repo config) -------------
-# THE COPY HOLDS EVERY SECRET OF THE CONFIG, so there is ONE of it, only a real start writes it, and
-# `stop` removes it. A new mktemp file on every call, `status` and `url` too, left one more copy of the
-# secrets behind each time (residue 2026-12-25-vigil-sh-leaves-a-config-copy-in-the-temporary-folder).
-# It cannot go at the exit of this script: the daemon opens it after `start` has let go of it.
+# --- optional LAN exposure (never edits the repo config) -----------------------------------
+# The daemon gets the address as `--web-host` and reads the ONE config. It used to run off a changed COPY
+# of it, which held every secret (residue 2026-12-25-vigil-sh-leaves-a-config-copy-in-the-temporary-folder).
+# The daemon also takes the folder of its config for the CPAP pairing file, and the monitor page saves its
+# settings into that config: with a copy, the pairing was not found and `stop` lost both.
 [ -n "${VIGIL_HOST:-}" ] && WEB_HOST="$VIGIL_HOST"
-
-write_runcfg() {  # CONFIG with web.host replaced → RUNCFG, mode 0600, and CONFIG then names it
-  local new
-  # mktemp gives 0600 from the first byte. `mv -T` replaces the NAME, so a link or a file that somebody
-  # left at a predictable path in /tmp is never written through; if the name cannot be replaced, refuse.
-  new="$(mktemp "$RUNCFG.XXXXXX")" || return 1
-  if awk -v h="$VIGIL_HOST" '
-    /^[^[:space:]#]/ { inweb = ($0 ~ /^web:/) }
-    inweb && /^[[:space:]]*host:/ { sub(/host:[[:space:]]*.*/, "host: " h) }
-    { print }
-  ' "$CONFIG" > "$new" && mv -fT "$new" "$RUNCFG"; then
-    CONFIG="$RUNCFG"
-    return 0
-  fi
-  rm -f "$new"
-  return 1
-}
 
 lan_ip() {
   ip -4 route get 1.1.1.1 2>/dev/null \
@@ -106,8 +88,7 @@ is_vigil() {  # $1 = pid
   args="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" || return 1
   case "$args" in *capture.py*) ;; *) return 1 ;; esac
   # Pin to OUR checkout, not just any capture.py on the box. The cwd (not the config path) is the right
-  # discriminator: `VIGIL_HOST=… start` runs the daemon off its own run-time copy, so a later stop that
-  # matched on $CONFIG would fail to recognise the very process it just launched.
+  # discriminator: a daemon that somebody started with another VIGIL_CONFIG is still the one to stop.
   # A cwd that cannot be read is NOT a match. This used to accept an empty cwd ("unreadable, so do not
   # convict"), and that is the hole a concurrent run falls through: `running()`'s pgrep fallback lists a
   # pid whose process is mid-exit, readlink on its /proc cwd fails, and the empty string passed — so a
@@ -141,9 +122,6 @@ start() {
   if p="$(running)"; then echo "Vigil is already running (PID $p)."; announce; return 0; fi
   [ -f "$VIGIL_DIR/capture.py" ] || { echo "ERROR: capture.py not found in '$VIGIL_DIR' — set VIGIL_DIR."; return 1; }
   [ -f "$CONFIG" ]               || { echo "ERROR: config not found: '$CONFIG'."; return 1; }
-  if [ -n "${VIGIL_HOST:-}" ]; then
-    write_runcfg || { echo "ERROR: could not write the run-time config '$RUNCFG'."; return 1; }
-  fi
   echo "Starting Vigil monitor …  ($PY capture.py --config $CONFIG)"
   # TWO separate traps live in this one line — both were live bugs, both cost a night.
   #
@@ -159,12 +137,12 @@ start() {
   #    pid, so the number in the file is the daemon's, fork or no fork.
   #
   # </dev/null so the daemon never holds the caller's stdin.
-  # shellcheck disable=SC2016  # The single quotes are the POINT, per (2) above: $$/$1/$2/$3 must be
+  # shellcheck disable=SC2016  # The single quotes are the POINT, per (2) above: $$/$1/$2/$3/$4 must be
   # expanded by the INNER `sh -c`, not by this shell. Double quotes would substitute our own pid and
   # our own positional args at build time, so the pidfile would name the wrapper — the exact corpse-pid
-  # bug this construction exists to fix. The values are passed as `_ "$PIDFILE" "$PY" "$CONFIG"`.
-  ( cd "$VIGIL_DIR" && setsid --fork sh -c 'echo $$ >"$1"; exec "$2" capture.py --config "$3"' \
-      _ "$PIDFILE" "$PY" "$CONFIG" >"$LOGFILE" 2>&1 </dev/null )
+  # bug this construction exists to fix. The values are passed as `_ "$PIDFILE" "$PY" "$CONFIG" "$VIGIL_HOST"`.
+  ( cd "$VIGIL_DIR" && setsid --fork sh -c 'echo $$ >"$1"; exec "$2" capture.py --config "$3" ${4:+--web-host "$4"}' \
+      _ "$PIDFILE" "$PY" "$CONFIG" "${VIGIL_HOST:-}" >"$LOGFILE" 2>&1 </dev/null )
   # wait (≤15s) for the web port to come up
   for _ in $(seq 1 30); do
     if ss -ltn 2>/dev/null | grep ":${WEB_PORT} " >/dev/null \
@@ -176,7 +154,7 @@ start() {
     fi
     if ! running >/dev/null; then
       echo "ERROR: Vigil exited during startup. Last log lines:"; tail -n 25 "$LOGFILE" 2>/dev/null
-      rm -f "$PIDFILE" "$RUNCFG"; return 1
+      rm -f "$PIDFILE"; return 1
     fi
     sleep 0.5
   done
@@ -191,14 +169,14 @@ start() {
 # stopped (or merely unrecognised) Vigil silently did nothing at all.
 stop() {
   local p
-  if ! p="$(running)"; then echo "Vigil is not running."; rm -f "$PIDFILE" "$RUNCFG"; return 0; fi
+  if ! p="$(running)"; then echo "Vigil is not running."; rm -f "$PIDFILE"; return 0; fi
   echo "Stopping Vigil (PID $p) …"
   kill "$p" 2>/dev/null || true
   # Re-check identity each poll, not just liveness: if the pid dies and is recycled mid-wait, `kill -0`
   # would keep saying "alive" and we would escalate SIGKILL onto whatever now owns the number.
   for _ in $(seq 1 20); do is_vigil "$p" || break; sleep 0.5; done
   if is_vigil "$p"; then echo "  …still alive, sending SIGKILL"; kill -9 "$p" 2>/dev/null || true; fi
-  rm -f "$PIDFILE" "$RUNCFG"
+  rm -f "$PIDFILE"
   echo "Vigil stopped."
   return 0
 }

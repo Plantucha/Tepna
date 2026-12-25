@@ -11057,7 +11057,7 @@ async def host_clock_poller(cfg: dict, root: str | None = None):
             writer.close()
 
 
-async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
+async def rssi_poller(cfg: dict, root: str | None = None):
     """Poll link quality and write the LINK PROVENANCE sidecar.
 
     Two jobs, deliberately decoupled. The RSSI *read* needs a privilege the box may not have (see
@@ -11150,7 +11150,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                     _set(name, rssi=None)  # a stale reading must not linger on a dropped device
                 elif do_rssi:
                     any_link = True
-                    rssi = await link_rssi.read_rssi(adapter_mac, addr)
+                    rssi = await link_rssi.read_rssi(ADAPTER, addr)  # the radio that captures NOW
                     if rssi is not None:
                         got_any = True
                     _set(name, rssi=rssi)  # None included — an unreadable poll is not a reading
@@ -19080,6 +19080,9 @@ async def main():
     global ADAPTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
+    # `vigil.sh` hands VIGIL_HOST over here. A changed copy of the config is the wrong tool for it: the
+    # pairing file stands beside the config, and the monitor page saves its settings into it.
+    ap.add_argument("--web-host", help="the address the monitor binds, in place of `web.host` of the config")
     # WHICH RADIO THIS PROCESS SERVES (PER-DEVICE-ADAPTER-PINNING §3.3b). systemd passes the instance
     # name from `tepna-capture@sena.service` as `%i`. ABSENT => serve every device, i.e. exactly the
     # single-daemon behaviour — the split is opt-in per box, so upgrading the code alone can never
@@ -19216,7 +19219,7 @@ async def main():
             ),
         ),
         ("adapter_watchdog", lambda: adapter_watchdog(ADAPTER, cfg)),
-        ("rssi_poller", lambda: rssi_poller(ADAPTER, cfg, root)),
+        ("rssi_poller", lambda: rssi_poller(cfg, root)),
         ("clock_watchdog", lambda: clock_watchdog(cfg, root)),
         ("host_clock_poller", lambda: host_clock_poller(cfg, root)),
         ("storage_poller", lambda: storage_poller(cfg, root, notifier)),
@@ -19313,7 +19316,7 @@ async def main():
     if wcfg.get("enabled", True):
         import webmon
 
-        host, port = wcfg.get("host", "0.0.0.0"), int(wcfg.get("port", 8760))
+        host, port = args.web_host or wcfg.get("host", "0.0.0.0"), int(wcfg.get("port", 8760))
         # CPAP live waveform over BLE: opt-in from the monitor's button. The controller does nothing
         # until op("start"), which gates against wearable capture and needs stored credentials, then
         # pushes flow+pressure onto the SAME bus the wearables use so the existing Live-streams grid

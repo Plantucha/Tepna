@@ -893,8 +893,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     `stop` resolved against it would signal the author's own live daemon;
     #   • it only ever kills the pid in $PIDFILE, and only after is_vigil() confirms that pid's
     #     /proc/<pid>/cmdline contains capture.py AND its cwd is $VIGIL_DIR — i.e. inside tmp_path. A
-    #     stranger that merely inherited the number is rejected (test_a_recycled_pid_… pins this);
-    #   • the one mktemp makes the run-time config beside $VIGIL_RUNCFG, which `_run()` also sets.
+    #     stranger that merely inherited the number is rejected (test_a_recycled_pid_… pins this).
     # tepna-btreset.sh added 2026-08-05 — the fifth NOPASSWD helper, and the one with the largest blast
     # radius on this list, because a driver unbind detaches whatever it names. The confirmation therefore
     # covers BOTH seams, not just the device tree:
