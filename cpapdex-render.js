@@ -1537,7 +1537,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
         evBadge('cvhrIndex') +
         fnum(aut.cvhrIndex, 1) +
         '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">' +
-        (aut.cvhrIndex != null ? 'cyclic-variation, not an apnea count' : aut.cvhrReason ? esc('withheld: ' + aut.cvhrReason) : 'withheld, and the export named no reason') +
+        (aut.cvhrIndex != null
+          ? 'cyclic-variation, not an apnea count' +
+            (aut.cvhrHours != null ? ' · over ' + fnum(aut.cvhrHours, aut.cvhrHours < 1 ? 2 : 1) + ' h in use' : '') +
+            (aut.cvhrEventsOnCorrected > 0 ? ' · ' + aut.cvhrEventsOnCorrected + (aut.cvhrEvents != null ? ' of ' + aut.cvhrEvents : '') + ' events mainly on corrected beats' : '')
+          : aut.cvhrReason
+            ? esc('withheld: ' + aut.cvhrReason)
+            : 'withheld, and the export named no reason') +
         '</div></div>' +
         /* The "ECG est. AHI · independent estimate" tile that stood here is REMOVED (§10). It was the
            worst placement of the retired proxy in the whole suite: a CVHR index relabelled as an AHI,
