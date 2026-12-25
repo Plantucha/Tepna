@@ -479,6 +479,45 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  SVG CHARTS
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ THE CHART POINTS BREAK AT A HOLE (Tern #23058, Lark #23053). `lineChart` breaks a line only at a
+     non-finite point, and these two series held none at a hole, so each drew one line across it.
+     `tachoPoints` draws every `stepT`-th interval, so it looks for a gap mark on EVERY interval after
+     the last drawn point, up to and including the next one, and puts a null point there.
+     `gapBeforeRuns` is the DSP's kept-frame mark, which keeps the mark of a DROPPED gap interval. A
+     dropped artefact with no gap marks nothing and does not break the line. */
+  function tachoPoints(nn, tt, gapBeforeRuns, maxPts) {
+    const n = nn ? nn.length : 0;
+    const stepT = Math.max(1, Math.floor(n / (maxPts || 1600)));
+    const mark = new Uint8Array(n);
+    for (const run of gapBeforeRuns || []) for (let i = Math.max(0, run[0]); i < Math.min(n, run[0] + run[1]); i++) mark[i] = 1;
+    const out = [];
+    let last = -1;
+    for (let i = 0; i < n; i += stepT) {
+      if (last >= 0) {
+        for (let k = last + 1; k <= i; k++)
+          if (mark[k]) {
+            out.push({ x: tt[i] / 60, y: null });
+            break;
+          }
+      }
+      out.push({ x: tt[i] / 60, y: nn[i] });
+      last = i;
+    }
+    return out;
+  }
+  /* The epoch trend breaks where two rows lie more than one epoch apart: the DSP gives no row for an
+     epoch in a hole. `epochSec` is the DSP's own epoch length; without it the series draws as before. */
+  function epochPoints(epochs, key, epochSec) {
+    const out = [];
+    let prev = null;
+    for (const e of epochs || []) {
+      if (prev && Number.isFinite(epochSec) && (e.tMin - prev.tMin) * 60 > epochSec + 1e-6) out.push({ x: e.tMin, y: null });
+      out.push({ x: e.tMin, y: e[key] });
+      prev = e;
+    }
+    return out;
+  }
+
   function lineChart(pts, color, opts) {
     opts = opts || {};
     /* ∅ — A POINT NOBODY MEASURED IS NOT A POINT AT ZERO, AND IT MUST NOT TAKE THE CHART DOWN WITH IT.
@@ -750,6 +789,8 @@ window.evBadge = evBadge;
     PPGScope,
     scopeHoles,
     lineChart,
+    tachoPoints,
+    epochPoints,
     poincare,
     medianPulseChart,
     ledRibbon,

@@ -810,6 +810,16 @@ import { PPGUI } from './ppgdex-render.js';
            optical waveform is ambiguous enough that foot and peak found different beats. */
         s: r.ppiAgreementPct >= 97 ? 'ok' : r.ppiAgreementPct >= 90 ? 'warn' : 'bad'
       });
+    /* CADENCE DOUBT (triage #22734) — the ACF that sizes the refractory permitted two rates in this
+       share of its windows. Over half, the card says so in words. The rate keeps its value: the card
+       names the doubt and does not refuse the number. */
+    if (r.cadenceDoubtPct != null)
+      items.push({
+        l: 'Cadence doubt',
+        v: r.cadenceDoubtPct + '%',
+        sub: r.cadenceDoubtPct > 50 ? 'the rate can be two times the true one · ' + r.cadenceDoubtWindows + ' windows' : 'of ' + r.cadenceDoubtWindows + ' cadence windows',
+        s: r.cadenceDoubtPct > 50 ? 'warn' : 'ok'
+      });
     if (r.ledAgreementPct != null)
       items.push({
         l: ledLabel(r) + ' agree',
@@ -881,11 +891,10 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   function renderCharts(r) {
-    const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
-    const tach = [];
-    for (let i = 0; i < r.nn.length; i += stepT) tach.push({ x: r.tt[i] / 60, y: r.nn[i] });
+    // A hole breaks the line: `gapBeforeRuns` keeps the mark of a dropped gap interval (Tern #23058).
+    const tach = UI.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, 1600);
     $('tachoBody').innerHTML =
-      tach.length > 2
+      tach.filter((p) => Number.isFinite(p.y)).length > 2
         ? UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.meanRR, xfmt: (x) => x.toFixed(1) + 'm' })
         : `<div class="q-note" style="padding:24px 8px;text-align:center">Too few pulse intervals to plot a tachogram.</div>`;
     /* ∅ — AN ABSENT POINCARE AXIS IS NAMED, NEVER "null ms" AND NEVER A MEASURED 0 ms².
@@ -906,8 +915,9 @@ import { PPGUI } from './ppgdex-render.js';
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} pulse interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`);
     if (r.epochs.length >= 3) {
-      const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd })),
-        hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
+      // Two rows more than one epoch apart break the line: an epoch in a hole has no row (Tern #23058).
+      const rmPts = UI.epochPoints(r.epochs, 'rmssd', r.epochSec),
+        hrPts = UI.epochPoints(r.epochs, 'hr', r.epochSec);
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.rmssd} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +
@@ -968,7 +978,10 @@ import { PPGUI } from './ppgdex-render.js';
       )
       .join('');
     // per-window AI / PI drift
-    if (m.perWindow && m.perWindow.length >= 3) {
+    /* The floor counts rows WITH A VALUE (Tern #22992). On the clock loop a window with no value keeps
+       a row with nulls, so the chart can break there, and a row count would let three empty rows in. */
+    const _pwMeasured = m.perWindow ? m.perWindow.filter((w) => Number.isFinite(w.ai) || Number.isFinite(w.pi)).length : 0;
+    if (m.perWindow && _pwMeasured >= 3) {
       /* ∅ EVERY WINDOW GOES TO THE CHART, WITH ITS NULL (Tern batch 72 A3). A filter here removed each
          refused window first, so `lineChart` never saw the hole and ruled one line across it.
          `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
@@ -987,6 +1000,10 @@ import { PPGUI } from './ppgdex-render.js';
           UI.lineChart(piPts, UI.COLORS.green, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
       $('morphTrendBody').innerHTML = html;
       $('morphTrendCard').style.display = html ? 'block' : 'none';
+    } else if (m.perWindowReason === 'implausible-span') {
+      // The windows were refused, so the card says why instead of hiding (Tern #23026).
+      $('morphTrendBody').innerHTML = '<div class="q-note">No drift windows: the record clock spans more than 48 h, the limit for one record, so the clock jumped.</div>';
+      $('morphTrendCard').style.display = 'block';
     } else $('morphTrendCard').style.display = 'none';
     $('morphSection').style.display = 'block';
   }

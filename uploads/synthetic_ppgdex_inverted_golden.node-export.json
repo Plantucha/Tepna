@@ -104,8 +104,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "9f01b4a8e059",
-        "computeHash": "d629f1b79c68"
+        "manifestHash": "7d1f009296c4",
+        "computeHash": "626078588a63"
       },
       "evidence": {
         "envelopeRef": null,
@@ -134,8 +134,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "9f01b4a8e059",
-        "computeHash": "d629f1b79c68"
+        "manifestHash": "7d1f009296c4",
+        "computeHash": "626078588a63"
       },
       "evidence": {
         "envelopeRef": null,
@@ -559,6 +559,8 @@
     "refFlatPct": 0,
     "footChannel": 0,
     "ppiAgreementPct": 100,
+    "cadenceDoubtPct": null,
+    "cadenceDoubtWindows": null,
     "ppiCorrFootPct": 0,
     "ppiCorrPeakPct": 0,
     "deviceBeats": null,

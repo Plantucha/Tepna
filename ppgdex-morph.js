@@ -295,11 +295,145 @@
     };
   }
 
+  /* The AC ÷ DC of one window over samples [s0, s1). The comment inside is the one the
+     sample-count loop carried; the clock loop reads the same arithmetic. */
+  function _windowPI(bp, raw, amb, fs, s0, s1) {
+    let pi = null;
+    /* ∅ THE SIBLING OF THIS BLOCK ALREADY CARRIED THE RULE, AND THIS ONE DID NOT.
+       `ppgdex-dsp.js`'s `perfWindow` computes the same AC ÷ DC over a span. It bounds the span by
+       `Math.min(raw.length, bp.length)`, it guards every `bp` read with `Number.isFinite`, it counts
+       the covered samples, and it divides by that count — under its own comment, that a span with
+       nothing finite in it reports nothing. This block bounded the span by `raw.length` alone and
+       divided by the WHOLE span. So a `bp` shorter than `raw`, or one non-finite cell anywhere in
+       the window, made `m` and `ac` NaN. `r2(NaN)` is NaN, the app's `w.pi != null` filter passes a
+       NaN, and the surfaced trend then voided its path from that window on.
+       Measured on the builder at `fs = 176.26` over 180 s, where every window reads 2.83: a `bp` 30 s
+       shorter than `raw` gave NaN in window 2, and one NaN cell gave NaN in its own window.
+       THE DIVISOR IS THE SECOND HALF OF THE DEFECT. Dividing a half-covered window by the whole span
+       averages the absence into the cells the device did send, which reads the amplitude 1/√2 low.
+       A guard alone would have left that, because under full coverage the two divisors are equal. */
+    if (s1 - s0 > fs) {
+      let acc = 0,
+        c = 0;
+      for (let i = s0; i < s1; i++) {
+        // DC is referenced to the detector's zero-light (ambient) phase — see `perfusionIndex`
+        const d = amb ? raw[i] - amb[i] : raw[i];
+        if (!Number.isFinite(d)) continue;
+        acc += d < 0 ? -d : d;
+        c++;
+      }
+      let acSum = 0,
+        acN = 0;
+      for (let i = s0; i < s1; i++) {
+        if (Number.isFinite(bp[i])) {
+          acSum += bp[i];
+          acN++;
+        }
+      }
+      if (c && acN >= 2) {
+        const dc = acc / c;
+        const m = acSum / acN;
+        let v = 0;
+        for (let i = s0; i < s1; i++) {
+          if (Number.isFinite(bp[i])) {
+            const dd = bp[i] - m;
+            v += dd * dd;
+          }
+        }
+        const ac = Math.sqrt(v / acN);
+        if (dc > 0) pi = r2((100 * ac) / dc);
+      }
+    }
+    return pi;
+  }
+
+  /* THE SPAN IS REFUSED BEFORE THE LOOP SIZES ITSELF ON IT (Tern #23026). The clock loop makes one
+     row for each window of the CLOCK, so a device clock that jumps by days makes millions of rows and
+     the page stops: `ppgdex-dsp.js` names one file whose clock moved 2,792 days. The limit is the
+     DSP's own `PPG_MAX_SPAN_S` (48 h); the morph module loads apart from it and keeps the same number. */
+  const MORPH_MAX_SPAN_S = 48 * 3600;
+
+  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
+    const { peaks } = det;
+    const n = relSec.length,
+      base = relSec[0];
+    const span = relSec[n - 1] - base;
+    if (!Number.isFinite(span) || span > MORPH_MAX_SPAN_S) {
+      if (pop) pop.reason = 'implausible-span';
+      return [];
+    }
+    const tOf = (samp) => relSec[Math.max(0, Math.min(n - 1, Math.round(samp)))] - base;
+    // The first sample at or after `t` seconds on the record's clock; `n` when none is.
+    const firstAt = (t) => {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (relSec[mid] - base < t) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const nSpan = Math.min(raw.length, bp.length, n);
+    const tEnd = tOf(peaks[peaks.length - 1]);
+    /* ONE PASS OVER THE BEATS: each beat goes to the window that its clock time falls in. A scan of
+       every beat for every window cost beats × windows. */
+    const nWin = Math.max(0, Math.ceil(tEnd / winSec));
+    const byWin = Array.from({ length: nWin }, () => []);
+    for (let k = 0; k < peaks.length; k++) {
+      const w = Math.floor(tOf(peaks[k]) / winSec);
+      if (w >= 0 && w < nWin) byWin[w].push(k);
+    }
+    const out = [];
+    for (let wi = 0; wi < nWin; wi++) {
+      const t0 = wi * winSec,
+        t1 = t0 + winSec;
+      const idx = byWin[wi];
+      const s0 = firstAt(t0),
+        s1 = firstAt(t1);
+      const coveredSec = r1((s1 - s0) / fs);
+      if (idx.length < 4) {
+        const reason = s1 === s0 ? 'window-in-a-hole' : 'under-four-beats';
+        out.push({ tMin: r1(t0 / 60), beats: idx.length, riseTimeMs: null, ai: null, ri: null, pi: null, notch: null, notchReason: reason, coveredSec, reason });
+        continue;
+      }
+      const sub = { peaks: idx.map((k) => peaks[k]), feet: idx.map((k) => det.feet[k]) };
+      const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
+      const mp = medianPulse(bp, sub, fs, subSqi);
+      const d = mp ? delineate(mp) : null;
+      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1));
+      const valid = !!(d && d.valid);
+      out.push({
+        tMin: r1(t0 / 60),
+        beats: idx.length,
+        riseTimeMs: valid ? d.riseTimeMs : null,
+        ai: valid ? d.augmentationIndexPct : null,
+        ri: valid ? d.reflectionIndex : null,
+        pi,
+        notch: valid ? d.dicroticNotchPresent : null,
+        notchReason: valid ? null : (d && d.reason) || 'no-median-template',
+        coveredSec,
+        reason: valid || pi != null ? null : (d && d.reason) || 'no-median-template'
+      });
+    }
+    return out;
+  }
+
   // ── per-window AI/PI trend (stiffness/tone drift) ──────────────────────────
-  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb) {
+  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     winSec = winSec || 60;
     const { peaks } = det;
     if (peaks.length < 8) return [];
+    /* THE WINDOWS RIDE THE CLOCK, NOT THE SAMPLE COUNT (Tern #22992, Lark #22987). The loop below
+       cuts each window at `w0 += winSec * fs` and stamps `tMin` from that count. That holds only while
+       `relSec[i]` equals `i / fs`. A BLE loss adds no samples, so after a 120 s hole every later
+       window read 2 min early, and the epochs and the LED ribbon of the same record read the true
+       minute. A window with under four beats also left no row, so the drift chart drew a line across
+       it. `relSec` is a NEW LAST OPTIONAL parameter: with it, the windows cut on `relSec`, a window
+       that a hole takes part of keeps its value with `coveredSec` beside it (reduced coverage
+       annotates, owner ruling 2026-09-17), and a window with no value keeps a row with null values
+       and a `reason`. Without it, the result is the one of the sample-count loop. */
+    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop);
     const out = [];
     const tEndSamp = peaks[peaks.length - 1];
     const winSamp = winSec * fs;
@@ -321,55 +455,8 @@
       // to land on an integer (2 of 18 on a real night). Round ONLY the sample bounds: w0 stays a float
       // for the peak-assignment comparisons above, so beat→window assignment (and ai/ri/beats) is
       // untouched and pi is the only value that moves. (EFFICIENCY-AUDIT-FINDINGS-2026-07-12 §C1.)
-      let pi = null;
-      /* ∅ THE SIBLING OF THIS BLOCK ALREADY CARRIED THE RULE, AND THIS ONE DID NOT.
-         `ppgdex-dsp.js`'s `perfWindow` computes the same AC ÷ DC over a span. It bounds the span by
-         `Math.min(raw.length, bp.length)`, it guards every `bp` read with `Number.isFinite`, it counts
-         the covered samples, and it divides by that count — under its own comment, that a span with
-         nothing finite in it reports nothing. This block bounded the span by `raw.length` alone and
-         divided by the WHOLE span. So a `bp` shorter than `raw`, or one non-finite cell anywhere in
-         the window, made `m` and `ac` NaN. `r2(NaN)` is NaN, the app's `w.pi != null` filter passes a
-         NaN, and the surfaced trend then voided its path from that window on.
-         Measured on the builder at `fs = 176.26` over 180 s, where every window reads 2.83: a `bp` 30 s
-         shorter than `raw` gave NaN in window 2, and one NaN cell gave NaN in its own window.
-         THE DIVISOR IS THE SECOND HALF OF THE DEFECT. Dividing a half-covered window by the whole span
-         averages the absence into the cells the device did send, which reads the amplitude 1/√2 low.
-         A guard alone would have left that, because under full coverage the two divisors are equal. */
       const nSpan = Math.min(raw.length, bp.length);
-      const s0 = Math.min(nSpan, Math.round(w0)),
-        s1 = Math.min(nSpan, Math.round(w0 + winSamp));
-      if (s1 - s0 > fs) {
-        let acc = 0,
-          c = 0;
-        for (let i = s0; i < s1; i++) {
-          // DC is referenced to the detector's zero-light (ambient) phase — see `perfusionIndex`
-          const d = amb ? raw[i] - amb[i] : raw[i];
-          if (!Number.isFinite(d)) continue;
-          acc += d < 0 ? -d : d;
-          c++;
-        }
-        let acSum = 0,
-          acN = 0;
-        for (let i = s0; i < s1; i++) {
-          if (Number.isFinite(bp[i])) {
-            acSum += bp[i];
-            acN++;
-          }
-        }
-        if (c && acN >= 2) {
-          const dc = acc / c;
-          const m = acSum / acN;
-          let v = 0;
-          for (let i = s0; i < s1; i++) {
-            if (Number.isFinite(bp[i])) {
-              const dd = bp[i] - m;
-              v += dd * dd;
-            }
-          }
-          const ac = Math.sqrt(v / acN);
-          if (dc > 0) pi = r2((100 * ac) / dc);
-        }
-      }
+      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, Math.round(w0)), Math.min(nSpan, Math.round(w0 + winSamp)));
       out.push({
         tMin: r1(w0 / fs / 60),
         beats: idx.length,
@@ -455,11 +542,12 @@
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
-  function analyze(bp, raw, det, fs, sqi, amb) {
+  function analyze(bp, raw, det, fs, sqi, amb, relSec) {
     const mpPop = {};
     const mp = medianPulse(bp, det, fs, sqi, mpPop);
     const del = mp ? delineate(mp) : { valid: false, reason: mpPop.reason || 'no-median-template' };
-    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb);
+    const pwPop = {};
+    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec, pwPop);
     const piPop = {};
     const pi = perfusionIndex(bp, raw, amb, piPop);
     return {
@@ -498,7 +586,9 @@
       perfusionIndexCoveredAc: piPop.nCoveredAc,
       perfusionIndexCoveredDc: piPop.nCoveredDc,
       perfusionIndexReason: piPop.reason,
-      perWindow
+      perWindow,
+      // Why `perWindow` is empty when the windows were refused (`implausible-span`); null otherwise.
+      perWindowReason: pwPop.reason || null
     };
   }
 
