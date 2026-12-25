@@ -227,7 +227,12 @@
       var c = Math.round(a.refIdx[k]);
       return Math.max.apply(null, rec.int16.slice(Math.max(0, c - 2), c + 3));
     });
-    return beatRun(rec.t0Ms, a.tt, a.nn, high, a.nnCorrected, goesBack(text));
+    /* An interval that spans a hole in the rows is the hole itself, so `beatRun` cannot see it by its time step, and its
+       length counted as cover (Tern #22613). The engine marks such an interval in `nnSpansGap`, and it covers nothing. */
+    var lost = Array.from(a.nn, function (_, i) {
+      return !!(a.nnCorrected && a.nnCorrected[i]) || !!(a.nnSpansGap && a.nnSpansGap[i]);
+    });
+    return beatRun(rec.t0Ms, a.tt, a.nn, high, lost, goesBack(text));
   }
   function ppgBeats(text, blanks) {
     var rec = parsed(P.parsePPG(text, { runsText: blanks }), 'ch'),
