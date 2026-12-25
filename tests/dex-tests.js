@@ -94183,6 +94183,13 @@
       );
 
       /* a reset during a load */
+      var zs = page();
+      zs.drop(N(1), N(1, 'ECGRUNS'));
+      zs.api.reset();
+      zs.drop(N(2));
+      zs.read(N(1, 'ECGRUNS'), null);
+      zs.read(N(2), 'two');
+      T.eq('reset · a gap file of the cleared drop that fails late is not named beside the next recording', [zs.shown, zs.err], [['two'], null]);
       var z = page();
       z.drop({ name: N(1), size: 6e6 }, N(2));
       z.api.reset();
