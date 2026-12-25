@@ -75,9 +75,16 @@ chk="$src/capture-host/deploy/check-system-files.sh"
 run_chk() { env -i PATH="$PATH" "${PASS_ENV[@]}" bash "$chk" "$@"; }
 
 echo "source: $REMOTE $BRANCH @ ${sha:0:12} (the commit $CHECKOUT is on)"
-if [ "$1" = install ]; then
-  run_chk --install
-  # `--install` exits 1 whenever it FOUND drift, installed or not. The verdict is a second, clean check.
-  echo "verify:"
+if [ "$1" = check ]; then
+  run_chk
+  exit
 fi
-run_chk
+put=0
+run_chk --install || put=$?
+# `--install` exits 1 whenever it FOUND drift, installed or not. The verdict is a second, clean check.
+echo "verify:"
+verdict=0
+run_chk || verdict=$?
+# 3 = the files are in place and a reload failed. The second check compares files, so it reads green here.
+[ "$put" != 3 ] || exit 3
+exit "$verdict"

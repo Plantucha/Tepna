@@ -195,6 +195,22 @@ def _chk(src, systemd, udev, *args, networkd=None):
     return subprocess.run(["bash", CHK, *args], capture_output=True, text=True, env=env)
 
 
+OPTIONAL = ("tepna-btattach@.service", "tepna-seal-audit.service", "tepna-seal-audit.timer")
+
+
+def _finish_tree(host, systemd, udev):
+    """The OPTIONAL units are in the repo and not on this box. Each installed file gets the mode that a
+    deploy gives it: the umask of the person who runs the suite decides otherwise."""
+    for u in OPTIONAL:
+        (host / "systemd" / u).write_text(f"[Unit]\nDescription={u}\n")
+    for d, mode in ((systemd, 0o644), (udev, 0o644), (systemd.parent / "etc-needrestart", 0o644)):
+        for f in d.rglob("*"):
+            if f.is_file():
+                f.chmod(mode)
+    for f in (systemd.parent / "lib-tepna").iterdir():
+        f.chmod(0o755)
+
+
 def _tree(tmp_path, capture_user_repo="tepna", capture_user_etc="tepna"):
     src = tmp_path / "capture-host" / "systemd"
     src.mkdir(parents=True)
@@ -267,6 +283,7 @@ def _tree(tmp_path, capture_user_repo="tepna", capture_user_etc="tepna"):
         body = f"#!/usr/bin/env bash\n# {h}\n"
         (tmp_path / "capture-host" / h).write_text(body)
         (lib / h).write_text(body)
+    _finish_tree(tmp_path / "capture-host", systemd, udev)
     return tmp_path / "capture-host", systemd, udev
 
 
@@ -503,7 +520,7 @@ def test_the_deploy_swallows_no_failed_etc_install():
     lines = open(os.path.join(HERE, "deploy", "deploy-vigil.sh"), encoding="utf-8").read().splitlines()
     hit = [i for i, ln in enumerate(lines) if "check-system-files.sh" in ln and "--install" in ln]
     assert len(hit) == 1, f"expected one /etc install call, found {len(hit)}"
-    call = "\n".join(lines[hit[0] : hit[0] + 2])
+    call = "\n".join(lines[hit[0] : hit[0] + 4])
     assert "|| true" not in call, "a failed /etc install must be reported, not swallowed"
     assert "FAILED" in call, "the failure branch must say so loudly"
 
@@ -579,6 +596,7 @@ def _tree_two_sources(tmp_path, deploy_body, systemd_body, etc_body):
         body = f"#!/usr/bin/env bash\n# {h}\n"
         (src / h).write_text(body)
         (lib / h).write_text(body)
+    _finish_tree(src, systemd, udev)
     return src, systemd, udev
 
 
@@ -751,6 +769,7 @@ def test_a_redirected_install_does_not_reload_the_real_host(tmp_path):
         org.freedesktop.systemd1.reload-daemon ... [systemctl daemon-reload]
     """
     src, sd, ud = _tree(tmp_path, capture_user_repo="tepna", capture_user_etc="vigil")
+    (ud / "99-tepna-hidraw.rules").write_text("stale\n")
     r = _chk(src, sd, ud, "--install")
     assert "installed" in r.stdout, "the fixture must actually install something, or this proves nothing"
     assert "systemd NOT reloaded" in r.stdout
@@ -1382,7 +1401,7 @@ def test_a_ledger_in_provenance_is_no_app(tmp_path):
 DEPLOY = os.path.join(HERE, "deploy", "deploy-vigil.sh")
 
 
-def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False):
+def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False, install=1):
     """`sudo` here only writes its arguments down, so no package, no rule and no service is in reach."""
     dest, stubs, calls = tmp_path / "opt", tmp_path / "bin", tmp_path / "calls"
     host = dest / "capture-host"
@@ -1398,8 +1417,8 @@ def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False):
 
     stub(host / "deploy/sync-apps.sh", f"exit {sync}")
     # `echo … | sudo tee`: a stand-in that ends before it reads kills the echo, and pipefail ends the deploy
-    # the first run always says "drift": it exits 1 for a file that it repaired. `etc` is the second run.
-    stub(stubs / "sudo", 'case "$*" in *check-system-files.sh*) exit 1 ;; tee*) cat >/dev/null ;; esac')
+    # the first run says "drift": it exits 1 for a file that it repaired. `etc` is the second run.
+    stub(stubs / "sudo", f'case "$*" in *check-system-files.sh*) exit {install} ;; tee*) cat >/dev/null ;; esac')
     stub(host / "deploy/check-system-files.sh", f"exit {etc}")
     stub(stubs / "git", f'case "$*" in {git or "-"}) exit 1 ;; esac')
     for name in ("chronyc", "hciconfig", "lsusb", "timedatectl", "sleep", "df", "python3"):
@@ -1450,3 +1469,168 @@ def test_a_failed_step_does_not_stop_the_deploy_but_the_exit_says_so(tmp_path, r
     assert r.returncode == 1 and "NEXT: put config.yaml" in r.stdout
     assert [ln[len("✗ FAILED: ") :] for ln in r.stdout.splitlines() if ln.startswith("✗ FAILED: ")] == named
     assert "sudo systemctl restart chrony" in calls
+
+
+@pytest.mark.parametrize("etc, named", [(0, ["2c /etc reload"]), (1, ["2c /etc install", "2c /etc reload"])])
+def test_the_deploy_keeps_the_exit_code_of_a_failed_reload(tmp_path, etc, named):
+    """The second run compares files, and they agree after the install. Only the first run knows."""
+    r, _calls = _deploy(tmp_path, install=3, etc=etc)
+    assert r.returncode == 1 and "/etc reload FAILED" in r.stdout
+    assert [ln[len("✗ FAILED: ") :] for ln in r.stdout.splitlines() if ln.startswith("✗ FAILED: ")] == named
+
+
+# ══ WHAT THE CHECK COMPARES, AND WHAT ITS EXIT CODE SAYS (2026-12-24) ═════════════════════════════
+@pytest.mark.parametrize("args", [("--instal",), ("--json", "--install"), ("--install", "--install"), ("",)])
+def test_an_argument_the_check_does_not_know_is_refused_and_nothing_is_written(tmp_path, args):
+    src, sd, ud = _tree(tmp_path)
+    (ud / "99-tepna-hidraw.rules").write_text("stale\n")
+    r = _chk(src, sd, ud, *args)
+    assert r.returncode == 64 and "usage:" in r.stderr and r.stdout == ""
+    assert (ud / "99-tepna-hidraw.rules").read_text() == "stale\n"
+
+
+def test_an_absent_optional_unit_is_named_and_counted_nowhere(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    r = _chk(src, sd, ud, "--install")
+    assert r.returncode == 0, r.stdout
+    assert r.stdout.count("not installed (optional)") == len(OPTIONAL)
+    assert not [u for u in OPTIONAL if (sd / u).exists()], "an install never adds an optional unit"
+    got, rc = _counts(src, sd, ud)
+    assert rc == 0 and [k for k, v in got.items() if v] == ["managed"]
+
+
+@pytest.mark.parametrize("unit", OPTIONAL)
+def test_a_stale_optional_unit_that_is_installed_is_drift_and_is_repaired(tmp_path, unit):
+    src, sd, ud = _tree(tmp_path)
+    (sd / unit).write_text("stale\n")
+    (sd / unit).chmod(0o644)
+    assert _counts(src, sd, ud)[0]["managedDrifted"] == 1
+    _chk(src, sd, ud, "--install")
+    assert (sd / unit).read_text() == (src / "systemd" / unit).read_text()
+    assert _chk(src, sd, ud).returncode == 0
+
+
+def test_a_helper_that_lost_its_execute_bit_is_drift_and_is_repaired(tmp_path):
+    """The bytes agree, and `sudo -n` on the file fails all the same."""
+    src, sd, ud = _tree(tmp_path)
+    helper = tmp_path / "lib-tepna" / "tepna-restart.sh"
+    helper.chmod(0o644)
+    r = _chk(src, sd, ud)
+    row = next(ln for ln in r.stdout.splitlines() if "tepna-restart.sh" in ln)
+    assert r.returncode == 1 and "WRONG MODE — 644, not 755" in row and "in sync" not in row
+    got, _rc = _counts(src, sd, ud)
+    assert (got["drifted"], got["managedDrifted"], got["wrongMode"], got["notRead"]) == (1, 1, 1, 0)
+    _chk(src, sd, ud, "--install")
+    assert helper.stat().st_mode & 0o7777 == 0o755
+    assert _chk(src, sd, ud).returncode == 0
+
+
+def _host_check(tmp_path, *args, src, sd, ud, owner=None, **stubs):
+    """The check with NO redirect, on a COPY of the script whose host paths are folders under tmp. The
+    subsystem commands are stand-ins at the front of PATH, so no real udev or systemd is in reach."""
+    body = open(CHK, encoding="utf-8").read()
+    for host, here in (
+        ("/etc/systemd/system", sd),
+        ("/etc/udev/rules.d", ud),
+        ("/etc/systemd/network", tmp_path / "etc-networkd"),
+        ("/etc/needrestart/conf.d", tmp_path / "etc-needrestart"),
+        ("/usr/local/lib/tepna", tmp_path / "lib-tepna"),
+    ):
+        assert host in body
+        body = body.replace(host, str(here))
+    assert "OWNER=0:0" in body
+    body = body.replace("OWNER=0:0", f"OWNER={owner or f'{os.getuid()}:{os.getgid()}'}")
+    copy, bin_dir, calls = tmp_path / "copy.sh", tmp_path / "bin", tmp_path / "calls"
+    copy.write_text(body)
+    bin_dir.mkdir(exist_ok=True)
+    calls.write_text("")
+    for name in ("systemctl", "udevadm", "networkctl"):
+        f = bin_dir / name
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n{stubs.get(name, "")}\n')
+        f.chmod(0o755)
+    if "stat" in stubs:
+        (bin_dir / "stat").write_text(f"#!/bin/sh\n{stubs['stat']}\n")
+        (bin_dir / "stat").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TEPNA_")}
+    env |= {"TEPNA_SRC": str(src), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    return subprocess.run(["bash", str(copy), *args], capture_output=True, text=True, env=env), calls.read_text()
+
+
+def test_a_file_that_root_does_not_own_is_drift(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    good, _calls = _host_check(tmp_path, src=src, sd=sd, ud=ud)
+    assert good.returncode == 0, good.stdout
+    r, _calls = _host_check(tmp_path, "--json", src=src, sd=sd, ud=ud, owner="7:7")
+    got = json.loads(r.stdout)
+    assert r.returncode == 1 and got["wrongOwner"] == got["drifted"] == got["managed"] > 20
+    assert got["wrongMode"] == got["notRead"] == 0
+
+
+def test_a_mode_that_cannot_be_read_is_its_own_state_and_never_in_sync(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    r, _calls = _host_check(tmp_path, src=src, sd=sd, ud=ud, stat="exit 1")
+    assert r.returncode == 1 and "MODE AND OWNER NOT READ" in r.stdout and "in sync" not in r.stdout
+    r, _calls = _host_check(tmp_path, "--json", src=src, sd=sd, ud=ud, stat="exit 1")
+    got = json.loads(r.stdout)
+    assert got["notRead"] == got["drifted"] == got["managed"]
+    assert got["wrongMode"] == got["wrongOwner"] == 0
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file of any mode")
+def test_a_file_that_cannot_be_read_is_not_called_stale(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    (sd / "tepna-fold.timer").chmod(0)
+    r = _chk(src, sd, ud)
+    row = next(ln for ln in r.stdout.splitlines() if "tepna-fold.timer" in ln)
+    assert "CONTENT NOT READ" in row and "STALE" not in row
+    got, rc = _counts(src, sd, ud)
+    assert rc == 1 and (got["drifted"], got["notRead"], got["wrongMode"]) == (1, 1, 1)
+
+
+@pytest.mark.parametrize(
+    "which, command", [("udev", "udevadm control --reload-rules"), ("unit", "systemctl daemon-reload")]
+)
+def test_an_install_reloads_only_the_subsystem_whose_file_it_replaced(tmp_path, which, command):
+    src, sd, ud = _tree(tmp_path)
+    (ud / "99-tepna-hidraw.rules" if which == "udev" else sd / "tepna-fold.timer").write_text("stale\n")
+    r, calls = _host_check(tmp_path, "--install", src=src, sd=sd, ud=ud, networkctl="exit 1")
+    assert r.returncode == 1, "a repaired file was drift, and nothing failed"
+    assert calls == command + "\n"
+
+
+def test_a_helper_script_needs_no_reload(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    (tmp_path / "lib-tepna" / "tepna-clock.sh").write_text("stale\n")
+    r, calls = _host_check(tmp_path, "--install", src=src, sd=sd, ud=ud, systemctl="exit 1", udevadm="exit 1")
+    assert r.returncode == 1 and "1 file(s) installed" in r.stdout and calls == ""
+
+
+@pytest.mark.parametrize(
+    "stub, path, command",
+    [
+        ("systemctl", "sd/tepna-fold.timer", "sudo systemctl daemon-reload"),
+        ("udevadm", "ud/99-tepna-hidraw.rules", "sudo udevadm control --reload-rules"),
+    ],
+)
+def test_a_failed_reload_has_an_exit_code_of_its_own_and_names_the_command(tmp_path, stub, path, command):
+    src, sd, ud = _tree(tmp_path)
+    where, name = path.split("/")
+    ({"sd": sd, "ud": ud}[where] / name).write_text("stale\n")
+    r, _calls = _host_check(tmp_path, "--install", src=src, sd=sd, ud=ud, **{stub: "echo no bus >&2; exit 1"})
+    assert r.returncode == 3, r.stdout
+    assert "NOT RELOADED" in r.stdout and "no bus" in r.stdout and command in r.stdout
+    after, _calls = _host_check(tmp_path, src=src, sd=sd, ud=ud)
+    assert after.returncode == 0, "the files agree now, so no later check can see the failed reload"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into a folder of any mode")
+def test_an_absent_file_that_could_not_be_installed_says_so(tmp_path):
+    src, sd, ud = _tree(tmp_path)
+    (ud / "99-tepna-hidraw.rules").unlink()
+    ud.chmod(0o555)
+    try:
+        r = _chk(src, sd, ud, "--install")
+    finally:
+        ud.chmod(0o755)
+    assert r.returncode == 1 and "✗ install failed (need root?)" in r.stdout
+    assert "file(s) installed" not in r.stdout

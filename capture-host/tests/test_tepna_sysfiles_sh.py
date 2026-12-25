@@ -96,6 +96,17 @@ def test_install_installs_then_returns_the_verdict_of_a_clean_recheck(box):
     )
 
 
+def test_a_failed_reload_outlives_a_clean_recheck(box):
+    """3 from `--install` means that the files are in place and the box still runs the old ones."""
+    body = '#!/usr/bin/env bash\necho "ARGS:[$*]"\n[ "${1:-}" != --install ] || exit 3\n'
+    _commit_checker(box["up"], body, "reload fails")
+    _git(box["repo"], "checkout", "-q", "--", ".")
+    _git(box["repo"], "pull", "-q", "--ff-only")
+    r = _run(box, "install")
+    assert r.returncode == 3 and r.stdout.index("ARGS:[--install]") < r.stdout.index("ARGS:[]")
+    assert _run(box, "check").returncode == 0
+
+
 def test_the_recheck_exit_code_is_the_verdict(box):
     _commit_checker(box["up"], _checker("UPSTREAM-RED", rc=1), "red")
     _git(box["repo"], "checkout", "-q", "--", ".")
