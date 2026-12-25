@@ -320,3 +320,30 @@ def test_cycle_adapter_reports_false_when_bluetoothctl_cannot_run(monkeypatch):
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
     assert _run(oxs._cycle_adapter()) is False
+
+
+# ── #8842 · the survivors of the diff-scoped mutation gate in the PMD `main` ─────────────────────────
+PMD_HELP_LINES = (
+    "Map the PMD instruction set, undocumented ops included",
+    "also send 0x08/0x09 — they PERSIST across power cycles",
+    "print the plan, send nothing",
+    "required to send anything: an undocumented op needing NO parameters will "
+    "EXECUTE on a bare probe, and this cannot be prevented from outside the firmware",
+)
+
+
+@pytest.mark.parametrize("line", PMD_HELP_LINES)
+def test_pmd_main_help_carries_the_description_and_every_help_line(capsys, line):
+    """argparse wraps to the terminal width and breaks after a hyphen, so both sides lose their white space."""
+    with pytest.raises(SystemExit):
+        pms.main(["--help"])
+    assert "".join(line.split()) in "".join(capsys.readouterr().out.split())
+
+
+def test_pmd_main_prints_and_writes_two_space_json_and_names_an_unencodable_value(monkeypatch, tmp_path, capsys):
+    _fake_run_returning(pms, monkeypatch, {"frame": b"\x01", "map": {"0x01": "ok"}})
+    p = tmp_path / "o.json"
+    assert pms.main(["--address", "AA:BB", "--dry-run", "--json", str(p)]) == 0
+    want = '{\n  "frame": "b\'\\\\x01\'",\n  "map": {\n    "0x01": "ok"\n  }\n}\n'
+    assert capsys.readouterr().out == want
+    assert p.read_text() == want
