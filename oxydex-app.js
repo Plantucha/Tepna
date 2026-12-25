@@ -504,14 +504,17 @@ function exportCSV() {
       lines.push('', 'ODI-1', '  ODI-1 (events/hr),' + n.odi1.odi1Rate, '  ODI-1 total events,' + n.odi1.odi1Total);
     }
     if (n.mos) {
-      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + n.mos.mos, '  Grade limits,' + n.mos.mosLabel);
+      // §∅ (Tern #26098 F1) — a refused grade is an object with null fields, so `n.mos` is true. Write an empty
+      // field and the reason, never the text "null".
+      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + csvNum(n.mos.mos), '  Grade limits,' + (n.mos.mosLabel || (n.mos.reason ? 'refused: ' + n.mos.reason : '')));
     }
     if (n.ahiEst) {
       lines.push(
         '',
         'AHI ESTIMATES (Derived)',
         '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
-        '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas
+        // §∅ (Tern #26098 F2) — the linear model is null when one of its three inputs is absent.
+        '  AHI est. internal linear model,' + csvNum(n.ahiEst.ahiKulkas)
       );
     }
     if (n.extras) {

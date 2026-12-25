@@ -104168,6 +104168,29 @@
       T.eq('stage depth · a stage with no depth writes its row and does not throw', dr[0], '  Nadir@REM (deepest% / mean% / n),depth not recorded / 3');
       T.eq('stage depth · the mean divides by the events with a depth, and the row names them', dr[1], '  Nadir@Light (deepest% / mean% / n),7.0 / 6.0 / 4 (depth on 2)');
       T.eq('stage depth · CONTROL · a fully measured stage keeps its bytes', dr[2], '  Nadir@Deep (deepest% / mean% / n),4.0 / 3.0 / 3');
+      /* Tern #26098 F1 and F2 (Lark #26094) — a refused grade and an absent linear-model estimate write an
+         empty field, never the text "null". The two blocks are cut from exportCSV and run. */
+      var gradeCut = (appSrc25.match(/ {4}if \(n\.mos\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      var ahiCut = (appSrc25.match(/ {4}if \(n\.ahiEst\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      T.ok('CSV null rows · ANTI-VACUITY · the grade block and the AHI block were cut from oxydex-app.js', gradeCut.length > 0 && ahiCut.length > 0);
+      var _csvNum = function (v) {
+        return v == null || typeof v !== 'number' || !isFinite(v) ? '' : v;
+      };
+      var rowsOf = function (cut, n) {
+        var lines = [];
+        new Function('lines', 'n', 'csvNum', cut)(lines, n, _csvNum);
+        return lines;
+      };
+      var gRef = rowsOf(gradeCut, { mos: { mos: null, mosLabel: null, reason: 'inputs-absent' } });
+      T.eq('F1 · a refused grade writes an empty field, not "null"', gRef[2], '  Grade (1-4),');
+      T.eq('F1 · …and the limits cell names the reason', gRef[3], '  Grade limits,refused: inputs-absent');
+      var gOk = rowsOf(gradeCut, { mos: { mos: 2, mosLabel: 'ODI-4 5-15 /h' } });
+      T.ok('F1 · CONTROL · a measured grade keeps its number and its label', gOk[2] === '  Grade (1-4),2' && gOk[3] === '  Grade limits,ODI-4 5-15 /h', gOk.join(' | '));
+      var aRef = rowsOf(ahiCut, { ahiEst: { ahiODI4: null, ahiKulkas: null, ahiLapatA2a: null, ahiLapatA2aReason: 'no-dips' } });
+      T.eq('F2 · an absent linear-model estimate writes an empty field, not "null"', aRef[3], '  AHI est. internal linear model,');
+      var aOk = rowsOf(ahiCut, { ahiEst: { ahiKulkas: 12.4, ahiLapatA2a: 10 } });
+      T.eq('F2 · CONTROL · a measured estimate keeps its number', aOk[3], '  AHI est. internal linear model,12.4');
+      T.ok('F1 and F2 · no row of the two blocks prints "null"', !/null/.test(gRef.concat(aRef).join('\n')), gRef.concat(aRef).join(' | '));
       var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
       var durAt = noDur.indexOf('>Duration</div>');
       var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
