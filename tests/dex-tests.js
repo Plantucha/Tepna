@@ -26518,11 +26518,18 @@
         var x = new Float64Array(Math.round((t + 2) * FS));
         at.forEach(function (t1, b) {
           var amp = 300 + ((b % 2 ? 1 : -1) * (o.alt == null ? 60 : o.alt)) / 2;
+          if (o.only && (b < o.only[0] || b >= o.only[1])) amp = 300;
           for (var j = Math.round((t1 - 0.1) * FS); j < (t1 + 0.6) * FS; j++) {
             var u = j / FS - t1;
             if (j >= 0 && j < x.length) x[j] += 1000 * Math.exp(-Math.pow(u / 0.012, 2)) + amp * Math.exp(-Math.pow((u - 0.28) / 0.045, 2));
           }
         });
+        var seed = 7;
+        if (o.noise)
+          x = x.map(function (v) {
+            seed = (seed * 16807) % 2147483647;
+            return v + o.noise * (seed / 2147483647 - 0.5);
+          });
         if (o.lost) {
           var c0 = Math.round((at[nb - 21] + 0.5) * FS);
           x.copyWithin(c0, c0 + Math.round(lostS * FS));
@@ -26543,43 +26550,107 @@
           ) || {}
         );
       }
-      T.eq('control · no beat is out: the figure is the true one', run({}).uv, 60);
+      T.eq('control · no beat is out: the figure is the true one, less 1 µV of the start of the averages', run({}).uv, 59);
       T.ok('control · no alternans gives about 0, with beats out', run({ alt: 0, ect: 11, early: 1 }).uv <= 2);
-      T.eq('one ectopic beat in 21, on time', run({ ect: 21 }).uv, 60);
-      T.eq('one ectopic beat in 21, after 0.45 of an RR', run({ ect: 21, early: 1 }).uv, 60);
-      T.eq('one beat in 21 that the detector did not find', run({ miss: 21 }).uv, 60);
+      T.eq('one ectopic beat in 21, on time', run({ ect: 21 }).uv, 59);
+      T.eq('one ectopic beat in 21, after 0.45 of an RR', run({ ect: 21, early: 1 }).uv, 59);
+      T.eq('one beat in 21 that the detector did not find', run({ miss: 21 }).uv, 59);
       T.eq('one early beat in 17 and one beat in 21 not detected', run({ ect: 17, early: 1, miss: 21 }).uv, 59);
       [4, 6, 8, 11].forEach(function (g) {
-        T.eq('a gap of ' + g + ' beats at a faster rate, 20 beats before the end', run({ nb: 400, gap: g }).uv, 60);
+        T.eq('a gap of ' + g + ' beats at a faster rate, 20 beats before the end', run({ nb: 400, gap: g }).uv, 59);
       });
       [1, 3, 5].forEach(function (g) {
-        T.eq('the strap lost the samples of ' + g + ' beats: the time comes from the intervals', run({ nb: 400, lost: g }).uv, 60);
+        T.eq('the strap lost the samples of ' + g + ' beats: the time comes from the intervals', run({ nb: 400, lost: g }).uv, 59);
       });
-      var whole = run({ nb: 400 }),
-        cut = run({ nb: 400, gap: 6 });
-      T.ok('a gap starts the count of beats again: `nBeats` is the count of the last long stretch', cut.nBeats >= 40 && cut.nBeats < whole.nBeats - 10, cut.nBeats + ' of ' + whole.nBeats);
+      var cut = run({ nb: 400, gap: 6 });
       T.eq('a figure carries no reason', 'reason' in cut, false);
       var none = run({ nb: 400, holes: 1 });
-      T.eq('no stretch of 40 beats: the figure is absent, with its reason', JSON.stringify([none.uv, none.abnormal, none.nBeats, none.reason]), '[null,null,null,"no-stretch-with-a-known-turn"]');
+      T.eq(
+        'no stretch of 40 beats: the figure is absent, with its reason',
+        JSON.stringify([none.uv, none.controlUv, none.nWindows, none.nBeats, none.max, none.controlMaxUv, none.reason]),
+        '[null,null,0,null,null,null,"no-stretch-with-a-known-turn"]'
+      );
       var few = run({
         change: function (rr) {
           for (var i = 30; i < rr.length; i++) rr[i] = 5000;
         }
       });
       T.eq('under 40 used beats in all: another reason', JSON.stringify([few.uv, few.reason]), '[null,"too-few-beats"]');
-      [null, NaN, undefined, 0].forEach(function (v) {
+      /* 280 beats give 276 used beats: one window of 128 and the rest of 148. A lost turn at beat 60
+         gives 58 beats, and then 217 beats in windows of 128 and 89. */
+      T.eq('control · 280 beats give two windows', JSON.stringify([run({}).nWindows, run({}).nBeats]), '[2,138]');
+      [null, NaN, undefined, 0, 4000].forEach(function (v) {
         var got = run({
           change: function (rr) {
-            rr[150] = v;
+            rr[60] = v;
           }
         });
-        T.eq('an absent interval (' + v + ') loses the turn: the count starts again after it', JSON.stringify([got.uv, got.nBeats]), JSON.stringify([60, run({}).nBeats - 149]));
+        T.eq((v === 4000 ? 'a gap of 5 beats' : 'an absent interval (' + v + ')') + ' loses the turn: a new window starts after it', JSON.stringify([got.uv, got.nWindows, got.nBeats]), '[59,3,89]');
       });
+      T.eq('one refused beat starts no window', run({ ect: 200 }).nWindows, 2);
+
+      /* Ruling #25780 — windows, and the noise control A, A, B, B. */
+      var mid = run({ nb: 400, only: [150, 210] });
+      T.eq('alternans in the middle only: the median window does not have it', mid.uv, 0);
+      T.ok('…the largest window has it', mid.max.uv >= 20 && mid.max.uv <= 45, JSON.stringify(mid));
+      T.eq('…with the time of its first beat, number 130', mid.max.tMin, 1.8);
+      T.ok('…and the control stays near 0', mid.controlMaxUv <= 3, JSON.stringify(mid));
+      [
+        [130, 160],
+        [225, 255]
+      ].forEach(function (o) {
+        var got = run({ nb: 400, only: o });
+        T.ok('30 beats of alternans at one end of a window, ' + o + ', are in the figure', got.max.uv >= 8 && got.max.uv <= 25 && got.max.tMin === 1.8, JSON.stringify(got));
+      });
+      var noise = run({ nb: 1300, alt: 0, noise: 300 }),
+        both = run({ nb: 1300, alt: 100, noise: 300 });
+      T.ok('noise only: the figure is not 0, and the control gives the same size', noise.uv > 10 && Math.abs(noise.uv - noise.controlUv) <= 0.25 * noise.controlUv, JSON.stringify(noise));
+      T.ok('…also for the largest window', noise.max.uv <= 1.6 * noise.controlMaxUv && noise.controlMaxUv >= noise.controlUv, JSON.stringify(noise));
+      T.ok('alternans with that noise: the median window is over the largest control', both.uv > both.controlMaxUv, JSON.stringify(both));
+      var half = run({ nb: 400, ect: 2 });
+      T.eq('each second beat is out: one average has no beat, so there is no figure', JSON.stringify([half.uv, half.nWindows, half.reason]), '[null,0,"beats-of-one-turn-only"]');
+      T.eq('no limit and no verdict travels', JSON.stringify(['abnormal' in both, 'thresholdUv' in both]), '[false,false]');
+    });
+
+    group('ECGDex T-wave alternans — the export carries the windows and the noise control', 'ecgdex-dsp · alternans · export', function (T) {
+      var E = env.ECGDSP || (env.ECGDex && env.ECGDex.ECGDSP);
+      if (!E || typeof E.buildSummaryExport !== 'function') {
+        T.skip('ECGDSP.buildSummaryExport exposed', 'ECGDSP not co-loaded in this runner');
+        return;
+      }
+      var r = E.analyze(E.genSynthetic({ durSec: 120 }));
+      if (!r.morph) {
+        T.skip('the record has a morphology block', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      function put(twa) {
+        r.morph.twa = twa;
+        var found = null;
+        (function walk(o) {
+          if (!o || typeof o !== 'object') return;
+          if ('tWaveAlternans' in o) found = o;
+          Object.keys(o).forEach(function (k) {
+            walk(o[k]);
+          });
+        })(E.buildSummaryExport(r));
+        return found;
+      }
+      var got = put({ uv: 40, controlUv: 12, nWindows: 3, nBeats: 128, max: { uv: 70, tMin: 8.5, nBeats: 90 }, controlMaxUv: 15, beatsBlanked: 0, method: 'm' }),
+        t = got.tWaveAlternans;
+      T.eq('`twa` is the median window', got.twa, 40);
+      T.eq('each figure travels beside its control', JSON.stringify([t.uv, t.controlUv, t.nWindows, t.nBeats, t.max, t.controlMaxUv]), '[40,12,3,128,{"uv":70,"tMin":8.5,"nBeats":90},15]');
+      T.eq('the limit and its flag are gone', JSON.stringify(['abnormal' in t, 'thresholdUv' in t, 'reason' in t]), '[false,false,false]');
+      var none = put({ uv: null, controlUv: null, nWindows: 0, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: 0, method: 'm', reason: 'too-few-beats' });
+      T.eq(
+        'a refusal travels with its reason and no number',
+        JSON.stringify([none.twa, none.tWaveAlternans.uv, none.tWaveAlternans.max, none.tWaveAlternans.nWindows, none.tWaveAlternans.reason]),
+        '[null,null,null,0,"too-few-beats"]'
+      );
     });
 
     /* ∅ A1 — the alternans screen reads the ST-T samples of every beat it accepts, so a run inside
-       that window reached both running templates and the 47 µV flag they decide. */
-    group('ECGDex morphology ∅ A1 — the alternans flag never reads a sample the box did not write', 'ecgdex-morph · absence · blanking-runs · alternans', function (T) {
+       that window reached both running templates and the figure they give. */
+    group('ECGDex morphology ∅ A1 — the alternans figure never reads a sample the box did not write', 'ecgdex-morph · absence · blanking-runs · alternans', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.tWaveAlternans !== 'function') {
         T.skip('ECGMorph.tWaveAlternans exposed', 'ECGMorph not co-loaded in this runner');
@@ -26614,9 +26685,13 @@
       var live = M.tWaveAlternans(int16, fs, refIdx, rr, sqi, types),
         cut = M.tWaveAlternans(int16, fs, refIdx, rr, sqi, types, spans);
 
-      T.ok('control (anti-vacuity): the alternation is real, so the screen flags it', !!live && live.abnormal === true, 'uv ' + (live && live.uv) + ' over ' + (live && live.nBeats) + ' beats');
+      T.ok(
+        'control (anti-vacuity): the alternation is real, so the figure is over its noise control',
+        !!live && live.uv >= 10 && live.uv > 10 * live.controlUv,
+        'uv ' + (live && live.uv) + ' over ' + (live && live.nBeats) + ' beats'
+      );
       T.eq('control (anti-vacuity): …and it blanked nothing', live.beatsBlanked, 0);
-      T.ok('a run over the alternating beats costs the flag, because no sample there was measured', cut.abnormal === false, 'uv ' + cut.uv + ' over ' + cut.nBeats + ' beats');
+      T.eq('a run over the alternating beats costs the figure, because no sample there was measured', cut.uv, 0);
       T.eq('…and the population the refusal cost is published beside it', JSON.stringify([cut.beatsBlanked, cut.nBeats]), '[40,56]');
       T.ok('…over a beat count that still clears the 40-beat floor, so the screen refused nothing else', cut.nBeats >= 40, cut.nBeats + ' beats');
       T.ok(
@@ -181422,14 +181497,18 @@
           // Ruling #25187, F2: the figure stays, and the colour and the verdict words are gone.
           var at = src.indexOf('const twaPill = ');
           var pill = src.slice(at, src.indexOf(';', src.indexOf("evBadge('twaUv')")));
-          T.ok('CONTROL · the slice holds the alternans pill with its figure', at >= 0 && pill.indexOf('${tw.uv} µV') >= 0, pill.slice(0, 200));
+          T.ok('CONTROL · the slice holds the alternans pill with its figure', at >= 0 && pill.indexOf('${tw.uv} µV,') >= 0, pill.slice(0, 200));
           var draw = new Function('tw', 'evBadge', src.slice(src.indexOf('const TWA_WHY = '), at) + pill + '; return twaPill;');
           var shown = function (tw) {
             return draw(tw, function () {
               return '';
             }).replace(/<[^>]*>/g, '');
           };
-          T.eq('a figure prints as a plain number', shown({ uv: 60, abnormal: true }), 'T-wave alternans: 60 µV');
+          T.eq(
+            'a figure prints with its noise control, its windows and its largest window',
+            shown({ uv: 60, controlUv: 5, nWindows: 2, nBeats: 138, max: { uv: 70, tMin: 1.8, nBeats: 128 }, controlMaxUv: 6 }),
+            'T-wave alternans: 60 µV, noise control 5 µV · median of 2 windows of 138 beats · largest 70 µV at 1.8 min of signal, noise control 6 µV'
+          );
           T.eq(
             'a refused figure prints a dash and its reason, never "null µV"',
             shown({ uv: null, reason: 'no-stretch-with-a-known-turn' }),

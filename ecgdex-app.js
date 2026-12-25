@@ -1259,11 +1259,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${(() => {
       const qt = m.qtcTrend,
         tw = m.twa;
-      /* The figure alone, with no colour and no verdict (ruling #25187, F2). It is the largest
-         difference of two averages, so noise only raises it: 50 µV of noise with no alternans
-         passed the 47 µV limit in 16 of 200 made-up records. */
-      const TWA_WHY = { 'too-few-beats': 'under 40 normal beats', 'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap' };
-      const twaPill = tw ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV`}</div>` : '';
+      /* The figure and its noise control, with no colour, no limit and no verdict (rulings #25187, #25780).
+         The time is minutes of signal: the samples that a strap lost are not in it. */
+      const TWA_WHY = {
+        'too-few-beats': 'under 40 normal beats',
+        'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap',
+        'beats-of-one-turn-only': 'each second beat is out, so there is nothing to compare'
+      };
+      const twaPill = tw
+        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV at ${tw.max.tMin} min of signal, noise control ${tw.controlMaxUv} µV`}</div>`
+        : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
@@ -1277,7 +1282,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
       if (!qt && !tw) return '';
       return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">QTc trend: <b>${qt.length}</b> windows → export</div>` : `<div class="gang-pill" style="opacity:.7">QTc trend: too short for windows</div>`}</div>${chart}
-      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it, so the page gives no limit and no verdict. Both single-lead, directional.</div>`;
+      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it. The noise control reads the same beats in the order A, A, B, B, which cannot hold an alternans, so the two figures are read side by side. The page gives no limit and no verdict. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>

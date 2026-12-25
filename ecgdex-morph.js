@@ -66,7 +66,7 @@
   /* ∅ A1 (Tern batch 255) — THE BLANKING RUNS REACH THIS ROAD TOO. `medianBeat`, `medianBeatFrom`
      and `qtcTrend` already take the spans, and these two read the SAME raw samples: the width, the
      template, the correlation and the alternans templates are all built from them. A beat inside a
-     run therefore carried a manufactured waveform into the burdens and into the 47 µV flag. The
+     run therefore carried a manufactured waveform into the burdens and into the alternans figure. The
      parameter sits LAST and optional, so a caller holding no sidecar keeps today's bytes.
      @param {Int16Array|Float64Array} int16 @param {ArrayLike<number>} bp @param {number} fs
      @param {ArrayLike<number>} refIdx @param {ArrayLike<number>} rr @param {ArrayLike<number>} sqi
@@ -602,9 +602,8 @@
   // ════════════════════════════════════════════════════════════════════════
   //  T-WAVE ALTERNANS  (MMA — Modified Moving Average, Nearing/Verrier)
   //  Beat-to-beat ABAB alternation of the ST-T complex amplitude (µV). Two running
-  //  averaged templates (odd / even beats) updated with a capped step; TWA = max
-  //  |odd − even| across the ST-T window. ≥47 µV = abnormal (MTWA marker of
-  //  electrical instability). RR-matched normal beats only. Single lead, screen.
+  //  averaged templates (odd / even beats) updated with a capped step.
+  //  RR-matched normal beats only. Single lead, experimental, no limit and no verdict.
   //  THE TURN FOLLOWS THE HEART, NOT THE LIST (rulings #25199, #25222). At each used beat the turn moves
   //  by the beats that fit in the time since the last used beat. That time is the sum of the intervals,
   //  and never a difference of `refIdx`: the index counts samples, so it leaves out the time of samples
@@ -612,14 +611,47 @@
   //  swaps the two templates at each ectopic beat; a turn on the list index swaps them at each beat
   //  that the detector did not find. Either way a true 60 µV read as 6 to 15.
   //  A used beat can be 15 % from the median RR, so the count is certain up to 3 beats. Above that the
-  //  turn is lost and both templates start again. The figure comes from the last stretch of 40 used
-  //  beats or more. With no such stretch it is null, with a reason.
+  //  turn is lost and both templates start again.
+  //  THE FIGURE IS READ IN WINDOWS (ruling #25780). The templates forget a beat after about 16 beats, so
+  //  their last difference describes the end of the record and not the night. Each stretch with a known
+  //  turn is cut into windows of 128 used beats; a rest under 40 beats joins the window before it. A
+  //  window gives the largest value over the ST-T samples of the MEAN odd − even difference. The mean
+  //  runs over each beat of the window, after its first 40 beats have set the templates.
+  //  THE CONTROL reads the same beats in the turn A, A, B, B, which cannot hold an alternans. So it is
+  //  the figure that noise alone gives on this record, with no limit from outside.
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
      runs for the reason `medianBeat` does. The parameter sits last and optional.
      @param {{first:number,n:number}[]} [blankSpans] */
-  const TWA_MIN_BEATS = 40; // used beats that one stretch needs
+  const TWA_MIN_BEATS = 40; // used beats that one window needs, and the beats that set its templates
+  const TWA_WIN_BEATS = 128; // used beats of one window
+  const TWA_HALF_MIN = 16; // used beats that each template of a window needs
+  const TWA_CAP = 32; // µV step cap (classic MMA)
   const TWA_MAX_COUNT = 3; // beats since the last used beat, above which the count is not certain
+  /* One window: `beats` holds the ST-T samples and the turn of each used beat. `half` gives 0 or 1 for
+     a turn. The answer is in µV. It is null when one of the two templates has too few beats: a train
+     that loses each second beat holds one turn only. Both templates start from the same beat, so a bad
+     first beat gives no difference. That start costs about 1 µV of a true 60. The step cap follows a
+     large alternans slowly: 400 µV in the last 40 of 96 beats gives 17 µV. */
+  function _twaWindow(beats, half) {
+    const L = beats[0].vec.length,
+      odd = beats.filter((b) => half(b.turn)).length,
+      sum = new Float64Array(L);
+    if (Math.min(odd, beats.length - odd) < TWA_HALF_MIN) return null;
+    const T = [beats[0].vec.slice(0), beats[0].vec.slice(0)];
+    const step = (b) => {
+      const cur = T[half(b.turn)];
+      for (let j = 0; j < L; j++) cur[j] += Math.max(-TWA_CAP, Math.min(TWA_CAP, b.vec[j] - cur[j])) / 8;
+    };
+    for (const b of beats.slice(0, TWA_MIN_BEATS)) step(b);
+    for (const b of beats) {
+      step(b);
+      for (let j = 0; j < L; j++) sum[j] += T[1][j] - T[0][j];
+    }
+    let top = 0;
+    for (let j = 0; j < L; j++) top = Math.max(top, Math.abs(sum[j] / beats.length));
+    return top;
+  }
   function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
@@ -633,15 +665,21 @@
     const medRR = median(Array.from(rr).filter((v) => v >= 300 && v <= 2000));
     // §∅ A2 — the RR match below is the whole beat-selection rule, so no median is no selection
     if (medRR == null) return null;
-    let A = null,
-      B = null,
-      turn = 0,
-      used = 0;
-    let since = 0, // ms since the last used beat
+    let turn = 0,
+      since = 0, // ms since the last used beat
       known = true, // each interval of that sum is present
       nUsed = 0,
-      kept = null;
-    const CAP = 32; // µV step cap (classic MMA)
+      oneTurn = false, // a window was dropped because one template had too few beats
+      beats = [];
+    const wins = [];
+    const close = (count) => {
+      const part = beats.slice(0, count);
+      beats = beats.slice(count);
+      const uv = _twaWindow(part, (t) => t % 2),
+        controlUv = _twaWindow(part, (t) => (t >> 1) % 2);
+      if (uv == null || controlUv == null) oneTurn = true;
+      else wins.push({ uv, controlUv, nBeats: part.length, tMin: +(part[0].i / fs / 60).toFixed(1) });
+    };
     for (let k = 2; k < n - 2; k++) {
       if (rr[k] > 0) since += rr[k];
       else known = false;
@@ -651,7 +689,7 @@
       const i = Math.round(refIdx[k]);
       if (i + je >= int16.length || i - pre < 0) continue;
       /* ∅ A1 — the beat's whole ST-T window, baseline samples included. A run inside it would reach
-         both running templates and the 47 µV flag they decide. */
+         both running templates of its window. */
       if (_runHit(_blank, i - pre, pre + je + 1)) {
         nBlanked++;
         continue;
@@ -663,40 +701,31 @@
         const count = Math.max(1, Math.round(since / medRR));
         turn += count;
         if (!known || count > TWA_MAX_COUNT) {
-          if (used >= TWA_MIN_BEATS) kept = { A, B, used };
-          A = B = null;
-          used = 0;
+          if (beats.length >= TWA_MIN_BEATS) close(beats.length);
+          beats = [];
         }
       }
       since = 0;
       known = true;
       nUsed++;
-      if (!A) {
-        A = vec.slice(0);
-        B = vec.slice(0);
-        used++;
-        continue;
-      }
-      const cur = turn % 2 ? A : B;
-      for (let j = 0; j < L; j++) {
-        let d = vec[j] - cur[j];
-        if (d > CAP) d = CAP;
-        else if (d < -CAP) d = -CAP;
-        cur[j] += d / 8;
-      }
-      used++;
+      beats.push({ vec, turn, i });
+      // the rest of 40 beats stays, so the last window of a stretch is never too short
+      if (beats.length >= TWA_WIN_BEATS + TWA_MIN_BEATS) close(TWA_WIN_BEATS);
     }
-    const method = 'MMA (modified moving average, ST-T window)';
-    if (used >= TWA_MIN_BEATS) kept = { A, B, used };
-    if (!kept) {
-      return { uv: null, nBeats: null, beatsBlanked: nBlanked, abnormal: null, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : 'no-stretch-with-a-known-turn', method };
-    }
-    let twa = 0;
-    for (let j = 0; j < L; j++) {
-      const d = Math.abs(kept.A[j] - kept.B[j]);
-      if (d > twa) twa = d;
-    }
-    return { uv: +twa.toFixed(0), nBeats: kept.used, beatsBlanked: nBlanked, abnormal: twa >= 47, method };
+    if (beats.length >= TWA_MIN_BEATS) close(beats.length);
+    const method = 'MMA (modified moving average, ST-T window), mean odd-even difference of each window';
+    const out = { uv: null, controlUv: null, nWindows: wins.length, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: nBlanked, method };
+    if (!wins.length) return { ...out, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : oneTurn ? 'beats-of-one-turn-only' : 'no-stretch-with-a-known-turn' };
+    const mid = (key) => Math.round(/** @type {number} */ (median(wins.map((w) => w[key]))));
+    const top = wins.reduce((a, w) => (w.uv > a.uv ? w : a));
+    return {
+      ...out,
+      uv: mid('uv'),
+      controlUv: mid('controlUv'),
+      nBeats: mid('nBeats'), // the beats of one window (the median), and not of the night
+      max: { uv: Math.round(top.uv), tMin: top.tMin, nBeats: top.nBeats },
+      controlMaxUv: Math.round(Math.max(...wins.map((w) => w.controlUv)))
+    };
   }
   function delineate(mb) {
     if (!mb || !mb.valid || !mb.beat) {
