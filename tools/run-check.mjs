@@ -89,7 +89,8 @@
  * own fail-open). Residue `2026-11-22-nine-check-steps-read-a-range-a-dirty-tree-has-not-written`.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aggregateChildren, makeVerdict } from './verdict-emit.mjs';
@@ -602,6 +603,31 @@ export function refusalVerdict(reason, { at } = {}) {
 
 const IS_MAIN = isCliEntry(import.meta.url);
 
+/* AN UNKNOWN TOKEN REFUSES BEFORE THE FIRST STEP (Tern #24459). The entry looked for five flags and
+   ignored each other token, so `--help` and `--step=lint` started all 86 steps. `argv-guard.mjs`
+   refuses each `--flag=value`, and `--steps=` is that form, so the rule stands here. */
+const CLI_FLAGS = ['--list', '--fail-fast', '--json', '--verdict-sample', '--selftest'];
+
+/** @param {string[]} argv the tokens after the script path @returns {string | null} the refusal, or null */
+export function argvRefusal(argv) {
+  for (const tok of argv) {
+    if (tok === '--steps') return '--steps needs its list in the same token: --steps=<step>,<step>';
+    if (!CLI_FLAGS.includes(tok) && !tok.startsWith('--steps=')) return `${tok.startsWith('-') ? 'unknown flag' : 'unexpected argument'} ${JSON.stringify(tok)}`;
+  }
+  const lists = argv.filter((tok) => tok.startsWith('--steps='));
+  if (lists.length > 1) return '--steps= is given more than once, and only the first one would run';
+  if (lists.length && !lists[0].slice('--steps='.length).split(',').filter(Boolean).length) return '--steps= names no step';
+  return null;
+}
+
+if (IS_MAIN) {
+  const refusal = argvRefusal(process.argv.slice(2));
+  if (refusal) {
+    console.error(`✕ run-check: ${refusal}. No step ran.\n  Known flags: ${CLI_FLAGS.join(' ')} --steps=<step>,<step>\n  With no flag it runs the full gate.`);
+    process.exit(2);
+  }
+}
+
 if (IS_MAIN && process.argv.includes('--selftest')) {
   let pass = 0;
   let fail = 0;
@@ -925,6 +951,49 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     'the wiring is what makes the pure functions reach a reader'
   );
   ok('diff-scope ANTI-VACUITY · the real STEPS still hold a --base step, so this is not a note about nothing', diffScopedSteps(readScripts(join(HERE, '..')), STEPS).length > 0);
+
+  /* THE ARGV RULE (Tern #24459), first as a table and then through the real file. A stub `npm` comes
+     first on the PATH and records each call, so a lost refusal runs the stub and never a real gate. */
+  for (const [argv, want] of [
+    [['--help'], /unknown flag "--help"/],
+    [['-h'], /unknown flag "-h"/],
+    [['--step=lint'], /unknown flag "--step=lint"/],
+    [['lint'], /unexpected argument "lint"/],
+    [['--steps', 'lint'], /same token/],
+    [['--steps'], /same token/],
+    [['--steps=lint', '--steps=typecheck'], /more than once/],
+    [['--steps='], /names no step/],
+    [['--steps=,'], /names no step/],
+    [['--selftest', '--help'], /unknown flag "--help"/],
+    [['--list=1'], /unknown flag "--list=1"/]
+  ])
+    ok(`argv · ${argv.join(' ')} refuses`, want.test(String(argvRefusal(argv))), String(argvRefusal(argv)));
+  for (const argv of [[], ['--steps=lint'], ['--json', '--fail-fast', '--steps=typecheck,lint'], ['--list'], ['--verdict-sample'], ['--selftest']])
+    ok(`argv CONTROL · ${argv.join(' ') || '(no flag)'} stands`, argvRefusal(argv) === null, String(argvRefusal(argv)));
+  // `--selftest` is not driven here: without the refusal it would start itself with no end.
+  const stubDir = mkdtempSync(join(tmpdir(), 'run-check-argv-'));
+  try {
+    const calls = join(stubDir, 'calls');
+    writeFileSync(join(stubDir, 'npm'), `#!/bin/sh\necho "$@" >> '${calls}'\nexit 0\n`);
+    chmodSync(join(stubDir, 'npm'), 0o755);
+    const drive = (...argv) => {
+      rmSync(calls, { force: true });
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...argv], {
+        cwd: join(HERE, '..'),
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` }
+      });
+      return { code: r.status, err: r.stderr, steps: existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [] };
+    };
+    for (const argv of [['--help'], ['--steps', 'lint'], ['--steps=lint', '--steps=typecheck'], ['--list', '--help']]) {
+      const got = drive(...argv);
+      ok(`argv CLI · ${argv.join(' ')} exits 2, lists the flags and starts no step`, got.code === 2 && got.err.includes('--fail-fast') && got.steps.length === 0, JSON.stringify(got));
+    }
+    const sub = drive('--steps=lint');
+    ok('argv CLI CONTROL · --steps=lint still starts that one step, through the stub', sub.steps.join() === 'run lint', JSON.stringify(sub));
+  } finally {
+    rmSync(stubDir, { recursive: true, force: true });
+  }
 
   console.log(fail ? `\n✗ ${fail} failed, ${pass} passed` : `\n✓ all ${pass} selftests passed`);
   process.exit(fail ? 1 : 0);
