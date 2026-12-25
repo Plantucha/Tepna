@@ -458,6 +458,15 @@
           "unknown": 0
         },
         "dwellCoveredEpochs": 4,
+        "postureRuns": [
+          {
+            "startMs": 1781128800000,
+            "endMs": 1781128920000,
+            "pos": "supine",
+            "reason": null
+          }
+        ],
+        "postureStream": "chestAcc",
         "dwellLowCoverageEpochs": 0,
         "dwellCoveredFrac": 1,
         "dwellFracReason": null,
@@ -724,6 +733,15 @@
           "unknown": 0
         },
         "dwellCoveredEpochs": 4,
+        "postureRuns": [
+          {
+            "startMs": 1781215200000,
+            "endMs": 1781215320000,
+            "pos": "supine",
+            "reason": null
+          }
+        ],
+        "postureStream": "chestAcc",
         "dwellLowCoverageEpochs": 0,
         "dwellCoveredFrac": 1,
         "dwellFracReason": null,

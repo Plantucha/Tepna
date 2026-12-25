@@ -61,8 +61,9 @@
     }
     /* The one line a reader needs when NOTHING came back: the pass ran, it refused, and the quiet
        above is refusal rather than agreement. Only when no finding survived, because a night with
-       both a finding and a veto already shows the reader that the pass spoke. */
-    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length)) {
+       both a finding and a veto already shows the reader that the pass spoke. A refused shift is a
+       finding of the pass too, and `skewRefusedLines` names it. */
+    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length) && !(cs.refused && cs.refused.length)) {
       out.push('\u23f1 The clock-skew pass compared nothing after excluding ' + vetoes.length + ' recording(s), so the absence of a correction above is NOT agreement between the clocks.');
     }
     return out;
@@ -103,6 +104,18 @@
           (_pairSpoke ? 'The pairwise check did not name this node.' : 'The pairwise check named no node, so this line is the only notice of the correction.') +
           ' Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
+    });
+    /* A shift that no rate confirmed says so, also when a finding already names the node. */
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || a.confirmed !== false) return;
+      var why = {
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+        'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
+      };
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
     });
     return out;
   }
@@ -169,6 +182,65 @@
         (g.reason === 'no-single-clock' ? '. The other nodes do not show which clock is wrong' : '. One pair cannot show which clock is wrong') +
         ', so this check moved no events.' +
         by
+      );
+    });
+  }
+
+  /* A shift that the event fit proposed and the fusion did NOT apply. The reader must know that the events of
+     two devices can stand on different clocks, so each refused shift gets one line with its reason. */
+  function skewRefusedLines(cs) {
+    var why = {
+      'heart-rate-contradicts-the-shift': 'the heart rates of the devices agree better without it',
+      'breathing-rate-contradicts-the-shift': 'the breathing rates of the devices agree better without it',
+      'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
+      'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
+      'heart-rate-cannot-tell': 'the heart rates cannot decide',
+      'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
+    };
+    return ((cs && cs.refused) || []).map(function (r) {
+      var abs = Math.abs(r.offsetSec);
+      return (
+        '⏱ The events of ' +
+        r.node +
+        ' fit the other nodes better after a shift of ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        (r.offsetSec > 0 ? ' later' : ' earlier') +
+        '. The fusion did not apply it: ' +
+        (why[r.reason] || r.reason) +
+        '. Events of two devices can stand on different clocks, so read the event pairs of this night with care.'
+      );
+    });
+  }
+
+  /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
+  function rateSearchLines(cs) {
+    var found = cs && cs.rateSearch;
+    return ((found && found.findings) || []).map(function (f) {
+      var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      // A clock error belongs to a file, so the line names the file too.
+      var files = (f.files || []).filter(Boolean);
+      var others = (f.nodes || []).filter(function (n) {
+        return n !== f.node;
+      });
+      return (
+        (f.node
+          ? '⏱ The clock of ' +
+            f.node +
+            ' can be wrong' +
+            (files.length ? ' in ' + files.join(' and ') : '') +
+            '. Its heart rate fits ' +
+            (others.length ? others.join(' and ') : 'each other device') +
+            ' better after a shift of about ' +
+            min +
+            (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' +
+            f.nodes.join(' or ') +
+            ' can be wrong' +
+            (files.length ? ' (' + files.join(', ') + ')' : '') +
+            (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
+            ' after a shift of about ' +
+            min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });
   }
@@ -253,7 +325,12 @@
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            (held ? '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ' : '. Events were realigned by that amount before fusing (evidence: ') +
+            (!held
+              ? '. Events were realigned by that amount before fusing'
+              : held.reason === 'pooled-fit-refused'
+                ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved'
+                : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode) +
+            ' (evidence: ' +
             f.peakOverFloor +
             '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
         );
@@ -307,6 +384,10 @@
        that guard is false because every rec was vetoed. */
     var _silence = skewSilenceLines(cs);
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
+    var _refused = skewRefusedLines(cs);
+    for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
+    var _search = rateSearchLines(cs);
+    for (var _q = 0; _q < _search.length; _q++) warnAll.push(_search[_q]);
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;
@@ -391,12 +472,20 @@
         var li = L.ingest(json, filename);
         if (li && li.count) {
           WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          /* An earlier reading also absorbs no row, but it raises the left-out count, so the view changed. */
+          if (!li.rows && li.supplied && !(li.collisions && li.collisions.length)) WARN.push('⚠ Longitudinal: the view already holds a reading for each date of this file, so nothing changed.');
+          /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
+          if (li.undated) {
+            var one = li.undated === 1;
+            var word = (li.units.length === 1 ? li.units[0] : 'item') + (one ? '' : 's');
+            WARN.push('⚠ Longitudinal: ' + li.undated + ' ' + word + (one ? ' has' : ' have') + ' no usable date, so the view leaves ' + (one ? 'it' : 'them') + ' out.');
+          }
           /* IC-1 F4 — a night the store replaced is named on the app line, never left to the console. */
           if (li.collisions && li.collisions.length)
             WARN.push(
               '⚠ Longitudinal: ' +
                 li.collisions.length +
-                ' night(s) replaced by a same-key write (lost: ' +
+                ' reading(s) left out, because the view holds one for each node and date (from: ' +
                 (li.collisions
                   .map(function (c) {
                     return c.lostSrc;

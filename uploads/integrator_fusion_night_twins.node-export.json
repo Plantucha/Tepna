@@ -49,6 +49,7 @@
             "cells": [],
             "medianAbsMs": null,
             "medianDiffMs": null,
+            "nWrong": 0,
             "night": null,
             "node": "ECGDex",
             "reason": "no-firmware-intervals",
@@ -56,7 +57,8 @@
             "scored": 0,
             "startMs": 1782597600000,
             "windows": 0,
-            "worstAbsMs": null
+            "worstAbsMs": null,
+            "wrongAbsMs": null
           }
         ]
       },
@@ -146,6 +148,12 @@
             "skewed": false
           }
         ],
+        "rateSearch": {
+          "findings": [],
+          "pairs": [],
+          "reason": "no-two-heart-rates-to-compare"
+        },
+        "refused": [],
         "seamCensus": [
           {
             "node": "OxyDex",
@@ -1854,6 +1862,7 @@
         "available": false,
         "note": "No ACC / body-position series in any node export — positional analysis unavailable."
       },
+      "posture": null,
       "respiration": {
         "absentSources": [],
         "agree": true,
@@ -1929,6 +1938,7 @@
         "provenance": null,
         "version": "1.3"
       },
+      "sleepSources": null,
       "unmatched": {
         "desat": [],
         "surge": [
@@ -2056,6 +2066,7 @@
             "cells": [],
             "medianAbsMs": null,
             "medianDiffMs": null,
+            "nWrong": 0,
             "night": null,
             "node": "ECGDex",
             "reason": "no-firmware-intervals",
@@ -2063,7 +2074,8 @@
             "scored": 0,
             "startMs": 1782597600000,
             "windows": 0,
-            "worstAbsMs": null
+            "worstAbsMs": null,
+            "wrongAbsMs": null
           }
         ]
       },
@@ -2161,6 +2173,12 @@
             "skewed": false
           }
         ],
+        "rateSearch": {
+          "findings": [],
+          "pairs": [],
+          "reason": "no-two-heart-rates-to-compare"
+        },
+        "refused": [],
         "seamCensus": [
           {
             "node": "OxyDex",
@@ -2539,6 +2557,7 @@
         "available": false,
         "note": "No ACC / body-position series in any node export — positional analysis unavailable."
       },
+      "posture": null,
       "respiration": {
         "absentSources": [],
         "agree": true,
@@ -2614,6 +2633,7 @@
         "provenance": null,
         "version": "1.3"
       },
+      "sleepSources": null,
       "unmatched": {
         "desat": [
           {
@@ -3094,6 +3114,7 @@
             "cells": [],
             "medianAbsMs": null,
             "medianDiffMs": null,
+            "nWrong": 0,
             "night": null,
             "node": "ECGDex",
             "reason": "no-firmware-intervals",
@@ -3101,7 +3122,8 @@
             "scored": 0,
             "startMs": 1781564400000,
             "windows": 0,
-            "worstAbsMs": null
+            "worstAbsMs": null,
+            "wrongAbsMs": null
           }
         ]
       },
@@ -3116,6 +3138,12 @@
         "fits": {},
         "notApplied": [],
         "pairs": [],
+        "rateSearch": {
+          "findings": [],
+          "pairs": [],
+          "reason": "no-two-heart-rates-to-compare"
+        },
+        "refused": [],
         "seamCensus": [
           {
             "node": "ECGDex",
@@ -3447,6 +3475,7 @@
       ],
       "periodicBreathing": null,
       "positional": null,
+      "posture": null,
       "respiration": null,
       "schema": {
         "doc": "Integrator (Ganglior fusion layer) cross-signal findings. Times are floating wall-clock ms (tMs); string fields via fmtDateTime (UTC getters).",
@@ -3463,6 +3492,7 @@
         "provenance": null,
         "version": "1.3"
       },
+      "sleepSources": null,
       "unmatched": {
         "desat": [],
         "surge": []
