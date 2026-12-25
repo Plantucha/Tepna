@@ -193,7 +193,9 @@ function ecgRpeakTimes(text, runsText, opts) {
   /* artifact seconds out BEFORE refinement — ECGDex's own rule (pat-gate.js dropArtifactPeaks) */
   var conf = typeof ECGDSP.hrConfidence === 'function' ? ECGDSP.hrConfidence(rec.int16, bp, raw, rec.fs, rec.t0Ms) : null;
   var gated =
-    typeof PATGate !== 'undefined' && PATGate.dropArtifactPeaks ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms) : { kept: raw, nRaw: raw.length, nDropped: 0, artifactSec: 0, applied: false };
+    typeof PATGate !== 'undefined' && PATGate.dropArtifactPeaks
+      ? PATGate.dropArtifactPeaks(raw, conf, rec.fs, rec.t0Ms)
+      : { kept: raw, nRaw: raw.length, nDropped: 0, artifactSec: null, applied: false, reason: 'the artifact gate is not loaded' };
   var peaks = gated.kept;
   /* The UNION of the two unmeasured-second sets, so `sharedClock` divides by the time this leg really
      measured. Adding the two counts would subtract a second that is both rail-pinned and
