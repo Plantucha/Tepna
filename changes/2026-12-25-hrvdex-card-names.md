@@ -17,3 +17,5 @@ Four sentences of advice left the page, because a ratio of rMSSD is no advice on
 - the note of strong recovery with a green light for training. A high score now gives the balanced note.
 - "Rest day indicated" on the low rMSSD alert, and "Good day for higher intensity training" on the high one. Both alerts are neutral now.
 - "Recovery priority day" on the low Energy alert. The alert now says that the vendor score is below 30.
+
+The hero of HRVDex gives no advice now and names no autonomic state, because a vendor score alone shows neither. The tiers are "High", "Good", "Moderate" and "Low". The note names the vendor score, its band and the limits of the band. The Stress alert gives its limit and no advice. The limits and the colours do not change.

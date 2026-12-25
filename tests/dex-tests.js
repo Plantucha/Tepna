@@ -72425,7 +72425,11 @@
       T.ok('ANTI-VACUITY · the note function is in the render', /function hrvHeroNote\(score, reason\)/.test(rnd));
       T.ok('…and its one caller passes no ratio', /const note = hrvHeroNote\(score, r\._valueReason\);/.test(rnd));
       T.ok('no line tells a person to train, or grants a green light', !/green light for higher|Good day for higher|Strong parasympathetic/.test(rnd));
-      T.ok('a good score still reaches the balanced note', /band === 'good'\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd), 'the balanced note is gone');
+      /* Tern #25187 §3 — a vendor score shows no autonomic state and carries no advice. */
+      T.ok(
+        'no hero text or alert names an autonomic state or gives advice',
+        !/Balanced autonomic|Marked autonomic|planned training load|easy aerobic|prioriti[sz]e rest|Primed|Peak readiness|Train as planned|Keep it easy|Strained|breathwork|reduced training/i.test(rnd)
+      );
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
@@ -151139,12 +151143,24 @@
         T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null), 'This import carries no Welltory HRV score. The measured subscores below stand on their own.');
         T.ok('A1 · the absent-score note carries no "Upload" imperative', !/[Uu]pload/.test(env.HrvHeroNote(null)), env.HrvHeroNote(null));
         // The graded ladder keeps its four bands at 55 / 45 / 33, and its hues.
-        T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'Primed · Peak readiness');
-        T.eq('A1 · 54 falls to the ready band', env.HrvHeroTier(54).tier, 'Ready · Train as planned');
-        T.eq('A1 · 45 is still ready', env.HrvHeroTier(45).color, 'good');
+        T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'High');
+        T.eq('A1 · 54 falls to the good band', env.HrvHeroTier(54).tier, 'Good');
+        T.eq('A1 · 45 is still good', env.HrvHeroTier(45).color, 'good');
         T.eq('A1 · 44 is moderate, in the caution hue', env.HrvHeroCss(env.HrvHeroTier(44).color), 'var(--status-caution)');
-        T.eq('A1 · 32 is strained, in the concern hue', env.HrvHeroCss(env.HrvHeroTier(32).color), 'var(--status-concern)');
-        T.eq('A1 · a high score takes the balanced note', env.HrvHeroNote(60), 'Balanced autonomic state — proceed with your planned training load.');
+        T.eq('A1 · 32 is low, in the concern hue', env.HrvHeroCss(env.HrvHeroTier(32).color), 'var(--status-concern)');
+        /* Tern #25187 §3 — the note names the vendor score, its band and the limits, at each edge. */
+        [
+          [60, '60.0 is in the high band (55 or more)'],
+          [55, '55.0 is in the high band (55 or more)'],
+          [54.9, '54.9 is in the good band (45 to below 55)'],
+          [45, '45.0 is in the good band (45 to below 55)'],
+          [44.9, '44.9 is in the moderate band (33 to below 45)'],
+          [33, '33.0 is in the moderate band (33 to below 45)'],
+          [32.9, '32.9 is in the low band (below 33)'],
+          [0, '0.0 is in the low band (below 33)']
+        ].forEach(function (c) {
+          T.eq('A1 · the note of a score of ' + c[0] + ' names its band and limits', env.HrvHeroNote(c[0]), 'The Welltory HRV score of ' + c[1] + '.');
+        });
 
         /* A6 — an absent Resting HR used to paint the `good` class, so a dash read as a healthy
            reading. An unmeasured value is graded by nothing. */
@@ -191831,7 +191847,11 @@
           };
           var d0 = new Date(Date.UTC(2026, 0, 5, 7, 0, 0));
           var h0 = hero({ _hrv: 0, _date: d0 });
-          T.ok('hrvdex R3 · a MEASURED readiness score of 0 reads as the strained tier, not as a missing upload', h0.indexOf('Strained') >= 0 && h0.indexOf('Upload a Welltory') < 0, h0.slice(0, 200));
+          T.ok(
+            'hrvdex R3 · a MEASURED readiness score of 0 reads as the low tier, not as a missing upload',
+            h0.indexOf('in the low band') >= 0 && h0.indexOf('Upload a Welltory') < 0,
+            h0.slice(0, 200)
+          );
           var hN = hero({ _hrv: null, _date: d0 });
           /* Shrike A1, Tern decision of 2026-12-02 (board #11586): a row with no Welltory score is a
              MEASUREMENT short one column, and never an absent import, so the hero names the column
@@ -191839,8 +191859,8 @@
              and the neutral hue beside it, over the same DOM-stub realm. */
           T.ok('hrvdex R3 control · an ABSENT score names the absent column and asks for no upload', hN.indexOf('carries no Welltory HRV score') >= 0 && hN.indexOf('Upload') < 0, hN.slice(0, 200));
           T.ok('hrvdex R3 control · and it paints the neutral hue, not the concern hue', hN.indexOf('--readiness-color:var(--text)') >= 0 && hN.indexOf('--status-concern') < 0, hN.slice(0, 120));
-          T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('Primed') >= 0);
-          T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('Ready') >= 0);
+          T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('in the high band') >= 0);
+          T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('in the good band') >= 0);
           var cls = function (html, label) {
             var m = new RegExp('rs-val (\\w+)">[^]*?</div><div class="rs-label">' + label).exec(html);
             return m && m[1];
@@ -191934,10 +191954,10 @@
           T.eq('bands · SDNN 55, CAI 45 and HF 35 are amber on the bench card, as in the tiles', [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','), 'warn,warn,warn');
           T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,warn,warn');
           [
-            [45, 'good', 'Ready'],
-            [44, 'warn', 'Moderate'],
-            [33, 'warn', 'Moderate'],
-            [32, 'bad', 'Strained']
+            [45, 'good', 'in the good band'],
+            [44, 'warn', 'in the moderate band'],
+            [33, 'warn', 'in the moderate band'],
+            [32, 'bad', 'in the low band']
           ].forEach(function (c) {
             var x = surfaces({ _hrv: c[0] });
             T.eq('bands · a score of ' + c[0] + ' takes one band in the hero and in the tile', x.tileBand('HRV Score') + ' ' + (x.hero.indexOf(c[2]) >= 0), c[1] + ' true');
@@ -191945,7 +191965,7 @@
           T.ok('bands · the LF/HF caption prints the limits that grade it', full.tile('LF/HF').indexOf('0.4–2.5 optimal') >= 0, full.tile('LF/HF').slice(0, 300));
           T.ok('bands · the rMSSD vs baseline caption prints its limit', full.tile('rMSSD vs baseline').indexOf('>1 = above baseline') >= 0, full.tile('rMSSD vs baseline').slice(0, 300));
           T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
-          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33–45)') >= 0);
+          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33 to below 45)') >= 0);
           /* THE PLANT: one moved limit moves each surface that shows the metric. */
           var probe = { _sdnn: 66, d_ari: 1.1, d_lfhf: 2.4 };
           var before = surfaces(probe);
@@ -192107,9 +192127,9 @@
 
           /* JAY-HRV-4 — the number that prints is the number that is graded. */
           var h546 = hero({ _hrv: 54.603, _date: d0 });
-          T.ok('HRV-4 · 54.603 prints 54.6 and is not Primed', />54\.6</.test(h546) && h546.indexOf('Primed') < 0, h546.slice(0, 300));
+          T.ok('HRV-4 · 54.603 prints 54.6 and is not in the high band', />54\.6</.test(h546) && h546.indexOf('in the good band') >= 0, h546.slice(0, 300));
           var h5496 = hero({ _hrv: 54.96, _date: d0 });
-          T.ok('HRV-4 · 54.96 prints 55.0 and is Primed', />55\.0</.test(h5496) && h5496.indexOf('Primed') >= 0, h5496.slice(0, 300));
+          T.ok('HRV-4 · 54.96 prints 55.0 and is in the high band', />55\.0</.test(h5496) && h5496.indexOf('in the high band') >= 0, h5496.slice(0, 300));
           T.eq(
             'HRV-4 · for each metric with decimals, a value grades as its printed text does',
             H.run(
@@ -192122,7 +192142,7 @@
           /* JAY-HRV-2 — a vendor row of zeros is no reading on the cards. */
           var zeros = { _hrv: 0, _rmssd: 0, _sdnn: 0, _stress: 0, _energy: 0, _date: d0 };
           var hZ = hero(zeros);
-          T.ok('HRV-2 · a row of zeros shows a dash and no tier', hZ.indexOf('class="readiness-score">—<') >= 0 && hZ.indexOf('Strained') < 0, hZ.slice(0, 300));
+          T.ok('HRV-2 · a row of zeros shows a dash and no tier', hZ.indexOf('class="readiness-score">—<') >= 0 && hZ.indexOf('in the low band') < 0, hZ.slice(0, 300));
           T.ok('HRV-2 · …and no zero rMSSD, SDNN or Stress', hZ.indexOf('rs-val') < 0, hZ.slice(0, 600));
           T.eq('HRV-2 · the bench card takes no colour', bench(0), null);
           H.sb.__rec = { _hrv: 0, _rmssd: 42, _sdnn: 55, _stress: 0 };
@@ -192261,7 +192281,7 @@
           T.ok('HR-3 F1 · a clock-seam row names the refusal in its tier', heroRef.indexOf('clock-seam') >= 0 && heroRef.indexOf('No Welltory score in this import') < 0, heroRef.slice(0, 200));
           T.ok('CONTROL · a null score with no reason keeps the Welltory sentence', hero({ _hrv: null, _date: d0 }).indexOf('No Welltory score in this import') >= 0);
           T.eq('HR-3 F1 · hrvHeroTier names the reason', H.run("hrvHeroTier(null, 'too-few-beats').tier"), 'No value · this node refused (too-few-beats)');
-          T.eq('CONTROL · a measured score ignores a reason', H.run("hrvHeroTier(60, 'clock-seam').tier"), 'Primed · Peak readiness');
+          T.eq('CONTROL · a measured score ignores a reason', H.run("hrvHeroTier(60, 'clock-seam').tier"), 'High');
           var benchCls = function (rec) {
             H.sb.__rec = rec;
             H.run('renderHrvBench(__rec)');

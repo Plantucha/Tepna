@@ -317,7 +317,7 @@ function hrvShow(id, v) {
 }
 
 /* ∅ JAY-HRV-2 — A VENDOR 0 PRINTED AS THE WORST DAY ON THE SCALE. The DSP reads an rMSSD or an SDNN as
-   measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0 · Strained" and
+   measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0" in its lowest tier and
    "↓ 47.4ms vs prev" for the same row. The cards read this view of a row. A dispersion at or below 0
    is absent. A vendor score at or below 0 is absent when such a dispersion stands beside it, because
    the vendor wrote a blank row; a score of 0 beside real dispersions, or alone, is a reading. */
@@ -365,8 +365,8 @@ function hrvHeroTier(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
-  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'Primed · Peak readiness' : 'Ready · Train as planned' };
-  return { color, tier: color === 'warn' ? 'Moderate · Keep it easy' : 'Strained · Prioritize rest' };
+  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'High' : 'Good' };
+  return { color, tier: color === 'warn' ? 'Moderate' : 'Low' };
 }
 
 /* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `kgrade` and the Baevsky
@@ -384,10 +384,12 @@ function hrvHeroCss(color) {
 function hrvHeroNote(score, reason) {
   if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
-  const band = hrvGrade('_hrv', score);
-  if (band === 'good') return 'Balanced autonomic state — proceed with your planned training load.';
-  if (band === 'warn') return `The HRV score is in the moderate band (${HRV_BANDS._hrv.warn}–${HRV_BANDS._hrv.good}) — favour easy aerobic work and recovery.`;
-  return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+  /* The vendor does not publish how it computes the score, so the note names the score, its band and
+     the limits of the band. It names no autonomic state and gives no advice (Tern #25187 §3). */
+  const { warn, good, top } = HRV_BANDS._hrv;
+  const tier = hrvHeroTier(score).tier;
+  const limits = { High: `${top} or more`, Good: `${good} to below ${top}`, Moderate: `${warn} to below ${good}`, Low: `below ${warn}` }[tier];
+  return `The Welltory HRV score of ${hrvShow('_hrv', score)} is in the ${tier.toLowerCase()} band (${limits}).`;
 }
 
 /* Shrike A6 — the Resting HR cell passed the `good` class unconditionally, so an absent HR read in
@@ -429,7 +431,7 @@ function hrvRowWhen(r) {
 }
 
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
-   scope's verdict stayed on every surface: the hero kept its score and its "Primed · Peak readiness",
+   scope's verdict stayed on every surface: the hero kept its score and its top tier,
    the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
    no measurement in it. A scope is a VIEW, so this is reduced coverage and never a refusal: the page
    states the empty view and paints no number (Tern decision, board #11586 A2). */
@@ -1134,7 +1136,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'red',
       icon: '🚨',
-      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowWhen(r)} exceeds 70. Consider breathwork or reduced training load.`
+      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowWhen(r)} exceeds 70.`
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
