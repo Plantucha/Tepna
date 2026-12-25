@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** PROPOSED — 2026-12-24 (study only, no code. Tern has the faults D1 to D8, board #24970 and #24973. The probes P1 to P5 wait for the owner.) · **Created:** 2026-12-24
+**Status:** PROPOSED — 2026-12-24 (study only, no code. Tern ruled FIX on D1 to D8, board #24983. The probes P1 to P5 wait for the owner.) · **Created:** 2026-12-24
 
 # One capture contract for each device of the capture host
 
@@ -56,7 +56,7 @@ The daemon started 124 times in the window. For the Verity and the H10, our own 
 
 ### 2.3 Faults found
 
-| Key | Proposed grade | Fault | Board |
+| Key | Grade | Fault | Board |
 |---|---|---|---|
 | D1 | medium | A refused write of the ring or the Muse does not show in the status, the metrics or the monitor. It is in the journal only. | #24970 |
 | D2 | medium | The Polar presence scan has no lock and breaks a connect of another sensor. 134 of 259 Muse `InProgress` errors fit in time; a shifted control gives 4 to 10. | #24970 |
@@ -130,7 +130,7 @@ A source test proves that a call exists. It does not prove that the call works. 
 
 ## 5 · Better ways, in order of gain for cost
 
-- [ ] **U1 · One FIND step (D2, D3).** Scan under the lock before each connect of a Polar or the Muse. The same 10,203 tries with a scan of 5 s hold the lock for 14 hours, not 85. That is 4 % of the time, not 24 %. **Condition:** P1 shows that a worn sensor answers in that time.
+- [ ] **U1 · One FIND step (D2, D3).** Scan under the lock before each connect of a Polar or the Muse. See the conditions and the size below. **This unit does not go on the box before P1 has a result.**
 - [ ] **U2 · One writer-health helper (D1).** One test asserts two publish places. It changes to "each live runner".
 - [ ] **U3 · The Muse meets duties 3, 4, 8 and 9 (D4, D5, D8).**
 - [ ] **U4 · Count the ring's connects and the lock wait (D6).** Do this before U1, so that U1 has a before and an after.
@@ -139,6 +139,23 @@ A source test proves that a call exists. It does not prove that the call works. 
 - [ ] **U7 · Fewer daemon starts while a sensor is worn.** Our starts cut 163 links in the window. First count which of the 124 starts came from the auto-update and which from a person. The owner decides on a rule.
 
 Order: U4, U2, U3, U6, U1, U5. U7 is separate.
+
+### U1: the conditions and the size
+
+Tern set four conditions (board #24983):
+
+1. The scan holds the lock for a short fixed time, and that time has a test. Until P1 runs, the time is 6 s, as in the present presence check.
+2. A scan that cannot answer does not mean "absent". The runner then connects as it does today.
+3. A scan never runs for a sensor with a live link.
+4. A worn sensor that the scan does not see still gets a connect. After a few empty scans in sequence, the runner makes one full connect with no scan before it. The log counts these connects.
+
+**Size.** The 10,203 tries of the window held the lock for 85 hours, 24 % of the time. With a scan of 6 s alone they hold it for 17 hours, 5 %.
+
+Condition 4 costs part of that gain. With one full connect after each 5 empty scans, the figure is about 28 hours, 8 %. The count of 5 is an example. These figures assume the same number of tries.
+
+**This changes an earlier decision.** `CONNECT-LOCK-DUTY-CYCLE-2026-08-09-BRIEF.md` put the presence scan outside each lock on purpose. At that time, an absent sensor held the lock for 42 s of connect, and a free scan of 6 s removed that cost. The price was not visible then: a scan with no lock can break a connect of another sensor (D2). The ring's connect took the lock for its scan on 2026-08-26 for the same cause.
+
+So U1 pays 6 s of lock to remove the collision.
 
 ### What this brief does not propose
 

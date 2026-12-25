@@ -44,6 +44,8 @@ One doomed connect per reconnect cycle (~70–110 s) is **53 %** on its own. Abs
 it is a scan — and was being paid for at connect-timeout prices, under a lock that excludes every other
 device.
 
+> **Note, 2026-12-24.** Row 5 put the presence scan outside each lock. Counts of 15 days show a price for that: the scan can break a connect of another sensor. `CAPTURE-DEVICE-CONTRACT-2026-12-24-BRIEF.md` (U1) proposes the scan under the lock, for a short fixed time. It is not built.
+
 ## The generalisable lesson
 
 Each earlier fix attacked the quantity it could see. #1 and #2 saw a *duration* and bounded it; #3 saw a
