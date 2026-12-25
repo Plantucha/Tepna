@@ -173,7 +173,10 @@ def post_tz(
 
 
 def web_token(path: str) -> str | None:
-    """`web.token` from the capture config, or None when the file or the key is absent."""
+    """`web.token` from the capture config, or None when the file or the key is absent.
+
+    A config that is no YAML is a ValueError, the error that `main` answers. Its text names the line and never
+    quotes it: the parser's own message prints the line, and that line can hold the token."""
     import yaml
 
     try:
@@ -181,7 +184,12 @@ def web_token(path: str) -> str | None:
             cfg = yaml.safe_load(f) or {}
     except FileNotFoundError:
         return None
-    tok = (cfg.get("web") or {}).get("token") if isinstance(cfg, dict) else None
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = "" if mark is None else f" at line {mark.line + 1}"
+        raise ValueError(f"the config is not readable as YAML{where}") from None
+    web = cfg.get("web") if isinstance(cfg, dict) else None
+    tok = web.get("token") if isinstance(web, dict) else None
     return str(tok) if tok else None
 
 
@@ -224,13 +232,15 @@ def main(
 
     try:
         clock = fetch(base + "/api/clock")
-        state = fetch(base + "/api/state")
         fix = fix_reader()
+        lookup = lookup_factory() if fix is not None else None
+        # LAST, because it is the interlock. The fix can take 10 s, and a file that opened in that time
+        # must stop the set.
+        state = fetch(base + "/api/state")
     except (OSError, ValueError) as exc:  # URLError and socket errors are OSError; bad JSON is ValueError
         print(json.dumps({"action": "refuse", "reason": "read-error", "detail": str(exc)}))
         return 1
     current = clock.get("timezone") if isinstance(clock, dict) else None
-    lookup = lookup_factory() if fix is not None else None
     plan = run(fix, state if isinstance(state, dict) else {}, current, lookup, today().year)
     plan["applied"] = False
     if plan["action"] == "set" and args.apply:

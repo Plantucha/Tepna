@@ -1101,3 +1101,39 @@ def test_poll_cycle_reads_the_key_before_the_connect():
             )
         )
     assert got == [(bytes.fromhex(CREDS["masterPairKey"]), CREDS["clientId"])]
+
+
+def test_a_full_disk_costs_the_rows_and_never_the_loop(caplog):
+    """The two sidecar writes of a good poll stood outside the guard, so `ENOSPC` ended the detector."""
+
+    class _Full(_Writer):
+        def write(self, *args):
+            super().write(*args)
+            raise OSError(28, "No space left on device")
+
+    sw, cw, seen = _Full(), _Full(), []
+
+    async def fake_poll(**_kw):
+        return "decision", None, (1000.0, None, None)
+
+    with caplog.at_level("WARNING"):
+        _run(
+            R.run_shadow_loop(
+                connect=None,
+                creds=CREDS,
+                supervisor=CPAPSessionSupervisor(),
+                is_capturing=lambda: False,
+                session_writer=sw,
+                clock_writer=cw,
+                host_epoch=_epochs(),
+                sleep=_no_sleep,
+                poll_interval_s=5.0,
+                should_stop=_stopper(2),
+                on_cycle=lambda d, a: seen.append((d, a)),
+                poll_cycle=fake_poll,
+            )
+        )
+    assert sw.rows == [("decision",)] * 2 and len(cw.rows) == 2, "the second poll ran, and each writer was asked"
+    assert seen == [("decision", None)] * 2
+    said = [r.getMessage() for r in caplog.records if "shadow row not written" in r.getMessage()]
+    assert len(said) == 4 and "OSError" in said[0] and "No space left" in said[0]

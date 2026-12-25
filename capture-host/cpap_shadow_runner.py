@@ -260,13 +260,24 @@ async def run_shadow_loop(
             _notify_unreachable(on_unreachable, e)
             await sleep(poll_interval_s)
             continue
-        session_writer.write(decision)
+        _write_row(session_writer, decision)
         host_s, device_iso, device_epoch = clock_row
         offset = (host_s - device_epoch) if device_epoch is not None else None
-        clock_writer.write(_utc_iso(host_s), host_s, device_iso, device_epoch, offset)
+        _write_row(clock_writer, _utc_iso(host_s), host_s, device_iso, device_epoch, offset)
         if on_cycle is not None:
             on_cycle(decision, anchor)
         await sleep(poll_interval_s)
+
+
+def _write_row(writer, *row) -> None:
+    """Write one sidecar row of a GOOD poll. A write that fails costs the row and never the loop.
+
+    A full disk raised out of `run_shadow_loop` here and ended the detector for the rest of the run, while
+    the row of a failed poll was already safe (`_write_unreachable`)."""
+    try:
+        writer.write(*row)
+    except Exception as e:  # noqa: BLE001
+        log.warning("AS11 shadow row not written (%s: %s) — the polls go on", type(e).__name__, e)
 
 
 def _hold(supervisor, host_epoch) -> None:

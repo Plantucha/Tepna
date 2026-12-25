@@ -88,13 +88,21 @@ def back_check_from_verdict(obj) -> tuple[str, int | None, int | None] | None:
     return UNKNOWN, clips, held
 
 
+def constant_count(summary: dict | None) -> int:
+    """The channels that hold one value from end to end, over the class-B blocks of the summary."""
+    blocks = summary.get("class_b") if isinstance(summary, dict) else None
+    rows = blocks if isinstance(blocks, list) else []
+    return sum(len(nightqc.constant_channels(b)) for b in rows if isinstance(b, dict))
+
+
 def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
     """(verdict, clip_regions, held_streams) for the end-of-night class-B back-check.
 
     Three outcomes, and the third is the one that must not be flattened into the second:
-      * `ok`      — the back-check ran, no stream is held, and no file is clipped over
-                    `nightqc.CLIPPED_SHARE_MAX`. The clipped regions under it are still counted.
-      * `fail`    — it ran and found at least one of either.
+      * `ok`      — the back-check ran, no stream is held, no channel holds one value from end to end,
+                    and no file is clipped over `nightqc.CLIPPED_SHARE_MAX`. The clipped regions under
+                    it are still counted.
+      * `fail`    — it ran and found at least one of the three.
       * `unknown` — it did NOT run: the key is absent, which is what a summary written by a daemon
                     predating the back-check looks like (measured on the 2026-09-06 night, whose
                     QC-SUMMARY.json carries no `class_b` key at all). It is also the word for clipped
@@ -154,7 +162,7 @@ def back_check(summary: dict | None) -> tuple[str, int | None, int | None]:
         return UNKNOWN, None, None
     # The one rule of `nightqc.backcheck_verdict`: a file over the limit fails, and a file that nobody can
     # size is unknown.
-    if any((x or 0) > nightqc.CLIPPED_SHARE_MAX for x in shares):
+    if constant_count(summary) or any((x or 0) > nightqc.CLIPPED_SHARE_MAX for x in shares):
         return "fail", clips, held
     return (UNKNOWN if None in shares else "ok"), clips, held
 
@@ -307,7 +315,9 @@ def build(
     # A HELD stream is named in the line rather than folded into the clip count: "25 clipped regions"
     # and "a stream was pinned all night" are different findings and call for different actions. It is
     # shown only when there is one, so a clean night's line does not grow a permanent "(0 held)".
-    held_note = "" if not held else " (%d held)" % held
+    # A CONSTANT channel is named for the same reason: "0 spans, back-check fail" gives no cause.
+    flat = constant_count(summary)
+    held_note = ("" if not held else " (%d held)" % held) + ("" if not flat else " (%d constant)" % flat)
     # §2.4's discipline: this goes in the FILE, not in `line` — the one-line digest stays what it is.
     # A count with no harm term beside it is exactly what sent a reader after fragmentation that was
     # not there, so the pair is rendered as one field or not at all.

@@ -164,12 +164,12 @@ def test_pmd_negotiations_counts_every_start_and_reports_a_rate_only_when_they_A
         ],
     )
     got = nightqc.pmd_negotiations(d)
-    assert got[("Verity", "ppg")] == {"chosen": 55, "offered": "28,44,55", "starts": 2}
-    assert got[("Verity", "acc")] == {"chosen": None, "offered": "26,52", "starts": 1}, (
+    assert got[("Verity", "ppg")] == {"chosen": 55, "chosen_min": 55, "offered": "28,44,55", "starts": 2}
+    assert got[("Verity", "acc")] == {"chosen": None, "chosen_min": None, "offered": "26,52", "starts": 1}, (
         "a refused START claims no RATE — but it still reports the MENU the device named before "
         "refusing, because the menu is a property of the device and not of the outcome"
     )
-    assert got[("Verity", "gyro")] == {"chosen": None, "offered": "26,52", "starts": 2}, (
+    assert got[("Verity", "gyro")] == {"chosen": None, "chosen_min": 26, "offered": "26,52", "starts": 2}, (
         "a session that began at two rates was captured at neither — null, not a first or a mean"
     )
     assert nightqc.pmd_negotiations(str(tmp_path / "nope")) == {}
@@ -183,14 +183,19 @@ def test_a_device_that_only_ever_REFUSES_still_reports_its_menu(tmp_path):
     the menu is reported because the device named it."""
     d = _sidecar(tmp_path, ["t;Polar Sense;A;acc;52;52;52;in_charger;negotiated"] * 63)
     got = nightqc.pmd_negotiations(d)[("Polar Sense", "acc")]
-    assert got == {"chosen": None, "offered": "52", "starts": 63}
+    assert got == {"chosen": None, "chosen_min": None, "offered": "52", "starts": 63}
 
 
 def test_a_row_with_NO_menu_at_all_contributes_nothing_to_offered(tmp_path):
     """A blank menu column means no settings were read — an absence, and it must not become the
     device's answer, nor collide with a real menu into a disagreement that nulls both."""
     d = _sidecar(tmp_path, ["t;V;A;ppg;;;;in_charger;fixed", "t;V;A;ppg;176;28,44,55;55;ok;negotiated"])
-    assert nightqc.pmd_negotiations(d)[("V", "ppg")] == {"chosen": 55, "offered": "28,44,55", "starts": 2}
+    assert nightqc.pmd_negotiations(d)[("V", "ppg")] == {
+        "chosen": 55,
+        "chosen_min": 55,
+        "offered": "28,44,55",
+        "starts": 2,
+    }
 
 
 def test_a_blank_rate_on_a_started_row_is_an_absence_not_a_zero(tmp_path):
@@ -218,3 +223,21 @@ def test_rate_reality_carries_the_middle_term_and_nulls_it_when_the_night_has_no
     os.unlink(os.path.join(d, writers.PMDNEG_NAME))
     bare = nightqc.rate_reality(d, [dev])[0]
     assert bare["negotiated_hz"] is None and bare["offered_hz"] is None and bare["negotiated_starts"] is None
+
+
+def test_the_reader_names_its_encoding_and_reads_past_a_torn_row(tmp_path, monkeypatch):
+    path = _row(tmp_path, chosen=55, offered=None)[1]
+    head, row = open(path, encoding="utf-8").read().splitlines()
+    with open(path, "wb") as fh:
+        fh.write("\n".join([head, "torn;row", row, ""]).encode() + b"\xff\n")
+    real, calls = open, []
+
+    def spy(name, *a, **kw):
+        calls.append((os.path.basename(str(name)), kw))
+        return real(name, *a, **kw)
+
+    monkeypatch.setattr("builtins.open", spy)
+    got = nightqc.pmd_negotiations(os.path.dirname(path))
+    assert calls == [(writers.PMDNEG_NAME, {"encoding": "utf-8", "errors": "replace"})]
+    # A row with a rate and no menu states no menu. The rate does not stand in for it.
+    assert got == {("Polar Sense", "ppg"): {"chosen": 55, "chosen_min": 55, "offered": None, "starts": 1}}
