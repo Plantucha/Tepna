@@ -3790,7 +3790,9 @@
                   nocturnalHyposUnstamped: f.morph.nHyposUnstamped,
                   hypoScope: f.morph.hypoScopeReason == null ? f.morph.hypoScopeBasis : f.morph.hypoScopeReason,
                   qtcGlucoseTrend: f.morph.qtcTrend ? { nEpochs: f.morph.qtcTrend.n, pearsonR: f.morph.qtcTrend.r, qtcRangeMs: f.morph.qtcTrend.qtcRange, note: f.morph.qtcTrend.note } : null,
-                  tWaveAlternans: f.morph.twa ? { uv: f.morph.twa.uv, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note } : null,
+                  tWaveAlternans: f.morph.twa
+                    ? { uv: f.morph.twa.uv, controlUv: f.morph.twa.controlUv != null ? f.morph.twa.controlUv : null, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note }
+                    : null,
                   trendAvailable: !!f.morph.trendAvailable,
                   twaAvailable: !!f.morph.twaAvailable,
                   consumerNote: 'GlucoDex consumes morphology.qtcTrend[] / timeseries.epochs[].qtc / morphology.twa when ECGDex exports them; falls back to summary QTc otherwise.',

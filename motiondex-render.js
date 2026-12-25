@@ -228,8 +228,12 @@
       i;
     for (i = 0; i < POS_ORDER.length; i++) {
       var p = POS_ORDER[i],
-        f = p === 'side' ? (dwellFrac.left || 0) + (dwellFrac.right || 0) : dwellFrac[p] || 0;
-      if (f <= 0) continue;
+        f = null;
+      // Side is the two lateral shares together. A share that is not in the record adds nothing and draws nothing.
+      (p === 'side' ? ['left', 'right'] : [p]).forEach(function (k) {
+        if (dwellFrac[k] != null) f = f == null ? dwellFrac[k] : f + dwellFrac[k];
+      });
+      if (f == null || f <= 0) continue;
       seg += '<span class="mx-seg mx-seg-' + p + '" style="flex:' + f.toFixed(4) + '" title="' + esc(POS_LABEL[p]) + ' ' + pct(f) + '"></span>';
       legend += '<span class="mx-lg">' + (POS_REG[p] ? evBadge(POS_REG[p]) : '') + '<i class="mx-dot mx-seg-' + p + '"></i>' + esc(POS_LABEL[p]) + ' ' + pct(f) + '</span>';
     }
