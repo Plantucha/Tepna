@@ -92,6 +92,16 @@
       var parseFn = ppg && typeof ppg.parsePPG === 'function' ? ppg.parsePPG : typeof root.PPGDSP !== 'undefined' && typeof root.PPGDSP.parsePPG === 'function' ? root.PPGDSP.parsePPG : null;
       if (!parseFn) return root.SignalFrame.toSignalFrame('ppg', { usable: false, reason: 'o2ring-ppg: PpgDex/PPGDSP not in scope (load ppgdex-dsp.js before this adapter)' }, prov);
 
+      /* ∅ AN UNREADABLE SIDECAR IS PRESENT AND GAVE NOTHING (Tern #26544, A3). The text `junk` parses
+         to an object with no parameter line, no column header, no final line and no row. That is not
+         a sidecar with a header and no row, which is a real answer of zero. The test reads the parsed
+         object of the DSP parser by reference; this adapter parses no sidecar text of its own. */
+      var unreadable = function (sc) {
+        if (!sc || typeof sc !== 'object' || sc.err) return false;
+        var rows = sc.rows || sc.spans || [];
+        return sc.params == null && sc.minRun == null && !sc.sawHeader && rows.length === 0 && sc.runsDetected == null && sc.seamsReported == null && sc.examined == null;
+      };
+      var UNREADABLE = ' companion present, and it gave no usable data (unreadable: no parameter line, no header, no final line and no row)';
       var rec;
       try {
         // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar, when the drop paired one
@@ -113,6 +123,10 @@
         return root.SignalFrame.toSignalFrame('ppg', { usable: false, reason: 'o2ring-ppg: parse error — ' + ((e && e.message) || e) }, prov);
       }
 
+      var sideDsp = root.PPGDSP || ppg;
+      if (runsText && sideDsp && typeof sideDsp.parsePinnedRuns === 'function' && unreadable(sideDsp.parsePinnedRuns(runsText))) prov.warnings.push('RUNS' + UNREADABLE);
+      if (seamsText && rec && unreadable(rec.seamsSidecar)) prov.warnings.push('SEAMS' + UNREADABLE);
+
       if (!rec || !rec.ch || !rec.ch.length || !rec.n || rec.n < 10)
         return root.SignalFrame.toSignalFrame(
           'ppg',
@@ -133,6 +147,11 @@
         },
         prov
       );
+
+      /* ∅ AN ABSENT START TIME SAYS SO (Tern #26544, A2). `t0Ms` null is correct when no host stamp
+         of the file is readable. The frame is still usable, so the warning is the only place that
+         tells a reader why the record has no start time. */
+      if (rec.t0Ms == null) prov.warnings.push('no readable host stamp: the start time of the record is absent');
 
       /* …AND THE SEAM SIDECAR'S PARSE CROSSES THE FRAME BOUNDARY, because `PpgDex.compute()` REBUILDS
          the analyze-rec from `samples` and drops anything this adapter does not carry — the §2(b)

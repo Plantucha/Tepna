@@ -97941,6 +97941,67 @@
       });
     });
 
+    /* THE TWO PPG ADAPTERS — Tern #26544, A1 to A3 (finding #26542). Made-up input only.
+       A1: the vendor test of `polar-sense-ppg` now comes before its 0.97 line.
+       A2: a record with no readable host stamp keeps `t0Ms` null and says so in a warning.
+       A3: a sidecar that nobody can read warns; a sidecar with its parameter line does not. */
+    group('PPG adapters ∅ — the vendor test comes first, an absent start time warns, an unreadable sidecar warns', 'polar-sense-ppg · o2ring-ppg · absence · ∅', function (T) {
+      var SA = env.SignalAdapters;
+      if (!SA || typeof SA.byId !== 'function' || !env.SignalFrame || !env.PPGDSP) {
+        T.skip('SignalAdapters, SignalFrame and PPGDSP available', 'not loaded');
+        return;
+      }
+      var pol = SA.byId('polar-sense-ppg'),
+        ring = SA.byId('o2ring-ppg');
+      var H3 = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+        H1 = 'Phone timestamp;sensor timestamp [ns];channel 0';
+      // A1
+      T.eq('A1 · a ring name with the word "sense" gets 0 from polar-sense-ppg', pol.detect({ name: 'Wellue_O2Ring_sense_PPG.txt' }, H1), 0);
+      T.eq('A1 · …and 0.97 from o2ring-ppg', ring.detect({ name: 'Wellue_O2Ring_sense_PPG.txt' }, H1), 0.97);
+      T.eq('A1 · a ring name with "polar" in the first line gets 0 too', pol.detect({ name: 'Wellue_O2Ring-S_1234_20260612222830_PPG.txt' }, '# polar\n' + H1), 0);
+      T.eq('A1 control · a Polar name keeps 0.97', pol.detect({ name: 'Polar_Sense_ABC_20260612_222830_PPG.txt' }, H3), 0.97);
+      T.eq('A1 control · a bare _PPG name keeps 0.85', pol.detect({ name: 'x_PPG.txt' }, H3), 0.85);
+      // A2 and A3
+      var T0 = Date.UTC(2026, 5, 12, 22, 28, 30);
+      var text = function (one, stamp) {
+        var L = [one ? H1 : H3];
+        for (var i = 0; i < 55 * 60; i++) {
+          var t = i / 55;
+          var v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+          L.push((stamp ? new Date(T0 + Math.round(t * 1000)).toISOString().replace('Z', '') : 'junk') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + (one ? '' : ';' + (v + 3) + ';' + (v - 2) + ';650500'));
+        }
+        return L.join('\n');
+      };
+      var warn = function (f) {
+        return ((f && f.provenance && f.provenance.warnings) || []).join(' | ');
+      };
+      [
+        [pol, false, 'polar-sense-ppg'],
+        [ring, true, 'o2ring-ppg']
+      ].forEach(function (row) {
+        var ad = row[0],
+          id = row[2];
+        var bad = SA.runAdapter(ad, text(row[1], false), {});
+        T.eq(id + ' A2 · no readable host stamp: t0Ms stays null', bad.t0Ms, null);
+        T.eq(id + ' A2 · …the frame stays usable', bad.usable, true);
+        T.ok(id + ' A2 · …and one warning names the absent start time', /no readable host stamp/.test(warn(bad)), warn(bad));
+        var good = SA.runAdapter(ad, text(row[1], true), {});
+        T.eq(id + ' A2 control · a record with stamps has no warning', warn(good), '');
+        var junk = SA.runAdapter(ad, text(row[1], true), { companions: { runs: 'junk', seams: 'junk' } });
+        T.ok(id + ' A3 · an unreadable RUNS text warns', /RUNS companion present[^|]*unreadable/.test(warn(junk)), warn(junk));
+        T.ok(id + ' A3 · an unreadable SEAMS text warns', /SEAMS companion present[^|]*unreadable/.test(warn(junk)), warn(junk));
+        var par = SA.runAdapter(ad, text(row[1], true), { companions: { runs: '# stream=PPG rule=run-length min_run=5\n' } });
+        T.ok(id + ' A3 control · a RUNS text with its parameter line does not warn as unreadable', !/unreadable/.test(warn(par)), warn(par));
+      });
+      var accL = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var k = 0; k < 400; k++) accL.push(new Date(T0 + k * 20).toISOString().replace('Z', '') + ';' + (5e12 + k * 2e7) + ';10;20;1000');
+      var accJunk = SA.runAdapter(pol, text(false, true), { companions: { acc: accL.join('\n'), accruns: 'junk' } });
+      T.ok('polar-sense-ppg A3 · an unreadable ACCRUNS text warns', /ACCRUNS companion present[^|]*unreadable/.test(warn(accJunk)), warn(accJunk));
+      T.ok('polar-sense-ppg A3 · …and the ACC rows still reach the frame', !!(accJunk.acc && accJunk.acc.length), 'acc ' + (accJunk.acc && accJunk.acc.length));
+      var accPar = SA.runAdapter(pol, text(false, true), { companions: { acc: accL.join('\n'), accruns: '# stream=ACC rule=run-length min_run=5\n' } });
+      T.ok('polar-sense-ppg A3 control · an ACCRUNS text with its parameter line does not warn', !/ACCRUNS/.test(warn(accPar)), warn(accPar));
+    });
+
     group('Companion adapters ∅ — a present companion that gives nothing warns; an absent one does not', 'polar-h10-ecg · polar-acc · polar-sense-ppg · absence', function (T) {
       var SA = env.SignalAdapters;
       if (!SA || typeof SA.byId !== 'function' || !env.SignalFrame) {
