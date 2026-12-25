@@ -1464,7 +1464,7 @@ import { PPGUI } from './ppgdex-render.js';
           const q = pctCls(s.analyzablePct, 90, 75);
           return `<button class="sess-item ${active ? 'active' : ''}" data-key="${key}">
       <div class="si-top"><span class="si-date">${DSP.fmtDateTime(s.t0Ms)}${sensorTag(s)}</span><span class="si-q ${q}">${pctTxt(s.analyzablePct)}</span></div>
-      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${window.PPGProfile.withBeatCount(String(numTxt(s.rmssd)), s)}</div></button>`;
+      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${numTxt(s.rmssd)}</div></button>`;
         })
         .join('');
     wrap.querySelectorAll('.sess-item').forEach((btn) =>
