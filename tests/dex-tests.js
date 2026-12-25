@@ -150446,6 +150446,55 @@
       }
     });
 
+    /* Tern #24367 · R3 R4 — a GlucoDex chart writes its labels in the display unit. The line chart wrote
+       raw mg/dL numbers below a header in mmol/L, and the AGP column title wrote a raw median with no
+       unit. The points stay in mg/dL. */
+    group('GlucoDex chart labels follow the display unit — the points stay in mg/dL', 'glucodex-render · glucodex-app · render-harness · known-answer · units', function (T) {
+      var GU = env.GLUUI;
+      var app = (env.sources || {})['glucodex-app.js'];
+      if (app) {
+        T.eq('R3 · the two glucose line charts of the app pass the axis formatter', app.split('yfmt: window.GluDisp.axis').length - 1, 2);
+        T.ok(
+          'R3 · the two limits in the patterns card follow the unit',
+          app.indexOf('&lt;${window.GluDisp.tick(70)} ${window.GluDisp.label()}') >= 0 && app.indexOf('~${window.GluDisp.tick(20)} ${window.GluDisp.label()}') >= 0,
+          'a literal mg/dL limit'
+        );
+      }
+      if (!(GU && GU.lineChart && GU.agpChart && GU.disp && typeof GU.disp.axis === 'function')) {
+        T.skip('env.GLUUI lineChart, agpChart and disp.axis wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var labels = function (svg) {
+        return (svg.match(/text-anchor="end"[^>]*>[^<]+</g) || []).map(function (m) {
+          return m.replace(/^.*>/, '').replace('<', '');
+        });
+      };
+      var pts = [
+        { x: 0, y: 12 },
+        { x: 1, y: 34 },
+        { x: 2, y: 25 }
+      ];
+      var hourly = [];
+      for (var b = 0; b < 48; b++) hourly.push({ h: b / 2, n: 20, p10: 100, p25: 120, p50: 142, p75: 160, p90: 185 });
+      var was = GU.disp.unit;
+      try {
+        GU.disp.set('mgdl');
+        var mg = GU.lineChart(pts, '#fff', { ymn: 0, med: 20, yfmt: GU.disp.axis });
+        T.eq('control · mg/dL labels are whole numbers', labels(mg), ['34', '0']);
+        T.ok('control · the AGP title names mg/dL', GU.agpChart(hourly).indexOf('<title>00:00 · median 142 mg/dL · n=20</title>') >= 0, 'no unit in the title');
+        GU.disp.set('mmol');
+        var mm = GU.lineChart(pts, '#fff', { ymn: 0, med: 20, yfmt: GU.disp.axis });
+        T.eq('R3 · mmol/L labels: 34 mg/dL is 1.9 and 0 is 0.0', labels(mm), ['1.9', '0.0']);
+        T.eq('R3 · the path of the chart is the same in the two units', (mm.match(/ d="[^"]*"/g) || []).join('|'), (mg.match(/ d="[^"]*"/g) || []).join('|'));
+        T.ok('R4 · the AGP title gives 142 mg/dL as 7.9 mmol/L', GU.agpChart(hourly).indexOf('<title>00:00 · median 7.9 mmol/L · n=20</title>') >= 0, 'a raw median');
+        T.eq('R3 · a negative difference keeps its sign', GU.disp.axis(-18.018), '-1.0');
+        T.eq('R3 · an absent value is a dash', [GU.disp.axis(null), GU.disp.axis(NaN)], ['\u2014', '\u2014']);
+        T.eq('control · a chart with no formatter keeps whole numbers', labels(GU.lineChart(pts, '#fff', { ymn: 0 })), ['34', '0']);
+      } finally {
+        GU.disp.set(was);
+      }
+    });
+
     /* ════ One misplaced R peak spoils two intervals — known answer ════
      A peak 150 ms late makes one interval long and the next short. At 55 bpm both stay inside the 20 %
      rule, so RMSSD keeps the error. Each leg plants a beat time and not an interval, so the pair comes
@@ -195152,7 +195201,7 @@
       T.eq('A1 · …and every one of the five measured columns is still a point', count(/[ML]/g, med), 5);
       T.eq('A1 · the 10-90 and IQR bands each break there too', count(/M/g, /<path d="([^"]*)" fill="[^"]*" opacity="\.12"/.exec(agp)[1]), 2);
       /* A8 · each column states its own n, and the absent one says it has no median. */
-      T.ok('A8 · a measured column states its n', /00:30 · median 105 · n=40/.test(agp), 'no column title');
+      T.ok('A8 · a measured column states its n', /00:30 · median 105 mg\/dL · n=40/.test(agp), 'no column title');
       T.ok('A8 · the absent column says so, with its n', /01:00 · no median \(n=1\)/.test(agp), 'no absent title');
       var lone = GU.agpChart([hr(0, 100), hr(0.5, null), hr(1, 105), hr(1.5, null), hr(2, 110), hr(2.5, null), hr(3, 115)]);
       T.eq('A1 · a measured column between two holes is a dot, not an invisible path', count(/<circle /g, lone), 4);

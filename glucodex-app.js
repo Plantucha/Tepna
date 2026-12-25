@@ -766,7 +766,7 @@ import './glucodex-profile.js';
         ? UI.lineChart(
             pts.slice().sort((a, b) => a.x - b.x),
             UI.COLORS.amber,
-            { W: 680, H: 170, xfmt: (x) => Math.round(x) + 'g' }
+            { W: 680, H: 170, yfmt: window.GluDisp.axis, xfmt: (x) => Math.round(x) + 'g' }
           )
         : '';
     const rows = n.matched
@@ -893,7 +893,7 @@ import './glucodex-profile.js';
       const pts = r.dawn.days.map((d, i) => ({ x: i, y: d.delta }));
       dawnHtml =
         `<div class="mini-h" style="margin-top:4px">${evBadge('Dawn phenomenon')}Dawn rise per day <span class="mini-sub">nadir(03–06h) → pre-breakfast(06–08h) · median +${window.GluDisp.val(r.dawn.medianDelta)} ${window.GluDisp.label()}${r.dawn.present ? ' · flagged ≥' + window.GluDisp.tick(20) : ''}</span></div>` +
-        UI.lineChart(pts, r.dawn.present ? UI.COLORS.amber : UI.COLORS.teal, { W: 680, H: 130, ymn: 0, med: 20, xfmt: (x) => 'd' + (x + 1) });
+        UI.lineChart(pts, r.dawn.present ? UI.COLORS.amber : UI.COLORS.teal, { W: 680, H: 130, ymn: 0, med: 20, yfmt: window.GluDisp.axis, xfmt: (x) => 'd' + (x + 1) });
     }
     // nocturnal hypos
     // null is a refusal (no measured rate), so it prints as one and never as a count of 0
@@ -925,8 +925,8 @@ import './glucodex-profile.js';
     </div>
     ${dawnHtml}
     ${excStream ? `<div class="mini-h" style="margin-top:12px">Excursion events <span class="mini-sub">${nAnn ? 'tagged against your meal markers where they line up' : 'slope-detected · add meal markers above to annotate'}</span></div><div class="gang-stream" style="max-height:200px">${excStream}</div>` : ''}
-    ${noct ? `<div class="mini-h" style="margin-top:12px">Nocturnal hypoglycemia episodes <span class="mini-sub">00:00–06:00 · ≥15 min &lt;70 mg/dL · high-priority</span></div><div class="gang-stream" style="max-height:170px">${noct}</div>` : ''}
-    <div class="q-note" style="margin-top:10px"><b>Dawn phenomenon</b> — the early-morning hepatic glucose rise; flagged when the nadir→pre-breakfast climb exceeds ~20 mg/dL. <b>Nocturnal hypos</b> are time-below-range runs in the 00:00–06:00 window (high-priority — easy to sleep through). <b>Excursions</b> are slope-detected rapid rises; with no meal markers in v1 they're labelled <i>unannotated</i> (likely meals, but not asserted). Each becomes a typed event on the Ganglior bus — <code>dawn_surge</code> / <code>nocturnal_hypo</code> / <code>glucose_excursion</code> — with confidence scaled by local data quality. <span style="opacity:.7">Hypo flags are informational; review timing and symptoms with your clinician — never a dosing instruction.</span></div>`;
+    ${noct ? `<div class="mini-h" style="margin-top:12px">Nocturnal hypoglycemia episodes <span class="mini-sub">00:00–06:00 · ≥15 min &lt;${window.GluDisp.tick(70)} ${window.GluDisp.label()} · high-priority</span></div><div class="gang-stream" style="max-height:170px">${noct}</div>` : ''}
+    <div class="q-note" style="margin-top:10px"><b>Dawn phenomenon</b> — the early-morning hepatic glucose rise; flagged when the nadir→pre-breakfast climb exceeds ~${window.GluDisp.tick(20)} ${window.GluDisp.label()}. <b>Nocturnal hypos</b> are time-below-range runs in the 00:00–06:00 window (high-priority — easy to sleep through). <b>Excursions</b> are slope-detected rapid rises; with no meal markers in v1 they're labelled <i>unannotated</i> (likely meals, but not asserted). Each becomes a typed event on the Ganglior bus — <code>dawn_surge</code> / <code>nocturnal_hypo</code> / <code>glucose_excursion</code> — with confidence scaled by local data quality. <span style="opacity:.7">Hypo flags are informational; review timing and symptoms with your clinician — never a dosing instruction.</span></div>`;
     $('patternsSection').style.display = 'block';
   }
 

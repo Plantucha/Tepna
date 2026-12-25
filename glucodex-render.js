@@ -87,6 +87,12 @@ window.evBadge = evBadge;
     tick(mgdl) {
       return _gluDispUnit === 'mmol' ? _GLU_MMOL_LABEL[mgdl] || (+mgdl / _GLU_MMOL).toFixed(1) : String(mgdl);
     },
+    /* R3 · an axis label of a chart whose points stay in mg/dL: a whole number in mg/dL, one decimal
+       in mmol/L. The sign stays, so a signed difference uses it too. An absent value prints a dash. */
+    axis(mgdl) {
+      if (mgdl == null || !isFinite(+mgdl)) return '\u2014';
+      return _gluDispUnit === 'mmol' ? (+mgdl / _GLU_MMOL).toFixed(1) : (+mgdl).toFixed(0);
+    },
     range(lo, hi) {
       return GluDisp.tick(lo) + '–' + GluDisp.tick(hi);
     },
@@ -729,7 +735,9 @@ window.evBadge = evBadge;
         const tip =
           clock(b.h) +
           ' · ' +
-          (absent ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+          (absent
+            ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')'
+            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n);
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -799,6 +807,9 @@ window.evBadge = evBadge;
       P = { l: 46, r: 14, t: 14, b: 24 },
       n = pts.length;
     if (!n) return '';
+    /* R3 · the points stay in the stored unit, and `opts.yfmt` writes the two axis labels. A glucose
+       chart passes `GluDisp.axis`, so its labels follow the display unit of its header. */
+    const yfmt = opts.yfmt || ((v) => v.toFixed(0));
     /* RG-1 A1 · a point with no y is a HOLE. It never reaches toFixed, never draws at 0 mg/dL, and the
        path breaks there, so no stroke joins the two measured neighbours across it. */
     const runs = [];
@@ -845,8 +856,8 @@ window.evBadge = evBadge;
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${opts.med != null ? `<line x1="${P.l}" y1="${sy(opts.med).toFixed(1)}" x2="${W - P.r}" y2="${sy(opts.med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
-    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymx.toFixed(0)}</text>
-    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymn.toFixed(0)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${yfmt(ymx)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${yfmt(ymn)}</text>
     ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
