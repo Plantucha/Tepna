@@ -142771,16 +142771,40 @@
       T.ok('a builder above wrote `warmupWindow`, and the scrub dropped it', seen.warmupWindow === true, Object.keys(seen).join(','));
       T.ok('a builder above wrote `counterLoss`, and the scrub dropped it', seen.counterLoss === true, Object.keys(seen).join(','));
 
-      /* THE ELEMENT TWIN. A two-record summary keeps the declared counts inside each element, and
-         the five keys of `elementOpen` are the whole of what it still loses there. */
-      T.eq(
-        'the element of a two-record summary loses the `elementOpen` keys and the open structures only',
-        Object.keys(seenElem).sort().join(','),
-        'coveragePct,durationBasis,flatRuns,longBeats,recordedMin,spanMin,windows'
-      );
-      DROPS.elementOpen.forEach(function (k) {
-        T.ok('`' + k + '` is declared in ALLOW.recording and not in ALLOW.elementRecording', ES.ALLOW.recording.indexOf(k) >= 0 && ES.ALLOW.elementRecording.indexOf(k) < 0);
+      /* THE ELEMENT TWIN (ES-C, Tern #26554). One record and two records give the same block: the
+         element of a two-record summary loses the open structures and nothing else. */
+      T.eq('the element of a two-record summary loses the open structures only', Object.keys(seenElem).sort().join(','), 'flatRuns,longBeats');
+      T.eq('`elementOpen` is empty', DROPS.elementOpen.length, 0);
+      var one = P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });
+      var two = DX.scrubExport(clone(P._bare.pdBuildSummaryExport([one, clone(one)], { provenance: null, kernel: null })));
+      var elRec = (two.recordings && two.recordings[0] && two.recordings[0].recording) || {};
+      ['coveragePct', 'recordedMin', 'spanMin', 'windows', 'durationBasis', 'nZero', 'artifactPct', 'spanReason', 'hrvReason'].forEach(function (k) {
+        T.ok(
+          'the element keeps `' + k + '` with the value of the one-record export',
+          k in elRec && JSON.stringify(elRec[k]) === JSON.stringify(one.recording[k]),
+          JSON.stringify(elRec[k]) + ' against ' + JSON.stringify(one.recording[k])
+        );
       });
+      var elGuard = DX.scrubExport({
+        schema: { name: 'ganglior.node-export', node: 'PulseDex', multiRecording: true },
+        recordings: [
+          { recording: { coveragePct: '97', recordedMin: { a: 1 }, spanMin: 12, windows: [1, 2], durationBasis: 'night of Jane Smith' } },
+          { recording: { coveragePct: null, recordedMin: 11.5, spanMin: null, windows: 0, durationBasis: 'beat-sum' } }
+        ]
+      });
+      T.eq(
+        'GUARD · on the element, a text, a structure and a sentence under the five names are dropped and named',
+        (elGuard.schema.scrubDropped || []).join(','),
+        'recordings[].recording.coveragePct,recordings[].recording.durationBasis,recordings[].recording.recordedMin,recordings[].recording.windows'
+      );
+      T.eq('GUARD · the number beside them survives', elGuard.recordings[0].recording.spanMin, 12);
+      T.eq(
+        '∅ · null, 0 and a token pass on the element',
+        JSON.stringify(elGuard.recordings[1].recording),
+        JSON.stringify({ coveragePct: null, recordedMin: 11.5, spanMin: null, windows: 0, durationBasis: 'beat-sum' })
+      );
+      var envWin = DX.scrubExport({ schema: { name: 'ganglior.node-export', node: 'PulseDex' }, recording: { windows: [1, 2] } });
+      T.ok('the envelope has no guard on `windows`, as before', Array.isArray(envWin.recording.windows) && !(envWin.schema.scrubDropped || []).length, JSON.stringify(envWin.schema.scrubDropped));
 
       /* PLANTS. A key that reaches `recording` by assignment, and one by a spread, are both caught. */
       var base = P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });

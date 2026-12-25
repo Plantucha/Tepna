@@ -471,7 +471,15 @@
       'blockerColumnAbsent',
       'rtcOffsetS',
       'rtcVerifiedAtMs',
-      'rtcResetSuspect'
+      'rtcResetSuspect',
+      /* ES-C (Tern #26554, 2026-12-25). One record and two records must give the same block. Each of
+         the five is declared for the envelope, and a two-record PulseDex summary lost them in each
+         element. The guards for them stand on the element only. */
+      'coveragePct',
+      'recordedMin',
+      'spanMin',
+      'windows',
+      'durationBasis'
     ]
   };
 
@@ -561,10 +569,9 @@
      - `open`: the value is a structure and nobody read its leaves for identity. It stays
        dropped and named until a reader declares it with its own block. `clockSeams` stands here
        for its structured forms only (PulseDex writes an object, GlucoDex an array).
-     - `elementOpen`: declared in `recording` and NOT in `elementRecording`, so the key survives in
-       the export of one record and leaves the element of a multi-record one. Measured on a
-       two-record PulseDex summary of made-up beats, 2026-12-25. Open until a ruling declares the
-       element twin; the gate holds the list so that it cannot grow in silence. */
+     - `elementOpen`: a key declared in `recording` and NOT in `elementRecording`. It survives in
+       the export of one record and leaves the element of a multi-record one. ES-C emptied the
+       list on 2026-12-25, and the gate holds it empty. */
   var RECORDING_DROPS = {
     intended: ['device', 'fname'],
     open: [
@@ -582,12 +589,22 @@
       'longBeats',
       'clockAlignment'
     ],
-    elementOpen: ['coveragePct', 'durationBasis', 'recordedMin', 'spanMin', 'windows']
+    elementOpen: []
   };
+
+  /* ES-C — the element has its own object, because the five keys below take a guard on the element
+     only. The envelope has no guard on them: nobody read each envelope writer of `windows`. */
+  var _ELEM_REC_GUARDS = {};
+  (function () {
+    for (var k in _REC_GUARDS) if (Object.prototype.hasOwnProperty.call(_REC_GUARDS, k)) _ELEM_REC_GUARDS[k] = _REC_GUARDS[k];
+    var nums = ['coveragePct', 'recordedMin', 'spanMin', 'windows'];
+    for (var n = 0; n < nums.length; n++) _ELEM_REC_GUARDS[nums[n]] = _numOrNull;
+    _ELEM_REC_GUARDS.durationBasis = _tokenOrNull;
+  })();
 
   var GUARDS = {
     recording: _REC_GUARDS,
-    elementRecording: _REC_GUARDS,
+    elementRecording: _ELEM_REC_GUARDS,
     element: { source: _tagNotPath }
   };
 
