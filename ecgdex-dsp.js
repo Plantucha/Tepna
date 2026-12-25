@@ -3068,20 +3068,39 @@
      Tier stays `experimental` — unchanged, because the tier was never resting on an AHI claim.
      Re-run: `node tools/ecg-apnea-correlate.mjs --cpap <cpap-corpus.json>` (the harness reproduces
      §9's four published correlations as controls on every run). */
-  function surgeEscalation(cvhrEvents, durSec, startSec) {
-    const from = startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
+  /* THE THIRDS ARE THIRDS OF THE WALL SPAN (Tern #25222, point 3). The event times hold the holes and
+     `durSec` does not, so a hole of 1 h put each late surge into the last third and a flat night read
+     +64 %. With `tt` each third is one third of the beat axis, and its rate divides by the hours that
+     its beats cover. A third with less than 30 min of beats has no rate. Without `tt` the scored span
+     has no hole that this function can see, and the two spans are one. */
+  const SURGE_THIRD_MIN_S = 1800;
+  function surgeEscalation(cvhrEvents, durSec, startSec, tt) {
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
-    const third = durSec / 3;
+    const axis = tt && tt.length > 1 ? tt : null;
+    const from = axis ? axis[0] : startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
+    const third = (axis ? axis[axis.length - 1] - from : durSec) / 3;
     const counts = [0, 0, 0];
     for (const e of cvhrEvents) {
       const k = Math.min(2, Math.max(0, Math.floor((e.sec - from) / third)));
       counts[k]++;
     }
-    const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
+    const covered = axis ? [0, 0, 0] : [third, third, third];
+    if (axis)
+      for (let i = 1; i < axis.length; i++) {
+        const a = axis[i - 1],
+          b = axis[i];
+        if (!(b > a && b - a <= GAP_S)) continue;
+        for (let k = 0; k < 3; k++) covered[k] += Math.max(0, Math.min(b, from + (k + 1) * third) - Math.max(a, from + k * third));
+      }
+    const perHour = counts.map((c, k) => (covered[k] >= SURGE_THIRD_MIN_S ? +(c / (covered[k] / 3600)).toFixed(1) : null));
+    const first = perHour[0],
+      last = perHour[2];
+    if (first == null || last == null)
+      return { perHourThirds: perHour, escalationPct: null, escalationReason: 'under-30-min-of-beats-in-a-third', label: 'A third of the night has under 30 min of beats, so no percentage' };
     /* ∅ With no surge in the first third the ratio has no divisor. The old code wrote 100 or 0 there, so
        one late surge read as an instability signature (Tern #19575). The three rates still show the rise. */
-    if (!(perHour[0] > 0)) return { perHourThirds: perHour, escalationPct: null, escalationReason: 'no-surge-in-first-third', label: 'No surge in the first third, so no percentage' };
-    const escal = +(((perHour[2] - perHour[0]) / perHour[0]) * 100).toFixed(0);
+    if (!(first > 0)) return { perHourThirds: perHour, escalationPct: null, escalationReason: 'no-surge-in-first-third', label: 'No surge in the first third, so no percentage' };
+    const escal = +(((last - first) / first) * 100).toFixed(0);
     return {
       perHourThirds: perHour,
       escalationPct: escal,
@@ -5627,7 +5646,7 @@
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
@@ -12077,16 +12096,31 @@
       }
     );
     var NO_ACC = 'this node ingests no motion channel on this recording';
+    var ACC_NO_SPAN = 'the motion rows carry no two stamps, so the stream has no span to divide by';
     var ACC_SIDECAR_ONLY = 'the box’s run census is the only source of this fact, so before the sidecar applies it is unknown, never 0';
     var ACC_SIDECAR_AFTER =
       'no run census applied to this recording, so this fact has no after value either — a Polar Sensor Logger export is always this case, because the census is written by the capture host';
     var acc = r.deviceACC && r.deviceACC.length ? r.deviceACC : null;
     var accBlank = acc && Array.isArray(acc._blankSpans) ? acc._blankSpans : null;
-    var accBlankMs = null;
-    if (accBlank) {
+    /* THE SPAN OF THE MOTION STREAM ITSELF, from its first stamp to its last (Tern #25222, point 5). The
+       divisor was `r.durSec`, the ACTIVE seconds of the ECG, and no span was cut to the stream. A strap
+       off the chest for an hour then gave a coverage of −556.9 %. */
+    var accT0 = null,
+      accT1 = null;
+    if (acc) {
+      for (var f = 0; f < acc.length && accT0 == null; f++) if (typeof acc[f].tsMs === 'number' && isFinite(acc[f].tsMs)) accT0 = acc[f].tsMs;
+      for (var l = acc.length - 1; l >= 0 && accT1 == null; l--) if (typeof acc[l].tsMs === 'number' && isFinite(acc[l].tsMs)) accT1 = acc[l].tsMs;
+    }
+    var accSpanMs = accT0 != null && accT1 != null && accT1 > accT0 ? accT1 - accT0 : null;
+    var accBlankMs = null,
+      accHeldTo = -Infinity;
+    if (accBlank && accSpanMs) {
       accBlankMs = 0;
-      for (var i = 0; i < accBlank.length; i++) {
-        var sp = accBlank[i];
+      var accHeld = accBlank.slice().sort(function (p, q) {
+        return (p ? p.t0Ms : 0) - (q ? q.t0Ms : 0) || 0;
+      });
+      for (var i = 0; i < accHeld.length; i++) {
+        var sp = accHeld[i];
         /* THE ONE SHAPE EVERY PRODUCER WRITES — `{ t0Ms, t1Ms }`, absolute floating ms
            (`parseAccRunsTimed` :6612, hung on the row array at :6756; MotionDex's parser and
            `pat-align` write the same two keys, and this file's own epoch walk reads them at :4201).
@@ -12097,10 +12131,13 @@
            `null` that `isFinite` alone admits, because `isFinite(null)` is true. */
         var a = sp ? sp.t0Ms : undefined,
           b = sp ? sp.t1Ms : undefined;
-        if (typeof a === 'number' && typeof b === 'number' && isFinite(a) && isFinite(b) && b > a) accBlankMs += b - a;
+        if (typeof a === 'number' && typeof b === 'number' && isFinite(a) && isFinite(b) && b > a) {
+          // Cut to the stream, and past the end of the span before it, so no held second counts twice.
+          accBlankMs += Math.max(0, Math.min(b, accT1) - Math.max(a, accT0, accHeldTo));
+          accHeldTo = Math.max(accHeldTo, b);
+        }
       }
     }
-    var accSpanMs = r.durSec != null && isFinite(r.durSec) ? r.durSec * 1000 : null;
     var accFlatPct = accBlankMs != null && accSpanMs ? +((100 * accBlankMs) / accSpanMs).toFixed(3) : null;
     /* THE MOTION CHANNEL. §3 asks for one row per input channel, and a table that showed only the ECG
        would read as a claim that the ECG is the only stream this node takes. Most of its cells are
@@ -12136,8 +12173,8 @@
     };
     var accCov = _sqCell(
       accFlatPct != null ? +(100 - accFlatPct).toFixed(3) : null,
-      '% of the recording span outside the box’s held-value runs',
-      acc ? 'no `_ACCRUNS.txt` reached this node, so the covered share of the motion stream is unknown' : NO_ACC,
+      '% of the motion stream’s span outside the box’s held-value runs',
+      acc ? (accBlank ? ACC_NO_SPAN : 'no `_ACCRUNS.txt` reached this node, so the covered share of the motion stream is unknown') : NO_ACC,
       {
         blankMs: accBlankMs,
         spanMs: accSpanMs,
@@ -12170,8 +12207,8 @@
         : '';
     var accFlat = _sqCell(
       accFlatPct,
-      '% of the recording span inside the box’s held-value runs',
-      acc ? 'no `_ACCRUNS.txt` reached this node, so no run census applies to the motion stream' + accNodeFlatNote : NO_ACC,
+      '% of the motion stream’s span inside the box’s held-value runs',
+      acc ? (accBlank ? ACC_NO_SPAN : 'no `_ACCRUNS.txt` reached this node, so no run census applies to the motion stream') + accNodeFlatNote : NO_ACC,
       {
         runs: accBlank ? accBlank.length : null,
         source: 'the box’s run sidecar, not a census this node computes',

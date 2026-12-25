@@ -29202,6 +29202,65 @@
       });
     });
 
+    group('ECGDex surge thirds over a hole — wall thirds, covered hours', 'ecgdex-dsp · surgeEscalation · Tern #25222 point 3', function (T) {
+      var se = env.ECGDSP.surgeEscalation,
+        H = 3600;
+      var axis = function (from, to, holes) {
+        var tt = [];
+        for (var t = from; t <= to; t++)
+          if (
+            !holes.some(function (h) {
+              return t > h[0] && t < h[1];
+            })
+          )
+            tt.push(t);
+        return tt;
+      };
+      // One surge each 6 min of the measured time: a rate of 10 per hour everywhere.
+      var flat = function (tt) {
+        return tt
+          .filter(function (t) {
+            return (t - tt[0]) % 360 === 180;
+          })
+          .map(function (t) {
+            return { sec: t };
+          });
+      };
+      var whole = axis(0, 9 * H, []),
+        holed = axis(0, 9 * H, [[1 * H, 2 * H]]);
+      T.eq('ANTI-VACUITY · a flat night with no hole reads 0 %', se(flat(whole), 9 * H, 0, whole).escalationPct, 0);
+      var got = se(flat(holed), 8 * H, 0, holed);
+      T.eq('a flat night with a hole of 1 h reads 0 % also', JSON.stringify([got.perHourThirds, got.escalationPct]), '[[10,10,10],0]');
+      T.ok('…and its label claims no escalation', /stable/.test(got.label), got.label);
+      T.ok('ANTI-VACUITY · the active time alone gives a false rise on this input', se(flat(holed), 8 * H, 0).escalationPct > 20, se(flat(holed), 8 * H, 0).escalationPct);
+      // A real rise stays: the last third has double the rate.
+      var rise = flat(holed).concat(
+        flat(holed)
+          .filter(function (e) {
+            return e.sec >= 6 * H;
+          })
+          .map(function (e) {
+            return { sec: e.sec + 90 };
+          })
+      );
+      T.eq('a real rise over the same hole reads +100 %', se(rise, 8 * H, 0, holed).escalationPct, 100);
+      // The axis opens at its own first beat, not at 0.
+      var late = axis(2 * H, 11 * H, []);
+      T.eq('an axis that opens at 2 h has its thirds from 2 h', JSON.stringify(se(flat(late), 9 * H, 0, late).perHourThirds), '[10,10,10]');
+      // Under 30 min of beats in a third.
+      var thin = axis(0, 9 * H, [[1200, 3 * H]]),
+        t1 = se(flat(thin), 6 * H + 1200, 0, thin);
+      T.eq(
+        'a first third with 20 min of beats has no rate and no percentage',
+        JSON.stringify([t1.perHourThirds, t1.escalationPct, t1.escalationReason]),
+        '[[null,10,10],null,"under-30-min-of-beats-in-a-third"]'
+      );
+      T.ok('…and its label claims no trend', !/stable|eases|signature/.test(t1.label), t1.label);
+      var mid = axis(0, 9 * H, [[3 * H + 600, 6 * H]]),
+        t2 = se(flat(mid), 6 * H + 600, 0, mid);
+      T.eq('a middle third with 10 min of beats has no rate, and the outer two still answer', JSON.stringify([t2.perHourThirds, t2.escalationPct]), '[[10,null,10],0]');
+    });
+
     group('ECGDex coupling over a hole — a window that touches a drawn cell has no vote', 'ecgdex-dsp · cardiorespCoupling · _cpc · Tern #25222 points 1 and 2', function (T) {
       var D = env.ECGDSP,
         H = 3600;
@@ -116627,7 +116686,9 @@
       ].join('\n');
       var ACC_TEXT = (function () {
         var rows = [];
-        for (var k = 0; k < 60; k++) rows.push('2026-06-10T22:00:00.000;' + (600000000000000000 + k * 19230769) + ';0;0;1000');
+        // 20 s of rows, so the two held runs stand inside the stream.
+        for (var k = 0; k < 1040; k++)
+          rows.push(new Date(Date.UTC(2026, 5, 10, 22) + Math.round((k * 1000) / 52)).toISOString().slice(0, 23) + ';' + (600000000000000000 + k * 19230769) + ';0;0;1000');
         return rows.join('\n');
       })();
       var accParsed = E.parseDeviceACC(ACC_TEXT, { runsText: RUNS_TEXT });
@@ -116649,7 +116710,7 @@
       });
       var mCov = (accT.channels && accT.channels.acc && accT.channels.acc.coverage) || {},
         mFlat = (accT.channels && accT.channels.acc && accT.channels.acc.flatline) || {};
-      T.ok('the span the motion shares divide by is the record duration in ms', typeof mCov.spanMs === 'number' && isFinite(mCov.spanMs) && mCov.spanMs > 0);
+      T.eq('the span the motion shares divide by is that of the motion stream in ms', Math.round(mCov.spanMs / 100), 200);
       T.eq('the two parsed runs are summed, in the shape their own parser wrote', mCov.blankMs, 3000);
       var mPct = +((100 * 3000) / mCov.spanMs).toFixed(3);
       T.ok('ANTI-VACUITY · that share is above zero, so the shipped reader’s 0 ms fails this leg', mPct > 0 && mFlat.value > 0);
@@ -116665,14 +116726,15 @@
          `typeof` is what rejects a null edge, and losing it would add 2000 ms of blanking the box
          never reported. The sidecar record stays on the rows, because spans without it is a shape no
          producer emits. */
+      var A0 = accParsed.acc[0].tsMs;
       var BAD_SPANS = [
-        { t0Ms: 1000, t1Ms: 3000 },
+        { t0Ms: A0 + 1000, t1Ms: A0 + 3000 },
         null,
-        { t0Ms: 10000, t1Ms: 9000 },
-        { t0Ms: null, t1Ms: 2000 },
-        { t0Ms: 1000, t1Ms: Number.NaN },
-        { t0Ms: Number.POSITIVE_INFINITY, t1Ms: 2000 },
-        { t0Ms: 5000, t1Ms: 5000 }
+        { t0Ms: A0 + 10000, t1Ms: A0 + 9000 },
+        { t0Ms: null, t1Ms: A0 + 2000 },
+        { t0Ms: A0 + 1000, t1Ms: Number.NaN },
+        { t0Ms: Number.POSITIVE_INFINITY, t1Ms: A0 + 2000 },
+        { t0Ms: A0 + 5000, t1Ms: A0 + 5000 }
       ];
       var accBad = tableOf(function (rec2) {
         var rows = accParsed.acc.slice();
@@ -116690,6 +116752,36 @@
         rec2.deviceACC = accNoSc.acc;
         rec2.accFs = accNoSc.accFs;
       });
+
+      /* 5a3 · THE SPANS ARE CUT TO THE STREAM (Tern #25222, point 5). A held run outside the stream, or
+         one second that two runs share, took the coverage below zero: −556.9 % in the worst case. */
+      var shareOf = function (spans, strip) {
+        var c = tableOf(function (rec2) {
+          var rows = accParsed.acc.map(function (w) {
+            return strip ? { x: w.x, y: w.y, z: w.z, tsMs: null } : w;
+          });
+          rows._runsSidecar = accParsed.acc._runsSidecar;
+          rows._blankSpans = spans;
+          rec2.deviceACC = rows;
+          rec2.accFs = accParsed.accFs;
+        }).channels.acc;
+        return c;
+      };
+      var over = shareOf([
+        { t0Ms: A0 + 10000, t1Ms: A0 + 3600000 },
+        { t0Ms: A0 - 3600000, t1Ms: A0 + 5000 }
+      ]);
+      T.eq('runs that reach past each end count the seconds inside the stream only', Math.round(over.coverage.value) + ' ' + Math.round(over.flatline.value), '25 75');
+      var twice = shareOf([
+        { t0Ms: A0 + 1000, t1Ms: A0 + 5000 },
+        { t0Ms: A0 + 2000, t1Ms: A0 + 3000 },
+        { t0Ms: A0 + 4000, t1Ms: A0 + 6000 }
+      ]);
+      T.eq('a second inside two runs counts one time', twice.coverage.blankMs, 5000);
+      T.eq('a run that stands outside the stream gives a share of 0', shareOf([{ t0Ms: A0 + 60000, t1Ms: A0 + 90000 }]).flatline.value, 0);
+      var bare = shareOf([{ t0Ms: A0 + 1000, t1Ms: A0 + 3000 }], true);
+      T.eq('rows with no stamp have no span, so the share is null', bare.coverage.value + ' ' + bare.flatline.value, 'null null');
+      T.ok('…and the reason names the stamps, not an absent sidecar', /carry no two stamps/.test(bare.coverage.reason) && !/reached this node/.test(bare.coverage.reason), bare.coverage.reason);
 
       /* 5b · THE MOTION LEDGER ROW. A loaded companion with no `_ACCRUNS.txt` beside it is `absent`,
          which is NOT the `not-applicable` that a recording with no motion channel at all earns. */
