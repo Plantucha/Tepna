@@ -1,0 +1,385 @@
+# Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+"""probe_bluez_calls — P2, P4 and P5: one passive record of what the daemon asks of BlueZ.
+
+CAPTURE-DEVICE-CONTRACT-2026-12-24 §6. The brief wrote that each of these three needs a code change and a
+deploy. They do not. Each scan and each connect of the daemon is a call on the system bus, with a start, an
+end and an error name, and `status.json` holds the planned time of each retry. This probe records both, so
+the daemon runs its shipped code and nobody restarts it.
+
+    P2  how long after its planned retry does a sensor get its connect?
+    P4  what did the presence scan say before each offline operation, and how did the connect end?
+    P5  do the `InProgress` errors come when a scan runs on the same radio?
+
+THE OWNER RUNS THIS. The bus monitor needs root, and nothing else does. Print the commands, read them, and
+then paste them:
+
+    cd /opt/tepna/capture-host
+    .venv/bin/python probe_bluez_calls.py commands --hours 72 --dir ~/bluez-calls
+
+WHAT IT STORES: the time, the method name, the radio, the sensor label and the error name. The bus also
+carries the replies to signal reads. They pass through the memory of the probe and are dropped: a reply is
+kept only when it answers a call of the list below, and then only its time and its error name. No address
+is stored. Another device of BlueZ is stored as `other`. The journal lines hold addresses, so the report reads
+them through a pipe and prints only their labels.
+
+IT CANNOT SEE THE LOCK. P2 is the delay from the planned retry to the connect call. That holds the wait for
+the lock, and also each other pause of the runner. So it is an upper limit. The report gives the part of the
+delay in which a connect of ANOTHER sensor was open, because that part is the lock.
+The O2Ring is not in P2: it scans first, and a scan does not say which sensor it is for.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import os
+import re
+import selectors
+import shlex
+import statistics
+import sys
+import time
+
+import probe_box as box
+
+ADAPTER, DEVICE = "org.bluez.Adapter1", "org.bluez.Device1"
+MONITOR = "org.bluez.AdvertisementMonitorManager1"
+CALLS = {
+    (ADAPTER, "StartDiscovery"),
+    (ADAPTER, "StopDiscovery"),
+    (DEVICE, "Connect"),
+    (DEVICE, "Disconnect"),
+    (MONITOR, "RegisterMonitor"),
+    (MONITOR, "UnregisterMonitor"),
+}
+MATCHES = [
+    *(f"type='method_call',interface='{i}'" for i in (ADAPTER, DEVICE, MONITOR)),
+    "type='method_return',sender='org.bluez'",
+    "type='error',sender='org.bluez'",
+]
+IN_PROGRESS = "org.bluez.Error.InProgress"
+READ_BYTES = 65536  # at most this much of the monitor in one read
+STATUS_EVERY_S = 4.0  # shorter than the shortest retry pause of a runner, 5 s
+PRESENCE_S = 6.0  # `capture._CLOCK_SYNC_PRESENCE_S` and `_AUTOPULL_PRESENCE_S`
+OP_LOOKBACK_MS = 20_000  # a presence scan ends at most this long before the line of its operation
+SHIFTS_MS = (-600_000, -300_000, 300_000, 600_000)
+OP_START, OP_END = "offline-recording op", "offline op finished"
+UNIT_START = "Started tepna-capture"
+_PATH = re.compile(r"/org/bluez/(hci\d+)(?:/dev_((?:[0-9A-F]{2}_){5}[0-9A-F]{2}))?")
+
+
+# ── record ────────────────────────────────────────────────────────────────────────────────────────
+
+
+class Fold:
+    """Bus messages in, rows out. Holds only the ids of the calls that still wait for a reply."""
+
+    def __init__(self, names: dict[str, str]):
+        self.names = names
+        self.open: set[str] = set()
+
+    def feed(self, line: str) -> dict | None:
+        try:
+            m = json.loads(line)
+            t = m["timestamp-realtime"] // 1000
+        except (ValueError, KeyError, TypeError):
+            return {"k": "unread"}
+        if m.get("type") == "method_call":
+            at = _PATH.match(m.get("path") or "")
+            if (m.get("interface"), m.get("member")) not in CALLS or not at:
+                return None
+            key = f"{m['sender']}#{m['cookie']}"
+            self.open.add(key)
+            mac = at[2] and at[2].replace("_", ":")
+            who = self.names.get(mac, "other") if mac else None
+            return {"k": "call", "t": t, "id": key, "by": m["sender"], "m": m["member"], "hci": at[1], "who": who}
+        key = f"{m.get('destination')}#{m.get('reply_cookie')}"
+        if key not in self.open:
+            return None  # a reply to something else, a signal read included: dropped here
+        self.open.discard(key)
+        return {"k": "end", "t": t, "id": key, "err": m.get("error_name")}
+
+
+def retry_rows(status: dict, last: dict[str, int], now_ms: int) -> list[dict]:
+    """One row for each planned retry that is new since the last look. `last` is updated."""
+    out = []
+    for name, d in (status.get("devices") or {}).items():
+        r, who = d.get("retry"), box.label(name)
+        if r and last.get(who) != r["next_at_ms"]:
+            last[who] = r["next_at_ms"]
+            out.append({"k": "retry", "t": now_ms, "who": who, "why": r["why"], "next": r["next_at_ms"]})
+    return out
+
+
+def record(fd: int, status_path: str, out) -> None:
+    """Read the bus monitor from `fd` until it ends, and look at the status file each few seconds."""
+    fold = Fold({})
+    last: dict = {}
+    sel = selectors.DefaultSelector()
+    sel.register(fd, selectors.EVENT_READ)
+    tail, due = b"", 0.0
+
+    def put(row: dict) -> None:
+        out.write(json.dumps(row) + "\n")
+        out.flush()
+
+    put({"k": "begin", "t": int(time.time() * 1000)})
+    while True:
+        now = time.monotonic()
+        if now >= due:
+            due = now + STATUS_EVERY_S
+            try:
+                with open(status_path, encoding="utf-8") as f:
+                    status = json.load(f)
+            except (OSError, ValueError):
+                put({"k": "no-status", "t": int(time.time() * 1000)})
+            else:
+                fold.names = {s.address: s.label for s in box.sensors(status)}
+                for row in retry_rows(status, last, int(time.time() * 1000)):
+                    put(row)
+        if not sel.select(max(0.0, due - time.monotonic())):
+            continue
+        chunk = os.read(fd, READ_BYTES)
+        if not chunk:
+            break
+        *lines, tail = (tail + chunk).split(b"\n")
+        for line in lines:
+            seen = fold.feed(line.decode("utf-8", "replace"))
+            if seen:
+                put(seen)
+    sel.close()
+    put({"k": "stop", "t": int(time.time() * 1000)})
+
+
+def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> str:
+    """The commands for the owner. Only `busctl` runs as root; the probe runs as the user of the box."""
+    q = shlex.quote
+    rows = f"{out_dir}/calls.jsonl"
+    match = " ".join(q(f"--match={m}") for m in MATCHES)
+    probe = f"{q(python)} {q(here + '/probe_bluez_calls.py')}"
+    secs = int(hours * 3600)
+    # `timeout` ends the monitor, so the probe reads the end of its input and writes its last row.
+    monitor = f"timeout {secs} busctl --system --json=short {match} monitor"
+    pipe = f"{monitor} | runuser -u {q(user)} -- {probe} record --out {q(rows)}"
+    keep = f"{OP_START}|{OP_END}|{UNIT_START}"
+    return "\n".join(
+        [
+            "# 1 · start. It ends by itself; it does not touch the daemon.",
+            f"mkdir -p {q(out_dir)}",
+            f"sudo systemd-run --unit=tepna-bluez-calls --collect --nice=19 -p MemoryMax=200M"
+            f" -p RuntimeMaxSec={secs + 60} /bin/sh -c {q(pipe)}",
+            "",
+            "# 2 · look at it, or end it early",
+            f"systemctl status tepna-bluez-calls; wc -l {q(rows)}",
+            "sudo systemctl stop tepna-bluez-calls",
+            "",
+            "# 3 · after the end: the report",
+            f"journalctl -u tepna-capture -o short-unix --no-pager --since '-{int(hours) + 24} hours'"
+            f" | grep -E {q(keep)} | {probe} report --rows {q(rows)}",
+        ]
+    )
+
+
+# ── report ────────────────────────────────────────────────────────────────────────────────────────
+
+
+def spans(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """`(scans, connects)`, each with `t` and `end`. `end` None: the record does not hold the end."""
+    ends = {r["id"]: r for r in rows if r["k"] == "end"}
+    scans, connects, running = [], [], {}
+    for r in rows:
+        if r["k"] != "call":
+            continue
+        e = ends.get(r["id"])
+        s = {**r, "err": e and e["err"], "end": e and e["t"]}
+        if r["m"] == "Connect":
+            connects.append(s)
+        elif r["m"] in ("StartDiscovery", "RegisterMonitor"):
+            s["passive"] = r["m"] == "RegisterMonitor"
+            if not s["err"]:
+                s["end"] = None
+                running[(r["by"], r["hci"], s["passive"])] = s
+            scans.append(s)
+        elif r["m"] in ("StopDiscovery", "UnregisterMonitor"):
+            key = (r["by"], r["hci"], r["m"] == "UnregisterMonitor")
+            if key in running:
+                s = running.pop(key)
+                s["end"] = r["t"]
+    return scans, connects
+
+
+def outcome(c: dict) -> str:
+    if c["end"] is None:
+        return "no end in the record"
+    return "worked" if c["err"] is None else c["err"].removeprefix("org.bluez.Error.")
+
+
+def scan_at(scans: list[dict], hci: str, t: int) -> bool:
+    """Was an active scan running on this radio at `t`?"""
+    return any(s["hci"] == hci and s["t"] <= t < s["end"] for s in scans)
+
+
+def p5(scans: list[dict], connects: list[dict]) -> dict:
+    """The end of each connect, by whether a scan ran when it began. The shifted counts are the chance level."""
+    known = [s for s in scans if s["end"] is not None and not s["passive"] and not s["err"]]
+    table: dict = {"scan running": collections.Counter(), "no scan": collections.Counter()}
+    for c in connects:
+        table["scan running" if scan_at(known, c["hci"], c["t"]) else "no scan"][outcome(c)] += 1
+    bad = [c for c in connects if c["err"] == IN_PROGRESS]
+    return {
+        "connects": {k: dict(v) for k, v in table.items()},
+        "in_progress": len(bad),
+        "in_progress_with_scan": sum(scan_at(known, c["hci"], c["t"]) for c in bad),
+        "in_progress_with_scan_shifted": [sum(scan_at(known, c["hci"], c["t"] + d) for c in bad) for d in SHIFTS_MS],
+        "scan_starts_refused": dict(collections.Counter(outcome(s) for s in scans if s["err"])),
+        "scans_without_an_end": sum(s["end"] is None for s in scans),
+    }
+
+
+def covered(lo: int, hi: int, parts: list[tuple[int, int]]) -> int:
+    """How much of `lo..hi` the parts cover, with an overlap counted once."""
+    total, at = 0, lo
+    for a, b in sorted(parts):
+        a, b = max(a, at), min(b, hi)
+        total, at = total + max(0, b - a), max(at, b)
+    return total
+
+
+def p2(rows: list[dict], connects: list[dict], restarts: list[int]) -> dict:
+    """For each sensor: the delay from a planned retry to its next connect call."""
+    plans: dict[str, list[int]] = {}
+    for r in rows:
+        if r["k"] == "retry" and "ring" not in r["who"].lower():
+            plans.setdefault(r["who"], []).append(r["next"])
+    out = {}
+    for who, nexts in plans.items():
+        left_out: collections.Counter = collections.Counter()
+        delays, lock = [], []
+        for i, due in enumerate(nexts):
+            until = nexts[i + 1] if i + 1 < len(nexts) else float("inf")
+            t = next((c["t"] for c in connects if c["who"] == who and due - 500 <= c["t"] < until), None)
+            if t is None:
+                left_out["no connect before the next plan"] += 1
+            elif any(due - 500 <= x <= t for x in restarts):
+                left_out["the daemon started in between"] += 1
+            else:
+                delays.append(max(0, t - due) / 1000)
+                others = [(c["t"], c["end"]) for c in connects if c["who"] != who and c["end"] is not None]
+                lock.append(covered(due, t, others) / 1000)
+        out[who] = {
+            "planned": len(nexts),
+            "counted": len(delays),
+            "left_out": dict(left_out),
+            "delay_median_s": round(statistics.median(delays), 1) if delays else None,
+            "delay_slowest_s": round(max(delays), 1) if delays else None,
+            "delay_sum_s": round(sum(delays), 1) if delays else None,
+            "of_that_another_connect_open_s": round(sum(lock), 1) if delays else None,
+        }
+    return out
+
+
+def journal(lines: list[str], names: dict[str, str]) -> tuple[list[dict], list[int]]:
+    """`(offline operations, daemon starts)` from `journalctl -o short-unix` lines."""
+    running: dict = {}
+    ops, restarts = [], []
+    for line in lines:
+        m = re.match(r"(\d+)\.(\d{3})", line)
+        if not m:
+            continue
+        t = int(m[1] + m[2])
+        mac = re.search(r"Polar ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}): ", line)
+        if UNIT_START in line:
+            restarts.append(t)
+            running.clear()  # an operation that a restart cut has no end
+        elif mac and OP_START in line:
+            running[mac[1]] = {"who": names.get(mac[1], "other"), "t": t, "end": None}
+            ops.append(running[mac[1]])
+        elif mac and OP_END in line and mac[1] in running:
+            running.pop(mac[1])["end"] = t
+    return ops, restarts
+
+
+def presence(scans: list[dict], op: dict) -> str:
+    """What the presence scan before this operation said. A clear "not there" starts no operation at all,
+    so an operation that started had a yes, no answer, or no question."""
+    lo = op["t"] - OP_LOOKBACK_MS
+    before = [s for s in scans if not s["passive"] and s["end"] is not None and lo <= s["end"] <= op["t"]]
+    if not before:
+        return "not asked"
+    s = max(before, key=lambda s: s["end"])
+    if s["err"]:
+        return "no answer: " + outcome(s)
+    return "yes" if (s["end"] - s["t"]) / 1000 < PRESENCE_S else "no answer: scan ran past its limit"
+
+
+def p4(scans: list[dict], connects: list[dict], ops: list[dict], begin: int, stop: int) -> dict:
+    out: dict = {}
+    for op in ops:
+        if op["end"] is None or not begin <= op["t"] <= op["end"] <= stop:
+            continue
+        ends = [outcome(c) for c in connects if c["who"] == op["who"] and op["t"] <= c["t"] <= op["end"]]
+        key = f"presence {presence(scans, op)}; connect {ends[-1] if ends else 'never called'}"
+        out.setdefault(op["who"], {}).setdefault(key, []).append((op["end"] - op["t"]) / 1000)
+    return {
+        who: {k: {"operations": len(v), "median_s": round(statistics.median(v), 1)} for k, v in t.items()}
+        for who, t in out.items()
+    }
+
+
+def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
+    times = [r["t"] for r in rows if "t" in r]
+    if not times:
+        raise ValueError("the record is empty")
+    begin, stop = min(times), max(times)
+    scans, connects = spans(rows)
+    ops, restarts = journal(log, names)
+    return {
+        "hours": round((stop - begin) / 3_600_000, 1),
+        "ended_cleanly": rows[-1]["k"] == "stop",
+        "unread_messages": sum(r["k"] == "unread" for r in rows),
+        "status_not_read": sum(r["k"] == "no-status" for r in rows),
+        "daemon_starts": sum(begin <= t <= stop for t in restarts),
+        "scans": len(scans),
+        "connects": len(connects),
+        "P2_delay_after_planned_retry": p2(rows, connects, restarts),
+        "P4_offline_operations": p4(scans, connects, ops, begin, stop),
+        "P5_scan_against_connect": p5(scans, connects),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="P2, P4, P5: a passive record of the BlueZ calls")
+    sub = ap.add_subparsers(dest="verb", required=True)
+    c = sub.add_parser("commands", help="print the commands for the owner; run nothing")
+    c.add_argument("--hours", type=float, default=72.0)
+    c.add_argument("--dir", required=True)
+    c.add_argument("--user", default="vigil")
+    r = sub.add_parser("record", help="read `busctl monitor` from stdin")
+    r.add_argument("--out", required=True)
+    r.add_argument("--status", default=box.STATUS_PATH)
+    p = sub.add_parser("report")
+    p.add_argument("--rows", required=True)
+    p.add_argument("--status", default=box.STATUS_PATH)
+    a = ap.parse_args(argv)
+    if a.verb == "commands":
+        here = os.path.dirname(os.path.abspath(__file__))
+        print(commands(a.hours, os.path.abspath(os.path.expanduser(a.dir)), a.user, here, sys.executable))
+        return 0
+    if a.verb == "record":
+        with open(a.out, "x", encoding="utf-8") as out:  # "x": never write over a record
+            record(sys.stdin.fileno(), a.status, out)
+        return 0
+    with open(a.rows, encoding="utf-8") as f:
+        # A killed recorder can leave one torn line at the end.
+        rows = [json.loads(x) for x in f if x.endswith("}\n")]
+    log = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()  # a pipe: the lines hold addresses
+    with open(a.status, encoding="utf-8") as f:
+        names = {s.address: s.label for s in box.sensors(json.load(f))}
+    print(json.dumps(report(rows, log, names), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
