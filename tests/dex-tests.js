@@ -26775,6 +26775,66 @@
       T.eq('a run in the cut last window is no refusal', list(trend({}, 500, [482, 10])), '[]');
     });
 
+    group('ER-1/ER-2 ECGDex — the step count and the CVHR count carry the grade of their detector', 'ecgdex-app · ecgdex-registry · badges', function (T) {
+      var reg = env.ECG_REGISTRY;
+      if (!reg) {
+        T.skip('the ECGDex registry', 'not co-loaded in this runner');
+        return;
+      }
+      T.eq('the step count is experimental', reg.steps.evidence, 'experimental');
+      T.eq('the CVHR event count has the grade of the index it divides into', reg.cvhrEvents.evidence, reg.cvhrIndex.evidence);
+
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      if (!app) {
+        T.skip('the ECGDex app source', 'sources not provided in this runner');
+        return;
+      }
+      /* The shipped card, run over a made-up gait result. Each surface that draws from the step peaks
+         must hold a badge of its own, so the legs read the piece of the card and not the whole. */
+      var at = app.indexOf('function _accCardGait('),
+        end = app.indexOf('\n  }\n', at);
+      T.ok('the card is one function in the page', at > 0 && end > at, at + '/' + end);
+      var card = new Function('evBadge', 'UI', '_zoneColor', '_fmtEpochClock', '_fsReadable', app.slice(at, end + 4) + '\nreturn _accCardGait;')(
+        function (label) {
+          return '[badge:' + label + ']';
+        },
+        {
+          COLORS: { amber: 'x' },
+          lineChart: function () {
+            return '<chart>';
+          }
+        },
+        String,
+        function () {
+          return '01:00';
+        },
+        String
+      );
+      var ep = [0, 1, 2].map(function (i) {
+        return { tMin: i, cadence: 110 };
+      });
+      var gait = {
+        walking: true,
+        totalSteps: 330,
+        accFs: 50,
+        cadEpochs: ep,
+        zonePct: [{ zone: 'Brisk', pct: 100, col: 'x' }],
+        bouts: [{ startMin: 0, durSec: 180, steps: 330, cadence: 110, cadenceCV: 3 }]
+      };
+      var html = card({ gait: gait, durMin: 60 }, {});
+      var B = '[badge:Total steps]';
+      var has = function (before) {
+        return html.indexOf(B + before) > 0;
+      };
+      T.ok('the count has the badge of the step count', has('Total steps'), '');
+      T.ok('the cadence chart has it also', has('Cadence <span'), '');
+      T.ok('the bout table has it also', has('1 walking bout'), '');
+      T.ok('the zone shares have it also', has('<span><i'), '');
+      T.ok('the note names the two inputs that count as steps with nobody walking', /pulse of the heart/.test(html) && /vibration of about 2 Hz/.test(html), '');
+      var still = card({ gait: { walking: false, totalSteps: 0, accFs: 50, cadEpochs: [], zonePct: [], bouts: [] }, durMin: 60 }, {});
+      T.ok('CONTROL · a still record draws no step figure and no badge', still.indexOf('[badge:') < 0 && /No walking detected/.test(still), '');
+    });
+
     group('ECGDex T-wave alternans — the export carries the windows and the noise control', 'ecgdex-dsp · alternans · export', function (T) {
       var E = env.ECGDSP || (env.ECGDex && env.ECGDex.ECGDSP);
       if (!E || typeof E.buildSummaryExport !== 'function') {
