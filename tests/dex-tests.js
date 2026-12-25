@@ -149130,8 +149130,9 @@
            so every share this legend draws now states its trust. */
         var bar = MX.positionBar({ supine: 0.4, left: 0.2, right: 0.1, prone: 0.1, upright: 0.1, unknown: 0.1 });
         T.eq('posture legend · the Supine share carries the supineFrac disc', discBefore(bar, 'Supine 40%</span>'), 'experimental');
-        T.eq('posture legend · Lateral L takes the re-adjudicated lateralFrac grade', discBefore(bar, 'Lateral L 20%</span>'), 'experimental');
-        T.eq('posture legend · Lateral R reads the SAME row — one classifier, one grade, two sides', discBefore(bar, 'Lateral R 10%</span>'), 'experimental');
+        T.eq('posture legend · the Side share is left plus right, under the lateralFrac grade', discBefore(bar, 'Side 30%</span>'), 'experimental');
+        T.ok('posture legend · no left and no right on the page (ruling #25187, F3)', !/\b(left|right|Lateral [LR])\b/i.test(bar.replace(/<[^>]*>/g, ' ')), bar.replace(/<[^>]*>/g, ' ').slice(0, 300));
+        T.ok('posture legend · one side alone still reads Side', MX.positionBar({ supine: 0.4, right: 0.6 }).indexOf('Side 60%</span>') > 0);
         T.eq('posture legend · Upright takes the re-adjudicated uprightFrac grade', discBefore(bar, 'Upright 10%</span>'), 'experimental');
         T.eq('posture legend · Prone, which had no registry row at all, now has one', discBefore(bar, 'Prone 10%</span>'), 'experimental');
         /* `measured` and NOT `experimental` on purpose: this share is not a posture claim. It counts
@@ -149141,7 +149142,7 @@
         T.eq('posture legend · Unknown is graded as the classifier refusal count it is, not as a posture', discBefore(bar, 'Unknown 10%</span>'), 'measured');
         T.ok(
           "posture legend · EVERY drawn share carries a disc (the row's own count: it was 1 of 5)",
-          (bar.match(/<span class="mx-lg"><span class="ev /g) || []).length === 6,
+          (bar.match(/<span class="mx-lg"><span class="ev /g) || []).length === 5 && (bar.match(/<span class="mx-lg">/g) || []).length === 5,
           (bar.match(/<span class="mx-lg">/g) || []).length + ' legend entries, ' + (bar.match(/<span class="mx-lg"><span class="ev /g) || []).length + ' badged'
         );
         var act = MX.activitySpark([
@@ -149732,9 +149733,9 @@
            draws no segment and no legend entry, so the bar cannot show a posture the night never held. */
         var mxBar = MXU.positionBar ? MXU.positionBar({ supine: 0.5, left: 0.25, prone: 0, upright: 0.25 }) : '';
         T.eq(
-          'positionBar · segments draw in POS_ORDER (supine → left → right → prone → upright), skipping every posture at 0 dwell',
+          'positionBar · segments draw in POS_ORDER (supine → side → prone → upright), skipping every posture at 0 dwell',
           (mxBar.match(/mx-seg mx-seg-([a-z]+)/g) || []).join('|'),
-          'mx-seg mx-seg-supine|mx-seg mx-seg-left|mx-seg mx-seg-upright'
+          'mx-seg mx-seg-supine|mx-seg mx-seg-side|mx-seg mx-seg-upright'
         );
         T.ok('positionBar · 0.5 supine dwell reads "50%" in the segment title and the legend', (mxBar.match(/Supine 50%/g) || []).length === 2, mxBar.slice(0, 120));
         T.eq('positionBar · no dwell track draws no bar at all (an empty string, not an empty bar)', MXU.positionBar ? MXU.positionBar(null) : 'NO-FN', '');
@@ -174159,7 +174160,31 @@
         ['ACC breathing', 'ECG/EDR breathing', 'Δ br/min', 'Body position'].forEach(function (lbl) {
           T.ok("renderACCComparison badges '" + lbl + "'", accFn.indexOf("evBadge('" + lbl + "')") >= 0, 'no evBadge call for this chip — the number reaches the eye unbadged');
         });
-        T.ok('the posture %-pills badge too (they are measurements, not decoration)', /postureBreakdown\.map[\s\S]{0,160}evBadge\('Body position'\)/.test(accFn));
+        T.ok('the posture %-pills badge too (they are measurements, not decoration)', /shares\.map[\s\S]{0,160}evBadge\('Body position'\)/.test(accFn));
+        // Ruling #25187, F3: ECGDex and MotionDex name opposite sides, so neither page names one.
+        T.ok(
+          'the card prints the posture through the side-less name only',
+          /UI\.postureName\(a\.posture\)/.test(accFn) && (accFn.match(/a\.posture\b/g) || []).length === 1 && !/Left side|Right side/.test(accFn)
+        );
+        T.ok('ECGUI gives the two posture helpers', !!env.ECGUI && typeof env.ECGUI.postureShares === 'function');
+        if (env.ECGUI && env.ECGUI.postureName) {
+          T.eq('left and right both read Side', ['Left side', 'Right side', 'Supine'].map(env.ECGUI.postureName).join(), 'Side,Side,Supine');
+          T.eq(
+            'the two shares add up to one, and the largest share leads',
+            JSON.stringify(
+              env.ECGUI.postureShares([
+                { label: 'Supine', pct: 40 },
+                { label: 'Left side', pct: 35 },
+                { label: 'Right side', pct: 25 }
+              ])
+            ),
+            JSON.stringify([
+              { label: 'Side', pct: 60 },
+              { label: 'Supine', pct: 40 }
+            ])
+          );
+          T.eq('an absent breakdown gives no share', env.ECGUI.postureShares(null).length, 0);
+        }
         /* THE CLAIM THAT WENT WITH THE BADGE. The card asserted the two respiration signals were
            "cross-validating both" whenever their WHOLE-NIGHT means differed by < 2 br/min — an
            agreement claim from a comparison of two averages, while a median 27 % of the paired epochs
