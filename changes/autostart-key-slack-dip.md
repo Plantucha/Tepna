@@ -1,5 +1,6 @@
 ---
-"tepna": patch
+bump: patch
+type: fixed
 ---
 
 fix(capture-host): a restart in therapy keeps the manual stop and the count of failed starts

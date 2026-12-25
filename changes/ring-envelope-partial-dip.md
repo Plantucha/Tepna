@@ -1,5 +1,6 @@
 ---
-"tepna": patch
+bump: patch
+type: fixed
 ---
 
 fix(capture-host): the ring evidence envelope reads PARTIAL for a short body, UNKNOWN for no trailer, and no end across a clock seam
