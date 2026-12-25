@@ -6,11 +6,13 @@
 set -euo pipefail
 
 REPO=https://github.com/Plantucha/Tepna.git
-DEST=/opt/tepna
-DATA=/srv/tepna
+DEST="${TEPNA_DEPLOY_DEST:-/opt/tepna}"   # the two overrides are for the tests
+DATA="${TEPNA_DEPLOY_DATA:-/srv/tepna}"
 NTP_SERVER=192.168.0.123
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+stop() { echo "   ✗ $1 FAILED — stopped here; nothing after this step was done" >&2; exit 1; }
+FAILED=()   # steps that failed and do not stop the deploy; the last lines name them and the exit code is 1
 
 say "1/8  packages"
 sudo apt-get update -qq
@@ -18,15 +20,21 @@ sudo apt-get install -y -qq bluez python3-venv python3-pip git rsync chrony
 
 say "2/8  code -> $DEST"
 sudo mkdir -p "$DEST"; sudo chown "$USER:$USER" "$DEST"
-if [ -d "$DEST/.git" ]; then git -C "$DEST" fetch -q origin && git -C "$DEST" checkout -q main && git -C "$DEST" pull -q --ff-only
-else git clone -q "$REPO" "$DEST"; fi
+# One line for each command: `set -e` does not see a failure in the middle of `a && b && c`, and the deploy
+# then went on with the old code.
+if [ -d "$DEST/.git" ]; then
+  git -C "$DEST" fetch -q origin || stop "git fetch"
+  git -C "$DEST" checkout -q main || stop "git checkout main"
+  git -C "$DEST" pull -q --ff-only || stop "git pull"
+else git clone -q "$REPO" "$DEST" || stop "git clone"; fi
 echo "   at $(git -C "$DEST" rev-parse --short HEAD)"
 
 say "2b/8  serve the CURRENT bundles"
 # The served directory is a COPY, and until 2026-07-26 nothing refreshed it — it was populated by
 # hand once and drifted a full day behind. Syncing here means a deploy can never leave the phone
 # loading an app that opens, renders and computes with last week's DSP.
-bash "$DEST/capture-host/deploy/sync-apps.sh" || echo "   ✗ bundle sync failed (see above)"
+bash "$DEST/capture-host/deploy/sync-apps.sh" ||
+  { echo "   ✗ bundle sync failed (see above)"; FAILED+=("2b bundle sync"); }
 
 say "2c/8  /etc must match the repo"
 # Three files are copied by hand into system directories and nothing compared them again. On
@@ -34,8 +42,10 @@ say "2c/8  /etc must match the repo"
 # unprotected — with `systemctl status` green the whole time, because the file was present and only
 # its CONTENT was old. MANAGED files are installed; the site-templated unit is only reported, because
 # the repo's copy names a user this box does not have and installing it would stop capture.
-sudo bash "$DEST/capture-host/deploy/check-system-files.sh" --install ||
-  echo "   ✗ /etc install FAILED — the udev rules and units are STALE (see above)"
+# `--install` exits 1 when it FOUND a stale file, also when it repaired it, so a second run gives the verdict.
+CHECK_ETC="$DEST/capture-host/deploy/check-system-files.sh"
+sudo bash "$DEST/capture-host/deploy/check-system-files.sh" --install || bash "$CHECK_ETC" ||
+  { echo "   ✗ /etc install FAILED — the udev rules and units are STALE (see above)"; FAILED+=("2c /etc install"); }
 
 say "3/8  python venv"
 cd "$DEST/capture-host"
@@ -86,3 +96,8 @@ echo "   free on $DATA: $(df -h --output=avail "$DATA" | tail -1 | tr -d ' ')"
 echo
 echo "NEXT: put config.yaml in $DEST/capture-host/, then smoke-test:"
 echo "  cd $DEST/capture-host && ./.venv/bin/python capture.py --config config.yaml"
+if [ ${#FAILED[@]} -gt 0 ]; then
+  echo
+  printf '✗ FAILED: %s\n' "${FAILED[@]}"
+  exit 1
+fi

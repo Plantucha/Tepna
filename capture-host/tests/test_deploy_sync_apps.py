@@ -1057,6 +1057,10 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         # machine of the test. `Bench` replaces west, nrfutil, lsusb and hciconfig, moves HOME (the script
         # puts $HOME/.local/bin first in PATH) and moves the folder of the by-id names. No systemctl, no ip.
         "flash-nrf52840-hci.sh",
+        # 2026-12-24: the deploy itself. `_deploy` gives it a `sudo` that only writes its arguments down, so
+        # apt, chown, udev, chrony and /etc are out of reach, and git, the venv tools and both folders it
+        # writes to are stand-ins or tmp_path. A command without a stand-in only reads.
+        "deploy-vigil.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"
@@ -1252,3 +1256,197 @@ def test_THE_DROP_IN_CONTAINS_THE_READWRITEPATHS_THE_UNIT_SAYS_IT_DOES():
         f"enable-clock-control.sh writes {sorted(written) or 'none'} — missing {missing}. "
         f"Clock sync fails as root while chronyd is perfectly healthy."
     )
+
+
+# ══ READ 54 (2026-12-24): what `--check` and the copy got wrong ═══════════════════════════════════════
+def _papers(src, **files):
+    (src / "papers" / "sub").mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (src / "papers" / "sub" / f"{name}.txt").write_text(text)
+
+
+def _leftovers(dest):
+    return [p.name for p in dest.rglob("*") if ".sync-" in p.name]
+
+
+def test_an_asset_that_left_the_repo_is_reported_and_does_not_red_the_check(tmp_path):
+    """`--check` stayed red after each sync, so the hourly update copied again without end."""
+    src, dest = _src(tmp_path), tmp_path / "app"
+    _papers(src, one="1", two="2")
+    assert _run(src, dest).returncode == 0
+    (src / "papers/sub/two.txt").unlink()
+    for args in (("--check",), ()):
+        r = _run(src, dest, *args)
+        assert r.returncode == 0, r.stdout
+        assert "· extra (left alone): papers/sub/two.txt" in r.stdout and "1 extra" in r.stdout
+        assert (dest / "papers/sub/two.txt").read_text() == "2"
+
+
+def test_check_names_each_asset_file_that_differs_and_writes_nothing(tmp_path):
+    src, dest = _src(tmp_path), tmp_path / "app"
+    _papers(src, one="1", two="2", three="3")
+    (src / "licensing").mkdir()
+    (src / "licensing" / "dex-license.css").write_text("c")
+    assert _run(src, dest).returncode == 0
+    (dest / "papers/sub/one.txt").write_text("old")
+    (dest / "papers/sub/two.txt").unlink()
+    (dest / "licensing" / "dex-license.css").unlink()
+    (dest / "licensing").rmdir()
+    r = _run(src, dest, "--check")
+    assert r.returncode == 1
+    assert {ln.split("MISSING ")[1] for ln in r.stdout.splitlines() if "✗ STALE/MISSING" in ln} == {
+        "papers/sub/one.txt",
+        "papers/sub/two.txt",
+    }
+    assert (dest / "papers/sub/one.txt").read_text() == "old"
+    assert not (dest / "papers/sub/two.txt").exists() and not (dest / "licensing").exists()
+    assert _run(src, dest).returncode == 0
+    r = _run(src, dest)
+    assert "assets: 2 current, 0 refreshed, 0 added, 0 failed" in r.stdout, "a second sync copies nothing"
+    assert (dest / "papers/sub/one.txt").read_text() == "1"
+    (dest / "papers/sub/one.txt").write_text("old")
+    assert _run(src, dest, "--check").returncode == 1, "one file in a folder is enough"
+
+
+@pytest.mark.parametrize("victim", ["A.html", "New.html", "dex-badges.css", "papers/sub/one.txt"])
+def test_a_copy_that_stops_half_way_leaves_the_served_file(tmp_path, victim):
+    """The stand-in for cp writes one half and fails, as a full disk does."""
+    src, dest = _src(tmp_path, names=("A.html", "New.html")), tmp_path / "app"
+    _papers(src, one="1")
+    (src / "dex-badges.css").write_text("css")
+    assert _run(src, dest).returncode == 0
+    (src / victim).write_text("the new text")
+    before = (dest / victim).read_text()
+    if victim == "New.html":
+        (dest / victim).unlink()
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "cp").write_text('#!/bin/sh\nfor last; do :; done\nprintf half > "$last"\nexit 1\n')
+    (stub / "cp").chmod(0o755)
+    env = {**os.environ, "TEPNA_SRC": str(src), "TEPNA_APP_DIR": str(dest), "PATH": f"{stub}:{os.environ['PATH']}"}
+    r = subprocess.run(["bash", SH], capture_output=True, text=True, env=env)
+    assert r.returncode == 1 and f"{victim}" in r.stdout and "1 failed" in r.stdout
+    assert (dest / victim).exists() is (victim != "New.html")
+    if victim != "New.html":
+        assert (dest / victim).read_text() == before
+    assert _leftovers(dest) == []
+
+
+def test_the_copy_is_a_new_file_with_the_mode_and_the_time_of_the_source(tmp_path):
+    """A rename: a reader that holds the old file reads it to its end."""
+    src, dest = _src(tmp_path), tmp_path / "app"
+    _run(src, dest)
+    old = (dest / "A.html").read_text()
+    with open(dest / "A.html", encoding="utf-8") as reader:
+        (src / "A.html").write_text("v2")
+        (src / "A.html").chmod(0o640)
+        os.utime(src / "A.html", (1_700_000_000, 1_700_000_000))
+        assert _run(src, dest).returncode == 0
+        assert reader.read() == old
+    st = (dest / "A.html").stat()
+    assert (st.st_mode & 0o777, int(st.st_mtime)) == (0o640, 1_700_000_000)
+    assert (dest / "A.html").read_text() == "v2" and _leftovers(dest) == []
+
+
+@pytest.mark.parametrize("args", [("--chekc",), ("--check", "now"), ("-n",)])
+def test_an_unknown_option_copies_nothing(tmp_path, args):
+    src, dest = _src(tmp_path), tmp_path / "app"
+    r = _run(src, dest, *args)
+    assert r.returncode == 2 and "unknown argument" in r.stderr
+    assert not dest.exists()
+
+
+def test_an_app_with_no_bundle_fails_in_both_modes_and_the_rest_is_served(tmp_path):
+    src, dest = _src(tmp_path), tmp_path / "app"
+    _run(src, dest)
+    (src / "B.html").unlink()
+    (src / "A.html").write_text("v2")
+    for args in ((), ("--check",)):
+        r = _run(src, dest, *args)
+        assert r.returncode == 1, args
+        assert "✗ NO BUNDLE in this checkout: B.html" in r.stdout and "1 with no bundle" in r.stdout
+    assert (dest / "A.html").read_text() == "v2" and (dest / "B.html").exists()
+
+
+def test_a_ledger_in_provenance_is_no_app(tmp_path):
+    src, dest = _src(tmp_path), tmp_path / "app"
+    (src / "provenance/made-up-folds.json").write_text('{"schema": "x/1", "folds": []}')
+    for args in ((), ("--check",)):
+        r = _run(src, dest, *args)
+        assert r.returncode == 0, r.stdout
+        assert "names no bundle, so it is no app: provenance/made-up-folds.json" in r.stdout
+        assert "made-up-folds.html" not in r.stdout
+
+
+# ── the deploy itself, with a stand-in for each command that could touch this machine ────────────────
+DEPLOY = os.path.join(HERE, "deploy", "deploy-vigil.sh")
+
+
+def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False):
+    """`sudo` here only writes its arguments down, so no package, no rule and no service is in reach."""
+    dest, stubs, calls = tmp_path / "opt", tmp_path / "bin", tmp_path / "calls"
+    host = dest / "capture-host"
+    (host / "deploy").mkdir(parents=True)
+    (host / ".venv/bin").mkdir(parents=True)
+    if not clone:
+        (dest / ".git").mkdir()
+    stubs.mkdir()
+
+    def stub(path, body):
+        path.write_text(f'#!/bin/sh\necho "{path.name} $*" >> "{calls}"\n{body}\n')
+        path.chmod(0o755)
+
+    stub(host / "deploy/sync-apps.sh", f"exit {sync}")
+    # `echo … | sudo tee`: a stand-in that ends before it reads kills the echo, and pipefail ends the deploy
+    # the first run always says "drift": it exits 1 for a file that it repaired. `etc` is the second run.
+    stub(stubs / "sudo", 'case "$*" in *check-system-files.sh*) exit 1 ;; tee*) cat >/dev/null ;; esac')
+    stub(host / "deploy/check-system-files.sh", f"exit {etc}")
+    stub(stubs / "git", f'case "$*" in {git or "-"}) exit 1 ;; esac')
+    for name in ("chronyc", "hciconfig", "lsusb", "timedatectl", "sleep", "df", "python3"):
+        stub(stubs / name, ":")
+    for name in ("pip", "python"):
+        stub(host / ".venv/bin" / name, ":")
+    env = {
+        "PATH": f"{stubs}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "USER": "nobody",
+        "TEPNA_DEPLOY_DEST": str(dest),
+        "TEPNA_DEPLOY_DATA": str(tmp_path / "data"),
+    }
+    r = subprocess.run(["bash", DEPLOY], capture_output=True, text=True, env=env, timeout=60)
+    return r, calls.read_text()
+
+
+def test_a_clean_deploy_exits_0_and_names_no_failure(tmp_path):
+    """Also when the first run of the /etc check repaired a file: its exit 1 is no failed step."""
+    r, calls = _deploy(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "FAILED" not in r.stdout + r.stderr and "NEXT: put config.yaml" in r.stdout
+    assert "sync-apps.sh" in calls
+    first = calls.index("check-system-files.sh --install")
+    assert "\ncheck-system-files.sh \n" in calls[first:]
+
+
+@pytest.mark.parametrize(
+    "git, step", [("*fetch*", "git fetch"), ("*checkout*", "git checkout main"), ("*pull*", "git pull")]
+)
+def test_a_failed_git_step_stops_the_deploy_and_names_the_step(tmp_path, git, step):
+    r, calls = _deploy(tmp_path, git=git)
+    assert r.returncode == 1 and f"✗ {step} FAILED" in r.stderr
+    assert "sync-apps.sh" not in calls and "check-system-files.sh" not in calls and "\npip " not in calls
+
+
+def test_a_failed_clone_stops_the_deploy(tmp_path):
+    r, calls = _deploy(tmp_path, git="*clone*", clone=True)
+    assert r.returncode == 1 and "✗ git clone FAILED" in r.stderr and "sync-apps.sh" not in calls
+
+
+@pytest.mark.parametrize(
+    "rc, named",
+    [((1, 0), ["2b bundle sync"]), ((0, 1), ["2c /etc install"]), ((1, 1), ["2b bundle sync", "2c /etc install"])],
+)
+def test_a_failed_step_does_not_stop_the_deploy_but_the_exit_says_so(tmp_path, rc, named):
+    r, calls = _deploy(tmp_path, sync=rc[0], etc=rc[1])
+    assert r.returncode == 1 and "NEXT: put config.yaml" in r.stdout
+    assert [ln[len("✗ FAILED: ") :] for ln in r.stdout.splitlines() if ln.startswith("✗ FAILED: ")] == named
+    assert "sudo systemctl restart chrony" in calls
