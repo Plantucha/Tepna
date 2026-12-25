@@ -181,7 +181,7 @@
     a.sumV2[k] += v * v;
     a.cnt[k]++;
   }
-  /* The seven counts of one answer of `runCell`, for the two lanes. `sensor-trio-gpu.js` and
+  /* The six counts of one answer of `runCell`, for the two lanes. `sensor-trio-gpu.js` and
      `sensor-trio-worker.js` answer with the same fields, so one function adds them. */
   function foldCounts(a, r) {
     for (const k of DKEYS) {
