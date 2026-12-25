@@ -6761,7 +6761,7 @@
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d = (s0 - s1) / 2;
-        fallRate = Math.max(fallRate || 0, d);
+        fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
