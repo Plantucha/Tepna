@@ -62348,7 +62348,11 @@
       var card = function (hours) {
         return U.archHtml({ nEpochs: hours * 120, epochSec: 30, architecture: { wasoMin: 318.3 }, architectureAbsence: {} });
       };
-      T.ok('a 20 h record prints its span above the figures', /^<p class="chart-note">\u26a0 This record covers 20\.0 h/.test(card(20)), card(20).slice(0, 200));
+      T.ok(
+        'a 20 h record prints its span above the figures',
+        /<p class="chart-note">\u26a0 This record covers 20\.0 h/.test(card(20)) && card(20).indexOf('This record covers') < card(20).indexOf('318.3'),
+        card(20).slice(0, 500)
+      );
       T.ok('…and the note calls its 12 h limit a page rule', /page rule, not a validated limit/.test(card(20)), card(20).slice(0, 400));
       T.ok('…and the WASO figure stays beside the note', /318\.3 min/.test(card(20)), card(20));
       T.ok('an 8 h night prints no such note', !/This record covers/.test(card(8)), card(8).slice(0, 200));
@@ -62359,6 +62363,80 @@
       var why = { latencySleepMin: 'record-began-asleep', latencyRemMin: 'onset-unobserved', TST: 'unknown-stage-name' };
       var html = U.archHtml({ architecture: {}, architectureAbsence: why });
       T.ok('the three latency and stage-name reasons print in words', !/record-began-asleep|onset-unobserved|unknown-stage-name/.test(html), html.slice(0, 600));
+    });
+
+    group('EEGDex says that its twelve sleep summaries are estimates, above the figures and below the tiles', 'eegdex · render · board #25469', function (T) {
+      var U = env.EEGUI;
+      if (!U || !U.archCautionNote || !U.tileCautionNote) {
+        T.ok('env.EEGUI publishes the two caution lines', false, 'eegdex-render.js is missing a builder');
+        return;
+      }
+      var CARD =
+          '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>',
+        TILE = 'TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.',
+        night = { nEpochs: 960, epochSec: 30, architecture: { TST: 6.5, SE: 81 }, architectureAbsence: {} };
+      T.eq('the caution names twelve summaries, and the card has twelve rows', U.ARCH_ROWS.length, 12);
+      T.ok('the caution is the first line of the card', U.archHtml(night).indexOf(CARD) === 0, U.archHtml(night).slice(0, 300));
+      T.ok('…and the figures stay below it', /6\.50 h/.test(U.archHtml(night)), U.archHtml(night).slice(0, 900));
+      var silent = U.ARCH_ROWS.filter(function (r) {
+        var one = {};
+        one[r[1]] = 0;
+        return U.archCautionNote({ architecture: one }) !== CARD;
+      });
+      T.eq('each of the twelve alone prints the caution, also at a measured zero', silent.length, 0);
+      T.eq('a card of dashes prints no caution', U.archCautionNote({ architecture: { TST: null } }), '');
+      T.eq('…and neither does a summary with no architecture', U.archCautionNote({}) + U.archCautionNote(null), '');
+      var tiles = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct'].filter(function (k) {
+        var one = {};
+        one[k] = 0;
+        return U.tileCautionNote({ architecture: one }).indexOf(TILE) >= 0;
+      });
+      T.eq('each of the five tiles alone prints the short line', tiles.length, 5);
+      T.eq('WASO has no tile, so it prints no short line', U.tileCautionNote({ architecture: { wasoMin: 40 } }), '');
+
+      var g = U.renderSummary.constructor('return this')(),
+        dsc = Object.getOwnPropertyDescriptor(g, 'document'),
+        had = Object.prototype.hasOwnProperty.call(g, 'document'),
+        prev = g.document;
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('both nights print the short line below the tiles', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
+        return;
+      }
+      var gridOf = function (draw) {
+        var els = { egKpiGrid: { innerHTML: '' } };
+        g.document = {
+          getElementById: function (id) {
+            return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+          }
+        };
+        try {
+          draw();
+        } finally {
+          if (had) g.document = prev;
+          else delete g.document;
+        }
+        return els.egKpiGrid.innerHTML;
+      };
+      var full = function (arch) {
+        return { ok: true, architecture: arch, architectureAbsence: {}, bands: {}, spindles: {}, hypnogram: [], epochSec: 30, nEpochs: 120, quality: { analyzablePct: 90, scoredEpochs: 108 } };
+      };
+      var fresh = function (arch) {
+          return gridOf(function () {
+            U.renderSummary(full(arch));
+          });
+        },
+        stored = function (arch) {
+          return gridOf(function () {
+            U.renderReview({ ok: true, view: full(arch) });
+          });
+        },
+        after = function (html) {
+          return html.indexOf(TILE) > html.lastIndexOf('α/θ') && html.lastIndexOf('α/θ') > 0;
+        };
+      T.ok('a new night prints the short line after the last tile', after(fresh({ TST: 0.5, SE: 50 })), fresh({ TST: 0.5, SE: 50 }).slice(-300));
+      T.ok('a stored night prints it too', after(stored({ TST: 0.5, SE: 50 })), stored({ TST: 0.5, SE: 50 }).slice(-300));
+      T.ok('a new night with no such figure draws its tiles and no line', /α\/θ/.test(fresh({})) && fresh({}).indexOf(TILE) < 0, fresh({}).slice(-300));
+      T.ok('…and so does a stored night', /α\/θ/.test(stored({})) && stored({}).indexOf(TILE) < 0, stored({}).slice(-300));
     });
 
     group('EEGDex spindle detection meets its pre-stated criterion on the planted overnight', 'eegdex · spindles · pre-stated', function (T) {
