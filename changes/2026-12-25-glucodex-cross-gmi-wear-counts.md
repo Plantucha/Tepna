@@ -11,4 +11,4 @@ GlucoDex cross-night block: the GMI wear list follows the series, and its counts
 - A null row no longer stops the block. The block counts it as a row with no value.
 - No page reads these keys today. The GlucoDex export fixtures move, because the key name is in the export.
 
-The header of `glucodex-cross.js` now states the weight that the envelope gives a day with no measured cadence: the floor of 0.05, not the full weight. Comment only.
+The header of `glucodex-cross.js` now states the weight of a day with no measured cadence in the envelope. That weight is the floor of 0.05, not the full weight. Comment only.
