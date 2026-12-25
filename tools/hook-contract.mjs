@@ -284,6 +284,10 @@ export function evaluate(findings, producedBy, extras = {}) {
   /* A real failure wins: UNKNOWN only when every miss is a rig time-out (Tern #25883 §4). */
   const unexamined = findings.filter((f) => (f.timedOut ?? 0) > 0);
   const status = eligible === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : unexamined.length ? 'UNKNOWN' : 'PASS';
+  /* A hook that hit the cap with no other problem was never read, so it is EXCLUDED, not checked
+     (Tern #25902 §2). A hook with a real problem stays checked: the problem was read. */
+  const unread = unexamined.filter((f) => f.declared && !f.problems.length);
+  const excluded = undeclared.length + unread.length;
   const capText = unexamined.length
     ? `${unexamined.length} hook(s) hit the rig cap and were never read: ${unexamined.map((f) => `${f.name} (${f.timedOut} trial(s) ${RIG_TIMEOUT})`).join(', ')}. Box load or a hook that never ends looks the same`
     : null;
@@ -299,7 +303,7 @@ export function evaluate(findings, producedBy, extras = {}) {
     gate: 'hook-stdin-contract',
     status,
     scope: 'internal',
-    population: { checked: eligible - undeclared.length, eligible, excluded: undeclared.length },
+    population: { checked: eligible - excluded, eligible, excluded },
     criterion: { name: 'hooks_breaking_the_stdin_contract', threshold: 0, unit: 'hooks', direction: 'lte' },
     result: {
       failing: bad.length,
@@ -590,6 +594,11 @@ function selftest() {
      in ONE property: a time-out alone is UNKNOWN, the same time-out beside a real problem is FAIL. */
   const rT = evaluate([F({ timedOut: PROBE_TRIALS })], PB);
   ok('a hook whose only miss is a rig time-out is UNKNOWN, not FAIL or PASS', rT.status === 'UNKNOWN' && rT.unexamined.length === 1, rT.status);
+  ok(
+    '…and the unread hook is excluded, not checked: checked 0, excluded 1, eligible 1',
+    rT.verdict.population.checked === 0 && rT.verdict.population.excluded === 1 && rT.verdict.population.eligible === 1,
+    JSON.stringify(rT.verdict.population)
+  );
   ok(
     '…and the reason names the hook and says a hook that never ends looks the same',
     /x\.sh \(\d+ trial\(s\) RIG:ETIMEDOUT\)/.test(rT.verdict.reason || '') && /never ends looks the same/.test(rT.verdict.reason || ''),
