@@ -31570,6 +31570,47 @@
       T.eq('a thin night beside a late one does not move', moved(th, thin), 'CPAPDex0.json:-30min:pooled');
       T.eq('…and it is listed with the reason', JSON.stringify(th.notApplied), JSON.stringify([{ node: 'CPAPDex', rec: 1, offsetSec: null, reason: 'no-confident-fit-on-this-record' }]));
 
+      T.eq('the fit in the output is the confident one, not the one of the last record', th.fits.CPAPDex.confident, true);
+      T.eq('a fit reads only the partners of its own night', th.fits.CPAPDex.channels.length, 2);
+
+      /* A measured shift is checked against the fit of its OWN night. */
+      var meas = { clockAlignment: { rungLevel: 1, rung: 'companion', shiftMs: -1800000 } };
+      var al = RF([rec('CPAPDex', 0, 1800, meas), rec('CPAPDex', 1, 1860, meas)].concat(partners), { toleranceSec: 120 }).clockAlignment;
+      T.eq(
+        'two measured nights, the second 60 s off: each has its own residual',
+        al.applied
+          .map(function (a) {
+            return Math.round(a.residualSec / 10) * 10;
+          })
+          .join(','),
+        '0,-60'
+      );
+
+      /* OverDex: the shift of one night is stated beside a finding of the other, and one card is marked. */
+      var od = (env.sources || {})['overdex-app.js'];
+      if (!od) T.skip('the source of overdex-app.js is readable', 'not in this lane');
+      else {
+        var cut = function (from, to) {
+          var at = od.indexOf(from);
+          return od.slice(at, od.indexOf(to, at) + to.length);
+        };
+        var lines = new Function(cut('  function skewAppliedLines(', '\n  }\n') + '\nreturn skewAppliedLines;')();
+        var shift = { findings: [{ node: 'ECG', rec: 0, offsetSec: 1770 }], applied: [{ node: 'ECG', rec: 1, offsetSec: 600, source: 'pooled', spreadSec: 4 }] };
+        T.eq('OverDex · a shift of night 2 is stated beside a finding of night 1', lines(shift).length, 1);
+        shift.applied[0].rec = 0;
+        T.eq('OverDex control · a shift that its own finding names gets no line', lines(shift).length, 0);
+        var cards = [
+          { node: 'ECG', date: 'day 1', window: { startMs: 1 } },
+          { node: 'ECG', date: 'day 2', window: { startMs: 2 } }
+        ];
+        var mark = new Function('_cs', 'fusion', 'nodes', 'D', cut('    var _shifted = {};', '\n    }\n') + '\nreturn cardDate;')({ applied: [{ node: 'ECG', rec: 1 }] }, {}, cards, {
+          fmtDate: function (ms) {
+            return 'fixed ' + ms;
+          }
+        });
+        T.eq('OverDex · only the card of the moved night reads clock-corrected', /clock-correct/.test(mark(cards[0])) + '|' + /^fixed 2 .*clock-correct/.test(mark(cards[1])), 'false|true');
+      }
+
       /* A readback that finds night 1 right says nothing about night 2 (rule 3 of T4). */
       ['CPAPDex', 'MotionDex'].forEach(function (node) {
         [false, true].forEach(function (swap) {
