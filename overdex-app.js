@@ -121,18 +121,26 @@
      replaced the classification line, so "fused 1 recording" stood over a file that failed, a file
      that waits for its vendor and a file the browser could not read, and only the rows told it.
      A file folded into the run of another file did not fail (`outcome` "folded"). A file whose node
-     measured nothing (`outcome` "empty") has its own count beside this line. */
+     measured nothing (`outcome` "empty") has its own count beside this line. A good file that no node
+     here computes (`outcome` "no-path") did not fail: nothing ran on it. */
   function fileTallyLine(items) {
     var failed = 0,
+      noPath = 0,
       waiting = 0,
       unread = 0;
     (items || []).forEach(function (it) {
       if (!it) return;
       if (it.klass === 'error') unread++;
+      else if (it.outcome === 'no-path') noPath++;
       else if (it.klass === 'ambiguous' && !it.resolvedTo) waiting += it.skipped ? 0 : 1;
       else if ((it.klass === 'raw' || it.klass === 'ambiguous') && !it.computed && !it.outcome) failed++;
     });
-    return (failed ? ' · ' + failed + ' file(s) failed' : '') + (waiting ? ' · ' + waiting + ' file(s) wait for confirmation' : '') + (unread ? ' · ' + unread + ' unreadable' : '');
+    return (
+      (failed ? ' · ' + failed + ' file(s) failed' : '') +
+      (noPath ? ' · ' + noPath + ' file(s) with no compute path' : '') +
+      (waiting ? ' · ' + waiting + ' file(s) wait for confirmation' : '') +
+      (unread ? ' · ' + unread + ' unreadable' : '')
+    );
   }
   /* `runDetail` — the raw row printed its run note and the ambiguous row did not, so a confirmed
      vendor whose file then failed showed only the two candidates. One helper serves both rows. */
@@ -679,6 +687,8 @@
     FUSION = null;
     FUSED_EXPORT = null;
     SEALS = [];
+    // the cards of the last run go too: under a new drop they read as its result (Tern #25918)
+    renderFusion(null);
     expandSeals(files).then(
       function (ex) {
         if (seq === DROP_SEQ) ingestFiles(ex.files, ex.refused, unreadable, seq);
@@ -937,6 +947,7 @@
             }
           } else {
             it.runNote = frame && !frame.usable ? 'unusable frame: ' + (frame.reason || '?') : valid && !valid.ok ? valid.errors.join('; ') : 'no compute path for ' + sigType;
+            if (frame && frame.usable && valid.ok) it.outcome = 'no-path'; // nothing ran on this file, so it did not fail
           }
         }
       } catch (e) {

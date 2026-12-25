@@ -180627,11 +180627,12 @@
           classify: function (f, t) {
             if (/^amb/.test(f.name)) return { file: f, relPath: f.name, klass: 'ambiguous' };
             if (/json$/.test(f.name)) return { file: f, relPath: f.name, klass: 'export', node: 'OxyDex', json: { t: t } };
-            return { file: f, relPath: f.name, klass: 'raw', signalType: 'rr', adapter: { id: 'x' } };
+            return { file: f, relPath: f.name, klass: 'raw', signalType: /^temp/.test(f.name) ? 'temp' : 'rr', adapter: { id: 'x' } };
           },
           renderManifest: function () {},
           renderFusion: function (f) {
             if (f) w.fused++;
+            w.cards = !!f;
           },
           setRunReady: function (ok) {
             w.ready = ok;
@@ -180641,8 +180642,8 @@
             w.tone = tone;
           },
           ORCH: {
-            canEmit: function () {
-              return true;
+            canEmit: function (t) {
+              return t !== 'temp';
             },
             companionKinds: function () {
               return [];
@@ -180658,7 +180659,7 @@
           REG: {
             runAdapter: function (_a, t) {
               if (t === 'BAD') throw new Error('no beat in this file');
-              return { usable: true, text: t, provenance: { adapter: 'x' } };
+              return { usable: t !== 'UNUSABLE', text: t, provenance: { adapter: 'x' } };
             }
           },
           SF: {
@@ -180765,6 +180766,24 @@
       g.next([{ type: 'rr', ok: true, win: {} }]);
       T.eq('OV-1 · a run whose drop was replaced fuses nothing and says nothing', [d.fused, d.api.fusion(), d.status === said, d.names()], [0, null, true, 'night2.txt']);
       T.eq('OV-1 · control: the next run fuses the new drop', [d.run(), d.fused], ['fused 1 recording · 0 findings', 1]);
+
+      /* the cards of the last run leave with the next drop, before its files are read (Tern #25918) */
+      var k = page();
+      k.api.ingest([F('night1.txt')]);
+      k.reads['night1.txt'].settle(true, 'x');
+      k.run();
+      T.eq('new drop · control: a run draws its cards', k.cards, true);
+      k.api.ingest([F('night2.txt')]);
+      T.eq('new drop · the old cards are gone while the new file reads', [k.cards, k.status], [false, 'reading 1 file…']);
+
+      /* a good file that no node here computes: nothing ran on it, so it did not fail */
+      var np = page();
+      np.api.ingest([F('ok.txt'), F('temp.txt'), F('bad.txt'), F('temp-bad.txt')]);
+      np.reads['ok.txt'].settle(true, 'x');
+      np.reads['temp.txt'].settle(true, 'x');
+      np.reads['bad.txt'].settle(true, 'BAD');
+      np.reads['temp-bad.txt'].settle(true, 'UNUSABLE');
+      T.eq('no path · the file has its own count, and an unusable file of the same type did fail', np.run(), 'fused 1 recording · 0 findings · 2 file(s) failed · 1 file(s) with no compute path');
 
       /* OV-2 · the end status of a mixed drop, over the shipped run */
       var m = page();
