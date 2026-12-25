@@ -594,14 +594,15 @@
     return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
   }
 
-  /* ── THE STAGER LIVES IN TWO FILES AND A MODEL FILE ───────────────────────────────────────────
-     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-model.js`
-     evaluates the design blocks and the softmax pass, and the coefficients arrive as data. This
+  /* ── THE STAGER LIVES IN THREE FILES AND A MODEL FILE ──────────────────────────────────────────
+     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-net.js`
+     evaluates the nets, `eegdex-stage-model.js` prepares the inputs and holds the refusal rule, and
+     the weights arrive as data. This
      file holds no threshold of its own any more: `stageEpoch`, its fitted `TUNED` block and
      `smoothHypnogram` went with the band-power rule set (owner order 2026-11-25, board #8966).
 
-     NO SECOND SMOOTHER IS OURS TO ADD. The fit reads 5-epoch and 21-epoch means of its own inputs,
-     so a despiker over its output would smooth a series that is already smoothed, and the ECGDex
+     NO SECOND SMOOTHER IS OURS TO ADD. The net reads the whole night in both directions, so each
+     stage already rests on the epochs around it. A despiker would add a rule that nobody fitted, and the ECGDex
      warning about an unconditional despiker deleting every minority-stage singleton applies to any
      such pass. `stageSeries` below is the one stage path, and `analyze` calls it. */
 

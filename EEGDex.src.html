@@ -123,7 +123,7 @@
       <!-- ONE STAGER (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page carried a
            fitted formula beside the net, under a control with two settings. The owner order of
            2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
-      <p class="chart-note">One fitted model ships in this page: a small recurrent net over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
+      <p class="chart-note">One fitted model ships in this page: three small recurrent nets, averaged, over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -243,11 +243,10 @@
 <script src="eegdex-stage-features.js"></script>
 <script src="stage-formula.js"></script>
 <script src="eegdex-stage-model.js"></script>
-<!-- The SECOND model's evaluator. It reads the same prepared inputs as the formula — it calls
-     `EEGSTAGE.prepare` rather than carrying a second copy — and it holds the arithmetic of a small
-     two-direction recurrent net and no weight. It must load AFTER the formula's evaluator, because
-     it resolves `EEGSTAGE` and refuses by name without it. Nothing reads it yet: the switch that
-     offers it to a reader is the next unit of
+<!-- The evaluator of the one stage model of this page. It takes its prepared inputs from
+     `EEGSTAGE.prepare` rather than carrying a second copy, and it holds the arithmetic of a small
+     two-direction recurrent net and no weight. It must load AFTER `eegdex-stage-model.js`, because
+     it resolves `EEGSTAGE` and refuses by name without it. Brief:
      `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`. -->
 <script src="eegdex-stage-net.js"></script>
 <!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE (board #8966 rules 2 and 3). `type` is not
