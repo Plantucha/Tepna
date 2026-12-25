@@ -327,7 +327,6 @@
         nV++;
         run++;
         if (run > longestRun) longestRun = run;
-        if (k > 0 && types[k - 1] === 'V') couplets++;
       } else {
         run = 0;
       }
@@ -337,18 +336,19 @@
       // 'N' here must mean a beat observed to be normal, which is why the test is explicit
       if (k >= 3 && types[k] === 'V' && types[k - 1] === 'N' && types[k - 2] === 'V' && types[k - 3] === 'N') bigemCycles++;
     }
-    // runs ≥3 → ventricular run / NSVT flag
+    // runs ≥3 → ventricular run / NSVT flag. A couplet is a run of exactly two (ruling #25780): a run of
+    // three is one run and no couplet.
     let runsGE3 = 0,
       r2 = 0;
-    for (let k = 0; k < n; k++) {
-      if (types[k] === 'V') {
+    for (let k = 0; k <= n; k++) {
+      if (k < n && types[k] === 'V') {
         r2++;
       } else {
         if (r2 >= 3) runsGE3++;
+        if (r2 === 2) couplets++;
         r2 = 0;
       }
     }
-    if (r2 >= 3) runsGE3++;
 
     return {
       types,
@@ -374,10 +374,11 @@
       pvcBurden: nAssessed > 0 ? +((nV / nAssessed) * 100).toFixed(2) : null,
       pacBurden: nAssessed > 0 ? +((nS / nAssessed) * 100).toFixed(2) : null,
       ectopyBurden: nAssessed > 0 ? +(((nV + nS) / nAssessed) * 100).toFixed(2) : null,
-      couplets,
-      longestRun,
-      runsGE3,
-      bigeminyCycles: bigemCycles,
+      // ∅ the same for the four pattern counts: with no assessed beat, no pattern was looked for
+      couplets: nAssessed > 0 ? couplets : null,
+      longestRun: nAssessed > 0 ? longestRun : null,
+      runsGE3: nAssessed > 0 ? runsGE3 : null,
+      bigeminyCycles: nAssessed > 0 ? bigemCycles : null,
       template: haveTmpl ? Array.from(tmpl) : null,
       tHalf,
       nTemplate: nAcc
@@ -569,11 +570,14 @@
         }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         const d = delineate(mb);
-        // a window whose QRS edge no quiet stretch confirms has no QT start: name it, do not drop it
-        if (d.qtReason === 'qrs-edge-not-found') _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.nUsed, reason: d.qtReason });
+        // each window with no QT gives its reason. `nBeats` is the used beats, or all of them with no template
+        if (d.qtReason) _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
           out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
+      } else if (w1 <= tN) {
+        // the end of the record cuts the last window, and that is no refusal
+        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'too-few-beats' });
       }
     }
     if (out.length < 2) return null;
@@ -1086,6 +1090,9 @@
     /* A scored window with no feature in its whole context is not flagged, and it stays in the
        denominator, as in the blind read. The count travels beside the share. */
     const windowsNoFeature = scored.length ? scored.length - read.length : null;
+    /* The share is over the scored windows, so the two counts travel with it. No source gives a smallest
+       share of the night, so none is set here (ruling #25780). */
+    const cover = { windowsScored: scored.length, windowsTotal: wins.length };
     /* §∅ — A SCREEN THAT NEVER RAN IS NOT A NEGATIVE SCREEN. `total` counts the windows that had
        enough usable beats to score; when it is 0 — every window too sparse or too noisy — the three
        metrics fell to 0, `suspiciousPct >= 8` was false, and the function published **'no-af'**: a
@@ -1098,7 +1105,7 @@
        The metrics go null with it. `0 % irregular` is a measurement claim about windows that were
        never scored, and `suspiciousPct` is rendered directly into the UI. */
     /* The same holds when windows had usable beats and no context gave a feature: nothing was read. */
-    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap, windowsNoFeature };
+    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', ...cover, windowsSpanningGap, windowsNoFeature };
     const suspiciousPct = +((scored.filter((w) => w.flagged).length / scored.length) * 100).toFixed(1);
     // the two printed statistics are the means of what the rule read
     const avg = (k) => +(/** @type {number} */ (mean(read.map((w) => w.context[k]))).toFixed(3));
@@ -1106,7 +1113,7 @@
     if (suspiciousPct >= 30) verdict = 'possible-af';
     else if (suspiciousPct >= 8) verdict = 'occasional-irregular';
     else verdict = 'no-af';
-    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, windowsSpanningGap, windowsNoFeature };
+    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, ...cover, windowsSpanningGap, windowsNoFeature };
   }
 
   // ════════════════════════════════════════════════════════════════════════
