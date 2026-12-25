@@ -53,6 +53,7 @@ import datetime as _dt
 import json
 import os
 import struct
+import sys
 import traceback
 
 from bleak import BleakClient, BleakScanner
@@ -736,12 +737,21 @@ async def stop_everything(address, adapter, out):
 # ── driver ──────────────────────────────────────────────────────────────────────────────────────────
 
 
+# What the current run has collected. Module-level so that an interrupted run still has a report, with the
+# result of the stand-down in it. See main().
+PARTIAL: dict = {}
+
+
 async def survey(address, adapter, meas, seconds, pull_dir, do_write) -> dict:
-    out = {
-        "address": address,
-        "started_utc": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
-        "not_sent": {f"{op:#04x}": f"{n} — persists across power cycles" for op, n in sorted(FORBIDDEN.items())},
-    }
+    out = PARTIAL
+    out.clear()
+    out.update(
+        {
+            "address": address,
+            "started_utc": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
+            "not_sent": {f"{op:#04x}": f"{n} — persists across power cycles" for op, n in sorted(FORBIDDEN.items())},
+        }
+    )
     holds = daemon_holds_link()
     if holds is None:
         # An unasked question is not a "no". Running the survey here would spend the phases and then
@@ -762,21 +772,45 @@ async def survey(address, adapter, meas, seconds, pull_dir, do_write) -> dict:
         )
         return out
     phases = [
-        ("identity", phase_identity(address, adapter, out)),
-        ("capability", phase_capability(address, adapter, out)),
+        ("identity", lambda: phase_identity(address, adapter, out)),
+        ("capability", lambda: phase_capability(address, adapter, out)),
     ]
     if do_write:
-        phases.append(("record", phase_record(address, adapter, meas, seconds, out)))
-    phases.append(("flash", phase_flash(address, adapter, pull_dir, out)))
-    for name, coro in phases:
-        try:
-            await coro
-        except Exception as exc:  # noqa: BLE001 — one dead phase must not cost the rest
-            out.setdefault("phase_errors", {})[name] = f"{type(exc).__name__}: {exc}"
-    phase_decode(out, pull_dir)
-    if do_write:
-        await stop_everything(address, adapter, out)
+        phases.append(("record", lambda: phase_record(address, adapter, meas, seconds, out)))
+    phases.append(("flash", lambda: phase_flash(address, adapter, pull_dir, out)))
+    # `finally`, and before the decode: an interrupt arrives here as a cancel, which `except Exception` does
+    # not catch, and a sensor that still records after the program is gone fills its flash.
+    try:
+        for name, phase in phases:
+            try:
+                await phase()
+            except Exception as exc:  # noqa: BLE001 — one dead phase must not cost the rest
+                out.setdefault("phase_errors", {})[name] = f"{type(exc).__name__}: {exc}"
+    finally:
+        if do_write:
+            await stop_everything(address, adapter, out)
+    try:
+        phase_decode(out, pull_dir)
+    except Exception as exc:  # noqa: BLE001
+        out.setdefault("phase_errors", {})["decode"] = f"{type(exc).__name__}: {exc}"
     return out
+
+
+def _exit_code(res: dict, do_write: bool) -> int:
+    """0 only when the survey ran and, after a write, the DEVICE said that nothing records any more.
+
+    2 when the survey could not look at all. 1 when a phase or a pull failed, when the run was cut short,
+    and when the stand-down has no clean answer: a stream still active, no reply to the last status read,
+    or an error."""
+    if "precondition" in res:
+        return 2
+    flash = res.get("flash") or {}
+    failed_pull = any("error" in p or not all(f["ok"] for f in p["files"]) for p in flash.get("pulled", ()))
+    if "error" in res or "phase_errors" in res or "error" in flash or failed_pull:
+        return 1
+    if do_write and (res.get("left_clean") or {}).get("still_active") != []:
+        return 1
+    return 0
 
 
 def main(argv=None) -> int:
@@ -790,13 +824,21 @@ def main(argv=None) -> int:
     ap.add_argument("--json", dest="json_path", default=None)
     a = ap.parse_args(argv)
     meas = {v: k for k, v in pmd.MEAS_NAME.items()}[a.meas]
-    res = asyncio.run(survey(a.address, a.adapter, meas, a.record_seconds, a.pull_dir, not a.no_write))
+    do_write = not a.no_write
+    try:
+        res = asyncio.run(survey(a.address, a.adapter, meas, a.record_seconds, a.pull_dir, do_write))
+    except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 — the phases that ran keep their report
+        res = {**PARTIAL, "error": f"{type(exc).__name__}: {exc}"}
     text = json.dumps(res, indent=2, default=str)
+    print(text)  # before the file: a bad path must not cost the only copy
     if a.json_path:
-        with open(a.json_path, "w") as fh:
-            fh.write(text + "\n")
-    print(text)
-    return 1 if res.get("phase_errors") else 0
+        try:
+            with open(a.json_path, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except OSError as exc:
+            print(f"could not write {a.json_path}: {exc}", file=sys.stderr)
+            return 1
+    return _exit_code(res, do_write)
 
 
 if __name__ == "__main__":

@@ -47,13 +47,19 @@ SECS = 5
 
 # Writes the bytes it was told to write to whatever --fifo names, records its argv, exits as told.
 FAKE_EXTCAP = (
-    "import binascii, os, sys\n"
+    "import binascii, os, signal, sys, time\n"
     'with open(os.environ["FAKE_ARGV_LOG"], "a") as fh:\n'
     '    fh.write("\\0".join(sys.argv[1:]) + "\\n")\n'
     'fifo = sys.argv[sys.argv.index("--fifo") + 1]\n'
     'with open(fifo, "wb") as fh:\n'
     '    fh.write(binascii.unhexlify(os.environ["FAKE_PCAP_HEX"]))\n'
-    'sys.exit(int(os.environ["FAKE_RC"]))\n'
+    'how = os.environ["FAKE_RC"]\n'
+    'if how == "deaf":\n'
+    "    signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+    "    time.sleep(60)\n"
+    'if how == "killed":\n'
+    "    os.kill(os.getpid(), signal.SIGKILL)\n"
+    "sys.exit(int(how))\n"
 )
 
 CLEAN = _pcap_ts((100, 0, _connect_ind(SENA_WIRE, RING_WIRE)), (100 + SECS, 0, _adv(0x0, RING_WIRE)))
@@ -114,6 +120,7 @@ def _run(
     pcap=CLEAN,
     *,
     rc=0,
+    extra=None,
     secs=SECS,
     keep_days=30,
     controllers=None,
@@ -154,6 +161,7 @@ def _run(
         "FAKE_ARGV_LOG": str(argv_log),
         "FAKE_PCAP_HEX": pcap.hex(),
         "FAKE_RC": str(rc),
+        **(extra or {}),
     }
     proc = subprocess.run(["bash", SH], capture_output=True, text=True, env=env, timeout=120)
     return Run(proc, out, argv_log, syslog)
@@ -381,3 +389,26 @@ def test_the_name_carries_the_local_civil_date(tmp_path, monkeypatch, tty):
         seen.append(calendar.timegm(time.strptime(stamps.pop(), "%Y%m%d-%H%M")))
     apart = seen[0] - seen[1]
     assert abs(apart - 26 * 3600) <= 300, f"the two local names are {apart / 3600:.2f} h apart"
+
+
+# ── 137 has two causes ───────────────────────────────────────────────────────────────────────────
+
+
+def test_an_extcap_that_ignores_the_stop_ran_its_window(tmp_path):
+    """`timeout` gives 137 when it had to use SIGKILL, and that is AFTER the full window."""
+    r = _run(tmp_path, DIED_EARLY, rc="deaf", secs=2, extra={"TEPNA_SNIFF_KILL_AFTER": "1"})
+    assert "was killed 1 s later" in r.proc.stderr
+    assert "before the window ended" not in r.proc.stderr
+    assert "FELL BEHIND" in r.verdict and "died" not in r.verdict
+
+
+def test_an_extcap_that_something_else_killed_early_ended_early(tmp_path):
+    r = _run(tmp_path, DIED_EARLY, rc="killed")
+    assert "extcap exited 137 before the window ended" in r.proc.stderr
+    assert r.rc == 3 and "died" in r.verdict
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "soon"])
+def test_a_bad_grace_time_is_refused_before_the_radio_is_touched(tmp_path, bad):
+    r = _run(tmp_path, extra={"TEPNA_SNIFF_KILL_AFTER": bad})
+    assert r.rc == 2 and r.argv == [] and "bad TEPNA_SNIFF_KILL_AFTER" in r.proc.stderr

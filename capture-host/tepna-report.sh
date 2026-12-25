@@ -19,8 +19,10 @@
 #   unit:   systemd/tepna-report.service + .timer (installed by deploy/install-services.sh)
 #   manual: tepna-report.sh [YYYY-MM-DD]   → that night; default is the night that just closed
 #   exits:  0 wrote and delivered (or delivery is disabled) · 4 nothing to report · 5 could not send
-#           6 the report itself failed. The line says so, and the operator gets it. Never 4: the unit
-#             counts 4 as a success, so a crash with that code was silent and green.
+#           6 the report itself failed, or its file was not written. The line says so, and the operator
+#             gets it. Never 4: the unit counts 4 as a success, so a crash with that code was silent and
+#             green. Also 6: a config that is there and cannot be used. Then nothing runs and nothing is
+#             sent, because the same file names both the captures and the webhook.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${TEPNA_CONFIG:-$here/config.yaml}"
@@ -47,16 +49,28 @@ log() { echo "tepna-report: $*" >&2; logger -t tepna-report -- "$*" 2>/dev/null 
 # exits 4 — a report that says "nothing to report" every morning, which is indistinguishable from a
 # box that recorded nothing. Caught before this shipped only because the sniffer path was wrong the
 # same way; the tests had encoded the misreading by pointing `root` straight at a captures directory.
-ROOT="$("$PY" - "$CONFIG" <<'PYEOF' 2>/dev/null || true
-import sys, yaml
+# An ABSENT config means the defaults. A config that is there and does not parse is not that: read as the
+# defaults, it moved the report to another folder and turned the alerts off, with exit 0. Only the TYPE of
+# the error is shown, because the text of a parser error can quote the file, and the file holds the webhook.
+ROOT="$("$PY" - "$CONFIG" <<'PYEOF'
+import sys
 try:
-    cfg = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-except Exception:
-    cfg = {}
-print((cfg.get("root") or "/srv/tepna"))
+    import yaml
+    try:
+        with open(sys.argv[1], encoding="utf-8") as fh:
+            cfg = yaml.safe_load(fh)
+    except FileNotFoundError:
+        cfg = None
+    cfg = {} if cfg is None else cfg
+    root = cfg.get("root") or "/srv/tepna"
+    if not isinstance(root, str) or not isinstance(cfg.get("alerts") or {}, dict):
+        raise TypeError
+except Exception as exc:
+    print("tepna-report: config: %s" % type(exc).__name__, file=sys.stderr)
+    raise SystemExit(1)
+print(root)
 PYEOF
-)"
-[ -n "$ROOT" ] || ROOT=/srv/tepna
+)" || { log "the config $CONFIG cannot be used — no report was made and nothing was sent"; exit 6; }
 CAPTURES="$ROOT/captures"
 # Same default and same env override as tepna-sniff.sh, so the two units cannot disagree about where
 # the verdicts land.
@@ -78,8 +92,11 @@ if [ -z "$night" ] && [ -z "$crashed" ]; then
 fi
 
 # The line is the ONLY thing on stdout, by contract, so it can be handed to the notifier unfiltered.
+nrc=0
 if [ -z "$crashed" ]; then
-  line="$("$PY" "$here/night_report.py" "$CAPTURES" "$night" "$SNIFF")" || crashed="the report of $night"
+  line="$("$PY" "$here/night_report.py" "$CAPTURES" "$night" "$SNIFF")" || nrc=$?
+  # 3 is `night_report.UNSAVED`: the line is whole and says that the file was not written.
+  [ "$nrc" -eq 0 ] || [ "$nrc" -eq 3 ] || crashed="the report of $night"
 fi
 [ -z "$crashed" ] || line="The morning report failed: $crashed stopped with an error. See the journal of tepna-report."
 log "$line"
@@ -96,18 +113,19 @@ import asyncio, sys, yaml
 sys.path.insert(0, sys.argv[1])
 import alerts
 try:
-    cfg = yaml.safe_load(open(sys.argv[2], encoding="utf-8")) or {}
-except Exception:
+    with open(sys.argv[2], encoding="utf-8") as fh:
+        cfg = yaml.safe_load(fh) or {}
+except FileNotFoundError:
     cfg = {}
 acfg = cfg.get("alerts") or {}
 # The URL enters here and goes no further: it is not printed, not logged, not returned.
 n = alerts.Notifier(acfg.get("webhook_url"), bool(acfg.get("enabled")))
 if not n.enabled:
-    print("tepna-report: alerts disabled or no webhook — report written, nothing sent", file=sys.stderr)
+    print("tepna-report: alerts disabled or no webhook — nothing sent", file=sys.stderr)
     raise SystemExit(0)
 raise SystemExit(0 if asyncio.run(n.send("Tepna: last night", sys.argv[3])) else 5)
 PYEOF
 ) || rc=$?
 [ "${rc:-0}" -eq 0 ] || log "the report line could not be delivered (exit ${rc})"
-[ -z "$crashed" ] || exit 6
+if [ -n "$crashed" ] || [ "$nrc" -ne 0 ]; then exit 6; fi
 exit "${rc:-0}"

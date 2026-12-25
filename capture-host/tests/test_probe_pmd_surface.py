@@ -162,7 +162,7 @@ def test_a_device_agreeing_with_neither_host_clock_is_named_unsynced():
 
 
 def test_a_refused_write_concludes_the_clock_is_not_settable():
-    out = {"set_local_time_ack": "REFUSED: RuntimeError: PS-FTP error 201"}
+    out = {"set_local_time_ack": "REFUSED: PsFtpError: PS-FTP error 201"}
     assert "not settable" in probe._clock_conclusion(out)
 
 
@@ -644,7 +644,7 @@ def test_the_true_offset_is_written_not_zero(monkeypatch):
 
 
 def test_a_refused_write_is_reported_as_refused_not_as_a_negative_result(monkeypatch):
-    _patch_clock(monkeypatch, _FakeFs(reported=None, set_raises=RuntimeError("PS-FTP error 201")), [_UTC, _UTC])
+    _patch_clock(monkeypatch, _FakeFs(reported=None, set_raises=probe.psftp.PsFtpError(201)), [_UTC, _UTC])
     out = _run(probe.clock_experiment("AA:BB", None))
     assert out["set_local_time_ack"].startswith("REFUSED")
     assert "not settable" in out["conclusion"]
@@ -1198,7 +1198,7 @@ def test_run_hands_the_clock_leg_the_same_target_it_swept(monkeypatch):
     async def sweep(address, adapter, out, extra):
         seen["sweep"] = (address, adapter)
 
-    async def clock(address, adapter):
+    async def clock(address, adapter, out):
         seen["clock"] = (address, adapter)
         return {}
 
@@ -1388,3 +1388,99 @@ def test_the_sweep_takes_six_links_at_most_when_no_number_is_given(monkeypatch):
     out: dict = {}
     _run(probe.execute_plan("AA:BB", None, plan, out))
     assert (out["links_used"], out["commands_completed"]) == (6, "11/13")
+
+
+# ── the clock leg reaches the exit code, and only a refusal is a refusal ─────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "code, refused", [(101, True), (106, True), (201, True), (102, False), (202, False), (7, False)]
+)
+def test_only_a_code_that_declines_the_operation_is_a_refusal(monkeypatch, code, refused):
+    """A busy device, a value it does not accept and a code nobody knows are about this one try."""
+    _patch_clock(monkeypatch, _FakeFs(set_raises=probe.psftp.PsFtpError(code)), [_UTC, _UTC])
+    out = _run(probe.clock_experiment("AA:BB", None))
+    assert out["set_local_time_ack"] == f"{'REFUSED' if refused else 'NOT ANSWERED'}: PsFtpError: PS-FTP error {code}"
+    assert ("not settable" in out["conclusion"]) is refused
+    assert ("gives no answer" in out["conclusion"]) is not refused
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("air packet lost"), asyncio.TimeoutError(), OSError("no link")])
+def test_an_error_that_is_not_from_the_device_gives_no_answer_about_the_clock(monkeypatch, exc):
+    _patch_clock(monkeypatch, _FakeFs(set_raises=exc), [_UTC, _UTC])
+    out = _run(probe.clock_experiment("AA:BB", None))
+    assert out["set_local_time_ack"].startswith("NOT ANSWERED: ")
+    assert out["conclusion"] == (
+        "SET_LOCAL_TIME got no usable answer from the device — this run gives no answer about whether the "
+        "clock is settable"
+    )
+    assert out["restored"].startswith("device returned"), "the write can have landed, so the restore still runs"
+
+
+def test_an_interrupt_during_the_write_still_restores_the_clock(monkeypatch):
+    """The device can take the write before its answer arrives. The cancel then came before the restore."""
+    fs = _FakeFs(set_raises=asyncio.CancelledError())
+    _patch_clock(monkeypatch, fs, [_UTC])
+    out: dict = {}
+    with pytest.raises(asyncio.CancelledError):
+        _run(probe.clock_experiment("AA:BB", None, out=out))
+    assert _FakeFs.calls[-1] == (None, None)
+    assert out["restored"].startswith("device returned")
+
+
+def test_a_clock_leg_that_dies_after_the_write_keeps_the_result_of_the_restore(monkeypatch):
+    fs = _FakeFs(reported=_LOCAL, restore_raises=RuntimeError("gone"))
+    _patch_clock(monkeypatch, fs, [_UTC])
+    calls = []
+
+    async def stamp(*a, **k):
+        calls.append(a)
+        if len(calls) > 1:
+            raise RuntimeError("link dropped")
+        return _UTC
+
+    monkeypatch.setattr(probe, "sample_stamp", stamp)
+    clock = _run(probe.run("AA:BB", None, True, do_sweep=False))["clock_experiment"]
+    assert clock["error"] == "RuntimeError: link dropped"
+    assert clock["restored"].startswith("RESTORE FAILED"), "the one line the operator must act on"
+
+
+@pytest.mark.parametrize(
+    "result, code",
+    [
+        ({}, 0),
+        ({"clock_experiment": {"restored": "device returned", "set_local_time_ack": "accepted"}}, 0),
+        ({"clock_experiment": {"restored": "device returned", "set_local_time_ack": "REFUSED: x"}}, 0),
+        ({"clock_experiment": {"restored": "device returned", "set_local_time_ack": "NOT ANSWERED: x"}}, 1),
+        ({"clock_experiment": {"restored": "RESTORE FAILED (x)", "set_local_time_ack": "accepted"}}, 1),
+        ({"clock_experiment": {"error": "RuntimeError: x"}}, 1),
+        ({"error": "x"}, 1),
+        ({"sweep_error": "x"}, 1),
+        ({"sweep_note": "x"}, 1),
+    ],
+)
+def test_the_exit_code_reads_the_clock_leg_too(monkeypatch, capsys, result, code):
+    _record_run(monkeypatch, result)
+    assert probe.main(["--address", "AA:BB", "--clock-only"]) == code
+    capsys.readouterr()
+
+
+def test_a_file_that_cannot_be_written_does_not_cost_the_report(monkeypatch, capsys, tmp_path):
+    _record_run(monkeypatch, {"address": "AA:BB"})
+    assert probe.main(["--address", "AA:BB", "--json", str(tmp_path)]) == 1
+    got = capsys.readouterr()
+    assert json.loads(got.out) == {"address": "AA:BB"}
+    assert got.err.startswith(f"could not write {tmp_path}: ")
+
+
+def test_an_interrupted_probe_prints_what_it_has(monkeypatch, capsys):
+    async def stopped(*a, **k):
+        probe.PARTIAL.clear()
+        probe.PARTIAL["clock_experiment"] = {"restored": "RESTORE FAILED (x)"}
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(probe, "run", stopped)
+    assert probe.main(["--address", "AA:BB", "--clock-only"]) == 1
+    got = json.loads(capsys.readouterr().out)
+    assert got["error"] == "KeyboardInterrupt: "
+    assert got["partial"]["clock_experiment"]["restored"].startswith("RESTORE FAILED")
