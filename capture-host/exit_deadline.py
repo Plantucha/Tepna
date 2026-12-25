@@ -29,6 +29,10 @@ log = logging.getLogger("capture")
 # inside the 90 s after which systemd kills the process.
 GRACE_S = 15.0
 
+# `leave` itself waits: on the lock of the log handler, which a stuck thread can hold for ever, and up to
+# 5 s for the fsyncs. This is its own limit, on a second timer that takes no lock.
+LAST_S = 10.0
+
 
 def _stuck_threads() -> list[str]:
     """The threads that can hold the interpreter open: alive, not a daemon thread, not the main one."""
@@ -60,17 +64,33 @@ def leave(loop: asyncio.AbstractEventLoop, code: int, grace_s: float) -> None:
         os._exit(code)
 
 
-def run(main: Callable[[], Coroutine[Any, Any, None]], code: Callable[[], int], grace_s: float = GRACE_S) -> int:
-    """`asyncio.run(main())` whose teardown cannot hold the process for longer than `grace_s`.
+def end_now(code: int) -> None:
+    """End the process when `leave` did not. No `logging` here: its lock can be what `leave` waits for."""
+    try:
+        # A full pipe on fd 2 can be the reason too, so this write may lose its line but may not wait.
+        os.set_blocking(2, False)
+        os.write(2, b"exit: the last log line or fsync did not return, so the process ends without them\n")
+    except OSError:
+        pass  # nobody reads fd 2: the exit code below is then all there is to say
+    finally:
+        os._exit(code)
 
-    Returns `code()` for the caller to exit with. The timer stays armed after the return, because the
-    interpreter's own exit waits for the worker threads too. It is a daemon thread, so a process that
-    ends in time takes it along. An exception out of `main()` propagates, and its exit code is 1."""
+
+def run(main: Callable[[], Coroutine[Any, Any, None]], code: Callable[[], int], grace_s: float = GRACE_S) -> int:
+    """`asyncio.run(main())` whose teardown cannot hold the process for longer than `grace_s`, plus
+    `LAST_S` when `leave` itself does not return.
+
+    Returns `code()` for the caller to exit with. The timers stay armed after the return, because the
+    interpreter's own exit waits for the worker threads too. Each is a daemon thread, so a process that
+    ends in time takes them along. An exception out of `main()` propagates, and its exit code is 1."""
 
     def arm(exit_code: int) -> None:
-        timer = threading.Timer(grace_s, leave, (asyncio.get_running_loop(), exit_code, grace_s))
-        timer.daemon = True
-        timer.start()
+        for timer in (
+            threading.Timer(grace_s, leave, (asyncio.get_running_loop(), exit_code, grace_s)),
+            threading.Timer(grace_s + LAST_S, end_now, (exit_code,)),
+        ):
+            timer.daemon = True
+            timer.start()
 
     async def body() -> None:
         try:

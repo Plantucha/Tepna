@@ -42,12 +42,13 @@ async def main():
     await asyncio.sleep(0.05)
 {end}
 
+exit_deadline.LAST_S = {last}
 sys.exit(exit_deadline.run(main, lambda: 7, grace_s=0.5))
 """
 
 
-def _child(body: str = "    pass", end: str = "") -> tuple[int, str, float]:
-    src = _CHILD.format(host=str(HOST), body=body, end=end)
+def _child(body: str = "    pass", end: str = "", last: float = 15.0) -> tuple[int, str, float]:
+    src = _CHILD.format(host=str(HOST), body=body, end=end, last=last)
     t0 = time.monotonic()
     r = subprocess.run([sys.executable, "-B", "-c", src], capture_output=True, text=True, timeout=20)
     return r.returncode, r.stderr, time.monotonic() - t0
@@ -90,13 +91,14 @@ def test_the_daemon_enters_through_the_bounded_run():
 
 
 def test_the_whole_stop_fits_inside_the_stop_limit_of_the_unit():
-    """Two phases in `main()`, the grace, and the 5 s fsync drain. The unit sets no TimeoutStopSec, so the
+    """Two phases in `main()`, the grace, and the limit of `leave`, which holds the 5 s fsync drain. The unit sets no TimeoutStopSec, so the
     limit is systemd's default of 90 s."""
     import capture
 
     unit = (HOST / "deploy" / "tepna-capture.service").read_text(encoding="utf-8")
     assert not [ln for ln in unit.splitlines() if ln.startswith("TimeoutStopSec")]
-    assert 2 * capture._SHUTDOWN_PHASE_S + exit_deadline.GRACE_S + 5 <= 60
+    assert 2 * capture._SHUTDOWN_PHASE_S + exit_deadline.GRACE_S + exit_deadline.LAST_S <= 60
+    assert exit_deadline.LAST_S > 5, "a drain that uses its whole 5 s still ends by itself"
 
 
 # ── the same steps in this process, where the coverage and the order can be read ─────────────────
@@ -128,9 +130,15 @@ def test_the_timer_is_armed_once_with_the_code_read_after_main(timers):
         owed[0] = 3
 
     assert exit_deadline.run(main, lambda: owed[0]) == 3
-    (t,) = timers
+    t, last = timers
     assert (t.seconds, t.fn, t.args[1:]) == (exit_deadline.GRACE_S, exit_deadline.leave, (3, exit_deadline.GRACE_S))
-    assert t.daemon and t.started, "a timer that is not a daemon thread would hold a clean exit itself"
+    assert (last.seconds, last.fn, last.args) == (
+        exit_deadline.GRACE_S + exit_deadline.LAST_S,
+        exit_deadline.end_now,
+        (3,),
+    )
+    for each in timers:
+        assert each.daemon and each.started, "a timer that is not a daemon thread would hold a clean exit itself"
 
 
 def test_a_crash_arms_the_timer_with_code_1_and_propagates(timers):
@@ -139,7 +147,8 @@ def test_a_crash_arms_the_timer_with_code_1_and_propagates(timers):
 
     with pytest.raises(ValueError, match="x"):
         exit_deadline.run(main, lambda: 0, grace_s=2.0)
-    (t,) = timers
+    t, last = timers
+    assert last.args == (1,)
     assert (t.seconds, t.args[1:]) == (2.0, (1, 2.0))
 
 
@@ -250,3 +259,64 @@ def test_an_error_while_naming_the_tasks_does_not_save_the_process(monkeypatch):
     finally:
         loop.close()
     assert ended == [4]
+
+
+# ── the limit of the last step itself ────────────────────────────────────────────────────────────
+
+
+def test_a_thread_that_holds_the_log_lock_cannot_hold_the_process():
+    """`leave` names what is stuck through `logging`, and a stuck thread can hold the lock of the handler."""
+    code, err, took = _child(
+        """
+    def hold():
+        logging.getLogger().handlers[0].acquire()
+        time.sleep(60)
+    threading.Thread(target=hold, daemon=True).start()
+    globals()['t'] = asyncio.create_task(stubborn())""",
+        last=0.5,
+    )
+    assert code == 7
+    assert "still running" not in err, "the log line never got the lock"
+    assert "exit: the last log line or fsync did not return, so the process ends without them\n" in err
+    assert took < 15
+
+
+def test_a_full_pipe_behind_the_log_cannot_hold_the_process():
+    """Nobody reads fd 2, so the log line of `leave` blocks in `write`, and one more write there may not."""
+    body = """
+    import os
+    os.set_blocking(2, False)
+    try:
+        while True:
+            os.write(2, b"x" * 4096)
+    except BlockingIOError:
+        os.set_blocking(2, True)
+    globals()['t'] = asyncio.create_task(stubborn())"""
+    src = _CHILD.format(host=str(HOST), body=body, end="", last=0.5)
+    kid = subprocess.Popen([sys.executable, "-B", "-c", src], stderr=subprocess.PIPE)
+    try:
+        assert kid.wait(timeout=15) == 7
+    finally:
+        kid.kill()
+        kid.communicate()
+
+
+@pytest.mark.parametrize("fails", [None, "set_blocking", "write"])
+def test_the_last_step_makes_the_write_non_blocking_first_and_always_exits(monkeypatch, fails):
+    did = []
+
+    def step(name):
+        def call(*args):
+            did.append((name, *args))
+            if name == fails:
+                raise OSError(name)
+
+        return call
+
+    for name in ("set_blocking", "write", "_exit"):
+        monkeypatch.setattr(exit_deadline.os, name, step(name))
+    exit_deadline.end_now(4)
+    line = b"exit: the last log line or fsync did not return, so the process ends without them\n"
+    want = [("set_blocking", 2, False), ("write", 2, line), ("_exit", 4)]
+    monkeypatch.undo()
+    assert did == ([want[0], want[2]] if fails == "set_blocking" else want)

@@ -24,6 +24,9 @@
 # let the operator supply the label from memory. The entire experiment is "which radio", so a
 # remembered label is the one input that must never be trusted.
 #
+# It refuses two more pairs that hold no answer: a night whose files name two radios, because no row of
+# it says which radio heard it, and two nights on one radio, because their difference is the night.
+#
 # ── AND WHY IT SAYS WHAT IT CANNOT CONTROL ────────────────────────────────────────────────────────
 # This is an observational A/B, not a randomised one. Two nights differ in radio AND in body
 # position, room temperature, battery level, how the strap sat. A 2 dB difference is not a finding; a
@@ -95,8 +98,44 @@ def night_profile(night_dir: str, devices: list[dict]) -> dict:
     return out
 
 
+def _radios(profile: dict) -> set[str]:
+    """The radio addresses that the stamps of one night name.
+
+    `adapter=default` names no radio. It leaves only the hci index, and the indices change places when a
+    controller restarts (`writers.LinkLogWriter`), so an index cannot tell one radio from another."""
+    out = set()
+    for stamp in profile.get("adapter") or []:
+        for word in stamp.split():
+            key, _, value = word.partition("=")
+            if key == "adapter" and value not in ("", "default"):
+                out.add(value.upper())
+    return out
+
+
+def refusals(a: dict, b: dict) -> list[str]:
+    """Why this pair of nights cannot answer "which radio", one sentence each. Empty = it can."""
+    out = [f"{night} names no radio: no adapter address in its LINK files" for night in unattributable(a, b)]
+    for p in (a, b):
+        named = _radios(p)
+        if len(named) > 1:
+            out.append(
+                f"{p['night']} names {len(named)} radios ({', '.join(sorted(named))}): no row says which one heard it"
+            )
+    if not out and _radios(a) == _radios(b):
+        out.append(
+            f"both nights name one radio ({', '.join(_radios(a))}): their difference is not a difference of radios"
+        )
+    return out
+
+
 def compare(a: dict, b: dict) -> dict:
-    """B minus A, per device. Positive rssi delta = B received a STRONGER signal."""
+    """B minus A, per device. Positive rssi delta = B received a STRONGER signal.
+
+    `rows` is None when `refused` holds a reason: the pair gives no comparison, not an empty one."""
+    refused = refusals(a, b)
+    head = {"a": a["night"], "b": b["night"], "adapter_a": a["adapter"], "adapter_b": b["adapter"], "refused": refused}
+    if refused:
+        return {**head, "rows": None}
     rows = []
     for name in sorted(set(a["devices"]) | set(b["devices"])):
         da, db = a["devices"].get(name) or {}, b["devices"].get(name) or {}
@@ -116,16 +155,16 @@ def compare(a: dict, b: dict) -> dict:
                 "d_reconnects_per_h": d("reconnects_per_h"),
             }
         )
-    return {"a": a["night"], "b": b["night"], "adapter_a": a["adapter"], "adapter_b": b["adapter"], "rows": rows}
+    return {**head, "rows": rows}
 
 
 def unattributable(*profiles: dict) -> list[str]:
-    """Nights whose LINK sidecar carries no adapter stamp — they cannot enter the comparison.
+    """Nights whose LINK sidecar names no radio — they cannot enter the comparison.
 
     Not a warning. The experiment is "which radio", so a night that cannot name its radio has nothing
     to contribute, and letting the operator supply the label from memory is precisely the assertion
     this whole file exists to avoid."""
-    return [p["night"] for p in profiles if not p.get("adapter")]
+    return [p["night"] for p in profiles if not _radios(p)]
 
 
 def render(cmp_: dict) -> str:
@@ -133,6 +172,8 @@ def render(cmp_: dict) -> str:
     L.append(f"  A: {cmp_['a']}  adapter={cmp_['adapter_a']}")
     L.append(f"  B: {cmp_['b']}  adapter={cmp_['adapter_b']}")
     L.append("")
+    if cmp_["refused"]:
+        return "\n".join([*L, *(f"  NOT COMPARED — {why}." for why in cmp_["refused"])])
     L.append(
         f"  {'device':22s} {'rssi med A/B':>16s} {'Δmed':>7s} {'p10 A/B':>14s} {'Δp10':>7s} "
         f"{'<-85dBm A/B':>15s} {'recon/h A/B':>13s}"
@@ -162,4 +203,6 @@ def render(cmp_: dict) -> str:
     L.append("  Δ is B − A. Positive Δrssi = B heard the sensor MORE strongly.")
     L.append("  One night vs one night is SUGGESTIVE, not conclusive: body position, room, battery and")
     L.append("  strap fit all moved too. Treat a few dB as noise; treat 10 dB on every device as real.")
+    L.append("  The stamp names the radio of the box when each LINK file opened. A device pinned to its own")
+    L.append("  adapter, or a change of adapter after that, is not in it.")
     return "\n".join(L)
