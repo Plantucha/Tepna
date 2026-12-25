@@ -190813,10 +190813,12 @@
       T.eq('synthetic: all-null stays all-null under -4%', OA.injectBias([null, null], -4), [null, null]);
       /* Empty series: not an error, just empty. */
       T.eq('synthetic: empty series stays empty', OA.injectBias([], 2), []);
-      /* sensitivityReport on empty metrics: deltas empty, zero events — never fabricated zeros. */
+      /* sensitivityReport on empty metrics: no event list on either side, so the counts are absent,
+         never fabricated zeros (Tern #24884 F1). */
       var r = OA.sensitivityReport({}, {}, 2);
-      T.eq('synthetic: empty metrics give zero masked', r.nMasked, 0);
-      T.eq('synthetic: empty metrics give zero phantom', r.nPhantom, 0);
+      T.eq('synthetic: empty metrics give a null masked count', r.nMasked, null);
+      T.eq('synthetic: empty metrics give a null phantom count', r.nPhantom, null);
+      T.eq('synthetic: and the report names the two absent lists', r.eventsReason, 'no-event-lists');
     });
 
     /* ABSENCE — one desaturation event with no interval was reported as BOTH masked and phantom: the
@@ -190929,6 +190931,52 @@
       T.eq('case 5 · 600 to 660 s does not match rows 150 to 640', [r5.nMasked, r5.nPhantom], [1, 1]);
       var r5c = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660, startIdx: 1, endIdx: 2 }] }, { events: [{ startIdx: 2, endIdx: 9 }] }, 2);
       T.eq('case 5 CONTROL · an event with both units matches on the unit the other carries', [r5c.nMasked, r5c.nPhantom], [0, 0]);
+    });
+
+    /* Tern #24884: five more absence cases in the accuracy harness, all on made-up input.
+       F1 an absent event list read as an empty one, so an event of the other side counted as
+       masked or invented. F2 an infinite metric passed as a number and gave NaN deltas. F3 an
+       infinite bias moved each measured sample to the legal value 0 or 100. The NaN-span and
+       reversed-span rows of 2026-12-24: such an event matched nothing, not even itself. */
+    group('OxyDex math — an absent list, an infinite value and a bad span are no difference', 'oxydex · math-correctness · bias-sensitivity · absence', function (T) {
+      var OA = env.OxyAccuracy;
+      if (!OA || typeof OA.sensitivityReport !== 'function' || typeof OA.injectBias !== 'function') {
+        T.ok('OxyAccuracy is reachable', false, 'oxydex-accuracy.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var f1 = OA.sensitivityReport({ odi4: 3 }, { odi4: 3, events: [{ startSec: 0, endSec: 10 }] }, -2);
+      T.eq('F1 · no base list: the counts are null and the reason names it', [f1.nPhantom, f1.nMasked, f1.eventsReason], [null, null, 'no-base-events']);
+      T.eq('F1 · the shared scalar is still a comparison', f1.reason, null);
+      var f1b = OA.sensitivityReport({ odi4: 3, events: [{ startSec: 0, endSec: 10 }] }, { odi4: 3 }, 2);
+      T.eq('F1 · no biased list: the counts are null and the reason names it', [f1b.nMasked, f1b.eventsReason], [null, 'no-biased-events']);
+      var f1c = OA.sensitivityReport({ events: [] }, { events: [{ startSec: 0, endSec: 10 }] }, -2);
+      T.eq('F1 CONTROL · an empty base list still counts an invented event', [f1c.nPhantom, f1c.eventsReason], [1, null]);
+      var f2 = OA.sensitivityReport({ odi4: Infinity }, { odi4: Infinity }, 2);
+      T.eq('F2 · two infinite values give no delta and a named reason', [f2.deltas.odi4.absDelta, f2.deltas.odi4.relDelta, f2.deltas.odi4.reason], [null, null, 'non-finite-base']);
+      T.eq('F2 · and the report compared nothing', f2.reason, 'no-shared-metric');
+      var f2b = OA.sensitivityReport({ odi4: Infinity }, { odi4: 4 }, 2).deltas.odi4;
+      T.eq('F2 · an infinite base crosses no limit', [f2b.base, f2b.boundaryCross, f2b.reason], [null, null, 'non-finite-base']);
+      var f2c = OA.sensitivityReport({ odi4: 4 }, { odi4: -Infinity }, 2).deltas.odi4;
+      T.eq('F2 · an infinite biased value is named on its side', [f2c.biased, f2c.reason], [null, 'non-finite-biased']);
+      T.eq('F2 CONTROL · two finite values carry no reason', OA.sensitivityReport({ odi4: 4 }, { odi4: 6 }, 2).deltas.odi4.reason, null);
+      T.eq('F3 · an infinite bias leaves each sample absent', OA.injectBias([95, null, 80], Infinity), [null, null, null]);
+      T.eq('F3 · a bias of -Infinity never gives the legal value 0', OA.injectBias([95], -Infinity), [null]);
+      T.eq('F3 · a row keeps its other fields', OA.injectBias([{ spo2: 95, t: 1 }], Infinity), [{ spo2: null, t: 1 }]);
+      var nan = OA.sensitivityReport({ events: [{ startSec: NaN, endSec: 10 }] }, { events: [{ startSec: NaN, endSec: 10 }] }, 2);
+      T.eq('NaN span · the event is neither masked nor invented', [nan.nMasked, nan.nPhantom, nan.nUncompared], [0, 0, 2]);
+      var nanId = OA.sensitivityReport({ events: [{ id: 'a', startSec: NaN, endSec: NaN }] }, { events: [{ id: 'a', startSec: NaN, endSec: NaN }] }, 2);
+      T.eq('NaN span · the id then decides', [nanId.nMasked, nanId.nPhantom, nanId.nUncompared], [0, 0, 0]);
+      var rev = OA.sensitivityReport({ events: [{ id: 'a', startSec: 10, endSec: 5 }] }, { events: [{ id: 'a', startSec: 10, endSec: 5 }] }, 2);
+      T.eq('reversed span · the event is neither masked nor invented', [rev.nMasked, rev.nPhantom, rev.nUncompared], [0, 0, 2]);
+      T.eq(
+        'reversed span · each side names the refusal',
+        rev.uncomparedEvents.map(function (u) {
+          return u.side + ':' + u.reason;
+        }),
+        ['base:reversed-span', 'biased:reversed-span']
+      );
+      var revC = OA.sensitivityReport({ events: [{ startSec: 5, endSec: 5 }] }, { events: [{ startSec: 5, endSec: 5 }] }, 2);
+      T.eq('reversed span CONTROL · a span of one instant still matches', [revC.nMasked, revC.nPhantom, revC.nUncompared], [0, 0, 0]);
     });
 
     /* ════ OxyDex Target 1 — the known-answer fixture drives the REAL DSP helpers ════
