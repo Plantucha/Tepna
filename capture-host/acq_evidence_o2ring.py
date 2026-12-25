@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from typing import Literal
+from typing import Literal, TypeGuard
 
 import acq_evidence as ae
 
@@ -51,7 +51,7 @@ def _start_ms(trailer: dict | None) -> float | None:
     return float(v)
 
 
-def _is_count(v) -> bool:
+def _is_count(v) -> TypeGuard[int]:
     """A whole number. A bool is a flag, and the parser and `len` give an int for a count."""
     return isinstance(v, int) and not isinstance(v, bool)
 
