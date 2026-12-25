@@ -16,3 +16,6 @@ A card harvest that did not take the radio now changes nothing on the uplink.
 
 After a card harvest, the box follows the last press on the page. A press on Disconnect during the harvest
 stays in force. A press on Connect during the harvest gives the network that comes back.
+
+Two harvests can overlap. The box then joins its network when the last one ends, not when the first one
+ends. An error in a step of the nightly harvest no longer keeps the uplink down.

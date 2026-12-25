@@ -278,8 +278,12 @@ def public_view(rec):
 # The join at the start is a third user of that radio. `_RADIO` makes one step of it: a harvest waits for a
 # join in progress, and a join never starts while a harvest has the radio. A harvest never waits for
 # another harvest, so a harvest that died between the two calls below blocks the join only, and no card.
+#
+# Two harvests can overlap (the nightly loop and a manual pull), so only the LAST one to end joins. `_owed`
+# keeps until then that one of them took an uplink down, or that a person connected while one had the radio.
 _RADIO = asyncio.Lock()
 _harvests = 0
+_owed = False
 #: What a person last did on the page since the daemon started: None for nothing, `_OFF` for a Disconnect,
 #: or the network of the last Connect. The saved file cannot answer that: a Connect with no "remember"
 #: leaves the old network in it. In memory only, because it can hold a passphrase.
@@ -289,11 +293,12 @@ _choice: str | dict | None = None
 
 async def connect(ssid, passphrase, security=wifi_join.SECURED, runner=None, ssid_hex=None):
     """`join` for a person: it waits for the radio, and a harvest that ends later respects it."""
-    global _choice
+    global _choice, _owed
     async with _RADIO:
         r = await join(ssid, passphrase, security, runner=runner, ssid_hex=ssid_hex)
         if r.get("ok"):
             _choice = {"ssid": ssid, "ssid_hex": ssid_hex, "security": security, "psk": passphrase}
+            _owed = _harvests > 0  # the card can take this network down before the harvest ends
         return r
 
 
@@ -346,8 +351,8 @@ async def suspend_for_harvest(root, runner=None):
     """Take the radio for a harvest: `(suspended, detail)`. Each call owes one `resume_after_harvest`."""
     global _harvests, _choice
     async with _RADIO:
-        _harvests += 1
         suspended, detail = await _suspend(root, runner)
+        _harvests += 1  # after the call: a caller that got an exception owes no resume
         if suspended and _choice == _OFF:
             _choice = None  # the uplink was up again, so that Disconnect is over
         return suspended, detail
@@ -376,24 +381,31 @@ async def resume_after_harvest(root, suspended, harvest_ok=None, runner=None):
 
     `suspended` is what `suspend_for_harvest` answered, or None when the harvest never asked for the radio.
 
-    The last act of a person wins over what the harvest suspended. After a Disconnect it joins nothing.
-    After a Connect it joins that network again, and only when the harvest took it down.
+    While another harvest still has the radio it joins nothing: the last one to end joins, for all of them.
+    That join comes only when one of them took the uplink down, or when a person connected in the middle. A
+    link that failed by itself stays down.
+
+    The last act of a person decides the network. After a Disconnect it joins nothing. After a Connect it
+    joins that network, and with neither it joins the saved one.
 
     ⚠️ `harvest_ok` does not gate the decision — see `wifi_join.should_resume`. A harvest that crashed
     is precisely when the box most needs to be reachable again."""
-    global _harvests
+    global _harvests, _owed
     if suspended is None:
         return False, "the harvest did not take the radio"
     async with _RADIO:  # to the end of the join: a Disconnect in the middle of it would lose
         _harvests = max(0, _harvests - 1)
+        _owed = _owed or suspended
+        if _harvests:
+            return False, "another card harvest has the radio"
+        state, _owed = wifi_join.SUSPENDED if _owed else wifi_join.IDLE, False
         if _choice == _OFF:
             return False, "a person disconnected the uplink"
+        wanted = load_saved(root)
         if isinstance(_choice, dict):
+            wanted = _choice
             if (await status(runner=runner)).get("state") == "up":
                 return False, "the uplink is up"
-            wanted, state = _choice, wifi_join.SUSPENDED
-        else:
-            wanted, state = load_saved(root), wifi_join.SUSPENDED if suspended else wifi_join.IDLE
         act, detail = wifi_join.should_resume(state, (wanted or {}).get("ssid"), harvest_ok)
         if not act:
             return False, detail

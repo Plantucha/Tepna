@@ -104,7 +104,7 @@ def _at(hour=13):
     return _DT
 
 
-_UP = {"joins": True}  # what the fake `wifi_up` answers
+_UP = {"joins": True, "raises": None}  # what the fake `wifi_up` answers, and the step that raises
 
 
 def _drive(monkeypatch, tmp_path, *, reachable, ticks=2):
@@ -113,10 +113,14 @@ def _drive(monkeypatch, tmp_path, *, reachable, ticks=2):
 
     def _up(profile, timeout=45.0, guard_dev=None, ssid="ez Share", psk="88888888", iface=None, addr=None, root=None):
         seen["up"] += 1
+        if _UP["raises"] == "up":
+            raise OSError("no such device")
         return _UP["joins"]
 
     def _down(profile, timeout=30.0, iface=None, root=None):
         seen["down"] += 1
+        if _UP["raises"] == "down" and seen["harvest"]:  # the loop also calls it at its start
+            raise OSError("no such device")
         return True
 
     def _harvest(*a, **k):
@@ -277,3 +281,41 @@ def test_each_harvest_gives_the_radio_back_only_if_it_took_it(tmp_path, monkeypa
     assert [s for s, _n in given] == want
     assert [n for _s, n in given] == [0 if reachable else 1]
     assert wifi_uplink._harvests == 0
+
+
+@pytest.mark.parametrize("step", ["up", "down", "job"])
+def test_a_step_that_raises_still_gives_the_radio_back(tmp_path, monkeypatch, caplog, step):
+    """A hold that stays would stop the uplink from coming back after each later harvest."""
+    import wifi_uplink
+
+    monkeypatch.setattr(wifi_uplink, "_harvests", 0)
+    monkeypatch.setattr(wifi_uplink, "_owed", False)
+    monkeypatch.setattr(wifi_uplink, "_choice", None)
+    monkeypatch.setattr(wifi_uplink, "_RADIO", asyncio.Lock())
+    held = []
+    real = wifi_uplink.resume_after_harvest
+
+    async def down(runner=None):
+        return {"ok": True, "state": "down"}
+
+    async def resume(root, suspended, harvest_ok=None, runner=None):
+        held.append(wifi_uplink._harvests)
+        return await real(root, suspended, harvest_ok, runner)
+
+    def no_disk(*_a):
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(wifi_uplink, "status", down)
+    monkeypatch.setattr(wifi_uplink, "resume_after_harvest", resume)
+    if step == "job":
+        monkeypatch.setitem(_UP, "joins", False)
+        monkeypatch.setattr(capture, "_cpap_fail_job", no_disk)
+    else:
+        monkeypatch.setitem(_UP, "raises", step)
+    if step == "up":
+        assert _drive(monkeypatch, tmp_path, reachable=False)["harvest"] == 0
+        assert "the association with the card failed: OSError('no such device')" in caplog.text
+    else:
+        with pytest.raises(OSError, match="no such device" if step == "down" else "the disk is full"):
+            _drive(monkeypatch, tmp_path, reachable=False)
+    assert held == [1] and wifi_uplink._harvests == 0

@@ -50,6 +50,7 @@ def _stub(monkeypatch, status=None, scan=None, join=None, calls=None):
         return {"ok": True, "detail": "down"}
 
     monkeypatch.setattr(wifi_uplink, "_choice", None)  # of the process: a Connect here must not outlive the test
+    monkeypatch.setattr(wifi_uplink, "_owed", False)
     monkeypatch.setattr(wifi_uplink, "status", _status)
     monkeypatch.setattr(wifi_uplink, "scan", _scan)
     monkeypatch.setattr(wifi_uplink, "join", _join)

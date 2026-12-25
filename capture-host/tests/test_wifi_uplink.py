@@ -557,10 +557,11 @@ class Radio:
         return 0, "down", ""
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def free_radio(monkeypatch):
     """The lock, the count and the choice are of the process, so each test gets its own."""
     monkeypatch.setattr(U, "_harvests", 0)
+    monkeypatch.setattr(U, "_owed", False)
     monkeypatch.setattr(U, "_choice", None)
     monkeypatch.setattr(U, "_RADIO", asyncio.Lock())
 
@@ -792,7 +793,10 @@ def test_A_DISCONNECT_BEFORE_THE_SECOND_OF_TWO_HARVESTS_HOLDS_FOR_BOTH(tmp_path,
         second, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
         return [await U.resume_after_harvest(str(tmp_path), s, runner=radio) for s in (first, second)]
 
-    assert asyncio.run(go()) == [(False, "a person disconnected the uplink")] * 2
+    assert asyncio.run(go()) == [
+        (False, "another card harvest has the radio"),
+        (False, "a person disconnected the uplink"),
+    ]
     assert radio.joined == []
 
 
@@ -875,3 +879,76 @@ def test_THE_JOIN_AT_THE_END_OF_A_HARVEST_HOLDS_THE_RADIO(tmp_path, free_radio, 
 
     asyncio.run(asyncio.wait_for(go(), 5))
     assert order == ["join starts", "join ends", "leave"] and radio.up is False
+
+
+@pytest.mark.parametrize("ends", ["the one that suspended ends first", "the one that suspended ends last"])
+@pytest.mark.parametrize("person", ["nobody", "before", "between"])
+def test_OF_TWO_HARVESTS_ONLY_THE_LAST_TO_END_JOINS(tmp_path, free_radio, ends, person):
+    """The nightly loop and a manual pull can overlap. The first to end took the radio from the other."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        if person == "before":
+            await U.connect(GUEST, "guest word", runner=radio)
+        a, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        b, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        assert (a, b) == (True, False)
+        if person == "between":
+            await U.connect(GUEST, "guest word", runner=radio)
+            radio.up = False  # the card takes it
+        radio.joined.clear()
+        first, last = (a, b) if "first" in ends else (b, a)
+        early = await U.resume_after_harvest(str(tmp_path), first, runner=radio)
+        assert early == (False, "another card harvest has the radio") and radio.joined == []
+        return await U.resume_after_harvest(str(tmp_path), last, runner=radio)
+
+    assert asyncio.run(go())[0] is True
+    assert [name for name, _key in radio.joined] == [SSID if person == "nobody" else GUEST]
+    assert (U._harvests, U._owed) == (0, False)
+
+
+@pytest.mark.parametrize("person", ["nobody", "connect", "a harvest before"])
+def test_A_LINK_THAT_FAILED_BY_ITSELF_STAYS_DOWN(tmp_path, free_radio, person):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        if person == "connect":
+            await U.connect(GUEST, "guest word", runner=radio)
+        if person == "a harvest before":
+            before, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+            await U.resume_after_harvest(str(tmp_path), before, runner=radio)
+        radio.up = False
+        radio.joined.clear()
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
+
+    assert asyncio.run(go()) == (False, "uplink is idle — nothing was suspended")
+    assert radio.joined == []
+
+
+def test_A_CONNECT_DURING_A_HARVEST_THAT_SUSPENDED_NOTHING_ALSO_COMES_BACK(tmp_path, free_radio):
+    radio = Named()
+
+    async def go():
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        assert suspended is False
+        await U.connect(GUEST, "guest word", runner=radio)
+        radio.up = False
+        radio.joined.clear()
+        return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
+
+    assert asyncio.run(go())[0] is True
+    assert [name for name, _key in radio.joined] == [GUEST]
+
+
+def test_A_HARVEST_THAT_COULD_NOT_ASK_FOR_THE_RADIO_HOLDS_NOTHING(tmp_path, free_radio):
+    """Its caller got an exception and no answer, so it gives nothing back."""
+
+    async def broken(*_a):
+        raise RuntimeError("no helper")
+
+    with pytest.raises(RuntimeError, match="no helper"):
+        asyncio.run(U.suspend_for_harvest(str(tmp_path), runner=broken))
+    assert (U._harvests, U._owed) == (0, False)
