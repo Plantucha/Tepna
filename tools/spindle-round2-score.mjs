@@ -48,8 +48,8 @@ const TOOL = 'tools/spindle-round2-score.mjs';
 
 /* ── the stamped facts ───────────────────────────────────────────────────────────────────────── */
 /** Both stay null until the owner names the study and the text has its stamp. Null refuses the run. */
-export const PRE = null;
-export const PRE_SHA256 = null;
+export const PRE = 'pre-statements/2026-12-25-prist-2-spindle-events.md';
+export const PRE_SHA256 = '8771661a1bfc93cd7b9a0a23dcc1f22ba2c708bc6d2b2cf2979e9b7d3b36e7ac';
 export const PRE_STAMPS = ['.digicert.tsr', '.sectigo.tsr'];
 /** The code that makes the result: the detector, the rule of the page, the EDF reader and the statistics. */
 export const CODE = Object.freeze({
