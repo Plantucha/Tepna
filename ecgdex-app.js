@@ -788,7 +788,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
         sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
-        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        // No colour: a limit for VO₂max depends on age and sex, and the old limits 45 and 38 had no source.
+        s: 'neutral'
       }
     ];
     /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
@@ -2272,8 +2273,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'VO₂max adj',
         !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
         'ml/kg/min',
-        '≥40',
-        !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        '—', // the old target ≥40 and the colour limits 45 and 38 had no source, so the row states neither
+        'neutral',
         r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),

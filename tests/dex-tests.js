@@ -193537,6 +193537,23 @@
       );
     });
 
+    group('ECGDex VO₂max tile and row · no colour and no target, for each value', 'ecgdex-app · evidence · no-source band', function (T) {
+      var src = (env.sources || {})['ecgdex-app.js'] || '';
+      var tile = src.match(/\{\s*l: 'VO₂max Est',[\s\S]*?\n\s*\}/g) || [];
+      var row = src.match(/\[\s*'VO₂max adj',[\s\S]*?\n\s*\]/g) || [];
+      T.eq('the page builds one VO₂max tile', tile.length, 1);
+      T.eq('the page builds one adjusted VO₂max row', row.length, 1);
+      if (tile.length !== 1 || row.length !== 1) return;
+      var mkTile = new Function('r', 'return ' + tile[0] + ';');
+      var mkRow = new Function('r', 'return ' + row[0] + ';');
+      [25, 37.9, 38, 44.9, 45, 60, null].forEach(function (v) {
+        var r = { vo2Personal: true, vo2adj: v };
+        T.eq('VO₂max ' + v + ' · the tile takes no colour', mkTile(r).s, 'neutral');
+        T.eq('VO₂max ' + v + ' · the tile keeps its value', mkTile(r).v, v == null ? '—' : v);
+        T.eq('VO₂max ' + v + ' · the row has no target and no colour', JSON.stringify(mkRow(r).slice(3, 5)), '["—","neutral"]');
+      });
+    });
+
     group('PulseDex app · mutation-kill · 6 real survivors of the unexecuted comparison shell', 'pulsedex-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['pulsedex-app.js'] || '';
       if (!app) {
