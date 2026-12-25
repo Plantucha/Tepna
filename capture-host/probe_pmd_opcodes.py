@@ -216,7 +216,7 @@ async def run(address, adapter, lo, hi, include_dangerous, dry_run) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Map the PMD instruction set, undocumented ops included")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--adapter")  # argparse gives None to an absent option
     ap.add_argument("--from", dest="lo", type=lambda x: int(x, 0), default=0x00)
     ap.add_argument("--to", dest="hi", type=lambda x: int(x, 0), default=0x3F)
     ap.add_argument(
@@ -229,7 +229,7 @@ def main(argv=None) -> int:
         help="required to send anything: an undocumented op needing NO parameters will "
         "EXECUTE on a bare probe, and this cannot be prevented from outside the firmware",
     )
-    ap.add_argument("--json", dest="json_path", default=None)
+    ap.add_argument("--json", dest="json_path")
     a = ap.parse_args(argv)
     if not (a.dry_run or a.i_accept_the_risk):
         print(

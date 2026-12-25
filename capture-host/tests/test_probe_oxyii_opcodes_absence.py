@@ -15,13 +15,37 @@
 #
 # All frames are made up and built with `oxyii.encode`; the doubles are the sweep suite's own.
 
+import asyncio
+import datetime
 import json
+import types
+
+import pytest
 
 import probe_oxyii_opcodes as oxs
 from test_probe_opcode_sweeps import _patch_ring, _RingClient, _run, _Script
 
 enc = oxs.oxyii.encode
 LIVE = oxs.oxyii.OP_LIVE
+
+
+# The longest wait a test here ever asks for. A wait with no bound, or past this one, is a defect: it fails
+# at once rather than hangs, so a mutant that unbounds `exchange` is killed and never times out (#8842).
+WAIT_CAP_S = 5.0
+
+
+@pytest.fixture(autouse=True)
+def _bounded_waits(monkeypatch):
+    real = asyncio.wait_for
+
+    async def bounded(aw, timeout):
+        if timeout is None or timeout > WAIT_CAP_S:
+            if hasattr(aw, "close"):
+                aw.close()
+            raise AssertionError(f"an unbounded wait: wait_for(..., timeout={timeout})")
+        return await real(aw, timeout)
+
+    monkeypatch.setattr(asyncio, "wait_for", bounded)
 
 
 def _fast(monkeypatch):
@@ -266,3 +290,76 @@ def test_an_observed_control_keeps_the_did_not_move_again_reason(monkeypatch):
         "a byte that held constant across the baseline moved and did NOT move again under the control "
         "command — stopping rather than poking further"
     )
+
+
+# ── #8842 · the survivors of the diff-scoped mutation gate ───────────────────────────────────────────
+def test_exchange_keeps_the_rest_of_its_timeout_after_a_foreign_frame():
+    """After a foreign frame, the wait goes on for what is LEFT of the timeout. It must stay bounded."""
+    r = oxs.Ring(None)
+    late = enc(0xF1, b"")
+    r.c = _Link(r.q, [late, late])
+    assert _run(r.exchange(0x21, timeout=0.05)) == (None, [late, late])
+
+
+class _ShortControl(_Script):
+    """LIVE read 12 is the control snapshot. It comes back two bytes short of the baseline."""
+
+    async def write_gatt_char(self, _c, data, response=False):
+        if data[1] == LIVE and self.n_live == 11:
+            self.n_live += 1
+            self.writes.append(data[1])
+            self._cb(0, bytearray(enc(LIVE, b"\x00\x00\x00\x00\xc7\x00\x62\x48\x00\x00")))
+            return
+        await super().write_gatt_char(_c, data, response)
+
+
+def test_a_control_snapshot_of_another_length_counts_as_no_frame(monkeypatch):
+    _fast(monkeypatch)
+    _patch_ring(monkeypatch, _ShortControl({11: 0x20}, responders={0x20}))
+    res = _run(oxs.run("AA:BB", None, 0x20, 0x20, dry=False))
+    assert res["aborted_at"] == "0x20"
+    assert "the control snapshot gave no frame" in res["abort_reason"]
+
+
+def test_each_opcode_stamp_is_the_wall_clock_to_the_millisecond(monkeypatch):
+    at = datetime.datetime(2026, 12, 24, 18, 0, 20, 456789)
+    monkeypatch.setattr(oxs, "_dt", types.SimpleNamespace(datetime=types.SimpleNamespace(now=lambda: at)))
+    _fast(monkeypatch)
+    _patch_ring(monkeypatch, _RingClient(responders={0x20}))
+    res = _run(oxs.run("AA:BB", None, 0x20, 0x21, dry=False))
+    assert {v["at"] for v in res["opcodes"].values()} == {"18:00:20.456"}
+
+
+def _bare(text):
+    """Text with all white space out: argparse wraps to the terminal width, and it breaks after a hyphen."""
+    return "".join(text.split())
+
+
+HELP_LINES = (
+    "Map the OxyII command space, undocumented ops included",
+    "comma-separated opcodes already characterised by hand",
+    "stop after N opcodes (they are ordered nearest-known-first, so a short run still covers every neighbourhood)",
+    "required to send: an unknown OxyII command has no status code to reject with, "
+    "so an implemented one simply RUNS. Back up stored sessions first.",
+)
+
+
+@pytest.mark.parametrize("line", HELP_LINES)
+def test_main_help_carries_the_description_and_every_help_line(capsys, line):
+    with pytest.raises(SystemExit):
+        oxs.main(["--help"])
+    assert _bare(line) in _bare(capsys.readouterr().out)
+
+
+def test_main_prints_and_writes_two_space_json_and_names_an_unencodable_value(monkeypatch, tmp_path, capsys):
+    res = {"frame": b"\x01", "opcodes": {"0x20": {"replied": True}}}
+
+    async def fake(*a, **k):
+        return res
+
+    monkeypatch.setattr(oxs, "run", fake)
+    p = tmp_path / "o.json"
+    assert oxs.main(["--address", "AA:BB", "--dry-run", "--json", str(p)]) == 0
+    want = '{\n  "frame": "b\'\\\\x01\'",\n  "opcodes": {\n    "0x20": {\n      "replied": true\n    }\n  }\n}\n'
+    assert capsys.readouterr().out == want
+    assert p.read_text() == want

@@ -441,7 +441,7 @@ async def run(address, adapter, lo, hi, dry, limit=None, skip=(), json_path=None
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Map the OxyII command space, undocumented ops included")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--adapter")  # argparse gives None to an absent option
     ap.add_argument("--from", dest="lo", type=lambda x: int(x, 0), default=0x00)
     ap.add_argument("--to", dest="hi", type=lambda x: int(x, 0), default=0xFF)
     ap.add_argument("--dry-run", action="store_true")
@@ -450,7 +450,6 @@ def main(argv=None) -> int:
         "--max-ops",
         dest="limit",
         type=int,
-        default=None,
         help="stop after N opcodes (they are ordered nearest-known-first, so a short run "
         "still covers every neighbourhood)",
     )
@@ -460,7 +459,7 @@ def main(argv=None) -> int:
         help="required to send: an unknown OxyII command has no status code to reject with, "
         "so an implemented one simply RUNS. Back up stored sessions first.",
     )
-    ap.add_argument("--json", dest="json_path", default=None)
+    ap.add_argument("--json", dest="json_path")
     a = ap.parse_args(argv)
     if not (a.dry_run or a.i_accept_the_risk):
         print(
