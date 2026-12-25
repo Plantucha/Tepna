@@ -1347,20 +1347,30 @@ function floorMap(sidecarText, meas, pick) {
         (spreads.length ? median(spreads).toFixed(1) : '—') +
         ' ms)'
     };
-  function map(dev) {
-    for (var i2 = 0; i2 < S.length; i2++) {
-      var sg = S[i2],
-        A = sg.anchors;
-      if (!(dev >= sg.lo - FLOOR_EDGE_MS && dev <= sg.hi + FLOOR_EDGE_MS) || !A.length) continue;
-      if (dev <= A[0].d) return A[0].off;
-      if (dev >= A[A.length - 1].d) return A[A.length - 1].off;
-      for (var m2 = 1; m2 < A.length; m2++)
-        if (dev <= A[m2].d) {
-          var f = (dev - A[m2 - 1].d) / (A[m2].d - A[m2 - 1].d || 1);
-          return A[m2 - 1].off + f * (A[m2].off - A[m2 - 1].off);
-        }
-    }
+  /* WHICH SEGMENT OWNS A DEVICE TIME. The 5 s margin is for a time that no packet range holds. It used to be
+     part of the range test, so at a host-clock step the old segment also took the first 5 s of the new one,
+     and those beats got an offset that was wrong by the whole step.
+     A time between two ranges goes to the segment that starts NEXT: a packet is keyed on its LAST sample, so
+     the samples just before a segment's first key arrived in that segment's first packet. */
+  function ownerOf(dev) {
+    var o;
+    for (o = 0; o < sorted.length; o++) if (dev >= sorted[o].lo && dev <= sorted[o].hi) return sorted[o];
+    for (o = 0; o < sorted.length; o++) if (dev < sorted[o].lo && dev >= sorted[o].lo - FLOOR_EDGE_MS) return sorted[o];
+    for (o = 0; o < sorted.length; o++) if (dev > sorted[o].hi && dev <= sorted[o].hi + FLOOR_EDGE_MS) return sorted[o];
     return null;
+  }
+  function map(dev) {
+    var sg = ownerOf(dev);
+    /* ∅ the owner has no usable window ⇒ the time is unmapped. A neighbour's offset is not a substitute. */
+    if (!sg || !sg.anchors.length) return null;
+    var A = sg.anchors;
+    if (dev <= A[0].d) return A[0].off;
+    for (var m2 = 1; m2 < A.length; m2++)
+      if (dev <= A[m2].d) {
+        var f = (dev - A[m2 - 1].d) / (A[m2].d - A[m2 - 1].d || 1);
+        return A[m2 - 1].off + f * (A[m2].off - A[m2 - 1].off);
+      }
+    return A[A.length - 1].off;
   }
   return { ok: true, meas: meas, rows: rows, packets: pk.length, windows: windows, refused: refused, segments: S.length, spreadMedianMs: median(spreads), map: map };
 }

@@ -158163,6 +158163,46 @@
       back.push(back[1]); // the counter goes backwards: one device time would map to two host times
       var fb = W.floorMap(back.join('\n'), 'ecg');
       T.ok('a counter that goes backwards ⇒ refuse (segments overlap)', !fb.ok && /overlap/.test(fb.reason), fb.reason || 'did not refuse');
+      /* A HOST-CLOCK STEP SPLITS THE FLOOR INTO TWO ADJACENT SEGMENTS. One packet a second for 2 h; the host
+         clock goes back 3600 s at 1 h and the device counter goes on. `secondSegPackets`
+         is what the second segment holds; too few give it no usable window. */
+      function seamSidecar(secondSegPackets, gapSec) {
+        var seamRows = ['Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples'];
+        for (var sk = 1; sk <= 3600 + secondSegPackets; sk++) {
+          var devS = T0 + sk * 1000 + (sk > 3600 ? gapSec * 1000 : 0);
+          seamRows.push(iso(devS + 40 - (sk > 3600 ? 3600000 : 0)) + ';X;ecg;' + (devS - 990) * 1e6 + ';' + devS * 1e6 + ';130');
+        }
+        return W.floorMap(seamRows.join('\n'), 'ecg');
+      }
+      var seam = seamSidecar(3600, 0),
+        SEAM_AT = T0 + 3600 * 1000;
+      T.ok('the step gives two segments', seam.ok && seam.segments === 2, seam.reason || seam.segments + ' segments');
+      if (seam.ok) {
+        T.eq('CONTROL · a time well inside the first segment takes the first offset', Math.round(seam.map(SEAM_AT - 60000)), 40);
+        T.eq('CONTROL · a time well inside the second segment takes the second offset', Math.round(seam.map(SEAM_AT + 60000)), 40 - 3600000);
+        T.eq('the last packet of the first segment keeps the first offset', Math.round(seam.map(SEAM_AT)), 40);
+        var seamWrong = [1, 500, 999, 1000, 1500, 3000, 4999, 5000, 5001].filter(function (ms) {
+          return Math.round(seam.map(SEAM_AT + ms)) !== 40 - 3600000;
+        });
+        T.eq('every time after the last packet of the first segment takes the SECOND offset, not the old one for 5 s', seamWrong.join(','), '');
+        T.eq('the margin still serves a time before the first packet', Math.round(seam.map(T0 - 3000)), 40);
+        T.eq('…and one after the last packet', Math.round(seam.map(T0 + 7200000 + 5000)), 40 - 3600000);
+        T.ok('…and no time beyond the 5 s margin', seam.map(T0 - 4001) === null && seam.map(T0 + 7200000 + 5001) === null, seam.map(T0 - 4001) + ' / ' + seam.map(T0 + 7200000 + 5001));
+        T.ok('a device time that is not a number is unmapped', seam.map(NaN) === null, String(seam.map(NaN)));
+      }
+      var seamThin = seamSidecar(10, 0);
+      T.ok(
+        '∅ a time in a segment with no usable window is unmapped — the neighbour does not lend its offset',
+        seamThin.ok && seamThin.segments === 2 && seamThin.map(SEAM_AT + 1000) === null && seamThin.map(SEAM_AT + 4000) === null && seamThin.map(SEAM_AT + 500) === null,
+        seamThin.ok ? [500, 1000, 4000].map((ms) => seamThin.map(SEAM_AT + ms)).join(' / ') : seamThin.reason
+      );
+      T.eq('…and the first segment still maps its own times', seamThin.ok ? Math.round(seamThin.map(SEAM_AT - 1000)) : null, 40);
+      var seamGap = seamSidecar(3600, 20);
+      T.ok(
+        'a 21 s hole at the step: 5 s from each side is served by its own segment, the middle by none',
+        seamGap.ok && Math.round(seamGap.map(SEAM_AT + 5000)) === 40 && seamGap.map(SEAM_AT + 10000) === null && Math.round(seamGap.map(SEAM_AT + 16000)) === 40 - 3600000,
+        seamGap.ok ? [5000, 10000, 16000].map((ms) => seamGap.map(SEAM_AT + ms)).join(' / ') : seamGap.reason
+      );
       /* THE MOTION CHECK. Both accelerometers carry the same movement bursts (true time); each device's ACC
          stream has its own sidecar — the H10 in fixed 36-sample packets, the Verity in VARYING 90–130-sample
          ones, the case first-sample keying smeared. Anchored on their floors, the shared motion must align. */
