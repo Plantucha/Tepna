@@ -11,16 +11,17 @@
    so the registry and the self-describing crossnight envelope never diverge.
 
    Evidence taxonomy (brief §3, ECGDex assignments):
-     measured     : raw sensor / direct beat statistics — Mean HR, step count, coverage,
+     measured     : raw sensor / direct beat statistics — Mean HR, coverage,
                     % analyzable, beat-correction %, signal-quality index
      validated    : established DERIVED HRV — rMSSD, SDNN, ln rMSSD, SD1, SD2,
                     pNN20, SDSD
-     emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
+     emerging     : published, device-dependent — DFA α1, CVHR index and events, decel. capacity,
                     EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
                     its stated gates in one blind read on a public annotated set
      experimental : ECGDex composites — HRV stability, RSA efficiency; the beat types and their
                     counts (PVC, PAC, couplets, runs, bigeminy), and the intervals (PR, QRS, QT,
-                    QTc, ST level), which no test holds against expert marks yet
+                    QTc, ST level), which no test holds against expert marks yet; and the step
+                    count, which no test holds against a set with known steps
    Load AFTER metric-registry.js, BEFORE ecgdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -44,7 +45,14 @@
 
     /* ── MEASURED — direct sensor reading / raw statistic of the signal ─────── */
     hr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from detected R-peaks' },
-    steps: { label: 'Total steps', unit: 'count', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Accelerometer step count — direct' },
+    steps: {
+      label: 'Total steps',
+      unit: 'count',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'Peaks of the band-passed chest acceleration, with no test against known steps; a strong heartbeat pulse or a vibration of about 2 Hz also counts'
+    },
     analyzable: { label: '% Analyzable', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of the recording that is analyzable — direct coverage' },
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'On-body recording coverage — direct' },
     correctionRate: { label: 'Correction', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Beats corrected during cleaning — direct quality statistic' },
@@ -461,7 +469,14 @@
       evidence: 'experimental',
       cite: 'N-V alternation cycles over marked PVCs; a missed PVC breaks the cycle'
     },
-    cvhrEvents: { label: 'CVHR events', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Autonomic-surge events emitted — direct count' },
+    cvhrEvents: {
+      label: 'CVHR events',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Count of the CVHR cycles that the index divides by hours — the same detector and grade as cvhrIndex'
+    },
 
     /* ── VALIDATED — established time/frequency/geometric HRV & repolarisation  */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive NN > 50 ms (Task Force 1996)' },
