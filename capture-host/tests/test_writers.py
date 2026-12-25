@@ -875,6 +875,11 @@ def test_a_device_that_reports_no_voltage_leaves_the_cell_BLANK(tmp_path):
     assert "0" != rows[1].split(";")[7]
 
 
+def test_the_event_is_written_in_the_last_cell(tmp_path):
+    rows = _link_rows(tmp_path, "e_LINK.csv", event="disconnect")
+    assert rows[1].split(";")[8] == "disconnect"
+
+
 def test_the_appended_arguments_are_LAST_and_default_to_absent(tmp_path):
     """The back-compat rule for an added argument: keyword, with a default, at the end. Every existing
     call site writes the same bytes it wrote before the column existed, plus the trailing separator."""

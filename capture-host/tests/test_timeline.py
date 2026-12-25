@@ -1165,3 +1165,75 @@ def test_build_PREFERS_THE_RECORDED_OFFSET_over_the_one_it_could_infer(tmp_path)
     assert wo["offset_sec"] == 14400.0, f"the RECORDED offset must win over anything inference would produce: {wo}"
     assert wo["basis"] == "declared", f"a recorded offset is a premise, never a measurement: {wo}"
     assert wo["frame"] == "absolute", wo
+
+
+# ── read_link_samples: the event column, torn cells and paths that cannot be read ─────────────────────
+_LINK_HEAD = "Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv;event"
+_LINK_ROW = "2026-08-20T23:00:00;Ring;1;-60;;1;AA;;"
+
+
+def _link_file(folder, *lines, head=_LINK_HEAD, name="x_LINK.csv"):
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_bytes(("\n".join(["# adapter=X hci=hci0", head, *lines]) + "\n").encode("latin-1"))
+    return str(folder)
+
+
+@pytest.mark.parametrize("mark", ["connect", "disconnect", " ", "X"])
+def test_any_mark_in_the_event_column_is_an_edge_and_no_sample(tmp_path, mark):
+    assert timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW + mark)) == {}
+
+
+@pytest.mark.parametrize("name", ["eventX", "event "])
+def test_a_column_with_a_name_like_event_marks_no_edge(tmp_path, name):
+    head = _LINK_HEAD.removesuffix("event") + name
+    got = timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW + "connect", head=head))
+    assert [r for _t, _c, r in got["AA"]] == [-60]
+
+
+def test_a_row_torn_just_before_the_event_cell_is_still_a_sample(tmp_path):
+    torn = _LINK_ROW.removesuffix(";")
+    assert len(torn.split(";")) == _LINK_HEAD.split(";").index("event")
+    assert [r for _t, _c, r in timeline.read_link_samples(_link_file(tmp_path, torn))["AA"]] == [-60]
+
+
+def test_the_device_is_found_by_its_column_name_and_a_torn_one_keeps_the_address(tmp_path):
+    """The device column stands last here. The first row has no address, so only the name can place it."""
+    head = "Phone timestamp;connected;address;rssi_dbm;device"
+    named = _link_file(tmp_path / "a", "2026-08-20T23:00:00;1;;-60;Ring", head=head)
+    assert list(timeline.read_link_samples(named)) == ["Ring"]
+    torn = _link_file(tmp_path / "b", "2026-08-20T23:00:00;1;AA;-61", head=head)
+    assert [r for _t, _c, r in timeline.read_link_samples(torn)["AA"]] == [-61]
+
+
+def test_the_fraction_of_a_second_is_kept(tmp_path):
+    rows = [_LINK_ROW, _LINK_ROW.replace("23:00:00", "23:00:00.750000").replace("-60", "-61")]
+    at = {r: t for t, _c, r in timeline.read_link_samples(_link_file(tmp_path, *rows))["AA"]}
+    assert at[-61] - at[-60] == 0.75, "the later stamp is the later sample, by 750 ms"
+
+
+def test_a_byte_that_is_not_utf8_costs_no_sample(tmp_path):
+    got = timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW.replace("Ring", "Ring\xff")))
+    assert [r for _t, _c, r in got["AA"]] == [-60]
+
+
+def _one_warning(caplog):
+    (rec,) = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert rec.exc_info and isinstance(rec.exc_info[1], OSError), "the journal keeps the cause"
+    return rec.getMessage()
+
+
+def test_a_folder_that_cannot_be_listed_is_named_and_the_next_one_is_read(tmp_path, caplog):
+    gone = str(tmp_path / "gone")
+    got = timeline.read_link_samples([gone, _link_file(tmp_path / "good", _LINK_ROW)])
+    assert len(got["AA"]) == 1
+    assert _one_warning(caplog) == (
+        f"timeline: {gone} cannot be listed, so its link history is absent rather than empty"
+    )
+
+
+def test_a_file_that_cannot_be_read_is_named_and_the_next_one_is_read(tmp_path, caplog):
+    bad = tmp_path / "a_LINK.csv"
+    bad.mkdir()  # a folder with the name of a sidecar: `open` fails for root too
+    got = timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW, name="b_LINK.csv"))
+    assert len(got["AA"]) == 1
+    assert _one_warning(caplog) == f"timeline: {bad} is unreadable, so its samples are missing from the link history"
