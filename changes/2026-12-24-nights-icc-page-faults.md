@@ -16,3 +16,5 @@ The start of a run removes the result of the run before it and closes the three 
 The result object has three new fields: `cancelled`, `total` (the subjects that the seed scan found) and `finished` (the work items with an answer). A reader can now tell a cancelled run from a full one.
 
 The headline card prints ∞ for a target that no count of occasions reaches, as the table does. The note below the table prints the subject count of the measured ICC and of the latent ICC.
+
+A job that comes back with no profile now has a count. The status line names it, and the result object gives it as `noProfileSubjects`. Before, such a job moved no count, so the counts beside N were together less than the total. A checkpoint with no list of failed jobs is refused, and the run starts fresh. Before, such a checkpoint resumed with 0 failed jobs. A checkpoint from before this change has no `noProfileSubjects`, so the page refuses it too.

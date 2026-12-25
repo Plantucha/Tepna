@@ -164152,7 +164152,7 @@
          group throws `X is not defined` — which is what a new count on one page used to do here.
          Each is applied as 0, so the rows below still measure the two counts they are about. */
       [
-        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD']],
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'NO_PROFILE_SUBJ', 'minNights', 'CGM_UNREAD']],
         ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED', 'CGM_UNREAD']],
         ['treatment-response-analysis.js', null, 'patient', []],
         ['hrv-confound-analysis.js', null, 'patient', []]
@@ -164466,7 +164466,7 @@
 
       /* ── the two CGM pages read the counts ─────────────────────────────────────────────────── */
       [
-        ['nights-icc-analysis.js', ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'], [[], 0, 0, 0, 0, 0, 5]],
+        ['nights-icc-analysis.js', ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'NO_PROFILE_SUBJ', 'minNights'], [[], 0, 0, 0, 0, 0, 0, 5]],
         ['cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}]]
       ].forEach(function (row) {
         var src = read(row[0]);
@@ -164711,8 +164711,8 @@
         var iNote = jobNote(
           isrc,
           'nights-icc-analysis.js',
-          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
-          [[], 0, 0, 0, 3, 2, 5, {}]
+          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'NO_PROFILE_SUBJ', 'minNights', 'CGM_UNREAD'],
+          [[], 0, 0, 0, 3, 2, 0, 5, {}]
         );
         if (iNote) {
           var txt = iNote();
@@ -164721,8 +164721,8 @@
           var quiet = jobNote(
             isrc,
             'nights-icc-analysis.js',
-            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights', 'CGM_UNREAD'],
-            [[], 0, 0, 0, 0, 0, 5, {}]
+            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'NO_PROFILE_SUBJ', 'minNights', 'CGM_UNREAD'],
+            [[], 0, 0, 0, 0, 0, 0, 5, {}]
           )();
           T.eq('control · a run that lost nothing says nothing', quiet, '');
         }
@@ -196481,7 +196481,7 @@
       hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       // each new name goes through `typeof`, so the hook also runs on a page without the repair
-      ni: "try { window.__T = { setState: function (s, mn) { SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.NIGHTS_ICC; }, drawRepro: drawRepro, icc: iccOneWay, pools: function () { return [oxyPool, iccPool]; }, rangeOf: typeof rangeOf === 'function' ? rangeOf : null, showRun: typeof showRun === 'function' ? showRun : null, runStart: typeof runStart === 'function' ? runStart : null, runBegin: typeof runBegin === 'function' ? runBegin : null, runEnd: typeof runEnd === 'function' ? runEnd : null, runFailed: typeof runFailed === 'function' ? runFailed : null, dropPools: typeof dropPools === 'function' ? dropPools : null, setRun: typeof setRun === 'function' ? setRun : null }; } catch (e) { window.__T = { err: String(e) }; }"
+      ni: "try { window.__T = { setState: function (s, mn) { SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.NIGHTS_ICC; }, drawRepro: drawRepro, icc: iccOneWay, pools: function () { return [oxyPool, iccPool]; }, rangeOf: typeof rangeOf === 'function' ? rangeOf : null, showRun: typeof showRun === 'function' ? showRun : null, runStart: typeof runStart === 'function' ? runStart : null, runBegin: typeof runBegin === 'function' ? runBegin : null, runEnd: typeof runEnd === 'function' ? runEnd : null, runFailed: typeof runFailed === 'function' ? runFailed : null, dropPools: typeof dropPools === 'function' ? dropPools : null, setRun: typeof setRun === 'function' ? setRun : null, resumable: typeof resumable === 'function' ? resumable : null, noProfile: typeof noProfile === 'function' ? noProfile : null, jobNote: jobNote, setNoProfile: function (n) { if (typeof NO_PROFILE_SUBJ !== 'undefined') NO_PROFILE_SUBJ = n; } }; } catch (e) { window.__T = { err: String(e) }; }"
     };
 
     group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
@@ -196670,6 +196670,91 @@
        N1 is K1 of the two pages above, at `drawRepro`. The other legs execute the shipped functions
        in the page realm. The hook reads each new function through `typeof`, so on a page without
        the repair each leg fails by itself and the group still runs. */
+    group('nights-icc-analysis page · a job with no profile has a count, a checkpoint with no jobErrors is refused (Grebe N7 N9)', 'nights-icc-analysis · pool-realm · absence · §∅', function (T) {
+      var P = _poolPage('nights-icc-analysis.js', _POOL_HOOK.ni);
+      if (!P) {
+        T.skip('nights-icc-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      var src = (env.sources || {})['nights-icc-analysis.js'] || '';
+
+      /* N7 — a job with both results and no `meta.profile` gave no record and moved no count. */
+      T.ok('N7 · noProfile is on the page', typeof P.noProfile === 'function');
+      if (typeof P.noProfile === 'function') {
+        var okRes = { result: { meta: { profile: { age: 50 } } } },
+          bare = { result: { meta: {} } },
+          icc = { result: { pulse: [] } };
+        T.eq('🔴 N7 · both results and no profile is the counted case', P.noProfile(bare, icc), true);
+        T.eq('🔴 N7 · ...also with no `meta` at all', P.noProfile({ result: {} }, icc), true);
+        T.eq('N7 · control · a job with a profile is not that case', P.noProfile(okRes, icc), false);
+        T.eq(
+          'N7 · control · a failed job is not that case, because JOB_ERRORS has it',
+          [P.noProfile({ error: 'x' }, icc), P.noProfile(bare, { error: 'x' }), P.noProfile(null, null)],
+          [false, false, false]
+        );
+        T.eq('🔴 N7 · the run loop counts that case where it gets no record', src.split('} else if (noProfile(pair[0], pair[1])) NO_PROFILE_SUBJ++;').length - 1, 1);
+        P.setNoProfile(3);
+        T.ok('🔴 N7 · the status line names the count', /3 job\(s\) came back with no profile/.test(P.jobNote()), P.jobNote());
+        P.setState([], 5);
+        P.analyze();
+        T.eq('🔴 N7 · the result gives the count', P.result().noProfileSubjects, 3);
+        P.setNoProfile(0);
+        T.eq('N7 · control · a count of 0 says nothing', /no profile/.test(P.jobNote()), false);
+        T.eq('N7 · the count is in both checkpoints and in the result', src.split('noProfileSubjects: NO_PROFILE_SUBJ').length - 1, 3);
+        T.eq(
+          'N7 · a new run sets the count to 0, and a resume takes it from the checkpoint',
+          [src.split('NO_PROFILE_SUBJ = 0;').length - 1, src.split('NO_PROFILE_SUBJ = resumeCk.noProfileSubjects;').length - 1],
+          [2, 1]
+        );
+      }
+
+      /* N9 — a checkpoint with no `jobErrors` resumed with 0 failed jobs. */
+      T.ok('N9 · resumable is on the page', typeof P.resumable === 'function');
+      if (typeof P.resumable === 'function') {
+        var want = { ver: 'v', targetSubj: 40, minNights: 5, total: 8 };
+        var ck = function (o) {
+          var c = {
+            ver: 'v',
+            targetSubj: 40,
+            minNights: 5,
+            work: { total: 8, cursor: 2, open: [] },
+            SUBJ: [],
+            jobErrors: [],
+            perDayErrors: 0,
+            perDaySkipped: 0,
+            cgmUnread: {},
+            emptySubjects: 0,
+            inadmissibleSubjects: 0,
+            noProfileSubjects: 0,
+            latentUnpaired: 0
+          };
+          Object.keys(o || {}).forEach(function (k) {
+            if (o[k] === undefined) delete c[k];
+            else c[k] = o[k];
+          });
+          return c;
+        };
+        T.eq('N9 · control · a full checkpoint resumes', P.resumable(ck(), want), true);
+        T.eq('🔴 N9 · a checkpoint with no jobErrors is refused', P.resumable(ck({ jobErrors: undefined }), want), false);
+        T.eq('🔴 N9 · ...and one where jobErrors is a number, not a list', P.resumable(ck({ jobErrors: 0 }), want), false);
+        T.eq('🔴 N7 · a checkpoint with no noProfileSubjects is refused', P.resumable(ck({ noProfileSubjects: undefined }), want), false);
+        T.eq(
+          'N9 · the older conditions still refuse',
+          [
+            P.resumable(ck({ ver: 'w' }), want),
+            P.resumable(ck({ emptySubjects: undefined }), want),
+            P.resumable(ck({ cgmUnread: null }), want),
+            P.resumable(ck({ work: { total: 8, cursor: 8, open: [] } }), want),
+            P.resumable(null, want)
+          ],
+          [false, false, false, false, false]
+        );
+        T.eq('🔴 N9 · the resume takes the list as it is, with no default', [src.split('JOB_ERRORS = resumeCk.jobErrors;').length - 1, src.split('resumeCk.jobErrors : []').length - 1], [1, 0]);
+      }
+    });
+
     group('nights-icc-analysis page · the range, no variance, the end of a run, the export marks (Grebe N1 N2 N3 N4 N5 N6 N8 N10)', 'nights-icc-analysis · pool-realm · absence · §∅', function (T) {
       var P = _poolPage('nights-icc-analysis.js', _POOL_HOOK.ni);
       if (!P) {

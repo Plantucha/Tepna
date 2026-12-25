@@ -59,6 +59,12 @@
      read one more than the count every estimate in the table saw, and no counter named the gap.
      It carries an occasion, so `EMPTY_SUBJ` cannot hold it: that line says "measured on NO arm". */
   var INADMISSIBLE_SUBJ = 0;
+  /* ∅ A job that came back with both results and no `meta.profile` gave no record and moved no
+     count, so the counts beside N summed to less than the total. It gets a count of its own. */
+  var NO_PROFILE_SUBJ = 0;
+  function noProfile(oxyRes, iccRes) {
+    return !!(oxyRes && oxyRes.result && iccRes && iccRes.result && !(oxyRes.result.meta && oxyRes.result.meta.profile));
+  }
   /* Admissible = this subject reaches `minNights` occasions on an arm that a published estimate
      reads. Every ICC below filters each arm on that same floor, so a subject that clears it
      nowhere contributes to no estimate, and `nSubjects` must not count it. The latent arms are in
@@ -80,6 +86,7 @@
     if (PERDAY_ERRORS) p.push(PERDAY_ERRORS + ' CGM day(s) refused');
     if (PERDAY_SKIPPED) p.push(PERDAY_SKIPPED + ' CGM day(s) under the row floor');
     if (INADMISSIBLE_SUBJ) p.push(INADMISSIBLE_SUBJ + ' subject(s) reached ' + minNights + ' occasions on no arm');
+    if (NO_PROFILE_SUBJ) p.push(NO_PROFILE_SUBJ + ' job(s) came back with no profile and contributed no subject');
     if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
     if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
     var ur = Object.keys(CGM_UNREAD).sort();
@@ -442,6 +449,29 @@
   function setRun(r) {
     RUN = r;
   }
+  /* The resume test in one place, so a test can give it a checkpoint. Each count is a PRECONDITION:
+     a checkpoint without one is refused and the run starts fresh. `jobErrors` is in the list too.
+     A default of `[]` there published 0 failed jobs over a stretch that nobody counted (§∅). */
+  function resumable(resumeCk, want) {
+    return !!(
+      resumeCk &&
+      resumeCk.ver === want.ver &&
+      resumeCk.targetSubj === want.targetSubj &&
+      resumeCk.minNights === want.minNights &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === want.total &&
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.perDayErrors === 'number' &&
+      typeof resumeCk.perDaySkipped === 'number' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object' &&
+      typeof resumeCk.emptySubjects === 'number' &&
+      typeof resumeCk.inadmissibleSubjects === 'number' &&
+      typeof resumeCk.latentUnpaired === 'number' &&
+      Array.isArray(resumeCk.jobErrors) &&
+      typeof resumeCk.noProfileSubjects === 'number'
+    );
+  }
   async function runLocked(resumeCk) {
     CANCEL = false;
     if ($('cancel')) {
@@ -487,33 +517,19 @@
 
     runStart();
     var savedWork = null;
-    if (
-      resumeCk &&
-      resumeCk.ver === ver &&
-      resumeCk.targetSubj === targetSubj &&
-      resumeCk.minNights === minNights &&
-      AnalysisStats.workLeft(resumeCk.work) > 0 &&
-      resumeCk.work.total === total &&
-      Array.isArray(resumeCk.SUBJ) &&
-      typeof resumeCk.perDayErrors === 'number' &&
-      typeof resumeCk.perDaySkipped === 'number' &&
-      resumeCk.cgmUnread != null &&
-      typeof resumeCk.cgmUnread === 'object' &&
-      typeof resumeCk.emptySubjects === 'number' &&
-      typeof resumeCk.inadmissibleSubjects === 'number' &&
-      typeof resumeCk.latentUnpaired === 'number'
-    ) {
+    if (resumable(resumeCk, { ver: ver, targetSubj: targetSubj, minNights: minNights, total: total })) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field — see the same guard in
          `cgm-hrv-coupling-analysis.js`. A checkpoint from before this count existed carries the same
          `ver`, and a zero-default on that read would have published 0 refusals over a stretch that
          was never counted (CLAUDE.md §∅). Such a checkpoint is refused, and the run starts fresh. */
       SUBJ = resumeCk.SUBJ;
-      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
+      JOB_ERRORS = resumeCk.jobErrors;
       PERDAY_ERRORS = resumeCk.perDayErrors;
       PERDAY_SKIPPED = resumeCk.perDaySkipped;
       CGM_UNREAD = resumeCk.cgmUnread;
       EMPTY_SUBJ = resumeCk.emptySubjects;
       INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
+      NO_PROFILE_SUBJ = resumeCk.noProfileSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
       savedWork = resumeCk.work;
       setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
@@ -525,6 +541,7 @@
       CGM_UNREAD = {};
       EMPTY_SUBJ = 0;
       INADMISSIBLE_SUBJ = 0;
+      NO_PROFILE_SUBJ = 0;
       LATENT_UNPAIRED = 0;
       await ckptClear();
     }
@@ -551,7 +568,7 @@
           if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;
           else if (!admissible(rec)) INADMISSIBLE_SUBJ++;
           else SUBJ.push(rec);
-        }
+        } else if (noProfile(pair[0], pair[1])) NO_PROFILE_SUBJ++;
         var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
@@ -575,6 +592,7 @@
             cgmUnread: CGM_UNREAD,
             emptySubjects: EMPTY_SUBJ,
             inadmissibleSubjects: INADMISSIBLE_SUBJ,
+            noProfileSubjects: NO_PROFILE_SUBJ,
             latentUnpaired: LATENT_UNPAIRED,
             savedAt: Date.now()
           });
@@ -607,6 +625,7 @@
         cgmUnread: CGM_UNREAD,
         emptySubjects: EMPTY_SUBJ,
         inadmissibleSubjects: INADMISSIBLE_SUBJ,
+        noProfileSubjects: NO_PROFILE_SUBJ,
         latentUnpaired: LATENT_UNPAIRED,
         savedAt: Date.now()
       });
@@ -769,6 +788,7 @@
       cgmUnread: CGM_UNREAD,
       emptySubjects: EMPTY_SUBJ,
       inadmissibleSubjects: INADMISSIBLE_SUBJ,
+      noProfileSubjects: NO_PROFILE_SUBJ,
       latentUnpaired: LATENT_UNPAIRED,
       framing:
         'Test-retest reliability on STABLE (flat-arc) synthetic patients, 1–12-night longitudinal lane. Each occasion measured by the REAL detector (ODI-4 OxyDex / rMSSD PulseDex / CGM-CV GlucoDex day-split). ICC(1,1) one-way random effects; Spearman–Brown → minimum occasions per target. Latent ICC = same ANOVA on planted targets (non-circular detector check). Synthetic ground truth — certifies the reliability structure of the pipeline, not real-world clinical reliability.',
