@@ -17352,7 +17352,7 @@ def _cpap_autostart_boot(root, now_ms):
     watch, why = cpap_live.boot_start_state(rows, None, None, now_ms)
     if watch.began_at_ms is not None:
         manual, attempts = _cpap_autostart_load(root, watch.began_at_ms)
-        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None)
+        watch = cpap_live.StartWatch(watch.began_at_ms, None, manual, attempts, None, watch.awaiting_sighting)
     log.info("cpap auto-start boot: %s", why)
     return watch
 

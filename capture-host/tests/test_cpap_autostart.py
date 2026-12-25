@@ -5,6 +5,7 @@ wrongly on a START opens a BLE stream beside a sleeping body and can record some
 session. So this side is tested for what it REFUSES at least as hard as for what it fires."""
 
 import cpap_live as L
+import pytest
 
 T0 = 1_787_000_000_000
 HDR = "host_ms;prior;state;transition;action;trigger;confidence;reachable;fg_state;x;y;z"
@@ -220,13 +221,51 @@ def test_unusable_stamps_refuse_rather_than_fire():
 # ── composing with the boot catch-up ───────────────────────────────────────────────────────────
 
 
-def test_a_REBOOT_DURING_THERAPY_auto_starts_on_boot():
+def test_a_REBOOT_DURING_THERAPY_auto_starts_at_the_first_live_sighting():
     """The case with the most to recover: a reboot during therapy is precisely when the stream is NOT
-    running, because the daemon that held it died."""
+    running, because the daemon that held it died. The journal gives the key; the detector gives the start."""
     rows = L.journal_rows(_j([(T0 + i * 30_000, "Therapy") for i in range(20)]))
     w, why = L.boot_start_state(rows, None, None, T0 + 20 * 30_000)
-    assert w.began_at_ms == float(T0) and "therapy appears to be running" in why
-    assert L.autostart_due(w, T0 + 20 * 30_000)[0] is True
+    assert w.began_at_ms == float(T0) and why.startswith("the journal ends in therapy that began 10 min ago")
+    w = L.observe_start(w, True, T0 + 21 * 30_000)
+    assert w.began_at_ms == float(T0), "a new key would hand each restart a fresh budget"
+    assert L.autostart_due(w, T0 + 21 * 30_000)[0] is True
+
+
+@pytest.mark.parametrize("age_h", [0.05, 1, 12, 23.9])
+def test_an_old_therapy_row_starts_NOTHING_until_the_detector_sees_therapy(age_h):
+    """Row 2026-12-25-the-boot-auto-start-reads-an-old-therapy-row-as-running. The journal says that
+    therapy ran. An unanswered poll is not a sighting, so it must not make the start due either."""
+    rows = L.journal_rows(_j([(T0 + i * 30_000, "Therapy") for i in range(3)]))
+    now = T0 + 60_000 + age_h * 3_600_000
+    boot, _ = L.boot_start_state(rows, None, None, now)
+    assert boot.began_at_ms == float(T0), "the key is kept: a long true night has an old last row"
+    w = boot
+    for k in range(3):
+        due, why = L.autostart_due(w, now + k * 30_000)
+        assert due is False and "waiting for one live Therapy sighting" in why
+        w = L.observe_start(w, None, now + k * 30_000)
+    # Standby: the old row described a session that is over, and the next one gets its own key.
+    gone = L.observe_start(w, False, now + 90_000)
+    assert L.autostart_due(gone, now + 90_000) == (False, "not in therapy")
+    fresh = L.observe_start(gone, True, now + 120_000)
+    assert fresh.began_at_ms == now + 120_000 and L.autostart_due(fresh, now + 120_000)[0] is True
+
+
+def test_a_clock_step_back_cannot_start_the_stream_from_the_rows_it_moved():
+    """The Standby rows carry earlier stamps than the Therapy rows before them, so the sort puts
+    Therapy last. The detector sees Standby, and nothing starts."""
+    step = 3_600_000
+    rows = L.journal_rows(
+        _j(
+            [(T0 + i * 30_000, "Therapy") for i in range(3)]
+            + [(T0 - step + (3 + i) * 30_000, "Standby") for i in range(2)]
+        )
+    )
+    assert rows[-1][1] == "Therapy", "the premise: the sort moved an old row to the end"
+    w, _ = L.boot_start_state(rows, None, None, T0 + 90_000)
+    assert L.autostart_due(w, T0 + 90_000)[0] is False
+    assert L.autostart_due(L.observe_start(w, False, T0 + 120_000), T0 + 120_000)[0] is False
 
 
 def test_the_boot_seed_uses_the_SESSIONS_start_not_the_last_row():
@@ -235,6 +274,7 @@ def test_the_boot_seed_uses_the_SESSIONS_start_not_the_last_row():
     rows = L.journal_rows(_j([(T0 + i * 30_000, "Therapy") for i in range(3)]))
     w, _ = L.boot_start_state(rows, None, None, T0 + 90_000)
     assert w.began_at_ms == float(T0)
+    w = L.observe_start(w, True, T0 + 121_000)
     assert L.autostart_due(w, T0 + 121_000)[0] is True, "the debounce restarted at boot"
 
 
@@ -286,5 +326,6 @@ def test_the_walk_back_STOPS_at_the_previous_session_not_the_top_of_the_file():
     w, _ = L.boot_start_state(rows, None, None, T0 + 33 * 30_000)
     assert w.began_at_ms == float(T0 + 30 * 30_000), "the walk-back ran past an intervening Standby"
     # Under eager start the stake is the session KEY, not a gate: mis-dating tonight's session onto
-    # the earlier one would mis-scope the attempt budget and manual intent. The eager fire is due.
+    # the earlier one would mis-scope the attempt budget and manual intent. The eager fire is due once seen.
+    w = L.observe_start(w, True, T0 + 30 * 30_000 + 60_000)
     assert L.autostart_due(w, T0 + 30 * 30_000 + 60_000)[0] is True

@@ -468,20 +468,33 @@ class StartWatch:
     tonight's decision. Matching by key rather than by timestamp arithmetic means a stale record for a
     dead session is ignorable rather than needing an age test."""
 
-    __slots__ = ("began_at_ms", "fired_for", "manual_stop_for", "attempts", "next_try_ms")
+    __slots__ = ("began_at_ms", "fired_for", "manual_stop_for", "attempts", "next_try_ms", "awaiting_sighting")
 
-    def __init__(self, began_at_ms=None, fired_for=None, manual_stop_for=None, attempts: int = 0, next_try_ms=None):
+    def __init__(
+        self,
+        began_at_ms=None,
+        fired_for=None,
+        manual_stop_for=None,
+        attempts: int = 0,
+        next_try_ms=None,
+        awaiting_sighting: bool = False,
+    ):
         self.began_at_ms = began_at_ms  # when the current uninterrupted Therapy run began
         self.fired_for = fired_for  # began_at_ms of the session already auto-started
         self.manual_stop_for = manual_stop_for  # began_at_ms of a session the OPERATOR stopped
         self.attempts = attempts  # failed start attempts for the CURRENT session
         self.next_try_ms = next_try_ms  # earliest next attempt (backoff), None = now
+        # True only for a session that `boot_start_state` read out of the journal. The journal says that
+        # therapy RAN; it cannot say that therapy runs now. No start is due until the detector says so.
+        # The first Therapy reading clears it, and a stream needs that reading, so the `note_*`
+        # transitions of a started stream never meet it.
+        self.awaiting_sighting = awaiting_sighting
 
     def __repr__(self):  # pragma: no cover — debugging aid only
         return (
             f"StartWatch(began_at_ms={self.began_at_ms!r}, fired_for={self.fired_for!r}, "
             f"manual_stop_for={self.manual_stop_for!r}, attempts={self.attempts!r}, "
-            f"next_try_ms={self.next_try_ms!r})"
+            f"next_try_ms={self.next_try_ms!r}, awaiting_sighting={self.awaiting_sighting!r})"
         )
 
 
@@ -493,9 +506,20 @@ def observe_start(watch: StartWatch, therapy, now_ms) -> StartWatch:
     is the COMMON case here, not an edge one. Note what that implies once a stream IS running: the
     detector defers, every reading is None, and the session's `began_at_ms` therefore SURVIVES rather
     than being cleared by ignorance. A `False` that arrived from ignorance would end the session in
-    state and let a mask-off blip start a second one."""
+    state and let a mask-off blip start a second one.
+
+    A session from the journal stays unconfirmed through None, for the same reason: an unanswered
+    question is not a sighting. A Therapy reading confirms it and keeps its key. A Standby reading ends
+    it, so an old Therapy row starts nothing."""
     if therapy is None:
-        return StartWatch(watch.began_at_ms, watch.fired_for, watch.manual_stop_for, watch.attempts, watch.next_try_ms)
+        return StartWatch(
+            watch.began_at_ms,
+            watch.fired_for,
+            watch.manual_stop_for,
+            watch.attempts,
+            watch.next_try_ms,
+            watch.awaiting_sighting,
+        )
     if not therapy:
         # Out of therapy: the session is over. `fired_for` and `manual_stop_for` are KEPT — they are
         # keyed by the ended session and are simply no longer matched once a new one begins.
@@ -528,6 +552,8 @@ def autostart_due(
         return False, "already auto-started for this therapy session"
     if watch.attempts >= int(max_attempts):
         return False, f"{watch.attempts} failed start(s) for this session; giving up until the next one"
+    if watch.awaiting_sighting:
+        return False, "the session comes from the journal; waiting for one live Therapy sighting"
     try:
         held = (float(now_ms) - float(watch.began_at_ms)) / 1000.0
     except (TypeError, ValueError):
@@ -662,7 +688,13 @@ def boot_start_state(rows, fired_for, manual_stop_for, now_ms, max_age_s: float 
     recover — and it reuses the same journal rows and the same 24 h bound.
 
     `last_therapy_end` returning `ended=False` with a non-empty journal is exactly the in-therapy
-    signal here, which is why that function returns the pair rather than a bare stamp."""
+    signal here, which is why that function returns the pair rather than a bare stamp.
+
+    THE JOURNAL SEEDS THE KEY AND NEVER THE START. The seeded watch waits for one live Therapy sighting
+    (`awaiting_sighting`), because the last row can be up to 24 h old. A shorter age bound is the wrong
+    remedy: the detector defers while a stream runs, so the last Therapy row of a true night can be hours
+    old at a restart. The wait costs a true night one detector poll. It also covers a clock step back,
+    which sorts an old Therapy row behind the Standby rows that followed it."""
     rows = list(rows or [])
     if not rows:
         return StartWatch(None, fired_for, manual_stop_for), "no journal rows"
@@ -692,6 +724,7 @@ def boot_start_state(rows, fired_for, manual_stop_for, now_ms, max_age_s: float 
             f"the journal's last row is {age / 3600.0:.1f}h old; it does not describe now",
         )
     return (
-        StartWatch(began, fired_for, manual_stop_for),
-        f"therapy appears to be running (began {(float(now_ms) - float(began)) / 60000.0:.0f} min ago)",
+        StartWatch(began, fired_for, manual_stop_for, awaiting_sighting=True),
+        f"the journal ends in therapy that began {(float(now_ms) - float(began)) / 60000.0:.0f} min ago; "
+        "one live sighting starts the stream",
     )
