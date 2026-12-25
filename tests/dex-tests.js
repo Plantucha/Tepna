@@ -93359,6 +93359,7 @@
       s.read(N(1), 'one');
       s.read(N(2), 'two');
       T.eq('sidecar · a second drop read while the first ECG loads: each ECG gets its own rows', s.shown, ['one runs=R1 seams=S1', 'two runs=R2']);
+      T.eq('C1 · a pair of gap files that fits gives no message', s.err, null);
       var late = page();
       late.drop(N(1));
       late.drop(N(2), N(2, 'ECGRUNS'));
@@ -93484,6 +93485,19 @@
       T.ok('DI-3 · a parked RR of another time stays parked', park.api.parked() === waits && String(park.shown) === 'one@5000', String(park.shown));
       park.read(N(2), 'two@1000');
       T.eq('  …the recording that shares its time takes it, once', [park.shown, park.api.parked()], [['one@5000', 'two@1000 RR=parked@1010'], null]);
+      ['ECGSEAMS', 'ECGRUNS'].forEach(function (k) {
+        var bare = page(),
+          main = X('AAAA', '17', 'ECG'),
+          side = 'x_' + k + '.txt';
+        bare.drop(main, side);
+        bare.read(side, 'rows');
+        bare.read(main, 'one');
+        T.eq(
+          'C1 · an ' + k + ' file with no time in its name gives no rows, and the page names it',
+          [bare.shown, bare.err],
+          [['one'], 'Could not pair ' + side + ' with ' + main + ' by the time in its name. The recording is analyzed without it.']
+        );
+      });
       var solo = page();
       solo.drop(X('AAAA', '17', 'RR'));
       T.eq('a drop with no ECG still loads through the page', solo.global, [X('AAAA', '17', 'RR')]);

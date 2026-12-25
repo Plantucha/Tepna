@@ -183,6 +183,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        same ECG header byte for byte, so the quality table's sidecar ledger cannot tell a box capture
        with no companion (`absent`) from a vendor export that can never have one (`not-applicable`)
        unless this name reaches it. Dropping it leaves the browser claiming the box wrote nothing. */
+    /* The plan can give this recording a gap file that the pick by stamp refuses: a name with no time beside
+       a name with one. Its rows stay out, and the page says so (Tern #26052 C1). */
+    [_runsFiles, _seamsFiles].forEach((list) => {
+      if (list.length && _pickSidecarFor(list, primaryName) == null)
+        _queueFails.push('Could not pair ' + list.map((s) => s.name).join(', ') + ' with ' + primaryName + ' by the time in its name. The recording is analyzed without it.');
+    });
     return { runsText: _pickSidecarFor(_runsFiles, primaryName), seamsText: _pickSidecarFor(_seamsFiles, primaryName), name: primaryName || '' };
   }
 
