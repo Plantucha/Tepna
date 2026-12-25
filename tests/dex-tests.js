@@ -31560,6 +31560,76 @@
         T.eq(tag + 'the refused record is not listed a second time', cs.notApplied.length, 0);
       });
 
+      /* The readback moved night 1 of the ring, and the rate refuses night 2: night 2 is in `refused` alone. */
+      var readRing = [
+        rec('OxyDex', 0, 1800, { rtcOffsetS: -1800 }),
+        rec('OxyDex', 1, 1800, { series: { hr: rate(1, 0) } }),
+        rec('ECGDex', 0, 0),
+        rec('ECGDex', 1, 0),
+        rec('MotionDex', 0, 0),
+        rec('MotionDex', 1, 0)
+      ];
+      var rr = fuse(readRing);
+      T.eq('a read night moves by its readback, and the refused night stays', moved(rr, readRing), 'OxyDex0.json:-30min:rtc-readback');
+      T.eq(
+        '…and the refused night is listed one time',
+        rr.refused
+          .concat(rr.notApplied)
+          .map(function (x) {
+            return x.rec + ':' + x.reason;
+          })
+          .join(),
+        '1:heart-rate-contradicts-the-shift,0:readback-moved-this-node'
+      );
+
+      /* The motion is late on night 1 and the ring on night 2. A proposal of one night takes no partner from the
+         check of the other, and no record from the search. */
+      var cross = [rec('MotionDex', 0, 1800), rec('MotionDex', 1, 0), rec('OxyDex', 0, 0), rec('OxyDex', 1, 1800), rec('ECGDex', 0, 0), rec('ECGDex', 1, 0)];
+      var xs = fuse(cross);
+      T.eq('two faults on two nights: each record moves', moved(xs, cross), 'MotionDex0.json:-30min:pairwise,OxyDex1.json:-30min:pairwise');
+      T.eq(
+        '…and each shift was tested against both partners of its night',
+        xs.applied
+          .map(function (a) {
+            return a.rateTests
+              .map(function (t) {
+                return t.partner;
+              })
+              .sort()
+              .join('+');
+          })
+          .join(),
+        'ECGDex+OxyDex,ECGDex+MotionDex'
+      );
+      T.eq(
+        '…and the search still reads the good records of the two nodes',
+        xs.rateSearch.pairs
+          .map(function (p) {
+            return p.nodes.join('+');
+          })
+          .sort()
+          .join(),
+        'ECGDex+MotionDex,ECGDex+OxyDex'
+      );
+
+      /* Each page names the night of a refused shift, and names none when the node has one record. */
+      ['integrator-app.js', 'overdex-app.js'].forEach(function (file) {
+        var text = (env.sources || {})[file];
+        if (!text) {
+          T.skip('the source of ' + file + ' is readable', 'not in this lane');
+          return;
+        }
+        var at = text.indexOf('  function skewRefusedLines(');
+        var line = new Function(text.slice(at, text.indexOf('\n  }\n', at) + 5) + '\nreturn skewRefusedLines;')();
+        var no = { refused: [{ node: 'ECG', rec: 1, offsetSec: 1800, reason: 'heart-rate-cannot-tell' }] };
+        var two = [
+          { node: 'ECG', date: '2026-06-12' },
+          { node: 'ECG', date: '2026-06-13' }
+        ];
+        T.ok(file + ' · a refused shift names the date of its record', /ECG in the record of 2026-06-13 fit/.test(line(no, two)[0]), line(no, two)[0]);
+        T.ok(file + ' control · one record of the node names no date', /ECG fit the other/.test(line(no, [two[0], { node: 'O2' }])[0]), line(no, [two[0]])[0]);
+      });
+
       /* The CPAP is late on night 1 and the ring on night 2: two faults that cannot meet (R1). */
       var held = function (cs) {
         return cs.notApplied.filter(function (n) {
