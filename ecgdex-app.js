@@ -747,8 +747,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      VO₂max tile and the table row all read it. */
   function restSource(r) {
     if (r.rhrBasis === 'detected') return 'a rate from an earlier recording' + (r.rhrHoldReason ? ' · this one: ' + r.rhrHoldReason : '');
+    if (r.rhrBasis === 'floor-held') return 'HR floor plus 8, not a resting rate · ' + r.rhrHoldReason;
     if (r.rhrBasis === 'session-mean') return 'session mean, not a resting rate · ' + r.rhrHoldReason;
     return r.profile && r.profile.rhr > 0 ? 'entered in the profile' : 'mean HR of the record';
+  }
+
+  /* True when the rate behind the VO₂max is no resting rate: this record was held and no other rate exists. */
+  function restHeld(r) {
+    return r.rhrBasis === 'session-mean' || r.rhrBasis === 'floor-held';
   }
 
   function renderKPI(r) {
@@ -758,8 +764,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* Card 25 (Tern #25122) · a resting HR from the night floor is the floor plus 8, and 8 is an
        assumption of the app. The tile prints the measured floor with its own name and no colour. */
     const floorTile = { l: r.hrFloorName || 'Night HR floor', v: r.hrFloor + 'bpm', sub: 'p5 of ' + r.hrFloorEpochs + ' epoch rates', s: 'neutral' };
-    // A VO₂max from a session mean takes no grade: its rate is not a resting rate (Tern #25706).
-    const noRest = r.rhrBasis === 'session-mean';
+    // A VO₂max from a held rate takes no grade: its rate is not a resting rate (Tern #25706).
+    const noRest = restHeld(r);
     const personalized = [
       r.rhrFromFloor
         ? floorTile
@@ -778,7 +784,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
         sub: r.vo2Personal
-          ? 'ml/kg/min · HR-ratio' + (r.rhrFromFloor ? ' · rest = floor + 8' : '') + (noRest || r.rhrBasis === 'detected' ? ' · rest = ' + restSource(r) : '')
+          ? 'ml/kg/min · HR-ratio' + (r.rhrFromFloor && !noRest ? ' · rest = floor + 8' : '') + (noRest || r.rhrBasis === 'detected' ? ' · rest = ' + restSource(r) : '')
           : 'enter your age or HRmax',
         s: !r.vo2Personal || r.vo2adj == null || noRest ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
       }
@@ -2276,7 +2282,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'neutral',
         (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
           'Uth–Sørensen HRmax/HRrest' +
-          (r.rhrFromFloor ? ' · HRrest = night floor + 8, and the 8 is an assumption of the app' : '') +
+          (restHeld(r) || r.rhrBasis === 'detected' ? ' · HRrest = ' + restSource(r) : r.rhrFromFloor ? ' · HRrest = night floor + 8, and the 8 is an assumption of the app' : '') +
           (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
       [
@@ -2284,7 +2290,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
         'ml/kg/min',
         '≥40',
-        !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        !r.vo2Personal || r.vo2adj == null || restHeld(r) ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
         r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),

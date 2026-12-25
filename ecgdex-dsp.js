@@ -8290,8 +8290,9 @@
         })(),
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
-        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier recording) or
-           'session-mean' (not a resting rate). `restingHRHoldReason` says why this record gave none. */
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier recording),
+           'floor-held' (HR floor plus 8) or 'session-mean'. The last two are not a resting rate.
+           `restingHRHoldReason` says why this record gave none. */
         restingHRBasis: r.rhrBasis ?? null,
         restingHRHoldReason: r.rhrHoldReason ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,

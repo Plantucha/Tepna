@@ -68181,6 +68181,42 @@
         );
         clean();
         T.eq('no rate at all has no basis', [strip({ hr: null }).rhrBasis, strip({ hr: null }).rhrEff], [null, null]);
+
+        /* Tern #25755 · a held long record is no session mean, and a walk gives no resting rate. */
+        var basisOf = function (r) {
+          return [r.rhrEff, r.rhrBasis, r.rhrHoldReason, r.rhrFromFloor];
+        };
+        clean();
+        var doubted = night(50, { hrvLowConfidence: true });
+        clean();
+        var slow = night(30);
+        clean();
+        var walk = night(70, { ambulatory: true });
+        T.eq('🔴 A · a doubted night has the basis of its floor', basisOf(doubted), [58, 'floor-held', 'low-confidence record', true]);
+        T.eq('🔴 A · so has a night with a floor of 30', basisOf(slow), [38, 'floor-held', 'rate outside 40 to 100 bpm', true]);
+        T.eq('🔴 B · so has a walk', basisOf(walk), [78, 'floor-held', 'record of a walk', true]);
+        T.eq('🔴 B · the walk hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        clean();
+        T.eq('🔴 B · a short walk is a session mean', basisOf(strip({ hr: 90, ambulatory: true })), [90, 'session-mean', 'record of a walk', false]);
+        clean();
+        T.eq('CONTROL · an unknown motion state does not hold the night', basisOf(night(50, { ambulatory: null })), [58, 'record', null, true]);
+        T.eq('B · a walk after that night uses its rate', basisOf(night(70, { ambulatory: true })), [58, 'detected', 'record of a walk', false]);
+
+        var E = env.ECGDSP;
+        if (E && typeof E.buildSummaryExport === 'function') {
+          var base = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261225 }));
+          var out = function (r) {
+            var j = JSON.stringify(E.buildSummaryExport(Object.assign({}, base, r, { epochs: base.epochs }), {}));
+            return ['restingHR', 'restingHRBasis', 'restingHRHoldReason'].map(function (key) {
+              var m = j.match(new RegExp('"' + key + '":("[^"]*"|[^,}]*)'));
+              return m ? JSON.parse(m[1]) : 'no such key';
+            });
+          };
+          T.eq('🔴 A · the export of the doubted night has the basis and the reason', out(doubted), [58, 'floor-held', 'low-confidence record']);
+          T.eq('🔴 B · the export of the walk has them too', out(walk), [78, 'floor-held', 'record of a walk']);
+          clean();
+          T.eq('CONTROL · the export of a good night has no reason', out(night(50)), [58, 'record', null]);
+        } else T.skip('ECGDSP.buildSummaryExport is loaded', 'not co-loaded in this runner');
       } finally {
         var k = JSON.parse(keep);
         rec.manual = k.manual;
@@ -68844,6 +68880,21 @@
       T.ok('#25706 · the tile of a held record says session mean and the reason', /session mean, not a resting rate · record under 5 min/.test(tileOf(hTiles, 'Rest HR<')), tileOf(hTiles, 'Rest HR<'));
       T.eq('#25706 · a VO₂max from a session mean has no grade', [tone(hTiles, 'VO₂max Est'), (rowOf(held, 'VO₂max adj') || [])[4]], ['neutral', 'neutral']);
       T.eq('CONTROL · the same VO₂max from a rate of the record is graded', (rowOf(Object.assign({}, held, { rhrBasis: 'record' }), 'VO₂max adj') || [])[4], 'ok');
+      /* Tern #25755 · a held night: the tile gives the floor, and VO₂max says once what its rate is. */
+      var heldN = Object.assign({}, floorR, { rhrFromFloor: true, rhrBasis: 'floor-held', rhrHoldReason: 'low-confidence record', vo2adj: 50 });
+      var nVo = tileOf(tiles(Object.assign(baseR(), heldN)), 'VO₂max Est<');
+      T.ok(
+        '#25755 · the VO₂max tile of a held night says floor plus 8, not a resting rate, and the reason',
+        nVo.indexOf('rest = HR floor plus 8, not a resting rate · low-confidence record') >= 0 && nVo.indexOf('session mean') < 0 && nVo.indexOf('rest = floor + 8') < 0,
+        nVo
+      );
+      T.eq('#25755 · that tile has no colour', tone(tiles(Object.assign(baseR(), heldN)), 'VO₂max Est'), 'neutral');
+      T.eq('#25755 · the VO₂max row of a held night has no grade', (rowOf(heldN, 'VO₂max adj') || [])[4], 'neutral');
+      T.ok(
+        '#25755 · the row under it gives the same words',
+        /HRrest = HR floor plus 8, not a resting rate · low-confidence record/.test(String((rowOf(heldN, 'VO₂max base') || [])[5])),
+        String((rowOf(heldN, 'VO₂max base') || [])[5])
+      );
       var older = Object.assign({}, held, { rhrBasis: 'detected' });
       T.ok(
         '#25706 · a detected rate names the earlier recording in the tile and in the row',

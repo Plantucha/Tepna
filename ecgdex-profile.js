@@ -267,10 +267,13 @@
   }
   /* A MEAN RATE IS NOT A RESTING RATE (Tern #19431 PPG-2, #25706). The rule of `restingHold` in
      ppgdex-profile.js: a record gives a resting rate only with 5 minutes or more, no low-confidence
-     flag, and a rate from 40 to 100 bpm. The answer is the reason of the refusal, or null. */
+     flag, and a rate from 40 to 100 bpm. A walk gives none either: the 8 bpm is the step from sleep to
+     awake, and a walk has no sleep floor (#25755). `ambulatory: null` means that no motion stream
+     reported, and it does not hold the record. The answer is the reason of the refusal, or null. */
   function restingHold(r, rate) {
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
+    if (r.ambulatory === true) return 'record of a walk';
     if (!(rate >= 40 && rate <= 100)) return 'rate outside 40 to 100 bpm';
     return null;
   }
@@ -327,10 +330,11 @@
         autoRHR = hrFloor + 8;
       }
     }
-    /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the mean of
-       this recording. The last one is a session mean, and `rhrBasis` says so to each surface. */
+    /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the held
+       rate of this recording. A held rate is the floor plus 8 ('floor-held') or the mean of the record
+       ('session-mean'). Neither one is a resting rate, and `rhrBasis` says so to each surface. */
     const rhrHold = autoRHR == null ? null : restingHold(r, autoRHR);
-    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : hrFloor != null ? 'floor-held' : autoRHR != null ? 'session-mean' : null;
     const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
        The guard read `p.hrmax > rhrEff + 45`, and `null + 45` is 45 — so with no resting HR at all
@@ -374,7 +378,7 @@
       hrFloorEpochs: hrFloorN,
       /* Card 25 (Tern #25122) · true when the resting HR is the night floor plus 8. The 8 is an
          assumption of the app, so the surfaces print the measured floor and not the sum. */
-      rhrFromFloor: hrFloor != null && (rhrBasis === 'record' || rhrBasis === 'session-mean'),
+      rhrFromFloor: hrFloor != null && (rhrBasis === 'record' || rhrBasis === 'floor-held'),
       /* A walk is no night, so its floor has the shorter name (Tern #25706, point 6). */
       hrFloorName: r.ambulatory === true ? 'HR floor' : 'Night HR floor',
       rhrBasis,
