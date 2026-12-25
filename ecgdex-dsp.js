@@ -4527,7 +4527,7 @@
       // Both shares divide by the minutes with no hole; with none of those they are unmeasured.
       const cadCov = (gait.cadEpochs || []).filter((c) => c.cadence != null);
       if (gait.cadEpochs && gait.cadEpochs.length && !cadCov.length) briskPct = cadencePresentPct = null;
-      else if (gait.zonePct) briskPct = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous').reduce((s, z) => s + (z.pct || 0), 0);
+      else if (gait.zonePct) briskPct = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous').reduce((s, z) => s + z.pct, 0);
       if (cadCov.length) {
         const act = cadCov.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
         cadencePresentPct = Math.round((act / cadCov.length) * 100);
@@ -4545,7 +4545,7 @@
        the vote puts the median epoch at 0, so with a stage in each epoch under half of them can
        read wake. The wake share stays as a channel of the score and as evidence in `modeWhy`. */
     // Enough steps with no whole minute to divide by is an open question, not a `false`.
-    const ambulatory = accPresent && !(steps >= 500 && cadencePresentPct == null) ? sustainedGait : null;
+    const ambulatory = accPresent && !(steps != null && steps >= 500 && cadencePresentPct == null) ? sustainedGait : null;
 
     // auditable activity scalar 0..1 (any strong channel saturates it)
     const sStep = steps != null ? Math.min(1, steps / 2500) : null;
@@ -12158,9 +12158,13 @@
       accHeldTo = -Infinity;
     if (accBlank && accSpanMs) {
       accBlankMs = 0;
-      var accHeld = accBlank.slice().sort(function (p, q) {
-        return (p ? p.t0Ms : 0) - (q ? q.t0Ms : 0) || 0;
-      });
+      var accHeld = accBlank
+        .filter(function (p) {
+          return p && isFinite(p.t0Ms);
+        })
+        .sort(function (p, q) {
+          return p.t0Ms - q.t0Ms;
+        });
       for (var i = 0; i < accHeld.length; i++) {
         var sp = accHeld[i];
         /* THE ONE SHAPE EVERY PRODUCER WRITES — `{ t0Ms, t1Ms }`, absolute floating ms
