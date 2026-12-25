@@ -385,7 +385,7 @@ function exportCSV() {
       lines.push(
         '',
         'HR PROFILE',
-        '  Circadian Score (bpm),' + _hpv(n.hrProf.circadianScore),
+        '  Pulse end minus start (bpm),' + _hpv(n.hrProf.circadianScore),
         '  Deceleration Capacity (bpm),' + _hpv(n.hrProf.decCapacity),
         '  Approx Entropy (ApEn),' + _hpv(n.hrProf.apEn),
         '  Bradycardia Events,' + n.hrProf.bradyCount,
@@ -505,7 +505,7 @@ function exportCSV() {
       lines.push('', 'ODI-1', '  ODI-1 (events/hr),' + n.odi1.odi1Rate, '  ODI-1 total events,' + n.odi1.odi1Total);
     }
     if (n.mos) {
-      lines.push('', 'McGILL OxiMetry Score (MOS)', '  MOS (0-4),' + n.mos.mos, '  MOS Label,' + n.mos.mosLabel);
+      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + n.mos.mos, '  Grade limits,' + n.mos.mosLabel);
     }
     if (n.ahiEst) {
       lines.push(
@@ -539,7 +539,7 @@ function exportCSV() {
            never reported. A bare concatenation writes the word "null" into the cell, so each goes
            through the helper the seven lines above already use. */
         '  Motion Bursts,' + _exCell(ex.motionBursts),
-        '  Longest Clean Run (min),' + _exCell(ex.longestCleanRun),
+        '  Longest run above 95 % (min),' + _exCell(ex.longestCleanRun),
         '  Nadir Density (/hr),' + _exCell(ex.nadirDensity),
         '  T95 Burden Score,' + (ex.t95BurdenScore !== null ? ex.t95BurdenScore : ''),
         '  ODI-4/ODI-1 Ratio,' + (ex.odi41ratio !== null ? ex.odi41ratio : '')

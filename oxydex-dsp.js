@@ -2098,7 +2098,8 @@
 
   // ── Literature Scores ──────────────────────────────────────────
 
-  // McGill OxiMetry Score (MOS) 0-4
+  // Oximetry grade 1-4 from ODI-4 and CT<90 (after the McGill criteria, Nixon 2004; not that score).
+  // The labels name which limits the night passed. They are no clinical grade (#25122, card 1).
   // Grade 1: ODI-4 < 5, CT<90 < 1min
   // Grade 2: ODI-4 5-15 OR CT<90 1-5min
   // Grade 3: ODI-4 > 15 OR CT<90 > 5min, one criterion
@@ -2120,7 +2121,7 @@
     else if (odiHigh || ctHigh) score = 3;
     else if (odiMod || ctMod) score = 2;
     else score = 1;
-    var labels = ['', 'Normal', 'Borderline', 'Abnormal', 'Severely Abnormal'];
+    var labels = ['', 'both under the lower limits', 'one or both at the lower limit', 'one over the upper limit', 'both over the upper limit'];
     return { mos: score, mosLabel: labels[score] };
   }
 
@@ -7134,7 +7135,7 @@
     var covered = _countPresent(hrs);
     if (covered < 120) return null;
 
-    // HR Circadian Phase Score: mean(last 60min) - mean(first 60min)
+    // Pulse, end minus start: mean(last 60min) - mean(first 60min). No sign of it is good (#25122, card 3).
     var first60 = hrs.slice(0, Math.min(3600, n));
     var last60 = hrs.slice(Math.max(0, n - 3600));
     var mFirst = _avgPresent(first60),
