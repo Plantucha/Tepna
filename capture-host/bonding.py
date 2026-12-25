@@ -259,6 +259,25 @@ async def bluez_lists(adapter_mac: str | None) -> bool:
     return (await _resolve_bluez(adapter_mac))[1]
 
 
+async def radios_unlisted(hcis) -> "dict[str, bool | None]":
+    """`radio_unlisted` for many radios from ONE reading of BlueZ, so a poll of the whole box costs the
+    same as a poll of one radio. `{hciN: True | False | None}`, with the same two-miss rule."""
+    out: dict[str, bool | None] = dict.fromkeys([h for h in hcis if h])
+    for last in (False, True):
+        left = [h for h in out if out[h] is None]
+        if not left:
+            break
+        by_bluez = await link_rssi.dbus_hci()
+        if not by_bluez:
+            break
+        for h in left:
+            if h in by_bluez.values():
+                out[h] = False
+            elif last:
+                out[h] = True
+    return out
+
+
 async def radio_unlisted(hci: str | None) -> "bool | None":
     """Whether BlueZ LACKS the radio `hci` that the kernel has. None when that cannot be told.
 
@@ -269,15 +288,7 @@ async def radio_unlisted(hci: str | None) -> "bool | None":
 
     ∅ An EMPTY BlueZ view is None: bluetoothd is down or busctl is absent, and that says nothing about one
     radio. A miss is read twice, because one failed `busctl` call looks the same as an unlisted radio."""
-    if not hci:
-        return None
-    for _ in range(2):
-        by_bluez = await link_rssi.dbus_hci()
-        if not by_bluez:
-            return None
-        if hci in by_bluez.values():
-            return False
-    return True
+    return (await radios_unlisted([hci])).get(hci or "")  # no name: no question, and None
 
 
 async def select_line(adapter_mac: str | None) -> str:

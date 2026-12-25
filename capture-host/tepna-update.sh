@@ -130,6 +130,13 @@ ALERT_PY="${TEPNA_PYTHON:-$ALERT_DIR/.venv/bin/python}"
 # distribution being judged, which would define "normal" as whatever is currently happening.
 DEFER_MARK="${TEPNA_DEFER_MARK:-/srv/tepna/.tepna-update-defers}"
 DEFER_WARN_HOURS="${TEPNA_DEFER_WARN_HOURS:-24}"
+# A daemon-unit change that the daemon has not loaded. The content gate compares two COMMITS, so it cannot
+# see this debt: the install can fail on the tick that merges and restarts, and work on a later tick with
+# no code change. The daemon then kept its old unit settings and nothing said so. Present = owed.
+DAEMON_UNIT_FILE="${TEPNA_DAEMON_UNIT_FILE:-/etc/systemd/system/tepna-capture.service}"
+# Made by deploy/check-system-files.sh. While it is there, a restart would load the OLD unit again.
+RELOAD_OWED_MARK="${TEPNA_RELOAD_OWED_MARK:-/usr/local/lib/tepna/.reload-owed-systemd}"
+UNIT_OWED_MARK="${TEPNA_UNIT_OWED_MARK:-/srv/tepna/.tepna-update-unit-owed}"
 # A recording that has not been heard from in this long means the DAEMON is gone, not that the box is
 # idle — see the fail-safe in `recording_state`.
 MAX_STATUS_AGE="${TEPNA_MAX_STATUS_AGE:-60}"
@@ -221,6 +228,12 @@ _streak_finish() {
   now="$(date +%s)"
   elapsed=$(( now - first )); h=$(( elapsed / 3600 )); m=$(( (elapsed % 3600) / 60 ))
 
+  # 🔴 EXIT 0 IS A RECOVERY ONLY WHEN THE FAILED WORK WAS TRIED AGAIN. A `--pending-only` tick skips steps
+  # 1-4, a busy lock skips everything, and a held pull skips the merge; each one exits 0. The box runs a
+  # pending tick every 2 minutes, so each hourly failure was "recovered" before the next one, the count
+  # never got to 2, and the phone alert could not be sent (2 of 2 failures in the 30 days to 2026-12-24).
+  if [ "$ec" = 0 ] && [ "$FULL_RUN" != 1 ]; then return 0; fi
+
   if [ "$ec" = 0 ]; then
     # The recovery line is the other half of the ask. A per-tick failure line can only say "again";
     # whoever reads the journal AFTER an outage needs to see how long it actually lasted, and by then
@@ -253,6 +266,7 @@ _streak_finish() {
 # Installed before the MODE check, so every nonzero exit counts — including a hand-typed usage error.
 # That can only ever OVER-count, and over-counting is the safe direction: the failure being fixed is an
 # outage that reported nothing at all, and the very next successful run clears the marker.
+FULL_RUN=0   # set to 1 only at the end of steps 1-4; see _streak_finish
 trap _streak_finish EXIT
 
 # --- the DEFERRAL streak ------------------------------------------------------------------------
@@ -599,6 +613,7 @@ PY
 if [ "$MODE" = --pending-only ]; then
   [ -d "$REPO_DIR/.git" ] || die "no git checkout at $REPO_DIR"
   before="$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null)" || die "cannot read HEAD at $REPO_DIR"
+  unit_owed=0
   after="$before"                      # nothing is fetched in this mode; disk is where it already was
   drifted=0
 else
@@ -663,6 +678,8 @@ if [ -f "$REPO_DIR/capture-host/deploy/sync-apps.sh" ]; then
     say "served bundles differ from ${after:0:12} — syncing"
     bash "$REPO_DIR/capture-host/deploy/sync-apps.sh" || { warn "bundle sync FAILED — the served apps are now older than the code"; drifted=1; }
   fi
+else
+  warn "deploy/sync-apps.sh is absent from $REPO_DIR — the served apps were NOT checked"
 fi
 
 # --- 4 · /etc + root-helper drift: install it FROM GITHUB through the helper, else report it ----
@@ -670,8 +687,10 @@ fi
 # The checkout's checker only DETECTS (never `--install`). The fix goes through $SYSFILES_SH, which
 # installs from a clone of `main` at this checkout's commit (owner ruling 2026-10-12, see the header).
 # The run fails only when drift REMAINS: the helper is absent, it refused, or its own re-check failed.
+unit_owed=0
 if [ -f "$REPO_DIR/capture-host/deploy/check-system-files.sh" ]; then   # -f, not -x: run via bash (see step 3)
   if ! out="$(bash "$REPO_DIR/capture-host/deploy/check-system-files.sh" 2>&1)"; then
+    unit_was="$(sha256sum "$DAEMON_UNIT_FILE" 2>/dev/null)"
     if [ ! -f "$SYSFILES_SH" ]; then
       drifted=1
       warn "/etc or /usr/local/lib drift, and $SYSFILES_SH is not installed — a HUMAN must run check-system-files.sh --install:"
@@ -680,19 +699,28 @@ if [ -f "$REPO_DIR/capture-host/deploy/check-system-files.sh" ]; then   # -f, no
       say "/etc or /usr/local/lib drift — installed from GitHub by $SYSFILES_SH:"
       printf '%s\n' "$fix"
     elif [ "$?" = 3 ]; then
-      # The files agree from now on, so the next tick reads clean: this run is the only one that can say it.
+      # The mark of the owed reload stays, so the next tick is red too and tries the reload again.
       drifted=1
-      warn "$SYSFILES_SH installed the new files and a reload FAILED — a HUMAN must run the command it names:"
+      warn "$SYSFILES_SH installed the new files and a reload FAILED — the next tick tries it again, and a HUMAN must act if it stays:"
       printf '%s\n' "$fix" >&2
     else
       drifted=1
       warn "/etc or /usr/local/lib drift, and $SYSFILES_SH did not clear it — a HUMAN must run check-system-files.sh --install:"
       printf '%s\n' "$out" "--- $SYSFILES_SH install:" "$fix" >&2
     fi
+    # Read from the FILE, not from the helper's exit: a helper that failed can still have written the unit.
+    if [ "$(sha256sum "$DAEMON_UNIT_FILE" 2>/dev/null)" != "$unit_was" ]; then
+      unit_owed=1
+      : > "$UNIT_OWED_MARK" 2>/dev/null || warn "could not record the owed unit restart at $UNIT_OWED_MARK"
+    fi
   fi
+else
+  warn "deploy/check-system-files.sh is absent from $REPO_DIR — /etc and the root helpers were NOT checked"
 fi
 
+[ "$held_for_fold" = 1 ] || FULL_RUN=1
 fi   # end of the non---pending-only path (steps 1-4)
+[ -e "$UNIT_OWED_MARK" ] && unit_owed=1
 
 # --- 5 · restart, but only into an idle box ----------------------------------------------------
 # 🔴 "RESTART OWED" IS A STATE, NOT AN EVENT, AND THIS LINE USED TO TEST FOR THE EVENT.
@@ -838,7 +866,9 @@ if [ "$restart_owed" = 1 ] && [ "$MODE" != "--force-restart" ]; then
       printf '%s\n' "$after" > "$DEPLOYED_MARK" 2>/dev/null || warn "could not record the deployed SHA at $DEPLOYED_MARK"
       say "no capture-host/ change between ${running_sha:0:12} and ${after:0:12} — the daemon's capture-host CODE is current (${running_label} ${running_sha:0:12}); marker advanced to ${after:0:12}, no restart"
     fi
-    _defer_clear
+    # An owed unit restart keeps the deferral streak open. The daemon's code is equal to HEAD here, so a
+    # deferral below must record HEAD, or the next tick would report the same advance again.
+    if [ "$unit_owed" = 1 ]; then running_sha="$after"; else _defer_clear; fi
     restart_owed=0
   fi
 fi
@@ -846,6 +876,13 @@ if [ "$restart_owed" = 1 ]; then
   [ "$before" = "$after" ] && say "restart still OWED from an earlier tick — ${running_label} ${running_sha:0:12}, disk is at ${after:0:12}"
   [ -n "$fallback_note" ] && say "$fallback_note"
   [ "$delta_rc" != 0 ] && say "cannot establish what changed between ${running_sha:0:12} and ${after:0:12} — restarting rather than assuming nothing did"
+fi
+if [ "$unit_owed" = 1 ] && [ -e "$RELOAD_OWED_MARK" ]; then
+  # Not this tick: systemd still holds the old unit. The full run above is red and tries the reload again.
+  [ "$MODE" = --pending-only ] || say "the restart for ${DAEMON_UNIT_FILE##*/} waits — systemd has not reloaded its units"
+elif [ "$unit_owed" = 1 ]; then
+  say "restart OWED — ${DAEMON_UNIT_FILE##*/} changed on disk and the daemon still runs with the old unit settings"
+  restart_owed=1
 fi
 
 if [ "$restart_owed" = 0 ]; then
@@ -895,6 +932,7 @@ else
       # reports a failed restart as a failure, so this does not need to re-check and must not assume.
       "${SUDO[@]}" "$RESTART_SH" restart || die "restart FAILED — the box is now running NEW code on disk with the OLD process, which is the exact state this script exists to prevent"
       printf '%s\n' "$after" > "$DEPLOYED_MARK" 2>/dev/null || warn "could not record the deployed SHA at $DEPLOYED_MARK"
+      if [ -e "$UNIT_OWED_MARK" ] && [ ! -e "$RELOAD_OWED_MARK" ]; then rm -f "$UNIT_OWED_MARK" 2>/dev/null || warn "could not clear the owed unit restart at $UNIT_OWED_MARK"; fi
       say "daemon restarted on ${after:0:12}"
       _defer_clear
       ;;
