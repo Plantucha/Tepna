@@ -971,14 +971,12 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     nothing. `install -o vigil` and `install -o root` run ONLY when no seam is set;
     #   • the ONE unseamed, unstubbed test proves the root check: exit 1 before the script reads
     #     anything, skipped when euid == 0.
-    # deploy/fix-web-origin.sh added 2026-12-16 (test_shell_surface.py) — it installs the Caddyfile
-    # and reloads caddy, so it reaches /etc and systemd. Its destination has NO seam, so the
-    # confirmation rests on the stubs:
-    #   • `_web_origin()` stubs its WHOLE external command surface onto PATH: `id`, `mktemp`, `caddy`,
-    #     `install`, `systemctl`, `curl` and `sleep`. /etc/caddy/Caddyfile only ever reaches the stub `install`
-    #     as an argument, and the success test asserts that the stub received it;
-    #   • the only real writes are `cat` into the stub mktemp's path under tmp_path and the trap's
-    #     `rm -f` of that same path. It calls no sudo, udevadm, mount or ip.
+    # deploy/expose-monitor.sh added 2026-12-25 (test_deploy_caddyfile.py). It installs the Caddyfile and
+    # reloads caddy, so it reaches /etc and systemd. The confirmation:
+    #   • `_expose()` always sets $TEPNA_CADDYFILE (real default /etc/caddy/Caddyfile) and $TMPDIR into
+    #     tmp_path, and those are the only two places that the script writes;
+    #   • it stubs `id`, `caddy`, `install`, `systemctl`, `curl` and `sleep` onto PATH. The script calls no
+    #     other privileged or networked command; sse-frames.sh, which it starts, reaches the same `curl`.
     # unwedge.sh added 2026-12-16 (test_shell_surface.py) — it stops and starts the capture service and
     # cycles both BLE adapters, so it reaches systemd and the radio. The confirmation rests on the stubs:
     #   • `_unwedge()` stubs its WHOLE external command surface onto PATH: `sudo`, `systemctl`,
@@ -1021,7 +1019,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         "enable-fold-timer.sh",
         "enable-night-seal.sh",
         "enable-metrics.sh",
-        "fix-web-origin.sh",
+        "expose-monitor.sh",
         "unwedge.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
