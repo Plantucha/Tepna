@@ -78,6 +78,10 @@ filled the rig disk from 2026-10-07. Eleven runs in a row then exited 11 on `No 
 device (28)`, which is why the old target's newest night reads 2026-10-07 — eleven days before the
 drop-in.
 
+A file that changed on the box replaces the archive copy. The pull keeps the old copy in
+`<destination>-replaced/<run>/`, and its log names the file with both sizes. A file that only grew gets no
+old copy, because the new file holds each old byte.
+
 🟢 **`uploads/vigil-archive` → `/mnt/nas/vigil-archive` since 2026-11-01 (Heron, §7 decision).**
 Three copies of the box archive exist. The old target froze eleven days before that drop-in, so the
 redirect kept it frozen rather than causing it. Measured 2026-11-01 on rig:
