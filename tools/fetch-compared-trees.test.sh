@@ -4,6 +4,9 @@
 #
 # fetch-compared-trees.sh, on clones made here: with the remote present, and with the remote gone.
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 D="$(mktemp -d)" || exit 1
 trap 'rm -rf "$D"' EXIT
