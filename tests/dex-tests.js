@@ -5595,6 +5595,91 @@
       var far = card('Flow.40ms', out30);
       T.ok('the red note names the clock as a third cause, with the reach', out30.scaleFarFromUnity === true && /two clocks differ by more than the ±5 s/.test(far), 'scale=' + out30.scale.a);
     });
+    group('CX-3 CPAPDex compare card — a wide search refuses a flow pair whose offset is outside the fine search', 'cpapdex-cross · cpapdex-render · lag-not-found', function (T) {
+      var CX = env.CPAPCross;
+      if (!CX || typeof CX.cpapCompare !== 'function') {
+        T.skip('env.CPAPCross.cpapCompare available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      var FS = 25;
+      var make = function (sec, shiftSec) {
+        var v = [];
+        for (var i = 0; i < sec * FS; i++) {
+          var t = i / FS + shiftSec;
+          v.push(0.5 * Math.sin(2 * Math.PI * (t / 4 + 3 * Math.sin(t / 37) + 2 * Math.sin(t / 211))));
+        }
+        return { t0Ms: 1e6, fs: FS, values: v };
+      };
+      var set = function (lab, s) {
+        var o = {};
+        o[lab] = s;
+        return o;
+      };
+      var pair = function (lab, a, b) {
+        return CX.cpapCompare(set(lab, a), set(lab, b));
+      };
+      // PRE-STATED (Tern #26144, B): two files of 10.5 min leave 320 s at a lag of 310 s, so the search runs.
+      var F = 'Flow.40ms',
+        edge = make(630, 0);
+      var goodSet = pair(F, edge, make(630, -3)),
+        good = goodSet.channels[F];
+      T.eq('10.5 min, offset 3 s · the pair stays, and the fine lag is 3 s', [good.ok, good.appliedLagSec, good.wideSearch.ran], [true, 3, true]);
+      var badSet = pair(F, edge, make(630, -30)),
+        bad = badSet.channels[F];
+      T.eq('10.5 min, offset 30 s · the pair is refused with one reason', [bad.ok, bad.reason], [false, 'lag-not-found']);
+      var back = pair(F, edge, make(630, 30)).channels[F];
+      T.eq('an offset of −30 s is refused too', [back.ok, back.reason], [false, 'lag-not-found']);
+      T.eq(
+        'the refusal has no scale, no bias, no limits and no lag',
+        ['scale', 'blandAltman', 'divergence', 'scaleOverTime', 'appliedLagSec', 'alignmentOffsetSec'].filter(function (k) {
+          return k in bad;
+        }),
+        []
+      );
+      T.ok(
+        'the refusal keeps the overlap, the header offset and the score',
+        Math.abs(bad.overlapMin - 10.5) < 1e-9 && bad.clockOffsetSec === 0 && bad.fineLagScore < 0.99 && bad.fineLagScore > -1,
+        JSON.stringify(bad)
+      );
+      T.eq('the result names its ground', [bad.wideSearch.basis, good.wideSearch.basis], ['made-up flow only', 'made-up flow only']);
+      // One second under the limit: 609 s leave 299 s at a lag of 310 s. 610 s leave 300 s.
+      var under = pair(F, make(609, 0), make(609, -30)).channels[F],
+        at = pair(F, make(610, 0), make(610, -30)).channels[F];
+      T.eq('299 s of overlap at the widest lag · no wide search, and nothing is refused', [under.ok, under.wideSearch.ran, under.wideSearch.reason], [true, false, 'files-too-short']);
+      T.eq('300 s of overlap at the widest lag · the search runs', [at.ok, at.reason], [false, 'lag-not-found']);
+      // A live file of 5 min inside a card file: each lag keeps the whole live file.
+      var inner = make(300, 750);
+      inner.t0Ms = 1e6 + 750000;
+      var inside = pair(F, inner, make(1800, 0)).channels[F];
+      T.eq('a live file of 5 min inside a card file of 30 min gets the wide search', [inside.ok, inside.wideSearch.ran], [true, true]);
+      var press = pair('Press.40ms', edge, make(630, -30)).channels['Press.40ms'];
+      T.eq('the rule is for the flow only: a pressure pair has no wide search', [press.ok, 'wideSearch' in press], [true, false]);
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.comparatorPanel !== 'function') {
+        T.skip('CpapRender.comparatorPanel wired', 'Node lane only');
+        return;
+      }
+      T.eq('a set with the flow alone is refused as a set', badSet.ok, false);
+      var h = CR.comparatorPanel(badSet);
+      T.ok('the card says that the offset is not found, and names the ground', /Offset not found/.test(h) && /more than ±5 s/.test(h) && /made-up flow only/.test(h), h);
+      T.ok('the card shows no value tile and no raw code', !/kpi-val/.test(h) && h.indexOf('lag-not-found') < 0, h);
+      var hs = CR.comparatorPanel({ ok: true, channels: set(F, under) });
+      T.ok(
+        'short files · the card says that no wide search ran, and what the 5 min are',
+        /No wide search ran/.test(hs) && /5 min is a choice from two layouts, and not a measured edge/.test(hs) && /made-up flow only/.test(hs),
+        hs
+      );
+      T.ok('a pair that stays says that the wide search ran', /found no better offset outside ±5 s/.test(CR.comparatorPanel(goodSet)), '');
+      var warn = /gave no offset inside the fine search/;
+      T.eq(
+        'the pressure card carries the warning only beside a refused flow',
+        [
+          warn.test(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': bad, 'Press.40ms': press } })),
+          warn.test(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': good, 'Press.40ms': press } }))
+        ],
+        [true, false]
+      );
+    });
 
     group('CF-1/CF-2/CF-3 CPAPDex — the night pools its ventilation rows and its seal score', 'cpapdex-fusion · cpapdex-dsp', function (T) {
       var F = env.CpapFusion,

@@ -1049,6 +1049,27 @@
     return bestScore > -Infinity ? { lag: best, score: bestScore } : null;
   }
 
+  /* CX-3 step 2 — THE WIDE SEARCH THAT ONLY REFUSES. The fine search takes the best lag inside ±5 s,
+     also when the true offset is outside it, and no floor on its score separates the two cases: a
+     regular breath gives 0.986 at a wrong lag and 0.979 at a right one. So the flow is searched again
+     over ±310 s. A best lag outside the fine reach refuses the pair. The comparator never aligns to
+     the wide lag, because that lag can sit on the wrong breath.
+     The rule and its test are stated in the plan of board #25942; the result is #26142 (Tern, #26144).
+     Its ground is made-up flow only: 2160 of 2160 missed pairs refused, 1620 of 1620 found pairs kept.
+     5 min is a choice from two layouts, and not a measured edge. Two files of 5 min failed: at a lag
+     near the end of the files some seconds overlap, and a short overlap scores high by chance. */
+  var WIDE_LAG_SEC = 310;
+  var WIDE_MIN_OVERLAP_SEC = 300;
+  var WIDE_BASIS = 'made-up flow only';
+  /* The smallest overlap over all lags of ±maxLagSamp. The overlap is a concave function of the lag,
+     so its lowest value is at one of the two ends. */
+  function _minOverlap(bi0, bLen, n, maxLagSamp) {
+    var at = function (L) {
+      return Math.max(0, Math.min(n, bLen - bi0 - L) - Math.max(0, -(bi0 + L)));
+    };
+    return Math.min(at(-maxLagSamp), at(maxLagSamp));
+  }
+
   // a, b = { t0Ms, fs, values }. `a` is the LIVE side, `b` the SD side.
   function compareChannel(a, b, opts) {
     opts = opts || {};
@@ -1120,6 +1141,30 @@
     // Fine lag: correlate the clock-aligned overlap at 1 Hz; apply it on top of the clock alignment.
     var fine = _fineLag(a.values, ai0, b.values, bi0, overlapN, Math.round(maxLagSec * fs));
     var lagSamp = fine && fine.lag;
+    /* CX-3 step 2 — on request only (`opts.wideLagSec`); `cpapCompare` requests it for the flow. */
+    var wideCheck = null;
+    if (opts.wideLagSec > maxLagSec && fine) {
+      var wideSamp = Math.round(opts.wideLagSec * fs);
+      wideCheck = { ran: false, reachSec: opts.wideLagSec, minOverlapSec: WIDE_MIN_OVERLAP_SEC, basis: WIDE_BASIS };
+      if (_minOverlap(bi0, b.values.length, overlapN, wideSamp) < WIDE_MIN_OVERLAP_SEC * fs) {
+        wideCheck.reason = 'files-too-short';
+      } else {
+        wideCheck.ran = true;
+        var wide = _fineLag(a.values, ai0, b.values, bi0, overlapN, wideSamp);
+        if (wide && Math.abs(wide.lag) > Math.round(maxLagSec * fs)) {
+          /* No scale, no bias and no limits: they would compare breaths that do not belong together. */
+          return {
+            ok: false,
+            reason: 'lag-not-found',
+            overlapMin: overlapN / fs / 60,
+            clockOffsetSec: clockOffsetSec,
+            fineLagScore: fine.score,
+            lagSearchSec: maxLagSec,
+            wideSearch: wideCheck
+          };
+        }
+      }
+    }
     /* ∅ An undetermined fine lag pairs on the header clock alone and publishes no lag. */
     var lag = lagSamp == null ? null : lagSamp / fs; // seconds, for the offset report
     var bi = bi0 + (lagSamp == null ? 0 : lagSamp);
@@ -1217,6 +1262,7 @@
       scaleStable: scaleStable
     };
     if (_lagWhy) _cmp.appliedLagReason = _lagWhy;
+    if (wideCheck) _cmp.wideSearch = wideCheck;
     return _cmp;
   }
   /* v1.1 — the channels a live-vs-SD BRP comparison may cover, in panel order. A real BRP.edf carries
@@ -1278,7 +1324,8 @@
     var channels = {},
       anyOk = false;
     for (var lab in labels) {
-      channels[lab] = compareChannel(liveSet[lab], sdSet[lab], opts);
+      /* The flow only: the study has no pressure channel, and a good pressure pair scores lower. */
+      channels[lab] = compareChannel(liveSet[lab], sdSet[lab], lab === 'Flow.40ms' ? Object.assign({ wideLagSec: WIDE_LAG_SEC }, opts) : opts);
       if (channels[lab].ok) anyOk = true;
     }
     return anyOk ? { ok: true, channels: channels } : { ok: false, reason: 'no channel could be compared', channels: channels };
