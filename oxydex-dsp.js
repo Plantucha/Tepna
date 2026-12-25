@@ -8925,11 +8925,9 @@
     return {
       lcspSec: maxRun,
       lcspMin: lcspMin,
-      lcspStartMin: lcspStartMin,
-      /* OXY-L5 — a label is a verdict, so the record must be long enough to hold the best answer. Ten still
-         minutes in a record of ten were called "Severely fragmented", and nothing had broken them. */
-      ...(n < 90 * 60 ? { lcspLabelReason: 'record-shorter-than-band', lcspRecordMin: +(n / 60).toFixed(1) } : {}),
-      lcspLabel: n < 90 * 60 ? null : lcspMin < 20 ? 'Severely fragmented (<20min)' : lcspMin < 45 ? 'Fragmented (<45min)' : lcspMin < 90 ? 'Moderate' : 'Good (≥90min)'
+      lcspStartMin: lcspStartMin
+      /* The verdict label lcspLabel left on 2026-12-25 (#25275 §1): no source gives its 20/45/90-minute
+         bands. Its reason field lcspLabelReason and the record length lcspRecordMin left with it. */
     };
   }
 
