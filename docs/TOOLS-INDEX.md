@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**433 tools** · 432 with a purpose line · **1 without**
+**432 tools** · 431 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -62,7 +62,6 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`check-stranded.mjs`](../tools/check-stranded.mjs) | DID YOUR WORK ACTUALLY REACH `main`? — the stranded-commit detector. |
 | [`checkout-advance.mjs`](../tools/checkout-advance.mjs) | say what blocks a fast-forward of a checkout, path by path, and which of those paths an advance would not change at all. |
 | [`child-bound.mjs`](../tools/child-bound.mjs) | KEEP THE REASON A BOUNDED CHILD GAVE YOU. One `boundedChild` for a synchronous child process that a tool reads an answer from, so a child killed at its cap names the breach instead of… |
-| [`ci-draft-mutation.mjs`](../tools/ci-draft-mutation.mjs) | THE UNDRAFT RUN SKIPS A MUTATION JOB ONLY WHEN THE EARLIER RUN OF THE SAME HEAD PASSED IT. |
 | [`ci-flake-census.mjs`](../tools/ci-flake-census.mjs) | IS A RED CI RUN A FLAKE? — failed attempts, split by what passed on the same commit. |
 | [`ci-step-parity.mjs`](../tools/ci-step-parity.mjs) | A LOCAL GATE STEP THAT NO WORKFLOW RUNS REDS ON EVERY BIRD'S BOX WHILE `main` STAYS GREEN. |
 | [`ci-timing.mjs`](../tools/ci-timing.mjs) | WHICH CHECK IS THE MERGE RACE? — per-job CI timings, measured. |
