@@ -170,6 +170,9 @@
     if (footI < 0 || footI >= sysI) return { valid: false, reason: 'foot-outside-template' };
     const footV = beat[footI];
     const amp = sysV - footV || 1;
+    /* ∅ A FLAT TEMPLATE HAS NO WIDTH (Tern #25393). With no amplitude the half level is not on the
+       pulse, both edges sat on the peak, and the width went out as 0 ms. */
+    const noAmp = !(Math.abs(sysV - footV) > 0);
     // first & second derivative
     const d1 = new Float64Array(L),
       d2 = new Float64Array(L);
@@ -223,7 +226,7 @@
     }
     const ms = (s) => (s / fs) * 1000;
     const riseTimeMs = ms(sysI - footI);
-    const pulseWidthMs = rgt == null ? null : ms(rgt - l);
+    const pulseWidthMs = noAmp || rgt == null ? null : ms(rgt - l);
     // augmentation index = (P2 − P1)/PP  where P1=systolic, P2=reflected
     let aiPct = null,
       reflectionIndex = null;
@@ -301,11 +304,11 @@
       pre,
       fs,
       L,
-      marks: { footI, sysI, notchI: notchPresent ? notchI : -1, diaI: notchPresent ? diaI : -1, halfL: l, halfR: rgt, footV, sysV, halfV, aI, bI, cI, dI, eI },
+      marks: { footI, sysI, notchI: notchPresent ? notchI : -1, diaI: notchPresent ? diaI : -1, halfL: noAmp ? null : l, halfR: noAmp ? null : rgt, footV, sysV, halfV, aI, bI, cI, dI, eI },
       riseTimeMs: r1(riseTimeMs),
       crestTimeMs: r1(riseTimeMs),
       pulseWidthMs: r1(pulseWidthMs),
-      pulseWidthReason: rgt == null ? 'no-half-crossing-after-the-peak' : null,
+      pulseWidthReason: noAmp ? 'no-pulse-amplitude' : rgt == null ? 'no-half-crossing-after-the-peak' : null,
       dicroticNotchPresent: notchPresent,
       augmentationIndexPct: aiPct,
       reflectionIndex,

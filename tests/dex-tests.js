@@ -18535,6 +18535,13 @@
       T.eq('…the reason names the absent crossing', rSt.pulseWidthReason, 'no-half-crossing-after-the-peak');
       T.eq('…and the right mark is null', rSt.delin.marks.halfR, null);
       T.eq('…the delineation carries the same pair', JSON.stringify([rSt.delin.pulseWidthMs, rSt.delin.pulseWidthReason]), '[null,"no-half-crossing-after-the-peak"]');
+      // A flat template has no amplitude, so it has no half level and no width (Tern #25393).
+      var flatBeat = new Float64Array(105);
+      for (var fb = 0; fb < 105; fb++) flatBeat[fb] = 0.4;
+      var dFlat = PM.delineate({ beat: flatBeat, pre: 50, post: 55, L: 105, fs: F, nUsed: 10, footOff: 25 });
+      T.eq('a flat template is still delineated', dFlat.valid, true);
+      T.eq('…its width is null, not 0 ms', JSON.stringify([dFlat.pulseWidthMs, dFlat.pulseWidthReason]), '[null,"no-pulse-amplitude"]');
+      T.eq('…and it has no half-amplitude mark', JSON.stringify([dFlat.marks.halfL, dFlat.marks.halfR]), '[null,null]');
       // The pulse chart draws no mark for a null index.
       if (!U || typeof U.medianPulseChart !== 'function') {
         T.skip('PPGUI.medianPulseChart reachable', 'render module not co-loaded in this runner');
