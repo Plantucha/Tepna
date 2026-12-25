@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "3f41bad0d1d4"
+      "oxydex-dsp.js": "3336c3907c84"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1123,11 +1123,18 @@
       "old": "5cfde43332da",
       "new": "a5f8d4233b34",
       "reason": "The label OTR became SNS/PSNS over pNN50 in the list of rows that carry a note on excluded beats. No calculation changed. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "oxydex-dsp.js",
+      "old": "3f41bad0d1d4",
+      "new": "3336c3907c84",
+      "reason": "Asleep / Awake refuses a night with no usable motion column, and an epoch with no motion value is unscored. Re-cut at paper scale on the synthetic cohort after the move onto 9f27093aca: 233 treatment and 239 flat, unchanged."
     }
   ],
-  "measuredAt": "2026-12-25T17:05:50.692Z",
+  "measuredAt": "2026-12-25T21:05:24.627Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "82254ed950"
+    "commit": "57a2edd33f"
   }
 }
