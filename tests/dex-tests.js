@@ -151920,7 +151920,8 @@
           return a;
         };
         // 4 therapy hours, a DIFFERENT count per hour so each lands in a different colour band.
-        var nightC = { t0Ms: T0c, therapyHours: 4, sessions: [{ t0Ms: T0c, events: [].concat(evAt(0, 0), evAt(1, 4), evAt(2, 5), evAt(3, 15)) }] };
+        // The stated end makes each hour a full hour: a part hour takes no band colour (CRR-4).
+        var nightC = { t0Ms: T0c, therapyHours: 4, sessions: [{ t0Ms: T0c, endMs: T0c + 4 * 3600000, events: [].concat(evAt(0, 0), evAt(1, 4), evAt(2, 5), evAt(3, 15)) }] };
         var c1 = recCanvas(600);
         CR.drawAhiByHour(c1.cv, nightC);
         var bars = opsOf(c1, 'fillRect');
@@ -152596,15 +152597,17 @@
          envelope stays at 6 h in both legs, which is what the old fixture graded. */
       T.ok('heroCard · exactly 4 h reads "≥4 h compliant" — the chip threshold is inclusive', /✓ ≥4 h compliant/.test(hero(3, { metrics: { residualAHI: 3, usageHours: 4 } })));
       T.ok('heroCard · 3.9 h reads "under 4 h"', /⚠ under 4 h/.test(hero(3, { metrics: { residualAHI: 3, usageHours: 3.9 } })));
-      /* the CA>OA chip: central-predominant events are the clinically notable pattern, so the chip warns
-         only when central EXCEEDS obstructive. Equal indices are not a warning. */
+      /* CRR-8 — the chip takes the worse of the two registry bands it prints. It graded "central
+         exceeds obstructive", so OA 20 was green and OA 0.1 with CA 0.2 was a warning. */
       var chipCls = function (html) {
         var m = /<div class="readiness-zone-chip ([a-z]+)">(?:<span class="ev [^>]*><\/span>)?OA /.exec(html);
         return m ? m[1] : 'NONE';
       };
-      T.eq('heroCard · CA 8 vs OA 4 warns (central-predominant)', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 4, centralIndex: 8 } })), 'warn');
-      T.eq('heroCard · CA 4 vs OA 8 does not warn', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 8, centralIndex: 4 } })), 'ok');
-      T.eq('heroCard · equal indices do not warn — the chip fires on strictly greater', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 6, centralIndex: 6 } })), 'ok');
+      T.eq('heroCard · CA 8 vs OA 4 warns: central 8 is in the 5–10 band', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 4, centralIndex: 8 } })), 'warn');
+      T.eq('heroCard · CA 4 vs OA 8 warns too: obstructive 8 is in the 5–15 band', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 8, centralIndex: 4 } })), 'warn');
+      T.eq('heroCard · two indices under 5 are ok, also where central is the greater', chipCls(hero(3, { metrics: { residualAHI: 3, obstructiveIndex: 0.1, centralIndex: 0.2 } })), 'ok');
+      T.eq('heroCard · obstructive 20 with central 1 is bad', chipCls(hero(21, { metrics: { residualAHI: 21, obstructiveIndex: 20, centralIndex: 1 } })), 'bad');
+      T.eq('heroCard · central 12 with obstructive 1 is bad', chipCls(hero(13, { metrics: { residualAHI: 13, obstructiveIndex: 1, centralIndex: 12 } })), 'bad');
       /* the PB chip has its own three-band ladder (2, 10) distinct from every /hr index */
       var pbCls = function (pct) {
         var m = /<div class="readiness-zone-chip ([a-z]+)">(?:<span class="ev [^>]*><\/span>)?Periodic breathing/.exec(hero(3, { metrics: { residualAHI: 3, periodicBreathingPct: pct } }));
@@ -152746,6 +152749,208 @@
      log reads. A "consistency" cleanup that unified them would silently invert one surface — the summary
      would report the oldest night as latest, or the table would list the oldest night at the top. Both
      directions are pinned, here and in wave 1, so neither can be tidied into the other. */
+    group('CPAPDex display — bars, adherence, clock chip, timeline and spark line (CRR-1 to CRR-6, CRR-8)', 'cpapdex-render · known-answer · absence', function (T) {
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.residualCard !== 'function' || typeof CR.drawAhiByHour !== 'function' || typeof CR.drawNightTrend !== 'function') {
+        T.skip('CpapRender wired', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      var canvas = function () {
+        var ops = [];
+        var ctx = {};
+        ['clearRect', 'fillRect', 'fillText', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'arc', 'fill', 'setTransform'].forEach(function (op) {
+          ctx[op] = function (a) {
+            ops.push({ op: op, a: a, fill: ctx.fillStyle, line: ctx.strokeStyle });
+          };
+        });
+        return {
+          ops: ops,
+          cv: {
+            clientWidth: 600,
+            style: {},
+            dataset: {},
+            getContext: function () {
+              return ctx;
+            }
+          }
+        };
+      };
+      var bars = function (night) {
+        var c = canvas();
+        CR.drawAhiByHour(c.cv, night);
+        return {
+          fills: c.ops
+            .filter(function (o) {
+              return o.op === 'fillRect';
+            })
+            .map(function (o) {
+              return o.fill;
+            }),
+          text: c.ops
+            .filter(function (o) {
+              return o.op === 'fillText';
+            })
+            .map(function (o) {
+              return String(o.a);
+            })
+            .join('|')
+        };
+      };
+      var evs = function (hour, n) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ type: 'OA', tMs: T0 + hour * H + (i + 1) * 60000 });
+        return out;
+      };
+      var SLOT = 'rgba(125,133,144,.10)',
+        QUIET = 'rgba(125,133,144,.22)',
+        PLAIN = 'rgba(125,133,144,.55)';
+
+      // CRR-1
+      var summ = function (usage, rec) {
+        return CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0, therapyHours: rec }, metrics: { residualAHI: 2, usageHours: usage } }] });
+      };
+      T.ok('CRR-1 · 3 h mask-on in a 6 h recording is below the 4 h line', /Therapy 3\.0 h mask-on . below the 4 h adherence threshold/.test(summ(3, 6)), summ(3, 6).slice(0, 900));
+      T.ok('CRR-1 · with no mask-on figure the sentence stays away, also for a 3 h recording', !/adherence threshold/.test(summ(null, 3)));
+
+      // CRR-2
+      var noLane = { t0Ms: T0, therapyHours: 2, metrics: {}, sessions: [{ t0Ms: T0, endMs: T0 + 2 * H, nEvents: null, events: [] }] };
+      T.eq('CRR-2 · a night with no event lane draws no bar', bars(noLane).fills.length, 0);
+      var card = CR.residualCard(noLane);
+      T.ok('CRR-2 · …and the card says so with the token, one time and with no canvas', card.split('(no-eve-lane)').length === 2 && !/data-chart="ahi"/.test(card), card.slice(0, 500));
+      var half = {
+        t0Ms: T0,
+        therapyHours: 2,
+        metrics: {},
+        sessions: [
+          { t0Ms: T0, endMs: T0 + H, nEvents: 0, events: [] },
+          { t0Ms: T0 + H, endMs: T0 + 2 * H, nEvents: null, events: [] }
+        ]
+      };
+      T.eq('CRR-2 · the hour that only an unscored session covers is a shaded slot, and the scored hour is quiet', bars(half).fills.join(' '), QUIET + ' ' + SLOT);
+      T.ok('CRR-2 · …and the chart names that hour as unscored, not as off mask', /1 hour with no event lane/.test(bars(half).text) && !/off mask/.test(bars(half).text), bars(half).text);
+      T.ok('CRR-2 · control: a scored night keeps its canvas', /data-chart="ahi"/.test(CR.residualCard(half)));
+
+      // CRR-3
+      var part = {
+        t0Ms: T0,
+        therapyHours: 2,
+        metrics: {},
+        sessions: [
+          {
+            t0Ms: T0,
+            endMs: T0 + 2 * H,
+            nEvents: 4,
+            maskOnSpans: [{ a: T0, b: T0 + 0.5 * H }],
+            events: evs(0, 1).concat([{ type: 'OA', tMs: T0 + 0.75 * H }], evs(1, 1), [{ type: 'OA', tMs: T0 + 5 * H }])
+          }
+        ]
+      };
+      var P = CR.ahiByHourBuckets(part);
+      T.eq('CRR-3 · every event outside the mask-on runs counts, in a part hour also', P.offMask + '/' + P.outside, '3/1');
+      var pc = CR.residualCard(part);
+      T.ok(
+        'CRR-3 · the card says that the index does not count them',
+        /3 events fell outside the mask-on time\. The index does not count them/.test(pc) && /1 event fell outside the hours of this chart/.test(pc),
+        pc.slice(0, 1200)
+      );
+      T.eq('CRR-3 · with no stated runs nothing is called off mask', CR.ahiByHourBuckets({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + H, events: evs(0, 2) }] }).offMask, 0);
+      T.ok('CRR-3 · control: with no such event the card has no note', !/fell outside/.test(CR.residualCard(half)));
+
+      // CRR-4
+      var span = function (min) {
+        return { t0Ms: T0, therapyHours: 1, metrics: {}, sessions: [{ t0Ms: T0, endMs: min == null ? null : T0 + min * 60000, events: evs(0, 16) }] };
+      };
+      T.eq('CRR-4 · 16 events in 59.5 covered minutes take the red band', bars(span(59.5)).fills[0], '#f85149');
+      T.eq('CRR-4 · 16 events in 59.4 covered minutes take no band colour', bars(span(59.4)).fills[0], PLAIN);
+      T.eq('CRR-4 · with unknown coverage a bar takes no band colour', bars(span(null)).fills[0], PLAIN);
+      T.ok(
+        'CRR-4 · the legend names the hours of the night and the gray bar',
+        /events in each hour from the start of the night/.test(pc) && /gray: no full hour/.test(pc) && !/per therapy hour/.test(pc)
+      );
+
+      // CRR-5
+      var clock = function (w) {
+        return (/acq-chip acq-(\w+)"><b>Clock<\/b>/.exec(CR.acqEvidencePanel({ clock_status: w })) || [])[1];
+      };
+      T.eq('CRR-5 · only device+host is green', ['device+host', 'host', 'device', 'none', 'UNKNOWN', undefined].map(clock).join(','), 'good,neutral,neutral,neutral,neutral,neutral');
+
+      // CRR-6
+      var DAY = 24 * H,
+        list = [];
+      for (var i = 0; i < 45; i++) list.push({ tMs: T0 + i * 60000, t: 'old' + i, impulse: 'apnea', conf: 0.5 });
+      for (var j = 0; j < 3; j++) list.push({ tMs: T0 + DAY + j * 60000, t: 'new' + j, impulse: 'apnea', conf: 0.5 });
+      list.push({ t: 'unplaced', impulse: 'apnea' });
+      var two = {
+        multiNight: true,
+        events: list,
+        elements: [
+          { recording: { startEpochMs: T0 }, metrics: {} },
+          { recording: { startEpochMs: T0 + DAY }, metrics: {} }
+        ]
+      };
+      var tl = CR.cpapClinicalSummary(two);
+      var stamps = (tl.match(/(old|new)\d+/g) || []).slice(0, 5).join(',');
+      T.eq('CRR-6 · the latest night leads the 40 rows, and each night stays in time order', stamps, 'new0,new1,new2,old0,old1');
+      T.ok('CRR-6 · the row count and the order are stated', /\+ 9 more · 49 events total \(49 apnea\/hypopnea\) · latest night first/.test(tl), tl.slice(-900));
+      T.ok('CRR-6 · an event with no time stays last, behind the cap', !/unplaced/.test(tl));
+      T.ok('CRR-6 · the confidence carries its disc', /class="tl-conf"><span class="ev /.test(tl));
+
+      // CRR-8
+      var line = function (word) {
+        var c = canvas();
+        var mk = function (d, v) {
+          return { t0Ms: T0 + d * DAY, metrics: { largeLeakPct: v } };
+        };
+        CR.drawNightTrend(c.cv, [mk(0, 4), mk(1, 9), mk(2, 5)], 'largeLeakPct', word);
+        return c.ops.filter(function (o) {
+          return o.op === 'stroke';
+        })[0].line;
+      };
+      T.eq('CRR-8 · the spark line takes the colour of its word', line('improving') + ' ' + line('declining'), '#3fb950 #f85149');
+      T.eq(
+        'CRR-8 · stable, insufficient and no word are neutral, although the last night is worse than the first',
+        [line('stable'), line('insufficient'), line(undefined)].join(' '),
+        '#7d8590 #7d8590 #7d8590'
+      );
+      var got = [];
+      var spark = canvas();
+      spark.cv.dataset = { trend: 'largeLeakPct', trendWord: 'declining' };
+      CR.hydrateHistory(
+        {
+          querySelectorAll: function () {
+            return [spark.cv];
+          }
+        },
+        [
+          { t0Ms: T0, metrics: { largeLeakPct: 9 } },
+          { t0Ms: T0 + DAY, metrics: { largeLeakPct: 4 } }
+        ],
+        T0 + 5 * DAY
+      );
+      spark.ops.forEach(function (o) {
+        if (o.op === 'stroke') got.push(o.line);
+      });
+      T.eq('CRR-8 · the page road hands the word of the row to the painter', got.join(), '#f85149');
+      var hist = CR.renderHistory(
+        [0, 1, 2, 3].map(function (d) {
+          return { t0Ms: T0 + d * DAY, nSessions: 1, sessions: [], metrics: { residualAHI: 2, largeLeakPct: 4 + d } };
+        }),
+        T0 + 9 * DAY
+      );
+      var words = hist.match(/class="trend-lbl"[^>]*>([^<]*)<\/span><canvas[^>]*data-trend-word="([^"]*)"/g) || [];
+      T.ok(
+        'CRR-8 · each row writes its own word on the canvas',
+        words.length > 0 &&
+          words.every(function (w) {
+            var m = />([^<]*)<\/span>.*data-trend-word="([^"]*)"/.exec(w);
+            return m[1] === m[2];
+          }),
+        words.length + ' rows'
+      );
+    });
+
     group('CPAPDex renderHistory — longitudinal known-answer (FOLLOWUPS §2)', 'cpapdex-render · render-harness · known-answer', function (T) {
       var CR = env.CpapRender;
       if (!CR || typeof CR.renderHistory !== 'function') {
