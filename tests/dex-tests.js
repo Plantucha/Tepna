@@ -115292,22 +115292,22 @@
           T.eq(
             'placeRecordedAccSeams · a seam lands on the FIRST ROW AT OR AFTER its host stamp',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0, beforeStart: 0 })
           );
           T.eq(
             'CONTROL · a seam after the last row is UNPLACED, never clamped onto `n - 1`',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(N - 1) + 1000 }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a stampless recording has no axis to place on, and the row is COUNTED rather than guessed',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }], rows, null, null)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a non-finite stamp is unplaced too — never `0`, which is a legal instant',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: Number.NaN }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           /* ONE MERGED PASS, not a scan per row — a real night's `_ECGSEAMS.txt` carried 178 rows and
              an ACC night runs to millions of samples. Out-of-order rows are sorted first, so the
@@ -115315,7 +115315,29 @@
           T.eq(
             'placeRecordedAccSeams · several seams place in ONE pass, in axis order whatever the row order',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(900) }, { tMs: at(400) }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0, beforeStart: 0 })
+          );
+          /* D18 (Tern #25744) — a stamp from before the record is no seam of the record, and a stamp on the
+             first row leaves one stretch. */
+          T.eq(
+            'D18 · a stamp from 3 h before the record is unplaced, and it has its own count',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: t0 - 3 * 3600000 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 })
+          );
+          T.eq(
+            'D18 · …and so is a stamp from 1 ms before',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(0) - 1 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 })
+          );
+          T.eq(
+            'D18 · a stamp equal to the first row is placed, and gives no index',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(0) }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 })
+          );
+          T.eq(
+            'D18 · CONTROL · an early stamp does not hide a seam inside the record',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }, { tMs: t0 - 5000 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 1, beforeStart: 1 })
           );
         } else T.skip('MOTIONDSP.placeRecordedAccSeams unavailable');
         // ── THE ANNOTATION AND THE REFUSAL, on a real computed recording ──────────────────────────
@@ -115339,6 +115361,18 @@
             '…and the export says so UNCONDITIONALLY — a silent export is what the ruling refuses',
             M.buildNodeExport(sNone).recording.validity.seams + '/' + M.buildNodeExport(sNone).recording.validity.seamsReason,
             'null/no-seam-sidecar'
+          );
+          var sEq = M.compute({ acc: text, accSeams: seamAt(0) });
+          T.eq(
+            'D18 · a seam on the first row refuses nothing, and it is counted as placed',
+            [sEq.activity.immobileFrac === sNone.activity.immobileFrac, sEq.activity.immobileFracReason, sEq.seams.placed, sEq.activity.recordedSeamSamples],
+            [true, undefined, 1, undefined]
+          );
+          var sTwo = M.compute({ acc: text, accSeams: seamAt(0).replace('# final', new Date(T0 - 3600000).toISOString().replace('Z', '') + ';9;240000.0;7.7;239992.3;-12.0;1.0\n# final') });
+          T.eq(
+            'D18 · a seam from 1 h before refuses nothing, and the state names it',
+            [sTwo.activity.immobileFrac === sNone.activity.immobileFrac, sTwo.seams.seams, sTwo.seams.placed, sTwo.seams.unplaced, sTwo.seams.unplacedBeforeStart, sTwo.seams.reason],
+            [true, 2, 1, 1, 1, 'seams-unplaced-on-axis']
           );
           var sMid = M.compute({ acc: text, accSeams: seamAt(150000) });
           T.eq('a seam the box recorded INSIDE the recording is placed on a sample', sMid.seams.seams + '/' + sMid.seams.placed + '/' + sMid.seams.reason, '1/1/null');
