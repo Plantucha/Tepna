@@ -145205,6 +145205,106 @@
         T.eq('A3 · two measured windows of six draw no drift chart (the floor counts measured windows)', els.morphTrendCard && els.morphTrendCard.style.display, 'none');
       }
     );
+    group(
+      'PpgDex ∅ — the scope draws no motion cover in grey, on the beat dot and on the span (Tern #24884)',
+      'ppgdex-render · PpgDex.src.html · render-harness · absence · Tern #24884',
+      function (T) {
+        /* R1 and R2 of board #24877. `beatSQI` gives null to a beat in an inertial cell with no sample, and
+         the motion grid holds 0 there. The scope drew that beat with the red low-quality dot and drew
+         the span as calm. Made-up arrays only. */
+        var U = env.PPGUI;
+        if (!U || !U.PPGScope || typeof U.beatMarkKind !== 'function' || typeof U.motionCellKind !== 'function') {
+          T.skip('env.PPGUI.beatMarkKind and motionCellKind available', 'PPGUI not co-loaded in this runner, or the helpers are absent');
+          return;
+        }
+        T.eq('a finite score at or above 0.4 is good', U.beatMarkKind([0.9, null, 0.2], 0), 'good');
+        T.eq('an absent score is no cover, not low', U.beatMarkKind([0.9, null, 0.2], 1), 'nocover');
+        T.eq('CONTROL · a finite low score is low', U.beatMarkKind([0.9, null, 0.2], 2), 'low');
+        T.eq('a NaN score is no cover', U.beatMarkKind([NaN], 0), 'nocover');
+        T.eq('a measured score of 0 is low, not absent', U.beatMarkKind([0], 0), 'low');
+        T.eq('CONTROL · a session with no score array keeps the plain dot', U.beatMarkKind([], 0), 'good');
+        var motion = {
+          hasData: true,
+          dt: 1,
+          grid: [0, 0, 0.9, 0, 0.9],
+          motionCoveredAtSec: function (s) {
+            return s >= 2 && s < 4;
+          }
+        };
+        T.eq(
+          'each cell: no cover, no cover, motion, calm, no cover',
+          [0, 1, 2, 3, 4].map(function (g) {
+            return U.motionCellKind(motion, g);
+          }),
+          ['nocover', 'nocover', 'motion', 'calm', 'nocover']
+        );
+        T.eq('a cell with a high value and no cover is no cover, not motion', U.motionCellKind(motion, 4), 'nocover');
+        T.eq(
+          'CONTROL · a motion object with no cover function reads the grid as before',
+          U.motionCellKind({ dt: 1, grid: [0, 0.9] }, 1) + '/' + U.motionCellKind({ dt: 1, grid: [0, 0.9] }, 0),
+          'motion/calm'
+        );
+        T.eq('a cell outside the grid has no kind', U.motionCellKind(motion, 9), null);
+        /* THE DRAW ITSELF. Five seconds at 50 Hz, three beats, the cover from second 2 to second 4. */
+        var fs = 50,
+          N = 250,
+          wave = new Int16Array(N),
+          rel = new Float64Array(N),
+          i;
+        for (i = 0; i < N; i++) {
+          wave[i] = Math.round(1000 * Math.sin((2 * Math.PI * i) / 40));
+          rel[i] = i / fs;
+        }
+        var ops = [],
+          ctx = { fillStyle: '' };
+        ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'fillRect', 'fillText', 'save', 'restore', 'rect', 'clip', 'arc', 'fill', 'strokeRect'].forEach(function (k) {
+          ctx[k] = function () {
+            ops.push({ op: k, a: [].slice.call(arguments), fill: ctx.fillStyle });
+          };
+        });
+        var s = Object.create(U.PPGScope.prototype);
+        Object.assign(s, {
+          ctx: ctx,
+          canvas: { width: 1008, height: 200 },
+          fs: fs,
+          N: N,
+          int16: wave,
+          relSec: rel,
+          holes: [],
+          factors: [1, 8, 64, 512, 4096],
+          pyr: { 1: null, 8: U.buildEnvelope(wave, 8) },
+          peakSamp: [60, 120, 180],
+          footSamp: [],
+          sqi: [null, 0.9, 0.2],
+          motion: motion,
+          yLo: -2000,
+          yHi: 2000,
+          view: { start: 0, span: N - 1 }
+        });
+        s.draw();
+        var dots = [];
+        ops.forEach(function (o, k) {
+          if (o.op === 'arc' && ops[k + 1] && ops[k + 1].op === 'fill') dots.push(ops[k + 1].fill);
+        });
+        T.eq('the three beat dots are grey, amber and red', dots, [U.NOCOVER_DOT, U.COLORS.amber, U.COLORS.red]);
+        var grey = ops.filter(function (o) {
+          return o.op === 'fillRect' && o.fill === U.NOCOVER_FILL;
+        });
+        var purple = ops.filter(function (o) {
+          return o.op === 'fillRect' && o.fill === 'rgba(167,139,250,.10)';
+        });
+        T.eq('three cells draw the grey no-cover shade', grey.length, 3);
+        T.eq('one cell draws the motion shade', purple.length, 1);
+        T.ok('the grey of the span is not the grey of a lost span', U.NOCOVER_FILL !== 'rgba(139,148,158,.16)');
+        var shell = String((env.srcHtml && env.srcHtml['PpgDex.src.html']) || '');
+        T.ok('ANTI-VACUITY · the page source reaches this group', shell.length > 5000, String(shell.length));
+        T.ok(
+          'the legend names the grey mark, with the colour of the dot',
+          shell.indexOf('style="background:' + U.NOCOVER_DOT + '"></span>grey dot or grey span: no motion data, so no score and no motion verdict') > 0
+        );
+        T.ok('the legend names the red dot', shell.indexOf('style="background:' + U.COLORS.red + '"></span>low-quality beat') > 0);
+      }
+    );
 
     group(
       'BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫)',

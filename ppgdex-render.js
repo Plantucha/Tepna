@@ -80,6 +80,25 @@ window.evBadge = evBadge;
     }
     return out;
   }
+  /* ∅ NO MOTION COVER IS NOT LOW QUALITY, AND IT IS NOT CALM (Tern #24884, R1 and R2). `beatSQI` gives
+     `null` to a beat in an inertial cell that no sample reached, and the motion grid holds 0 in that
+     cell. The scope read `null >= 0.4` as a low score and drew the red dot, and it read the 0 as
+     calm and drew no shade. Both marks now have a third, grey state. Pure and exported.
+     A session with no score array at all keeps the plain dot, as before. */
+  const NOCOVER_DOT = '#6F8096';
+  const NOCOVER_FILL = 'rgba(111,128,150,.22)';
+  function beatMarkKind(sqi, k) {
+    if (!sqi || !sqi.length) return 'good';
+    const q = sqi[k];
+    if (typeof q !== 'number' || !isFinite(q)) return 'nocover';
+    return q >= 0.4 ? 'good' : 'low';
+  }
+  function motionCellKind(motion, g) {
+    if (!motion || !motion.grid || !(g >= 0 && g < motion.grid.length)) return null;
+    const cov = motion.motionCoveredAtSec;
+    if (typeof cov === 'function' && !cov((g + 0.5) * motion.dt)) return 'nocover';
+    return motion.grid[g] > 0.5 ? 'motion' : 'calm';
+  }
   class PPGScope {
     constructor(canvas, mini) {
       this.canvas = canvas;
@@ -263,11 +282,12 @@ window.evBadge = evBadge;
       }
       // greyed motion / low-SQI spans (motion ribbon overlay)
       if (this.motion) {
-        ctx.fillStyle = 'rgba(167,139,250,.10)';
         const dt = this.motion.dt,
           grid = this.motion.grid;
         for (let g = 0; g < grid.length; g++) {
-          if (grid[g] > 0.5) {
+          const kind = motionCellKind(this.motion, g);
+          if (kind === 'motion' || kind === 'nocover') {
+            ctx.fillStyle = kind === 'motion' ? 'rgba(167,139,250,.10)' : NOCOVER_FILL;
             const t0 = g * dt,
               t1 = t0 + dt;
             const x0 = padL + ((t0 - secStart) / secSpan) * plotW,
@@ -330,8 +350,8 @@ window.evBadge = evBadge;
           const ps = this.peakSamp[k];
           if (ps < start || ps > start + span) continue;
           const x = xAt(ps);
-          const good = !this.sqi.length || this.sqi[k] >= 0.4;
-          ctx.fillStyle = good ? C.amber : C.red;
+          const mark = beatMarkKind(this.sqi, k);
+          ctx.fillStyle = mark === 'good' ? C.amber : mark === 'low' ? C.red : NOCOVER_DOT;
           const yTop = sy(this.int16[Math.round(ps)] || 0) - 6 * dpr;
           ctx.beginPath();
           ctx.arc(x, yTop, 2.6 * dpr, 0, 2 * Math.PI);
@@ -749,6 +769,10 @@ window.evBadge = evBadge;
   global.PPGUI = {
     PPGScope,
     scopeHoles,
+    beatMarkKind,
+    motionCellKind,
+    NOCOVER_DOT,
+    NOCOVER_FILL,
     lineChart,
     poincare,
     medianPulseChart,
