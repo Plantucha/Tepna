@@ -63243,6 +63243,7 @@
           for (j = 0; j < bytes.length; j++) hex += (bytes[j] < 16 ? '0' : '') + bytes[j].toString(16);
           if (o.spoil === i) hex = '00' + hex.slice(2);
           var host = new Date(Date.UTC(2026, 0, 5, 22) + (first * M.EEG_RECORD_NS) / 1e6 + (af.hostMs || 0)).toISOString().replace('Z', '');
+          if (o.noHost && o.noHost(i)) host = '';
           lines.push(host + ';' + ns + ';' + (o.blankAt === i ? '' : seq & 255) + ';' + bytes.length + ';' + hex);
         }
         return lines;
@@ -63265,6 +63266,29 @@
       T.eq('a host step of +1 h inside the loss leaves the counted loss', tally(read({ lose: 200, after: { hostMs: H } })), JSON.stringify([450, 0, 0]));
       T.eq('a host step of -1 h inside the loss leaves the counted loss and no seam', tally(read({ lose: 200, after: { hostMs: -H } })), JSON.stringify([450, 0, 0]));
       T.eq('a host step of 30 days no longer throws', tally(read({ lose: 200, after: { hostMs: 720 * H } })), JSON.stringify([450, 0, 0]));
+
+      /* NO HOST STAMP (Tern #25393). Four EEG records in each of three packets of four, so 100 packets are
+         300 records. The index turns over at 256 and reads 44, and the packet counter tells the two apart. */
+      function dark(o) {
+        o.per = 4;
+        o.lose = 100;
+        return tally(read(o));
+      }
+      var ALL = function () {
+          return true;
+        },
+        BEHIND = function (i) {
+          return i >= 300;
+        },
+        BEFORE = function (i) {
+          return i < 200;
+        };
+      T.eq('CONTROL · 300 lost records with a host stamp on each row', dark({}), JSON.stringify([300, 0, 0]));
+      T.eq('300 lost records with no host stamp count as 300 and not as 44', dark({ noHost: ALL }), JSON.stringify([300, 0, 0]));
+      T.eq('…and with no host stamp behind the loss', dark({ noHost: BEHIND }), JSON.stringify([300, 0, 0]));
+      T.eq('…and with no host stamp before the loss', dark({ noHost: BEFORE }), JSON.stringify([300, 0, 0]));
+      T.eq('a blank packet counter confirms nothing, so the index count stays', dark({ noHost: ALL, blankAt: 300 }), JSON.stringify([44, 0, 0]));
+      T.eq('fewer than 64 packets before the loss confirm nothing, so the index count stays', dark({ noHost: ALL, cutAt: 40 }), JSON.stringify([44, 0, 0]));
 
       /* WHERE THE WITNESS IS SILENT THE HOST GAP STAYS, each arm on its own. */
       T.eq('a file that shows fewer than 64 packets states no ratio', tally(read({ cutAt: 40, lose: 200, after: { hostMs: H } })), JSON.stringify([hole(450, H), 1, 0]));
