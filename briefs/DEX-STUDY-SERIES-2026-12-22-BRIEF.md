@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet has none on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524. Prist is read: FAIL, 2026-12-24) · **Created:** 2026-12-22
+**Status:** IN-PROGRESS — 2026-12-25 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet is read, 2026-12-24: the stage vote is not decided, and its texts are not on main. The Modrat read has no result yet. Bodovat waits for four choices of the owner. Round 2 of study 2 is read, #8524. Prist is read: FAIL, 2026-12-24) · **Created:** 2026-12-22
 
 # The study series after studies 1 to 3: names, order, sessions and the home of each part
 
@@ -90,8 +90,13 @@ A variant of a closed idea is a new idea with new lines.
    change and no higher grade. That change of `freq.respRate` is a different unit, and it is not on main.
    The result is `pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`.
 2. Modrat: repair of the dip-slope fault, pre-statement, stamp, tool, one run, report.
-3. Vrtet: the licence and sensor-site check. A pre-statement follows only if one set passes.
-4. Bodovat: one sheet for each of the 10 scores, then the ruling of the owner.
+3. Vrtet: read on 2026-12-24, one read of the test part of COVISLEEP. Status `UNKNOWN`: 71 records checked
+   of 74. Question 1, the stage vote, is not decided. Question 2 passes: the share from `stageConsensus`
+   rises with the stage kappa of a recording, but weakly (rho 0.35, 55 recordings). No grade changes, and
+   no second read of the test part runs.
+   The pre-statement took posture out of the study, so **no study has tested the body position**.
+4. Bodovat: round 2 of the sheets is done, 2026-12-25 (Energy, Focus, Coherence, ANS Load, Stress AUC).
+   The owner has four choices open. Energy and Focus leave PulseDex, unless the owner reverses that.
 5. Tepat: pre-statement, stamp, development, one read.
 6. Drimat: starts after Tepat has a result.
 7. Prist: done 2026-12-24. One read, status FAIL: L1, L3 and L5 do not pass. No third run.
