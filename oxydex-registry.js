@@ -915,14 +915,6 @@
       evidence: 'heuristic',
       cite: 'Mean rate of resaturation from nadir to event close — descriptive of the detected event set'
     },
-    sleepPressureIdx: {
-      label: 'Sleep Pressure Index (SPI)',
-      unit: '',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Ground (Kestrel, 2026-09-02): §🎫 composite→experimental. Weighted composite of WASO (0.4), motion bursts (0.15) and sleep-onset latency — a bespoke construction with authored weights'
-    },
     spo2Autocorr1: {
       label: 'SpO₂ Autocorrelation lag-1',
       unit: 'r',

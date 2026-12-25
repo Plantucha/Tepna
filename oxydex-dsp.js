@@ -3563,38 +3563,6 @@
     return { recoveryIndex: ri, riLabel: label };
   }
 
-  // Sleep Pressure Index — composite of WASO, motion bursts, SOL
-  function computeSleepPressure(sleepArch, extras) {
-    if (!sleepArch || !extras) return null;
-    // FINDING 6 (SPI inversion): wasoMin/solMin are a v22.15 TRI-STATE — both null together when
-    // sleep onset is undetectable (computeSleepArch withholds them rather than seeding the onsetIdx=0
-    // fallback). The old `wasoMin || 0` / `solMin !== null ? : 0` FABRICATED them to 0, collapsing the
-    // two DOMINANT SPI terms (0.4·WASO + 0.25·SOL = 65% of the weight) to 0 EXACTLY on the worse
-    // (undetected-onset) nights — so an undetected-onset night scored LOWER pressure than a calm
-    // detected one: a literal inversion. It was also internally inconsistent with the night-quality
-    // push, which gates WASO/SOL on `!== null` yet pushed the fabricated SPI unconditionally. Withhold
-    // SPI (null) when its dominant inputs were withheld — gate on inputs PRESENT, never seed one
-    // (mirrors sleepArch's own tri-state and computeSleepStabilityScore's null hrFloor handling). The
-    // night-quality push is already `if (n.sleepP)`-guarded, so a withheld SPI no longer enters the
-    // quality score. A bursts-only SPI would not be a meaningful "sleep pressure", so null (not a
-    // renormalized bursts-only proxy) is the honest tri-state here.
-    if (sleepArch.wasoMin == null || sleepArch.solMin == null) return null;
-    var waso = sleepArch.wasoMin;
-    /* ⚠️ `|| 0` WOULD TURN THE WITHHELD BURSTS BACK INTO A ZERO. Today this line is unreachable for
-       an unusable-motion night — `sleepArch.wasoMin` is nulled on the same condition a few lines on
-       and the gate above returns null first — so the fabricated count never reached a published
-       pressure score, and the review's predicted consequence does NOT hold on main. It is guarded
-       anyway because it is the line that would resurrect the fabrication the moment that upstream
-       gate moved, and this function's own comment already rules on the remedy: a bursts-only SPI is
-       not a meaningful sleep pressure, so the honest value is null, never a reseeded zero. */
-    if (extras.motionBursts == null) return null;
-    var bursts = extras.motionBursts;
-    var sol = sleepArch.solMin;
-    var spi = +(waso * 0.4 + bursts * 0.15 + sol * 0.25).toFixed(2);
-    var label = spi < 5 ? 'Low' : spi < 15 ? 'Moderate' : 'High';
-    return { spi: spi, spiLabel: label };
-  }
-
   /* ∅ AN INTERVAL ACROSS A HOLE IS NOT AN INTERVAL BETWEEN TWO EVENTS (OXY-L2; owner ruling 2026-09-17:
      a discontinuity refuses). The distance from one event to the next says how regular the breathing is
      only when the record would have shown an event between them. A stretch with no SpO2 of
@@ -3853,7 +3821,6 @@
       if (n.motSleep.sleepEff != null)
         push('sleepEff', 'Sleep Eff', n.motSleep.sleepEff, n.motSleep.sleepEff >= 95 ? 0 : n.motSleep.sleepEff >= 90 ? 1 : n.motSleep.sleepEff >= 80 ? 4 : 7, n.motSleep.sleepEff + '%');
     }
-    if (n.sleepP) push('spi', 'Sleep Pressure', n.sleepP.spi, n.sleepP.spi < 5 ? 0 : n.sleepP.spi < 10 ? 2 : n.sleepP.spi < 20 ? 5 : 8, n.sleepP.spi);
 
     // ── Autonomic / HR ──
     /* §∅ — `null < 20` is TRUE, so an NSI nobody could compute would have scored the BEST bucket. */
@@ -4582,8 +4549,8 @@
        2026-10-11): the owner's 2026-09-17 ruling lets reduced COVERAGE annotate, but that is fewer
        SAMPLES of the same quantity — not fewer COMPONENTS of it. A two-component NSI sharing a name
        with a three-component one is a silent identity change across nights, invisible to exactly the
-       reader who compares the series. `computeSleepPressure` already ruled the same way for the same
-       reason ("not a renormalized bursts-only proxy"). The reason travels in the flag the
+       reader who compares the series. The Sleep Pressure Index (removed 2026-12-25, #25122 card 6) ruled the
+       same way for the same reason ("not a renormalized bursts-only proxy"). The reason travels in the flag the
        `_motionUnusable` branch already set. Conditional, so a healthy night's export is unchanged. */
     if (_motionUnusable && rolling) rolling.intraNightNSI = /** @type {any} */ (null);
     /* 🔴 ∅ THE HR LEG OF THE SAME THREE-LEG AVERAGE, and the owner's ruling quoted above decides it
@@ -4613,7 +4580,6 @@
     var hypLoad = computeHypoxicLoad(desat, odi3, rows.length / 3600, rows, blArr);
     var vagal = computeVagalIndex(hrv, extras);
     var recIdx = computeRecoveryIndex(slopes);
-    var sleepP = computeSleepPressure(sleepArch, extras);
     var breathI = computeBreathingIrregularity(desat, rows, blArr, odiDrop);
     var oxyCrash = computeOxyCrash(rows);
     var hrnDip = computeHRNoctDip(hrv, stats);
@@ -4755,7 +4721,6 @@
       hypLoad: hypLoad,
       vagal: vagal,
       recIdx: recIdx,
-      sleepP: sleepP,
       breathI: breathI,
       oxyCrash: oxyCrash,
       hrnDip: hrnDip,
@@ -10968,7 +10933,6 @@
           hypLoad: null,
           vagal: null,
           recIdx: null,
-          sleepP: null,
           breathI: null,
           oxyCrash: null,
           hrnDip: null,
@@ -11707,7 +11671,6 @@
         hypLoad: n.hypLoad || null,
         vagal: n.vagal || null,
         recIdx: n.recIdx || null,
-        sleepP: n.sleepP || null,
         breathI: n.breathI || null,
         oxyCrash: n.oxyCrash || null,
         hrnDip: n.hrnDip || null,
@@ -13000,7 +12963,6 @@
     computeHypoxicLoad,
     computeVagalIndex,
     computeRecoveryIndex,
-    computeSleepPressure,
     computeBreathingIrregularity,
     computeOxyCrash,
     computeHRNoctDip,
