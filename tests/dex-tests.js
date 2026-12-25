@@ -181441,6 +181441,18 @@
         T.ok(c[0] + ' · the pill asks for that id, and the id carries the grade', src.indexOf("evBadge('" + c[1] + "')") >= 0 && E.badgeForLabel(c[1], false).indexOf('ev-' + c[2]) >= 0);
         T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
+      /* The GlucoDex page draws the same figure from an ECGDex export (Tern #25780, the open part of F2). */
+      var gsrc = (env.sources || {})['glucodex-app.js'] || '';
+      var gAt = gsrc.indexOf('if (twa != null)'),
+        gPill = gsrc.indexOf('const twaPill = ');
+      if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      else {
+        T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
+        var gTwa = new Function('twa', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;')(60);
+        T.eq('GlucoDex · 60 µV is carried, and the node judges nothing', [gTwa.uv, gTwa.abnormal, /flags|instability/.test(gTwa.note)], [60, null, false]);
+        var gHtml = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;')({ uv: 60, abnormal: true }, { COLORS: { red: 'red', green: 'green' } });
+        T.eq('GlucoDex · the pill has the figure, no colour and no verdict word', gHtml, '<div class="gang-pill"><b>TWA 60 µV</b></div>');
+      }
     });
 
     /* ════ ∅ · THE SAME POPULATION PIN FOR GLUCODEX, HRVDEX, PPGDEX AND PULSEDEX ════════════════════

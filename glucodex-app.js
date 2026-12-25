@@ -1326,9 +1326,16 @@ import './glucodex-profile.js';
           };
         }
       }
-      // T-wave alternans (µV) — electrical-instability marker, if exported
+      /* T-wave alternans (µV), if exported. The figure alone (ruling #25187, F2): it is a largest
+         difference of two averages, so noise only raises it, and 47 µV has no noise floor here. The
+         export keeps the key `abnormal`, and null says that this node judges nothing. */
       const twa = mo.twa != null ? mo.twa : mInt && mInt.twa != null ? mInt.twa : null;
-      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'T-wave alternans ≥47 µV flags repolarisation instability (MTWA). Co-travels with hypoglycemic QTc stress.' };
+      if (twa != null)
+        morph.twa = {
+          uv: twa,
+          abnormal: null,
+          note: 'T-wave alternans from the ECGDex export, shown as it arrived. The 47 µV limit of the clinical test has no noise floor for this figure, so GlucoDex does not judge it.'
+        };
       morph.trendAvailable = !!morph.qtcTrend;
       morph.twaAvailable = twa != null;
     }
@@ -1600,9 +1607,7 @@ import './glucodex-profile.js';
       ${(() => {
         const t = m.qtcTrend,
           tw = m.twa;
-        const twaPill = tw
-          ? `<div class="gang-pill" style="border-color:${tw.abnormal ? UI.COLORS.red : UI.COLORS.green};color:${tw.abnormal ? UI.COLORS.red : UI.COLORS.green}"><b>TWA ${tw.uv} µV</b>${tw.abnormal ? ' · abnormal' : ''}</div>`
-          : '';
+        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b></div>` : '';
         if (t) {
           const pts = t.pairs.map((p, i) => ({ x: i, y: p.qtc }));
           const rstr = t.r == null ? '—' : t.r;
