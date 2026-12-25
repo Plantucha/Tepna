@@ -279,12 +279,20 @@
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -443,7 +451,7 @@
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -824,7 +832,9 @@
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -952,7 +962,12 @@
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -965,7 +980,7 @@
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -1019,7 +1034,7 @@
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,

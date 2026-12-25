@@ -8437,9 +8437,11 @@
                   uv: r.morph.twa.uv,
                   abnormal: r.morph.twa.abnormal,
                   nBeats: r.morph.twa.nBeats,
+                  // only on a refusal, so an export with a figure keeps its bytes
+                  ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
                   thresholdUv: 47,
-                  note: 'MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.'
                 }
               : null,
             afScreen: {

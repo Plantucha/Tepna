@@ -2778,7 +2778,8 @@ function readCodegenManifests() {
       } catch {
         /* a malformed manifest is a different gate's finding — report the raw text either way */
       }
-      return { name: f, warning: (json && json.warning) || null, hasStatusKey: /"status"\s*:/.test(text) };
+      const metrics = ((json && json.sections) || []).flatMap((s) => s.metrics || []).map((m) => ({ id: m.id, fullName: m.fullName, formula: m.formula, cite: m.cite }));
+      return { name: f, warning: (json && json.warning) || null, hasStatusKey: /"status"\s*:/.test(text), metrics };
     });
   return { dir: 'codegen/manifests', files };
 }

@@ -49,12 +49,11 @@
 
      `spindleDensity` LEFT this table when the detector landed: it is a measured row below, and a
      surface that still refused it would say the engine cannot see what it now counts. */
-  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA', calmScore: 'Calm' };
-  var REFUSAL_ORDER = ['contactPct', 'frontalAsym', 'calmScore'];
+  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA' };
+  var REFUSAL_ORDER = ['contactPct', 'frontalAsym'];
   var REFUSAL_WHY = {
     'no-contact-sidecar': 'no contact sidecar — the headband montage this metric needs is not ingested',
-    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent',
-    'depends-on-refused-inputs': 'a derived score over the two refusals above'
+    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent'
   };
 
   /* ∅ · WHY AN ARCHITECTURE NUMBER IS ABSENT, in the reader's words. The DSP's reason keys are the
@@ -66,7 +65,7 @@
     'no-rem-epoch': 'no epoch was scored REM',
     'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
     'record-began-asleep': 'the first scored epoch is already sleep, so nothing measured how long sleep took to begin',
-    'onset-unobserved': 'REM is the first sleep seen, after epochs that nobody scored, so the true onset is unknown',
+    'onset-unobserved': 'epochs that nobody scored come before the first sleep seen, so the true onset is unknown',
     'unknown-stage-name': 'the stage model gave a name that this page does not know, so no figure is computed',
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
@@ -108,6 +107,33 @@
       num(h, 1) +
       ' h, and this page reads it as one night. Wake during the day counts as WASO and lowers SE, and a nap can set SOL and REM Lat. Cut the record to the night before you read these figures. The 12 h limit for this note is a page rule, not a validated limit.</p>'
     );
+  }
+
+  /* THE CAUTION OF THE TWELVE SUMMARIES (board #25316, #25469; the words are Tern's). A study on a public pool
+     held each summary against a pre-stated agreement rule, and none met it. The line stands above the
+     figures and removes none of them. It prints only when a figure that it names is present: over a card of
+     dashes there is no value to read as an estimate. */
+  function archCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < ARCH_ROWS.length; i++) {
+      if (a[ARCH_ROWS[i][1]] != null) {
+        return '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>';
+      }
+    }
+    return '';
+  }
+
+  /* The short line below the tiles, for the five tiles that repeat a row of that card. It sits INSIDE the grid
+     and spans it, so the fill that clears the tiles also clears the line. */
+  var TILE_CAUTION_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct'];
+  function tileCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
+      if (a[TILE_CAUTION_KEYS[i]] != null) {
+        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.</p>';
+      }
+    }
+    return '';
   }
 
   function num(v, d) {
@@ -481,7 +507,7 @@
          series must see what it is not. */
       '<p class="chart-note">' +
       esc(
-        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; three of its own thresholds carry no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported, and the widths of its short and long running means. No blind read has judged this port against an expert score, so every number taken from this series is graded experimental, and no agreement figure stands beside it.' +
+        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the weights of its three nets were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; one of its own thresholds carries no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported. No blind read has judged this port against an expert score, so no number taken from this series is graded above experimental, and no agreement figure stands beside it.' +
           (positionNote(summary) ? ' ' + positionNote(summary) : '')
       ) +
       '</p>' +
@@ -563,7 +589,7 @@
       i,
       e,
       why;
-    out = longRecordNote(summary);
+    out = archCautionNote(summary) + longRecordNote(summary);
     for (i = 0; i < ARCH_ROWS.length; i++) {
       e = ARCH_ROWS[i];
       if (a[e[1]] == null) {
@@ -584,7 +610,7 @@
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
     else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', sw.reason || 'absent, with no reason given');
-    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, against the first');
+    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
 
@@ -675,6 +701,7 @@
     'partial-hole': 'a hole inside an otherwise present epoch',
     'flat-signal': 'the epoch never moves, so it carries no spectrum',
     'no-spectrum': 'the transform returned no power',
+    'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
     'clock-seam': 'the clock stepped back inside the epoch',
@@ -698,6 +725,7 @@
     'partial-hole': '#F0A860',
     'flat-signal': '#FFD166',
     'no-spectrum': '#58A6FF',
+    'no-band-power': '#A3E4D7',
     'rail-run': '#E0527F',
     'flat-run': '#C9B037',
     'clock-seam': '#FF8C42',
@@ -777,7 +805,8 @@
   }
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
-     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter. */
+     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
+     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start. */
   function xTicks(H, n, epochSec, t0Ms) {
     var out = '',
       i,
@@ -786,7 +815,7 @@
       lab;
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
-      ep = Math.round(frac * (n > 1 ? n - 1 : 0));
+      ep = Math.round(frac * n);
       lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
@@ -869,6 +898,7 @@
       body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
       absentCols = 0,
       partialCols = 0,
+      mixedCols = 0,
       refusedEpochs = 0,
       cells = 0;
     /* ONE GROUP PER LEVEL, so the fill and the opacity are written ten times rather than once per
@@ -894,22 +924,33 @@
       refusedEpochs += to - from - withBins;
       if (withBins && withBins < to - from) partialCols++;
       if (!withBins) {
-        var why = rows[from].reason || 'no-spectrum';
+        /* D (Tern #24090) — the column once took the reason of its FIRST epoch, so one flat epoch beside
+           seven absent ones read as eight flat epochs. Each reason now takes the share of the column
+           that its epochs hold, and each share names its own count. */
+        var parts = reasonCounts(rows.slice(from, to)),
+          y = P.t,
+          pi;
         absentCols++;
-        body +=
-          '<rect x="' +
-          x.toFixed(1) +
-          '" y="' +
-          P.t +
-          '" width="' +
-          (cw + 0.6).toFixed(1) +
-          '" height="' +
-          (nb * cellH).toFixed(1) +
-          '" fill="' +
-          (ABSENCE_COLOR[why] || C.dim) +
-          '" opacity=".5"><title>' +
-          esc('epochs ' + from + '–' + (to - 1) + ' · ' + (ABSENCE_WHY[why] || why)) +
-          '</title></rect>';
+        if (parts.length > 1) mixedCols++;
+        for (pi = 0; pi < parts.length; pi++) {
+          var why = parts[pi].reason,
+            ph = (nb * cellH * parts[pi].n) / (to - from);
+          body +=
+            '<rect x="' +
+            x.toFixed(1) +
+            '" y="' +
+            +y.toFixed(1) +
+            '" width="' +
+            (cw + 0.6).toFixed(1) +
+            '" height="' +
+            ph.toFixed(1) +
+            '" fill="' +
+            (ABSENCE_COLOR[why] || C.dim) +
+            '" opacity=".5"><title>' +
+            esc('epochs ' + from + '–' + (to - 1) + ' · ' + (parts.length > 1 ? parts[pi].n + ' of ' + (to - from) + ' · ' : '') + (ABSENCE_WHY[why] || why)) +
+            '</title></rect>';
+          y += ph;
+        }
         continue;
       }
       for (j = 0; j < nb; j++) {
@@ -964,7 +1005,8 @@
           absentCols +
           ' of ' +
           bks.length +
-          ' columns carry no spectrum and are drawn in their own reason’s colour. ' +
+          ' columns carry no spectrum and are drawn in the colour of each reason they hold. ' +
+          (mixedCols ? mixedCols + ' of them hold more than one reason, and each reason takes its share of the height. ' : '') +
           refusedEpochs +
           ' of ' +
           n +
@@ -977,8 +1019,34 @@
           ' cells.'
       ) +
       '</p>' +
-      absenceLegend(rows, 'Every epoch in this night carries a spectrum.')
+      /* A (Tern #24090) — a row with bins HAS a spectrum, whatever its reason refuses. The reason
+         `no-band-power` refuses the band shares only, so it is no entry of this legend. */
+      absenceLegend(
+        rows
+          .filter(function (r) {
+            return !r.bins;
+          })
+          .map(function (r) {
+            return { reason: r.reason || 'no-spectrum' };
+          }),
+        'Every epoch in this night carries a spectrum.'
+      )
     );
+  }
+
+  /* The reasons of a group of rows with no spectrum, in order of appearance, each with its count. */
+  function reasonCounts(rows) {
+    var out = [],
+      i,
+      j,
+      why;
+    for (i = 0; i < rows.length; i++) {
+      why = rows[i].reason || 'no-spectrum';
+      for (j = 0; j < out.length && out[j].reason !== why; j++);
+      if (j === out.length) out.push({ reason: why, n: 0 });
+      out[j].n++;
+    }
+    return out;
   }
 
   /* The legend the spectrogram and the absence timeline share: one entry per reason PRESENT, with
@@ -1068,6 +1136,8 @@
       series[k] = pts;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">No epoch in this night published a band share.</p>';
+    var noBand = 0;
+    for (i = 0; i < n; i++) if (rows[i].reason === 'no-band-power') noBand++;
     var sx = function (col) {
       return P.l + (bks.length < 2 ? 0 : (col / (bks.length - 1)) * (CH.W - P.l - P.r));
     };
@@ -1114,7 +1184,8 @@
           bks.length +
           ' groups), because a segment drawn across it would claim a share this night never measured. A group that stands alone between two such groups is a dot (' +
           dots +
-          ' per band).'
+          ' per band).' +
+          (noBand ? ' ' + noBand + ' of ' + n + ' epochs have a spectrum and no power in the five bands, so they count as absent here.' : '')
       ) +
       '</p>'
     );
@@ -1125,6 +1196,33 @@
      fits anything: `swa.fit` carries the slope and the intercept that produced the published
      percentage, so the line a reader sees is the line the number came from. A second fit here would
      be a second calculation of one claim, and the two would part the moment either side changed. */
+  /* The number of a stretch in the night, counted from 0. An export from before D1 numbered its measured list, and one
+     with no number at all takes the place in the list. */
+  function swaNumber(per, i) {
+    var k = per[i].period;
+    return typeof k === 'number' && isFinite(k) ? k : i;
+  }
+  /* What the percentage is a percentage OF. When an earlier stretch is excluded, the start of the line is not a
+     measurement, and the row says so. */
+  function swaAgainst(sw) {
+    var per = sw.periods || [],
+      k = per.length ? swaNumber(per, 0) : 0;
+    return k > 0 ? 'against stretch ' + (k + 1) + ', the first measured one; the line before it is an extrapolation' : 'against the first stretch';
+  }
+
+  /* The part of the fit that the chart can show, from the first place to the place `last`. Delta power is never
+     negative, so a straight fit of a steep decay stops where it reaches zero. `null` when no part is above zero. */
+  function swaFitSpan(fit, last) {
+    var at = function (k) {
+        return fit.intercept + fit.slope * k;
+      },
+      zero = fit.slope ? -fit.intercept / fit.slope : 0,
+      a = at(0) < 0 ? zero : 0,
+      b = at(last) < 0 ? zero : last;
+    if (at(0) < 0 && at(last) < 0) return null;
+    return { from: a, to: b, y0: Math.max(0, at(a)), y1: Math.max(0, at(b)), cut: a > 0 || b < last };
+  }
+
   function swaHtml(summary) {
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
@@ -1133,6 +1231,9 @@
     var P = CH.P,
       H = 170,
       ymx = 0,
+      last = swaNumber(per, per.length - 1),
+      stretches = sw.population ? sw.population.stretches : null,
+      slots = stretches > last + 1 ? stretches : last + 1, // an excluded stretch keeps an empty place
       i,
       v;
     for (i = 0; i < per.length; i++) {
@@ -1140,18 +1241,18 @@
       if (v != null && isFinite(v) && v > ymx) ymx = v;
     }
     if (sw.fit) {
-      v = sw.fit.intercept + sw.fit.slope * (per.length - 1);
+      v = sw.fit.intercept + sw.fit.slope * last;
       if (v > ymx) ymx = v;
       if (sw.fit.intercept > ymx) ymx = sw.fit.intercept;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">Every NREM stretch in this night measured no delta power.</p>';
     var span = CH.W - P.l - P.r,
-      bw = (span / per.length) * 0.62,
+      bw = (span / slots) * 0.62,
       sy = function (y) {
         return H - P.b - (y / ymx) * (H - P.t - P.b);
       },
       cx = function (k) {
-        return P.l + ((k + 0.5) / per.length) * span;
+        return P.l + ((k + 0.5) / slots) * span;
       };
     var body = frameOf(H, ymx >= 1 ? num(ymx, 2) : pow(ymx), '0'),
       bars = '',
@@ -1161,7 +1262,7 @@
       if (v == null || !isFinite(v)) continue;
       bars +=
         '<rect x="' +
-        (cx(i) - bw / 2).toFixed(1) +
+        (cx(swaNumber(per, i)) - bw / 2).toFixed(1) +
         '" y="' +
         sy(v).toFixed(1) +
         '" width="' +
@@ -1171,30 +1272,27 @@
         '" fill="' +
         BAND_COLOR.delta +
         '" opacity=".72" rx="2"><title>' +
-        esc('stretch ' + (i + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
+        esc('stretch ' + (swaNumber(per, i) + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
         '</title></rect>';
-      labs += tx(cx(i).toFixed(1), H - 6, String(i + 1), 'middle');
+      labs += tx(cx(swaNumber(per, i)).toFixed(1), H - 6, String(swaNumber(per, i) + 1), 'middle');
     }
     body += bars + labs;
-    if (sw.fit) {
+    var line = sw.fit ? swaFitSpan(sw.fit, last) : null;
+    if (line) {
       body +=
         '<line x1="' +
-        cx(0).toFixed(1) +
+        cx(line.from).toFixed(1) +
         '" y1="' +
-        sy(sw.fit.intercept).toFixed(1) +
+        sy(line.y0).toFixed(1) +
         '" x2="' +
-        cx(per.length - 1).toFixed(1) +
+        cx(line.to).toFixed(1) +
         '" y2="' +
-        sy(sw.fit.intercept + sw.fit.slope * (per.length - 1)).toFixed(1) +
+        sy(line.y1).toFixed(1) +
         '" stroke="#FF6B7A" stroke-width="1.6" stroke-dasharray="5 3"/>';
     }
     var pop = sw.population || {};
     return (
-      row(
-        'SWA Decay',
-        sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period',
-        sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : 'against the first stretch'
-      ) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -1213,19 +1311,25 @@
           (pop.stretches == null ? '—' : pop.stretches) +
           ' measured and ' +
           (pop.excluded == null ? '—' : pop.excluded) +
-          ' excluded. '
+          ' excluded. An excluded stretch keeps its number and its empty place. '
       ) +
       (sw.fit
         ? esc(
-            'The dashed line is the engine’s own least squares, slope ' +
+            (line ? 'The dashed line' : 'The fit') +
+              ' is the engine’s own least squares, slope ' +
               pow(sw.fit.slope) +
               ' a stretch from ' +
               pow(sw.fit.intercept) +
-              ' at the first, which is the fit the percentage above reports. '
+              ' at stretch 1, which is the fit the percentage above reports. ' +
+              (!line
+                ? 'The fit is below zero at each stretch, and power cannot be, so no line is drawn. '
+                : line.cut
+                  ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
+                  : '')
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
       esc(
-        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch. The x axis counts stretches and not hours.'
+        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
       '</p>'
     );
@@ -1499,7 +1603,7 @@
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(summary));
     var title = $('egKPI');
     if (title) title.style.display = '';
     var sn = synthNote(summary);
@@ -1666,7 +1770,7 @@
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(v));
     if (anchor) anchor.style.display = '';
     var sn = synthNote(v);
     fill('egHypnoCard', 'egHypno', sn + longRecordNote(v) + hypnoHtml(v, null));
@@ -1727,6 +1831,8 @@
     hypModal: hypModal,
     archHtml: archHtml,
     longRecordNote: longRecordNote,
+    archCautionNote: archCautionNote,
+    tileCautionNote: tileCautionNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
     sqTable: sqTable,

@@ -5,17 +5,16 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  * ═════════════════════════════════════════════════════════════════════════════
- * EEGDex — the evaluator of the stage NET, the second model of the same node.
+ * EEGDex — the evaluator of the stage NET, the one stage model of the node.
  * `window.EEGNET`. Brief: `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`.
  *
  * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
  * A model file of schema `tepna.stage-net/1` carries `mu`, `sd`, the hidden
  * width, the layout of the gates in words, and one tensor set per net. This
  * file holds the ARITHMETIC of that layout and no weight. So a better net is a
- * NEW FILE and no new code, exactly as `eegdex-stage-model.js` is for the
- * formula.
+ * NEW FILE and no new code.
  *
- * ── IT SHARES THE FORMULA'S PREPARED INPUT, AND THAT IS MEASURED ─────────────
+ * ── IT TAKES ITS PREPARED INPUT FROM `EEGSTAGE`, AND THAT IS MEASURED ────────
  * The fit's loader reads 36 columns (the 35 of block `eeg`, then
  * `time_of_night`), counts the absent share of those 36 as `miss`, sets
  * `present` from the whole night, fills every non-finite value with 0 and cuts
@@ -49,8 +48,8 @@
  * node may not hold two refusal thresholds.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
- * It is not the shipped stager and it surfaces no number. `eegdex-dsp.js` holds
- * the band-power stager, and that stays the default.
+ * It surfaces no number of its own. `stageSeries` of `eegdex-dsp.js` calls it,
+ * and that is the one stage path of the node.
  */
 (function (root) {
   'use strict';
