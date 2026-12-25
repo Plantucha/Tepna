@@ -2097,6 +2097,12 @@
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
+    /* A generated row marks its event as it marks its measurement (Tern #24406, item 9). A reader of the
+       bus sees events alone. The mark is a fact beside the grade, and the grade does not move. */
+    function _mark(r, meta) {
+      if (r._synthetic === true) meta.synthetic = true;
+      return meta;
+    }
     (rows || []).forEach(function (r) {
       if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
@@ -2108,7 +2114,7 @@
           impulse: 'hrv_low',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (20 - r._rmssd) / 20)).toFixed(2),
-          meta: { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' }
+          meta: _mark(r, { rmssd: r._rmssd, sdnn: r._sdnn, hr: r._hr, evidence: 'measured' })
         });
       if (isFinite(r._stress) && r._stress >= 70)
         // high-stress: Welltory black-box composite (heuristic)
@@ -2118,7 +2124,7 @@
           impulse: 'stress_high',
           node: 'HRVDex',
           conf: +Math.max(0.4, Math.min(0.9, (r._stress - 50) / 50)).toFixed(2),
-          meta: { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' }
+          meta: _mark(r, { stress: r._stress, rmssd: r._rmssd, energy: r._energy, evidence: 'heuristic', derived: true, source: 'welltory-composite' })
         });
     });
     ev.sort(function (a, b) {
@@ -2296,7 +2302,17 @@
            null` — a point, which is honest. */
         coverage: {
           kind: 'sparse',
-          spanSec: t0 != null && last && last._tMs != null ? Math.round((last._tMs - t0) / 1000) : null,
+          /* THE ENVELOPE ENDS AT THE LATEST END OF ALL ROWS (Tern #24406, item 2). It ended at the last
+             START, so one night of 8 h had an envelope of 0 s beside 28,800 recorded seconds. The last
+             row is not always the last to end: a spot row can start inside a night. A row with no
+             length of its own ends where it starts. */
+          spanSec:
+            t0 != null && last && last._tMs != null
+              ? dated.reduce(function (end, r) {
+                  var len = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : 0;
+                  return Math.max(end, Math.round((r._tMs - t0) / 1000) + len);
+                }, 0)
+              : null,
           segments: dated.map(function (r) {
             var d = r._spanMin != null && isFinite(r._spanMin) ? Math.round(r._spanMin * 60) : null;
             return { startMs: r._tMs, durSec: d };
@@ -2384,7 +2400,9 @@
              so without this key a refused score and a file with no score column read the same. A row that
              holds a score has no reason, and a row that never had one gives null. */
           scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
-          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
+          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null,
+          // Why the row states no length (`stage-block-partial`), null when nothing refused one.
+          spanReason: r._spanMin == null && typeof r._spanReason === 'string' && r._spanReason ? r._spanReason : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A

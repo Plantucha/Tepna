@@ -2825,6 +2825,52 @@
       T.ok('∅ two rows with a null stamp have no day between them', Number.isNaN(nul.d_rmssd_delta_pct), String(nul.d_rmssd_delta_pct));
       T.ok('∅ …and no window', !Number.isFinite(nul.d_rmssd_cv7), String(nul.d_rmssd_cv7));
     });
+    group('HRVDex export — the envelope ends at the latest end, a generated event is marked, and a refused length has its reason (#24406)', 'hrvdex-dsp · export · absence', function (T) {
+      var D = env.HRVDex;
+      var B = D && (D._bare || D);
+      if (!D || typeof D.compute !== 'function' || !B._envToSeed || !B._rowFromSeed) {
+        T.skip('HRVDex.compute', 'not co-loaded');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 5, 22);
+      var MIN = 6e4;
+      var row = function (startMin, spanMin, more) {
+        return Object.assign({ _tMs: t0 + startMin * MIN, _rmssd: 40, _sdnn: 50, _spanMin: spanMin }, more || {});
+      };
+      var cov = function (rows) {
+        var c = D.compute(rows).recording.coverage;
+        return c.spanSec + '/' + c.recordedSec;
+      };
+      T.eq('one night of 8 h has an envelope of 8 h', cov([row(0, 480)]), '28800/28800');
+      T.eq('a spot row inside the night does not shorten the envelope', cov([row(0, 480), row(240, 5)]), '28800/29100');
+      T.eq('a last row with a length ends the envelope at its own end', cov([row(0, 480), row(1440, 480)]), '115200/57600');
+      T.eq('CONTROL · rows with no length end where they start', cov([row(0, null), row(1440, null)]), '86400/null');
+      T.eq('CONTROL · one row with no length is a point', cov([row(0, null)]), '0/null');
+      T.eq('CONTROL · with no dated row there is no export', D.compute([{ _tMs: null, _rmssd: 40 }]), null);
+
+      var evs = function (more) {
+        return D.compute([row(0, 5, Object.assign({ _rmssd: 12, _stress: 90 }, more))]).ganglior_events;
+      };
+      var made = evs({ _synthetic: true });
+      var real = evs({});
+      T.eq('a generated row marks both of its events', made.map((e) => e.impulse + ':' + e.meta.synthetic).join(), 'hrv_low:true,stress_high:true');
+      T.eq('…and the grade and the confidence do not move', made.map((e) => e.meta.evidence + e.conf).join(), real.map((e) => e.meta.evidence + e.conf).join());
+      T.ok('CONTROL · a real row has events with no such key', real.length === 2 && !real.some((e) => 'synthetic' in e.meta), JSON.stringify(real));
+
+      var viaSeed = function (rec, sm) {
+        var seed = B._envToSeed({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: Object.assign({ startEpochMs: t0 }, rec),
+          sleep: sm ? { stageMinutes: sm } : null,
+          hrv: { time: { rmssd: 40, sdnn: 50 } }
+        });
+        return D.compute([B._rowFromSeed(seed)]).measurements[0].spanReason;
+      };
+      T.eq('a partial stage block names why the row has no length', viaSeed({}, { Wake: 20, REM: 90, N2: 200 }), 'stage-block-partial');
+      T.eq('CONTROL · a full block has a length and no reason', viaSeed({}, { Wake: 20, REM: 90, NREM: 300 }), null);
+      T.eq('CONTROL · a stated length needs no reason', viaSeed({ durationMin: 400 }, { Wake: 20, REM: 90, N2: 200 }), null);
+      T.eq('CONTROL · a vendor row carries the key as null', D.compute([row(0, null)]).measurements[0].spanReason, null);
+    });
     group(
       'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
       'hrvdex-dsp · hrvdex-render · absence · import · export',

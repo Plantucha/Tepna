@@ -215,6 +215,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 17.1,
         "energy": 62.2,
@@ -248,6 +249,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 17,
         "energy": 61.2,
@@ -281,6 +283,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 17.2,
         "energy": 60.4,
@@ -314,6 +317,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 17.6,
         "energy": 59.7,
@@ -347,6 +351,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 18.2,
         "energy": 59.2,
@@ -380,6 +385,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 18.9,
         "energy": 59,
@@ -413,6 +419,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 19.9,
         "energy": 59,
@@ -446,6 +453,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 21,
         "energy": 59.3,
@@ -479,6 +487,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 22.2,
         "energy": 59.8,
@@ -512,6 +521,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 23.5,
         "energy": 60.5,
@@ -545,6 +555,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 24.8,
         "energy": 61.3,
@@ -578,6 +589,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 26.1,
         "energy": 62.3,
@@ -611,6 +623,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 27.4,
         "energy": 63.5,
@@ -644,6 +657,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 28.7,
         "energy": 64.6,
@@ -677,6 +691,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 29.8,
         "energy": 65.8,
@@ -710,6 +725,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 30.8,
         "energy": 67,
@@ -743,6 +759,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 31.6,
         "energy": 68.1,
@@ -776,6 +793,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 32.3,
         "energy": 69.1,
@@ -809,6 +827,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 32.7,
         "energy": 69.9,
@@ -842,6 +861,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 33,
         "energy": 70.5,
@@ -875,6 +895,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 33,
         "energy": 70.8,
@@ -908,6 +929,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 32.8,
         "energy": 71,
@@ -941,6 +963,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 32.4,
         "energy": 70.9,
@@ -974,6 +997,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 31.7,
         "energy": 70.6,
@@ -1007,6 +1031,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 30.9,
         "energy": 70,
@@ -1040,6 +1065,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 29.9,
         "energy": 69.3,
@@ -1073,6 +1099,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 28.8,
         "energy": 68.4,
@@ -1106,6 +1133,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 27.6,
         "energy": 67.3,
@@ -1139,6 +1167,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 26.3,
         "energy": 66.2,
@@ -1172,6 +1201,7 @@
       "pnn50Reason": null,
       "scoreReason": null,
       "analyzablePct": null,
+      "spanReason": null,
       "composites": {
         "stress": 25,
         "energy": 65,
