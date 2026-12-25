@@ -257,8 +257,9 @@ def update(captures: str, devices: list[dict], today: _dt.date, state: dict | No
 
     `done` is one list PER DEVICE, so a device that joins the config later still gets its earlier nights.
     A device whose config address changes is another unit under an old name: its figures and its latches start
-    again, and the nights of the old unit are not read a second time. A cell that is good again after a push
-    (`recovered`) opens its latch, so the next cell can push too."""
+    again, and the nights of the old unit are not read a second time. The figures of the old unit stay in
+    `other_units` under their address, and come back when the config names that address again. A cell that is
+    good again after a push (`recovered`) opens its latch, so the next cell can push too."""
     state = copy.deepcopy(state or {})
     shared = state.pop("done", None) or []  # one list for all devices, in a state from before 2026-12-25
     for rec in state.values():
@@ -273,7 +274,10 @@ def update(captures: str, devices: list[dict], today: _dt.date, state: dict | No
         rec = state.setdefault(d["name"], {"nights": {}, "noise": {}, "done": []})
         addr = (d.get("address") or "").lower()
         if addr and rec.get("address", addr) != addr:
-            rec = state[d["name"]] = {"nights": {}, "noise": {}, "done": rec["done"]}
+            done, units = rec.pop("done"), rec.pop("other_units", {})
+            units[rec["address"]] = rec
+            back = units.pop(addr, {"nights": {}, "noise": {}})
+            rec = state[d["name"]] = {**back, "done": done, "other_units": units}
         if addr:
             rec["address"] = addr
     last_settled = (today - _dt.timedelta(days=1)).isoformat()

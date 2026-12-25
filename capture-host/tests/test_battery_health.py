@@ -410,7 +410,25 @@ def test_a_new_address_under_an_old_name_starts_again(tmp_path):
     assert none["Ring TEST"] == rec, "a config without an address is no new unit"
     new = {**RING, "address": "AA:BB:CC:DD:EE:FF"}
     st = bh.update(args[0], [new], args[1], {"Ring TEST": rec})
-    assert st["Ring TEST"] == {**EMPTY, "done": rec["done"], "address": "aa:bb:cc:dd:ee:ff"}
+    units = {"other_units": {rec["address"]: {k: v for k, v in rec.items() if k != "done"}}}
+    assert st["Ring TEST"] == {**EMPTY, "done": rec["done"], "address": "aa:bb:cc:dd:ee:ff", **units}
+
+
+def test_an_address_that_comes_back_finds_its_old_figures(tmp_path):
+    """Two units change places twice under one name. Each keeps its own figures and its own latch."""
+    caps, day = tmp_path / "captures", dt.date(2026, 9, 3)
+    one, two = RING, {**RING, "address": "AA:BB:CC:DD:EE:FF"}
+    _night(caps, 1, one, 3.0)
+    first = bh.update(str(caps), [one], day, None)
+    first["Ring TEST"]["alerted_capacity"] = 70
+    second = bh.update(str(caps), [two], day, first)
+    assert second["Ring TEST"]["nights"] == {} and "alerted_capacity" not in second["Ring TEST"]
+    second["Ring TEST"]["nights"]["2026-09-02"] = 5.0
+    back = bh.update(str(caps), [one], day, second)["Ring TEST"]
+    assert back.pop("other_units") == {
+        "aa:bb:cc:dd:ee:ff": {"nights": {"2026-09-02": 5.0}, "noise": {}, "address": "aa:bb:cc:dd:ee:ff"}
+    }
+    assert back == first["Ring TEST"] and back["nights"], "the first unit reads as it did before"
 
 
 def _drains(*parts):
