@@ -353,7 +353,7 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha e65ee146afbb
+   @port-sha c1b74b513016
    RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
    more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
    it has no reason to give.
