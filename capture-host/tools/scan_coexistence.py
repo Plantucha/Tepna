@@ -268,12 +268,21 @@ def verdict_sample() -> dict:
 
 async def _run(adapter: str, cycles: int, window: float, out_path: str) -> int:
     """Alternate passive-scan windows and record their boundaries. A real window needs a radio; the
-    ledger, the kwargs and the silent-radio refusal are unit-tested with the scanner stubbed."""
+    ledger, the kwargs and the silent-radio refusal are unit-tested with the scanner stubbed.
+
+    Each window goes to the ledger when it ends, so a scan that fails later costs the open window and no
+    measured one. The file opens BEFORE the first window: a path that refuses a write shows then, and not
+    after the radio time. A file that holds windows is refused, because a new run would replace them."""
     import asyncio
 
     import capture
     from bleak import BleakScanner
 
+    with open(out_path, "a", encoding="utf-8"):
+        pass
+    if os.path.getsize(out_path):
+        print(f"⚠ {out_path} already holds data: name a new file, so that its windows stay")
+        return 2
     rows: list[dict] = []
     for i in range(cycles):
         for state in ("off", "on"):
@@ -292,9 +301,7 @@ async def _run(adapter: str, cycles: int, window: float, out_path: str) -> int:
                 # ⚠️ `or_patterns` IS NOT OPTIONAL (2026-12-07). bleak's BlueZ backend raises
                 # BleakError('passive scanning mode requires bluez or_patterns') in the SCANNER
                 # CONSTRUCTOR, before any radio work, so a window built without the filter throws on
-                # the FIRST ON cycle — and because the ledger below is written only after every cycle
-                # returns, that throw also loses the OFF window already measured. The filter comes
-                # from `capture._passive_scan_kw`, which is one source with the presence scanner: a
+                # the FIRST ON cycle. The filter comes from `capture._passive_scan_kw`, which is one source with the presence scanner: a
                 # matrix window and a harvest window must filter identically, or the matrix certifies
                 # a radio configuration the daemon never uses.
                 bluez = capture._passive_scan_kw({})["bluez"]
@@ -304,18 +311,19 @@ async def _run(adapter: str, cycles: int, window: float, out_path: str) -> int:
                     else BleakScanner(detection_callback=cb, scanning_mode="passive", bluez=bluez)
                 )
                 await scanner.start()
-                await asyncio.sleep(window)
-                await scanner.stop()
+                try:
+                    await asyncio.sleep(window)
+                finally:  # an operator's Ctrl-C lands here: a scan must not go on into the capture
+                    await scanner.stop()
             else:
                 await asyncio.sleep(window)
             t1 = _dt.datetime.now().timestamp()
             rows.append(
                 {"t_start": t0, "t_end": t1, "state": state, "adapter": adapter, "cycle": i, "sightings": len(seen)}
             )
+            with open(out_path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rows[-1]) + "\n")
             print(f"  cycle {i + 1}/{cycles} {state:3}  {t1 - t0:6.1f}s  sightings={len(seen)}", flush=True)
-    with open(out_path, "w", encoding="utf-8") as fh:
-        for r in rows:
-            fh.write(json.dumps(r) + "\n")
     on_sight = sum(int(r["sightings"]) for r in rows if r["state"] == "on")
     print(f"\nwrote {len(rows)} windows → {out_path}")
     if not on_sight:

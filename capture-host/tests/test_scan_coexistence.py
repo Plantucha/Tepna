@@ -10,6 +10,8 @@ pure and is tested here, because the output of this tool is what the owner reads
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tools.scan_coexistence import (  # noqa: E402
     MIN_ARRIVALS_PER_POPULATION,
@@ -242,8 +244,7 @@ def test_a_scan_that_SAW_something_exits_0_and_main_dispatches_run(tmp_path, mon
 def test_an_ON_window_carries_the_or_patterns_filter_the_BlueZ_backend_demands(tmp_path, monkeypatch):
     """⚠️ The filter is a PRECONDITION, not a refinement: bleak's BlueZ backend raises
     BleakError('passive scanning mode requires bluez or_patterns') inside the scanner CONSTRUCTOR, so a
-    patternless window throws on the first ON cycle and `_run` — which writes its ledger only after
-    every cycle returns — loses the OFF window it already measured. The stub below REFUSES exactly the
+    patternless window throws on the first ON cycle. The stub below REFUSES exactly the
     way that backend does, so this test fails if the filter stops being sent. It also pins the filter to
     `capture._passive_scan_kw`, one source with the presence scanner."""
     import asyncio, json
@@ -290,3 +291,103 @@ def test_an_ON_window_carries_the_or_patterns_filter_the_BlueZ_backend_demands(t
     assert kw["bluez"].keys() == {"or_patterns"}, "no adapter pin here — the matrix pins with `adapter=`"
     rows = [json.loads(ln) for ln in out.read_text().splitlines()]
     assert [r["sightings"] for r in rows] == [0, 1]
+
+
+def _stub_radio(monkeypatch, *, fail_start_at=0, sleep=None):
+    """A scanner that sees one device per window; `fail_start_at` is the ON window whose start raises."""
+    import asyncio
+
+    import bleak
+
+    log: list[str] = []
+
+    class _Dev:
+        address = "AA:BB:CC:DD:EE:FF"
+
+    class _Scanner:
+        def __init__(self, **kw):
+            self.cb = kw["detection_callback"]
+
+        async def start(self):
+            log.append("start")
+            if log.count("start") == fail_start_at:
+                raise bleak.exc.BleakError("the radio went away")
+            self.cb(_Dev(), None)
+
+        async def stop(self):
+            log.append("stop")
+
+    monkeypatch.setattr(bleak, "BleakScanner", _Scanner)
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(asyncio, "sleep", sleep(log) if sleep else lambda *_a, **_k: real_sleep(0))
+    return log
+
+
+def test_a_scan_that_fails_later_keeps_each_window_already_measured(tmp_path, monkeypatch):
+    """The ledger is written window by window. The second ON window fails here: the three windows before
+    it are on disk, and the one that was open has no row."""
+    import asyncio, json
+
+    import bleak
+    from tools import scan_coexistence as sc
+
+    _stub_radio(monkeypatch, fail_start_at=2)
+    out = tmp_path / "w.jsonl"
+    with pytest.raises(bleak.exc.BleakError, match="the radio went away"):
+        asyncio.run(sc._run("", 3, 0.0, str(out)))
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    assert [(r["cycle"], r["state"]) for r in rows] == [(0, "off"), (0, "on"), (1, "off")]
+
+
+def test_a_stop_in_the_middle_of_a_window_stops_the_scan(tmp_path, monkeypatch):
+    """Ctrl-C cancels the run inside the ON window. The scan must stop then, and the window has no row."""
+    import asyncio, json
+
+    from tools import scan_coexistence as sc
+
+    def sleep(log):
+        async def _sleep(*_a, **_k):
+            if log:  # the scan runs: this is the ON window
+                raise asyncio.CancelledError
+
+        return _sleep
+
+    log = _stub_radio(monkeypatch, sleep=sleep)
+    out = tmp_path / "w.jsonl"
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(sc._run("", 1, 0.0, str(out)))
+    assert log == ["start", "stop"]
+    assert [json.loads(ln)["state"] for ln in out.read_text().splitlines()] == ["off"]
+
+
+def test_a_file_that_holds_windows_is_refused_and_an_empty_one_is_used(tmp_path, monkeypatch, capsys):
+    import asyncio
+
+    from tools import scan_coexistence as sc
+
+    log = _stub_radio(monkeypatch)
+    out = tmp_path / "w.jsonl"
+    out.write_text('{"state": "off"}\n')
+    assert asyncio.run(sc._run("", 1, 0.0, str(out))) == 2
+    assert out.read_text() == '{"state": "off"}\n' and log == []
+    assert f"{out} already holds data" in capsys.readouterr().out
+    out.write_text("")  # what a run leaves that failed before its first window ended
+    assert asyncio.run(sc._run("", 1, 0.0, str(out))) == 0
+    assert len(out.read_text().splitlines()) == 2
+
+
+def test_a_path_that_refuses_a_write_shows_before_the_first_window(tmp_path, monkeypatch):
+    import asyncio
+
+    from tools import scan_coexistence as sc
+
+    def sleep(log):
+        async def _sleep(*_a, **_k):
+            log.append("window")  # the OFF window comes first, and it takes time too
+
+        return _sleep
+
+    log = _stub_radio(monkeypatch, sleep=sleep)
+    with pytest.raises(FileNotFoundError):
+        asyncio.run(sc._run("", 1, 0.0, str(tmp_path / "absent" / "w.jsonl")))
+    assert log == []
