@@ -353,13 +353,16 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha dcdcfabe9035
+   @port-sha e65ee146afbb
    RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
    more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
    it has no reason to give.
    RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
    beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
    of the result, which no caller of this copy reads.
+   RECONCILED 2026-12-24 against that source text. The worker's leg now publishes the reason of an
+   artifact gate that did not run (`artifactGateReason`) and `null` seconds for it. This copy runs no
+   artifact gate, so no line of it changes and no number it publishes moves.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
