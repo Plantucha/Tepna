@@ -1330,6 +1330,7 @@
        · read, no row at all      → { seams: 0, examined: m, reason: null }       — a MEASURED zero
        · read, rows off the axis  → { seams: n, placed: p, reason: 'seams-unplaced-on-axis' }
        · foreign stream declared  → { seams: null, sidecarStream: s, reason: 'seam-foreign-stream' }
+       · no mark of a sidecar     → { seams: null, reason: 'seam-sidecar-unreadable' } — see below
      `seams` counts every row this reader kept, placed or not, because the FILE recorded them either
      way; `placed` is what reached the refusal, and the two differing is itself the finding. */
   /* `deviceAxis` carries the sidecar header's own `device_axis=` token through every state above,
@@ -1341,9 +1342,34 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
+  /* SM-1 (Tern #26544) — A SIDECAR THAT NOBODY COULD READ IS NOT A MEASURED ZERO. The text `junk`,
+     an HTML page and a cut first line all parse to an object with no row, and the last arm of the
+     state function then published `seams: 0` about a file that said nothing. The rule has FOUR
+     marks, and all four must be absent: no parameter line, no column header, no final line and no
+     data row. `sawHeader` alone is not the rule, because an old file can have rows and no header.
+     The stream, the bound and the examined count are read too: the parser fills them only from one
+     of the four marks, but the frame road can hand over an object that an older build made, with
+     those keys and without `params`. Such an object keeps the reading it has today.
+     A sidecar with a header and no row keeps its measured 0. */
+  function _ppgSeamSidecarUnreadable(sc) {
+    return (
+      !sc.params &&
+      !sc.stream &&
+      !sc.sawHeader &&
+      !(sc.sessions && sc.sessions.length) &&
+      sc.seamsReported == null &&
+      sc.examined == null &&
+      sc.boundMs == null &&
+      !sc.dataRows &&
+      !(sc.rows && sc.rows.length)
+    );
+  }
   function _ppgSeamState(rec, placed, unplaced, beforeStart) {
     const sc = rec && rec.seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: (rec && rec.seamsSidecarErr) || 'no-seam-sidecar' };
+    if (_ppgSeamSidecarUnreadable(sc)) {
+      return { deviceAxis: null, seams: null, examined: null, placed: 0, unplaced: 0, boundMs: null, reason: 'seam-sidecar-unreadable' };
+    }
     if (sc.placedNone) {
       return {
         seams: null,
@@ -10647,6 +10673,11 @@
               state: 'absent',
               reason: h.absentWhy('_PPGSEAMS.txt', 'the seam count is unknown rather than zero')
             };
+      if (ss.reason === 'seam-sidecar-unreadable')
+        return {
+          state: 'not-read',
+          reason: 'the reader ran and could not read the file (no parameter line, no column header, no final line and no data row), so the seam count is unknown rather than zero: ' + ss.reason
+        };
       if (ss.reason) return { state: 'not-read', reason: 'the reader ran and placed no row: ' + ss.reason };
       return { state: 'read', reason: null };
     },
