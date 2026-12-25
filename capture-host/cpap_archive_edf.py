@@ -99,6 +99,23 @@ def spans(all_runs: list[dict]) -> list[tuple[int, int, list[dict]]]:
     return [c for c in cut if c[2]]
 
 
+def overlaps(found: list[dict]) -> list[tuple[int, int, int]]:
+    """`(start, end, samples left out)` where a run of ONE signal starts before an earlier run ends.
+
+    `write_store` fills each span from one run, the one that starts last. The samples that the earlier run
+    has there reach no file, and before this function nothing said so."""
+    out = []
+    top = None
+    for r in sorted(found, key=lambda r: r["start"]):
+        if top is not None and r["start"] < top["end"]:
+            lo, hi, step = r["start"], min(r["end"], top["end"]), top["step"]
+            # Whole sample times of `top` in lo..hi, `hi` excluded: the two runs need not share a phase.
+            out.append((lo, hi, (top["start"] - lo) // step - (top["start"] - hi) // step))
+        if top is None or r["end"] > top["end"]:
+            top = r
+    return out
+
+
 def zone_of(periods: list[tuple[int, int, int]], start_ms: int) -> int | None:
     """The device's offset in minutes from the Summary period that holds `start_ms`, or None."""
     return next((tz for lo, hi, tz in periods if lo <= start_ms < hi), None)
@@ -224,7 +241,7 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
     superseded: set[pathlib.Path] = set()
     written: set[pathlib.Path] = set()
     periods = read_periods(root)
-    files, problems, refused, samples, all_runs = [], [], [], {}, []
+    files, problems, refused, doubled, samples, all_runs = [], [], [], [], {}, []
     for signal in (s for specs in FILES.values() for s, _label, _unit in specs):
         blocks, bad = cpap_rc03.read_blocks(root, signal, since)
         problems += bad
@@ -233,10 +250,15 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
         found = runs(signal, [b for b, r in zip(blocks, reasons, strict=True) if not r])
         samples[signal] = {"read": sum(len(r["raw"]) for r in found), "written": 0}
         all_runs += found
+        doubled += [
+            f"{signal} at {lo}: two rounds overlap for {hi - lo} ms, and {n} samples of the earlier one are in no file"
+            for lo, hi, n in overlaps(found)
+            if cut_ms is None or lo >= cut_ms
+        ]
     complete = not problems
     # After `complete`. A block that no EDF can hold was in no earlier file either. And a sidecar that does not
     # read holds back the files that share its time, below: one of an old night must not stop tonight's file.
-    problems += refused
+    problems += refused + doubled
     problems += [f"{p.parent.name}/{p.stem}.json: the sidecar does not read" for p in sorted(unread)]
     for lo, hi, covering in spans(all_runs):
         if cut_ms is not None and lo < cut_ms:

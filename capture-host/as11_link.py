@@ -98,12 +98,13 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
     notification re-parses the same bad bytes and breaks again, and the link goes permanently deaf. So
     a failed CRC RESYNCS inside this call, and None keeps its one meaning - "no complete frame yet".
 
-    The two failures resync differently, and the difference is what the header CRC buys:
-      * header CRC bad  -> `length` is not trustworthy, so advance past this sync word only (+4) and
-        rescan. A corrupt header costs one resync, never the connection.
-      * payload CRC bad -> the header verified, so `length` IS trustworthy and the frame boundary is
-        known: skip the whole frame. Rescanning inside a frame whose extent we know would be hunting
-        a sync word in payload bytes.
+    The two failures resync the same way: advance past this sync word only (+4) and rescan.
+      * header CRC bad  -> `length` is not trustworthy. A corrupt header costs one resync, never the
+        connection.
+      * payload CRC bad -> `length` is what the machine SENT, and not what arrived. When the link lost
+        bytes, the next frame starts inside that length, and a skip of the whole frame removed that good
+        frame too. A sync word in payload bytes costs nothing: a frame is taken only when both CRCs hold,
+        and nothing inside the stated length is reported a second time.
 
     `on_bad_crc(kind)` is called once per corrupt frame skipped, kind in {"header", "payload"}.
     INJECTED rather than imported so this module stays dependency-free (see the module header); the
@@ -118,6 +119,7 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
     """
     sync = struct.pack("<I", FIG_SYNC)
     pos = 0
+    told = 0  # a failure before this index lies in the length of a frame that was reported already
     while True:
         start = buffer.find(sync, pos)
         if start < 0 or len(buffer) - start < FIG_HEADER_LEN:
@@ -125,7 +127,7 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
         header = buffer[start + 4 : start + 12]
         (hcrc,) = struct.unpack_from("<I", buffer, start + 12)
         if zlib.crc32(header) & 0xFFFFFFFF != hcrc:
-            if on_bad_crc is not None:
+            if on_bad_crc is not None and start >= told:
                 on_bad_crc("header")
             pos = start + 4  # length untrustworthy - rescan just past the sync word
             continue
@@ -135,9 +137,10 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
             return None  # genuinely incomplete: wait for bytes, do not resync
         payload = buffer[start + FIG_HEADER_LEN : end]
         if zlib.crc32(payload) & 0xFFFFFFFF != pcrc:
-            if on_bad_crc is not None:
+            if on_bad_crc is not None and start >= told:
                 on_bad_crc("payload")
-            pos = end  # header verified => boundary known => skip the frame
+            told = max(told, end)
+            pos = start + 4  # the next frame can start inside this length - rescan, as for the header
             continue
         return vcid, payload, buffer[end:]
 

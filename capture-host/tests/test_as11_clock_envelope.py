@@ -5,6 +5,8 @@ whole time; the live stream never passed one. So every envelope said UNKNOWN whi
 beside the capture holding the answer, and a reconciliation joining a device-stamped EDF to a
 host-stamped night read the AS11's ~21 fast minutes as a real gap."""
 
+import random
+
 import acq_evidence as ae
 import as11_clock as A
 import capture
@@ -494,3 +496,62 @@ def test_the_provider_says_that_the_clocks_moved_apart_and_not_which_one(tmp_pat
     caplog.clear()
     (tmp_path / "AS11CLOCK.csv").write_text(_sidecar())
     assert capture._as11_clock_offset(str(tmp_path)).offset_sec == AHEAD_S and not caplog.records
+
+
+# ── only the end of the file is read (the caller holds the event loop) ───────────────────────────────
+def _file(tmp_path, rows):
+    p = tmp_path / "AS11CLOCK.csv"
+    p.write_text(_text(rows))
+    return p
+
+
+def test_the_end_of_a_long_file_gives_the_answer_of_the_whole_file(tmp_path):
+    """40 made-up files of 3,000 rows, each with steps, bad rows and gaps. A step near the start of the
+    window is the case that needs the rows before it."""
+    rng = random.Random(7)
+    short = 0
+    for _ in range(40):
+        off, t, rows = 1260.0, H0, []
+        for _ in range(3000):
+            t += rng.choice([30.0] * 30 + [900.0])
+            off += rng.choice([0.0] * 300 + [45.0, -45.0])
+            rows.append((t, t + off + rng.choice([0.0] * 60 + [4000.0])))
+        p = _file(tmp_path, rows)
+        text = A.newest_text(p, window_s=3600.0, first_read=8192)
+        short += len(text) < p.stat().st_size / 2
+        whole = A.offset_for_envelope(p.read_text(), window_s=3600.0)
+        assert A.offset_for_envelope(text, window_s=3600.0) == whole
+    assert short == 40, "each read must leave out most of the file, or this test compares a file with itself"
+
+
+def test_the_read_grows_until_ten_rows_lie_before_the_window(tmp_path):
+    p = _file(tmp_path, _rows(*[1260.0] * 400))
+    line = len(p.read_text().splitlines(keepends=True)[-2])
+    for rows_before, grows in ((10, False), (9, True)):
+        # A read that starts in the middle of a line gives the whole lines after it.
+        take = (21 + rows_before) * line + line // 2
+        got = A.newest_text(p, window_s=600.0, first_read=take).splitlines()
+        assert (len(got) > 100) is grows and (len(got) == 21 + rows_before) is not grows
+        assert all(x.count(";") == got[-1].count(";") for x in got)
+    # 20 rows are too few and 80 are not: the second read holds the same window and stops there.
+    assert 70 < len(A.newest_text(p, window_s=600.0, first_read=20 * line).splitlines()) < 90
+
+
+def test_a_file_shorter_than_the_first_read_is_read_whole(tmp_path):
+    p = _file(tmp_path, _rows(*[1260.0] * 5))
+    assert A.newest_text(p) == p.read_text()
+    assert A.newest_text(p, first_read=p.stat().st_size) == p.read_text()
+
+
+def test_a_host_clock_that_went_back_gives_the_whole_file(tmp_path):
+    p = _file(tmp_path, _rows(*[1260.0] * 300, t0=H0 + 9e6) + _rows(*[1260.0] * 5))
+    assert A.newest_text(p, first_read=400) == p.read_text()
+
+
+def test_the_provider_does_not_parse_the_months_before(tmp_path, monkeypatch):
+    p = _file(tmp_path, _rows(*[1260.0] * 60000))
+    seen = []
+    real = A.anchor_rows
+    monkeypatch.setattr(A, "anchor_rows", lambda t: seen.append(len(t)) or real(t))
+    assert capture._as11_clock_offset(str(tmp_path)).offset_sec == 1260.0
+    assert max(seen) <= A.NEWEST_BYTES < p.stat().st_size / 8

@@ -5,6 +5,7 @@
 # therapy night ships in the tree.
 import json
 import pathlib
+from datetime import datetime, timezone
 
 import pytest
 from test_cpap_rc03 import T0, _f, _m, _outer, _store, _z
@@ -576,3 +577,77 @@ def test_a_refused_block_is_named_and_the_rest_is_written(tmp_path):
         FLOW: {"read": 1000, "written": 1000},
         **{s: {"read": 0, "written": 0} for s in (MASK, INSP, LEAK)},
     }
+
+
+# ── two rounds that overlap ──────────────────────────────────────────────────────────────────────────
+def test_two_rounds_that_overlap_are_named_with_the_samples_left_out(tmp_path):
+    """The second round starts 100 s before the first one ends. One of the two fills these 100 s, and the
+    50 samples of the other one reached no file with no word about it."""
+    res = _run(tmp_path, [(LEAK, _signal(LEAK, NIGHT, 300)), (LEAK, _signal(LEAK, NIGHT + 200000, 300))])
+    assert res["problems"] == [
+        f"{LEAK} at {NIGHT + 200000}: two rounds overlap for 100000 ms, and 50 samples of the earlier one are in no file"
+    ]
+    assert res["samples"][LEAK] == {"read": 300, "written": 250}
+
+
+def test_an_overlap_does_not_hold_back_a_better_file(tmp_path):
+    """The overlap stays in the store for good, so it must not act as a round that did not read."""
+    rounds = [(LEAK, _signal(LEAK, NIGHT, 300)), (LEAK, _signal(LEAK, NIGHT + 200000, 300))]
+    (tmp_path / "before").mkdir()
+    _run(tmp_path / "before", rounds[:1])
+    (tmp_path / "before" / "out").rename(tmp_path / "out")
+    res = _run(tmp_path, rounds)
+    assert len(res["problems"]) == 1 and "two rounds overlap" in res["problems"][0]
+    assert res["samples"][LEAK]["written"] == 250
+
+
+def _r(start, end, step=2000):
+    return {"signal": LEAK, "step": step, "start": start, "end": end}
+
+
+@pytest.mark.parametrize(
+    "found, want",
+    [
+        ([_r(0, 10000), _r(10000, 20000)], []),
+        ([_r(0, 10000), _r(9999, 20000)], [(9999, 10000, 0)]),
+        ([_r(0, 10000), _r(8000, 20000)], [(8000, 10000, 1)]),
+        ([_r(0, 10000), _r(7999, 20001)], [(7999, 10000, 1)]),
+        ([_r(0, 10000), _r(6001, 20001)], [(6001, 10000, 1)]),
+        ([_r(8000, 20000), _r(0, 10000)], [(8000, 10000, 1)]),
+        ([_r(0, 90000), _r(4000, 6000), _r(8000, 12000)], [(4000, 6000, 1), (8000, 12000, 2)]),
+        ([_r(0, 10000, 5000), _r(0, 10000, 1000)], [(0, 10000, 2)]),
+        ([_r(0, 90000), _r(7999, 8001)], [(7999, 8001, 1)]),
+    ],
+    ids=[
+        "none",
+        "one ms",
+        "one sample",
+        "a phase",
+        "a phase that skips one",
+        "order",
+        "inside",
+        "same start",
+        "shorter than one step",
+    ],
+)
+def test_the_overlaps_of_one_signal(found, want):
+    assert A.overlaps(found) == want
+
+
+def test_two_signals_at_one_time_do_not_overlap(tmp_path):
+    assert _run(tmp_path, [(s, _signal(s, NIGHT, 80)) for s in FIELD])["problems"] == []
+
+
+@pytest.mark.parametrize("days, named", [(2, True), (1, False)])
+def test_an_old_overlap_is_not_named_again_each_day(tmp_path, days, named):
+    later = NIGHT + 36 * 3600000
+    rounds = [(LEAK, NIGHT, 300), (LEAK, NIGHT + 200000, 300), (LEAK, later, 80)]
+    rows = [("sum.bin", "Summary", _summary() + _summary(T0 + 86400000))]
+    rows += [(f"{i}.bin", s, _signal(s, at, n)) for i, (s, at, n) in enumerate(rounds)]
+    root = _store(tmp_path / "s", rows)
+    monkey = datetime.fromtimestamp((later + 80000) / 1000, tz=timezone.utc)
+    ledger = pathlib.Path(root, "cpap_spool_ledger.jsonl")
+    lines = [json.loads(x) for x in ledger.read_text().splitlines()]
+    ledger.write_text("".join(json.dumps({**x, "ts": monkey.isoformat()}) + "\n" for x in lines))
+    got = A.write_store(root, str(tmp_path / "out"), days)["problems"]
+    assert any("two rounds overlap" in x for x in got) is named

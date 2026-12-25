@@ -28,6 +28,7 @@ from typing import NamedTuple, TypedDict
 import calendar
 import datetime as _dt
 import math
+import os
 import re
 import statistics
 
@@ -43,6 +44,7 @@ __all__ = [
     "ClockSidecar",
     "DEVICE_QUANTUM_S",
     "MIN_RATE_ANCHORS",
+    "newest_text",
     "offset_for_envelope",
     "split_steps",
     "STEP_S",
@@ -310,6 +312,32 @@ def anchor_rows(text) -> list[tuple[float, float]]:
         if math.isfinite(host_s) and math.isfinite(dev_s):
             rows.append((host_s, dev_s))
     return rows
+
+
+# How much of the end of the file the first read takes. 12 h of rows at one row in 30 s are about 110 kB.
+NEWEST_BYTES = 256 * 1024
+# The rows before the window that `split_steps` needs: the row before a step, and the bad rows beside it.
+ROWS_BEFORE_WINDOW = 10
+
+
+def newest_text(path, *, window_s=ENVELOPE_WINDOW_S, first_read=NEWEST_BYTES) -> str:
+    """The end of `AS11CLOCK.csv` that `offset_for_envelope` needs, and not the months before it.
+
+    The caller runs on the event loop of the daemon, and a parse of the whole file held that loop for about
+    0.3 s at 190,000 rows. The file grows each day. The read grows by four until at least
+    `ROWS_BEFORE_WINDOW` rows lie before the window of the last row, or until it holds the whole file. A host
+    clock that was set back thus gives the whole file too."""
+    with open(path, "rb") as fh:
+        at = max(0, fh.seek(0, os.SEEK_END) - first_read)
+        fh.seek(at)
+        raw = fh.read()
+    if not at:
+        return raw.decode("utf-8", "replace")
+    text = raw.partition(b"\n")[2].decode("utf-8", "replace")  # the first line can be a cut one
+    hosts = [h for h, _ in anchor_rows(text)]
+    if sum(h < hosts[-1] - window_s for h in hosts) < ROWS_BEFORE_WINDOW:
+        return newest_text(path, window_s=window_s, first_read=first_read * 4)
+    return text
 
 
 # A change of the offset above this, between two rows in sequence, is a step when the next row holds it. The

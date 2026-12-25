@@ -16619,8 +16619,8 @@ def _as11_clock_offset(root):
     import as11_clock
 
     try:
-        with open(os.path.join(root, "AS11CLOCK.csv"), encoding="utf-8", errors="replace") as fh:
-            got = as11_clock.offset_for_envelope(fh.read())
+        # The end of the file only: this runs on the event loop, at each end of a CPAP session.
+        got = as11_clock.offset_for_envelope(as11_clock.newest_text(os.path.join(root, "AS11CLOCK.csv")))
     except OSError:
         got = None  # the detector never ran, or its sidecar is gone: UNKNOWN
     if not got:

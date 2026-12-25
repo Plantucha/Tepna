@@ -524,3 +524,37 @@ def test_since_leaves_out_the_rounds_that_the_box_committed_before_it(tmp_path):
     assert [b["start_ms"] for b in blocks] == [T0]
     assert problems == ["new.bin: the round file is absent"]
     assert R.read_blocks(root, flow)[1] == ["old.bin: the round file is absent", *problems]
+
+
+# ── a card at another rate ───────────────────────────────────────────────────────────────────────────
+def test_a_card_at_another_rate_is_refused_by_name_and_not_scored(tmp_path, capsys):
+    """The same signal at 80 ms gave a low `r` over scored blocks, which reads as two different nights."""
+    root, edf = _night(tmp_path)
+    _add_press(edf)
+    raw = cpap_edf.read_edf(open(edf, "rb").read())
+    raw.record_duration = "2".ljust(8)
+    with open(edf, "wb") as fh:
+        fh.write(cpap_edf.write_edf(raw))
+    code, (flow, _press) = _run(capsys, root, edf)
+    assert (code, flow["blocks"], flow["samples"], flow["r"]) == (1, 0, 0, None)
+    assert flow["problems"] == [
+        "1 block(s) of 160 ms a sample were not compared: the card has 80 ms a sample, and 4 of them make 320 ms"
+    ]
+
+
+def test_only_the_blocks_at_the_wrong_rate_are_left_out():
+    blocks = [{"interval_ms": ms} for ms in (160, 2000, 160, 40, 2000)]
+    assert R.wrong_rate(blocks[:1], 40, 4) == []
+    assert [x.split(" were")[0] for x in R.wrong_rate(blocks, 40, 4)] == [
+        "1 block(s) of 40 ms a sample",
+        "2 block(s) of 2000 ms a sample",
+    ]
+
+
+def test_a_good_block_beside_a_wrong_one_is_still_scored(tmp_path, capsys):
+    wrong = ("w.bin", "RespiratoryFlow6p25Hz", _outer(18, T0 + 1000 + 2000, 320, [1, 2, 3, 4]))
+    root, edf = _night(tmp_path, [wrong])
+    _add_press(edf)
+    code, (flow, _press) = _run(capsys, root, edf)
+    assert (code, flow["blocks"], len(flow["problems"])) == (1, 1, 1)
+    assert flow["r"] > 0.99

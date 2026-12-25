@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import itertools
 import json
 import math
@@ -218,6 +219,19 @@ def score_night(blocks: list[dict], start_ms: int, step_ms: int, card: list[floa
     }
 
 
+def wrong_rate(blocks: list[dict], step_ms: int, ratio: int) -> list[str]:
+    """One line for each block interval that is not `ratio` card samples long.
+
+    `score_night` compares sample `i` of a block with the card samples `i * ratio` and on. A card at another
+    rate then gives a low `r` with no reason, and that reads as two recordings that disagree."""
+    counts = collections.Counter(b["interval_ms"] for b in blocks if b["interval_ms"] != step_ms * ratio)
+    return [
+        f"{n} block(s) of {ms} ms a sample were not compared: the card has {step_ms} ms a sample, "
+        f"and {ratio} of them make {step_ms * ratio} ms"
+        for ms, n in sorted(counts.items())
+    ]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Compare the AS11's archived waveforms with one SD-card file.")
     ap.add_argument("root", help="the spool store root (holds cpap_spool_ledger.jsonl and committed/)")
@@ -237,6 +251,8 @@ def main(argv=None) -> int:
         start, step, card = card_signal(raw, label, a.tz_min)
         stop = start + len(card) * step
         inside = [b for b in blocks if b["start_ms"] >= start and b["end_ms"] < stop]
+        problems += wrong_rate(inside, step, ratio)
+        inside = [b for b in inside if b["interval_ms"] == step * ratio]
         print(json.dumps({"signal": signal, **score_night(inside, start, step, card, ratio), "problems": problems}))
         if problems or not inside:
             code = 1
