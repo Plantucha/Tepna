@@ -106382,6 +106382,10 @@
       T.eq('∅ …also with no Pulse channel (#24884)', got(bareCliff), [0, 6, 'absent']);
       T.eq('∅ …and with a pulse of -1 in each cell', got(lane((p) => p.fill(-1), cliff)), [0, 6, 'absent']);
       var CR = env.CpapRender;
+      if (!CR || typeof CR.oximetryCard !== 'function') {
+        T.skip('CpapRender.oximetryCard · the absent-pulse card legs', 'the CPAPDex render is not co-loaded in this runner');
+        return;
+      }
       var card = (l) => CR.oximetryCard({ sessions: [{ oximetry: l }] });
       T.ok(
         '∅ the card names the events with no pulse check',
