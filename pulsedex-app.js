@@ -325,7 +325,8 @@ wtInput.addEventListener('change', (e) => {
       return;
     }
     welltoryData = parsed;
-    st.textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded';
+    const refused = parsed.raw.filter((l) => l != null).length; // these rows give no number, so the line counts them
+    st.textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded' + (refused ? ' · ' + refused + ' without numbers, because the cell count differs from the header' : '');
     if (lastResult) {
       renderWTTable(lastResult);
       reRender();
@@ -711,13 +712,16 @@ function parseWelltoryCSV(txt) {
   if (!header.includes('Date') && !header.includes('Time')) return { header: [], rows: [], reason: 'its header has no Date or Time column, so it is not a Welltory export' };
   /* ∅ — a row whose cell count differs from the header has lost its columns, so no cell of it is a number
      of a known column. The row keeps its stamp and gives no number. Empty cells past the header are a
-     trailing comma, so they do not count. */
+     trailing comma, so they do not count. `raw` holds the original line of such a row, and null for each
+     row that stands, so `exportCSV` can write the line back (Tern #24852). */
+  const raw = [];
   const rows = lines.slice(1).map((l) => {
     const cells = split(l);
     const same = cells.length >= header.length && cells.slice(header.length).every((c) => !c.trim());
+    raw.push(same ? null : l);
     return same ? cells.slice(0, header.length) : header.map((h, i) => ((h === 'Date' || h === 'Time') && cells[i]) || '');
   });
-  return { header, rows, reason: null };
+  return { header, rows, raw, reason: null };
 }
 
 function findWTRow(dateStr) {
@@ -1756,8 +1760,20 @@ function exportCSV() {
   const outHdr = baseHdr.concat(EXTRA_COLS.filter((c) => baseHdr.indexOf(c) < 0));
   const lines = [outHdr.map(csvCell).join(',')];
   lines.push(outHdr.map((h) => csvCell(obj[h] !== undefined ? obj[h] : '')).join(',')); // new line first (newest on top)
+  let blanked = 0;
   if (hasBase) {
-    for (const row of welltoryData.rows) {
+    for (const [k, row] of welltoryData.rows.entries()) {
+      /* A refused row goes back as its original line, so the new log holds no less than the old one. The
+         export adds columns, and a long line can then equal the new header by chance. Its numbers would
+         stand under wrong names, so that row keeps its date and empty cells, and the message counts it. */
+      const raw = welltoryData.raw ? welltoryData.raw[k] : null;
+      if (raw != null) {
+        if (parseWelltoryCSV(lines[0] + '\n' + raw).raw[0] != null) {
+          lines.push(raw);
+          continue;
+        }
+        blanked++;
+      }
       lines.push(
         outHdr
           .map((h) => {
@@ -1771,7 +1787,10 @@ function exportCSV() {
   dl('\uFEFF' + lines.join('\r\n') + '\r\n', hasBase ? 'welltory_log_updated.csv' : 'pulsedex_welltory_' + (lastResult.datetime || 'unknown').slice(0, 10) + '.csv', 'text/csv');
   showOK(
     hasBase
-      ? 'Appended today\u2019s line to your Welltory log — ' + (welltoryData.rows.length + 1) + ' rows, ready for HRVDex'
+      ? 'Appended today\u2019s line to your Welltory log — ' +
+          (welltoryData.rows.length + 1) +
+          ' rows, ready for HRVDex' +
+          (blanked ? '. ' + blanked + ' row(s) kept the date only, because the cell count did not match your log. Keep the original file for the numbers' : '')
       : 'Welltory-style daily line exported — upload a Welltory CSV first to append to your running log'
   );
 }

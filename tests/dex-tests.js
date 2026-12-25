@@ -92106,12 +92106,48 @@
       T.eq('#24799 · a row with more cells than the header keeps its stamp and gives no number', row1('2026-06-10,22:40,calm, rested,41'), '["2026-06-10","22:40","",""]');
       T.eq('#24799 · a row with fewer cells than the header gives no number', row1('2026-06-10,22:40,41'), '["2026-06-10","22:40","",""]');
       T.eq('#24799 · an empty cell past the header is a trailing comma, and the row stands', row1('2026-06-10,22:40,calm,41,,'), '["2026-06-10","22:40","calm","41"]');
+      T.eq(
+        '#24852 · the loader keeps the original line of a refused row, and null for a row that stands',
+        JSON.stringify(parse('Date,rMSSD\n2026-06-10,41\n2026-06-11,4,2\n').raw),
+        '[null,"2026-06-11,4,2"]'
+      );
       T.eq('#24799 · a quoted header cell is read as its name', parse('"Date","rMSSD"\n2026-06-10,41\n').header.join('|'), 'Date|rMSSD');
       // ── the wiring ──
       var wt = (app.match(/wtInput\.addEventListener\('change'[\s\S]*?\n\}\);/) || [''])[0];
       T.ok('ANTI-VACUITY · the Welltory handler was extracted', wt.length > 0, 'extracted ' + wt.length + ' chars');
       T.ok('the Welltory reader has a read-failure handler', /fr\.onerror = /.test(wt), 'no fr.onerror in the handler');
       T.ok('a parse refusal returns before the data is replaced', /if \(parsed\.reason\) \{[\s\S]*?return;[\s\S]*?welltoryData = parsed;/.test(wt), 'the refusal does not guard the assignment');
+      var load = function (txt) {
+        var st = { textContent: '' },
+          on = null;
+        new Function('wtInput', 'document', 'FileReader', 'welltoryData', 'lastResult', parseSrc + '\n' + wt)(
+          {
+            addEventListener: function (ev, fn) {
+              on = fn;
+            }
+          },
+          {
+            getElementById: function () {
+              return st;
+            }
+          },
+          function () {
+            this.readAsText = function () {
+              this.onload({ target: { result: txt } });
+            };
+          },
+          null,
+          null
+        );
+        on({ target: { files: [{ name: 'log.csv' }] } });
+        return st.textContent;
+      };
+      T.eq('#24852 control · a clean log states its rows only', load('Date,rMSSD\n2026-06-10,41\n'), '✅ 1 row(s) loaded');
+      T.ok(
+        '#24852 · the load message counts the rows that give no number',
+        /^✅ 3 row\(s\) loaded · 2 without numbers/.test(load('Date,rMSSD\n2026-06-10,41\n2026-06-11,4,2\n2026-06-12\n')),
+        load('Date,rMSSD\n2026-06-10,41\n2026-06-11,4,2\n2026-06-12\n')
+      );
       T.ok('the success line is written only after the refusal check', !/welltoryData = parseWelltoryCSV/.test(wt), 'the unchecked assignment is back');
       var raw = (app.match(/function loadRawFiles\(fileList\) \{[\s\S]*?\n\}/) || [''])[0];
       T.ok('ANTI-VACUITY · loadRawFiles was extracted', raw.length > 0, 'extracted ' + raw.length + ' chars');
@@ -190580,19 +190616,25 @@
             var rec = Object.assign({}, GOOD, at(13, 56), { rmssd: 56, sdnn: 66, datetime: stampOf(13) });
             Q.sb.__r = absent(rec);
             var written = '';
-            var io = new Function('lastResult', 'welltoryData', 'wtRowObj', 'WT_COLS', 'EXTRA_COLS', 'dl', 'showOK', parts.join('\n') + '\nreturn { exportCSV: exportCSV, parse: parseWelltoryCSV };')(
-              rec,
-              tagged,
-              function () {
-                return Q.run('wtRowObj(__r)');
-              },
-              Q.run('WT_COLS'),
-              Q.run('EXTRA_COLS'),
-              function (txt) {
-                written = txt;
-              },
-              function () {}
-            );
+            var said = '';
+            var mkIo = function (log) {
+              return new Function('lastResult', 'welltoryData', 'wtRowObj', 'WT_COLS', 'EXTRA_COLS', 'dl', 'showOK', parts.join('\n') + '\nreturn { exportCSV: exportCSV, parse: parseWelltoryCSV };')(
+                rec,
+                log,
+                function () {
+                  return Q.run('wtRowObj(__r)');
+                },
+                Q.run('WT_COLS'),
+                Q.run('EXTRA_COLS'),
+                function (txt) {
+                  written = txt;
+                },
+                function (msg) {
+                  said = msg;
+                }
+              );
+            };
+            var io = mkIo(tagged);
             io.exportCSV();
             var again = io.parse(written);
             var before = vsLog(tagged, at(13, 56));
@@ -190609,6 +190651,45 @@
               [before.ratio, before.prev, 'true'].join(' ')
             );
             T.eq('#24799 · and that comparison is with the 13 earlier days', after.ratio, '1.17');
+
+            // #24852 · a row with the wrong cell count goes back as its original line.
+            var SHORT_LINE = '2026-05-01 07:00,30,40';
+            var LONG_LINE = '2026-05-02 07:00,calm, rested,32,42,50';
+            var LOGTXT = HD.join(',') + '\n' + SHORT_LINE + '\n' + LONG_LINE + '\n2026-05-03 07:00,34,44,50\n';
+            var write = function (txt) {
+              mkIo(io.parse(txt)).exportCSV();
+              return written;
+            };
+            var bad = function (txt) {
+              return io
+                .parse(txt)
+                .raw.filter(function (l) {
+                  return l != null;
+                })
+                .join(' | ');
+            };
+            var once = write(LOGTXT);
+            var twice = write(once);
+            T.eq('#24852 control · the loader keeps the two refused lines and no other', bad(LOGTXT), SHORT_LINE + ' | ' + LONG_LINE);
+            T.eq(
+              '#24852 · the first and the second export hold the same two lines, and a load refuses them again',
+              [bad(once), bad(twice)].join(' # '),
+              [SHORT_LINE + ' | ' + LONG_LINE, SHORT_LINE + ' | ' + LONG_LINE].join(' # ')
+            );
+            T.eq('#24852 · each export adds one row and loses none', [once, twice].map((t) => io.parse(t).rows.length).join(' '), '4 5');
+            T.ok('#24852 control · no row lost its numbers, so the message counts none', !/date only/.test(said), said);
+            var wide = io.parse(once).header.length;
+            var chance = ['2026-05-02 07:00', 'calm', ' rested'];
+            while (chance.length < wide) chance.push('77');
+            var hitTxt = write(HD.join(',') + '\n' + chance.join(',') + '\n2026-05-03 07:00,34,44,50\n');
+            var hitLog = io.parse(hitTxt);
+            T.eq(
+              '#24852 · a long line that equals the new header keeps its date and gives no number',
+              [wide > HD.length, hitLog.raw[1], hitLog.rows[1].join('')].join(' | '),
+              'true |  | 2026-05-02 07:00'
+            );
+            T.ok('#24852 · and the message counts that row', /1 row\(s\) kept the date only/.test(said), said);
+            T.eq('#24852 · a comma past the end of a long line gives it no second reading', bad(write(HD.join(',') + '\n' + LONG_LINE + ',,\n')), LONG_LINE + ',,');
 
             var windows = [];
             for (var wj = 0; wj < 9; wj++) windows.push({ tMin: wj * 5, rmssd: wj < 3 ? 40 : 60, sdnn: 50, hr: 60 });
