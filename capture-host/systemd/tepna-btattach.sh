@@ -64,6 +64,7 @@ MAP="${TEPNA_BTATTACH_MAP:-/etc/tepna/btattach.map}"
 TTY_SYSFS="${TEPNA_BTATTACH_TTY_SYSFS:-/sys/class/tty}"
 SPEED="${TEPNA_BTATTACH_SPEED:-1000000}"
 SETTLE_S="${TEPNA_BTATTACH_SETTLE_S:-15}"
+ANNOUNCE_S="${TEPNA_BTATTACH_ANNOUNCE_S:-10}"   # longer than the kernel's own 2 s command timeout
 ZERO="00:00:00:00:00:00"
 
 log() { echo "$*" >&2; }
@@ -98,6 +99,27 @@ addr_of_hci() {
   a=$(hciconfig "$1" 2>/dev/null | sed -n 's/.*BD Address: \([0-9A-Fa-f:]\{17\}\).*/\1/p' | head -1)
   [ -z "$a" ] && a=$(cat "/sys/class/bluetooth/$1/address" 2>/dev/null)
   echo "$a" | tr 'a-f' 'A-F'
+}
+
+# announced <hciN> -> yes, no, or unknown: did the KERNEL finish the setup of this radio and announce it?
+#
+# 🔴 UP RUNNING WITH THE RIGHT ADDRESS IS NOT ENOUGH. Measured on vigil 2026-12-24 after a USB re-bind:
+# the board still sent the bytes of its old scan while the line discipline attached. The frames did not
+# parse (`Frame reassembly failed`), the first HCI reset timed out (`Opcode 0x0c03 failed: -110`), and the
+# setup stopped there. The down/up below then brought the radio UP with the correct address, this script
+# reported success, and BlueZ never got the radio, so no sensor could connect. The management index list
+# is where the kernel says which radios it announced, and it answers with bluetoothd up or down.
+#
+# `btmgmt` prints nothing without a terminal, so `script` lends it one. An answer with no list header is
+# `unknown` and convicts nothing: an absent tool must not take a working radio down.
+announced() {
+  local out
+  out=$(timeout 5 script -qec "btmgmt info" /dev/null </dev/null 2>/dev/null | tr -d '\r')
+  case "$out" in
+    *"Index list with"*) ;;
+    *) echo unknown; return ;;
+  esac
+  if printf '%s\n' "$out" | grep "^$1:" >/dev/null; then echo yes; else echo no; fi
 }
 
 # addr_for <serial> -> the mapped address (upper-case), or empty. Comments and blank lines ignored.
@@ -143,7 +165,10 @@ if [ "${1:-}" = "--check" ]; then
       problems=$((problems + 1)); continue
     fi
     got=$(addr_of_hci "$hci")
-    if [ "$got" = "$want" ]; then
+    if [ "$got" = "$want" ] && [ "$(announced "$hci")" = no ]; then
+      log "  ✗ $name  $hci  $got — setup did not finish, so BlueZ does not have this radio"
+      problems=$((problems + 1))
+    elif [ "$got" = "$want" ]; then
       log "  ✓ $name  $hci  $got"
     else
       # The zero case is called out by name because it is the one that is INVISIBLE downstream:
@@ -214,6 +239,17 @@ log "tepna-btattach: $SERIAL -> /dev/$TTY, address $ADDR"
   # exists to prevent, and it is the one that is otherwise invisible.
   got=$(addr_of_hci "$hci")
   if [ "$got" = "$ADDR" ]; then
+    # The setup runs beside this script, so a `no` is asked again until ANNOUNCE_S has passed.
+    deadline=$((SECONDS + ANNOUNCE_S))
+    while said=$(announced "$hci"); [ "$said" = no ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.5; done
+    if [ "$said" = no ]; then
+      # A fresh attach is the repair, and the unit's Restart=on-failure gives one after RestartSec. The
+      # board has had its reset by then, so it is quiet. SIGKILL on purpose: `$$` is btattach after the
+      # exec below, it ends with 0 on SIGTERM, and systemd restarts neither a 0 nor a SIGTERM.
+      log "tepna-btattach: $hci is UP as $got but the kernel did not announce it — attaching again"
+      kill -KILL "$$"
+      exit 1
+    fi
     log "tepna-btattach: $hci identified as $got"
   else
     # Leave it DOWN. An adapter carrying the wrong identity is worse than one that is plainly
