@@ -516,7 +516,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     ((night && night.sessions) || []).forEach(function (sn) {
       var runs = sn && sn.maskOnSpans;
       var scored = _cpEventLane(sn);
-      if (runs && runs.length) {
+      // An empty list is a mask that was never on, and it covers nothing. Unknown runs are `null`.
+      if (Array.isArray(runs)) {
         sessionsWithRuns++;
         runs.forEach(function (r) {
           if (r && isFinite(r.a) && isFinite(r.b) && r.b > r.a) covSpans.push({ a: r.a, b: r.b, scored: scored });
@@ -2469,11 +2470,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
         h +=
           '<div class="card-sub" style="margin-top:6px">' +
           evBadge('cmpScale') +
-          'Scale over time: <b style="color:var(--' +
-          (stable ? 'green' : unk ? 'text3' : 'red') +
-          ')">' +
+          // The limit has no source, so the word takes no colour and the limit stands beside it.
+          'Scale over time: <b>' +
           (unk ? 'single window' : stable ? 'stable' : 'drifting') +
           '</b>' +
+          (unk ? '' : ' · stable means a range below 0.05 over windows of 10 min') +
           '<br><canvas class="cmp-scale-spark" width="120" height="26" style="margin-top:4px" data-cmp-chan="' +
           esc(lab) +
           '"></canvas></div>';
