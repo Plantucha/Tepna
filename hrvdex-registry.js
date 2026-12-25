@@ -315,18 +315,18 @@
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
     },
-    stressAuc: {
-      rendersAs: 'd_stress_auc',
-      label: 'Stress AUC 7d',
+    stressMean7: {
+      rendersAs: 'd_stress_mean7',
+      label: 'Stress 7d mean',
       unit: '',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'experimental',
-      cite: '7-day sum of the stress score — composite of a composite'
+      cite: 'Mean of the vendor stress score over the scored days of the last 7 — internal, the vendor method is not published'
     },
-    stressAucN: {
-      rendersAs: 'd_stress_auc_n',
-      label: 'Stress AUC n',
+    stressMean7N: {
+      rendersAs: 'd_stress_mean7_n',
+      label: 'Stress 7d n',
       unit: 'days',
       goodDirection: 'up',
       depth: 'research',

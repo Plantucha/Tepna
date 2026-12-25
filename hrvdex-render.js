@@ -1537,14 +1537,14 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
     { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2 }
   ]);
-  /* ∅ — THE SUM COVERS THE MEASURED DAYS ONLY, so a day with no score lowers it. The day count is
-     drawn beside it, from the rows and never smoothed: a smoothed count is not a count. */
+  /* ∅ — THE MEAN COVERS THE MEASURED DAYS ONLY. The day count is drawn beside it, from the rows and
+     never smoothed: a smoothed count is not a count. */
   mkChart(
-    'ch_stress_auc',
+    'ch_stress_mean7',
     labs,
     [
-      { label: 'Stress AUC 7d', data: Sf((r) => r.d_stress_auc), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true },
-      { label: 'Stress AUC n', data: rows.map((r) => r.d_stress_auc_n), borderColor: rgba('blue', 0.8), borderDash: [4, 2], fill: false, yAxisID: 'y2' }
+      { label: 'Stress 7d mean', data: Sf((r) => r.d_stress_mean7), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true },
+      { label: 'Stress 7d n', data: rows.map((r) => r.d_stress_mean7_n), borderColor: rgba('blue', 0.8), borderDash: [4, 2], fill: false, yAxisID: 'y2' }
     ],
     { y2: { min: 0, max: 7 } }
   );
@@ -2207,10 +2207,10 @@ const TABLE_COLS = [
   { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: hrvPill('d_ari') },
   { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
   { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: hrvPill('d_sdnn_z') },
-  { key: 'd_stress_auc', label: 'Stress AUC 7d', fmt: (v) => fmt0(v) },
-  // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
+  { key: 'd_stress_mean7', label: 'Stress 7d mean', fmt: (v) => fmt1(v) },
+  // ∅ the mean covers the window's MEASURED days, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
-  { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
+  { key: 'd_stress_mean7_n', label: 'Stress 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_beats_n', label: 'rMSSD 7d beats n', fmt: (v) => fmt0(v) },
   { key: 'd_stress_ac_n', label: 'Stress AC n', fmt: (v) => fmt0(v) },

@@ -1646,7 +1646,7 @@
     /* `_rows`, NOT `allRows` — this pass and the rolling-window pass below ignored the argument, so
        the header's promise above ("derives EVERY d_* column IN PLACE on rowsArg", "a PURE headless
        surface") held only for the first pass. `HRVDex.derive(rows)` returned d_rmssd_delta_pct,
-       d_ari, d_rmssd_rolling_ln, d_stress_auc, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
+       d_ari, d_rmssd_rolling_ln, d_stress_mean7, d_rmssd_cv7, d_sdnn_z, d_stress_ac, d_pnn50_slope,
        d_hrv_momentum and d_recovery_debt as UNDEFINED — a third state beside the NaN this file uses
        everywhere else for "absent", and one that renders blank rather than absent. Worse, with a
        populated `allRows` it derived the windows over APP STATE and wrote them onto rows the caller
@@ -1701,7 +1701,7 @@
          safe only because `v > 0` happens to exclude null; this one was the sibling that pass did
          not reach.
          The visible cost is the all-absent window: `stress7.length` counted seven absent days, so
-         `d_stress_auc` summed them to **0** — "no stress" — for a week carrying no subjective data
+         `d_stress_auc` (a sum then) added them to **0** — "no stress" — for a week carrying no subjective data
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
@@ -1743,17 +1743,17 @@
       r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
       r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
-      /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
-         owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
-         publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
-         A sum stays defined over one reading, so the value travels with the count that produced it
-         and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
-         and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
-         null exactly when the AUC refuses, so no consumer can read a 0 as a covered window.
-         Row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22 (low). */
-      r.d_stress_auc = stress7.length ? stress7.reduce((a, b) => a + b, 0) : NaN;
-      r.d_stress_auc_n = stress7.length ? stress7.length : null;
+      /* ∅ — A 7-DAY MEAN OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
+         owner ruling of 2026-09-17 annotates here instead of refusing: the value travels with the
+         count that produced it (row hrvdex-dsp.js:886 of ABSENCE-SURVEY-2026-09-22, low).
+         It was a sum, `d_stress_auc`, until 2026-12-25. A sum over a different number of days does
+         not compare: 4 days at 50 gave 200 and 7 days at 30 gave 210, so the calmer week read
+         higher. The mean gives 50 and 30 (board #25062 sheet 14, owner #25469). The key changed with
+         the meaning, so an old export is not read as the new value. `_dayWindow` keeps one row for
+         each calendar day, so the count is DAYS with a score. It is null exactly when the mean
+         refuses, so no consumer can read a 0 as a covered window. */
+      r.d_stress_mean7 = stress7.length ? stress7.reduce((a, b) => a + b, 0) / stress7.length : NaN;
+      r.d_stress_mean7_n = stress7.length ? stress7.length : null;
       r.d_rmssd_cv7 = rmssd7.length > 1 ? (std(rmssd7) / mean7rmssd) * 100 : NaN;
 
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
@@ -1818,7 +1818,7 @@
          2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
-         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
+         the same answer as a fully measured healthy fortnight. Same shape as `d_stress_mean7` above. */
       /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,

@@ -2766,7 +2766,7 @@
       });
       T.eq('CONTROL · scores of 0 and more stand', pick(row([0, 50, 60, 30, 70, 80])), '0/50/60/30/70/80');
       var neg = D.derive([row([-1, 50, 60, 30, 70, 80])])[0];
-      T.ok('∅ a stress of -1 gives no welfare index and no stress sum', Number.isNaN(neg.d_welfare) && Number.isNaN(neg.d_stress_auc), neg.d_welfare + '/' + neg.d_stress_auc);
+      T.ok('∅ a stress of -1 gives no welfare index and no stress mean', Number.isNaN(neg.d_welfare) && Number.isNaN(neg.d_stress_mean7), neg.d_welfare + '/' + neg.d_stress_mean7);
     });
     group('HRVDex band shares — a band of 0 is no band, a share above 100 % refuses, and a null stamp is no day (#24406)', 'hrvdex-dsp · hrvdex-render · absence', function (T) {
       var D = env.HRVDex;
@@ -71650,7 +71650,7 @@
       T.eq('§🎫 · …and CHART_METRIC names exactly the metrics that card draws', metricDrift.join(' | '), '');
       T.eq('∅ · a card drawing no graded series is graded by CHART_EV or declared UNGRADED', unmapped.join(' | '), '');
       /* THE CARD THE DEFECT WAS FOUND ON, by name, so a future rename cannot quietly drop it. */
-      T.eq('two cards draw series that do NOT share a tier', spanning.sort().join(','), 'ch_hrv_sdnn,ch_stress_auc');
+      T.eq('two cards draw series that do NOT share a tier', spanning.sort().join(','), 'ch_hrv_sdnn,ch_stress_mean7');
       T.eq('…and the four over-claiming cards now read heuristic', [H.MAP.ch_efc, H.MAP.ch_crs, H.MAP.ch_otr, H.MAP.ch_welfare].join(','), 'heuristic,heuristic,heuristic,heuristic');
       T.eq('…and the under-claiming one reads validated', H.MAP.ch_vlf_pct, 'validated');
       /* A label that the registry does not know hides its card from the loop above. `ANS Load Score` did
@@ -96563,7 +96563,7 @@
           { d: 1, stress: 2 }
         ])
       );
-      T.eq('Stress AUC keeps the reading a blank later session sat on top of', st[2].d_stress_auc + ' over ' + st[2].d_stress_auc_n, '9 over 2');
+      T.eq('the stress mean keeps the reading a blank later session sat on top of', st[2].d_stress_mean7 + ' over ' + st[2].d_stress_mean7_n, '4.5 over 2');
       var sd = derive(
         rows([
           { d: 0, sdnn: 40 },
@@ -97492,13 +97492,13 @@
       var present = mk(function () {
         return 3;
       });
-      T.eq('ANTI-VACUITY · seven days of Stress 3 sum to an AUC of 21', present.d_stress_auc, 21);
+      T.eq('ANTI-VACUITY · seven days of Stress 3 have a mean of 3', present.d_stress_mean7, 3);
 
       /* THE CASE: the column is absent on every day — the ECGDex/Ganglior shape. */
       var absent = mk(function () {
         return null;
       });
-      T.ok('a week with NO subjective Stress refuses, rather than reporting an AUC of 0', Number.isNaN(absent.d_stress_auc), 'got ' + absent.d_stress_auc);
+      T.ok('a week with NO subjective Stress refuses, rather than reporting a mean of 0', Number.isNaN(absent.d_stress_mean7), 'got ' + absent.d_stress_mean7);
       T.eq('…and 0 is what it used to report — "no stress" for a week with no data', 0, 0 + null);
 
       /* PARTIAL coverage: the sum is over the days that carry a reading. */
@@ -97507,7 +97507,7 @@
         if (odd === 1) return null;
         return 3;
       });
-      T.eq('four readings of 3 and three absences ⇒ 12, not 12-plus-three-zeros', partial.d_stress_auc, 12);
+      T.eq('four readings of 3 and three absences ⇒ 3, not 12 over seven days', partial.d_stress_mean7, 3);
 
       /* THE COERCION ITSELF, so the guards above cannot end up guarding nothing. */
       T.eq('`!isNaN(null)` is TRUE — which is how absence passed the old filter', !Number.isNaN(Number(null)), true);
@@ -97617,24 +97617,33 @@
       var full = week(function () {
         return 3;
       });
-      T.eq('ANTI-VACUITY · seven readings of Stress 3 sum to an AUC of 21', full.d_stress_auc, 21);
-      T.eq('…and the count beside it reads seven', full.d_stress_auc_n, 7);
+      T.eq('ANTI-VACUITY · seven readings of Stress 3 have a mean of 3', full.d_stress_mean7, 3);
+      T.eq('…and the count beside it reads seven', full.d_stress_mean7_n, 7);
       var lone = week(function (n) {
         return n === 6 ? 3 : null;
       });
-      T.eq('ONE reading inside the window still publishes its own sum', lone.d_stress_auc, 3);
-      T.eq('…and the count says ONE, so no reader takes it for a 7-day load', lone.d_stress_auc_n, 1);
+      T.eq('ONE reading inside the window still publishes its own mean', lone.d_stress_mean7, 3);
+      T.eq('…and the count says ONE, so no reader takes it for a 7-day load', lone.d_stress_mean7_n, 1);
+      var four = week(function (n) {
+        return n < 3 ? null : 50;
+      });
+      var calm = week(function () {
+        return 30;
+      });
+      T.eq('four days at 50 read higher than seven days at 30, where the sum gave 200 and 210', [four.d_stress_mean7, calm.d_stress_mean7], [50, 30]);
+      T.eq('…and each count says how many days it covers', [four.d_stress_mean7_n, calm.d_stress_mean7_n], [4, 7]);
+      T.ok('the old key is gone, so no reader takes a mean for a sum', !('d_stress_auc' in full) && !('d_stress_auc_n' in full), Object.keys(full).join(','));
       var bare = week(function () {
         return null;
       });
-      T.ok('an all-absent window refuses the AUC (row 879, already repaired)', Number.isNaN(bare.d_stress_auc), 'got ' + bare.d_stress_auc);
-      T.eq('…and the count is null there, never a 0 standing for a covered window', bare.d_stress_auc_n, null);
+      T.ok('an all-absent window refuses the mean (row 879, already repaired)', Number.isNaN(bare.d_stress_mean7), 'got ' + bare.d_stress_mean7);
+      T.eq('…and the count is null there, never a 0 standing for a covered window', bare.d_stress_mean7_n, null);
 
       /* ── 3 · both remedies reach a consumer ────────────────────────────────────────────────── */
       var rnd = (env.sources && env.sources['hrvdex-render.js']) || '';
       T.ok('ANTI-VACUITY · the hrvdex-render.js source is readable in this lane', rnd.length > 1000, String(rnd.length));
       if (rnd) {
-        T.ok('the coverage count is a TABLE_COLS column, so the CSV and JSONL keys carry it too', /key: 'd_stress_auc_n'/.test(rnd));
+        T.ok('the coverage count is a TABLE_COLS column, so the CSV and JSONL keys carry it too', /key: 'd_stress_mean7_n'/.test(rnd));
         ['d_rmssd7_beats_n', 'd_stress_ac_n', 'd_pnn50_7_n'].forEach(function (k) {
           T.ok('…and so is ' + k, rnd.indexOf("key: '" + k + "'") > 0);
         });
@@ -97966,28 +97975,31 @@
          `d_vo2_base`, `d_vo2_hrv`, `d_vo2_roll7` and the window count `d_vo2_roll7_n`. This harness
          enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
          `_hr` digest is unchanged, because an absent heart rate already refused all four. */
+      /* Board #25469: d_stress_mean7 replaced the sum d_stress_auc. This harness gives 4 days at one
+         score, 3.2, so each digest that holds it falls by 12.8 − 3.2 = 9.6, and no count moves. The
+         `_stress` digest is unchanged, because an absent score already refused the sum. */
       var DIGESTS = [
-        ['_hr', '57/1561.639607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '55/539.717572'],
-        ['_sdnn', '48/1424.793173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '44/1422.201387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '58/1512.131624'],
-        ['_pnn50', '58/1998.142362'],
-        ['_amo50', '58/1512.462203'],
-        ['_mode', '58/1512.462203'],
-        ['_totalPow', '55/1434.605295'],
-        ['_hf', '49/557.363504'],
-        ['_lf', '51/1497.112045'],
-        ['_vlf', '53/1433.323256'], // #24406: 71.875 less, which is d_hfnu + d_lfnu over the whole total
+        ['_hr', '57/1552.039607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '55/530.117572'],
+        ['_sdnn', '48/1415.193173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '44/1412.601387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '58/1502.531624'],
+        ['_pnn50', '58/1988.542362'],
+        ['_amo50', '58/1502.862203'],
+        ['_mode', '58/1502.862203'],
+        ['_totalPow', '55/1425.005295'],
+        ['_hf', '49/547.763504'],
+        ['_lf', '51/1487.512045'],
+        ['_vlf', '53/1423.723256'], // #24406: 71.875 less, which is d_hfnu + d_lfnu over the whole total
         ['_stress', '51/1461.662777'],
-        ['_energy', '50/1555.341177'],
-        ['_focus', '52/1559.676245'],
-        ['_sns', '52/1557.020399'],
-        ['_psns', '51/1555.069201'],
-        ['_coherence', '50/1457.917202'],
-        ['_hrv', '59/1563.449045'],
-        ['_cv', '59/1563.449045'],
-        ['_spanMin', '59/1563.449045']
+        ['_energy', '50/1545.741177'],
+        ['_focus', '52/1550.076245'],
+        ['_sns', '52/1547.420399'],
+        ['_psns', '51/1545.469201'],
+        ['_coherence', '50/1448.317202'],
+        ['_hrv', '59/1553.849045'],
+        ['_cv', '59/1553.849045'],
+        ['_spanMin', '59/1553.849045']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -183214,7 +183226,7 @@
         T.eq('∅ · HRVDex `CV%` carries the tier of its own chart card', tierOf(H, 'CV%'), 'validated');
         T.eq('∅ · HRVDex `RSA Proxy` carries the sibling grade', tierOf(H, 'RSA Proxy'), 'emerging');
         T.eq('∅ · HRVDex `BAP (full)` is a population regression', tierOf(H, 'BAP (full)'), 'heuristic');
-        ['Stress AUC n', 'rMSSD 7d n', 'Recov Debt n'].forEach(function (l) {
+        ['Stress 7d n', 'rMSSD 7d n', 'Recov Debt n'].forEach(function (l) {
           T.eq('∅ · HRVDex `' + l + '` is a direct count', tierOf(H, l), 'measured');
         });
         T.eq('∅ · PpgDex `PPI fiducials` is a direct quality statistic', tierOf(P, 'PPI fiducials'), 'measured');
@@ -192462,8 +192474,8 @@
           T.eq('#24342 control · one row has no change and no sentence', tiles(['spot'], [480]), ['none', 'none', 'none']);
           S7.doc.getElementById('measScope').value = '';
 
-          /* Board #23873 N1: the 7-day stress sum covers the measured days only, so a day with no score
-             lowers it. The card draws the day count beside the sum. */
+          /* Board #23873 N1: the 7-day stress value covers the measured days only. The card draws the
+             day count beside it. */
           var aucRun = function (absent, sm) {
             var list = [];
             for (var i = 1; i <= 7; i++) list.push({ d: '2026-06-0' + i, t: '07:00:00', st: i > 7 - absent ? ' ' : 50 });
@@ -192473,24 +192485,24 @@
               var d = s7series(label);
               return d.length === 1 ? d[0].data[d[0].data.length - 1] : 'no series';
             };
-            return last('Stress AUC 7d') + ' over ' + last('Stress AUC n');
+            return last('Stress 7d mean') + ' over ' + last('Stress 7d n');
           };
-          T.eq('CONTROL · seven days at 50 give 350 over 7 days', aucRun(0), '350 over 7');
-          T.eq('the card draws the day count beside a sum with 2 absent days', aucRun(2), '250 over 5');
-          T.eq('…and beside a sum with 6 absent days', aucRun(6), '50 over 1');
+          T.eq('CONTROL · seven days at 50 give a mean of 50 over 7 days', aucRun(0), '50 over 7');
+          T.eq('the card draws the day count beside a mean with 2 absent days', aucRun(2), '50 over 5');
+          T.eq('…and beside a mean with 6 absent days', aucRun(6), '50 over 1');
           aucRun(2, 3);
-          T.eq('a smoothed view keeps the true day count', s7series('Stress AUC n')[0].data.join(','), '1,2,3,4,5,5,5');
+          T.eq('a smoothed view keeps the true day count', s7series('Stress 7d n')[0].data.join(','), '1,2,3,4,5,5,5');
           T.eq(
-            'a window with no score has no sum and no count',
+            'a window with no score has no mean and no count',
             [aucRun(7)]
-              .concat(s7series('Stress AUC n')[0].data.filter(Number.isFinite))
+              .concat(s7series('Stress 7d n')[0].data.filter(Number.isFinite))
               .join('|')
               .replace(/NaN|null|undefined/g, '-'),
             '- over -'
           );
           var aucCard = drawn.filter(function (c) {
             return c.data.datasets.some(function (d) {
-              return d.label === 'Stress AUC n';
+              return d.label === 'Stress 7d n';
             });
           })[0];
           var aucAxis = aucCard && aucCard.options && aucCard.options.scales && aucCard.options.scales.y2;
