@@ -356,7 +356,9 @@ def test_pull_session_main_parses_argv_and_drives_pull(monkeypatch):
         "argv -> pull() must preserve (address, out, which, ftype, adapter, serial, wait) with the "
         "documented defaults; a changed default or a swapped position lands here"
     )
-    assert seen["kwargs"] == {}, "main passes positionally — a keyword here changes pull()'s contract"
+    assert seen["kwargs"] == {"report": {"incomplete": []}}, (
+        "main passes positionally, plus the one report dict that decides its exit code"
+    )
     # types, not just values: `type=int` dropped would deliver the string "0"
     assert isinstance(seen["args"][3], int) and not isinstance(seen["args"][3], bool)
     assert isinstance(seen["args"][6], int) and not isinstance(seen["args"][6], bool)
