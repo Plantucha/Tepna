@@ -154745,7 +154745,7 @@
           }
           /* The call site is the other half: a perfect note nobody renders is this very defect. And
              the card has to OPEN on the note alone, or a refusal hides on the night that earned it. */
-          var _mxCall = /var prov = _mxProvenanceNote\(summary\)/.test(_mxSrc) && /if \(sqi\.conf != null \|\| prov\) \{/.test(_mxSrc) && /var q = prov;/.test(_mxSrc);
+          var _mxCall = /var prov = _mxProvenanceNote\(summary\)/.test(_mxSrc) && /if \(graded \|\| prov\) \{/.test(_mxSrc) && /var q = prov;/.test(_mxSrc);
           T.ok(
             'D17 §MX · the quality card renders the note and opens on the note alone',
             _mxCall,
@@ -184900,6 +184900,15 @@
         '[null,"unit-unknown",null,"unit-unknown"]'
       );
       T.eq('R4 · the rate tile and both movement tiles give it in the review', nk.split('<div class="kpi-sub">ACC unit unknown</div>').length - 1, 3);
+      // MT-1 (Tern #26553) · the live card opens when one of the two streams has a figure
+      var wrist = D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }),
+        half = D.compute({ acc: wrist, chestAcc: noUnit }),
+        card = MU.liveQualityCard(half);
+      T.eq('MT-1 · PRECONDITION · the chest has no figure and the wrist has one', JSON.stringify([half.sqi.conf == null, half.sqiActivity.conf != null]), '[true,true]');
+      T.ok('MT-1 · the card prints the measured wrist', /× *<\/b> <span class="kpi-sub">arm or wrist ACC · /.test(card), card.slice(-600));
+      T.ok('MT-1 · …the refusal of the chest beside it', /—<\/b> <span class="kpi-sub">chest ACC · unit-unknown/.test(card), card.slice(-600));
+      T.ok('MT-1 · …and the stream rows and the span', /rows the parser kept, per stream/.test(card) && /first to last kept sample/.test(card), 'a row is absent');
+      T.ok('MT-1 · CONTROL · two refused streams open no figure row', !/first to last kept sample/.test(MU.liveQualityCard(nu)), 'a figure row over no figure');
     });
 
     /* ════ MotionDex · no covered epoch publishes NO posture distribution (§∅) ════
@@ -185778,7 +185787,7 @@
       var rsrc = (env.sources || {})['motiondex-render.js'] || '';
       if (rsrc) {
         T.ok('the KPI draws an em-dash for an absent quality, not 0.00x', /val: q\.conf == null \? '—' : num\(q\.conf, 2\)/.test(rsrc), 'no null arm on the Signal quality KPI');
-        T.ok('…and the quality card opens on the same null arm', /if \(sqi\.conf != null \|\| prov\)/.test(rsrc), 'no null arm on the quality card');
+        T.ok('…and the quality card opens on the same null arm', /if \(graded \|\| prov\)/.test(rsrc), 'no null arm on the quality card');
         T.ok(
           'a refused position/actigraphy block states the node own reason',
           /pos\.hasData === false && pos\.reason/.test(rsrc) && /act\.hasData === false && act\.reason/.test(rsrc),
