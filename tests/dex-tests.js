@@ -29528,6 +29528,52 @@
       T.eq('a middle third with 10 min of beats has no rate, and the outer two still answer', JSON.stringify([t2.perHourThirds, t2.escalationPct]), '[[10,null,10],0]');
     });
 
+    group('ECGDex accelerometer breathing — the limit comes from noise, the verdict from the error', 'ecgdex-dsp · _rraccEpochs · edrAgreementVerdict · Tern #25222 points 6 and 13', function (T) {
+      var D = env.ECGDSP,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      /* A sound generator (mulberry32). A weak linear one gave a share that moved with the rate. */
+      var gen = function (a) {
+        return function () {
+          a = (a + 0x6d2b79f5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      var acc = function (fs, nEp, breath, noise, seed) {
+        var n = nEp * 30 * fs,
+          r = gen(seed),
+          rows = [];
+        for (var i = 0; i < n; i++) {
+          rows.push({ tsMs: T0 + (i * 1000) / fs, x: 0, y: 0, z: 1000 + breath * Math.sin((2 * Math.PI * 0.25 * i) / fs) + noise * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()) });
+        }
+        return D.accExtras(rows, fs, T0, nEp * 30, [], []);
+      };
+      [4, 8, 25].forEach(function (fs) {
+        var s = acc(fs, 1000, 0, 3, 99 + fs).rraccSummary;
+        T.ok('noise at ' + fs + ' Hz: at most 6 of 100 epochs read high (5 is the design, 1000 epochs)', s.nEpochs >= 990 && s.highPct <= 6, JSON.stringify(s));
+      });
+      var b = acc(25, 200, 3, 5, 5).rraccSummary;
+      T.ok('a breath of 3 mg in noise of 5 mg keeps its mark in each epoch', b.highPct >= 99, JSON.stringify(b));
+      var w = acc(25, 300, 1.5, 5, 6).rraccSummary;
+      T.ok('a breath of 1.5 mg keeps its mark in at least 80 of 100 epochs', w.highPct >= 80, JSON.stringify(w));
+      T.ok('…and its rate is 15 per minute', Math.abs(b.mean - 15) <= 0.3, JSON.stringify(b));
+
+      var V = D.edrAgreementVerdict;
+      T.eq('a high r with a bias of 5 per minute is no agreement', V({ r: 0.95, mae: 5, meanDelta: 5 }), 'poor');
+      T.eq('a high r with an error of 2.5 is moderate, not strong', V({ r: 0.95, mae: 2.5, meanDelta: 2.5 }), 'moderate');
+      T.eq('an error of 1.5 and a bias of −1.5 is strong', V({ r: null, mae: 1.5, meanDelta: -1.5 }), 'strong');
+      T.eq('a small error with a low r is strong', V({ r: 0.1, mae: 1, meanDelta: 0.2 }), 'strong');
+      T.eq('an error of 3.0 is moderate', V({ r: 0.2, mae: 3, meanDelta: 0 }), 'moderate');
+      T.eq('an error of 3.1 is poor', V({ r: 0.8, mae: 3.1, meanDelta: 0 }), 'poor');
+      var dsp = (env.sources || {})['ecgdex-dsp.js'],
+        app = (env.sources || {})['ecgdex-app.js'];
+      if (dsp && app) {
+        T.ok('the export takes the one verdict', /verdict: edrAgreementVerdict\(accEx\.agreement\)/.test(dsp));
+        T.ok('the card takes the one verdict', /DSP\.edrAgreementVerdict\(ag\)/.test(app));
+        T.ok('the card prints the limit that the code uses', /SNR &lt; \$\{DSP\.rraccSnrDb\} dB/.test(app));
+      } else T.skip('the ecgdex sources', 'not available in this runner');
+    });
     group('ECGDex coupling over a hole — a window that touches a drawn cell has no vote', 'ecgdex-dsp · cardiorespCoupling · _cpc · Tern #25222 points 1 and 2', function (T) {
       var D = env.ECGDSP,
         H = 3600;
