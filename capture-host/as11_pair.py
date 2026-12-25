@@ -139,6 +139,9 @@ async def pair(write, recv_frame, get_passkey, *, srp=None, start_id: int = 1, c
     return await confirm_exchange(write, recv_frame, srp, server_pk, salt, passkey, rpc_id=confirm_id)
 
 
+STORE_CHECK_BYTES = 2048  # more than one key record
+
+
 def write_creds(path: str, creds: dict) -> None:
     """Write as11_creds.json ATOMICALLY (tmp + os.replace) with owner-only permissions. The file is a
     long-lived secret: K authenticates every later session, so it must never be world-readable and must
@@ -157,6 +160,27 @@ def write_creds(path: str, creds: dict) -> None:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
+
+
+def store_fault(path: str) -> str | None:
+    """Why a key cannot be stored at `path` now, or None when a file of the same size can be written.
+
+    The CPAP accepts a client in the confirm step, and only this host then holds the key of that client. A
+    disk that is full at that moment loses the key, and the CPAP keeps a client that nobody can use. So the
+    pairing asks this first. The check file stands beside the key file and never replaces it."""
+    probe = f"{path}.check"
+    try:
+        fd = os.open(probe, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(b"0" * STORE_CHECK_BYTES)
+                f.flush()
+                os.fsync(f.fileno())
+        finally:
+            os.unlink(probe)
+    except OSError as e:
+        return f"the key file cannot be written ({e.strerror or e}) — free the disk or repair {os.path.dirname(path) or '.'}"
+    return None
 
 
 class PairingSession:
@@ -428,6 +452,8 @@ class PairingSession:
                 "ok": False,
                 "error": f"no CPAP BLE address: none stored and none given — {PAIRING_MODE_STEPS}, then press Find CPAP",
             }
+        if fault := store_fault(self._creds_path):
+            return {"ok": False, "error": f"pairing not started: {fault}"}
         conn, last = None, None
         for attempt in range(self._attempts):
             if attempt:
@@ -487,6 +513,9 @@ class PairingSession:
                 "error": "passkey must be the 4–10 digit code shown on the CPAP screen",
                 **self.status(),
             }
+        if fault := store_fault(self._creds_path):
+            # Before the confirm, so the CPAP has accepted nothing. The exchange stays open for a second try.
+            return {"ok": False, "error": f"the code was not sent: {fault}", **self.status()}
         try:
             creds = await confirm_exchange(p["write"], p["recv_frame"], p["srp"], p["server_pk"], p["salt"], passkey)
         except Exception as e:  # noqa: BLE001 — every failure ends the exchange; the link is dropped
