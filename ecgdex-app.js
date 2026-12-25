@@ -28,10 +28,16 @@ import { ECGUI } from './ecgdex-render.js';
   let allRecordings = {}; // key (floating t0Ms string) → result object
   let activeKey = null,
     _recSeq = 0,
+    /* One entry for each ECG of each drop, in drop order: `{ parts, drop, started }`. The head is the
+       one that loads. `drop` holds the sidecar lists of its own drop and says when they are read. */
     _loadQueue = [],
+    _queueFails = [], // one sentence for each file of the queue that gave no result
     /* SAMPLE-VALIDITY-ENVELOPE §3.2 — `_ECGRUNS.txt` texts from this drop, keyed by the file's own
        FILENAME stamp. Filename, not a parsed t0Ms: the text has to reach parseECGText BEFORE a rec
-       exists to pair on. Empty on every drop without a sidecar, which is every existing fixture. */
+       exists to pair on. Empty on every drop without a sidecar, which is every existing fixture.
+       This list and the next one hold the texts of the drop whose ECG loads now: `_processQueue`
+       sets both from the entry it starts. A drop that wrote them itself gave its texts to the ECG
+       of an earlier drop, or came too late for its own. */
     _runsFiles = [],
     /* SEAM-SIDECAR-CONSUMPTION §4 — `_ECGSEAMS.txt` texts from the same drop, keyed the same way and
        for the same reason. A SEPARATE list, not a field on the runs entries: the two sidecars are
@@ -180,7 +186,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return { runsText: _pickSidecarFor(_runsFiles, primaryName), seamsText: _pickSidecarFor(_seamsFiles, primaryName), name: primaryName || '' };
   }
 
-  function loadECGFile(files) {
+  function loadECGFile(files, job) {
     files = Array.isArray(files) ? files : [files];
     const pk0 = DSP.partKey ? DSP.partKey(files[0].name) : null;
     const baseName = pk0 ? pk0.base + ' · ' + files.length + ' parts' : files[0].name;
@@ -191,17 +197,27 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* A FILE THAT COULD NOT BE READ NAMES ITSELF (Shrike report 2311 A1, A2). Neither lane had an
        error handler, so a failed read left the progress bar standing and no message at all. */
     const failRead = (what, m) => {
+      if (job && !_jobLive(job)) return;
       $('prog').classList.remove('show');
-      showErr('Could not read ' + what + (m ? ': ' + m : '') + '.');
+      const msg = 'Could not read ' + what + (m ? ': ' + m : '') + '.';
+      showErr(msg);
+      if (job) _finishJob(job, msg);
     };
     if (big) {
       const w = getWorker();
+      if (job) job.worker = w;
       w.onerror = (ev) => {
         w.terminate();
         failRead(baseName, ev && ev.message);
       };
       w.onmessage = (ev) => {
-        const d = ev.data;
+        try {
+          onWorker(ev.data);
+        } catch (err) {
+          failRead(baseName, err.message || String(err)); // the clock step threw: this file ends, the queue does not
+        }
+      };
+      const onWorker = (d) => {
         if (d.type === 'error') {
           w.terminate();
           failRead(baseName, d.message);
@@ -249,7 +265,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           // R1 provenance: the streamed primary ECG bypasses the FileReader hook —
           // attest each part explicitly (name/bytes/mtime) so the export records its true inputs.
           if (window.GangliorProvenance) files.forEach((f) => GangliorProvenance.noteInput(f));
-          runPipeline(rec, files[0] && files[0].name);
+          runPipeline(rec, files[0] && files[0].name, job);
         }
       };
       w.postMessage({ files });
@@ -265,6 +281,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const file = files[0];
       const fr = new FileReader();
       fr.onload = (e) => {
+        if (job && !_jobLive(job)) return;
         /* §3.2 + SEAM-SIDECAR-CONSUMPTION §4 — the nearest `_ECGRUNS.txt` and `_ECGSEAMS.txt` by
            FILENAME stamp (the same rule planIngest pairs on). The 1-arg call is kept for a drop with
            neither, so every existing fixture takes the byte-identical road it always took. */
@@ -272,10 +289,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* The opts are SPELLED OUT here rather than handed over as `_sc`, because done-when 4's
            ratchet reads the guarded ternary's own argument list: an opts object built elsewhere
            reads to it as a parser called with no sidecar at all, which is the defect it counts. */
-        runPipeline(
-          _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
-          file.name
-        );
+        try {
+          runPipeline(
+            _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
+            file.name,
+            job
+          );
+        } catch (err) {
+          failRead(file.name, err.message || String(err)); // the parser threw: this file ends, the queue does not
+        }
       };
       fr.onerror = () => failRead(file.name, fr.error && fr.error.message);
       fr.readAsText(file);
@@ -521,7 +543,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // ════════════════════════════════════════════════════════════════════════
   //  PIPELINE
   // ════════════════════════════════════════════════════════════════════════
-  function runPipeline(rec, primaryName) {
+  /* `job` is the queue entry this recording came from; a synthetic recording has none. A file that
+     gives no result names itself here, because in a drop of several files the parser's own sentence
+     does not say which one it means. */
+  function runPipeline(rec, primaryName, job) {
+    const failRun = (err) => {
+      const m = err.message || String(err);
+      showErr(job && primaryName ? primaryName + ': ' + m : m);
+      if (job) _finishJob(job, (primaryName ? primaryName + ': ' : '') + m);
+    };
     try {
       /* DEEP-AUDIT-II §10.4 — a parked companion belongs to ONE recording and is CONSUMED by it.
          These slots were cleared only by resetAll(), and the multi-file queue drain never cleared
@@ -551,13 +581,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       setTimeout(() => {
+        if (job && !_jobLive(job)) return;
         let r;
         try {
           r = DSP.analyzeSettled(rec, progress);
         } catch (err) {
-          showErr(err.message || String(err));
           progress(0, '');
           $('prog').classList.remove('show');
+          failRun(err);
           return;
         }
         RESULT = r;
@@ -569,6 +600,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         // §4 (ECG-INGEST-FOLLOWUPS): stash the recording's device key so a later companions-ONLY drop
         // can tell whether an incoming `_RR/_HR/_ACC` belongs to THIS recording (cross-drop awareness).
         r.deviceKey = primaryName ? ecgDeviceKey(primaryName) : rec.deviceKey || null;
+        // the queue moves on before the page draws: a card that throws must not hold the next recording
+        if (job) _finishJob(job);
         renderAll(r);
         renderRecSwitcher();
         renderCrossNight();
@@ -579,14 +612,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           $('prog').classList.remove('show');
           $('proc').textContent = '';
         }, 700);
-        // advance the multi-file load queue (if any)
-        if (_loadQueue.length) {
-          _loadQueue.shift();
-          if (_loadQueue.length) setTimeout(_processQueue, 40);
-        }
       }, 20);
     } catch (err) {
-      showErr(err.message || String(err));
+      failRun(err);
     }
   }
 
@@ -2758,8 +2786,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       activeKey = null;
       _replaceMode = false;
     }
-    const wasDraining = _loadQueue.length > 0;
-    _loadQueue = _loadQueue.concat(ecgGroups);
+    if (!_loadQueue.length) _queueFails = [];
+    const drop = { runs: [], seams: [], ready: false };
+    _loadQueue = _loadQueue.concat(ecgGroups.map((parts) => ({ parts, drop, started: false })));
     /* The runs and seams lanes are resolved BEFORE the queue drains, unlike RR/HR/ACC which are
        applied to an already-parsed rec. A validity span or a recorded seam has to be known at parse
        time or the refusal cannot be applied at all, so the ECG start waits on these reads — and only
@@ -2768,9 +2797,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const _runsGroups = (plan.companionLanes && plan.companionLanes.runs) || [];
     const _seamsGroups = (plan.companionLanes && plan.companionLanes.seams) || [];
     if (!_runsGroups.length && !_seamsGroups.length) {
-      if (!wasDraining) _processQueue();
+      drop.ready = true;
+      _processQueue();
       return;
     }
+    /* A sidecar that will not read is NOT a reason to lose the night, so the ECG still loads. It is a
+       reason to say so: the gap rows it held are not in the result. */
+    const sidecarLost = (name) => {
+      _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
+      return null;
+    };
     const _readLane = (groups) =>
       Promise.all(
         groups.map((parts) => {
@@ -2788,16 +2824,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     text: String(e.target.result || ''),
                     stampMs: typeof DexIngest !== 'undefined' && typeof DexIngest.stampMs === 'function' ? DexIngest.stampMs(file.name) : null
                   });
-                fr.onerror = () => res(null); // a sidecar that will not read is NOT a reason to lose the night
+                fr.onerror = () => res(sidecarLost(file.name));
                 fr.readAsText(file);
-              })
+              }),
+            () => sidecarLost(parts[0].name)
           );
         })
       ).then((loaded) => loaded.filter(Boolean));
     Promise.all([_readLane(_runsGroups), _readLane(_seamsGroups)]).then((lanes) => {
-      _runsFiles = lanes[0];
-      _seamsFiles = lanes[1];
-      if (!wasDraining) _processQueue();
+      drop.runs = lanes[0];
+      drop.seams = lanes[1];
+      drop.ready = true;
+      _processQueue();
     });
   }
   // Tell the user what was set aside and why. A strong (red) error when the drop held
@@ -3108,8 +3146,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return new File([text], pk ? pk.base : parts[0].name, { type: 'text/plain' });
     });
   }
+  /* THE QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1). Only a good analysis removed the head,
+     so one file that could not be read, or held no ECG, blocked every later file and every later drop,
+     and the page said nothing. Each end of a load now calls `_finishJob`: a result, a refusal of the
+     parser, a failed read, a worker that died. An entry starts once, and only when the sidecars of its
+     own drop are read. */
   function _processQueue() {
-    if (_loadQueue.length) loadECGFile(_loadQueue[0]);
+    const job = _loadQueue[0];
+    if (!job || job.started || !job.drop.ready) return;
+    job.started = true;
+    _runsFiles = job.drop.runs;
+    _seamsFiles = job.drop.seams;
+    loadECGFile(job.parts, job);
+  }
+  /* false for a load whose entry a reset took away: its late answer is not shown on the cleared page. */
+  function _jobLive(job) {
+    return _loadQueue[0] === job;
+  }
+  function _finishJob(job, failMsg) {
+    if (!_jobLive(job)) return;
+    if (failMsg) _queueFails.push(failMsg);
+    // each good recording clears the alerts when it starts, so the files that failed are named again
+    if (_queueFails.length) showErr(_queueFails.join(' '));
+    _loadQueue.shift();
+    if (_loadQueue.length) setTimeout(_processQueue, 40);
   }
   function recordingsSorted() {
     return Object.values(allRecordings).sort(_byStamp('t0Ms'));
@@ -3343,7 +3403,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ACC_FS = null;
     allRecordings = {};
     activeKey = null;
+    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];
+    _queueFails = [];
     _replaceMode = false;
     {
       const w = $('recSwitcher');
