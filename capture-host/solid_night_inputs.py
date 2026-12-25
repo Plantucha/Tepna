@@ -2274,7 +2274,7 @@ def rtc_events(night_dir: str, model: str) -> list[tuple[_dt.datetime, str, floa
             continue  # a log we cannot open records nothing; the caller's count says how many we read
         with fh:
             for line in fh:
-                c = line.rstrip("\n").split(";")
+                c = line.split(";")  # `float` takes the line end with the last cell
                 if len(c) < 3 or c[1] not in ("push", "read", _wr.RTC_RESET_EVENT):
                     continue
                 at = _ni.parse_host_stamp(c[0])
@@ -2343,14 +2343,13 @@ def rtc_resets(ev: list, start, end) -> list:
     CHANGED 2026-12-24 (Tern #23726, read 27 J1): before, every reset of the night failed it, and the word
     was one that the daemon does not write, so this rule never ran on a real log."""
     pushes = [t for t, k, _ in ev if k == "push"]
-    reads = [(t, k, v) for t, k, v in ev if k != "push"]
     out = []
-    for prev, (at, kind, off) in zip([None, *(t for t, _k, _v in reads)], reads):
+    # `prev` can be a push. That push is then inside the span, so the rule below drops the row.
+    for prev, (at, kind, off) in zip([None, *(t for t, _k, _v in ev)], ev):
         if kind != _wr.RTC_RESET_EVENT or (prev is not None and prev > end):
             continue
-        if any((prev is None or prev <= p) and p <= at for p in pushes):
-            continue
-        if any(at < p <= start for p in pushes):
+        # Both push rules in one: from the read before, to the row or to the worn start, the later of the two.
+        if any((prev is None or prev <= p) and p <= max(at, start) for p in pushes):
             continue
         out.append((prev, at, off))
     return out

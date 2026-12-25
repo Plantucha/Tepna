@@ -375,7 +375,9 @@ RATCHET = {
     "seal_audit.py": 1,
     "adapter_hci.py": 3,
     "solid_night.py": 2,
-    "solid_night_inputs.py": 34,
+    # 37 entries -> 35 on 2026-12-25: `rtc_events` splits the line with no `rstrip`, so the two entries for
+    # that call went. The floor stood at 34 below the real count and moves up to it.
+    "solid_night_inputs.py": 35,
     "storage_targets.py": 2,
     "telemetry.py": 1,
     "timeline.py": 1,

@@ -8038,3 +8038,85 @@ def test_a_boundary_with_no_judgement_OUTSIDE_the_wear_or_with_no_row_on_a_side_
 def test_a_loss_that_IS_known_decides_before_the_boundary(tmp_path):
     out = _unplaced(tmp_path, "2026-09-20T23:01:00", gaps=[("2026-09-20T23:01:00", 400, "unattributed")])
     assert out["status"] == "FAIL", out
+
+
+# ── what the mutant check of the split branch found with no test (2026-12-25) ───────────────────────────
+
+
+def test_a_boundary_whose_last_row_is_AT_the_worn_start_is_inside_the_wear(tmp_path):
+    out = _unplaced(tmp_path, "2026-09-20T23:00:00")
+    assert out["status"] == "UNKNOWN" and "1 file boundary(ies)" in out["reason"], out
+
+
+def test_a_backlog_in_the_window_AFTER_the_shift_is_named_as_that_window():
+    at = A5_T0_MS + 200_000.0
+    scan = _scan([(0.0, 0.0), (200.0, 4000.0)])
+    for b in range(int((at + si.A5_AFTER_MS[0]) // si.A5_BIN_MS), max(scan["row_bins"]) + 1):
+        scan["row_bins"][b] *= 2
+    out = si.unrecorded_shift(scan, [], 2.0)
+    assert "latency regime — the after window delivered" in out["reason"], out["reason"]
+
+
+def _two_stretches(first, second):
+    """Two axes with a hole of more than `A5_REANCHOR_S` between them, in one scan, and each one alone.
+
+    The device clock starts again on the second axis, as it does after a real reconnect."""
+    one, two = _scan(first), _scan(second)
+    shift = one["anchors"][-1][0] - A5_T0_MS + 2 * si.A5_REANCHOR_MS
+    moved = [(t + shift, d + shift) for t, d in two["anchors"]]
+    bins = {b: 20 for b in range(min(one["row_bins"]), int((moved[-1][0] + 200_000) // si.A5_BIN_MS) + 1)}
+    both = dict(one, anchors=one["anchors"] + moved, row_bins=bins, last_row_ms=moved[-1][0] + 200_000)
+    return both, one, two, shift / 1000.0
+
+
+def test_a_shift_in_the_FIRST_stretch_stays_when_the_second_one_is_quiet():
+    both, one, two, _s = _two_stretches([(0.0, 0.0), (200.0, 4000.0)], [(0.0, 0.0), (200.0, 4000.0)])
+    alone = si.unrecorded_shift(one, [], 2.0)["vantages"]
+    assert si.unrecorded_shift(both, [], 2.0)["vantages"] == 2 * alone, "the population is the sum of the stretches"
+    both, *_ = _two_stretches([(0.0, 0.0), (200.0, 4000.0)], [(0.0, 0.0)])
+    out = si.unrecorded_shift(both, [], 2.0)
+    assert out is not None and f"+4 s persistent shift at {_at(200.0)}" in out["reason"], out
+
+
+def test_of_two_shifts_of_ONE_size_the_first_is_named():
+    both, *_ = _two_stretches([(0.0, 0.0), (200.0, 4000.0)], [(0.0, 0.0), (200.0, 4000.0)])
+    assert f"shift at {_at(200.0)}" in si.unrecorded_shift(both, [], 2.0)["reason"]
+
+
+def test_two_conceded_steps_stay_in_time_order_when_the_LARGER_one_is_first():
+    scan = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    recs = [_ms(400), _ms(400) + 1000.0, _ms(1000), _ms(1000) + 1000.0]
+    out = si.unrecorded_shift(scan, recs, 2.0)
+
+    def says(step, sec):
+        return (
+            f"one recorded clock event at +{step} s persistent shift at {_at(sec)} — 2 records inside the window "
+            "collapse to one, so the segment after the set decides"
+        )
+
+    assert out["reason"] == says(30, 400.0) + "; " + says(5, 1000.0), out["reason"]
+    tail = " s before the recorded clock-set carry no usable absolute time"
+    assert out["coverage"] == f"400{tail}; 600{tail}", out["coverage"]
+
+
+def test_a_reset_that_a_push_explains_does_not_end_the_search_for_the_next():
+    assert _resets((100, "read"), (200, "push"), (300, RESET), (500, RESET)) == [500.0], "a push in the span"
+    assert _resets((-900, "read"), (-600, RESET), (-300, "push"), (-200, "read"), (300, RESET)) == [300.0]
+    assert _resets((1001, "read"), (1100, RESET), (1200, RESET)) == [], "both after the wear"
+
+
+def test_the_band_hands_the_worn_start_to_the_reset_rule(tmp_path):
+    out = _rtc(tmp_path, [(0.0, "read", -0.4), (3000.0, RESET, -95.0), (3300.0, "push", None)])
+    assert out["status"] == "FAIL" and "the RTC was RESET 1 time(s)" in out["reason"], out
+
+
+def test_the_band_states_the_two_absences_in_full(tmp_path):
+    _rtclog(tmp_path, [(60.0, "read", 0.4)])
+    out = si.rtc_band(str(tmp_path), "O2Ring-S", None, None)
+    assert out["reason"] == "no worn interval, so no stretch of the RTC's night could be judged"
+    out = _rtc(tmp_path, [(60.0, "read", 0.4)])
+    assert out["status"] == "PASS", out
+    assert out["reason"] == (
+        "RTC within 0.4 s of the host, drift null (no span between clear reads), read throughout — "
+        "1 read(s) checked, 0 set aside within 60 s of a push"
+    ), out["reason"]
