@@ -52,7 +52,9 @@ class _FakeFs:
     async def get(self, path, timeout=0):
         self.fetched.append(path)
         if path in self.hangs:
-            await asyncio.sleep(3600)
+            # FINITE, and far past the bound of the test: a mirror with no bound then returns the file and the
+            # test fails. An endless sleep would leave that mutant undecided.
+            await asyncio.sleep(1.0)
         if path in self.errors:
             raise RuntimeError("PS-FTP error 106")
         return self.blobs[path]
@@ -116,7 +118,7 @@ def test_a_local_file_of_the_wrong_size_is_refetched(monkeypatch, tmp_path):
 
 def test_a_hanging_path_is_bounded_and_the_rest_still_arrive(monkeypatch, tmp_path):
     """Some paths never answer. One of them must not consume the window."""
-    monkeypatch.setattr(pm, "FILE_TIMEOUT", 0.05)
+    monkeypatch.setattr(pm, "FILE_TIMEOUT", 0.05 - 10)  # the outer bound is this value plus 10 s
     fs = _FakeFs(TREE, BLOBS, hangs={"/DEVICE.BPB"})
     _patch(monkeypatch, fs)
     res = _run(pm.mirror("AA:BB", str(tmp_path), redact=False))
@@ -297,7 +299,7 @@ def test_main_counts_the_directories_it_could_not_enumerate(monkeypatch, tmp_pat
     fs = _FakeFs(TREE, BLOBS)
     fs.cut = {"/"}  # the root listing came back cut short — anything below it is missing
     _patch(monkeypatch, fs)
-    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 0
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 1, "a mirror that may omit files is no success"
     printed = capsys.readouterr().out
     out = json.loads(printed[: printed.index("\nINCOMPLETE")])
     assert out["unlisted"] == 1
@@ -390,9 +392,92 @@ def test_a_directory_cut_off_by_the_depth_limit_is_reported_as_unlisted(monkeypa
     monkeypatch.setattr(pm, "require_free_link", lambda: None)
     deep = {"/" + "A/" * n: [("A/", 0)] for n in range(0, 8)}
     _patch(monkeypatch, _FakeFs(deep, {}))
-    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 0
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 1, "a mirror that may omit files is no success"
     printed = capsys.readouterr().out
     assert "\nINCOMPLETE" in printed, "a mirror cut at the depth limit must not read as complete"
     summary = json.loads(printed[: printed.index("\nINCOMPLETE")])
     assert summary["unlisted"] == 1
     assert list(summary["unlisted_dirs"]) == ["/" + "A/" * 7]
+
+
+# ── read 14, N6 and N7 (board #23336, ruling #23352) ────────────────────────────────────────────────
+def _main(monkeypatch, fs, out, *flags):
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    _patch(monkeypatch, fs)
+    return pm.main(["--address", "AA:BB", "--out", str(out), *flags])
+
+
+def _files(root):
+    return {
+        os.path.relpath(os.path.join(d, f), root): open(os.path.join(d, f), "rb").read()
+        for d, _s, names in os.walk(root)
+        for f in names
+    }
+
+
+def test_a_redacted_run_REFUSES_a_folder_that_holds_a_personal_file_in_full(monkeypatch, tmp_path, capsys):
+    """To blank it would destroy what can be the only copy; to go on left the name and the keys there."""
+    assert _main(monkeypatch, _FakeFs(TREE, BLOBS), tmp_path) == 0
+    capsys.readouterr()
+    before = _files(tmp_path)
+    fs = _FakeFs(TREE, BLOBS)
+    asked = []
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    monkeypatch.setattr(pm.psftp, "PolarPsFtp", lambda addr: fs)
+    monkeypatch.setattr(pm, "ensure_trusted", lambda a: asked.append(a))
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path), "--redact"]) == 2
+    out, err = capsys.readouterr()
+    assert out == "" and "/SYS/BT/0/BTDEV.BPB" in err and "/U/0/USERID.BPB" in err and "new folder" in err
+    assert "DEVICE.BPB" not in err, "it holds nothing personal"
+    assert (fs.fetched, asked, _files(tmp_path)) == ([], [], before), "no contact, and no change"
+
+
+def test_a_redacted_folder_takes_a_second_redacted_run_and_a_new_folder_takes_the_first(monkeypatch, tmp_path):
+    out = tmp_path / "new"
+    for _ in range(2):
+        assert _main(monkeypatch, _FakeFs(TREE, BLOBS), out, "--redact") == 0
+        assert pm.unredacted_files(str(out)) == []
+    assert (out / "U" / "0" / "USERID.BPB").read_text(encoding="utf-8") == pm.PLACEHOLDER
+
+
+def test_a_placeholder_with_the_size_of_the_real_file_still_reads_as_redacted(monkeypatch, tmp_path):
+    size = len(pm.PLACEHOLDER.encode("utf-8"))
+    tree = {"/": [("U/", 0)], "/U/": [("0/", 0)], "/U/0/": [("USERID.BPB", size)]}
+    for _ in range(2):
+        _patch(monkeypatch, _FakeFs(tree, {}))
+        res = _run(pm.mirror("AA:BB", str(tmp_path), redact=True))
+        assert res["files"]["/U/0/USERID.BPB"]["status"].startswith("REDACTED")
+
+
+def test_a_personal_file_that_cannot_be_read_counts_as_full(tmp_path):
+    (tmp_path / "SYS" / "BT" / "0").mkdir(parents=True)
+    os.symlink(tmp_path / "gone", tmp_path / "SYS" / "BT" / "0" / "BTDEV.BPB")
+    assert pm.unredacted_files(str(tmp_path)) == ["/SYS/BT/0/BTDEV.BPB"]
+    assert pm.unredacted_files(str(tmp_path / "no-folder")) == []
+
+
+def test_a_SHORT_file_is_a_failure_and_the_run_says_so(monkeypatch, tmp_path, capsys):
+    fs = _FakeFs(TREE, {**BLOBS, "/DEVICE.BPB": b"de"})
+    assert _main(monkeypatch, fs, tmp_path) == 1
+    out, err = capsys.readouterr()
+    summary = json.loads(out)
+    assert summary["failed"] == {"/DEVICE.BPB": "SHORT — 2 of 4 bytes"} and summary["pulled"] == 2
+    assert "1 file(s) did not arrive whole" in err and "Do not wipe the device" in err
+    assert _main(monkeypatch, _FakeFs(TREE, BLOBS), tmp_path) == 0, "the next run takes it again"
+    assert (tmp_path / "DEVICE.BPB").read_bytes() == b"dev!"
+
+
+def test_a_LONGER_file_is_whole(monkeypatch, tmp_path):
+    fs = _FakeFs(TREE, {**BLOBS, "/DEVICE.BPB": b"dev! and more"})
+    assert _main(monkeypatch, fs, tmp_path) == 0
+
+
+def test_a_name_of_the_device_cannot_write_outside_the_folder(monkeypatch, tmp_path, capsys):
+    tree = {"/": [("../evil.txt", 4), ("a/", 0), ("ok..txt", 2)], "/a/": [("../../evil.txt", 4)]}
+    fs = _FakeFs(tree, {"/../evil.txt": b"evil", "/a/../../evil.txt": b"evil", "/ok..txt": b"ok"})
+    out = tmp_path / "mirror"
+    assert _main(monkeypatch, fs, out) == 1
+    failed = json.loads(capsys.readouterr().out)["failed"]
+    assert sorted(failed) == ["/../evil.txt", "/a/../../evil.txt"]
+    assert all("outside the mirror folder" in v for v in failed.values())
+    assert fs.fetched == ["/ok..txt"] and sorted(_files(tmp_path)) == ["mirror/MANIFEST.json", "mirror/ok..txt"]

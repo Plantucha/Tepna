@@ -382,5 +382,8 @@ def test_a_run_limit_that_is_no_number_is_named_and_no_radio_work_starts(tmp_pat
     seen = []
     _stub(monkeypatch, seen=seen)
     status, body = _post(_app(tmp_path, cpap={**CFG, "max_run_sec": "long"}))
-    assert (status, body) == (400, {"ok": False, "error": "cpap.max_run_sec='long' is not a number of seconds above 0"})
+    assert (status, body) == (
+        400,
+        {"ok": False, "error": "cpap.max_run_sec='long' is not a number of seconds from 0.1 to 86400"},
+    )
     assert seen == []

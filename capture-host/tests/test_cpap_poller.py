@@ -17,6 +17,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import capture  # noqa: E402
 import cpap_harvest  # noqa: E402
+import cpap_live  # noqa: E402
 
 CFG = {"cpap": {"enabled": True, "at_hour": 13, "wifi_profile": "ezshare"}}
 
@@ -1321,3 +1322,155 @@ def test_the_three_limits_of_the_config_reach_the_loop(tmp_path, monkeypatch):
     cfg = {"enabled": True, "max_run_sec": 60, "timeout_sec": "7.5", "retries": 2}
     _run(capture.cpap_poller({"cpap": cfg}, str(tmp_path)))
     assert seen == {"max_run": 60.0, "timeout": 7.5, "retries": 2}
+
+
+# ── a failed attempt waits before the next one (board #23170, H1 and H2) ────────────────────────────
+def _virtual_day(monkeypatch, minutes, start=dt.datetime(2026, 7, 26, 12, 59, 30)):
+    """Drive the loop for `minutes` ticks of 60 s. The calendar clock and `time.time()` move together."""
+    clk = {"t": start, "ticks": 0}
+
+    class _DT(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clk["t"]
+
+    async def _sleep(secs):
+        clk["ticks"] += 1
+        clk["t"] += dt.timedelta(seconds=secs)
+        if clk["ticks"] > minutes:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture._dt, "datetime", _DT)
+    monkeypatch.setattr(capture.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(capture._time, "time", lambda: clk["t"].replace(tzinfo=dt.timezone.utc).timestamp())
+    return clk
+
+
+def _rows(root):
+    import json
+
+    with open(capture._cpap_job_path(root)) as fh:
+        return [json.loads(line) for line in fh]
+
+
+def _failing(monkeypatch, clk, spy, **kw):
+    """Install a card whose read raises, and return the clock minutes of its attempts."""
+    at = []
+
+    def _boom(*_a, **_k):
+        at.append(clk["t"].strftime("%d %H:%M"))
+        raise RuntimeError("no card")
+
+    spy.install(monkeypatch, harvest=_boom, **kw)
+    return at
+
+
+def test_a_failed_card_read_waits_5_15_and_then_60_minutes_and_sends_one_message(tmp_path, monkeypatch, caplog):
+    clk = _virtual_day(monkeypatch, 180)
+    at, note = _failing(monkeypatch, clk, _Spy()), _Note()
+    with caplog.at_level("INFO"):
+        _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    assert at == ["26 13:00", "26 13:05", "26 13:20", "26 14:20", "26 15:20"]
+    assert len(note.sent) == 1, "one message for the job and the day, not one for each attempt"
+    last = capture._cpap_read_job(str(tmp_path))
+    assert last["state"] == "harvest_deferred" and last["retry_count"] == 5
+    assert last["last_error"] == "card read failed: RuntimeError('no card')"
+    assert "attempt=1 — job stays owed, next try 5 min after this one started" in caplog.text
+    assert "attempt=3 — job stays owed, next try 60 min after this one started" in caplog.text
+    # requested, then attempted and deferred for each attempt, and one row that keeps the date of the message
+    assert len(_rows(str(tmp_path))) == 1 + 5 * 2 + 1, "a tick inside the wait writes no row"
+
+
+def test_the_daily_window_ignores_the_wait_and_an_attempt_after_midnight_does_not_consume_it(tmp_path, monkeypatch):
+    start = dt.datetime(2026, 7, 26, 23, 59, 30)
+    clk = _virtual_day(monkeypatch, 14 * 60 + 10, start=start)
+    end = start.replace(tzinfo=dt.timezone.utc).timestamp() * 1000.0
+    _owed_job(str(tmp_path), end)
+    at, note = _failing(monkeypatch, clk, _Spy()), _Note()
+    _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    assert at[:4] == ["27 00:00", "27 00:05", "27 00:20", "27 01:20"]
+    assert at[-3:] == ["27 12:20", "27 13:00", "27 14:00"], "13:00 is the window, 40 minutes into a wait of 60"
+    assert len(note.sent) == 1
+    assert capture._cpap_read_job(str(tmp_path))["told_date"] == "2026-07-27"
+
+
+def test_a_harvest_before_the_window_costs_no_second_card_read_at_the_window(tmp_path, monkeypatch, caplog):
+    clk = _virtual_day(monkeypatch, 5 * 60, start=dt.datetime(2026, 7, 26, 9, 59, 30))
+    _owed_job(str(tmp_path), 1.0)
+    at = []
+
+    def _ok(*_a, **_k):
+        at.append(clk["t"].strftime("%H:%M"))
+        return _res(files=1, skipped=5, nights=1)
+
+    _Spy().install(monkeypatch, harvest=_ok)
+    with caplog.at_level("INFO"):
+        _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert at == ["10:00"]
+    assert caplog.text.count("window skipped") == 1
+
+
+def test_a_job_that_was_told_yesterday_is_told_again_today(tmp_path, monkeypatch):
+    clk = _virtual_day(monkeypatch, 1)
+    job = {**_owed_job(str(tmp_path), 1.0), "told_date": "2026-07-25"}
+    capture._cpap_write_job(str(tmp_path), job)
+    _failing(monkeypatch, clk, _Spy())
+    note = _Note()
+    _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    assert len(note.sent) == 1 and capture._cpap_read_job(str(tmp_path))["told_date"] == "2026-07-26"
+
+
+def test_a_message_that_was_not_sent_is_tried_with_the_next_attempt(tmp_path, monkeypatch):
+    clk = _virtual_day(monkeypatch, 10)
+    _failing(monkeypatch, clk, _Spy())
+
+    class _Deaf(_Note):
+        async def send(self, title, message, **kw):
+            await super().send(title, message, **kw)
+            return len(self.sent) == 2
+
+    note = _Deaf()
+    _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    assert len(note.sent) == 2
+    assert [r["told_date"] for r in _rows(str(tmp_path))] == [None] * 5 + ["2026-07-26"]
+
+
+def test_a_job_row_from_before_the_new_keys_still_tells_the_operator(tmp_path, monkeypatch):
+    clk = _virtual_day(monkeypatch, 1)
+    job = _owed_job(str(tmp_path), 1.0)
+    del job["told_date"]
+    capture._cpap_write_job(str(tmp_path), job)
+    _failing(monkeypatch, clk, _Spy())
+    note = _Note()
+    _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    assert len(note.sent) == 1
+
+
+def test_a_wifi_that_does_not_come_up_waits_too_and_names_its_reason(tmp_path, monkeypatch):
+    _virtual_day(monkeypatch, 30)
+    spy = _Spy()
+    spy.install(monkeypatch, up_ok=False)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert spy.up == 3, "13:00, 13:05 and 13:20"
+    last = capture._cpap_read_job(str(tmp_path))
+    assert last["last_error"] == "Wi-Fi profile 'ezshare' would not come up safely"
+
+
+def test_a_new_therapy_end_ignores_the_wait_of_the_old_job(tmp_path, monkeypatch):
+    clk = _virtual_day(monkeypatch, 120, start=dt.datetime(2026, 7, 26, 5, 59, 30))
+    at = _failing(monkeypatch, clk, _Spy())
+    _owed_job(str(tmp_path), 1.0)
+    ends = []
+
+    def _due(watch, now_ms, _debounce):
+        # the end of a second session, 30 minutes into the 60-minute wait
+        if clk["t"].hour == 6 and clk["t"].minute == 50 and not ends:
+            ends.append(now_ms)
+            watch.ended_at_ms = now_ms
+            return True, "made-up end"
+        return False, "no end"
+
+    monkeypatch.setattr(cpap_live, "harvest_due", _due)
+    monkeypatch.setattr(cpap_live, "observe", lambda watch, *_a: watch)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert at == ["26 06:00", "26 06:05", "26 06:20", "26 06:50", "26 06:55", "26 07:10"]

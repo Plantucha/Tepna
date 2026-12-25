@@ -3027,20 +3027,6 @@
       "key": "- verdict = None | + verdict = \"\"",
       "probe": "sniffer_verdict(None) vs sniffer_verdict('') — both return (unknown, unknown); read_night over 4 nights with and without a sniffer directory: output identical.",
       "why": "The falsy-sniffer_dir path. Its only consumer is sniffer_verdict(), whose first line treats None and the empty string identically (an 'if not verdict_text' guard), so both render the word unknown — the correct answer for a box with no sniffer directory. No input distinguishes them."
-    },
-    {
-      "brief": "MUTATION-EQUIVALENCE §3",
-      "class": "untestable-by-design",
-      "key": "- with open(os.path.join(sniffer_dir, name), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, name), encoding=None) as fh:",
-      "probe": "read_night+render over 4 nights (real summary / truncated JSON / empty devices / non-ASCII verdict text) with open() forced to encoding=None and to the argument omitted: byte-identical output in both cases; locale UTF-8.",
-      "why": "The explicit encoding is REAL and worth keeping — the report carries the tick/cross glyphs and a night's own text, and dropping it would make the file's meaning depend on the ambient locale. It is untestable HERE because CI, the rig and vigil all run a UTF-8 locale, so no input distinguishes the mutant; what the argument guards against is a host that does not, which the suite cannot stand up. Same class and same reasoning as oxy_inventory.py's four entries."
-    },
-    {
-      "brief": "MUTATION-EQUIVALENCE §3",
-      "class": "untestable-by-design",
-      "key": "- with open(os.path.join(sniffer_dir, name), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, name), ) as fh:",
-      "probe": "read_night+render over 4 nights (real summary / truncated JSON / empty devices / non-ASCII verdict text) with open() forced to encoding=None and to the argument omitted: byte-identical output in both cases; locale UTF-8.",
-      "why": "The explicit encoding is REAL and worth keeping — the report carries the tick/cross glyphs and a night's own text, and dropping it would make the file's meaning depend on the ambient locale. It is untestable HERE because CI, the rig and vigil all run a UTF-8 locale, so no input distinguishes the mutant; what the argument guards against is a host that does not, which the suite cannot stand up. Same class and same reasoning as oxy_inventory.py's four entries."
     }
   ],
   "nightqc.py": [
@@ -6823,6 +6809,16 @@
       "key": "- saved = {} # a first run, or a state file nobody can read: every seal reads as new, which is the truth | + saved = None # a first run, or a state file nobody can read: every seal reads as new, which is the truth",
       "probe": "Planted the mutant by hand on a scratch copy and ran tests/test_seal_audit.py: 74 passed, the same as the tree with no plant. A control plant on the next statement (`saved = None` under `if not isinstance(saved, dict)`) failed test_a_state_file_of_a_wrong_shape_reads_every_seal_as_new by name, so the run can fail. Run 2026-12-23 on the rig.",
       "why": "A PROOF from the next statement. Directly after the `try` block the code runs `if not isinstance(saved, dict): saved = {}`, with no read of `saved` between the two. `None` is no dict, so that statement gives `{}`, the value the original line gave. The guard came with PR 8548 for valid JSON of a wrong shape, and it made the value in the `except` branch free."
+    }
+  ],
+  "host_clock.py": [
+    {
+      "brief": "PR #8786, mutation (diff-scoped), 2026-12-24",
+      "class": "no-distinguishing-input",
+      "function": "read_state",
+      "key": "- else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 4)) | + else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 5))",
+      "probe": "round(k / 10 / 1000.0, 4) equals round(k / 10 / 1000.0, 5) for each k from 0 to 3,000,000 and for 3,000,000 random k below 655,360,000,000 (65,536 s, the end of the 16.16 field). No k differs.",
+      "why": "`_span_us` returns microseconds rounded to 0.1, so the milliseconds have at most four decimals. The fifth decimal is always 0, and the round removes only the noise of the division."
     }
   ]
 }

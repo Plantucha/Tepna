@@ -3,6 +3,7 @@
 import os
 
 import nightarchive
+import pytest
 
 
 def _night(cap, name, files):
@@ -157,6 +158,8 @@ def test_a_file_that_lists_and_cannot_be_stated_leaves_the_night_unmarked(tmp_pa
     calls = []
 
     def listing(night_dir, marker=nightarchive._MARKER):
+        if night_dir != src:
+            return real(night_dir, marker)  # the look for a rest of a stopped copy, on the mirror
         calls.append(night_dir)
         return real(night_dir, marker) + (["gone.txt"] if len(calls) > 1 else [])
 
@@ -1141,10 +1144,49 @@ def test_a_mirrored_file_ends_no_pass_and_the_files_after_it_still_copy(tmp_path
 
 def test_a_custom_marker_is_excluded_from_the_copy_and_from_the_clean_pass_check(tmp_path):
     """The marker the caller names, not the default one, is the file every enumeration leaves out. A
-    stale custom marker is not copied, and the clean pass re-marks the night (truncates the marker)."""
+    stale custom marker is not copied, and the clean pass re-marks the night (writes the marker again)."""
     cap = str(tmp_path / "captures")
     dest = str(tmp_path / "backup")
     _night(cap, "2026-07-17", {"a.txt": "rows", "custom.done": "old"})
     assert nightarchive.archive_night(cap, "2026-07-17", dest, marker="custom.done") == 1
     assert not os.path.exists(os.path.join(dest, "2026-07-17", "custom.done"))
-    assert os.path.getsize(os.path.join(cap, "2026-07-17", "custom.done")) == 0, "the clean pass re-marks"
+    with open(os.path.join(cap, "2026-07-17", "custom.done")) as fh:
+        assert fh.read() == f"mount:{dest}", "the clean pass re-marks"
+
+
+def test_subtree_names_reduces_each_spelling_to_one_plain_name():
+    names, refused = nightarchive.subtree_names(["stored/", "./cpap", "stored", "cpap//2026", "incoming2"])
+    assert names == ["stored", "cpap", "cpap/2026", "incoming2"]
+    assert refused == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "incoming",
+        "incoming/",
+        "./incoming",
+        "incoming/part",
+        "stored/../incoming",
+        "",
+        ".",
+        "./",
+        "..",
+        "../outbox",
+        "/etc",
+        "//etc",
+        "2026-07-01/",
+        "./2026-07-01",
+        7,
+        None,
+    ],
+)
+def test_subtree_names_refuses_an_entry_that_is_no_tree_of_its_own_and_keeps_the_rest(entry):
+    """`.` is all of `captures/`, with `incoming/` in it. `/etc` and `..` are not captures at all."""
+    assert nightarchive.subtree_names([entry, "stored"]) == (["stored"], [repr(entry)])
+
+
+def test_subtree_names_of_a_value_that_is_no_list():
+    assert nightarchive.subtree_names(None) == ([], [])
+    assert nightarchive.subtree_names([]) == ([], [])
+    assert nightarchive.subtree_names("stored") == ([], ["'stored'"]), "a lone name is a config fault, so it is named"

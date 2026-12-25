@@ -21,12 +21,23 @@ BASE = {"AA:BB": {"ring": [0.20, 0.23, 0.31, 0.19]}}  # the ring's own four non-
 @pytest.fixture(autouse=True)
 def _reset():
     capture._LINK_DISTRESS_SEEN.clear()
+    capture._LINK_DISTRESS_ABOVE.clear()
     capture._RADIO_EVENTS.clear()
     capture.STATUS.pop("radio_switches", None)
     capture.STATUS.pop("radio_distress", None)
     yield
     capture._LINK_DISTRESS_SEEN.clear()
+    capture._LINK_DISTRESS_ABOVE.clear()
     capture._RADIO_EVENTS.clear()
+
+
+def _scan(samples, baselines=BASE, every=False):
+    """Feed `(now_s, link_epoch, connected)` samples of the ring; the last verdict, or all of them."""
+    got = [
+        capture.link_distress_scan("AA:BB", {"ring": {"link_epoch": e, "connected": c}}, baselines, t).get("ring")
+        for t, e, c in samples
+    ]
+    return got if every else got[-1]
 
 
 def test_a_device_seen_ONCE_has_no_rate_and_is_not_reported_as_zero():
@@ -37,8 +48,7 @@ def test_a_device_seen_ONCE_has_no_rate_and_is_not_reported_as_zero():
 
 def test_the_rate_is_link_epoch_GROWTH_over_the_window():
     """`link_epoch` is the reconnect counter the 25 s sampling cannot miss (E5)."""
-    capture.link_distress_scan("AA:BB", {"ring": {"link_epoch": 1}}, BASE, 0.0)
-    got = capture.link_distress_scan("AA:BB", {"ring": {"link_epoch": 15}}, BASE, 3600.0)["ring"]
+    got = _scan([(i * 257.0, 1 + i, True) for i in range(14)] + [(3600.0, 15, True)])
     assert got["state"] == capture.link_distress.DISTRESSED
     assert got["observed"] == 14.0 and got["band"] == 8.0
 
@@ -175,3 +185,105 @@ def test_a_FAILING_scan_does_not_cost_the_watchdog_its_poll(monkeypatch, caplog)
         r for r in caplog.records if "radio distress scan failed; the watchdog itself is unaffected" in r.getMessage()
     ]
     assert len(failures) == 2, [r.getMessage() for r in caplog.records]
+
+
+# ── a storm holds from the first sample above the band to the last reconnect (board #23121) ───────
+
+
+def _calm(t0, t1, epoch, step=25.0, connected=True):
+    return [(t0 + i * step, epoch, connected) for i in range(int((t1 - t0) // step) + 1)]
+
+
+def _states(samples):
+    return {v["state"] for v in _scan(samples, every=True) if v}
+
+
+def test_NINE_reconnects_in_four_minutes_and_a_calm_hour_are_no_storm():
+    """The rate stays above 8/h for most of the hour because it reads the hour. The storm held 4 minutes."""
+    burst = [(3600.0 + i * 30.0, 1 + i, True) for i in range(1, 10)]
+    samples = _calm(0.0, 3600.0, 1) + burst + _calm(3900.0, 3900.0 + 56 * 60.0, 10)
+    got = [v for v in _scan(samples, every=True) if v]
+    assert {v["state"] for v in got} == {capture.link_distress.OK}
+    assert sum(v["observed"] > 8.0 for v in got) > 100, "precondition: the rate is above the band for long"
+    assert max(v["sustained_s"] for v in got) < 240.0
+
+
+def test_a_storm_of_TWENTY_minutes_is_distress():
+    samples = _calm(0.0, 1200.0, 1) + [(1200.0 + i * 60.0, 1 + i, True) for i in range(1, 21)]
+    got = _scan(samples)
+    assert got["state"] == capture.link_distress.DISTRESSED and got["sustained_s"] >= 900.0
+
+
+def test_THREE_reconnects_in_the_first_minutes_of_a_run_are_not():
+    """A short history makes a high rate of a few reconnects. It holds no longer for that."""
+    samples = _calm(0.0, 600.0, 1) + [(620.0, 2, True), (640.0, 3, True), (660.0, 4, True)] + _calm(685.0, 3600.0, 4)
+    assert _states(samples) == {capture.link_distress.OK}
+
+
+def test_a_rate_that_falls_to_the_band_starts_the_count_again():
+    """Two short bursts 50 minutes apart. The first start must not reach the second burst."""
+    first = [(i * 20.0, 1 + i, True) for i in range(4)]
+    calm = _calm(80.0, 3000.0, 4)
+    second = [(3000.0 + i * 20.0, 4 + i, True) for i in range(1, 9)]
+    got = [v for v in _scan(first + calm + second, every=True) if v]
+    assert got[-1]["observed"] > 8.0 and got[-1]["state"] == capture.link_distress.OK
+    assert got[-1]["sustained_s"] < 200.0
+
+
+def test_a_rate_EXACTLY_at_the_band_is_not_above_it():
+    _scan([(0.0, 1, True), (3600.0, 9, True)])
+    assert capture._LINK_DISTRESS_ABOVE == {}
+
+
+def test_the_known_limit_one_late_reconnect_makes_a_short_burst_a_storm():
+    burst = [(3600.0 + i * 25.0, 1 + i, True) for i in range(1, 11)]
+    samples = _calm(0.0, 3600.0, 1) + burst + _calm(3875.0, 5050.0, 11) + [(5075.0, 12, True)]
+    assert _scan(samples)["state"] == capture.link_distress.DISTRESSED
+
+
+def test_an_hour_with_no_sample_forgets_the_start():
+    _scan([(i * 60.0, 1 + i, True) for i in range(10)])
+    assert capture._LINK_DISTRESS_ABOVE
+    assert _scan([(9000.0, 30, True)]) is None
+    assert capture._LINK_DISTRESS_ABOVE == {}
+
+
+def test_the_start_belongs_to_ONE_link():
+    for t in range(0, 1500, 60):
+        capture.link_distress_scan(
+            "AA:BB", {"ring": {"link_epoch": 1 + t // 60}, "strap": {"link_epoch": 1}}, {"AA:BB": {}}, float(t)
+        )
+    assert capture._LINK_DISTRESS_ABOVE == {}, "no baseline, no band, so nothing is above it"
+
+
+# ── a link that is down has no rate ───────────────────────────────────────────────────────────────
+
+
+def test_a_link_that_is_DOWN_all_the_time_is_unknown_and_not_rated():
+    got = _scan(_calm(0.0, 7200.0, 3, connected=False))
+    assert got["state"] == capture.link_distress.UNKNOWN and got["reason"] == "link-down"
+    assert capture.link_distress.adapter_verdict({"ring": got})["state"] == capture.link_distress.UNKNOWN
+
+
+def test_one_connected_sample_or_one_reconnect_or_no_flag_is_not_down():
+    down = _calm(0.0, 1000.0, 3, connected=False)
+    for more in ([(1025.0, 3, True)], [(1025.0, 4, False)], [(1025.0, 3, None)]):
+        _reset_history()
+        assert _scan(down + more)["state"] == capture.link_distress.OK, more
+
+
+def _reset_history():
+    capture._LINK_DISTRESS_SEEN.clear()
+    capture._LINK_DISTRESS_ABOVE.clear()
+
+
+def test_a_storm_with_DOWN_samples_stays_a_storm():
+    samples = [(i * 60.0, 1 + i, i % 2 == 0) for i in range(30)]
+    got = _scan(samples)
+    assert got["state"] == capture.link_distress.DISTRESSED
+    assert _scan([(30 * 60.0, 30, False)])["state"] == capture.link_distress.DISTRESSED
+
+
+def test_a_counter_set_back_in_the_window_keeps_the_steps_on_both_sides():
+    got = _scan([(0.0, 5, True), (600.0, 7, True), (1200.0, 1, True), (3600.0, 3, True)])
+    assert got["observed"] == 4.0

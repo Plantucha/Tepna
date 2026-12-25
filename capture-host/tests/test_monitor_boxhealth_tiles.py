@@ -203,6 +203,17 @@ def test_ago_utc_clamps_a_future_stamp_to_zero_not_negative():
 # state was correct and no reader could act on it.
 
 
+def test_a_REFUSED_READ_renders_its_own_sentence_and_never_the_re_pair_one():
+    """The key exchange completed, so "re-pair" would send the reader to repair a key that works."""
+    html = _render(
+        "null, null, null, null, null, "
+        "{enabled:true, state:'ok', files:5, fault_kind:'read-refused'}, "
+        "{state:'unknown', age_s:68400, fresh:false}"
+    )
+    assert "the machine answered but did not give its state" in html, html
+    assert "re-pair" not in html, html
+
+
 def test_a_key_rejected_state_RENDERS_the_re_pair_sentence_on_the_tile():
     """The rendered strip, not the map in isolation: the sentence has to reach the HTML a reader sees.
 

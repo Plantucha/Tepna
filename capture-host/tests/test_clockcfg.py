@@ -15,9 +15,13 @@ def test_dur_to_sec_handles_pretty_and_raw():
     assert clockcfg._dur_to_sec(None) is None
 
 
-def test_valid_servers_rejects_shell_metachars():
-    got = clockcfg._valid_servers(["192.168.0.123", "bad;rm -rf", "pool.ntp.org", "", "a b"])
-    assert got == ["192.168.0.123", "pool.ntp.org"]
+def test_split_servers_names_each_entry_that_is_no_server():
+    got = clockcfg._split_servers(
+        ["192.0.2.123", "bad;rm -rf", "pool.ntp.org", "", "a b", 5, None, "x.example\n", "2001:db8::1"]
+    )
+    assert got == (["192.0.2.123", "pool.ntp.org", "2001:db8::1"], ["bad;rm -rf", "a b", 5, None, "x.example\n"])
+    assert clockcfg._split_servers(5) == ([], [5]), "a value that is no list is one bad entry"
+    assert clockcfg._split_servers(("a.example",)) == (["a.example"], [])
 
 
 def test_kv_parse():
@@ -45,23 +49,45 @@ def _stub_helper(monkeypatch, rc=0, out="done", record=None):
     monkeypatch.setattr(clockcfg.os, "access", lambda *a, **k: True)
 
 
-def test_set_ntp_refuses_when_nothing_survives_validation(monkeypatch):
+def test_set_ntp_refuses_an_empty_line(monkeypatch):
     called = []
     _stub_helper(monkeypatch, record=called)
-    r = _go(clockcfg.set_ntp(["; rm -rf /", ""], 1024))
-    assert r["ok"] is False and "no valid NTP server" in r["detail"]
-    assert not called, "the helper must not run at all when every server was rejected"
+    for nothing in ([], [""]):
+        assert _go(clockcfg.set_ntp(nothing, 1024)) == {"ok": False, "detail": "no NTP server given"}
+    assert not called
 
 
-def test_set_ntp_drops_a_bad_server_but_keeps_the_good_ones(monkeypatch):
+@pytest.mark.parametrize(
+    "servers,named",
+    [
+        (["pool.ntp.org", "bad;server", "162.159.200.1"], "bad;server"),
+        (["a.example", "bad_host", "; rm -rf /"], "bad_host, ; rm -rf /"),
+        ([5], "5"),
+        (5, "5"),
+    ],
+)
+def test_ONE_bad_server_refuses_the_request_and_is_named(monkeypatch, servers, named):
+    """The good ones alone would show a check mark, and the person would believe that each one is set."""
+    called = []
+    _stub_helper(monkeypatch, record=called)
+    r = _go(clockcfg.set_ntp(servers, 1024))
+    assert r == {"ok": False, "detail": "not a valid NTP server: " + named}
+    assert not called, "nothing may change on the box"
+
+
+def test_a_very_long_bad_server_is_cut_in_the_reply(monkeypatch):
+    _stub_helper(monkeypatch)
+    assert len(_go(clockcfg.set_ntp(["_" * 5000], 1024))["detail"]) == 400
+
+
+def test_set_ntp_sends_every_good_server_to_the_helper(monkeypatch):
     rec = []
     _stub_helper(monkeypatch, record=rec)
-    r = _go(clockcfg.set_ntp(["pool.ntp.org", "bad;server", "162.159.200.1"], 1024))
+    r = _go(clockcfg.set_ntp(["pool.ntp.org", "162.159.200.1"], 1024))
     argv = rec[0]
     assert argv[:2] == ["sudo", "-n"], "the privileged path must be non-interactive sudo"
-    assert "ntp" in argv and "1024" in argv
-    assert not any("bad;server" in a for a in argv), "a rejected server must never reach the helper"
-    assert r["servers"] == ["pool.ntp.org", "162.159.200.1"]
+    assert argv[-4:] == ["ntp", "1024", "pool.ntp.org", "162.159.200.1"]
+    assert r["ok"] is True and r["servers"] == ["pool.ntp.org", "162.159.200.1"]
 
 
 @pytest.mark.parametrize("given,expected", [(1, 64), (10**9, 86400), (1024, 1024)])
@@ -70,10 +96,11 @@ def test_set_ntp_clamps_the_poll_interval(monkeypatch, given, expected):
     assert _go(clockcfg.set_ntp(["pool.ntp.org"], given))["poll_max_sec"] == expected
 
 
-def test_set_ntp_rejects_a_non_numeric_interval(monkeypatch):
+@pytest.mark.parametrize("interval", ["soon", None, float("inf"), float("nan")])
+def test_set_ntp_rejects_a_non_numeric_interval(monkeypatch, interval):
     called = []
     _stub_helper(monkeypatch, record=called)
-    r = _go(clockcfg.set_ntp(["pool.ntp.org"], "soon"))
+    r = _go(clockcfg.set_ntp(["pool.ntp.org"], interval))
     assert r["ok"] is False and r["detail"] == "bad interval"
     assert not called
 
@@ -93,7 +120,18 @@ def test_set_tz_accepts_real_zone_names(monkeypatch, zone):
 
 @pytest.mark.parametrize(
     "zone",
-    ["", "   ", None, "Europe/Prague; reboot", "$(id)", "Europe Prague", "Europe/Prague\nreboot", "Europe/Prague&&id"],
+    [
+        "",
+        "   ",
+        None,
+        5,
+        ["UTC"],
+        "Europe/Prague; reboot",
+        "$(id)",
+        "Europe Prague",
+        "Europe/Prague\nreboot",
+        "Europe/Prague&&id",
+    ],
 )
 def test_set_tz_refuses_anything_unlike_a_zone(monkeypatch, zone):
     called = []

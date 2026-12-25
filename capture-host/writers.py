@@ -3696,7 +3696,7 @@ NOT_DEVICE_DATA_TAGS = BOX_WIDE_SIDECAR_TAGS + DEVICE_CLOCK_SIDECAR_TAGS
 # which kept the pair to protect a POSITIONAL reader of the columns after them. That reason is now
 # measured and false: every in-tree LINK reader resolves its columns by HEADER NAME, per file —
 # `timeline.read_link_samples`, `battery_history.read_link`, `battery_health._band_rows`,
-# `link_distress.night_rates`, `loss_audit.stream_scan`, and `adapter_ab` through timeline. And every
+# `link_distress.link_counts`, `loss_audit.stream_scan`, and `adapter_ab` through timeline. And every
 # column at index 5 or later already arrived mid-corpus (`link_epoch` 2026-07-21, `address`
 # 2026-07-26, `battery_mv` 2026-11-29), so no reader could have been reading those positions across
 # the corpus anyway. The first five columns do not move.
