@@ -132080,6 +132080,26 @@
         {}
       );
       T.ok('L2 · no line is drawn across a hole of 5 h', holed.gvpPairs < holed.gvpComparable - 55, holed.gvpPairs + ' of ' + holed.gvpComparable);
+      // ── L2b: MAG names its step in the export formula and in the table row; the figure does not move
+      var quarter = G.analyze(rec(3, 15, sine), null, {});
+      var fOf = function (r) {
+        return G.glucoBuildSummaryExport(r, {}).variability.formulas.mag;
+      };
+      T.eq(
+        'L2b · the export formula of MAG names the step of each file',
+        JSON.stringify([fOf(one), fOf(five), fOf(quarter)]),
+        JSON.stringify(['Σ|ΔBG| / hours · 5-min steps', 'Σ|ΔBG| / hours · 5-min steps', 'Σ|ΔBG| / hours · 15-min steps'])
+      );
+      T.eq('L2b · a record with no step names none', fOf(Object.assign({}, five, { pathCadenceMin: null })), 'Σ|ΔBG| / hours');
+      T.eq('L2b CONTROL · the figure is the figure of the analysis', G.glucoBuildSummaryExport(quarter, {}).variability.mag, quarter.magRate);
+      var appSrc = env.glucodexAppSource;
+      if (typeof appSrc === 'string' && appSrc.length > 1000) {
+        T.ok(
+          'L2b · the MAG row of the table names the step as the tile does',
+          /'MAG',[\s\S]{0,260}'Mean absolute glucose rate of change' \+ \(r\.pathCadenceMin == null \? '' : ' · ' \+ r\.pathCadenceMin \+ '-min steps'\)\s*\]/.test(appSrc)
+        );
+        T.eq('L2b CONTROL · two surfaces carry the step text', appSrc.split("r.pathCadenceMin + '-min steps'").length - 1, 2);
+      } else T.skip('the app source is read', 'Node-lane only (glucodexAppSource is a Node-lane seam)');
       // ── L3: a real low at the file start, and after a lost signal
       var base = (m) => 110 + 15 * Math.sin((2 * Math.PI * m) / 300);
       var lowAt = (s) => (m) => (m >= s && m < s + 50 ? 58 : m >= s + 50 && m < s + 90 ? 58 + ((base(m) - 58) * (m - s - 50)) / 40 : base(m));

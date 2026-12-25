@@ -266,7 +266,7 @@
       "lbgi": "mean(10·f² for f<0), f=1.509·(ln(BG)^1.084 − 5.381)",
       "hbgi": "mean(10·f² for f>0)",
       "gvp": "(traceLength/flatLength − 1)·100",
-      "mag": "Σ|ΔBG| / hours",
+      "mag": "Σ|ΔBG| / hours · 5-min steps",
       "grade": "mean of 425·(log10(log10(BG_mmol))+0.16)², capped 50",
       "adrr": "mean over days of (LRmax+HRmax) in Kovatchev risk space"
     },
