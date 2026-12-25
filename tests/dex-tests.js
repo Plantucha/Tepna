@@ -29403,6 +29403,72 @@
       T.ok('ANTI-VACUITY · one beat fewer moves the figure in most of them, so a wrong bound shows', moved >= 6, moved + ' of 12');
     });
 
+    /* THE OFFSET IS THE ECG SECOND OF THE FIRST ACC SAMPLE (Tern #25222, section 1), so sample `i` is at
+       `off + i / fs`. Five sites used the opposite sign, and each time was wrong by two times the offset.
+       The stream below is a function of ECG time, so each planted time is the same at every offset. */
+    group('ECGDex ACC offset — a planted jolt, walk and breath rate keep their ECG time at each offset', 'ecgdex-dsp · acc · placement · clock', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.accExtras === 'function' && typeof D.accAnalyze === 'function')) {
+        T.skip('ECGDSP.accExtras + accAnalyze available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      var FS = 25,
+        DUR = 3600,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        JOLTS = [900, 1500, 2100],
+        WALK = [2700, 2820];
+      var stream = function (off) {
+        var acc = [],
+          phase = 0;
+        for (var i = 0; off + i / FS < DUR; i++) {
+          var t = off + i / FS,
+            z = 1000;
+          phase += (2 * Math.PI * (t < 1800 ? 12 : 21)) / 60 / FS;
+          z += 8 * Math.sin(phase);
+          // A jolt starts on its second and lasts 0.4 s.
+          for (var j = 0; j < JOLTS.length; j++) if (t >= JOLTS[j] && t < JOLTS[j] + 0.4) z += i % 2 ? 400 : -400;
+          if (t >= WALK[0] && t < WALK[1]) z += 250 * Math.sin(2 * Math.PI * 1.8 * t);
+          acc.push({ tsMs: T0 + Math.round((off + i / FS) * 1000), x: 0, y: 0, z: z });
+        }
+        return acc;
+      };
+      var epochs = [];
+      for (var e = 0; e < DUR / 300; e++) epochs.push({ tMin: e * 5 });
+      var near = function (v, want, tol) {
+        return v != null && Math.abs(v - want) <= tol;
+      };
+      [0, 60, -1].forEach(function (off) {
+        var at = 'offset ' + off + ' s · ',
+          acc = stream(off),
+          ex = D.accExtras(acc, FS, T0, DUR, epochs, []),
+          an = D.accAnalyze(acc, FS, T0, DUR, epochs);
+        T.eq(at + 'ANTI-VACUITY · the measured offset is the planted one', ex.off, off);
+        var ons = (ex.movementOnsets || []).map(function (o) {
+          return typeof o === 'number' ? o : o.tSec;
+        });
+        T.ok(
+          at + 'each jolt has an onset within 0.5 s of its ECG second',
+          JOLTS.every(function (j) {
+            return ons.some(function (o) {
+              return near(o, j, 0.5);
+            });
+          }),
+          ons.slice(0, 8).join(', ')
+        );
+        var bout = ex.gait.bouts[0];
+        T.ok(at + 'the walk starts at minute 45', !!bout && near(bout.startMin, 45, 0.05), JSON.stringify(bout));
+        var cad = ex.gait.cadEpochs;
+        T.eq(at + 'the first cadence epoch starts where the stream starts', cad[0].tMin, +(off / 60).toFixed(2));
+        T.eq(at + 'the first breathing epoch starts there also', ex.rracc[0].tStartMin, +(off / 60).toFixed(2));
+        var fast = ex.rracc.filter(function (r) {
+          return r.conf === 'high' && r.rr > 18 && r.rr < 24;
+        })[0];
+        T.ok(at + 'the breath rate goes up at minute 30', !!fast && near(fast.tStartMin, 30, 0.51), JSON.stringify(fast));
+        var bin = an.motionSeries[1].x - an.motionSeries[0].x;
+        T.ok(at + 'the motion trace starts half a bin after the stream starts', near(an.motionSeries[0].x, off / 60 + bin / 2, 0.011), an.motionSeries[0].x + ' / bin ' + bin);
+      });
+    });
+
     group('ECGDex ACC placement — an alignment is measured or it is absent (∅)', 'ecgdex-dsp · acc · placement · fabricated-absence', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.accExtras === 'function' && typeof D.accAnalyze === 'function')) {

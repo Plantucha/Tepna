@@ -7169,7 +7169,7 @@
       const mn = m / c;
       let v = 0;
       for (let i = i0; i < Math.min(vm.length, i1); i++) if (Number.isFinite(vm[i])) v += (vm[i] - mn) ** 2;
-      motionSeries.push({ x: +(((b + 0.5) * binSec - off) / 60).toFixed(2), y: +Math.sqrt(v / c).toFixed(1) });
+      motionSeries.push({ x: +(((b + 0.5) * binSec + off) / 60).toFixed(2), y: +Math.sqrt(v / c).toFixed(1) });
     }
     const mvVals = motionSeries.map((p) => p.y),
       mvMed = mvVals.length ? median(mvVals) : 0;
@@ -7422,7 +7422,7 @@
           den = la - 2 * lb + lc;
         if (den < 0) frac = Math.max(-0.5, Math.min(0.5, (0.5 * (la - lc)) / den));
       }
-      out.push({ tStartMin: +((e * 30 - off) / 60).toFixed(2), rr: +((peakBin + frac) * df * 60).toFixed(1), snrDb: +snrDb.toFixed(1), conf: snrDb >= 3 ? 'high' : 'low' });
+      out.push({ tStartMin: +((e * 30 + off) / 60).toFixed(2), rr: +((peakBin + frac) * df * 60).toFixed(1), snrDb: +snrDb.toFixed(1), conf: snrDb >= 3 ? 'high' : 'low' });
     }
     return out;
   }
@@ -7504,7 +7504,7 @@
       const mc = cad.length ? mean(cad) : 0,
         sdCad = cad.length > 1 ? std(cad) : null,
         cv = sdCad != null && mc > 0 ? (sdCad / mc) * 100 : 0;
-      return { startMin: +((b[0] / fs - off) / 60).toFixed(2), durSec: +durS.toFixed(0), steps: b.length, cadence: +mc.toFixed(0), cadenceCV: +cv.toFixed(0) };
+      return { startMin: +((b[0] / fs + off) / 60).toFixed(2), durSec: +durS.toFixed(0), steps: b.length, cadence: +mc.toFixed(0), cadenceCV: +cv.toFixed(0) };
     });
     const totalSteps = boutObjs.reduce((s, b) => s + b.steps, 0);
     const epLen = Math.round(60 * fs),
@@ -7516,7 +7516,7 @@
       for (const p of peaks) {
         if (p >= s0 && p < s1) c++;
       }
-      cadEp.push({ tMin: +((e * 60 - off) / 60).toFixed(2), cadence: c });
+      cadEp.push({ tMin: +((e * 60 + off) / 60).toFixed(2), cadence: c });
     }
     /** @type {[string,number,number,string][]} */
     const zoneDef = [
@@ -7703,7 +7703,7 @@
     for (let i = 1; i < N; i++) {
       const d = Math.abs(vm[i] - vm[i - 1]);
       if (!Number.isFinite(d)) continue;
-      const g = Math.floor((i / fs - off) / _mvDt);
+      const g = Math.floor((i / fs + off) / _mvDt);
       if (g >= 0 && g < _mvN) {
         _mvCov[g] = 1;
         if (d > _mvGrid[g]) _mvGrid[g] = d;
