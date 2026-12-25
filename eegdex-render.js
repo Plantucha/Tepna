@@ -507,7 +507,7 @@
          series must see what it is not. */
       '<p class="chart-note">' +
       esc(
-        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; three of its own thresholds carry no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported, and the widths of its short and long running means. No blind read has judged this port against an expert score, so every number taken from this series is graded experimental, and no agreement figure stands beside it.' +
+        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the weights of its net were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; one of its own thresholds carries no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported. No blind read has judged this port against an expert score, so no number taken from this series is graded above experimental, and no agreement figure stands beside it.' +
           (positionNote(summary) ? ' ' + positionNote(summary) : '')
       ) +
       '</p>' +
