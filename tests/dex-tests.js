@@ -56836,6 +56836,25 @@
         T.ok('the committed guide carries the manifest warning (page/manifest drift guard)', guide.indexOf(plain) !== -1);
         T.ok('the rendered maturity statement is DATED', /as of 20\d\d-\d\d-\d\d/.test(eeg.warning));
       }
+
+      /* (4) THE FULL NAME, THE FORMULA AND THE CITATION name the model that the page carries (Tern #25724, R2).
+         The generated registry holds the citation only, so the manifest is the one place with all three. */
+      var ms = (eeg && eeg.metrics) || [];
+      T.ok('the metrics of the EEGDex manifest were read', ms.length >= 30, ms.length + ' metrics');
+      var OLD_MODEL = /fitted stage formula|feature columns per|coefficients of the model|running mean/i;
+      T.eq(
+        'no full name, formula or citation describes the fitted formula that left on 2026-12-10',
+        ms
+          .filter(function (m) {
+            return OLD_MODEL.test([m.fullName, m.formula, m.cite].join(' '));
+          })
+          .map(function (m) {
+            return m.id;
+          })
+          .join(','),
+        ''
+      );
+      T.ok('…and the guide card describes it nowhere', !OLD_MODEL.test(guide));
     });
 
     /* ── A LAYER NOTHING READS IS A LAYER NOTHING CHECKS ─────────────────────────────────────────
@@ -58984,7 +59003,7 @@
         /* The texts of the registry name the one model of the page, and the counts of runs share a tier (Tern #25706). */
         var eReg = env.EegRegistry.REGISTRY;
         T.eq(
-          'no registry entry describes the fitted formula that left on 2026-12-10',
+          'no registry citation describes the fitted formula that left on 2026-12-10',
           Object.keys(eReg)
             .filter(function (k) {
               return /fitted stage formula|running mean/i.test(String(eReg[k].cite));
