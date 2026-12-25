@@ -203,8 +203,8 @@ def clock_lines(summary: dict | None) -> list[str]:
         st = r.get("stability")
         if not isinstance(st, dict) or not st.get("ok"):
             continue
-        dev = str(r.get("device") or UNKNOWN)
-        dev = dev.split()[1] if " " in dev else dev
+        words = str(r.get("device") or "").split()
+        dev = words[1] if len(words) > 1 else (words[0] if words else UNKNOWN)
         cls: dict = st["classification"] if isinstance(st.get("classification"), dict) else {}
         noise = cls.get("noise")
         cands = cls.get("candidates")
@@ -493,7 +493,8 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
         try:
             name = _audit_of(_first_recording(os.path.join(captures_root, night), night), os.listdir(sniffer_dir))
             if name:
-                with open(os.path.join(sniffer_dir, name), encoding="utf-8") as fh:
+                # `replace`, like each other reader here: one bad byte must not cost the whole report
+                with open(os.path.join(sniffer_dir, name), encoding="utf-8", errors="replace") as fh:
                     verdict = fh.read()
         except OSError:
             verdict = None

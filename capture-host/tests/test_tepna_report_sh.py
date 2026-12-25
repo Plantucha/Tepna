@@ -13,9 +13,11 @@
 #     configured send that fails is exit 5. Getting that backwards would put a permanent red in
 #     `systemctl --failed` for a choice the operator made.
 
+import http.server
 import os
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -35,7 +37,7 @@ SUMMARY = (
 )
 
 
-def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summary=SUMMARY):
+def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summary=SUMMARY, python=None):
     """The REAL layout: `root` is the base and the nights are one level down, under `captures/`.
 
     ⚠️ This fixture used to point `root` straight at the captures directory, which made every test
@@ -71,7 +73,7 @@ def _run(tmp_path, *args, nights=("2026-09-06",), enabled=False, url=None, summa
         **os.environ,
         "PATH": "%s:%s" % (bin_dir, os.environ["PATH"]),
         "TEPNA_CONFIG": str(cfg),
-        "TEPNA_PYTHON": sys.executable,
+        "TEPNA_PYTHON": python or sys.executable,
     }
     r = subprocess.run(["bash", SH, *args], capture_output=True, text=True, env=env, timeout=120)
     return r, root, (syslog.read_text(encoding="utf-8") if syslog.exists() else "")
@@ -204,3 +206,82 @@ def test_a_last_night_with_no_recording_is_the_night_of_the_report(tmp_path, old
     assert r.returncode == 0, r.stderr
     assert [n for n in nights if (root / n / "NIGHT-REPORT.txt").exists()] == ["2026-12-22"]
     assert "sniffer coverage unknown" in (root / "2026-12-22" / "NIGHT-REPORT.txt").read_text(encoding="utf-8")
+
+
+# ── a crash of the report is not "nothing to report" (#23218 R1) ────────────────────────────────────
+def _crashes_when(tmp_path, pattern, says="half a line"):
+    """An interpreter that prints `says` and dies when its arguments match, and is real otherwise."""
+    p = tmp_path / "python-that-crashes"
+    p.write_text(
+        '#!/bin/sh\ncase "$*" in %s) printf "%%s" "%s"; exit 1 ;; esac\nexec "%s" "$@"\n'
+        % (pattern, says, sys.executable)
+    )
+    p.chmod(0o755)
+    return str(p)
+
+
+@pytest.fixture
+def inbox():
+    """A webhook on this machine that keeps each message."""
+    got = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *_a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    yield "http://127.0.0.1:%d/x" % srv.server_port, got
+    srv.shutdown()
+    srv.server_close()
+
+
+@pytest.mark.parametrize("says", ["half a line", ""])
+@pytest.mark.parametrize(
+    "pattern,args,what",
+    [
+        ("*night_report.py*2026-09-06*", (), "the report of 2026-09-06"),
+        ("*night_report.py*2026-09-06*", ("2026-09-06",), "the report of 2026-09-06"),
+        ("*--newest*", (), "the search for the newest night"),
+    ],
+)
+def test_a_CRASH_of_the_report_is_exit_6_and_the_operator_gets_a_line(tmp_path, inbox, pattern, args, what, says):
+    url, got = inbox
+    r, _, log = _run(tmp_path, *args, enabled=True, url=url, python=_crashes_when(tmp_path, pattern, says))
+    want = "The morning report failed: %s stopped with an error. See the journal of tepna-report." % what
+    assert r.returncode == 6, r.stderr
+    assert log.splitlines() == [want], "the half line of the crashed report must not go out"
+    assert len(got) == 1 and want in got[0]
+
+
+def test_a_crash_keeps_its_code_when_the_line_cannot_go_out(tmp_path):
+    py = _crashes_when(tmp_path, "*night_report.py*2026-09-06*")
+    r, _, log = _run(tmp_path, enabled=True, url="http://127.0.0.1:1/x", python=py)
+    assert r.returncode == 6 and "could not be delivered" in log
+    r, _, _ = _run(tmp_path, python=py)
+    assert r.returncode == 6, "with no webhook the unit is the only place that shows the crash"
+
+
+def test_the_unit_counts_a_crash_as_a_FAILURE_and_no_night_as_a_success():
+    unit = open(os.path.join(HERE, "systemd", "tepna-report.service"), encoding="utf-8").read()
+    (codes,) = [ln.split("=", 1)[1].split() for ln in unit.splitlines() if ln.startswith("SuccessExitStatus=")]
+    assert "4" in codes and not {"1", "5", "6"} & set(codes)
+
+
+def test_a_bad_byte_in_the_air_audit_does_not_cost_the_report(tmp_path):
+    caps = tmp_path / "srv" / "captures"
+    (caps / "2026-09-06").mkdir(parents=True)
+    (caps / "2026-09-06" / "Polar_H10_0A1B2C3D_20260906230000_ECG.txt").write_text("x\n")
+    (caps / "sniffer").mkdir()
+    (caps / "sniffer" / "nightly-20260907-0300.pcap.verdict.txt").write_bytes(
+        b"AIR AUDIT: OK\n  note: \xff\n  coverage        : 0.93 (837 s)\n"
+    )
+    r, root, log = _run(tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "sniffer coverage 0.93" in log

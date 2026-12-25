@@ -71,6 +71,16 @@ PDU_NAMES = {
 
 CONNECT_IND = 0x5
 
+#: The packet ids that carry a radio packet, for each protocol version of the sniffer. Version 2 has one
+#: id for both channels, and the access address separates them. Version 3 gives id 2 to an
+#: advertising-channel packet and id 6 to a data-channel packet, so there the id separates them.
+_NRF_PACKET_IDS = {2: (6,), 3: (2, 6)}
+_NRF_V3_ADVERTISING = 2
+#: The radio packet starts here: 7 octets of prefix, then 10 octets of payload header. It opens with the
+#: access address (4 octets) and the PDU header (2 octets). Fewer octets than that hold no packet.
+_NRF_RADIO_AT = 17
+_RADIO_MIN_LEN = 6
+
 
 class SniffError(Exception):
     """The capture cannot be read as a pcap. Raised rather than returning a short count.
@@ -115,19 +125,37 @@ def iter_packets(data: bytes):
 
 def crc_ok(pkt: bytes) -> bool | None:
     """The nRF pseudo-header's CRC verdict: True/False, or None when the record does not parse as
-    an nRF Sniffer v2 EVENT record and therefore carries no CRC claim to read.
+    an nRF Sniffer packet record (protocol version 2 or 3) and therefore carries no CRC claim to read.
 
     The layout was derived from a real capture and verified against tshark on all 20,824 of its
     records (the crc-bad count matched exactly): a 7-byte prefix — board id, LE16 payload length,
     protocol version 2, LE16 packet counter, packet id 6 (EVENT) — then a payload header whose
-    second octet is the flags, bit0 = CRC-ok. All three header facts are checked, payload length
-    included, so a foreign pcap whose bytes merely resemble the prefix keeps its records: a
-    misread flags octet must discard nothing (the near-miss is tested per field)."""
-    if len(pkt) < 11 or pkt[3] != 2 or pkt[6] != 6:
+    second octet is the flags, bit0 = CRC-ok. Version 3 has the same prefix and the same flags octet,
+    and one more packet id (`_NRF_PACKET_IDS`). That part comes from the public Wireshark dissector
+    (`packet-nordic_ble.c`): no version 3 capture of the dongle is known. All three header facts are
+    checked, payload length included, so a foreign pcap whose bytes merely resemble the prefix keeps its records: a
+    misread flags octet must discard nothing (the near-miss is tested per field).
+
+    A good flag on a record with no radio packet in it claims nothing, so the answer is None too. Three
+    such records gave the verdict PASS (Wren, 2026-12-24). A bad flag stays False without a packet."""
+    if len(pkt) < 11 or pkt[6] not in _NRF_PACKET_IDS.get(pkt[3], ()):
         return None
     if struct.unpack_from("<H", pkt, 1)[0] != len(pkt) - 7:
         return None
-    return bool(pkt[8] & 0x01)
+    if not pkt[8] & 0x01:
+        return False
+    return True if len(pkt) >= _NRF_RADIO_AT + _RADIO_MIN_LEN else None
+
+
+def _advertising_at(pkt: bytes, claim: bool | None) -> int | None:
+    """The offset of the advertising access address, or None when the packet does not open with it.
+
+    With a CRC claim the place is fixed, so the same four octets inside a data payload are payload. A
+    record with no claim has no known header, and there the first occurrence is all that can be read."""
+    if claim is None:
+        at = pkt.find(ADV_ACCESS_ADDRESS)
+        return None if at < 0 else at
+    return _NRF_RADIO_AT if pkt.startswith(ADV_ACCESS_ADDRESS, _NRF_RADIO_AT) else None
 
 
 def summarise(data: bytes, follow: str | None = None) -> dict:
@@ -162,14 +190,22 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
             continue
         if crc is None:
             no_crc_claim += 1
-        at = pkt.find(ADV_ACCESS_ADDRESS)
-        if at < 0:
+        at = _advertising_at(pkt, crc)
+        if crc and pkt[3] == 3:
+            # The id decides. Periodic advertising has an access address of its own, so on version 3 a
+            # packet without the advertising address is not yet a data packet.
+            on_data = pkt[6] != _NRF_V3_ADVERTISING
+        else:
+            on_data = at is None
+        if on_data:
             if crc is None:
                 unclassified += 1
             else:
                 data_channel += 1
             continue
         adv += 1
+        if at is None:
+            continue
         # Only the PDU-type octet is read, so only its presence is required. Slicing the full
         # 2-octet header and checking `len(...) < 2` looked more careful and was not: the length
         # octet was never used, so a bound over it asserted nothing.
@@ -518,6 +554,8 @@ def audit(
         "window": window,
         "foreign": foreign,
         "examined": nothing is None,
+        "unclassified": s["unclassified"],
+        "total": s["total"],
         "ours": sorted(ours),
         "adapters": sorted(adapters),
         "heard": sorted(heard),
@@ -550,8 +588,15 @@ def format_audit(a: dict) -> str:
         out.append("  our adapters    : NONE listed — every connect to our devices counts as foreign")
     else:
         out.append("  our adapters    : %s" % ", ".join(a["adapters"]))
+    # The count holds for the classified records only: a record that nothing classified can be a CONNECT_IND
+    # (Dipper, #21257 N2). So its count stands beside the statement, also at zero.
     out.append(
-        "  foreign connects: %s" % (len(a["foreign"]) if a["examined"] else "not examined, no record was classified")
+        "  foreign connects: %s"
+        % (
+            "%d (%d of %d records not classified)" % (len(a["foreign"]), a["unclassified"], a["total"])
+            if a["examined"]
+            else "not examined, no record was classified"
+        )
     )
     for initiator, advertiser in a["foreign"]:
         out.append("    %s -> %s  <-- NOT one of our adapters" % (initiator, advertiser))

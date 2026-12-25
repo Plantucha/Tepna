@@ -19,6 +19,8 @@
 #   unit:   systemd/tepna-report.service + .timer (installed by deploy/install-services.sh)
 #   manual: tepna-report.sh [YYYY-MM-DD]   → that night; default is the night that just closed
 #   exits:  0 wrote and delivered (or delivery is disabled) · 4 nothing to report · 5 could not send
+#           6 the report itself failed. The line says so, and the operator gets it. Never 4: the unit
+#             counts 4 as a success, so a crash with that code was silent and green.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${TEPNA_CONFIG:-$here/config.yaml}"
@@ -64,21 +66,22 @@ SNIFF="${TEPNA_SNIFF_DIR:-$CAPTURES/sniffer}"
 # before when the newest holds no recording. Deliberately NOT `date -d yesterday`: a box that was off, or a night that ran past
 # midnight into a second directory, would then be reported as an empty night that never existed.
 night="${1:-}"
+crashed=""
 if [ -z "$night" ]; then
   # At midnight the daemon opens the folder of the new date for its own logs, so the newest folder can be
   # empty of the night that just closed. One day back and no further: an older night must not answer.
-  night="$("$PY" "$here/night_report.py" --newest "$CAPTURES" || true)"
+  night="$("$PY" "$here/night_report.py" --newest "$CAPTURES")" || crashed="the search for the newest night"
 fi
-if [ -z "$night" ]; then
+if [ -z "$night" ] && [ -z "$crashed" ]; then
   log "no night directory under $CAPTURES — nothing to report"
   exit 4
 fi
 
 # The line is the ONLY thing on stdout, by contract, so it can be handed to the notifier unfiltered.
-line="$("$PY" "$here/night_report.py" "$CAPTURES" "$night" "$SNIFF")" || {
-  log "night_report failed for $night"
-  exit 4
-}
+if [ -z "$crashed" ]; then
+  line="$("$PY" "$here/night_report.py" "$CAPTURES" "$night" "$SNIFF")" || crashed="the report of $night"
+fi
+[ -z "$crashed" ] || line="The morning report failed: $crashed stopped with an error. See the journal of tepna-report."
 log "$line"
 
 # DELIVERY. Disabled or unconfigured is a SUCCESS, not a failure: a box with no webhook still wrote
@@ -106,4 +109,5 @@ raise SystemExit(0 if asyncio.run(n.send("Tepna: last night", sys.argv[3])) else
 PYEOF
 ) || rc=$?
 [ "${rc:-0}" -eq 0 ] || log "the report line could not be delivered (exit ${rc})"
+[ -z "$crashed" ] || exit 6
 exit "${rc:-0}"

@@ -38,9 +38,9 @@ def _stub(monkeypatch, status=None, scan=None, join=None, calls=None):
             "networks": [{"ssid": SSID, "signal": -40, "security": "secured", "bssid": "aa:bb"}],
         }
 
-    async def _join(ssid, passphrase, security=wifi_join.SECURED, runner=None):
+    async def _join(ssid, passphrase, security=wifi_join.SECURED, runner=None, ssid_hex=None):
         if calls is not None:
-            calls.append({"ssid": ssid, "passphrase": passphrase, "security": security})
+            calls.append({"ssid": ssid, "passphrase": passphrase, "security": security, "ssid_hex": ssid_hex})
         return join if join is not None else {"ok": True, "ssid": ssid}
 
     async def _leave(runner=None):
@@ -278,3 +278,23 @@ def test_AN_ASSOCIATING_HARVEST_SUSPENDS_AND_RESTORES_AROUND_ITSELF(tmp_path, mo
     assert st == 200
     # Order is the property: let go of the radio, take the card, release the card, take it back.
     assert moves == ["suspend", "card-up", "card-down", "resume"], moves
+
+
+def test_THE_NAME_FROM_THE_LIST_GOES_THROUGH_THE_JOIN_THE_SAVE_AND_THE_RECONNECT(tmp_path, monkeypatch):
+    calls = []
+    _stub(monkeypatch, calls=calls)
+    app, *_ = _mk(tmp_path)
+    text, name_hex = r"Caf\xc3\xa9", "Café".encode().hex()
+    picked = {"ssid": text, "ssid_hex": name_hex}
+
+    async def go(c):
+        out = []
+        for body in ({**picked, "passphrase": PW}, picked, {"ssid": text}):
+            r = await c.post("/api/wifi/connect", json=body)
+            out.append(r.status)
+        return out
+
+    assert _serve(app, go) == [200, 200, 400]
+    assert [c["ssid_hex"] for c in calls] == [name_hex, name_hex]
+    assert calls[1]["passphrase"] == wifi_join.derive_psk("Café", PW)
+    assert wifi_uplink.load_saved(str(tmp_path))["ssid_hex"] == name_hex

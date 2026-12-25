@@ -45,7 +45,18 @@ import helper_path
 import proc_util
 import wifi_join
 
-__all__ = ["HELPER", "scan", "join", "leave", "status", "load_saved", "save_network", "forget_network", "public_view"]
+__all__ = [
+    "HELPER",
+    "scan",
+    "join",
+    "leave",
+    "status",
+    "load_saved",
+    "save_network",
+    "saved_for",
+    "forget_network",
+    "public_view",
+]
 
 HELPER = "tepna-wifi.sh"
 # The privilege prefix, as a constant so the gate can exercise the REAL subprocess path against a
@@ -108,14 +119,20 @@ async def scan(runner=None):
     return {"ok": True, "networks": wifi_join.parse_scan_results(out)}
 
 
-async def join(ssid, passphrase, security=wifi_join.SECURED, runner=None):
+async def join(ssid, passphrase, security=wifi_join.SECURED, runner=None, ssid_hex=None):
     """Associate with `ssid`. The passphrase is derived here and sent on stdin; it is never logged,
-    never stored, and never returned."""
-    ok, error = wifi_join.validate_passphrase(ssid, passphrase, security)
+    never stored, and never returned.
+
+    `ssid_hex` is the name itself when it came from a scan row (`wifi_join.name_bytes`)."""
+    ok, error = wifi_join.validate_passphrase(ssid, passphrase, security, ssid_hex)
     if not ok:
         return {"ok": False, "error": error}
-    psk = "OPEN" if security == wifi_join.OPEN else wifi_join.derive_psk(ssid, passphrase)
-    rc, out, err = await _run("join", [ssid], stdin_text=psk + "\n", timeout=JOIN_TIMEOUT, runner=runner)
+    raw, _ = wifi_join.name_bytes(ssid, ssid_hex)
+    psk = "OPEN" if security == wifi_join.OPEN else wifi_join.derive_psk(raw, passphrase)
+    # The hexadecimal form goes only when the text is not the name. A helper from before this argument
+    # (it is root-owned, so a merge does not replace it) then joins each plain name as it always did.
+    args = [ssid] if raw == ssid.encode("utf-8") else [ssid, raw.hex()]
+    rc, out, err = await _run("join", args, stdin_text=psk + "\n", timeout=JOIN_TIMEOUT, runner=runner)
     if rc != 0:
         return {"ok": False, "error": err.strip() or f"could not join {ssid} (rc={rc})"}
     return {"ok": True, "ssid": ssid, "detail": out.strip()}
@@ -166,15 +183,17 @@ def load_saved(root):
     return rec if isinstance(rec, dict) and rec.get("ssid") else None
 
 
-def save_network(root, ssid, passphrase, security=wifi_join.SECURED):
+def save_network(root, ssid, passphrase, security=wifi_join.SECURED, ssid_hex=None):
     """Remember `ssid`, storing only the DERIVATION. Returns the public view."""
-    ok, error = wifi_join.validate_passphrase(ssid, passphrase, security)
+    ok, error = wifi_join.validate_passphrase(ssid, passphrase, security, ssid_hex)
     if not ok:
         raise ValueError(error)
+    raw, _ = wifi_join.name_bytes(ssid, ssid_hex)
     rec = {
         "ssid": ssid,
+        "ssid_hex": raw.hex(),  # the rejoin after a harvest needs the name, not its printed text
         "security": security,
-        "psk": None if security == wifi_join.OPEN else wifi_join.derive_psk(ssid, passphrase),
+        "psk": None if security == wifi_join.OPEN else wifi_join.derive_psk(raw, passphrase),
     }
     path = _store_path(root)
     # 0600 BEFORE the write, not after: a file created world-readable and chmod'd afterwards is
@@ -183,6 +202,17 @@ def save_network(root, ssid, passphrase, security=wifi_join.SECURED):
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(rec, fh)
     return public_view(rec)
+
+
+def saved_for(root, ssid, ssid_hex=None):
+    """The remembered network when it IS this one, else None. Includes the PSK, like `load_saved`.
+
+    The bytes decide: a scan row and a typed text can name one network in two ways."""
+    raw, error = wifi_join.name_bytes(ssid, ssid_hex)
+    rec = load_saved(root)
+    if error or rec is None or wifi_join.name_bytes(rec["ssid"], rec.get("ssid_hex"))[0] != raw:
+        return None
+    return rec
 
 
 def forget_network(root):
@@ -236,7 +266,13 @@ async def resume_after_harvest(root, suspended, harvest_ok=None, runner=None):
     act, detail = wifi_join.should_resume(state, (saved or {}).get("ssid"), harvest_ok)
     if not act:
         return False, detail
-    r = await join(saved["ssid"], saved.get("psk") or "", saved.get("security", wifi_join.SECURED), runner=runner)
+    r = await join(
+        saved["ssid"],
+        saved.get("psk") or "",
+        saved.get("security", wifi_join.SECURED),
+        runner=runner,
+        ssid_hex=saved.get("ssid_hex"),  # absent in a file from before this key: the text is the name
+    )
     if not r.get("ok"):
         return False, f"could not restore the uplink: {r.get('error')}"
     return True, detail
