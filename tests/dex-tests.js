@@ -9180,7 +9180,10 @@
         _note = null;
       if (_noteSrc) {
         try {
-          _note = new Function('escapeHTML', 'return (' + _noteSrc + ');')(function (x) {
+          // the one table of the reasons, and its reader, lifted with the note that calls them
+          var _refAt = rnd.indexOf('const PD_REFUSAL = {'),
+            _refSrc = _refAt < 0 ? '' : rnd.slice(_refAt, rnd.indexOf('function pdRefusalWhy(')) + _liftDecl(rnd, 'pdRefusalWhy');
+          _note = new Function('escapeHTML', _refSrc + '; return (' + _noteSrc + ');')(function (x) {
             return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           });
         } catch (_e) {
@@ -9435,6 +9438,27 @@
         kpiCell(unknown, 'rMSSD').indexOf('a-token-from-later') > 0 && kpiCell(unknown, 'rMSSD').indexOf('continuous stretch') < 0,
         kpiCell(unknown, 'rMSSD')
       );
+      /* PR-2 (Tern #25722) — ONE TABLE, AND EACH REASON OF THE ENGINE IS IN IT. The reasons come from the
+         source of `pulsedex-dsp.js`, so a fifth one with no sentence fails here. */
+      var tokLine = /reason: clockSeam \? [^\n]*/.exec((env.sources || {})['pulsedex-dsp.js'] || ''),
+        toks = tokLine
+          ? tokLine[0].match(/'[a-z-]+'/g).map(function (q) {
+              return q.slice(1, -1);
+            })
+          : [];
+      T.eq('PR-2 · the engine names four reasons', toks.join(','), 'clock-seam,record-discontinuous,ectopic-run,zero-variance');
+      var NO_CAUSE = 'No sentence here explains that reason.',
+        says = toks.map(function (k) {
+          return PD.reviewRefusal({ hrvReason: k }).split('not low. ')[1];
+        });
+      toks.forEach(function (k, i) {
+        T.ok('PR-2 · ' + k + ' has its own sentence', !!says[i] && says[i].indexOf(NO_CAUSE) < 0 && says.indexOf(says[i]) === i, String(says[i]));
+        T.ok('PR-2 · ' + k + ' blames a clock seam only when it is one', /clock seam/.test(says[i]) === (k === 'clock-seam'), String(says[i]));
+        var c = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: k }, NULLS, {});
+        T.ok('PR-2 · the title beside the dash says the same for ' + k, kpiCell(c, 'rMSSD').indexOf(says[i].replace('</div>', '')) > 0, kpiCell(c, 'rMSSD'));
+      });
+      T.ok('PR-2 · a later token gets no cause', PD.reviewRefusal({ hrvReason: 'a-token-from-later' }).indexOf(NO_CAUSE) > 0);
+      T.ok('PR-2 · a token of Object.prototype gets no cause', PD.reviewRefusal({ hrvReason: 'constructor' }).indexOf(NO_CAUSE) > 0);
       T.ok(
         'a token carrying markup reaches the title escaped, never as live tags',
         card({ durationMin: 3, beats: 99, spanMin: 3, coveragePct: 9, hrvReason: '<b>x</b>' }, NULLS, {}).indexOf('<b>x</b>') < 0,
@@ -147557,7 +147581,9 @@
           var _note = null;
           if (_noteSrc) {
             try {
-              _note = new Function('escapeHTML', 'return (' + _noteSrc + ');')(function (x) {
+              var _refAt = _prSrc.indexOf('const PD_REFUSAL = {'),
+                _refSrc = _refAt < 0 ? '' : _prSrc.slice(_refAt, _prSrc.indexOf('function pdRefusalWhy(')) + _liftDecl(_prSrc, 'pdRefusalWhy');
+              _note = new Function('escapeHTML', _refSrc + '; return (' + _noteSrc + ');')(function (x) {
                 return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
               });
             } catch (_e) {
@@ -191076,8 +191102,9 @@
           vo2Adj: function () {
             return 1;
           },
-          altitudeVO2: function () {
-            return { elev: null, altFactor: null, vo2base: null };
+          // PR-1 — a resting HR of 50 or 65 gives a VO₂ base; the other records of this realm give none.
+          altitudeVO2: function (_elev, rhr) {
+            return { elev: null, altFactor: null, vo2base: rhr === 50 ? 59.7 : rhr === 65 ? 45.9 : null };
           },
           lineChartSVG: function () {
             return '';
@@ -191208,6 +191235,25 @@
             P.sb.lastResult.hrmaxRejected === false && P.sb.lastResult.hrmaxEff === 150,
             JSON.stringify({ rej: P.sb.lastResult.hrmaxRejected, eff: P.sb.lastResult.hrmaxEff })
           );
+          /* PR-1 (Tern #25722) — A PROFILE EDIT MOVES THE TABLE AND THE SUMMARY CSV. `__summaryRows` is what the
+             CSV writes. The edit moved the cards alone, so one page gave two VO₂ answers. */
+          var _sumOf = function (k) {
+            var row = (P.sb.__summaryRows || []).filter(function (x) {
+              return x[0] === k;
+            })[0];
+            return row ? row[1] : 'ROW-ABSENT';
+          };
+          var _edit = function (prof) {
+            P.sb.pxProfile = function () {
+              return prof;
+            };
+            P.run('reRender()');
+            return [_sumOf('VO₂ base'), _sumOf('VO₂ GT')];
+          };
+          P.sb.lastResult = absent({ dispHr: 60 });
+          T.eq('pulsedex PR-1 · an empty profile gives no VO₂ row value', JSON.stringify(_edit({})), '["—","—"]');
+          T.eq('pulsedex PR-1 · an edit of the resting HR reaches the summary rows', JSON.stringify(_edit({ age: 30, hrmax: 195, rhr: 50, vo2gt: 48 })), '[59.7,48]');
+          T.eq('pulsedex PR-1 · a second edit replaces the first', JSON.stringify(_edit({ age: 30, hrmax: 195, rhr: 65 })), '[45.9,"—"]');
 
           /* ── JAY-PULSE-1..4 (Tern #19311) ── the hero, the sidebar badge, the bench card and the KPI
              tiles run here with the table, over the shipped render and overview files. */

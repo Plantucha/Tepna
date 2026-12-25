@@ -92,25 +92,10 @@ function seamContextNote(r) {
      when no refusal already explains the em-dashes below. */
   const parts = [];
   if (r.hrvReason) {
-    /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). The two clock reasons refuse because the record is not
-       one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
-       continuous and the BEATS inside one run of it could not be corrected, because the run filled the
-       cleaner's own median pool. Printing the seam sentence under that token would explain the absence
-       with a fault the record does not have, which is the half-refusal this note exists to close.
-       142 F1 added a THIRD kind: `zero-variance`, where every interval of the record is the same
-       number. Nothing is discontinuous and nothing was flagged — the series carries no variability to
-       summarise, so a reader needs its own sentence rather than either of the two above. A token this
-       layer does not know keeps the neutral glyph and the generic line, which says only what the
-       node said. */
-    const _zeroVar = r.hrvReason === 'zero-variance';
-    const _clockSeam = !_zeroVar && r.hrvReason !== 'ectopic-run';
-    const _why = _clockSeam
-      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-      : _zeroVar
-        ? 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
-        : 'Runs of flagged beats that the cleaner could not correct hold too much of this record, so an average over the rest would still read them as real variability.';
+    /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). `PD_REFUSAL` holds one entry for each reason. */
+    const _ref = pdRefusalWhy(r.hrvReason);
     parts.push(
-      (_clockSeam ? '⏱' : '∅') + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _why
+      _ref.glyph + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _ref.why
     );
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
@@ -228,6 +213,29 @@ function renderContext(r) {
   el.style.display = 'block';
 }
 
+/* ONE TABLE FOR EACH SURFACE THAT EXPLAINS A REFUSAL (PR-2, Tern #25722): the live banner, the note of a
+   reloaded export and the title beside a dash. Each held its own words, so `zero-variance` and
+   `record-discontinuous` blamed a clock seam on a reloaded card. A reason is a key here, and a leg reads
+   the reasons of `pulsedex-dsp.js` and asks for each of them. `clock-gap` is a token of older exports. */
+const PD_REFUSAL = {
+  'clock-seam': { glyph: '⏱', why: 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.' },
+  'clock-gap': { glyph: '⏱', why: 'A record carrying a clock gap is not one continuous stretch of signal, so an average over it would span two.' },
+  'record-discontinuous': { glyph: '⏱', why: 'A long hole in the beats splits this record, so it is not one continuous stretch of signal and an average over it would span two.' },
+  'ectopic-run': {
+    glyph: '∅',
+    why: 'Runs of flagged beats that the cleaner could not correct hold too much of the record, so an average over the rest would still read them as real variability.'
+  },
+  'zero-variance': {
+    glyph: '∅',
+    why: 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
+  }
+};
+/* A reason with no entry keeps the neutral glyph and gets no cause. */
+function pdRefusalWhy(reason) {
+  const k = String(reason);
+  return Object.prototype.hasOwnProperty.call(PD_REFUSAL, k) ? PD_REFUSAL[k] : { glyph: '∅', why: 'No sentence here explains that reason.' };
+}
+
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
 /* The window count of the trend caption. With no refused window it reads "36 × 5-min windows", the
    text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
@@ -305,6 +313,8 @@ function reRender() {
     renderContext(r);
     renderHeroPx(r);
     renderKpiGridPx(r);
+    // PR-1: the table and `__summaryRows` (the summary CSV) hold the VO₂ rows, so they follow the profile too.
+    renderTable(r);
   }
 }
 
@@ -932,24 +942,20 @@ function pulseReviewTimeline(events, t0Ms) {
 /* ∅ A7 (Tern batch 69) — THE RELOADED CARD STATES THE REASON IT READS. `hrv.time` carries six nulls
    on a refused record, and the card printed six em dashes and named nothing, so a reader could not
    tell a refusal from a reading the device never took. The export now carries `recording.hrvReason`,
-   and this note says what that token means. The sentence MUST match the token, the same split the
-   live banner takes: the two clock reasons refuse because the record is not one continuous stretch,
-   and `ectopic-run` refuses because uncorrectable runs of flagged beats hold too much of the record. An export
+   and this note says what that token means, from the one table `PD_REFUSAL`. An export
    written before the key existed carries `undefined` and gets no note — this layer never infers a
    reason the writer did not state. */
 function pulseReviewRefusal(rec) {
   var why = rec && rec.hrvReason;
   if (!why) return '';
-  var clockSeam = why !== 'ectopic-run';
+  var ref = pdRefusalWhy(why);
   return (
     '<div class="prv-refused">' +
-    (clockSeam ? '⏱' : '∅') +
+    ref.glyph +
     ' <b>Whole-record HRV refused</b> — <code>' +
     escapeHTML(String(why)) +
     '</code>. The figures that read “—” on this card are absent for that reason, not low. ' +
-    (clockSeam
-      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-      : 'Runs of flagged beats that the cleaner could not correct hold too much of this record.') +
+    ref.why +
     '</div>'
   );
 }
@@ -972,14 +978,7 @@ function pulseReviewView(review) {
      `_pdRefuses`); mean HR and mean RR publish THROUGH that refusal, so a null there is a different
      absence and takes no part of its story. A null the export explains nowhere says that much and
      stops — the same discipline the timeline takes with an impulse it cannot grade. */
-  var ABS_WHY = {
-    'clock-seam': 'A record that carries a clock seam is not one continuous stretch of signal.',
-    'clock-gap': 'A record that carries a clock gap is not one continuous stretch of signal.',
-    'ectopic-run': 'Runs of flagged beats that the cleaner could not correct hold too much of the record.'
-  };
-  var hrvWhy = rec.hrvReason
-    ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + (ABS_WHY[rec.hrvReason] || 'The export names that reason and no sentence here explains it.')
-    : null;
+  var hrvWhy = rec.hrvReason ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + pdRefusalWhy(rec.hrvReason).why : null;
   /* `coveragePct` is null when the stream carried no wall clock, because then the record has no
      envelope for the beats to cover (`pulsedex-dsp.js` ties the two nulls together through
      `spanMin`). That absence is the envelope's, not the HRV refusal's. */
