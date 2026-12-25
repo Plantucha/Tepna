@@ -137,6 +137,102 @@ def test_fetch_flags_a_short_read(tmp_path, monkeypatch):
     assert ch.should_fetch(e, str(tmp_path / "BRP.edf")), "so the next run fetches it again"
 
 
+# ── EzShare.fetch · the HEAD that promotes a complete `.part`, and the short-read refusal ─────────
+class _Head:
+    """A fake HEAD reply. `length=None` is a card that declares no Content-Length at all."""
+
+    def __init__(self, length):
+        self.headers = {} if length is None else {"Content-Length": length}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _head_card(monkeypatch, tmp_path, part, head_length, body=b"B" * 7):
+    """A `.part` of `part` bytes beside an absent destination (None: no `.part`), a HEAD that
+    declares `head_length`, and a GET that sends `body` and declares its true length. It returns the
+    client, the requests it saw and the sleeps it took."""
+    if part is not None:
+        (tmp_path / "STR.edf.part").write_bytes(part)
+    seen = {"heads": [], "gets": []}
+
+    def open_(req, timeout=None):
+        if isinstance(req, ch.urllib.request.Request):
+            seen["heads"].append((req.full_url, req.get_method(), timeout))
+            return _Head(head_length)
+        seen["gets"].append((req, timeout))
+        return _Resp(body)
+
+    sleeps = []
+    monkeypatch.setattr(ch.urllib.request, "urlopen", open_)
+    monkeypatch.setattr(ch.time, "sleep", sleeps.append)
+    return ch.EzShare(base="http://card", timeout=7.5, delay=0.25), seen, sleeps
+
+
+_STR = {"name": "STR.EDF", "size": "", "href": "download?file=STR.EDF"}
+
+
+def test_fetch_promotes_a_part_whose_length_the_head_declares(tmp_path, monkeypatch):
+    """A `.part` of exactly the declared length takes the real name with no GET. The HEAD goes to the
+    joined URL, with the client's own timeout. One byte is a length, so `> 0` and not `> 1`."""
+    es, seen, _ = _head_card(monkeypatch, tmp_path, b"A", "1")
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert (path, n) == (str(tmp_path / "STR.edf"), 1)
+    assert seen["heads"] == [("http://card/download?file=STR.EDF", "HEAD", 7.5)]
+    assert seen["gets"] == [], "a promoted part is not downloaded again"
+
+
+def test_fetch_downloads_when_the_head_declares_no_length(tmp_path, monkeypatch):
+    """No Content-Length is no declared length, not a length of one byte. The body is downloaded,
+    and the client waits its own delay after the write."""
+    es, seen, sleeps = _head_card(monkeypatch, tmp_path, b"A", None)
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert n == 7 and (tmp_path / "STR.edf").read_bytes() == b"B" * 7
+    assert seen["gets"] == [("http://card/download?file=STR.EDF", 7.5)]
+    assert sleeps == [0.25]
+
+
+def test_fetch_does_not_promote_an_empty_part_against_a_zero_length(tmp_path, monkeypatch):
+    """A HEAD that declares 0 bytes promotes nothing, even over an empty `.part`."""
+    es, seen, _ = _head_card(monkeypatch, tmp_path, b"", "0")
+    path, n = es.fetch(dict(_STR), str(tmp_path))
+    assert n == 7 and len(seen["gets"]) == 1
+
+
+def test_a_short_read_names_the_listed_size_and_waits(tmp_path, monkeypatch):
+    """With no declared length the listing decides, and the refusal names the listed size. The
+    client waits its delay before it raises."""
+    es, _, sleeps = _head_card(monkeypatch, tmp_path, None, None, body=b"B" * 1024)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b"B" * 1024}, declared=0))
+    e = {"name": "STR.EDF", "size": "5KB", "href": "download?file=STR.EDF"}
+    with pytest.raises(ch.ShortRead) as ex:
+        es.fetch(e, str(tmp_path))
+    assert str(ex.value).startswith("STR.EDF: declared 5KB, got 1024 bytes")
+    assert sleeps == [0.25]
+
+
+def test_a_short_read_with_no_size_at_all_says_so(tmp_path, monkeypatch):
+    """No declared length and no listed size: an empty body is short, and the size reads `?`."""
+    es, _, _ = _head_card(monkeypatch, tmp_path, None, None)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b""}, declared=0))
+    with pytest.raises(ch.ShortRead) as ex:
+        es.fetch({"name": "STR.EDF", "href": "download?file=STR.EDF"}, str(tmp_path))
+    assert str(ex.value).startswith("STR.EDF: declared ?, got 0 bytes")
+
+
+def test_the_declared_length_outranks_the_listed_size(tmp_path, monkeypatch):
+    """The listing says 1KB and 1024 bytes came, but the card declared 2048: the body is short."""
+    es, _, _ = _head_card(monkeypatch, tmp_path, None, None)
+    monkeypatch.setattr(ch.urllib.request, "urlopen", _urlopen({"download": b"B" * 1024}, declared=2048))
+    e = {"name": "STR.EDF", "size": "1KB", "href": "download?file=STR.EDF"}
+    assert not ch.short_read(e, 1024, None), "CONTROL: the listing alone reads it complete"
+    with pytest.raises(ch.ShortRead, match="declared 2048, got 1024 bytes"):
+        es.fetch(e, str(tmp_path))
+
+
 # ── nmcli shell-outs ────────────────────────────────────────────────────────────────────────────────
 def test_nmcli_success_and_failure(monkeypatch):
     monkeypatch.setattr(ch.subprocess, "run", lambda *a, **k: _Proc(0))
@@ -1344,3 +1440,55 @@ def test_escapes_root_strips_only_the_separator_from_the_root(tmp_path):
     root = tmp_path / "rootX"
     (root / "cpap").mkdir(parents=True)
     assert ch.escapes_root(str(root), str(root / "cpap")) is False
+
+
+# ── Rook H1 and H2 (Tern #24912): a listed name or size that the walk must not trust ─────────────────
+@pytest.mark.parametrize(
+    "name",
+    ["", ".", "..", "../../outside.edf", "/tmp/abs.edf", "a/b.edf", "a\\b.edf", "a\x00b", "a\x1fb", "a\x7fb"],
+)
+def test_a_name_that_is_not_one_path_segment_is_refused_by_name(name):
+    assert ch.name_refusal(name) == f"{name!r}: not one path segment, so nothing was written"
+
+
+@pytest.mark.parametrize("name", ["STR.EDF", "20260725_225050_CSL.edf", "a b.edf", "..a", "a..edf", "~a", "a\x80b"])
+def test_a_name_of_one_path_segment_passes(name):
+    # The edges of the refused set: a space (0x20) and `~` (0x7e) sit next to it, and 0x80 is past DEL.
+    assert ch.name_refusal(name) is None
+
+
+def test_the_walk_refuses_a_climbing_name_and_still_fetches_the_good_one(tmp_path, monkeypatch):
+    calls = []
+    page = _row("../../outside.edf", "f/bad") + _row("STR.EDF", "f/str")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/str": b"S" * 900, "f/bad": b"X" * 900}, calls)
+    dest = tmp_path / "box" / "cpap"
+    st = ch.harvest(str(dest))
+    assert st["errors"] == ["'../../outside.edf': not one path segment, so nothing was written"]
+    assert st["files"] == 1 and st["skipped"] == 0 and st["bytes"] == 900
+    assert (dest / "STR.edf").read_bytes() == b"S" * 900, "the good file still arrives"
+    assert not any(u.endswith("f/bad") for u in calls), "a refused name costs no request"
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["STR.edf"], "the bad name wrote nothing"
+    assert ch.outcome(st) == "error", "a refused file keeps the job owed"
+
+
+def test_fetch_refuses_a_climbing_name_before_it_makes_a_folder(tmp_path, monkeypatch):
+    calls = []
+    _serve(monkeypatch, {"f/bad": b"X" * 900}, calls)
+    ez = ch.EzShare("http://card")
+    target = tmp_path / "new"
+    with pytest.raises(ValueError, match=r"^'\.\./x\.edf': not one path segment, so nothing was written$"):
+        ez.fetch({"name": "../x.edf", "href": "f/bad", "size": "1KB"}, str(target))
+    assert not target.exists() and calls == []
+
+
+@pytest.mark.parametrize("size", ["1.2.3KB", ".KB", "1..2MB"])
+def test_a_size_number_that_does_not_read_is_no_size(size):
+    assert ch.size_kb(size) == 0.0
+
+
+def test_a_size_with_two_dots_no_longer_ends_the_walk(tmp_path, monkeypatch):
+    page = _row("A.edf", "f/a", size="1.2.3KB") + _row("B.edf", "f/b")
+    _serve(monkeypatch, {"dir?dir=A:": page.encode(), "f/a": b"A" * 900, "f/b": b"B" * 900})
+    st = ch.harvest(str(tmp_path))
+    assert st["errors"] == [] and st["files"] == 2, "both files arrive, by the declared length"
+    assert (tmp_path / "A.edf").read_bytes() == b"A" * 900
