@@ -1147,6 +1147,7 @@ Object.assign(window, {
   pdIntegrityGrade,
   pdSignalLine,
   evBadge,
+  tierBadge, // the compare card in pulsedex-app.js calls it by its bare name
   reRender,
   renderContext,
   renderGraphs,
