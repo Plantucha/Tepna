@@ -25,6 +25,7 @@
       "stamp": 0,
       "fields": 0
     },
+    "rowsRepeated": 0,
     "columnsAbsent": {
       "files": 0,
       "columns": {}
@@ -418,6 +419,7 @@
         "focus": 60,
         "sns": 38,
         "psns": 57.609,
+        "coherence": 0,
         "hrvScore": 58.353,
         "meta": {
           "derived": true,
@@ -945,6 +947,7 @@
         "focus": 62,
         "sns": 38,
         "psns": 45.5,
+        "coherence": 0,
         "hrvScore": 41.941,
         "meta": {
           "derived": true,
@@ -1142,6 +1145,7 @@
         "focus": 76,
         "sns": 26,
         "psns": 53.066,
+        "coherence": 0,
         "hrvScore": 51.471,
         "meta": {
           "derived": true,
@@ -1379,7 +1383,7 @@
           "r2date": 0,
           "mannKendall": {
             "tau": 0.02,
-            "p": 0.896
+            "p": 0.895
           },
           "label": "stable",
           "dirDisagree": true
@@ -1464,7 +1468,7 @@
           "r2date": 0.02,
           "mannKendall": {
             "tau": -0.08,
-            "p": 0.568
+            "p": 0.567
           },
           "label": "stable",
           "dirDisagree": false

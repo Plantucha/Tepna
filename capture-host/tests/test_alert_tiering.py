@@ -544,6 +544,8 @@ def test_counted_page_with_no_clock_date_counts_nothing():
 
 import capture
 
+import pytest
+
 
 class _Rec:
     """A recording fake notifier with the tier surface the poller uses."""
@@ -1207,3 +1209,54 @@ def test_the_held_email_carries_the_title_and_the_text_of_the_alert():
     bodies.clear()
     assert _run(n.send("Tepna: D battery 9 %", "the text", cap_counted=True, email=True)) is True
     assert bodies == [{"title": "Tepna: D battery 9 %", "message": "the text", "topic": "phone-mail"}] * 2
+
+
+def _held_three_times(n, **kw):
+    """One alert past the cap, tried at 0, 600 and 1200 s inside a window of 3600 s."""
+    return [
+        _run(n.send("Tepna: a", "m", key="k", dedupe_sec=3600, now=1000.0 + t, cap_counted=True, **kw))
+        for t in (0, 600, 1200)
+    ]
+
+
+def test_a_held_alert_with_suppressed_repeats_counts_once():
+    # Row `2026-12-24-the-page-cap-count-counts-attempts-not-alerts`: this read 3.
+    p = _HeaderPoster()
+    n = _capped(p, board_url=_NTFY_BOARD)
+    assert _held_three_times(n) == [True, False, False]
+    st = n.stats()
+    assert (st["cap_held"], st["suppressed"], st["board_delivered"]) == (1, 2, 1)
+
+
+def test_a_held_alert_the_board_refuses_counts_when_the_board_takes_it():
+    p = _HeaderPoster()
+    n = _capped(p, board_url=_NTFY_BOARD)
+    p.ok = False
+    assert _held_three_times(n) == [False, False, False]
+    st = n.stats()
+    assert (st["cap_held"], st["board_failed"]) == (0, 3)  # the three attempts are on record here
+    p.ok = True
+    assert _run(n.send("Tepna: a", "m", key="k", dedupe_sec=3600, now=2800.0, cap_counted=True)) is True
+    st = n.stats()
+    assert (st["cap_held"], st["board_failed"], st["board_delivered"]) == (1, 3, 1)
+
+
+def test_a_held_alert_with_no_board_reads_the_repeat_window(caplog):
+    # This arm returned before the window was read: 3 counts, 3 journal lines and 3 emails per address.
+    p = _HeaderPoster()
+    n = _capped(p)
+    assert _held_three_times(n, email=True) == [True, False, False]
+    st = n.stats()
+    assert (st["cap_held"], st["suppressed"]) == (1, 2)
+    assert len(p.calls) == len(_TWO)
+    assert sum("held by the daily page cap" in r.getMessage() for r in caplog.records) == 1
+    # the window ends: the same alert is a new one
+    assert _run(n.send("Tepna: a", "m", key="k", dedupe_sec=3600, now=4600.0, cap_counted=True)) is True
+    assert n.stats()["cap_held"] == 2
+
+
+def test_a_held_alert_with_no_board_and_a_window_needs_a_clock():
+    n = _capped(_HeaderPoster())
+    with pytest.raises(ValueError, match="needs `now`"):
+        _run(n.send("Tepna: a", "m", key="k", dedupe_sec=3600, cap_counted=True))
+    assert n.stats()["cap_held"] == 0

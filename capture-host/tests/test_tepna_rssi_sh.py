@@ -177,3 +177,20 @@ def test_the_last_byte_comes_from_the_last_non_blank_line(tmp_path):
     r, _ = _run(tmp_path, "hci0", MAC, cmd_out="  01 05 14 00 0C 00 AB \n\n   \n")
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "RSSI return value: -85"
+
+
+# ── the status byte ──────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_reply_with_a_failed_status_is_not_a_reading(tmp_path):
+    """A link that drops between the two calls answers `status 02 … rssi 00`, and that read as 0 dBm."""
+    r, _ = _run(tmp_path, "hci0", MAC, cmd_out="> HCI Event: 0x0e plen 7\n  01 05 14 02 0C 00 00 \n")
+    assert (r.returncode, r.stdout) == (4, "")
+    assert r.stderr.strip() == "the controller refused Read_RSSI: HCI status 0x02"
+
+
+def test_a_reply_that_is_not_read_rssi_is_refused(tmp_path):
+    for line in ["01 01 05 14", "01 03 0C 00", "01 06 14 00 0C 00 AB", "01 05 14 00 0C 00 AB 00", "01 05 14 00 0C AB"]:
+        r, _ = _run(tmp_path, "hci0", MAC, cmd_out=f"> HCI Event: 0x0f plen 4\n  {line} \n")
+        assert (r.returncode, r.stdout) == (5, ""), line
+        assert r.stderr.strip() == f"unparsable HCI reply: {line}"

@@ -10,21 +10,26 @@
 /* autoJobs — the shard count for `run-tests --jobs=auto`.
    The count was CPU only (min(8, cpus-1)), never free memory. On 2026-12-02 14:21Z four full gates
    ran at once, available memory fell from 22 GB to 4 GB in 10 min, and systemd-oomd killed herdr.service
-   with every bird in it. One `npm run check` measured 8.0 GB peak in its own scope with 8 shards, so a
-   shard costs about SHARD_BYTES. The count now also fits (MemAvailable - RESERVE_BYTES) / SHARD_BYTES,
+   with every bird in it. The count now also fits (MemAvailable - RESERVE_BYTES) / SHARD_BYTES,
    so the box keeps RESERVE_BYTES for the other birds. The floor stays MIN_JOBS: a low reading slows a
    gate and never stops it. An unreadable memory reading (null, NaN) falls back to the CPU rule.
 
    THE CAP OF THE UNIT IS A SECOND LIMIT. `freemem()` reads the box. On 2026-12-24 01:22Z a gate under
    `MemoryMax=8G`, on a box with 20 GB available, got 8 shards, and the kernel killed it at the cap. The same
    gate under 10G finished. RESERVE_BYTES is for the other birds, so it does not apply inside a unit. One
-   SHARD_BYTES stays free there for the parent process: 8G then gives 6 or 7, and 10G gives 8. */
+   SHARD_BYTES stays free there for the parent processes and for a child that a test starts.
+
+   THE COST OF ONE SHARD IS MEASURED. It was 1 GB, from one gate of 8.0 GB with 8 shards. The kernel then
+   stopped two gates in the test step: 3 shards under 5G at 2026-12-24 23:36Z, and 5 shards under 7G at
+   23:48Z. A shard peaked at 1.4 to 1.6 GB with 3 shards and with 5, the parents used 0.3 to 0.7 GB, and the largest
+   child of a test used 1.1 GB. A run with 3 shards under 8G finished with a peak of 6.1 GB. Those runs now
+   get 2 shards under 5G, and 3 under 7G. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, freemem, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const SHARD_BYTES = 1024 ** 3;
+export const SHARD_BYTES = Math.round(1.6 * 1024 ** 3);
 export const RESERVE_BYTES = 4 * 1024 ** 3;
 export const MIN_JOBS = 2;
 export const MAX_JOBS = 8;
@@ -81,20 +86,24 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
   };
   eq(autoJobs(24, 30 * G), 8, 'a large box with free memory keeps 8');
   eq(autoJobs(4, 30 * G), 3, 'a small CPU count still decides');
-  eq(autoJobs(24, 10 * G), 6, '10 GB free gives 6 shards after the 4 GB reserve');
+  eq(autoJobs(24, 10 * G), 3, '10 GB free gives 3 shards after the 4 GB reserve');
   eq(autoJobs(24, 4.5 * G), 2, 'the floor holds when memory is low');
   eq(autoJobs(24, 0), 2, 'zero free memory gives the floor, never zero');
-  eq(autoJobs(24, 12 * G), 8, 'the fleet floor of 12 GB still gives 8');
-  eq(autoJobs(24, 11.99 * G), 7, 'just under 12 GB gives 7');
+  eq(autoJobs(24, 12 * G), 5, 'the fleet floor of 12 GB gives 5');
+  eq(autoJobs(24, 16.9 * G), 8, 'about 17 GB free gives 8');
+  eq(autoJobs(24, 16.7 * G), 7, 'just under that gives 7');
   eq(autoJobs(24, null), 8, 'an unread memory figure falls back to the CPU rule');
   eq(autoJobs(24, Number.NaN), 8, 'NaN memory falls back to the CPU rule');
   eq(autoJobs(Number.NaN, 30 * G), 2, 'an unread CPU count gives the floor');
   eq(Number.isInteger(autoJobsHere()) && autoJobsHere() >= MIN_JOBS, true, 'this box reads an integer at or above the floor');
 
-  eq(autoJobs(24, 20 * G, 8 * G), 7, 'a unit cap of 8 GB on a box with 20 GB free gives 7, not 8');
-  eq(autoJobs(24, 20 * G, 10 * G), 8, 'a unit cap of 10 GB gives 8');
-  eq(autoJobs(24, 20 * G, 8.99 * G), 7, 'just under 9 GB gives 7');
-  eq(autoJobs(24, 7 * G, 10 * G), 3, 'a box with less room than the unit still decides');
+  eq(autoJobs(24, 20 * G, 4.8 * G), 2, 'the 5 GB unit that the kernel stopped with 3 shards gives 2');
+  eq(autoJobs(24, 20 * G, 6.8 * G), 3, 'the 7 GB unit that the kernel stopped with 5 shards gives 3');
+  eq(autoJobs(24, 20 * G, 7.8 * G), 3, 'an 8 GB unit gives the 3 shards that finished there');
+  eq(autoJobs(24, 20 * G, 10 * G), 5, 'a unit cap of 10 GB gives 5');
+  eq(autoJobs(24, 20 * G, 14.5 * G), 8, 'a unit cap of 14.5 GB gives 8');
+  eq(autoJobs(24, 20 * G, 14.3 * G), 7, 'just under that gives 7');
+  eq(autoJobs(24, 9 * G, 14 * G), 3, 'a box with less room than the unit still decides');
   eq(autoJobs(24, 20 * G, 0), 2, 'a unit at its cap gives the floor');
   eq(autoJobs(24, 20 * G, null), 8, 'no unit cap leaves the box rule');
 

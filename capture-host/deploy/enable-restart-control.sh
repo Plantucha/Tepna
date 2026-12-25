@@ -14,37 +14,47 @@
 # enable-clock-control.sh, so appending here would be clobbered the next time it runs.
 set -uo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo: sudo bash $0"; exit 1; }
-SRC=/opt/tepna/capture-host
+SRC="${TEPNA_SRC:-/opt/tepna/capture-host}"   # test seam (tests/test_deploy_installers_run.py); `sudo` drops it
 DST=/usr/local/lib/tepna          # helper_path.SYSTEM_DIRS[0] — preferred over the in-repo copy
 USER_=vigil
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
-say "1/3  deploy the helper root-owned"
+say "1/3  deploy the helpers root-owned"
 # THE WHOLE POINT, same as enable-clock-control.sh: a NOPASSWD grant must name a file the granted user
 # CANNOT rewrite. The in-repo copy is vigil-owned, so granting sudo on it would let anything running as
 # vigil — a compromised browser tab, a bad pip install, the unauthenticated web API — replace the script
 # and get passwordless root. Root-owned 0755 under /usr/local/lib/tepna is the only safe target.
-[ -f "$SRC/tepna-restart.sh" ] || { echo "  ✗ $SRC/tepna-restart.sh missing — pull the repo first"; exit 1; }
-install -D -o root -g root -m 0755 "$SRC/tepna-restart.sh" "$DST/tepna-restart.sh"
-echo "  ✓ $DST/tepna-restart.sh  $(stat -c'%U:%G %a' "$DST/tepna-restart.sh")"
-# The drift installer (owner ruling 2026-10-12): it installs from GitHub, never from this checkout.
-[ -f "$SRC/tepna-sysfiles.sh" ] || { echo "  ✗ $SRC/tepna-sysfiles.sh missing — pull the repo first"; exit 1; }
-install -D -o root -g root -m 0755 "$SRC/tepna-sysfiles.sh" "$DST/tepna-sysfiles.sh"
-echo "  ✓ $DST/tepna-sysfiles.sh  $(stat -c'%U:%G %a' "$DST/tepna-sysfiles.sh")"
+# tepna-sysfiles.sh is the drift installer (owner ruling 2026-10-12): it installs from GitHub, never from
+# this checkout. tepna-usbreset.sh is the USB re-bind of the watchdog, tepna-btmon.sh the HCI recording,
+# and tepna-cpap-wifi.sh the join of the CPAP card. Until 2026-12 no installer granted those three, so a new
+# box had none of them. ALL OF THEM ARE CHECKED BEFORE THE FIRST ONE IS INSTALLED.
+HELPERS=(tepna-restart.sh tepna-sysfiles.sh tepna-usbreset.sh tepna-btmon.sh tepna-cpap-wifi.sh)
+for h in "${HELPERS[@]}"; do
+  [ -f "$SRC/$h" ] || { echo "  ✗ $SRC/$h missing — pull the repo first"; exit 1; }
+done
+for h in "${HELPERS[@]}"; do
+  install -D -o root -g root -m 0755 "$SRC/$h" "$DST/$h" || { echo "  ✗ could not install $DST/$h"; exit 1; }
+  echo "  ✓ $DST/$h  $(stat -c'%U:%G %a' "$DST/$h")"
+done
 
 say "2/3  scoped sudoers grant (validated before install)"
 # NOT `NOPASSWD: /usr/bin/systemctl`. That would hand vigil every unit on the box, including the ability
-# to mask the services that constrain it. The helper takes a fixed verb and names ONE unit, so the blast
-# radius is exactly "restart the capture daemon".
+# to mask the services that constrain it. Each helper takes a fixed verb, so the blast radius is exactly
+# what its verbs do. One line for each name, never the folder: a wildcard also grants a file that nobody
+# reviewed.
 TMP=$(mktemp)
 cat > "$TMP" <<RULES
-# Tepna Vigil — restart the capture daemon ONLY. Root-owned, non-writable by $USER_.
+# Tepna Vigil — ONLY these helpers. Root-owned, non-writable by $USER_.
 $USER_ ALL=(root) NOPASSWD: $DST/tepna-restart.sh
 # Install drifted MANAGED /etc + helper files from GitHub main (never from the checkout).
 $USER_ ALL=(root) NOPASSWD: $DST/tepna-sysfiles.sh
+# The USB re-bind of a wedged adapter, the HCI recording, and the Wi-Fi join of the CPAP card.
+$USER_ ALL=(root) NOPASSWD: $DST/tepna-usbreset.sh
+$USER_ ALL=(root) NOPASSWD: $DST/tepna-btmon.sh
+$USER_ ALL=(root) NOPASSWD: $DST/tepna-cpap-wifi.sh
 RULES
 if visudo -cqf "$TMP"; then
-  install -o root -g root -m 0440 "$TMP" /etc/sudoers.d/tepna-restart
+  install -o root -g root -m 0440 "$TMP" /etc/sudoers.d/tepna-restart || { echo "  ✗ could not install the grant"; rm -f "$TMP"; exit 1; }
   echo "  ✓ /etc/sudoers.d/tepna-restart installed and syntax-valid"
 else
   echo "  ✗ sudoers syntax INVALID — not installed (nothing changed)"; rm -f "$TMP"; exit 1

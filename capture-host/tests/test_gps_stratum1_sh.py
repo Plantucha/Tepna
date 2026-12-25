@@ -8,6 +8,7 @@
 # 9600 was wrong), and a first-night `lock GPS` drop-in is retired rather than left to fight the new one.
 import os
 import re
+import shutil
 import stat
 import subprocess
 
@@ -136,7 +137,7 @@ def test_it_is_idempotent_and_honest_when_the_pulse_is_missing(tmp_path):
     env, calls = _env(tmp_path, with_pps=False, with_usb=False)
     r1 = _run(env)
     r2 = _run(env)
-    assert r1.returncode == 0 and r2.returncode == 0
+    assert r1.returncode == r2.returncode == 1 and r2.stdout.endswith("✗ 1 step(s) failed — see each ✗ above\n")
     assert "/dev/pps0 did not appear" in r2.stdout and "ttyUSB0 absent" in r2.stdout
     assert calls.read_text().count("journalctl -u tepna-pps-ldattach") == 2
     assert (tmp_path / "chrony/tepna-gps-pps.conf").exists()
@@ -211,4 +212,104 @@ def test_it_refuses_rather_than_serve_nobody_when_no_subnet_can_be_derived(tmp_p
     _stub(tmp_path / "bin", "ip", "exit 0\n")  # no default route, nothing printed
     r = _run(env)
     assert r.returncode == 1 and "set TEPNA_LAN_CIDR" in r.stdout
-    assert not (tmp_path / "chrony/tepna-gps-pps.conf").exists()
+    _nothing_changed(tmp_path)
+
+
+def _nothing_changed(tmp_path):
+    assert not (tmp_path / "calls.log").exists(), "no package, no unit, no restart"
+    assert not [d for d in ("systemd", "default", "lib") if (tmp_path / d).exists()]
+    assert [p.name for p in (tmp_path / "chrony").glob("*")] in ([], ["gps-pps.conf"])
+
+
+@pytest.mark.parametrize("cidr", ["192.0.2.41/24", "all", "192.0.2.0/24 x"])
+def test_a_subnet_that_chrony_cannot_read_stops_before_the_first_change(tmp_path, cidr):
+    env, _ = _env(tmp_path)
+    env["TEPNA_LAN_CIDR"] = cidr
+    r = _run(env)
+    assert r.returncode == 1 and f"'{cidr}' is no subnet" in r.stdout
+    _nothing_changed(tmp_path)
+
+
+def test_with_no_route_the_old_gps_source_of_chrony_stays(tmp_path):
+    env, _ = _env(tmp_path)
+    (tmp_path / "chrony").mkdir()
+    (tmp_path / "chrony/gps-pps.conf").write_text("old\n")
+    _stub(tmp_path / "bin", "ip", "exit 0\n")
+    assert _run(env).returncode == 1
+    _nothing_changed(tmp_path)
+    assert (tmp_path / "chrony/gps-pps.conf").read_text() == "old\n"
+
+
+@pytest.mark.parametrize(
+    "rel", ["systemd/tepna-pps-ldattach.service", "tepna-m10-tune.sh", "systemd/tepna-gps-pps.chrony.conf"]
+)
+@pytest.mark.parametrize("empty", [False, True])
+def test_a_checkout_with_no_template_changes_nothing(tmp_path, rel, empty):
+    src = tmp_path / "capture-host"
+    for f in (
+        "deploy/enable-gps-stratum1.sh",
+        "systemd/tepna-pps-ldattach.service",
+        "tepna-m10-tune.sh",
+        "systemd/tepna-gps-pps.chrony.conf",
+    ):
+        (src / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(os.path.join(HERE, f), src / f)
+    (src / rel).write_text("") if empty else (src / rel).unlink()
+    env, _ = _env(tmp_path)
+    r = subprocess.run(["bash", str(src / "deploy/enable-gps-stratum1.sh")], capture_output=True, text=True, env=env)
+    assert r.returncode == 1 and f"{rel} is absent or empty" in r.stdout
+    _nothing_changed(tmp_path)
+
+
+def test_a_chrony_file_that_cannot_be_written_leaves_both_old_files(tmp_path):
+    env, calls = _env(tmp_path)
+    (tmp_path / "chrony").mkdir()
+    (tmp_path / "chrony/gps-pps.conf").write_text("old\n")
+    (tmp_path / "chrony/tepna-gps-pps.conf").write_text("the version before\n")
+    _stub(tmp_path / "bin", "sed", "echo half; exit 4\n")  # a full disk part way through the write
+    r = _run(env)
+    assert r.returncode == 1 and "the files of chrony are as before" in r.stdout
+    assert {p.name: p.read_text() for p in (tmp_path / "chrony").iterdir()} == {
+        "gps-pps.conf": "old\n",
+        "tepna-gps-pps.conf": "the version before\n",
+    }
+    assert "restart chrony" not in calls.read_text()
+
+
+@pytest.mark.parametrize(
+    "name, pattern, text",
+    [
+        ("apt-get", "*", "apt-get failed"),
+        ("systemctl", "daemon-reload", "systemd reloaded failed"),
+        ("systemctl", "enable --now tepna-pps-ldattach.service", "unit enabled failed"),
+        ("systemctl", "--quiet enable gpsd.service", "gpsd enabled failed"),
+        ("systemctl", "restart gpsd.service", "gpsd restarted failed"),
+        ("systemctl", "restart chrony", "chrony restarted failed"),
+        ("install", "*ldattach*", "unit installed failed"),
+        ("install", "*m10-tune*", "receiver tuning installed failed"),
+        ("chronyc", "sources*", "chronyc gave no answer"),
+    ],
+)
+def test_one_failed_step_makes_the_script_fail(tmp_path, name, pattern, text):
+    env, _ = _env(tmp_path)
+    case = pattern if "*" in pattern else f'"{pattern}"'
+    _stub(tmp_path / "bin", name, f'case "$*" in {case}) exit 1 ;; esac\n')
+    r = _run(env)
+    assert r.returncode == 1 and text in r.stdout
+    assert re.search(r"✗ [12] step\(s\) failed", r.stdout.splitlines()[-1])
+
+
+@pytest.mark.parametrize("target", ["default/gpsd", "systemd/gpsd.service.d/tepna-m10-tune.conf"])
+def test_a_file_that_cannot_be_written_is_a_failed_step(tmp_path, target):
+    env, _ = _env(tmp_path)
+    (tmp_path / target).mkdir(parents=True)  # a folder in the place of the file
+    r = _run(env)
+    assert r.returncode == 1 and "was not written" in r.stdout
+
+
+@pytest.mark.parametrize("args", [("--chekc",), ("--check", "now"), ("-n",)])
+def test_an_unknown_option_installs_nothing(tmp_path, args):
+    env, _ = _env(tmp_path)
+    r = _run(env, *args)
+    assert r.returncode == 2 and "unknown argument" in r.stderr
+    _nothing_changed(tmp_path)
