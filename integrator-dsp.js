@@ -9624,32 +9624,29 @@ function fitClockOffsetPooled(anchorTimes, channels, opts) {
    events lie further apart than that share no candidate lag, so nothing can compare their clocks: such a
    pair is NOT EXAMINED, and that is not agreement. */
 function _recsCanMeet(a, b, opts) {
-  var maxMs = (opts && opts.maxLagSec != null ? opts.maxLagSec : 5400) * 1000;
   var span = function (r) {
-    var lo = Infinity,
-      hi = -Infinity;
-    ((r && r.events) || []).forEach(function (e) {
-      if (e.tMs == null || !isFinite(e.tMs)) return;
-      if (e.tMs < lo) lo = e.tMs;
-      if (e.tMs > hi) hi = e.tMs;
+    return _stampSpan((r && r.events) || [], function (e) {
+      return e.tMs;
     });
-    return { lo: lo, hi: hi };
   };
-  var x = span(a),
-    y = span(b);
+  return _spansCanMeet(span(a), span(b), opts);
+}
+/* The first and the last finite stamp of a list. A list with none gives `lo > hi`. */
+function _stampSpan(list, stampOf) {
+  var lo = Infinity,
+    hi = -Infinity;
+  for (var i = 0; i < list.length; i++) {
+    var t = stampOf(list[i]);
+    if (t == null || !isFinite(t)) continue;
+    if (t < lo) lo = t;
+    if (t > hi) hi = t;
+  }
+  return { lo: lo, hi: hi };
+}
+function _spansCanMeet(x, y, opts) {
+  var maxMs = (opts && opts.maxLagSec != null ? opts.maxLagSec : 5400) * 1000;
   if (x.lo > x.hi || y.lo > y.hi) return false;
   return Math.max(x.lo, y.lo) - Math.min(x.hi, y.hi) <= maxMs;
-}
-/* The same question for two beat series. A record can carry beats and no event, so the beats answer it. */
-function _beatsCanMeet(a, b, opts) {
-  var asEvents = function (r) {
-    return {
-      events: Array.prototype.map.call(r.beats.tMs, function (t) {
-        return { tMs: t };
-      })
-    };
-  };
-  return _recsCanMeet(asEvents(a), asEvents(b), opts);
 }
 function detectClockSkew(recs, opts) {
   opts = opts || {};
@@ -9936,6 +9933,13 @@ function _beatSkewCheck(recs, pairs, opts) {
     return r && r.beats && r.beats.n >= minBeats && !r.dateUnknown;
   });
   if (withBeats.length < 2) return { pairs: [], pairsNotExamined: 0, reason: 'fewer than two nodes carry a usable beat series' };
+  /* A record can carry beats and no event, so its beats say when it ran. Each span is read ONE time: a night
+     holds tens of thousands of beats, and a span for each pair cost 40 s over 60 nights (Tern #24618). */
+  var spans = withBeats.map(function (r) {
+    return _stampSpan(r.beats.tMs, function (t) {
+      return t;
+    });
+  });
   var out = [];
   var notExamined = 0;
   for (var i = 0; i < withBeats.length; i++)
@@ -9943,7 +9947,7 @@ function _beatSkewCheck(recs, pairs, opts) {
       var A = withBeats[i],
         B = withBeats[j];
       /* Two nights share no beat, so a fit over them compares nothing (T4). The pair is counted, not dropped. */
-      if (!_beatsCanMeet(A, B, opts)) {
+      if (!_spansCanMeet(spans[i], spans[j], opts)) {
         if (A.node !== B.node) notExamined++;
         continue;
       }

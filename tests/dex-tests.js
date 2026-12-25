@@ -31690,6 +31690,27 @@
       var two = [rec('CPAPDex', 0, 1800), rec('CPAPDex', 1, -1200)].concat(partners);
       T.eq('two nights with two faults take two shifts', moved(fuse(two), two), 'CPAPDex0.json:-30min:pooled,CPAPDex1.json:20min:pooled');
 
+      /* The span of a beat series is read ONE time for each record, not for each pair (Tern #24618). Eight
+         nights that never meet give 28 pairs, 16 of them a ring with a strap, and no fit reads the beats. */
+      var elementReads = 0;
+      var counted = function (night) {
+        var b = beatsOf(night).beats;
+        b.tMs = new Proxy(Array.from(b.tMs), {
+          get: function (o, k) {
+            if (typeof k === 'string' && /^\d+$/.test(k)) elementReads++;
+            return o[k];
+          }
+        });
+        return { beats: b };
+      };
+      var apart = [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
+        return rec(n % 2 ? 'OxyDex' : 'ECGDex', n * 3, 0, counted(n * 3));
+      });
+      elementReads = 0;
+      var far = D.detectClockSkew(apart, { toleranceSec: 120 }).beatCheck;
+      T.eq('eight nights apart: each pair of two nodes is not examined', far.pairsNotExamined + '|' + far.pairs.length, '16|0');
+      T.eq('…and each beat is read one time', elementReads, 8 * 3000);
+
       /* A night with too few events for a fit stays where it is, and the output says so. */
       var thin = [rec('CPAPDex', 0, 1800), rec('CPAPDex', 1, 0, null, 3)].concat(partners);
       var th = fuse(thin);
