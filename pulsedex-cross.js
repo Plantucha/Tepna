@@ -647,6 +647,8 @@
       trendLabelReason: t.labelReason || null,
       zLatest: b.zLatest,
       zSaturated: !!b.zSaturated,
+      // E2 (Tern #25409) — the card prints this reason beside the dash; the projection must name it.
+      zReason: b.zReason || null,
       deltaHalves: ch ? ch.deltaFirstHalfToSecond : null,
       ci: ch ? ch.ci95 : null
     };

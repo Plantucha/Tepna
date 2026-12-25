@@ -133932,6 +133932,18 @@
         var live = B([60, 61, 60, 61]).metrics.v.baseline;
         T.ok('envelope · CONTROL · an ordinary baseline has no reason key', typeof live.zLatest === 'number' && !('zReason' in live), JSON.stringify(live));
       }
+      /* The PulseDex card reads a hand-picked projection of the block, so the reason must pass it. */
+      if (env.PulseCross && typeof env.PulseCross.crossNightCard === 'function' && CNE) {
+        var pxCard = env.PulseCross.crossNightCard(
+          [60, 60, 61].map(function (v, i) {
+            return { t0Ms: T0 + i * D, durMin: 480, coverage: 100, dispRm: v };
+          })
+        );
+        var pxSt = pxCard.metrics.filter(function (m) {
+          return m.id === 'rmssd';
+        })[0].st;
+        T.ok('PulseDex card · the flat baseline reaches the card with its reason', pxSt.zLatest === null && pxSt.zReason === 'no-spread-in-the-baseline', JSON.stringify([pxSt.zLatest, pxSt.zReason]));
+      } else T.skip('PulseDex card · the flat baseline reaches the card with its reason', 'PulseCross.crossNightCard or the envelope is not in this lane');
       var src = env.sources || {};
       ['ecgdex-app.js', 'pulsedex-app.js', 'ppgdex-app.js', 'oxydex-render.js'].forEach(function (f) {
         if (!src[f]) return T.skip(f + ' prints the reason beside the dash', f + ' is not in env.sources');
