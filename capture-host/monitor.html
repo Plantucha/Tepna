@@ -6001,7 +6001,8 @@ async function wifiScan(btn){
       ' data-wifi-hex="' + esc(n.ssid_hex) + '"' +
       ' data-wifi-sec="' + esc(n.security) + '">' +
       '<span class="clk-lab">' + wifiSignalBars(n.signal) + ' ' +
-      (n.security === 'open' ? '<span title="open network — no password, and anyone nearby can read the traffic">🔓</span>' : '🔒') +
+      (n.security === 'open' ? '<span title="open network — no password, and anyone nearby can read the traffic">🔓</span>'
+        : n.security === 'company' ? '<span title="company login with a user name — this box cannot join it">🏢</span>' : '🔒') +
       '</span><span class="clk-val">' + esc(n.ssid) + '</span></div>').join('');
   }catch(e){ st.textContent = 'scan failed'; }
   finally{ btn.disabled = false; }
@@ -6015,9 +6016,11 @@ function wifiSelect(ssid, security, ssidHex){
   const pw = $('#wifiPass');
   // An open network takes no password, and offering an enabled field for one invites the operator to
   // type a password that would then be rejected as an error they did not make.
-  pw.disabled = (security === 'open');
+  pw.disabled = (security === 'open' || security === 'company');
   pw.value = '';
-  pw.placeholder = security === 'open' ? 'open network — no password needed' : 'network password';
+  pw.placeholder = security === 'open' ? 'open network — no password needed'
+    : security === 'company' ? 'company login — this box cannot join it' : 'network password';
+  $('#wifiConnectBtn').disabled = (security === 'company');
   if(!pw.disabled) pw.focus();
 }
 

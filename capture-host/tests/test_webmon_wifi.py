@@ -10,6 +10,8 @@ merely for the presence of the right fields.
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import wifi_join  # noqa: E402
 import wifi_uplink  # noqa: E402
@@ -150,6 +152,21 @@ def test_AN_OPEN_NETWORK_NEEDS_NO_PASSWORD(tmp_path, monkeypatch):
     assert st == 200 and body["ok"] is True
     assert calls[0]["security"] == "open"
     assert wifi_uplink.load_saved(str(tmp_path))["psk"] is None
+
+
+@pytest.mark.parametrize("extra", [{}, {"passphrase": PW}])
+def test_A_COMPANY_NETWORK_IS_REFUSED_BY_ITS_KIND(tmp_path, monkeypatch, extra):
+    """With no password the answer must not ask for one: "enter it once" is a dead end here. The real
+    `join` runs; it refuses before it starts a command."""
+
+    async def _never(*_a, **_kw):
+        raise AssertionError("a command started")
+
+    monkeypatch.setattr(wifi_uplink, "_run", _never)
+    app, *_ = _mk(tmp_path)
+    st, body = _call(app, "POST", "/api/wifi/connect", {"ssid": "Office", "security": "company", **extra})
+    assert st == 400 and "company login" in body["error"]
+    assert wifi_uplink.load_saved(str(tmp_path)) is None
 
 
 def test_CONNECTED_BUT_UNSAVEABLE_REPORTS_BOTH(tmp_path, monkeypatch):
