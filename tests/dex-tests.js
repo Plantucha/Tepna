@@ -138796,6 +138796,58 @@
       T.eq('with no header · a row of 2 fields gives a null rate, never its interval', hr('2026-01-01T00:00:00.000;250'), '[[250,null]]');
     });
 
+    /* Tern `v349` · D14. Made-up trains only: 600 device markers 0.19 s after 600 feet, with 4 ms of
+       made-up noise from a fixed generator. */
+    group('PpgDex — the detector stability pairs one marker with one foot, the nearest (D14)', 'ppgdex-dsp · allan · pairing · known-answer', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.detectorStability !== 'function') {
+        T.ok('PPGDSP.detectorStability present', false, 'not exported');
+        return;
+      }
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648 - 0.5;
+      };
+      var feet = [],
+        marks = [];
+      for (var i = 0; i < 600; i++) {
+        feet.push(i + 10);
+        marks.push(i + 10 + 0.19 + 0.008 * rnd());
+      }
+      var withFalse = function (offset) {
+        var a = [];
+        for (var k = 0; k < 600; k++) {
+          if (k % 10 === 0 && offset < 0) a.push(feet[k] + offset);
+          a.push(feet[k]);
+          if (k % 10 === 0 && offset > 0) a.push(feet[k] + offset);
+        }
+        return a;
+      };
+      var clean = P.detectorStability(feet, marks);
+      T.ok('CONTROL · the clean trains give 600 pairs and 100 %', !!clean && clean.nPaired === 600 && clean.pairedPct === 100, JSON.stringify(clean && [clean.nPaired, clean.pairedPct]));
+      var near = function (name, r) {
+        T.eq(name + ' · 600 pairs of 660 feet', JSON.stringify(r && [r.nPaired, r.pairedPct]), '[600,90.9]');
+        T.ok(
+          name + ' · the deviation at the shortest time stays close to the clean case',
+          !!r && !!clean && Math.abs(r.atShortestMs - clean.atShortestMs) <= 0.25 * clean.atShortestMs,
+          JSON.stringify([r && r.atShortestMs, clean && clean.atShortestMs])
+        );
+      };
+      near('a false foot 0.25 s after each tenth foot', P.detectorStability(withFalse(0.25), marks));
+      /* The false foot is 0.1 s BEFORE the true one, so it is 0.29 s from the marker and inside the
+         tolerance. A first claim would give it the marker. In the leg above the false foot is the
+         nearer one to the marker. In each case the foot at the median lag of the record keeps it. */
+      near('a false foot 0.1 s before each tenth foot', P.detectorStability(withFalse(-0.1), marks));
+      var swapped = marks.slice();
+      var tmp = swapped[100];
+      swapped[100] = swapped[300];
+      swapped[300] = tmp;
+      var sw = P.detectorStability(feet, swapped);
+      T.eq('markers out of order give the result of the sorted markers', JSON.stringify(sw && [sw.nPaired, sw.atShortestMs]), JSON.stringify(clean && [clean.nPaired, clean.atShortestMs]));
+      T.eq('the caller keeps its marker list: the sort is on a copy', swapped[100] > swapped[101], true);
+    });
+
     group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
       var PF = env.PPGProfile;
       if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
