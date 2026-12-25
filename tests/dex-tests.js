@@ -139704,7 +139704,7 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       T.ok('ANTI-VACUITY · the page source is loaded', app.length > 10000, 'length ' + app.length);
       var calls = app.split('PPGProfile.withBeatCount(').length - 1;
-      T.eq('the page calls the helper at its 16 places', calls, 16);
+      T.eq('the page calls the helper at its 15 places', calls, 15);
       T.eq('…4 of them with the examined count, for the motion-rejected share', app.split(", r, 'examined')").length - 1, 4);
       [
         ['the status line draws the analyzable share', "r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r)"],
@@ -139714,11 +139714,13 @@
         ['the quality card draws the analyzable share', "withBeatCount('clean-beat × motion gate', r)"],
         ['the motion card draws the rejected share', "withBeatCount('idx &gt; 0.5', r, 'examined')"],
         ['the table draws the mean SQI', "['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
-        ['the export review draws the analyzable share', "withBeatCount(q.analyzablePct + '%', q)"],
-        ['the session list draws the count of its session', 'withBeatCount(String(numTxt(s.rmssd)), s)']
+        ['the export review draws the analyzable share', "withBeatCount(q.analyzablePct + '%', q)"]
       ].forEach(function (c) {
         T.ok(c[0] + ' through the helper', app.indexOf(c[1]) >= 0, 'not found: ' + c[1]);
       });
+      /* The session list draws the rMSSD. That value does not come from the scored beats only, so the count stays off it. */
+      T.ok('the session list draws its rMSSD with no beat count', app.indexOf('rMSSD ${numTxt(s.rmssd)}</div>') >= 0, 'not found');
+      T.ok('…and no call of the helper takes an rMSSD', !/withBeatCount\([^)]*rmssd/.test(app), 'a call names rmssd');
     });
 
     group('PPGDex §3a — an inertial GAP is not stillness, and an absent driver is not a confidence', 'ppgdex-dsp · regression', function (T) {
