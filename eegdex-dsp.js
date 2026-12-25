@@ -2090,7 +2090,9 @@
      ratio this file showed before the loss, and it turns the packet loss into EEG records. The counter
      turns over at 65536, so a device count that needs a whole turn is no count this witness can confirm.
      Across a file seam, an unreadable row or a blank counter the packet loss is a part of the whole, so
-     it falls short of the device count and confirms nothing. */
+     it falls short of the device count and confirms nothing.
+     IT NEEDS NO HOST CLOCK. With no host stamp beside the loss, this counter is the only witness past one
+     turn of the index, and without it 300 lost records read as 44 (Tern #25393). */
   function musePacketsConfirm(cur, missed) {
     if (!(cur.eegPerPacket > 0)) return false;
     var tol = Math.max(MUSE_WITNESS_MIN, MUSE_WITNESS_TOL * missed);
@@ -2143,7 +2145,7 @@
       n = Math.round(dNs / lib.EEG_RECORD_NS);
     var agree = (n - 1 - m8) % 256 === 0;
     if (agree && n < 1 && n > -256) out.old = true;
-    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && (Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS || musePacketsConfirm(cur, n - 1))))) {
+    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS) || musePacketsConfirm(cur, n - 1))) {
       out.missed = n - 1;
       out.spanNs = dNs;
     } else if (cur.seqBroken && hostNs !== null) {
