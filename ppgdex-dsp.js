@@ -1462,11 +1462,13 @@
     for (let i = 0; i < n; i++) {
       if (!isFinite(hostMs[i])) continue;
       if (last >= 0) {
-        const d = (hostMs[i] - hostMs[last]) / (i - last);
-        if (step !== null && Math.abs(d - step) >= RAW_SPLIT_MS) {
+        /* The WHOLE difference is compared, not the step for each row (Tern #25122). A division
+           first halves an edge of 3 to 6 ms behind one unstamped row, and two replies become one. */
+        const d = hostMs[i] - hostMs[last];
+        if (step !== null && Math.abs(d - (i - last) * step) >= RAW_SPLIT_MS) {
           endI.push(last);
           step = null;
-        } else step = d;
+        } else step = d / (i - last);
       }
       last = i;
     }
@@ -10243,6 +10245,7 @@
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
+    ringRawAxis, // exported for its own legs (Tern #25122)
     placeRecordedPpgSeams,
     attachPpgSeams,
     /* ADDITIVE EXPORT (API sweep F014/F015) — the event builder, so the SQI population and the
