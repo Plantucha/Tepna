@@ -42,6 +42,7 @@ COVERED = {
     "tepna-btreset.sh": "test_tepna_btreset_sh.py",
     "tepna-wifi.sh": "test_tepna_wifi_sh.py",
     "tepna-btmon.sh": "test_tepna_btmon_sh.py",
+    "tepna-cpap-wifi.sh": "test_tepna_cpap_wifi_sh.py",
     "tepna-update.sh": "test_vigil_update.py",
     "tepna-sniff.sh": "test_tepna_sniff_sh.py",
     "deploy/tepna-fold.sh": "test_fold_unit.py",

@@ -259,6 +259,8 @@ def _tree(tmp_path, capture_user_repo="tepna", capture_user_etc="tepna"):
         "tepna-rssi.sh",
         "tepna-usbreset.sh",
         "tepna-btreset.sh",
+        "tepna-btmon.sh",
+        "tepna-cpap-wifi.sh",
         "tepna-wifi.sh",
         "tepna-sysfiles.sh",
     ):
@@ -569,6 +571,8 @@ def _tree_two_sources(tmp_path, deploy_body, systemd_body, etc_body):
         "tepna-rssi.sh",
         "tepna-usbreset.sh",
         "tepna-btreset.sh",
+        "tepna-btmon.sh",
+        "tepna-cpap-wifi.sh",
         "tepna-wifi.sh",
         "tepna-sysfiles.sh",
     ):
@@ -639,6 +643,8 @@ def test_the_four_privileged_helpers_are_installed_EXECUTABLE(tmp_path):
         "tepna-rssi.sh",
         "tepna-usbreset.sh",
         "tepna-btreset.sh",
+        "tepna-btmon.sh",
+        "tepna-cpap-wifi.sh",
         "tepna-wifi.sh",
         "tepna-sysfiles.sh",
     ):
@@ -652,6 +658,8 @@ def test_the_four_privileged_helpers_are_installed_EXECUTABLE(tmp_path):
         "tepna-rssi.sh",
         "tepna-usbreset.sh",
         "tepna-btreset.sh",
+        "tepna-btmon.sh",
+        "tepna-cpap-wifi.sh",
         "tepna-wifi.sh",
         "tepna-sysfiles.sh",
     ):
@@ -992,6 +1000,13 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #   • `_box()` stubs `apt-get`, `systemctl`, `dpkg`, `curl`, `gpg` and `sleep` onto PATH, so a seamed
     #     run installs, starts and downloads nothing;
     #   • the ONE unseamed test proves the root check: exit 1 before any step, skipped when euid == 0.
+    # tepna-cpap-wifi.sh added 2026-12-25 (test_tepna_cpap_wifi_sh.py) — it brings a radio up and down:
+    #   • `ip`, `wpa_supplicant` and `wpa_cli` are its whole command surface that can change anything, and
+    #     `Box` stubs all three onto PATH before each run;
+    #   • it writes only in $TEPNA_CPAP_WIFI_STATE, which `Box` sets into tmp_path, and it reads the
+    #     interfaces from a made-up $TEPNA_CPAP_WIFI_SYSFS, so no port of this computer passes its check;
+    #   • root ignores both variables and the PATH, so as root the script would act on the real radio:
+    #     the module skips when euid == 0.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -1003,6 +1018,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         "tepna-rssi.sh",
         "tepna-usbreset.sh",
         "tepna-btreset.sh",
+        "tepna-cpap-wifi.sh",
         "tepna-wifi.sh",
         "tepna-sysfiles.sh",
         "check.sh",

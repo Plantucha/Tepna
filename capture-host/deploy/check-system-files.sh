@@ -30,6 +30,8 @@
 #   tepna-clock.sh     /etc/chrony/… , /etc/systemd/timesyncd…     works BY BEING LISTED  ← the fragile one
 #   tepna-btreset.sh   /sys/bus/usb/drivers/usb, /sys/bus/usb/…    works by the /sys carve-out
 #   tepna-usbreset.sh  /sys/bus/usb/devices                        works by the /sys carve-out
+#   tepna-cpap-wifi.sh /tmp/tepna-cpap-wifi                         works by PrivateTmp=yes in the unit
+#   tepna-btmon.sh     /var/tmp                                    an operator runs it, outside the unit
 #   tepna-restart.sh   /opt/tepna/.git (outside the list!)         FAILED — fixed by systemd-run --uid=vigil,
 #                                                                  which starts the unit from PID 1, outside
 #                                                                  the namespace
@@ -143,6 +145,8 @@ tepna-sysfiles.sh|$LIB_TEPNA/tepna-sysfiles.sh|MANAGED|0755
 tepna-rssi.sh|$LIB_TEPNA/tepna-rssi.sh|MANAGED|0755
 tepna-usbreset.sh|$LIB_TEPNA/tepna-usbreset.sh|MANAGED|0755
 tepna-btreset.sh|$LIB_TEPNA/tepna-btreset.sh|MANAGED|0755
+tepna-btmon.sh|$LIB_TEPNA/tepna-btmon.sh|MANAGED|0755
+tepna-cpap-wifi.sh|$LIB_TEPNA/tepna-cpap-wifi.sh|MANAGED|0755
 tepna-wifi.sh|$LIB_TEPNA/tepna-wifi.sh|MANAGED|0755
 "
 

@@ -103,6 +103,9 @@ NoNewPrivileges=no
 # so /etc/chrony blocks writing the servers and /run/chrony blocks chronyc from creating the reply socket
 # it needs to talk to chronyd at all.
 ProtectSystem=strict
+# A /tmp of its own, writable under `strict`. tepna-cpap-wifi.sh keeps the config and the socket of the card
+# there, in a folder of root. The drop-in of enable-cpap-wifi.sh set this on some boxes only.
+PrivateTmp=yes
 # ProtectHome stays TRUE, so the service user's home is invisible to the daemon. Consequence for the offload: the
 # rsync SSH key must NOT live in ~/.ssh — put it under /srv/tepna/.ssh/ (mode 600) or the archive push
 # will fail with a key it cannot see.

@@ -37,8 +37,9 @@ SUDO_HELPERS = (
     "tepna-clock.sh",
     "tepna-rssi.sh",
     "tepna-wifi.sh",
+    "tepna-cpap-wifi.sh",
     # Operator-invoked rather than daemon-invoked, and listed anyway: the sudoers grant is
-    # the /usr/local/lib/tepna/* wildcard that already covers the six above, so from the
+    # the /usr/local/lib/tepna/* wildcard that already covers the seven above, so from the
     # moment it is installed this name IS granted, and an ungranted-but-present in-repo
     # copy is exactly the unsafe-location case grant_warning exists to say out loud.
     "tepna-btmon.sh",
