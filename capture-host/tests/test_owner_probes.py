@@ -21,7 +21,7 @@ import pytest
 from _srcscan import module_source
 
 H10, VERITY, RING = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
-RADIO, SPARE = "AA:BB:CC:DD:E0:01", "AA:BB:CC:DD:E0:02"
+RADIO, SPARE = "AA:BB:CC:DD:E0:10", "AA:BB:CC:DD:E0:11"
 NOON = dt.datetime(2026, 12, 25, 12, 0)
 
 
@@ -30,7 +30,7 @@ def status(**retry):
         "adapter_hci": {
             RADIO: {"hci": "hci1", "up": True},
             SPARE: {"hci": "hci2", "up": True},
-            "AA:BB:CC:DD:E0:03": {"hci": "hci3", "up": False},
+            "AA:BB:CC:DD:E0:15": {"hci": "hci3", "up": False},
         },
         "devices": {
             "Polar H10 0123ABCD": {"address": H10.lower(), "adapter_effective": RADIO, "retry": retry.get("h10")},
