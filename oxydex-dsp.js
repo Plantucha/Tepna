@@ -2615,9 +2615,9 @@
   // ═══════════════════════════════════════════════════════════════
   // v20.3: TIER 3 — Pattern Probability Scores
   // ═══════════════════════════════════════════════════════════════
-  function computePatternScores(pbMet, osc, cross, flags, odi4, comp) {
-    // NOTE: cs/uars are CONSTRUCTED, NON-VALIDATED composite scores (0-3) meant as
-    // directional flags for discussion, not diagnoses. See the on-page disclaimer.
+  function computePatternScores(pbMet, osc, cross, flags, odi4) {
+    // NOTE: cs is a CONSTRUCTED, NON-VALIDATED composite score (0-3) meant as a
+    // directional flag for discussion, not diagnoses. See the on-page disclaimer.
     //
     // Cheyne-Stokes probability (0-3)
     // CS criterion: PB cycle within the clinical CSR range (~40-130 s; classic
@@ -2640,20 +2640,8 @@
     if (odi4 && _has(odi4.rate) && odi4.rate < 3 && osc && osc.episodeCount >= 5) cs++;
     cs = Math.min(3, cs);
 
-    // UARS probability (0-3)
-    // Criteria: short PB cycles (< 40 s), high AAI, normal-low ODI-4, high SpO2-HR decoupling
-    var uars = 0;
-    if (pbMet && pbMet.pbCycleLen !== null) {
-      if (pbMet.pbCycleLen < 40) uars++;
-    }
-    if (cross && cross.autoArousalIdx >= 3) uars++;
-    // ∅ the same coercion as the CS point above: `null < 5` is TRUE and scored a UARS point.
-    if (odi4 && _has(odi4.rate) && odi4.rate < 5 && osc && osc.episodeCount >= 3) uars++;
-    if (comp && comp.sfi >= 2) uars++;
-    uars = Math.min(3, uars);
-
     /* THE LIKELIHOOD LADDER IS WITHDRAWN (OXYDEX-PB-OVERCALL-FOLLOWUPS §2).
-       Both of these read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
+       The CS ladder read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
        INDICATOR COUNT. That is a likelihood word attached to a number that cannot carry one, and for
        CS the parent brief measured exactly why: `detectOscillations` has NO periodicity test — no
        cycle-length criterion, no crescendo-decrescendo — and counts crossings of an ABSOLUTE 95 %
@@ -2666,9 +2654,8 @@
        What changes is that the surface now states the count it actually has. Same shape as the
        context line at the one-line impression, which the parent already tempered. */
     var csLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
-    var uarsLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
-
-    return { csScore: cs, csLabel: csLabels[cs], uarsScore: uars, uarsLabel: uarsLabels[uars] };
+    // The UARS count beside it left on 2026-12-25 (#25122 card 8): no source gives its criteria.
+    return { csScore: cs, csLabel: csLabels[cs] };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -3863,7 +3850,6 @@
 
     if (n.patScore) {
       if (n.patScore.csScore > 0) push('cs', 'Cheyne-Stokes', n.patScore.csScore, n.patScore.csScore * 3, n.patScore.csLabel, n.patScore.csScore === 1 ? 'w' : 'r');
-      if (n.patScore.uarsScore > 0) push('uars', 'UARS Pattern', n.patScore.uarsScore, n.patScore.uarsScore * 3, n.patScore.uarsLabel, n.patScore.uarsScore === 1 ? 'w' : 'r');
     }
 
     // ── Sort by score descending, take top 5 ──
@@ -4003,9 +3989,6 @@
            lead carries the count; the context line carries the caveat, once. */
         return n.patScore ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
       },
-      uars: function () {
-        return n.patScore ? 'UARS indicators ' + n.patScore.uarsScore + '/3' : 'UARS unavailable';
-      },
       hrnDip: function () {
         return n.hrnDip ? 'blunted nocturnal HR dip ' + n.hrnDip.hrnDip + '%' : 'HR dip unavailable';
       },
@@ -4046,9 +4029,6 @@
     if (n.patScore && n.patScore.csScore >= 2) {
       context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
       cite('CS Score');
-    } else if (n.patScore && n.patScore.uarsScore >= 2) {
-      context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
-      cite('UARS Score');
     } else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
@@ -4554,7 +4534,7 @@
        and `r.motion > 0` is FALSE for null, so an absent motion sample counts as stillness. Those
        are different inputs with their own harm. */
     if (_hrAbsent && rolling) rolling.intraNightNSI = /** @type {any} */ (null);
-    var patScore = computePatternScores(pbMet, osc, cross, flags, odi4, comp);
+    var patScore = computePatternScores(pbMet, osc, cross, flags, odi4);
     // v20.4: 14 new metrics
     var dfa = _heldStepMs ? null : computeDFA(rows); // a sample-to-sample measure
     var fft = computeSpO2FFT(rows);

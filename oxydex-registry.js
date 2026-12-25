@@ -971,14 +971,6 @@
       evidence: 'heuristic',
       cite: 'Count of 5-min windows with SpO2 SD < 1% (oxydex-dsp.js:1566) — a single tuned threshold'
     },
-    uarsScore: {
-      label: 'UARS Score',
-      unit: '/3',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Constructed 0-3 indicator count for upper-airway resistance (cycle <40 s + AAI>=3 + low-ODI/oscillations + SFI>=2). Not a likelihood and not validated'
-    },
     worst10MinSpo2: {
       label: 'Worst 10-min SpO₂',
       unit: '%',

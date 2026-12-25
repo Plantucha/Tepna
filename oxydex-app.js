@@ -562,7 +562,7 @@ function exportCSV() {
     }
     if (n.patScore) {
       var ps = n.patScore;
-      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel, '  UARS Score (0-3),' + ps.uarsScore, '  UARS Label,' + ps.uarsLabel);
+      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel);
     }
     var _hasSP = n.dfa || n.fft || n.hrEnt || n.spo2Ent || n.ssi;
     if (_hasSP) {
