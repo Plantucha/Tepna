@@ -4132,3 +4132,29 @@ def test_NI5_an_end_before_the_last_start_of_the_chain_is_not_the_recordings_end
     assert ni._session_of(chain, {a: _f("18:20:00")})["end"] is None
     assert ni._session_of(chain, {a: b})["end"] == "2026-11-07 18:30"
     assert ni._session_of(chain, {a: _f("18:40:00"), b: _f("18:35:00")})["end"] == "2026-11-07 18:40"
+
+
+def test_NI5_the_later_end_of_two_files_of_one_session_is_the_sessions_end(tmp_path):
+    """The ACC file sorts first and ends last, so the end of the second file must not replace it."""
+    nd = tmp_path / "captures" / "2026-11-07"
+    nd.mkdir(parents=True)
+    for kind, row in (("ACC", "18:30:00"), ("PPG", "18:20:00")):
+        f = nd / f"Polar_VeritySense_TEST0009_20261107180000_{kind}.txt"
+        f.write_text(f"Phone timestamp;x\n2026-11-07T{row}.000;1\n")
+    assert ni._session_spans(str(tmp_path)) == {_f("18:00:00"): _f("18:30:00")}
+
+
+def test_NI3_the_host_column_wins_over_the_rows_own_leading_stamp(tmp_path):
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    f = captures / "s.csv"
+    f.write_text("Device time;Phone timestamp\n2026-11-07T17:00:00.000;2026-11-07T18:00:00.000\n")
+    _fresh_cache()
+    assert ni.cached_row_end(str(captures), str(f)) == _f("18:00:00")
+
+
+def test_a_line_of_blanks_before_the_header_does_not_hide_the_host_column(tmp_path):
+    """And the last field of a CRLF row is a stamp, not a stamp with a line end."""
+    f = tmp_path / "s.txt"
+    f.write_bytes(b"  \r\n # note\r\nx;Phone timestamp\r\n1;2026-11-07T18:00:00.000\r\n")
+    assert nightqc.file_last_row_floating_s(str(f)) == _f("18:00:00")

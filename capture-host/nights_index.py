@@ -17,6 +17,7 @@ sidecar file starts a row with, and the O2Ring vendor layout `HH:MM:SS DD/MM/YYY
 from __future__ import annotations
 
 import calendar as _cal
+import collections
 import datetime as _dt
 import fnmatch
 import hashlib
@@ -634,8 +635,7 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
     first: float | None = None
     prev: float | None = None
     iso: bool | None = None
-    day: str | None = None
-    midnight: float | None = None
+    midnights: dict[str, float | None] = {}
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             if iso is None:
@@ -646,10 +646,11 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
                 else:
                     continue
             clock = _row_seconds(line, iso)
-            # The date is parsed when its text changes, so a long stream pays for one parse per day.
+            # Each date text is parsed one time, so a long stream pays for one parse per day.
             text = line[:10] if iso else line[9:19]
-            if text != day:
-                day, midnight = text, _row_midnight(text)
+            if text not in midnights:
+                midnights[text] = _row_midnight(text)
+            midnight = midnights[text]
             if clock is None or midnight is None:
                 continue
             t = midnight + clock
@@ -1026,8 +1027,8 @@ def worn_seconds(dirs: list[str], serial: str, t0: float, t1: float) -> dict | N
         b if now is was and b - a < gap else min(b, a + WORN_HOLD_S) for (a, was), (b, now) in itertools.pairwise(seq)
     ]
     until.append(seq[-1][0] + WORN_HOLD_S)
-    said = {True: 0.0, False: 0.0, None: 0.0}
-    held = {True: 0.0, False: 0.0, None: 0.0}
+    said: dict[bool | None, float] = collections.defaultdict(float)
+    held: dict[bool | None, float] = collections.defaultdict(float)
     for (t, worn), end in zip(seq, until):
         sure = min(end, t + WORN_HOLD_S)
         said[worn] += _overlap(t, sure, t0, t1)

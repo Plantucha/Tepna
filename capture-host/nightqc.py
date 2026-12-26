@@ -1573,7 +1573,7 @@ def file_last_row_floating_s(path: str, strict: bool = False) -> float | None:
                 raw_head = fh.readline()
                 if not raw_head:
                     return None
-                header = raw_head.decode("utf-8", "replace").rstrip("\r\n")
+                header = raw_head.decode("utf-8", "replace").strip()
                 if header and not header.startswith("#"):
                     break
             else:
@@ -1594,7 +1594,7 @@ def file_last_row_floating_s(path: str, strict: bool = False) -> float | None:
         # voter count. Raising here would abort a whole night's QC over one unreadable sidecar.
         return None
     for text in reversed(tail):
-        parts = text.rstrip("\r\n").split(";")
+        parts = text.split(";")  # the stamp field is stripped below, so the line end needs no strip of its own
         if len(parts) <= idx or not parts[idx].strip():
             continue  # a torn, blank or comment row — walk past it to an earlier one
         try:
