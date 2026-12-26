@@ -530,7 +530,7 @@ def test_backtiming_falls_back_to_nominal_on_the_first_frame_after_connect():
 
 def test_backtiming_rejects_an_implausible_step_from_a_dropped_frame():
     """A dropped frame inflates (last_ns - prev_last_ns), which would stretch the estimated step and smear
-    the frame across the gap. Outside ±10 % of nominal the estimate must be discarded for nominal."""
+    the frame across the gap. Past `STEP_MAX_RATIO` the estimate must be discarded for nominal."""
     import datetime as _d
 
     n, fs, last_ns = 100, 20, 800_000_000_000_000_000
@@ -893,7 +893,7 @@ def test_decode_frame_rejects_a_header_only_frame_at_the_boundary():
 
 
 def test_device_clock_step_is_used_inside_the_window_and_refused_outside_it():
-    """`0.9*step <= est <= 1.1*step` keeps the DEVICE estimate; outside it the nominal is kept.
+    """`0 < est <= STEP_MAX_RATIO*step` keeps the DEVICE estimate; outside it the nominal is kept.
     Pins all four boundary mutants by measuring the emitted spacing, not the branch."""
     fs, n = 130, 3
     nominal = 1e9 / fs
@@ -906,7 +906,7 @@ def test_device_clock_step_is_used_inside_the_window_and_refused_outside_it():
         _, s = pmd.decode_frame(_pmd_header(pmd.ECG, last, 0x00) + payload, arrival, fs=fs, prev_last_ns=prev)
         return s[-1].sensor_ns - s[-2].sensor_ns
 
-    inside = nominal * 1.05  # within ±10% ⇒ the device estimate is adopted
+    inside = nominal * 1.01  # slower by 1 %, a rate of a device ⇒ the device estimate is adopted
     assert abs(spacing(inside) - inside) <= 1
     outside = nominal * 1.5  # a dropped frame ⇒ refuse, keep nominal
     assert abs(spacing(outside) - nominal) <= 1
@@ -1012,15 +1012,15 @@ def test_a_repeated_frame_stamp_does_not_collapse_every_sample_onto_one_instant(
 
 
 def test_estimate_exactly_on_the_UPPER_bound_is_adopted():
-    """`est <= 1.1 * step_ns` — at exactly 1.1x nominal the estimate is still ACCEPTED. A strict `<`
+    """`est <= STEP_MAX_RATIO * step_ns` — at exactly 1.02x nominal the estimate is still ACCEPTED. A strict `<`
     refuses it, and the `elif 0 < est < step_ns` clamp cannot catch it either (est > step_ns), so the
     frame silently falls back to the nominal step. fs = 1000 Hz makes the boundary exact: nominal is
-    1e6 ns and 1.1 x 1e6 x 3 = 3_300_000, an integer, unlike 1e9/130."""
+    1e6 ns and 1.02 x 1e6 x 3 = 3_060_000, an integer, unlike 1e9/130."""
     fs, n = 1000, 3
     nominal = 1e9 / fs  # 1_000_000 ns exactly
-    edge = 1.1 * nominal  # 1_100_000 ns exactly
+    edge = 1.02 * nominal  # 1_020_000 ns exactly
     last = 10_000_000_000
-    prev = last - int(edge * n)  # 3_300_000 — exact, no truncation
+    prev = last - int(edge * n)  # 3_060_000 — exact, no truncation
     payload = _i24_bytes([1, 2, 3])
     _, s = pmd.decode_frame(
         _pmd_header(pmd.ECG, last, 0x00) + payload, _dt.datetime(2026, 7, 16), fs=fs, prev_last_ns=prev
@@ -1500,7 +1500,7 @@ def test_a_settings_reply_with_the_more_flag_set_is_a_part_of_the_menu():
 
 
 # ── decode_frame's back-timing step: each line has an observable effect ─────────────────────────────
-# The step is the device's own interval when 0 < est <= 1.1 x nominal, and nominal otherwise. Each
+# The step is the device's own interval when 0 < est <= 1.02 x nominal, and nominal otherwise. Each
 # test below pins one edge of that rule, or one input of the nominal rate, by the FIRST sample's stamp.
 _STEP_ARR = _dt.datetime(2026, 7, 18, 3, 0, 0)
 _STEP_LAST = 5_000_000_000
@@ -1512,17 +1512,35 @@ def _first_ns(n, fs, prev_last_ns, last_ns=_STEP_LAST):
     return s[0].sensor_ns
 
 
-def test_an_estimate_of_exactly_one_point_one_steps_is_taken():
-    # 100 Hz: nominal 1e7 ns, so 1.1 x nominal is exactly 11 000 000.0 — the inclusive edge.
-    assert _first_ns(2, 100, _STEP_LAST - 22_000_000) == _STEP_LAST - 11_000_000
+def test_an_estimate_of_exactly_the_largest_ratio_is_taken():
+    # 100 Hz: nominal 1e7 ns, so 1.02 x nominal is exactly 10 200 000.0 — the inclusive edge.
+    assert _first_ns(2, 100, _STEP_LAST - 20_400_000) == _STEP_LAST - 10_200_000
 
 
-def test_an_estimate_just_past_one_point_one_steps_keeps_nominal():
-    assert _first_ns(2, 100, _STEP_LAST - 22_000_002) == _STEP_LAST - 10_000_000
+def test_an_estimate_just_past_the_largest_ratio_keeps_nominal():
+    assert _first_ns(2, 100, _STEP_LAST - 20_400_002) == _STEP_LAST - 10_000_000
+
+
+def test_a_loss_smaller_than_a_tenth_of_the_next_frame_shows_as_a_gap():
+    """Two or more samples lost before an ECG frame of 73 are a gap in the stamps, not a slower strap.
+    Row 2026-12-24-three-small-limits-of-the-polar-frame-decoder, limit 3."""
+    n, step, prev = 73, 1e9 / 130, 800_000_000_000_000_000
+    for lost in (2, 5, 7):
+        last = prev + round((lost + n) * step)
+        first = _first_ns(n, 130, prev, last_ns=last)
+        assert abs(first - (prev + (lost + 1) * step)) <= 2, f"{lost} lost: the first sample has its own time"
+
+
+def test_the_slowest_measured_sensors_keep_their_own_rate():
+    """Verity ACC 51.672 Hz and GYRO 51.684 Hz against 52: refusing them opens a small gap at each frame."""
+    n, prev = 36, 800_000_000_000_000_000
+    for true_hz in (51.672, 51.684):
+        first = _first_ns(n, 52, prev, last_ns=prev + round(n * 1e9 / true_hz))
+        assert abs(first - (prev + 1e9 / true_hz)) <= 2, true_hz
 
 
 def test_an_estimate_faster_than_nominal_is_taken_to_clamp_the_frame():
-    # 0.5 x nominal: far under the 10 % window, and taken all the same so the frame cannot over-reach.
+    # 0.5 x nominal: far faster than nominal, and taken all the same so the frame cannot over-reach.
     assert _first_ns(2, 100, _STEP_LAST - 10_000_000) == _STEP_LAST - 5_000_000
 
 
