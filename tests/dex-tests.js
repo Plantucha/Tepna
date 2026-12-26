@@ -74030,6 +74030,9 @@
         rec.detected = k.detected;
         rec.age = k.age;
         rec.ageSet = k.ageSet;
+        /* `personalize` saved the age of 40 to the store, and a later group that resets the store
+           read it back as an age that somebody entered. So the store takes the first record back. */
+        DPr.save(rec);
         DPr.setDetected(keepRt);
       }
       const dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
