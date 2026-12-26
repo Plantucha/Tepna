@@ -1006,6 +1006,21 @@ def mutant_file_line(show_output: str, source: str, mutant_name: str) -> int | N
     return top + first_removed - 1
 
 
+def survivor_report(unclassified, real_gap) -> list[str]:
+    """One block of lines for each survivor that blocks, in the words of the final report.
+
+    Two exits print it: the survivor report, and the refusal over a claim that stayed unsettled. The
+    refusal used to end the run first, so the author learned of the other survivors one run later."""
+    out: list[str] = []
+    for s in unclassified:
+        out.append(f"  ── {s['mutant']}{survivor_location(s)}")
+        out += [f"     {ln}" for ln in mutant_changed_lines(s)]
+    for e in real_gap:
+        out.append(f"  ── {e['module']}  {e['key'][:110]}")
+        out.append(f"     recorded as real-gap — debt, not equivalence: {e.get('why', '')[:140]}")
+    return out
+
+
 def survivor_location(sv: dict) -> str:
     """` (line N)` for a survivor record that knows its file line, else `""` — absence prints as nothing,
     never as `line 0`."""
@@ -1161,6 +1176,42 @@ def claim_covers(key: str, module, pairs) -> bool:
     return (module, key) in pairs
 
 
+def claim_in_scope(key: str, module, fn: str, entries) -> bool:
+    """True when a recorded entry claims this key for THIS mutant, by module and by function.
+
+    `claim_covers` reads the module and the key. That let a claim on `build` answer for a kill in
+    `apply_link_states`, because both functions of `timeline.py` hold the same bare `continue` line
+    (Heron, board #28592, 2026-12-26). The function test is the rule of `entry_matches_function`.
+
+    Fails CLOSED in both directions that cannot be read. With `module=None`, or with no readable
+    function in the mutant name, the claim stays in scope, so nobody drops it unexamined."""
+    return any(
+        e.get("key") == key
+        and (module is None or e.get("module") == module)
+        and (not fn or entry_matches_function(e, fn))
+        for e in entries or []
+        if e.get("key")
+    )
+
+
+def claims_to_corroborate(detected_pairs, module_of, entries) -> tuple[list, set]:
+    """Split the first-vote kills into the ones that need a second vote and the ones that need none.
+
+    `detected_pairs` holds `(key, mutant)`; `module_of` maps a mutant to its module, or to None. The
+    first answer is the sorted pairs that a recorded claim covers. The second is `(key, function)` for
+    each kill of a claimed key in a function that no claim names. `classify` needs those pairs: without
+    them such an entry reads as "generated, never settled" and the whole run refuses."""
+    keys = {e.get("key") for e in entries or [] if e.get("key")}
+    again, elsewhere = [], set()
+    for key, name in sorted(detected_pairs):
+        fn = function_of_mutant(name)
+        if claim_in_scope(key, module_of(name), fn, entries):
+            again.append((key, name))
+        elif key in keys:
+            elsewhere.add((key, fn))
+    return again, elsewhere
+
+
 def witness_could_not_look(second_exit) -> str:
     """The reason the second vote examined nothing, or `""` when it looked.
 
@@ -1193,10 +1244,35 @@ because deriving it there would add a branch over a value that can be absent, an
 is already closed: a timeout returns no exit code, which is not a detection."""
 
 
+def witness_folder(work: pathlib.Path) -> pathlib.Path:
+    """The folder of the second run: the mutated copy that mutmut made, and not the plain tree.
+
+    `<work>` holds the plain modules. A run there imports a module with no trampoline, so
+    `MUTANT_UNDER_TEST` does nothing and each real kill reads as exit 0 (board #28592)."""
+    return work / "mutants"
+
+
+def witness_has_no_mutant(work: pathlib.Path, module: str, mutant: str) -> str:
+    """The reason a second run would examine nothing, or `""` when the folder holds the mutant.
+
+    The gate asks this BEFORE the run. A run over a module with no mutant in it can only pass, and
+    that pass is not a vote. It is also the state that hid the wrong folder: exit 0 looked like a
+    test suite that disagreed."""
+    path = witness_folder(work) / pathlib.Path(module).name
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return f"the mutated copy of {path.name} could not be read, so the second run had no mutant to run"
+    name = mutant.rsplit(".", 1)[-1]
+    if re.search(rf"^\s*(?:async\s+)?def {re.escape(name)}\(", text, re.MULTILINE):
+        return ""
+    return f"the copy of {path.name} in the folder of the second run does not define {name}, so it had no mutant to run"
+
+
 def witness_run(
     work: pathlib.Path, tests: list[str], mutant: str, timeout_sec: int = WITNESS_TIMEOUT_SEC
 ) -> tuple[int | None, list[str]]:
-    """Run `tests` in `work` with ONE mutant active: `(this run's exit code, the tests that named it)`.
+    """Run `tests` in the mutated copy with ONE mutant active: `(this run's exit code, the tests that named it)`.
 
     mutmut activates a mutant from the ENVIRONMENT — its trampoline reads `MUTANT_UNDER_TEST` — so
     this needs no mutmut invocation and no second generation pass. It runs pytest directly in the
@@ -1204,10 +1280,12 @@ def witness_run(
     exit code is this process's own, and the node ids come from this run's summary. Neither can be a
     value an earlier sweep left in a file.
 
-    `--no-cov` is load-bearing. The repo's pytest configuration carries a 100 % coverage floor, and
-    a floor evaluated over a one-mutant SELECTION fails for coverage rather than for the mutant —
-    pytest would exit 1 and name no test, which this function reports honestly and the caller then
-    reads as "no witness", so the failure would be safe and still wrong about why.
+    THE RUN STARTS IN `witness_folder(work)`. The plain module one level up has no trampoline, so a
+    run there passes for each mutant.
+
+    NO COVERAGE FLAG. `--no-cov` belongs to pytest-cov, and the mutation job in CI does not install
+    that plugin: pytest ended with exit 4 there, for each claim. No pytest option of this repository
+    asks for coverage (`check.sh` passes `--cov` itself), so there is no floor to turn off.
 
     `None` for the exit code when no verdict exists to read: a timeout, or an OS-level failure to
     start pytest at all. `None` is not a detection (`kill_is_a_detection`), so a caller fails closed
@@ -1218,8 +1296,8 @@ def witness_run(
     env["PYTHONDONTWRITEBYTECODE"] = "1"  # a stale .pyc answers for the mutant otherwise
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", *tests, "-p", "no:cacheprovider", "--no-cov", "-q", "--no-header", "-rfE"],
-            cwd=str(work),
+            [sys.executable, "-m", "pytest", *tests, "-p", "no:cacheprovider", "-q", "--no-header", "-rfE"],
+            cwd=str(witness_folder(work)),
             env=env,
             capture_output=True,
             text=True,
@@ -1448,7 +1526,9 @@ def inherited_report(inherited, limit=INHERITED_REPORT_LIMIT, locate=None) -> li
     return out
 
 
-def classify(entries, survivors, killed, generated=(), not_required=(), unchecked=(), baseline=None):
+def classify(
+    entries, survivors, killed, generated=(), not_required=(), unchecked=(), baseline=None, detected_elsewhere=()
+):
     """Split survivors against the recorded classification.
 
     PURE, so `--selftest` can pin it without running a sweep. `survivors` are dicts carrying `key`;
@@ -1560,7 +1640,7 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
                     why="the mutant is excluded from the required set (string-only or empty diff), so this claim excused nothing in this run",
                 )
             )
-        elif _elsewhere := decided_in_another_function(e, k, surv.get(k, ()), kills):
+        elif _elsewhere := decided_in_another_function(e, k, surv.get(k, ()), {*kills, *detected_elsewhere}):
             # OUT OF SCOPE, not unmeasured. The entry names a function this diff never put in scope,
             # and the key reached `gen` because a TWIN LINE in a function the diff did change carries
             # it. The reader needs the same sentence as any other out-of-scope entry — the printer
