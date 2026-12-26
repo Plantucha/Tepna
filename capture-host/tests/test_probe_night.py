@@ -240,6 +240,13 @@ def test_state_of_a_night_with_no_folder_name_at_all(tmp_path):
     assert pn.state("/")["night"] is None
 
 
+def test_the_folder_name_gives_the_night_with_or_without_the_last_slash(tmp_path):
+    night = str(tmp_path / "2026-10-13")
+    assert pn.night_band(night + "/") == pn.night_band(night) is not None
+    assert pn.night_band(night + "X") is None, "a name that is not a date has no band"
+    assert pn.state(night + "X/")["night"] == "2026-10-13X"
+
+
 # ── the journal reader that writes the record (loss_audit) ──────────────────────────────────────────
 
 SINCE = dt.datetime(2026, 10, 13, 18, 0, 0)
@@ -262,6 +269,17 @@ def test_read_probe_armed_returns_the_lines_in_order_with_their_stamps():
     got = _la.read_probe_armed(SINCE, UNTIL, run=_run(out))
     assert [t.isoformat() for t, _ in got] == ["2026-10-13T18:36:15", "2026-10-13T22:10:00"]
     assert got[0][1] == ARMED
+
+
+def test_the_journal_read_asks_for_the_window_that_it_was_given():
+    asked = []
+
+    def run(cmd, **kw):
+        asked.append(cmd[cmd.index("--since") :])
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    assert _la.read_probe_armed(dt.datetime(2026, 10, 13, 18, 5, 7), dt.datetime(2026, 10, 14, 9, 4, 3), run=run) == []
+    assert asked == [["--since", "2026-10-13 18:05:07", "--until", "2026-10-14 09:04:03"]]
 
 
 def test_read_probe_armed_returns_an_EMPTY_list_when_the_journal_held_no_probe():

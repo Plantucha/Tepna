@@ -30,7 +30,7 @@ import datetime as _dt
 import json
 import os
 import pathlib
-from typing import Any, Iterable, cast
+from typing import Any, Iterable
 
 import nightqc as _nqc
 
@@ -49,6 +49,16 @@ END_NEEDLES = {"heap probe: finished": "finished", "heap probe: STOPPED": "stopp
 SNAPSHOT_NEEDLE = "heap probe: snapshot "
 START_NEEDLES = ("heap probe: OFF", "heap probe: not requested", ARMED_NEEDLE)
 DAEMON_START = "daemon start"
+TRACE, SNAPSHOT = "trace", "snapshot"
+#: The kind of each line that `trace_spans` reads.
+EDGES = {
+    **END_NEEDLES,
+    **dict.fromkeys(START_NEEDLES, DAEMON_START),
+    TRACE_NEEDLE: TRACE,
+    SNAPSHOT_NEEDLE: SNAPSHOT,
+}
+#: As the first edge of a window, each of these belongs to a trace that started before it.
+LATE_EDGES = frozenset((*END_NEEDLES.values(), SNAPSHOT))
 BY_MONITOR = "monitor"
 SOURCE_JOURNAL = "journal"
 SOURCE_MARKER = "monitor"
@@ -106,7 +116,7 @@ def write_marker(night_dir: str, *, on: bool, at: str, by: str = BY_MONITOR) -> 
         try:
             prev = json.loads(raw)
         except ValueError:
-            prev = None  # not JSON: the lines below keep its text in the history
+            pass  # not JSON: `prev` stays None, and the lines below keep its text in the history
         if not isinstance(prev, dict):
             prev = None
             hist.append({"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")[:UNREAD_KEEP]})
@@ -138,6 +148,11 @@ def armed_records(audit: dict | None) -> list[dict] | None:
     return [r for r in recs if isinstance(r, dict)]
 
 
+def _edge(line: str) -> str | None:
+    """What this line shows of a trace: its start, a snapshot, or what ended it. `None` for any other line."""
+    return next((kind for needle, kind in EDGES.items() if needle in line), None)
+
+
 def trace_spans(lines: Iterable[tuple[_dt.datetime, str]]) -> list[dict]:
     """`[{from, to, end}]`: the traces that the probe's journal lines show. PURE.
 
@@ -146,24 +161,15 @@ def trace_spans(lines: Iterable[tuple[_dt.datetime, str]]) -> list[dict]:
     (§∅), and the journal does not show that the trace ended.
 
     `finished` follows `STOPPED` in the same trace, so an end line ends a trace only when one is open."""
-    spans: list[dict] = []
-    is_open = edge_seen = False
-    for at, line in lines:
-        stamp = at.isoformat(timespec="seconds")
-        end = next((word for needle, word in END_NEEDLES.items() if needle in line), None)
-        if not edge_seen and (end is not None or SNAPSHOT_NEEDLE in line):
-            spans.append({"from": None, "to": None, "end": None})
-            is_open = edge_seen = True
-        if end is None and any(needle in line for needle in START_NEEDLES):
-            end = DAEMON_START
-        if end is not None:
-            edge_seen = True
-            if is_open:
-                spans[-1].update(to=stamp, end=end)
-            is_open = False
-        elif TRACE_NEEDLE in line:
+    edges = [(at.isoformat(timespec="seconds"), kind) for at, line in lines if (kind := _edge(line)) is not None]
+    # An end or a snapshot as the first edge shows a trace that started before the window.
+    late = bool(edges) and edges[0][1] in LATE_EDGES
+    spans: list[dict] = [{"from": None, "to": None, "end": None}] if late else []
+    for stamp, kind in edges:
+        if kind == TRACE:
             spans.append({"from": stamp, "to": None, "end": None})
-            is_open = edge_seen = True
+        elif kind != SNAPSHOT and spans and spans[-1]["end"] is None:
+            spans[-1].update(to=stamp, end=kind)
     return spans
 
 
@@ -181,7 +187,8 @@ def night_band(night_dir: str) -> tuple | None:
         d = _dt.datetime.strptime(os.path.basename(night_dir.rstrip("/")), "%Y-%m-%d")
     except ValueError:
         return None
-    return _nqc.night_band(cast(float, _nqc.floating_stamp_s(d.strftime("%Y%m%d") + "230000")))
+    evening = _nqc.floating_stamp_s(d.strftime("%Y%m%d") + "230000")
+    return None if evening is None else _nqc.night_band(evening)
 
 
 def _floating(stamp: Any) -> float | None:
