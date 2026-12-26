@@ -93366,10 +93366,22 @@
             ';0'
         );
       }
-      var accText = textRows.join('\n');
+      // `bareText` names no unit, so its activity block refuses. `accText` names it, and each axis moves.
+      var bareText = textRows.join('\n');
+      var accText =
+        'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n' +
+        textRows
+          .map(function (l, li) {
+            return l.replace(/;0$/, ';' + (200 + Math.round(25 * Math.sin(li / 7))));
+          })
+          .join('\n');
       var HDR = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule';
-      var bk = function (runs) {
-        var m = M.buildNodeExport(runs == null ? M.compute({ acc: accText }) : M.compute({ acc: accText, accRuns: runs }), {}).motion;
+      var gx = function (runs, text) {
+        var acc = text || accText;
+        return M.buildNodeExport(runs == null ? M.compute({ acc: acc }) : M.compute({ acc: acc, accRuns: runs }), {}).motion;
+      };
+      var bk = function (runs, text) {
+        var m = gx(runs, text);
         return [m.blankedEpochs, m.blankedEpochsReason];
       };
       T.eq('MX-3 F1 · no sidecar at all: null, named', bk(null), [null, 'no-runs-sidecar']);
@@ -93379,20 +93391,19 @@
         BAD = '\nno stamp;X [mg];900;750;750;1000;1;stuck',
         GOOD = '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck';
       T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
-      // The text above names no unit, so its activity block refuses. This one names it, and each axis moves.
-      var moveText =
-        'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n' +
-        textRows
-          .map(function (l, li) {
-            return l.replace(/;0$/, ';' + (200 + Math.round(25 * Math.sin(li / 7))));
-          })
-          .join('\n');
-      var gx = function (runs) {
-        return M.buildNodeExport(runs == null ? M.compute({ acc: moveText }) : M.compute({ acc: moveText, accRuns: runs }), {}).motion;
-      };
       var LONG = GOOD.replace(';30000;', ';60000;');
       T.eq('MX-3 · one bad row beside a good one: the count and a 1', [gx(RULE + LONG + BAD).blankedEpochs > 0, gx(RULE + LONG + BAD).unreadableGapRows], [true, 1]);
       T.eq('MX-3 · a clean gap file: the same count and a 0', [gx(RULE + LONG).blankedEpochs, gx(RULE + LONG).unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 0]);
+      var refused = gx(RULE + LONG + BAD, bareText);
+      T.eq('MX-3 · a refused activity block examined no epoch: null and its own reason, and not a 0', [refused.blankedEpochs, refused.blankedEpochsReason], [null, 'unit-unknown']);
+      T.eq('MX-3 · the reason of the refused block comes before the reason of the gap file', bk(null, bareText), [null, 'unit-unknown']);
+      T.eq('MX-3 · a stream too short for the block: null, named', bk(RULE + LONG, bareText.split('\n').slice(0, 5).join('\n')), [null, 'no-acc-rows']);
+      T.eq(
+        'MX-3 · a refused block states its other epoch counts as null, and does not drop the keys',
+        [refused.lowCoverageEpochs, refused.constantMagnitudeEpochs, refused.activityCadenceSec],
+        [null, null, null]
+      );
+      T.eq('MX-3 control · the parser counted the unreadable gap row, also when the block refuses', refused.unreadableGapRows, 1);
       var back = M.reviewSummary({ recording: {}, motion: gx(RULE + LONG + BAD) }).activity;
       T.eq('MX-3 · a stored export gives the page the same two numbers', [back.blankedEpochs, back.unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 1]);
       T.ok('MX-3 control · a stream with no gap file has no such key', !('unreadableGapRows' in gx(null)));

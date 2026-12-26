@@ -2076,9 +2076,6 @@
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
       ...(nBlankEpochs ? { blankedEpochs: nBlankEpochs } : {}),
-      /* The rows of the gap file that name no span. Their gaps stay in the signal, so the count above is a
-         minimum. Present only with a gap file, and 0 is then a measured 0. */
-      ...(accRows._runsSidecar && accRows._runsSidecar.malformedRows != null ? { unreadableGapRows: accRows._runsSidecar.malformedRows } : {}),
       movementIndex: covered ? total / covered : null,
       /* MET-3 · magnitudes like `movementIndex`, so a seam leaves them published (see above). Each
          is null with the reason `no-covered-epoch` when no epoch passed the floors. */
@@ -3629,6 +3626,11 @@
 
     var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
+    /* The rows of the gap file that name no span. Their gaps stay in the signal, so `blankedEpochs` is a
+       minimum. Present only with a gap file, and 0 is then a measured 0. The parser counted these rows,
+       so the count stays when the activity block refuses. */
+    var _actiGaps = actiSrc && actiSrc._runsSidecar;
+    if (_actiGaps && _actiGaps.malformedRows != null) activity.unreadableGapRows = _actiGaps.malformedRows;
     var effort = respiratoryEffort(chest, t0Ms, durSec, chestUnit);
     // DEEP-AUDIT-II §7.5 — PER-STREAM SQI. `sqi` qualifies the posture/chest source (and the posture_change
     // event conf). A single SQI on the chest would leave the WRIST-derived movement metrics (immobileFrac,
@@ -4448,17 +4450,31 @@
                 return { tMs: e.tStartMs, count: e.count, moving: e.moving, reason: e.reason || null };
               })
             : null,
-        activityCadenceSec: summary.activity ? summary.activity.epochSec : null,
+        activityCadenceSec: summary.activity && summary.activity.hasData ? summary.activity.epochSec : null,
         /* The two refusal counts beside the series. `lowCoverageEpochs` was built at the engine and no
            reader read it. The blanking count is a measured zero when activity ran and the sidecar
-           blanked nothing, and `null` when no activity ran. */
-        lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
-        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : summary.runsSidecar && summary.runsSidecar.usable ? 0 : null) : null,
-        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
-           night that has a count, and on a night with no activity block. */
-        blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
+           blanked nothing, and `null` when no activity ran or the activity block refused: it examined no epoch. */
+        lowCoverageEpochs: summary.activity && summary.activity.hasData ? summary.activity.lowCoverageEpochs : null,
+        blankedEpochs:
+          summary.activity && summary.activity.hasData
+            ? summary.activity.blankedEpochs != null
+              ? summary.activity.blankedEpochs
+              : summary.runsSidecar && summary.runsSidecar.usable
+                ? 0
+                : null
+            : null,
+        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: the activity block refused, and its
+           reason comes first, or no usable sidecar arrived. Null on a night that has a count, and on a
+           night with no activity block. */
+        blankedEpochsReason: !summary.activity
+          ? null
+          : !summary.activity.hasData
+            ? summary.activity.reason || 'no-acc-rows'
+            : summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable
+              ? summary.runsSidecar.reason
+              : null,
         ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
-        constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
+        constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
