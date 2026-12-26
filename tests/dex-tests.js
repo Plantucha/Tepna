@@ -73939,6 +73939,49 @@
       );
     });
 
+    /* A recorded hole lowered the match rate of its 5-minute bin, and the drift lost the bin. Made-up beats only. */
+    group('PAT worker · the drift keeps a bin with a recorded hole, and leaves out a bin with few beats', 'pat-feasibility-worker · pat-gate · realm', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '',
+        G = env.PATGate;
+      if (!wsrc || !G || !env.PATAlign) {
+        T.skip('worker source / PATGate / PATAlign not in env');
+        return;
+      }
+      function bin(b, n, nBeats) {
+        return { bin: b, med: 400, n: n, nBeats: nBeats, iqr: 10 };
+      }
+      var lim = G.BIN_BEATS_MIN;
+      T.eq('a bin of 3 beats, all paired, does not qualify', G.driftStats([bin(0, 3, 3)]).binsQualified, 0);
+      T.eq('one beat below the limit does not qualify, and the limit does', [G.driftStats([bin(0, lim - 1, lim - 1)]).binsQualified, G.driftStats([bin(0, lim, lim)]).binsQualified].join(), '0,1');
+      T.eq('many beats do not replace the match rate', G.driftStats([bin(0, 200, 300)]).binsQualified, 0);
+
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var couple = new Function('PATGate', 'PATAlign', 'ConsensusDissent', 'self', 'importScripts', wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn coupledPAT;')(
+        G,
+        env.PATAlign,
+        env.ConsensusDissent,
+        shim,
+        function () {}
+      );
+      // 30 minutes of one beat each second: six bins. The hole lies inside the third bin (600 to 900 s).
+      function run(fromS, toS, known) {
+        var R = [],
+          F = [];
+        for (var i = 0; i < 1800; i++) {
+          R.push(i * 1000);
+          var f = i * 1000 + 400 + (i % 5);
+          if (!(f >= fromS * 1000 && f < toS * 1000)) F.push(f);
+        }
+        return couple(R, F, null, null, known ? [{ fromMs: fromS * 1000, toMs: toS * 1000 }] : []);
+      }
+      var two = run(660, 780, true);
+      T.eq('a hole of two minutes leaves all six bins and five steps', [two.binsQualified, two.binsTotal, two.nSteps].join(), '6,6,5');
+      T.eq('the same missing feet with no recorded hole stay misses', run(660, 780, false).binsQualified, 5);
+      T.eq('a hole that leaves 30 beats takes the bin out', run(615, 885, true).binsQualified, 5);
+      T.eq('CONTROL · no hole: six bins', run(0, 0, true).binsQualified, 6);
+    });
+
     /* PAT-W · An absence in the PAT worker that read as a number, or that had no reason. The group runs
        the real worker functions in their own realm. Two legs scan the source and say so. */
     group('PAT worker — an all-marker ring, an unmeasured step, a short fit and an uncounted leg each say so (§∅)', 'pat-feasibility-worker · worker · realm · §∅ · plant', function (T) {

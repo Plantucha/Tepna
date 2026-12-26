@@ -551,6 +551,11 @@
        · steps are taken only between bins ADJACENT IN INDEX, so a recording gap is not charged as a
          step — the lag is free to have moved during the gap and nothing observed it */
   var BIN_MATCH_MIN = 0.8;
+  /* A bin also needs this many paired beats, beside the match rate and never in its place. A hole can leave a
+     bin only a few beats, all of them paired, and the median of a few beats moves with their scatter. On
+     made-up beats at the widest IQR that the gate accepts (60 ms), two bins of 60 beats with no drift differ by
+     20 ms at p95, one third of `DRIFT_MAX_MS`. Two bins of 10 beats differ by 45 ms, and of 3 beats by 80 ms. */
+  var BIN_BEATS_MIN = 60;
   function driftStats(bins, matchMin, iqrMax) {
     var mm = isFinite(matchMin) ? matchMin : BIN_MATCH_MIN,
       im = isFinite(iqrMax) ? iqrMax : PAT_GATE.BEAT_IQR_MAX_MS;
@@ -560,7 +565,7 @@
       var b = list[i],
         nb = b.nBeats > 0 ? b.nBeats : 0,
         mr = nb ? b.n / nb : 0;
-      if (nb && mr >= mm && isFinite(b.iqr) && b.iqr <= im) qual.push(b);
+      if (nb && b.n >= BIN_BEATS_MIN && mr >= mm && isFinite(b.iqr) && b.iqr <= im) qual.push(b);
     }
     var steps = [];
     for (var k = 1; k < qual.length; k++) if (qual[k].bin === qual[k - 1].bin + 1) steps.push(Math.abs(qual[k].med - qual[k - 1].med));
@@ -866,6 +871,7 @@
     pickFocusNight: pickFocusNight,
     coverStat: coverStat,
     BIN_MATCH_MIN: BIN_MATCH_MIN,
+    BIN_BEATS_MIN: BIN_BEATS_MIN,
     SC_RATE_TOL: SC_RATE_TOL,
     SC_MIN_OVERLAP_MIN: SC_MIN_OVERLAP_MIN,
     VERSION: '1.6.0'
