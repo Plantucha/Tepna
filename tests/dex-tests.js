@@ -214391,6 +214391,86 @@
       T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), [0]);
     });
 
+    group('ECGDex ∅ — a seam row lands at its place on the axis that the parser made', 'ecgdex-dsp · seam-sidecar · clock-contract', function (T) {
+      var D = env.ECGDSP;
+      var FS = 130,
+        T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
+      /* One event: [true second, host step in s, device step in s]. The text is a file that a box could
+         write, and `rows` holds the seam rows beside it. */
+      var text = function (ev) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        for (var i = 0; i < 420 * FS; i++) {
+          var s = i / FS,
+            h = s,
+            dv = s;
+          ev.forEach(function (e) {
+            if (s >= e[0]) {
+              h += e[1];
+              dv += e[2];
+            }
+          });
+          var v = Math.round(1000 * Math.exp(-Math.pow((((s * 0.93) % 1) - 0.5) / 0.02, 2)));
+          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round((1000 + dv) * 1e6) + '000;' + (dv * 1000).toFixed(3) + ';' + v);
+        }
+        return L.join('\n') + '\n';
+      };
+      var rows = function (ev) {
+        var h = 0,
+          dv = 0;
+        return ev.map(function (e) {
+          h += e[1];
+          dv += e[2];
+          return { tMs: T0 + (e[0] + h) * 1e3, deviceStepMs: 8 + e[2] * 1e3, phoneDeltaMs: 8 + e[1] * 1e3, atRelMs: (e[0] + dv) * 1e3 };
+        });
+      };
+      var at = function (ev) {
+        var r = D.parseECG(text(ev)),
+          nn = [];
+        for (var i = 0; i < r.int16.length; i += 65) nn.push(i);
+        return D.placeRecordedSeams(
+          rows(ev),
+          r.tMsAt,
+          nn,
+          nn.map(function (x) {
+            return x / FS;
+          }),
+          nn.length
+        ).seamSec;
+      };
+      var lands = function (name, ev) {
+        var got = at(ev);
+        T.eq(name + ': each seam has a place', got.length, ev.length);
+        ev.forEach(function (e, i) {
+          T.approx(name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+      };
+      lands('a backward host step', [[180, -90, 0]]);
+      lands('a forward host step', [[180, 90, 0]]);
+      lands('a backward device step', [[180, 0, -90]]);
+      lands('a backward host step, then a device step', [
+        [120, -90, 0],
+        [240, 0, 100]
+      ]);
+      lands('a backward host step, then a counter that jumps back', [
+        [120, -90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a forward host step, then a device step', [
+        [120, 90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a device step, then a backward host step', [
+        [120, 0, -200],
+        [240, -90, 0]
+      ]);
+      lands('a row where the two clocks step back', [[240, -90, -200]]);
+      lands('a device step between two backward host steps', [
+        [100, -70, 0],
+        [200, 0, -100],
+        [300, -80, 0]
+      ]);
+    });
+
     group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {
       var D = env.ECGDSP;
       if (
