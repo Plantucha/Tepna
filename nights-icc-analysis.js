@@ -59,6 +59,12 @@
      read one more than the count every estimate in the table saw, and no counter named the gap.
      It carries an occasion, so `EMPTY_SUBJ` cannot hold it: that line says "measured on NO arm". */
   var INADMISSIBLE_SUBJ = 0;
+  /* ∅ A job that came back with both results and no `meta.profile` gave no record and moved no
+     count, so the counts beside N summed to less than the total. It gets a count of its own. */
+  var NO_PROFILE_SUBJ = 0;
+  function noProfile(oxyRes, iccRes) {
+    return !!(oxyRes && oxyRes.result && iccRes && iccRes.result && !(oxyRes.result.meta && oxyRes.result.meta.profile));
+  }
   /* Admissible = this subject reaches `minNights` occasions on an arm that a published estimate
      reads. Every ICC below filters each arm on that same floor, so a subject that clears it
      nowhere contributes to no estimate, and `nSubjects` must not count it. The latent arms are in
@@ -80,6 +86,7 @@
     if (PERDAY_ERRORS) p.push(PERDAY_ERRORS + ' CGM day(s) refused');
     if (PERDAY_SKIPPED) p.push(PERDAY_SKIPPED + ' CGM day(s) under the row floor');
     if (INADMISSIBLE_SUBJ) p.push(INADMISSIBLE_SUBJ + ' subject(s) reached ' + minNights + ' occasions on no arm');
+    if (NO_PROFILE_SUBJ) p.push(NO_PROFILE_SUBJ + ' job(s) came back with no profile and contributed no subject');
     if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
     if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
     var ur = Object.keys(CGM_UNREAD).sort();
@@ -152,6 +159,19 @@
         setTimeout(r, 15000);
       })
     ]);
+  }
+  /* A failed boot leaves no dead pool. `run` boots the pools only when one is empty, so a pool of
+     workers that never got ready made every later click stop at "worker boot failed" until a reload.
+     Each worker gets its stop, and an error in one stop does not keep the others. */
+  function dropPools() {
+    [oxyPool, iccPool].forEach(function (arr) {
+      arr.forEach(function (rec) {
+        try {
+          rec.w.terminate();
+        } catch {}
+      });
+      arr.length = 0;
+    });
   }
   function bootPools(K) {
     return Promise.all([bootKind(oxyPool, 'oxy', K), bootKind(iccPool, 'iccpg', K)]);
@@ -380,9 +400,79 @@
       $('run').disabled = false;
       return;
     }
+    var hb = runBegin();
+    try {
+      await runLocked(resumeCk);
+    } catch (e) {
+      runFailed(e);
+    } finally {
+      runEnd(hb);
+    }
+  }
+  /* An error stops the run, and the page says so. A stopped run shows no result: the rows are those
+     of a part of this run. */
+  function runFailed(e) {
+    setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    clearResult();
+    openDownloads(false);
+  }
+  /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
+     (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
+     heartbeat, gives the lock back, frees the run button and hides the cancel button. Before, an
+     error left the button disabled, and the boot stop left the cancel button on the page. */
+  function runBegin() {
     lockBeat();
-    var _hb = setInterval(lockBeat, 2000);
     $('run').disabled = true;
+    return setInterval(lockBeat, 2000);
+  }
+  function runEnd(hb) {
+    clearInterval(hb);
+    lockRelease();
+    $('run').disabled = false;
+    if ($('cancel')) $('cancel').style.display = 'none';
+  }
+  /* The rows of the run before this one leave the page before the rows of this run arrive. The
+     downloads stayed open during a run, and the CSV read the new, partial rows; the target field
+     analysed them, because the old result object was still there. */
+  function runStart() {
+    clearResult();
+    openDownloads(false);
+  }
+  function openDownloads(on) {
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = !on;
+    });
+  }
+  /* How the last run ended: `{ cancelled, total, finished }`. `total` is the count of subjects the
+     seed scan found, and `finished` the count of work items with an answer. null until a run ends. */
+  var RUN = null;
+  function setRun(r) {
+    RUN = r;
+  }
+  /* The resume test in one place, so a test can give it a checkpoint. Each count is a PRECONDITION:
+     a checkpoint without one is refused and the run starts fresh. `jobErrors` is in the list too.
+     A default of `[]` there published 0 failed jobs over a stretch that nobody counted (§∅). */
+  function resumable(resumeCk, want) {
+    return !!(
+      resumeCk &&
+      resumeCk.ver === want.ver &&
+      resumeCk.targetSubj === want.targetSubj &&
+      resumeCk.minNights === want.minNights &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === want.total &&
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.perDayErrors === 'number' &&
+      typeof resumeCk.perDaySkipped === 'number' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object' &&
+      typeof resumeCk.emptySubjects === 'number' &&
+      typeof resumeCk.inadmissibleSubjects === 'number' &&
+      typeof resumeCk.latentUnpaired === 'number' &&
+      Array.isArray(resumeCk.jobErrors) &&
+      typeof resumeCk.noProfileSubjects === 'number'
+    );
+  }
+  async function runLocked(resumeCk) {
     CANCEL = false;
     if ($('cancel')) {
       $('cancel').style.display = '';
@@ -402,10 +492,8 @@
         return r.ready;
       });
     if (!oxyRdy.length || !iccRdy.length) {
+      dropPools();
       setStatus('worker boot failed', 'idle');
-      $('run').disabled = false;
-      clearInterval(_hb);
-      lockRelease();
       return;
     }
 
@@ -427,34 +515,21 @@
     }
     var total = seeds.length;
 
+    runStart();
     var savedWork = null;
-    if (
-      resumeCk &&
-      resumeCk.ver === ver &&
-      resumeCk.targetSubj === targetSubj &&
-      resumeCk.minNights === minNights &&
-      AnalysisStats.workLeft(resumeCk.work) > 0 &&
-      resumeCk.work.total === total &&
-      Array.isArray(resumeCk.SUBJ) &&
-      typeof resumeCk.perDayErrors === 'number' &&
-      typeof resumeCk.perDaySkipped === 'number' &&
-      resumeCk.cgmUnread != null &&
-      typeof resumeCk.cgmUnread === 'object' &&
-      typeof resumeCk.emptySubjects === 'number' &&
-      typeof resumeCk.inadmissibleSubjects === 'number' &&
-      typeof resumeCk.latentUnpaired === 'number'
-    ) {
+    if (resumable(resumeCk, { ver: ver, targetSubj: targetSubj, minNights: minNights, total: total })) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field — see the same guard in
          `cgm-hrv-coupling-analysis.js`. A checkpoint from before this count existed carries the same
          `ver`, and a zero-default on that read would have published 0 refusals over a stretch that
          was never counted (CLAUDE.md §∅). Such a checkpoint is refused, and the run starts fresh. */
       SUBJ = resumeCk.SUBJ;
-      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
+      JOB_ERRORS = resumeCk.jobErrors;
       PERDAY_ERRORS = resumeCk.perDayErrors;
       PERDAY_SKIPPED = resumeCk.perDaySkipped;
       CGM_UNREAD = resumeCk.cgmUnread;
       EMPTY_SUBJ = resumeCk.emptySubjects;
       INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
+      NO_PROFILE_SUBJ = resumeCk.noProfileSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
       savedWork = resumeCk.work;
       setStatus('resuming ' + (total - AnalysisStats.workLeft(savedWork)) + '/' + total + '…', 'run');
@@ -466,6 +541,7 @@
       CGM_UNREAD = {};
       EMPTY_SUBJ = 0;
       INADMISSIBLE_SUBJ = 0;
+      NO_PROFILE_SUBJ = 0;
       LATENT_UNPAIRED = 0;
       await ckptClear();
     }
@@ -492,7 +568,7 @@
           if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;
           else if (!admissible(rec)) INADMISSIBLE_SUBJ++;
           else SUBJ.push(rec);
-        }
+        } else if (noProfile(pair[0], pair[1])) NO_PROFILE_SUBJ++;
         var done = work.nDone();
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
@@ -516,6 +592,7 @@
             cgmUnread: CGM_UNREAD,
             emptySubjects: EMPTY_SUBJ,
             inadmissibleSubjects: INADMISSIBLE_SUBJ,
+            noProfileSubjects: NO_PROFILE_SUBJ,
             latentUnpaired: LATENT_UNPAIRED,
             savedAt: Date.now()
           });
@@ -523,10 +600,16 @@
     }
     var K2 = Math.min(oxyRdy.length, iccRdy.length),
       lanes = [];
-    for (var i = 0; i < K2; i++) lanes.push(lane(oxyRdy[i], iccRdy[i]));
+    /* One lane with an error stops the other lanes, and the run waits for them. A lane that kept
+       its subject after the lock was free would add rows to the next run. */
+    var laneErr = null;
+    function laneStopped(e) {
+      if (!laneErr) laneErr = e;
+      CANCEL = true;
+    }
+    for (var i = 0; i < K2; i++) lanes.push(lane(oxyRdy[i], iccRdy[i]).catch(laneStopped));
     await Promise.all(lanes);
-    clearInterval(_hb);
-    lockRelease();
+    if (laneErr) throw laneErr;
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
     else
@@ -542,6 +625,7 @@
         cgmUnread: CGM_UNREAD,
         emptySubjects: EMPTY_SUBJ,
         inadmissibleSubjects: INADMISSIBLE_SUBJ,
+        noProfileSubjects: NO_PROFILE_SUBJ,
         latentUnpaired: LATENT_UNPAIRED,
         savedAt: Date.now()
       });
@@ -555,36 +639,91 @@
     try {
       updEta();
     } catch {}
+    setRun({ cancelled: CANCEL, total: total, finished: work.nDone() });
+    showRun();
+  }
+  /* The end of a run shows THIS run. A run with no subject has no analysis, so it removes the
+     result of the run before it: the table, the cards, the note, the figures and the published
+     object. Before, the page kept the last result under the status line "done · 0 subjects". */
+  function showRun() {
     if (SUBJ.length) analyze();
-    $('run').disabled = false;
-    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
-      $(id).disabled = !SUBJ.length;
+    else clearResult();
+    openDownloads(!!SUBJ.length);
+  }
+  function clearResult() {
+    RESULT = null;
+    try {
+      window.NIGHTS_ICC = null;
+    } catch {}
+    ['tblBody', 'headline', 'curvesLeg', 'reproLeg'].forEach(function (id) {
+      $(id).innerHTML = '';
     });
+    $('ncNote').textContent = '—';
+    ['curves', 'iccbars', 'repro'].forEach(function (id) {
+      var cv = $(id);
+      clearC(cv.getContext('2d'), cv.width, cv.height);
+    });
+  }
+  /* The ICC of a kernel answer, or null. An arm where every value of every subject is equal has no
+     spread, and so NO ICC. The kernel divides 0 by 0 there and its clamp keeps the NaN: the page
+     printed "NaN" beside ∞, and the export named the arm `icc-not-positive`. */
+  function iccOf(st) {
+    return st && !st.noSpread && isFinite(st.icc) ? st.icc : null;
+  }
+  /* Why an arm has no ICC, or null when it has one. No kernel answer means that fewer than two
+     subjects have two occasions. */
+  function iccReason(st) {
+    if (!st) return 'too-few-subjects';
+    return iccOf(st) == null ? 'no-variance' : null;
+  }
+  /* The test for "no spread" is on the VALUES, before the page reads the kernel answer. A test for
+     NaN does not find each case: for three subjects with 0.1, 0.1, 0.1 the mean rounds, the two sums
+     of squares are not zero, and the kernel gives an ICC of 0.786 from rounding error only. */
+  function noSpread(groups) {
+    var lo = Infinity,
+      hi = -Infinity;
+    groups.forEach(function (a) {
+      if (a.length < 2) return;
+      var r = rangeOf(a);
+      if (r.lo < lo) lo = r.lo;
+      if (r.hi > hi) hi = r.hi;
+    });
+    return lo === hi;
+  }
+  /* One arm of the run: the kernel answer, and the count of subjects that the kernel keeps. The
+     count is there also when the kernel gives no answer, so the export can name it. */
+  function armOf(key) {
+    var groups = SUBJ.map(function (s) {
+      return s[key];
+    }).filter(function (a) {
+      return a.length >= minNights;
+    });
+    var st = iccOneWay(groups);
+    if (st && noSpread(groups)) st.noSpread = true;
+    var kept = groups.filter(function (a) {
+      return a.length >= 2;
+    }).length;
+    return { st: st, subjects: kept };
   }
 
   // ── analyze ──
   function analyze() {
     var target = Math.max(0.5, Math.min(0.95, +$('tgt').value || 0.8));
     $('tgtEcho').textContent = target.toFixed(2);
-    var stats = {};
+    var stats = {},
+      kept = {};
     MET.forEach(function (m) {
-      var groups = SUBJ.map(function (s) {
-        return s[m];
-      }).filter(function (a) {
-        return a.length >= minNights;
-      });
-      stats[m] = iccOneWay(groups);
+      var arm = armOf(m);
+      stats[m] = arm.st;
+      kept[m] = arm.subjects;
     });
     // latent (planted) ICC for the two metrics with a clean latent target
-    var lat = {};
+    var lat = {},
+      latKept = {};
     ['odi', 'rmssd'].forEach(function (m) {
-      var key = m + 'Latent';
-      var groups = SUBJ.map(function (s) {
-        return s[key];
-      }).filter(function (a) {
-        return a.length >= minNights;
-      });
-      lat[m] = iccOneWay(groups);
+      var arm = armOf(m + 'Latent');
+      lat[m] = arm.st;
+      latKept[m] = arm.subjects;
     });
 
     // headline + table
@@ -593,11 +732,11 @@
     MET.forEach(function (m) {
       var st = stats[m],
         mm = META[m];
-      var icc = st ? st.icc : null;
-      var n75 = st ? minOcc(icc, 0.75) : null,
-        n80 = st ? minOcc(icc, 0.8) : null,
-        n90 = st ? minOcc(icc, 0.9) : null;
-      var nT = st ? minOcc(icc, target) : null;
+      var icc = iccOf(st);
+      var n75 = icc != null ? minOcc(icc, 0.75) : null,
+        n80 = icc != null ? minOcc(icc, 0.8) : null,
+        n90 = icc != null ? minOcc(icc, 0.9) : null;
+      var nT = icc != null ? minOcc(icc, target) : null;
       tb +=
         '<tr>' +
         '<td><span class="chip" style="background:' +
@@ -612,7 +751,7 @@
         (icc != null ? icc.toFixed(3) : '—') +
         '</td>' +
         '<td class="num">' +
-        (st ? st.k : '—') +
+        kept[m] +
         '</td>' +
         '<td class="num">' +
         (st ? st.N : '—') +
@@ -631,7 +770,7 @@
         '<div class="hcard"><div class="hl" style="color:' +
         mm.color +
         '">' +
-        (nT != null && isFinite(nT) ? nT : '—') +
+        fmtN(nT) +
         '<span class="hu"> ' +
         mm.occ +
         (nT === 1 ? '' : 's') +
@@ -653,7 +792,10 @@
     // non-circular note
     var nc = '';
     ['odi', 'rmssd'].forEach(function (m) {
-      if (stats[m] && lat[m]) nc += META[m].label + ': measured ICC ' + stats[m].icc.toFixed(2) + ' vs latent ' + lat[m].icc.toFixed(2) + '.  ';
+      /* Each ICC names its subjects. A latent value needs a measured partner and the reverse is
+         not true, so the two filters on `minNights` can keep different subjects. */
+      if (stats[m] && lat[m])
+        nc += META[m].label + ': measured ICC ' + fmtIcc(iccOf(stats[m])) + ' (' + stats[m].k + ' subjects) vs latent ' + fmtIcc(iccOf(lat[m])) + ' (' + lat[m].k + ' subjects).  ';
     });
     $('ncNote').textContent = nc || '—';
 
@@ -662,6 +804,10 @@
       target: target,
       minNights: minNights,
       nSubjects: SUBJ.length,
+      // how the run ended; null when no run stands behind the rows
+      cancelled: RUN ? RUN.cancelled : null,
+      total: RUN ? RUN.total : null,
+      finished: RUN ? RUN.finished : null,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       perDayErrors: PERDAY_ERRORS,
@@ -669,6 +815,7 @@
       cgmUnread: CGM_UNREAD,
       emptySubjects: EMPTY_SUBJ,
       inadmissibleSubjects: INADMISSIBLE_SUBJ,
+      noProfileSubjects: NO_PROFILE_SUBJ,
       latentUnpaired: LATENT_UNPAIRED,
       framing:
         'Test-retest reliability on STABLE (flat-arc) synthetic patients, 1–12-night longitudinal lane. Each occasion measured by the REAL detector (ODI-4 OxyDex / rMSSD PulseDex / CGM-CV GlucoDex day-split). ICC(1,1) one-way random effects; Spearman–Brown → minimum occasions per target. Latent ICC = same ANOVA on planted targets (non-circular detector check). Synthetic ground truth — certifies the reliability structure of the pipeline, not real-world clinical reliability.',
@@ -676,26 +823,35 @@
       latent: {}
     };
     MET.forEach(function (m) {
+      /* Each arm keeps its key. An arm with no estimate has `icc1: null`, its count of subjects and
+         a reason. Before, the key was absent, and a reader could not tell "no estimate" from "no
+         such arm". */
       var st = stats[m];
-      if (!st) return;
+      var icc = iccOf(st),
+        why = iccReason(st);
+      var occ = function (t) {
+        return icc == null ? null : occTarget(icc, t);
+      };
       RESULT.metrics[m] = {
         node: META[m].node,
         occasion: META[m].occ,
         unit: META[m].unit,
-        icc1: +st.icc.toFixed(4),
-        subjects: st.k,
-        occasions: st.N,
-        medianOccPerSubject: st.medianOcc,
-        varBetween: +st.varB.toFixed(4),
-        varWithin: +st.varW.toFixed(4),
-        withinSD: +st.withinSD.toFixed(3),
-        withinCVpct: st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
-        minOcc: { 0.75: occTarget(st.icc, 0.75), '0.80': occTarget(st.icc, 0.8), '0.90': occTarget(st.icc, 0.9), target: occTarget(st.icc, target) },
-        minOccReason: st.icc > 0 ? null : 'icc-not-positive'
+        icc1: icc == null ? null : +icc.toFixed(4),
+        iccReason: why,
+        subjects: kept[m],
+        occasions: st ? st.N : null,
+        medianOccPerSubject: st ? st.medianOcc : null,
+        varBetween: st ? +st.varB.toFixed(4) : null,
+        varWithin: st ? +st.varW.toFixed(4) : null,
+        withinSD: st ? +st.withinSD.toFixed(3) : null,
+        withinCVpct: st && st.withinCVpct != null ? +st.withinCVpct.toFixed(1) : null,
+        minOcc: { 0.75: occ(0.75), '0.80': occ(0.8), '0.90': occ(0.9), target: occ(target) },
+        minOccReason: why || (icc > 0 ? null : 'icc-not-positive')
       };
     });
     ['odi', 'rmssd'].forEach(function (m) {
-      if (lat[m]) RESULT.latent[m] = { icc1: +lat[m].icc.toFixed(4), subjects: lat[m].k };
+      var li = iccOf(lat[m]);
+      RESULT.latent[m] = { icc1: li == null ? null : +li.toFixed(4), iccReason: iccReason(lat[m]), subjects: latKept[m] };
     });
 
     drawCurves(stats, target);
@@ -707,6 +863,9 @@
   }
   function fmtN(n) {
     return n == null ? '—' : isFinite(n) ? n : '∞';
+  }
+  function fmtIcc(v) {
+    return v == null ? '—' : v.toFixed(2);
   }
 
   // ════════ figures ════════
@@ -798,10 +957,9 @@
     ctx.font = '10px ui-monospace';
     ctx.fillText('target ' + target.toFixed(2), w - 110, Y(target) - 5);
     MET.forEach(function (m) {
-      var st = stats[m];
-      if (!st) return;
-      var icc = st.icc,
-        col = META[m].color;
+      var icc = iccOf(stats[m]);
+      if (icc == null) return; // no arm, or an arm with no variance: no curve
+      var col = META[m].color;
       ctx.strokeStyle = col;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -839,7 +997,7 @@
     });
     $('curvesLeg').innerHTML = MET.map(function (m) {
       var st = stats[m];
-      return '<span class="chip" style="background:' + META[m].color + '"></span>' + META[m].label + (st ? ' (ICC₁=' + st.icc.toFixed(2) + ')' : '');
+      return '<span class="chip" style="background:' + META[m].color + '"></span>' + META[m].label + (st ? ' (ICC₁=' + fmtIcc(iccOf(st)) + ')' : '');
     }).join(' &nbsp; ');
   }
   function drawIcc(stats, target) {
@@ -877,10 +1035,10 @@
       ctx.fillStyle = '#6f8096';
       ctx.font = '10px ui-monospace';
       ctx.fillText(META[m].node, 12, y + bh + 8);
-      if (!st) return;
+      var icc = iccOf(st);
+      if (icc == null) return; // no arm, or an arm with no variance: no bar
       // between (filled = ICC) + within fraction
-      var icc = st.icc,
-        bw = x1 - x0;
+      var bw = x1 - x0;
       ctx.fillStyle = 'rgba(255,255,255,.07)';
       rrect(ctx, x0, y, bw, bh, 5);
       ctx.fill();
@@ -927,6 +1085,20 @@
       ctx.fill();
     }
   }
+  /* The least and the largest NUMBER of `vals`; Infinity and -Infinity when there is none. A loop,
+     never `Math.min.apply`: the engine puts each argument on the stack, so a run of about 130,000
+     occasions gave `RangeError`, and the page permits 100,000 subjects with 3 to 12 occasions each. */
+  function rangeOf(vals) {
+    var lo = Infinity,
+      hi = -Infinity;
+    for (var i = 0; i < vals.length; i++) {
+      var v = vals[i];
+      if (typeof v !== 'number') continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    return { lo: lo, hi: hi };
+  }
   function drawRepro(stats) {
     // per-subject mean ± night spread for rMSSD (the most labile metric) — visualizes within vs between
     var cv = $('repro'),
@@ -956,8 +1128,9 @@
         allv.push(v);
       });
     });
-    var ymin = Math.max(0, Math.floor(Math.min.apply(null, allv) / 5) * 5 - 2),
-      ymax = Math.ceil(Math.max.apply(null, allv) / 5) * 5 + 2;
+    var all = rangeOf(allv);
+    var ymin = Math.max(0, Math.floor(all.lo / 5) * 5 - 2),
+      ymax = Math.ceil(all.hi / 5) * 5 + 2;
     axes(
       ctx,
       P,
@@ -990,8 +1163,9 @@
       ctx.strokeStyle = 'rgba(255,184,77,' + (stR.a * 0.6).toFixed(2) + ')';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x, Y(Math.min.apply(null, s.vals)));
-      ctx.lineTo(x, Y(Math.max.apply(null, s.vals)));
+      var own = rangeOf(s.vals);
+      ctx.moveTo(x, Y(own.lo));
+      ctx.lineTo(x, Y(own.hi));
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,184,77,' + stR.a.toFixed(2) + ')';
       s.vals.forEach(function (v) {
@@ -1005,7 +1179,7 @@
     var st = stats.rmssd;
     $('reproLeg').innerHTML =
       'Each column = one subject (vertical bar = night-to-night range, large dot = subject mean). ' +
-      (st ? 'Between-subject SD ' + Math.sqrt(st.varB).toFixed(1) + ' ms vs within-subject (night) SD ' + st.withinSD.toFixed(1) + ' ms → ICC₁ ' + st.icc.toFixed(2) + '.' : '');
+      (st ? 'Between-subject SD ' + Math.sqrt(st.varB).toFixed(1) + ' ms vs within-subject (night) SD ' + st.withinSD.toFixed(1) + ' ms → ICC₁ ' + fmtIcc(iccOf(st)) + '.' : '');
   }
 
   // ── exports ──
@@ -1019,6 +1193,11 @@
       URL.revokeObjectURL(a.href);
     }, 1500);
   }
+  /* The rows of a cancelled run are a part of the planned subjects, and the file name says so. The
+     JSON says it in `cancelled`; a CSV has no place for that field. */
+  function csvName() {
+    return 'nights-icc-results' + (RUN && RUN.cancelled ? '-partial' : '') + '.csv';
+  }
   $('dlCsv').onclick = function () {
     var rows = [['seed', 'age', 'baseAHI', 'severity', 'metric', 'occasion_index', 'value']];
     SUBJ.forEach(function (s) {
@@ -1029,7 +1208,7 @@
       });
     });
     dl(
-      'nights-icc-results.csv',
+      csvName(),
       rows
         .map(function (r) {
           return r.join(',');
