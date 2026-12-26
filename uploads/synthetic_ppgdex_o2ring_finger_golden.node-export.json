@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "c488e3687166",
-        "computeHash": "38af0e444853"
+        "manifestHash": "fa5628cc55de",
+        "computeHash": "5b41bde3c0d6"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "c488e3687166",
-        "computeHash": "38af0e444853"
+        "manifestHash": "fa5628cc55de",
+        "computeHash": "5b41bde3c0d6"
       },
       "evidence": {
         "envelopeRef": null,
