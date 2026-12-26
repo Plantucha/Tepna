@@ -43,8 +43,8 @@
   <section class="sec">
     <div class="sec-num">01 — WHAT IT'S FOR</div>
     <h2 class="sec-h">A single-signal receptor</h2>
-    <p class="sec-d">Read the suite as a reflex arc: <b>receptors → relay → integration → insight</b>. GlucoDex is an <b>afferent receptor</b> — it does exactly one transduction well and reports inward. It never reaches into another node; cross-signal work happens only through the Ganglior export, consumed by the Integrator.</p>
-    <div class="callout"><span class="ci">🧠</span><div><b>One signal per node.</b> GlucoDex senses continuous glucose (cgm) and nothing else. If you’re tempted to sense a second signal, that’s a second node — fusion is the Integrator’s job, never a receptor’s.</div></div>
+    <p class="sec-d">Read the suite as a reflex arc: <b>receptors → relay → integration → insight</b>. GlucoDex is an <b>afferent receptor</b> — it does exactly one transduction well and reports inward. It never reads the sensor of another node. The one cross-signal step on its page is optional: it reads an ECGDex export file that you load. The Integrator does the fusion across the suite, from the Ganglior exports.</p>
+    <div class="callout"><span class="ci">🧠</span><div><b>One signal per node.</b> GlucoDex senses continuous glucose (cgm) and nothing else. It can also read two files that you load: an ECGDex export and a food log. It measures neither of them. If you’re tempted to sense a second signal, that’s a second node.</div></div>
   </section>
 
   <!-- 02 THE WIRING -->
@@ -101,7 +101,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">glucodex-app.js</span><span class="ftag">App · glue</span></div>
-              <div class="fdesc">Glue + the FUSION engine: CGM ingest, pipeline, UI population, ingesting an ECGDex JSON into an autonomic-risk vector, the IR-risk band, and all exports.</div>
+              <div class="fdesc">Glue + the FUSION engine: CGM ingest, pipeline, UI population, reading an ECGDex JSON into an autonomic-risk vector, reading a food log, and all exports.</div>
             </div>
         </div>
       </div>
@@ -125,9 +125,9 @@
     <p class="sec-d">The pipeline is the same shape across the suite: ingest → parse on the canonical clock → compute in DSP → grade &amp; render in UI → emit onto the bus. No number is computed in the render layer; it asks DSP for the value and the registry for how to show it.</p>
     <div class="pipe">
         <div class="pstep"><div><h4>Load CGM data</h4><p>Drop a CGM CSV or generate a realistic synthetic trace. Ingest is robust to vendor column layouts.</p><div class="pf"><b>glucodex-app.js → ingest</b></div></div></div>
-        <div class="pstep"><div><h4>Parse on MDY clock</h4><p>Timestamps become floating tMs; GlucoDex disambiguates dates as MDY (CGM convention) per the Clock Contract, never locale parsing.</p><div class="pf"><b>parseTimestamp({preferDMY:false})</b></div></div></div>
+        <div class="pstep"><div><h4>Parse on MDY clock</h4><p>Timestamps become floating tMs; a slash date uses the day order that the file proves, and month first when the file proves none. Never locale parsing.</p><div class="pf"><b>glucodex-dsp.js → parseCSV</b></div></div></div>
         <div class="pstep"><div><h4>Compute on the full series</h4><p>All glycemic math runs on the full cleaned series — decimation is render-only. Core metrics, variability suite, pattern detection and AGP percentiles.</p><div class="pf"><b>glucodex-dsp.js (GLUDSP)</b></div></div></div>
-        <div class="pstep"><div><h4>Optional fusion</h4><p>If an ECGDex export is dropped, the autonomic-risk vector is combined with glycemic variability into an insulin-resistance-risk band and the autonomic↔glycemic plot.</p><div class="pf"><b>glucodex-app.js → FUSION</b></div></div></div>
+        <div class="pstep"><div><h4>Optional fusion</h4><p>If an ECGDex export is dropped, the page puts the autonomic risk beside the glycemic variability, says if the two agree, and draws the autonomic↔glycemic plot.</p><div class="pf"><b>glucodex-app.js → FUSION</b></div></div></div>
         <div class="pstep"><div><h4>Render + emit</h4><p>GlucoScope and the AGP/TIR charts are drawn; events and metrics export onto Ganglior.</p><div class="pf"><b>GLUUI + ganglior.node-export</b></div></div></div>
     </div>
   </section>
@@ -140,23 +140,23 @@
     <div class="evladder">
         <div class="evrow">
           <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
-          <span class="exs">Mean glucose · SD · MAG · % sensor active · active duration · nocturnal-hypo & excursion counts</span>
+          <span class="exs">Mean glucose · SD · MAG · % sensor active · active duration · nocturnal-hypo & excursion counts · AGP median and spread</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
-          <span class="exs">GMI · eA1c · CV · TIR / TITR / TBR / TAR · MAGE · MODD · CONGA · J-index · GRADE · ADRR · LBGI · HBGI</span>
+          <span class="exs">GMI (14 days or more) · eA1c · CV · TIR / TITR / TBR / TAR · MAGE · MODD · CONGA · GRI · J-index · GRADE · ADRR · LBGI · HBGI</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
-          <span class="exs">Dawn-phenomenon detection · AGP percentile patterns</span>
+          <span class="exs">Dawn rise · GVP · GMI (under 14 days)</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">Autonomic↔glycemic fusion · IR-risk band</span>
+          <span class="exs">Stability Score (the hero) · Autonomic↔glycemic fusion · Hypo⟷QTc risk · values read from ECGDex · GMI vs lab A1c · Sensor bias · Diet vs glucose</span>
         </div>
-        <div class="evrow empty">
+        <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">(none currently surfaced)</span>
+          <span class="exs">Data confidence</span>
         </div>
     </div>
   </section>
@@ -167,10 +167,10 @@
     <h2 class="sec-h">What it can and can't say</h2>
     <p class="sec-d">Honesty is architectural: a guess is never dressed as a measurement, a missing value stays <code>null</code> rather than fabricated, and confidence is kept separate from signal quality. The node-specific caveats:</p>
     <div class="notes">
-        <div class="note info"><h4>Warm-up & gaps are greyed<span class="tagi">note</span></h4><p>Sensor warm-up and dropout spans are excluded from the math and shown greyed on GlucoScope — they are not silently interpolated.</p></div>
+        <div class="note info"><h4>Warm-up & gaps<span class="tagi">note</span></h4><p>A long gap stays out of the math. A short gap does not: GlucoDex draws a line across it, and those cells enter the math. The first hour of a sensor leaves the math only when its values are not plausible.</p></div>
         <div class="note warn"><h4>Compression lows<span class="tagi">caution</span></h4><p>Lying on the sensor can produce false nocturnal lows. Pattern detection flags them, but a confirmed hypo still needs a fingerstick.</p></div>
         <div class="note good"><h4>GMI vs lab-A1c<span class="tagi">by design</span></h4><p>The profile takes a real lab-A1c as ground truth and checks it against the sensor-derived GMI — the family’s device-vs-self honesty check.</p></div>
-        <div class="note lim"><h4>Date format matters<span class="tagi">limitation</span></h4><p>CGM exports are MDY by convention; GlucoDex locks DMY/MDY deterministically per file so 05/13 and 13/05 both resolve to the same day.</p></div>
+        <div class="note lim"><h4>Date format matters<span class="tagi">limitation</span></h4><p>One stamp with a day above 12 locks the day order of its file, so 05/13 and 13/05 both read as 13 May. A file that proves both orders has no order, and GlucoDex refuses its slash dates. A file that proves neither reads month first, so a day-first file from the first 12 days of a month can read as the wrong dates.</p></div>
     </div>
   </section>
 
@@ -181,7 +181,7 @@
     <div class="use">
       <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>GlucoDex is one self-contained file. Open <code>GlucoDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../GlucoDex.html">Open GlucoDex →</a></div></div>
       <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Drag a CGM sensor export (cgm csv) onto the upload zone. It’s read in-browser and turned into metrics on your device alone.</p></div></div>
-      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline readiness and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the Glycemic Stability hero and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
       <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../GlucoDex Reference.html">GlucoDex reference guide →</a></div></div>
       <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>glucodex-*.js</code> files or <code>GlucoDex.src.html</code> — <b>never the bundled <code>GlucoDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
     </div>
