@@ -44692,6 +44692,397 @@
         );
       }
     });
+    group('sensor-trio-power-analysis page · a block that fails comes back, a lost block is counted, Cancel stops the pool (Grebe P1 to P6)', 'sensor-trio · lost-block', function (T) {
+      var src = env.sources && env.sources['sensor-trio-power-analysis.js'];
+      T.ok("the tool's source is readable in this lane", !!src, 'sensor-trio-power-analysis.js not in env.sources');
+      if (!src) return;
+      var flat = src.replace(/\s+/g, ' ');
+      var a = src.indexOf('  function runLanes('),
+        b = src.indexOf('  function shortRun('),
+        c = src.indexOf('  function abortRun(');
+      T.ok('🔴 the page has one function that gives the jobs to the workers, and one that counts a short run', a > 0 && b > a && c > b);
+      if (!(a > 0 && b > a && c > b)) return;
+      var L = new Function('JOB_TRIES', src.slice(a, c) + '\nreturn { runLanes: runLanes, shortRun: shortRun };')(2);
+      /* Made-up jobs and made-up workers. `exec` keeps each answer, so a leg gives the answers in its own order. */
+      function rig(nRec, nJob) {
+        var o = { recs: [], jobs: [], open: [], calls: {}, done: {}, lost: null, ends: 0, cancel: false };
+        for (var i = 0; i < nRec; i++) o.recs.push({ id: i, ready: true, busy: false, err: null });
+        for (var k = 0; k < nJob; k++) o.jobs.push({ kind: 'rho', rho: 0.1, key: 'r|' + k, count: 256, i: k });
+        o.start = function () {
+          L.runLanes(
+            o.recs,
+            o.jobs,
+            function (rec, j, cb) {
+              o.calls[j.key] = (o.calls[j.key] || 0) + 1;
+              o.open.push({ rec: rec, j: j, cb: cb });
+            },
+            function (j) {
+              o.done[j.key] = 1;
+            },
+            function () {
+              return o.cancel;
+            },
+            function (lost) {
+              o.ends++;
+              o.lost = lost;
+            }
+          );
+        };
+        o.answer = function (key, r) {
+          for (var q = 0; q < o.open.length; q++)
+            if (o.open[q].j.key === key) {
+              var x = o.open.splice(q, 1)[0];
+              x.cb(r);
+              return x.rec;
+            }
+          return null;
+        };
+        o.nDone = function () {
+          return Object.keys(o.done).length;
+        };
+        return o;
+      }
+      var ok = { neg: 0, count: 256 };
+
+      /* P1: the last job fails one time, after the other workers found the list empty. */
+      var p1 = rig(3, 4);
+      p1.start();
+      T.eq('CONTROL · each ready worker takes one job', p1.open.length, 3);
+      p1.answer('r|0', ok);
+      p1.answer('r|1', ok);
+      p1.answer('r|2', ok);
+      T.eq('CONTROL · the stage does not end while a job is in a worker', p1.ends + '|' + p1.open.length, '0|1');
+      p1.answer('r|3', { error: 'timeout' });
+      T.eq('🔴 P1 · a job that fails late goes to a worker again', p1.calls['r|3'] + '|' + p1.open.length, '2|1');
+      p1.answer('r|3', ok);
+      T.eq('🔴 P1 · ...and the run ends one time with each block done and none lost', [p1.ends, p1.nDone(), p1.lost && p1.lost.length].join('|'), '1|4|0');
+      T.eq('a full run is not a short run', L.shortRun(p1.jobs, p1.done, p1.lost, p1.recs), null);
+
+      /* P2: one job fails each time. */
+      var p2 = rig(1, 3);
+      p2.start();
+      p2.answer('r|0', ok);
+      p2.answer('r|1', ok);
+      p2.answer('r|2', { error: 'made-up job error' });
+      T.eq('P2 · a failed job gets a second try', p2.calls['r|2'] + '|' + p2.ends, '2|0');
+      p2.answer('r|2', { error: 'made-up job error' });
+      T.eq('🔴 P2 · after two tries the job is lost and the run ends', [p2.calls['r|2'], p2.ends, JSON.stringify(p2.lost)].join('|'), '2|1|[{"key":"r|2","error":"made-up job error"}]');
+      var s2 = L.shortRun(p2.jobs, p2.done, p2.lost, p2.recs);
+      T.eq(
+        '🔴 P2 · the short run gives the lost blocks, the total, the cause and the short cell',
+        JSON.stringify(s2),
+        '{"blocksLost":1,"blocksTotal":3,"triedOut":1,"first":"made-up job error","trialsNotRun":{"rho 0.1":256}}'
+      );
+
+      /* P3: a worker that fails takes no more jobs; the others bring its job. */
+      var p3 = rig(2, 3);
+      p3.start();
+      p3.recs[0].ready = false;
+      p3.recs[0].err = 'worker error: made-up fault';
+      p3.answer('r|0', { error: p3.recs[0].err });
+      T.eq(
+        '🔴 P3 · the failed worker gets no job',
+        p3.open.filter(function (x) {
+          return x.rec.id === 0;
+        }).length,
+        0
+      );
+      p3.answer('r|1', ok);
+      p3.answer('r|2', ok);
+      p3.answer('r|0', ok);
+      T.eq('🔴 P3 · ...and the other worker brings each block', [p3.ends, p3.nDone(), p3.calls['r|0']].join('|'), '1|3|2');
+      var p3b = rig(1, 4);
+      p3b.start();
+      p3b.recs[0].ready = false;
+      p3b.recs[0].err = 'worker error: made-up fault';
+      p3b.answer('r|0', { error: p3b.recs[0].err });
+      T.eq('🔴 P3 · with no worker left the stage ends', p3b.ends, 1);
+      var s3 = L.shortRun(p3b.jobs, p3b.done, p3b.lost, p3b.recs);
+      T.eq(
+        '🔴 P3 · ...and the short run counts each block that did not start, with the cause',
+        s3 && [s3.blocksLost, s3.blocksTotal, s3.triedOut, s3.first, s3.trialsNotRun['rho 0.1']].join('|'),
+        '4|4|0|worker error: made-up fault|1024'
+      );
+
+      /* P4: Cancel. */
+      var p4 = rig(2, 6);
+      p4.start();
+      p4.cancel = true;
+      p4.answer('r|0', { error: 'cancelled' });
+      T.eq('P4 · after Cancel no worker takes a job, and the stage waits for the job that is out', p4.open.length + '|' + p4.ends, '1|0');
+      p4.answer('r|1', ok);
+      T.eq('🔴 P4 · ...then it ends, and an answer after Cancel is not counted', [p4.ends, p4.nDone(), p4.lost.length].join('|'), '1|0|0');
+      T.ok('🔴 P4 · the Cancel button stops the pool', /CANCEL = true; stopPool\(\);/.test(flat));
+      T.ok(
+        '🔴 P4 · stopPool terminates each worker and answers each job that waits',
+        /function stopPool\(\) \{.*?r\.w\.terminate\(\);.*?waits\.forEach\(\(p\) => p\(\{ error: 'cancelled' \}\)\);/.test(flat)
+      );
+
+      /* P3, P5, P6 and the run tail: text legs, because the realm starts no Worker. */
+      T.ok('🔴 P3 · a worker error ends the job it held, with the cause', /w\.onerror = \(e\) => \{ rec\.ready = false; rec\.err = workerErr\(e\);.*?p\(\{ error: rec\.err \}\);/.test(flat));
+      T.ok('🔴 P3 · a run boots a new pool when no worker is ready', /if \(!pool\.some\(\(r\) => r\.ready\)\) await bootPool\(K\);/.test(flat));
+      T.ok(
+        '🔴 P5 · a run that threw releases the lock and the buttons',
+        /runOrResume\(\)\.catch\(\(e\) => \{ console\.error\(e\); abortRun\(\);/.test(flat) && /function abortRun\(\) \{ clearInterval\(_hb\); lockRelease\(\);/.test(flat)
+      );
+      T.ok(
+        '🔴 P6 · a rho row with no trial gives null and a reason, not 0',
+        /const p = a\.M \? a\.neg \/ a\.M : null; if \(p == null\) rhoReason\[rho\] = 'no-trial-ran';/.test(flat) && flat.indexOf('a.neg / a.M : 0') < 0
+      );
+      T.ok('🔴 a short run keeps the checkpoint', /const short = GPU_OK \? null : shortRun\(jobs, done, lost, rdy\); if \(short\) await ckptSave\(/.test(flat));
+      T.ok('🔴 ...says "stopped early" in an idle status, and reaches the export', /setStatus\( 'idle', 'stopped early · '/.test(flat) && /RESULT\.shortRun = short;/.test(flat));
+      T.ok('CONTROL · the old lane, which put a failed job back with no limit, is gone', flat.indexOf('jobs.push(j); continue;') < 0);
+    });
+    group('sensor-trio pages · the worker sends its full answer, a companion is kept, and a resume mixes no two sweeps (Avocet #26088)', 'sensor-trio · power-repairs', function (T) {
+      var S = env.sources || {},
+        src = S['sensor-trio-power-analysis.js'],
+        wsrc = S['sensor-trio-worker.js'],
+        nsrc = S['sensor-trio-night.js'];
+      T.ok('the three sources are readable in this lane', !!(src && wsrc && nsrc));
+      if (!(src && wsrc && nsrc)) return;
+      var flat = src.replace(/\s+/g, ' ');
+      function cut(text, from, to) {
+        var a = text.indexOf(from),
+          b = a < 0 ? -1 : text.indexOf(to, a + from.length);
+        T.ok('the anchor is in the source: ' + from.trim(), a >= 0 && b > a);
+        return a >= 0 && b > a ? text.slice(a, b) : '';
+      }
+      var KEYS = ['o2', 'h10', 'verity'];
+
+      /* 1 · A REAL message of the worker goes to the REAL fold of the page. */
+      var stats = dexAnalysisStats(env);
+      var cells = new Function(
+        'DKEYS',
+        cut(src, '  const HIST_LO = 0,', '  /* Pearson r') +
+          cut(src, '  function finalizeCell(', '  function assembleResult(') +
+          '\nreturn { newAccCell: newAccCell, foldWorkerBlock: foldWorkerBlock, finalizeCell: finalizeCell };'
+      )(KEYS);
+      var sent = [],
+        self = {
+          AnalysisStats: stats.S,
+          postMessage: function (m) {
+            sent.push(m);
+          }
+        },
+        evalErr = '';
+      try {
+        new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', wsrc)(
+          self,
+          function () {},
+          function () {},
+          {
+            now: function () {
+              return 0;
+            }
+          },
+          { hardwareConcurrency: 1 }
+        );
+        self.onmessage({ data: { type: 'job', kind: 'cell', reqId: 7, regime: 'dynamic', rho: 0, N: 2, t0: 0, count: 3, ar1: 0.9, winSec: 60 } });
+      } catch (e) {
+        evalErr = String((e && e.message) || e);
+      }
+      T.eq('CONTROL · the worker source runs and answers one time', evalErr + '|' + sent.length, '|1');
+      if (sent.length === 1) {
+        var acc = cells.newAccCell(),
+          foldErr = '';
+        try {
+          cells.foldWorkerBlock(acc, sent[0]);
+        } catch (e) {
+          foldErr = String((e && e.message) || e);
+        }
+        T.eq('🔴 1 · the page adds the message of the worker with no error', foldErr, '');
+        T.eq('🔴 1 · ...each trial has a median or is counted as one with none', acc.medN.o2 + acc.medNone.o2, 3);
+        T.eq('🔴 1 · ...and each window is counted', acc.negTot.o2 + '|' + (acc.medFrom.o2 + acc.negCount.o2), '6|6');
+        /* The real answer above has no trial without a median, so a made-up one reads each count. */
+        var six = ['negCount', 'negTot', 'medFrom', 'medN', 'medThin', 'medNone'],
+          made = { med: { o2: [], h10: [], verity: [] } },
+          acc6 = cells.newAccCell();
+        six.forEach(function (f, i) {
+          made[f] = { o2: i + 1, h10: 0, verity: 0 };
+        });
+        cells.foldWorkerBlock(acc6, made);
+        cells.foldWorkerBlock(acc6, made);
+        T.eq(
+          '🔴 1 · ...and the fold adds each of the six counts',
+          six
+            .map(function (f) {
+              return acc6[f].o2;
+            })
+            .join('|'),
+          '2|4|6|8|10|12'
+        );
+      }
+
+      /* 1b · A block that the page cannot add ends the run with the error. */
+      var lanes = new Function('JOB_TRIES', cut(src, '  function runLanes(', '  /* The blocks of this run') + '\nreturn runLanes;')(2);
+      var calls = 0,
+        ends = [];
+      lanes(
+        [{ ready: true, busy: false }],
+        [{ key: 'a' }, { key: 'b' }],
+        function (rec, j, cb) {
+          calls++;
+          cb({});
+        },
+        function () {
+          throw new Error('made-up fold error');
+        },
+        function () {
+          return false;
+        },
+        function (lost, err) {
+          ends.push(err && err.message);
+        }
+      );
+      T.eq('🔴 1 · a fold that throws ends the stage one time with its error, and no more jobs start', calls + '|' + ends.join(','), '1|made-up fold error');
+      T.ok('🔴 1 · ...and the run rejects with it', /\(l, err\) => \(err \? rej\(err\) : res\(l\)\)/.test(flat));
+
+      /* 2 · The validity companion on both pages. */
+      [
+        ['sensor-trio-power-analysis.js', src, '  const eligible ='],
+        ['sensor-trio-night.js', nsrc, '  function renderNightNav(']
+      ].forEach(function (P) {
+        var body =
+          cut(P[1], '  const COMPANIONS = new Map();', '  function nightKeyOf(') +
+          cut(P[1], '  async function ingestFiles(', P[2])
+            .replace('async function', 'function')
+            .replace(/await /g, '') +
+          '\nreturn { ingest: ingestFiles, companionOf: companionOf, classify: classify, nights: NIGHTS };';
+        var none = function () {
+          return null;
+        };
+        var page = new Function(
+          'NIGHTS',
+          'firstRowTMs',
+          'nightKeyOf',
+          'nightKeyOfMs',
+          'stampMs',
+          'resolveTriple',
+          'renderNightTable',
+          'setRealStatus',
+          'eligible',
+          'renderNightNav',
+          '$',
+          'SELECTED',
+          'RUNNING',
+          'solve',
+          'setStatus',
+          body
+        )(
+          {},
+          none,
+          function () {
+            return '2026-06-10';
+          },
+          none,
+          none,
+          none,
+          none,
+          none,
+          none,
+          none,
+          none,
+          null,
+          false,
+          none,
+          none
+        );
+        var ppg = { name: 'Polar_Sense_ABC123_20260610_220000_PPG.txt', size: 10 },
+          runs = { name: 'Polar_Sense_ABC123_20260610_220000_PPGRUNS.txt', size: 1 };
+        T.eq('CONTROL · the classifier gives a companion no role · ' + P[0], page.classify(runs), null);
+        page.ingest([ppg, runs]);
+        T.ok('🔴 2 · the page keeps the companion and pairs it by name · ' + P[0], page.companionOf(ppg) === runs);
+        T.eq('CONTROL · the stream itself is indexed one time · ' + P[0], (((page.nights['2026-06-10'] || {}).cand || {}).verityPPG || []).length, 1);
+      });
+
+      /* 3, 4, 10 · The checkpoint. */
+      function ckRig(over) {
+        var o = Object.assign({ N: [1, 2], DUR: [60, 120], RHO: [0, 0.3], sigma: 2.7, ar1: 0.9, sdRest: 1.35, sdDyn: 0.3, bins: 10, hi: 100, gen: function genWindow() {} }, over || {});
+        var f = function () {};
+        return new Function(
+          'DKEYS',
+          'DEV',
+          'CFG',
+          'N_GRID',
+          'DUR_GRID',
+          'RHO_GRID',
+          'SD_H_REST',
+          'SD_H_DYN',
+          'HIST_BINS',
+          'HIST_HI',
+          'trialSeed',
+          'rnd',
+          'gauss',
+          'genWindow',
+          'tchSigmas',
+          cut(src, '  const CKPT_MAX_AGE_MS', '  /* The Run button') + cut(src, '  function hashStr(', '  /* §2.7 — THE FILENAME STAMP') + '\nreturn { sigOf: sigOf, usableCk: usableCk };'
+        )(['o2'], { o2: { sigmaRest: o.sigma, resp: 0.45 } }, { ar1: o.ar1 }, o.N, o.DUR, o.RHO, o.sdRest, o.sdDyn, o.bins, o.hi, f, f, f, o.gen, f);
+      }
+      var base = ckRig(),
+        now = 1e9,
+        ck = { sig: base.sigOf(500, 3600), acc: {}, done: { 'c|dynamic|1|0': 1 }, savedAt: now - 1000 };
+      T.ok('🔴 4 · a stopped run of the same settings can continue', base.usableCk(ck, 500, 3600, now) === ck);
+      T.eq('CONTROL · another count of trials starts from zero', base.usableCk(ck, 512, 3600, now), null);
+      T.eq('an old checkpoint is not used', base.usableCk(Object.assign({}, ck, { savedAt: now - 21 * 60000 }), 500, 3600, now), null);
+      T.eq('a checkpoint with no time is not a recent one', base.usableCk(Object.assign({}, ck, { savedAt: null }), 500, 3600, now), null);
+      T.eq('🔴 3 · a checkpoint with no block done is not used', base.usableCk(Object.assign({}, ck, { done: {} }), 500, 3600, now), null);
+      [
+        ['window lengths', { DUR: [60, 300] }],
+        ['correlations', { RHO: [0, 0.5] }],
+        ['device constants', { sigma: 2.8 }],
+        ['window counts', { N: [1, 3] }],
+        ['autocorrelation', { ar1: 0.8 }],
+        ['resting heart-rate spread', { sdRest: 1.4 }],
+        ['dynamic heart-rate spread', { sdDyn: 0.4 }],
+        ['histogram bins', { bins: 20 }],
+        ['histogram limit', { hi: 50 }],
+        [
+          'generator code',
+          {
+            gen: function genWindow() {
+              return 1;
+            }
+          }
+        ]
+      ].forEach(function (c) {
+        T.eq('🔴 10 · other ' + c[0] + ' make the checkpoint unusable', ckRig(c[1]).usableCk(ck, 500, 3600, now), null);
+      });
+      T.ok('🔴 3 · the GPU lane saves no checkpoint at Cancel', /if \(!GPU_OK\) \{ note = [^;]*; if \(Object\.keys\(done\)\.length\) \{ const kept = await ckptSave\(/.test(flat));
+      T.eq('...so the page saves in three places only: a block, Cancel and a short run', flat.split('ckptSave({').length - 1, 3);
+      T.ok('🔴 a full GPU run is not a short run', /const short = GPU_OK \? null : shortRun\(/.test(flat));
+      T.ok('🔴 4 · the Run button calls the function that can resume', /\$\('runBtn'\)\.addEventListener\('click', \(\) => runOrResume\(\)/.test(flat));
+
+      /* 6 · The bias. The interval is narrow, and it is around a wrong value. */
+      var truth = new Function(
+        'N_GRID',
+        cut(src, '  function minN(devRes, target) {', '  /* The same table with the bias') +
+          cut(src, '  function minNTrue(', '  // correlated-error sweep') +
+          '\nreturn { minN: minN, minNTrue: minNTrue };'
+      )([1, 2]);
+      var off = { 1: { half: 0.1, ciLo: 1.2, ciHi: 1.4 }, 2: { half: 0.05, ciLo: 1.25, ciHi: 1.35 } };
+      T.eq('CONTROL · the width alone passes at N = 1', truth.minN(off, 0.25), 1);
+      T.eq('🔴 6 · with the bias, no N reaches the target', truth.minNTrue(off, 0.25, 1.86), null);
+      T.eq('🔴 6 · an interval that is far off on its lower side only does not reach it', truth.minNTrue({ 1: { ciLo: 0.5, ciHi: 1.4 } }, 0.25, 1.3), null);
+      T.eq('🔴 6 · ...nor one that is far off on its upper side only', truth.minNTrue({ 1: { ciLo: 1.2, ciHi: 2.1 } }, 0.25, 1.3), null);
+      T.eq('CONTROL · an interval around the planted value reaches it', truth.minNTrue(off, 0.25, 1.3), 1);
+      T.eq('an empty cell reaches nothing', truth.minNTrue({ 1: { ciLo: null, ciHi: null } }, 0.25, 0), null);
+      var noteOf = new Function('DKEYS', 'TARGETS', 'DEV', cut(src, '  function minNoteText(', '  function fillMinNote(') + '\nreturn minNoteText;')(['o2', 'h10'], [0.5, 0.25], {
+        o2: { name: 'Ring' },
+        h10: { name: 'Strap' }
+      });
+      var note = noteOf({ resting: { o2: { 0.5: 1, 0.25: null }, h10: { 0.5: null, 0.25: null } } });
+      T.ok('🔴 6 · the note below the table names the device that stays off, and only that one', note.indexOf('Strap') > 0 && note.indexOf('Ring') < 0, note);
+
+      /* 7 · An empty cell. */
+      var empty = cells.finalizeCell(cells.newAccCell(), { o2: 1, h10: 1, verity: 1 });
+      T.eq('🔴 7 · a cell with no window has no rate', empty.o2.negRate, null);
+
+      /* 8, 9 · Text legs: the realm draws no page and starts no Worker. */
+      T.ok('🔴 8 · each result starts with no window-length sweep of an earlier run', /duration: null, minMinutes: null, shortRun: null, rhoReason: null \}\);/.test(flat));
+      T.ok('🔴 8 · the serial lane stops at Cancel', /if \(CANCEL \|\| !dyn \|\| !rest \|\| !rhoS\) \{ abortRun\(\);/.test(flat) && flat.split('if (CANCEL) return null;').length - 1 === 2);
+      T.ok('🔴 9 · the rate reads the work of this run only', /rate = \(doneWork - work0\) \/ \(el \|\| 1\);/.test(flat));
+      T.ok('🔴 9 · a resumed or a short run sets no stored rate', /if \(!work0 && !short\) persistRate\(secs\);/.test(flat));
+    });
     group("the paper's power tool and the gated TCH kernel compute the same hat", 'sensor-trio · tch-parity', function (T) {
       var K = env.IntegratorTCH;
       var src = env.sources && env.sources['sensor-trio-power-analysis.js'];
@@ -64803,7 +65194,11 @@
          `veritySourceNote` helper. Surfaced on purpose. */
       /* sensor-trio-worker.js 46 -> 47 on 2026-12-23: the payload gains `cornerReason`, why each null corner
          of `sigma` is null. The night page reads it in its `whyNoSigma` helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 47, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 47 -> 51 on 2026-12-25: the `cell` answer gains `medFrom`, `medN`, `medThin` and
+         `medNone`, how many windows stand behind each median and which trials had few or none. The power page
+         reads all four where it adds the answers of the workers (`sensor-trio-power-analysis.js`), outside a
+         handler body. Without them its pooled counts were not numbers. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
