@@ -58540,6 +58540,27 @@
         ''
       );
       T.ok('…and the guide card describes it nowhere', !OLD_MODEL.test(guide));
+
+      /* (5) THE BODY OF THE GUIDE IS THE GENERATED BODY (residue row
+         2026-12-25-the-eegdex-guide-does-not-agree-with-its-manifest). The guide says that its cards come
+         from the manifest, and it had 25 of the 37 metrics. The authored parts are the head, the footer
+         and the one provenance phrase below. To repair a red here, run `dex-gen.js` and copy its body. */
+      var bodyOf = function (html) {
+        var from = html.indexOf('<body'),
+          to = html.lastIndexOf('</script>');
+        if (from < 0 || to < from) return null;
+        return html.slice(from, to).replace('cards generated from eegdex.manifest.json · page shell authored<br>', 'generated from eegdex.manifest.json<br>').split('\n');
+      };
+      var firstDiff = function (a, b) {
+        if (!a || !b) return 'a body is absent';
+        for (var i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return 'body line ' + (i + 1) + ': guide "' + a[i] + '", generated "' + b[i] + '"';
+        return '';
+      };
+      var want = CM.eegdexGenerated ? bodyOf(CM.eegdexGenerated) : null,
+        got = bodyOf(guide);
+      T.eq('the generated page has one card for each metric of the manifest', want ? want.join('\n').split('<div class="mc"').length - 1 : null, ms.length);
+      T.eq('the body of the EEGDex guide is the generated body', firstDiff(got, want), '');
+      T.ok('control: a guide that lost one card is refused', firstDiff(got && bodyOf(guide.replace('<div class="mc"', '<div class="lost"')), want) !== '');
     });
 
     /* ── A LAYER NOTHING READS IS A LAYER NOTHING CHECKS ─────────────────────────────────────────
