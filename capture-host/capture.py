@@ -12635,7 +12635,7 @@ async def _archive_transfer(
                 "archive: %s NOT confirmed on %s — %s (night stays held)", night, target.get("host"), res["detail"]
             )
             if res.get("link_failure"):
-                return  # a failing link will fail for every night; stop rather than hammer it
+                return  # not about this night (`_LINK_FAILURE_RCS`): the next one gets the same answer
             continue
         # The same question as `archive_night`: does the night still read as it did BEFORE the push? A file
         # that is written after the check and before the marker is older than the marker, so nothing else sees it.
@@ -13177,11 +13177,18 @@ def _dest_blocker(dest: str, mnt: dict | None) -> str | None:
     With a target of the mount kind in the config, the answer is `storage_targets.dest_status`: a network
     share must be MOUNTED, because its mountpoint with no mount is an empty folder on the boot disk, and
     `isdir` says yes to that folder. A `dest` with no target keeps the `isdir` test, because a served
-    folder is a permitted dest there."""
+    folder is a permitted dest there.
+
+    THE TARGET AND THE DEST MUST BE ONE PLACE. A config written by hand can hold a mounted share as the
+    target and a `dest` on the boot disk: the share is ready, the folder is there, and each copy goes to
+    the boot disk. So with a target the `dest` is its mountpoint or a folder inside it, by resolved path."""
     if mnt is not None:
         status = storage_targets.dest_status(mnt)
         if not status["ready"]:
             return str(status["reason"])
+        mp = str(mnt.get("mountpoint"))
+        if not nightarchive.is_or_inside(mp, dest):
+            return f"{dest} is not {mp}, the mountpoint of the target, and is not inside it"
     if not os.path.isdir(dest):
         return "it is not present (backup volume unmounted?)"
     return None

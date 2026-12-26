@@ -78,10 +78,11 @@ def test_a_timeout_is_124_and_names_the_bound(recorded_exec, monkeypatch):
     assert rc == 124 and "1800s" in out
 
 
-def test_an_os_error_is_1_and_carries_the_exception(recorded_exec):
+def test_an_os_error_is_126_and_carries_the_exception(recorded_exec):
+    """ITS OWN CODE. It was 1, and 1 is what `ssh … test -d` exits when the remote says "no folder", so
+    a program that could not start read as "connected, but the folder is not there"."""
     recorded_exec.reply = lambda argv: OSError("no such device")
-    rc, out = _run(st._run(["rsync", "x", "y"], 5))
-    assert rc == 1 and "OSError" in out and "no such device" in out
+    assert _run(st._run(["rsync", "x", "y"], 5)) == (126, "rsync: cannot start — OSError('no such device')")
 
 
 # ── push_night: "we ran a copy" is not "a second copy exists" ───────────────────────────────────────

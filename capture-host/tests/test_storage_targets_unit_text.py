@@ -160,10 +160,9 @@ def test_a_configured_port_reaches_the_login_step(target, port):
     ],
 )
 def test_the_login_step_falls_back_to_the_iana_port_on_an_unvalidated_target(proto, share, port):
-    """`validate()` always fills `port` in, so this literal fallback is unreachable through it — and
-    reachable exactly where `mount_unit` says it defends itself: a plain dict that never went through
-    validation, which on this box means a target persisted before `validate()` grew its current checks.
-    That path still has to emit a correct login command, because the operator pastes it as root."""
+    """A plain dict that never went through validation, which on this box means a target persisted
+    before `validate()` grew its current checks. `mount_unit` validates it (since 2026-12-26), and
+    `validate` fills the port in. The login command must be correct, because the operator pastes it as root."""
     steps = st.mount_unit(
         {
             "protocol": proto,
@@ -182,16 +181,20 @@ def test_a_target_with_no_host_or_no_share_gets_no_unit(target, share):
     for gone in ("host", "share"):
         for empty in ({}, {gone: None}, {gone: ""}):
             bare = {k: v for k, v in {**target, "share": share, "kind": "mount"}.items() if k != gone} | empty
-            with pytest.raises(
-                st.StorageError, match=r"^invalid host ''$" if gone == "host" else "^share is required$"
-            ):
+            # The texts are `validate`'s since 2026-12-26: `mount_unit` calls it and has no second checker.
+            no_host = r"^invalid host '' — a hostname, IPv4, or \[IPv6\]$"
+            no_share = "^target IQN/NQN is required$" if target in (ISCSI, NVMEOF) else "^share is required$"
+            with pytest.raises(st.StorageError, match=no_host if gone == "host" else no_share):
                 st.mount_unit(bare)
 
 
-def test_a_target_that_states_another_kind_or_no_mountpoint_gets_no_unit():
-    with pytest.raises(st.StorageError, match="only a mount-kind target"):
-        st.mount_unit({**NFS, "kind": "transfer"})
-    with pytest.raises(st.StorageError, match="needs a mountpoint"):
+def test_a_transfer_protocol_or_no_mountpoint_gets_no_unit_and_a_stated_kind_is_not_read():
+    """The protocol gives the kind. Until 2026-12-26 a stated `kind: transfer` on an NFS target refused
+    the unit; now the stated value is not read, as in `validate`."""
+    assert st.mount_unit({**NFS, "kind": "transfer"}) == st.mount_unit(NFS)
+    with pytest.raises(st.StorageError, match="^only a mount-kind target has a mount unit$"):
+        st.mount_unit({"protocol": "rsync", "kind": "mount", "host": "nas.example", "share": "/vol/tepna"})
+    with pytest.raises(st.StorageError, match="^mountpoint is required$"):
         st.mount_unit({**NFS, "kind": "mount", "mountpoint": ""})
 
 

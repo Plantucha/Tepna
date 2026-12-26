@@ -345,6 +345,22 @@ CHECK_ISMOUNT = "has a filesystem mounted on it"
 CHECK_ROOT = "is under an allowed mount root"
 
 
+def _mounts(target: dict) -> bool:
+    """Is this a mount-kind target? THE PROTOCOL DECIDES, as in `validate`; a stored `kind` is not read."""
+    proto = target.get("protocol")
+    return proto in PROTOCOLS and PROTOCOLS[proto][0] == "mount"
+
+
+def push_refusal(target: dict) -> str | None:
+    """Why `push_night` cannot send to this target, or None for the one protocol it sends (rsync)."""
+    proto = target.get("protocol")
+    if proto == "rsync":
+        return None
+    if not proto:
+        return "no protocol is configured"
+    return f"{proto} transfer is not implemented on the box yet — configure it as a mount target, or use rsync"
+
+
 def dest_status(target: dict) -> dict:
     """Is this target ready to receive a night RIGHT NOW?
 
@@ -355,11 +371,13 @@ def dest_status(target: dict) -> dict:
 
     `checked` NAMES THE CRITERION THIS CALL APPLIED, for a caller that reports the answer to a person,
     and it is `None` wherever no filesystem call ran at all — the mountpoint that never cleared the root
-    guard, and a transfer target, which is probed by `test_target` instead. Absence of a measurement is
+    guard, and a transfer target. An rsync target is ready here and `test_target` probes it; each other
+    transfer target is not ready, with the reason `push_night` gives when it refuses. Absence of a measurement is
     null here and never a reassuring string (CLAUDE.md §∅). It names the TEST, not the outcome, so an
     unmounted mountpoint still reports the criterion it failed."""
-    kind = target.get("kind") or PROTOCOLS.get(target.get("protocol", ""), ("transfer",))[0]
-    if kind == "mount":
+    # A stored `kind` is not read: an NFS target that said `kind: transfer` got "ready" here with no
+    # look at its mountpoint.
+    if _mounts(target):
         mp = target.get("mountpoint") or ""
         # SELF-DEFENDING, not caller-trusting. `validate()` already constrains the mountpoint, but this
         # function takes a plain dict and nothing stops a future caller handing it one that never went
@@ -380,7 +398,7 @@ def dest_status(target: dict) -> dict:
             }
         if target.get("protocol") == "local":
             # `mp` was already validated by the mount-branch guard above (line 337):
-            # we are inside `if kind == "mount"` and past the early return, so
+            # we are inside `if _mounts(target)` and past the early return, so
             # `mp` is truthy and under an allowed root. No re-validation needed.
             ok = os.path.isdir(mp)
             return {
@@ -404,12 +422,10 @@ def dest_status(target: dict) -> dict:
                 else f"{mp} does not exist — create it and install the generated mount unit"
             ),
         }
-    return {
-        "ready": True,
-        "path": None,
-        "checked": None,
-        "reason": None,
-    }  # a transfer target is probed by test_target(), not by a filesystem check
+    # A target that `push_night` refuses is NOT READY, and the reason is the refusal. "Ready" for a
+    # protocol with no sender, for an unknown protocol or for an empty target was a promise with nothing
+    # behind it. An rsync target is probed by test_target(), not by a filesystem check.
+    return {"ready": push_refusal(target) is None, "path": None, "checked": None, "reason": push_refusal(target)}
 
 
 def mount_target_of(acfg: object) -> dict | None:
@@ -449,6 +465,9 @@ def _unit_value(v: str) -> str:
     return v.replace("%", "%%")
 
 
+_CRED_OPT = re.compile(r"(?:^|,)credentials=")  # a mount option list that names its credentials file
+
+
 def mount_unit(target: dict) -> dict:
     """The systemd .mount unit the OPERATOR installs once, as root. Returned as text for copy-paste —
     Vigil never writes into /etc and never runs `mount` (see the module header on privilege).
@@ -467,30 +486,18 @@ def mount_unit(target: dict) -> dict:
     The reachable trigger is an UPGRADE, not a hand-edited config: `validate()` gained its charset check
     only in 46a43f7 (2026-07-26 09:21), so a target persisted before that commit is already sitting in
     config.yaml and flows straight through."""
-    if (target.get("kind") or PROTOCOLS[target["protocol"]][0]) != "mount":
-        raise StorageError("only a mount-kind target has a mount unit")
+    # `validate` FIRST, on whatever came in. This function re-checked the mountpoint, the host and the
+    # share by itself, and read the port, the options and the credentials path raw. A stored port of
+    # `3260; touch /tmp/x #` reached the iscsiadm step, and a newline in the options added a section to
+    # the unit. One checker for each field, and it is the one that the save path uses.
+    target = validate(target)
     proto = target["protocol"]
-    if not target.get("mountpoint"):
-        raise StorageError("a mount-kind target needs a mountpoint")
-    mp = _abs_path(target["mountpoint"], "mountpoint")
-    if not _under_allowed_root(mp):
-        raise StorageError(
-            f"mountpoint must live under one of {', '.join(MOUNT_ROOTS)} — refusing to "
-            f"emit a root-installed unit for {mp}"
-        )
-    unit_name = unit_escape_path(mp) + ".mount"
+    if target["kind"] != "mount":
+        raise StorageError("only a mount-kind target has a mount unit")
     if proto == "local":
         raise StorageError("a local path needs no mount unit")
-    # `host` and `share` reach the unit body and the iscsiadm/nvme steps, and this text is pasted as
-    # root — so they are re-checked here for the same reason the mountpoint is. An absent one is refused
-    # too: a unit with `What=:/vol` installs, and then fails at each boot.
-    host = str(target.get("host") or "")
-    if not _HOST_RE.fullmatch(host):
-        raise StorageError(f"invalid host {host!r}")
-    # Per-protocol, exactly as `validate` splits it: an NFS export is an absolute PATH, everything
-    # else is a share/IQN/NQN name. Applying the name rule to all of them would reject every legal
-    # NFS target — an over-correction that breaks the working case to guard the broken one.
-    share = _abs_path(target.get("share"), "share") if proto == "nfs" else _share_name(target.get("share"), "share")
+    mp, host, share = target["mountpoint"], target["host"], target["share"]
+    unit_name = unit_escape_path(mp) + ".mount"
     opts = target.get("options") or ""
     cred = target.get("credentials_file")
 
@@ -502,6 +509,10 @@ def mount_unit(target: dict) -> dict:
         default_opts = "_netdev,noatime,vers=3.1.1,uid=tepna,gid=tepna,file_mode=0644,dir_mode=0755"
         if cred:
             default_opts += f",credentials={cred}"
+            # The target's own options replace the defaults, and the credentials file is not a default:
+            # the operator gave it in its own field. Without this line the unit mounted with no account.
+            if opts and not _CRED_OPT.search(opts):
+                opts += f",credentials={cred}"
         else:
             default_opts += ",guest"
     else:
@@ -529,11 +540,11 @@ def mount_unit(target: dict) -> dict:
     if proto == "iscsi":
         steps.insert(
             0,
-            f"sudo iscsiadm -m discovery -t st -p {host}:{target.get('port', 3260)} && "
+            f"sudo iscsiadm -m discovery -t st -p {host}:{target['port']} && "
             f"sudo iscsiadm -m node -T {shlex.quote(share)} --login",
         )
     elif proto == "nvmeof":
-        steps.insert(0, f"sudo nvme connect -t tcp -a {host} -s {target.get('port', 4420)} -n {shlex.quote(share)}")
+        steps.insert(0, f"sudo nvme connect -t tcp -a {host} -s {target['port']} -n {shlex.quote(share)}")
     return {"unit_name": unit_name, "unit": body, "steps": steps}
 
 
@@ -616,7 +627,10 @@ async def _run(argv: list[str], timeout: float) -> tuple[int, str]:
     except asyncio.TimeoutError:
         return 124, f"timed out after {timeout:.0f}s"
     except OSError as e:
-        return 1, repr(e)
+        # ITS OWN CODE, never 1. An ssh `test -d` that the remote answers "no" exits 1, so a program that
+        # could not start read as "connected, but the folder is not there". 126 is the shell's code for
+        # a command that is there and cannot run.
+        return 126, f"{argv[0]}: cannot start — {e!r}"
 
 
 def target_name(target: dict) -> str:
@@ -627,18 +641,14 @@ def target_name(target: dict) -> str:
 
 async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: tuple[str, ...] = ()) -> dict:
     """Mirror one night directory to a transfer target. Returns
-    {ok, verified, detail}, and `link_failure` on a failure: true when the LINK failed, so the next night
-    would fail too, and false when this one night did. `verified` is only true when a follow-up --dry-run finds NOTHING left to
+    {ok, verified, detail}, and `link_failure` on a failure: true when the next night would fail for the
+    same reason (`_LINK_FAILURE_RCS`), and false when this one night did. `verified` is only true when a follow-up --dry-run finds NOTHING left to
     transfer, i.e. the remote genuinely matches. That distinction is the same one VIGIL-HARDENING-II §1.3
     had to make for the local mirror: "we ran a copy" is not "a second copy exists", and only the latter
     may release a night to the retention gate."""
-    if target.get("protocol") != "rsync":
-        return {
-            "ok": False,
-            "verified": False,
-            "detail": f"{target.get('protocol')} transfer is not implemented on the box yet — "
-            f"configure it as a mount target, or use rsync",
-        }
+    refusal = push_refusal(target)
+    if refusal is not None:
+        return {"ok": False, "verified": False, "detail": refusal}
     rc, out = await _run(rsync_argv(src, target, only=only), timeout)
     if rc != 0:
         return {
@@ -687,10 +697,13 @@ def _pending_items(dry_run_out: str) -> list[str]:
     ]
 
 
-# rsync exit codes that mean THE LINK, not this tree: 255 = ssh failed, plus our own 124 (timeout) and
-# 127 (rsync not installed). Any of these while confirming one night says nothing can be confirmed
-# about the rest this cycle — stop asking, hold everything.
-_LINK_FAILURE_RCS = frozenset({255, 124, 127})
+# Exit codes that are NOT ABOUT THIS TREE, so the next night gets the same answer: stop asking and hold
+# each night. 255 = ssh failed. 30 = rsync's timeout in data send or receive, and 10 = its socket error;
+# both are the link. 12 = an error in rsync's protocol data stream: the far end stopped in the middle,
+# which a link that broke gives and a full remote disk gives too, so the code does not say which. Our
+# own: 124 (timeout), 127 (the program is not installed) and 126 (it is there and cannot start).
+# The name and the `link_failure` key are older than 12 and 126; read them as "stop the loop".
+_LINK_FAILURE_RCS = frozenset({255, 30, 12, 10, 124, 127, 126})
 
 
 async def confirm_night(
@@ -733,11 +746,15 @@ async def confirm_nights(captures: str, nights, target: dict, timeout: float = 3
     return out
 
 
+def _said(out: str) -> str:
+    """The last 400 characters of what a program printed: enough for its error, short enough for the page."""
+    return out.strip()[-400:]
+
+
 async def test_target(target: dict, timeout: float = 25.0) -> dict:
     """Probe a target without moving a night. Mount kinds are a filesystem question; rsync actually
     talks to the server so a wrong key or path fails HERE rather than at 03:00."""
-    kind = target.get("kind") or PROTOCOLS[target["protocol"]][0]
-    if kind == "mount":
+    if _mounts(target):
         st = dest_status(target)
         # NAMES THE TWO CHECKS THAT RAN, and never "writable". `dest_status` stats the path and does
         # nothing else, so this arm cannot answer the question the operator presses the button to ask.
@@ -747,12 +764,9 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
             "ok": st["ready"],
             "detail": st["reason"] or f"{st['path']} {CHECK_ROOT} and {st['checked']} — no write was attempted",
         }
-    if target.get("protocol") != "rsync":
-        return {
-            "ok": False,
-            "detail": f"{target['protocol']} is not implemented as a transfer target "
-            f"yet — configure it as a mount instead",
-        }
+    refusal = push_refusal(target)
+    if refusal is not None:
+        return {"ok": False, "detail": refusal}
     # DEAD SINCE 12e6a4458, and removed on 2026-11-29 while the two strings below it were corrected.
     # Two lines here built an rsync command line over `/dev/null/` and then rewrote its source operand.
     # Nothing read the list again: the probe below runs `rsync --version` and then a plain ssh `test -d`,
@@ -760,8 +774,10 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     # surfaced it — every mutation of a line no caller reads survives by construction, and an
     # equivalence entry over such a line would hide it for good.
     rc, out = await _run(["rsync", "--version"], 5)
-    if rc != 0:
+    if rc == 127:
         return {"ok": False, "detail": "rsync is not installed on this box (apt install rsync)"}
+    if rc != 0:  # it is there and did not run: that is not "not installed"
+        return {"ok": False, "detail": _said(out) or f"rsync exit {rc}"}
     ssh = [
         "ssh",
         "-p",
@@ -776,7 +792,11 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     if target.get("identity"):
         ssh += ["-i", target["identity"]]
     who = f"{target['user']}@{target['host']}" if target.get("user") else target["host"]
-    rc, out = await _run(ssh + ["--", who, "test", "-d", target["share"]], timeout)
+    # ssh takes an IPv6 address with NO brackets (`[::1]` is a host NAME to it, and no name resolves).
+    # The brackets are rsync's and the display's, so `who` keeps them for the text below.
+    bare = target["host"].removeprefix("[").removesuffix("]")
+    dest = f"{target['user']}@{bare}" if target.get("user") else bare
+    rc, out = await _run(ssh + ["--", dest, "test", "-d", target["share"]], timeout)
     if rc == 0:
         # THE SAME OVERSTATEMENT AS THE MOUNT ARM, one branch down, and the row that named the mount arm
         # (`2026-11-28-test-target-claims-writable-without-a-write-probe`) did not reach it. The command
@@ -787,5 +807,12 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
             "detail": f"{who}:{target['share']} is reachable and is a directory there — no write was attempted",
         }
     if rc == 1:
-        return {"ok": False, "detail": f"connected, but {target['share']} is not a directory there"}
-    return {"ok": False, "detail": out.strip()[-400:] or f"ssh exit {rc}"}
+        # `test -d` said no. What the remote printed stays in the answer: a login shell that refuses the
+        # command exits 1 also, and only its text tells the two apart.
+        said = _said(out)
+        return {
+            "ok": False,
+            "detail": f"connected, but {target['share']} is not a directory there"
+            + (f" — the remote said: {said}" if said else ""),
+        }
+    return {"ok": False, "detail": _said(out) or f"ssh exit {rc}"}

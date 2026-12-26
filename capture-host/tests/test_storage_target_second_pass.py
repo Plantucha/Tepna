@@ -274,6 +274,77 @@ def test_a_ready_target_with_a_dest_that_is_not_there_is_not_ready(tmp_path, mon
     assert capture._dest_blocker(str(mp / "tepna"), mnt) == "it is not present (backup volume unmounted?)"
 
 
+def _wrong_dest(dest, mp):
+    return f"{dest} is not {mp}, the mountpoint of the target, and is not inside it"
+
+
+def test_a_dest_that_is_not_the_mountpoint_of_the_target_gets_no_copy(tmp_path, monkeypatch, caplog):
+    """The share is mounted and ready, and the `dest` is a folder on a different disk. Each copy went
+    there, and the marker and the retention gate then read it as the second copy."""
+    _roots(monkeypatch, tmp_path)
+    cap, mp, other = tmp_path / "captures", tmp_path / "nas", tmp_path / "bootdisk" / "archive"
+    mp.mkdir()
+    other.mkdir(parents=True)
+    _three_mirrored_nights(cap, other)  # the state that the old loop left: a copy and a marker for each night
+    _night(cap, "2031-01-02")
+    _mounted(monkeypatch, mp)
+    mnt = st.mount_target_of({"target": _nfs(mp)})
+    assert capture._dest_blocker(str(other), mnt) == _wrong_dest(other, mp)
+    assert capture._dest_blocker(str(other), None) is None, "with no target, a folder that is there is a dest"
+
+    cfg = {"archive": {"enabled": True, "dest": str(other), "target": _nfs(mp)}}
+    _one_cycle(monkeypatch)
+    with caplog.at_level("WARNING"):
+        asyncio.run(capture.archive_poller(cfg, str(tmp_path)))
+    assert sorted(os.listdir(other)) == list(NIGHTS), "the loop sent no new night"
+    assert not (cap / "2031-01-02" / MARKER).exists()
+    assert capture.STATUS["archive"]["dest_present"] is False
+    assert [r.getMessage() for r in caplog.records] == [
+        f"archive: dest {other} is not ready — {_wrong_dest(other, mp)}; skipping until it is (never "
+        "creating it on the boot disk)"
+    ]
+    assert nightarchive.unarchived_nights(str(cap), str(other)) == {"2031-01-02"}, "the old question releases three"
+    assert capture._mirror_unconfirmed(str(cap), str(other), mnt) == {"2031-01-02", *NIGHTS}
+
+
+def test_a_dest_below_the_mountpoint_of_the_target_gets_the_copy(tmp_path, monkeypatch):
+    _roots(monkeypatch, tmp_path)
+    cap, mp = tmp_path / "captures", tmp_path / "nas"
+    below = mp / "tepna" / "nights"
+    below.mkdir(parents=True)
+    _night(cap, NIGHTS[0])
+    _mounted(monkeypatch, mp)
+    mnt = st.mount_target_of({"target": _nfs(mp)})
+    assert capture._dest_blocker(str(below), mnt) is None
+    cfg = {"archive": {"enabled": True, "dest": str(below), "target": _nfs(mp)}}
+    _one_cycle(monkeypatch)
+    asyncio.run(capture.archive_poller(cfg, str(tmp_path)))
+    assert (below / NIGHTS[0] / "Polar_H10_1_ECG.txt").exists()
+    assert (cap / NIGHTS[0] / MARKER).exists()
+    assert capture._mirror_unconfirmed(str(cap), str(below), mnt) == set()
+
+
+def test_the_dest_and_the_mountpoint_are_compared_by_resolved_path(tmp_path, monkeypatch):
+    """A link into the share is inside it. A path whose TEXT is below the mountpoint, and which leads
+    out of the share, is not."""
+    _roots(monkeypatch, tmp_path)
+    mp, other = tmp_path / "nas", tmp_path / "bootdisk"
+    (mp / "tepna").mkdir(parents=True)
+    other.mkdir()
+    link_in, link_out = tmp_path / "to-nas", mp / "leads-out"
+    link_in.symlink_to(mp / "tepna", target_is_directory=True)
+    link_out.symlink_to(other, target_is_directory=True)
+    _mounted(monkeypatch, mp)
+    mnt = st.mount_target_of({"target": _nfs(mp)})
+    assert capture._dest_blocker(str(link_in), mnt) is None
+    assert capture._dest_blocker(str(link_out), mnt) == _wrong_dest(link_out, mp)
+    assert capture._dest_blocker(str(tmp_path / "nas2"), mnt) == _wrong_dest(tmp_path / "nas2", mp)
+    assert nightarchive.is_or_inside(str(mp), str(mp)) is True
+    assert nightarchive.is_or_inside(str(mp), str(tmp_path)) is False, (
+        "the folder that HOLDS the mountpoint is not inside it"
+    )
+
+
 def test_no_second_night_goes_when_the_share_leaves_in_the_middle_of_a_cycle(tmp_path, monkeypatch):
     _roots(monkeypatch, tmp_path)
     cap, mp = tmp_path / "captures", tmp_path / "nas"

@@ -584,14 +584,19 @@ def same_folder(a: str, b: str) -> bool:
     return (sa.st_dev, sa.st_ino) == (sb.st_dev, sb.st_ino)
 
 
-def dest_in_captures(captures_dir: str, dest: str) -> bool:
-    """True when `dest` IS the captures folder, or is a place inside it. A mirror there is no second copy.
+def is_or_inside(outer: str, path: str) -> bool:
+    """True when `path` IS the folder `outer`, or is a place inside it.
 
     `realpath` goes first, so a symbolic link gets the answer of the place it points at, and `commonpath`
     compares whole path components. Two different resolved paths can still name one folder (a bind
     mount), and `same_folder` finds that case."""
-    rd, rc = os.path.realpath(dest), os.path.realpath(captures_dir)
-    return os.path.commonpath([rd, rc]) == rc or same_folder(rd, rc)
+    rp, ro = os.path.realpath(path), os.path.realpath(outer)
+    return os.path.commonpath([rp, ro]) == ro or same_folder(rp, ro)
+
+
+def dest_in_captures(captures_dir: str, dest: str) -> bool:
+    """True when `dest` IS the captures folder, or is a place inside it. A mirror there is no second copy."""
+    return is_or_inside(captures_dir, dest)
 
 
 def _signatures(night_dir: str, marker: str) -> dict[str, tuple[int, int] | None]:
