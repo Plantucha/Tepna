@@ -131420,6 +131420,13 @@
         null
       );
       T.eq('…or at a row where the two clocks step back', back(axis([[240, -90, -200]])), null);
+      // The host is behind the axis by 50 s, which is less than the bound of 60 s.
+      var small = axis([
+        [60, -50, 0],
+        [240, 0, 100]
+      ]);
+      T.eq('…or after a host step that is smaller than the bound', back(small), null);
+      T.approx('…and there too, the row after the step is one sample later', small[240 * FS], 240, 0.1);
       T.approx(
         '…and the row after the step is one sample later',
         axis([
