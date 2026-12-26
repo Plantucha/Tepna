@@ -77,11 +77,14 @@ class _Control:
     """The PMD control point: write a command, await its indication.
 
     The queue exists because control-point replies are INDICATIONS on a different characteristic from
-    the one we write; pairing them by arrival order is the only ordering the protocol gives us, so the
-    probe is strictly one command in flight at a time."""
+    the one we write. The probe keeps one command in flight at a time, and a frame counts as the reply
+    only when it answers THAT command (`_answers`): a late status reply once stood in for the ack of the
+    STOP, and the START went out with no proof that STOP works. Each frame left out goes to
+    `other_replies` of `report`."""
 
-    def __init__(self, client: BleakClient):
+    def __init__(self, client: BleakClient, report: dict | None = None):
         self.client, self.q = client, asyncio.Queue[bytes]()
+        self.report = {} if report is None else report
 
     def _on_indication(self, _sender, data: bytearray):
         self.q.put_nowait(bytes(data))
@@ -91,18 +94,37 @@ class _Control:
 
     async def send(self, cmd: bytes, timeout: float | None = None) -> bytes | None:
         while not self.q.empty():  # drop stale replies from a previous command
-            self.q.get_nowait()
+            self._leave_out(self.q.get_nowait())
         await self.client.write_gatt_char(pmd.PMD_CONTROL, cmd, response=True)
         try:
-            return await asyncio.wait_for(self.q.get(), CP_REPLY_TIMEOUT_S if timeout is None else timeout)
+            # ONE budget for the command, however many other frames arrive inside it.
+            return await asyncio.wait_for(self._reply_to(cmd), CP_REPLY_TIMEOUT_S if timeout is None else timeout)
         except asyncio.TimeoutError:
             return None
+
+    async def _reply_to(self, cmd: bytes) -> bytes:
+        while not _answers(cmd, frame := await self.q.get()):
+            self._leave_out(frame)
+        return frame
+
+    def _leave_out(self, frame: bytes) -> None:
+        self.report.setdefault("other_replies", []).append(frame.hex())
+
+
+def _answers(cmd: bytes, frame: bytes) -> bool:
+    """Is `frame` the reply to `cmd`? An enveloped reply names its opcode in byte 1. A bare one names
+    nothing, and only a status reply has that form (`pmd.parse_status_response`)."""
+    if frame[:1] == bytes([pmd.CTRL_RESPONSE_MARKER]):
+        return frame[1:2] == cmd[:1]
+    return cmd == pmd.status_cmd()
 
 
 def _status_of(reply: bytes | None) -> dict:
     if reply is None:
         return {"error": "no reply to status"}
     parsed = pmd.parse_status_response(reply)
+    if not parsed:  # an error reply, for one: the H10 answers `f0050001`
+        return {"error": f"the status reply names no measurement: {reply.hex() or 'empty'}"}
     return {pmd.MEAS_NAME[m]: pmd.ACTIVE_NAME.get(st, st) for m, st in sorted(parsed.items())}
 
 
@@ -143,7 +165,7 @@ async def _stop_on_new_link(dev, adapter: str | None, meas: int, out: dict) -> b
         tries.append(got)
         try:
             async with BleakClient(dev, adapter=adapter) if adapter else BleakClient(dev) as client:
-                cp = _Control(client)
+                cp = _Control(client, got)
                 await cp.start()
                 stopped = await _stop_and_read(cp, meas, got)
         except _LINK_ERRORS as exc:
@@ -211,7 +233,7 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
     # every run took the error path, and the success path went unexercised. Own the exit explicitly.
     started, stopped = False, None
     try:
-        cp = _Control(client)
+        cp = _Control(client, out)
         await cp.start()
 
         out["status_before"] = _status_of(await cp.send(pmd.status_cmd()))
@@ -254,12 +276,14 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
             # It also read status TWICE, so the status it published could not certify the boolean.
             reply = await cp.send(pmd.status_cmd())
             out["status_during"] = _status_of(reply)
-            recording = pmd.is_recording(pmd.parse_status_response(reply), meas) if reply is not None else None
+            # An ERROR reply parses to `{}` too, and it says nothing of a recording (as in `_stop_and_read`).
+            states = pmd.parse_status_response(reply or b"")
+            recording = pmd.is_recording(states, meas) if states else None
             out["recording_confirmed_by_device"] = recording
             out["verdict"] = (
                 "FORCED RECORDING CONFIRMED — the device reports it is recording to flash"
                 if recording
-                else f"start was answered '{name}' but the device did not answer the status query, so "
+                else f"start was answered '{name}' but the status query got no measurement state, so "
                 "whether it is recording was NOT established"
                 if recording is None
                 else f"start was answered '{name}' but the device does not report recording"
