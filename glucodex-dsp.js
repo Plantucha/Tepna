@@ -146,24 +146,39 @@
     if (b > 12) return { d: b, mo: a };
     return preferDMY ? { d: a, mo: b } : { d: b, mo: a };
   }
+  /* The two shapes whose first two fields are a day and a month in an order the file must prove: a date
+     with a time, and a bare date. LibreView writes the date with hyphens or slashes and the time in 12 or
+     24 hours, by the settings of the account, so the separator is either one, the same on both sides.
+     `_ckResolveDMY`, `_ckParse`, `_ckDateOnly` and `_ckIsSlashOrder` all read these two, so a form that
+     parses is always a form that votes on the order and that a contradictory file refuses. */
+  var _CK_DAY_TIME_RE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP])M)?$/i;
+  var _CK_DAY_RE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})$/;
+  /* A 12-hour clock: 12 AM is hour 0 and 12 PM is hour 12. An hour outside 1 to 12 beside AM or PM is no
+     time, so it returns -1, which `_ckMk` refuses. With no AM or PM the hour passes as written. */
+  function _ckHour(h, half) {
+    if (!half) return h;
+    if (h < 1 || h > 12) return -1;
+    return (h % 12) + (half.toUpperCase() === 'P' ? 12 : 0);
+  }
   /* Contract §3, the FILE-LEVEL lock: "Any row with day-component > 12 ⇒ file is unambiguous; lock that
      order for the whole file … Never switch order mid-file." Scan every stamp ONCE: a 1st field > 12
      PROVES DMY, a 2nd field > 12 PROVES MDY; both ⇒ the file contradicts itself ⇒ `contradictory`,
      and the caller passes that on as `dmyContradictory` so each slash stamp refuses (GQ-1 F1);
      neither ⇒ genuinely ambiguous ⇒ pref, unlocked. Only the two
-     ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY. */
+     ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY.
+     `nOpen` is the count of stamps that the two orders read as two different dates. It is above 0 only
+     when no stamp proves the order, so it is the count of dates that rest on the preference alone. */
   function _ckResolveDMY(rawStamps, preferDMY) {
     var pref = preferDMY !== false,
       sawDMY = false,
-      sawMDY = false;
+      sawMDY = false,
+      nOpen = 0;
     var RE_A = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-    var RE_C = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
     /* DEEP-AUDIT-II §5.5 — a BARE date carries the same day/month evidence as a stamped one, and the
        nutrition date column has no time at all (Cronometer's daily-summary export). Without this the
        resolver saw ZERO evidence on such a file and returned unlocked, leaving every row to guess its
        own order. Adding a pattern can only ADD evidence — it can never unlock a file the timed
        patterns already locked — and CGM stamps always carry a time, so that path is untouched. */
-    var RE_D = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
     var list = rawStamps || [];
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
@@ -172,26 +187,33 @@
       var a = null,
         b = null;
       var mA = s.match(RE_A);
-      var mC = mA ? null : s.match(RE_C);
-      var mD = mA || mC ? null : s.match(RE_D); // §5.5 — bare date (nutrition daily rows)
+      var mC = mA ? null : s.match(_CK_DAY_TIME_RE);
+      var mD = mA || mC ? null : s.match(_CK_DAY_RE); // §5.5 — bare date (nutrition daily rows)
       if (mA) {
         a = +mA[4];
         b = +mA[5];
       } else if (mC) {
         a = +mC[1];
-        b = +mC[2];
+        b = +mC[3];
       } else if (mD) {
         a = +mD[1];
-        b = +mD[2];
+        b = +mD[3];
       } else continue;
       if (a > 12) sawDMY = true;
       if (b > 12) sawMDY = true;
+      if (a !== b && a >= 1 && a <= 12 && b >= 1 && b <= 12) nOpen++;
       if (sawDMY && sawMDY) break;
     }
-    if (sawDMY && sawMDY) return { dmy: pref, locked: false, contradictory: true };
-    if (sawDMY) return { dmy: true, locked: true, contradictory: false };
-    if (sawMDY) return { dmy: false, locked: true, contradictory: false };
-    return { dmy: pref, locked: false, contradictory: false };
+    if (sawDMY && sawMDY) return { dmy: pref, locked: false, contradictory: true, nOpen: 0 };
+    if (sawDMY) return { dmy: true, locked: true, contradictory: false, nOpen: 0 };
+    if (sawMDY) return { dmy: false, locked: true, contradictory: false, nOpen: 0 };
+    return { dmy: pref, locked: false, contradictory: false, nOpen };
+  }
+  /* The order of a file that proves none is an ASSUMPTION, and the reader must see it: 10, 11 and 12 April
+     in a day-first file read as 4 October, 4 November and 4 December (Tern #27550). `null` when a stamp
+     proved the order, when no stamp needs one, and when each date reads the same in both orders. */
+  function _ckAssumedOrder(order) {
+    return order.nOpen > 0 ? { order: order.dmy ? 'day/month' : 'month/day', assumed: true, nStamps: order.nOpen } : null;
   }
   // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — Date.UTC SILENTLY ROLLS out-of-range components onto a
   // plausible WRONG instant (month 13 → next January, day 45/Feb 30/Apr 31 → next month, 25:99 → +1 day
@@ -240,6 +262,12 @@
       var _ti = _ckMk(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], m[6] ? +m[6] : 0, m[7] ? +(m[7] + '00').slice(0, 3) : 0);
       return _ti == null ? null : { tMs: _ti, offsetMin: null };
     }
+    // year first with a 12-hour clock, either separator: one date order, so the file has none to prove
+    m = s.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP])M$/i);
+    if (m) {
+      var _th = _ckMk(+m[1], +m[3] - 1, +m[4], _ckHour(+m[5], m[8]), +m[6], m[7] ? +m[7] : 0);
+      return _th == null ? null : { tMs: _th, offsetMin: null };
+    }
     m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (m) {
       if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
@@ -248,12 +276,12 @@
       var _to = _ckMk(+m[6], dm.mo - 1, dm.d, +m[1], +m[2], +m[3]);
       return _to == null ? null : { tMs: _to, offsetMin: null };
     }
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    m = s.match(_CK_DAY_TIME_RE);
     if (m) {
       if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
-      var dm2 = _ckDMY(+m[1], +m[2], preferDMY, dmyLocked);
+      var dm2 = _ckDMY(+m[1], +m[3], preferDMY, dmyLocked);
       if (!dm2) return null; // row contradicts the file's proven order → honest null
-      var _tw = _ckMk(+m[3], dm2.mo - 1, dm2.d, +m[4], +m[5], m[6] ? +m[6] : 0);
+      var _tw = _ckMk(+m[4], dm2.mo - 1, dm2.d, _ckHour(+m[5], m[8]), +m[6], m[7] ? +m[7] : 0);
       return _tw == null ? null : { tMs: _tw, offsetMin: null };
     }
     m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
@@ -273,7 +301,7 @@
   function _ckIsSlashOrder(raw) {
     if (typeof raw !== 'string') return false;
     var s = raw.trim().replace(/^["']|["']$/g, '');
-    return /^(\d{1,2}:\d{2}:\d{2}\s+)?\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(s);
+    return _CK_DAY_TIME_RE.test(s) || _CK_DAY_RE.test(s) || /^\d{1,2}:\d{2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{4}$/.test(s);
   }
 
   /* DATE-ONLY → midnight UTC. DEEP-AUDIT-II §5.5.
@@ -296,13 +324,13 @@
       var mk = _ckMk(+m[1], +m[2] - 1, +m[3], 0, 0, 0, 0);
       return mk == null ? NaN : mk;
     }
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    m = s.match(_CK_DAY_RE);
     if (m) {
       var o = opts || {};
       if (o.dmyContradictory === true) return NaN; // GQ-1 F1 — the file's day order cannot be resolved
-      var dm = _ckDMY(+m[1], +m[2], o.preferDMY, o.dmyLocked);
+      var dm = _ckDMY(+m[1], +m[3], o.preferDMY, o.dmyLocked);
       if (!dm) return NaN; // row contradicts the file's proven order → honest NaN, never a guess
-      var mk2 = _ckMk(+m[3], dm.mo - 1, dm.d, 0, 0, 0, 0); // same §2.7 round-trip on the MDY/DMY branch
+      var mk2 = _ckMk(+m[4], dm.mo - 1, dm.d, 0, 0, 0, 0); // same §2.7 round-trip on the MDY/DMY branch
       return mk2 == null ? NaN : mk2;
     }
     return NaN;
@@ -681,6 +709,8 @@
       rowsDropped,
       // GQ-1 F1 · null unless the file proved both day orders; then the reason `rowsDropped.dayOrder` was refused under.
       dayOrderReason: dmyContradictory ? DAY_ORDER_CONTRADICTORY : null,
+      // null = the file proved its day order or needs none; else the order this parser ASSUMED, and for how many stamps
+      dayOrderAssumed: _ckAssumedOrder(dmyOrder),
       declaredChanges: declaredChanges.sort((a, b) => a - b),
       // GZ-1 F2 · [] when no stated offset changed; a file that states no offset can prove no seam.
       clockSeams,
@@ -3073,6 +3103,7 @@
             }
           : null,
       slowStepMin: c.slowStepMin,
+      dayOrderAssumed: frame.dayOrderAssumed || null,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -3379,7 +3410,8 @@
       };
     }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
-    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost).join(' · ') };
+    const assumed = nut.dayOrderAssumed ? ['dates assumed ' + nut.dayOrderAssumed.order + ': the file does not prove the order'] : [];
+    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost, assumed).join(' · ') };
   }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
@@ -3614,7 +3646,8 @@
       // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
       // not); `stamp` = refused because the date or the time could not be read.
       rowsDropped: { dayOrder: nutDayOrderDropped, stamp: nutStampDropped },
-      dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
+      dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null,
+      dayOrderAssumed: _ckAssumedOrder(nutOrder)
     };
   }
 
@@ -3827,6 +3860,8 @@
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
+        // present only when the day order is an assumption (`_ckAssumedOrder`), so its absence says nothing was assumed
+        ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -4423,6 +4458,8 @@
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
+        // present only when the day order is an assumption (`_ckAssumedOrder`), so its absence says nothing was assumed
+        ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
@@ -4704,6 +4741,7 @@
            warm-up on this road. The day-order reason and the count of stated offsets go with it. */
         declaredChanges: Array.isArray(input.declaredChanges) ? input.declaredChanges : undefined,
         dayOrderReason: input.dayOrderReason != null ? input.dayOrderReason : undefined,
+        dayOrderAssumed: input.dayOrderAssumed != null ? input.dayOrderAssumed : undefined,
         nStatedOffsets: input.nStatedOffsets != null ? input.nStatedOffsets : undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined

@@ -16,7 +16,7 @@
  * Clock Contract: parseCSV takes the text and no options. It scans the timestamp column
  * once and locks the day order for the file: a stamp with a first field above 12 proves
  * day/month, and one with a second field above 12 proves month/day. With no proof it reads
- * month/day (the Libre/Dexcom default). A file that proves both orders refuses its slash
+ * month/day (the Libre/Dexcom default), and `dayOrderAssumed` says so when that changes a date. A file that proves both orders refuses its slash
  * stamps, and `rowsDropped.dayOrder` counts them. No caller can pass a `preferDMY` option.
  * DO NOT alter parseTimestamp; apply vendor quirks at the ingest boundary in parse() only.
  *
@@ -40,7 +40,7 @@
   /* The fields of the `parseCSV` result that `toSignalFrame` does not carry. The frame branch of
      `GlucoDex.compute` reads each one. A new field of `parseCSV` goes into this list and into that
      branch; the test "each field of parseCSV reaches the frame" fails until it does. */
-  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'nStatedOffsets'];
+  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'dayOrderAssumed', 'nStatedOffsets'];
   var VENDOR = 'Abbott / Dexcom';
   var DEVICE = 'FreeStyle Libre / LibreLinkUp / Dexcom';
 

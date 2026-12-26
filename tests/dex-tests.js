@@ -94239,6 +94239,147 @@
       var gap = run({ holeMin: 120 });
       T.eq('a 120-min hole opens the second wear as a gap', JSON.stringify(sources(gap.r)), '[null,"gap"]');
     });
+    /* C1 and C2 of #27539, conditions in Tern #27550. LibreView writes the date with hyphens or slashes and
+       the time in 12 or 24 hours, by the settings of the account. GlucoDex read slashes in 24 hours only and
+       refused the rest. A hyphen date now follows the slash rule: the scan, the lock and the refusal of a file
+       that proves both orders. A file that proves no order still reads month first, and it now says so. */
+    group('GlucoDex — the date forms of LibreView parse under one day-order rule, and an assumed order is named (LV-1)', 'glucodex-dsp · clock · libre-cgm · lv1', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.parseCSV !== 'function' || typeof G._ckParse !== 'function' || typeof G.parseNutrition !== 'function') {
+        T.skip('GlucoDex parseCSV, _ckParse and parseNutrition available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      function h12(h, i) {
+        return (h % 12 || 12) + ':' + p2(i) + (h < 12 ? ' AM' : ' PM');
+      }
+      function h24(h, i) {
+        return p2(h) + ':' + p2(i);
+      }
+      function dmy(sep) {
+        return function (y, m, d) {
+          return p2(d) + sep + p2(m) + sep + y;
+        };
+      }
+      function mdy(sep) {
+        return function (y, m, d) {
+          return p2(m) + sep + p2(d) + sep + y;
+        };
+      }
+      function ymd(sep) {
+        return function (y, m, d) {
+          return y + sep + p2(m) + sep + p2(d);
+        };
+      }
+      // three days at 15 minutes from `day` April 2026, under the header of a LibreView export (made-up values)
+      function libre(date, time, day) {
+        var out = ['Device,Serial Number,Device Timestamp,Record Type,Historic Glucose mg/dL'];
+        for (var k = 0; k < 288; k++) {
+          var t = new Date(Date.UTC(2026, 3, day) + k * 900000);
+          out.push(['Reader', 'X1', date(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()) + ' ' + time(t.getUTCHours(), t.getUTCMinutes()), '0', 100 + (k % 40)].join(','));
+        }
+        return out;
+      }
+      function iso(ms) {
+        return new Date(ms).toISOString().slice(0, 16);
+      }
+      function span(r) {
+        return r.tMs.length + ' ' + iso(r.tMs[0]) + ' ' + iso(r.tMs[r.tMs.length - 1]);
+      }
+      function thrown(fn) {
+        try {
+          fn();
+          return null;
+        } catch (e) {
+          return e;
+        }
+      }
+      var APR13 = '288 2026-04-13T00:00 2026-04-15T23:45';
+
+      // ── each form, in a file whose days are above 12: the file proves its order
+      [
+        ['DD-MM-YYYY, 24 h', dmy('-'), h24],
+        ['MM-DD-YYYY, 24 h', mdy('-'), h24],
+        ['DD-MM-YYYY, AM/PM', dmy('-'), h12],
+        ['MM-DD-YYYY, AM/PM', mdy('-'), h12],
+        ['DD/MM/YYYY, AM/PM', dmy('/'), h12],
+        ['MM/DD/YYYY, AM/PM', mdy('/'), h12],
+        ['YYYY-MM-DD, AM/PM', ymd('-'), h12],
+        ['YYYY/MM/DD, AM/PM', ymd('/'), h12],
+        ['control DD/MM/YYYY, 24 h', dmy('/'), h24],
+        ['control YYYY-MM-DD, 24 h', ymd('-'), h24]
+      ].forEach(function (f) {
+        var r = null;
+        var e = thrown(function () {
+          r = G.parseCSV(libre(f[1], f[2], 13).join('\n'));
+        });
+        T.eq('form ' + f[0] + ' · 288 readings on 13 to 15 April', r ? span(r) : e && e.reason, APR13);
+        T.eq('…and a proven or single order is not called an assumption', r && r.dayOrderAssumed, null);
+      });
+
+      // ── the 12-hour clock
+      function at(s) {
+        var p = G._ckParse(s, { preferDMY: false });
+        return p ? iso(p.tMs) : null;
+      }
+      T.eq('12 AM is hour 0', at('04-13-2026 12:05 AM'), '2026-04-13T00:05');
+      T.eq('12 PM is hour 12', at('04-13-2026 12:05 PM'), '2026-04-13T12:05');
+      T.eq('1 PM is hour 13, in small letters and with seconds', at('04/13/2026 1:05:09 pm'), '2026-04-13T13:05');
+      T.eq('11 AM stays hour 11, year first', at('2026-04-13 11:05 AM'), '2026-04-13T11:05');
+      T.eq('hour 0 beside AM is no time', at('04-13-2026 0:05 AM'), null);
+      T.eq('hour 13 beside PM is no time', at('04-13-2026 13:05 PM'), null);
+      T.eq('…and neither is it on a year-first date', at('2026-04-13 13:05 PM'), null);
+      T.eq('two different separators are no date', at('04-13/2026 01:05'), null);
+      T.eq('a day that no month holds is no date', at('02-30-2026 01:05'), null);
+
+      // ── one order for the whole file, and the refusal
+      var amb = libre(dmy('-'), h24, 10); // 10 to 12 April, day first: each date is real in both orders
+      var proven = G.parseCSV(amb.concat(['Reader,X1,13-04-2026 00:00,0,100']).join('\n'));
+      T.eq('one hyphen stamp with a first field above 12 locks the file to day first', iso(proven.tMs[0]) + ' ' + proven.dayOrderAssumed, '2026-04-10T00:00 null');
+      var both = amb.concat(['Reader,X1,13-04-2026 00:00,0,100', 'Reader,X1,04-13-2026 00:15,0,100']);
+      var eb = thrown(function () {
+        G.parseCSV(both.join('\n'));
+      });
+      T.eq('a hyphen file that proves both orders refuses by name', eb && eb.reason, 'day-order-contradictory');
+      T.eq('…and counts the readings under `dayOrder`, not under `stamp`', eb && eb.rowsDropped && [eb.rowsDropped.dayOrder, eb.rowsDropped.stamp].join(), '290,0');
+
+      // ── a file that proves nothing: month first, named as an assumption
+      var pa = G.parseCSV(amb.join('\n'));
+      T.eq('a file that proves no order reads month first (Clock Contract §3)', iso(pa.tMs[0]), '2026-10-04T00:00');
+      T.eq('…and names the order as an assumption, with its count', JSON.stringify(pa.dayOrderAssumed), '{"order":"month/day","assumed":true,"nStamps":288}');
+      var same = G.parseCSV(libre(dmy('/'), h24, 4).slice(0, 97).join('\n')); // 4 April only: 04/04 in both orders
+      T.eq('a date that reads the same in both orders assumes nothing', same.dayOrderAssumed, null);
+
+      // ── the fact travels: analysis, both exports, the adapter
+      var GD = env.GlucoDex;
+      if (GD && typeof GD.compute === 'function' && typeof G.glucoBuildSummaryExport === 'function') {
+        T.eq('the node export carries the assumed order', (GD.compute(amb.join('\n')).recording.dayOrderAssumed || {}).order, 'month/day');
+        T.eq('…and has no such key when the file proved its order', 'dayOrderAssumed' in GD.compute(libre(dmy('-'), h24, 13).join('\n')).recording, false);
+        T.ok(
+          'the summary export carries it too',
+          /"dayOrderAssumed":\{"order":"month\/day"/.test(JSON.stringify(G.glucoBuildSummaryExport(G.analyze(pa), {}))),
+          'no dayOrderAssumed in the summary export'
+        );
+      } else T.skip('GlucoDex.compute and the summary export reachable', 'not on this surface');
+      var ad = env.SignalAdapters && typeof env.SignalAdapters.byId === 'function' ? env.SignalAdapters.byId('libre-cgm') : null;
+      if (ad && typeof ad.parse === 'function') {
+        var fr = ad.parse(libre(mdy('-'), h12, 13).join('\n'), {});
+        T.eq('adapter · a hyphen AM/PM file gives 288 samples', fr.samples && fr.samples.length + ' ' + iso(fr.samples[0].tMs), '288 2026-04-13T00:00');
+        var fa = ad.parse(amb.join('\n'), {});
+        T.eq('adapter · the assumed order rides on the frame', fa.dayOrderAssumed && fa.dayOrderAssumed.order, 'month/day');
+        if (GD && typeof GD.compute === 'function') T.eq('adapter · …and reaches the export through it', (GD.compute(fa).recording.dayOrderAssumed || {}).nStamps, 288);
+      } else T.skip('adapter · libre-cgm reachable', 'adapters/libre-cgm.js not loaded in this runner');
+
+      // ── the food log shares the shapes and the rule
+      var food = function (d) {
+        return G.parseNutrition(['Date,Energy (kcal),Carbs (g)', d + ',2000,200'].join('\n'));
+      };
+      T.eq('food log · a date that both orders can read names the assumption', (food('04/03/2026').dayOrderAssumed || {}).order, 'month/day');
+      T.eq('food log · a year-first date assumes nothing', food('2026-04-03').dayOrderAssumed, null);
+    });
+
     /* GQ-1 (Tern batches 201 and 218) — six GlucoDex items in one unit.
        F1: a file that proved both day orders dropped the `contradictory` flag, so each ambiguous row fell
        to the month/day preference while a row with a day above 12 read as day/month. The slash stamps of
