@@ -55,6 +55,11 @@ from typing import Final, TypedDict
 
 __all__ = [
     "GATE_BUDGET_SEC",
+    "GATE_STEP_SEC",
+    "QUEUE_START_WAIT_MIN",
+    "JOB_PREP_MIN",
+    "gate_rests",
+    "gate_limit_note",
     "PREWORK_FILE",
     "PREWORK_SCHEMA",
     "PREWORK_CLEAN_DRIFT",
@@ -1602,9 +1607,49 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
 #     bound below is what still holds (owner ruling, board #71 item 3, 2026-10-17).
 #   · WALL: every mutmut invocation gets the REMAINING budget as its cap; a cap that is hit returns
 #     partial counts behind `timed_out`, and the gate refuses on it naming the glob and how far it got.
-GATE_BUDGET_SEC = 7200  # 2 h of gate wall time. Pre-stated: no mutation job in the visible history
-# produced a verdict past 98 min; the workflow cap sits above this so the
-# tool refuses before the runner kills it.
+GATE_BUDGET_SEC = 3300  # 55 min of MUTATION time. The clean runs stay out of this number (#3202).
+GATE_STEP_SEC = 3300  # 55 min for the FULL step, with the clean runs in it.
+# ── AN INNER LIMIT ENDS BEFORE THE LIMIT AROUND IT (Tern, board #26628, 2026-12-25) ─────────────────
+# Three limits hold one mutation run: the two above, the `timeout-minutes` of the job
+# `mutation-diff` in `.github/workflows/capture-host-ci.yml`, and `checks_timeout` in `.mergify.yml`.
+# The queue counts from the start of the BATCH, so its limit is the shortest one in practice. The
+# old numbers were 7200 s here, 180 min on the job and 90 min in the queue. Batch #8963 then ran its
+# mutation job for 84 min and the queue closed it with no verdict, because the tool could not refuse
+# before 120 min of mutation time.
+#   · wait + job limit < queue limit:      24 + 65 = 89 min, below 90.
+#   · preparation + step limit < job limit:  3 + 55 = 58 min, below 65.
+#   · mutation limit <= step limit:         the step limit is the one that ends a run today. The
+#     mutation limit stays, because a later ruling can widen the step limit without it.
+# `tests/test_gate_limits_order.py` reads the three files and holds the order.
+QUEUE_START_WAIT_MIN = 24  # the longest wait from batch start to job start: 23.7 min in the 25
+# complete batch runs of 2026-12-25, 13:31Z to 22:07Z (board #26627).
+JOB_PREP_MIN = 3  # the longest preparation before the step: 2.9 min in 135 jobs (Tern, board #26628).
+
+
+def gate_rests(elapsed_sec: float, prework_sec: float, budget_sec: float, step_sec: float) -> tuple[float, float]:
+    """`(rest of the mutation limit, rest of the step limit)`, in seconds. A rest can be negative.
+
+    `elapsed_sec` is the time since the step started. `prework_sec` is the part of it that the clean
+    runs took. The mutation limit does not count the clean runs (#3202); the step limit counts all.
+    The cap of a child process is the smaller rest."""
+    return budget_sec - (elapsed_sec - prework_sec), step_sec - elapsed_sec
+
+
+def gate_limit_note(elapsed_sec: float, prework_sec: float, budget_sec: float, step_sec: float) -> str:
+    """Name the limit with the smaller rest, and give the two times. A refusal carries this line, so
+    the reader knows which number ended the run. On a tie the step limit is named: it is the outer
+    one of the two."""
+    mutation_rest, step_rest = gate_rests(elapsed_sec, prework_sec, budget_sec, step_sec)
+    if step_rest <= mutation_rest:
+        name = f"the step limit ({step_sec:.0f}s, clean runs in it)"
+    else:
+        name = f"the mutation limit ({budget_sec:.0f}s, clean runs not in it)"
+    return (
+        f"limit: {name}; step time {elapsed_sec:.0f}s, "
+        f"mutation time {elapsed_sec - prework_sec:.0f}s, clean runs {prework_sec:.0f}s"
+    )
+
+
 # ── THE PRE-WORK BOUND READS A MEASUREMENT, NOT A FACTOR (owner ruling, board #71 item 3, 2026-10-17)
 # This was `PREWORK_TRACE_FACTOR = 2.0`, an assumption that said so of itself and asked to be replaced
 # by a measured figure. The measurement arrived as a failure: #3238 reached NO mutant on `capture.py`
