@@ -1140,8 +1140,9 @@
   const RR_VAR_MIN_MS2 = 1e-6;
   /* 179 S2 — A POSITIVE BAND STAYS DISTINGUISHABLE FROM ZERO. `Math.round` turned a 0.4 ms2 HF
      median into 0, and a 0 band beside a finite LF/HF ratio reads as a ratio over no denominator.
-     A band of 1 ms2 or more rounds to a whole ms2, which is the precision a reader uses. Below
-     that the value keeps three significant figures, so the reader can see it is not zero. */
+     A band below 100 ms2 keeps three significant figures, and a larger one rounds to a whole ms2.
+     The limit was 1 ms2 once. A whole number then moved a band of 1.5 ms2 by a third, and HF n.u.,
+     LF n.u. and RSA read the moved band (row 2026-12-25-a-small-band-power-of-pulsedex-shows-as-a-whole-number). */
   /* MET-8e — THE BAND PEAKS AND THE VHF BAND. The LF and HF peak is the frequency of the largest
      power bin inside that band, the centre frequency the Task Force names beside each component
      (Task Force 1996, Circulation). A band with no power holds no peak, so the peak is null and
@@ -1185,7 +1186,7 @@
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _pdBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
-    return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
+    return v > 0 && v < 100 ? +v.toPrecision(3) : Math.round(v);
   }
   function lombScargle(a, nf) {
     const N = a.length;

@@ -55,6 +55,9 @@ function tierBadge(tier, cite) {
    MODULE SCOPE, not inside renderANS: renderTable needs them too, and declaring them in one function
    while using them in another is a ReferenceError at render time — browser-gates caught exactly that. */
 const _ansTxt = (v) => (v == null ? '—' : v);
+/* The total is the exact sum of the three bands, so it can carry floating-point dust. Seven figures
+   drop the dust and keep each figure that a band states. */
+const _tpTxt = (v) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(7) : v);
 const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
 /* 179 S2 — A BAND THE SPECTRUM REFUSED PRINTS AN EM-DASH, NEVER THE WORD "null". The card
    interpolated `r.hf` straight into the template, so a refused spectrum wrote `null` beside a bar
@@ -349,7 +352,7 @@ function renderANS(r) {
       <div class="bar-v" style="color:var(--blue)">${_ansTxt(r.lf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('Total Power')}Total</div>
       <div class="bar-track"><div class="bar-fill" style="width:${r.tp == null ? 0 : 100}%;background:var(--surface3)"></div></div>
-      <div class="bar-v">${_ansTxt(r.tp)}</div></div>
+      <div class="bar-v">${_ansTxt(_tpTxt(r.tp))}</div></div>
   </div>`;
   wrap.classList.add('show');
   document.getElementById('slANS').style.display = 'flex';
@@ -523,7 +526,7 @@ function renderTable(r) {
     ['Max RR', r.max, 'ms', '—', 'neutral', 'Longest interval (post-clean)'],
     ['Q1 (25th)', r.q25, 'ms', '—', 'neutral', '25th percentile'],
     ['Q3 (75th)', r.q75, 'ms', '—', 'neutral', '75th percentile'],
-    ['Total Power', r.tp, 'ms²', '—', 'neutral', r.specBasis === 'window-median' ? 'VLF + LF + HF power — the sum of the three window medians' : 'VLF + LF + HF power'],
+    ['Total Power', _tpTxt(r.tp), 'ms²', '—', 'neutral', r.specBasis === 'window-median' ? 'VLF + LF + HF power — the sum of the three window medians' : 'VLF + LF + HF power'],
     ['HF Power', r.hf, 'ms²', '≥100', sc(r.hf, 100, 50), 'Lomb–Scargle HF (parasympathetic)'],
     ['LF Power', r.lf, 'ms²', '—', 'neutral', 'Lomb–Scargle LF'],
     ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF' + _vlfSpanNote(r)],
@@ -782,7 +785,7 @@ function wtRowObj(r) {
     pNN50: usePn,
     AMo50: r.expAmo == null ? '' : r.expAmo,
     Mode: +(r.expMo / 1000).toFixed(3),
-    'Total power': r.tp,
+    'Total power': _tpTxt(r.tp),
     HF: r.hf,
     LF: r.lf,
     VLF: r.vlf,

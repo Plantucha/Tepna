@@ -120881,7 +120881,30 @@
         var six = [rec(0, 5, 50), rec(1, 5, 51), rec(2, 480, 120)];
         T.eq(arm + ' · the class with more recordings wins over the longer one', M.crossNightBlock(six).rowSelection.rowClass, 'spot');
         var none = [rec(0, null, 50), rec(1, undefined, 51), rec(2, 5, 52)];
-        T.eq(arm + ' · a recording with no length counts as spot', [M.crossNightBlock(none).rowSelection.spotRows, M.crossNightBlock(none).metrics.sdnn.n], [3, 3]);
+        var nb = M.crossNightBlock(none);
+        T.eq(
+          arm + ' · a recording with no length is no spot reading, and it wins against no stated length',
+          [nb.rowSelection.rowClass, nb.rowSelection.unknownRows, nb.metrics.sdnn.n],
+          ['spot', 2, 1]
+        );
+        T.eq(arm + ' · and the census gives its reason', nb.metrics.sdnn.droppedItems.byReason, { 'no-record-length': 2 });
+        /* The probe of Swift: three with no length and two whole nights once trended the three as spot. */
+        var probe = M.crossNightBlock([rec(0, null, 50), rec(1, null, 51), rec(2, NaN, 52), rec(3, 480, 120), rec(4, 480, 121)]);
+        T.eq(arm + ' · two measured nights stay against three with no length', [probe.rowSelection.rowClass, probe.metrics.sdnn.n], ['overnight', 2]);
+        var allUn = M.crossNightBlock(none.slice(0, 2));
+        T.eq(arm + ' · recordings with no length alone trend under their own name', [allUn.rowSelection.rowClass, allUn.metrics.sdnn.n], ['unknown', 2]);
+        /* Exercise beside rest: same length, other state. */
+        var ex = { mode: 'exercise' };
+        var act = M.crossNightBlock([rec(0, 20, 50), rec(1, 20, 51), rec(2, 20, 12, ex), rec(3, 20, 52), rec(4, 20, 11, ex)]);
+        T.eq(arm + ' · an exercise recording leaves a spot trend', [act.rowSelection.rowClass, act.rowSelection.exerciseRows, act.metrics.sdnn.n], ['spot', 2, 3]);
+        T.eq(arm + ' · and the census gives its reason too', act.metrics.sdnn.droppedItems.byReason, { 'exercise-recording': 2 });
+        T.eq(
+          arm + ' · CONTROL · the same recordings with the type set to spot come back',
+          M.crossNightBlock([rec(0, 20, 50), rec(1, 20, 51), rec(2, 20, 12, { mode: 'spot' }), rec(3, 20, 52)]).metrics.sdnn.n,
+          4
+        );
+        T.eq(arm + ' · more exercise than rest trends the exercise class', M.crossNightBlock([rec(0, 20, 50), rec(1, 20, 11, ex), rec(2, 20, 12, ex)]).rowSelection.rowClass, 'exercise');
+        T.eq(arm + ' · a tie of exercise and spot trends the spot class', M.crossNightBlock([rec(0, 20, 50), rec(1, 20, 11, ex)]).rowSelection.rowClass, 'spot');
         var gen = [rec(0, 480, 60), rec(1, 480, 61), rec(2, 480, 200, { synthetic: true }), rec(3, 480, 210, { synthetic: true }), rec(4, 480, 220, { synthetic: true })];
         var g = M.crossNightBlock(gen);
         T.eq(arm + ' · a generated recording leaves when a real one is present', [g.metrics.sdnn.n, g.rowSelection.generatedExcluded, g.rowSelection.generated], [2, 3, false]);
@@ -120928,8 +120951,41 @@
           say({ rowClass: 'overnight', rowsGiven: 12, rowsTrended: 7, generatedExcluded: 2, generated: false }),
           '7 overnight recordings (3 of another length left out) (2 generated left out)'
         );
+        T.eq(
+          'the note counts exercise and an absent length apart from another length',
+          say({ rowClass: 'spot', rowsGiven: 10, rowsTrended: 4, generatedExcluded: 0, generated: false, exerciseRows: 2, unknownRows: 1 }),
+          '4 spot recordings (3 of another length left out) (2 exercise left out) (1 with no stated length left out)'
+        );
+        T.eq(
+          'the note names an exercise trend',
+          say({ rowClass: 'exercise', rowsGiven: 3, rowsTrended: 3, generatedExcluded: 0, generated: false, exerciseRows: 3, unknownRows: 0 }),
+          '3 exercise recordings'
+        );
         T.eq('a list of one class prints no exclusion', say({ rowClass: 'spot', rowsGiven: 4, rowsTrended: 4, generatedExcluded: 0, generated: false }), '4 spot recordings');
       }
+    });
+    group('PulseDex band rule — a band below 100 ms² keeps three figures, and the total stays the sum', 'pulsedex-dsp · spectral · known-answer', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P._pdBandMs2 !== 'function' || typeof P.lombScargle !== 'function') {
+        T.skip('PulseDex _pdBandMs2 and lombScargle', 'PulseDex._bare not available in this runner');
+        return;
+      }
+      T.eq('three figures below 100 ms², a whole number from there', [0.4444, 1.445, 1.62, 2.42, 45.67, 99.94, 100.4, 1006.2].map(P._pdBandMs2), [0.444, 1.45, 1.62, 2.42, 45.7, 99.9, 100, 1006]);
+      T.eq('∅ · zero stays zero and an absent band stays null', [0, null, NaN].map(P._pdBandMs2), [0, null, null]);
+      /* A tone of amplitude A holds A²/2 ms². */
+      [1.7, 1.8, 2.2].forEach(function (amp) {
+        var rr = [],
+          t = 0;
+        for (var i = 0; i < 330; i++) {
+          var v = 900 + amp * Math.sin(2 * Math.PI * 0.25 * t);
+          rr.push(v);
+          t += v / 1000;
+        }
+        var s = P.lombScargle(rr);
+        var truth = (amp * amp) / 2;
+        T.ok('a tone of ' + truth.toFixed(3) + ' ms² reads within 5 %', Math.abs(s.hf - truth) < truth * 0.05, String(s.hf));
+        T.eq('…and the total is the sum of the three bands', s.tp, s.vlf + s.lf + s.hf);
+      });
     });
     /* XCF-1 (board #13490) — PXC-1's census, applied to the seven other cross clones. Each clone
        filters a non-finite value out of its series and publishes `n` over the survivors, so the
@@ -191805,7 +191861,7 @@
         var F = P.lombScargle(flat, 256);
         T.eq('a window under the variance floor keeps its measured 0 bands, and names the 0', JSON.stringify([F.tp, F.hf, F.lf, F.vlf, F.lfhf, F.specReason]), '[0,0,0,0,null,"below-variance-floor"]');
         var V = P.lombScargle(vary, 256);
-        T.eq('a window above the floor publishes all four, and no reason', JSON.stringify([V.tp, V.hf, V.lf, V.vlf, V.specReason]), '[2187,542,1642,3,null]');
+        T.eq('a window above the floor publishes all four, and no reason', JSON.stringify([V.tp, V.hf, V.lf, V.vlf, V.specReason]), '[2186.83,542,1642,2.83,null]');
         T.ok('…and its three bands sum EXACTLY to its total power', V.vlf + V.lf + V.hf === V.tp, 'vlf+lf+hf=' + (V.vlf + V.lf + V.hf) + ' tp=' + V.tp);
         var segs = [];
         for (var k = 0; k < 20; k++) segs.push(k < 12 ? flat : vary);

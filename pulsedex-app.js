@@ -1684,8 +1684,10 @@ function _pxCrossPlan(card, list, metrics) {
 }
 /* The note names the length class that the trend read, and counts what it left out and why. */
 function _pxSelectionText(sel) {
-  const name = { spot: 'spot', overnight: 'overnight', continuous: '24 h' }[sel.rowClass];
-  const other = sel.rowsGiven - sel.rowsTrended - sel.generatedExcluded;
+  const name = { spot: 'spot', overnight: 'overnight', continuous: '24 h', exercise: 'exercise', unknown: 'unknown-length' }[sel.rowClass];
+  const exercise = sel.rowClass !== 'exercise' && sel.exerciseRows > 0 ? sel.exerciseRows : 0;
+  const unknown = sel.rowClass !== 'unknown' && sel.unknownRows > 0 ? sel.unknownRows : 0;
+  const other = sel.rowsGiven - sel.rowsTrended - sel.generatedExcluded - exercise - unknown;
   return (
     sel.rowsTrended +
     ' ' +
@@ -1693,6 +1695,8 @@ function _pxSelectionText(sel) {
     (sel.generated ? ' generated' : '') +
     ' recordings' +
     (other ? ' (' + other + ' of another length left out)' : '') +
+    (exercise ? ' (' + exercise + ' exercise left out)' : '') +
+    (unknown ? ' (' + unknown + ' with no stated length left out)' : '') +
     (sel.generatedExcluded ? ' (' + sel.generatedExcluded + ' generated left out)' : '')
   );
 }
