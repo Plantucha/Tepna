@@ -107,6 +107,64 @@ def test_the_midnight_decoy_holding_only_sidecars_is_not_the_folder_being_writte
     assert decoy_dir_mtime > sess_dir_mtime
 
 
+def _file(tmp_path, folder, stamp, when, tag="ECG"):
+    d = tmp_path / "captures" / folder
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"Polar_H10_02849638_{stamp}_{tag}.txt"
+    f.write_text("x\n")
+    os.utime(f, (when, when))
+    return d
+
+
+def _marked(tmp_path):
+    status, j = _post(_mk(tmp_path)[0], {"on": True})
+    folders = sorted(p.parent.name for p in (tmp_path / "captures").glob(f"*/{pn.MARKER_NAME}"))
+    return status, folders, j.get("error")
+
+
+def test_a_session_that_starts_after_MIDNIGHT_marks_the_night_of_the_evening_before(tmp_path):
+    """Its file is in the folder of the new date, and the judge counts it in the night before. A mark in the new
+    folder left this night to the judge and declared the next one."""
+    _file(tmp_path, "2026-10-12", "20261012220000", 1_700_000_000)
+    _file(tmp_path, "2026-10-13", "20261013003000", 1_800_000_000)
+    assert _marked(tmp_path) == (200, ["2026-10-12"], None)
+
+
+def test_the_NEWEST_file_of_the_folder_decides_between_the_two_evenings(tmp_path):
+    """One folder holds a session from 00:30 and one from the next evening, and noon divides them."""
+    _file(tmp_path, "2026-10-12", "20261012220000", 1_700_000_000)
+    _file(tmp_path, "2026-10-13", "20261013003000", 1_800_000_000)
+    _file(tmp_path, "2026-10-13", "20261013115959", 1_800_000_100)
+    assert _get(_mk(tmp_path)[0])[1]["night"] == "2026-10-12"
+    _file(tmp_path, "2026-10-13", "20261013120000", 1_800_000_200)
+    assert _get(_mk(tmp_path)[0])[1]["night"] == "2026-10-13"
+
+
+def test_a_session_after_midnight_with_no_folder_for_its_evening_marks_NOTHING(tmp_path):
+    _file(tmp_path, "2026-10-13", "20261013003000", 1_800_000_000)
+    assert _marked(tmp_path) == (404, [], "no night folder to mark")
+
+
+def test_a_newest_file_with_no_start_stamp_keeps_the_night_of_its_folder(tmp_path):
+    _file(tmp_path, "2026-10-12", "20261012220000", 1_700_000_000)
+    _file(tmp_path, "2026-10-13", "nostamp", 1_800_000_000)
+    assert _marked(tmp_path) == (200, ["2026-10-13"], None)
+
+
+def test_a_folder_that_is_not_a_night_is_not_marked_when_it_holds_the_newest_data(tmp_path):
+    for folder in ("stored", "2026-13-45"):
+        _file(tmp_path, folder, "20261013220000", 1_800_000_000)
+        assert _marked(tmp_path) == (404, [], "no night folder to mark"), folder
+
+
+def test_a_marker_that_does_not_open_is_an_error_and_stays_as_it_is(tmp_path, monkeypatch):
+    d = _night(tmp_path)
+    (d / pn.MARKER_NAME).mkdir()  # a read of a folder raises an OSError that is not "no such file"
+    status, j = _post(_mk(tmp_path)[0], {"on": True})
+    assert status == 500 and j["error"].startswith("IsADirectoryError")
+    assert (d / pn.MARKER_NAME).is_dir()
+
+
 def test_a_tree_whose_folders_hold_no_capture_file_is_no_night(tmp_path):
     """§∅. A sidecar is the box talking about itself, so a tree of sidecar-only folders holds no
     session and the answer is the absence — never the newest folder as a stand-in for one."""

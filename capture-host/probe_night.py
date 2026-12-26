@@ -54,7 +54,11 @@ SOURCE_JOURNAL = "journal"
 SOURCE_MARKER = "monitor"
 #: How many superseded toggle statements the marker keeps. An evening of on/off presses is a handful.
 HISTORY_KEEP = 32
-UNNAMED = "probe night: declared, and the declaration carries no time"
+#: Every reason of a declaration starts with this, and `solid_night.declaration_moved` reads it back.
+REASON_PREFIX = "probe night: "
+UNNAMED = f"{REASON_PREFIX}declared, and the declaration carries no time"
+#: How much of a marker that does not parse goes into the history. A marker is a few hundred characters.
+UNREAD_KEEP = 4096
 
 
 def now_iso() -> str:
@@ -86,14 +90,30 @@ def write_marker(night_dir: str, *, on: bool, at: str, by: str = BY_MONITOR) -> 
     """Write the night's probe flag and return it. The previous statement moves into `history`.
 
     `os.replace` on a temporary file, so a reader never sees half a marker — and the history is why the
-    replace is not lossy: every statement this file has carried is still in it."""
-    prev = read_marker(night_dir)
+    replace is not lossy: every statement this file has carried is still in it.
+
+    A marker that is present and does not read must not lose its history here. When the file does not OPEN,
+    the `OSError` goes to the caller and nothing is written. When its text is not a marker, that text goes
+    into the history with `on: None`: what it said is unknown (§∅), and a person can still read it."""
+    path = os.path.join(night_dir, MARKER_NAME)
     hist: list[dict] = []
+    prev: Any = None
+    try:
+        raw = pathlib.Path(path).read_bytes()
+    except FileNotFoundError:
+        raw = None
+    if raw is not None:
+        try:
+            prev = json.loads(raw)
+        except ValueError:
+            pass
+        if not isinstance(prev, dict):
+            prev = None
+            hist.append({"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")[:UNREAD_KEEP]})
     if prev is not None:
         hist = [h for h in (prev.get("history") or []) if isinstance(h, dict)]
         hist.append({"on": prev.get("on") is True, "at": prev.get("at"), "by": prev.get("by")})
     obj = {"on": bool(on), "at": at, "by": str(by), "history": hist[-HISTORY_KEEP:]}
-    path = os.path.join(night_dir, MARKER_NAME)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(obj, fh, indent=2)
@@ -188,7 +208,7 @@ def journal_declaration(night_dir: str, audit: dict | None) -> dict | bool | Non
         if not recs:
             return None if recs is None else False
         at = str(recs[0].get("at") or "") or None
-        reason = f"probe night: declared by journal heap-probe ARMED at {at}" if at else UNNAMED
+        reason = f"{REASON_PREFIX}declared by journal heap-probe ARMED at {at}" if at else UNNAMED
         return {"on": True, "source": SOURCE_JOURNAL, "at": at, "reason": reason}
     band = night_band(night_dir)
     if band is None:
@@ -198,7 +218,7 @@ def journal_declaration(night_dir: str, audit: dict | None) -> dict | bool | Non
         return False
     since, until = hit.get("from"), hit.get("to")
     reason = (
-        f"probe night: declared by journal heap-probe trace from {since or 'an unknown start'}"
+        f"{REASON_PREFIX}declared by journal heap-probe trace from {since or 'an unknown start'}"
         f" to {until or 'an unknown end'}"
     )
     return {"on": True, "source": SOURCE_JOURNAL, "at": since, "reason": reason}
@@ -220,7 +240,7 @@ def declaration(night_dir: str, audit: dict | None = None) -> dict | None:
             "on": True,
             "source": SOURCE_MARKER,
             "at": at,
-            "reason": f"probe night: declared by monitor toggle at {at}" if at else UNNAMED,
+            "reason": f"{REASON_PREFIX}declared by monitor toggle at {at}" if at else UNNAMED,
         }
     return None
 

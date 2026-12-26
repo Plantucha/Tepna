@@ -88,6 +88,37 @@ def test_a_marker_whose_history_is_rubbish_is_not_carried_forward(tmp_path):
     assert got["history"] == [{"on": False}, {"on": True, "at": AT, "by": "monitor"}]
 
 
+@pytest.mark.parametrize("raw", [b'{"on": true, "at": "2026-10-13T18:3', b"[1, 2]", b"null", b"\xff\xfe", b""])
+def test_a_marker_that_does_not_parse_goes_into_the_history_as_text(tmp_path, raw):
+    """The press after it wrote an empty history, so each earlier statement was lost and nothing said so."""
+    (tmp_path / pn.MARKER_NAME).write_bytes(raw)
+    got = pn.write_marker(str(tmp_path), on=False, at=AT)
+    lost = {"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")}
+    assert got == {"on": False, "at": AT, "by": "monitor", "history": [lost]}
+    later = pn.write_marker(str(tmp_path), on=True, at="2026-10-13T20:00:00")
+    assert later["history"] == [lost, {"on": False, "at": AT, "by": "monitor"}], "the next press keeps it"
+
+
+def test_the_text_of_an_unread_marker_has_a_bound(tmp_path):
+    (tmp_path / pn.MARKER_NAME).write_text("x" * (pn.UNREAD_KEEP + 1))
+    assert pn.write_marker(str(tmp_path), on=True, at=AT)["history"][0]["unread"] == "x" * pn.UNREAD_KEEP
+
+
+def test_a_marker_that_does_not_open_is_not_replaced(tmp_path, monkeypatch):
+    """The read fails and the file is good, so a write here loses the history."""
+    pn.write_marker(str(tmp_path), on=True, at=AT)
+    before = (tmp_path / pn.MARKER_NAME).read_bytes()
+
+    def no_read(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    with monkeypatch.context() as m:
+        m.setattr(pn.pathlib.Path, "read_bytes", no_read)
+        with pytest.raises(PermissionError):
+            pn.write_marker(str(tmp_path), on=False, at="2026-10-13T20:00:00")
+    assert (tmp_path / pn.MARKER_NAME).read_bytes() == before
+
+
 def test_the_stamp_a_declaration_carries_is_local_civil_time_to_the_second(tmp_path):
     """Clock Contract §1: a floating wall-clock stamp, the clock every night folder on this box is
     written in — never an instant with a zone bolted on, which `fromisoformat` would then re-read as a

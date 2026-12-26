@@ -16,6 +16,7 @@
 #   GET  /api/stream/{key}     -> Server-Sent-Events live waveform (one stream)
 
 from __future__ import annotations
+import datetime as _dt
 import asyncio, hmac, json, logging, os, re, tempfile, time as _time
 from aiohttp import web
 import yaml
@@ -109,8 +110,7 @@ def newest_night(captures: str) -> str:
     land on the folder holding no data. `nightqc.newest_data_mtime` already pays for the right answer —
     per-FILE mtimes with the sidecars excluded — and the incident in its docstring is the price of
     getting this wrong: nine streams reported absent against 942 MB of healthy tri-device recording.
-    ONE copy here, because the probe toggle has to write into exactly the folder the timeline is
-    showing.
+    ONE copy here: the timeline shows this folder, and the probe toggle starts from it (`written_night`).
 
     §∅: a tree whose folders hold no capture file has no folder being written, so the answer is `""`
     and both call sites report the absence. It is never the newest directory as a stand-in.
@@ -138,6 +138,29 @@ def newest_night(captures: str) -> str:
         if best is None or cand > best:
             best = cand
     return "" if best is None else best[1]
+
+
+def written_night(captures: str) -> str:
+    """The NIGHT whose data is being written, or `""`: the evening date, which the folder may not carry.
+
+    A session that starts after midnight goes into the folder of the new date, and the judge counts it in
+    the night of the evening before (`nightqc.night_key_band`, noon to noon). A probe mark in the new folder
+    declares the NEXT night. So the start stamp of the newest file decides, and not its folder. A file with no
+    stamp keeps the night of its folder. The folder of that evening can be absent, and the caller looks."""
+    folder = newest_night(captures)
+    noon = _nightqc.floating_stamp_s(folder.replace("-", "") + "120000")
+    if noon is None:
+        return ""
+    begin = _nightqc.night_key_band(noon)[0]
+
+    def of_this_evening(name: str) -> bool:
+        ts = _nightqc._session_of(name)
+        return ts is None or ts >= begin
+
+    path = os.path.join(captures, folder)
+    if _nightqc.newest_data_mtime(path, keep=of_this_evening) == _nightqc.newest_data_mtime(path):
+        return folder
+    return (_dt.date.fromisoformat(folder) - _dt.timedelta(days=1)).isoformat()
 
 
 def _adapter_now(status: dict, adapter_mac) -> tuple:
@@ -2223,7 +2246,7 @@ def make_app(
     def _probe_night_dir(night: str) -> "tuple[str, str] | None":
         """`(night, path)` for a probe request, or `None` when the name is not a night folder here.
 
-        A request may name a night; with none named it is the folder being written.
+        A request may name a night; with none named it is the night being written (`written_night`).
 
         🔴 THE NAME THE PATH IS BUILT FROM COMES FROM `os.listdir`, NEVER FROM THE REQUEST. A rejected
         traversal and a request string that never reaches a path at all are different defences, and
@@ -2233,23 +2256,18 @@ def make_app(
         `write_marker` is a real entry of the captures directory — and the endpoint WRITES, which is
         why it gets the stronger form rather than the one `timeline_get` reads with."""
         captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
-        asked = str(night or "")
+        asked = str(night or "") or written_night(captures)
         try:
             names = os.listdir(captures)
         except OSError:
             return None
-        if asked:
-            # `fullmatch` over the night shape, on the LISTED name: an entry that is not a night folder
-            # is not markable even when it is asked for by its exact name (`cpap`, `stored`, `sniffer`
-            # all sit beside the nights). `fullmatch`, not `match`, for the reason `_valid_mac` gives.
-            found = [n for n in names if n == asked and _NIGHT_NAME.fullmatch(n)]
-            if not found:
-                return None
-            name = found[0]
-        else:
-            name = newest_night(captures)  # the folder being written, read from the filesystem
-            if not name:
-                return None
+        # `fullmatch` over the night shape, on the LISTED name: an entry that is not a night folder
+        # is not markable even when it is asked for by its exact name (`cpap`, `stored`, `sniffer`
+        # all sit beside the nights). `fullmatch`, not `match`, for the reason `_valid_mac` gives.
+        found = [n for n in names if n == asked and _NIGHT_NAME.fullmatch(n)]
+        if not found:
+            return None
+        name = found[0]
         path = os.path.join(captures, name)
         return (name, path) if os.path.isdir(path) else None
 

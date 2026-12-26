@@ -33,6 +33,7 @@ import types
 from typing import Any
 
 import build_id as _bid
+import probe_night as _probe
 import solid_night_inputs as _inputs
 import verdict as _v
 
@@ -511,9 +512,29 @@ def devices_moved(night_dir: str, devices: list) -> str | None:
     return DEVICES_MOVED.format(old=", ".join(judged) or "none", new=", ".join(expected) or "none")
 
 
+# THE PROBE DECLARATION MOVES ON ITS OWN TOO. An operator can mark a night, or take the mark back, after the
+# verdict was written, and neither press moves a data file. Only the PRESENCE of a declaration is compared:
+# it alone decides between NOT_APPLICABLE and a judged night. The re-judge reads the same declaration, so
+# the night converges after one pass.
+DECLARATION_MOVED = "re-judged: the night's probe declaration changed since this verdict was written ({old} → {new})"
+
+
+def declaration_moved(night_dir: str) -> str | None:
+    """Why the stored verdict disagrees with the night's probe declaration, or None. In both directions."""
+    prior = _inputs.read_json(os.path.join(night_dir, VERDICT_NAME))
+    if prior is None or prior.get("reason") == NOT_SETTLED:
+        return None  # no verdict, or one from before the declaration was asked: another path composes it
+    # A night that nobody wore is NOT_APPLICABLE as well, so the reason says which one this is.
+    was = prior.get("status") == "NOT_APPLICABLE" and str(prior.get("reason")).startswith(_probe.REASON_PREFIX)
+    now = _inputs.probe_declaration(night_dir) is not None
+    said = {True: "declared", False: "not declared"}
+    return None if was == now else DECLARATION_MOVED.format(old=said[was], new=said[now])
+
+
 def rejudge_why(night_dir: str, running: str | None, devices: list) -> str | None:
-    """Why the poller must re-judge a night whose data did not move: the judge code, then the device set."""
-    return code_moved(night_dir, running) or devices_moved(night_dir, devices)
+    """Why the poller must re-judge a night whose data did not move: the judge code, the device set, then the
+    probe declaration."""
+    return code_moved(night_dir, running) or devices_moved(night_dir, devices) or declaration_moved(night_dir)
 
 
 def code_moved(night_dir: str, running: str | None, run=None) -> str | None:
