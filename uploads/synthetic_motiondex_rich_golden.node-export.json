@@ -170,6 +170,8 @@
     "respRateBrpm": 15.1,
     "respRateMethod": "acc-spectral-viterbi",
     "respRateReason": null,
+    "respRateCoverage": 1,
+    "respRateCoverageReason": null,
     "effortSeries": [
       {
         "tMs": 1781128800000,

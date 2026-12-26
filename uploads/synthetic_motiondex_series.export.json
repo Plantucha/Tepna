@@ -528,6 +528,8 @@
         "respRateBrpm": 15.1,
         "respRateMethod": "acc-spectral-viterbi",
         "respRateReason": null,
+        "respRateCoverage": 1,
+        "respRateCoverageReason": null,
         "effortSeries": [
           {
             "tMs": 1781128800000,
@@ -803,6 +805,8 @@
         "respRateBrpm": null,
         "respRateMethod": null,
         "respRateReason": "low-confidence",
+        "respRateCoverage": 0,
+        "respRateCoverageReason": null,
         "effortSeries": [
           {
             "tMs": 1781215200000,
