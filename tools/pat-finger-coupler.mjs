@@ -112,10 +112,12 @@ function ppgFiducialTimes(text, which, runsText) {
      no-op; the stamp proves it per stream and reads `alone`, which is not a silent unanimous. A
      two-channel export would read `majority` or `tie` here with no further edit (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs)
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

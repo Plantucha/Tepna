@@ -123,10 +123,12 @@ function fiducialTimes(text, runsText) {
      after it the dissenter carries the majority sign and every stream reads unanimous (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). Both sides of the control
      are PPG, so both sides carry a stamp and the pooled line counts each stream once. */
-  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs)
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

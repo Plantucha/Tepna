@@ -568,7 +568,8 @@ export function measureNight(P, file) {
      signs are unanimous by construction and the dissenter is gone. */
   const per = keepIdx.map((c) => P.detectChannel(rec.ch[c], rec.fs));
   const sel = P.pickChannel(rec);
-  const { maj, dissenters, shape } = dissentOf(P.polarityVote(per, rec.fs).signs);
+  const vote = P.polarityVote(per, rec.fs);
+  const { maj, dissenters, shape } = dissentOf(vote.signs, vote.maj);
   const peaks = per.map((pc) => (pc && pc.peaks ? pc.peaks.length : -1));
   const snrs = keepIdx.map((c) => (sel.scores && sel.scores[c] ? sel.scores[c].snr : null));
   const picks = picksOf(peaks, snrs);
@@ -634,6 +635,13 @@ function selftest() {
   fail += ok(dissentOf([1, 1, 1]).maj === 0, 'a unanimous record has no majority and no dissenter');
   fail += ok(dissentOf([1, -1]).maj === 0, 'a two-channel tie names no dissenter');
   fail += ok(dissentOf([1, 1, 1]).shape === 'unanimous', 'agreement reads unanimous');
+  fail += ok(
+    dissentOf([1, 1, -1, -1], 1).shape === 'majority' && dissentOf([1, 1, -1, -1], 1).dissenters.join() === '2,3',
+    'two voters against two that have no vote: the majority of the pass names the dissenters'
+  );
+  fail += ok(dissentOf([1, 1, -1, -1, -1], 1).dissenters.join() === '2,3,4', 'the majority of the pass wins over a larger count of signs with no vote');
+  fail += ok(dissentOf([1, 1, -1, -1], 0).shape === 'tie', 'CONTROL · a majority of 0 leaves a tie a tie');
+  fail += ok(dissentStampOf([1, 1, -1, -1], 2, 1).shape === 'majority', 'the stamp passes the majority on');
   fail += ok(dissentOf([1, -1]).shape === 'tie', 'a tie is its own shape, never agreement');
   fail += ok(dissentOf([null, null]).shape === 'unsigned', 'a record whose channels carry no sign reads unsigned');
   fail += ok(dissentOf([1]).shape === 'alone', 'one channel has nobody to agree with, so it is never unanimous');

@@ -521,10 +521,12 @@ function ppgFootTimes(text, runsText, opts) {
      after it the dissenter carries the majority sign and every stream reads unanimous. The spec holds
      its residuals against the literature, so a reader has to see which streams the shipped pass
      corrected first (row 2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs)
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

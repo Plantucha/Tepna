@@ -480,9 +480,10 @@ function ppgFootTimes(text, runsText, opts) {
      first means the channels agreed. The signs are read BEFORE the pass — after it the dissenter
      carries the majority sign and every stream reads unanimous (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs);
-  const polarity = dissentStampOf(polaritySigns, flipped);
+  const polarity = dissentStampOf(polaritySigns, flipped, vote.maj);
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is the
      SHIPPED one: `analyze` scores pulse-band SNR through `pickChannel`, then lets

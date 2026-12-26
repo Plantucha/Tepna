@@ -490,9 +490,10 @@ export function verityBeats(path, ctx, polOut) {
   /* ∅ THE RETURN IS THE ONLY RECORD THAT THIS STREAM MOVED, and the signs are read BEFORE the pass:
      after it the dissenter carries the majority sign and every stream reads unanimous (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const signsBefore = ctx.PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = ctx.PPGDSP.polarityVote(per, rec.fs);
+  const signsBefore = vote.signs;
   const corrected = ctx.PPGDSP.applyConsensusPolarity(per, (i, sgn) => ctx.PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs);
-  if (polOut) Object.assign(polOut, dissentStampOf(signsBefore, corrected), { signs: signsBefore });
+  if (polOut) Object.assign(polOut, dissentStampOf(signsBefore, corrected, vote.maj), { signs: signsBefore });
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */
   const ri = refpickOf(per, 'peak-argmax').idx;

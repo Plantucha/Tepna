@@ -381,9 +381,10 @@ async function main() {
     /* ∅ THE RETURN IS THE ONLY RECORD THAT THIS STREAM MOVED. The signs are read BEFORE the pass,
        because after it the dissenter carries the majority sign and every record reads unanimous —
        row 2026-11-04-pat-figures-were-published-under-the-overruled-polarity. */
-    const signsBefore = PPGDSP.polarityVote(per, rec.fs).signs;
+    const vote = PPGDSP.polarityVote(per, rec.fs);
+    const signsBefore = vote.signs;
     const corrected = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs);
-    const pol = dissentStampOf(signsBefore, corrected);
+    const pol = dissentStampOf(signsBefore, corrected, vote.maj);
     /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
        shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */
     const refpick = refpickOf(per, 'peak-argmax');

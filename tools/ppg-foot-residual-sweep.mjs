@@ -711,10 +711,12 @@ async function main() {
        after it the dissenter carries the majority sign and every night reads unanimous (row
        2026-11-04-pat-figures-were-published-under-the-overruled-polarity). The stamp rides the night
        row, so `--json` carries it too. */
-    const signsBefore = P.polarityVote(per, rec.fs).signs;
+    const vote = P.polarityVote(per, rec.fs);
+    const signsBefore = vote.signs;
     const pol = dissentStampOf(
       signsBefore,
-      P.applyConsensusPolarity(per, (i, sgn) => P.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs)
+      P.applyConsensusPolarity(per, (i, sgn) => P.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs),
+      vote.maj
     );
     let unstamped = 0;
     const chans = per.map((p) => {

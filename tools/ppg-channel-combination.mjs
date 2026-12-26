@@ -818,9 +818,10 @@ for (const f of files) {
      tie as agreement (row 2026-11-05-two-consensus-legs-record-a-count-with-no-shape). The signs are
      read BEFORE the pass: after it the dissenter carries the majority sign and every file reads
      unanimous. */
-  const polaritySigns = P.polarityVote(perChannel, rec.fs).signs;
+  const vote = P.polarityVote(perChannel, rec.fs);
+  const polaritySigns = vote.signs;
   const polarityActed = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec.ch[keepIdx[i]], rec.fs, sgn), rec.fs);
-  const polarity = dissentStampOf(polaritySigns, polarityActed);
+  const polarity = dissentStampOf(polaritySigns, polarityActed, vote.maj);
   const bps = perChannel.map((pc) => pc.bp);
   const plan = blockPlan(rec.n, rec.fs);
   planned += plan.length;

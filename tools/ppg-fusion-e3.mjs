@@ -786,9 +786,10 @@ for (const f of ppgs) {
      every tie as agreement (row 2026-11-05-two-consensus-legs-record-a-count-with-no-shape). The
      signs are read BEFORE the pass: after it the dissenter carries the majority sign and every
      stream reads unanimous. */
-  const polaritySigns = P.polarityVote(perChannel, rec0.fs).signs;
+  const vote = P.polarityVote(perChannel, rec0.fs);
+  const polaritySigns = vote.signs;
   const polarityCorrected = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn), rec0.fs);
-  const polarity = dissentStampOf(polaritySigns, polarityCorrected);
+  const polarity = dissentStampOf(polaritySigns, polarityCorrected, vote.maj);
   const sel = P.pickChannel(rec0);
   /* 🔴 CHANNEL 0 IS NOT "THE BEST CHANNEL" (Shrike report 473, extra). `pickChannel` reports
      `scored: false` for a record where every channel returned a null signal-to-noise, and

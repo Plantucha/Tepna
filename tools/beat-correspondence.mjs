@@ -725,10 +725,12 @@ function ppgFootTimes(text, runsText, opts) {
      because after it the dissenter carries the majority sign and every stream reads unanimous — row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity. The stamp leaves with the
      times, which is also the shape the shared extractor ships (an object, never a bare array). */
-  const signsBefore = PPGDSP.polarityVote(per, rec.fs).signs;
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const signsBefore = vote.signs;
   const polarity = dissentStampOf(
     signsBefore,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs)
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* THE SHIPPED PICK, NOT A PORTED ARGMAX. `ppgdex-dsp.js#analyze` ranks the RAW channels by
      `channelSNR` and then lets `harmonicOutlierRefIdx` move the reference onto a coherent majority.

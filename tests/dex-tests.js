@@ -139252,6 +139252,14 @@
         var v1 = D.polarityVote([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs);
         T.eq('the stamp of one voter reads "alone", and not a majority', CD.stampOf(v1.signs, v1.maj, 0).shape, 'alone');
       } else T.skip('consensus-dissent.js is not in this lane', 'env.ConsensusDissent');
+      // Four channels: the pass corrects two, so neither lane may call the set a tie.
+      var v4 = D.polarityVote([ch(1, 66), ch(1, 66), ch(-1, 18), ch(-1, 18)], fs);
+      T.eq('four channels: two voters against two with no vote', JSON.stringify(v4), '{"signs":[1,1,-1,-1],"maj":1}');
+      if (CD && env.coreDissent) {
+        T.eq('the browser stamp names the majority and both dissenters', CD.stampOf(v4.signs, v4.maj, 2).shape + ':' + CD.stampOf(v4.signs, v4.maj, 2).dissenters.join(), 'majority:2,3');
+        var core4 = env.coreDissent.dissentOf(v4.signs, v4.maj);
+        T.eq('...and the node core gives the same', core4.shape + ':' + core4.dissenters.join(), 'majority:2,3');
+      } else T.skip('the two dissent lanes are not both here', 'env.coreDissent');
 
       // Through analyze, on made-up signals: one pulse, a slow tone and a flat channel.
       var n = fs * 300,
