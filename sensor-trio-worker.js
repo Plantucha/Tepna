@@ -1472,6 +1472,14 @@ function ppgHrMapReal(text, onPhase, runsText, opts) {
       });
     if (onPhase) onPhase('PPI + Malik correction');
     var b = PPGDSP.buildPPI(footSec);
+    /* PG-1: a beat at a clock step whose rows carry no time gives no interval, on either side. */
+    if (rec.stepAbsent) {
+      var _stepBad = PPGDSP.stepAbsentBeats(cons.peaks, cons.feet, rec.stepAbsent),
+        _timed = function (_, k) {
+          return !_stepBad.has(k) && !_stepBad.has(k + 1);
+        };
+      if (_stepBad.size) b = { rr: b.rr.filter(_timed), tt: b.tt.filter(_timed) };
+    }
     if (!b || !b.rr || b.rr.length < 20) {
       self.__ppgErr = 'buildPPI <20';
       return null;
