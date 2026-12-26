@@ -6572,6 +6572,8 @@
         return Array.from(P.pdPrematureBreak(null, v) || []).join('');
       };
       T.eq('a dip under the upper value only is no premature beat', br([800, 800, 800, 800, 800, 1000, 790, 1000, 1000, 1000]), '');
+      // The lower middle value is 800, with a limit of 720 ms. It would miss a beat of 740 ms.
+      T.ok('a dip over the limit of the lower value only is a premature beat', br([800, 800, 800, 800, 800, 1000, 740, 1000, 1000, 1000]).indexOf('1') >= 0);
       T.ok('CONTROL · a deep dip is a premature beat', br([1000, 1000, 1000, 1000, 1000, 1000, 700, 1000, 1000, 1000]).indexOf('1') >= 0);
 
       var drops = P.pdEventsFromResult({

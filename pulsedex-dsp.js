@@ -505,7 +505,9 @@
      Measured on the open development records with labelled beats (mitdb with no AF and no pacing,
      the open 9 of nsrdb), against the SDSD of the labelled normal beats. The median absolute error
      went from 123 % to 14 % at 5 % or more premature beats, and from 37 % to 11 % at 1 to 5 %. Under
-     1 % it stayed near 3 %. The same records chose the setting, so this is no blind result. */
+     1 % it stayed near 3 %. The same records chose the setting, so this is no blind result.
+     These errors come from the code before 2026-12-26, which took the upper of the two middle values
+     for an even count. Nobody measured them again with the mean of the two. */
   const PD_PREM_STEP = 0.1,
     PD_PREM_W = 5,
     PD_PREM_RUN = 3;
