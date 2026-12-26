@@ -36,6 +36,9 @@ THE DETECTION RULE, PRE-STATED (2026-09-22, before the journal was measured):
   · ADDED 2026-12-22 (board #19406, U24-4): a run does not continue across a hole. Two False probes
     more than `RUN_BREAK_MS` apart are two runs: nobody probed the radio between them, or it was off
     the bus, and a wedge that nobody observed is not a wedge that persisted.
+  · CHANGED 2026-12-24 (board #23573, B2): that limit follows the poll interval of the night, five polls,
+    and it is never less than `RUN_BREAK_MS`. The interval can be set to 600 s, and with a fixed limit of
+    300 s each poll of a dead radio was then an isolated miss.
   · population = radios enumerated during the night (eligible); checked = radios with ≥ 1 determinable
     probe; excluded = radios whose every probe was None. eligible > 0 with checked == 0 → UNKNOWN; no
     rows in the night's window → NOT_RUN (the sidecar predates the night, or the watchdog never ran).
@@ -73,7 +76,8 @@ def _tri(v) -> str:
 
 
 def _untri(s: str):
-    return None if s == "" else s == "1"
+    """The inverse of `_tri`. An unknown text is None: a damaged field is no answer, in either direction."""
+    return {"1": True, "0": False}.get(s)
 
 
 def row(
@@ -165,12 +169,27 @@ def read_rows(root: str, start_ms: int, end_ms: int) -> list[dict]:
 #: Two False probes further apart than this are two runs. Five polls at the 60 s interval that the rule
 #: text names: a few undeterminable polls between two misses keep the run, a hole of hours does not.
 RUN_BREAK_MS = 300_000
+#: The same five polls at the longest interval that the settings permit (`watchdog.interval_sec` ≤ 600). A
+#: night with few polls and a long hole must not make the hole its own interval.
+RUN_BREAK_MAX_MS = 3_000_000
+RUN_BREAK_POLLS = 5
+#: Below this count of gaps, the interval of the night is not known.
+MIN_GAPS = 3
 
 
-def _runs(flags: list, at_ms: "list | None" = None) -> tuple[int, int, int]:
+def run_break_ms(times: "list[list]") -> float:
+    """The limit of one night, from the median gap between the polls of each radio. PURE. The rows carry no
+    interval, and the config of today is not evidence of the config of that night."""
+    gaps = sorted(b - a for t in times for a, b in zip(t, t[1:]))
+    if len(gaps) < MIN_GAPS:
+        return RUN_BREAK_MS
+    return min(max(RUN_BREAK_MS, RUN_BREAK_POLLS * gaps[len(gaps) // 2]), RUN_BREAK_MAX_MS)
+
+
+def _runs(flags: list, at_ms: "list | None" = None, break_ms: float = RUN_BREAK_MS) -> tuple[int, int, int]:
     """Over a radio's probes in time order: (longest run of False, number of isolated single-False runs,
     total False). None is skipped — an undeterminable probe neither extends nor breaks a run. `at_ms`
-    holds the time of each probe: a False more than `RUN_BREAK_MS` after the False before it starts a
+    holds the time of each probe: a False more than `break_ms` after the False before it starts a
     new run. With no `at_ms` the probes count as adjacent in time."""
     times = at_ms if at_ms is not None else [0.0] * len(flags)
     longest = cur = isolated = total = 0
@@ -179,7 +198,7 @@ def _runs(flags: list, at_ms: "list | None" = None) -> tuple[int, int, int]:
         if f is None:
             continue
         if f is False:
-            if cur and times[i] - last_ms > RUN_BREAK_MS:
+            if cur and times[i] - last_ms > break_ms:
                 isolated += cur == 1
                 cur = 0
             last_ms = times[i]
@@ -321,10 +340,11 @@ def verdict_object(
                 else f"no HCI probe rows fall in the night's window ({FILE_NAME} absent, or the watchdog did not run)"
             ),
         )
+    limit = run_break_ms([[r["probed_ms"] for r in rs] for rs in by_mac.values()])
     per: dict[str, dict] = {}
     for mac, rs in by_mac.items():
         flags = [r["responds"] for r in rs]
-        longest, isolated, total = _runs(flags, [r["probed_ms"] for r in rs])
+        longest, isolated, total = _runs(flags, [r["probed_ms"] for r in rs], limit)
         det = [r for r in rs if r["responds"] is not None]
         unanswered = [r for r in rs if r["responds"] is False]
         asked = [r for r in rs if r.get("bluez_lists") is not None]
@@ -368,6 +388,7 @@ def verdict_object(
         "radios": per,
         "polls": len(rows) - unenumerated,
         "unenumerated_polls": unenumerated,
+        "run_break_ms": limit,
         "sniffer": sniffer_block(sniff_enabled, sniff_active, radios_on_hci=answered),
     }
     if checked == 0:

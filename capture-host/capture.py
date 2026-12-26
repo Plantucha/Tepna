@@ -10272,6 +10272,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             if connected_any:
                 silent = 0
             else:
+                refused = ""
                 try:
                     found = await bonding.scan(adapter_mac, seconds=float(wcfg.get("deaf_scan_sec", 8)))
                     # ∅ `None`: bluetoothctl never finished, so the radio heard neither something nor nothing.
@@ -10280,6 +10281,13 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     n_seen = (
                         -1 if found is None else sum(1 for f in found if f.heard)
                     )  # an unfinished scan is not evidence
+                    # A SCAN THAT BLUEZ REFUSED heard nothing because it did not listen (Tern #23573, B3).
+                    # `InProgress` is another scan on this radio: no silent round, and no proof of hearing
+                    # that could clear the count. Each other refusal counts, because a restart is its cure,
+                    # and the text names it.
+                    if n_seen == 0 and found is not None and found.refused:
+                        refused = f" — the scan did not start: {found.refused}"
+                        n_seen = -1 if found.busy else 0
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
@@ -10287,8 +10295,9 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     silent += 1
                     log.warning(
                         "watchdog: radio heard NOTHING (%d consecutive) — a working adapter sees "
-                        "neighbours even with our sensors off",
+                        "neighbours even with our sensors off%s",
                         silent,
+                        refused,
                     )
                 elif n_seen > 0:
                     silent = 0
@@ -10301,11 +10310,15 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                         deaf_day, deaf_restarts = deaf_today, 0
                     deaf_ok, deaf_why = bluez_wedge.restart_allowed(deaf_restarts)
                     if not deaf_ok:
-                        log.error("watchdog: adapter hears nothing but the restart budget is spent [%s]", deaf_why)
+                        log.error(
+                            "watchdog: adapter hears nothing but the restart budget is spent [%s]%s", deaf_why, refused
+                        )
                     else:
                         deaf_restarts += 1
                         log.error(
-                            "watchdog: adapter reports UP but hears nothing — restarting bluetooth [%s]", deaf_why
+                            "watchdog: adapter reports UP but hears nothing — restarting bluetooth [%s]%s",
+                            deaf_why,
+                            refused,
                         )
                         if await _restart_radio():
                             silent = 0
