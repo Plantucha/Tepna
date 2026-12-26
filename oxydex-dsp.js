@@ -1150,6 +1150,9 @@
        session forward only where the stamps never carried a date of their own. One counter, read
        after the loop. */
     var _timeOnlyStamps = 0;
+    /* CLOCK CONTRACT §1 — the zone offset that the stamps state. `undefined` before the first row; one
+       row that disagrees, or that states none, makes it null for the file and it stays null. */
+    var _fileOffset;
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row. O2Ring ships BOTH
     // DD/MM/YYYY and MM/DD/YYYY; deciding per-row lets an MM/DD file flip order mid-file (06/12 → Dec 6,
     // then 06/13 → Jun 13), which runs the clock BACKWARD and collapses the night's ODI to 0.
@@ -1286,6 +1289,8 @@
       }
       if (O2_TIME_ONLY_RE.test(tStr)) _timeOnlyStamps++;
       _prevTMs = _ts.tMs;
+      if (_fileOffset === undefined) _fileOffset = _ts.offsetMin;
+      else if (_fileOffset !== _ts.offsetMin) _fileOffset = null;
       rows.push({ tMs: _ts.tMs, t: new Date(_ts.tMs), spo2: spo2, hr: hr, motion: motion, pi: pi });
     }
     /* §∅ — HOW THE COLUMNS WERE CHOSEN TRAVELS WITH THE ROWS. A named header and a positional guess
@@ -1303,6 +1308,8 @@
        sites in this file hand `rows` straight to `processNight`, which copies it onto the night. */
     if (_pulseNulled > 0) /** @type {any} */ (_dropped).pulseNulled = _pulseNulled;
     /** @type {any} */ (rows).rowsDropped = _dropped;
+    // The zone offset of the file, in minutes east of UTC. Null for no zone, and for zones that disagree.
+    /** @type {any} */ (rows).offsetMin = _fileOffset === undefined ? null : _fileOffset;
     /* The shape rides the array beside `columnSource`, under the same limit documented there: a
        `map`, `slice`, `filter` or spread returns a plain array and loses it. */
     /** @type {any} */ (rows).stampShape = rows.length ? (_timeOnlyStamps === rows.length ? 'time-only' : _timeOnlyStamps > 0 ? 'mixed' : 'dated') : null;
@@ -1341,6 +1348,7 @@
     if (!cuts.length) return [rows];
     var _colSrc = /** @type {any} */ (rows).columnSource;
     var _shape = /** @type {any} */ (rows).stampShape;
+    var _offset = /** @type {any} */ (rows).offsetMin;
     var _fileDropped = /** @type {any} */ (rows).rowsDropped || null;
     var bounds = [0];
     for (var c = 0; c < cuts.length; c++) bounds.push(cuts[c].at);
@@ -1377,6 +1385,7 @@
          session, never a zero — and the file's own count rides `sessionSplit.fileRowsDropped`. */
       if (_colSrc !== undefined) /** @type {any} */ (seg).columnSource = _colSrc;
       if (_shape !== undefined) /** @type {any} */ (seg).stampShape = _shape;
+      if (_offset !== undefined) /** @type {any} */ (seg).offsetMin = _offset;
       /** @type {any} */ (seg).sessionSplit = { index: sg, count: bounds.length - 1, reason: reason, rolledDays: days, fileRowsDropped: _fileDropped };
       out.push(seg);
     }
@@ -4758,6 +4767,8 @@
        reaches the night without a second parse. A night built from an already-parsed array carries
        no count, and `null` says so. */
     night_obj.rowsDropped = /** @type {any} */ (rows).rowsDropped || null;
+    // Clock Contract §1 — the zone offset of the stamps, from the same array. 0 is UTC, so no `||` here.
+    night_obj.offsetMin = /** @type {any} */ (rows).offsetMin != null ? /** @type {any} */ (rows).offsetMin : null;
     /* OXS-1 F1 — A NIGHT CUT OUT OF A LONGER FILE SAYS SO, with the reason its session starts and the
        days the roll moved it. The field is conditional, so a one-session file's bytes do not move. */
     var _sessSplit = /** @type {any} */ (rows).sessionSplit;
@@ -10700,6 +10711,7 @@
         var night = {
           date: obj.date,
           t0Ms: obj.t0Ms != null ? obj.t0Ms : s.startTs != null ? s.startTs : null,
+          offsetMin: obj.offsetMin != null ? obj.offsetMin : null,
           fname: obj.file || obj.date,
           stats: {
             /* §∅ — `|| 0` made a night whose duration was NEVER RECORDED identical to a zero-duration
@@ -11560,6 +11572,8 @@
     return {
       date: n.date,
       t0Ms: n.t0Ms != null ? n.t0Ms : null,
+      // Present only when the stamps state a zone, so the bytes of a night with no zone do not move.
+      ...(n.offsetMin != null ? { offsetMin: n.offsetMin } : {}),
       // The tripwire's own verdict travels with the night (DEVICE-TIME-HANDLING §U3); the two detail
       // lists only when a seam fired, so a clean night's bytes carry one small object, not three.
       clockSeamScan: n.clockSeamScan || null,
@@ -11859,7 +11873,7 @@
     /* THE PARSER'S OWN FACTS RIDE THE ARRAY, and this copy lost them: a file with half its rows out of
        range reached the export as `rowsDropped: null`, which says that nobody counted. Copied as they
        stand. A row that the loop above skips is no parser drop, so it is not added to the count. */
-    ['columnSource', 'rowsDropped', 'stampShape'].forEach(function (k) {
+    ['columnSource', 'rowsDropped', 'stampShape', 'offsetMin'].forEach(function (k) {
       if (arr[k] !== undefined) /** @type {any} */ (out)[k] = arr[k];
     });
     return out;
@@ -12207,7 +12221,7 @@
         source: 'spo2',
         startEpochMs: t0,
         ...oxySettleExportKeys(night),
-        offsetMin: opts.offsetMin != null ? opts.offsetMin : null,
+        offsetMin: opts.offsetMin != null ? opts.offsetMin : night.offsetMin,
         durationMin: night.stats ? night.stats.durationMin : null,
         beats: night.stats ? night.stats.n : null,
         coveragePct: null,

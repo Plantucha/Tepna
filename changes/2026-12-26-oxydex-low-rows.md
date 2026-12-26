@@ -16,3 +16,4 @@ OxyDex names why a cross-night value is absent, and small faults leave.
 - The export always has the ring clock axis. A refused axis has no rate, and `ppmReason` names the cause.
 - An empty value field in the blanking file of the ring gives null. It gave 0.
 - For an export of more nights, the one-line summary names the night that it shows. OverDex and the Data Unifier print this line. An absent lowest SpO₂ has no percent sign.
+- When each time stamp of a file states the same time zone, the export gives the zone offset. It gave `null`. Two different zones in one file give `null`.

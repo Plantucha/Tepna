@@ -5128,6 +5128,68 @@
           [holed.length - 1, 'header', 'dated', 0]
         );
 
+        // A3 — the zone offset of the stamps (Clock Contract §1)
+        var zoned = function (from, to, off) {
+          var L = [];
+          for (var t = from; t < to; t++) L.push(new Date(T0 + t * 1000).toISOString().slice(0, 19) + off(t) + ',' + (95 + (t % 3)) + ',' + (60 + (t % 5)) + ',0');
+          return L;
+        };
+        var zoneOf = function (body) {
+          var f = frame(RING, [HEAD].concat(body)),
+            e = SO.emitNodeExport(f, host) || {},
+            n = (e.nights || [{}])[0];
+          return [f.offsetMin, (e.recording || {}).offsetMin, 'offsetMin' in n ? n.offsetMin : 'no key'];
+        };
+        var fixed = function (s) {
+          return function () {
+            return s;
+          };
+        };
+        T.eq('A3 · +02:00 in each stamp gives 120 in the frame, the export and the night', zoneOf(zoned(0, 3600, fixed('+02:00'))), [120, 120, 120]);
+        T.eq('A3 · a zone west of UTC keeps its sign and its half hour', zoneOf(zoned(0, 3600, fixed('-03:30'))), [-210, -210, -210]);
+        T.eq('A3 · Z is a zone, and its offset is 0', zoneOf(zoned(0, 3600, fixed('Z'))), [0, 0, 0]);
+        T.eq('CONTROL · stamps with no zone give null, and the night has no new key', zoneOf(zoned(0, 3600, fixed(''))), [null, null, 'no key']);
+        T.eq(
+          'A3 · one stamp with another zone makes the offset null for the file',
+          zoneOf(
+            zoned(0, 3600, function (t) {
+              return t === 1800 ? '+01:00' : '+02:00';
+            })
+          ),
+          [null, null, 'no key']
+        );
+        T.eq(
+          'A3 · one stamp with no zone does the same',
+          zoneOf(
+            zoned(0, 3600, function (t) {
+              return t === 0 ? '' : '+02:00';
+            })
+          ),
+          [null, null, 'no key']
+        );
+        T.eq(
+          'A3 · the local time is the time in the file, with a zone and without',
+          [fixed('+02:00'), fixed('')].map(function (o) {
+            return frame(RING, [HEAD].concat(zoned(0, 3600, o))).t0Ms;
+          }),
+          [T0, T0]
+        );
+        T.eq(
+          'A3 · a night that is loaded again from its export keeps the offset',
+          ['+02:00', ''].map(function (o) {
+            var e = SO.emitNodeExport(frame(RING, [HEAD].concat(zoned(0, 3600, fixed(o)))), host);
+            return (OX._bare.parseJSONL(JSON.stringify(e.nights[0]))[0] || {}).offsetMin;
+          }),
+          [120, null]
+        );
+        T.eq(
+          'A3 · each session of a split file keeps the offset',
+          OX.splitSessions(frame(RING, [HEAD].concat(zoned(0, 3600, fixed('+02:00')), zoned(86400, 90000, fixed('+02:00')))).samples).map(function (s) {
+            return s.offsetMin;
+          }),
+          [120, 120]
+        );
+
         // A4 — headers
         var score = function (h) {
           return oxy.detect({ name: 'night.csv' }, h + '\n');

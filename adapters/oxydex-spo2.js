@@ -134,6 +134,7 @@
           samples: rows,
           fs: 1,
           t0Ms: t0,
+          offsetMin: rows.offsetMin != null ? rows.offsetMin : null,
           tsMs: tsMs,
           usable: nSpo2 >= 10,
           reason: nSpo2 >= 10 ? null : 'only ' + nSpo2 + ' of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a SpO₂ reading (need ≥10)'
