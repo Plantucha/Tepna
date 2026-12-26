@@ -148018,7 +148018,8 @@
       T.eq('the paired-event count agrees with the confirmed count', shipped.pairedEvents, 4);
       T.eq('the ECG side is dated onto the SpO2 night', shipped.pairedEcgDate, '2026-06-13');
       T.eq('median desat-to-arousal latency, in seconds', shipped.desatArousalLatencySec, 1);
-      T.eq('an apnea type the pair can actually support', shipped.apneaType, 'mixed / co-incident');
+      // The ECG of the pair records no duration: no shared window, no chance level, so no type (FU-3, Tern #26462)
+      T.eq('no apnea type over pairs with no chance level, and the reason is there', [shipped.apneaType, shipped.apneaTypeReason], [null, 'no-shared-window']);
       /* THE STAGES OF THE PAIR ARE THE NETWORK'S SINCE KL-4c-2. With the rule stager the four nadirs
          fell in two stage buckets. With the stage series of the built-in network all four fall in
          Light on this night. The block is still keyed by stage: the key is a stage name, and the
@@ -148192,6 +148193,19 @@
       T.eq('…p is null', N.pSpurious, null);
       T.eq('…the reason is named', N.chanceReason, 'no-shared-window');
       T.eq('…and the count is not asserted', N.belowChance, true);
+      // FU-3 (Tern #26462) · a type only where the count is asserted; the latency and its pairs stay.
+      var ty = function (F) {
+        return [F.apneaType, F.apneaTypeReason, F.medLat != null, F.latencies.length > 0];
+      };
+      T.eq('type · an asserted count carries its type and no reason', ty(A), ['obstructive-type', null, true, true]);
+      T.eq('type · a count at or below chance carries none', ty(B), [null, 'at-or-below-chance', true, true]);
+      T.eq('type · a count with no chance level carries none', ty(N), [null, 'no-shared-window', true, true]);
+      T.eq('type · no pair, no type', ty(cf(night(desats), ecg([], 480))), [null, 'no-pair', false, false]);
+      T.eq(
+        'type · the export carries the null, its reason and the latency',
+        [blk(N).apneaType, blk(N).apneaTypeReason, blk(N).desatArousalLatencySec, blk(N).pairedEvents],
+        [null, 'no-shared-window', 20, 40]
+      );
       // 5 · the export carries the count, the expected count and p.
       var J = blk(A).confirmedApnea;
       T.ok('export · the block carries the expected count and p', J.expectedByChance === A.expectedConfirmed && J.pChance === A.pSpurious && J.chanceReason === null, JSON.stringify(J));
@@ -148357,6 +148371,10 @@
         TW != null && /no usable recording window/.test(TW[2]) && sec(night(), noWin).indexOf('shared timeline — ' + TW[2] + '.') >= 0,
         String(TW)
       );
+      // FU-3 (Tern #26462) · this pair has a latency and no chance level: the page gives the latency and names no type.
+      var HT = sec(night(), noWin);
+      T.ok('FU-3 · the latency tile says that there is no type, and why', HT.indexOf('no type: the pairs have no chance level (no-shared-window) · 1 paired event') >= 0);
+      T.ok('FU-3 · …and neither the tiles nor the story name one', !/obstructive-type|central-type|co-incident/.test(HT));
       var far = ecg({ ganglior_events: [surge(t0 + 7 * 3600000), { impulse: 'autonomic_surge', t: 'xx' }, { impulse: 'autonomic_surge' }, { impulse: 'autonomic_surge', t: '99:00' }] });
       var FF = cf(night(), far),
         HF = sec(night(), far);

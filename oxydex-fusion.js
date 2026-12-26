@@ -355,6 +355,10 @@ function _oxyShiftChance(desatMs, surges, win, lead, trail, observed) {
   });
   return { expected: sum / counts.length, p: (1 + ge) / (1 + counts.length), shifts: counts.length, reason: null };
 }
+/* Why the latency tile names no apnea type, in words. Its pairs exist, so only the chance level can refuse. */
+function _oxyNoTypeText(reason) {
+  return reason === 'at-or-below-chance' ? 'the pairs are at or below chance' : 'the pairs have no chance level (' + reason + ')';
+}
 /* The chance clause a surface prints: the expected count and p, or the reason there is none. */
 function _oxyChanceText(expected, p, reason, sep) {
   if (expected == null || p == null) return 'no chance level: ' + (reason || 'unknown');
@@ -478,6 +482,8 @@ function oxyComputeFusion(n, ecg) {
   var expectedConfirmed = _chance.expected,
     pSpurious = _chance.p;
   var belowChance = !confirmed || pSpurious == null || pSpurious >= 0.05 || confirmed <= expectedConfirmed;
+  // Why there is no type: null exactly when `apneaType` has one. The latency stays, with its count of pairs.
+  var apneaTypeReason = confirmReason || (!latencies.length ? 'no-pair' : !belowChance ? null : pSpurious == null ? _chance.reason || 'no-chance-level' : 'at-or-below-chance');
   var medLat = null,
     apneaType = null,
     latType = null;
@@ -486,7 +492,9 @@ function oxyComputeFusion(n, ecg) {
       return a - b;
     });
     medLat = ls[Math.floor(ls.length / 2)];
-    if (medLat >= 5) {
+    // FU-3 (Tern #26462): a type is a claim about the pairs, so a count that is not asserted carries none
+    if (apneaTypeReason) latType = 'blue';
+    else if (medLat >= 5) {
       apneaType = 'obstructive-type';
       latType = 'bad';
     } else if (medLat <= -5) {
@@ -586,6 +594,7 @@ function oxyComputeFusion(n, ecg) {
     gate: { leadMaxSec: LEAD, trailMaxSec: TRAIL },
     medLat: medLat,
     apneaType: apneaType,
+    apneaTypeReason: apneaTypeReason,
     latType: latType,
     hbTotal: hbTotal,
     hbCov: hbCov,
@@ -788,7 +797,7 @@ function oxyEcgFusionSection(n, ecg) {
       (medLat > 0 ? '+' : '') + Math.round(medLat) + '<span style="font-size:13px;color:var(--text3)"> s</span>',
       latType,
       'Desat→arousal latency',
-      apneaType + ' · ' + latencies.length + ' paired event' + (latencies.length > 1 ? 's' : '') + ' (median surge−nadir)'
+      (apneaType || 'no type: ' + _oxyNoTypeText(F.apneaTypeReason)) + ' · ' + latencies.length + ' paired event' + (latencies.length > 1 ? 's' : '') + ' (median surge−nadir)'
     );
   } else if (desN && !whyNull) {
     html += tile('—', 'blue', 'Desat→arousal latency', 'no desat aligned to a surge — typing needs a confirmed pair');
@@ -1468,6 +1477,7 @@ function oxyEcgFusionBlock(F) {
     },
     desatArousalLatencySec: F.medLat,
     apneaType: F.apneaType,
+    apneaTypeReason: F.apneaTypeReason,
     pairedEvents: F.latencies.length,
     hypoxicDosePerEvent: F.dosePerEv,
     doseBasis: F.doseBasis,

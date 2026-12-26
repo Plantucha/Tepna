@@ -697,7 +697,7 @@ function exportCSV() {
         // §∅ (Tern #23957) — the covered count is the denominator, as on the card; oxydex-fusion.js owns the text.
         ...oxyConfirmedApneaCsv(_F),
         '  Desat→Arousal Latency (s),' + (_F.medLat != null ? _F.medLat : ''),
-        '  Apnea Type,' + (_F.apneaType || ''),
+        '  Apnea Type,' + (_F.apneaType || (_F.apneaTypeReason ? 'not given (' + _F.apneaTypeReason + ')' : '')),
         '  Hypoxic Dose / Event (%-min),' + (_F.dosePerEv != null ? _F.dosePerEv : ''),
         '  Pulse vs ECG HR Δ (bpm),' + (_F.hrDelta != null ? _F.hrDelta : ''),
         '  Real rMSSD (ms),' + (_F.t.rmssd != null ? _F.t.rmssd : ''),
