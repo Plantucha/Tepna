@@ -650,6 +650,12 @@ body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display: block !important; }
 
+/* A chart card stacks its title, its caption and its canvas. As a flex row it pushes the canvas past
+   the card edge, and `overflow: hidden` cuts the chart off. */
+body[data-mode="advanced"] .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="research"]  { display: block !important; }
+
 
 /* ════════════════════════════════════════════════════════════════════════
    §10  BUTTONS
@@ -3148,6 +3154,18 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     if (a === 0) return '0';
     return v.toFixed(2);
   }
+  /* ONE LABEL FOR EACH TICK. The number of decimals comes from the step between the ticks, because a
+     fixed number printed 3.75 and 3.80 as one "3.8". One tick has no step, so it takes `fmt`. */
+  function tickText(v, tk) {
+    var step = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 0;
+    if (!(step > 0)) return fmt(v);
+    if (v === 0) return '0';
+    for (var d = 0; d < 8; d++) {
+      var scaled = step * Math.pow(10, d);
+      if (scaled >= 0.999 && Math.abs(scaled - Math.round(scaled)) < 1e-6 * scaled) break;
+    }
+    return v.toFixed(d);
+  }
   // produce ~count "nice" tick values spanning [lo,hi]
   function ticks(lo, hi, count) {
     if (!(hi > lo)) {
@@ -3164,9 +3182,11 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
     return out;
   }
-  // One finite value draws a point; a scatter point needs a finite x as well as a finite y.
+  /* One finite value draws a point; a scatter point needs a finite x as well as a finite y. A dataset
+     with `limit: true` is a line that nobody measured, so it does not earn a scale on its own. */
   function hasPoint(datasets, type) {
     return datasets.some(function (d) {
+      if (d.limit === true) return false;
       return (d.data || []).some(function (v) {
         if (type === 'scatter') return !!v && isNum(v.x) && isNum(v.y);
         return isNum(v && typeof v === 'object' ? v.y : v);
@@ -3394,12 +3414,12 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
         ctx.fillStyle = tickC;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X - 6, py);
+        ctx.fillText(tickText(v, tk), X - 6, py);
       } else {
         ctx.fillStyle = tickC;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X + W + 6, py);
+        ctx.fillText(tickText(v, tk), X + W + 6, py);
       }
     });
     ctx.textBaseline = 'alphabetic';
@@ -3412,6 +3432,36 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       ctx.font = TICK_FONT;
       ctx.fillText(title, 0, 0);
       ctx.restore();
+    }
+  }
+
+  // One point mark. `crossRot` and `star` are strokes in the colour of the point; the others are filled.
+  function mark(ctx, style, x, y, r) {
+    ctx.beginPath();
+    if (style === 'triangle') {
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r * 0.87, y + r / 2);
+      ctx.lineTo(x - r * 0.87, y + r / 2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === 'crossRot' || style === 'star') {
+      var k = r * 0.71;
+      ctx.moveTo(x - k, y - k);
+      ctx.lineTo(x + k, y + k);
+      ctx.moveTo(x - k, y + k);
+      ctx.lineTo(x + k, y - k);
+      if (style === 'star') {
+        ctx.moveTo(x - r, y);
+        ctx.lineTo(x + r, y);
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x, y + r);
+      }
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.stroke();
+    } else {
+      ctx.arc(x, y, r, 0, 6.2832);
+      ctx.fill();
     }
   }
 
@@ -3440,8 +3490,10 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
           return d.yAxisID === 'y2';
         })
       : null;
-    var lo2 = rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
-      hi2 = rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
+    var y2Min = get(opts, ['scales', 'y2', 'min'], null),
+      y2Max = get(opts, ['scales', 'y2', 'max'], null);
+    var lo2 = y2Min != null ? y2Min : rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
+      hi2 = y2Max != null ? y2Max : rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
 
     /* ∅ — each side prints a scale only when a series on that side holds a point. */
     var onLeft = datasets.filter(function (d) {
@@ -3503,6 +3555,23 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       return out;
     }
 
+    /* A caller can paint under the series, for example the three CAMQ bands. The hook gets the plot
+       area and the left scale only. */
+    (this.config.plugins || []).forEach(function (pl) {
+      if (!pl || typeof pl.beforeDatasetsDraw !== 'function') return;
+      pl.beforeDatasetsDraw({
+        ctx: ctx,
+        chartArea: { left: X, right: X + W, top: Y, bottom: Y + H },
+        scales: {
+          y: {
+            getPixelForValue: function (v) {
+              return yAt(v, false);
+            }
+          }
+        }
+      });
+    });
+
     datasets.forEach(function (d, di) {
       var p = pts(d);
       // band fill to next dataset
@@ -3544,22 +3613,17 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
           ctx.fill();
         }
       } else if (d.fill === true) {
-        ctx.beginPath();
-        var s2 = false,
-          fx1 = null;
+        /* ∅ ONE AREA FOR EACH RUN of present points. One area over the whole line crossed each gap, and
+           gave a height to days that have no value. */
+        ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
         for (var k = 0; k < p.length; k++) {
-          if (!p[k]) continue;
-          if (!s2) {
-            ctx.moveTo(p[k].x, Y + H);
-            ctx.lineTo(p[k].x, p[k].y);
-            s2 = true;
-          } else ctx.lineTo(p[k].x, p[k].y);
-          fx1 = p[k].x;
-        }
-        if (s2) {
-          ctx.lineTo(fx1, Y + H);
+          if (!p[k] || p[k - 1]) continue;
+          var e = k;
+          ctx.beginPath();
+          ctx.moveTo(p[k].x, Y + H);
+          for (; p[e]; e++) ctx.lineTo(p[e].x, p[e].y);
+          ctx.lineTo(p[e - 1].x, Y + H);
           ctx.closePath();
-          ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
           ctx.fill();
         }
       }
@@ -3588,9 +3652,7 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
         var pr = at(d.pointRadius, z, d.pointRadius != null ? d.pointRadius : prDef);
         if (!pr) continue;
         ctx.fillStyle = at(d.pointBackgroundColor, z, d.borderColor || '#58A6FF');
-        ctx.beginPath();
-        ctx.arc(p[z].x, p[z].y, pr, 0, 6.2832);
-        ctx.fill();
+        mark(ctx, at(d.pointStyle, z, 'circle'), p[z].x, p[z].y, pr);
       }
     });
   };
@@ -3621,9 +3683,17 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       lo = Math.min(0, Math.min.apply(null, sums));
       hi = Math.max(0, Math.max.apply(null, sums));
     } else {
-      var r = range(datasets, null);
-      lo = Math.min(0, r[0]);
-      hi = Math.max(0, r[1]);
+      /* A bar scale always holds 0, so it needs no pad for a flat series. The pad of `range` gave a
+         month of zero counts a scale from -1 to 1. */
+      lo = 0;
+      hi = 0;
+      datasets.forEach(function (d) {
+        (d.data || []).forEach(function (v) {
+          if (!isNum(v)) return;
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        });
+      });
     }
     if (yMin != null) lo = yMin;
     if (yMax != null) hi = yMax;
@@ -3633,8 +3703,9 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     var yAt = function (v) {
       return Y + H - ((v - lo) / (hi - lo)) * H;
     };
+    // A bar stands on 0, or on the edge nearest to 0 when a set limit leaves 0 off the scale.
     var band = W / n,
-      base = yAt(lo);
+      base = yAt(Math.min(hi, Math.max(lo, 0)));
 
     var xC = get(opts, ['scales', 'x', 'ticks', 'color'], '#3d5070');
     var maxT = get(opts, ['scales', 'x', 'ticks', 'maxTicksLimit'], 8);
@@ -3741,7 +3812,7 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     };
     xtk.forEach(function (v) {
       if (v < xlo || v > xhi) return;
-      ctx.fillText(fmt(v), xAt(v), Y + H + 6);
+      ctx.fillText(tickText(v, xtk), xAt(v), Y + H + 6);
     });
     ctx.textBaseline = 'alphabetic';
     if (xTitle) {
