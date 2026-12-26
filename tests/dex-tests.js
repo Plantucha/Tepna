@@ -64683,6 +64683,13 @@
       T.eq('a long loss that the host stamps deny by more than 10 s takes the host gap', JSON.stringify([far.frames.lostRecords, far.frames.restarts]), JSON.stringify([0, 1]));
       var mid = ingest(at(700, { lose: 300, hostMs: 15000, counterReset: true }));
       T.eq('so does any loss past one index cycle', mid.frames.lostRecords, 1920);
+      /* THE EDGE OF THE CYCLE, from both sides. No packet counter helps here (`counterReset`), so the
+         index alone carries a step of 1 to 256 records and the host gap decides from 257 on. */
+      function edge(lose) {
+        return ingest(at(700, { lose: lose, hostMs: 15000, counterReset: true })).frames.lostRecords;
+      }
+      T.eq('a host gap does not deny a loss inside one index cycle', JSON.stringify([edge(1), edge(5), edge(255)]), '[1,5,255]');
+      T.eq('…and it does from the first record past the cycle', edge(256), 1920);
       var back = ingest(at(700, { lose: 1792, hostMs: -5000, counterReset: true }));
       T.eq('a host gap that runs backwards is no negative loss', JSON.stringify([back.frames.lostRecords, back.frames.gapCount]), '[0,0]');
       /* 🔴 MSG-1 F1b · THE CLAMP READ `Math.max(0, ...)`, so a negative span published `missed: 0` and
