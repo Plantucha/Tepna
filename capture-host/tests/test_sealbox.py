@@ -1379,3 +1379,30 @@ def test_a_dead_child_is_quoted_by_its_last_line_up_to_200_characters(tmp_path):
     assert o["reason"] == "the seal child exited 1: " + "e" * 200
     o, _, _ = _spawned(tmp_path, _Child(1), {})
     assert o["reason"] == "the seal child exited 1: (no stderr)"
+
+
+@pytest.mark.parametrize("header", [None, {"keyId": 1}, {"_unreadable": "OSError: once"}])
+def test_one_failed_read_of_the_seal_keeps_its_record_for_the_next_pass(tmp_path, monkeypatch, header):
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    if header is not None:  # None is the control: no failed read
+        with monkeypatch.context() as m:
+            m.setattr(sealbox, "existing_header", lambda _p: header)
+            for _ in range(2):  # the second refusal reads the record out of the first one
+                o = _run(tmp_path, ob, k, store, night)
+                _both(o)
+                assert o["status"] == "UNKNOWN" and o["result"]["standing"]["captured"]["files"] == 3
+    os.unlink(os.path.join(night, "Polar_H10_0284_20260912_ACC.txt"))
+    _record(night, "Polar_H10_0284_20260913_ACC.txt", "x;y\n" + "3;4\n" * 50)
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "UNKNOWN" and "than seal revision 2" in o["reason"]
+    assert sealbox._sha256_file(sp) == sha and unseal.read_header(sp)["revision"] == 2
+
+
+def test_a_kept_record_of_another_revision_does_not_speak_for_a_seal_that_reads_again(tmp_path, monkeypatch):
+    (_kd, ob, k, store, night), sp, _sha = _three(tmp_path)
+    with monkeypatch.context() as m:
+        m.setattr(sealbox, "existing_header", lambda _p: {"_unreadable": "OSError: once"})
+        _run(tmp_path, ob, k, store, night)
+    vpath = sp + ".verdict.json"
+    assert sealbox.sealed_record(vpath, {"revision": 2})["revision"] == 2
+    assert sealbox.sealed_record(vpath, {"revision": 1}) is None

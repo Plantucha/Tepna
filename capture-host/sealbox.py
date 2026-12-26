@@ -375,7 +375,10 @@ def sealed_record(verdict_path: str, header: dict) -> dict | None:
         with open(verdict_path, encoding="utf-8") as fh:
             result = json.load(fh)["result"]
         result = result.get("standing", result)
-        return result if result["revision"] == header["revision"] and "captured" in result else None
+        # a header that could not be read this time names no revision: the record is kept, and the next pass that
+        # reads the seal compares it
+        revision = header.get("revision", result["revision"])
+        return result if result["revision"] == revision and "captured" in result else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None  # no readable record is an absent one: the header's counts decide
 
