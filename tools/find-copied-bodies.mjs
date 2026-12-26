@@ -44,7 +44,12 @@
  * test-local copy, so the tool never leaves it out.
  *
  * YIELD OF 2026-12-26, the first run that ends with `dex-tests.js` in it: 12,220 bodies, 50 copies and
- * 24 look-alikes. Nobody has read these hits yet. The five below are of the older run without that file.
+ * 24 look-alikes. They were read on the same day: almost all are test equipment (random numbers, dates, a mean, a
+ * stub of a page), and one is a real question, of low weight. So a hit is a thing to read, and never a gate.
+ * The five below are of the older run without that file.
+ *
+ * TWO FORMS GO UNDER LOOK-ALIKES THOUGH THEY ARE COPIES: other quotes around the same text, and another name for
+ * a function that is declared in a block and used after that block.
  *
  * 🔴 MEASURED YIELD ON THIS REPO, 2026-09-05: FIVE collisions, ZERO of them this tool's defect.
  * Recorded here so the next reader does not re-derive an evening — they will run it, see five hits,
@@ -224,11 +229,14 @@ function localNames(root) {
     if (IS_FN.test(n.type)) {
       /* The own name of an expression is known only inside it. The one of a declaration is in the block. */
       if (n.id && (n === root || n.type === 'FunctionExpression')) inner = open([n.id.name]);
-      const own = [...n.params.flatMap(patternNames), ...varNames(n.body), ...(n.body.type === 'BlockStatement' ? blockNames(n.body.body) : [])];
-      inner = [new Map(own.map((x) => [x, {}])), ...inner];
       if (n.id && n !== root && n.type === 'FunctionDeclaration') visit(n.id, scope);
-      else if (n.id) visit(n.id, inner.slice(1));
+      else if (n.id) visit(n.id, inner);
+      /* A default value sees the parameters, and not the names of the body. */
+      const params = new Map(n.params.flatMap(patternNames).map((x) => [x, {}]));
+      inner = [params, ...inner];
       for (const p of n.params) visit(p, inner);
+      const own = [...varNames(n.body), ...(n.body.type === 'BlockStatement' ? blockNames(n.body.body) : [])];
+      inner = [new Map(own.filter((x) => !params.has(x)).map((x) => [x, {}])), ...inner];
       if (n.body.type === 'BlockStatement') for (const s of n.body.body) visit(s, inner);
       else visit(n.body, inner);
       return;
@@ -256,7 +264,7 @@ function localNames(root) {
     count. `{ a }` reads as `{ a: a }`, because its key is a property and its value is a variable. */
 export function exactBody(src, parse = PARSE) {
   const text = `(${src})`;
-  const opts = { ecmaVersion: 'latest', checkPrivateFields: false, allowSuperOutsideMethod: true };
+  const opts = { ecmaVersion: 'latest', checkPrivateFields: false };
   let tokens;
   const read = (sourceType) => {
     tokens = [];
@@ -439,12 +447,19 @@ function selfTest() {
     ['switch', 'switch (a) { case 1: let x = 2; return x; }', 'switch (a) { case 1: let y = 2; return y; }'],
     ['inner function', 'function h(x) { return x ? h(x - 1) : a; } return h(1);', 'function k(y) { return y ? k(y - 1) : a; } return k(1);'],
     ['arrow function with a pattern', 'return a.map(([x, ...y], { k: z = 1 }) => x + y + z);', 'return a.map(([p, ...q], { k: r = 1 }) => p + q + r);'],
+    ['class expression', 'return class Q { m() { return Q; } };', 'return class R { m() { return R; } };'],
+    ['static block', 'return class { static { let x = a; a(x); } };', 'return class { static { let y = a; a(y); } };'],
+    ['body beside `new.target`', 'let target = a; return [new.target, target];', 'let t = a; return [new.target, t];'],
+    ['method with `super`', 'return { m(x) { return super.m(x); } };', 'return { m(y) { return super.m(y); } };'],
     ['class', 'class A { m(x) { return x; } } return new A();', 'class B { m(y) { return y; } } return new B();']
   ]) {
     ok(whole(`function g(a) { ${one} }`).exact === whole(`function g(a) { ${two} }`).exact, `CONTROL: another local name in a ${what} is a copy`);
   }
   ok(whole('function f(a) { return a ? f(a - 1) : 0; }').exact === whole('function g(a) { return a ? g(a - 1) : 0; }').exact, 'CONTROL: a function that calls itself is a copy under another name');
   ok(whole('function f(a) { return a ? f(a - 1) : 0; }').exact !== whole('function g(a) { return a ? f(a - 1) : 0; }').exact, '…and one that calls the shipped function is not');
+  ok(whole('function f(a) { return a.a; }').exact !== whole('function f(b) { return b.b; }').exact, 'a property with the name of a parameter is not that parameter');
+  ok(whole('function f(a = x) { var x; return a; }').exact !== whole('function f(a = y) { var y; return a; }').exact, 'a default value does not see a `var` of the body');
+  ok(whole('function f(x) { var x; return x; }').exact !== whole('function f(x) { var y; return y; }').exact, 'a `var` with the name of a parameter is that parameter');
   ok(whole('function (a) { return a; }').exact === whole('function f(a) { return a; }').exact, 'CONTROL: a copy with no name of its own is a copy');
   ok(whole('function f(a) { a: for (;;) break a; }').exact === whole('function g(b) { a: for (;;) break a; }').exact, 'a label is not a variable, also when it has the text of one');
   ok(whole('function f(a) { return a; }').exact !== whole('function f(a) { return v0; }').exact, 'an outer name that looks like a renamed one is not a local name');
