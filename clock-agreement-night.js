@@ -34,6 +34,14 @@
   var NEAR_MS = STEP_SIDE * MIN; // how closely a step is placed
   var SILENCE_MS = 5000; // a packet gap this long can be a new connection, which has a new link delay
   var RESET_MS = 1000; // a device counter that runs back further than this has started again
+  /* A move of the offset this large between two packets is read from the packets and not from the levels,
+     and it is taken out before the search for the smaller steps. A host step leaves a hole in the host's
+     minutes or runs back over them, so the levels alone put it in a wrong minute. */
+  var JUMP_MS = 5000;
+  var JUMP_SIDE = 2; // minutes that must hold the new level on each side, so a late packet is no step
+  /* The rate is the median of the level changes, and one step is in five of them. With 19 minutes or less
+     the step can be the median itself, and the search then takes the step out as a rate. */
+  var SEARCH_MIN_BINS = 20;
   var PAIR_MIN_BINS = 2 * STEP_SIDE; // a start level and an end level, with no bin in both
 
   function fin(x) {
@@ -112,7 +120,9 @@
       var s = g.cur;
       var d = s ? Number(v - s.ns0) / 1e6 : 0;
       if (!s || d < s.top - RESET_MS) {
-        s = g.cur = { ns0: v, top: 0, host: [], dev: [] };
+        /* `back` says that the counter ran back, and how far behind the host's elapsed time it is now. The
+           difference of the two stamps alone hides the time between the packets. It does not say why. */
+        s = g.cur = { ns0: v, top: 0, host: [], dev: [], back: s ? { tMs: t.tMs, ms: s.top - d + (t.tMs - s.host[s.host.length - 1]) } : null };
         g.segs.push(s);
         d = 0;
       }
@@ -127,22 +137,35 @@
   }
 
   /* ── one device clock against the host ─────────────────────────────────────────────────────────── */
-  // one-minute medians of (host − device), keyed on the wall-clock minute so that devices share one grid
-  function minuteBins(seg) {
+  /* One-minute medians of (host − device), keyed on the wall-clock minute so that devices share one grid.
+     `cuts` are the packets where a jump was found: each starts a bin of its own, because the minute before
+     a jump and the minute after it can have the same name, or run backwards. */
+  function minuteBins(seg, cuts) {
     var h0 = seg.host[0];
     var out = [],
-      cur = null;
+      cur = null,
+      c = 0;
     for (var i = 0; i < seg.host.length; i++) {
       var k = Math.floor(seg.host[i] / MIN);
-      if (!cur || k > cur.k) {
-        cur = { k: k, v: [], gap: 0 };
+      var cut = !!cuts && c < cuts.length && cuts[c] === i;
+      if (cut) c++;
+      if (!cur || k > cur.k || cut) {
+        cur = { k: k, at: i, v: [], gap: 0, from: seg.host[i], to: seg.host[i] };
         out.push(cur);
       }
-      if (i > 0) cur.gap = Math.max(cur.gap, seg.host[i] - seg.host[i - 1]);
+      if (i > 0) {
+        /* A silence needs both clocks. When the host moved and the device did not, no packet stopped. */
+        var g = Math.min(seg.host[i] - seg.host[i - 1], seg.dev[i] - seg.dev[i - 1]);
+        if (g > cur.gap) {
+          cur.gap = g;
+          cur.from = seg.host[i - 1];
+          cur.to = seg.host[i];
+        }
+      }
       cur.v.push(seg.host[i] - h0 - seg.dev[i]);
     }
     return out.map(function (b) {
-      return { k: b.k, tMs: b.k * MIN, ms: median(b.v), n: b.v.length, gapMs: b.gap };
+      return { k: b.k, at: b.at, tMs: b.k * MIN, ms: median(b.v), n: b.v.length, gapMs: b.gap, fromMs: b.from, toMs: b.to };
     });
   }
 
@@ -154,14 +177,62 @@
     );
   }
 
+  /* The large steps, from the packets. A jump is a step only when the level stays moved: the packets of a
+     link that held them for a minute arrive together, and the offset returns at once. */
+  function findJumps(seg) {
+    var cand = [];
+    for (var i = 1; i < seg.host.length; i++) if (Math.abs(seg.host[i] - seg.host[i - 1] - (seg.dev[i] - seg.dev[i - 1])) >= JUMP_MS) cand.push(i);
+    if (!cand.length) return [];
+    var bins = minuteBins(seg, cand);
+    var isCut = {};
+    cand.forEach(function (c) {
+      isCut[c] = true;
+    });
+    var out = [];
+    bins.forEach(function (b, j) {
+      if (!isCut[b.at]) return;
+      var a = j,
+        z = j + 1;
+      while (a > 0 && j - a < STEP_SIDE && (a === j || !isCut[bins[a].at])) a--;
+      while (z < bins.length && z - j < STEP_SIDE && !isCut[bins[z].at]) z++;
+      if (j - a < JUMP_SIDE || z - j < JUMP_SIDE) return;
+      var i = b.at,
+        jump = seg.host[i] - seg.host[i - 1] - (seg.dev[i] - seg.dev[i - 1]),
+        ms = level(bins, j, z) - level(bins, a, j);
+      if (Math.abs(ms - jump) > Math.abs(jump) / 2) return;
+      out.push({
+        tMs: Math.floor(seg.host[i] / MIN) * MIN,
+        ms: ms,
+        gapMs: Math.max(0, Math.min(seg.host[i] - seg.host[i - 1], seg.dev[i] - seg.dev[i - 1])),
+        fromMs: seg.host[i - 1],
+        toMs: seg.host[i],
+        i0: i,
+        i1: i
+      });
+    });
+    return out;
+  }
+
   /* Every place where the level moved by STEP_MS or more, one entry for each run of flagged minutes.
      The steady rate is the MEDIAN of the stream's own level changes. The end-to-end rate would carry the
-     step itself, and one 50 s step would then flag every other minute of the night. */
-  function findSteps(bins) {
+     step itself, and one 50 s step would then flag every other minute of the night. `jumps` are the large
+     steps that the packets gave already: they are taken out of the levels, and out of the elapsed time. */
+  function findSteps(bins, jumps) {
+    var sum = 0,
+      lost = 0,
+      n = 0;
+    var flat = bins.map(function (b) {
+      while (jumps && n < jumps.length && jumps[n].i0 <= b.at) {
+        sum += jumps[n].ms;
+        lost += jumps[n].toMs - jumps[n].fromMs - jumps[n].gapMs;
+        n++;
+      }
+      return { ms: b.ms - sum, tMs: b.tMs - lost };
+    });
     var moves = [];
     for (var i = STEP_SIDE; i + STEP_SIDE <= bins.length; i++) {
-      var across = bins[i + (STEP_SIDE >> 1)].tMs - bins[i - 1 - (STEP_SIDE >> 1)].tMs;
-      moves.push({ bin: bins[i], across: across, ms: level(bins, i, i + STEP_SIDE) - level(bins, i - STEP_SIDE, i) });
+      var across = flat[i + (STEP_SIDE >> 1)].tMs - flat[i - 1 - (STEP_SIDE >> 1)].tMs;
+      moves.push({ i: i, across: across, ms: level(flat, i, i + STEP_SIDE) - level(flat, i - STEP_SIDE, i) });
     }
     var rate = median(
       moves.map(function (m) {
@@ -175,33 +246,46 @@
       if (best && (Math.abs(ms) < STEP_MS || ms > 0 !== best.ms > 0)) best = null;
       if (Math.abs(ms) < STEP_MS) return;
       if (!best) {
-        best = { tMs: null, ms: 0, gapMs: null };
+        best = { i: 0, ms: 0 };
         out.push(best);
       }
       if (Math.abs(ms) > Math.abs(best.ms)) {
-        best.tMs = m.bin.tMs;
+        best.i = m.i;
         best.ms = ms;
-        best.gapMs = m.bin.gapMs;
       }
     });
-    return out;
+    return out.map(function (s) {
+      /* The level is flat for two bins on each side of a step, so the search can select a bin beside a
+         silence. The step is then at the silence, and it carries both ends of it. */
+      var at = s.i;
+      for (var j = s.i - (STEP_SIDE >> 1); j <= s.i + (STEP_SIDE >> 1); j++) if (bins[j] && bins[j].gapMs >= SILENCE_MS && bins[j].gapMs > bins[at].gapMs) at = j;
+      var b = bins[at],
+        quiet = b.gapMs >= SILENCE_MS;
+      return {
+        tMs: b.tMs,
+        ms: s.ms,
+        gapMs: b.gapMs,
+        fromMs: quiet ? b.fromMs : b.tMs,
+        toMs: quiet ? b.toMs : b.tMs,
+        i0: bins[Math.max(0, at - STEP_SIDE)].at,
+        i1: at + STEP_SIDE < bins.length ? bins[at + STEP_SIDE].at : Infinity
+      };
+    });
   }
 
   /* The longest stretch that no step touches, as [from, to) indices. A rate is a statement about one
-     continuous clock, so a rate read across a step would be neither the rate nor the step. A step is
-     placed to within its five-minute window, so that window is left out on both sides. */
+     continuous clock, so a rate read across a step would be neither the rate nor the step. A step from the
+     levels is placed to within its five-minute window, so that window is left out on both sides. A step
+     from the packets is placed at its packet. */
   function longestStretch(seg, steps) {
     var best = [0, 0],
-      from = 0,
-      i = 0;
+      from = 0;
     function take(to) {
       if (to - from > best[1] - best[0]) best = [from, to];
     }
     steps.forEach(function (s) {
-      while (i < seg.host.length && seg.host[i] < s.tMs - NEAR_MS) i++;
-      take(i);
-      while (i < seg.host.length && seg.host[i] < s.tMs + NEAR_MS) i++;
-      from = i;
+      take(s.i0);
+      from = Math.max(from, Math.min(s.i1, seg.host.length));
     });
     take(seg.host.length);
     return best;
@@ -218,9 +302,13 @@
     if (ax.deviceDrawn) return ax.drawnReason;
     return ax.independent ? null : ax.inertReason;
   }
+  /* A step alone can put the rate of the whole axis outside its bound, and the axis then reads as no clock.
+     Only that refusal and the epoch change carry a `ppm`, and only they wait for the search. */
+  function mayBeAStep(ax) {
+    return !ax.ok && ax.ppm != null;
+  }
 
   function stream(file, meas, seg, part, parts) {
-    var last = seg.host.length - 1;
     var whole = axisOf(seg, 0, seg.host.length);
     var why = refusal(whole);
     var out = {
@@ -229,10 +317,19 @@
       meas: meas,
       part: part,
       parts: parts,
-      t0Ms: seg.host[0],
-      t1Ms: seg.host[last],
+      // a host that stepped back wrote its latest stamp before its last one
+      t0Ms: seg.host.reduce(function (m, v) {
+        return Math.min(m, v);
+      }),
+      t1Ms: seg.host.reduce(function (m, v) {
+        return Math.max(m, v);
+      }),
       n: seg.host.length,
+      back: seg.back || null,
       reason: why,
+      // whether the search for steps of STEP_MS ran, or why it did not
+      examined: false,
+      unexamined: null,
       // the axis's own reading of a DRAWN device column, or null when the axis gave none
       deviceDrawn: whole.deviceDrawn == null ? null : whole.deviceDrawn,
       bins: [],
@@ -244,12 +341,24 @@
       rateFromMs: null,
       rateToMs: null
     };
-    if (why) return out;
-    out.bins = minuteBins(seg);
-    out.steps = findSteps(out.bins);
+    if (why && !mayBeAStep(whole)) return out;
+    var jumps = findJumps(seg);
+    if (why && !jumps.length) return out;
+    out.bins = minuteBins(
+      seg,
+      jumps.map(function (x) {
+        return x.i0;
+      })
+    );
+    out.examined = out.bins.length >= SEARCH_MIN_BINS;
+    if (!out.examined) out.unexamined = 'under-' + SEARCH_MIN_BINS + '-minutes';
+    out.steps = jumps.concat(out.examined ? findSteps(out.bins, jumps) : []).sort(function (x, y) {
+      return x.i0 - y.i0;
+    });
     var cut = longestStretch(seg, out.steps);
     var ax = axisOf(seg, cut[0], cut[1]);
     out.reason = refusal(ax);
+    out.deviceDrawn = ax.deviceDrawn == null ? null : ax.deviceDrawn;
     if (out.reason) return out;
     out.ppm = ax.ppm;
     out.ppmUncertainty = ax.stability ? ax.stability.ppmUncertainty : null;
@@ -323,11 +432,22 @@
   }
 
   /* ── the night ─────────────────────────────────────────────────────────────────────────────────── */
+  /* Two streams can show one step at the two ends of one hole, so the distance is between the holes. A
+     step without a hole is one point. A large step must have the same size too. */
   function near(a, b) {
-    return Math.abs(a.tMs - b.tMs) <= NEAR_MS && a.ms > 0 === b.ms > 0;
+    if (a.ms > 0 !== b.ms > 0) return false;
+    if (Math.max(Math.abs(a.ms), Math.abs(b.ms)) >= JUMP_MS && Math.abs(a.ms - b.ms) >= JUMP_MS) return false;
+    return Math.max(lo(a) - hi(b), lo(b) - hi(a)) <= NEAR_MS;
   }
-  function covers(s, tMs) {
-    return !s.reason && s.t0Ms <= tMs - NEAR_MS && s.t1Ms >= tMs + NEAR_MS;
+  function lo(x) {
+    return Math.min(x.fromMs, x.toMs);
+  }
+  function hi(x) {
+    return Math.max(x.fromMs, x.toMs);
+  }
+  // a stream that was not searched for a step of this size is no witness that there was none
+  function covers(s, x) {
+    return !s.reason && (s.examined || Math.abs(x.ms) >= JUMP_MS) && s.t0Ms <= lo(x) - NEAR_MS && s.t1Ms >= hi(x) + NEAR_MS;
   }
   function shows(s, x) {
     return s.steps.some(function (y) {
@@ -343,7 +463,7 @@
     streams.forEach(function (s) {
       s.steps.forEach(function (x) {
         var twins = streams.filter(function (o) {
-          return o !== s && o.dev === s.dev && o.meas !== s.meas && (covers(o, x.tMs) || shows(o, x));
+          return o !== s && o.dev === s.dev && o.meas !== s.meas && (covers(o, x) || shows(o, x));
         });
         var agree = twins.filter(function (o) {
           return shows(o, x);
@@ -353,6 +473,8 @@
           name: s.name,
           meas: s.meas,
           tMs: x.tMs,
+          fromMs: x.fromMs,
+          toMs: x.toMs,
           ms: x.ms,
           gapMs: x.gapMs,
           twins: twins.length,
@@ -392,15 +514,40 @@
     return out;
   }
 
+  /* Every place where a device counter ran back and cut its streams, one line for each device. */
+  function counterCuts(streams) {
+    var out = [];
+    streams.forEach(function (s) {
+      if (!s.back) return;
+      var same = out.filter(function (o) {
+        return o.dev === s.dev && o.meas.indexOf(s.meas) < 0 && Math.abs(o.tMs - s.back.tMs) <= NEAR_MS && Math.abs(o.ms - s.back.ms) < JUMP_MS;
+      })[0];
+      if (same) same.meas.push(s.meas);
+      else out.push({ dev: s.dev, name: s.name, meas: [s.meas], tMs: s.back.tMs, ms: s.back.ms });
+    });
+    return out.sort(function (x, y) {
+      return x.tMs - y.tMs;
+    });
+  }
+
   // how far the offset between two streams moved over the minutes that both have
   function pair(a, b) {
     var at = {};
+    var mine = {};
     b.bins.forEach(function (x) {
-      at[x.k] = x.ms;
+      (at[x.k] = at[x.k] || []).push(x.ms);
     });
-    var d = [];
     a.bins.forEach(function (x) {
-      if (at[x.k] != null) d.push({ k: x.k, ms: x.ms - at[x.k] });
+      mine[x.k] = (mine[x.k] || 0) + 1;
+    });
+    /* A host that stepped back gave two minutes one name. They pair in their order when both streams have
+       both. When one stream has only one of them, nothing says which one it is, so that minute stays out. */
+    var d = [],
+      seen = {};
+    a.bins.forEach(function (x) {
+      var turn = seen[x.k] || 0;
+      seen[x.k] = turn + 1;
+      if (at[x.k] && at[x.k].length === mine[x.k]) d.push({ k: x.k, ms: x.ms - at[x.k][turn] });
     });
     var out = { a: a.name, b: b.name, aMeas: a.meas, bMeas: b.meas, minutes: d.length, changeMs: null, rangeMs: null, reason: null };
     if (d.length < PAIR_MIN_BINS) {
@@ -486,6 +633,10 @@
       streams: streams,
       lead: lead,
       steps: judgeSteps(used),
+      cuts: counterCuts(streams),
+      examined: used.filter(function (s) {
+        return s.examined;
+      }).length,
       pairs: pairs,
       controls: controls,
       t0Ms: t0,
@@ -501,6 +652,7 @@
     jitter: ['measured', 'half the interquartile range of what the running median removed — a lower bound on the link’s delivery jitter'],
     shift: ['measured', 'one-minute medians of (host stamp − device stamp), as change from the first shared minutes'],
     step: ['emerging', 'a level change of ' + STEP_MS + ' ms or more between five-minute medians — the limit was set on seven archived nights, and no outside clock has checked it'],
+    back: ['measured', 'how far the device counter fell behind the elapsed host time, at a place where it ran back by more than ' + RESET_MS / 1000 + ' s'],
     cause: ['heuristic', 'whose step it is: read from which streams moved together, never measured directly'],
     host: ['measured', 'the capture host’s own chrony state, one row about every two minutes']
   };
@@ -560,6 +712,13 @@
     return '<p class="fn-empty">' + esc(text) + '</p>';
   }
 
+  function cutText(r) {
+    return r.cuts.length ? r.cuts.length + (r.cuts.length === 1 ? ' place' : ' places') + ' where a device counter ran back' : '';
+  }
+  function searchText(r) {
+    var not = r.streams.length - r.examined;
+    return not ? not + ' of ' + r.streams.length + ' streams not examined' : '';
+  }
   function headline(r) {
     var clockSteps = r.steps.filter(function (s) {
       return s.kind !== 'one-stream';
@@ -571,20 +730,29 @@
     var stepped =
       !!top &&
       clockSteps.some(function (s) {
-        return s.name === top.a || s.name === top.b;
+        // a host step moves both devices alike, so it is not in the shift between them
+        return s.kind !== 'host' && (s.name === top.a || s.name === top.b);
       });
     var tiles = [];
     tiles.push([
       'Steps in the night',
-      String(clockSteps.length),
-      clockSteps.length
-        ? clockSteps
-            .map(function (s) {
-              return s.name + ' ' + clock(s.tMs);
-            })
-            .join(' · ')
-        : 'no level change of ' + STEP_MS + ' ms or more',
-      'step'
+      clockSteps.length || r.examined ? String(clockSteps.length) : '—',
+      [
+        clockSteps.length
+          ? clockSteps
+              .map(function (s) {
+                return s.name + ' ' + clock(s.tMs);
+              })
+              .join(' · ')
+          : r.examined
+            ? 'no level change of ' + STEP_MS + ' ms or more in ' + r.examined + (r.examined === 1 ? ' stream' : ' streams')
+            : '',
+        searchText(r),
+        cutText(r)
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      clockSteps.length || r.examined ? 'step' : null
     ]);
     tiles.push(
       top
@@ -619,12 +787,48 @@
   }
 
   function stepTable(r) {
-    if (!r.steps.length) return none('No stream moved by ' + STEP_MS + ' ms or more. The first and the last five minutes of each stream are not examined.');
-    return table(
-      ['time', 'device', 'stream', badge('step') + ' moved', badge('cause') + ' whose step'],
-      r.steps.map(function (s) {
-        return row([clock(s.tMs), esc(s.name), esc(streamName(s.meas)), moved(s.ms), '<span class="ca-why">' + esc(CAUSE[s.kind]) + '</span>']);
-      })
+    var short = r.streams.filter(function (s) {
+      return !s.reason && !s.examined;
+    });
+    var tail =
+      (r.cuts.length
+        ? table(
+            ['time', 'device', 'streams', 'counter ran back by'],
+            r.cuts.map(function (c) {
+              return row([clock(c.tMs), esc(c.name), esc(c.meas.map(streamName).join(', ')), badge('back') + ' ' + moved(c.ms).replace('+', '')]);
+            })
+          ) +
+          '<p class="ca-note">A device counter ran back at these places. The page cut the stream there and examined each part alone. It does not say why the counter ran back, and it does not count this as a step.</p>'
+        : '') +
+      (short.length
+        ? none(
+            'Not examined for a step of ' +
+              STEP_MS +
+              ' ms: ' +
+              short
+                .map(function (s) {
+                  return s.name + ' ' + streamName(s.meas) + ' at ' + clock(s.t0Ms) + ' (' + len(s.t1Ms - s.t0Ms) + ')';
+                })
+                .join(' · ') +
+              '. The search needs ' +
+              SEARCH_MIN_BINS +
+              ' minutes with packets. In a shorter stream it cannot tell a step from a steady rate.'
+          )
+        : '');
+    if (!r.steps.length)
+      return (
+        (r.examined
+          ? none('No examined stream moved by ' + STEP_MS + ' ms or more. The first and the last five minutes of each stream are not examined.')
+          : none('No stream here is long enough for the search, so nothing says whether a clock stepped.')) + tail
+      );
+    return (
+      table(
+        ['time', 'device', 'stream', badge('step') + ' moved', badge('cause') + ' whose step'],
+        r.steps.map(function (s) {
+          var span = Math.abs(s.toMs - s.fromMs) >= MIN ? clock(s.fromMs) + ' → ' + clock(s.toMs) : clock(s.tMs);
+          return row([span, esc(s.name), esc(streamName(s.meas)), moved(s.ms), '<span class="ca-why">' + esc(CAUSE[s.kind]) + '</span>']);
+        })
+      ) + tail
     );
   }
   function pairRow(p) {
@@ -955,7 +1159,9 @@
     hostSummary: hostSummary,
     hostTable: hostTable,
     minuteBins: minuteBins,
+    findJumps: findJumps,
     findSteps: findSteps,
+    SEARCH_MIN_BINS: SEARCH_MIN_BINS,
     stream: stream,
     streamsOf: streamsOf,
     judgeSteps: judgeSteps,
