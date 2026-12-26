@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "4ab0c903980f"
+      "oxydex-dsp.js": "a8b1570805c4"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "a5f8d4233b34"
+      "pulsedex-dsp.js": "e1615bb9ff2d"
     }
   },
   "yield": {
@@ -1130,11 +1130,25 @@
       "old": "3f41bad0d1d4",
       "new": "4ab0c903980f",
       "reason": "The verdict label of the longest still period left the export, with its reason field and its record length. The grade text says \"at or over\". No count and no index changed. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-26",
+      "file": "oxydex-dsp.js",
+      "old": "4ab0c903980f",
+      "new": "a8b1570805c4",
+      "reason": "The reader of the run sidecar takes an empty start or count field as a malformed row, not as sample 0. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-26",
+      "file": "pulsedex-dsp.js",
+      "old": "a5f8d4233b34",
+      "new": "e1615bb9ff2d",
+      "reason": "The seam state gives null with the reason seam-sidecar-unreadable for a sidecar that nobody could read. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-26T02:15:45.339Z",
+  "measuredAt": "2026-12-26T06:08:16.872Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "06ccbf3d55"
+    "commit": "c61002fa55"
   }
 }

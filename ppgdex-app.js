@@ -504,7 +504,7 @@ import { PPGUI } from './ppgdex-render.js';
         ? 'not analyzable — no pulse contact on the sensor'
         : pctAbsent(r.analyzablePct)
           ? 'analyzable not scored — no beats detected'
-          : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
+          : evBadge('% Analyzable') + r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r));
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
@@ -526,10 +526,11 @@ import { PPGUI } from './ppgdex-render.js';
      nulls each of the three per arm). `pctCls` below already answers `neutral` for an absent share;
      these two follow it rather than inventing a second vocabulary. A measured value keeps its band. */
   /* `Number.isFinite`, NOT the global `isFinite`: `isFinite(null)` is TRUE (null coerces to 0), so the
-     coercing form left `sc(null)` reading 'bad' and `hrStat(null)` reading 'bad' — the pill changed
+     coercing form left `hrStat(null)` reading 'bad' — the pill changed
      colour and nothing else. This is why `pctAbsent` above spells the same idea as `v == null ||
      !isFinite(v)`: an absence has to be named, never coerced. */
-  const sc = (v, ok, warn) => (!Number.isFinite(v) ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
+  /* The band helper `sc` stood here. Its last caller was the flat 30 ms grade of the rMSSD, and that
+     grade has no source (Tern #25157 section 3). */
   // The two 'bad' limits, 40 and 100, are also `PPGProfile.rateBad`; a test holds the pair together.
   const hrStat = (v) => (!Number.isFinite(v) ? 'neutral' : v < 40 ? 'bad' : v <= 90 ? 'ok' : v <= 100 ? 'warn' : 'bad');
   /* §∅ — AN UNMEASURED PERCENTAGE IS A DASH AND A NEUTRAL GRADE, NEVER "0 %" AND "bad".
@@ -728,24 +729,19 @@ import { PPGUI } from './ppgdex-render.js';
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
-      /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
-         low-confidence score keeps its number with a neutral grade, never a green one. */
-      {
-        l: 'HRV Score',
-        v: r.hrvScore != null ? r.hrvScore : '—',
-        sub: hrvVerdictSub || (r.hrvScoreReason === 'rmssd-out-of-range' ? 'no score · rMSSD out of range' : 'autonomic readiness'),
-        s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
-      },
+      /* The HRV Score tile is removed (owner ruling 2026-12-23, board #19919). The rMSSD tile below
+         carries the one verdict of #18394: a refused record names the refusal. */
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
         /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
-        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
+        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean',
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
@@ -757,11 +753,11 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'rMSSD',
         v: Number.isFinite(r.rmssd) ? r.rmssd + 'ms' : '—',
-        /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
-           — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
-           honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
-        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
-        s: !Number.isFinite(r.rmssd) || r.hrvLowConfidence ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
+        /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
+           with no source, and the flat 30 ms limit has none either. The tile prints the value, and its
+           sub-line is the text of the one rule `PPGProfile.rmssdGrade`; it grades nothing. */
+        sub: hrvVerdictSub || rmG.text,
+        s: 'neutral'
       },
       {
         l: 'SDNN',
@@ -773,12 +769,10 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
-        sub: r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO gate',
+        sub: r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO gate', r, 'examined'),
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
-    // `gradeHold`: under 5 min the score and the rMSSD keep their values and take no grade.
-    if (hold) for (const it of items) if (it.l === 'HRV Score' || it.l === 'rMSSD') it.s = 'neutral';
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
@@ -797,7 +791,7 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: '% Analyzable',
         v: pctTxt(r.analyzablePct),
-        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : r.cleanBeatPct + '% clean beats',
+        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount(r.cleanBeatPct + '% clean beats', r),
         s: pctCls(r.analyzablePct, 90, 75)
       },
       /* §∅ — `null < 5` is `true`, so an unmeasured correction rate graded 'ok' in this KPI and
@@ -808,7 +802,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: r.correctionRate == null ? 'no intervals' : 'PPIs fixed',
         s: r.correctionRate == null ? 'neutral' : r.correctionRate < 5 ? 'ok' : r.correctionRate < 12 ? 'warn' : 'bad'
       },
-      { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', s: sqiCls(r, 0.7, 0.5) },
+      { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), s: sqiCls(r, 0.7, 0.5) },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null || hold || r.hrvLowConfidence ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
     );
     /* PPI SELF-VALIDATION — the PpgDex analogue of ECGDex's self-RR-vs-device-RR check.
@@ -875,10 +869,10 @@ import { PPGUI } from './ppgdex-render.js';
     const m = r.motion;
     $('qualityCard').innerHTML = `
     <div class="q-grid">
-      <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × motion gate</div></div>
-      <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">SQI ≥ 0.5</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO'}</div></div>
-      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
+      <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">${window.PPGProfile.withBeatCount('clean-beat × motion gate', r)}</div></div>
+      <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">${window.PPGProfile.withBeatCount('SQI ≥ 0.5', r)}</div></div>
+      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined')}</div></div>
+      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('→ Ganglior conf', r)}</div></div>
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
@@ -982,7 +976,12 @@ import { PPGUI } from './ppgdex-render.js';
     }
     const rows = [
       ['Rise time', m.riseTimeMs, 'ms', 'foot → systolic peak (intersecting-tangent)'],
-      ['Pulse width', m.pulseWidthMs, 'ms', 'at half systolic amplitude'],
+      [
+        'Pulse width',
+        m.pulseWidthMs,
+        'ms',
+        m.pulseWidthMs == null && m.pulseWidthReason === 'no-half-crossing-after-the-peak' ? 'the pulse does not fall to half amplitude after the peak' : 'at half systolic amplitude'
+      ],
       [
         'Dicrotic notch',
         m.dicroticNotchPresent === true ? 'present' : m.dicroticNotchPresent === false ? 'absent' : '—',
@@ -1052,7 +1051,7 @@ import { PPGUI } from './ppgdex-render.js';
     $('motionCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Mean motion idx')}<div class="q-val ${pctClsDown(m.meanMotionIndex, 0.2, 0.5)}">${m.meanMotionIndex != null ? m.meanMotionIndex : '—'}</div><div class="q-lbl">Mean motion idx</div><div class="q-sub">${m.meanMotionIndexReason ? 'no inertial coverage' : '0 still · 1 moving'}</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Pulses rejected${evBadge('Pulses rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'idx &gt; 0.5'}</div></div>
+      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Pulses rejected${evBadge('Pulses rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('idx &gt; 0.5', r, 'examined')}</div></div>
       <div class="q-stat"><div class="q-val neutral">${m.accFs || '—'}</div><div class="q-lbl">ACC Hz${evBadge('ACC Hz')}</div><div class="q-sub">${m.nAcc != null ? m.nAcc.toLocaleString() + ' samples' : 'no ACC stream'}</div></div>
       <div class="q-stat"><div class="q-val neutral">${m.gyroFs || '—'}</div><div class="q-lbl">GYRO Hz${evBadge('GYRO Hz')}</div><div class="q-sub">${m.nGyro != null ? m.nGyro.toLocaleString() + ' samples' : 'no GYRO stream'}</div></div>
     </div>
@@ -1321,6 +1320,7 @@ import { PPGUI } from './ppgdex-render.js';
     const fq = r.freq || {};
     const us = r.tier === 'ultra-short';
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
@@ -1351,9 +1351,9 @@ import { PPGUI } from './ppgdex-render.js';
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
-      /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
-         this row printed a pill for the same number. */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
+      /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
+         a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ' + rmG.text, ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
@@ -1412,10 +1412,22 @@ import { PPGUI } from './ppgdex-render.js';
         ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
       ]);
     html += sec('Quality', [
-      ['Analyzable', r.analyzablePct, '%', r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : '', pctCls(r.analyzablePct, 90, 75)],
-      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : 'SQI≥0.5', pctCls(r.cleanBeatPct, 85, 65)],
-      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', sqiCls(r, 0.7, 0.5)],
-      ['Motion-rejected', r.motionRejectedPct, '%', r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO', pctClsDown(r.motionRejectedPct, 10, 30)],
+      [
+        'Analyzable',
+        r.analyzablePct,
+        '%',
+        r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : window.PPGProfile.withBeatCount('', r),
+        pctCls(r.analyzablePct, 90, 75)
+      ],
+      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount('SQI≥0.5', r), pctCls(r.cleanBeatPct, 85, 65)],
+      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), sqiCls(r, 0.7, 0.5)],
+      [
+        'Motion-rejected',
+        r.motionRejectedPct,
+        '%',
+        r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined'),
+        pctClsDown(r.motionRejectedPct, 10, 30)
+      ],
       [
         'Correction rate',
         r.correctionRate == null ? '—' : r.correctionRate,
@@ -1804,7 +1816,7 @@ import { PPGUI } from './ppgdex-render.js';
       ' ms \u00b7 SDNN ' +
       nv(t.sdnn) +
       ' ms' +
-      (q.analyzablePct != null ? ' \u00b7 analyzable ' + q.analyzablePct + '%' : '') +
+      (q.analyzablePct != null ? ' \u00b7 analyzable ' + window.PPGProfile.withBeatCount(q.analyzablePct + '%', q) : '') +
       (t.lowConfidence ? ' \u00b7 ⚠ low-confidence HRV' : '') +
       '. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.</div>';
     var kpis = [
@@ -1813,7 +1825,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['SDNN', nv(t.sdnn), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],
       ['LF/HF', nv(fq.lfhf), 'ratio'],
-      ['Analyzable', nv(q.analyzablePct), '%'],
+      ['Analyzable', nv(q.analyzablePct), q.analyzablePct != null ? window.PPGProfile.withBeatCount('%', q) : '%'],
       ['LED agreement', nv(q.ledAgreementPct), '%'],
       ['Beats', nv(rec.beats), 'count']
     ];

@@ -1415,7 +1415,7 @@ function _reviewExps(node){
     rich.quality={ analyzablePct:95 };
     rich.hrv={ time:{ hr:58, sdnn:105, rmssd:41, pnn50:16, meanRR:1030 }, frequency:{ lf:900, hf:600, lfhf:1.5 } };
     if(node==='PulseDex'){ rich.hrv.poincare={ sd1:29, sd2:64 }; rich.recording.beats=28000; rich.recording.coveragePct=97; rich.recording.mode='overnight'; }
-    if(node==='PpgDex'){ rich.personalization={ ansReadinessScore:68 }; }
+    if(node==='PpgDex'){ rich.personalization={ profile:null }; }
     if(node==='ECGDex'){ rich.recording.beats=41000; rich.recording.tier='overnight'; }
   }
   return { rich:rich, light:light };
