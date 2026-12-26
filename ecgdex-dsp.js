@@ -9043,7 +9043,9 @@
     var SAMPLE_MAX_MS = 50; // above this a delta is a dropout candidate, never a sample interval
     var nsCol = null,
       ecgCol = null,
+      msCol = null, // the column the header names `[ms]`; null when it names none
       sawFirstRow = false;
+    var openBack = null; // the step back whose next row has not come yet
     /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
        is skipped, and before this counter a file that lost rows published the same shape as a file
        that lost none. `brokeAfter` carries the skip one row forward: the next accepted row's device
@@ -9074,6 +9076,9 @@
          wrong on a layout it was not written for. */
       header: function (cols) {
         for (var hc = 0; hc < cols.length; hc++) if (/sensor\s*timestamp/i.test(cols[hc])) nsCol = hc;
+        /* THE `[ms]` COLUMN BY HEADER NAME TOO. The third column of a file with three columns is the ECG
+           value, and each fall of the signal then reads as a counter that runs back. */
+        for (var mc = 0; mc < cols.length; mc++) if (mc !== nsCol && /\[ms\]/i.test(cols[mc]) && !/phone/i.test(cols[mc])) msCol = mc;
         /* THE SAMPLE COLUMN BY HEADER NAME, the same rule the HR column follows one screen down and
            for the same measured reason. Both parse bodies read `p[p.length - 1]`, and on the one real
            layout (`Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]`) that is the sample
@@ -9162,38 +9167,57 @@
             prevNsMs = nsMs;
           }
         }
-        if (p.length >= 3) {
-          var ms = parseFloat(p[2]);
-          if (isFinite(ms)) {
-            if (firstRelMs === null) firstRelMs = ms;
-            lastRelMs = ms;
-            if (prevMs !== null) {
-              var d = ms - prevMs;
-              if (d > 0) {
-                if (msStep === null && d < SAMPLE_MAX_MS && !spansDrop) msStep = d; // provisional step — anchors the gap threshold
-                if (msStep && d > msStep * 2.5) {
-                  /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
+        /* The millisecond chain: the named `[ms]` column; else the ns counter, when the header names one;
+           else the third of four or more columns, which is the layout of a file with no header. */
+        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null ? nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
+        if (isFinite(ms)) {
+          if (openBack !== null) {
+            openBack.nextRawMs = ms;
+            openBack = null;
+          }
+          if (firstRelMs === null) firstRelMs = ms;
+          lastRelMs = ms;
+          if (prevMs !== null) {
+            var d = ms - prevMs;
+            if (d > 0) {
+              if (msStep === null && d < SAMPLE_MAX_MS && !spansDrop) msStep = d; // provisional step — anchors the gap threshold
+              if (msStep && d > msStep * 2.5) {
+                /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
-                  candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
-                } else if (d < SAMPLE_MAX_MS && !spansDrop) {
-                  stepSum += d;
-                  stepN++;
-                }
+                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
+              } else if (d < SAMPLE_MAX_MS && !spansDrop) {
+                stepSum += d;
+                stepN++;
               }
+            } else if (d < 0) {
+              /* EACH STEP BACK IS A CANDIDATE. No device interval is negative, so no bound applies. The
+                   next row's value goes with it: one bad row steps back, and the next row steps forward. */
+              openBack = {
+                idx: sampleIdx - 1,
+                d: d,
+                rawMs: ms,
+                prevRawMs: prevMs,
+                rawNsMs: nsMs,
+                prevRawNsMs: prevNsOfRow,
+                stamp: stamp,
+                prevStamp: prevStamp,
+                nextRawMs: /** @type {number|null} */ (null)
+              };
+              candidates.push(openBack);
             }
-            prevMs = ms;
-            /* The seam discriminator's "previous row" is the previous MS-CHAIN row, not simply the
-               previous data row — a row without a usable `[ms]` column took part in neither delta. */
-            prevStamp = p[0];
           }
+          prevMs = ms;
+          /* The seam discriminator's "previous row" is the previous MS-CHAIN row, not simply the
+               previous data row — a row without a usable `[ms]` column took part in neither delta. */
+          prevStamp = p[0];
         }
         /* Host anchor, sampled. Emitted with the RAW device values and the RAW stamp; whether it is
            usable (does the stamp parse? did a resync invalidate it?) is resolved later. Row 1 is
            included so anchor 0 is exactly (0,0) once rebased — the node has already anchored `t0Ms`
            there, and a non-zero start would double-count it. */
-        if (firstRelMs !== null && p.length >= 3 && (sampleIdx === 1 || sampleIdx % AXIS_EVERY === 0) && stamp !== null) {
-          var aRel = parseFloat(p[2]);
+        if (firstRelMs !== null && (sampleIdx === 1 || sampleIdx % AXIS_EVERY === 0) && stamp !== null) {
+          var aRel = ms;
           if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, rawNsMs: nsMs, stamp: stamp });
         }
       },
@@ -9242,6 +9266,7 @@
        duration nothing measured must stay visible as unmeasured (§2.6), never fabricated. */
     // ECG_RESYNC_BOUND_MS is hoisted to module scope — the `_ACC` companion judges a seam by the same bound.
     var ECG_GAP_CEIL_MS = 86400000;
+    var ECG_HOST_JITTER_MS = 300; // the host stamps go back by 287 ms at most with no step of the clock
     /* THE RECORDING'S ANCHOR — Clock Contract §4: `t0Ms` is the tMs of the FIRST VALID sample, i.e.
        the first stamp that PARSES. A malformed leading row invalidates that ROW, not the night, so
        the walk reads on; what it must never do is fabricate one (§2.6), and a file with no parseable
@@ -9278,6 +9303,13 @@
        taken from the candidate's OWN ns readings, which is where the step's true size lives. */
     var seamAnchors = [];
     var msStep = scan.msStep;
+    /* THE RAW COUNTER, for the refusal below. A counter that ran back is not a rate witness, also after
+       this walk has put its seams right. So these two hold the forward seams only. */
+    var rawSeams = [],
+      rawNsOffsetMs = 0,
+      rawOffsetAt = [],
+      rawLastResyncRow = 0;
+    var badRowIdx = -1; // the row of a one-row dip; the step out of it is no seam
     for (var ci = 0; ci < scan.candidates.length; ci++) {
       var c = scan.candidates[ci];
       var nsOffsetBefore = nsOffsetMs; // the offset governing the sample BEFORE this seam
@@ -9292,7 +9324,38 @@
         if (rsPrev && rsPrev.tMs != null && rsCur && rsCur.tMs != null) rsPd = rsCur.tMs - rsPrev.tMs;
       }
       var pdc = rsPd != null ? Math.max(0, rsPd) : null;
-      if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
+      if (c.d > 0) {
+        var rawBefore = rawNsOffsetMs;
+        if (pdc != null ? c.d - pdc > ECG_RESYNC_BOUND_MS : c.d > ECG_GAP_CEIL_MS) rawLastResyncRow = c.idx;
+        if (c.rawNsMs != null && c.prevRawNsMs != null) {
+          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.rawNsMs - c.prevRawNsMs - pdc : 0;
+          if (Math.abs(rawAdj) > ECG_RESYNC_BOUND_MS) rawNsOffsetMs -= rawAdj;
+          rawSeams.push({ idx: c.idx - 1, ns: c.prevRawNsMs + rawBefore }, { idx: c.idx, ns: c.rawNsMs + rawNsOffsetMs });
+        }
+        rawOffsetAt.push({ idx: c.idx, nsOffsetMs: rawNsOffsetMs });
+        if (c.idx === badRowIdx + 1 && badRowIdx >= 0) continue;
+      }
+      if (c.d < 0) {
+        /* A COUNTER THAT RUNS BACK. The counter cannot give the size of a hole at this row; the two host
+           stamps can. The axis goes on by the host delta if that is a hole, and by one sample if not.
+           LIMIT: in one row the host clock can go forward 200 s while the counter goes back. This reads a
+           hole of 200 s, because the file cannot tell the two apart. PpgDex does the same. */
+        var step = msStep || 0;
+        var hole = pdc != null && step > 0 && pdc > step * 2.5;
+        // ONE BAD ROW: the next row goes on from the row before. No gap, and no sample moves.
+        var past = c.nextRawMs != null ? c.nextRawMs - c.prevRawMs : 0;
+        if (past > 0 && past <= step * 5 && (past >= step * 1.5 || !hole)) {
+          badRowIdx = c.idx;
+          continue;
+        }
+        // ROWS OUT OF ORDER move the two clocks back together, and that is no step of the counter.
+        if (rsPd != null && rsPd < -ECG_HOST_JITTER_MS && Math.abs(rsPd - c.d) <= ECG_HOST_JITTER_MS) continue;
+        var goesOn = hole && pdc != null ? pdc : step;
+        relOffsetMs -= c.d - goesOn;
+        if (c.rawNsMs != null && c.prevRawNsMs != null && c.rawNsMs < c.prevRawNsMs) nsOffsetMs -= c.rawNsMs - c.prevRawNsMs - goesOn;
+        clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: pdc != null ? Math.round(pdc) : null, atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
+        if (hole) gaps.push({ idx: c.idx, ms: goesOn, atRelMs: prevAdj, endRelMs: prevAdj + goesOn });
+      } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
         // CLOCK RESYNC — re-anchor; the honest gap is the phone delta, if it is a gap at all
         relOffsetMs -= c.d - pdc;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
@@ -9418,7 +9481,10 @@
         : a.rawMs != null && scan.firstRelMs != null
           ? a.rawMs + relOff - scan.firstRelMs
           : null;
-      parsedAnchors.push({ idx: a.idx, devMs: devVal, hostMs: aTs.tMs - t0Ms });
+      var rawOff = 0;
+      for (var ri = 0; ri < rawOffsetAt.length; ri++) if (rawOffsetAt[ri].idx <= a.idx) rawOff = rawOffsetAt[ri].nsOffsetMs;
+      // `rawDevMs` is the counter before a step back is put right: the tallies of a refused counter read it
+      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.rawNsMs + rawOff - scan.firstNsMs : null, hostMs: aTs.tMs - t0Ms });
     }
     /* ── THE DEVICE ABSCISSA — where a sample SITS, read from the counter instead of counted ────────
        `fs` above is ONE mean period for the whole file, and a sample's position was derived from it as
@@ -9448,22 +9514,36 @@
       devAnchorMs = null,
       nonMonotone = false;
     if (nsUsable && scan.firstNsMs != null) {
-      var _dIdx = [],
-        _dMs = [];
       // stride anchors carry the drift; seam anchors carry the steps. Merged and sorted, because a
       // step between two stride anchors is exactly what a linear interpolation cannot represent.
-      var _cand = [];
-      for (var da = 0; da < scan.anchors.length; da++) {
-        var an = scan.anchors[da];
-        if (an.rawNsMs == null) continue;
-        var dOff = 0;
-        for (var doi = 0; doi < offsetAt.length; doi++) if (offsetAt[doi].idx <= an.idx) dOff = offsetAt[doi].nsOffsetMs;
-        _cand.push({ idx: an.idx, ns: an.rawNsMs + dOff });
-      }
-      for (var sa = 0; sa < seamAnchors.length; sa++) _cand.push(seamAnchors[sa]);
-      _cand.sort(function (x, y) {
-        return x.idx - y.idx;
-      });
+      var _axis = function (/** @type {any[]} */ offs, /** @type {any[]} */ seams) {
+        var cand = [],
+          idx = [],
+          ms = [];
+        for (var da = 0; da < scan.anchors.length; da++) {
+          var an = scan.anchors[da];
+          if (an.rawNsMs == null) continue;
+          var dOff = 0;
+          for (var doi = 0; doi < offs.length; doi++) if (offs[doi].idx <= an.idx) dOff = offs[doi].nsOffsetMs;
+          cand.push({ idx: an.idx, ns: an.rawNsMs + dOff });
+        }
+        for (var sa = 0; sa < seams.length; sa++) cand.push(seams[sa]);
+        cand.sort(function (x, y) {
+          return x.idx - y.idx;
+        });
+        for (var ca = 0; ca < cand.length; ca++) {
+          var dv = cand[ca].ns - scan.firstNsMs;
+          if (idx.length && !(dv > ms[ms.length - 1] && cand[ca].idx > idx[idx.length - 1])) {
+            // an anchor at the SAME index is a duplicate (a seam row also sampled by the stride), not a
+            // reversal — skip it silently; anything that moves BACKWARD disqualifies the column.
+            if (cand[ca].idx === idx[idx.length - 1] && dv >= ms[ms.length - 1]) continue;
+            return null;
+          }
+          idx.push(cand[ca].idx);
+          ms.push(dv);
+        }
+        return { idx: idx, ms: ms };
+      };
       /* ⚠️ A COUNTER THAT GOES BACKWARDS IS NOT A COUNTER — refuse the whole abscissa, never a
          truncated one. The seam arithmetic above closes every LEGITIMATE step (resync, dropout), so a
          remaining backward move means this column is not the quantity we think it is — Clock Contract
@@ -9477,26 +9557,13 @@
          the first 60 s of a 92-minute file and the apnea path stopped being reached at all.
          Fail closed: no abscissa, and `analyze`/`tMsAt` fall back to the index axis + dead-time fold,
          which is exactly right for a file whose counter cannot be trusted. */
-      nonMonotone = false;
-      for (var ca = 0; ca < _cand.length; ca++) {
-        var dv = _cand[ca].ns - scan.firstNsMs;
-        if (_dIdx.length && !(dv > _dMs[_dMs.length - 1] && _cand[ca].idx > _dIdx[_dIdx.length - 1])) {
-          // an anchor at the SAME index is a duplicate (a seam row also sampled by the stride), not a
-          // reversal — skip it silently; anything that moves BACKWARD disqualifies the column.
-          if (_cand[ca].idx === _dIdx[_dIdx.length - 1] && dv >= _dMs[_dMs.length - 1]) continue;
-          nonMonotone = true;
-          break;
-        }
-        _dIdx.push(_cand[ca].idx);
-        _dMs.push(dv);
-      }
-      if (nonMonotone) {
-        _dIdx = [];
-        _dMs = [];
-      }
-      if (_dIdx.length >= 2) {
-        devAnchorIdx = _dIdx;
-        devAnchorMs = _dMs;
+      /* The RAW counter decides, before the walk above puts a step back right: a counter that ran back
+         stays refused. A record it accepts then takes the axis with the seams in place. */
+      nonMonotone = _axis(rawOffsetAt, rawSeams) === null;
+      var _ax = nonMonotone ? null : _axis(offsetAt, seamAnchors);
+      if (_ax && _ax.idx.length >= 2) {
+        devAnchorIdx = _ax.idx;
+        devAnchorMs = _ax.ms;
       }
     }
     var _devStepMs = 1000 / fs;
@@ -9521,6 +9588,10 @@
 
     var lastResyncRow = clockResyncs.length ? clockResyncs[clockResyncs.length - 1].idx : null;
     var preResyncAnchorsDropped = 0;
+    var rawAnchors = [];
+    for (var ra = 0; ra < parsedAnchors.length; ra++) {
+      if (parsedAnchors[ra].idx >= rawLastResyncRow && parsedAnchors[ra].rawDevMs !== null) rawAnchors.push({ devMs: parsedAnchors[ra].rawDevMs, hostMs: parsedAnchors[ra].hostMs });
+    }
     if (lastResyncRow !== null && parsedAnchors.length) {
       var postResync = [];
       for (var pi = 0; pi < parsedAnchors.length; pi++) {
@@ -9583,15 +9654,16 @@
        gets its time from its index, and that time holds no counter step. `hostAxis` sorts its anchors by
        device time, so it can still accept them. Its correction then moved samples by the size of the
        step (250 s in the planted file), and its `ppm` reached `fs`, the drift profile and the export.
-       The whole result is a refusal with its own reason. The two tallies stay: they count what the
-       spine saw in these anchors. */
+       The whole result is a refusal with its own reason. The two tallies stay, and they count
+       the RAW counter: the walk above put its steps back right, so the anchors no longer show them. */
     if (nonMonotone) {
+      var rawAx = typeof DexClock !== 'undefined' && DexClock.hostAxis ? DexClock.hostAxis(rawAnchors, {}) : ecgHostAx;
       ecgHostAx = {
         ok: false,
         counterRefused: true,
         reason: 'device-counter-not-monotone: the device counter went back or stood still, so it cannot be compared with the host clock and the time comes from the sample index',
-        nDeviceRepeats: ecgHostAx.nDeviceRepeats,
-        nDeviceContradictions: ecgHostAx.nDeviceContradictions
+        nDeviceRepeats: rawAx.nDeviceRepeats,
+        nDeviceContradictions: rawAx.nDeviceContradictions
       };
     }
     /* Span from the anchors themselves — they are pushed in row order, so first→last IS the baseline

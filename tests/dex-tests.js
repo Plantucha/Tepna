@@ -214457,11 +214457,17 @@
         T.eq(name + ': the worker path publishes the same block', JSON.stringify(w.hostAxis), JSON.stringify(ha));
         return r;
       };
+      var gapsOf = function (r) {
+        return (r.gaps || []).map(function (g) {
+          return g.idx + ':' + Math.round(g.ms / 1000);
+        });
+      };
       var whole = refuses('a whole jump of 250 s, 420 s', 420, [[240, 0, -250]]);
       T.ok('the count of contradictions stays beside the refusal', whole.hostAxis.nDeviceContradictions > 0, String(whole.hostAxis.nDeviceContradictions));
       refuses('a counter that stood still for 20 s', 420, [[240, 0, 'still']]);
       // 100 s is 26 anchor steps of 500 rows, so the two clocks give the same pairs a second time.
       var twice = refuses('the two clocks step back 100 s', 420, [[240, -100, -100]]);
+      T.eq('rows out of order are no step of the counter, so they give no seam', (twice.clockResyncs || []).length, 0);
       T.ok('the count of repeats stays beside the refusal', twice.hostAxis.nDeviceRepeats > 0, String(twice.hostAxis.nDeviceRepeats));
       refuses('a jump of 250.0037 s, 420 s', 420, [[240, 0, -250.0037]]);
       refuses('a whole jump of 250 s, 600 s', 600, [[240, 0, -250]]);
@@ -214479,6 +214485,79 @@
       ].forEach(function (d) {
         var r = refuses(d[0], 420, [[240, 0, -250.0037]], [[d[1], 30]]);
         T.eq(d[0] + ': the file has one gap', r.gaps.length, 1);
+      });
+      /* A HOLE AT THE ROW WHERE THE COUNTER JUMPS BACK. The counter cannot give its size; the host stamps
+         can. The hole is before the jump, so the counter goes back by the jump less the hole. */
+      var HOLE = [[200, 40]];
+      [
+        ['a hole of 40 s at a jump of 300 s', [[240, 0, -340]], HOLE],
+        ['a hole of 40 s at a jump of 5 s', [[240, 0, -45]], HOLE],
+        [
+          'two holes of 40 s with two jumps',
+          [
+            [240, 0, -340],
+            [330, 0, -100]
+          ],
+          [
+            [200, 40],
+            [290, 40]
+          ]
+        ]
+      ].forEach(function (c) {
+        var r = refuses(c[0], 420, c[1], c[2]);
+        T.eq(c[0] + ': each hole is one gap at its row', JSON.stringify(gapsOf(r)), JSON.stringify(c[0].indexOf('two') === 0 ? ['26000:40', '32500:40'] : ['26000:40']));
+        T.eq(c[0] + ': each jump is one seam', r.clockResyncs.length, c[1].length);
+      });
+      T.eq('a jump with no hole gives no gap', JSON.stringify([whole.gaps.length, whole.clockResyncs.length, whole.clockResyncs[0].idx]), '[0,1,31200]');
+      T.approx('and its seam is at the true second', whole.clockResyncs[0].atRelMs / 1000, 240, 0.05);
+      /* A SMALL JUMP that no stride anchor sees. The counter is then accepted, and the seam must take the
+         same shift on the two device axes. */
+      [
+        ['a step back of 0.5 s', [[240, 0, -0.5]], [], []],
+        ['a step back of 0.5 s with a hole of 5 s', [[240, 0, -5.5]], [[235, 5]], ['30550:5']]
+      ].forEach(function (c) {
+        var f = make(420, c[1], c[2]),
+          r = D.parseECG(f.text);
+        T.approx(c[0] + ': each sample keeps its true time', worst(r, f.truth), 0, 0.05);
+        T.approx(c[0] + ': and in the worker path', worst(lane(f.text), f.truth), 0, 0.05);
+        T.eq(c[0] + ': the gaps are the holes', JSON.stringify(gapsOf(r)), JSON.stringify(c[3]));
+        T.eq(c[0] + ': one seam', r.clockResyncs.length, 1);
+        var last = f.truth.length - 1,
+          devEnd = r.devMsAt(last);
+        T.ok(c[0] + ': the counter stays in use, and its axis takes the same shift', devEnd !== null && Math.abs(devEnd / 1000 - f.truth[last]) < 0.05, String(devEnd));
+        T.ok(c[0] + ': the host axis sees no step of the counter', r.hostAxis.ok && r.hostAxis.maxStepMs < 100, String(r.hostAxis.maxStepMs));
+        T.approx(c[0] + ': the seam is where the row before it is', r.clockResyncs[0].atRelMs / 1000, c[2].length ? 235 : 240, 0.05);
+        T.approx(c[0] + ': fs stays on the rate of the samples', r.fs, FS, 1e-3);
+      });
+      // ONE BAD ROW with a low device stamp: the next row goes on from the row before it.
+      [30, 100, 0.5].forEach(function (dip) {
+        var f = make(420, []),
+          L = f.text.split('\n'),
+          p = L[31201].split(';');
+        p[1] = String(Number(p[1]) - dip * 1e9);
+        p[2] = String(Number(p[2]) - dip * 1000);
+        L[31201] = p.join(';');
+        var r = D.parseECG(L.join('\n')),
+          w = lane(L.join('\n'));
+        T.eq('one bad row, ' + dip + ' s low: no gap and no seam', JSON.stringify([r.gaps.length, (r.clockResyncs || []).length]), '[0,0]');
+        T.approx('one bad row, ' + dip + ' s low: no sample moves', worst(r, f.truth), 0, 0.05);
+        T.approx('one bad row, ' + dip + ' s low: and none in the worker path', worst(w, f.truth), 0, 0.05);
+      });
+      /* A FILE WITH NO `[ms]` COLUMN. Its third column is the ECG value, and a fall of the signal is not a
+         counter that runs back. The ns counter gives the steps, so a real hole is still one gap. */
+      [[], HOLE].forEach(function (holes) {
+        var f = make(420, [], holes),
+          three = f.text
+            .split('\n')
+            .map(function (l) {
+              var p = l.split(';');
+              return p.length === 4 ? [p[0], p[1], p[3]].join(';') : l;
+            })
+            .join('\n'),
+          r = D.parseECG(three);
+        T.eq('three columns, ' + holes.length + ' hole(s): the gaps are the holes', JSON.stringify(gapsOf(r)), holes.length ? '["26000:40"]' : '[]');
+        T.eq('three columns, ' + holes.length + ' hole(s): no seam', (r.clockResyncs || []).length, 0);
+        T.approx('three columns, ' + holes.length + ' hole(s): each sample keeps its true time', worst(r, f.truth), 0, 0.05);
       });
       // Control. A refusal for another reason keeps the device clock as the source: this record is short.
       var short = D.parseECG(make(5, []).text).hostAxis;
