@@ -1720,11 +1720,15 @@ function nCls(n, d){
    UNKNOWN TIME IS NOT NOT-WORN (2026-11-08, hunt X2-2): a stream lost for hours with one late not-worn
    decision held 97.9 % unknown time and still read as not worn, so a lost night hid as a desk. The
    unknown share of the decided-or-not time must stay at or under 5 %, the same tolerance as the 95 %
-   coverage grade. An unknown_s that is not a number is absent, never 0, so the cell keeps its loss grade. */
+   coverage grade. An unknown_s that is not a number is absent, never 0, so the cell keeps its loss grade.
+   AN INFERRED STATE IS NOT A DECISION (2026-12-26, Tern #27584): the `held` seconds lie more than 5 min
+   after a decision. The not-worn ones count with the unknown time here, and a worn one refuses. */
 function nUnworn(v){
   const w = v && v.wear;
-  return !!w && w.worn_s===0 && w.unworn_s>0 && Number.isFinite(w.unknown_s)
-    && w.unknown_s <= 0.05*(w.unworn_s + w.unknown_s);
+  if(!w || w.worn_s!==0 || w.worn_held_s!==0 || !(w.unworn_s>0)) return false;
+  if(!Number.isFinite(w.unknown_s) || !Number.isFinite(w.unworn_held_s)) return false;
+  const doubt = w.unknown_s + w.unworn_held_s;
+  return doubt <= 0.05*(w.unworn_s + doubt);
 }
 /* WHICH FILE THE COVERAGE FIGURE DESCRIBES, when the night holds more than one primary file. Only the
    largest is measured (a stats pass reads every stamp, and the request holds a time budget), so on a
@@ -1756,10 +1760,11 @@ function nRowKey(n){
    The 2026-10-10 ruling gave each recording of a band its own row, so a doff gap showed one night
    twice ("10-31 is there 2x"). The server now merges a band's recordings into one row and publishes
    each one's own span in `sessions`; this prints them as `start–end`. A recording the sleep band keeps
-   out of the cells says `daytime`. A date-keyed night carries no sessions and prints nothing. */
+   out of the cells says `daytime`. A date-keyed night carries no sessions and prints nothing. An end that
+   nothing gives is null, and it prints `?` and never the start (Tern NI-5, #27555). */
 function nSessions(n){
   const ss = n && Array.isArray(n.sessions) ? n.sessions : [];
-  return ss.length ? ' · ' + ss.map(x => String(x.start||'').slice(11) + '–' + String(x.end||'').slice(11) + (x.daytime ? ' daytime' : '')).join(', ') : '';
+  return ss.length ? ' · ' + ss.map(x => String(x.start||'').slice(11) + '–' + (x.end ? String(x.end).slice(11) : '?') + (x.daytime ? ' daytime' : '')).join(', ') : '';
 }
 /* ── THE RING'S PPG HAS A DOOR OF ITS OWN WHEN THE VERITY IS ABSENT ─────────────────────────────────
    The Verity column is the only door into PPGDex, and the ring's `_PPG.txt` is filed under PPGDex too.
@@ -1782,7 +1787,9 @@ function nDevCell(n, d){
   if(c==='none' && d.k==='verity'){ const ring = nRingPpgCell(n); if(ring) return ring; }
   if(c==='none') return `<td><div class="ncell none off" title="${esc(d.name)} recorded nothing this night"><div class="top"><i class="ng none">–</i>—</div><div class="sub">not recorded</div><div class="nbar"></div></div></td>`;
   const w = v.coverage!=null ? Math.round(100*v.coverage) : Math.round(100*Math.min(1,(v.hours||0)/nSpan(n)));
-  const sub = v.pending ? 'counting…' : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
+  /* A clock that went back inside the stream leaves no hours and no coverage, with a named reason. "not
+     measured yet" would say that a later count gives them (Tern NI-2, #27555). */
+  const sub = v.pending ? 'counting…' : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}${nOneOf(v)}` : v.reason==='clock-seam' ? `clock seam${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
   const tag = v.loadable ? `data-night="${esc(nRowKey(n))}" data-node="${esc(d.node)}" title="open ${esc(d.node)} with this night loaded"` : `title="${esc(NIGHT_WHY_NOT[d.node]||'shown, not offered')}"`;
   return `<td><button type="button" class="ncell${v.loadable?'':' off'}" ${tag}><span class="top"><i class="ng ${c}">${NIGHT_GLYPH[c]}</i>${esc(nHrs(v.hours))}</span><span class="sub ${c==='part'||c==='low'?c:''}">${esc(sub)}</span><span class="nbar"><i class="${c}" style="width:${w}%"></i></span></button></td>`;
 }
@@ -1917,7 +1924,7 @@ function nDrawer(n){
   return nSolidBlock(n) + NIGHT_DEVICES.map(d=>{
     const files = nDevFiles(n, d), v = n[d.node];
     if(!files.length) return `<div><b>${esc(d.name)}</b><br>not recorded this night</div>`;
-    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':'coverage not measured'}`
+    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':v.reason==='clock-seam'?'the clock went back: no hours, no coverage':'coverage not measured'}`
       + (v.fragments!=null ? `<br>${v.fragments} fragment${v.fragments===1?'':'s'}${v.gaps_s!=null?' · '+esc(nLost(v)):''}${esc(nOneOf(v))}` : '') : '';
     const chips = NIGHT_COLS.filter(c=>c!=='Integrator' && n[c] && Array.isArray(n[c].files) && n[c].files.some(f=>typeof f==='string' && d.match.test(f))).map(c=>{
       const suf = [...new Set(n[c].files.filter(f=>typeof f==='string' && d.match.test(f)).map(f=>(nBase(f).match(/_([A-Z0-9]+)\.(txt|csv)$/)||[,'EDF'])[1]))].join(' ');

@@ -1545,8 +1545,11 @@ _OFFSET_MIN_VOTERS = 3
 _OFFSET_MIN_VOTERS_UNANIMOUS = 2
 
 
-def file_last_row_floating_s(path: str) -> float | None:
+def file_last_row_floating_s(path: str, strict: bool = False) -> float | None:
     """The file's LAST readable host stamp as FLOATING seconds, or None — one voter for the offset.
+
+    `strict=True` raises the `OSError` of a file that cannot be read, for the caller that keeps the answer:
+    a None from a failed read is not a None from a file with no host column.
 
     ⚠️ IT IS FLOATING, WHICH IS WHY IT CANNOT BE AMBIGUOUS. `file_host_span_sec` reads the same column
     through `_host_ms_at` and must REFUSE a DST fall-back stamp, because it takes a DIFFERENCE of two
@@ -1570,7 +1573,7 @@ def file_last_row_floating_s(path: str) -> float | None:
                 raw_head = fh.readline()
                 if not raw_head:
                     return None
-                header = raw_head.decode("utf-8", "replace").rstrip("\r\n")
+                header = raw_head.decode("utf-8", "replace").strip()
                 if header and not header.startswith("#"):
                     break
             else:
@@ -1584,12 +1587,14 @@ def file_last_row_floating_s(path: str) -> float | None:
             fh.seek(max(0, size - (1 << 13)))
             tail = fh.read().decode("utf-8", "replace").split("\n")
     except OSError:
+        if strict:
+            raise
         # NOTHING IS HIDDEN: a file that cannot be opened or read casts no vote, which is the same
         # answer as a file with no host column, and the night's own refusal reports the shortfall by
         # voter count. Raising here would abort a whole night's QC over one unreadable sidecar.
         return None
     for text in reversed(tail):
-        parts = text.rstrip("\r\n").split(";")
+        parts = text.split(";")  # the stamp field is stripped below, so the line end needs no strip of its own
         if len(parts) <= idx or not parts[idx].strip():
             continue  # a torn, blank or comment row — walk past it to an earlier one
         try:
