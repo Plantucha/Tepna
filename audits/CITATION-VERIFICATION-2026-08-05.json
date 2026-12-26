@@ -487,6 +487,13 @@
       "verifiedOn": "2026-12-12",
       "resolver": "api.crossref.org (author-time, by hand for glucodex-dsp.js and glucodex-registry.js, unit MET-4)"
     },
+    "10.1007/BF01218495": {
+      "firstAuthor": "Molnar",
+      "year": "1972",
+      "container": "Diabetologia",
+      "verifiedOn": "2026-12-26",
+      "resolver": "api.crossref.org (author-time, by hand for GlucoDex Reference.html, unit glucodex-guide-limits)"
+    },
     "10.1111/dom.15068": {
       "firstAuthor": "Wang",
       "year": "2023",

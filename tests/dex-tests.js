@@ -135181,7 +135181,22 @@
       var guide = (env.docs || {})['GlucoDex Reference.html'];
       if (guide == null) T.skip('GlucoDex guide readable', 'env.docs entry missing in this lane');
       else {
-        var cards = { mean: 'Mean glucose', gmi: 'GMI', ea1c: 'Est. HbA1c', cv: 'CV', timeAbove: 'Time Above', jIndex: 'J-index', lbgi: 'LBGI', dawnRise: 'Dawn rise' };
+        var cards = {
+          mean: 'Mean glucose',
+          gmi: 'GMI',
+          ea1c: 'Est. HbA1c',
+          cv: 'CV',
+          timeAbove: 'Time Above',
+          jIndex: 'J-index',
+          lbgi: 'LBGI',
+          dawnRise: 'Dawn rise',
+          sd: 'SD',
+          mag: 'MAG',
+          mage: 'MAGE',
+          modd: 'MODD',
+          gvp: 'GVP',
+          grade: 'GRADE'
+        };
         Object.keys(cards).forEach(function (id) {
           var i = guide.indexOf('class="ma">' + cards[id] + '<');
           var card = i < 0 ? '' : guide.slice(i, guide.indexOf('</table>', i));
@@ -135191,6 +135206,18 @@
           T.eq('the guide prints the limits of the table: ' + cards[id], [warn && +warn[1], warn && +warn[2], bad && +bad[1]], [R.BANDS[id].good, R.BANDS[id].warn, R.BANDS[id].warn]);
         });
         T.ok('no build flag reaches the page', guide.indexOf('_m:true') < 0);
+        /* The QTc and excursion limits live in code, not in the band table, so each is read from its source. */
+        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-app.js'] || '');
+        var qAt = guide.indexOf('class="ma">QTc (ECGDex)<');
+        var qCard = qAt < 0 ? '' : guide.slice(qAt, guide.indexOf('</table>', qAt));
+        var qg = /<tr class="wn"><td>&gt;&#x202F;(\d+) to (\d+)<\/td><td>&gt;&#x202F;(\d+) to (\d+)<\/td>/.exec(qCard);
+        if (!(env.sources || {})['glucodex-app.js']) T.skip('glucodex-app.js readable for the QTc limits', 'env.sources entry missing in this lane');
+        else T.eq('the guide prints the QTc limits of the app, male then female', qg && [+qg[1], +qg[2], +qg[3], +qg[4]], qs && [+qs[2], +qs[4], +qs[1], +qs[3]]);
+        var dsrc = (env.sources || {})['glucodex-dsp.js'] || '';
+        var es = /rise >= (\d+) && rate >= ([\d.]+) && c\.gV\[i\] < (\d+)/.exec(dsrc);
+        var eg = /count of rises &#x2265; (\d+) mg\/dL at &#x2265; ([\d.]+) mg\/dL per min that start under (\d+) mg\/dL/.exec(guide);
+        if (!dsrc) T.skip('glucodex-dsp.js readable for the excursion limits', 'env.sources entry missing in this lane');
+        else T.eq('the guide prints the three excursion limits of the DSP', eg && [+eg[1], +eg[2], +eg[3]], es && [+es[1], +es[2], +es[3]]);
         T.ok('the guide gives the bias the sign of the code', guide.indexOf('bias = eAG(lab A1c) &#x2212; sensor mean') > 0);
       }
 
