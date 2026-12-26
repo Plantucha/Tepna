@@ -236,9 +236,9 @@
   }
 
   /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
-  function rateSearchLines(cs) {
+  function rateSearchLines(cs, nodes, aligned) {
     var found = cs && cs.rateSearch;
-    return ((found && found.findings) || []).map(function (f) {
+    var lines = ((found && found.findings) || []).map(function (f) {
       var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
       // A clock error belongs to a file, so the line names the file too.
       var files = (f.files || []).filter(Boolean);
@@ -265,6 +265,22 @@
             min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });
+    /* The search reads the heart rate only, so a CPAP without one gets no search. Silence would then read as a
+       good clock. The line stays away when the box measured the clock, or when another line tells of its shift. */
+    var named = function (list) {
+      return (list || []).some(function (x) {
+        return x && x.node === 'CPAPDex';
+      });
+    };
+    var others = (nodes || []).some(function (n) {
+      return n && n.node !== 'CPAPDex';
+    });
+    var searched = ((found && found.pairs) || []).some(function (p) {
+      return p.nodes.indexOf('CPAPDex') >= 0;
+    });
+    if (found && named(nodes) && others && !searched && !named(aligned && aligned.applied) && !named(cs.findings) && !named(cs.refused))
+      lines.push('⏱ No heart rate could test the clock of CPAPDex, because the search reads no breathing rate. A clock error that the events do not show gives no warning here.');
+    return lines;
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -494,7 +510,7 @@
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
     var _refused = skewRefusedLines(cs, FUSION.nodes);
     for (var _r = 0; _r < _refused.length; _r++) warnAll.push(_refused[_r]);
-    var _search = rateSearchLines(cs);
+    var _search = rateSearchLines(cs, FUSION.nodes, FUSION.clockAlignment);
     for (var _q = 0; _q < _search.length; _q++) warnAll.push(_search[_q]);
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
