@@ -13484,7 +13484,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             #     `manifest["unenumerated"] = len(unreadable_dirs) + len(truncated_dirs)` unconditionally,
             #     so the value is always an int and a 0 is COUNTED.
             # The manifest also arrives from an in-process `await`, never from storage — which is what
-            # separates this from `ble_visibility`'s series, where the same shape IS a defect because the
+            # separates this from a stored series, where the same shape IS a defect because the
             # records are read back with `json.loads` and a file holds whatever older code wrote. A
             # single-writer guarantee holds in memory and expires at the file boundary.
             # THE PREMISE IS ALREADY PINNED and no new test was added: `test_polar_psftp_client.py`
