@@ -74998,7 +74998,7 @@
       T.ok('the frame still validates', SF.validateFrame(fr).ok === true, SF.validateFrame(fr).errors.join('; '));
       /* CONTROL (§∅): a parser that reports no counts gives null counts, never 0. */
       var bare = SF.toSignalFrame('rr', { vals: [800, 810, 795], t0Ms: null, usable: false, reason: 'short' }, { adapter: 'x' });
-      T.eq('an unreported count is null, not 0', JSON.stringify(bare.counts), JSON.stringify({ nRaw: null, nUsable: null, nBlocked: null, timeRatio: null }));
+      T.eq('an unreported count is null, not 0', JSON.stringify(bare.counts), JSON.stringify({ nRaw: null, nUsable: null, nBlocked: null, timeRatio: null, nZeroIn: null }));
       /* A samples frame removes nothing by interval, so it carries no counts object. */
       var smp = SF.toSignalFrame('ecg', { samples: [1, 2, 3], fs: 130, t0Ms: null, usable: false, reason: 'short' }, { adapter: 'x' });
       T.eq('a samples frame carries counts null', smp.counts, null);
@@ -109543,6 +109543,124 @@
       var lone = ORCH.emitAccNodeExport(SA.runAdapter(ad, armT, { files: [armN], parseSensorXYZ: MD.parseSensorXYZ }), { MotionDex: MD, DexKernel: null });
       T.ok('  an arm frame alone still runs (no chest stream)', lone && lone.motion && lone.motion.streams && lone.motion.streams.acc > 0 && !lone.motion.streams.chestAcc);
     });
+
+    /* RA-1, RA-2, RA-3 (Tern #26699) — the frame road and the direct road of one RR file, on made-up files. */
+    group(
+      'RA-1 — the RR frame carries the places of the removed beats, so both roads give one RMSSD (Tern #26699)',
+      'signal-frame · signal-orchestrate · signal-adapters · polar-rr · coospo-rr · wahoo-rr · pulsedex-dsp',
+      function (T) {
+        var SA = env.SignalAdapters,
+          SF = env.SignalFrame,
+          SO = env.SignalOrchestrate,
+          PD = env.PulseDex,
+          PR = env.PulseDex && env.PulseDex.parseRRInput;
+        if (!(SA && SF && SO && PD && typeof PD.compute === 'function' && typeof PR === 'function')) {
+          T.ok('SignalAdapters + SignalFrame + SignalOrchestrate + PulseDex + parseRRInput co-loaded', false, 'load the adapters, signal-orchestrate.js and pulsedex-dsp.js into both runners');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 3, 22, 0, 0),
+          iso = (ms) => new Date(ms).toISOString().slice(0, 23),
+          file = function (head, n, row) {
+            var out = [head];
+            for (var i = 0; i < n; i++) out.push(row(i, T0 + i * 1000));
+            return out.join('\n');
+          },
+          run = (id, text) => SA.runAdapter(SA.byId(id), text, { files: ['x_RR.txt'], parseRRInput: PR }),
+          rrAt = (i) => 900 + (Math.floor(i / 10) % 2) * 120 + (i % 3) * 4;
+        // Each tenth row is a removed beat, and the level moves 120 ms across it.
+        var cases = [
+          [
+            'blocked beats',
+            'polar-rr',
+            file('Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported', 3000, (i, t) => iso(t) + ';' + rrAt(i) + ';5;' + (i % 10 === 9 ? 1 : 0) + ';1;1'),
+            299,
+            0
+          ],
+          ['zero beats', 'coospo-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (i % 10 === 9 ? 0 : rrAt(i))), 299, 300],
+          ['no removed beat', 'polar-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (900 + (i % 5) * 4)), 0, 0]
+        ];
+        cases.forEach(function (c) {
+          var frame = run(c[1], c[2]),
+            direct = PD.compute(PR(c[2], c[1] === 'polar-rr' ? {} : { preferDMY: false }), {}),
+            viaFrame = SO.emitRRNodeExport(frame, { PulseDex: PD });
+          var d = direct.hrv.time,
+            f = viaFrame.hrv.time;
+          T.ok(c[0] + ' · the direct road gives an RMSSD', typeof d.rmssd === 'number', d.rmssd);
+          T.eq(c[0] + ' · one RMSSD on both roads', f.rmssd, d.rmssd);
+          T.eq(c[0] + ' · one pNN50 on both roads', f.pnn50, d.pnn50);
+          T.eq(c[0] + ' · the pairs across a removed beat', f.pairsStraddling, c[3]);
+          T.eq(c[0] + ' · … and the direct road agrees', d.pairsStraddling, c[3]);
+          T.eq(c[0] + ' · the zero count is the true one', viaFrame.recording.nZero, c[4]);
+          T.eq(c[0] + ' · the frame is valid', SF.validateFrame(frame).ok, true);
+        });
+        // ∅ — a parser that reports neither key leaves both unknown.
+        var bareRaw = { vals: Array.from({ length: 400 }, (_, i) => 900 + (i % 5) * 4), t0Ms: T0, offsetMin: null, tsMs: null, usable: true, reason: null },
+          ctx = { adapter: 'a', vendor: 'v', device: 'd' },
+          bare = SF.toSignalFrame('rr', bareRaw, ctx),
+          none = SF.toSignalFrame('rr', Object.assign({ removedBefore: [], nZeroIn: 0 }, bareRaw), ctx),
+          some = SF.toSignalFrame('rr', Object.assign({ removedBefore: [2], nZeroIn: 1 }, bareRaw), ctx);
+        T.eq('no list from the parser stays null', JSON.stringify([bare.removedBefore, bare.counts.nZeroIn]), '[null,null]');
+        T.eq('an empty list stays an empty list', JSON.stringify([none.removedBefore, none.counts.nZeroIn]), '[[],0]');
+        T.eq('a list crosses as it is', JSON.stringify([some.removedBefore, some.counts.nZeroIn]), '[[2],1]');
+        var seen = null,
+          spy = {
+            PulseDex: {
+              compute: function (input) {
+                seen = input;
+                return {};
+              }
+            }
+          };
+        SO.emitRRNodeExport(bare, spy);
+        T.eq('the emitter sends the two unknowns as null', JSON.stringify([seen.removedBefore, seen.nZeroIn]), '[null,null]');
+        SO.emitRRNodeExport(none, spy);
+        T.eq('the emitter sends a measured none as [] and 0', JSON.stringify([seen.removedBefore, seen.nZeroIn]), '[[],0]');
+        T.eq('an unknown zero count is published as null, never 0', SO.emitRRNodeExport(bare, { PulseDex: PD }).recording.nZero, null);
+        T.ok('contentId reads the intervals only', !!bare.contentId && bare.contentId === none.contentId && none.contentId === some.contentId, [bare.contentId, none.contentId, some.contentId].join());
+      }
+    );
+
+    group(
+      'RA-2 · RA-3 — a CooSpo or Wahoo file says when the day order is a guess, and refuses another stream (Tern #26699)',
+      'signal-adapters · coospo-rr · wahoo-rr · polar-rr · pulsedex-dsp',
+      function (T) {
+        var SA = env.SignalAdapters,
+          PR = env.PulseDex && env.PulseDex.parseRRInput;
+        if (!(SA && typeof SA.isForeignToRR === 'function' && typeof PR === 'function')) {
+          T.ok('SignalAdapters.isForeignToRR + parseRRInput co-loaded', false, 'load signal-adapters.js and pulsedex-dsp.js into both runners');
+          return;
+        }
+        var p2 = (x) => String(x).padStart(2, '0'),
+          text = function (stamp) {
+            var out = ['Timestamp,RR(ms)'];
+            for (var i = 0; i < 400; i++) out.push(stamp(p2(Math.floor(i / 60)) + ':' + p2(i % 60), i) + ',' + (1000 + ((i * 37) % 60)));
+            return out.join('\n');
+          },
+          GUESS = /no row proves the order of day and month/;
+        ['coospo-rr', 'wahoo-rr'].forEach(function (id) {
+          var warn = (t) => SA.runAdapter(SA.byId(id), t, { files: ['x_RR.csv'], parseRRInput: PR }).provenance.warnings;
+          T.ok(id + ' · 03/06 proves no order, so it warns', GUESS.test(warn(text((c) => '03/06/2026 22:' + c)).join()));
+          T.eq(id + ' · 06/13 proves the month first', warn(text((c) => '06/13/2026 22:' + c)).length, 0);
+          T.eq(id + ' · 13/06 proves the day first', warn(text((c) => '13/06/2026 22:' + c)).length, 0);
+          T.eq(id + ' · 06/06 reads the same in both orders', warn(text((c) => '06/06/2026 22:' + c)).length, 0);
+          T.ok(id + ' · 06/06 and then 06/07 does not', GUESS.test(warn(text((c, i) => (i < 200 ? '06/06/2026 23:' : '06/07/2026 00:') + c)).join()));
+          T.eq(id + ' · an ISO stamp needs no order', warn(text((c) => '2026-06-03T22:' + c)).length, 0);
+        });
+        var RRH = 'Phone timestamp;RR-interval [ms]\n';
+        [
+          ['coospo-rr', 'COOSPO_808S_20260603'],
+          ['wahoo-rr', 'Wahoo_TICKRX_20260603'],
+          ['polar-rr', 'Polar_H10_20260603']
+        ].forEach(function (c) {
+          var det = SA.byId(c[0]).detect;
+          ['ACC', 'MAG', 'MAGN', 'GYR', 'GYRO', 'PPG', 'ECG'].forEach(function (st) {
+            T.eq(c[0] + ' · refuses _' + st, det({ name: c[1] + '_' + st + '.csv' }, RRH), 0);
+          });
+          T.eq(c[0] + ' · refuses a declared unit that is not an interval', det({ name: c[1] + '_RR.csv' }, 'Phone timestamp;X [mg];Y [mg];Z [mg]\n'), 0);
+          T.ok(c[0] + ' CONTROL · keeps its own _RR file', det({ name: c[1] + '_RR.csv' }, RRH) >= 0.95);
+        });
+      }
+    );
 
     /* SO-1 (Tern batch 157 S3, batch 162 F1) — an ACC stream shorter than one 30 s epoch refuses at the
        adapter, so it takes no slot and anchors no merge. A merged chest + arm recording names one device

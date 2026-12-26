@@ -53,11 +53,13 @@
  * @property {number|null} nUsable    intervals inside the physiological range
  * @property {number|null} nBlocked   intervals the parser blocked as artifacts
  * @property {number|null} timeRatio  summed intervals over the stamped span
+ * @property {number|null} nZeroIn    intervals of 0 ms or less the parser removed
  *
  * @typedef {Object} SignalFrame   The ONLY thing DSP should consume (brief §2.2).
  * @property {('rr'|'ecg'|'spo2'|'cgm'|'eeg'|'flow'|'hr'|'acc'|'hrv')} signalType  a SignalSpec key
  * @property {('intervals'|'samples')} kind
  * @property {number[]|null} intervals  ms — present when kind='intervals'
+ * @property {number[]|null} [removedBefore]  indices in intervals[] with a removed beat just before them; [] = none, null = not reported
  * @property {Float32Array|number[]|null} samples  present when kind='samples'
  * @property {number|null}  fs          Hz — required for kind='samples', else null
  * @property {number|null}  t0Ms        floating wall-clock ms of first valid sample (null = unknown, NEVER fabricated)
@@ -250,6 +252,7 @@
       signalType: signalType,
       kind: kind,
       intervals: null,
+      removedBefore: /** @type {number[]|null} */ (null), // interval frames only — set below
       samples: null,
       fs: null,
       t0Ms: raw.t0Ms === undefined ? null : raw.t0Ms, // null = unknown, never now()
@@ -277,6 +280,10 @@
          `length` too, so `slice` split it into one-character intervals. The gate sees what the
          adapter sent: any other shape stores null, and validateFrame refuses a usable frame over it. */
       frame.intervals = iv && (Array.isArray(iv) || _isTyped(iv)) ? Array.prototype.slice.call(iv) : null;
+      /* RA-1 (Tern #26699) — the PLACES of the removed beats travel too. Without them a consumer joined
+         the two beats on each side of a removed one, and RMSSD rose with each such pair. An empty list
+         is a measured "none"; a parser that reports no list leaves null. */
+      frame.removedBefore = Array.isArray(raw.removedBefore) ? raw.removedBefore.slice() : null;
       // THE COUNTS THAT SAY HOW MANY INTERVALS THE PARSER REMOVED travel with the intervals it kept
       // (residue 2026-11-08-tosignalframe-drops-the-pulsedex-artifact-counts). The frame used to
       // carry the survivors alone, so a consumer could not tell 300 clean intervals from 300 left
@@ -285,7 +292,8 @@
         nRaw: _count(raw.nRaw),
         nUsable: _count(raw.nUsable),
         nBlocked: _count(raw.nBlocked),
-        timeRatio: typeof raw.timeRatio === 'number' && isFinite(raw.timeRatio) ? raw.timeRatio : null
+        timeRatio: typeof raw.timeRatio === 'number' && isFinite(raw.timeRatio) ? raw.timeRatio : null,
+        nZeroIn: _count(raw.nZeroIn)
       };
     } else if (kind === 'samples') {
       frame.samples = raw.samples != null ? raw.samples : null;

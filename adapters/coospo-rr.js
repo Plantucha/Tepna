@@ -64,6 +64,7 @@
           break;
         }
       }
+      if (REG.isForeignToRR(name, head)) return 0; // RA-3 — another stream of the same device
       if (/coospo|hw9|h808/i.test(name)) return 0.95; // explicit vendor mark IN THE NAME
       if (/\bRRI?\b|RR\(ms\)|RR_?Interval/i.test(head) && /coospo|hw9|h808/i.test(hdrLine)) return 0.8;
       return 0;
@@ -79,12 +80,13 @@
         );
       // Coospo firmware tends to stamp MDY; let the shared parser resolve via preferDMY:false.
       var raw = parseRR(text, { preferDMY: false });
+      var order = REG.dayOrderWarning(parseRR, text, raw); // RA-2
       return root.SignalFrame.toSignalFrame('rr', raw, {
         adapter: 'coospo-rr',
         vendor: VENDOR,
         device: DEVICE,
         files: ctx.files || null,
-        warnings: []
+        warnings: order ? [order] : []
       });
     }
   });

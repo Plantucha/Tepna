@@ -53,6 +53,7 @@
           break;
         }
       }
+      if (REG.isForeignToRR(name, head)) return 0; // RA-3 — another stream of the same device
       if (/wahoo|tickr/i.test(name)) return 0.95; // explicit vendor mark IN THE NAME
       if (/RR-?interval|RR\(ms\)|\bRRI?\b/i.test(head) && /wahoo|tickr/i.test(hdrLine)) return 0.8;
       return 0;
@@ -69,12 +70,13 @@
         );
       // TICKR RR logged via HRV apps commonly stamps MDY; resolve via preferDMY:false (file-level lock still wins).
       var raw = parseRR(text, { preferDMY: false });
+      var order = REG.dayOrderWarning(parseRR, text, raw); // RA-2
       return root.SignalFrame.toSignalFrame('rr', raw, {
         adapter: 'wahoo-rr',
         vendor: VENDOR,
         device: DEVICE,
         files: ctx.files || null,
-        warnings: []
+        warnings: order ? [order] : []
       });
     }
   });
