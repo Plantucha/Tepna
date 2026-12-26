@@ -27,7 +27,7 @@
  * writes only to the path that the caller gives to `--out`, and `--selftest` writes under
  * `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
  */
-import { readFileSync, writeFileSync, readdirSync, statSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, mkdtempSync, rmSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -235,7 +235,8 @@ export function recover(anchors, opts = {}) {
 // ── corpus walk ────────────────────────────────────────────────────────────────────────────────
 /* THE WALK NAMES WHAT IT COULD NOT OPEN (Shrike 564-3). Both `readdirSync` calls were unguarded, so a
    missing root or an unreadable night folder died with a raw node:fs stack. The root now refuses by
-   name, and an unreadable folder is counted in `unreadableDirs`. */
+   name, and an unreadable folder is counted in `unreadableDirs`. An entry that `statSync` cannot open, such
+   as a broken link to a night, stands in the same list: its target is unknown, so it can be a night. */
 export function listSidecars(root) {
   const errOf = (e) => (e && e.code) || String((e && e.message) || e).split('\n')[0];
   let top;
@@ -251,7 +252,8 @@ export function listSidecars(root) {
     let st;
     try {
       st = statSync(p);
-    } catch {
+    } catch (e) {
+      unreadableDirs.push({ dir: d, reason: errOf(e) });
       continue;
     }
     if (st.isDirectory()) {
@@ -529,6 +531,24 @@ function selfTest() {
   } finally {
     rmSync(tmp1054, { recursive: true, force: true });
   }
+  /* ── KCR-1 (Tern #26604) · a night link that does not open is named, never dropped ── */
+  const tmpKcr = mkdtempSync(join(tmpdir(), 'kcr-1-'));
+  try {
+    mkdirSync(join(tmpKcr, 'night-a'));
+    writeFileSync(join(tmpKcr, 'night-a', 'x_PMDARRIVAL.csv'), 'h\n');
+    symlinkSync(join(tmpKcr, 'night-a'), join(tmpKcr, 'night-b'));
+    const whole = listSidecars(tmpKcr);
+    ok('KCR-1 control · a link that opens gives its files and no unread entry', whole.files.length === 2 && whole.unreadableDirs.length === 0);
+    symlinkSync(join(tmpKcr, 'gone'), join(tmpKcr, 'night-c'));
+    const short = listSidecars(tmpKcr);
+    ok(
+      'KCR-1 · a broken night link stands in unreadableDirs with its name and reason',
+      short.ok && short.files.length === 2 && JSON.stringify(short.unreadableDirs) === JSON.stringify([{ dir: 'night-c', reason: 'ENOENT' }]),
+      JSON.stringify(short.unreadableDirs)
+    );
+  } finally {
+    rmSync(tmpKcr, { recursive: true, force: true });
+  }
   console.log(fail ? `\n${fail} self-test FAILURE(S)` : '\nself-test: all green');
   return fail ? 1 : 0;
 }
@@ -682,14 +702,14 @@ function main(argv) {
   if (out) {
     writeFileSync(out, JSON.stringify(doc, null, 1));
     console.log(
-      `wrote ${out} — ${results.length} rated stream(s) of ${walk.files.length} sidecar(s) offered, ${unparsed.reduce((s, u) => s + u.rows, 0)} unparseable row(s) in ${unparsed.length} sidecar(s)`
+      `wrote ${out} — ${results.length} rated stream(s) of ${walk.files.length} sidecar(s) offered, ${unparsed.reduce((s, u) => s + u.rows, 0)} unparseable row(s) in ${unparsed.length} sidecar(s), ${walk.unreadableDirs.length} folder(s) or link(s) not opened`
     );
   } else console.log(JSON.stringify(doc, null, 1));
   /* Nothing rated is a refusal, not a result: exit 2, and stderr says why. */
   if (!results.length) {
     console.error(
       `known-clock-recovery: no stream carries a rate — ${walk.files.length} sidecar(s) offered, ${unreadable.length} unreadable, ` +
-        `${walk.unreadableDirs.length} folder(s) unreadable, ${belowFloor.length} stream(s) under ${minPk} packets, ${refused.length} refused by hostAxis`
+        `${walk.unreadableDirs.length} folder(s) or link(s) not opened, ${belowFloor.length} stream(s) under ${minPk} packets, ${refused.length} refused by hostAxis`
     );
     return 2;
   }
