@@ -19,3 +19,5 @@ brief: none
   15 min, through a separate Python program. The floor of that study is 68 of 96 readings on one day.
 - The second reader refuses a zip with a different SHA-256, a table with no unit, and the two tables of
   a period that has two.
+- The stamped texts name the tool by the SHA-256 `35f73f0ad53e…`, and the tool on main has `6c08269bbb5b…`:
+  the nine `absence-ok:` comments of commit `845d00fa76` are the only difference.
