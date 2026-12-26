@@ -40,7 +40,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { functionRange, parseSweep } from './probe-equivalence.mjs';
+import { functionRange, parseSweep, stripNonCode } from './probe-equivalence.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -152,18 +152,52 @@ export function attribute(src, mutants, fnNames) {
 }
 
 /* Every name with a declaration that `functionRange` reads: `function NAME(` and `const NAME = ` before
-   an arrow or a function. Deliberately naive and OVER-inclusive: a name that is not a real function
-   simply never matches a range. */
+   an arrow or a function. A value in brackets, `const t = (a + b) * 2`, has the start of an arrow, and
+   `functionRange` would give it the next block of its function. So a bracket needs its `=>`. */
 export function declaredFunctions(src) {
+  const code = stripNonCode(String(src || ''));
   const names = [];
-  const decl = /(?:^|[^\w$.])(?:function\s+([\w$]+)\s*\(|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|\(|[\w$]+\s*=>))/g;
-  for (const line of String(src || '').split('\n')) {
-    for (const m of line.matchAll(decl)) {
-      const name = m[1] || m[2];
-      if (!names.includes(name)) names.push(name);
-    }
+  const decl = /(?<![\w$.])(?:function\s+([\w$]+)\s*\(|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|[\w$]+\s*=>|(\()))/g;
+  for (const m of code.matchAll(decl)) {
+    const name = m[1] || m[2];
+    if (m[3] && !arrowAt(code, m.index + m[0].length - 1)) continue;
+    if (!names.includes(name)) names.push(name);
   }
   return names;
+}
+
+/* Does `=>` follow the bracket that opens at `open`? */
+function arrowAt(code, open) {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === '(') depth++;
+    else if (code[i] === ')' && --depth === 0) return /^\s*=>/.test(code.slice(i + 1, i + 200));
+  }
+  return false;
+}
+
+/* The report and its exit code, with no input or output of its own, so each line has a leg. */
+export function reportOf({ file, src, read, families }) {
+  const { ranges, unresolved } = resolveRanges(src, families);
+  if (!ranges.length) return { why: `none of the ${families.length} famil(ies) resolves to a function of ${file}, so nothing was examined` };
+  const c = coverage(read.survivors, ranges);
+  const lines = [`▸ ${file}  ${c.total} survivor(s) · ${families.length} famil(ies), ${ranges.length} resolved`, `  CLAIMABLE ${c.claimed} (${showPct(c.pct)})   INVISIBLE ${c.invisible}`];
+  if (read.noLine) lines.push(`  ⊘ ${read.noLine} survivor(s) name no line, so no range can hold them and they are in neither count`);
+  if (unresolved.length) lines.push(`  ⚠ ${unresolved.length} family fn(s) have no single range in this file, so CLAIMABLE is a floor: ${unresolved.map((u) => `${u.fn} (${u.why})`).join(', ')}`);
+  if (c.invisible) {
+    lines.push('  the invisible survivors, by enclosing function — each one is a family nobody wrote:');
+    const names = declaredFunctions(src);
+    const rows = attribute(src, c.invisibleMutants, names);
+    for (const [fn, n] of rows.slice(0, 20)) lines.push(`    ${String(n).padStart(4)}  ${fn}`);
+    if (rows.length > 20) lines.push(`    … ${rows.length - 20} more function(s) of ${rows.length}`);
+    const twice = resolveRanges(src, names).unresolved.filter((u) => u.why === 'ambiguous');
+    if (twice.length && rows.some(([fn]) => fn === NO_PLACE)) lines.push(`  ⚠ declared more than once, so not placed: ${twice.map((u) => u.fn).join(', ')}`);
+  } else {
+    lines.push('  ' + closing(c, read.noLine));
+  }
+  /* Non-zero exit when a MAJORITY is invisible: that is not a report, it is a defect in the battery,
+     and it should be able to fail something. */
+  return { lines, exit: c.invisible > c.claimed ? 1 : 0 };
 }
 
 // ── selftest ────────────────────────────────────────────────────────────────────────────────
@@ -228,6 +262,27 @@ if (IS_MAIN && has('--selftest')) {
     JSON.stringify(attribute(ARROWS, S(2, 6, 8), declaredFunctions(ARROWS)).sort()) === '[["f",1],["g",1],["h",1]]',
     JSON.stringify(attribute(ARROWS, S(2, 6, 8), declaredFunctions(ARROWS)))
   );
+  const VALUE = [
+    'function host(a, b) {',
+    '  const t = (a + b) * 2;',
+    '  if (t) {',
+    '    a = t;',
+    '  }',
+    '  return a;',
+    '}',
+    'const wide = (',
+    '  a,',
+    '  b = (1 + 2)',
+    ') => {',
+    '  return a;',
+    '};'
+  ].join('\n');
+  ok(
+    'a value in brackets is not a function, and its block stays with the function around it',
+    attribute(VALUE, S(4), declaredFunctions(VALUE))[0][0] === 'host',
+    JSON.stringify(declaredFunctions(VALUE))
+  );
+  ok('CONTROL: an arrow with its parameters on several lines is one', attribute(VALUE, S(12), declaredFunctions(VALUE))[0][0] === 'wide');
   const TWICE = 'function d() {\n  return 1;\n}\nfunction d() {\n  return 2;\n}';
   ok('a survivor in an ambiguous function is not called top level', attribute(TWICE, S(2), declaredFunctions(TWICE))[0][0] === NO_PLACE && !/top level/.test(NO_PLACE));
 
@@ -235,6 +290,12 @@ if (IS_MAIN && has('--selftest')) {
   ok('coverage is not complete while a survivor has no line', !/is complete/.test(closing(full, 1)) && /1 survivor\(s\) have no line/.test(closing(full, 1)), closing(full, 1));
   ok('CONTROL: with a line on each survivor it is complete', /is complete/.test(closing(full, 0)));
   ok('no survivor with a line ⇒ nothing about the battery', /says nothing/.test(closing(coverage([], []), 2)));
+
+  const say = (survivors, noLine, families = ['e']) => reportOf({ file: 'x.js', src: TWICE + '\nfunction e() {\n  return 3;\n}', read: { survivors, noLine }, families });
+  ok('the report gives the count of survivors with no line to its last sentence', /not known to be complete/.test(say(S(8), 2).lines.at(-1)) && /is complete/.test(say(S(8), 0).lines.at(-1)));
+  ok('the report names a function with two declarations when a survivor has no place', /declared more than once, so not placed: d$/.test(say(S(2, 8), 0).lines.at(-1)), say(S(2, 8), 0).lines.at(-1));
+  ok('exit 1 only when most survivors are invisible', say(S(2, 2, 8), 0).exit === 1 && say(S(2, 8), 0).exit === 0);
+  ok('no family in the file ⇒ a reason and no report', /nothing was examined/.test(say(S(8), 0, ['zz']).why || '') && !say(S(8), 0, ['zz']).lines);
 
   /* The sweep reader: a list that is absent and a list that is empty are two facts. */
   ok('no survivor list ⇒ a reason, never an empty list', /no survivor list/.test(survivorsOf({ file: 'x.js' }).why || ''), JSON.stringify(survivorsOf({ file: 'x.js' })));
@@ -297,28 +358,8 @@ if (IS_MAIN && !has('--selftest')) {
   } catch (e) {
     cannot(`could not read ${file} and its battery — ${first(e)}`);
   }
-  const { ranges, unresolved } = resolveRanges(
-    src,
-    battery.families.map((f) => f.fn)
-  );
-  if (!ranges.length) cannot(`none of the ${battery.families.length} famil(ies) resolves to a function of ${file}, so nothing was examined`);
-
-  const c = coverage(read.survivors, ranges);
-  console.log(`▸ ${file}  ${c.total} survivor(s) · ${battery.families.length} famil(ies), ${ranges.length} resolved`);
-  console.log(`  CLAIMABLE ${c.claimed} (${showPct(c.pct)})   INVISIBLE ${c.invisible}`);
-  if (read.noLine) console.log(`  ⊘ ${read.noLine} survivor(s) name no line, so no range can hold them and they are in neither count`);
-  if (unresolved.length) console.log(`  ⚠ ${unresolved.length} family fn(s) have no single range in this file, so CLAIMABLE is a floor: ${unresolved.map((u) => `${u.fn} (${u.why})`).join(', ')}`);
-  if (c.invisible) {
-    console.log('  the invisible survivors, by enclosing function — each one is a family nobody wrote:');
-    const rows = attribute(src, c.invisibleMutants, declaredFunctions(src));
-    for (const [fn, n] of rows.slice(0, 20)) console.log(`    ${String(n).padStart(4)}  ${fn}`);
-    if (rows.length > 20) console.log(`    … ${rows.length - 20} more function(s) of ${rows.length}`);
-    const twice = resolveRanges(src, declaredFunctions(src)).unresolved.filter((u) => u.why === 'ambiguous');
-    if (twice.length && rows.some(([fn]) => fn === NO_PLACE)) console.log(`  ⚠ declared more than once, so not placed: ${twice.map((u) => u.fn).join(', ')}`);
-  } else {
-    console.log('  ' + closing(c, read.noLine));
-  }
-  /* Non-zero exit when a MAJORITY is invisible: that is not a report, it is a defect in the battery,
-     and it should be able to fail something. */
-  process.exit(c.invisible > c.claimed ? 1 : 0);
+  const said = reportOf({ file, src, read, families: battery.families.map((f) => f.fn) });
+  if (said.why) cannot(said.why);
+  console.log(said.lines.join('\n'));
+  process.exit(said.exit);
 }

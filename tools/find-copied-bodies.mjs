@@ -92,11 +92,13 @@
  * EXIT: 0 reported (a hit is a question, not a failure) · 2 could not look (`biome` gave no result).
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
 import { CLS_COMMENT, CLS_STRING, classify } from './js-lex.mjs';
 
@@ -197,28 +199,45 @@ export function bodyTokens(lexed, loc) {
 const HEAD = /^\s*(async\s+)?function\b\s*(?:[A-Za-z_$][\w$]*)?/;
 const NAME = /(?<![\w$])[A-Za-z_$][\w$]*/g;
 
-/** The body with each name renamed by position and all else kept: operators, numbers, quoted text. Two
-    bodies with one hash and two of these are not copies. White space does not count. */
+/* The names of the language itself, such as `Math`, `parseInt` and `NaN`. Another one is another body. */
+const BUILTIN = new Set(runInNewContext('Object.getOwnPropertyNames(globalThis)'));
+/* A regex literal stands where a value starts: after an operator, an open bracket or `return`. */
+const REGEX = /((?<=(?:[=(,:[!&|?;{+*%<>~^-]|\breturn|\btypeof)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)/;
+const QUOTED = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/;
+
+/** The body with each LOCAL name renamed by position and all else kept: operators, numbers, quoted text,
+    template text, regex literals, the names of the language, and the name of a property. Two bodies with
+    one hash and two of these are not copies. White space in code does not count. */
 export function exactBody(lexed, loc) {
   const [a, b] = span(lexed, loc);
   const m = new Map();
-  const rename = (code) =>
+  const names = (code) =>
     code
-      .replace(NAME, (t) => {
-        if (KEYWORD.has(t)) return t;
+      .replace(NAME, (t, at, all) => {
+        const before = all.slice(Math.max(0, at - 60), at);
+        const property = /(?:^|[^.])\.\s*$/.test(before) || (/[{,]\s*$/.test(before) && /^\s*:/.test(all.slice(at + t.length, at + t.length + 20)));
+        if (property || KEYWORD.has(t) || BUILTIN.has(t)) return t;
         if (!m.has(t)) m.set(t, `v${m.size}`);
         return m.get(t);
       })
       .replace(/\s+/g, '');
+  const outside = (raw, rest) => (text) =>
+    text
+      .split(raw)
+      .map((part, k) => (k % 2 ? part : rest(part)))
+      .join('');
+  const code = outside(REGEX, names);
+  const inTemplate = outside(QUOTED, code);
+  const template = (text) => text.replace(/\$\{([^{}]*)\}/g, (_, expr) => '${' + inTemplate(expr) + '}');
   const head = lexed.code.slice(a, b).match(HEAD);
   let i = a + (head ? head[0].length : 0);
   let out = head?.[1] ? 'async ' : '';
   while (i < b) {
-    const quoted = lexed.cls[i] === CLS_STRING && (lexed.code[i] === "'" || lexed.code[i] === '"');
+    const text = lexed.cls[i] === CLS_STRING;
     let j = i + 1;
-    if (quoted) while (j < b && lexed.cls[j] === CLS_STRING) j++;
-    else while (j < b && !(lexed.cls[j] === CLS_STRING && lexed.cls[j - 1] !== CLS_STRING)) j++;
-    out += quoted ? lexed.code.slice(i, j) : rename(lexed.code.slice(i, j));
+    while (j < b && (lexed.cls[j] === CLS_STRING) === text) j++;
+    const part = lexed.code.slice(i, j);
+    out += !text ? code(part) : part[0] === '`' ? template(part) : part;
     i = j;
   }
   return out;
@@ -339,11 +358,34 @@ function selfTest() {
     ok(o.h === base.h && cross(o).copies.length === 0 && cross(o).alike.length === 1, `another ${what} is a hit, and not a copy`);
   }
   ok(whole("function g(a) { return a + 'x y'; }").exact !== whole("function g(a) { return a + 'p q'; }").exact, 'other text in quotes is not a copy');
+  for (const [what, one, two] of [
+    ['regex', '/abc/.test(a)', '/xyz/.test(a)'],
+    ['regex flag', 'a.match(/abc/g)', 'a.match(/abc/i)'],
+    ['template text', '`low ${a}`', '`high ${a}`'],
+    ['quoted text in a template', "`${a ? 'x' : 'y'}`", "`${a ? 'p' : 'q'}`"],
+    ['method', 'Math.min(a, 1)', 'Math.max(a, 1)'],
+    ['property', 'a.mean', 'a.median'],
+    ['key', '({ mean: a })', '({ median: a })'],
+    ['name of the language', 'parseInt(a)', 'parseFloat(a)'],
+    ['constant', 'a || NaN', 'a || Infinity']
+  ]) {
+    ok(whole(`function g(a) { return ${one}; }`).exact !== whole(`function g(a) { return ${two}; }`).exact, `another ${what} is not a copy`);
+  }
+  const all9 = (n, k) => `function ${n}(${k}) { const w = [...${k}]; return w.map((${k}q) => /a b/.test(${k}q) ? \`n = \${${k}q}\` : ${k}q / 2 / w.length); }`;
+  ok(whole(all9('f', 'x')).exact === whole(all9('g', 'yy')).exact, 'CONTROL: other local names only, also in a template, after `...` and beside a regex, are a copy');
   ok(whole('function (a, b) { return a; }').h === whole('function f(a, b) { return a; }').h, 'a function with no name keeps its first parameter');
   ok(whole('async function f(a) { return a; }').h !== whole('function f(a) { return a; }').h, 'an async body and a plain body do not collide');
   ok(/biome search failed/.test(functionSpans(['x.js'], join(ROOT, 'no-such-biome')).why || ''), 'a biome that does not start is a reason, not an empty list');
   ok(!!parseSpans('no output').why && !!parseSpans('{"diagnostics":').why && !!parseSpans('{"error":1}').why, '…and so is an output with no list of matches');
   ok(parseSpans('note\n{"diagnostics":[]}').byFile?.size === 0, 'CONTROL: a search with no match is a result');
+  /* The exit code, from the tool itself: a tree with no `biome` is a tree that nobody searched. */
+  const tree = mkdtempSync(join(tmpdir(), 'fcb-'));
+  mkdirSync(join(tree, 'tools'));
+  for (const f of ['find-copied-bodies.mjs', 'argv-guard.mjs', 'js-lex.mjs']) copyFileSync(join(ROOT, 'tools', f), join(tree, 'tools', f));
+  writeFileSync(join(tree, 'ship.js'), 'function f(a) { return a; }');
+  const run = spawnSync(process.execPath, [join(tree, 'tools', 'find-copied-bodies.mjs')], { encoding: 'utf8' });
+  rmSync(tree, { recursive: true, force: true });
+  ok(run.status === 2 && /could not look — biome search failed/.test(run.stderr) && run.stdout === '', `a run with no biome ends with exit 2 and the reason (got ${run.status})`);
   console.log(fail ? `\nfind-copied-bodies selftest: ${fail} FAILED` : '\nfind-copied-bodies selftest: all passed');
   return fail ? 1 : 0;
 }
@@ -407,7 +449,7 @@ if (IS_MAIN) {
   console.log('             invisible here, and a copy that has since DRIFTED is worse and also invisible.\n');
   console.log('-- COPIES: the same body after the rename --');
   list(copies, '≡');
-  console.log('\n-- same names, other operators, numbers or quoted text --');
+  console.log('\n-- the same shape, with other operators, numbers, text, properties or language names --');
   list(alike, '≈');
   console.log(`\n   ${copies.length} cop(ies), ${alike.length} look-alike(s).`);
   console.log('   ADVISORY — a hit is a QUESTION; read both bodies. A hit does not change the exit code.');
