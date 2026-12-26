@@ -93770,6 +93770,134 @@
       T.eq('CONTROL · and respConfident reads TRUE', real.respConfident, true);
     });
 
+    /* ════ AN ABSENT METRIC GIVES NO SCORE, NO VERDICT AND NO ZERO (rows
+       `2026-12-25-glucodex-profile-turns-absent-metrics-into-numbers` and
+       `2026-12-24-glucodex-refused-day-block-trusts-a-count-over-its-list`). Made-up records only. ════ */
+    group('GlucoDex profile and refused days: an absent metric gives no number, and the list is the count (§∅)', 'glucodex-profile · glucodex-render · absence · known-answer', function (T) {
+      var P = env.DexProfile,
+        GP = env.GLUProfile;
+      if (!(GP && P && typeof P._setStore === 'function')) {
+        T.ok('GLUProfile + DexProfile store are wired into env', false, 'GLUProfile or DexProfile missing');
+        return;
+      }
+      var mk = function () {
+        var m = {};
+        return {
+          getItem: function (q) {
+            return q in m ? m[q] : null;
+          },
+          setItem: function (q, v) {
+            m[q] = String(v);
+          },
+          removeItem: function (q) {
+            delete m[q];
+          }
+        };
+      };
+      var rec = function (over) {
+        return Object.assign({ tir: { tir: 70, tbr1: 2, tbr2: 1 }, cv: 36, mean: 170, biasOffset: null, gmi: 6.8, activeMin: 1000, compMin: 50, pctActive: 95 }, over || {});
+      };
+      var saved = P._store ? P._store() : null;
+      var run = function (over) {
+        P._setStore(mk());
+        P.setManual('a1c', 7);
+        return GP.personalize(rec(over));
+      };
+      try {
+        var full = run();
+        T.eq('CONTROL · a record with each metric scores', full.stabilityScore, 54);
+        T.eq('CONTROL · …and its GMI check answers', full.gmiCheck.delta + '|' + full.gmiCheckReason, '-0.2|null');
+        T.eq('CONTROL · …and its bias answers', full.calib.bias + '|' + full.calibReason, '-16|null');
+
+        var noCv = run({ cv: null });
+        T.eq('(1) a null CV gives no score', noCv.stabilityScore, null);
+        T.eq('(1) …and the tier names the CV', JSON.stringify(GP.stabilityTier(noCv)), '{"color":"neutral","tier":"No score · not measured: CV"}');
+        var none = run({ cv: null, tir: { tir: null, tbr1: null, tbr2: null } });
+        T.eq('(2) with no metric there is no score', none.stabilityScore, null);
+        T.eq('(2) …and the tier names each absent term', GP.stabilityTier(none).tier, 'No score · not measured: time in range, time below range, CV');
+        T.eq('(2) one absent half of time below range is enough', run({ tir: { tir: 70, tbr1: 2, tbr2: null } }).stabilityScore, null);
+        var noGmi = run({ gmi: null });
+        T.eq('(3) a lab A1c and a null GMI give no check, with a reason', noGmi.gmiCheck + '|' + noGmi.gmiCheckReason, 'null|no-gmi');
+        var noMean = run({ mean: null });
+        T.eq('(4) a null mean gives no sensor mean and no bias, with a reason', noMean.calib + '|' + noMean.calibReason, 'null|no-mean');
+        T.eq('a null sensor coverage gives no confidence', run({ pctActive: null }).dataQualityConf + '|' + run({ pctActive: null }).dqLabel, 'null|unknown');
+        T.eq('CONTROL · a measured coverage of 0 keeps the floor', run({ pctActive: 0 }).dataQualityConf, 0.4);
+        P._setStore(mk());
+        var noLab = GP.personalize(rec());
+        T.eq('with no lab A1c the two reasons say so', noLab.gmiCheckReason + '|' + noLab.calibReason, 'no-lab-a1c|no-lab-a1c');
+      } finally {
+        P._setStore(saved || mk());
+      }
+
+      var UI = env.GLUUI;
+      if (!(UI && typeof UI.refusedDays === 'function')) T.skip('GLUUI.refusedDays is available', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+      else {
+        T.ok('(6) a null activeMin under one day prints no hours', !/\d/.test(UI.activeText({ durDays: 0.5, activeMin: null })), UI.activeText({ durDays: 0.5, activeMin: null }));
+        var two = [
+          { day: '2026-5-11', n: 3, reason: 'under-6-readings' },
+          { day: '2026-5-12', n: 0 }
+        ];
+        var more = UI.refusedDays({ count: 3, days: two }, 4);
+        T.ok('a count of 3 over a list of two prints two of six days', /<b>4<\/b> of <b>6<\/b> days/.test(more) && /<b>2<\/b> days took no row/.test(more), more);
+        T.ok('…and states the difference', /states <b>3<\/b> refused days, and its list names <b>2<\/b>/.test(more), more);
+        var zero = UI.refusedDays({ count: 0, days: two }, 4);
+        T.ok('a count of 0 over a list of two still prints the two rows', (zero.match(/<tr><td/g) || []).length === 2 && !/Every day/.test(zero), zero);
+        var empty = UI.refusedDays({ count: 3, days: [] }, 4);
+        T.ok('a count of 3 over an empty list does not say that every day took a row', !/Every day/.test(empty) && /its list names <b>0<\/b>/.test(empty), empty);
+        var agree = UI.refusedDays({ count: 2, days: two }, 4);
+        T.ok('CONTROL · an equal count states no difference', !/The record states/.test(agree), agree);
+        T.ok('CONTROL · no refused day keeps its sentence', /Every day of this record took a row/.test(UI.refusedDays({ count: 0, days: [] }, 4)), 'no sentence');
+        T.ok('a day with no reason says that the node gave none', /gave no reason/.test(agree) && !/undefined/.test(agree), agree);
+        var day = function (k) {
+          return /font-weight:600">([^<]*)</.exec(UI.refusedDays({ count: 1, days: [{ day: k, n: 1, reason: 'no-tir' }] }, 1))[1];
+        };
+        T.eq('a key that is no calendar day prints as it is', [day('2026-13-45'), day('2026-2-30')].join(' '), '2026-13-45 2026-2-30');
+        T.ok('CONTROL · a real key prints as a date', day('2026-2-28') !== '2026-2-28' && /28/.test(day('2026-2-28')), day('2026-2-28'));
+      }
+
+      /* The printed hero, in a realm with a stand-in for the page. */
+      var fs = null,
+        vm = null;
+      try {
+        fs = require('fs');
+        vm = require('vm');
+      } catch (_) {}
+      if (!fs || !vm) return T.skip('the hero of a record with absent metrics', 'Node-lane only');
+      var els = {};
+      var el = function () {
+        return { innerHTML: '', textContent: '', style: { setProperty: function () {} }, classList: { add: function () {} } };
+      };
+      var sb = {
+        document: {
+          getElementById: function (id) {
+            return els[id] || (els[id] = el());
+          }
+        },
+        GluDisp: { val: String, delta: String, label: String },
+        GLUUI: { durText: String, activeText: String }
+      };
+      sb.window = sb;
+      vm.createContext(sb);
+      vm.runInContext(fs.readFileSync(require('path').resolve('glucodex-profile.js'), 'utf8'), sb, { filename: 'glucodex-profile.js' });
+      var hero = function (over) {
+        var r = Object.assign(rec(over), { profile: { diab: null, therapy: null }, dawn: {}, tierLabel: 'made up', durDays: 3, hypoGoalInForce: 1, dqLabel: 'high', dataQualityConf: 1 });
+        r.stabilityScore = sb.GLUProfile.stabilityScore(r);
+        var threw = '';
+        try {
+          sb.GLUProfile.renderHero(r);
+        } catch (e) {
+          threw = 'threw ' + e.message;
+        }
+        return threw || els.heroWrap.innerHTML;
+      };
+      T.ok('(5) the hero of a null GMI prints a dash for it', /rs-val ">\u2014<\/div><div class="rs-label">GMI/.test(hero({ gmi: null })), hero({ gmi: null }));
+      var bare = hero({ gmi: null, cv: null, pctActive: null, tir: { tir: null, tbr1: null, tbr2: null } });
+      T.ok('the hero of a record with no metric prints no null and no NaN', !/null|NaN|undefined|threw/.test(bare), bare);
+      T.ok('…and a dash for the score', /readiness-score"[^>]*>\u2014</.test(bare) && els.srbScore.textContent === '\u2014', bare);
+      T.ok('…and says what was not measured', /Time-in-range was not measured; CV was not measured\. Time-below-range was not measured/.test(bare), bare);
+      T.ok('CONTROL · a full record prints its score', /readiness-score"[^>]*>54</.test(hero()), hero());
+    });
+
     /* ════ TASK 32 · AN UNENTERED THERAPY OR DIABETES STATUS IS ABSENT, NOT A VOCABULARY MEMBER ════
        `glucodex-profile.js` substituted `|| 'none'` for both fields. Neither has a population norm
        behind it (the NHANES priors carry no diabetes-status or therapy column), so 'none' there was

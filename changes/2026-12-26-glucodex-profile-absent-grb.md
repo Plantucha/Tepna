@@ -1,0 +1,12 @@
+---
+bump: patch
+type: fixed
+---
+
+fix(glucodex): an absent metric gives no score and no verdict, and the refused-day list is the count
+
+With a null CV the stability score read the best CV. A null GMI or a null mean gave a difference and a
+bias against the lab A1c. The score, the two lab checks and the data confidence are now null, and a
+reason or the tier text names the absent metric. The hero prints a dash and does not throw. The block
+of refused days counts its list, states a different stored count, says when a day has no reason, and
+prints a key that is no calendar day as it is.

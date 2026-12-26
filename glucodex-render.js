@@ -240,6 +240,7 @@ window.evBadge = evBadge;
     'no-positive-readings': 'every value of the day is zero or below, and no such value is a glucose reading'
   };
   function refusedWhy(reason) {
+    if (reason == null || reason === '') return 'the node refused the day and gave no reason';
     return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));
   }
   /* 'YYYY-M-D' as `perDay` writes it (`dayKey`) → the same display the kept rows use. A key this
@@ -247,14 +248,28 @@ window.evBadge = evBadge;
   function refusedDayLabel(key) {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(key || ''));
     if (!m) return _esc(String(key == null ? '(no day key)' : key));
-    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    return _esc(new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
+    const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    // `Date.UTC` rolls month 13 or day 45 onto a different real date, so the parts are read back
+    if (dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) return _esc(String(key));
+    return _esc(dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
   }
   function refusedDays(refused, nKept) {
     const kept = typeof nKept === 'number' ? nKept : null;
     if (refused == null) return '<div class="q-note">This record carries no refused-day record, so the page cannot state how many days the table below leaves out.</div>';
+    // THE LIST IS THE COUNT. The page names each day, so a stored count that differs is said, not used.
     const list = refused.days || [];
-    const n = typeof refused.count === 'number' ? refused.count : list.length;
+    const n = list.length;
+    const differs =
+      typeof refused.count === 'number' && refused.count !== n
+        ? '<div class="q-note">The record states <b>' +
+          refused.count +
+          '</b> refused day' +
+          (refused.count === 1 ? '' : 's') +
+          ', and its list names <b>' +
+          n +
+          '</b>. This page counts the list.</div>'
+        : '';
+    if (!n && differs) return differs;
     if (!n) return '<div class="q-note">Every day of this record took a row' + (kept == null ? '' : ': <b>' + kept + '</b> of <b>' + kept + '</b>') + ' \u00b7 0 refused.</div>';
     const rows = list
       .map(
@@ -282,7 +297,8 @@ window.evBadge = evBadge;
       ' days alone.</div>' +
       '<div class="tbl-wrap show" style="margin-top:8px"><table><thead><tr><th>Day refused</th><th>Readings</th><th>Reason</th></tr></thead><tbody>' +
       rows +
-      '</tbody></table></div>'
+      '</tbody></table></div>' +
+      differs
     );
   }
   /* The card-leading note. It names the token AND the step the grid actually used, because that

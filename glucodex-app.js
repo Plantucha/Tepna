@@ -49,7 +49,8 @@ import './glucodex-profile.js';
     let r = DSP.analyze(parsed, prog, baseOpts);
     const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
     if (p && p.calib && p.a1c > 0) {
-      const bias = Math.round(28.7 * p.a1c - 46.7 - r.mean);
+      // ∅ with no mean there is no bias to correct
+      const bias = r.mean == null ? 0 : Math.round(28.7 * p.a1c - 46.7 - r.mean);
       if (Math.abs(bias) >= 1) {
         r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
       }
@@ -598,7 +599,12 @@ import './glucodex-profile.js';
     const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
-      { l: 'Stability Score', v: r.stabilityScore, sub: 'TIR+CV+hypo · 0–100', s: r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad' },
+      {
+        l: 'Stability Score',
+        v: r.stabilityScore == null ? '—' : r.stabilityScore,
+        sub: 'TIR+CV+hypo · 0–100',
+        s: r.stabilityScore == null ? 'neutral' : r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad'
+      },
       {
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
@@ -1721,7 +1727,14 @@ import './glucodex-profile.js';
       ['Active duration', r.durDays == null ? UI.activeText(r) : r.durDays.toFixed(1), r.durDays == null ? '—' : 'days', '—', 'neutral', UI.cadText(r)],
       ['Sensor active', r.pctActive, '%', '≥70', r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad', 'AGP validity floor'],
       ['Compression flagged', r.compMin, 'min', '—', r.compMin > 0 ? 'warn' : 'ok', 'Positional nocturnal artifact · held out of TBR'],
-      ['Data confidence', r.dataQualityConf, '×', '≥0.85', r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad', 'Scales stability-score interpretation'],
+      [
+        'Data confidence',
+        r.dataQualityConf == null ? '—' : r.dataQualityConf,
+        '×',
+        '≥0.85',
+        r.dataQualityConf == null ? 'neutral' : r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad',
+        'Scales stability-score interpretation'
+      ],
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
@@ -1812,7 +1825,14 @@ import './glucodex-profile.js';
           (r.profile && r.profile.diab != null ? r.profile.diab : 'diabetes not set') +
           ')'
       ],
-      ['Stability score', r.stabilityScore, '0–100', '≥65', r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad', 'TIR + CV + hypo composite'],
+      [
+        'Stability score',
+        r.stabilityScore == null ? '—' : r.stabilityScore,
+        '0–100',
+        '≥65',
+        r.stabilityScore == null ? 'neutral' : r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad',
+        'TIR + CV + hypo composite'
+      ],
       /* Metabolic age row REMOVED 2026-06-21 (external-review WP-A) */
       ...(r.gmiCheck
         ? [
