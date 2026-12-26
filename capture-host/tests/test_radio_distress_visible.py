@@ -107,3 +107,31 @@ def test_the_pill_says_WHY_a_link_is_unknown():
         ["Radio — no baseline yet", "data-pill idle"],
         ["Radio ok · 1 link", "data-pill ok"],
     ]
+
+
+def test_the_card_COUNTS_the_healthy_links_beside_the_one_that_is_off():
+    """The card names the worst link only. One sensor that is off then hid each link that works."""
+    import link_distress as D
+    from tests.test_monitor_absence import _fn, _node
+
+    base = [0.2, 0.3, 0.2]
+    down, ok = D.assess(0.0, base, 0.0, link_down=True), D.assess(0.0, base, 0.0)
+    adapter = {"state": "distressed", "distressed": ["Ring", "H10"], "detail": "two links"}
+    cases = [
+        [{"Ring": down, "H10": ok, "Verity": ok}, None, []],
+        [{"Ring": down, "H10": down}, None, [{}]],
+        [{"Ring": down, "H10": ok}, adapter, []],
+        [{"Ring": down}, None, []],
+        [{"H10": ok, "Verity": ok}, None, []],
+    ]
+    prog = _fn("renderRadioDistress") + (
+        "const out = %s.map(a => { renderRadioDistress(...a); return $('#rdDetail').textContent; });"
+        "console.log(JSON.stringify(out));" % json.dumps(cases)
+    )
+    assert _node(prog) == [
+        f"{down['detail']} · 2 of 3 links ok",
+        f"{down['detail']} · 0 of 2 links ok · 1 radio switch this run",
+        "two links · 1 of 2 links ok",
+        down["detail"],
+        ok["detail"],
+    ]
