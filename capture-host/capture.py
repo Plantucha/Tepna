@@ -11095,7 +11095,7 @@ async def host_clock_poller(cfg: dict, root: str | None = None):
             writer.close()
 
 
-async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
+async def rssi_poller(cfg: dict, root: str | None = None):
     """Poll link quality and write the LINK PROVENANCE sidecar.
 
     Two jobs, deliberately decoupled. The RSSI *read* needs a privilege the box may not have (see
@@ -11111,6 +11111,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
 
     writer = None
     writer_night = None  # the night_dir the open writer points at — roll a fresh CSV when the date turns
+    writer_radio = None  # the radio its header names — roll a fresh CSV when a failover changes it
     # WHICH RADIO IS CAPTURING, resolved in the ASYNC body and read by the sync roll_writer below.
     # Kept refreshed on the poll loop rather than resolved once: hci indices RE-ENUMERATE (a controller
     # power-cycle swapped hci0/hci2 on 2026-07-18), so a value captured at start can name the wrong
@@ -11122,12 +11123,13 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
         # clock crosses midnight: without this the writer opened at boot keeps appending to the FIRST
         # night's folder forever — one unbounded file that also lands every later night's link data in
         # the wrong (start-date) directory. Returns (writer, night) or (None, None) on failure.
-        nonlocal writer, writer_night
+        nonlocal writer, writer_night, writer_radio
         try:
             night = night_dir(root, _now())
             os.makedirs(night, exist_ok=True)
             if writer:
                 writer.close()
+            writer_radio = ADAPTER
             writer = LinkLogWriter(
                 os.path.join(night, f"Tepna_{_now():%Y%m%d%H%M%S}_LINK.csv"), adapter=ADAPTER, hci=hci_now[0]
             )
@@ -11151,12 +11153,16 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
             _write_link_events(writer, addrs)  # before the pause check: a pause is where the edges are
             if _RECOVER.is_set() or _OXYII_PAUSE.is_set() or _POLAR_PAUSED:
                 continue  # don't poke the radio mid-pull / mid-recovery
-            if log_link and root and night_dir(root, _now()) != writer_night:
+            # A FAILOVER ROLLS THE FILE AS MIDNIGHT DOES. The radio is written ONCE per file, in its header, and
+            # every reader keys a rate on that header — so after a switch the old file went on counting the
+            # NEW radio's reconnects against the old one until the date turned (row
+            # `2026-12-24-a-link-file-keeps-the-old-adapter-after-a-failover`).
+            if log_link and root and (night_dir(root, _now()) != writer_night or writer_radio != ADAPTER):
                 # Re-resolve before rolling: the new file's stamp must name the radio capturing NOW,
                 # not the one that was there at boot. This is the only moment it matters, because the
                 # stamp is written once per file.
                 hci_now[0] = await link_rssi.resolve_hci(ADAPTER, refresh=True) if ADAPTER else None
-                roll_writer()  # midnight crossed — start this night's LINK.csv
+                roll_writer()  # midnight crossed, or another radio captures — start its LINK.csv
             now_mono = _time.monotonic()
             do_rssi = want_rssi and (not idle or now_mono >= next_rssi)
             any_link = got_any = False
@@ -11184,7 +11190,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                     _set(name, rssi=None)  # a stale reading must not linger on a dropped device
                 elif do_rssi:
                     any_link = True
-                    rssi = await link_rssi.read_rssi(adapter_mac, addr)
+                    rssi = await link_rssi.read_rssi(ADAPTER, addr)  # the radio that captures NOW
                     if rssi is not None:
                         got_any = True
                     _set(name, rssi=rssi)  # None included — an unreadable poll is not a reading
@@ -18488,9 +18494,15 @@ async def _cpap_connect_any_adapter(
     import ble_discovery
 
     connect = connect or _cpap_ble_connect
+    names: dict[str, str] = {}
+    listed = True
     if adapters is None:
-        adapters = [a.get("mac") for a in (await list_adapters() or []) if a.get("mac") and a.get("up")]
-    order = ble_discovery.discovery_order(pinned, adapters)
+        radios = await list_adapters()
+        listed = radios is not None  # None = not obtained, which is not "no other radio"
+        found = [a for a in (radios or []) if a.get("mac")]
+        names = {a["hci"]: a["mac"] for a in found}
+        adapters = [a["mac"] for a in found if a.get("up")]
+    order = ble_discovery.discovery_order(pinned, adapters, reserved, names)
     attempts, first_exc = [], None
     for adapter in order:
         try:
@@ -18536,7 +18548,7 @@ async def _cpap_connect_any_adapter(
             # today indistinguishable from an ordinary failover in the log. Measured: 28 of 758.
             # This REPORTS; it does not refuse. Refusing would convert those 28 into no CPAP capture
             # at all, which is a data-loss trade only the owner should make (#2170).
-            if reserved and adapter == reserved:
+            if ble_discovery.same_radio(adapter, reserved, names):
                 log.warning(
                     "CPAP discovery used the RESERVED wearables radio %s — "
                     "config reserves it for the wearables and this failover overrides that",
@@ -18550,7 +18562,7 @@ async def _cpap_connect_any_adapter(
     # means the box could not look and nobody would otherwise know.
     import ble_discovery
 
-    absent, why = ble_discovery.absence_verdict(attempts)
+    absent, why = ble_discovery.absence_verdict(attempts, listed)
     if absent:
         log.info("CPAP not found on any adapter — %s", why)
     else:
@@ -19206,6 +19218,9 @@ async def main():
     global ADAPTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
+    # `vigil.sh` hands VIGIL_HOST over here. A changed copy of the config is the wrong tool for it: the
+    # pairing file stands beside the config, and the monitor page saves its settings into it.
+    ap.add_argument("--web-host", help="the address the monitor binds, in place of `web.host` of the config")
     # WHICH RADIO THIS PROCESS SERVES (PER-DEVICE-ADAPTER-PINNING §3.3b). systemd passes the instance
     # name from `tepna-capture@sena.service` as `%i`. ABSENT => serve every device, i.e. exactly the
     # single-daemon behaviour — the split is opt-in per box, so upgrading the code alone can never
@@ -19344,7 +19359,7 @@ async def main():
             ),
         ),
         ("adapter_watchdog", lambda: adapter_watchdog(ADAPTER, cfg)),
-        ("rssi_poller", lambda: rssi_poller(ADAPTER, cfg, root)),
+        ("rssi_poller", lambda: rssi_poller(cfg, root)),
         ("clock_watchdog", lambda: clock_watchdog(cfg, root)),
         ("host_clock_poller", lambda: host_clock_poller(cfg, root)),
         ("storage_poller", lambda: storage_poller(cfg, root, notifier)),
@@ -19447,7 +19462,7 @@ async def main():
     if wcfg.get("enabled", True):
         import webmon
 
-        host, port = web_address(wcfg)
+        host, port = web_address({**wcfg, "host": args.web_host} if args.web_host else wcfg)
         # CPAP live waveform over BLE: opt-in from the monitor's button. The controller does nothing
         # until op("start"), which gates against wearable capture and needs stored credentials, then
         # pushes flow+pressure onto the SAME bus the wearables use so the existing Live-streams grid
