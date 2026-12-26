@@ -3004,7 +3004,7 @@
       T.eq('CONTROL · a vendor row carries the key as null', D.compute([row(0, null)]).measurements[0].spanReason, null);
     });
     group(
-      'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
+      'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and gives no SD1 or SD2 for a 0 ms cell (HI-2)',
       'hrvdex-dsp · hrvdex-render · absence · import · export',
       function (T) {
         /* Tern batch 184 (Kestrel #12580). F1: `_envToSeed` never read `recording.beats`, so a 12-beat
@@ -3070,11 +3070,27 @@
 
         var zero = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 15, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: 0, _sdnn: 0 });
         var mz = B.hrvBuildNodeExport([zero], {}).measurements[0];
-        T.eq('∅ a 0 ms rMSSD exports SD1 0, the value the row derives (F2)', mz.sd1, 0);
-        T.eq('…and a 0 ms SDNN exports SD2 0', mz.sd2, 0);
+        /* #27766 replaces F2: a dispersion of 0 is no reading. The row and the export refuse it, by name. */
+        T.eq('∅ a 0 ms pair exports no SD1 and no SD2, with the reason', mz.sd1 + '/' + mz.sd2 + '/' + mz.dispersionReason, 'null/null/zero-dispersion');
+        T.eq('…and the raw cells travel as the vendor wrote them', mz.rmssd + '/' + mz.sdnn, '0/0');
+        T.eq('…and no other reason is borrowed', mz.valueReason, null);
+        var full = { offsetMin: null, _hr: 60, _meanRR: 1000, _pnn50: 10, _hf: 300, _lf: 300, _vlf: 200, _totalPow: 800 };
+        Object.assign(full, { _stress: 40, _energy: 50, _focus: 50, _sns: 40, _psns: 50, _coherence: 50, _hrv: 60 });
+        var cols = ['d_vei', 'd_sd1', 'd_sd2', 'd_sd1_sd2', 'd_dfa_proxy', 'd_rmssd_sdnn', 'd_rmssd_circ', 'd_pti', 'd_crs', 'd_pns_eff'];
+        var finite = function (rm, sd) {
+          var row = B._rowFromSeed(Object.assign({ tMs: Date.UTC(2026, 5, 18, 7, 0, 0), _rmssd: rm, _sdnn: sd }, full));
+          B.computeDerived([row]);
+          return (cols.filter((c) => Number.isFinite(row[c])).join(' ') || 'none') + ' · ' + row._dispersionReason;
+        };
+        T.eq('CONTROL · a real pair gives all ten columns and no reason', finite(40, 60), cols.join(' ') + ' · null');
+        T.eq('∅ an rMSSD of 0 gives none of the ten', finite(0, 60), 'none · zero-dispersion');
+        T.eq('∅ an SDNN of 0 takes only the columns that read SDNN', finite(40, 0), 'd_vei d_sd1 d_rmssd_circ d_pti d_crs · zero-dispersion');
+        T.eq('CONTROL · a blank pair gives none of the ten, and it is not called a zero', finite(null, null), 'none · null');
+        var mSd = B.hrvBuildNodeExport([B._rowFromSeed({ tMs: Date.UTC(2026, 5, 19, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: 40, _sdnn: 0 })], {}).measurements[0];
+        T.eq('an SDNN of 0 exports the SD1 and no SD2', mSd.sd1 + '/' + mSd.sd2 + '/' + mSd.dispersionReason, '28.28/null/zero-dispersion');
         var absent = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 16, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: null, _sdnn: null });
         var ma = B.hrvBuildNodeExport([absent], {}).measurements[0];
-        T.eq('CONTROL · an absent rMSSD and SDNN still export null', ma.sd1 + '/' + ma.sd2, 'null/null');
+        T.eq('CONTROL · an absent rMSSD and SDNN still export null, with no zero named', ma.sd1 + '/' + ma.sd2 + '/' + ma.dispersionReason, 'null/null/null');
         var real = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 17, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: 40, _sdnn: 60 });
         var mr = B.hrvBuildNodeExport([real], {}).measurements[0];
         T.eq('CONTROL · a real pair keeps its Brennan values', mr.sd1 + '/' + mr.sd2, '28.28/80');
@@ -102936,7 +102952,8 @@
       T.ok('SD2 of an impossible pair (rMSSD 100, SDNN 20) is absent', Number.isNaN(sd2of(100, 20).d_sd2), String(sd2of(100, 20).d_sd2));
       T.ok('…and so is the ratio', Number.isNaN(sd2of(100, 20).d_sd1_sd2), String(sd2of(100, 20).d_sd1_sd2));
       T.approx('…while SD1 of that row stays its own measurement', sd2of(100, 20).d_sd1, 100 / Math.SQRT2, 1e-9);
-      T.eq('CONTROL · the boundary pair gives a measured SD2 of 0', sd2of(0, 0).d_sd2, 0);
+      T.approx('CONTROL · the boundary pair (rMSSD = 2·SDNN) gives an SD2 of 0', sd2of(40, 20).d_sd2, 0, 1e-5);
+      T.ok('a pair of zeros is no reading, so it gives no SD2 (#27766)', Number.isNaN(sd2of(0, 0).d_sd2), String(sd2of(0, 0).d_sd2));
 
       /* ── 2 · the AUC carries its coverage count (row hrvdex-dsp.js:886) ─────────────────────── */
       var DAY = 86400000;
@@ -103241,7 +103258,7 @@
         ['_sdnn', 'd_bap d_cai d_csi d_cv_calc d_cvi d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_crs d_csi d_cvi d_dfa_proxy d_hrv_momentum d_lnrmssd d_pns_eff d_pti d_recovery_debt d_rmssd_circ d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_rmssd_sdnn d_sd1 d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
@@ -103316,7 +103333,9 @@
         ['_hr', '57/1552.039607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
         ['_meanRR', '55/530.117572'],
         ['_sdnn', '48/1415.193173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '44/1412.601387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        /* #27766: ten more columns refuse an rMSSD of 0. The sum falls by 77.367532. That is the old SD2
+           (54·√2 = 76.367532) and the old DFA proxy (1). The other eight columns were 0, so no other value moves. */
+        ['_rmssd', '34/1335.233855'],
         ['_mxdmn', '58/1502.531624'],
         ['_pnn50', '58/1988.542362'],
         ['_amo50', '58/1502.862203'],
@@ -103628,7 +103647,7 @@
         ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_crs d_csi d_cvi d_dfa_proxy d_hrv_momentum d_lnrmssd d_pns_eff d_pti d_recovery_debt d_rmssd_circ d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_rmssd_sdnn d_sd1 d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ]
       ];
       for (var i = 0; i < FCASES.length; i++) {
@@ -151602,7 +151621,7 @@
           // escaped nothing (`\_` IS `_` in a regex) while reading as a partial-escape to CodeQL.
           T.ok(m + ' gated on _hasSubj (every factor IS subjective — no fabricated 0)', new RegExp(m + ' = _hasSubj \\?').test(dsp), m);
         });
-        T.ok('d_pti additionally gates the OBJECTIVE rMSSD it multiplies (_hasSubj cannot vouch for it)', /d_pti = _hasSubj && _all\(r\._rmssd\) \?/.test(dsp));
+        T.ok('d_pti additionally gates the OBJECTIVE rMSSD it multiplies (_hasSubj cannot vouch for it)', /d_pti = _hasSubj && _hasRmssd\(r\) \?/.test(dsp));
       }
       // ── -III §1 FUNCTIONAL known-answer: the guard the native d_si/d_csi now run (DexUnits is
       //    headless). A ms-unit Mode/MxDMn row and a seconds-unit row produce the SAME Baevsky SI. ──
