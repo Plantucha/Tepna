@@ -94335,20 +94335,28 @@
       T.eq('a day that no month holds is no date', at('02-30-2026 01:05'), null);
 
       // ── one order for the whole file, and the refusal
-      var amb = libre(dmy('-'), h24, 10); // 10 to 12 April, day first: each date is real in both orders
+      var full = libre(dmy('-'), h24, 10); // 10 to 12 April, day first: each date is real in both orders
+      // the same three days with no reading from 22:30 to 01:15, so no pair of neighbours crosses midnight
+      function noNights(rows) {
+        return rows.filter(function (l) {
+          var t = / (\d{2}):(\d{2}),/.exec(l);
+          return !t || (+t[1] * 60 + +t[2] >= 90 && +t[1] * 60 + +t[2] < 1350);
+        });
+      }
+      var amb = noNights(full);
       var proven = G.parseCSV(amb.concat(['Reader,X1,13-04-2026 00:00,0,100']).join('\n'));
-      T.eq('one hyphen stamp with a first field above 12 locks the file to day first', iso(proven.tMs[0]) + ' ' + proven.dayOrderAssumed, '2026-04-10T00:00 null');
+      T.eq('one hyphen stamp with a first field above 12 locks the file to day first', iso(proven.tMs[0]) + ' ' + proven.dayOrderAssumed, '2026-04-10T01:30 null');
       var both = amb.concat(['Reader,X1,13-04-2026 00:00,0,100', 'Reader,X1,04-13-2026 00:15,0,100']);
       var eb = thrown(function () {
         G.parseCSV(both.join('\n'));
       });
       T.eq('a hyphen file that proves both orders refuses by name', eb && eb.reason, 'day-order-contradictory');
-      T.eq('…and counts the readings under `dayOrder`, not under `stamp`', eb && eb.rowsDropped && [eb.rowsDropped.dayOrder, eb.rowsDropped.stamp].join(), '290,0');
+      T.eq('…and counts the readings under `dayOrder`, not under `stamp`', eb && eb.rowsDropped && [eb.rowsDropped.dayOrder, eb.rowsDropped.stamp].join(), '254,0');
 
       // ── a file that proves nothing: month first, named as an assumption
       var pa = G.parseCSV(amb.join('\n'));
-      T.eq('a file that proves no order reads month first (Clock Contract §3)', iso(pa.tMs[0]), '2026-10-04T00:00');
-      T.eq('…and names the order as an assumption, with its count', JSON.stringify(pa.dayOrderAssumed), '{"order":"month/day","assumed":true,"nStamps":288}');
+      T.eq('a file that proves no order reads month first (Clock Contract §3)', iso(pa.tMs[0]), '2026-10-04T01:30');
+      T.eq('…and names the order as an assumption, with its count', JSON.stringify(pa.dayOrderAssumed), '{"order":"month/day","assumed":true,"nStamps":252}');
       var same = G.parseCSV(libre(dmy('/'), h24, 4).slice(0, 97).join('\n')); // 4 April only: 04/04 in both orders
       T.eq('a date that reads the same in both orders assumes nothing', same.dayOrderAssumed, null);
 
@@ -94369,7 +94377,7 @@
         T.eq('adapter · a hyphen AM/PM file gives 288 samples', fr.samples && fr.samples.length + ' ' + iso(fr.samples[0].tMs), '288 2026-04-13T00:00');
         var fa = ad.parse(amb.join('\n'), {});
         T.eq('adapter · the assumed order rides on the frame', fa.dayOrderAssumed && fa.dayOrderAssumed.order, 'month/day');
-        if (GD && typeof GD.compute === 'function') T.eq('adapter · …and reaches the export through it', (GD.compute(fa).recording.dayOrderAssumed || {}).nStamps, 288);
+        if (GD && typeof GD.compute === 'function') T.eq('adapter · …and reaches the export through it', (GD.compute(fa).recording.dayOrderAssumed || {}).nStamps, 252);
       } else T.skip('adapter · libre-cgm reachable', 'adapters/libre-cgm.js not loaded in this runner');
 
       // ── the food log shares the shapes and the rule
@@ -94380,6 +94388,139 @@
       T.eq('food log · a year-first date assumes nothing', food('2026-04-03').dayOrderAssumed, null);
     });
 
+    /* THE MIDNIGHT RULE (Clock Contract §3, owner 2026-12-26). A file of days 1 to 12 holds no day above 12,
+       but two neighbour readings across midnight are minutes apart in one order and a month apart in the
+       other. Every value and date here is made up. */
+    group('GlucoDex — a midnight crossing proves the day order of a file with no day above 12', 'glucodex-dsp · clock · day-order · absence', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.parseCSV !== 'function' || typeof G.parseNutrition !== 'function') {
+        T.skip('GlucoDex parseCSV and parseNutrition available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      // the rows of a file; `write(y, m, d, h, i)` gives the stamp of one instant
+      function rows(write, startMs, stepMin, n) {
+        var out = [];
+        for (var k = 0; k < n; k++) {
+          var t = new Date(startMs + k * stepMin * 60000);
+          out.push(write(t.getUTCFullYear(), p2(t.getUTCMonth() + 1), p2(t.getUTCDate()), t.getUTCHours(), p2(t.getUTCMinutes())));
+        }
+        return out;
+      }
+      function csv(stamps) {
+        return ['Device Timestamp,Historic Glucose mg/dL']
+          .concat(
+            stamps.map(function (s, k) {
+              return s + ',' + (100 + (k % 40));
+            })
+          )
+          .join('\n');
+      }
+      function read(stamps) {
+        try {
+          var r = G.parseCSV(csv(stamps));
+          return [
+            r.tMs.length,
+            new Date(r.tMs[0]).toISOString().slice(0, 16),
+            new Date(r.tMs[r.tMs.length - 1]).toISOString().slice(0, 16),
+            r.dayOrderAssumed ? 'assumed ' + r.dayOrderAssumed.order : 'proven'
+          ].join(' ');
+        } catch (e) {
+          return 'refused ' + e.reason + ' ' + (e.rowsDropped ? e.rowsDropped.dayOrder : '');
+        }
+      }
+      function dmy(y, m, d, h, i) {
+        return d + '-' + m + '-' + y + ' ' + p2(h) + ':' + i;
+      }
+      function mdy(y, m, d, h, i) {
+        return m + '-' + d + '-' + y + ' ' + p2(h) + ':' + i;
+      }
+      function half(h, i) {
+        return (h % 12 || 12) + ':' + i + (h < 12 ? ' AM' : ' PM');
+      }
+      var APR10 = Date.UTC(2026, 3, 10),
+        THREE = '288 2026-04-10T00:00 2026-04-12T23:45 proven';
+
+      // ── each form that carries a date and a time, in both orders
+      [
+        ['DD-MM-YYYY, 24 h', dmy],
+        ['MM-DD-YYYY, 24 h', mdy],
+        [
+          'DD/MM/YYYY, AM/PM',
+          function (y, m, d, h, i) {
+            return d + '/' + m + '/' + y + ' ' + half(h, i);
+          }
+        ],
+        [
+          'MM/DD/YYYY, AM/PM',
+          function (y, m, d, h, i) {
+            return m + '/' + d + '/' + y + ' ' + half(h, i);
+          }
+        ],
+        [
+          'HH:MM:SS DD/MM/YYYY',
+          function (y, m, d, h, i) {
+            return p2(h) + ':' + i + ':00 ' + d + '/' + m + '/' + y;
+          }
+        ],
+        [
+          'HH:MM:SS MM/DD/YYYY',
+          function (y, m, d, h, i) {
+            return p2(h) + ':' + i + ':00 ' + m + '/' + d + '/' + y;
+          }
+        ]
+      ].forEach(function (f) {
+        T.eq('form ' + f[0] + ' · 10 to 12 April stay three days', read(rows(f[1], APR10, 15, 288)), THREE);
+      });
+      T.eq('a file that is newest first proves its order too', read(rows(dmy, APR10, 15, 288).reverse()), THREE);
+
+      // ── one crossing is enough, and the pause has a limit
+      function pause(min) {
+        // 48 readings that end at 23:30 on 10 April, then 48 that start `min` minutes later
+        var end = Date.UTC(2026, 3, 10, 23, 30);
+        return rows(dmy, end - 47 * 5 * 60000, 5, 48).concat(rows(dmy, end + min * 60000, 5, 48));
+      }
+      T.eq('a pause of 60 minutes across midnight proves the order', read(pause(60)), '96 2026-04-10T19:35 2026-04-11T04:25 proven');
+      T.eq('a pause of 61 minutes proves nothing: month first, and named', read(pause(61)), '96 2026-10-04T19:35 2026-11-04T04:26 assumed month/day');
+      T.eq('one day alone has no midnight', read(rows(dmy, APR10, 15, 96)), '96 2026-10-04T00:00 2026-10-04T23:45 assumed month/day');
+
+      // ── only neighbours vote
+      var cut = rows(dmy, APR10 + 12 * 3600000, 15, 96);
+      cut.splice(48, 0, '2026-04-11T00:00:00');
+      T.eq('a stamp of another form between the two breaks the pair', read(cut).split(' ').slice(3).join(' '), 'assumed month/day');
+
+      // ── a file that proves both orders has none
+      var both = rows(dmy, APR10 + 20 * 3600000, 15, 32).concat(rows(mdy, Date.UTC(2026, 3, 10, 20), 15, 32));
+      T.eq('two midnights that prove two orders refuse by name, and each reading is counted', read(both), 'refused day-order-contradictory 64');
+
+      // ── a day above 12 is the first rule: the crossing is not read beside it
+      T.eq(
+        'a day above 12 decides before a midnight does',
+        read(rows(mdy, APR10, 15, 288).concat(['13-05-2026 00:00']))
+          .split(' ')
+          .pop(),
+        'proven'
+      );
+      T.eq('…and the order is the one that the day proves', read(rows(mdy, APR10, 15, 288).concat(['13-05-2026 00:00'])).split(' ')[2], '2026-12-04T23:45');
+
+      // ── the food log: a time is necessary
+      function food(stamps) {
+        return G.parseNutrition(
+          ['Date,Time,Food Name,Energy (kcal),Carbs (g)']
+            .concat(
+              stamps.map(function (s) {
+                return s.replace(' ', ',') + ',Rice,200,40';
+              })
+            )
+            .join('\n')
+        );
+      }
+      T.eq('food log · a late meal and one after midnight prove the order', food(['10/04/2026 23:40', '11/04/2026 00:20']).dayOrderAssumed, null);
+      var daily = G.parseNutrition(['Date,Energy (kcal),Carbs (g)', '10/04/2026,2000,200', '11/04/2026,2100,210'].join('\n'));
+      T.eq('food log · dates with no time cross no midnight, so the order stays an assumption', (daily.dayOrderAssumed || {}).nStamps, 2);
+    });
     /* GQ-1 (Tern batches 201 and 218) — six GlucoDex items in one unit.
        F1: a file that proved both day orders dropped the `contradictory` flag, so each ambiguous row fell
        to the month/day preference while a row with a day above 12 read as day/month. The slash stamps of

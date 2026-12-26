@@ -15,7 +15,8 @@
  *
  * Clock Contract: parseCSV takes the text and no options. It scans the timestamp column
  * once and locks the day order for the file: a stamp with a first field above 12 proves
- * day/month, and one with a second field above 12 proves month/day. With no proof it reads
+ * day/month, and one with a second field above 12 proves month/day. If no field is
+ * above 12, two neighbour readings that cross midnight prove it. With no proof it reads
  * month/day (the Libre/Dexcom default), and `dayOrderAssumed` says so when that changes a date. A file that proves both orders refuses its slash
  * stamps, and `rowsDropped.dayOrder` counts them. No caller can pass a `preferDMY` option.
  * DO NOT alter parseTimestamp; apply vendor quirks at the ingest boundary in parse() only.

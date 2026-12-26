@@ -167,11 +167,19 @@
      neither ⇒ genuinely ambiguous ⇒ pref, unlocked. Only the two
      ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY.
      `nOpen` is the count of stamps that the two orders read as two different dates. It is above 0 only
-     when no stamp proves the order, so it is the count of dates that rest on the preference alone. */
+     when the file does not prove the order, so it is the count of dates that rest on the preference alone.
+
+     THE MIDNIGHT RULE (Contract §3, owner 2026-12-26). When no day is above 12, two neighbour stamps on
+     two dates can still prove the order: in one order they are minutes apart across midnight, and in the
+     other they are a month apart. A file whose crossings prove both orders is `contradictory` too. A stamp
+     with no time never votes, because it has no midnight to cross. */
   function _ckResolveDMY(rawStamps, preferDMY) {
     var pref = preferDMY !== false,
       sawDMY = false,
       sawMDY = false,
+      crossDMY = false,
+      crossMDY = false,
+      prev = /** @type {{ s: string, a: number, b: number } | null} */ (null),
       nOpen = 0;
     var RE_A = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
     /* DEEP-AUDIT-II §5.5 — a BARE date carries the same day/month evidence as a stamped one, and the
@@ -182,6 +190,8 @@
     var list = rawStamps || [];
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
+      var before = prev;
+      prev = null; // a cell that is no slash stamp breaks the pair: only neighbours may vote
       if (typeof s !== 'string') continue;
       s = s.trim().replace(/^["']|["']$/g, '');
       var a = null,
@@ -203,15 +213,33 @@
       if (b > 12) sawMDY = true;
       if (a !== b && a >= 1 && a <= 12 && b >= 1 && b <= 12) nOpen++;
       if (sawDMY && sawMDY) break;
+      prev = { s: s, a: a, b: b };
+      if (before && (before.a !== a || before.b !== b)) {
+        if (_ckCrossesMidnight(before.s, s, true)) crossDMY = true;
+        if (_ckCrossesMidnight(before.s, s, false)) crossMDY = true;
+      }
     }
     if (sawDMY && sawMDY) return { dmy: pref, locked: false, contradictory: true, nOpen: 0 };
     if (sawDMY) return { dmy: true, locked: true, contradictory: false, nOpen: 0 };
     if (sawMDY) return { dmy: false, locked: true, contradictory: false, nOpen: 0 };
+    if (crossDMY && crossMDY) return { dmy: pref, locked: false, contradictory: true, nOpen: 0 };
+    if (crossDMY || crossMDY) return { dmy: crossDMY, locked: true, contradictory: false, nOpen: 0 };
     return { dmy: pref, locked: false, contradictory: false, nOpen };
+  }
+  /* Two neighbour stamps on two dates, read in ONE order: are they at most an hour apart? The export can
+     be newest first, so the sign does not count. An hour is four steps of the slowest history a CGM app
+     writes (15 min). A longer pause at midnight proves nothing, and the order stays an assumption. In the
+     other order the same pair is about a month apart, so one pair can never prove both. */
+  var _CK_MIDNIGHT_GAP_MS = 3600000;
+  function _ckCrossesMidnight(s0, s1, dmy) {
+    var o = { preferDMY: dmy, dmyLocked: true };
+    var p0 = _ckParse(s0, o),
+      p1 = _ckParse(s1, o);
+    return !!p0 && !!p1 && Math.abs(p1.tMs - p0.tMs) <= _CK_MIDNIGHT_GAP_MS;
   }
   /* The order of a file that proves none is an ASSUMPTION, and the reader must see it: 10, 11 and 12 April
      in a day-first file read as 4 October, 4 November and 4 December (Tern #27550). `null` when a stamp
-     proved the order, when no stamp needs one, and when each date reads the same in both orders. */
+     or a midnight proved the order, when no stamp needs one, and when each date reads the same in both orders. */
   function _ckAssumedOrder(order) {
     return order.nOpen > 0 ? { order: order.dmy ? 'day/month' : 'month/day', assumed: true, nStamps: order.nOpen } : null;
   }
@@ -627,7 +655,7 @@
     if (T.length < 10 && rowsDropped.dayOrder > 0) {
       const errOrder = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
         new Error(
-          'This export proves both day orders: one stamp can only be day/month and another can only be month/day. GlucoDex refused ' +
+          'This export proves both day orders: one part can only be day/month and another part can only be month/day. GlucoDex refused ' +
             rowsDropped.dayOrder +
             ' reading(s) whose date it cannot order, and ' +
             T.length +

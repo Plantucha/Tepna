@@ -1431,6 +1431,13 @@ pure `Date.UTC` + regex.
 Any row with day-component > 12 ⇒ file is unambiguous; lock that order for the whole file. Else honor
 `opts.preferDMY` (default **true** for O2Ring/Welltory; GlucoDex CGM uses **false/MDY**). Never switch order mid-file.
 
+**The midnight crossing (owner, 2026-12-26; GlucoDex only).** A day-first CGM file of 10, 11 and 12 April has
+no day above 12. GlucoDex read it as 4 October, 4 November and 4 December, so three days became a span of 61
+days (board #27550). The file holds the evidence: the reading at 23:45 and the reading at 00:00 are 15 minutes
+apart in one order and a month apart in the other. The limit of one hour is four steps of a 15-minute history.
+It was chosen before any real file was read. A day above 12 still wins, and the crossing is read only when no
+row has one.
+
 ### 4. Per-recording anchors
 - `dateAnchorMs` = recording's start date at 00:00 (`Date.UTC(y,mo-1,d)`). Priority: (1) full date in
   data; (2) 14-digit `YYYYMMDDHHMMSS` in the filename; (3) file `lastModified` (converted to floating);
