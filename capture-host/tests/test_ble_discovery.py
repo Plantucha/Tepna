@@ -60,6 +60,16 @@ def test_an_unrecognised_failure_is_named_OTHER_not_guessed_as_absent():
     assert B.classify_failure(ValueError("something new")) == B.OTHER
 
 
+def test_the_CLASS_NAME_alone_can_carry_the_contention_word():
+    """The message names no cause. The class name does, so the classifier has to read both."""
+
+    class NoReply(Exception):
+        pass
+
+    assert B.classify_failure(NoReply("the call ended")) == B.CONTENDED
+    assert B.classify_failure(ValueError("the call ended")) == B.OTHER
+
+
 # ── ordering ───────────────────────────────────────────────────────────────────────────────────
 
 

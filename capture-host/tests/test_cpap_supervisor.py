@@ -383,6 +383,12 @@ def test_every_field_of_every_decision_through_a_sustained_standby_stop():
 # --- the baseline: named on the stop, taken late when the start read had none ------------------
 
 
+def test_the_FIRST_row_of_a_new_supervisor_names_no_standby_start():
+    """No Standby run was seen, so its start is absent and not an empty text."""
+    first = CPAPSessionSupervisor().observe(_obs(T0, fg=TherapyState.STANDBY, use=100))
+    assert first.evidence["standby_since_ms"] is None
+
+
 def test_a_stop_names_its_drivers_and_the_next_session_starts_without_them():
     """The row of a stop holds the baseline that caused it, and the next start holds only its own."""
     sup = CPAPSessionSupervisor()
