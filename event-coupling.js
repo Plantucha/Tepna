@@ -92,6 +92,23 @@
  * them would tell a reader that THIS night is safe when the next one at the same statistic is not.
  * The p-value is untouched; what changes is what a significant one licenses you to say.
  *
+ * ⚠️ GROUPED-EVENTS CAVEAT — the SIXTH, a limit of the shift SET. The set of `shiftsForAlpha` holds 80
+ * shifts, all between 5 and 17 minutes. When both streams come in groups, near shifts give near
+ * counts, so the 80 surrogates are worth fewer than 80 and p is too small. No shared process is
+ * necessary for this: the two streams can be independent. Measured on made-up series (40 events
+ * against 10 or 30 per hour in 8 h, the Integrator window, 2,000 runs for each case): groups of 8
+ * gave p < 0.05 in 11.6 % of the runs, single events in 3.6 % to 3.7 %; the nominal value is 5 %.
+ * Shifts over the full 8 h repaired groups of 8, but gave 8.0 % for groups of 40 minutes and found
+ * fewer true links in 3 h. The set thus stays as it is until a better one is measured.
+ *
+ * ⚠️ SHORT-PIECE CAVEAT — and why every measurement reports `nullRealigned`. Each surrogate wraps inside
+ * its own piece of the coverage. In a short piece a shift of 5 to 17 minutes can wrap to near ZERO, and
+ * that copy scores like the real order: a true link then gets a high p. This makes no false link, it
+ * hides a true one. `nullRealigned` counts the shifts that put more than half of the events back within
+ * one window width of their real time. With m shifts, a real link cannot be sure to get below
+ * (1 + nullRealigned) / (1 + m). When that is not below alpha, a high p is NOT evidence of no link.
+ * A low p stays good, because these copies can only make p larger.
+ *
  * ── Duration stratification — useful, but NOT a proof on its own ─────────────────────────
  * A long event ought to couple if the coupling is real, so stratifying A by duration is a genuine
  * check. ⚠️ But the parent brief over-read it: the longest bucket came back ×0.0 and was called
@@ -103,7 +120,7 @@
  *   coupling(eventsA, eventsB, opts) → {
  *     n, hits, expectedHits, underpowered, excluded, coverageMs, coverageAssumed,
  *     observedPct, chancePct, lift, maxLift, saturated, nullPcts, spanMs, window,
- *     windowSweep[], strata[]
+ *     nullRealigned, coverageRefused, windowSweep[], strata[]
  *   }
  *
  *   eventsA / eventsB : [{ tMs, … }]  — floating wall-clock ms (CLAUDE.md §🔒). Extra fields
@@ -236,8 +253,17 @@
   // nothing about coupling — only about sample size. This is the POWER floor.
   var MIN_EXPECTED_HITS = 3;
   function _maxLift(chancePct) {
-    if (!isFinite(chancePct) || chancePct <= 0) return Infinity;
+    if (!isFinite(chancePct)) return NaN; // no chance rate → no bound; Infinity would read as "no limit"
+    if (chancePct <= 0) return Infinity;
     return 100 / chancePct;
+  }
+
+  /* A time that somebody measured. Global `isFinite(null)` is TRUE, so a null bound read as the year 1970. */
+  function _isTime(x) {
+    return typeof x === 'number' && isFinite(x);
+  }
+  function _isSpan(x) {
+    return !!x && _isTime(x[0]) && _isTime(x[1]);
   }
 
   /* ── COVERAGE — where was B actually OBSERVING? ────────────────────────────────────────────
@@ -246,7 +272,7 @@
   function _mergeSpans(spans) {
     var s = (spans || [])
       .filter(function (x) {
-        return x && isFinite(x[0]) && isFinite(x[1]) && x[1] > x[0];
+        return _isSpan(x) && x[1] > x[0];
       })
       .map(function (x) {
         return [x[0], x[1]];
@@ -321,7 +347,21 @@
      E = eligible events, each carrying its OWN wrap domain (see _eligible). */
   function _measure(E, sortedB, lo, hi, shifts) {
     if (!E.length) {
-      return { n: 0, hits: 0, expectedHits: NaN, underpowered: true, observedPct: NaN, chancePct: NaN, lift: NaN, maxLift: NaN, saturated: false, nullPcts: [], pPerm: NaN, pFloor: NaN };
+      return {
+        n: 0,
+        hits: 0,
+        expectedHits: NaN,
+        underpowered: true,
+        observedPct: NaN,
+        chancePct: NaN,
+        lift: NaN,
+        maxLift: NaN,
+        saturated: false,
+        nullPcts: [],
+        nullRealigned: NaN,
+        pPerm: NaN,
+        pFloor: NaN
+      };
     }
     var tA = E.map(function (x) {
       return x.t;
@@ -345,6 +385,15 @@
         }, 0) / nullPcts.length
       : NaN;
 
+    // Shifts that leave more than half of the events within one window width of their real time (header,
+    // SHORT-PIECE CAVEAT). Inside that distance the copy can still hit the B event of the real order.
+    var nullRealigned = shifts.filter(function (s) {
+      var near = E.filter(function (x) {
+        return Math.abs(_wrap(x.t, s, x.d0, x.w) - x.t) <= hi - lo;
+      }).length;
+      return near * 2 > E.length;
+    }).length;
+
     var maxLift = _maxLift(chancePct);
     // ── POWER. How many hits would CHANCE ALONE have produced? ──────────────────────────────────
     // A lift of ×0.0 sounds decisive and is usually just SMALL. With n=48 and a 5.6% chance rate you
@@ -358,7 +407,9 @@
       expectedHits: isFinite(expectedHits) ? +expectedHits.toFixed(2) : NaN,
       // TRUE ⇒ chance alone would rarely have produced a hit here, so a LOW lift (even ×0.0) is
       // NOT evidence of absence — it is evidence of a small sample. Read `lift` only when false.
-      underpowered: isFinite(expectedHits) && expectedHits < MIN_EXPECTED_HITS,
+      // No chance rate at all (an empty shift list) is no power either, so it is TRUE there too.
+      underpowered: !(expectedHits >= MIN_EXPECTED_HITS),
+      nullRealigned: nullRealigned,
       observedPct: obs.pct,
       chancePct: chancePct,
       lift: _lift(obs.pct, chancePct),
@@ -436,7 +487,7 @@
     var win = opts.window || DEFAULT_WINDOW;
     var lo = win[0],
       hi = win[1];
-    var shifts = opts.nullShifts || DEFAULT_SHIFTS;
+    var shifts = (opts.nullShifts || DEFAULT_SHIFTS).filter(_isTime);
 
     var sortedB = B.map(function (e) {
       return e.tMs;
@@ -455,7 +506,7 @@
     var spans;
     if (!coverageAssumed) {
       spans = _mergeSpans(opts.coverage);
-    } else if (opts.span && isFinite(opts.span[0]) && isFinite(opts.span[1])) {
+    } else if (_isSpan(opts.span)) {
       spans = _mergeSpans([[opts.span[0], opts.span[1]]]);
     } else {
       var all = A.concat(B).map(function (e) {
@@ -485,6 +536,12 @@
     out.spanMs = coverageMs; // back-compat name; now the OBSERVED extent, not a naive envelope
     out.coverageMs = coverageMs;
     out.coverageAssumed = coverageAssumed;
+    // Spans the caller gave with a bound that is not a time. Nothing was read from them.
+    out.coverageRefused = coverageAssumed
+      ? 0
+      : opts.coverage.filter(function (x) {
+          return !_isSpan(x);
+        }).length;
     // A-events discarded because B was NOT OBSERVING then. These are not misses — they are
     // unobserved, and counting them as misses is what manufactured anti-coupling.
     out.excluded = A.length - E.length;
@@ -504,6 +561,7 @@
         hits: m.hits,
         expectedHits: m.expectedHits,
         underpowered: m.underpowered,
+        nullRealigned: m.nullRealigned,
         observedPct: m.observedPct,
         chancePct: m.chancePct,
         lift: m.lift,
@@ -556,6 +614,7 @@
             hits: sm.hits,
             expectedHits: sm.expectedHits,
             underpowered: sm.underpowered,
+            nullRealigned: sm.nullRealigned,
             observedPct: sm.observedPct,
             chancePct: sm.chancePct,
             lift: sm.lift,

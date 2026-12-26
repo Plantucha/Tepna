@@ -3199,7 +3199,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // desat that fell outside the cardiac window is EXCLUDED, never counted as a miss (the ×0.72
   // anti-coupling artifact). Additive + guarded: the headline (findings/AHI/belowChance above) is
   // UNCHANGED; `coupling.real`/`.lift` are the rigorous verdict, and MUST be read only where
-  // `usable` (neither underpowered nor saturated). On a single night few desats ⇒ usually
+  // `usable` (not underpowered, not saturated, and no short pieces that can hide a link). On a single night few desats ⇒ usually
   // underpowered, and the block honestly says so instead of over-claiming. */
   var _EC = (typeof EventCoupling !== 'undefined' && EventCoupling) || (typeof window !== 'undefined' && window.EventCoupling) || null;
   var coupling = null;
@@ -3227,7 +3227,12 @@ function fuseApneaEvents(recs, dtMs, gate) {
     var _opts = { window: [-leadMaxSec * 1000, trailMaxSec * 1000], coverage: merged };
     if (_ecShifts) _opts.nullShifts = _ecShifts;
     var ec = _EC.coupling(desats, surges, _opts);
-    var usable = !ec.underpowered && !ec.saturated;
+    /* In short pieces of coverage many shifts wrap back to near the real order, so a true link can get a
+       high p (event-coupling.js, SHORT-PIECE CAVEAT). `nullHidesLink` is TRUE when these shifts alone can
+       keep p at or above alpha. A p below alpha stays good there, because they can only make p larger. */
+    var _ecSig = isFinite(ec.pPerm) && ec.pPerm < COUPLING_ALPHA;
+    var nullHidesLink = !_ecSig && ec.nullPcts.length > 0 && (1 + ec.nullRealigned) / (1 + ec.nullPcts.length) >= COUPLING_ALPHA && ec.nullRealigned > 0;
+    var usable = !ec.underpowered && !ec.saturated && !nullHidesLink;
     coupling = {
       lift: ec.lift,
       observedPct: ec.observedPct,
@@ -3236,6 +3241,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
       underpowered: ec.underpowered,
       saturated: ec.saturated,
       maxLift: ec.maxLift,
+      nullRealigned: ec.nullRealigned,
+      nullHidesLink: nullHidesLink,
       n: ec.n,
       hits: ec.hits,
       excluded: ec.excluded,
@@ -3251,7 +3258,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
          trials (162 fired, every one of them `usable`). It is now the exact one-sided permutation
          p-value against this window's own surrogates. `usable` still gates it, because a p-value on
          an underpowered or saturated window answers a question nobody should be asking. */
-      real: usable && isFinite(ec.pPerm) && ec.pPerm < COUPLING_ALPHA
+      real: usable && _ecSig
     };
   }
 
@@ -11127,7 +11134,7 @@ function buildFusionExport(recs, fusion) {
         nullModel:
           'confirmedApneaIndex is published (reportable=true) only when the confirmed count exceeds a per-night Poisson chance expectation; otherwise findings carry belowChance=true + pSpurious and the index is withheld (R5).',
         apneaCoupling:
-          'apneaCoupling is the EventCoupling shuffled-null verdict for desat⟷surge: circular time-shift surrogates vs a coverage-aware baseline (coverage = the recording overlap, so a desat outside the cardiac window is excluded, not a miss). Read real/lift ONLY when usable (neither underpowered=expectedHits<3 nor saturated=maxLift<1.5). Additive to the Poisson nullModel; does not change reportability (§P7). ⚠️ SCALE STATEMENT (docs/COUPLING-BOUT-FPR-2026-09-20.md, 400 SHHS1 records): the circular-shift null cannot see SHARED MODULATION — two independent streams whose rates are both driven by one process FINER than the ±5–17 min shifts read as coupled, at 30 % of nights at the 5-min bout scale (87.6 % at 90 s, 13 % at 10 min, 4.4 % with none), and real OSA streams are bouted (median Fano 3.73). For desat⟷surge this is mostly moot — both are driven by the same apneas — but a significant lift on a pair whose only link is a shared bout process is the inherited kind about a third of the time. No per-record flag ships: the diagnostic was measured and rejected (AUC ≤ 0.76 vs a pre-registered 0.8).',
+          'apneaCoupling is the EventCoupling shuffled-null verdict for desat⟷surge: circular time-shift surrogates vs a coverage-aware baseline (coverage = the recording overlap, so a desat outside the cardiac window is excluded, not a miss). Read real/lift ONLY when usable (not underpowered=expectedHits<3, not saturated=maxLift<1.5, and not nullHidesLink=short coverage pieces put enough shifted copies back at the real order to hide a true link). Additive to the Poisson nullModel; does not change reportability (§P7). ⚠️ SCALE STATEMENT (docs/COUPLING-BOUT-FPR-2026-09-20.md, 400 SHHS1 records): the circular-shift null cannot see SHARED MODULATION — two independent streams whose rates are both driven by one process FINER than the ±5–17 min shifts read as coupled, at 30 % of nights at the 5-min bout scale (87.6 % at 90 s, 13 % at 10 min, 4.4 % with none), and real OSA streams are bouted (median Fano 3.73). For desat⟷surge this is mostly moot — both are driven by the same apneas — but a significant lift on a pair whose only link is a shared bout process is the inherited kind about a third of the time. No per-record flag ships: the diagnostic was measured and rejected (AUC ≤ 0.76 vs a pre-registered 0.8).',
         window:
           'window.overlapMin / overlapUnionMin = merged-union minutes where ≥2 nodes coincide (NOT a sum of pairwise overlaps); intersectionMin = minutes every dated NODE covers, over intersectionSegments separate stretches; pairwiseSumMin retained for transparency; nodesExcluded = dated nodes overlapping no OTHER node; every figure counts NODES, so samePairsExcluded pairs of one node\u2019s own files are left out (R3).',
         hrvConsensus: 'HRV consensus compares whole-record SDNN/RMSSD/LF-HF across nodes (window-normalized; epoch-scoped variants kept separately); same-window only (R8).',

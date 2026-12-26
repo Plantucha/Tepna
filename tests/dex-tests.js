@@ -188411,6 +188411,138 @@
       );
     });
 
+    group('event-coupling · short pieces, an absent bound and an empty shift list each reach the reader (EC-1 EC-2 EC-3)', 'event-coupling · absence', function (T) {
+      var EC = env.EventCoupling;
+      var MIN = 60000,
+        T0 = Date.UTC(2026, 5, 13, 23, 0, 0),
+        WIN = [-15000, 60000],
+        SH = EC.shiftsForAlpha(0.05);
+      // Made-up events at uneven places, one B event 20 s after each A event.
+      function night(pieceMin, pieces) {
+        var o = { A: [], B: [], cov: [] };
+        for (var p = 0; p < pieces; p++) {
+          var t0 = T0 + p * (pieceMin + 30) * MIN;
+          o.cov.push([t0, t0 + pieceMin * MIN]);
+          for (var t = 60 + ((p * 37) % 90); t < pieceMin * 60 - 90; t += 300 + ((t * 7 + p * 13) % 90)) {
+            o.A.push({ tMs: t0 + t * 1000 });
+            o.B.push({ tMs: t0 + t * 1000 + 20000 });
+          }
+        }
+        return o;
+      }
+      function run(o, extra) {
+        return EC.coupling(o.A, o.B, Object.assign({ window: WIN, coverage: o.cov, nullShifts: SH }, extra || {}));
+      }
+
+      // EC-1 · the count of shifts that wrap back to the real order
+      var long = run(night(480, 1)),
+        short = run(night(12, 40));
+      T.eq('one piece of 8 h: no shift wraps back to the real order', long.nullRealigned, 0);
+      T.ok('pieces of 12 min: the shifts near 645 s wrap back, and the count tells it', short.nullRealigned >= 4 && short.nullRealigned < SH.length, short.nullRealigned);
+      // 12 min less the 75 s window is a wrap domain of 645 s, so a shift within 75 s of 645 s comes back.
+      T.eq(
+        'pieces of 12 min: the count is the shifts from 570 s to 720 s',
+        short.nullRealigned,
+        SH.filter(function (s) {
+          return Math.abs(Math.abs(s) - 645000) <= 75000;
+        }).length
+      );
+      var mixed = night(480, 1),
+        bit = night(12, 1);
+      mixed.cov.push([bit.cov[0][0] + 1000 * MIN, bit.cov[0][1] + 1000 * MIN]);
+      bit.A.forEach(function (e, i) {
+        mixed.A.push({ tMs: e.tMs + 1000 * MIN });
+        mixed.B.push({ tMs: bit.B[i].tMs + 1000 * MIN });
+      });
+      T.eq('one short piece beside 8 h does not count, because most events stay away', run(mixed).nullRealigned, 0);
+      T.ok(
+        'each window of the sweep carries its own count',
+        short.windowSweep.every(function (w) {
+          return typeof w.nullRealigned === 'number' && w.nullRealigned > 0;
+        }),
+        JSON.stringify(short.windowSweep)
+      );
+
+      // EC-2 · a bound that nobody gave is not the year 1970
+      var o = night(480, 1),
+        good = o.cov[0];
+      var nul = run(o, { coverage: [good, [null, good[1]]] });
+      T.eq('a null start bound adds no coverage', nul.coverageMs, good[1] - good[0]);
+      T.eq('… and the refused span is counted', nul.coverageRefused, 1);
+      T.eq('… and the lift is the lift of the good span', nul.lift, long.lift);
+      T.eq('a clean list refuses nothing', long.coverageRefused, 0);
+      var none = run(o, { coverage: [[null, good[1]]] });
+      T.ok(
+        'only a refused span: no event was observed, and the coverage is not assumed',
+        none.n === 0 && none.coverageMs === 0 && none.coverageAssumed === false && none.underpowered === true,
+        JSON.stringify(none)
+      );
+      var sp = run(o, { coverage: null, span: [null, good[1]] });
+      T.ok('a null bound of `span` falls back to the extent of the events', sp.coverageAssumed === true && sp.coverageMs === o.B[o.B.length - 1].tMs - o.A[0].tMs, sp.coverageMs);
+
+      // EC-3 · no surrogate, no chance rate, no power
+      var empty = run(o, { nullShifts: [] });
+      T.ok('an empty shift list is underpowered', empty.underpowered === true && isNaN(empty.lift), JSON.stringify({ u: empty.underpowered, l: empty.lift }));
+      T.ok('… and has no upper limit of the lift, not an infinite one', isNaN(empty.maxLift), empty.maxLift);
+      T.eq('a shift that is not a number makes no surrogate', run(o, { nullShifts: [null, NaN, 307000] }).nullPcts.length, 1);
+      T.ok('the full set stays powered', long.underpowered === false && long.saturated === false, JSON.stringify(long.expectedHits));
+    });
+
+    group('Integrator coupling · short pieces of overlap that can hide a link are not a usable negative (EC-1)', 'integrator-dsp · event-coupling · absence', function (T) {
+      var EC = env.EventCoupling,
+        real = EC.coupling;
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        desats = [],
+        surges = [];
+      for (var i = 0; i < 80; i++) {
+        desats.push({ tMs: T0 + 600000 + i * 220000, t: 'x', impulse: 'spo2_desaturation', node: 'OxyDex', conf: 0.7, meta: { depth: 5, durSec: 20 } });
+        surges.push({ tMs: T0 + 630000 + i * 220000, t: 'x', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.7 });
+      }
+      function rec(node, ev) {
+        return { node: node, t0Ms: T0, endMs: T0 + 8 * 3600000, dateUnknown: false, offsetMin: null, events: ev, nEvents: ev.length, summary: {}, series: {} };
+      }
+      // The verdict rule is under test, so the primitive answers with fixed numbers.
+      function block(p, realigned, m) {
+        EC.coupling = function () {
+          return {
+            lift: 1.4,
+            observedPct: 60,
+            chancePct: 43,
+            expectedHits: 30,
+            underpowered: false,
+            saturated: false,
+            maxLift: 2.3,
+            n: 70,
+            hits: 42,
+            excluded: 0,
+            coverageAssumed: false,
+            window: [-15000, 60000],
+            nullPcts: new Array(m).fill(43),
+            nullRealigned: realigned,
+            pPerm: p,
+            pFloor: 1 / (m + 1)
+          };
+        };
+        try {
+          return (env.runFusion([rec('OxyDex', desats), rec('ECGDex', surges)], {}).apnea || {}).coupling;
+        } finally {
+          EC.coupling = real;
+        }
+      }
+      var hid = block(0.2, 18, 80);
+      T.ok(
+        '18 of 80 shifts came back and p is 0.2 → not usable, and the block names it',
+        hid.usable === false && hid.nullHidesLink === true && hid.real === false && hid.nullRealigned === 18,
+        JSON.stringify(hid)
+      );
+      var sig = block(0.01, 18, 80);
+      T.ok('the same shifts with p 0.01 → the link stands', sig.usable === true && sig.real === true && sig.nullHidesLink === false, JSON.stringify(sig));
+      var few = block(0.2, 3, 80);
+      T.ok('3 of 80 cannot hold p at 0.05 → a usable negative', few.usable === true && few.real === false && few.nullHidesLink === false, JSON.stringify(few));
+      var edge = block(0.2, 4, 80);
+      T.ok('4 of 80 can hold p above 0.05 → not usable', edge.usable === false && edge.nullHidesLink === true, JSON.stringify(edge));
+    });
+
     group('Integrator consumes EventCoupling for desat⟷surge (coverage-aware) — §P7', 'integrator-dsp · event-coupling · spine', function (T) {
       var RF = env.runFusion;
       var EC = env.EventCoupling;
