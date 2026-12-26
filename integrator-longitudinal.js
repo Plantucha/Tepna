@@ -364,8 +364,9 @@
           keep.starts = starts;
           /* An old row with no count joins a new one: a known count above 0 stays, else it stays null. */
           var prior = same ? _droppedOf(same) : 0;
-          var seen = Math.max(prior || 0, starts.length - 1, here.starts.length + here.noStart - 1);
-          keep.dropped = prior === null && seen === 0 ? null : seen;
+          var seen = Math.max(starts.length - 1, here.starts.length + here.noStart - 1);
+          if (prior === null) keep.dropped = seen > 0 ? seen : null;
+          else keep.dropped = Math.max(prior, seen);
         }
         mine.push(rec);
         _rows[id] = keep;
