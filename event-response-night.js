@@ -468,7 +468,7 @@
     show('cChart', !!r.profile);
     show('cTypes', r.byClass.length > 0);
     show('cEvents', r.byClass.length > 0);
-    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', heartbeats ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
+    N.nightTag(doc, r, 'heartbeats');
     if (r.byClass.length) {
       put('types', classTable(r));
       put('events', eventTable(r) + N.clockNote(r.clock, badge('event')));

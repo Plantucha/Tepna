@@ -41245,6 +41245,8 @@
       T.ok('no figure is NaN or undefined', !/NaN|undefined|Infinity/.test(els.tiles.innerHTML + els.chart.innerHTML + els.types.innerHTML + els.events.innerHTML), '');
       R.render(doc, R.analyse([rec()], [], beats(10)));
       T.ok('a night with no clock says so and draws no chart', /clock of the CPAP machine is not known/.test(els.tiles.innerHTML) && els.cChart.hidden === true, els.tiles.innerHTML);
+      R.render(doc, R.analyse([rec()], [companion()], []));
+      T.eq('a night with no heartbeats takes the name of the night before away', els.nightTag.textContent, 'no night loaded');
     });
 
     /* ════ THE MASK LEAK PAGE — what SpO2 does during high leak (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2b) ════
@@ -41457,10 +41459,162 @@
           return s >= 47 * 60 && s < 51 * 60;
         })
       );
-      T.eq('a stretch that the ring does not cover is left out with the reason', JSON.stringify([hole.used.length, hole.excluded]), '[7,{"oxygen-does-not-fill-the-windows":1}]');
+      T.eq('a stretch that the ring does not cover is left out with the reason', JSON.stringify([hole.used.length, hole.excluded]), '[7,{"too-little-oxygen-inside":1}]');
       T.eq('and it has no figure', JSON.stringify([hole.stretches[1].by === undefined, hole.stretches[1].inside === undefined]), '[true,true]');
-      T.eq('a second copy of the card adds none', R.analyse([rec(), rec()], [companion()], ring(-2)).stretches.length, LEAKS.length);
+      // ── a card file that holds time gaps (EDF+D) ──
+      // records of 60 s that start at the minutes `from`; the samples keep the time that `rec` gave them
+      function gappy(r, from) {
+        var ch = r.signals['Leak.2s'],
+          d = new Float32Array(from.length * 30);
+        from.forEach(function (m, i) {
+          d.set(ch.data.subarray(m * 30, m * 30 + 30), i * 30);
+        });
+        return {
+          clock: r.clock,
+          continuity: 'D',
+          recDurSec: 60,
+          recordOnsets: from.map(function (m) {
+            return m * 60;
+          }),
+          signals: { 'Leak.2s': { data: d, fs: ch.fs, dim: ch.dim } }
+        };
+      }
+      function minutes(a, b) {
+        var out = [];
+        for (var m = a; m < b; m++) out.push(m);
+        return out;
+      }
+      function onsets(change) {
+        var r = gappy(rec(), minutes(0, 360));
+        change(r.recordOnsets, r);
+        return r;
+      }
+      var PAUSE = minutes(10, 100).concat(minutes(140, 360));
+      var paused = R.analyse([gappy(rec(), PAUSE)], [companion()], ring(-2));
+      T.eq(
+        'a file that starts late and has a gap of 40 min keeps each stretch at its own time',
+        JSON.stringify(paused.stretches.map(pickStart)),
+        JSON.stringify(
+          [
+            [22, 3],
+            [47, 4],
+            [81, 2.5],
+            [140, 4],
+            [190, 2],
+            [233, 4],
+            [301, 3]
+          ].map(planted)
+        )
+      );
+      T.ok('and the fall keeps its size', paused.change && near(paused.change.value, -2, 0.12), JSON.stringify(paused.change));
+      T.eq('a second copy of that file adds none', R.analyse([gappy(rec(), PAUSE), gappy(rec(), PAUSE)], [companion()], ring(-2)).stretches.length, 7);
+      T.eq('an EDF+D file with no gap reads as a plain file', JSON.stringify(R.analyse([onsets(function () {})], [companion()], ring(-2)).stretches), JSON.stringify(down.stretches));
+      [
+        [
+          'a record with no start',
+          function (o) {
+            o[200] = null;
+          }
+        ],
+        [
+          'a first record with no start',
+          function (o) {
+            o[0] = null;
+          }
+        ],
+        [
+          'a file with no starts at all',
+          function (o, r) {
+            r.recordOnsets = null;
+          }
+        ],
+        [
+          'a record that starts before the end of the one before it',
+          function (o) {
+            o[200] -= 30;
+          }
+        ],
+        [
+          'a record that starts four days late',
+          function (o) {
+            o[359] += 4 * 86400;
+          }
+        ]
+      ].forEach(function (c) {
+        var r = R.analyse([onsets(c[1])], [companion()], ring(-2));
+        T.eq(c[0] + ' refuses the file under its own name', JSON.stringify([r.reason, r.change, r.left]), '["record-time-unreadable",null,{"record-time-unreadable":1}]');
+      });
+      T.eq(
+        'a readable copy takes the place of one that cannot be read',
+        JSON.stringify(
+          (function (r) {
+            return [r.stretches.length, r.left];
+          })(
+            R.analyse(
+              [
+                onsets(function (o) {
+                  o[9] = null;
+                }),
+                rec()
+              ],
+              [companion()],
+              ring(-2)
+            )
+          )
+        ),
+        '[8,{}]'
+      );
 
+      // ── a leak that was not measured, and the files that are not in the figures ──
+      function blank(list, from) {
+        var r = rec(list);
+        r.signals['Leak.2s'].data.fill(NaN, from);
+        return r;
+      }
+      T.eq('a leak channel with no number is not a night with no leak', R.analyse([blank(null, 0)], [companion()], ring(-2)).reason, 'no-leak-sample');
+      T.eq('some numbers and no long leak stay a night with no long leak', R.analyse([blank([], 900)], [companion()], ring(-2)).reason, 'no-long-leak');
+      function later(r, hours) {
+        r.clock = { t0Ms: T0 - SHIFT + hours * 3600000 };
+        return r;
+      }
+      var partial = R.analyse([rec(), later(rec(null, ''), 7), later(blank(null, 0), 8), later(rec(), 40)], [companion()], ring(-2));
+      T.eq('each file that is left out counts under its reason', JSON.stringify(partial.left), '{"no-cpap-clock":1,"no-leak-unit":1,"no-leak-sample":1}');
+      T.eq('and the figures do not change', JSON.stringify([partial.change, partial.stretches]), JSON.stringify([down.change, down.stretches]));
+      R.render(doc, partial);
+      T.eq(
+        'the page names the three files with the reason of each',
+        (els.tiles.innerHTML.match(/not in these figures: 1 \((time on the clock|leak channel with no unit|leak channel with no sample)/g) || []).length,
+        3
+      );
+      R.render(doc, down);
+      T.ok('a night that uses each file says nothing of that', !/not in these figures/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+
+      // ── why a stretch has no figure ──
+      var PACKED = [];
+      for (var p = 0; p < 18; p++) PACKED.push([20 + p * 3.2, 3]);
+      var packed = R.analyse([rec(PACKED)], [companion()], ring(-2, null, PACKED));
+      T.ok('leaks close together take the time beside each other', packed.excluded['other-leaks-beside'] >= 14 && Object.keys(packed.excluded).length === 1, JSON.stringify(packed.excluded));
+      R.render(doc, packed);
+      T.ok(
+        'and the table says so, not that the SpO2 has a gap',
+        /other high leaks take the time/.test(els.stretches.innerHTML) && !/gap here|too little SpO₂/.test(els.stretches.innerHTML),
+        els.stretches.innerHTML
+      );
+      var bare = R.analyse(
+        [rec()],
+        [companion()],
+        ring(-2, function (s) {
+          return s > 42 * 60 && s < 57 * 60 && !(s >= 47 * 60 + 20 && s < 51 * 60 + 20);
+        })
+      );
+      T.eq('no SpO2 beside a stretch has its own reason', JSON.stringify(bare.excluded), '{"too-little-oxygen-beside":1}');
+      R.render(doc, down);
+      T.ok('the tile gives the rule for a stretch that counts', /at least 60 % of its length, and for 60 s or more beside it/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+
+      // ── the name of the night ──
+      T.ok('the head names the night', /^2026-01-10, mask on 22:00/.test(els.nightTag.textContent), els.nightTag.textContent);
+      R.render(doc, R.analyse([rec()], [], ring(-2)));
+      T.eq('and a night with no time takes that name away', els.nightTag.textContent, 'no night loaded');
       // ── refusals, each under its own name and with no figure ──
       function refuses(name, r, reason) {
         T.eq(name, JSON.stringify([r.reason, r.change]), JSON.stringify([reason, null]));
@@ -41777,12 +41931,48 @@
       T.ok('the rest still agrees', part.agree.mae < 0.6, JSON.stringify(part.agree));
       T.eq('a second copy of the card adds no window', R.analyse([flow(WAVE), flow(WAVE)], [companion()], [strap(WAVE)], 0).eligible, own.eligible);
 
+      // ── a card file that starts 5 min late and has a gap of 22 min (EDF+D), half a period of the planted wave ──
+      function gappy(change) {
+        var r = flow(WAVE),
+          ch = r.signals['Flow.40ms'],
+          on = [];
+        for (var m = 5; m < HOURS * 60; m++) if (m < 60 || m >= 82) on.push(m * 60);
+        var d = new Float32Array(on.length * 60 * FS);
+        on.forEach(function (sec, i) {
+          d.set(ch.data.subarray(sec * FS, (sec + 60) * FS), i * 60 * FS);
+        });
+        if (change) change(on);
+        return { clock: r.clock, continuity: 'D', recDurSec: 60, recordOnsets: on, signals: { 'Flow.40ms': { data: d, fs: FS, dim: ch.dim } } };
+      }
+      var paused = R.analyse([gappy()], [companion()], [strap(WAVE)], 0);
+      T.ok('the flow after a gap keeps its own time, so the strap still agrees', paused.agree && paused.agree.mae < 0.6, JSON.stringify(paused.agree));
+      T.eq('the night starts at the first record', paused.t0Ms, T0 + 5 * MIN);
+      T.ok(
+        'and no window lies in the gap',
+        paused.windows.length > 300 &&
+          !paused.windows.some(function (w) {
+            return w.tMs + MIN > T0 + 60 * MIN && w.tMs < T0 + 82 * MIN;
+          }),
+        String(paused.windows.length)
+      );
+      var timeless = gappy(function (on) {
+        on[100] = null;
+      });
+      var lost = flow(WAVE);
+      lost.clock = { t0Ms: T0 - SHIFT + 40 * 3600000 };
+      R.render(doc, R.analyse([flow(WAVE), lost], [companion()], [strap(WAVE)], 0));
+      T.ok('the page names a flow file that is not in the figures', /not in these figures: 1 \(time on the clock/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      T.ok('the head names the night', /^2026-01-10, mask on 22:00/.test(els.nightTag.textContent), els.nightTag.textContent);
+      R.render(doc, R.analyse([], [companion()], [], 0));
+      T.eq('and a night with no flow takes that name away', els.nightTag.textContent, 'no night loaded');
+
       // ── refusals, each under its own name and with no figure ──
       var brief = phase(wave, 1 / 2);
       var short = R.analyse([flow(brief)], [companion()], [strap(brief)], 0);
       [
         ['no flow file', R.analyse([], [companion()], [strap(brief)], 0), 'no-flow-file'],
         ['no clock file', R.analyse([flow(brief)], [], [strap(brief)], 0), 'no-cpap-clock'],
+        ['a record with no start', R.analyse([timeless], [companion()], [strap(brief)], 0), 'record-time-unreadable'],
         ['no strap', R.analyse([flow(brief)], [companion()], [], 0), 'no-signal-file'],
         ['a step in the seam file', R.analyse([flow(brief)], [companion()], [strap(brief)], 1), 'clock-seam'],
         ['a stamp that went back', R.analyse([flow(brief)], [companion()], [{ rows: strap(brief).rows, back: true }], 0), 'clock-seam'],
@@ -42550,7 +42740,9 @@
       );
       C.render(doc, quiet);
       T.ok('a quiet night says what it looked for', /200 ms or more/.test(els.steps.innerHTML), els.steps.innerHTML);
+      var named = els.nightTag.textContent;
       C.render(doc, C.analyse([], []));
+      T.eq('a night with no arrival log takes the name of the night before away', JSON.stringify([/^\d{4}-\d\d-\d\d /.test(named), els.nightTag.textContent]), '[true,"no night loaded"]');
       T.eq('a refusal hides the cards it has no answer for', JSON.stringify([els.cChart.hidden, els.cSteps.hidden, els.cPairs.hidden]), '[true,true,true]');
     });
     /* ════ PAT CLASSIC VS FUSED — render() EXECUTED on a whole result (owner-ordered audit, 2026-09-28) ════════
