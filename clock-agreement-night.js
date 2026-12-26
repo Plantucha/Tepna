@@ -616,17 +616,34 @@
     return out;
   }
 
+  /* How long a stream recorded. The host stamps cannot say it: a step of the host clock is in their
+     difference, so 4 hours with a step of one hour read as 5 h or as 3 h. The device counter did not take
+     that step. A DRAWN device column is no clock, so the host span stands for it. At a confirmed step
+     where the device ran ahead and the host did not run back, the device counter can be the one that
+     moved, and the host's elapsed time is taken for that one interval. */
+  function recordedMs(seg, s) {
+    if (s.deviceDrawn === true) return s.t1Ms - s.t0Ms;
+    var ms = seg.dev[seg.dev.length - 1] - seg.dev[0];
+    s.steps.forEach(function (x) {
+      if (!(x.i0 > 0)) return;
+      var h = seg.host[x.i0] - seg.host[x.i0 - 1],
+        d = seg.dev[x.i0] - seg.dev[x.i0 - 1];
+      if (h >= 0 && d - h > JUMP_MS) ms -= d - h;
+    });
+    return ms;
+  }
+
   // the stream that speaks for a device: the steadiest of those that cover most of its longest one
   function speaker(list) {
     var top = Math.max.apply(
       null,
       list.map(function (s) {
-        return s.t1Ms - s.t0Ms;
+        return s.recordedMs;
       })
     );
     return list
       .filter(function (s) {
-        return s.t1Ms - s.t0Ms >= 0.9 * top;
+        return s.recordedMs >= 0.9 * top;
       })
       .sort(function (x, y) {
         return x.jitterMs - y.jitterMs;
@@ -637,7 +654,9 @@
     var out = [];
     parsed.meas.forEach(function (m) {
       m.segs.forEach(function (g, i) {
-        out.push(stream(file, m.meas, g, i + 1, m.segs.length));
+        var s = stream(file, m.meas, g, i + 1, m.segs.length);
+        s.recordedMs = recordedMs(g, s);
+        out.push(s);
       });
     });
     return out;
@@ -873,7 +892,7 @@
               ' ms: ' +
               short
                 .map(function (s) {
-                  return s.name + ' ' + streamName(s.meas) + ' at ' + clock(s.t0Ms) + ' (' + len(s.t1Ms - s.t0Ms) + ')';
+                  return s.name + ' ' + streamName(s.meas) + ' at ' + clock(s.t0Ms) + ' (' + len(s.recordedMs) + ')';
                 })
                 .join(' · ') +
               '. The search needs ' +
@@ -938,7 +957,7 @@
         order.push(refused[k]);
       }
       refused[k].n++;
-      refused[k].ms += s.t1Ms - s.t0Ms;
+      refused[k].ms += s.recordedMs;
     });
     good.sort(function (a, b) {
       return a.name < b.name ? -1 : a.name > b.name ? 1 : a.t0Ms - b.t0Ms;

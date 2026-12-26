@@ -43133,6 +43133,23 @@
         !!ringStep.streams[0].reason && ringStep.streams[0].deviceDrawn === true && ringStep.steps.length === 0,
         JSON.stringify([ringStep.streams[0].reason, ringStep.streams[0].deviceDrawn])
       );
+      /* The recorded time is the device's elapsed time. The host span holds a step of the host clock
+         (row 2026-12-26-the-clock-page-gives-the-host-span-as-the-recorded-time). */
+      var hoursOf = function (more) {
+        var s = dev(H10, [st('ECG', 0, Object.assign({ min: 240 }, more))]);
+        return s
+          .map(function (x) {
+            return (x.recordedMs / 3600000).toFixed(2) + ' of ' + ((x.t1Ms - x.t0Ms) / 3600000).toFixed(2);
+          })
+          .join(', ');
+      };
+      T.eq('CONTROL · 4 h with no step read 4 h', hoursOf({}), '4.00 of 4.00');
+      T.eq('a host step of +1 h is not recorded time', hoursOf({ hostAt: 90, hostBy: 3600000 }), '4.00 of 5.00');
+      T.eq('a host step of -1 h takes no recorded time away', hoursOf({ hostAt: 90, hostBy: -3600000 }), '4.00 of 3.00');
+      T.eq('a device counter that jumps ahead adds no recorded time', hoursOf({ at: 90, by: -3600000 }), '4.00 of 4.00');
+      T.eq('a silence of 10 minutes stays in the time, as before', hoursOf({ holeAt: 90, hole: 600000 }), '4.00 of 4.00');
+      T.eq('a counter that starts again gives two parts, and they add up', hoursOf({ resetAt: 60, hostAt: 90, hostBy: 3600000 }), '1.00 of 1.00, 3.00 of 4.00');
+      T.eq('a drawn column is no clock, so its host span stands', ringStep.streams[0].recordedMs, ringStep.streams[0].t1Ms - ringStep.streams[0].t0Ms);
       [10, 40, 90, 150].forEach(function (sec) {
         var h = { at: 90, by: 500, holeAt: 90, hole: sec * 1000 };
         T.eq('F2 · a true silence of ' + sec + ' s is still a new connection', said(two(180, h, {})), 'H10 reconnect 0.5');
