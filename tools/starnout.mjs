@@ -118,6 +118,14 @@ export function loadOld(root = ROOT) {
   const [a, b] = ['ecgdex-profile.js', 'ppgdex-profile.js'].map((f) => formulaFrom(readFileSync(join(root, f), 'utf8'), f));
   return { a, b };
 }
+/** Loads the detector and both copies of the formula. A source that does not load is a refusal (gate 7). */
+export function sources(realm = makeRealm, old = loadOld) {
+  try {
+    return { ctx: realm(), f: old() };
+  } catch (e) {
+    refuse('a source file does not load: ' + String((e && e.message) || e));
+  }
+}
 /** The medians of women and of men, in ms, at the centre of each age group. */
 export const VOSS = [
   [29.5, 38.4, 36.2],
@@ -539,8 +547,8 @@ function runReal(dirs, json) {
     if (red) refuse('a leg of the self-test is red');
     const why = stampReason();
     if (why) refuse(why);
-    const f = loadOld();
-    const s = study(makeRealm(), f.a, dirs);
+    const { ctx, f } = sources();
+    const s = study(ctx, f.a, dirs);
     if (!s.results) {
       verdict = notRun(s.reason);
       out.push({ gate2: s.gate2 });
@@ -638,7 +646,7 @@ export function madeUpRows(f, k, sizes, { spread = 0.1, seed = 7, lost = {} } = 
 const SIZES = [148, 100, 68, 43];
 
 export function verdictSample() {
-  const old = loadOld().a;
+  const old = sources().f.a;
   const rows = madeUpRows(old, 1, SIZES);
   return verdictObject(rows, judge(rows, old), judge(rows, tableRmssd), { commit: null, commitReason: '--verdict-sample: made-up persons, no code identity claimed', at: '2026-12-26T00:00:00Z' });
 }
@@ -661,8 +669,7 @@ export function selftest(say = console.log) {
     }
     return null;
   };
-  const ctx = makeRealm();
-  const f = loadOld();
+  const { ctx, f } = sources();
   const old = f.a;
 
   /* gate 1 */
@@ -751,6 +758,22 @@ export function selftest(say = console.log) {
   const shift = marks.map((m) => ({ ...m, sample: m.sample + WIN_START * 1000 }));
   ok('marks: a beat that is not normal takes its pairs away, and the rest give 40 ms', Math.abs(markRmssd(shift, 1000, WIN_START * 1000) - 40) < 1e-9, markRmssd(shift, 1000, WIN_START * 1000));
   ok('marks: 100 pairs give a value and 99 do not', markRmssd(shift.slice(60, 162), 1000, WIN_START * 1000) !== null && markRmssd(shift.slice(60, 161), 1000, WIN_START * 1000) === null);
+
+  const broken = () => {
+    throw new Error('module not found: made-up.js');
+  };
+  ok('gate 7: a detector that does not load refuses and names the file', /does not load: .*made-up\.js/.test(refused(() => sources(broken, loadOld)) || ''));
+  ok(
+    'gate 7: a formula file that is absent refuses',
+    /does not load/.test(
+      refused(() =>
+        sources(
+          () => ctx,
+          () => loadOld(join(ROOT, 'no-such-folder'))
+        )
+      ) || ''
+    )
+  );
 
   /* the two sets, end to end */
   const tmp = mkdtempSync(join(tmpdir(), 'starnout-'));
@@ -848,6 +871,16 @@ export function selftest(say = console.log) {
   return bad ? 1 : 0;
 }
 
+/** A refusal outside a run also stops with exit 2. */
+function guarded(argv) {
+  try {
+    return main(argv);
+  } catch (e) {
+    if (!(e instanceof Refusal)) throw e;
+    console.error('starnout: ' + e.message);
+    return 2;
+  }
+}
 function main(argv) {
   const chk = checkArgv(argv, { valued: ['--fantasia', '--aging'], boolean: ['--selftest', '--verdict-sample', '--run', '--json'] });
   if (!chk.ok) {
@@ -865,4 +898,4 @@ function main(argv) {
   return 2;
 }
 
-if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
+if (isCliEntry(import.meta.url)) process.exit(guarded(process.argv.slice(2)));
