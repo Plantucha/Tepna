@@ -5687,6 +5687,7 @@ for (const p of work) {
         const mr = PpgDex.computeResult(mrec, { ...COMMON, epochWindow, source: 'muse-forehead-ppg' });
         mr.opticalDevice = 'Muse';
         const mex = PpgDex.buildNodeExport(mr, COMMON);
+        annotateNoStart(mex, mrec, `${p.key}: forehead PPG`);
         const mh = hoursOf(mex);
         if (!KEEP_DAYTIME && mh != null && mh < MIN_HOURS) console.log(`    ⊘ PpgDexForehead  ${mh.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
         else writeExport(dir, 'PpgDexForehead', p.key, mex);

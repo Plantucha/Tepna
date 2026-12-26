@@ -471,9 +471,13 @@ ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments'
 for (const [call, leg] of [
   ['annotateNoStart(ex, rec, `${p.key}: ECG`)', 'ECG'],
   ['annotateNoStart(ex, rec, `${p.key}: PPG`)', 'PPG'],
-  ['annotateNoStart(fex, frec, `${p.key}: O2Ring PPG`)', 'O2Ring PPG']
+  ['annotateNoStart(fex, frec, `${p.key}: O2Ring PPG`)', 'O2Ring PPG'],
+  ['annotateNoStart(mex, mrec, `${p.key}: forehead PPG`)', 'forehead PPG']
 ])
   ok(imports(tb, 'annotateNoStart') && tb.includes(call), `the ${leg} export names a fragment with no start`);
+/* The forehead leg had the merge and not the call (Wren, board #28100). A fifth merge owes a call too. */
+const callsOf = (re) => (tb.match(re) || []).length;
+eq(callsOf(/\bannotateNoStart\(/g), callsOf(/\bmerge(?:Ecg|Ppg)\(/g), 'each merge of the fold has its call that names a fragment with no start');
 
 /* The sigma-window tool's own two rows: no text join of a night's parts, and no parser of its own.
    Both are stated as an ABSENCE, which is the half a positive assertion cannot cover — the join and
@@ -521,6 +525,9 @@ for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
   const p = mergePpg([ppg(0, 10, 55), ppg(Number.NaN, 11, 55), ppg(60_000, 10, 55)], sink());
   same(Fold.noStartLeftOutBlock(p), named('no-start-time', [{ samples: 11, sampleRateHz: 55, durationSec: 0.2 }]), 'and so does the PPG block');
   same([p.n, p.relSec.length], [20, 20], '…and the merged PPG record keeps its good samples');
+  const both = sink();
+  mergePpg([ppg(0, 10, 55), ppg(Number.NaN, 11, 55), ppg(60_000, 4, 176)], both);
+  same([both.lines.length, both.lines.filter((l) => l.includes('different sample rate')).length], [2, 1], 'the PPG merge gives each of its warnings to the caller');
   for (const fs of [Number.NaN, null, 0]) {
     const m = mergeEcg([ecg(0, 1300), { ...ecg(Number.NaN, 260), fs }], sink());
     same(Fold.noStartLeftOutBlock(m).noStartLeftOut.fragments, [{ samples: 260, sampleRateHz: null, durationSec: null }], `a fragment with a rate of ${fs} has no known length`);
