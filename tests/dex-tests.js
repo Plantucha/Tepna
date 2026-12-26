@@ -61868,6 +61868,15 @@
         return [b.ok, b.ppm, b.ppmReason];
       };
       T.eq('the export of a night with no log names the reason', why([{}]), [false, null, 'no-ring-clock-log']);
+      T.eq('…and names no source and no anchor count', [O.hostAxisBlock([{}]).source, O.hostAxisBlock([{}]).anchors], [null, null]);
+      T.eq(
+        'an export with no night says so',
+        [why([]), why(null)],
+        [
+          [false, null, 'no-night'],
+          [false, null, 'no-night']
+        ]
+      );
       T.eq('…and so does an export of two nights, even when each has an axis', why([{ rtcDrift: d }, { rtcDrift: d }]), [false, null, 'multiple-nights']);
       var few = O.rtcDrift(
         nightOf(),
@@ -111226,6 +111235,17 @@
       T.eq('stage depth · a stage with no depth writes its row and does not throw', dr[0], '  Nadir@REM (deepest% / mean% / n),depth not recorded / 3');
       T.eq('stage depth · the mean divides by the events with a depth, and the row names them', dr[1], '  Nadir@Light (deepest% / mean% / n),7.0 / 6.0 / 4 (depth on 2)');
       T.eq('stage depth · CONTROL · a fully measured stage keeps its bytes', dr[2], '  Nadir@Deep (deepest% / mean% / n),4.0 / 3.0 / 3');
+      /* ∅ The CS score of the same CSV: its block is cut from the page source and run with the real `csvNum`. */
+      var numFn = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function csvNum\(v\) \{[\s\S]*?^\}\n/m) || [''])[0];
+      var psCut = (appSrc25.match(/ {4}if \(n\.patScore\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      T.ok('CS cell · ANTI-VACUITY · the helper and the block were cut from their sources', numFn.length > 0 && /PATTERN SCORES/.test(psCut));
+      var csCell = function (cs) {
+        var lines = [];
+        new Function('lines', 'n', numFn + psCut)(lines, { patScore: { csScore: cs, csLabel: 'L' } });
+        return lines[2];
+      };
+      T.eq('CS cell · a null score writes an empty cell', csCell(null), '  Cheyne-Stokes Score (0-3),');
+      T.eq('CS cell · CONTROL · a measured 0 is written', csCell(0), '  Cheyne-Stokes Score (0-3),0');
       var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
       var durAt = noDur.indexOf('>Duration</div>');
       var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
@@ -113231,6 +113251,13 @@
         };
         // the qualifier still FIRES at the same gate — this is a wording fix, not a retune
         T.ok('csScore 2 still emits a CS qualifier (the >= 2 gate is unchanged)', /CS pattern indicators/.test(imp(2, 0)));
+        // ∅ The lead on the CS score: a null score is stated, and a measured one keeps its count.
+        var csLead = function (cs) {
+          var lead = [{ key: 'cs', label: 'Cheyne-Stokes', score: 5, detail: '' }];
+          return bi({ stats: { minSpo2: 90 }, patScore: { csScore: cs } }, lead, lead);
+        };
+        T.ok('a null CS score leads with "CS unavailable"', /CS unavailable/.test(csLead(null)) && !/null/.test(csLead(null)), csLead(null));
+        T.ok('CONTROL · a CS score of 1 leads with its count', /CS indicators 1\/3/.test(csLead(1)), csLead(1));
         T.ok('csScore 1 emits none — the gate is >= 2, not >= 1', !/CS pattern/.test(imp(1, 0)));
         T.ok('csScore 3 emits it too', /CS pattern indicators/.test(imp(3, 0)));
         // …and it now SURFACES the score it is asserting from, rather than a bare adjective
@@ -197817,6 +197844,11 @@
         var odiOnly = NS._bare.computePatternScores(null, null, null, [], { rate: 12 });
         T.eq('…one measured input that rules an indicator out is a reading', odiOnly, { csScore: 0, csLabel: '0/3 indicators (1 of 4 read)', csRead: 1 });
         T.eq('…and an absent ODI-4 beside six episodes is not', NS._bare.computePatternScores(null, { episodeCount: 6 }, null, [], { rate: null }).csRead, 0);
+        // The CS branch asks for 5 episodes, so 4 decide it with no ODI-4. 4 and 5 both decide the arousal branch.
+        var noOdi = function (ep) {
+          return NS._bare.computePatternScores(null, { episodeCount: ep }, null, [], { rate: null }).csRead;
+        };
+        T.eq('…an absent ODI-4 is read beside 4 episodes, and not beside 5', [noOdi(4), noOdi(5)], [2, 1]);
       }
       /* mutant: bool && → ||  @ var periodic = best >= cfg.PB_MIN_CYCLES && cv !== null && cv < cfg.PB_MAX_CYCLE_CV;
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly identifies whether SpO2 data shows periodic patterns or not, distinguishing between tru */
