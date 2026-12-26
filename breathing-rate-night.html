@@ -650,6 +650,12 @@ body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display: block !important; }
 
+/* A chart card stacks its title, its caption and its canvas. As a flex row it pushes the canvas past
+   the card edge, and `overflow: hidden` cuts the chart off. */
+body[data-mode="advanced"] .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="research"]  { display: block !important; }
+
 
 /* ════════════════════════════════════════════════════════════════════════
    §10  BUTTONS
@@ -43992,7 +43998,12 @@ const PpgDex = window.PpgDex;
       var c = Math.round(a.refIdx[k]);
       return Math.max.apply(null, rec.int16.slice(Math.max(0, c - 2), c + 3));
     });
-    return beatRun(rec.t0Ms, a.tt, a.nn, high, a.nnCorrected, goesBack(text));
+    /* An interval that spans a hole in the rows is the hole itself, so `beatRun` cannot see it by its time step, and its
+       length counted as cover (Tern #22613). The engine marks such an interval in `nnSpansGap`, and it covers nothing. */
+    var lost = Array.from(a.nn, function (_, i) {
+      return !!(a.nnCorrected && a.nnCorrected[i]) || !!(a.nnSpansGap && a.nnSpansGap[i]);
+    });
+    return beatRun(rec.t0Ms, a.tt, a.nn, high, lost, goesBack(text));
   }
   function ppgBeats(text, blanks) {
     var rec = parsed(P.parsePPG(text, { runsText: blanks }), 'ch'),
