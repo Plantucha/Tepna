@@ -1,12 +1,11 @@
 # SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
 # SPDX-License-Identifier: Apache-2.0
-# The script is host-local and is not in the repo. It packs loose objects only, and removes no old pack.
 [Unit]
 Description=Kestrel — daily incremental repack of the rig repo (owner 2026-12-25)
 
 [Service]
 Type=oneshot
-ExecStart=%h/kestrel-keep/repack-daily.sh
+ExecStart=%h/Tepna/tools/repack-daily.sh
 Nice=19
 IOSchedulingClass=idle
 MemoryMax=4G
