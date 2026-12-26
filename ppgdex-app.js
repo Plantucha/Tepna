@@ -115,6 +115,16 @@ import { PPGUI } from './ppgdex-render.js';
     n('unverifiedSteps', 'record step with no host stamp to check a loss of 256');
     return bits.length ? name + ': ' + bits.join(', ') : null;
   }
+  /* The clock-seam file of a headband recording, ready for `parsePPG`, or null. The primary has the name
+     `…_PPG.txt` that the loader gave to the optical samples of `…_RAW.txt`. Only the seam file of the
+     same recording is taken: the name of a headband has no device key, so a nearest stamp could take the
+     file of another stream. PURE, so the suite reads it with no DOM. */
+  function museSeamsOf(primaryName, items, leadMs, toText) {
+    if (!/_PPG\.txt$/i.test(primaryName)) return null;
+    const want = primaryName.replace(/_PPG\.txt$/i, '_RAWSEAMS.txt').toUpperCase();
+    const hit = (items || []).find((p) => String(p.name).toUpperCase() === want);
+    return hit && typeof hit.text === 'string' ? { name: hit.name, text: toText(hit.text, leadMs) } : null;
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -168,6 +178,7 @@ import { PPGUI } from './ppgdex-render.js';
     const seq = ++SEQ;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const museLeadMs = {}; // per optical primary, the device time from the first packet to the first optical sample
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
@@ -181,6 +192,7 @@ import { PPGUI } from './ppgdex-render.js';
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
+          if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
@@ -260,7 +272,7 @@ import { PPGUI } from './ppgdex-render.js';
             // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
             // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
             // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-            const seams = isMuse(pf.name) ? null : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
+            const seams = isMuse(pf.name) ? museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText) : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
@@ -323,6 +335,8 @@ import { PPGUI } from './ppgdex-render.js';
           rec.companions.runs = runsF ? runsF.name : null; // §3.2 — which validity sidecar fed parsePPG, or none
           rec.companions.accruns = accRunsF ? accRunsF.name : null; // and which one fed the ACC parse
           rec.companions.seams = seamsF ? seamsF.name : null; // §4 — which clock-seam sidecar fed parsePPG, or none
+          // the planner sets a `_RAWSEAMS` file aside by its name; one that fed a parse was not set aside
+          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => x.name !== seamsF.name);
           if (markF) {
             const rows = markF.text.split(/\r?\n/);
             const mk = [];

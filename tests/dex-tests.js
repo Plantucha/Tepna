@@ -64335,6 +64335,18 @@
       T.eq('EVX-1 · with no host stamp, each of the 59 record steps is unverified', blind.finish().info.unverifiedSteps, 59);
       T.eq('an optical record of the other size answers no sample', M.optics4({ tag: M.TAG_OPTICS, data: new Uint8Array(40) }), null);
 
+      /* THE LEAD · the device time from the first packet of the file to the first optical sample. `file`
+         writes a device time of 1 ns in each row, so `at` puts another one in its place. */
+      var at = (text, ns) => text.replace(/;1;0;/g, ';' + ns + ';0;');
+      var bare = (ns) => '2026-11-18T21:55:00.000;' + ns + ';0;1;00\n';
+      var lead = (text) => convert(text).info.leadNs;
+      T.eq('a file that starts with an optical packet has a lead of 0', lead(at(file(3), 5000)), 0);
+      T.eq('an earlier packet with no optical sample gives the lead', lead(bare(1000) + at(file(3), 300000001000)), 300000000000);
+      T.eq('a packet with no device time does not start the count', lead(bare('') + bare(1000) + at(file(3), 6000)), 5000);
+      T.eq('an optical packet with no device time leaves the lead unknown', lead(bare(1000) + at(file(3), '')), null);
+      T.eq('a refused row before the first packet leaves the lead unknown', lead('torn\n' + bare(1000) + at(file(3), 6000)), null);
+      T.eq('a file with no optical sample has no lead', lead(bare(1000)), null);
+
       /* The device writes a record that starts just before a fold as a NEGATIVE time. Read unsigned, the
          step into it is 67.1 ms too long and the next one 67.1 ms too short. */
       var signed = convert(file(60, (i) => ({ neg: i % 7 === 3 })));
@@ -118697,6 +118709,82 @@
       T.eq('export · carries the count and the epoch reason', [mo.sensorOffEpochs, mo.activitySeries[5].reason], [5, 'sensor-off']);
       if (env.MOTIONUI && env.MOTIONUI.actigraphyPop) T.ok('screen · the population line names the refused epochs', /5 refused as sensor off/.test(env.MOTIONUI.actigraphyPop(sum.activity)));
     });
+
+    group('The seam file of a headband reaches PpgDex on the axis of its optical samples', 'ppgdex-dsp · ppgdex-app · muse-frame · clock-contract · absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.museSeamsText !== 'function') {
+        T.ok('PPGDSP.museSeamsText is in this lane', false, 'missing');
+        return;
+      }
+      /* The box starts the frame file 300 s before the first optical sample. At 1800 s of the optical
+         record the host clock goes back by 2 h, so the stamp of the seam is before the record, and only
+         `at_rel_ms` can place it. */
+      var T0 = Date.UTC(2026, 5, 17, 1, 0, 0),
+        LEAD = 300000,
+        stamp = new Date(T0 + 1800000 - 7200000).toISOString().replace('Z', ''),
+        line = function (idx, rel) {
+          return stamp + ';' + idx + ';50.000;-7199950.000;7200000.000;0.000;' + rel;
+        },
+        HEAD = '# stream=muse rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host device_axis=device-clock\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n',
+        FINAL = '# final stream=muse seams=1 examined=50000 failures=0\n',
+        one = HEAD + line(900, '2100000.000') + '\n' + FINAL,
+        rel = [],
+        i;
+      for (i = 0; i <= 3600; i++) rel.push(i);
+      var rels = function (text, lead) {
+        return P.parsePpgSeams(P.museSeamsText(text, lead)).rows.map(function (r) {
+          return r.atRelMs;
+        });
+      };
+      var place = function (text) {
+        var p = P.placeRecordedPpgSeams(P.parsePpgSeams(text).rows, T0, rel, rel.length);
+        return [p.seamIdx.join(), p.placed, p.beforeStart];
+      };
+      var raw = P.parsePpgSeams(one),
+        got = P.parsePpgSeams(P.museSeamsText(one, LEAD));
+      T.eq('control: the file as it is reads as another stream', [raw.streamKnown, raw.rows.length, raw.rejected], [false, 0, 1]);
+      T.eq('the file for the optical samples reads as the stream of this node', [got.streamKnown, got.rows.length, got.rejected], [true, 1, 0]);
+      T.eq('…and keeps its bound, its axis and its count', [got.boundMs, got.deviceAxis, got.seamsReported, got.examined], [250, 'device-clock', 1, 50000]);
+      T.eq('the time of the seam counts from the first optical sample', got.rows[0].atRelMs, 1800000);
+      T.eq('a packet number names no optical sample, so it is absent', got.rows[0].idx, null);
+      T.eq('the stamp and the two steps do not change', [got.rows[0].tMs, got.rows[0].deviceStepMs, got.rows[0].phoneDeltaMs], [T0 + 1800000 - 7200000, 50, -7199950]);
+      T.eq('the seam lands at its place in the optical record', place(P.museSeamsText(one, LEAD)), ['1800', 1, 0]);
+      T.eq('control: a change of the name only does not place it', place(one.replace(/stream=muse/g, 'stream=ppg')), ['', 0, 1]);
+      T.eq('∅ with no lead the time is absent, and the row stays', [rels(one), rels(one, null), rels(one, NaN)], [[null], [null], [null]]);
+      T.eq('∅ an empty time stays absent and does not become 0', rels(HEAD + line(900, '') + '\n', 0), [null]);
+      T.eq('a lead of 0 is a lead', rels(one, 0), [2100000]);
+      T.eq('a session after a final line counts from its own first packet, so its time is absent', rels(one + line(950, '5000.000') + '\n' + FINAL, LEAD), [1800000, null]);
+      T.eq('a session that stopped with no final line shows by its packet number', rels(HEAD + line(900, '2100000.000') + '\n' + line(12, '5000.000') + '\n', LEAD), [1800000, null]);
+      T.eq('two seams of one session both move', rels(HEAD + line(900, '2100000.000') + '\n' + line(901, '2100050.000') + '\n', LEAD), [1800000, 1800050]);
+      T.eq('a CRLF file reads the same', rels(one.replace(/\n/g, '\r\n'), LEAD), [1800000]);
+      T.eq('another stream keeps its name, so the reader refuses it', P.parsePpgSeams(P.museSeamsText(one.replace(/stream=muse/g, 'stream=acc'), LEAD)).rejectedReasons, ['stream=acc']);
+      T.eq('∅ no file is no text', P.museSeamsText(null, LEAD), null);
+
+      var app = (env.sources && env.sources['ppgdex-app.js']) || ''; // both lanes load it
+      if (!app) {
+        T.skip('the page pairs the file', 'ppgdex-app.js is not readable in this runner');
+        return;
+      }
+      var a = app.indexOf('  function museSeamsOf('),
+        b = a >= 0 ? app.indexOf('\n  }\n', a) : -1;
+      T.ok('ppgdex-app declares museSeamsOf', a >= 0 && b > a);
+      if (!(a >= 0 && b > a)) return;
+      var of = new Function(app.slice(a, b + 4) + '\nreturn museSeamsOf;')();
+      var items = [
+        { name: 'Muse_S_AAAA_20260617_020000_RAWSEAMS.txt', text: 'other night' },
+        { name: 'Polar_VeritySense_A_20260617_010000_PPGSEAMS.txt', text: 'arm sensor' },
+        { name: 'Muse_S_AAAA_20260617_010000_RAWRUNS.txt', text: 'gaps' },
+        { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own' }
+      ];
+      var tag = function (text, lead) {
+        return text + '@' + lead;
+      };
+      T.eq('the page takes the seam file of the same recording', of('Muse_S_AAAA_20260617_010000_PPG.txt', items, 7, tag), { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own@7' });
+      T.eq('…and none when that recording has none', of('Muse_S_AAAA_20260617_030000_PPG.txt', items, 7, tag), null);
+      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText)').length - 1, 1);
+      T.eq('the lead of the frame file is kept in ms', app.split('museLeadMs[name] = got.info.leadNs / 1e6').length - 1, 1);
+    });
+
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
        `2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar`) ════════════════════════
        The groups above wired ECGDex. `capture-host/writers.py` constructs a `_SeamSidecar` for EVERY

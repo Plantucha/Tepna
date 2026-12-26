@@ -1547,6 +1547,40 @@
     };
   }
 
+  /* THE SEAM FILE OF A HEADBAND, FOR ITS OPTICAL SAMPLES. The headband has one frame file, and the seam
+     file beside it says `stream=muse`. `parsePpgSeams` refuses that name as another stream, which is
+     correct for a file that a nearest-stamp pick hands over. The caller here paired the file with the
+     frames that hold the optical samples. PpgDex and the PAT worker both load this file, so the change of
+     name is in this one place.
+     The name alone is not sufficient. `at_rel_ms` counts from the first PACKET, and the record starts at
+     the first OPTICAL sample. `leadMs` is the device time between the two (`info.leadNs` of
+     `MuseFrame.OpticsPpg`). `idx` counts packets, so it names no optical sample. A value that cannot be
+     put on the optical axis is written `nan`, which the reader takes as absent: with no `leadMs`, and in
+     a later session of the recorder, which counts from its own first packet. A `# final` line ends a
+     session. A session that stopped with no such line shows only where `idx` does not increase. */
+  function museSeamsText(text, leadMs) {
+    if (text == null) return null;
+    let known = typeof leadMs === 'number' && isFinite(leadMs),
+      lastIdx = -Infinity;
+    return String(text)
+      .split(/\r?\n/)
+      .map(function (line) {
+        if (/^\s*#/.test(line)) {
+          if (/^\s*#\s*final\b/.test(line)) known = false;
+          return line.replace(/\bstream=muse\b/i, 'stream=ppg');
+        }
+        const c = line.split(';');
+        if (c.length < 7 || /^\s*phone_ts\s*$/.test(c[0])) return line;
+        const at = c[6].trim() === '' ? NaN : +c[6];
+        if (+c[1] <= lastIdx) known = false;
+        lastIdx = +c[1];
+        c[1] = 'nan';
+        c[6] = known && isFinite(at) ? (at - /** @type {number} */ (leadMs)).toFixed(3) : 'nan';
+        return c.join(';');
+      })
+      .join('\n');
+  }
+
   /* Attaches the parsed seam sidecar to a record and returns the SAME record. One body, so the
      browser road, `compute()`'s text road and any streamed caller reach the same validity — the
      lesson #4413 paid for one node over, where a sidecar wired into the parser missed the app's
@@ -10784,6 +10818,7 @@
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
+    museSeamsText,
     ringRawAxis, // exported for its own legs (Tern #25122)
     placeRecordedPpgSeams,
     attachPpgSeams,
