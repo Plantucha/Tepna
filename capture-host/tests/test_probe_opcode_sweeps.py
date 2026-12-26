@@ -63,6 +63,14 @@ def _no_baseline_wait(monkeypatch):
     monkeypatch.setattr(pms, "SEND_SPACING_S", 0.0)
     monkeypatch.setattr(pms, "REPLY_TIMEOUT_S", 0.01)
 
+    # NO TEST MAY USE A REAL RADIO. A test that reaches the scan without its own stub gets a refusal; both
+    # sweeps share this class.
+    async def _no_scan(*a, **k):
+        raise AssertionError("a test tried to scan with a real adapter")
+
+    monkeypatch.setattr(pms.BleakScanner, "find_device_by_address", _no_scan)
+    monkeypatch.setattr(pms, "require_free_link", lambda: None)  # no test asks this machine for its daemon
+
 
 # FIRST IN THE FILE ON PURPOSE: mutmut stops at the first failing test, and a mutant that drops a
 # reply timeout makes every UNBOUNDED sweep test below wait forever. These bounded tests fail it in
@@ -126,9 +134,10 @@ def test_control_send_spaces_writes_the_cmd_and_returns_the_FRESH_reply(monkeypa
     monkeypatch.setattr(pms, "SEND_SPACING_S", 0.007)
     monkeypatch.setattr(pms.asyncio, "sleep", rec_sleep)
     c = pms.Control(None)
-    c.client = _Link(c.q, reply=b"fresh")
+    fresh = bytes([0xF0, 0x05, 0xFF, 0x00, 0x00])  # a reply is a frame that NAMES the opcode asked for
+    c.client = _Link(c.q, reply=fresh)
     c.q.put_nowait(b"stale")
-    assert _bounded(c.send(b"\x05")) == b"fresh"
+    assert _bounded(c.send(b"\x05")) == fresh
     assert slept == [0.007] and c.client.writes == [(pms.pmd.PMD_CONTROL, b"\x05", True)]
     assert c.q.empty()
 
@@ -154,13 +163,24 @@ def test_control_send_returns_None_on_no_reply_and_honours_an_explicit_timeout(m
 # ══ Polar PMD sweep ══════════════════════════════════════════════════════════════════════════════════
 
 
-def _ack(status=0x00, op=0x05):
-    return bytes([0xF0, op, 0xFF, status, 0x00])
+def _ack(status=0x00, op=0x05, meas=0xFF):
+    return bytes([0xF0, op, meas, status, 0x00])
+
+
+def _status(*active):
+    """A success reply to the status read: PPG and ACC named, each `(measurement, state)` of `active` set."""
+    states = {pmd.PPG: 0, pmd.ACC: 0, **dict(active)}
+    return _ack(0x00, 0x05) + bytes((s << 6) | m for m, s in states.items())
+
+
+_IDLE = _status()
 
 
 class _PmdClient:
+    """A device that is idle and answers every read, unless `replies` says otherwise for an opcode."""
+
     def __init__(self, replies=None, default=0x01):
-        self.replies, self.default, self.writes, self._cb = replies or {}, default, [], None
+        self.replies, self.default, self.writes, self._cb = {0x05: _IDLE, **(replies or {})}, default, [], None
         self.is_connected = True
         self.services = ["gatt"]
 
@@ -182,7 +202,7 @@ class _PmdClient:
     async def write_gatt_char(self, _c, data, response=False):
         op = data[0]
         self.writes.append(bytes(data))
-        r = self.replies.get(op, _ack(self.default, op))
+        r = self.replies.get(op, _ack(self.default, op, data[1] if len(data) > 1 else 0xFF))
         if r is not None and self._cb:
             self._cb(0, bytearray(r))
 
@@ -219,10 +239,10 @@ def test_pmd_include_dangerous_is_the_only_way_to_reach_them():
 
 def test_pmd_distinguishes_absent_from_present_by_status(monkeypatch):
     """The whole method: invalid_op means the OPCODE is absent; anything else means it exists."""
-    c = _PmdClient(replies={0x01: _ack(0x02, 0x01), 0x0B: _ack(0x01, 0x0B)}, default=0x01)
+    c = _PmdClient(replies={0x02: _ack(0x02, 0x02), 0x0B: _ack(0x01, 0x0B)}, default=0x01)
     _patch_pmd(monkeypatch, c)
-    res = _run(pms.run("AA:BB", None, 0x01, 0x0B, False, False))
-    assert res["opcodes"]["0x01"]["exists"] is True
+    res = _run(pms.run("AA:BB", None, 0x02, 0x0B, False, False))
+    assert res["opcodes"]["0x02"]["exists"] is True
     assert res["opcodes"]["0x0b"]["exists"] is False
 
 
@@ -248,7 +268,7 @@ def test_pmd_aborts_when_state_changes(monkeypatch):
             elif op == 0x0B:
                 r = _ack(0x00, 0x0B)
             else:
-                r = _ack(0x01, op)
+                r = _ack(0x01, op, data[1] if len(data) > 1 else 0xFF)
             if self._cb:
                 self._cb(0, bytearray(r))
 
@@ -265,7 +285,7 @@ def test_pmd_a_gatt_refusal_stops_rather_than_being_read_as_a_verdict(monkeypatc
             # The snapshot must succeed — only the SWEPT opcode goes deaf, which is the case under test.
             if data[0] in (0x05, 0x06, 0x07, 0x01):
                 if self._cb:
-                    self._cb(0, bytearray(_ack(0x00, data[0])))
+                    self._cb(0, bytearray(_ack(0x00, data[0], data[1] if len(data) > 1 else 0xFF)))
                 return
             raise RuntimeError("GATT Protocol Error: Unlikely Error")
 
@@ -275,15 +295,13 @@ def test_pmd_a_gatt_refusal_stops_rather_than_being_read_as_a_verdict(monkeypatc
     assert "cannot distinguish device state from link state" in res["abort_reason"]
 
 
-def test_pmd_stops_anything_left_running(monkeypatch):
-    # [0xF0, op, meas, status, moreFlag, <payload>] — FIVE header bytes. This built FOUR and passed
-    # only because parse_status_response began reading at the status byte; see polar_pmd.
-    active = bytes([0xF0, 0x05, 0xFF, 0x00, 0x00]) + bytes([(pmd.OFFLINE_ACTIVE << 6) | pmd.PPG])
-    c = _PmdClient(replies={0x05: active}, default=0x01)
+def test_pmd_stops_what_the_sweep_started_and_reads_the_status_again(monkeypatch):
+    c = _Starts(pmd.PPG)
     _patch_pmd(monkeypatch, c)
     res = _run(pms.run("AA:BB", None, 0x0B, 0x0C, False, False))
-    assert res["left_running"] == ["ppg"]
-    assert any(w == pmd.stop_cmd(pmd.PPG) for w in c.writes), "a stop must actually be sent"
+    assert res["stopped"] == ["ppg"] and res["left_running"] == []
+    assert res["stop_replies"] == {"ppg": "ok"}
+    assert c.writes[-3:] == [bytes([0x05]), pmd.stop_cmd(pmd.PPG), bytes([0x05])], "the stop, then a second read"
 
 
 def test_pmd_a_missing_device_is_reported(monkeypatch):
@@ -1164,23 +1182,35 @@ def test_oxyii_a_long_reply_frame_is_cut_at_80_hex_characters(monkeypatch):
     assert len(res["opcodes"]["0x20"]["frame"]) == 80
 
 
+class _GoesQuiet(_PmdClient):
+    """Answers every read until opcode `after` was sent; from then on the status read has no reply."""
+
+    def __init__(self, after, status=None):
+        super().__init__()
+        self.after, self.status = after, status
+
+    async def write_gatt_char(self, _c, data, response=False):
+        await super().write_gatt_char(_c, data, response)
+        if data[0] == self.after:
+            self.replies[0x05] = self.status
+
+
 def test_pmd_an_UNANSWERED_final_status_read_is_unknown_never_nothing_running(monkeypatch):
     """ABSENCE-SURVEY 31a3180e5235: a status read nobody answered parsed to {} and published
     `left_running: []` — "nothing is running" on the step that promises the sweep leaves nothing
     running. It is None with a reason, and no stop is sent blind."""
-    c = _PmdClient(replies={0x05: None}, default=0x01)
+    c = _GoesQuiet(after=0x0C)
     _patch_pmd(monkeypatch, c)
     res = _run(pms.run("AA:BB", None, 0x0B, 0x0C, False, False))
-    assert res["left_running"] is None
-    assert "not answered" in res["left_running_reason"]
+    assert res["left_running"] is None and res["stopped"] is None
+    assert "no success reply (no_response)" in res["left_running_reason"]
     assert not any(w[:1] == bytes([0x03]) for w in c.writes), "no stop command may be sent blind"
 
 
 def test_pmd_main_exits_1_when_the_final_status_read_is_unanswered(monkeypatch, tmp_path, capsys):
     """Tern #24406: a run with `left_running: None` must not exit 0 — nobody saw that nothing runs at
     its end. Exit 1, and the opcode map stays in the report."""
-    c = _PmdClient(replies={0x05: None}, default=0x01)
-    _patch_pmd(monkeypatch, c)
+    _patch_pmd(monkeypatch, _GoesQuiet(after=0x0C))
     p = str(tmp_path / "pmd.json")
     assert pms.main(["--address", "AA:BB", "--i-accept-the-risk", "--from", "0x0B", "--to", "0x0C", "--json", p]) == 1
     capsys.readouterr()
@@ -1210,6 +1240,27 @@ def _patch_pmd_rec(monkeypatch, client, found=True):
     return seen
 
 
+class _Starts(_PmdClient):
+    """Opcode 0x0B starts an offline recording of each of `meas`. A stop ends it, unless `stop_status` refuses
+    it (or is None: no reply)."""
+
+    def __init__(self, *meas, stop_status=0x00, reply=None):
+        super().__init__(replies={0x0B: reply})
+        self.meas, self.stop_status = meas, stop_status
+
+    async def write_gatt_char(self, _c, data, response=False):
+        if data[0] == 0x03 and len(data) > 1:
+            self.writes.append(bytes(data))
+            if self.stop_status == 0x00:
+                self.replies[0x05] = _status(*((m, pmd.OFFLINE_ACTIVE) for m in self.meas if m != data[1]))
+            if self.stop_status is not None:
+                self._cb(0, bytearray(_ack(self.stop_status, 0x03, data[1])))
+            return
+        if data[0] == 0x0B:
+            self.replies[0x05] = _status(*((m, pmd.OFFLINE_ACTIVE) for m in self.meas))
+        await super().write_gatt_char(_c, data, response)
+
+
 class _Shifting(_PmdClient):
     """ACKs every command with OK; after the baseline snapshot's five reads, the PPG settings reply
     changes — so any later snapshot differs from the baseline."""
@@ -1226,7 +1277,7 @@ class _Shifting(_PmdClient):
         if op == 0x01 and len(self.writes) > 5:
             r = bytes([0xF0, 0x01, data[1], 0x00, 0x42])
         else:
-            r = _ack(0x00, op)
+            r = _ack(0x00, op, data[1] if len(data) > 1 else 0xFF)
         if self._cb:
             self._cb(0, bytearray(r))
 
@@ -1276,11 +1327,12 @@ def test_pmd_an_OK_op_that_moves_state_records_its_side_effect(monkeypatch):
 
 
 @pytest.mark.parametrize("op", [0x05, 0x06, 0x07])
-def test_pmd_the_READ_ops_are_exempt_from_the_state_change_abort(monkeypatch, op):
-    """0x05-0x07 are documented reads; an OK from one never triggers the abort, even when state moves."""
+def test_pmd_the_READ_ops_are_checked_like_every_other_opcode(monkeypatch, op):
+    """Tern #27333, PO-2: the snapshot follows EACH opcode except a clean `invalid_op`. The reads had an exemption,
+    so a change that came after one was published only as a net change with no opcode beside it."""
     _patch_pmd_rec(monkeypatch, _Shifting())
     res = _run(pms.run("AA:BB", None, op, op, False, False))
-    assert "aborted_at" not in res, res.get("aborted_at")
+    assert res["aborted_at"] == f"{op:#04x}" and "ppg_settings" in res["opcodes"][f"{op:#04x}"]["side_effect"]
 
 
 def test_a_control_null_with_no_frame_after_the_control_is_refused():
@@ -1331,3 +1383,353 @@ def test_pmd_a_reply_that_is_not_an_ack_carries_no_status_and_none_is_borrowed()
     not exist" and 0x00 as a bare execution, for firmware that said nothing about the opcode."""
     for frame in (b"\x04", b"\x01", b"\x00", bytes([0xF0, 0x05, 0x04]), bytes([0x10, 0x20, 0x30, 0x00])):
         assert pms.status_of(frame) == (pmd.NO_ACK, "malformed_reply"), frame.hex()
+
+
+# ── PO-1 to PO-8 (Tern #27333) — each test fails on the module before the repair ────────────────────
+SDK_ON = _ack(0x00, 0x06, 0x09) + b"\x01"
+
+
+class _Late(_PmdClient):
+    """`late` maps a command to the frames that arrive just before its own reply."""
+
+    def __init__(self, late, **kw):
+        super().__init__(**kw)
+        self.late = late
+
+    async def write_gatt_char(self, _c, data, response=False):
+        for frame in self.late.pop(bytes(data), []):
+            self._cb(0, bytearray(frame))
+        await super().write_gatt_char(_c, data, response)
+
+
+def _sweep(monkeypatch, client, lo=0x0B, hi=0x0E, **kw):
+    _patch_pmd(monkeypatch, client)
+    return _run(pms.run("AA:BB", None, lo, hi, False, False, **kw))
+
+
+def test_pmd_control_the_documented_map_is_unchanged(monkeypatch):
+    """The control: the map that the brief records for a real device (0x01-0x04 exist, 0x05-0x07 answer ok,
+    the rest is absent), with no refusal, no change and nothing foreign."""
+    c = _PmdClient(replies={0x02: _ack(0x02, 0x02), 0x03: _ack(0x02, 0x03), 0x04: _ack(0x02, 0x04)})
+    c.replies.update({0x06: _ack(0x00, 0x06), 0x07: _ack(0x00, 0x07)})
+    c.default = 0x01
+    real = c.write_gatt_char
+
+    async def write(_c, data, response=False):
+        # Bare 0x01 wants a measurement byte; with one it answers its menu.
+        c.replies[0x01] = _ack(0x02, 0x01) if len(data) == 1 else _ack(0x00, 0x01, data[1])
+        await real(_c, data, response)
+
+    c.write_gatt_char = write
+    res = _sweep(monkeypatch, c, 0x00, 0x3F)
+    exists = {k for k, v in res["opcodes"].items() if v["exists"]}
+    assert exists == {f"{op:#04x}" for op in range(0x01, 0x08)} and len(res["opcodes"]) == 62
+    assert {k for k, v in res["opcodes"].items() if v["executed_bare"]} == {"0x05", "0x06", "0x07"}
+    assert res["net_state_change"] == "none" and res["stopped"] == [] and res["left_running"] == []
+    assert res["foreign_frames"] == [] and not {"aborted_at", "refused", "link_lost", "stop_replies"} & set(res)
+
+
+def test_pmd_PO1_a_late_reply_is_foreign_and_never_the_answer_of_the_next_opcode(monkeypatch):
+    late = _ack(0x04, 0x0B)  # 0x0B answers `invalid_length` only while 0x0C waits
+    res = _sweep(monkeypatch, _Late({b"\x0c": [late]}, replies={0x0B: None}))
+    assert res["opcodes"]["0x0b"]["status"] == "no_response"
+    row = res["opcodes"]["0x0c"]
+    assert row["status"] == "invalid_op" and row["exists"] is False
+    want = {"during": "0c", "before_send": False, "op": "0x0b", "frame": late.hex()}
+    assert row["foreign_frames"] == [want] and res["foreign_frames"] == [want]
+    assert "foreign_frames" not in res["opcodes"]["0x0d"]
+
+
+def test_pmd_PO1_only_foreign_frames_use_up_ONE_timeout_and_give_no_reply(monkeypatch):
+    """The wait goes on for the REST of the timeout: a foreign frame must not start it again."""
+    seen, clock = [], {"t": 100.0}
+    c = pms.Control(None)
+
+    class _Two(_Link):
+        async def write_gatt_char(self, char, data, response=None):
+            c.q.put_nowait(b"\xf0")
+            c.q.put_nowait(b"\x01\x02")  # a push of the device, not a response
+
+    class _Clock:
+        def time(self):
+            return clock["t"]
+
+    async def rec(aw, timeout):
+        """Each wait costs 0.25 s of the made-up clock; an empty queue is the timeout."""
+        seen.append(timeout)
+        clock["t"] += 0.25
+        aw.close()
+        if c.q.empty():
+            raise asyncio.TimeoutError
+        return c.q.get_nowait()
+
+    c.client = _Two()
+    monkeypatch.setattr(pms.asyncio, "wait_for", rec)
+    monkeypatch.setattr(pms.asyncio, "get_running_loop", _Clock)
+    assert _run(c.send(b"\x0b", timeout=1.0)) is None
+    assert seen == [1.0, 0.75, 0.5]
+    assert [(f["op"], f["frame"]) for f in c.foreign] == [(None, "f0"), (None, "0102")]
+
+
+def test_pmd_PO1_a_settings_read_takes_only_the_reply_for_ITS_measurement(monkeypatch):
+    ppg = _ack(0x00, 0x01, pmd.PPG)
+    acc = _ack(0x00, 0x01, pmd.ACC)
+    client = _Late({bytes([0x01, pmd.ACC]): [ppg]}, replies={})
+    client.default = 0x00
+    cp = pms.Control(client)
+
+    async def go():
+        await cp.start()
+        return await pms.snapshot(cp)
+
+    snap = _run(go())
+    assert snap["ppg_settings"] == ppg.hex() and snap["acc_settings"] == acc.hex()
+    assert [f["during"] for f in cp.foreign] == [bytes([0x01, pmd.ACC]).hex()]
+
+
+def test_pmd_PO1_a_frame_that_came_before_the_send_is_kept_and_is_not_of_that_opcode(monkeypatch):
+    """It answers an earlier command: recorded, but it does not make a clean `invalid_op` look unclean."""
+
+    class _Between(_PmdClient):
+        async def write_gatt_char(self, _c, data, response=False):
+            await super().write_gatt_char(_c, data, response)
+            if data[0] == 0x0B:
+                self._cb(0, bytearray(_ack(0x04, 0x0A)))  # arrives after the reply, before the next send
+
+    c = _Between()
+    res = _sweep(monkeypatch, c, 0x0B, 0x0C)
+    assert res["foreign_frames"] == [
+        {"during": "0c", "before_send": True, "op": "0x0a", "frame": _ack(0x04, 0x0A).hex()}
+    ]
+    assert not any("foreign_frames" in row for row in res["opcodes"].values())
+    assert c.writes.count(b"\x06") == 2, "a clean invalid_op needs no snapshot: only the opening and closing ones"
+
+
+@pytest.mark.parametrize("reply", [None, _ack(0x05, 0x0B), _ack(0x00, 0x0B)], ids=["silent", "error", "ok"])
+def test_pmd_PO2_a_change_after_ANY_answer_but_a_clean_invalid_op_stops_the_sweep(monkeypatch, reply):
+    class _Sdk(_PmdClient):
+        async def write_gatt_char(self, _c, data, response=False):
+            if data[0] == 0x0B:
+                self.replies[0x06] = SDK_ON
+            await super().write_gatt_char(_c, data, response)
+
+    c = _Sdk(replies={0x0B: reply, 0x06: _ack(0x00, 0x06, 0x09) + b"\x00"})
+    res = _sweep(monkeypatch, c)
+    assert res["aborted_at"] == "0x0b" and res["abort_reason"].startswith("state changed after 0x0b")
+    assert set(res["opcodes"]["0x0b"]["side_effect"]) == {"sdk_mode"}
+    assert list(res["opcodes"]) == ["0x0b"] and b"\x0c" not in c.writes
+
+
+def test_pmd_PO2_an_invalid_op_beside_a_foreign_frame_is_not_clean(monkeypatch):
+    c = _Late({b"\x0b": [_ack(0x00, 0x20)]})
+    _sweep(monkeypatch, c, 0x0B, 0x0C)
+    assert c.writes.count(b"\x06") == 3, "the opening, one after 0x0b, the closing"
+
+
+def test_pmd_PO2_a_state_read_with_no_answer_stops_the_sweep(monkeypatch):
+    c = _GoesQuiet(after=0x0B)
+    c.replies[0x0B] = _ack(0x04, 0x0B)
+    res = _sweep(monkeypatch, c)
+    assert res["aborted_at"] == "0x0b" and "0x0b had no answer" in res["abort_reason"]
+    assert res["opcodes"]["0x0b"]["side_effect"]["measurement_status"]["unread"] is True
+
+
+def test_pmd_PO3_a_link_lost_in_the_sweep_keeps_the_map_and_names_each_unread_end(monkeypatch, tmp_path):
+    class _Dies(_PmdClient):
+        dead = False
+
+        async def write_gatt_char(self, _c, data, response=False):
+            self.dead = self.dead or data[0] == 0x0D
+            if self.dead:
+                raise OSError("link lost")
+            await super().write_gatt_char(_c, data, response)
+
+    p = tmp_path / "o.json"
+    _patch_pmd(monkeypatch, _Dies())
+    assert pms.main(["--address", "A", "--i-accept-the-risk", "--from", "0x0b", "--to", "0x0f", "--json", str(p)]) == 1
+    res = json.loads(p.read_text())
+    assert [res["opcodes"][k].get("exists") for k in ("0x0b", "0x0c")] == [False, False]
+    assert res["opcodes"]["0x0d"]["gatt_refused"] == "OSError: link lost" and res["aborted_at"] == "0x0d"
+    assert res["closing_snapshot_error"] == "OSError: link lost"
+    assert res["state_after"] is None and res["net_state_change"] is None
+    assert res["left_running"] is None and "OSError: link lost" in res["left_running_reason"]
+
+
+def test_pmd_PO3_a_connect_that_fails_is_a_report_with_exit_1(monkeypatch, capsys):
+    class _NoConnect(_PmdClient):
+        async def __aenter__(self):
+            raise OSError("no connection")
+
+    _patch_pmd(monkeypatch, _NoConnect())
+    assert pms.main(["--address", "A", "--i-accept-the-risk"]) == 1
+    res = json.loads(capsys.readouterr().out)
+    assert res["link_lost"] == "OSError: no connection" and res["opcodes"] == {}
+
+
+def test_pmd_PO3_the_file_holds_each_reply_BEFORE_the_next_command(monkeypatch, tmp_path):
+    p, held = tmp_path / "o.json", {}
+
+    class _Reads(_PmdClient):
+        async def write_gatt_char(self, _c, data, response=False):
+            held.setdefault(bytes(data), json.loads(p.read_text()).get("opcodes", {}))
+            await super().write_gatt_char(_c, data, response)
+
+    _sweep(monkeypatch, _Reads(), 0x0B, 0x0D, json_path=str(p))
+    assert held[b"\x0c"]["0x0b"]["status"] == "invalid_op"
+    assert list(held[b"\x0d"]) == ["0x0b", "0x0c"]
+
+
+def test_pmd_PO3_a_failed_effect_check_keeps_the_reply_it_already_had(monkeypatch):
+    class _CheckDies(_PmdClient):
+        async def write_gatt_char(self, _c, data, response=False):
+            if data[0] == 0x06 and b"\x0b" in self.writes:
+                raise OSError("gone")
+            await super().write_gatt_char(_c, data, response)
+
+    res = _sweep(monkeypatch, _CheckDies(replies={0x0B: _ack(0x04, 0x0B)}))
+    row = res["opcodes"]["0x0b"]
+    assert row["status"] == "invalid_length" and row["exists"] is True and row["error"] == "OSError: gone"
+    assert "gatt_refused" not in row and "the check after 0x0b failed" in res["abort_reason"]
+
+
+@pytest.mark.parametrize("status, said", [(0x0C, "invalid_state"), (None, "no_response")])
+def test_pmd_PO4_a_stop_that_did_not_work_is_still_running(monkeypatch, status, said):
+    res = _sweep(monkeypatch, _Starts(pmd.PPG, stop_status=status))
+    assert res["stopped"] == [] and res["left_running"] == ["ppg"] and res["stop_replies"] == {"ppg": said}
+
+
+def test_pmd_PO4_one_stop_that_raises_does_not_cost_the_next(monkeypatch):
+    class _OneRefused(_Starts):
+        async def write_gatt_char(self, _c, data, response=False):
+            if bytes(data) == pmd.stop_cmd(pmd.PPG):
+                raise OSError("refused")
+            await super().write_gatt_char(_c, data, response)
+            if bytes(data) == pmd.stop_cmd(pmd.ACC):
+                self.replies[0x05] = _status((pmd.PPG, pmd.OFFLINE_ACTIVE))
+
+    res = _sweep(monkeypatch, _OneRefused(pmd.PPG, pmd.ACC))
+    assert res["stop_replies"] == {"ppg": "OSError: refused", "acc": "ok"}
+    assert res["stopped"] == ["acc"] and res["left_running"] == ["ppg"]
+
+
+def test_pmd_PO4_a_status_read_that_fails_after_the_stop_is_null_with_a_reason(monkeypatch):
+    class _Mute(_Starts):
+        async def write_gatt_char(self, _c, data, response=False):
+            await super().write_gatt_char(_c, data, response)
+            if data[0] == 0x03:
+                self.replies[0x05] = _ack(0x0C, 0x05)  # an answer, and not a success
+
+    res = _sweep(monkeypatch, _Mute(pmd.PPG))
+    assert res["stopped"] is None and res["left_running"] is None and res["stop_replies"] == {"ppg": "ok"}
+    assert "no success reply (invalid_state)" in res["left_running_reason"]
+
+
+@pytest.mark.parametrize(
+    "extra, code",
+    [
+        ({"net_state_change": "none", "left_running": []}, 0),
+        ({"net_state_change": {"sdk_mode": {"before": "00", "after": "01"}}, "left_running": []}, 1),
+        ({"net_state_change": {"sdk_mode": {"before": "00", "after": None, "unread": True}}, "left_running": []}, 1),
+        ({"net_state_change": None, "left_running": []}, 1),
+        ({"net_state_change": "none", "left_running": ["ppg"]}, 1),
+        ({"net_state_change": "none", "left_running": None}, 1),
+        ({"net_state_change": "none", "left_running": [], "link_lost": "OSError: x"}, 1),
+        ({"refused": "x"}, 2),
+        ({"error": "x", "scan_errors": ["y"]}, 2),
+        ({"scan_errors": ["y"], "net_state_change": "none", "left_running": []}, 0),
+    ],
+)
+def test_pmd_PO5_the_exit_code_reads_every_end_of_the_report(monkeypatch, capsys, extra, code):
+    async def fake(*_a):
+        return extra
+
+    monkeypatch.setattr(pms, "run", fake)
+    assert pms.main(["--address", "A", "--i-accept-the-risk"]) == code
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "reply, status", [(None, "no_response"), (b"\xf0\x0b\xff", "malformed_reply"), (b"\x04", "no_response")]
+)
+def test_pmd_PO6_exists_is_null_without_a_status_byte(monkeypatch, reply, status):
+    row = _sweep(monkeypatch, _PmdClient(replies={0x0B: reply}))["opcodes"]["0x0b"]
+    assert row["status"] == status and row["exists"] is None and row["executed_bare"] is None
+
+
+def test_pmd_PO7_a_refused_scan_is_recorded_and_exits_2(monkeypatch, capsys):
+    async def refuse(_a, timeout=0):
+        raise RuntimeError("InProgress")
+
+    monkeypatch.setattr(pms.BleakScanner, "find_device_by_address", refuse)
+    assert pms.main(["--address", "A", "--i-accept-the-risk"]) == 2
+    res = json.loads(capsys.readouterr().out)
+    assert res["scan_errors"] == ["RuntimeError: InProgress"] * 3 and "refused to scan" in res["error"]
+
+
+def test_pmd_PO7_a_scan_that_works_after_a_refusal_lets_the_sweep_run(monkeypatch):
+    c = _PmdClient()
+    _patch_pmd(monkeypatch, c)
+    n = []
+
+    async def second(_a, timeout=0):
+        n.append(1)
+        if len(n) == 1:
+            raise RuntimeError("InProgress")
+        return object()
+
+    monkeypatch.setattr(pms.BleakScanner, "find_device_by_address", second)
+    res = _run(pms.run("AA:BB", None, 0x0B, 0x0B, False, False))
+    assert len(n) == 2 and res["scan_errors"] == ["RuntimeError: InProgress"] and list(res["opcodes"]) == ["0x0b"]
+    assert "error" not in res
+
+
+def test_pmd_PO7_the_link_guard_runs_before_the_scan_and_never_for_a_dry_run(monkeypatch, capsys):
+    order = []
+    monkeypatch.setattr(pms, "require_free_link", lambda: order.append("guard"))
+
+    async def find(_a, timeout=0):
+        order.append("scan")
+
+    monkeypatch.setattr(pms.BleakScanner, "find_device_by_address", find)
+    assert pms.main(["--address", "A", "--dry-run"]) == 0 and order == []
+    assert pms.main(["--address", "A", "--i-accept-the-risk"]) == 1
+    assert order == ["guard", "scan", "scan", "scan"]
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("lo, hi", [("-1", "0x10"), ("0x00", "0x100"), ("0x20", "0x10")])
+def test_pmd_PO8_a_range_that_is_not_one_byte_or_runs_backwards_exits_2_before_the_link(monkeypatch, capsys, lo, hi):
+    monkeypatch.setattr(pms, "require_free_link", lambda: pytest.fail("a refused range reached the link guard"))
+    assert pms.main(["--address", "A", "--i-accept-the-risk", f"--from={lo}", f"--to={hi}"]) == 2
+    assert "--from must not be above --to" in capsys.readouterr().out
+
+
+def test_pmd_PO8_the_ends_of_the_byte_and_a_range_of_one_are_accepted(capsys):
+    assert pms.main(["--address", "A", "--dry-run", "--from", "0x00", "--to", "0xff"]) == 0
+    assert pms.main(["--address", "A", "--dry-run", "--from", "0xff", "--to", "0xff"]) == 0
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "status, words",
+    [
+        (_status((pmd.PPG, pmd.OFFLINE_ACTIVE)), "a measurement already runs: ppg (offline)"),
+        (_status((pmd.ACC, pmd.ONLINE_ACTIVE)), "acc (online)"),
+        (_ack(0x00, 0x05) + bytes([(pmd.OFFLINE_ACTIVE << 6) | 0x0E]), "0x0e (offline)"),  # a type with no name here
+        (_ack(0x01, 0x05), "no success reply (invalid_op)"),
+        (None, "no success reply (no_response)"),
+    ],
+)
+def test_pmd_a_recording_that_ran_before_the_sweep_is_refused_and_never_stopped(monkeypatch, capsys, status, words):
+    c = _PmdClient(replies={0x05: status})
+    _patch_pmd(monkeypatch, c)
+    assert pms.main(["--address", "A", "--i-accept-the-risk", "--from", "0x0b", "--to", "0x0c"]) == 2
+    res = json.loads(capsys.readouterr().out)
+    assert words in res["refused"] and res["opcodes"] == {}
+    assert {w[0] for w in c.writes} == {0x05, 0x06, 0x07, 0x01}, "only the documented reads were sent"
+
+
+def test_pmd_an_unread_opening_state_is_refused_because_no_effect_could_be_seen(monkeypatch):
+    c = _PmdClient(replies={0x06: None})
+    res = _sweep(monkeypatch, c)
+    assert "opening read of sdk_mode" in res["refused"] and res["opcodes"] == {} and b"\x0b" not in c.writes

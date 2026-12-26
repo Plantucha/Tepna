@@ -264,6 +264,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # as11_pull.py ENTERED at 2 on 2026-12-25 (#8887, row 2026-12-24-small-limits-of-the-as11-pull-reader). The two
 # round flags `named` and `took_unnamed` start as False and are read only for truth, so `None` is the same start.
 # Planted by hand: tests/test_as11_pull.py passes in full under each. The other 9 survivors are killed by tests.
+# probe_pmd_opcodes.py goes 6 -> 3 on 2026-12-26 (Tern #27333): two entries excused the default of the
+# `left_running` name and one excused `dev = None`. Those lines are gone; the name now has a reachable default,
+# and a scan that raises each time reads the start value of `dev`.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -348,7 +351,7 @@ RATCHET = {
     "ppg_grid_check.py": 3,
     "ppgdex-dsp.js": 126,
     "probe_oxyii_0x03.py": 3,
-    "probe_pmd_opcodes.py": 6,
+    "probe_pmd_opcodes.py": 3,
     "probe_pmd_surface.py": 2,
     "probe_ring_adv.py": 4,
     "proc_util.py": 3,
