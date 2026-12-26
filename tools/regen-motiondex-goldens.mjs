@@ -25,7 +25,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -104,7 +104,7 @@ const { MotionDex, MotionCross } = realm();
 
 /* buildNodeExport(compute({acc,chestAcc:same})) off a committed ACC input, or null when it is absent */
 const fromAcc = (file, opts) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   const t = fs.readFileSync(p, 'utf8');
   return MotionDex.buildNodeExport(MotionDex.compute({ acc: t, chestAcc: t }), opts);
@@ -120,10 +120,9 @@ const fromAcc = (file, opts) => {
 const seriesFromAcc = (files) => {
   const envs = [];
   for (const file of files) {
-    const p = path.join(CORPUS, file);
-    const q = fs.existsSync(p) ? p : path.join(UP, file);
-    if (!fs.existsSync(q)) return null;
-    const t = fs.readFileSync(q, 'utf8');
+    const p = recipeInputPath(REPO, file);
+    if (!fs.existsSync(p)) return null;
+    const t = fs.readFileSync(p, 'utf8');
     const env = MotionDex.buildNodeExport(MotionDex.compute({ acc: t, chestAcc: t }), { kernel: null });
     if (!env) return null;
     envs.push(MotionDex.scrubExport(env));
