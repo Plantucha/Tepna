@@ -1249,6 +1249,9 @@ function restamp(argv) {
   }
   const st = newState(argv);
   if (!argv.includes('--session') && old.session) st.session = old.session;
+  /* The new run takes the place of the old one in the state file now. `plan` gives the file its name,
+     so a run that fails at `plan` had none, and `--resume` then read the retired run. */
+  st.file = ptr.file;
   try {
     if (facts.worktree) must('git', ['worktree', 'remove', '--force', old.worktree], { cwd: ROOT });
     if (sh('git', ['rev-parse', '--verify', '-q', 'refs/heads/' + old.branch], { cwd: ROOT }).code === 0) must('git', ['branch', '-D', old.branch], { cwd: ROOT });
