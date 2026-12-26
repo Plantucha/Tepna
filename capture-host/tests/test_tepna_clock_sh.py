@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-clock.sh")
 
 
-def _stubs(tmp_path, active=None, chronyc_rc=0):
+def _stubs(tmp_path, active=None, chronyc_rc=0, listed=None):
     """Build a stub bin dir. `active` is the unit `systemctl is-active` reports as running (None = none).
     Every stub appends its argv to calls.log so a test can assert what was RUN, not just the exit code."""
     bin_dir = tmp_path / "bin"
@@ -47,13 +47,16 @@ def _stubs(tmp_path, active=None, chronyc_rc=0):
         "fi\n"
         "exit 0\n",
     )
-    stub("chronyc", f"exit {chronyc_rc}\n")
+    # `listed` is the shell that answers `chronyc -c -N sources -a`; by default chrony took every line of our file.
+    took = f"""awk '$1 == "server" {{ print "^,?," $2 ",1,10" }}' "{tmp_path}/etc-root/etc/chrony/sources.d/tepna.sources" """
+    stub("chronyc", f'case "$*" in "-c -N sources -a") {listed or took}; exit ;; esac\nexit {chronyc_rc}\n')
+    stub("sleep", "exit 0\n")
     stub("timedatectl", "exit 0\n")
     return bin_dir, log
 
 
-def _run(tmp_path, *args, active="chrony", chronyc_rc=0, etc_root=True):
-    bin_dir, log = _stubs(tmp_path, active=active, chronyc_rc=chronyc_rc)
+def _run(tmp_path, *args, active="chrony", chronyc_rc=0, etc_root=True, listed=None):
+    bin_dir, log = _stubs(tmp_path, active=active, chronyc_rc=chronyc_rc, listed=listed)
     etc = tmp_path / "etc-root"
     etc.mkdir(exist_ok=True)
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
@@ -263,3 +266,126 @@ def test_the_seam_is_documented_as_inert_under_sudo(tmp_path):
     src = open(SH).read()
     assert 'if [ "$(id -u)" -ne 0 ] && [ -n "${TEPNA_ETC_ROOT:-}" ]' in src
     assert "privilege-escalation" in src, "the reason must stay at the line, not just in a commit message"
+
+
+# ── what chrony did with the servers, and not what the helper wrote (2026-12-26) ─────────────────────
+
+
+def _chrony_file(tmp_path, rel, text):
+    f = tmp_path / "etc-root" / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+    return f
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "etc/chrony/chrony.conf",
+        "etc/chrony/conf.d/lan.conf",
+        "etc/chrony/sources.d/a.sources",
+        "run/chrony-dhcp/e.sources",
+    ],
+)
+@pytest.mark.parametrize("word", ["server", "Pool", "peer"])
+def test_a_server_that_a_DIFFERENT_file_sets_is_named_and_is_not_ok(tmp_path, rel, word):
+    """🔴 On vigil chrony.conf held the LAN server at 2^10 s, our file said 2^9, and the monitor said "ok"."""
+    f = _chrony_file(tmp_path, rel, f"# a comment\n{word} Time.Example iburst prefer\n")
+    r, etc, _ = _run(tmp_path, "ntp", "512", "time.example", "192.0.2.9")
+    assert r.returncode == 1 and "ok:" not in r.stdout
+    assert f"time.example is already set in {f}" in r.stderr and "maxpoll 2^9s has no effect" in r.stderr
+    assert "192.0.2.9" not in r.stderr, "only the server with a second entry is named"
+    assert "server 192.0.2.9" in (etc / "etc/chrony/sources.d/tepna.sources").read_text()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "# server 192.0.2.1 iburst",
+        "server 192.0.2.12 iburst",
+        "allow 192.0.2.1",
+        "keyserver 192.0.2.1",
+        "server 10x0y0z1",
+        "server",
+    ],
+)
+def test_a_line_that_does_not_set_the_server_is_no_second_entry(tmp_path, line):
+    _chrony_file(tmp_path, "etc/chrony/chrony.conf", line + "\n")
+    r, _, _ = _run(tmp_path, "ntp", "2048", "192.0.2.1")
+    assert r.returncode == 0, r.stderr
+
+
+def test_the_file_of_the_helper_itself_is_no_second_entry(tmp_path):
+    for _ in range(2):
+        r, _, calls = _run(tmp_path, "ntp", "2048", "192.0.2.1")
+        assert r.returncode == 0, r.stderr
+    assert "sleep" not in calls, "a list that is complete at once needs no wait"
+
+
+def test_a_server_taken_away_that_another_file_still_sets_is_named(tmp_path):
+    assert _run(tmp_path, "ntp", "2048", "192.0.2.1", "192.0.2.2", "192.0.2.3")[0].returncode == 0
+    f = _chrony_file(tmp_path, "etc/chrony/chrony.conf", "server 192.0.2.2 iburst\n")
+    r, _, _ = _run(tmp_path, "ntp", "2048", "192.0.2.3")
+    assert r.returncode == 1 and f"192.0.2.2 stays in use — {f} sets it too" in r.stderr
+    assert "192.0.2.1 " not in r.stderr and "192.0.2.3" not in r.stderr
+
+
+def test_a_server_that_chrony_does_not_list_is_named(tmp_path):
+    r, _, calls = _run(tmp_path, "ntp", "2048", "192.0.2.1", "192.0.2.2", "192.0.2.3", listed="echo '^,?,192.0.2.2,1'")
+    assert r.returncode == 1 and "ok:" not in r.stdout
+    assert "chrony did not take: 192.0.2.1 192.0.2.3\n" in r.stderr
+    assert calls.count("chronyc -c -N sources -a") == 3 and calls.count("sleep 1") == 2
+
+
+def test_a_server_that_chrony_adds_LATE_is_ok(tmp_path):
+    late = f'if [ -e "{tmp_path}/seen" ]; then echo "^,?,192.0.2.1,1"; else : > "{tmp_path}/seen"; fi'
+    r, _, calls = _run(tmp_path, "ntp", "2048", "192.0.2.1", listed=late)
+    assert r.returncode == 0 and "ok: NTP=192.0.2.1" in r.stdout, r.stderr
+    assert calls.count("sleep 1") == 1
+
+
+def test_NO_list_of_sources_is_could_not_read_and_never_absent(tmp_path):
+    r, _, _ = _run(tmp_path, "ntp", "2048", "192.0.2.1", listed="false")
+    assert r.returncode == 1 and "could not read the source list" in r.stderr
+    assert "did not take" not in r.stderr and "ok:" not in r.stdout
+
+
+@pytest.mark.parametrize(
+    "poll, ok",
+    [
+        ("999999", True),
+        ("1000000", False),
+        ("99999999999999999999", False),
+        ("000064", False),
+        ("08", False),
+        ("0", False),
+    ],
+)
+def test_a_poll_time_that_the_shell_cannot_read_is_refused(tmp_path, poll, ok):
+    """The shell cannot compare the last one, and it became `maxpoll 0`: the fastest poll there is."""
+    r, etc, _ = _run(tmp_path, "ntp", poll, "192.0.2.1")
+    f = etc / "etc/chrony/sources.d/tepna.sources"
+    if ok:
+        assert r.returncode == 0 and "maxpoll 19\n" in f.read_text()
+    else:
+        assert r.returncode == 2 and f"bad maxpoll: {poll}" in r.stderr and not f.exists()
+
+
+@pytest.mark.parametrize("how", ["folder", "file"])
+def test_a_threshold_that_could_not_be_WRITTEN_is_a_warning_and_the_resync_goes_on(tmp_path, how):
+    """It said "written" for each answer that was not "present", a failed write included."""
+    if how == "folder":
+        _chrony_file(tmp_path, "etc/chrony/conf.d", "a file in the place of the folder")
+    else:
+        (tmp_path / "etc-root/etc/chrony/conf.d/tepna-logchange.conf").mkdir(parents=True)
+    r, _, calls = _run(tmp_path, "sync")
+    assert r.returncode == 0 and "ok: resync triggered" in r.stdout and "makestep 0.1 3" in calls
+    assert "written to" not in r.stdout and "already in" not in r.stdout
+    assert "warning: could not write logchange 0.1" in r.stderr
+
+
+def test_a_server_that_stays_in_the_list_is_not_named_as_taken_away(tmp_path):
+    f = _chrony_file(tmp_path, "etc/chrony/chrony.conf", "server 192.0.2.1 iburst\n")
+    for _ in range(2):
+        r, _, _ = _run(tmp_path, "ntp", "2048", "192.0.2.1")
+    assert r.returncode == 1 and f"already set in {f}" in r.stderr and "stays in use" not in r.stderr
