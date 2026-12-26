@@ -38,6 +38,9 @@
        "Jane_Smith_2026-06-12_RR.txt" → "RR.txt", "Polar_H10_AAAAAAAA_…_RR.txt"
        → "polar_RR.txt"). The raw name never reaches an export; the dedupe KEY
        still uses it (internal only). bytes/mtime/sha256 were already identity-free.
+     • inputsNotCompared — how many Files have the name, size and mtime of an input
+       above, and no comparison of content says whether they are a further input. The
+       key is absent when there is none.
      • generated — export wall-clock ISO (a real instant; fine for provenance).
 
    Clock Contract note: lastModifiedMs is converted to FLOATING wall-clock ms
@@ -49,7 +52,7 @@
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
   var _noted = new WeakSet(); // the File objects already recorded
-  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
+  var _known = {}; // key → the hashes read under that key, its entries, and the Files with no answer (`open`)
   var _buildHash = null,
     _buildPromise = null;
 
@@ -192,38 +195,36 @@
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
   function _hashOf(key, content) {
+    var k = _known[key];
     var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
-    (_hashes[key] = _hashes[key] || []).push(h);
+    /* The files of one key are judged in the order they came, whatever digest lands first. */
+    k.chain = k.chain.then(function () {
+      return h.p.then(function (d) {
+        _judge(key, h.kind, d);
+      });
+    });
     return h.p;
   }
-  /* A second File object under a known key. It is a second input only when its content hash differs from
-     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
-     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
-  function _noteTwin(key, content) {
-    if (content == null) return;
-    var prior = (_hashes[key] || []).slice();
-    var first = _inputs[key];
-    var own = _hashOf(key, content);
-    var kind = typeof content === 'string' ? 'text' : 'bytes';
-    if (!prior.length || prior[0].kind !== kind) return;
-    var same = prior.filter(function (x) {
-      return x.kind === kind;
-    });
-    own.then(function (h) {
-      var i = 0;
-      var next = function () {
-        if (i < same.length) {
-          same[i++].p.then(function (q) {
-            if (h && q && q !== h) next();
-          });
-          return;
-        }
-        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
-        delete twin.sha256Reason;
-        _inputs[key + '|' + twin.sha256] = twin;
-      };
-      next();
-    });
+  /* Is this File one that the record holds already? An equal hash of any kind says yes. A different hash
+     says no only against a read of the SAME kind: a text read and a byte read of one file can hash apart
+     (a byte-order mark). So the files of one key are at least as many as the different hashes of one
+     kind. A File gets an entry only when that number passes the entries of the key. Each File with no
+     answer stays in `open`, and `stamp` gives the total as `inputsNotCompared`. */
+  function _judge(key, kind, h) {
+    var k = _known[key];
+    if (!h) return;
+    if (k.text[h] || k.bytes[h]) {
+      k[kind][h] = true;
+      k.open--;
+      return;
+    }
+    k[kind][h] = true;
+    if (Object.keys(k[kind]).length <= k.entries) return;
+    k.entries++;
+    k.open--;
+    var twin = Object.assign({}, _inputs[key], { sha256: h.slice(0, 16) });
+    delete twin.sha256Reason;
+    _inputs[key + '|' + twin.sha256] = twin;
   }
   function noteInput(file, content, opts) {
     try {
@@ -236,7 +237,8 @@
         _noted.add(file);
       }
       if (_inputs[key]) {
-        _noteTwin(key, content);
+        _known[key].open++;
+        if (content != null) _hashOf(key, content);
         return;
       }
       var generated = !!opts && opts.origin === 'generated';
@@ -248,6 +250,7 @@
       };
       if (generated) rec.origin = 'generated';
       _inputs[key] = rec;
+      _known[key] = { chain: Promise.resolve(), text: {}, bytes: {}, entries: 1, open: 0 };
       if (content == null) {
         rec.sha256Reason = 'not-hashed';
         return;
@@ -326,7 +329,12 @@
       var ins = Object.keys(_inputs).map(function (k) {
         return Object.assign({}, _inputs[k]);
       });
-      return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+      var open = Object.keys(_known).reduce(function (n, k) {
+        return n + _known[k].open;
+      }, 0);
+      var out = { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+      if (open) out.inputsNotCompared = open;
+      return out;
     },
     buildHash: buildHash, // async → resolves to the hash (for tests/CI)
     noteInput: noteInput // manual hook if an app ingests outside FileReader

@@ -74003,6 +74003,133 @@
       };
     }
 
+    group('provenance inputs · two files with one name, size and time are compared or counted (residue row)', 'ganglior-provenance · absence · known-answer', function (T) {
+      var src = (env.sources || {})['ganglior-provenance.js'] || '';
+      if (!src) {
+        T.ok('ganglior-provenance.js source available (env.sources)', false, 'add it to both runners');
+        return;
+      }
+      /* The page runs with a promise that settles at once. The digest here is the content itself, so two
+         contents hash apart exactly when they differ. `hold` keeps each digest until the leg lets it go. */
+      var SP = _dropRig().SP;
+      var boot = function (hold) {
+        var held = [];
+        var win = {
+          crypto: {
+            subtle: {
+              digest: function (alg, buf) {
+                var out = new Uint8Array(32);
+                out.set(new Uint8Array(buf).slice(0, 32));
+                return new SP(function (ok, no) {
+                  if (hold)
+                    held.push({
+                      ok: function () {
+                        ok(out.buffer);
+                      },
+                      no: no
+                    });
+                  else ok(out.buffer);
+                });
+              }
+            }
+          }
+        };
+        var none = function () {};
+        none.prototype = {};
+        var doc = {
+          readyState: 'complete',
+          addEventListener: function () {},
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          documentElement: { outerHTML: '<html>x</html>' }
+        };
+        var TE = function () {
+          this.encode = function (s) {
+            return Uint8Array.from(String(s), function (c) {
+              return c.charCodeAt(0);
+            });
+          };
+        };
+        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', 'Promise', src)(win, win.crypto, doc, none, none, none, TE, SP);
+        held.splice(0).forEach(function (h) {
+          h.ok();
+        });
+        win.GangliorProvenance.held = held;
+        return win.GangliorProvenance;
+      };
+      var file = function () {
+        return { name: 'RR.txt', size: 4, lastModified: 1781390000777 };
+      };
+      var buf = function (s) {
+        return Uint8Array.from(s, function (c) {
+          return c.charCodeAt(0);
+        }).buffer;
+      };
+      /* [the first letter of each listed hash, the count] after the reads, one File object for each read */
+      var after = function (reads) {
+        var gp = boot(false);
+        reads.forEach(function (c) {
+          gp.noteInput(file(), c);
+        });
+        var s = gp.stamp();
+        return [
+          s.inputs
+            .map(function (i) {
+              return i.sha256 ? String.fromCharCode(parseInt(i.sha256.slice(0, 2), 16)) : i.sha256Reason;
+            })
+            .join(' '),
+          'inputsNotCompared' in s ? s.inputsNotCompared : 'no key'
+        ];
+      };
+      T.eq('CONTROL · one file is one input, and the stamp has no count key', after(['aaaa']), ['a', 'no key']);
+      T.eq('CONTROL · the same text from a second File object is one input', after(['aaaa', 'aaaa']), ['a', 'no key']);
+      T.eq('CONTROL · two different texts are two inputs', after(['aaaa', 'bbbb']), ['a b', 'no key']);
+      T.eq('🔴 (1) after a text read, two different byte reads give a second input, and one File has no answer', after(['aaaa', buf('bbbb'), buf('cccc')]), ['a c', 1]);
+      T.eq('🔴 (1) one text read and one different byte read stay one input, and the File is counted', after(['aaaa', buf('bbbb')]), ['a', 1]);
+      T.eq('a text read and a byte read with one hash are one file, with no count', after(['aaaa', buf('aaaa')]), ['a', 'no key']);
+      T.eq('...and a byte read that differs from it is then a second input', after(['aaaa', buf('aaaa'), buf('bbbb')]), ['a b', 'no key']);
+      T.eq('two texts and two byte reads that all hash apart can be two files, so no third input appears', after(['aaaa', 'bbbb', buf('cccc'), buf('dddd')]), ['a b', 2]);
+      T.eq('🔴 (3) two Files with no content give one input and a count of one', after([null, null]), ['not-hashed', 1]);
+      T.eq('(3) a File with no content after a read one is counted too', after(['aaaa', null]), ['a', 1]);
+      T.eq('(3) a read after a File with no content has nothing to compare with', after([null, 'aaaa']), ['not-hashed', 1]);
+      T.eq('...and a second, different read then proves two files', after([null, 'aaaa', 'bbbb']), ['not-hashed b', 1]);
+
+      var gp = boot(true);
+      gp.noteInput(file(), 'aaaa');
+      gp.noteInput(file(), 'bbbb');
+      T.eq('🔴 (2) while the digests are in flight, the second File is counted', [gp.stamp().inputs.length, gp.stamp().inputsNotCompared], [1, 1]);
+      gp.held[1].ok();
+      T.eq('(2) ...also when only the later digest is ready', [gp.stamp().inputs.length, gp.stamp().inputsNotCompared], [1, 1]);
+      gp.held[0].ok();
+      T.eq(
+        '(2) ...and when both are ready the count goes, and each input has its own hash, whatever digest came first',
+        [
+          gp.stamp().inputs.map(function (i) {
+            return i.sha256.slice(0, 2);
+          }),
+          'inputsNotCompared' in gp.stamp()
+        ],
+        [['61', '62'], false]
+      );
+
+      var gn = boot(true);
+      gn.noteInput(file(), 'aaaa');
+      gn.noteInput(file(), 'bbbb');
+      gn.held[0].ok();
+      gn.held[1].no(new Error('no digest'));
+      T.eq('a File whose digest fails has no answer, so it stays in the count', [gn.stamp().inputs.length, gn.stamp().inputsNotCompared], [1, 1]);
+
+      var one = file(),
+        g1 = boot(false);
+      g1.noteInput(one, 'aaaa');
+      g1.noteInput(one, buf('bbbb'));
+      T.eq('CONTROL · two reads of one File object are one input with no count', [g1.stamp().inputs.length, 'inputsNotCompared' in g1.stamp()], [1, false]);
+    });
+
     group('Data Unifier app — the newest drop owns the result list', 'data-unifier-app · drop-order', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '';
       if (src.length < 1000) {
