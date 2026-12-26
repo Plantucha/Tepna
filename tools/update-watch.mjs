@@ -217,6 +217,22 @@ export function readiness({ installed, latest, publishedMs, firstSeenMs, prerele
   return { ready: true, why: `${ageDays.toFixed(1)} d old` };
 }
 
+/** The answer for one source, from what the run read: `i` is the installed version and `l` the newest
+ * release. It joins the source, the release and the list of refusals, and `main` calls nothing else. So the
+ * self-test sees a run that forgets the list. */
+export const judge = (src, i, l, { firstSeenMs, nowMs, list = REFUSED }) =>
+  readiness({
+    installed: i.version,
+    latest: l.version,
+    publishedMs: l.publishedMs,
+    firstSeenMs,
+    prerelease: l.prerelease,
+    allowPre: !!src.allowPre,
+    soakDays: src.soakDays,
+    nowMs,
+    refusal: refusalOf(src.name, l.version, list)
+  });
+
 /** The board prompt for one ready update. A session reads it as a task, so it states every step. */
 export function promptText(row) {
   const lines = [
@@ -458,6 +474,10 @@ function selftest() {
   ok(refusalOf('y', '1.1.0', no) === null, 'a refusal holds for its own source only');
   ok(readiness({ ...base, installed: '1.1.0', refusal: no[0] }).why === 'current', 'a box that runs the refused release reads current');
   ok(readiness({ ...base, installed: '1.2.0', refusal: no[0] }).why === 'installed is newer', 'a box past the refused release reads newer');
+  const xerj = SOURCES.find((src) => src.name === 'xerj');
+  const offer = (version, list) => judge(xerj, { version: '1.0.0-rc.1' }, { version, publishedMs: 0, prerelease: true }, { firstSeenMs: 0, nowMs: 365 * 86400000, list });
+  ok(offer('1.0.0-rc.107').refused === true, 'the answer that a run gives for a refused release carries the refusal');
+  ok(offer('1.0.0-rc.107', []).ready, 'CONTROL · the same release with an empty list is ready');
   ok(refusalOf('xerj', '1.0.0-rc.107') !== null, 'the real list refuses the release that cannot read the search index');
   ok(
     REFUSED.every((x) => SOURCES.some((src) => src.name === x.source) && x.version && x.reason && x.ref && /^\d{4}-\d{2}-\d{2}$/.test(x.date)),
@@ -681,20 +701,7 @@ async function main() {
       row.published = l.publishedMs ? new Date(l.publishedMs).toISOString().slice(0, 10) : null;
       const key = `${src.name}@${l.version}`;
       if (l.version && l.version !== i.version && !state.firstSeen[key]) state.firstSeen[key] = nowMs;
-      Object.assign(
-        row,
-        readiness({
-          installed: i.version,
-          latest: l.version,
-          publishedMs: l.publishedMs,
-          firstSeenMs: state.firstSeen[key] ?? null,
-          prerelease: l.prerelease,
-          allowPre: !!src.allowPre,
-          soakDays: src.soakDays,
-          nowMs,
-          refusal: refusalOf(src.name, l.version)
-        })
-      );
+      Object.assign(row, judge(src, i, l, { firstSeenMs: state.firstSeen[key] ?? null, nowMs }));
       /* TWO FACTS WORE ONE WORD (report 493.3). `readiness` answers `why: 'unread'` for a version it
          could not read, and the catch below used to answer the same word for an exception. Only
          `row.error` told them apart, and the verdict carried neither. The kind rides the row now, and
