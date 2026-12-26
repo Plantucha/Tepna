@@ -2305,7 +2305,22 @@
   // detector B + per-beat SQI + beatConfidence internally. The fused-hat consumer (worker ecgHrMap)
   // calls this after detectPeaks. peaks: A-peak sample indices · t0Ms: recording start (floating).
   function hrConfidence(int16, bp, peaks, fs, t0Ms, beatMs) {
-    if (!peaks || peaks.length < 20) return new Map();
+    /* ∅ AN EMPTY MAP SAYS WHY IT IS EMPTY. The map stays empty here, because its readers count on that
+       shape, and it carries the same own properties as the map of `beatConfidence`. An absent peak list
+       has no count, so `nBeats` is null. There are no keys, so no axis is named. */
+    if (!peaks || peaks.length < 20) {
+      return Object.assign(new Map(), {
+        nBeats: peaks ? peaks.length : null,
+        nSqi: 0,
+        nQBelow: 0,
+        sqiMedian: null,
+        sqiSource: null,
+        calibrated: false,
+        axis: null,
+        axisReason: null,
+        reason: peaks ? 'fewer than 20 beats — no second was graded, so the map is empty' : 'no peak list was given — no second was graded, so the map is empty'
+      });
+    }
     const B = detectPeaksB(bp, fs);
     const times = new Float64Array(peaks.length);
     for (let k = 0; k < peaks.length; k++) times[k] = peaks[k] / fs; // seconds (computeSQI RR-plausibility)

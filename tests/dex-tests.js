@@ -157132,6 +157132,43 @@
       T.eq('stampEpochPositions(null) is an empty list, not a crash', JSON.stringify(E.stampEpochPositions(null)), '[]');
       // (duck-typed: instanceof Map fails across the co-load realm boundary)
       T.ok('hrConfidence(null) is an EMPTY MAP — the shape consumers iterate', typeof E.hrConfidence(null).get === 'function' && E.hrConfidence(null).size === 0, 'not an empty Map');
+      /* ∅ The empty map names its cause (row 2026-12-25-hr-confidence-gives-an-empty-map-with-no-reason). */
+      var hcNull = E.hrConfidence(null),
+        hcNone = E.hrConfidence(new Int16Array(0), new Float64Array(0), [], 130, 0),
+        hc19 = E.hrConfidence(
+          new Int16Array(130 * 20),
+          new Float64Array(130 * 20),
+          Array.from({ length: 19 }, function (_, k) {
+            return k * 130;
+          }),
+          130,
+          0
+        );
+      T.ok('hrConfidence with no peak list names that, and its beat count is null', /no peak list/.test(hcNull.reason || '') && hcNull.nBeats === null, JSON.stringify([hcNull.reason, hcNull.nBeats]));
+      T.ok('…zero peaks is a count of 0, not an absent list', /fewer than 20 beats/.test(hcNone.reason || '') && hcNone.nBeats === 0, JSON.stringify([hcNone.reason, hcNone.nBeats]));
+      T.ok(
+        '…19 peaks give an EMPTY map with the reason and the count',
+        hc19.size === 0 && /fewer than 20 beats/.test(hc19.reason || '') && hc19.nBeats === 19,
+        JSON.stringify([hc19.size, hc19.reason, hc19.nBeats])
+      );
+      T.ok(
+        '…and no such map claims a calibration or an axis',
+        [hcNull, hcNone, hc19].every(function (m) {
+          return m.calibrated === false && m.axis === null;
+        }),
+        'a map with no keys named an axis or a calibration'
+      );
+      /* CONTROL: 20 peaks reach the grading, so the refusal above ends at the floor and not above it. */
+      var hc20 = E.hrConfidence(
+        new Int16Array(130 * 21),
+        new Float64Array(130 * 21),
+        Array.from({ length: 20 }, function (_, k) {
+          return k * 130;
+        }),
+        130,
+        0
+      );
+      T.ok('CONTROL · 20 peaks give a graded map', hc20.size === 20 && hc20.nBeats === 20 && !/map is empty/.test(hc20.reason || ''), JSON.stringify([hc20.size, hc20.nBeats, hc20.reason]));
       /* FIELD BY FIELD, not by whole-object equality (EA-1/A4, deliberate per §🧪): the refusal now
          carries `rowsDropped` beside the two nulls, because a caller that reads `acc: null` with no
          count cannot tell a file too short to use from one whose rows were damaged. The assertion
