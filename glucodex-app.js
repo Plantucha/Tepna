@@ -637,7 +637,7 @@ import './glucodex-profile.js';
         l: 'Time Above',
         v: (r.tir.tar1 + r.tir.tar2).toFixed(1) + '%',
         sub: window.GluDisp.cmp('>', 180) + ' · goal <25',
-        s: bandOf('timeAbove', r.tir.tar1 + r.tir.tar2)
+        s: window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2)
       },
       { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: bandOf('cv', r.cv) },
       { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: bandOf('sd', r.sd) },
@@ -1715,7 +1715,15 @@ import './glucodex-profile.js';
         'Time below range (low) · the goal is for all time below 70'
       ],
       ['TBR <54', r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)'],
-      ['TAR 181–250', r.tir.tar1, '%', '<25', r.tir.tar1 < 25 ? 'ok' : 'warn', 'Time above range (high)'],
+      /* the goal is for all time above 180, so this row takes the band of the sum, as the Time Above card does */
+      [
+        'TAR 181–250',
+        r.tir.tar1,
+        '%',
+        '<25 with ' + window.GluDisp.cmp('>', 250),
+        window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2),
+        'Time above range (high) · the goal is for all time above 180'
+      ],
       ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],
       ['MAGE', r.mage == null ? '—' : window.GluDisp.spread(r.mage), window.GluDisp.label(), '—', bandOf('mage', r.mage), 'Mean amplitude of excursions >1 SD'],

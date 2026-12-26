@@ -134287,6 +134287,9 @@
         }),
         ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
       );
+      /* the goal for time above 180 is on the sum too (ruling #26996 part 4) */
+      T.eq('24 % at 181–250 plus 4 % above 250 is not ok, and 24 plus 0.9 is', [R.aboveBand(24, 4), R.aboveBand(24, 0.9), R.aboveBand(24, 16)], ['warn', 'ok', 'bad']);
+      T.eq('an absent part of the time above gives no band', [R.aboveBand(null, 4), R.aboveBand(24, undefined), R.aboveBand(24, NaN)], ['neutral', 'neutral', 'neutral']);
       T.eq('TBR <54 has one limit, and a null there is neutral', [R.bandOf('tbr2', 0.9), R.bandOf('tbr2', 1), R.bandOf('tbr2', null)], ['ok', 'bad', 'neutral']);
       T.eq('the σ(lnRMSSD) slope has the grade of ECGDex', R.REGISTRY.lnrmssdSlope.evidence, 'experimental');
 
@@ -134297,6 +134300,8 @@
         var ladder = /r\.(mean|gmi|ea1c|sd|cv|mage|modd|gvp|jIndex|lbgi|hbgi|adrr|magRate|conga[124]|grade\.score|tir\.tbr1) < [\d.]+ \? '(ok|warn)'/g;
         T.eq('no surface keeps its own ladder for a metric of the table', app.match(ladder) || [], []);
         T.eq('the Time Below card and the row TBR 54–69 read one rule', (app.match(/GlucoRegistry\.belowBand\(r\.tir\.tbr1, r\.tir\.tbr2, r\.hypoGoalInForce\)/g) || []).length, 2);
+        T.eq('the Time Above card and the row TAR 181–250 read one rule', (app.match(/GlucoRegistry\.aboveBand\(r\.tir\.tar1, r\.tir\.tar2\)/g) || []).length, 2);
+        T.ok('…and the row keeps no ladder of its own', app.indexOf("r.tir.tar1 < 25 ? 'ok'") < 0);
         T.ok('no row grades TBR <54 beside the table: a null was ok there', app.indexOf("r.tir.tbr2 < 1 ? 'ok'") < 0 && app.indexOf("bandOf('tbr2', r.tir.tbr2)") > 0);
         T.eq('GMI and eA1c get the mean on each surface', (app.match(/bandOf\('(gmi|ea1c)', r\.(gmi|ea1c), r\.mean\)/g) || []).length, 4);
         T.ok('…and the scan can see one', ladder.test("r.cv < 45 ? 'warn' : 'bad'"));

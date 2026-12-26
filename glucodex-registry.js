@@ -601,6 +601,13 @@
     return sum <= goal ? 'ok' : sum <= goal * 2 ? 'warn' : 'bad';
   }
 
+  /* ALL TIME ABOVE 180. The goal of 25 % is for the sum of the two parts (181–250 and >250). The
+     Time Above card and the table row "TAR 181–250" both read this. ∅ an absent part gives no band. */
+  function aboveBand(tar1, tar2) {
+    if (!num(tar1) || !num(tar2)) return 'neutral';
+    return bandOf('timeAbove', tar1 + tar2);
+  }
+
   global.GLU_REGISTRY = GLU_REGISTRY;
   global.GlucoRegistry = {
     REGISTRY: GLU_REGISTRY,
@@ -608,6 +615,7 @@
     BANDS: GLU_BANDS,
     bandOf: bandOf,
     belowBand: belowBand,
+    aboveBand: aboveBand,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
     depthForLabel: depthForLabel
