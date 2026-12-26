@@ -226,7 +226,8 @@ function falseShareOf(PATAlign, envA, envB, t0, opts, o, mv) {
 const falseText = (x) =>
   x.falseShareMedian == null ? `false share null (${x.falseShareReason})` : `false share ${x.falseShareMedian} [${x.falseShareMin} to ${x.falseShareMax}, ${x.falseShareMoves} moves]`;
 
-function score(PATAlign, envA, envB, t0, opts) {
+/* `moves` false leaves the false share out. Only the selftest uses it, for the pairs that do not read it. */
+export function score(PATAlign, envA, envB, t0, opts, moves = true) {
   const o = { ...PATAlign.DEFAULTS, ...opts };
   const { r, anchors, bins, mv } = countShared(PATAlign, envA, envB, t0, opts, o);
   /* ∅ THE RATE DIVIDES BY THE TIME THE CHEST WAS MEASURED, not by the overlap: a hole holds no
@@ -239,7 +240,7 @@ function score(PATAlign, envA, envB, t0, opts) {
     candidates: bins.length,
     anchors: anchors.length,
     ...mv,
-    ...falseShareOf(PATAlign, envA, envB, t0, opts, o, mv),
+    ...(moves ? falseShareOf(PATAlign, envA, envB, t0, opts, o, mv) : {}),
     chestMeasuredH: +chestH.toFixed(3),
     candidatesPerHour: nBins ? +(bins.length / chestH).toFixed(1) : null,
     ok: !!r.ok,
@@ -330,9 +331,9 @@ function selftest() {
   const starts = Array.from({ length: 30 }, (_, i) => 60 + i * 115);
   const nA = noise(1, 10);
   const nB = noise(2, 10);
-  const run = (A, B, sec = SEC) => {
+  const run = (A, B, moves = false, sec = SEC) => {
     const t1 = T0 + sec * 1000;
-    return score(PATAlign, PATAlign.envelope(A, T0, t1, {}), PATAlign.envelope(B, T0, t1, {}), T0, {});
+    return score(PATAlign, PATAlign.envelope(A, T0, t1, {}), PATAlign.envelope(B, T0, t1, {}), T0, {}, moves);
   };
   const forPeaks = (f) => [1, 2, 3, 4].map(f);
   const say = (rs) => rs.map((q) => `${q.movementsConfirmed}/${q.movements - q.movementsNotMeasured}=${q.movementShare}`).join('  ');
@@ -405,9 +406,9 @@ function selftest() {
   ok('a moved arm does not wrap, and a bin with no data is not a number', String(later) === 'NaN,1,2' && String(earlier) === '2,3,NaN', `${later} | ${earlier}`);
   const jitter = noise(5, 60);
   const irregular = starts.map((s, i) => s + 30 + jitter[i]);
-  const same = run(trace(irregular, 2, nA), trace(irregular, 2, nB));
+  const same = run(trace(irregular, 2, nA), trace(irregular, 2, nB), true);
   ok('an exact copy has a share of 1 and a low false share', same.movementShare === 1 && same.falseShareMedian != null && same.falseShareMedian < 0.1, falseText(same));
-  const own = run(trace(irregular, 2, nA), trace(times, 1, nB));
+  const own = run(trace(irregular, 2, nA), trace(times, 1, nB), true);
   ok(
     'an arm with only its own movements has a share in the range of its false shares',
     own.falseShareMedian > 0 && own.movementShare >= own.falseShareMin && own.movementShare <= own.falseShareMax,
@@ -415,9 +416,9 @@ function selftest() {
   );
   /* A move of 127 s puts each movement on the next one. The range shows it and the median does not. */
   const steady = Array.from({ length: 27 }, (_, i) => 60 + i * 127);
-  const beat = run(trace(steady, 1, nA), trace(steady, 1, nB));
+  const beat = run(trace(steady, 1, nA), trace(steady, 1, nB), true);
   ok('movements at a constant interval: the move by that interval gives a false match, in the range only', beat.falseShareMax === 1 && beat.falseShareMedian < 0.1, falseText(beat));
-  const brief = run(trace(starts, 1, nA), trace(starts, 1, nB), 1200);
+  const brief = run(trace(starts, 1, nA), trace(starts, 1, nB), true, 1200);
   ok(
     'with too few moves that gave a value, the false share is null with a reason',
     brief.movementShare === 1 && brief.falseShareMedian === null && brief.falseShareMoves < FALSE_MIN_MOVES && /moves gave a value/.test(brief.falseShareReason),
