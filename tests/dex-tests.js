@@ -112880,6 +112880,15 @@
       [256, 512, 768].forEach(function (n) {
         T.approx(n + ' late rows in order with a loss of 5 %, and then a hole of 60 s, read the true share', lateThenHole(n), 0, 0.5);
       });
+      /* A BURST AT THE START (Petrel #28134): the first `n` rows arrive together, and 60 s are absent from row `at`. */
+      [
+        [300, 700],
+        [100, 350]
+      ].forEach(function (c) {
+        var out = [];
+        for (var i = 0; i < 12000; i++) out.push({ relNs: NaN, tMs: T0 + (i < c[0] ? c[0] * 40 - (c[0] - i) : i * 40) + (i >= c[1] ? 60000 : 0), x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        T.approx('a burst of ' + c[0] + ' rows at the start and a hole at row ' + c[1] + ' read 89 %, and not 28', cellOf(out).value, 88.9, 0.3);
+      });
       /* An uneven stretch of 768 rows at 25 Hz, `back` even rows, a hole of 180 s, and then 50 Hz. */
       var unevenThenFaster = function (back) {
         var s = 7,

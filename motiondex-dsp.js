@@ -3975,7 +3975,8 @@
        a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
        time at it, within 2 %. A stall can lose rows too (Petrel #28064), and its gap can lie in the block
        before. So a block takes that step also when its own step is under a tenth of it. A change from 25 to
-       208 Hz is a ratio of 8.3, so it stays a change of the rate.
+       208 Hz is a ratio of 8.3, so it stays a change of the rate. A burst at the
+       start has no block before it, so a hole beside it is held against the longer step (Petrel #28134).
      · UNEVEN BLOCKS BETWEEN TWO EVEN BLOCKS OF ONE STEP hold no change of the rate. They take that step.
      LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
      hole. A part that lost each second row, with no single step left, looks the same as a slower rate. A hole can
@@ -4059,6 +4060,7 @@
       var d = steps[i],
         before = level[Math.max(0, b - 1)],
         after = level[Math.min(nB - 1, b + 1)];
+      if (before < MD_SQ_STALL_STEP * after) before = after;
       if (d >= 1.5 * Math.max(level[b], before, after)) expected += Math.round((d / before + d / after) / 2);
       else if (d >= 0.5 * Math.min(level[b], before, after)) expected++;
     }
