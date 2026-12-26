@@ -177,7 +177,7 @@ def active_nights(captures_dir: str, settle_sec: float, _now: Callable[[], float
                     # place. That says nothing about the other files, so the scan reads them. This
                     # error stopped the scan of the whole night before, and a night with a new stream
                     # behind the temporary file read as settled: the unsafe direction for this set.
-                    continue
+                    continue  # this one file only: the scan reads the other files
                 if fresh:
                     out.add(n)
                     break
