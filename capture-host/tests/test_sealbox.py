@@ -1130,6 +1130,13 @@ def test_equal_captures_with_a_new_box_record_re_issue_and_without_a_record_byte
     assert o["status"] == "PASS" and o["result"]["revision"] == 4
 
 
+def test_no_seal_has_no_record_although_a_record_file_is_there(tmp_path):
+    path = tmp_path / "v.json"
+    path.write_text('{"result": {"revision": 1, "captured": {"files": 1}}}', encoding="utf-8")
+    assert sealbox.sealed_record(str(path), {"revision": 1}) is not None
+    assert sealbox.sealed_record(str(path), None) is None
+
+
 # ── a lost file is seen by its name, and a refusal holds (Rook, board #23753) ────────────────────────
 
 LOST = "Polar_H10_0284_20260912_ACC.txt"

@@ -35,6 +35,7 @@ import json
 import logging
 import os
 import re
+from typing import Any
 import socket
 
 from cryptography.hazmat.primitives import serialization
@@ -367,7 +368,7 @@ def captured_names(night_dir: str, card_key: bytes) -> list[str]:
     )
 
 
-def sealed_record(verdict_path: str, header: dict) -> dict | None:
+def sealed_record(verdict_path: str, header: Any) -> dict | None:
     """The `result` of the write that produced the standing seal, or None when no record speaks for THIS
     revision: a seal from before the counts, or a record beside a seal that an operator restored. A later refusal writes its own object to the same path and carries this one as `standing`:
     without it the refusal of a smaller night held for one pass, and the next pass replaced the seal."""
@@ -380,7 +381,8 @@ def sealed_record(verdict_path: str, header: dict) -> dict | None:
         revision = header.get("revision", result["revision"])
         return result if result["revision"] == revision and "captured" in result else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None  # no readable record is an absent one: the header's counts decide
+        # no readable record is an absent one: the header's counts decide. No seal (`header` is None) has no record.
+        return None
 
 
 def existing_header(seal_path: str) -> dict | None:
@@ -474,11 +476,11 @@ def seal_or_reissue(
 
     # A refusal goes over the record of the standing seal, so it carries that record. A NOT_RUN can carry no
     # result (the verdict contract), so with a record to keep it is returned and not written.
-    standing = sealed_record(vpath, header) if header is not None else None
+    standing = sealed_record(vpath, header)
 
     def _emit(status, result, reason, checked=1):
         if status == "NOT_RUN" and standing is not None:
-            return _obj(status, result, reason, checked)
+            return _obj(status, None, reason, checked)
         if status != "PASS" and standing is not None:
             result = {**(result or {}), "standing": standing}
         obj = _obj(status, result, reason, checked)

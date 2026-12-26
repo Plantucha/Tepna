@@ -519,6 +519,38 @@ def test_a_file_that_nobody_can_stat_counts_as_grown_although_the_digest_is_the_
     assert nightarchive.pending_nights(cap, set()) == [N1]
 
 
+def _old_marker(cap, name, at):
+    """A marker with no digest, from before 2026-12-26: the times of the files decide."""
+    path = os.path.join(cap, N1, name)
+    with open(path, "w", encoding="utf-8"):
+        pass
+    os.utime(path, (at, at))
+    return path
+
+
+def test_only_the_marker_of_the_question_is_no_file_of_the_night(box):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    _old_marker(cap, ".other", T0 + 60)
+    assert nightarchive._grew_since_marker(os.path.join(cap, N1), ".other") is False
+    _old_marker(cap, MARK, T0 + 120)
+    assert nightarchive._grew_since_marker(os.path.join(cap, N1), ".other") is True
+
+
+def test_a_marker_that_another_pass_writes_during_the_question_is_no_growth(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    path, walk = _old_marker(cap, MARK, T0 + 60), nightarchive.rel_files
+
+    def late(*args):
+        os.utime(path, (T0 + 120, T0 + 120))
+        return walk(*args)
+
+    monkeypatch.setattr(nightarchive, "rel_files", late)
+    assert nightarchive._grew_since_marker(os.path.join(cap, N1), MARK) is False
+    assert os.stat(path).st_mtime == T0 + 120
+
+
 def test_a_new_marker_still_names_its_target(box, monkeypatch):
     cap, _ = box
     _put(cap, N1, {"a.txt": "x"}, at=T0)

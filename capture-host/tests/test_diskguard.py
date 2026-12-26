@@ -558,6 +558,16 @@ def test_two_steps_ahead_keep_the_earliest_time_and_each_ends_by_itself():
     assert c.now() == 4000.0
 
 
+def test_the_clock_keeps_the_last_16_steps_and_forgets_the_one_before_them():
+    """A clock that steps at each question must not make the list grow without an end."""
+    c = _Clocks()
+    for n in range(1, 17):
+        c.step = 1000.0 * n
+        assert c.now() == 0.0
+    c.step = 17_000.0
+    assert c.now() == 1000.0
+
+
 def test_a_step_back_changes_nothing():
     c = _Clocks()
     c.step = -7200.0
