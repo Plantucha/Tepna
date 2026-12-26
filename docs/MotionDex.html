@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f47f61dbdaa2" data-compute-hash="764336c97f65">
+<html lang="en" data-manifest-hash="95256881aa35" data-compute-hash="12df3aabe222">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-U0ObzmWgfiDSqAkNixQofv0DzHH3gOd5hF1FmrNN1uA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eMv5F46wu5JxMZQifOuNw2EeLivP0gfOczIkYuT7pLk=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yLF77+P6q2M9stC4K60uSXgilOcHOaHj+49yhw73bBU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-U0ObzmWgfiDSqAkNixQofv0DzHH3gOd5hF1FmrNN1uA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eMv5F46wu5JxMZQifOuNw2EeLivP0gfOczIkYuT7pLk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yLF77+P6q2M9stC4K60uSXgilOcHOaHj+49yhw73bBU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v4.0.0</title>
@@ -8326,7 +8326,9 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
        sort order, and the sort puts an undated item last. That order is not a measured sequence, so
        a trend label and a first-half-to-second-half change over it describe the sort, not the
        nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
-       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       label and writes no change block. The reason is `undated-item` when a point has no stamp, and
+       `no-day-rate` when every point has one and the engine still gave no rate per day, as it does
+       for stamps that are all equal. The n<2 early return carries
        `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
     const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
@@ -8382,7 +8384,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       }
     };
     // C1 — additive, present only when the trend refused for want of a dated order.
-    if (undated) out.trend.labelReason = 'undated-item';
+    if (undated) out.trend.labelReason = points.every((p) => Number.isFinite(p.t)) ? 'no-day-rate' : 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
@@ -8421,7 +8423,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       // C1 — an undated order refuses the change block by design, and names the reason.
-      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
+      W(!(m.n >= 7) || m.change != null || (m.trend && (m.trend.labelReason === 'undated-item' || m.trend.labelReason === 'no-day-rate')), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
@@ -8812,15 +8814,21 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
+      slopeBasis = null,
       r2date = null;
     if (haveT) {
       const days = pts.map((p) => (p.t - pts[0].t) / 86400000);
       const od = ols(days, vals, w);
       slopePerDay = r2(od.slope);
       r2date = r2(od.r2);
-    } else {
+      if (od.slope != null) slopeBasis = 'day';
+    }
+    /* The basis names the fit that gave a value. Stamps that are all equal have no spread, so the day fit
+       is null while every stamp is present: the basis read `day` beside two null rates. */
+    if (slopeBasis == null) {
       /* DEEP-AUDIT-II §9.4 — an INDEX slope is not a PER-DAY slope, and must not be shipped under the
-         per-day name. This branch runs when even ONE item lacks a date, and it used to assign
+         per-day name. This branch runs when even ONE item lacks a date or the day fit has no
+         value, and it used to assign
          `byIdx.slope` — change per RECORDING — straight to `slopePerDay`, which every consumer renders
          with a `/d` suffix. A 12-recording series spanning 90 days then reported its per-recording
          change as a daily one: ~7.5x overstated, and always in the alarming direction, since the same
@@ -8831,6 +8839,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
          honest name, and `slopeBasis` tells the consumer which it is holding. */
       slopePerDay = null;
       slopePerRecording = byIdx.slope != null ? r2(byIdx.slope) : null;
+      if (byIdx.slope != null) slopeBasis = 'recording';
     }
     const mk = mannKendall(vals);
     // personal baseline = mean±SD of all-but-latest; z of latest
@@ -8924,7 +8933,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       slope: byIdx.slope != null ? r3(byIdx.slope) : null,
       slopePerDay,
       slopePerRecording,
-      slopeBasis: haveT ? 'day' : 'recording',
+      slopeBasis,
       r2: byIdx.r2 != null ? r2(byIdx.r2) : null,
       r2date,
       tau: mk.tau,
@@ -9067,7 +9076,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       }
       row.droppedItems = dropped;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
@@ -9090,13 +9099,18 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
     var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
     var tm = (it.recording && it.recording.timing) || null;
-    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
-    if (src == null) return { source: null, refused: null, reason: null };
-    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    /* The source, the verdict and the reason come from ONE object: the first that names a source. A
+       refusal of an axis that names no source says nothing about the source of another object. A source
+       that is not a string names nothing, so it is passed over. */
+    var own = [ha, tm, it].find(function (o) {
+      return o && typeof o.timingSource === 'string' && o.timingSource !== '';
+    });
+    if (!own) return { source: null, refused: null, reason: null };
+    var okFlag = own.ok != null ? own.ok === true : null;
     return {
-      source: src,
+      source: own.timingSource,
       refused: okFlag == null ? null : okFlag !== true,
-      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+      reason: okFlag === false ? own.reason || 'the host axis refused and named no reason' : null
     };
   }
   /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
@@ -9156,6 +9170,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     };
     return block;
   }
+  const _itemShare = (s) => _share(s && s.motion ? s.motion.coveredFrac : null);
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -9167,7 +9182,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
         /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
            A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
            and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
-        weightOf: (s) => _share(s && s.motion ? s.motion.coveredFrac : null),
+        weightOf: _itemShare,
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
@@ -9175,12 +9190,24 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       return _mxTimingCensus(_mxDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort((a, b) => _byStamp(_t0(a), _t0(b)));
     const out = { doc: 'session-to-session robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
+    /* MX-3 on this arm too: every session weighed 1 here, so a session 2 % covered weighed as much as a
+       full one. The weight is the envelope's: a metric's own `weightOf` first, then the covered share.
+       `crossNight` reads a null weight as 1, so an absent share keeps the 0.05 floor coefficient, and
+       `weightAbsentCount` carries the absence. */
+    const shares = sorted.map(_itemShare);
     for (const m of METRICS) {
-      const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
+      const own = typeof m.weightOf === 'function';
+      const w = own ? sorted.map(m.weightOf) : shares;
+      const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: w[i] == null ? 0.05 : w[i] }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
+      // `weightAbsentCount` below reads the activity share, so a metric with its own weight counts its own
+      // absent ones, over the sessions that have its value (the envelope's `ownWeight`).
+      if (own) out.metrics[m.id].ownWeight = { weightAbsentCount: ser.filter((p) => Number.isFinite(p.v) && w[p.x] == null).length };
     }
+    out.weightAbsentCount = shares.filter((w) => w == null).length;
     return _mxTimingCensus(_mxDroppedCensus(out, sorted), sorted);
   }
 

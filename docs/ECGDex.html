@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="386870f03eaa" data-compute-hash="3a2244b126b9">
+<html lang="en" data-manifest-hash="2d9f189beac2" data-compute-hash="ddb029dd61d6">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-3N1Bt/mJulpYnZPMVjyhhFV2/gl9UnsP/2RfhdlO5aY=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gcs/NS+5mOA4D1ryT3UxWEuExvYcJ05RQ5Lak+e7QMo=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QOsKVtQJ9sGvXYU9oGuQWdu4yr+QuVdDET1448uXxlM=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-YYjNCRfzkOlXWIOqh/2RbuDMzzKy3hMKGxXMdtDQZoU=' 'sha256-Z+jmcJqwxDNqVdAXrogfBcniqNfaBCIPEx6lMpkX+uw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u1ybFkokkaovbeepDj1ibpQjZjg3a8oF7vl4m0V2Itw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-3N1Bt/mJulpYnZPMVjyhhFV2/gl9UnsP/2RfhdlO5aY=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gcs/NS+5mOA4D1ryT3UxWEuExvYcJ05RQ5Lak+e7QMo=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-YYjNCRfzkOlXWIOqh/2RbuDMzzKy3hMKGxXMdtDQZoU=' 'sha256-Z+jmcJqwxDNqVdAXrogfBcniqNfaBCIPEx6lMpkX+uw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u1ybFkokkaovbeepDj1ibpQjZjg3a8oF7vl4m0V2Itw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v4.0.0</title>
@@ -31468,7 +31468,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        sort order, and the sort puts an undated item last. That order is not a measured sequence, so
        a trend label and a first-half-to-second-half change over it describe the sort, not the
        nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
-       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       label and writes no change block. The reason is `undated-item` when a point has no stamp, and
+       `no-day-rate` when every point has one and the engine still gave no rate per day, as it does
+       for stamps that are all equal. The n<2 early return carries
        `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
     const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
@@ -31524,7 +31526,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
     };
     // C1 — additive, present only when the trend refused for want of a dated order.
-    if (undated) out.trend.labelReason = 'undated-item';
+    if (undated) out.trend.labelReason = points.every((p) => Number.isFinite(p.t)) ? 'no-day-rate' : 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
@@ -31563,7 +31565,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       // C1 — an undated order refuses the change block by design, and names the reason.
-      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
+      W(!(m.n >= 7) || m.change != null || (m.trend && (m.trend.labelReason === 'undated-item' || m.trend.labelReason === 'no-day-rate')), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
@@ -31935,15 +31937,21 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
+      slopeBasis = null,
       r2date = null;
     if (haveT) {
       const days = pts.map((p) => (p.t - pts[0].t) / 86400000);
       const od = ols(days, vals, w);
       slopePerDay = r2(od.slope);
       r2date = r2(od.r2);
-    } else {
+      if (od.slope != null) slopeBasis = 'day';
+    }
+    /* The basis names the fit that gave a value. Stamps that are all equal have no spread, so the day fit
+       is null while every stamp is present: the basis read `day` beside two null rates. */
+    if (slopeBasis == null) {
       /* DEEP-AUDIT-II §9.4 — an INDEX slope is not a PER-DAY slope, and must not be shipped under the
-         per-day name. This branch runs when even ONE item lacks a date, and it used to assign
+         per-day name. This branch runs when even ONE item lacks a date or the day fit has no
+         value, and it used to assign
          `byIdx.slope` — change per RECORDING — straight to `slopePerDay`, which every consumer renders
          with a `/d` suffix. A 12-recording series spanning 90 days then reported its per-recording
          change as a daily one: ~7.5x overstated, and always in the alarming direction, since the same
@@ -31954,6 +31962,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          honest name, and `slopeBasis` tells the consumer which it is holding. */
       slopePerDay = null;
       slopePerRecording = byIdx.slope != null ? r2(byIdx.slope) : null;
+      if (byIdx.slope != null) slopeBasis = 'recording';
     }
     const mk = mannKendall(vals);
     // personal baseline = mean±SD of all-but-latest; z of latest
@@ -32047,7 +32056,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       slope: byIdx.slope != null ? r3(byIdx.slope) : null,
       slopePerDay,
       slopePerRecording,
-      slopeBasis: haveT ? 'day' : 'recording',
+      slopeBasis,
       r2: byIdx.r2 != null ? r2(byIdx.r2) : null,
       r2date,
       tau: mk.tau,
@@ -32104,9 +32113,10 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       unit: '/h',
       goodDirection: 'down',
       evidence: 'emerging',
-      // ∅ API sweep F129 — a result with no `cvhr` block has no index; the reason getter below guards it the same way.
+      /* ∅ API sweep F129 — a result with no `cvhr` block has no index. The reason getter names that case
+         `no-cvhr-block`; it answered null, so the envelope counted a known cause as `unexplained`. */
       get: (s) => (s.longRec && !s.ambulatory && s.cvhr ? s.cvhr.index : null),
-      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
+      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : !s.cvhr ? 'no-cvhr-block' : s.cvhr.reason || null)
     },
     { id: 'decelCapacity', label: 'Decel. capacity', unit: 'ms', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dc }
   ];
@@ -32155,7 +32165,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
       row.droppedItems = dropped;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
@@ -32181,7 +32191,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       return _ecgDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort(_byStamp('t0Ms'));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort(_byStamp('t0Ms'));
     /* §∅ — The fallback arm cannot answer `null`: `crossNight` reads `p.w != null ? p.w : 1`, so a
        null weight becomes a FULL recording one layer down. So an absence keeps the floor COEFFICIENT
        and travels on a flag beside the number, in the envelope's own vocabulary. */
@@ -32194,9 +32205,11 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
     /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
-       A metric with no finite value on the row is `null`, so the key stays in the JSON. */
+       A metric with no finite value on the row is `null`, so the key stays in the JSON. The stamp and
+       the share take the same rule: JSON drops an `undefined`, and the row then lost the two keys. */
     out.nights = sorted.map((s, i) => {
-      const row = { t0Ms: s.t0Ms, date: fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      const t0 = typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+      const row = { t0Ms: t0, date: fmtDateUTC(t0), analyzablePct: covAbsent[i] ? null : s.analyzablePct, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
       for (const m of METRICS) {
         const v = m.get(s);
         row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;
