@@ -17,10 +17,12 @@ sidecar file starts a row with, and the O2Ring vendor layout `HH:MM:SS DD/MM/YYY
 from __future__ import annotations
 
 import calendar as _cal
+import collections
 import datetime as _dt
 import fnmatch
 import hashlib
 import glob
+import itertools
 import json
 import os
 import re
@@ -367,8 +369,11 @@ def _floating_of(d: "_dt.datetime") -> float:
     return float(_cal.timegm(d.timetuple())) + d.microsecond / 1e6
 
 
-def _tail_stamp(path: str, tail_bytes: int = 4096) -> "_dt.datetime | None":
+def _tail_stamp(path: str, tail_bytes: int = 4096, strict: bool = False) -> "_dt.datetime | None":
     """The LAST stamped row's own clock, from one tail read — or None when no row in the tail carries one.
+
+    `strict=True` raises the `OSError` of a file that cannot be read, for the caller that would keep the
+    None: a failed read is not a file without a stamp.
 
     ONE TAIL WALK, TWO CALLERS: `span_hours` differences it against the head, and `cached_row_end` takes
     it as the session's end when the file has no host column. A second copy of a backward walk is the
@@ -386,6 +391,8 @@ def _tail_stamp(path: str, tail_bytes: int = 4096) -> "_dt.datetime | None":
             fh.seek(max(0, size - tail_bytes))
             tail = fh.read().decode("utf-8", "replace").splitlines()
     except OSError:
+        if strict:
+            raise
         return None
     for text in reversed(tail):
         got = parse_stamp(text)
@@ -481,7 +488,7 @@ _CACHE_NAME = "nights-index-cache.json"
 # set rather than hand-bumped: a version number someone has to remember to raise is the same defect
 # waiting for the next key, and `test_the_declared_stats_shape_is_what_stream_stats_actually_returns`
 # reds the suite if a key is added here or there without the other.
-_STATS_KEYS = frozenset({"fragments", "coverage", "gaps_s", "span_s", "gap_s"})
+_STATS_KEYS = frozenset({"fragments", "coverage", "gaps_s", "span_s", "gap_s", "reason"})
 _STATS_SHAPE = hashlib.sha256("\0".join(sorted(_STATS_KEYS)).encode()).hexdigest()[:8]
 _cache: dict[str, dict] = {}
 _cache_loaded_from: str | None = None
@@ -540,6 +547,23 @@ def _row_seconds(line: str, iso: bool) -> float | None:
         return None
 
 
+# A STEP BACK OF THE HOST CLOCK IS A CLOCK SEAM (Tern NI-2, #27555). The stamps on its two sides are not on
+# one axis, so a span over them measures nothing: a stream of 2 h whose clock went back 1 h published
+# `hours: 1.0, coverage: 1.0`. The owner's rule of 2026-09-17 decides it: a discontinuity refuses with its
+# own name. A step of 60 s or less moves `hours` by less than 0.02, and rows of two batches can overlap, so
+# it refuses nothing. A step FORWARD stays a hole, because the host column alone cannot tell the two apart.
+SEAM_BACK_S = 60.0
+
+
+def _row_midnight(day: str) -> float | None:
+    """The floating second of 00:00 on a row's own date, from the date text alone: `YYYY-MM-DD`, or the
+    ring's `DD/MM/YYYY`. None for a text that names no calendar day."""
+    try:
+        return _floating_of(_dt.datetime.strptime(day, "%d/%m/%Y" if "/" in day else "%Y-%m-%d"))
+    except ValueError:
+        return None
+
+
 def _cadence_steps(steps: list[float]) -> list[float]:
     """The head's steps WITHOUT its own holes, sorted — the subset that states delivery cadence.
 
@@ -556,30 +580,28 @@ def _cadence_steps(steps: list[float]) -> list[float]:
 
 def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> float:
     """The gap threshold for this stream: max(floor, 5 × p95 of the inter-row steps over the head, the
-    head's own holes removed by `_cadence_steps` first)."""
+    head's own holes removed by `_cadence_steps` first). An `OSError` leaves this function: the floor for a
+    file nobody read is a cut that `cached_stats` would keep."""
     steps: list[float] = []
     prev: float | None = None
     iso: bool | None = None
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if iso is None:
-                    if _ISO.match(line):
-                        iso = True
-                    elif _O2.match(line):
-                        iso = False
-                    else:
-                        continue
-                t = _row_seconds(line, iso)
-                if t is None:
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if iso is None:
+                if _ISO.match(line):
+                    iso = True
+                elif _O2.match(line):
+                    iso = False
+                else:
                     continue
-                if prev is not None and t >= prev:
-                    steps.append(t - prev)
-                prev = t
-                if len(steps) >= head_rows:
-                    break
-    except OSError:
-        return floor
+            t = _row_seconds(line, iso)
+            if t is None:
+                continue
+            if prev is not None and t >= prev:
+                steps.append(t - prev)
+            prev = t
+            if len(steps) >= head_rows:
+                break
     kept = _cadence_steps(steps)
     if not kept:  # too few rows to know the cadence: the floor is the honest cut
         return floor
@@ -590,9 +612,14 @@ def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> floa
 
 
 def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
-    """{fragments, coverage, gaps_s, span_s, gap_s} for a stamped text stream — one pass over its stamps.
-    None when the stream has no readable stamps. Midnight wrap: a stamp that steps back by more than 12 h
-    is the next day. `gap_s` defaults to the stream's own cadence threshold (`_cadence_gap`).
+    """{fragments, coverage, gaps_s, span_s, gap_s, reason} for a stamped text stream — one pass over its
+    stamps. None when the stream has no readable stamps. Each row counts from the midnight of its OWN date,
+    so a night over midnight, a hole of any length and a file of two days need no wrap rule. `gap_s`
+    defaults to the stream's own cadence threshold (`_cadence_gap`). An `OSError` leaves this function: a
+    file that cannot be read is not a stream without stamps (Tern NI-3, #27555).
+
+    `reason` is None, or `clock-seam` when a stamp goes back by more than `SEAM_BACK_S`. Then each figure
+    over the span is None too, because no span holds over two axes.
 
     `gaps_s` IS THE MAGNITUDE `coverage` THROWS AWAY, and that is why it is returned (§∅). `coverage` is
     `1 - gaps/span` rounded to 3 dp, so on a long stream it rounds a real hole to nothing: 09-28's ECGDex
@@ -608,30 +635,40 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
     first: float | None = None
     prev: float | None = None
     iso: bool | None = None
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for line in fh:
-                if iso is None:
-                    if _ISO.match(line):
-                        iso = True
-                    elif _O2.match(line):
-                        iso = False
-                    else:
-                        continue
-                t = _row_seconds(line, iso)
-                if t is None:
-                    continue
-                if prev is None:
-                    first = t
+    midnights: dict[str, float | None] = {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if iso is None:
+                if _ISO.match(line):
+                    iso = True
+                elif _O2.match(line):
+                    iso = False
                 else:
-                    if t < prev - 43200:
-                        t += 86400.0  # past midnight: every later row reads small and gets the same day
-                    if t - prev > gap_s:
-                        frags += 1
-                        gaps += t - prev
-                prev = t
-    except OSError:
-        return None
+                    continue
+            clock = _row_seconds(line, iso)
+            # Each date text is parsed one time, so a long stream pays for one parse per day.
+            text = line[:10] if iso else line[9:19]
+            if text not in midnights:
+                midnights[text] = _row_midnight(text)
+            midnight = midnights[text]
+            if clock is None or midnight is None:
+                continue
+            t = midnight + clock
+            if prev is None:
+                first = t
+            elif t < prev - SEAM_BACK_S:
+                return {
+                    "fragments": None,
+                    "coverage": None,
+                    "gaps_s": None,
+                    "span_s": None,
+                    "gap_s": round(gap_s, 2),
+                    "reason": "clock-seam",
+                }
+            elif t - prev > gap_s:
+                frags += 1
+                gaps += t - prev
+            prev = t
     if first is None or prev is None or prev <= first:
         return None
     span = prev - first
@@ -647,11 +684,15 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
         "gaps_s": round(gaps, 1),
         "span_s": round(span, 1),
         "gap_s": round(gap_s, 2),
+        "reason": None,
     }
 
 
 def cached_stats(captures: str, path: str, deadline: float | None) -> tuple[dict | None, bool]:
-    """(stats, pending). Cached by relpath + size + mtime; computed now if the deadline allows, else pending."""
+    """(stats, pending). Cached by relpath + size + mtime; computed now if the deadline allows, else pending.
+
+    An `OSError` WRITES NOTHING (Tern NI-3, #27555). The key is size + mtime, and a finished file never
+    changes either, so a None kept from one failed read stayed the answer after the file was readable."""
     _cache_load(captures)
     rel = os.path.relpath(path, captures)
     try:
@@ -664,7 +705,10 @@ def cached_stats(captures: str, path: str, deadline: float | None) -> tuple[dict
         return hit.get("stats"), False
     if deadline is not None and time.monotonic() > deadline:
         return None, True
-    stats = stream_stats(path)
+    try:
+        stats = stream_stats(path)
+    except OSError:
+        return None, False
     _cache[rel] = {"key": key, "stats": stats}
     _cache_save(captures)
     return stats, False
@@ -700,13 +744,16 @@ def cached_row_end(captures: str, path: str, read: bool = True) -> float | None:
         return hit.get("end")
     if not read:
         return None  # `read=False` is the budget-exhausted pass: answer from the cache or not at all
-    end = nightqc.file_last_row_floating_s(path)
-    if end is None:
+    try:
+        end = nightqc.file_last_row_floating_s(path, strict=True)
+        got = None if end is not None else _tail_stamp(path, strict=True)
+    except OSError:
+        return None  # nothing was read, so nothing is kept: the next pass reads the file again (NI-3, #27555)
+    if got is not None:
         # THE ROW'S OWN LEADING STAMP, for a stream with no `Phone timestamp` column at all — the ring's
         # CSV is 224 files of the Aug-2026 tree and voted on nothing before this. Still floating, still
         # no zone, and `_tail_stamp` states which clock it is.
-        got = _tail_stamp(path)
-        end = None if got is None else _floating_of(got)
+        end = _floating_of(got)
     _cache[rel] = {"key": key, "end": end}
     return end
 
@@ -886,11 +933,19 @@ def _recording_files(night_dir: str, pattern: str, scope: dict | None, stamps: f
 # decisions over that stream said not worn. The holes were the off-body stream, not a link losing a
 # worn night. The cell now carries the seconds each decision held, so the page can say "not worn".
 _SERIAL = re.compile(r"_([0-9A-Za-z]+)_\d{14}_")
-_WORN_MEMO: dict[tuple[str, int, int], dict[str, list[tuple[float, bool | None]]]] = {}
+#: One WORN.csv: {serial: [(floating s, worn)]}, and the (first s after, last s before) of each step back.
+_WornLog = tuple[dict[str, list[tuple[float, bool | None]]], list[tuple[float, float]]]
+_WORN_MEMO: dict[tuple[str, int, int], _WornLog] = {}
 
 
-def _worn_changes(path: str) -> dict[str, list[tuple[float, bool | None]]]:
-    """{serial: [(floating s, worn)]} from one WORN.csv, kept only where the decision CHANGES.
+def _worn_rows(path: str) -> _WornLog:
+    """The decisions of one WORN.csv per serial, one entry per decision row, and its steps back in time.
+
+    EVERY ROW IS KEPT, not the changes alone. A row that repeats the last decision proves that the daemon
+    still had a link and still decided the same, and `worn_seconds` needs that proof (Tern NI-1, #27555).
+
+    A STEP BACK IS READ HERE, in the order of the file and over the rows of every device, because the one
+    host clock stamps them all. `worn_seconds` sorts by time, and a sort hides the step.
 
     The serial is the last word of the `device` cell ("Polar Sense <serial>"), the same token the
     stream's file name carries. A blank `worn` cell is an abstention and reads as None (§∅). A torn row
@@ -898,18 +953,19 @@ def _worn_changes(path: str) -> dict[str, list[tuple[float, bool | None]]]:
     try:
         st = os.stat(path)
     except OSError:
-        return {}
+        return {}, []
     key = (path, st.st_size, st.st_mtime_ns)
     hit = _WORN_MEMO.get(key)
     if hit is not None:
         return hit
     out: dict[str, list[tuple[float, bool | None]]] = {}
+    times: list[float] = []
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             # Each cell is stripped, so a CRLF line or a padded cell still names its column and its decision.
             head = [c.strip() for c in fh.readline().split(";")]
             if not all(k in head for k in ("Phone timestamp", "device", "worn")):
-                return {}
+                return {}, []
             i_t, i_d, i_w = head.index("Phone timestamp"), head.index("device"), head.index("worn")
             for line in fh:
                 parts = [c.strip() for c in line.split(";")]
@@ -921,41 +977,65 @@ def _worn_changes(path: str) -> dict[str, list[tuple[float, bool | None]]]:
                 if not words or cell not in ("", "0", "1"):
                     continue
                 worn = None if cell == "" else cell == "1"
-                seq = out.setdefault(words[-1], [])
-                if not seq or seq[-1][1] is not worn:
-                    seq.append((t, worn))
+                out.setdefault(words[-1], []).append((t, worn))
+                times.append(t)
     except OSError:
-        return {}
+        return {}, []
+    log = (out, [(b, a) for a, b in itertools.pairwise(times) if b < a - SEAM_BACK_S])
     for k in [k for k in _WORN_MEMO if k[0] == path]:
         del _WORN_MEMO[k]  # one entry per path: a growing file must not leave every old size behind
-    _WORN_MEMO[key] = out
-    return out
+    _WORN_MEMO[key] = log
+    return log
+
+
+#: How long a wear decision holds when no later row says the same. The daemon writes a row at least each 60 s
+#: while it has a link, and it writes NONE without one. Five minutes is the time that starts and ends a wear.
+WORN_HOLD_S = 300.0
+_WEAR_PARTS = ("worn_s", "unworn_s", "worn_held_s", "unworn_held_s", "unknown_s")
+
+
+def _overlap(a: float, b: float, t0: float, t1: float) -> float:
+    """The seconds of [a, b] inside [t0, t1]."""
+    return max(0.0, min(b, t1) - max(a, t0))
 
 
 def worn_seconds(dirs: list[str], serial: str, t0: float, t1: float) -> dict | None:
-    """{worn_s, unworn_s, unknown_s} over [t0, t1] for one device, from the daemon's WORN.csv decisions.
+    """The wear of one device over [t0, t1], from the daemon's WORN.csv decisions.
 
-    Each decision holds until the next one. Before the first decision the state is unknown, never
-    not-worn. None when no folder holds a decision for this serial: no reading is not a zero (§∅)."""
+    Five parts that add up to the span: `worn_s` and `unworn_s`, `worn_held_s` and `unworn_held_s`, and
+    `unknown_s`. A decision holds for `WORN_HOLD_S`, and never past the next row. When the next row says
+    the same less than one recording gap later (`nightqc._SESSION_GAP_SEC`), the state also holds between
+    them: a device that is not worn loses its link between two checks, and the daemon writes no row without
+    a link. THE SECONDS PAST `WORN_HOLD_S` ARE THEN AN INFERENCE, so they go in the two `held` fields (Tern
+    #27584). A log that stopped at 10 min gave its last decision to the full night (NI-1, #27555).
+
+    A step back of the log's clock within one recording gap of the span refuses each part, with
+    `"reason": "clock-seam"`: rows of two axes cannot be put in one order, and no hold crosses the step.
+
+    The rest of the span is unknown, never not-worn. None when no folder holds a decision for this
+    serial: no reading is not a zero (§∅)."""
     import writers as _w  # the cycle-free import site; `writers` does not import this module
 
-    seq = sorted(
-        (c for d in dirs for c in _worn_changes(os.path.join(d, _w.WORN_NAME)).get(serial, [])),
-        key=lambda c: c[0],
-    )
+    logs = [_worn_rows(os.path.join(d, _w.WORN_NAME)) for d in dirs]
+    seq = sorted((c for rows, _ in logs for c in rows.get(serial, [])), key=lambda c: c[0])
     if not seq or t1 <= t0:
         return None
-    acc = {True: 0.0, False: 0.0, None: 0.0}
-    state: bool | None = None
-    at = t0
-    for t, worn in seq:
-        # A decision before the span takes force at t0, and one after it at t1. A clamp, not a compare:
-        # the decision ON an edge then adds zero seconds either way, so no boundary is left to choose.
-        t = min(max(t, t0), t1)
-        acc[state] += t - at
-        at, state = t, worn
-    acc[state] += t1 - at
-    return {"worn_s": round(acc[True], 1), "unworn_s": round(acc[False], 1), "unknown_s": round(acc[None], 1)}
+    gap = nightqc._SESSION_GAP_SEC
+    if any(after - gap < t1 and t0 < before + gap for _, steps in logs for after, before in steps):
+        return {**dict.fromkeys(_WEAR_PARTS), "reason": "clock-seam"}
+    until = [
+        b if now is was and b - a < gap else min(b, a + WORN_HOLD_S) for (a, was), (b, now) in itertools.pairwise(seq)
+    ]
+    until.append(seq[-1][0] + WORN_HOLD_S)
+    said: dict[bool | None, float] = collections.defaultdict(float)
+    held: dict[bool | None, float] = collections.defaultdict(float)
+    for (t, worn), end in zip(seq, until):
+        sure = min(end, t + WORN_HOLD_S)
+        said[worn] += _overlap(t, sure, t0, t1)
+        held[worn] += _overlap(sure, end, t0, t1)
+    known = (said[True], said[False], held[True], held[False])
+    parts = (round(v, 1) for v in (*known, t1 - t0 - sum(known)))
+    return {**dict(zip(_WEAR_PARTS, parts)), "reason": None}
 
 
 def _with_bytes(files: list[str]) -> list[str]:
@@ -1121,14 +1201,19 @@ def night_entry(
                 if hours is not None:
                     prims = got
                     break
+                # No alternative may give hours. The first one with files is then still read, because a
+                # clock that went back past its own start gives no hours and has a reason to publish.
+                prims = prims or got
         if prims:
             f = max(prims, key=os.path.getsize)
-            if summed is None:
+            if not f.lower().endswith(".edf"):
                 stats, pending = cached_stats(root, f, deadline)
+        reason = stats["reason"] if stats else None
         wear = None
         # Only a cell that would read as loss pays for the wear read: a full cell has nothing to explain.
         if (
             stats
+            and stats["coverage"] is not None
             and stats["coverage"] < 0.95
             and (m := _SERIAL.search(os.path.basename(f)))
             and (end := _tail_stamp(f)) is not None
@@ -1137,7 +1222,9 @@ def night_entry(
             wear = worn_seconds(_scope_parts(night_dir, scope)[0], m.group(1), t1 - stats["span_s"], t1)
         out[node] = {
             "bytes": sum(os.path.getsize(f) for f in files),
-            "hours": hours,
+            # The two ends of a stream with a clock seam are on two axes, so their difference is no duration.
+            "hours": None if reason else hours,
+            "reason": reason,
             "fragments": stats["fragments"] if stats else None,
             "coverage": stats["coverage"] if stats else None,
             # A COUNT TRAVELS WITH ITS BOUND AND ITS MAGNITUDE, or the surface cannot state either.
@@ -1261,18 +1348,34 @@ def recordings_of(entry: dict) -> tuple[list[dict], list[str]]:
 
 
 def list_nights(root: str) -> list[str]:
+    """The night folders, oldest first. `[]` only where no `captures` folder exists. Each other `OSError`
+    leaves this function: `[]` for a folder that cannot be read said "no nights on disk" (NI-4, #27555)."""
     captures = os.path.join(root, "captures")
     try:
         names = os.listdir(captures)
-    except OSError:
+    except FileNotFoundError:
         return []
     return sorted(
         os.path.join(captures, n) for n in names if _NIGHT.match(n) and os.path.isdir(os.path.join(captures, n))
     )
 
 
-def _session_spans(root: str, deadline: float | None = None, unread: set[float] | None = None) -> dict[float, float]:
+def _open_folder(path: str) -> None:
+    """Raise the `OSError` of a folder that is there and cannot be listed. `glob` answers such a folder with
+    no names, which reads as an empty one. A folder that is not there is a fact, so it raises nothing."""
+    try:
+        os.scandir(path).close()
+    except FileNotFoundError:
+        return
+
+
+def _session_spans(
+    root: str, deadline: float | None = None, unread: set[float] | None = None, ends: dict | None = None
+) -> dict[float, float]:
     """`{session_start_epoch: session_end_epoch}` over EVERY date folder, as one pass.
+
+    `ends` receives the KNOWN ends alone. A session without one is in the answer at its own start, which is
+    right for a chain and is no end to publish (Tern NI-5, #27555).
 
     🔴 THE END IS WHY THIS EXISTS, and getting it from the START was my first version's defect. A
     recording is "the maximal chain of sessions separated by less than `nightqc._SESSION_GAP_SEC`"
@@ -1350,21 +1453,18 @@ def _session_spans(root: str, deadline: float | None = None, unread: set[float] 
             except OSError:
                 continue  # vanished between glob and stat — it carries no span to add
             premised[t] = max(premised.get(t, end), end)
-    # THE SEED IS THE START, THEN THE PREMISE, THEN THE MEASUREMENT OVER BOTH. A measured end wins
-    # outright rather than by `max`, which is the frame rule the docstring states; dropping the seed drops
-    # a stampless session's row entirely, and swapping the last two puts the whole session back on the
-    # reader's zone.
-    spans: dict[float, float] = {t: t for t in starts}
-    for t, e in premised.items():
-        spans[t] = max(e, t)
-    for t, e in measured.items():
-        spans[t] = max(e, t)
+    # A MEASURED END REPLACES A PREMISE outright and not by `max`, which is the frame rule the docstring
+    # states. An end before its own start is a clock that went back, so it is no end of this session.
+    known = {t: e for t, e in {**premised, **measured}.items() if e >= t}
+    if ends is not None:
+        ends.update(known)
     # A session keeps waiting even when a sibling file gave it an end: the unread file may reach later.
     # The next call reads that file before its deadline, so the set empties as the cache fills.
     if unread is not None:
         unread.update(waiting)
     _cache_save(captures)
-    return spans
+    # THE SEED IS THE START: without it a stampless session's row goes away entirely.
+    return {t: known.get(t, t) for t in starts}
 
 
 def _floating_mtime(path: str, recorded: dict) -> float:
@@ -1413,11 +1513,9 @@ def _recordings(
     captures = os.path.join(root, "captures")
     # `deadline` bounds the span pass alone and is `index_nights`' own budget: the spans come first, so a
     # tree whose ends are already cached leaves the whole budget to the per-night stats.
-    spans = _session_spans(root, deadline, unread)
-    # `ends` hands the caller each session's end from this one pass, so `index_nights` can publish a
-    # recording's span without a second walk. New, optional and last: every other caller keeps its call.
-    if ends is not None:
-        ends.update(spans)
+    # `ends` hands the caller each KNOWN session end from this one pass, so `index_nights` can publish a
+    # recording's span without a second walk. Optional and last: every other caller keeps its call.
+    spans = _session_spans(root, deadline, unread, ends)
     by_band: dict[str, list[float]] = {}
     # 🔴 A NIGHT WITH NO SESSION STAMP ANYWHERE STILL GETS A ROW, and leaving this out LOST one. The CPAP
     # trees are DATE-KEYED and carry no stamp (`session_epoch` returns None and says why), so a night
@@ -1441,6 +1539,13 @@ def _recordings(
                     # `ymd[6:]`, not `[6:8]`: a key is 8 digits, so the two are identical and `[6:9]`
                     # survived the gate. An end index that cannot differ is a mutant site for nothing.
                     stampless.add(f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}")
+    # A FOLDER THAT CANNOT BE LISTED GETS A ROW TOO, and `_night_row` puts the error in it. Its files are
+    # invisible to the span pass, so without this the night was not in the list (Tern NI-4, #27555).
+    for d in list_nights(root):
+        try:
+            _open_folder(d)
+        except OSError:
+            stampless.add(os.path.basename(d))
     for t in sorted(spans):
         # NO `if band is None` GUARD — `nightqc.night_band` has no such return. Measured: for a stamp
         # before 18:00 it anchors to the PREVIOUS evening, so every plausible epoch gets a band and the
@@ -1544,6 +1649,9 @@ def _nights(recs: list[tuple[str, frozenset[float]]]) -> list[tuple[str, list[fr
 def _session_of(chain: frozenset[float], ends: dict[float, float]) -> dict:
     """One recording of a night: its first start, the latest end of its sessions, and its daytime flag.
 
+    THE END IS NULL WHEN NO SESSION GIVES ONE. `ends` holds the known ends alone. An end before the last
+    start of the chain is not the recording's end either: a later session ran, and nothing says how long.
+
     FLOATING, like `recording_start`: the epochs are wall-clock encoded as UTC, so `timezone.utc` reads
     them back as the device's own screen showed them. `daytime` is `night_entry`'s rule over this chain
     alone, so the page can say which recording the sleep band keeps out of the cells."""
@@ -1551,9 +1659,11 @@ def _session_of(chain: frozenset[float], ends: dict[float, float]) -> dict:
     def clock(t: float) -> str:
         return _dt.datetime.fromtimestamp(t, _dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
 
+    last = max(chain)
+    reach = [ends[t] for t in chain if t in ends and ends[t] >= last]
     return {
         "start": clock(min(chain)),
-        "end": clock(max(ends[t] for t in chain)),
+        "end": clock(max(reach)) if reach else None,
         "daytime": all(
             nightqc._DAYTIME_BEGIN_H <= _dt.datetime.fromtimestamp(t, _dt.timezone.utc).hour < nightqc._DAYTIME_END_H
             for t in chain
@@ -1575,6 +1685,7 @@ def _night_row(captures: str, night_dir: str, deadline: float | None, stamps: fr
     downstream can mistake it for a night with no data: `pending_count` skips non-dict values, and a
     consumer looking for a node finds the key missing rather than null."""
     try:
+        _open_folder(night_dir)
         return night_entry(captures, night_dir, deadline, stamps)
     except Exception as exc:  # noqa: BLE001 — one night's defect must not hide the other eighty-nine
         return {"night": os.path.basename(night_dir), "error": f"{type(exc).__name__}: {exc}"}
