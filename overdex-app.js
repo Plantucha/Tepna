@@ -868,7 +868,7 @@
         FUSION.findings.length +
         ' finding' +
         (FUSION.findings.length === 1 ? '' : 's') +
-        (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : ''),
+        (noExport.length ? ' · ' + noExport.length + ' file(s) gave no export' : ''),
       'done'
     );
   }
