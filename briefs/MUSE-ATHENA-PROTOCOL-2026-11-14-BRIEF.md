@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (item 4's motion reader landed — verified 2026-11-30 over synthetic fixtures; §2.4 tick fold verified 2026-11-16, see §2.4) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (**RE-STAMP 2026-12-26 (Plover, tree only):** §6.5 settled the order of the EEG fields, and `muse_athena.py` uses it. §4 and the title of §6 said that it was open. Finch decides if the recordings that §4 names meet the box "A second capture". The scales stay open. · EARLIER: item 4's motion reader landed — verified 2026-11-30 over synthetic fixtures; §2.4 tick fold verified 2026-11-16, see §2.4) · **Created:** 2026-11-14
 
 # Muse S Athena — wire protocol, measured (unit `musenative`)
 
@@ -59,9 +59,9 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
 
 ## 4 · Unresolved — the code returns wire order or raw bytes and guesses nothing
 
-- [ ] **EEG field order.** 16 fields per record at 128 records/s gives 2 samples × 8 channels at 256 Hz, or 4 × 4.
+- [x] **EEG field order.** 16 fields per record at 128 records/s gives 2 samples × 8 channels at 256 Hz, or 4 × 4.
   Field groups 0–3 and 8–11 share one distribution, and 4–7 and 12–15 another, which fits "two samples of eight
-  channels, sample after sample". This is NOT proven: the capture's EEG fields sit at a rail in 9 % of samples, so
+  channels, sample after sample". **Settled since: see §6.5.** At the time of this section it was not proven: the capture's EEG fields sit at a rail in 9 % of samples, so
   smoothness does not separate the layouts. Needs a worn capture with known events (blink, jaw clench, one electrode
   lifted, eyes closed for alpha).
 - [ ] **The zeros.** Exact zeros are 4.6 % of the fields in groups 0–3 and 8–11 and 0.02 % elsewhere. They are rail
@@ -118,10 +118,10 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
   `capture-host/check.sh` at the 100 % floor. The Gen 1–2 path is not touched.
 - [ ] 6. Branch to the relay for the PR; Wren measures on the box. No deploy by Finch.
 
-## 6 · Probe of 2026-11-14 evening: worn capture, our own client, presets (measured; NOT yet in the code)
+## 6 · Probe of 2026-11-14 evening: worn capture, our own client, presets (measured; the EEG layout, tag 0x34 and the battery are in the code since `musenative`)
 
-Recorded here so that the recorder can be built from it. `muse_athena.py` still implements only §2: it refuses the three
-record tags found below, and it returns EEG in wire order. Evidence stays on the development machine, in
+Recorded here so that the recorder can be built from it. On the day of the probe, `muse_athena.py` implemented only §2: it refused the three
+record tags found below, and it returned EEG in wire order. Evidence stays on the development machine, in
 `/srv/scratch/muse-probe` (private: it holds the owner's EEG).
 
 | evidence | what | sha256 |
