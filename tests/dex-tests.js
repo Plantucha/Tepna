@@ -152949,6 +152949,32 @@
         var mbNoP = EU.medianBeatChart({ beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] }, { marks: { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 }, pr: null, qrsDur: 96, qt: 380 });
         T.ok('median beat · an absent PR draws no PR key (nothing to grade)', mbNoP.indexOf('PR interval') < 0);
 
+        /* ER-1 (Magpie #26807, Tern #26810). The T search always returns a peak, also for noise.
+           The chart marks it only when the delineation says that the beat has a T wave. */
+        var _mbMarks = { B: 5, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 };
+        var _mbBeat = [5, 10, 50, 200, -30, 5, 0, 60, 10, 5];
+        var _amber = function (svg) {
+          var re = new RegExp('<circle cx="[^"]*" cy="([^"]*)" r="2.6" fill="' + EU.COLORS.amber + '"', 'g'),
+            out = [];
+          svg.replace(re, function (_all, cy) {
+            out.push(cy);
+            return _all;
+          });
+          return out;
+        };
+        var _mbT = EU.medianBeatChart({ beat: _mbBeat }, { marks: _mbMarks, pr: 160, pPresent: true, tPresent: true, qrsDur: 96, qt: 380 });
+        var _mbNoT = EU.medianBeatChart({ beat: _mbBeat }, { marks: _mbMarks, pr: 160, pPresent: true, tPresent: false, qrsDur: 96, qt: null });
+        T.eq('median beat · a beat with a T wave has one T-peak dot', _amber(_mbT).length, 1);
+        T.eq('median beat · a beat with no T wave has no T-peak dot', _amber(_mbNoT).length, 0);
+        T.ok('median beat · a beat with no T wave keeps its P and R dots', (_mbNoT.match(/r="2\.6"/g) || []).length === 2);
+        /* The peak sample is exactly 0 and the baseline is 5: the dot is on the sample. */
+        var _mbBase = EU.medianBeatChart({ beat: [5, 10, 50, 200, -30, 5, 5, 60, 10, 5] }, { marks: _mbMarks, pr: null, tPresent: true, qrsDur: 96, qt: null });
+        T.ok(
+          'median beat · a peak sample of 0 keeps its dot off the baseline',
+          _amber(_mbT).length === 1 && _amber(_mbBase).length === 1 && +_amber(_mbT)[0] > +_amber(_mbBase)[0],
+          JSON.stringify([_amber(_mbT), _amber(_mbBase)])
+        );
+
         if (PD && typeof PD.reviewView === 'function') {
           var rv = PD.reviewView({ recording: { durationMin: 30, beats: 2000, coveragePct: 97 }, hrv: { time: { rmssd: 41, sdnn: 52, hr: 61 } } });
           T.ok('PulseDex review impression · rMSSD leads with a disc', /^[a-z]+$/.test(discBefore(rv, 'rMSSD 41')), discBefore(rv, 'rMSSD 41'));
