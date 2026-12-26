@@ -151,6 +151,7 @@ export const STEPS = [
   'test:trio-fold-validity',
   'test:trio-fold-export',
   'test:cpap-oxy-couple',
+  'test:glucodex-battery',
   'test:trio-fold-merge',
   'test:trio-fold-flush',
   'test:read-lines-bounded',
