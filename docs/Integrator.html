@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bfdc70d030a1" data-compute-hash="7d5b79b7c97c"><head>
+<html lang="en" data-manifest-hash="81b80e826d0b" data-compute-hash="ab34eddb635c"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FGQGc3x+8037I/XS4vIU1g6u7xVtHEbzyW4s6Z9FrWM=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K6kmI1QX+33oOaCVRRG5i8Nk9nEIrmGyWvrzauGLFJU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-huXK7u4CIfBhAHJq7v3DjQ+IpnwgWfMgdadYSSQy7OQ=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-o2lY0f5eQwYLkBxChcxVvOyR8yt4ybzKbu37jacyBmE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FGQGc3x+8037I/XS4vIU1g6u7xVtHEbzyW4s6Z9FrWM=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-K6kmI1QX+33oOaCVRRG5i8Nk9nEIrmGyWvrzauGLFJU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-huXK7u4CIfBhAHJq7v3DjQ+IpnwgWfMgdadYSSQy7OQ=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-o2lY0f5eQwYLkBxChcxVvOyR8yt4ybzKbu37jacyBmE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v4.0.0</title>
@@ -20138,7 +20138,9 @@ window.IntegratorDSP = {
        sort order, and the sort puts an undated item last. That order is not a measured sequence, so
        a trend label and a first-half-to-second-half change over it describe the sort, not the
        nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
-       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       label and writes no change block. The reason is `undated-item` when a point has no stamp, and
+       `no-day-rate` when every point has one and the engine still gave no rate per day, as it does
+       for stamps that are all equal. The n<2 early return carries
        `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
     const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
@@ -20194,7 +20196,7 @@ window.IntegratorDSP = {
       }
     };
     // C1 — additive, present only when the trend refused for want of a dated order.
-    if (undated) out.trend.labelReason = 'undated-item';
+    if (undated) out.trend.labelReason = points.every((p) => Number.isFinite(p.t)) ? 'no-day-rate' : 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
@@ -20233,7 +20235,7 @@ window.IntegratorDSP = {
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       // C1 — an undated order refuses the change block by design, and names the reason.
-      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
+      W(!(m.n >= 7) || m.change != null || (m.trend && (m.trend.labelReason === 'undated-item' || m.trend.labelReason === 'no-day-rate')), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
