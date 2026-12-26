@@ -17,8 +17,11 @@
 from __future__ import annotations
 
 import ast
+import sys
 import textwrap
 from typing import TypedDict
+
+from mutation_diff import function_of_mutant
 
 __all__ = ["CallArg", "Fake", "Attribution", "parse_key", "call_argument_of", "swallowing_fakes", "attribute"]
 
@@ -34,13 +37,16 @@ class Fake(TypedDict):
     line: int
     shape: str  # "def" | "lambda" | "setattr-lambda" | "setattr-def"
     unused: list[str]  # parameters the body never reads (the swallowed ones)
+    owner: str | None  # what the test puts the fake on: the object of a `setattr`, or the class of a method
 
 
 class Attribution(TypedDict):
     survivors: int
     call_argument: int
     attributable: int
-    rows: list[dict]  # one per attributable survivor: module, key, callee, arg, fakes[{test, line, shape, unused}]
+    owner_named: int  # attributable, and at least one fake has the owner that the call names
+    owner_other: int  # not attributable: each fake of that name is on ANOTHER standard module
+    rows: list[dict]  # one per attributable survivor: module, function, key, callee, arg, owner_named, fakes[]
     ambiguous: int  # `setattr` bindings whose fake name has two defs in one scope: no fake row, counted here
     candidates: dict  # test file → count of swallowing fakes (the grep-shaped population, stated beside)
 
@@ -84,7 +90,40 @@ def _callee_name(f: ast.expr) -> str | None:
     return None
 
 
-def _removed_argument(tb: ast.AST, ta: ast.AST) -> CallArg | None:
+def _owner_name(e: ast.expr | None) -> str | None:
+    """The last name of an owner expression: `asyncio` and `M.asyncio` both give `asyncio`."""
+    return _callee_name(e) if e is not None else None
+
+
+def _call_owner(f: ast.expr) -> str | None:
+    return _owner_name(f.value) if isinstance(f, ast.Attribute) else None
+
+
+def _plain(owner: str) -> str:
+    """`FakeClient`, `_client` and `client` are one owner: a fake class has the name of what it stands for."""
+    s = owner.replace("_", "").lower()
+    for word in ("fake", "stub", "mock", "dummy"):
+        s = s.replace(word, "")
+    return s
+
+
+def owner_match(call: str | None, fake: str | None) -> bool | None:
+    """True: the two texts name one owner. False: they name two different standard modules. None: the
+    texts do not decide.
+
+    🔴 NONE IS NOT FALSE. `d.get(k)` can reach a fake `get` of the class `Store`, and the line cannot say
+    what `d` holds. Only two names of the standard library are two objects for certain, so no other pair
+    is refused, and the report counts the undecided ones apart."""
+    if call is None or fake is None:
+        return None
+    if _plain(call) == _plain(fake) != "":
+        return True
+    if call in sys.stdlib_module_names and fake in sys.stdlib_module_names:
+        return False
+    return None
+
+
+def _removed_argument(tb: ast.AST, ta: ast.AST) -> tuple[CallArg, str | None] | None:
     """The ONE argument of one call that `after` no longer has, or None when no single removal turns
     `before` into `after`.
 
@@ -106,18 +145,24 @@ def _removed_argument(tb: ast.AST, ta: ast.AST) -> CallArg | None:
             hit = ast.dump(tb) == want
             call.args = args
             if hit:
-                return {"callee": callee, "kind": "pos", "which": i}
+                return {"callee": callee, "kind": "pos", "which": i}, _call_owner(call.func)
         for j, kw in enumerate(kws):
             call.keywords = kws[:j] + kws[j + 1 :]
             hit = ast.dump(tb) == want
             call.keywords = kws
             if hit:
-                return {"callee": callee, "kind": "kw", "which": kw.arg or "**"}
+                return {"callee": callee, "kind": "kw", "which": kw.arg or "**"}, _call_owner(call.func)
     return None
 
 
 def call_argument_of(before: str, after: str) -> CallArg | None:
-    """Where the mutation sits, when it sits INSIDE AN ARGUMENT of a call whose callee is unchanged.
+    """`_locate` without the owner of the call."""
+    found = _locate(before, after)
+    return None if found is None else found[0]
+
+
+def _locate(before: str, after: str) -> tuple[CallArg, str | None] | None:
+    """Where the mutation sits, and the last name before the callee (`asyncio` in `asyncio.sleep(1)`), when it sits INSIDE AN ARGUMENT of a call whose callee is unchanged.
 
     A REMOVED argument is found first, at any position. Otherwise this walks both lines' trees in
     parallel (a mutation changes a value, not the shape — any other shape change returns None rather
@@ -135,7 +180,7 @@ def call_argument_of(before: str, after: str) -> CallArg | None:
     na = [n for n in ast.walk(ta) if isinstance(n, ast.Call)]
     if len(nb) != len(na):
         return None
-    best: CallArg | None = None
+    best: tuple[CallArg, str | None] | None = None
     for b, a in zip(nb, na):
         if ast.dump(b) == ast.dump(a):
             continue
@@ -146,10 +191,10 @@ def call_argument_of(before: str, after: str) -> CallArg | None:
             continue
         for i, (x, y) in enumerate(zip(b.args, a.args)):
             if ast.dump(x) != ast.dump(y):
-                best = {"callee": callee, "kind": "pos", "which": i}
+                best = {"callee": callee, "kind": "pos", "which": i}, _call_owner(b.func)
         for kx, ky in zip(b.keywords, a.keywords):
             if ast.dump(kx) != ast.dump(ky):
-                best = {"callee": callee, "kind": "kw", "which": kx.arg or "**"}
+                best = {"callee": callee, "kind": "kw", "which": kx.arg or "**"}, _call_owner(b.func)
     # the LAST differing Call in walk order is the innermost (ast.walk is breadth-first: parents first)
     return best
 
@@ -222,26 +267,46 @@ def _scan_fakes(test_text: str) -> tuple[list[Fake], int]:
     # test file has a local `def fake` in each test: the binding of one test then read the parameters
     # of another test's def, which lost a row or wrote a false one (board #27085).
     defs, chain = _scopes(tree)
+    method_of = {id(d): c.name for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for d in c.body}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             unused = _unused(_params(node.args), node.body)
             if unused and not node.name.startswith("test_"):
-                out.append({"name": node.name, "line": node.lineno, "shape": "def", "unused": unused})
+                out.append(
+                    {
+                        "name": node.name,
+                        "line": node.lineno,
+                        "shape": "def",
+                        "unused": unused,
+                        "owner": method_of.get(id(node)),
+                    }
+                )
         elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Lambda) and len(node.targets) == 1:
             t = node.targets[0]
             name = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
             unused = _unused(_params(node.value.args), node.value.body)
             if name and unused:
-                out.append({"name": name, "line": node.lineno, "shape": "lambda", "unused": unused})
+                # `obj.name = lambda …` names its owner; `name = lambda …` in a class body has the class
+                owner = _call_owner(t) if isinstance(t, ast.Attribute) else method_of.get(id(node))
+                out.append({"name": name, "line": node.lineno, "shape": "lambda", "unused": unused, "owner": owner})
         elif isinstance(node, ast.Call):
             target = _setattr_target(node)
             if target is None or len(node.args) < 3:
                 continue
             fake = node.args[2]
+            owner = _owner_name(node.args[0])
             if isinstance(fake, ast.Lambda):
                 unused = _unused(_params(fake.args), fake.body)
                 if unused:
-                    out.append({"name": target, "line": node.lineno, "shape": "setattr-lambda", "unused": unused})
+                    out.append(
+                        {
+                            "name": target,
+                            "line": node.lineno,
+                            "shape": "setattr-lambda",
+                            "unused": unused,
+                            "owner": owner,
+                        }
+                    )
             elif isinstance(fake, ast.Name):
                 # the nearest scope that holds the name decides, as Python does: the function of the
                 # call first, then each function around it, then the module
@@ -254,7 +319,9 @@ def _scan_fakes(test_text: str) -> tuple[list[Fake], int]:
                 d = found[0][0]
                 unused = _unused(_params(d.args), d.body)
                 if unused:
-                    out.append({"name": target, "line": node.lineno, "shape": "setattr-def", "unused": unused})
+                    out.append(
+                        {"name": target, "line": node.lineno, "shape": "setattr-def", "unused": unused, "owner": owner}
+                    )
                     bound.add(d.lineno)
     # A def that a setattr binds to a callee is ONE fake, reported under the callee's name — drop its
     # bare-def row so the candidate count does not carry the same swallower twice.
@@ -276,9 +343,8 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
     """The intersection. `survivors`: gate records with `module` + `key`; `tests_by_module`: for each
     module, `{test path: text}` — the SELECTION the gate ran, not the whole suite, because a fake in a
     test the gate never ran cannot have let the mutant survive."""
-    seen: set[tuple[str, str]] = set()
     rows: list[dict] = []
-    n_call = 0
+    n_call = n_named = n_other = 0
     fakes_cache: dict[str, list[Fake]] = {}
     candidates: dict[str, int] = {}
     ambiguous = 0
@@ -289,33 +355,53 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
                 ambiguous += unresolved
                 if fakes_cache[path]:
                     candidates[path] = len(fakes_cache[path])
+    # The function is part of the identity, because two functions can hold one equal line. A record of an
+    # old artifact can name no function: it goes last, and it adds nothing where a named one has its lines.
+    named: list[tuple[str, str, str]] = []
+    unnamed: list[tuple[str, str, str]] = []
     for s in survivors:
         mod, key = s.get("module"), s.get("key")
         if not isinstance(mod, str) or not isinstance(key, str):
             continue  # not a gate record — never counted as read
-        ident = (mod, key)
-        if ident in seen:
-            continue
-        seen.add(ident)
+        fn = s.get("function") or function_of_mutant(s.get("mutant") or "")
+        (named if fn else unnamed).append((mod, fn, key))
+    lines_named = {(mod, key) for mod, _fn, key in named}
+    seen = dict.fromkeys(named + [u for u in unnamed if (u[0], u[2]) not in lines_named])
+    for mod, fn, key in seen:
         parsed = parse_key(key)
         if parsed is None:
             continue
-        arg = call_argument_of(*parsed)
-        if arg is None:
+        found = _locate(*parsed)
+        if found is None:
             continue
+        arg, call_owner = found
         n_call += 1
         hits = []
+        sure, others = False, 0
         for path in tests_by_module[mod] if mod in tests_by_module else ():
             for f in fakes_cache[path]:
-                if f["name"] == arg["callee"]:
-                    hits.append({"test": path, "line": f["line"], "shape": f["shape"], "unused": f["unused"]})
+                if f["name"] != arg["callee"]:
+                    continue
+                same = owner_match(call_owner, f["owner"])
+                if same is False:
+                    others += 1
+                    continue
+                sure = sure or same is True
+                hits.append(
+                    {"test": path, "line": f["line"], "shape": f["shape"], "unused": f["unused"], "owner": f["owner"]}
+                )
+        if others and not hits:
+            n_other += 1
         if hits:
+            n_named += sure
             rows.append(
                 {
-                    "module": ident[0],
-                    "key": ident[1],
+                    "module": mod,
+                    "function": fn,
+                    "key": key,
                     "callee": arg["callee"],
                     "arg": f"{arg['kind']}:{arg['which']}",
+                    "owner_named": sure,
                     "fakes": hits,
                 }
             )
@@ -323,6 +409,8 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
         "survivors": len(seen),
         "call_argument": n_call,
         "attributable": len(rows),
+        "owner_named": n_named,
+        "owner_other": n_other,
         "rows": rows,
         "ambiguous": ambiguous,
         "candidates": candidates,

@@ -76,6 +76,9 @@ def report(r: M.Attribution) -> str:
     lines = [
         f"mutate-swallow: {r['survivors']} unique survivor(s) read · {r['call_argument']} sit inside a call argument · "
         f"{r['attributable']} ATTRIBUTABLE to a swallowing fake in the module's own selection",
+        f"  of these, {r['owner_named']} on a fake whose owner the call names; for "
+        f"{r['attributable'] - r['owner_named']} the text does not name the owner, so the fake may be of another object",
+        f"  not attributed, because the only fakes of that name are on another standard module: {r['owner_other']}",
         f"  candidate fakes (grep-shaped population, NOT a defect count): {sum(r['candidates'].values())} across "
         f"{len(r['candidates'])} test file(s)",
         f"  setattr bindings with two defs of the fake name in one scope (no attribution): {r['ambiguous']}",

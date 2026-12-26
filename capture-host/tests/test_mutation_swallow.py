@@ -508,3 +508,98 @@ def test_a_class_is_a_scope_of_its_own_keyed_by_its_node():
     k, l = tree.body
     assert sorted(defs) == sorted([id(k), id(l)])  # one scope for each class, and none for the module
     assert (list(defs[id(k)]), list(defs[id(l)])) == (["m"], ["n"])
+
+
+_GET = "-v = d.get(k, 1) | +v = d.get(k, 2)"
+
+
+def test_one_line_in_two_functions_is_two_survivors():
+    """Row `2026-12-26-the-swallow-report-joins-two-survivors-and-matches-by-name-only`, first half."""
+    two = [{"module": "m.py", "function": "f", "key": _GET}, {"module": "m.py", "function": "g", "key": _GET}]
+    r = M.attribute(two, {"m.py": {"t.py": "class Store:\n    def get(self, *a):\n        return 0\n"}})
+    assert (r["survivors"], r["call_argument"], r["attributable"]) == (2, 2, 2)
+    assert [(row["module"], row["function"], row["key"]) for row in r["rows"]] == [
+        ("m.py", "f", _GET),
+        ("m.py", "g", _GET),
+    ]
+    # the mutant name gives the function where the record has no field for it, and a second run is no second survivor
+    by_name = [
+        {"module": "m.py", "mutant": f"m.x_{f}__mutmut_{n}", "key": _GET} for f, n in (("f", 1), ("g", 2), ("f", 9))
+    ]
+    assert M.attribute(by_name, {"m.py": {}})["survivors"] == 2
+
+
+def test_a_record_with_no_function_adds_nothing_beside_a_named_one():
+    named = {"module": "m.py", "function": "f", "key": _GET}
+    old = {"module": "m.py", "key": _GET}
+    for records in ([named, old], [old, named]):
+        assert M.attribute(records, {"m.py": {}})["survivors"] == 1
+    assert M.attribute([old, old], {"m.py": {}})["survivors"] == 1
+    # CONTROL · an old record of another module or another line still counts
+    more = [named, old, {"module": "n.py", "key": _GET}, {"module": "m.py", "key": "-f(1) | +f(2)"}]
+    assert M.attribute(more, {})["survivors"] == 3
+
+
+def _hit(call: str, test: str) -> tuple[int, int, int]:
+    r = M.attribute(
+        [{"module": "m.py", "function": "f", "key": f"-{call % 1} | +{call % 2}"}], {"m.py": {"t.py": test}}
+    )
+    assert r["call_argument"] == 1
+    return r["attributable"], r["owner_named"], r["owner_other"]
+
+
+@pytest.mark.parametrize(
+    ("call", "test", "want"),
+    [
+        ("asyncio.sleep(%d)", "monkeypatch.setattr(M.asyncio, 'sleep', lambda s: 0)", (1, 1, 0)),
+        ("asyncio.sleep(%d)", "def fake(s): pass\nmonkeypatch.setattr(asyncio, 'sleep', fake)", (1, 1, 0)),
+        ("time.sleep(%d)", "monkeypatch.setattr(asyncio, 'sleep', lambda s: 0)", (0, 0, 1)),
+        ("time.sleep(%d)", "asyncio.sleep = lambda s: 0", (0, 0, 1)),
+        ("time.sleep(%d)", "time.sleep = lambda s: 0", (1, 1, 0)),
+        # one fake of the other module beside one of the right module: the right one decides
+        ("time.sleep(%d)", "asyncio.sleep = lambda s: 0\ntime.sleep = lambda s: 0", (1, 1, 0)),
+        ("time.sleep(%d)", "time.sleep = lambda s: 0\nX.sleep = lambda s: 0", (1, 1, 0)),
+        # the class of a fake names what it stands for
+        ("self._client.get(%d)", "class FakeClient:\n    def get(self, k): pass", (1, 1, 0)),
+        ("self._client.get(%d)", "class FakeClient:\n    get = lambda self, k: 0", (1, 1, 0)),
+        # not decided by the text, so it counts, and not as a named owner
+        ("d.get(%d)", "class Store:\n    def get(self, k): pass", (1, 0, 0)),
+        ("d.get(%d)", "monkeypatch.setattr(os, 'get', lambda k: 0)", (1, 0, 0)),
+        ("os.get(%d)", "monkeypatch.setattr(d, 'get', lambda k: 0)", (1, 0, 0)),
+        ("get(%d)", "class Store:\n    def get(self, k): pass", (1, 0, 0)),
+        ("d.get(%d)", "def get(k): pass", (1, 0, 0)),
+        ("_.get(%d)", "class Fake:\n    def get(self, k): pass", (1, 0, 0)),
+        ("time.sleep(%d)", "def other(s): pass", (0, 0, 0)),
+    ],
+)
+def test_the_owner_of_the_call_is_compared_where_the_text_names_it(call, test, want):
+    assert _hit(call, test) == want
+
+
+def test_the_owner_is_read_for_a_removed_argument_too():
+    test = {"m.py": {"t.py": "asyncio.run = lambda s, debug: 0"}}
+    for key in (
+        "-time.run(a, 1) | +time.run(a, )",
+        "-time.run(a, debug=1) | +time.run(a, )",
+        "-time.run(debug=1) | +time.run(debug=2)",
+    ):
+        r = M.attribute([{"module": "m.py", "key": key}], test)
+        assert (r["call_argument"], r["attributable"], r["owner_other"]) == (1, 0, 1), key
+
+
+def test_a_row_carries_the_owner_and_the_report_states_the_three_counts():
+    surv = [
+        {"module": "m.py", "function": "f", "key": "-asyncio.sleep(1) | +asyncio.sleep(2)"},
+        {"module": "m.py", "function": "f", "key": _GET},
+        {"module": "m.py", "function": "f", "key": "-time.run(1) | +time.run(2)"},
+    ]
+    test = "asyncio.sleep = lambda s: 0\nasyncio.run = lambda s: 0\nclass Store:\n    def get(self, *a): pass"
+    r = M.attribute(surv, {"m.py": {"t.py": test}})
+    assert [(row["callee"], row["owner_named"], row["fakes"][0]["owner"]) for row in r["rows"]] == [
+        ("sleep", True, "asyncio"),
+        ("get", False, "Store"),
+    ]
+    text = T.report(r)
+    assert "2 ATTRIBUTABLE" in text
+    assert "of these, 1 on a fake whose owner the call names; for 1 the text does not name the owner" in text
+    assert "on another standard module: 1" in text
