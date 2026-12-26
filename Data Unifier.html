@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="94f6751fbad6" data-compute-hash="273a57645623"><head>
+<html lang="en" data-manifest-hash="d7d2b9518e8e" data-compute-hash="14e99516e8c3"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-10YNxI+OV7xiGEpzvMpZ/pDBv0MssY9k62Hk/zqR7Jw=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-F4TzjtVAZhGprAXQmxSDDbUyNi6rn/VW9v9ETL8o2jg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sGWyq2v334wmCCwFC+JD6m7oJ8u2r9CwbKgjjpalaps=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-F4TzjtVAZhGprAXQmxSDDbUyNi6rn/VW9v9ETL8o2jg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JRnyVLOUbcmPZ7sLrwFVbx1+TjWBuy0tOUmWQEN0jH8=' 'sha256-JySgB+VsCptl8+xkhXacdGaUm8PEKazb/KnyPykhh9k=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-WYGw38tqzYRbwv5T8FzIXc4HsSP4Fy/TotWDxKn4tyU=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sGWyq2v334wmCCwFC+JD6m7oJ8u2r9CwbKgjjpalaps=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -2197,6 +2197,10 @@
   var REG = root.SignalAdapters;
   if (!REG || typeof REG.registerAdapter !== 'function') return;
 
+  /* The fields of the `parseCSV` result that `toSignalFrame` does not carry. The frame branch of
+     `GlucoDex.compute` reads each one. A new field of `parseCSV` goes into this list and into that
+     branch; the test "each field of parseCSV reaches the frame" fails until it does. */
+  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'nStatedOffsets'];
   var VENDOR = 'Abbott / Dexcom';
   var DEVICE = 'FreeStyle Libre / LibreLinkUp / Dexcom';
 
@@ -2269,9 +2273,9 @@
           samples: samples,
           tsMs: parsed.tMs, // frameFields: tsMs required
           t0Ms: parsed.t0Ms,
-          unit: parsed.unit, // 'mg/dL' (always normalised internally) or 'mmol/L' source
-          usable: samples.length >= 10,
-          reason: samples.length >= 10 ? null : 'only ' + samples.length + ' usable glucose reading' + (samples.length === 1 ? '' : 's') + ' (need ≥10)'
+          /* `parseCSV` refuses a record of fewer than 10 readings, and that refusal returned above. */
+          usable: true,
+          reason: null
         },
         {
           adapter: 'libre-cgm',
@@ -2281,10 +2285,11 @@
           warnings: []
         }
       );
-      /* `toSignalFrame` copies only the canonical fields, so these two ride on the frame it returns.
-         A Low/High reading has a stamp and no value, so it can never be a member of samples[]. */
-      frame.censored = parsed.censored;
-      frame.rowsDropped = parsed.rowsDropped;
+      /* `toSignalFrame` copies only the canonical fields, so each other field of the `parseCSV` result
+         rides on the frame it returns. `unit` is the SOURCE unit: `compute` picks its cut table by it.
+         A Low/High reading has a stamp and no value, so it can never be a member of samples[].
+         A field that `parseCSV` did not give stays absent here: "not examined" is not "none found". */
+      for (var k = 0; k < BESIDE.length; k++) if (parsed[BESIDE[k]] !== undefined) frame[BESIDE[k]] = parsed[BESIDE[k]];
       return frame;
     }
   });
@@ -3234,16 +3239,37 @@
 
       // Canonical cpap payload (signal-spec.js): the 25 Hz BRP `Flow` waveform. The decoded sets
       // ride as the `edfSets` sidecar — CPAPDex.compute({edfSets}) rebuilds the night from them.
+      /* THE FIRST SET WITH A READABLE FLOW, NOT SETS[0] (EDF-2, board #26739). A night can open with an
+         EVE/CSL pair that has no waveform. The frame then refused, and said that no set had a BRP Flow,
+         while a later set had one. `t0Ms` comes from the same set as the samples. When no set has a
+         readable Flow, the first set with an unreadable one gives the reason. */
       var fl = null,
-        t0 = null;
-      var first = sets[0];
-      if (CD && typeof CD.chan === 'function' && first && first.BRP) {
-        try {
-          fl = CD.chan(first.BRP, 'Flow');
-        } catch (e2) {
-          prov.warnings.push('Flow channel: ' + ((e2 && e2.message) || e2));
+        t0 = null,
+        first = null;
+      var readable = function (ch) {
+        return !!(ch && ch.data && ch.data.length && ch.calibrated !== false && typeof ch.fs === 'number' && isFinite(ch.fs) && ch.fs > 0);
+      };
+      if (CD && typeof CD.chan === 'function') {
+        for (var q = 0; q < sets.length; q++) {
+          if (!sets[q] || !sets[q].BRP) continue;
+          var ch = null;
+          try {
+            ch = CD.chan(sets[q].BRP, 'Flow');
+          } catch (e2) {
+            prov.warnings.push('Flow channel: ' + ((e2 && e2.message) || e2));
+          }
+          if (readable(ch)) {
+            fl = ch;
+            first = sets[q];
+            break;
+          }
+          if (!fl && ch && ch.data && ch.data.length) {
+            fl = ch;
+            first = sets[q];
+          }
         }
       }
+      if (!first) first = sets[0];
       if (first) {
         t0 = (first.PLD && first.PLD.clock && first.PLD.clock.t0Ms) != null ? first.PLD.clock.t0Ms : (first.BRP && first.BRP.clock && first.BRP.clock.t0Ms) != null ? first.BRP.clock.t0Ms : null;
       }
@@ -9730,7 +9756,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     else if (odiHigh || ctHigh) score = 3;
     else if (odiMod || ctMod) score = 2;
     else score = 1;
-    var labels = ['', 'both under the lower limits', 'one or both at the lower limit', 'one over the upper limit', 'both over the upper limit'];
+    /* The tests above read "at or over" (>=), so the words say "at or over" too (#25275 §1). */
+    var labels = ['', 'both under the lower limits', 'one or both at or over the lower limit', 'one at or over the upper limit', 'both at or over the upper limit'];
     return { mos: score, mosLabel: labels[score] };
   }
 
@@ -16534,11 +16561,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     return {
       lcspSec: maxRun,
       lcspMin: lcspMin,
-      lcspStartMin: lcspStartMin,
-      /* OXY-L5 — a label is a verdict, so the record must be long enough to hold the best answer. Ten still
-         minutes in a record of ten were called "Severely fragmented", and nothing had broken them. */
-      ...(n < 90 * 60 ? { lcspLabelReason: 'record-shorter-than-band', lcspRecordMin: +(n / 60).toFixed(1) } : {}),
-      lcspLabel: n < 90 * 60 ? null : lcspMin < 20 ? 'Severely fragmented (<20min)' : lcspMin < 45 ? 'Fragmented (<45min)' : lcspMin < 90 ? 'Moderate' : 'Good (≥90min)'
+      lcspStartMin: lcspStartMin
+      /* The verdict label lcspLabel left on 2026-12-25 (#25275 §1): no source gives its 20/45/90-minute
+         bands. Its reason field lcspLabelReason and the record length lcspRecordMin left with it. */
     };
   }
 
@@ -34688,6 +34713,11 @@ __exports.PulseDex = window.PulseDex;
         rowsDropped: input.rowsDropped || undefined,
         clockSeams: Array.isArray(input.clockSeams) ? input.clockSeams : undefined,
         duplicateStamps: input.duplicateStamps || undefined,
+        /* The frame branch read no declared sensor change, so a wear that the file states had no
+           warm-up on this road. The day-order reason and the count of stated offsets go with it. */
+        declaredChanges: Array.isArray(input.declaredChanges) ? input.declaredChanges : undefined,
+        dayOrderReason: input.dayOrderReason != null ? input.dayOrderReason : undefined,
+        nStatedOffsets: input.nStatedOffsets != null ? input.nStatedOffsets : undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
@@ -66034,12 +66064,19 @@ __exports.MotionDex = window.MotionDex;
     var clusters = [];
     for (var i = 0; i < stamps.length; i++) {
       var s = stamps[i],
-        hit = null;
+        hit = null,
+        hitD = Infinity;
+      /* THE NEAREST SET, NOT THE FIRST (EDF-1, board #26739). ResMed opens the EVE/CSL pair some
+         seconds before the waveforms. Two pairs inside one minute make two sets, and the first match
+         then gave the waveforms of the second session to the first set. The second set kept the scored
+         events with no waveform, so the night published an AHI of 0. The strict `<` keeps the EARLIER
+         set at an equal distance. */
       for (var j = 0; j < clusters.length; j++) {
-        var c = clusters[j];
-        if (Math.abs(c.sec - s.sec) <= 60 && !c.byType[s.type]) {
+        var c = clusters[j],
+          d = Math.abs(c.sec - s.sec);
+        if (d <= 60 && !c.byType[s.type] && d < hitD) {
           hit = c;
-          break;
+          hitD = d;
         }
       }
       if (hit) hit.byType[s.type] = s;
@@ -66720,6 +66757,33 @@ __exports.MotionDex = window.MotionDex;
        returns 1, which is the clean case the selftest pins; only the UNMEASURED one is now null. */
     if (ll == null || isNaN(ll)) return null;
     return Math.max(0, Math.min(1, 1 - ll / 100));
+  }
+
+  /* CF-2 — the seal score of a NIGHT. Each assessed session counts by its mask-on leak samples, as
+     `largeLeakPct` of the night does. A plain mean gave a 12-minute session the weight of a 7-hour
+     one. A night with one assessed session keeps the score of that session. A session without the
+     sample count cannot be weighted, so the night then takes the plain mean and `weighted` is false. */
+  function nightSealScore(night) {
+    var got = ((night && night.sessions) || []).filter(function (s) {
+      return s && s.sqi != null && isFinite(s.sqi);
+    });
+    var cells = got.map(function (s) {
+      return s._pool && s._pool.leakMaskOn ? s._pool.leakMaskOn.length : 0;
+    });
+    var weighted =
+      got.length > 0 &&
+      cells.every(function (n) {
+        return n > 0;
+      });
+    if (got.length < 2) return { value: got.length ? got[0].sqi : null, sessions: got.length, weighted: weighted };
+    var sum = 0,
+      of = 0;
+    got.forEach(function (s, i) {
+      var w = weighted ? cells[i] : 1;
+      sum += w * s.sqi;
+      of += w;
+    });
+    return { value: sum / of, sessions: got.length, weighted: weighted };
   }
 
   /* ∅ Tern batch 180 (189 A2) — ONE BODY FOR THE MASK-ON RUNS OF A SESSION. The EDF road's
@@ -68012,6 +68076,38 @@ __exports.MotionDex = window.MotionDex;
     });
     return { n: seen ? n : null, texts: texts.sort() };
   }
+  /* EDF-1 (board #26741) — A SET WITH SCORED EVENTS AND NO THERAPY RECORD BUILDS NO SESSION, AND THE
+     NIGHT SAYS SO. `buildSessionFromEdf` answers null for it, because no file states a span, and the
+     events then left the night with no word. Each night takes the count of such sets and of their
+     events. EDF-5 (board #26755): a set goes only to the night that has the same `nightKey`. With no
+     such night, or no readable start in the event file, no night takes it, because its events belong
+     to none of them. The return value counts these sets, and the page states them for the drop. */
+  function attachEventOnlySets(nights, sets) {
+    var ns = nights || [],
+      unplaced = { sets: 0, events: 0 };
+    ns.forEach(function (n) {
+      n.eventOnlySets = { sets: 0, events: 0 };
+    });
+    (sets || []).forEach(function (set) {
+      var th = set && (set.PLD || set.BRP || set.SA2);
+      if (!set || (th && th.clock)) return;
+      var nEv = eveEvents(set.EVE && set.EVE.annotations, null).length;
+      if (!nEv) return;
+      var key = nightKey(set.EVE.clock ? set.EVE.clock.t0Ms : null);
+      var home = ns.filter(function (n) {
+        return (
+          key != null &&
+          (n.sessions || []).some(function (s) {
+            return nightKey(s.t0Ms) === key;
+          })
+        );
+      })[0];
+      var to = home ? home.eventOnlySets : unplaced;
+      to.sets++;
+      to.events += nEv;
+    });
+    return unplaced;
+  }
   // EVE annotations (absolute tMs) → session-relative events {type,timeSec,durSec,class}
   function eveEvents(annotations, sessionT0Ms) {
     if (!annotations) return [];
@@ -69045,24 +69141,12 @@ __exports.MotionDex = window.MotionDex;
       );
     }
     function leakScore() {
-      var sc = (night.sessions || [])
-        .map(function (s) {
-          return s && s.sqi;
-        })
-        .filter(function (v) {
-          return v != null && isFinite(v);
-        });
-      // the same mean over ASSESSED sessions that `quality.sqi` of the export publishes
-      return _sqCell(
-        sc.length
-          ? sc.reduce(function (a, b) {
-              return a + b;
-            }, 0) / sc.length
-          : NaN,
-        'seal score of the mask, 0 to 1',
-        'no-score: no session of this night measured its leak while the mask was on',
-        { assessedSessions: sc.length, sessions: ses.length }
-      );
+      // the same score over ASSESSED sessions that `quality.sqi` of the export publishes
+      var seal = nightSealScore(night);
+      return _sqCell(seal.value == null ? NaN : seal.value, 'seal score of the mask, 0 to 1', 'no-score: no session of this night measured its leak while the mask was on', {
+        assessedSessions: seal.sessions,
+        sessions: ses.length
+      });
     }
     function column(L) {
       var cs = ses
@@ -70340,6 +70424,7 @@ __exports.MotionDex = window.MotionDex;
     }
     if (!sessions.length) return null;
     var night = buildNight(sessions);
+    attachEventOnlySets([night], sets);
     if (comps) night.clockAlignment = nightClockAlignment(sessions);
     return night;
   }
@@ -70453,7 +70538,29 @@ __exports.MotionDex = window.MotionDex;
     }
     return out;
   }
-  /* Attach a STR summary to already-built nights by matching the UTC day. Mutates + returns `nights`.
+  /* ONE NIGHT KEY FOR THE WHOLE NODE. A therapy night runs from noon to noon, and it takes the date of
+     its evening: a start at 12:00 or later belongs to that date, and a start before 12:00 belongs to
+     the date before. STR.edf counts its days in the same way, so the settings of an evening join the
+     night of that evening also when the mask goes on after midnight. Three readers use this function:
+     the grouping of the sessions, the STR summary and the acquisition evidence. `null` for a start that
+     has no finite time, so such a record joins no night. */
+  function nightKey(tMs) {
+    return typeof tMs === 'number' && isFinite(tMs) ? Math.floor((tMs - 43200000) / 86400000) : null;
+  }
+  /* Sessions in time order → the lists of sessions that make one night each. A session that has no time
+     belongs to no dated night, so it stays alone. */
+  function groupByNight(sessions) {
+    var out = [],
+      byKey = {};
+    (sessions || []).forEach(function (s) {
+      var k = nightKey(s && s.t0Ms);
+      if (k == null) out.push([s]);
+      else if (byKey[k]) byKey[k].push(s);
+      else out.push((byKey[k] = [s]));
+    });
+    return out;
+  }
+  /* Attach a STR summary to already-built nights by the night key. Mutates + returns `nights`.
    The inferred `mode` is left untouched; device fields land as NEW keys so a consumer can prefer the
    declaration and fall back to the inference. A night with no STR match keeps its fields absent. */
   /* APPLY the independently-measured clock offset to STR's device-time session boundaries
@@ -70475,6 +70582,10 @@ __exports.MotionDex = window.MotionDex;
      Applied ONLY from a MEASURED offset (`offset_sec != null`). An UNKNOWN offset produces no
      corrected sessions at all rather than a copy of the raw ones: a `sessionsCorrected` that silently
      equals `sessions` would assert that a correction was applied when none was. */
+  // ∅ a session with no STR boundary has no corrected one: null, never NaN
+  function _ccShift(tMs, byMs) {
+    return typeof tMs === 'number' && isFinite(tMs) ? tMs + byMs : null;
+  }
   function applyStrClockOffset(nights) {
     if (!nights || !nights.length) return nights;
     for (var n = 0; n < nights.length; n++) {
@@ -70486,7 +70597,7 @@ __exports.MotionDex = window.MotionDex;
       var ca = night.clockAlignment;
       if (ca && ca.shiftMs != null && isFinite(ca.shiftMs)) {
         night.sessionsCorrected = night.sessions.map(function (ses) {
-          return { onMs: ses.onMs + ca.shiftMs, offMs: ses.offMs + ca.shiftMs };
+          return { onMs: _ccShift(ses.onMs, ca.shiftMs), offMs: _ccShift(ses.offMs, ca.shiftMs) };
         });
         night.strClockCorrection = { offsetSec: ca.offsetSec, appliedMs: ca.shiftMs, reference: ca.rung, method: 'companion', measuredAtMs: ca.measuredAtMs, source: 'cpap-clock-companion' };
         continue;
@@ -70499,7 +70610,7 @@ __exports.MotionDex = window.MotionDex;
       var out = [];
       for (var i = 0; i < night.sessions.length; i++) {
         var ses = night.sessions[i];
-        out.push({ onMs: ses.onMs - ms, offMs: ses.offMs - ms });
+        out.push({ onMs: _ccShift(ses.onMs, -ms), offMs: _ccShift(ses.offMs, -ms) });
       }
       night.sessionsCorrected = out;
       night.strClockCorrection = {
@@ -70677,9 +70788,8 @@ __exports.MotionDex = window.MotionDex;
      THE JOIN IS BY DAY, NOT BY FILENAME, and that is forced by the topology rather than chosen:
      OxyDex matches an envelope to a night by finding the session_id INSIDE the .dat filename (#1752),
      but a CPAP night is built from SD EDFs whose names carry no host session id at all. The only
-     shared coordinate is TIME — so this reuses `attachStrSummary`'s rule verbatim: match the day the
-     night STARTED, then the day before, because a session beginning before midnight is logged under
-     the previous civil day.
+     shared coordinate is TIME, so both sides take `nightKey`, as `attachStrSummary` does. An envelope
+     of the night before is no candidate: a night without its own envelope keeps none.
 
      An envelope with NO start (`start_time_ms` null) is UNJOINABLE and is skipped rather than matched
      to the nearest night — attaching the wrong acquisition's evidence to a night is worse than
@@ -70687,22 +70797,29 @@ __exports.MotionDex = window.MotionDex;
   function attachAcqEvidence(nights, bag) {
     if (!nights || !nights.length || !bag) return nights;
     var byDay = {};
-    for (var sid in bag) {
-      if (!Object.prototype.hasOwnProperty.call(bag, sid)) continue;
-      var ev = bag[sid];
-      var t = ev && ev.start_time_ms;
-      if (t == null || !isFinite(t)) continue; // unjoinable — never guessed into a night
-      var d = Math.floor(t / 86400000);
-      // first envelope wins for a day, so a re-drop cannot silently replace an already-paired one
-      if (!Object.prototype.hasOwnProperty.call(byDay, d)) byDay[d] = ev;
+    // the earliest envelope of a night joins it, so the order of the drops decides nothing
+    var envs = Object.keys(bag)
+      .sort()
+      .map(function (sid) {
+        return bag[sid];
+      })
+      .filter(function (e) {
+        return e && e.start_time_ms != null && isFinite(e.start_time_ms); // unjoinable — never guessed into a night
+      })
+      .sort(function (a, b) {
+        return a.start_time_ms - b.start_time_ms;
+      });
+    for (var i = 0; i < envs.length; i++) {
+      var ev = envs[i],
+        t = ev.start_time_ms;
+      var d = nightKey(t);
+      if (d != null && !Object.prototype.hasOwnProperty.call(byDay, d)) byDay[d] = ev;
     }
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
-      if (t0 == null) continue;
-      var day = Math.floor(t0 / 86400000);
-      var hit = Object.prototype.hasOwnProperty.call(byDay, day) ? byDay[day] : Object.prototype.hasOwnProperty.call(byDay, day - 1) ? byDay[day - 1] : null;
-      if (hit) night.acquisitionEvidence = hit;
+      var day = nightKey(t0);
+      if (day != null && Object.prototype.hasOwnProperty.call(byDay, day)) night.acquisitionEvidence = byDay[day];
     }
     return nights;
   }
@@ -70775,10 +70892,8 @@ __exports.MotionDex = window.MotionDex;
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
-      if (t0 == null) continue;
-      // a CPAP night that starts before midnight belongs to the STR `Date` of that evening — match the
-      // day the session STARTED, then the day before (a session logged under the prior civil day).
-      var rec = byDay[Math.floor(t0 / 86400000)] || byDay[Math.floor(t0 / 86400000) - 1];
+      // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
+      var rec = byDay[nightKey(t0)];
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
@@ -70803,6 +70918,7 @@ __exports.MotionDex = window.MotionDex;
     prepare: prepare,
     computeMetrics: computeMetrics,
     leakSqi: leakSqi,
+    nightSealScore: nightSealScore,
     buildSession: buildSession,
     buildNight: buildNight,
     buildLongitudinal: buildLongitudinal,
@@ -70821,11 +70937,14 @@ __exports.MotionDex = window.MotionDex;
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
+    attachEventOnlySets: attachEventOnlySets,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
     periodicBreathingSpans: periodicBreathingSpans,
     buildSessionFromEdf: buildSessionFromEdf,
     parseStrSummary: parseStrSummary,
+    nightKey: nightKey,
+    groupByNight: groupByNight,
     attachStrSummary: attachStrSummary,
     reraWitnessOf: reraWitnessOf,
     resolveDeviceRera: resolveDeviceRera,
@@ -71193,7 +71312,7 @@ __exports.CPAPDex = window.CPAPDex;
         leakNote = 'high leak + elevated residual AHI — the leak likely corrupts scoring; treat the seal before titrating pressure';
       } else if (largeLeak > 10) {
         leakImpact = 'leak-high-ahi-ok';
-        leakNote = 'high leak but residual AHI controlled — watch the seal, therapy still effective';
+        leakNote = 'high leak, so the low residual AHI is also in doubt — a large leak can hide events from the device';
       } else {
         leakImpact = 'leak-ok';
         leakNote = 'leak within validity threshold — AHI is trustworthy';
@@ -71249,6 +71368,7 @@ __exports.CPAPDex = window.CPAPDex;
     var cross = cpapCrossMetrics(night);
     var D = global.CpapDsp;
     var usageH = _usageH(night);
+    var seal = D.nightSealScore(night);
     return {
       // P8/kernel: stamp THIS build's physiology-kernel hash so the Integrator's
       // kernel audit can detect a CPAPDex built against a different rulebook.
@@ -71405,27 +71525,19 @@ __exports.CPAPDex = window.CPAPDex;
            unassessable session as 1 let a night with no leak channel at all report a perfect seal;
            it also silently diluted a genuinely leaky night toward 1. If nothing was assessable the
            night's sqi is null, and `sqiSessions` publishes the basis either way. */
-        sqi: (function () {
-          var m = (night.sessions || []).filter(function (s) {
-            return s.sqi != null && isFinite(s.sqi);
-          });
-          if (!m.length) return null;
-          return +(
-            m.reduce(function (a, s) {
-              return a + s.sqi;
-            }, 0) / m.length
-          ).toFixed(3);
-        })(),
-        sqiSessions: (night.sessions || []).filter(function (s) {
-          return s.sqi != null && isFinite(s.sqi);
-        }).length,
-        sqiBasis: 'leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only',
+        sqi: seal.value == null ? null : +seal.value.toFixed(3),
+        sqiSessions: seal.sessions,
+        sqiBasis:
+          'leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only, ' +
+          (seal.sessions > 1 && !seal.weighted ? 'not weighted: a session carries no leak sample count' : 'weighted by their mask-on leak samples'),
         /* §∅ · hunt-record R-8 — "usage" is the MASK-ON figure, so this flag graded the wrong
            quantity. `night.therapyHours` sums wall spans, so a night that recorded 6 h and wore the
            mask for 1.5 h answered `false`. The flag also answered `false` when the DSP measured no
            mask-on time at all, which manufactures a determinate answer out of an absence. It now
            reads the resolver above, and it answers `null` when that figure is absent. */
         lowUsage: usageH == null ? null : usageH < 2,
+        // EDF-1: scored events of a set with no therapy record. Written only when the night has one.
+        ...(night.eventOnlySets && night.eventOnlySets.sets > 0 ? { eventOnlySets: night.eventOnlySets } : {}),
         truncatedSessions: (night.sessions || []).filter(function (s) {
           return s.truncated;
         }).length
@@ -71444,7 +71556,8 @@ __exports.CPAPDex = window.CPAPDex;
               borrowedOximetry: cn.oximetry || null,
               autonomicCorroboration: cn.autonomic || null,
               ahiOdiConcordance: cn.concordance || null,
-              ahiOdiNote: cn.concordanceNote || null
+              ahiOdiNote: cn.concordanceNote || null,
+              ahiOdiReason: cn.concordanceReason || null
             };
           })()
         : null,
@@ -71690,25 +71803,26 @@ __exports.CPAPDex = window.CPAPDex;
     );
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
+    // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
-    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', m.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', m.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(m.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
-    r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
-    r('minVentMedian', 'Minute Ventilation', _fmt(m.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
+    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
+    r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note
        carries the node's own token rather than repeating a claim the row did not measure. A
        measured share keeps the note that states its threshold. */
     r(
       'flowLimitedPct',
       'Flow-Limited %',
-      _fmt(m.flowLimitedPct, 1),
+      _fmt(nm.flowLimitedPct, 1),
       '%',
       '—',
       '',
-      m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
+      nm.flowLimitedPct == null && nm.flowLimReason ? 'no share: ' + nm.flowLimReason : '% therapy with flow-limitation >0.3'
     );
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '—', '', m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
+    r('snorePct', 'Snore %', _fmt(nm.snorePct, 1), '%', '—', '', nm.snorePct == null && nm.snoreReason ? 'no share: ' + nm.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f73ec9d0df93" data-compute-hash="2d56fc732945">
+<html lang="en" data-manifest-hash="1b93ac8e8c13" data-compute-hash="fc758a7e2579">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0Ddko6us/IybEF1+5crg+9136QoPKTPVGefAbxeAp6U=' 'sha256-10YNxI+OV7xiGEpzvMpZ/pDBv0MssY9k62Hk/zqR7Jw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FzKPorbJgbLKt17skD4bAChXlnvxZ89mCZZ9838pjCI=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-t50AEAWxgdu7LMxcxwTzxNKaI5w4wJLHPSJ8KF0t9RM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wFoXx0N4PBHQYtf/vKsB5iB/CcdZbZ36SbDquwSyILw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1khus/jGar3a4huyR4rgpdYVTh5S26LH06NDv/WwUvw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CMt+hFiWFZWfhhj43LzLGE4zT/TTi80+bSlpb8OEsOw=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-t50AEAWxgdu7LMxcxwTzxNKaI5w4wJLHPSJ8KF0t9RM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wFoXx0N4PBHQYtf/vKsB5iB/CcdZbZ36SbDquwSyILw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v4.0.0</title>
@@ -8021,16 +8021,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    glucodex-app.js KPI grid + full metrics table.
 
    Evidence (brief §3):
-     measured     : raw glucose statistics + coverage/quality — Mean glucose, SD, MAG,
-                    % sensor active, active duration, compression, data confidence,
-                    nocturnal-hypo & excursion counts, whole-record hypo / hyper
-                    episode counts, area below 70 / above 180
+     measured     : the rows of the signal-quality table, raw glucose statistics and counts —
+                    Mean glucose, SD, MAG, % sensor active, active duration, compression,
+                    nocturnal-hypo & excursion counts, the meal-response figures, the AGP median
+                    and spread, whole-record hypo / hyper episode counts, area below 70 /
+                    above 180, warm-up, session spread and drift
      validated    : CGM consensus metrics + risk indices — GMI, eA1c, CV, TIR/TITR/TBR/TAR,
-                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, GRI, QTc (ECGDex)
-     emerging     : less standardized — GVP, dawn phenomenon, σ(lnRMSSD) slope
-     experimental : GlucoDex/fusion composites — stability score, autonomic
-                    risk, glycemic variability, hypo⟷QTc risk, lab-A1c comparisons
-     heuristic    : (none — Metabolic Age REMOVED 2026-06-21, external-review WP-A)
+                    time below / above, MAGE, MODD, CONGA, GRI, J-index, GRADE, ADRR, LBGI, HBGI
+     emerging     : less standardized — GMI of a short wear, GVP, dawn phenomenon
+     experimental : fusion values and composites — QTc and the σ(lnRMSSD) slope (each has the
+                    grade of ECGDex), stability score, autonomic risk, glycemic variability,
+                    hypo⟷QTc risk, GMI vs lab, diet correlation, sensor bias
+     heuristic    : data confidence (Metabolic Age REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE glucodex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -8345,7 +8347,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     /* ── EMERGING — less standardized / device-dependent ───────────────────── */
     gvp: { label: 'GVP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Glucose variability percentage — trace path-length' },
     dawn: { label: 'Dawn rise', unit: 'mg/dL', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Dawn phenomenon — nadir(03–06h)→pre-breakfast rise' },
-    lnrmssdSlope: { label: 'bσ(lnRMSSD) slope', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal' },
+    lnrmssdSlope: {
+      label: 'bσ(lnRMSSD) slope',
+      unit: '/h',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal; the grade is the ECGDex grade'
+    },
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
     stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
@@ -8363,7 +8372,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     },
     sensorBias: { label: 'Sensor bias vs lab A1c', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sensor mean vs lab-implied eAG — calibration check' }
 
-    /* ── HEURISTIC — population projection ─────────────────────────────────── */
+    /* ── HEURISTIC — `dataConf` is the one entry of this grade; it sits with the quality rows above ── */
     /* Metabolic Age REMOVED 2026-06-21 (external-review WP-A): a mean+CV+TIR
      composite dressed as a personal age — the metabolic clone of ANS Age. The
      validated CGM consensus metrics (TIR, GMI, CV%) carry the glycemic story. */
@@ -8555,15 +8564,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      are upper limits: below `good` is ok, below `warn` is warn, else bad. The KPI card, the results table
      and the day-part strip all read it, and the guide prints the same limits.
      J-index 30 and 40 are the good and poor limits of Wójcicki 1995; LBGI 2.5 and 5 close the low and
-     the moderate band of Kovatchev. TBR 4, TAR 25 and CV 36 are the consensus goals; each other limit
-     is internal to this app. */
+     the moderate band of Kovatchev. TAR 25 and CV 36 are the consensus goals; each other limit
+     is internal to this app.
+     `low` is a limit on the good side: a mean below 70 mg/dL is a mean in hypoglycemia, so it is not
+     ok. GMI and eA1c are functions of the mean, so `lowFrom` gives them the band of the mean there.
+     A band with no `warn` has one limit (TBR <54: the consensus goal of 1 %). */
   var GLU_BANDS = {
-    mean: { good: 140, warn: 160 },
-    gmi: { good: 6, warn: 6.5 },
-    ea1c: { good: 6, warn: 6.5 },
+    mean: { low: 70, good: 140, warn: 160 },
+    gmi: { good: 6, warn: 6.5, lowFrom: 'mean' },
+    ea1c: { good: 6, warn: 6.5, lowFrom: 'mean' },
     sd: { good: 50, warn: 65 },
     cv: { good: 36, warn: 42 },
-    tbr1: { good: 4, warn: 5 },
+    tbr2: { good: 1 },
     timeAbove: { good: 25, warn: 40 },
     mage: { good: 60, warn: 100 },
     modd: { good: 40, warn: 60 },
@@ -8578,10 +8590,33 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   };
 
   /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
-  function bandOf(id, v) {
+  function num(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  /* `of` is the value that a `lowFrom` band reads its low limit on: the mean, for GMI and eA1c. */
+  function bandOf(id, v, of) {
     var b = GLU_BANDS[id];
-    if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
-    return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
+    if (!b || !num(v)) return 'neutral';
+    if (num(b.low) && v < b.low) return 'bad';
+    if (b.lowFrom && num(of) && num(GLU_BANDS[b.lowFrom].low) && of < GLU_BANDS[b.lowFrom].low) return 'bad';
+    return v < b.good ? 'ok' : b.warn != null && v < b.warn ? 'warn' : 'bad';
+  }
+
+  /* ALL TIME BELOW 70. The consensus goal is for the sum of the two parts (54–69 and <54), and it
+     depends on the stated therapy (`hypoGoalInForce`). The Time Below card and the table row
+     "TBR 54–69" both read this, so the row cannot be ok while the sum is above the goal.
+     ∅ an absent part or an absent goal gives no band: the sum of one part is not the sum. */
+  function belowBand(tbr1, tbr2, goal) {
+    if (!num(tbr1) || !num(tbr2) || !num(goal)) return 'neutral';
+    var sum = +(tbr1 + tbr2).toFixed(1);
+    return sum <= goal ? 'ok' : sum <= goal * 2 ? 'warn' : 'bad';
+  }
+
+  /* ALL TIME ABOVE 180. The goal of 25 % is for the sum of the two parts (181–250 and >250). The
+     Time Above card and the table row "TAR 181–250" both read this. ∅ an absent part gives no band. */
+  function aboveBand(tar1, tar2) {
+    if (!num(tar1) || !num(tar2)) return 'neutral';
+    return bandOf('timeAbove', tar1 + tar2);
   }
 
   global.GLU_REGISTRY = GLU_REGISTRY;
@@ -8590,6 +8625,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     ALIAS: GLU_LABEL_ALIAS,
     BANDS: GLU_BANDS,
     bandOf: bandOf,
+    belowBand: belowBand,
+    aboveBand: aboveBand,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
     depthForLabel: depthForLabel
@@ -15187,6 +15224,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         rowsDropped: input.rowsDropped || undefined,
         clockSeams: Array.isArray(input.clockSeams) ? input.clockSeams : undefined,
         duplicateStamps: input.duplicateStamps || undefined,
+        /* The frame branch read no declared sensor change, so a wear that the file states had no
+           warm-up on this road. The day-order reason and the count of stated offsets go with it. */
+        declaredChanges: Array.isArray(input.declaredChanges) ? input.declaredChanges : undefined,
+        dayOrderReason: input.dayOrderReason != null ? input.dayOrderReason : undefined,
+        nStatedOffsets: input.nStatedOffsets != null ? input.nStatedOffsets : undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
@@ -18500,7 +18542,7 @@ __require('glucodex-profile.js');
   //  No recompute, no re-stamp; the full-resolution per-reading trace is greyed.
   // ════════════════════════════════════════════════════════════════════════
   /* The band of a metric is one row of the registry, so the card and the table cannot disagree. */
-  const bandOf = (id, v) => window.GlucoRegistry.bandOf(id, v);
+  const bandOf = (id, v, of) => window.GlucoRegistry.bandOf(id, v, of);
   /* MODD over less than 2 days compares minutes of overlap, not days. The value and its pair count stay;
      the grade waits for the 2 days. A record of no known length gets no grade. */
   const moddBand = (r) => (r.durDays != null && r.durDays >= 2 ? bandOf('modd', r.modd) : 'neutral');
@@ -18885,9 +18927,9 @@ __require('glucodex-profile.js');
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
         sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
-        s: bandOf('gmi', r.gmi)
+        s: bandOf('gmi', r.gmi, r.mean)
       },
-      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c) }
+      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
     ];
     if (r.gmiCheck)
       personalized.push({ l: 'GMI vs Lab', v: (r.gmiCheck.delta > 0 ? '+' : '') + r.gmiCheck.delta + '%', sub: 'GMI ' + r.gmi + ' vs lab ' + r.gmiCheck.lab, s: r.gmiCheck.agree ? 'ok' : 'warn' });
@@ -18913,13 +18955,13 @@ __require('glucodex-profile.js');
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
         sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
-        s: hypo <= r.hypoGoalInForce ? 'ok' : hypo <= r.hypoGoalInForce * 2 ? 'warn' : 'bad'
+        s: window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce)
       },
       {
         l: 'Time Above',
         v: (r.tir.tar1 + r.tir.tar2).toFixed(1) + '%',
         sub: window.GluDisp.cmp('>', 180) + ' · goal <25',
-        s: bandOf('timeAbove', r.tir.tar1 + r.tir.tar2)
+        s: window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2)
       },
       { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: bandOf('cv', r.cv) },
       { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: bandOf('sd', r.sd) },
@@ -19980,16 +20022,32 @@ __require('glucodex-profile.js');
       ['Data confidence', r.dataQualityConf, '×', '≥0.85', r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad', 'Scales stability-score interpretation'],
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
-      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 140), bandOf('mean', r.mean), 'Average sensor glucose'],
-      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c), '(mean+46.7)/28.7 ADAG — differs from GMI'],
+      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
       ['TITR 70–140', r.titr, '%', '—', r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad', 'Time in tight range (2023 consensus)'],
-      ['TBR 54–69', r.tir.tbr1, '%', '<4', bandOf('tbr1', r.tir.tbr1), 'Time below range (low)'],
-      ['TBR <54', r.tir.tbr2, '%', '<1', r.tir.tbr2 < 1 ? 'ok' : 'bad', 'Time below range (very low)'],
-      ['TAR 181–250', r.tir.tar1, '%', '<25', r.tir.tar1 < 25 ? 'ok' : 'warn', 'Time above range (high)'],
+      /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
+      [
+        'TBR 54–69',
+        r.tir.tbr1,
+        '%',
+        '<' + r.hypoGoalInForce + ' with ' + window.GluDisp.cmp('<', 54),
+        window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce),
+        'Time below range (low) · the goal is for all time below 70'
+      ],
+      ['TBR <54', r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)'],
+      /* the goal is for all time above 180, so this row takes the band of the sum, as the Time Above card does */
+      [
+        'TAR 181–250',
+        r.tir.tar1,
+        '%',
+        '<25 with ' + window.GluDisp.cmp('>', 250),
+        window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2),
+        'Time above range (high) · the goal is for all time above 180'
+      ],
       ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],
       ['MAGE', r.mage == null ? '—' : window.GluDisp.spread(r.mage), window.GluDisp.label(), '—', bandOf('mage', r.mage), 'Mean amplitude of excursions >1 SD'],
