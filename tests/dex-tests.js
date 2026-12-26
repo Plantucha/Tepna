@@ -93375,6 +93375,11 @@
       T.eq('MX-3 F1 · no sidecar at all: null, named', bk(null), [null, 'no-runs-sidecar']);
       T.eq('MX-3 F1 · a header-only sidecar with no rule line: null, named', bk(HDR), [null, 'sidecar-empty']);
       T.eq('MX-3 F1 · a 0-byte sidecar: null, named', bk(''), [null, 'sidecar-empty']);
+      var RULE = '# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR,
+        BAD = '\nno stamp;X [mg];900;750;750;1000;1;stuck',
+        GOOD = '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck';
+      T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
+      T.eq('MX-3 F1 control · one bad row beside a good one keeps the count', bk(RULE + GOOD + BAD), bk(RULE + GOOD));
       T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
       T.eq(
         'MX-3 F1 control · a sidecar with one blanked span keeps its count and no reason',
@@ -129963,7 +129968,7 @@
       );
       T.ok(
         '…and hands the bytes to parseSensorXYZ',
-        /runsTxt \? M\.parseSensorXYZ\(txt, \{ runsText: runsTxt \}\) : M\.parseSensorXYZ\(txt\)/.test(appSrc),
+        /runsTxt != null \? M\.parseSensorXYZ\(txt, \{ runsText: runsTxt \}\) : M\.parseSensorXYZ\(txt\)/.test(appSrc),
         'parse call: ' + (/runsText: runsTxt/.test(appSrc) ? 'carries runsText' : 'BARE')
       );
       T.ok('…and gives the page the count of the rows that it could not read', /badRows: rows\._runsSidecar\.malformedRows/.test(appSrc));
@@ -129994,6 +129999,15 @@
         T.eq('CONTROL · a clean sidecar counts none', [sc0.malformedRows, sc0.malformed, sc0.spans.length], [0, false, 1]);
         T.ok('the page gives the count of the rows, and what it means', / · 5 rows not readable, so their gaps are not removed/.test(noteOf(sc5)), noteOf(sc5));
         T.ok('…and one row reads as one', / · 1 row not readable, so its gap is not removed/.test(noteOf(sc1)), noteOf(sc1));
+        var none = MD.parseSensorXYZ(txt, { runsText: '' });
+        T.eq('a companion of 0 bytes gives the page a reason and no sidecar', [!!none._runsSidecar, /sidecar-empty/.test(none._runsSidecarReason)], [false, true]);
+        T.ok('…and the page sends that reason to the note', /: rows\._runsSidecarReason\s*\? \{ source: '_ACCRUNS\.txt', empty: true \}\s*: null,/.test(appSrc));
+        T.eq(
+          '…and the note names the state, with no count',
+          note({ source: '_ACCRUNS.txt', empty: true }),
+          ' <small>[_ACCRUNS.txt: present and empty, so the gaps of this night are not known]</small>'
+        );
+        T.eq('CONTROL · a night with no companion has no note', note(null), '');
         T.eq('CONTROL · a clean sidecar keeps the old note', noteOf(sc0), ' <small>[_ACCRUNS.txt: 1 recorded span · 2 s blanked]</small>');
       }
       T.ok(

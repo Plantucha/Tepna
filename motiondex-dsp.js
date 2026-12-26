@@ -3487,10 +3487,12 @@
      night that never met an ACCRUNS sidecar published "no epoch blanked" as a measurement. Three
      inputs, kept apart: no sidecar (`no-runs-sidecar`), an empty or rule-less one (`sidecar-empty`),
      and a sidecar that states its rule, where zero blanks IS a count. `usable` is true only for the
-     last. */
+     last. A sidecar whose every row is bad (`sidecar-rows-unreadable`) recorded gaps that nobody can
+     place, so its zero is not a count. */
   function _mdRunsSidecarState(rows) {
     var rs = rows && rows._runsSidecar;
     if (rs && rows._runsOutside) return { usable: false, reason: 'sidecar-outside-record' };
+    if (rs && rs.malformedRows && !rs.spans.length) return { usable: false, reason: 'sidecar-rows-unreadable' };
     if (rs && rs.comparable) return { usable: true, reason: null };
     if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
     return { usable: false, reason: 'no-runs-sidecar' };

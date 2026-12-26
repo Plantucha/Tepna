@@ -9,3 +9,5 @@ The motion gap file: a row that cannot be read is now counted, and the page show
 - PpgDex counts each such row, and the signal quality table gives the count. A file with no readable row, or with no bytes, shows as not read, with the reason.
 - The respiratory-rate page gives the count beside the night. MotionDex now counts these rows for it.
 - MotionDex: a row with an empty duration is not a gap of 0 ms. It counts as a row that cannot be read.
+- MotionDex: when no row of the file can be read, the number of blanked epochs is absent, with the reason. It was 0 before.
+- The respiratory-rate page names a companion file with no bytes. It said nothing before.
