@@ -16079,6 +16079,42 @@
         fused.confirmedAHI != null && fused.confirmedAHIReason == null,
         JSON.stringify({ ahi: fused.confirmedAHI, why: fused.confirmedAHIReason })
       );
+
+      /* ── AR-1 (Tern #26047 §3) · a refused index tested nothing, so it has no p-value. Before the
+         repair both refusals published `pAtLeastObserved: 1`, and the tile printed "p(spurious)=1". */
+      var nm = function (a) {
+        return (a && a.nullModel) || {};
+      };
+      T.eq('AR-1 · no surge: the p-value is null, not 1', nm(noSurge).pAtLeastObserved, null);
+      T.eq('AR-1 · …and belowChance does not change', nm(noSurge).belowChance, true);
+      // A MotionDex record shares the OxyDex night, so the fusion runs; the ECGDex night shares no time with it.
+      var late = { node: 'ECGDex', t0Ms: t0 + 9 * H, endMs: t0 + 17 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: {}, series: {} };
+      var apart = RF([rec('OxyDex', ds), rec('MotionDex', []), late], {}).apnea;
+      T.eq('AR-1 · no common time: the reason is no-overlap', apart && apart.confirmedAHIReason, 'no-overlap');
+      T.eq('AR-1 · …and the p-value is null, not 1', nm(apart).pAtLeastObserved, null);
+      T.eq('AR-1 · …and belowChance does not change', nm(apart).belowChance, true);
+      // CONTROL — surges 5 min after each desat confirm nothing, and the null still ran: the p stays.
+      var far = [];
+      for (i = 0; i < 12; i++) far.push(surge(t0 + i * 600000 + 300000));
+      var none = RF([rec('OxyDex', ds), rec('ECGDex', far)], {}).apnea;
+      T.ok(
+        'AR-1 · CONTROL · surges and no confirmed event keep a p-value and no reason',
+        none && none.findings.length === 0 && none.confirmedAHIReason == null && typeof nm(none).pAtLeastObserved === 'number',
+        JSON.stringify({ n: none && none.findings.length, why: none && none.confirmedAHIReason, p: nm(none).pAtLeastObserved })
+      );
+      T.ok('AR-1 · CONTROL · a fused night keeps its p-value', typeof nm(fused).pAtLeastObserved === 'number', String(nm(fused).pAtLeastObserved));
+      var CT = env.IntegratorRender && env.IntegratorRender.confirmedEventsTile;
+      if (typeof CT !== 'function') {
+        T.skip('AR-1 · the tile text', 'IntegratorRender not co-loaded in this runner');
+        return;
+      }
+      var tNo = CT(noSurge),
+        tApart = CT(apart),
+        tNone = CT(none);
+      T.eq('AR-1 · tile · no surge prints the reason, and no p-value', tNo.sub, 'no autonomic surge in the overlap · ' + noSurge.overlapHours + ' h overlap');
+      T.eq('AR-1 · tile · no common time prints the reason, and no p-value', tApart.sub, 'no recorded overlap to score · 0 h overlap');
+      T.ok('AR-1 · tile · a refused index is not "unconfirmed"', tNo.value === '0' && tApart.value === '0', tNo.value + ' / ' + tApart.value);
+      T.ok('AR-1 · tile · CONTROL · a night that ran the null prints its p', /^p\(spurious\)=0?\.?\d/.test(tNone.sub) && tNone.value === '0 (unconfirmed)', tNone.value + ' | ' + tNone.sub);
     });
 
     group('IZ-1 · one zone rule for the three overlap readers, and a derived anchor dates no clock-only row', 'integrator-dsp · iz1-overlap-zone · iz1-derived-anchor', function (T) {
@@ -159690,6 +159726,38 @@
         T.ok('CONTROL · a weighted node keeps "coverage unknown" on its grid', html.indexOf(' · coverage unknown') >= 0);
         T.ok('CONTROL · and keeps its flagged count', html.indexOf('1 floor-weighted/low-quality') >= 0);
         T.ok('CONTROL · a card with one reading on each date prints no count', html.indexOf('on the same dates left out') < 0);
+        T.ok('CONTROL · and no date reads "not known"', html.indexOf('left out not known') < 0 && html.indexOf('readings left out: not known') < 0);
+
+        /* ── AL-1 (Tern #26018) · a row stored before XL-1 has no `dropped`. Its count is NOT KNOWN: null,
+           never 0. `_loadRows` is the load step of `open()`, so the row reaches the view the way a store does. */
+        var oldRow = function (d, h, v) {
+          return { id: 'HRVDex|2026-06-0' + d, node: 'HRVDex', date: '2026-06-0' + d, t0Ms: at(d, h), values: { rmssd: v }, weight: 1, lowQuality: false, synthetic: false };
+        };
+        var newRow = function (d, h, v) {
+          return Object.assign(oldRow(d, h, v), { starts: [at(d, h)], dropped: 0, unit: 'recording', coverageWeighted: false });
+        };
+        var dropOf = function (d) {
+          var p = L.seriesFor('HRVDex', 'rmssd', true).filter(function (x) {
+            return x.date === '2026-06-0' + d;
+          })[0];
+          return p ? p.dropped : 'no point';
+        };
+        L.clear();
+        L.ingest(file([item(9, 7, 1)], REC), 'defs.json'); // the defs of the metric
+        L._loadRows([oldRow(1, 7, 40), newRow(2, 7, 41), newRow(3, 7, 42)]);
+        T.eq('AL-1 · an older stored row has no known count: null, not 0', dropOf(1), null);
+        T.eq('CONTROL · a row of this version keeps its count of 0', dropOf(2), 0);
+        html = page();
+        T.ok('AL-1 · the trend card counts the dates whose count is not known', html.indexOf('1 date: readings left out not known') >= 0);
+        T.ok('AL-1 · the grid says "not known" on that day', html.indexOf('2026-06-01 · readings left out: not known') >= 0);
+        T.ok('AL-1 · and prints no count of 0', html.indexOf('0 other') < 0);
+        T.ok('CONTROL · the day of this version says nothing on the grid', html.indexOf('2026-06-02 · readings left out') < 0);
+        L.ingest(file([item(1, 12, 50)], REC), 'later.json');
+        T.eq('AL-1 · a new reading on the old date gives a known count above 0', dropOf(1), 1);
+        L._loadRows([oldRow(1, 7, 40)]);
+        L.ingest(file([item(1, 7, 40)], REC), 'same.json');
+        T.eq('AL-1 · the same reading again leaves the count not known', dropOf(1), null);
+        L.clear();
       } finally {
         if (hadOwn) doc.getElementById = origGet;
         else delete doc.getElementById;
