@@ -63804,9 +63804,9 @@
          `veritySourceNote` helper. Surfaced on purpose. */
       /* sensor-trio-worker.js 46 -> 47 on 2026-12-23: the payload gains `cornerReason`, why each null corner
          of `sigma` is null. The night page reads it in its `whyNoSigma` helper. Surfaced on purpose. */
-      /* sensor-trio-worker.js 47 -> 58 on 2026-12-25 (TR-1): the payload gains the clock step check, its text and
+      /* sensor-trio-worker.js 47 -> 59 on 2026-12-25 (TR-1): the payload gains the clock step check, its text and
          the seam files. The night page reads them in `clockCard` and `clockStepOut`. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 58, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 59, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -64266,10 +64266,10 @@
         for (var i = 0; i < 151; i++) y[i] = 0.02 * Math.sin(i * 1.7) + Math.exp(-Math.pow(i - 75 - at, 2) / 8);
         return y;
       }
-      var same = W.stepLag([3, 3.1, 2.9, 3, 3.1, 2.9].map(curve));
+      var same = W.stepLag([3, 3.1, 2.9, 3, 3.1, 2.9].map(curve), 0.35);
       T.ok('six blocks with one peak give its lag', same != null && Math.abs(same - 3) < 0.1, String(same));
-      T.eq('six blocks with peaks from -1 s to 7 s give no lag', W.stepLag([-1, 7, 1, 6, 0, 5].map(curve)), null);
-      T.eq('three blocks are too few', W.stepLag([3, 3, 3].map(curve)), null);
+      T.eq('six blocks with peaks from -1 s to 7 s give no lag', W.stepLag([-1, 7, 1, 6, 0, 5].map(curve), 0.35), null);
+      T.eq('three blocks are too few', W.stepLag([3, 3, 3].map(curve), 0.35), null);
 
       /* ── the size of a move: the error of one peak alone does not make a step ── */
       T.eq('one pair still: the mean of the other two', W.stepMove(-0.34, 0.94, 1.54), { s: 1.24, of: 2 });
@@ -64277,6 +64277,58 @@
       T.eq('the second device moves', W.stepMove(5, 0.1, -4.9).of, 1);
       var noPair = W.stepMove(-3.3, -5, -2);
       T.ok('no pair still: the largest pair after the three add up', Math.abs(noPair.s - 5.1) < 1e-9 && noPair.of === null, JSON.stringify(noPair));
+
+      /* ── one breath is not a clock step (Tern #26698) ── */
+      /* Beats and not a smooth curve: a breath of about 5 s, larger than the rest of the heart rate, puts a second
+         peak one breath away. The one-look check called each of these five nights a step of about 5 s. */
+      function breathNight(sd0, rsa, slow, step) {
+        seed = sd0;
+        var maps = [new Map(), new Map(), new Map()],
+          last = [0, 0, 0],
+          x = 0,
+          ph = 0,
+          t = 0,
+          per = 5;
+        while (t < H) {
+          var rr = 60 / (50 + x + 4 * Math.sin(t / 4000) + rsa * Math.sin(ph));
+          t += rr;
+          ph += (2 * Math.PI * rr) / per;
+          per = Math.max(2, per + ((5 - per) * rr) / 30 + 0.6 * Math.sqrt(rr / 30) * g());
+          x += (-x * rr) / 60 + slow * Math.sqrt(rr / 30) * g();
+          for (var q = 0; q < 3; q++) {
+            var at = t + [0, 0.25, 0.3][q] + [0.003, 0.012, 0.02][q] * g();
+            if (last[q]) maps[q].set(T0 + Math.floor(at + (q === 0 && t >= MID ? step : 0)), 60 / (at - last[q]));
+            last[q] = at;
+          }
+        }
+        return { h10: maps[0], verity: maps[1], o2: maps[2] };
+      }
+      var breath = [3, 5, 9, 11, 17].map(function (n) {
+        return W.clockStep(breathNight(n * 1009, 2, 0.3, 0), TRIO);
+      });
+      T.eq(
+        'five flat nights with a 5 s breath and no step: none is a step',
+        breath.map(function (r) {
+          return [r.state, r.moveS, r.moved];
+        }),
+        breath.map(function () {
+          return ['unread', null, null];
+        })
+      );
+      T.ok(
+        '  ... and each keeps the size of the move that the second look did not find',
+        breath.every(function (r) {
+          return Math.abs(r.doubtS - 5) < 1;
+        }),
+        breath
+          .map(function (r) {
+            return r.doubtS;
+          })
+          .join(' ')
+      );
+      var breathStep = W.clockStep(breathNight(1009, 3, 0.7, 5), TRIO);
+      T.eq('the same breath over a normal heart rate: a real 5 s step stays a step', [breathStep.state, breathStep.moved, breathStep.doubtS], ['step', 'h10', null]);
+      T.ok('  ... of 5 s', Math.abs(breathStep.moveS - 5) < 0.7, 'moveS ' + breathStep.moveS);
 
       /* ── the seam file ── */
       var HEAD = '# stream=ecg rule=clock-seam bound_ms=500 unit=ms\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n',
@@ -64299,6 +64351,16 @@
         tQuiet.sub
       );
       T.eq('unread: amber, and not "no step"', [tFlat.val, tFlat.tone], ['not checked', 'warn']);
+      var tBreath = W.clockStepText(breath[0], seams, TRIO),
+        tLittle = W.clockStepText(Object.assign({}, quiet, { read: 0.002 }), seams, TRIO);
+      T.eq('a move that a second look did not find: amber, not checked', [tBreath.val, tBreath.tone], ['not checked', 'warn']);
+      T.ok(
+        '  ... the page gives the size, and says that a breath can look like a step',
+        /seemed to move by 5\.\d s, and a second look did not find that\. A breath can look like a step/.test(tBreath.sub),
+        tBreath.sub
+      );
+      T.ok('unread: a heart rate that repeats itself is a named reason', /a heart rate that repeats itself/.test(tFlat.sub), tFlat.sub);
+      T.ok('a part below half a percent does not read as 0 %', /^less than 1 % of the night was read/.test(tLittle.sub), tLittle.sub);
       T.ok('a step that no one device explains blames no device', !/moved against the other two/.test(tTwo.sub) && tTwo.tone === 'bad', tTwo.sub);
       T.ok('the seam line names the count, the limit and the absent files', /H10 1 \(only steps above 0\.5 s have a row\) · Verity unknown \(no seam file\)/.test(tQuiet.sub), tQuiet.sub);
 

@@ -1782,8 +1782,10 @@ function confAt(map, sec, whole) {
    block border the curves of up to `STEP_SIDE_S` on each side are averaged, and the peak is the lag.
    A side is READ when all three pairs of a triple have a lag that holds (`_stepLag`) and the three add up
    (a>b plus b>c is a>c, within `STEP_CLOSE_S`). It needs STEP_BLOCKS blocks, so the first and the last 20 min
-   of a night have no border that is read. On made-up nights a step 12 min from an end was never found, at 20 min
-   about half, at 30 min nearly all; a step that goes back after 30 min was never found, after 60 min always.
+   of a night have no border that is read. A step inside them can still show at the first border that is read, when
+   most of a side lies after it: on made-up nights a step 12 min from an end was never found, at 16 min some, at
+   20 min about half and at 30 min nearly all. So the pages say 15 min. A step that goes back after 30 min was
+   never found, after 60 min always.
    A STEP is a pair whose lag differs by `STEP_LIMIT_S` or more between two read sides. Below that limit a
    steady drift of 100 ppm looks the same (made-up nights, #26655).
    ∅ No read border is `state: 'unread'`, never "no step". `read` is the part of all block borders that was
@@ -1793,6 +1795,10 @@ var STEP_BLOCK_S = 300,
   STEP_LAG_S = 75,
   STEP_TREND_S = 30,
   STEP_MEAN_S = 2,
+  STEP_AGAIN_MEAN_S = 7,
+  STEP_AGAIN_ERR_S = 1,
+  STEP_AGAIN_CLOSE_S = 1.5,
+  STEP_AGREE_S = 1,
   STEP_Z = 4,
   STEP_CLOSE_S = 0.6,
   STEP_ERR_S = 0.35,
@@ -1817,11 +1823,11 @@ function _stepMove(ab, ac, bc) {
   var e = (ab + bc - ac) / 3;
   return { s: Math.max(A(ab - e), A(ac + e), A(bc - e)), of: null };
 }
-/* One second per cell from `t0`: the mean of the seconds within STEP_MEAN_S, less the mean of the seconds within
+/* One second per cell from `t0`: the mean of the seconds within `meanS`, less the mean of the seconds within
    STEP_TREND_S. NaN = fewer than half of those seconds have a value. The maps hold one value per BEAT, so the
    breathing rhythm is in them. It repeats every few seconds and gives a peak at every breath, and without the
    short mean no made-up night could be read. The mean also spans the seconds that hold no beat. */
-function _stepSeries(map, t0, n) {
+function _stepSeries(map, t0, n, meanS) {
   var S = new Float64Array(n + 1),
     C = new Float64Array(n + 1),
     r = new Float64Array(n).fill(NaN),
@@ -1838,7 +1844,7 @@ function _stepSeries(map, t0, n) {
       m = C[b] - C[a];
     return m > side ? (S[b] - S[a]) / m : NaN;
   };
-  for (i = 0; i < n; i++) r[i] = meanOver(i, STEP_MEAN_S) - meanOver(i, STEP_TREND_S);
+  for (i = 0; i < n; i++) r[i] = meanOver(i, meanS) - meanOver(i, STEP_TREND_S);
   return r;
 }
 /* correlation of `a` in one block with `b` moved by each lag; null when too few lags have their seconds */
@@ -1892,9 +1898,9 @@ function _stepPeak(curves) {
 }
 /* The lag of a set of curves, or null when it is not known well enough to judge a step of STEP_LIMIT_S.
    Two tests. The peak stands STEP_Z robust SDs above the rest. And its place holds: each block goes out in
-   turn, and the error of the place from those (jackknife) is STEP_ERR_S or less. The first test alone passed
+   turn, and the error of the place from those (jackknife) is `errS` or less. The first test alone passed
    peaks with an error of 1 s on a flat heart rate, and 17 of 40 made-up nights with no step were refused. */
-function _stepLag(curves) {
+function _stepLag(curves, errS) {
   var p = _stepPeak(curves),
     rest = [],
     i;
@@ -1921,12 +1927,44 @@ function _stepLag(curves) {
     mu += one / m;
   }
   for (i = 0; i < m; i++) ss += (out[i] - mu) * (out[i] - mu);
-  return Math.sqrt((ss * (m - 1)) / m) <= STEP_ERR_S ? p.lag : null;
+  return Math.sqrt((ss * (m - 1)) / m) <= errS ? p.lag : null;
+}
+/* One look at the lags of the night: `side([i, j, k], from, to)` gives the lags ab, ac, bc over the blocks
+   from..to-1, or null when they are not known well enough. `o`: `meanS` the short mean on each side of a second,
+   `errS` the largest error of a lag, `closeS` how well the three must add up. */
+function _stepLook(maps, names, t0, nb, o) {
+  var ser = names.map(function (nm) {
+      return _stepSeries(maps[nm], t0, nb * STEP_BLOCK_S, o.meanS);
+    }),
+    curves = {},
+    memo = {};
+  var lagOf = function (i, j, from, to) {
+    var pair = i + '|' + j,
+      id = pair + ':' + from + ':' + to;
+    if (!curves[pair]) {
+      curves[pair] = [];
+      for (var k = 0; k < nb; k++) curves[pair].push(_stepCurve(ser[i], ser[j], k * STEP_BLOCK_S));
+    }
+    if (!(id in memo)) memo[id] = _stepLag(curves[pair].slice(from, to).filter(Boolean), o.errS);
+    return memo[id];
+  };
+  return function (T, from, to) {
+    var ab = lagOf(T[0], T[1], from, to),
+      ac = lagOf(T[0], T[2], from, to),
+      bc = lagOf(T[1], T[2], from, to);
+    return ab == null || ac == null || bc == null || Math.abs(ab + bc - ac) > o.closeS ? null : [ab, ac, bc];
+  };
 }
 /* `maps`: device name to its per-second heart rate (key = second). `names`: three or more of them.
-   Returns { state: 'step' | 'none' | 'unread', read, readBy, moveS, moved, limitS, rangeS }. `moved` names ONE device
+   Returns { state: 'step' | 'none' | 'unread', read, readBy, moveS, moved, limitS, rangeS, doubtS }. `moved` names ONE device
    when one pair of its triple stays; two equal steps look like one step of the third, so it names a fact
-   about the lags and not a cause. */
+   about the lags and not a cause.
+   A MOVE NEEDS A SECOND LOOK AT THE SAME BORDER. When the breathing is larger than the rest of the heart rate,
+   the peak of two pairs can sit one breath away on one side. Those lags still add up and still hold when a
+   block goes out, so 29 of 40 made-up flat nights with no step were refused (Tern #26698). A mean over 15 s
+   takes the breath out, and each pair must then move by the same time within STEP_AGREE_S. That look only has
+   to tell a breath from a step, so its own limits are wider. When it confirms no move, the night is `unread`
+   and `doubtS` has the largest move of the first look. */
 function clockStep(maps, names) {
   var t0 = -Infinity,
     t1 = Infinity,
@@ -1943,49 +1981,45 @@ function clockStep(maps, names) {
     t0 = Math.max(t0, lo);
     t1 = Math.min(t1, hi);
   });
-  var out = { state: 'unread', read: 0, moveS: null, moved: null, limitS: STEP_LIMIT_S, rangeS: STEP_LAG_S, readBy: {} },
+  var out = { state: 'unread', read: 0, moveS: null, moved: null, limitS: STEP_LIMIT_S, rangeS: STEP_LAG_S, readBy: {}, doubtS: null },
     nb = Math.floor((t1 - t0 + 1) / STEP_BLOCK_S);
   if (!(nb >= 4)) return out;
-  var ser = names.map(function (nm) {
-      return _stepSeries(maps[nm], t0, nb * STEP_BLOCK_S);
-    }),
-    curves = {};
-  for (i = 0; i < names.length; i++)
-    for (j = i + 1; j < names.length; j++) {
-      curves[i + '|' + j] = [];
-      for (k = 0; k < nb; k++) curves[i + '|' + j].push(_stepCurve(ser[i], ser[j], k * STEP_BLOCK_S));
-    }
   var K = Math.round(STEP_SIDE_S / STEP_BLOCK_S),
     seen = names.map(function () {
       return 0;
     }),
-    lagMemo = {};
-  /* the lag of one pair over the blocks from..to-1; null when it is not known well enough */
-  var lagOf = function (pair, from, to) {
-    var id = pair + ':' + from + ':' + to;
-    if (!(id in lagMemo)) {
-      var c = curves[pair].slice(from, to).filter(Boolean);
-      lagMemo[id] = _stepLag(c);
-    }
-    return lagMemo[id];
-  };
-  var side = function (T, from, to) {
-    var ab = lagOf(T[0] + '|' + T[1], from, to),
-      ac = lagOf(T[0] + '|' + T[2], from, to),
-      bc = lagOf(T[1] + '|' + T[2], from, to);
-    return ab == null || ac == null || bc == null || Math.abs(ab + bc - ac) > STEP_CLOSE_S ? null : [ab, ac, bc];
+    first = _stepLook(maps, names, t0, nb, { meanS: STEP_MEAN_S, errS: STEP_ERR_S, closeS: STEP_CLOSE_S }),
+    second = null;
+  /* the moves ab, ac, bc at one border, or null when a side is not read */
+  var movesAt = function (look, T, cut) {
+    var before = look(T, Math.max(0, cut - K), cut),
+      after = look(T, cut, Math.min(nb, cut + K));
+    if (!before || !after) return null;
+    return after.map(function (v, q) {
+      return v - before[q];
+    });
   };
   for (var cut = 1; cut < nb; cut++) {
     var readHere = {};
     for (i = 0; i < names.length; i++)
       for (j = i + 1; j < names.length; j++)
         for (k = j + 1; k < names.length; k++) {
-          var before = side([i, j, k], Math.max(0, cut - K), cut),
-            after = side([i, j, k], cut, Math.min(nb, cut + K));
-          if (!before || !after) continue;
+          var d = movesAt(first, [i, j, k], cut);
+          if (!d) continue;
           readHere[i] = readHere[j] = readHere[k] = true;
-          var move = _stepMove(after[0] - before[0], after[1] - before[1], after[2] - before[2]);
-          if (move.s < STEP_LIMIT_S || move.s <= out.moveS) continue;
+          var move = _stepMove(d[0], d[1], d[2]);
+          if (move.s < STEP_LIMIT_S) continue;
+          if (move.s > out.doubtS) out.doubtS = move.s;
+          if (move.s <= out.moveS) continue;
+          second = second || _stepLook(maps, names, t0, nb, { meanS: STEP_AGAIN_MEAN_S, errS: STEP_AGAIN_ERR_S, closeS: STEP_AGAIN_CLOSE_S });
+          var again = movesAt(second, [i, j, k], cut);
+          if (
+            !again ||
+            again.some(function (v, q) {
+              return Math.abs(v - d[q]) > STEP_AGREE_S;
+            })
+          )
+            continue;
           out.moveS = move.s;
           out.moved = move.of == null ? null : names[[i, j, k][move.of]];
         }
@@ -1995,14 +2029,15 @@ function clockStep(maps, names) {
     out.readBy[nm] = seen[q] / (nb - 1);
   });
   out.read = Math.min.apply(null, seen) / (nb - 1);
-  out.state = out.moveS != null ? 'step' : out.read > 0 ? 'none' : 'unread';
+  out.state = out.moveS != null ? 'step' : out.doubtS == null && out.read > 0 ? 'none' : 'unread';
+  if (out.moveS != null) out.doubtS = null;
   return out;
 }
 /* What both pages say about the check: { val, sub, tone }. The worker writes it, so the two pages agree.
    It always names the part of the night that was read and what the check cannot see (Tern #26656). */
 function clockStepText(step, seams, names) {
   var LABEL = STEP_LABEL,
-    pct = Math.round(step.read * 100),
+    pct = step.read < 0.005 ? 'less than 1' : Math.round(step.read * 100),
     unread = names.filter(function (k) {
       return !(step.readBy[k] > 0);
     }),
@@ -2034,13 +2069,16 @@ function clockStepText(step, seams, names) {
     return {
       val: 'not checked',
       sub:
-        'clock step not checked: no lag could be read for ' +
-        unread
-          .map(function (k) {
-            return LABEL[k];
-          })
-          .join(', ') +
-        '. A flat heart rate, slow and even breathing or a short night does that. The figure stays, and a step can be in it. ' +
+        (step.doubtS != null
+          ? 'clock step not checked: a lag seemed to move by ' + step.doubtS.toFixed(1) + ' s, and a second look did not find that. A breath can look like a step.'
+          : 'clock step not checked: no lag could be read for ' +
+            unread
+              .map(function (k) {
+                return LABEL[k];
+              })
+              .join(', ') +
+            '. A flat heart rate, a heart rate that repeats itself, slow and even breathing or a short night does that.') +
+        ' The figure stays, and a step can be in it. ' +
         files,
       tone: 'warn'
     };
