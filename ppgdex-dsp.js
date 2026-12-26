@@ -1346,6 +1346,16 @@
     return out;
   }
 
+  /* WHERE THE AXIS GOES ON AFTER A DEVICE STEP, in ms from the first stamp. The host gives the place, because
+     the counter before the step is another clock state. But a host clock that was set back before the step,
+     or in it, reads less than the axis already holds, and the axis would run back over its own samples.
+     Then the axis goes on from the row before, by the host gap, and a negative gap counts as 0. */
+  function _seamBaseMs(curMs, prevMs, prevRelMs) {
+    const gapMs = curMs - prevMs;
+    if (prevMs - prevRelMs < -PPG_RESYNC_BOUND_MS || gapMs < -PPG_RESYNC_BOUND_MS) return prevRelMs + Math.max(0, gapMs);
+    return curMs;
+  }
+
   /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relSec` follows the device counter through a backward
      step, and it follows the host through a forward step when both sides hold enough anchors. `row` holds both steps
      of its interval. When the device step is sane and the host step is not, the host clock was set, and
@@ -1354,21 +1364,26 @@
      A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
      the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
      from the start of the stream, agrees. A row with a step missing keeps its stamp.
-     At a device step the parser puts the axis back on the host, so the shift ends there. */
+     At a device step the parser puts the axis back on the host, so the shift ends there. After a backward
+     host step it does not: the axis goes on, and the shift stays (`_seamBaseMs`). */
   function _ppgSeamPos(row, shift, startMs, t0Ms, relSec, N) {
     const pos = row.tMs - shift,
       dev = row.deviceStepMs,
       pd = row.phoneDeltaMs;
     if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
-    if (dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS) return { pos: row.tMs, shift: 0 };
+    if (dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS) {
+      // the same test as `_seamBaseMs`: after a backward host step the axis did not go back to the host
+      const after = shift < -PPG_RESYNC_BOUND_MS || pd < -PPG_RESYNC_BOUND_MS ? shift + Math.min(0, pd) : 0;
+      return { pos: row.tMs - after, shift: after };
+    }
     const step = pd - dev,
       moved = pos - step;
     if (Math.abs(step) <= PPG_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
     if (step > 0) {
-      // a forward host step that the axis took leaves a hole as long as the step before this stamp
+      // a forward host step that the axis took leaves a hole as long as the step, and the hole ends at this stamp
       let k = 0;
       while (k < N && t0Ms + relSec[k] * 1000 < pos) k++;
-      if (k > 0 && k < N && (relSec[k] - relSec[k - 1]) * 1000 > step / 2) return { pos: pos, shift: shift };
+      if (k > 0 && k < N && t0Ms + relSec[k] * 1000 - pos <= PPG_RESYNC_BOUND_MS && (relSec[k] - relSec[k - 1]) * 1000 > step / 2) return { pos: pos, shift: shift };
     }
     if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= PPG_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
     return { pos: moved, shift: shift + step };
@@ -2050,7 +2065,12 @@
                  removed. The honest anchor is then the PREVIOUS row's position — an unmeasured gap
                  contributes nothing rather than a fabricated duration (§∅ / Clock Contract §2.6) —
                  and the seam is recorded with `phoneDeltaMs: null` so the absence stays visible. */
-              segBaseNs = t0Ms != null && curTs && curTs.tMs != null ? (curTs.tMs - t0Ms) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+              segBaseNs =
+                t0Ms != null && curTs && curTs.tMs != null
+                  ? (prvTs && prvTs.tMs != null && isFinite(prevRelNs) ? _seamBaseMs(curTs.tMs - t0Ms, prvTs.tMs - t0Ms, prevRelNs / 1e6) : curTs.tMs - t0Ms) * 1e6
+                  : isFinite(prevRelNs)
+                    ? prevRelNs
+                    : Number(b - ns0);
               segNs0 = b;
               /* ONE DEVICE CLOCK PER AXIS (Clock Contract §7). Re-anchoring `relNs` makes the axis
                  CONTINUOUS; it does not make the pre-seam samples the same CLOCK. `hostAxis` measures
@@ -6603,7 +6623,12 @@
           if (backward || devDeltaMs > PPG_RESYNC_BOUND_MS) {
             const phoneDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? Math.max(0, ts.tMs - prevRowTMs) : null;
             if (backward || (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > PPG_RESYNC_BOUND_MS : devDeltaMs > PPG_GAP_CEIL_MS)) {
-              segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+              segBaseNs =
+                firstRowTMs != null && ts && ts.tMs != null
+                  ? (prevRowTMs != null && isFinite(prevRelNs) ? _seamBaseMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6) : ts.tMs - firstRowTMs) * 1e6
+                  : isFinite(prevRelNs)
+                    ? prevRelNs
+                    : Number(b - ns0);
               segNs0 = b;
               resyncs.push({
                 idx: out.length,
