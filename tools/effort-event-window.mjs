@@ -263,6 +263,12 @@ const auc = (a, b) => {
 export function pool(rows, { draws = DRAWS } = {}) {
   const kept = rows.filter((r) => !r.refused),
     refused = {};
+  const refusedByClass = {};
+  for (const { refused: why, cls } of rows) {
+    if (!why) continue;
+    refusedByClass[why] ||= { central: 0, obstructive: 0 };
+    refusedByClass[why][cls]++;
+  }
   for (const r of rows) if (r.refused) refused[r.refused] = Object.hasOwn(refused, r.refused) ? refused[r.refused] + 1 : 1;
   // A loop and not `Map.groupBy`: CI runs Node 20, and that method came with Node 21.
   const nights = new Map();
@@ -311,7 +317,7 @@ export function pool(rows, { draws = DRAWS } = {}) {
         of(s, 'obstructive').map((r) => r[k])
       )
     );
-  return { eligible: rows.length, checked: kept.length, nights: byNight.length, refused, classes, auc: { event: sep('event'), eventNear: sep('eventNear'), after: sep('after') } };
+  return { eligible: rows.length, checked: kept.length, nights: byNight.length, refused, refusedByClass, classes, auc: { event: sep('event'), eventNear: sep('eventNear'), after: sep('after') } };
 }
 
 export function judge(p, { evidence = [TOOL], at = null } = {}) {
@@ -336,7 +342,14 @@ export function judge(p, { evidence = [TOOL], at = null } = {}) {
     population: { checked: p.checked, eligible: p.eligible, excluded: p.eligible - p.checked },
     criterion: { name: 'median_effort_inside_a_central_apnea_over_the_night_level', threshold: FALLS, unit: 'share', direction: 'lte' },
     result: c.events
-      ? { nights: p.nights, classes: p.classes, auc: p.auc, refused: p.refused, headlineIsAWindowArtifact: c.event.value <= FALLS && c.after.value !== null && c.after.value >= NORMAL }
+      ? {
+          nights: p.nights,
+          classes: p.classes,
+          auc: p.auc,
+          refused: p.refused,
+          refusedByClass: p.refusedByClass,
+          headlineIsAWindowArtifact: c.event.value <= FALLS && c.after.value !== null && c.after.value >= NORMAL
+        }
       : null,
     evidence,
     reason,
@@ -404,7 +417,7 @@ export function recordOf(verdict, population) {
  * of the machine and the zone of the host. The card keeps one zone all year and the host does not, so a
  * reader that subtracts the offset alone puts each event of the winter one hour off.
  *
- * An apnea that the companion cannot place stays in `events` with its reason, so it counts as refused.
+ * An apnea that the companion cannot place, or whose file states no start, stays in `events` with its reason, so it counts as refused.
  */
 export function hostEvents(raw, recordings) {
   const { cpap } = realm();
@@ -413,7 +426,7 @@ export function hostEvents(raw, recordings) {
   if (companion.offsetSec === null) return { refused: 'the clock companion states no offset' };
   const events = [];
   for (const { startMs, annotations } of recordings) {
-    const apneas = annotations.map((a) => ({ a, m: /^(central|obstructive) apnea/i.exec(a.class || '') })).filter(({ a, m }) => m && Number.isFinite(a.tMs));
+    const apneas = annotations.map((a) => ({ a, m: /^(central|obstructive) apnea/i.exec(a.class || '') })).filter(({ m }) => m);
     if (!apneas.length) continue;
     const { shiftMs, reason } = cpap.clockAlignment([companion], startMs);
     const placed = shiftMs === null ? { tMs: null, refused: 'the clock companion does not place the event: ' + reason } : null;
@@ -547,6 +560,18 @@ function selftest() {
     two.length === 3 && !two[0].refused && two.slice(1).every((e) => /no-companion-covers-session/.test(e.refused) && e.tMs === null),
     'an apnea that the companion does not cover stays, with its reason'
   );
+  const noStart = place({}, [
+    {
+      startMs: null,
+      annotations: [
+        { ...apnea, tMs: null },
+        { ...apnea, tMs: null }
+      ]
+    }
+  ]).events;
+  ok(noStart.length === 2 && noStart.every((e) => /no-device-start/.test(e.refused)), 'an apnea in a file with no start stays, with its reason');
+  const split = pool([...nightRows([{ ...e0, durSec: null }], one.efforts, 0), ...nightRows([{ ...e0, cls: 'obstructive', durSec: null }], one.efforts, 0)], few);
+  ok(split.refusedByClass['no duration'].central === 1 && split.refusedByClass['no duration'].obstructive === 1, 'each reason is counted for each class');
   const lost = pool(nightRows(two.slice(1), [], 0), few);
   ok(/does not place the event/.test(nightRows(two.slice(1), one.efforts, 0)[0].refused), '...the reason stays on its row');
   ok(lost.eligible === 2 && lost.checked === 0, '...and it counts in the population');

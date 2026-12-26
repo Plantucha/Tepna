@@ -12,6 +12,8 @@ The tool refuses a stretch with under half of its bins left, and names the gap.
 
 - An apnea that the clock companion does not cover is a refused row now. The old tool dropped it with no count.
 - The output counts each event file that nobody can read.
+- An apnea in a file with no start is a refused row too.
+- The verdict gives the count of each refusal for each class.
 - A chest record that never moves has its own reason.
 - A run with no event exits 2. A FAIL is a completed run and keeps exit 0.
 
