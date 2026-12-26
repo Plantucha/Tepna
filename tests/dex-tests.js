@@ -21190,7 +21190,11 @@
         ]),
         null
       );
-      T.eq('§∅ · a 59-interval run is under the SampEn floor and reports null, never a number over nothing', P.sampEnSegmented(nn, [[0, 59]], 2, tol), null);
+      T.eq(
+        '§∅ · a 59-interval run is under the SampEn floor and reports null by name, never a number over nothing',
+        JSON.stringify(P.sampEnSegmented(nn, [[0, 59]], 2, tol)),
+        '{"value":null,"reason":"no-run-over-floor","segments":0,"covered":0}'
+      );
 
       /* POOLING IS IN THE COUNTS, NOT OVER THE OUTPUTS — the sharpest statement of that is an exact
          identity. Duplicate a run and score the two copies as two runs: cross-run pairs are excluded,
@@ -206750,6 +206754,30 @@
       T.ok('one NaN row takes the cover of the cells that it reaches, and the mean stays a number', c1[0] < 32 && c1[0] >= 24 && c1[1] === false && c1[2], JSON.stringify(c1));
       var c2 = cover(null, rows(200, 3));
       T.ok('one NaN gyro row leaves the mean a number', c2[2] && c2[0] >= 31, JSON.stringify(c2));
+    });
+
+    group('PpgDex · an absent sample entropy names its cause', 'ppgdex-dsp · absence-is-null · sampen', function (T) {
+      var P = env.PPGDSP;
+      var ramp = [],
+        pair = [],
+        flat = [];
+      for (var i = 0; i < 60; i++) {
+        ramp.push(600 + 20 * i); // no two templates are near each other
+        flat.push(800);
+      }
+      // One pair of templates agrees at length 2 and not at length 3.
+      pair = ramp.slice();
+      pair[40] = pair[10];
+      pair[41] = pair[11];
+      var get = function (x, runs) {
+        var r = P.sampEnSegmented(x, runs || [[0, x.length]], 2, 5);
+        return JSON.stringify([r.value, r.reason === undefined ? null : r.reason, r.segments, r.covered]);
+      };
+      T.eq('no run is long enough', get(ramp, [[0, 40]]), '[null,"no-run-over-floor",0,0]');
+      T.eq('a long run with no template pair', get(ramp), '[null,"no-template-pair",1,60]');
+      T.eq('a template pair with no longer pair', get(pair), '[null,"no-longer-template-pair",1,60]');
+      T.eq('a flat series has the value 0 and no reason', get(flat), '[0,null,1,60]');
+      T.eq('the whole-record form still gives a bare null', P.sampEn(ramp.slice(0, 59)), null);
     });
 
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {

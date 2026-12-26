@@ -6221,7 +6221,9 @@
       A += p.A;
       B += p.B;
     }
-    if (!used || !B || !A) return null;
+    /* ∅ Three causes give no value, and each has its name. `-log(A / B)` needs a pair at each length. */
+    const reason = !used ? 'no-run-over-floor' : !B ? 'no-template-pair' : !A ? 'no-longer-template-pair' : null;
+    if (reason) return { value: null, reason, segments: used, covered };
     return { value: r2(-Math.log(A / B)), segments: used, covered };
   }
   function sampEn(nn, m, r) {
@@ -12762,7 +12764,7 @@
           lfhfRobust: r.lfhfRobust != null ? r.lfhfRobust : null,
           hfRobustLowMotion: r.hfRobustLowMotion != null ? r.hfRobustLowMotion : null
         },
-        nonlinear: { dfaAlpha1: r.dfa1, sampEn: r.sampen },
+        nonlinear: { dfaAlpha1: r.dfa1, sampEn: r.sampen, ...(r.sampen == null && r.sampenReason ? { sampEnReason: r.sampenReason } : {}) },
         confidence: r.hrvConfidence || null
       },
       /* PPGV (Kiselev 2024, doi:10.3390/biomedicines12092088) — the three dimensionless figures only.

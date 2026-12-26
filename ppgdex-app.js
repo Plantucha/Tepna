@@ -1408,7 +1408,7 @@ import { PPGUI } from './ppgdex-render.js';
     }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
-      ['SampEn', r.sampen, '', 'complexity']
+      ['SampEn', r.sampen, '', r.sampen == null && r.sampenReason ? 'no value: ' + r.sampenReason : 'complexity']
     ]);
     const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
