@@ -6555,6 +6555,45 @@
       T.eq('an irregular record still finds a run that fills the median pool', ca.runRefuses, true);
       T.eq('…and the run exclusion still refuses it', P.pdExcludeRuns(ca.clean, null, ca.refusedRuns).refuses, true);
     });
+
+    group('PulseDex medians: an even count takes the mean of the two middle values', 'pulsedex-dsp · median · known-answer', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P._pdLongBeats !== 'function' || typeof P.pdPrematureBreak !== 'function' || typeof P.pdEventsFromResult !== 'function') {
+        T.skip('the three PulseDex functions that take a median', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      T.eq('the median of the long-beat count, four values', P._pdLongBeats([800, 900, 800, 900]).medianMs, 850);
+      // The limit is 1.5 medians: 1275 ms from 850, and 1350 ms from the upper value.
+      T.eq('a long beat between the two limits is counted', P._pdLongBeats([800, 800, 900, 900, 1300, 700]).n, 1);
+
+      // The level goes from 800 to 1000 ms. The limit for beat 6 is 90 % of the median of its six pair means:
+      // 765 ms from 850, the mean of the two middle ones, and 810 ms from 900, the upper one.
+      var br = function (v) {
+        return Array.from(P.pdPrematureBreak(null, v) || []).join('');
+      };
+      T.eq('a dip under the upper value only is no premature beat', br([800, 800, 800, 800, 800, 1000, 790, 1000, 1000, 1000]), '');
+      T.ok('CONTROL · a deep dip is a premature beat', br([1000, 1000, 1000, 1000, 1000, 1000, 700, 1000, 1000, 1000]).indexOf('1') >= 0);
+
+      var drops = P.pdEventsFromResult({
+        t0Ms: Date.UTC(2026, 0, 1),
+        windows: [10, 20, 30, 40].map(function (v, i) {
+          return { tMin: i * 5, rmssd: v, sdnn: 20, hr: 60, meanRR: 1000, pnn: 5 };
+        }),
+        rmssd: 25
+      }).filter(function (e) {
+        return e.impulse === 'hrv_drop';
+      });
+      // 0.7 of the median 25 is 17.5, so only the window of 10 is a drop. The upper value 30 gave 21.
+      T.eq(
+        'an HRV drop is measured from the median of the windows',
+        JSON.stringify(
+          drops.map(function (e) {
+            return [e.meta.rmssd, e.meta.medianRMSSD];
+          })
+        ),
+        '[[10,25]]'
+      );
+    });
     group('ECGDex · the 20 % test corrects a beat only beside a sudden jump', 'ecgdex-dsp · cleaner · regression', function (T) {
       var D = env.ECGDSP;
       if (!D || typeof D.buildNN !== 'function') {

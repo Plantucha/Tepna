@@ -522,8 +522,7 @@
       const seg = [];
       for (let j = Math.max(0, i - PD_PREM_W); j <= Math.min(n - 2, i + PD_PREM_W); j++) if (j !== i && j !== i - 1 && Number.isFinite(pm[j])) seg.push(pm[j]);
       if (!seg.length) continue;
-      seg.sort((x, y) => x - y);
-      const ref = seg[seg.length >> 1],
+      const ref = medianOf(seg),
         lim = (1 - PD_PREM_STEP) * ref,
         jump = PD_PREM_STEP * ref;
       if (!(vals[i] < lim && vals[i - 1] - vals[i] > jump)) continue;
@@ -2834,8 +2833,7 @@
       if (typeof v === 'number' && isFinite(v) && v > 0) src.push(v);
     }
     if (!src.length) return { mult: PD_LONG_MULT, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null };
-    const sorted = src.slice().sort((x, y) => x - y);
-    const med = sorted[sorted.length >> 1];
+    const med = medianOf(src);
     const bound = med * PD_LONG_MULT;
     let n = 0,
       excessMs = 0,
@@ -4237,7 +4235,7 @@
       const wins = measured.filter((w) => Number.isFinite(w.tMin));
       _wh['no-window-stamp'] = measured.length - wins.length;
       if (wins.length) {
-        const rms = wins.map((w) => w.rmssd).sort((a, b) => a - b),
+        const rms = wins.map((w) => w.rmssd),
           /* ∅ A ZERO WINDOW-MEDIAN IS NO LEVEL TO DROP FROM (board #6802). The old `|| 1` put a
              1 ms divisor here, so every window of a flat record cleared `0 < 0.7`. The bus then took
              one maximum-confidence `hrv_drop` per window, each carrying `medianRMSSD: 1`. Nobody
@@ -4246,7 +4244,7 @@
              in-tree producer writes `rmssd` from an RMS, so it cannot reach a zero median. A caller
              of the published `eventsFromResult` can, and `(0.7 * med - w.rmssd) / (0.7 * med)` is
              then Infinity. */
-          med = rms[Math.floor(rms.length / 2)];
+          med = medianOf(rms);
         wins.forEach((w) => {
           const tMs = t0 == null ? null : t0 + w.tMin * 60000;
           if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
