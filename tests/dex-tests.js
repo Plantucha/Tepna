@@ -40200,6 +40200,108 @@
       T.eq('B11 · one short of minDistinct is degenerate', PE.batteryIsDegenerate([1, 2], 3), true);
     });
 
+    group('mutation-adoption-delta — a START line, an INVALID result and a torn block each have one answer', 'tools · mutation-adoption-delta · journal', function (T) {
+      var AD = env.adoptionDelta;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      if (!AD) {
+        if (nodeLane) T.ok('env.adoptionDelta is wired in the node lane', false, 'absent — the group examined nothing');
+        else T.skip('the adoption delta', 'no module loading in this lane (browser); the node lane carries it');
+        return;
+      }
+      var J = function (recs, o) {
+        return AD.parseJournal(
+          recs
+            .map(function (r) {
+              return JSON.stringify(r);
+            })
+            .join('\n'),
+          o
+        );
+      };
+      var G = ['made-up adopted group'];
+      var terms = function (d) {
+        var was = function (list) {
+          return list.filter(function (x) {
+            return x.was === 'SURVIVED';
+          }).length;
+        };
+        return d.delta + d.killedByOther.length + d.killedUnattributed.length + d.stillSurviving + d.survivorsAbsent + was(d.newlyUnjudged) + was(d.invalidAfter);
+      };
+      /* MAD-1 · BEFORE: a START line after a verdict keeps the verdict, as `readJournal` of mutate.mjs does. */
+      var stopped = [{ k: 'm1', v: 'SURVIVED' }, { k: 'm1' }];
+      var d1 = AD.adoptionDelta({ before: J(stopped, { keepVerdict: true }), after: J([{ k: 'm1', v: 'KILLED', ks: G }]), adopted: G });
+      T.eq('before · a survivor with a later START line stays a measured survivor, and its kill counts', [d1.delta, d1.survivorsBefore, d1.unjudgedBefore].join(','), '1,1,0');
+      T.eq('before · a START line with no verdict before it is UNJUDGED', AD.classify(J([{ k: 'm1' }], { keepVerdict: true }).get('m1')), 'UNJUDGED');
+      T.eq('before · a later verdict replaces an earlier one', AD.classify(J([{ k: 'm1', v: 'SURVIVED' }, { k: 'm1' }, { k: 'm1', v: 'KILLED', ks: G }], { keepVerdict: true }).get('m1')), 'KILLED');
+      /* MAD-1 · AFTER: the same lines read UNJUDGED. The old verdict there can be from the suite before the adoption. */
+      var d2 = AD.adoptionDelta({ before: J([{ k: 'm1', v: 'SURVIVED' }]), after: J(stopped), adopted: G });
+      T.eq('after · a survivor with a later START line is UNJUDGED, never "still surviving"', [d2.stillSurviving, d2.unjudgedAfter, d2.newlyUnjudged.length].join(','), '0,1,1');
+      /* MAD-2 · INVALID after a measured verdict has its own count, and the terms sum. */
+      var d3 = AD.adoptionDelta({
+        before: J([
+          { k: 'a', v: 'SURVIVED' },
+          { k: 'b', v: 'SURVIVED' },
+          { k: 'c', v: 'KILLED', ks: ['old'] },
+          { k: 'e', v: 'INVALID' },
+          { k: 'f', v: 'SURVIVED' },
+          { k: 'g', v: 'SURVIVED' },
+          { k: 'h', v: 'SURVIVED' }
+        ]),
+        after: J([{ k: 'a', v: 'INVALID' }, { k: 'b', v: 'SURVIVED' }, { k: 'c', v: 'INVALID' }, { k: 'e', v: 'INVALID' }, { k: 'f', v: 'KILLED', ks: G }, { k: 'g' }]),
+        adopted: G
+      });
+      T.eq(
+        'INVALID after · one count for a former survivor and a former kill, none for a mutant that was INVALID before',
+        d3.invalidAfter
+          .map(function (x) {
+            return x.k + ':' + x.was;
+          })
+          .join(','),
+        'a:SURVIVED,c:KILLED'
+      );
+      T.eq('INVALID after · the terms sum to the survivors of the before-journal', terms(d3) + ' of ' + d3.survivorsBefore, '5 of 5');
+      T.eq(
+        'INVALID after · the row and the block give the count',
+        AD.metricsRow('x.js', G, d3, '2026-01-01').invalidAfter + '|' + /INVALID after: 2 mutant/.test(AD.deltaBlock('x.js', G, d3, '2026-01-01')),
+        '2|true'
+      );
+      /* MAD-3 · a torn block, and the file that one write of the old code left, are refused with the line. */
+      var blk = AD.deltaBlock('x.js', G, d1, '2026-01-01');
+      var mark = blk.split('\n')[0];
+      var torn = 'DRAFT-1\n' + mark + '\n   torn\nDRAFT-2\n';
+      T.eq('torn block · the fault names the line of the start mark', AD.blockFault(torn), 'line 2 starts an ADOPTION DELTA block that has no end mark');
+      T.eq(
+        'torn block · a second start mark before the first end mark names its line',
+        AD.blockFault(torn + blk + '\n'),
+        'line 5 starts a second ADOPTION DELTA block before the block of line 2 ends'
+      );
+      var threw = '';
+      try {
+        AD.upsertBlock(torn + blk + '\n', blk);
+      } catch (e) {
+        threw = String(e && e.message);
+      }
+      T.ok('torn block · upsertBlock throws and returns no text without the drafts', /^line 5 starts a second/.test(threw), threw || 'it returned');
+      var whole = AD.upsertBlock('DRAFT-1\n', blk) + 'DRAFT-2\n';
+      T.eq(
+        'whole block · no fault, and a replace keeps the text on each side',
+        AD.blockFault(whole) + '|' + AD.upsertBlock(whole, blk.replace('2026-01-01', '2026-01-02')).replace(/\/\*[\s\S]*\*\//, '<B>'),
+        'null|DRAFT-1\n<B>\nDRAFT-2\n'
+      );
+      T.eq('no block · no fault', String(AD.blockFault('DRAFT-1\n')), 'null');
+      T.eq('two whole blocks · no fault, because a replace of the first one removes no draft', String(AD.blockFault(whole + blk + '\n')), 'null');
+      /* MAD-5 · two paths to one file are one file; a path that does not resolve is not. */
+      var real = function (q) {
+        if (q === '/gone') throw new Error('ENOENT');
+        return q === '/link' ? '/a' : q;
+      };
+      T.eq(
+        'same path · a link to the file, another file, a path that does not resolve',
+        [AD.samePath('/a', '/link', { real: real }), AD.samePath('/a', '/b', { real: real }), AD.samePath('/a', '/gone', { real: real })].join(','),
+        'true,false,false'
+      );
+    });
+
     group('Tern batch 19 · B12 · strip-markup removes an element whatever the case of the tag it is asked for', 'tools · strip-markup · source-scan', function (T) {
       var SE = env.stripElement;
       var nodeLane = typeof process !== 'undefined' && process && process.env != null;
