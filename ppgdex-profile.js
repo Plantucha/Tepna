@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
    PpgDex · PERSONALIZATION  (ppgdex-profile.js)
    ────────────────────────────────────────────────────────────────────────
-   Same ANS-readiness + ANS-age system as ECGDex, fed by PPI-derived HRV.
-   PPG-specific touch: perfusion index surfaces as a readiness subscore.
+   The rMSSD headline and its age comparison, from PPI-derived HRV. The HRV
+   Score and the ANS age left this node (board #19924). The perfusion index
+   is one of the values beside the headline.
    No BP/PTT fields — single-site wrist PPG cannot estimate them; that fusion
    lives in the Integrator (wrist⟷fingertip PTT). Exposes window.PPGProfile.
    ════════════════════════════════════════════════════════════════════════ */
@@ -196,15 +197,10 @@
     const d = lnrm - 3.4;
     return base * (1 + Math.max(-0.08, Math.min(0.08, d * 0.1)));
   }
-  /* The refusal bound of `ecgdex-profile.js`, for the same map: it saturates at 75.9 ms, so an rMSSD
-     that only artifact can give still read "Primed". The score is then absent, with a reason (§∅). */
-  const HRV_SCORE_RMSSD_MAX = 250;
-  function hrvScoreInRange(rm) {
-    return rm > 0 && rm <= HRV_SCORE_RMSSD_MAX;
-  }
-  function hrvScore(rm) {
-    return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
-  }
+  /* NO COLOUR ABOVE 250 ms (board #19982, #20153). The removed score held this limit: an rMSSD that
+     only artifact gives took the best grade. The value stays on the page and takes no colour, also
+     with an entered age. */
+  const RMSSD_GRADE_MAX_MS = 250;
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -275,6 +271,26 @@
     const b = reg && reg.BANDS ? reg.BANDS.sdnn : null;
     if (!b || !Number.isFinite(v)) return 'neutral';
     return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
+  }
+
+  /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
+     card and the KPI tile (review of Jay, board #20193). It gives NO grade: the only one was the value
+     against the age estimate of the app, and that estimate has no source (Tern #25157 section 3). Each
+     arm names why: no value, a short record, low confidence, a value of 0 or less, a value above
+     `RMSSD_GRADE_MAX_MS`, no reference. `grade` is null on each arm, and `text` is the sub-line. */
+  function rmssdGrade(r, rm) {
+    const none = (reason, text) => ({ grade: null, reason, text });
+    if (!r || !Number.isFinite(rm)) return none('no-rmssd', 'no rMSSD');
+    const hold = gradeHold(r);
+    if (hold) return none('short-record', hold);
+    if (r.hrvLowConfidence) return none('low-confidence', 'low confidence');
+    /* A value of 0 or less is a record of equal intervals, or a fault. It is not a measured low
+       value, so it takes no grade (Grebe #21053 item 3, Tern #21065). */
+    if (rm <= 0) return none('not-positive', 'not above 0 ms');
+    if (rm > RMSSD_GRADE_MAX_MS) return none('above-limit', 'above ' + RMSSD_GRADE_MAX_MS + ' ms');
+    /* NO GRADE FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
+       with no source, so the last arm names the estimate and grades nothing. */
+    return none('no-reference', r.ageEntered && Number.isFinite(r.expRmssd) ? 'app estimate ~' + r.expRmssd + ' ms' : 'no reference with a source');
   }
   /* THE SDNN GRADE READS THE BASIS THE DSP PUBLISHES. `sdnnRobustBasis` is 'ungated-fallback' when
      fewer than 3 epochs pass the motion and LED gates, and then the median runs over every epoch.
@@ -370,8 +386,6 @@
       vo2Personal: hrmaxValid || ageEntered(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       cpapInUse: p.cpap,
-      hrvScore: rmOk && hrvScoreInRange(r.dispRm) ? hrvScore(r.dispRm) : null,
-      hrvScoreReason: rmOk && !hrvScoreInRange(r.dispRm) ? 'rmssd-out-of-range' : null,
       expRmssd: expectedRmssd(p.age),
       expRHR: expectedRHR(p.age),
       // The ONE field every age-relative surface reads (task 07). Published beside the two priors it
@@ -395,49 +409,25 @@
   function renderHero(r) {
     const wrap = $('heroWrap');
     if (!wrap) return;
-    const score = r.hrvScore,
-      p = r.profile;
-    let color, tier;
-    if (score == null) {
-      // §∅: no score is computed, so no tier is claimed. Before, a null score fell through every
-      // threshold to "Strained · prioritise rest", a verdict about a measurement that does not exist.
-      color = 'none';
-      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
-      tier =
-        r.hrvRefusal === 'no-pulse-contact'
-          ? 'No score · no pulse contact on the sensor'
-          : r.hrvScoreReason === 'rmssd-out-of-range'
-            ? 'No score · rMSSD is outside the range of the score (0 to ' + HRV_SCORE_RMSSD_MAX + ' ms)'
-            : 'No score · too few clean pulses for an rMSSD';
-    } else if (score >= 55) {
-      color = 'good';
-      tier = 'Primed · strong autonomic reserve';
-    } else if (score >= 45) {
-      color = 'good';
-      tier = 'Ready · balanced autonomic state';
-    } else if (score >= 33) {
-      color = 'warn';
-      tier = 'Moderate · recovery favoured';
-    } else {
-      color = 'bad';
-      tier = 'Strained · prioritise rest';
-    }
-    /* #18394 — ONE VERDICT. The DSP's `hrvLowConfidence` already said the whole-record HRV was
-       unreliable, and the hero still printed "Primed" in the good colour over it. A low-confidence
-       score keeps its number and loses its colour, and the tier says why it is not a verdict. */
-    if (score != null && r.hrvLowConfidence) {
-      color = 'none';
-      tier = 'Low confidence · ' + tier;
-    }
-    /* A record under 5 min keeps its score and takes no tier word (`gradeHold`). It comes last: the
-       short record is the stronger reason, and "Low confidence · Moderate" still printed a tier. */
+    /* THE HRV SCORE IS REMOVED (owner ruling 2026-12-23, board #19919). It was a linear map of rMSSD
+       onto 0 to 100 with four tier words, and no external source held the map or the cut points. The
+       hero now shows the measured rMSSD in ms. It prints no tier word and takes no colour: no limit
+       of the rMSSD has a source (Tern #25157 section 3). */
+    const p = r.profile;
+    const rm = Number.isFinite(r.dispRm) ? r.dispRm : null;
     const hold = gradeHold(r);
-    if (score != null && hold) {
-      color = 'none';
-      tier = 'Not graded · this record ' + hold;
-    }
+    const rg = rmssdGrade(r, rm);
+    let tier;
+    if (rm == null) {
+      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
+      tier = r.hrvRefusal === 'no-pulse-contact' ? 'No rMSSD · no pulse contact on the sensor' : 'No rMSSD · too few clean pulses';
+    } else if (hold) tier = 'Not graded · this record ' + hold;
+    else if (r.hrvLowConfidence) tier = 'Low confidence · the whole-record HRV is not reliable';
+    else if (rg.reason === 'not-positive') tier = 'Not graded · rMSSD is not above 0 ms';
+    else if (rg.reason === 'above-limit') tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
+    else tier = 'ms · not graded · ' + rg.text;
     const sdG = sdnnGrade(r);
-    const css = color === 'none' ? 'var(--text2)' : color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
+    const css = 'var(--text2)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
     let ageNote;
     if (!r.ageEntered) {
@@ -450,15 +440,17 @@
         /* REVIEW (Heron): the remedy only holds where a measurement waits for it. A first-run
            session with no usable PPI reaches this arm with `ratio == null`, and there "enter your
            age to unlock the comparison" promised a comparison that has no input. */
-        (ratio == null ? '' : ' Enter your age in the profile to unlock the comparison.');
-    } else if (ratio == null) ageNote = `This session has no rMSSD, so it is not compared with the ~${r.expRmssd} ms typical for age ${p.age}.`;
-    else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age} — favourable parasympathetic tone.`;
-    else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
-    else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery &amp; load.`;
+        (ratio == null ? '' : ' Enter your age in the profile to see the app estimate for it.');
+    } else if (ratio == null) ageNote = `This session has no rMSSD. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
+    /* THE MEASURED VALUE AND THE APP ESTIMATE ONLY (Tern #25157 section 3). The estimate is a line
+       that the app fitted, with no source, so the note places the value neither above nor below it
+       and gives no advice. */ else if (rg.reason !== 'no-reference')
+      /* The note names why the value takes no grade of its own (Jay, #20193 item 3). */
+      ageNote = `rMSSD ${r.dispRm} ms takes no grade: ${rg.reason === 'short-record' ? 'this record ' + rg.text : rg.reason === 'low-confidence' ? 'the whole-record HRV has low confidence' : 'the value is ' + rg.text}. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
+    else ageNote = `rMSSD ${r.dispRm} ms. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
@@ -467,7 +459,9 @@
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
         label: 'Pulse HR',
-        cls: (v) => (hold || r.rhrBasis === 'session-mean' || !r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad')
+        /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
+           with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
+        cls: () => 'neutral'
       },
       { v: r.perfusionIndex, fmt: (v) => (v == null ? '—' : v.toFixed(1)), label: 'Perfusion %', cls: () => pb.sev }
     ];
@@ -499,13 +493,13 @@
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
-      `<div class="readiness-hero-label">ANS Readiness</div>` +
+      `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD · vagal HRV</div>` +
       /* #9465 defect 2, same class as the sidebar line: this printed `wrist` for every non-Muse
          recording, so a finger ring and a declared ankle both read as a wrist on the hero badge.
          It reads the one device helper now. The site WORD alone is enough on a badge this small;
          the device line above the hero carries the evidence and the reason. */
       `<div class="readiness-date-badge">${_siteBadge(r)} · ${durText(r)}</div>` +
-      `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
+      `<div class="readiness-score" style="color:${css}">${rm == null ? '—' : rm.toFixed(0)}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
@@ -515,7 +509,7 @@
       srbNote = $('srbNote'),
       srb = $('sidebarReadinessBadge');
     if (srbScore) {
-      srbScore.textContent = score == null ? '—' : score;
+      srbScore.textContent = rm == null ? '—' : rm.toFixed(0);
       srbScore.style.setProperty('--srb-color', css);
     }
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];
@@ -542,9 +536,9 @@
       sd2 = r.sd2,
       pn = r.dispPn,
       pi = r.perfusionIndex;
-    // No entered age means no personal band: the flat 30 ms arm that the clamp made dead is the honest
-    // fallback here, and the subline below says so (the `|| 30` never fired while age always resolved).
-    const exp = r.ageEntered ? r.expRmssd : 30;
+    /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). The card and its value took a class from
+       `expRmssd`, or from a flat 30 ms with no age entered. Neither limit has a source, so the card
+       keeps its own border and the value keeps the body colour. */
     /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE — the ecgdex-profile.js twin of this card carries
        the long form. `dispRm` is `null` when no successive PPI pair was measured, `null >= exp` and
        `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
@@ -553,18 +547,13 @@
     /* `gradeHold` and the low-confidence flag take the colour here as on the hero: the value stays. */
     const benchHold = gradeHold(r);
     /* SD1 IS rMSSD DIVIDED BY √2 (Heron and Lark, board #20138, #20140). The two Poincaré axes take
-       no colour where the rMSSD takes none, and an absent axis takes none beside its dash: `null >= 20`
-       is false, so the dash was red. */
-    const axisHold = !!benchHold || !!r.hrvLowConfidence;
-    const rmOk = Number.isFinite(rm);
-    const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
+       no colour where the rMSSD takes none, and the rMSSD takes none on any arm now (Tern #25157
+       section 3). So the limits 20 and 10 of SD1, and 40 and 25 of SD2, left the card. */
     const sdG = sdnnGrade(r);
     const sdHold = sdG.hold;
     const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
-    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
-    const sevShown = rmGraded ? sev : '';
-    const vcShown = rmGraded ? vc : '';
+    const sevShown = '';
+    const vcShown = '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
@@ -586,20 +575,14 @@
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', sdSub, sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f(
-        'SD2',
-        'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''),
-        sd2 != null ? sd2.toFixed(1) : null,
-        'ms',
-        axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad'
-      ) +
+      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', 'neutral') +
+      f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
       `</div>`;
   }
 
@@ -644,8 +627,8 @@
       grp(
         'Age-relative norms',
         di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka 208−0.7·' + p.age) +
-          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered(p) ? 'age ' + p.age + ' median' : 'population prior · age not entered') +
-          di('Expected pulse HR', expectedRHR(p.age) + ' bpm', ageEntered(p) ? 'age-typical resting' : 'population prior · age not entered')
+          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered(p) ? 'age ' + p.age + ' · app estimate' : 'population prior · age not entered') +
+          di('Expected pulse HR', expectedRHR(p.age) + ' bpm', ageEntered(p) ? 'app estimate for the age' : 'population prior · age not entered')
       );
   }
 
@@ -708,6 +691,34 @@
     }
   }
 
+  /* ∅ A SHARE OVER FEW BEATS CARRIES ITS COUNT (Tern #24953, D15). When the inertial file covers only
+     part of the record, the motion gate examines only the beats it covers and only those get a
+     score. The analyzable share, the clean-beat share, the mean SQI and the motion-rejected share
+     then describe those beats, and "100 %" with nothing beside it reads as the whole record. Reduced
+     coverage annotates and does not refuse (owner ruling 2026-09-17): the value stays, and its count
+     goes beside it. The DSP publishes the counts as `nBeatsScored`, `nBeatsMotionUncovered` and
+     `nBeatsMotionExamined`; the export names them `beatsScored`, `beatsMotionUncovered` and
+     `beatsMotionExamined`. This helper reads the two forms. It answers '' when each beat has a
+     score, so a fully covered record draws as before. */
+  function beatCountNote(r, which) {
+    if (!r) return '';
+    const pick = (a, b) => (r[a] != null ? r[a] : r[b]);
+    const unc = pick('nBeatsMotionUncovered', 'beatsMotionUncovered'),
+      scored = pick('nBeatsScored', 'beatsScored');
+    if (!Number.isFinite(unc) || unc <= 0 || !Number.isFinite(scored)) return '';
+    const total = scored + unc;
+    if (which === 'examined') {
+      const ex = pick('nBeatsMotionExamined', 'beatsMotionExamined');
+      return Number.isFinite(ex) ? ex + ' of ' + total + ' beats examined' : '';
+    }
+    return scored + ' of ' + total + ' beats scored';
+  }
+  // The one join for all the places that draw the four values: the text, then the count.
+  function withBeatCount(text, r, which) {
+    const note = beatCountNote(r, which);
+    return note ? (text ? text + ' \u00b7 ' + note : note) : text;
+  }
+
   global.PPGProfile = {
     init,
     render,
@@ -715,10 +726,12 @@
     getProfile,
     personalize,
     renderHero,
+    renderHrvBench,
     perfusionBand,
     rateBad,
     restingHold,
     gradeHold,
+    rmssdGrade,
     sdnnGrade,
     sdnnShown,
     sdnnBand,
@@ -726,7 +739,9 @@
     durText,
     durMinText,
     hoursText,
-    minOf
+    minOf,
+    beatCountNote,
+    withBeatCount
   };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);

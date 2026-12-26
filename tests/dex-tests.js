@@ -16730,6 +16730,183 @@
       var none = P.validateBeats([], dev, { fs: 125 });
       T.eq('no series of our own REFUSES by name', [none.ok, none.reason].join('/'), 'false/no-series');
       T.ok('a refusal publishes no statistic at all, rather than a 0', none.latencyMedianMs === undefined, JSON.stringify(none));
+
+      /* D14 (Tern #25230) · A FALSE FOOT BEFORE THE TRUE ONE. 600 beats at 0.8 s, the marker 192 ms
+         after each true foot, and a false foot 80 ms before the true one on beats 0 to 59. With one
+         pass the false foot took the marker: the first window read 272 ms and the spread 80 ms. */
+      var feet6 = [],
+        dev6 = [];
+      for (i = 0; i < 600; i++) {
+        var t6 = 10 + i * 0.8;
+        if (i < 60) feet6.push(t6 - 0.08);
+        feet6.push(t6);
+        dev6.push(t6 + 0.192);
+      }
+      var ff = P.validateBeats(feet6, dev6, { fs: 125 });
+      T.eq('D14 · each marker takes the true foot, so the first window reads the planted lag', ff.byWindow && ff.byWindow[0], 192);
+      T.eq('D14 · …and the fan has no spread', ff.latencySpreadMs, 0);
+      T.eq('D14 · each marker pairs one time, and the 60 false feet stay unmatched', [ff.matched, ff.unmatchedSelf, ff.unmatchedDevice].join('/'), '600/60/0');
+      T.eq('D14 · the interval view does not move', ff.ppiDeltaWithinOneSample, true);
+    });
+
+    /* Tern #25230 · THE CAUSE OF A RECORD WITH NO BEAT NAMES THE TEST THAT REMOVED THE BEATS. The
+       detector places 150 beats, and a rejected sample at each third row then removes each of them.
+       The old reason said "no beats were detected", which belongs to an empty detection. */
+    group('PpgDex names the gap test when it removes each detected beat', 'ppgdex-dsp · no-beat-cause', function (T) {
+      var P = env.PPGDSP || env.PpgDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG and analyze available', 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+      var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 55 * 120; i++) {
+        var t = i / 55;
+        var ph = (t * 1.25) % 1;
+        var pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2));
+        var row = [new Date(T0 + t * 1000).toISOString().replace('Z', ''), Math.round(t * 1e9 + 5e12)];
+        [1, 1.1, 0.9].forEach(function (g) {
+          row.push(Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(i * 1.7 + g)));
+        });
+        row.push(650500);
+        L.push(row.join(';'));
+      }
+      var text = L.join('\n');
+      var clean = P.analyze(P.parsePPG(text));
+      T.ok('CONTROL · the made-up record has beats and names no cause', clean.nBeats > 100 && clean.nBeatsReason === undefined, 'nBeats=' + clean.nBeats + ' reason=' + clean.nBeatsReason);
+      var rec = P.parsePPG(text);
+      rec.gap = new Uint8Array(rec.n);
+      for (var g = 0; g < rec.n; g += 3) rec.gap[g] = 1;
+      var r = P.analyze(rec);
+      T.eq('the gap test removes each beat', [r.nBeats, r.nGapBeats > 100].join('/'), '0/true');
+      T.ok(
+        'the cause names the gap test and its count',
+        new RegExp('^every detected beat left the list — ' + r.nGapBeats + ' detected, ' + r.nGapBeats + ' at a rejected sample of the stream \\(gap test\\)$').test(String(r.nBeatsReason)),
+        String(r.nBeatsReason)
+      );
+      T.ok(
+        '…and no reason of the record says that the detection was empty',
+        !/no beats were detected/.test(JSON.stringify([r.nBeatsReason, r.meanSQIReason, r.cleanBeatPctReason, r.hrvLowConfidenceReason])),
+        JSON.stringify([r.meanSQIReason, r.hrvLowConfidenceReason])
+      );
+    });
+
+    /* Tern #25259 · the frame road of `PpgDex.compute` built the record again from a key list, so the
+       counter-step scan, the host axis and the end stamp of the parse did not reach the result. The
+       two real adapters make each frame here. Made-up input only. */
+    group('PpgDex frame road carries the parsed record of the adapter', 'ppgdex-dsp · polar-sense-ppg · o2ring-ppg · clock-seam · absence · ∅', function (T) {
+      var P = env.PPGDSP || env.PpgDSP,
+        PD = env.PpgDex,
+        SA = env.SignalAdapters;
+      if (!P || !PD || !SA || typeof P.computeResult !== 'function' || typeof SA.byId !== 'function') {
+        T.skip('PPGDSP, PpgDex and SignalAdapters available', 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+      var text = function (o) {
+        var dur = o.dur || 120;
+        var L = [o.one ? 'Phone timestamp;sensor timestamp [ns];channel 0' : 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 55 * dur; i++) {
+          var t = i / 55;
+          var ph = (t * 1.1) % 1;
+          var pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.55) / 0.12, 2));
+          var hole = o.hole && t >= 50 && t < 70;
+          var v = function (g) {
+            return hole ? 0 : Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(i * 1.7 + g));
+          };
+          var dev = Math.round(t * 1e9 + 5e12 + (o.step && t >= 60 ? -100e9 : 0));
+          L.push(new Date(T0 + t * 1000).toISOString().replace('Z', '') + ';' + dev + ';' + v(1) + (o.one ? '' : ';' + v(1.1) + ';' + v(0.9) + ';650500'));
+        }
+        if (o.junk) L.push(new Date(T0 + (dur + 600) * 1000).toISOString().replace('Z', '') + ';' + Math.round((dur + 600) * 1e9 + 5e12) + ';900000;junk;900000;650500');
+        return L.join('\n');
+      };
+      var opts = { rich: true, source: 'frame-road-test' };
+      var both = function (id, o) {
+        var tx = text(o);
+        var frame = SA.runAdapter(SA.byId(id), tx, {});
+        var a = PD.compute(tx, opts),
+          b = PD.compute(frame, opts);
+        // the generation stamp is the time of the call, so it is the one key that the roads do not share
+        a.schema.generated = b.schema.generated = null;
+        return { frame: frame, a: a, b: b, same: JSON.stringify(a) === JSON.stringify(b) };
+      };
+      [
+        ['polar-sense-ppg', { step: 1 }, 'a counter step'],
+        ['polar-sense-ppg', { hole: 1 }, 'a pinned run'],
+        ['polar-sense-ppg', {}, 'a clean record'],
+        ['o2ring-ppg', { step: 1, one: 1 }, 'a counter step']
+      ].forEach(function (c) {
+        var r = both(c[0], c[1]);
+        T.ok(c[0] + ' · ' + c[2] + ' · the frame road gives the export of the text road, key by key', r.same);
+        if (c[1].step) {
+          T.eq(c[0] + ' · the frame road refuses the measurement over the counter step', r.b.measurement, null);
+          T.eq(c[0] + ' · the frame road counts the resync', r.b.recording.timing.resyncs, 1);
+          T.ok(c[0] + ' · the frame road does not name device-only for a file with a host column', r.b.recording.timing.timingSource !== 'device-only', r.b.recording.timing.timingSource);
+        }
+      });
+      var clean = both('polar-sense-ppg', {});
+      T.ok('CONTROL · the clean record gives a measurement on the frame road', clean.b.measurement != null);
+      T.eq('CONTROL · the clean record counts 0 resyncs, a count that the scan made', clean.b.recording.timing.resyncs, 0);
+      var hole = both('polar-sense-ppg', { hole: 1 });
+      T.ok(
+        'the pinned run reaches the coverage of the frame road',
+        JSON.stringify(hole.b.quality) === JSON.stringify(hole.a.quality) && JSON.stringify(hole.b.quality) !== JSON.stringify(clean.b.quality)
+      );
+      T.ok('the record is not an enumerable key of the frame, so a structured copy does not fail on it', Object.keys(clean.frame).indexOf('parsedRec') < 0 && !!clean.frame.parsedRec);
+
+      /* The record wins only while it still describes the samples of the frame. */
+      var step = both('polar-sense-ppg', { step: 1 }).frame;
+      var swapped = Object.assign({}, step);
+      Object.defineProperty(swapped, 'parsedRec', { value: step.parsedRec, enumerable: false });
+      swapped.samples = Object.assign({}, step.samples, {
+        ch: step.samples.ch.map(function (x) {
+          return x.slice();
+        })
+      });
+      var rs = P.computeResult(swapped),
+        es = PD.compute(swapped, opts);
+      T.eq('replaced samples · the old record does not win, and the resync list is unknown', rs.clockResyncs, null);
+      T.ok('replaced samples · the result carries the reason', /no parsed record/.test(rs.clockResyncsReason || ''), rs.clockResyncsReason);
+      T.eq('replaced samples · the timing block gives null for the resyncs, not 0', es.recording.timing.resyncs, null);
+      T.eq('replaced samples · the timing block gives null for the seams, not 0', es.recording.timing.seams, null);
+      T.ok('replaced samples · the timing block carries the reason', /no parsed record/.test(es.recording.timing.reason || ''), es.recording.timing.reason);
+      T.ok('CONTROL · a result of the text road carries no such reason key', !('clockResyncsReason' in P.computeResult(text({}))));
+
+      /* The fields that the orchestrator adds to the frame still reach the record. */
+      var accL = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var k = 0; k < 120 * 26; k++) {
+        var at = (k * 1000) / 26;
+        accL.push(new Date(T0 + at).toISOString().replace('Z', '') + ';' + Math.round(at * 1e6 + 5e12) + ';10;20;' + (1000 + (k % 5)));
+      }
+      var withAcc = SA.runAdapter(SA.byId('polar-sense-ppg'), text({}), { companions: { acc: accL.join('\n') } });
+      withAcc.markers = [{ relSec: 5, type: 'made-up' }];
+      var rAcc = P.computeResult(withAcc);
+      T.ok('the ACC list that the adapter adds to the frame reaches the result', !!(withAcc.acc && withAcc.acc.length) && rAcc.accSidecar.loaded === true, JSON.stringify(rAcc.accSidecar));
+      T.eq('a marker list on the frame reaches the result', rAcc.markers.length, 1);
+      T.ok('the record of the adapter itself gets no ACC key', !('acc' in withAcc.parsedRec));
+      T.eq('the frame with an ACC list still counts 0 resyncs', P.compute(withAcc, opts).recording.timing.resyncs, 0);
+
+      /* L1 · a short clean record has no resync, so the reason does not name one. */
+      var short = P.parsePPG(text({ dur: 15 }));
+      T.ok(
+        'L1 · 15 s with no counter step: the axis reason names the record',
+        /^the record carries 2 anchor\(s\)/.test((short.hostAxis && short.hostAxis.reason) || ''),
+        short.hostAxis && short.hostAxis.reason
+      );
+      T.ok('L1 · the rate reason does not name a resync', !/post-resync/.test(short.fsRateReason || ''), short.fsRateReason);
+      /* L2 · a last row that the parse drops does not give the end stamp. */
+      var junk = P.parsePPG(text({ dur: 60, junk: 1 })),
+        ctl = P.parsePPG(text({ dur: 60 }));
+      T.eq('L2 · the parse drops the row with junk in channel 1', junk.rowsDroppedBy.ch1, 1);
+      T.eq('L2 · the end stamp is that of the last kept row', junk.endEpochMs, ctl.endEpochMs);
+      T.ok('L2 · CONTROL · the last kept row is at 59.98 s', Math.abs((ctl.endEpochMs - ctl.t0Ms) / 1000 - 59.981) < 0.002, (ctl.endEpochMs - ctl.t0Ms) / 1000);
+      /* L3 · a site that a frame gives is a declared site. */
+      var rec = P.parsePPG(text({}));
+      var hand = function (site) {
+        return P.computeResult({ samples: { ch: rec.ch, amb: rec.amb, relSec: rec.relSec, n: rec.n, durSec: rec.durSec, length: rec.n, site: site }, fs: rec.fs, t0Ms: rec.t0Ms });
+      };
+      T.eq('L3 · a frame with site ankle has the source declared', hand('ankle').siteSource, 'declared');
+      T.eq('L3 · CONTROL · a frame with no site keeps device-default', hand(undefined).siteSource, 'device-default');
     });
 
     /* ════ DETECTOR STABILITY — A THIRD ALLAN IMPLEMENTATION, PINNED TO THE OTHER TWO ════
@@ -19249,6 +19426,102 @@
        look at reached the card as "no dicrotic notch" — a finding. `ppgdex-app.js` then drew `—` for
        it, the same glyph a resolved template with no notch draws, and the export coerced the pair
        together with `!!`. Three states travel now, and the refusal carries its own reason. */
+    /* ∅ TWO REFUSALS OF THE MORPHOLOGY NAME THEIR OWN GROUND (Tern #25368, M1 and M5). Thirty beats
+       of low quality got the reason of the window, and the quality skip had no counter. A pulse that
+       stays high after the peak got its left half as the width. The pulse chart drew a null mark at
+       index 0. */
+    group('PpgDex morphology names the quality skip, and gives no width without a right edge', 'ppgdex-morph · absence · known-answer', function (T) {
+      var PM = env.PPGMorph,
+        U = env.PPGUI;
+      if (!PM || typeof PM.analyze !== 'function') {
+        T.skip('PPGMorph.analyze reachable', 'not loaded');
+        return;
+      }
+      var F = 100;
+      var tri = function (ph) {
+        return ph < 0.25 ? ph / 0.25 : ph < 0.6 ? 1 - (ph - 0.25) / 0.35 : 0;
+      };
+      var slow = function (ph) {
+        return ph < 0.25 ? ph / 0.25 : 1 - 0.15 * ((ph - 0.25) / 0.75);
+      };
+      function sig(nBeats, shape) {
+        var n = (nBeats + 2) * F,
+          bp = new Float64Array(n),
+          raw = new Float64Array(n),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          feet.push((b + 1) * F);
+          peaks.push((b + 1) * F + 25);
+        }
+        for (var i = 0; i < n; i++) {
+          bp[i] = shape((i % F) / F);
+          raw[i] = 1000 + bp[i];
+        }
+        return { bp: bp, raw: raw, det: { peaks: peaks, feet: feet } };
+      }
+      function fill(n, v) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(v);
+        return a;
+      }
+      // M1 — each beat fits the window, and the quality limit removes each one.
+      var lo = sig(30, tri);
+      var rLo = PM.analyze(lo.bp, lo.raw, lo.det, F, fill(30, 0.2));
+      T.eq('thirty beats of low quality: the reason names the quality', rLo.medianBeatReason, 'no-beat-of-enough-quality');
+      T.eq('…the quality skip has its count', rLo.medianBeatLowQualitySkipped, 28);
+      T.eq('…and no beat was eligible', rLo.medianBeatEligible, 0);
+      T.eq('…the width is null with the reason of the template', JSON.stringify([rLo.pulseWidthMs, rLo.pulseWidthReason]), '[null,"no-beat-of-enough-quality"]');
+      // The window reason stays for a record too short for one window.
+      var popS = {};
+      var cut = { det: { peaks: [10, 20, 30, 40, 50, 60], feet: [5, 15, 25, 35, 45, 55] } };
+      T.eq('beats with no room for the window build no template', PM.medianPulse(new Float64Array(70), cut.det, F, null, popS), null);
+      T.eq('…and the reason still names the window', JSON.stringify([popS.reason, popS.nLowQualitySkipped]), '["no-beat-fits-the-template-window",0]');
+      // A clean record counts no quality skip.
+      var ok = sig(30, tri);
+      var rOk = PM.analyze(ok.bp, ok.raw, ok.det, F, fill(30, 0.9));
+      T.eq(
+        'a clean record has a template and no quality skip',
+        JSON.stringify([!!rOk.medianBeat, rOk.medianBeatReason, rOk.medianBeatLowQualitySkipped, rOk.medianBeat && rOk.medianBeat.nLowQualitySkipped]),
+        '[true,null,0,0]'
+      );
+      // M5 — control: the pulse falls to 0, so both edges exist.
+      T.ok('a pulse that falls to 0 has a width', Number.isFinite(rOk.pulseWidthMs) && rOk.pulseWidthMs > 200, String(rOk.pulseWidthMs));
+      T.eq('…and no width reason', rOk.pulseWidthReason, null);
+      T.ok('…its right mark lies after the peak', rOk.delin.marks.halfR > rOk.delin.marks.sysI, String(rOk.delin.marks.halfR));
+      // M5 — the pulse stays above half amplitude to the end of the template.
+      var st = sig(30, slow);
+      var rSt = PM.analyze(st.bp, st.raw, st.det, F, null);
+      T.eq('a pulse that stays high is still a valid template', rSt.delin.valid, true);
+      T.ok('…its rise time stays a number', Number.isFinite(rSt.riseTimeMs), String(rSt.riseTimeMs));
+      T.eq('…its width is null, not the left half', rSt.pulseWidthMs, null);
+      T.eq('…the reason names the absent crossing', rSt.pulseWidthReason, 'no-half-crossing-after-the-peak');
+      T.eq('…and the right mark is null', rSt.delin.marks.halfR, null);
+      T.eq('…the delineation carries the same pair', JSON.stringify([rSt.delin.pulseWidthMs, rSt.delin.pulseWidthReason]), '[null,"no-half-crossing-after-the-peak"]');
+      // A flat template has no amplitude, so it has no half level and no width (Tern #25393).
+      var flatBeat = new Float64Array(105);
+      for (var fb = 0; fb < 105; fb++) flatBeat[fb] = 0.4;
+      var dFlat = PM.delineate({ beat: flatBeat, pre: 50, post: 55, L: 105, fs: F, nUsed: 10, footOff: 25 });
+      T.eq('a flat template is still delineated', dFlat.valid, true);
+      T.eq('…its width is null, not 0 ms', JSON.stringify([dFlat.pulseWidthMs, dFlat.pulseWidthReason]), '[null,"no-pulse-amplitude"]');
+      T.eq('…and it has no half-amplitude mark', JSON.stringify([dFlat.marks.halfL, dFlat.marks.halfR]), '[null,null]');
+      // The pulse chart draws no mark for a null index.
+      if (!U || typeof U.medianPulseChart !== 'function') {
+        T.skip('PPGUI.medianPulseChart reachable', 'render module not co-loaded in this runner');
+        return;
+      }
+      var pulse = [0, 0.5, 1, 0.6, 0.3, 0.1];
+      var svgNull = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: null, sysI: 2, notchI: null, diaI: null }, riseTimeMs: null });
+      T.eq('null marks draw one dot, the systolic one', (svgNull.match(/<circle/g) || []).length, 1);
+      T.ok('…and no label of foot, notch or reflected wave', !/>foot<|>notch<|>reflected</.test(svgNull), 'a label of an absent mark');
+      T.ok('…and no rise bar or notch line', !/rise |stroke-dasharray="3 3"/.test(svgNull), 'a bar or a line of an absent mark');
+      var svgAll = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: 3, diaI: 4 }, riseTimeMs: 20 });
+      T.eq('finite marks draw four dots', (svgAll.match(/<circle/g) || []).length, 4);
+      T.ok('…with the rise bar and the notch line', /rise 20ms/.test(svgAll) && /stroke-dasharray="3 3"/.test(svgAll), 'bar or line absent');
+      var svgNone = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: -1, diaI: -1 }, riseTimeMs: 20 });
+      T.eq('a mark of -1 still draws nothing', (svgNone.match(/<circle/g) || []).length, 2);
+    });
+
     group('a refused pulse delineation reports no notch finding, and names the refusal', 'ppgdex-morph · absence', function (T) {
       var PM = env.PPGMorph;
       if (!PM || typeof PM.analyze !== 'function') {
@@ -28554,7 +28827,8 @@
         var m = app.match(new RegExp('  const ' + name + ' = [^\\n]+;'));
         return m ? m[0] : null;
       };
-      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'sc', 'hrStat', 'numTxt'];
+      /* DELIBERATE UPDATE (Tern #25157 section 3): the band helper `sc` left with its last caller. */
+      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'hrStat', 'numTxt'];
       var parts = names.map(grab);
       T.ok(
         'every helper this group exercises is a runnable one-liner in the shipped source',
@@ -28568,7 +28842,7 @@
       var H = null;
       if (parts.every(Boolean)) {
         try {
-          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, sc: sc, hrStat: hrStat, numTxt: numTxt };')();
+          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, hrStat: hrStat, numTxt: numTxt };')();
         } catch {
           H = null;
         }
@@ -28592,18 +28866,16 @@
           JSON.stringify({ v: H.sqiTxt(measuredSqi), c: H.sqiCls(measuredSqi, 0.7, 0.5) })
         );
 
+        /* The flat band helper `sc` left the app with the flat 30 ms grade (Tern #25157 section 3). The rMSSD
+           takes no colour, and the SDNN takes its colour from `PPGProfile.sdnnBand`; each has legs of its own. */
         T.ok(
-          '🔴 an absent HR/HRV metric is UNGRADED, not the worst grade',
-          H.sc(null, 30, 20) === 'neutral' && H.hrStat(null) === 'neutral' && H.sc(NaN, 30, 20) === 'neutral',
-          JSON.stringify({ sc: H.sc(null, 30, 20), hr: H.hrStat(null), nan: H.sc(NaN, 30, 20) })
+          '🔴 an absent HR is UNGRADED, not the worst grade',
+          H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral' && H.hrStat(undefined) === 'neutral',
+          JSON.stringify({ nul: H.hrStat(null), nan: H.hrStat(NaN), undef: H.hrStat(undefined) })
         );
+        T.eq('the flat band helper is in no line of the app', (app.match(/\bsc\(/g) || []).length, 0);
         T.ok(
-          'control: the bands still fire on measured values',
-          H.sc(30, 30, 20) === 'ok' && H.sc(25, 30, 20) === 'warn' && H.sc(10, 30, 20) === 'bad',
-          JSON.stringify({ ok: H.sc(30, 30, 20), warn: H.sc(25, 30, 20), bad: H.sc(10, 30, 20) })
-        );
-        T.ok(
-          '...HR too, on both sides of its band',
+          'control: the HR band fires on measured values, on both sides',
           H.hrStat(55) === 'ok' && H.hrStat(35) === 'bad' && H.hrStat(95) === 'warn',
           JSON.stringify({ ok: H.hrStat(55), bad: H.hrStat(35), warn: H.hrStat(95) })
         );
@@ -29064,7 +29336,8 @@
          true, which is exactly why the arm is documented as intent rather than as a new verdict. */
       T.ok(
         'the low-confidence flag stays RAISED over the absence, naming it',
-        dead.hrvLowConfidence === true && /no beats were detected/.test(dead.hrvLowConfidenceReason || ''),
+        /* DELIBERATE UPDATE (Tern #25230): the reason starts with the cause that `noBeatCause` names. */
+        dead.hrvLowConfidence === true && /^no optical channel was usable — /.test(dead.hrvLowConfidenceReason || '') && dead.hrvLowConfidenceReason.indexOf(dead.nBeatsReason) === 0,
         'flag=' + dead.hrvLowConfidence + ' reason=' + dead.hrvLowConfidenceReason
       );
       T.ok('...and it never prints a fabricated "analyzable 0%" to explain itself', !/analyzable 0%/.test(dead.hrvLowConfidenceReason || ''), dead.hrvLowConfidenceReason);
@@ -29084,7 +29357,7 @@
       T.ok('the app carries ONE absent-percentage vocabulary (dash value, neutral grade)', /const pctAbsent = /.test(app) && /const pctTxt = /.test(app) && /const pctCls = /.test(app));
       T.ok('the Analyzable KPI reads it', /l: '% Analyzable',\s*v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
       T.ok('both quality-card stats read it', /q-val \$\{pctCls\(r\.analyzablePct, 90, 75\)\}/.test(app) && /q-val \$\{pctCls\(r\.cleanBeatPct, 85, 65\)\}/.test(app));
-      T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\]/.test(app));
+      T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\s*\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\s*\]/.test(app));
       T.ok('the session switcher reads it', /const q = pctCls\(s\.analyzablePct, 90, 75\)/.test(app) && /pctTxt\(s\.analyzablePct\)/.test(app));
       T.ok('the sidebar sentence names the absence instead of printing "null%"', /analyzable not scored/.test(app));
       T.ok(
@@ -70777,16 +71050,22 @@
         const dSrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
         T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
         const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
-        pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
+        pin('hero · a held record takes no tier word', pSrc, /\} else if \(hold\) tier = 'Not graded · this record ' \+ hold;/g);
         pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
-        pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
-        pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
-        pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
-        pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
-        pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the card and its value take no class from the age
+           value, so no hold is necessary for them. */
+        pin('bench card · the rMSSD takes no class, with or without a hold', pSrc, /const sevShown = '';\s*const vcShown = '';/g);
+        T.eq('bench card · the two axes read no limit', (pSrc.match(/axisHold|sd1 >= 20|sd2 >= 40/g) || []).length, 0);
+        T.eq('bench card · no sentence names a flat 30 ms limit', (pSrc.match(/flat 30 ms because/g) || []).length, 0);
+        T.eq('bench card · no sentence gives the absent age as the cause of a colour', (pSrc.match(/take no colour because no age is entered/g) || []).length, 0);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the two axes take no colour on any arm. */
+        pin('bench card · SD1 takes no colour', pSrc, /f\('SD1', 'Poincaré short-axis', sd1 != null \? sd1\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
+        pin('bench card · SD2 takes no colour', pSrc, /sd2 != null \? sd2\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
+        pin('tiles · the rMSSD tile is neutral on each arm of the one rule', aSrc, /sub: hrvVerdictSub \|\| rmG\.text,\n\s*s: 'neutral'\n/g);
         pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
-        pin('table · the rMSSD row takes no pill under the hold or the flag', aSrc, /hold \|\| r\.hrvLowConfidence \? '' : sc\(r\.rmssd, 30, 20\)\]/g);
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
+        pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic · ' \+ rmG\.text, ''\],/g);
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -70813,7 +71092,7 @@
       const card = app.slice(hr, hr + 500);
       T.ok('CONTROL · the pulse-rate card is in the app', hr > 0);
       T.ok('L3 · with no rate, the card prints the cause that the DSP names', /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason :/.test(card), card);
-      T.ok("CONTROL · with a rate, the sub-line is as before ('mean' or the age norm)", /r\.ageEntered && r\.expRHR \? 'age norm ~' \+ r\.expRHR : 'mean'/.test(card));
+      T.ok("CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)", /r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm' : 'mean'/.test(card));
       // #19488 item 3 · one band table: each card literal equals the registry table.
       const B = env.PpgRegistry && env.PpgRegistry.BANDS;
       T.ok('item 3 · the registry publishes the band table', !!(B && B.hr && B.analyzablePct && B.correctionRate && B.rmssd && B.dfa1));
@@ -70940,7 +71219,9 @@
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
-      T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
+      /* DELIBERATE UPDATE (Tern #25157 section 3): no card grades the rMSSD, so no card reads this row. */
+      T.eq('rMSSD · no site of the app grades it against a flat limit', has('sc(r.rmssd') + (app.match(/r\.rmssd >=? \d/g) || []).length, 0);
+      T.eq('rMSSD · the band table states no limit and no rule of the age', [String(B.rmssd.ok), String(B.rmssd.warn), typeof B.rmssd.withAge].join(), 'undefined,undefined,undefined');
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
       T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
@@ -83672,6 +83953,214 @@
         var f = env.PpgDex.compute({ text: eq.input }, { rich: true }).hrv.frequency;
         T.ok('the rich export publishes hrv.frequency.respRate (was absent at any level)', 'respRate' in f, Object.keys(f).join(','));
         T.ok('…and respRateMethod beside it', 'respRateMethod' in f);
+      }
+    });
+
+    group('PpgDex — the removed HRV Score leaves an absent key, and the rMSSD headline has a colour limit (#19919)', 'ppgdex-profile · ppgdex-dsp · hrvdex-dsp · absence · removal', function (T) {
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._envToSeed !== 'function') T.skip('HRVDex reads the absent key as null', 'HRVDex._envToSeed not loaded');
+      else {
+        var envOf = function (pers) {
+          var e = {
+            schema: { name: 'ganglior.node-export', node: 'PpgDex' },
+            recording: { startEpochMs: Date.UTC(2026, 0, 2, 22, 0, 0), durationMin: 420, beats: 21000 },
+            hrv: { time: { hr: 61, rmssd: 44, sdnn: 96 } }
+          };
+          if (pers) e.personalization = pers;
+          return B._envToSeed(e);
+        };
+        var gone = envOf({ restingHR: 61 });
+        T.ok('ANTI-VACUITY · the envelope seeds a row', !!gone && gone._rmssd === 44, JSON.stringify(gone && gone._rmssd));
+        T.eq('HRVDex reads the absent key as null, never 0', gone && gone._hrv, null);
+        T.eq('…and an envelope with no personalization block reads null too', (envOf(null) || {})._hrv, null);
+        /* HRVDex on main (#8632) takes no score from an envelope: the scale is not the vendor's. An old
+           export that holds the key seeds null and names that reason; an absent key names none. */
+        var old = envOf({ ansReadinessScore: 68 }) || {};
+        T.eq('CONTROL · an old export that holds the key seeds null and names the reason (#8632)', JSON.stringify([old._hrv, old._scoreReason]), '[null,"score-source-not-vendor"]');
+        T.eq('…and the absent key names no reason', gone && gone._scoreReason, null);
+      }
+      var dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok('the DSP source is readable', dsp.length > 2000, String(dsp.length));
+      T.eq('the export block writes no ansReadinessScore key', (dsp.match(/ansReadinessScore\s*:/g) || []).length, 0);
+      var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('the limit is one named constant of 250 ms', /const RMSSD_GRADE_MAX_MS = 250;/.test(prof), 'constant missing');
+      /* Review of Jay (#20193): ONE function gives the grade or the named reason, and each surface
+         calls it. These legs call the function at the limit, so the limit has a known answer. */
+      var G = env.PPGProfile && env.PPGProfile.rmssdGrade;
+      if (typeof G !== 'function') T.ok('PPGProfile.rmssdGrade is exported', false);
+      else {
+        var rec = function (o) {
+          return Object.assign({ tier: 'short', hrvLowConfidence: false, ageEntered: true, expRmssd: 40 }, o || {});
+        };
+        var gr = function (o, rm) {
+          var g = G(rec(o), rm);
+          return g.grade + '|' + g.reason;
+        };
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the rule gives no grade against the age estimate. */
+        T.eq('250 ms with an entered age takes no grade from the app estimate', gr(null, 250), 'null|no-reference');
+        T.eq('251 ms with an entered age takes no grade, and the reason names the limit', gr(null, 251), 'null|above-limit');
+        T.eq('400 ms with an entered age takes no grade', gr(null, 400), 'null|above-limit');
+        T.eq('no entered age gives no grade at 60 ms', gr({ ageEntered: false }, 60), 'null|no-reference');
+        T.eq('no entered age gives no grade at 10 ms, so no flat limit colours it', gr({ ageEntered: false }, 10), 'null|no-reference');
+        T.eq('a record under 5 min gives no grade', gr({ tier: 'ultra-short' }, 60), 'null|short-record');
+        T.eq('low confidence gives no grade', gr({ hrvLowConfidence: true }, 60), 'null|low-confidence');
+        T.eq('an absent rMSSD gives no grade, and null is not 0', gr(null, null), 'null|no-rmssd');
+        T.eq('0 ms takes no grade, and the reason names it', gr(null, 0), 'null|not-positive');
+        T.eq('a negative value takes no grade', gr(null, -5), 'null|not-positive');
+        T.eq('0.1 ms is above 0 ms, so the last arm names it', gr(null, 0.1), 'null|no-reference');
+        T.eq('0 ms with no entered age names the value first', gr({ ageEntered: false }, 0), 'null|not-positive');
+        T.eq('a short record is named before the limit', gr({ tier: 'ultra-short' }, 400), 'null|short-record');
+        T.eq(
+          'no value takes a grade against the app estimate of 40 ms',
+          [40, 29, 28]
+            .map(function (v) {
+              return gr(null, v);
+            })
+            .join(),
+          'null|no-reference,null|no-reference,null|no-reference'
+        );
+        T.eq('the text of the last arm names the app estimate', G(rec(), 40).text, 'app estimate ~40 ms');
+        T.eq('…and with no entered age it names no figure', G(rec({ ageEntered: false }), 40).text, 'no reference with a source');
+        T.eq('the text of the limit names 250 ms', G(rec(), 251).text, 'above 250 ms');
+      }
+      var appS = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('the app source is readable', appS.length > 2000, String(appS.length));
+      T.eq('the hero and the age note read the one function, and the bench card reads no grade', (prof.match(/= rmssdGrade\(r, rm\)/g) || []).length, 1);
+      T.ok(
+        'the age note names why a value takes no grade of its own',
+        /else if \(rg\.reason !== 'no-reference'\)\s*(?:\/\*[\s\S]*?\*\/\s*)?ageNote = `rMSSD \$\{r\.dispRm\} ms takes no grade: /.test(prof),
+        'the note arm is missing'
+      );
+      T.eq('the tile and the table row read the one function', (appS.match(/window\.PPGProfile\.rmssdGrade\(r, r\.rmssd\)/g) || []).length, 2);
+      T.eq('no surface of the app holds a flat 30 ms grade of the rMSSD', (appS.match(/sc\(r\.rmssd, 30, 20\)/g) || []).length, 0);
+      T.eq('no surface of the profile holds a flat 30 ms norm', (prof.match(/r\.ageEntered \? r\.expRmssd : 30/g) || []).length, 0);
+      /* ONE PAGE AT 300 ms (Tern #20220). The profile module runs in its own realm with a made-up
+         record. The hero, the sidebar badge, the age note and the bench card must all show no grade. */
+      var fsR = null,
+        vmR = null;
+      try {
+        fsR = require('fs');
+        vmR = require('vm');
+      } catch (_) {}
+      if (!fsR || !vmR) T.skip('one page at 300 ms', 'Node-lane only');
+      else {
+        var page = function (rm, over) {
+          var els = {};
+          var mk = function (id) {
+            var e = {
+              id: id,
+              innerHTML: '',
+              textContent: '',
+              className: '',
+              style: {
+                vars: {},
+                setProperty: function (k, v) {
+                  this.vars[k] = v;
+                }
+              },
+              children: []
+            };
+            e.classList = { add: function () {}, remove: function () {}, toggle: function () {} };
+            e.appendChild = function (c) {
+              if (c && c.id) els[c.id] = c;
+              return c;
+            };
+            return e;
+          };
+          var doc = {
+            getElementById: function (id) {
+              return els[id] || (els[id] = mk(id));
+            },
+            createElement: mk
+          };
+          var sb = { document: doc, console: console };
+          sb.window = sb;
+          sb.global = sb;
+          vmR.createContext(sb);
+          vmR.runInContext(fsR.readFileSync(require('path').resolve('ppgdex-profile.js'), 'utf8'), sb, { filename: 'ppgdex-profile.js' });
+          var base = {
+            profile: { age: 40 },
+            ageEntered: true,
+            expRmssd: 40,
+            expRHR: 62,
+            tier: 'short',
+            hrvLowConfidence: false,
+            dispRm: rm,
+            rmssd: rm,
+            dispSd: 60,
+            rhrEff: 60,
+            perfusionIndex: 1.2,
+            site: 'wrist'
+          };
+          var rec = new Proxy(Object.assign(base, over || {}), {
+            get: function (t, k) {
+              return k in t ? t[k] : typeof k === 'symbol' ? undefined : null;
+            }
+          });
+          sb.__rec = rec;
+          vmR.runInContext('PPGProfile.renderHero(__rec); if (typeof PPGProfile.renderHrvBench === "function") PPGProfile.renderHrvBench(__rec);', sb);
+          var hero = String(els.heroWrap ? els.heroWrap.innerHTML : '');
+          var bench = String(els.heroBenchPpg ? els.heroBenchPpg.innerHTML : '');
+          return {
+            color: (/--readiness-color:([^"]+)"/.exec(hero) || [])[1],
+            tier: (/readiness-tier">([^<]*)</.exec(hero) || [])[1],
+            note: (/readiness-note">([^]*?)<span/.exec(hero) || [])[1],
+            side: els.srbScore ? els.srbScore.style.vars['--srb-color'] : undefined,
+            card: (/<div class="proj-card ([^"]*)"/.exec(bench) || [])[1],
+            val: (/<div class="proj-value ([^"]*)"/.exec(bench) || [])[1],
+            sd1: (/SD1 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            sd2: (/SD2 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            flat: /flat 30 ms/.test(bench),
+            noColour: /take no colour because no age is entered/.test(bench)
+          };
+        };
+        var hi = null,
+          ok = null,
+          noAge = null,
+          zero = null;
+        var ax = { sd1: 35, sd2: 60 };
+        try {
+          hi = page(300, ax);
+          ok = page(50, ax);
+          noAge = page(20, Object.assign({ ageEntered: false }, ax));
+          zero = page(0, ax);
+        } catch (e) {
+          T.ok('the profile module renders one page in a realm', false, String(e && e.stack).slice(0, 300));
+        }
+        if (hi && ok && noAge && zero) {
+          /* Grebe #21053, Tern #21065 — the two axes follow the grade of the rMSSD, a value of 0 takes
+             no grade, and no sentence names the removed flat limit. */
+          T.eq('50 ms · the two axes take no colour, as the rMSSD takes none', ok.sd1 + '|' + ok.sd2, 'neutral|neutral');
+          T.eq('300 ms · the two axes take no colour', hi.sd1 + '|' + hi.sd2, 'neutral|neutral');
+          T.eq('no entered age · the two axes take no colour', noAge.sd1 + '|' + noAge.sd2, 'neutral|neutral');
+          T.eq('no entered age · the card names no flat limit and no cause in the age', noAge.flat + '|' + noAge.noColour, 'false|false');
+          T.eq('an entered age · the card has no sentence about the age', ok.flat + '|' + ok.noColour, 'false|false');
+          T.eq('0 ms · the hero takes the neutral colour', zero.color, 'var(--text2)');
+          T.eq('0 ms · the hero line names the value', zero.tier, 'Not graded · rMSSD is not above 0 ms');
+          T.eq('0 ms · the bench card and the two axes take no colour', zero.card + '|' + zero.val + '|' + zero.sd1 + '|' + zero.sd2, '||neutral|neutral');
+          T.ok('0 ms · the age note says that the value is not above 0 ms', !!zero.note && zero.note.indexOf('not above 0 ms') > 0, String(zero.note));
+          T.eq('300 ms · the hero takes the neutral colour', hi.color, 'var(--text2)');
+          T.eq('300 ms · the hero line names the limit', hi.tier, 'Not graded · rMSSD is above 250 ms');
+          T.eq('300 ms · the sidebar badge takes the same neutral colour', hi.side, 'var(--text2)');
+          T.ok(
+            '300 ms · the age note calls the value neither above nor favourable',
+            !!hi.note && hi.note.indexOf('takes no grade') > 0 && !/favourable|<b>above<\/b>|typical<\/b>/.test(hi.note),
+            String(hi.note)
+          );
+          T.ok('300 ms · the age note names the limit', !!hi.note && hi.note.indexOf('above 250 ms') > 0, String(hi.note));
+          T.eq('300 ms · the bench card takes no class', hi.card, '');
+          T.eq('300 ms · the bench value takes no class', hi.val, '');
+          /* DELIBERATE UPDATE (Tern #25157 section 3): 50 ms beside an estimate of 40 ms takes no colour. */
+          T.eq('50 ms beside an estimate of 40 ms takes no colour on the hero', ok.color, 'var(--text2)');
+          T.eq('…and none on the bench card', ok.card + '|' + ok.val, '|');
+          T.ok(
+            '…and the note gives the two figures with no comparison word',
+            !!ok.note && ok.note.indexOf('rMSSD 50 ms. The app estimate for age') === 0 && !/<b>|favourable|watch recovery/.test(ok.note),
+            String(ok.note)
+          );
+          T.eq('no entered age · 20 ms takes no red on the hero', noAge.color, 'var(--text2)');
+          T.eq('no entered age · 20 ms takes no red on the bench card', noAge.card + '|' + noAge.val, '|');
+        }
       }
     });
 
@@ -97146,7 +97635,11 @@
       // ── AND THE DEAD PLANT KEEPS ITS OWN, EARLIER SENTENCE ──
       var dead = run(file(300, 0));
       T.eq('ANTI-VACUITY · the dead plant measured no envelope at all', dead.coveragePct, 0);
-      T.ok('a record with NO beats still names the beats, which is the stronger fact', /no beats were detected/.test(String(dead.hrvLowConfidenceReason)), 'reason=' + dead.hrvLowConfidenceReason);
+      T.ok(
+        'a record with NO beats still names the beats, which is the stronger fact',
+        String(dead.hrvLowConfidenceReason).indexOf(dead.nBeatsReason + ' — analyzable and clean-beat shares') === 0,
+        'reason=' + dead.hrvLowConfidenceReason
+      );
       T.eq('...while the record still reads as low confidence', dead.hrvLowConfidence, true);
     });
     group('∅ PpgDex absence — motion rejection refuses when the gate never ran, plus four pinned fs refusals', 'ppgdex-dsp · ppgdex-app · ppgdex-profile · absence', function (T) {
@@ -113590,22 +114083,22 @@
           T.eq(
             'placeRecordedPpgSeams · a seam lands on the FIRST SAMPLE AT OR AFTER its host stamp',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(400) }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0, beforeStart: 0 })
           );
           T.eq(
             'CONTROL · a seam after the last sample is UNPLACED, never clamped onto `n - 1`',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(N - 1) + 1000 }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a stampless recording has no axis to place on, and the row is COUNTED rather than guessed',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(400) }], null, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a non-finite stamp is unplaced too — never `0`, which is a legal instant',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: Number.NaN }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           /* ONE MERGED PASS, not a scan per row — a real night's `_ECGSEAMS.txt` carried 178 rows and a
              per-row scan over a 3 M-sample night is half a billion comparisons. Out-of-order rows are
@@ -113613,7 +114106,7 @@
           T.eq(
             'placeRecordedPpgSeams · several seams place in ONE pass, in axis order whatever the row order',
             JSON.stringify(P.placeRecordedPpgSeams([{ tMs: at(900) }, { tMs: at(400) }], t0, relSec, N)),
-            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0, beforeStart: 0 })
           );
         } else T.skip('PPGDSP.placeRecordedPpgSeams unavailable');
         // ── THE ANNOTATION AND THE REFUSAL, on a real parsed recording ────────────────────────────
@@ -114727,6 +115220,147 @@
         });
       }
     );
+    /* ════ SM-1 (Tern #26544, 2026-12-25) · AN UNREADABLE SEAM SIDECAR IS NOT "0 SEAMS" ═════════════
+       The text `junk`, an HTML page and a cut first line parse to a sidecar object with no row. The
+       last arm of the PpgDex state then published `seams: 0` with no reason, and PulseDex named a
+       reason about a device clock that the file never mentioned. The rule has four marks and all
+       four must be absent: no parameter line, no column header, no final line and no data row. A
+       file with only ONE of the marks keeps today's reading, which the controls pin. PpgDex and
+       PulseDex are in this group; ECGDex and MotionDex get their legs when their open stacks land. */
+    group('SM-1 ∅ — an unreadable seam sidecar gives seams null with its own reason, and a header with no row keeps its 0', 'ppgdex-dsp · pulsedex-dsp · pulsedex-render · absence · §∅', function (T) {
+      var iso = function (ms) {
+        return new Date(ms).toISOString().replace('Z', '');
+      };
+      var T0 = Date.UTC(2026, 5, 17, 1, 0, 0);
+      var COLS = 'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms';
+      var UNREADABLE = { 'the text junk': 'junk', 'an HTML page': '<html><body><h1>404</h1></body></html>', 'a cut first line': '# stream=pp' };
+      // ── PpgDex ────────────────────────────────────────────────────────────────────────────────
+      var P = env.PPGDSP || env.PpgDex;
+      if (P && typeof P.parsePPG === 'function' && typeof P.analyze === 'function') {
+        var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 55 * 60; i++) {
+          var t = i / 55,
+            v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+          L.push(iso(T0 + Math.round(t * 1000)) + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + (v + 3) + ';' + (v - 2) + ';650500');
+        }
+        var ppgText = L.join('\n');
+        var ppgState = function (seamsText) {
+          var r = P.analyze(P.parsePPG(ppgText, seamsText == null ? {} : { seamsText: seamsText }));
+          var v2 = typeof P.buildNodeExport === 'function' ? P.buildNodeExport(r).recording.validity : null;
+          return { st: r.seams, ex: v2 };
+        };
+        Object.keys(UNREADABLE).forEach(function (k) {
+          var u = ppgState(UNREADABLE[k]);
+          T.eq('PpgDex · ' + k + ' gives seams null under the new reason, never 0', u.st.seams + '/' + u.st.examined + '/' + u.st.reason, 'null/null/seam-sidecar-unreadable');
+          T.eq('PpgDex · ' + k + ' placed no row and left none unplaced: both are null, as with no sidecar', u.st.placed + '/' + u.st.unplaced, 'null/null');
+          if (u.ex)
+            T.eq(
+              'PpgDex · ' + k + ' reaches the export the same way',
+              u.ex.seams + '/' + u.ex.seamsPlaced + '/' + u.ex.seamsUnplaced + '/' + u.ex.seamsReason,
+              'null/null/null/seam-sidecar-unreadable'
+            );
+        });
+        var pNone = ppgState(null);
+        T.eq('PpgDex · no sidecar keeps its own reason', pNone.st.seams + '/' + pNone.st.reason, 'null/no-seam-sidecar');
+        var pHdr = ppgState(COLS);
+        T.eq('PpgDex control · a column header with no row keeps its measured 0', pHdr.st.seams + '/' + pHdr.st.reason, '0/null');
+        var pPar = ppgState('# stream=ppg rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host');
+        T.eq('PpgDex control · a parameter line alone is a mark, and keeps 0', pPar.st.seams + '/' + pPar.st.boundMs + '/' + pPar.st.reason, '0/250/null');
+        var pFin = ppgState('# final stream=ppg seams=0 examined=77');
+        T.eq('PpgDex control · a final line alone is a mark, and keeps 0 with its examined count', pFin.st.seams + '/' + pFin.st.examined + '/' + pFin.st.reason, '0/77/null');
+        var pRow = ppgState(iso(T0 + 30000) + ';413;240000.0;7.7;239992.3;-12.0;312000.0');
+        T.eq('PpgDex control · an old file with a row and no header is NOT unreadable', pRow.st.seams + '/' + (pRow.st.reason === 'seam-sidecar-unreadable'), '1/false');
+        var pFor = ppgState('# stream=ecg rule=clock-seam bound_ms=250\n' + COLS);
+        T.eq('PpgDex control · a foreign stream keeps its own reason', pFor.st.seams + '/' + pFor.st.reason, 'null/seam-foreign-stream');
+        if (typeof P.buildNodeExport === 'function') {
+          var sq = P.buildNodeExport(P.analyze(P.parsePPG(ppgText, { seamsText: 'junk' }))).signalQuality;
+          var row = ((sq && sq.sidecars) || []).filter(function (x) {
+            return x.file === '_PPGSEAMS.txt';
+          })[0];
+          if (row)
+            T.ok(
+              'PpgDex · the sidecar ledger says the file could not be read, and names the reason',
+              row.state === 'not-read' && /could not read the file/.test(row.reason) && /seam-sidecar-unreadable/.test(row.reason),
+              JSON.stringify(row)
+            );
+          if (row) T.ok('PpgDex · the ledger row prints no "null"', !/\bnull\b/.test(String(row.reason)), String(row.reason));
+        }
+      }
+      // ── PulseDex ──────────────────────────────────────────────────────────────────────────────
+      var D = env.PULSEDSP || env.PulseDex;
+      var pick = function (k) {
+        return D && (D[k] || (D._bare && D._bare[k]));
+      };
+      var parseRRInput = pick('parseRRInput'),
+        pdSeamVerdict = pick('pdSeamVerdict');
+      if (typeof parseRRInput === 'function' && typeof pdSeamVerdict === 'function') {
+        var R = ['Phone timestamp;RR-interval [ms]'],
+          at = 0;
+        for (var q = 0; q < 40; q++) {
+          var ms = 900 + (q % 7) * 30;
+          R.push(iso(T0 + at) + ';' + ms);
+          at += ms;
+        }
+        var rrText = R.join('\n') + '\n';
+        var pdState = function (seamsText) {
+          var src = parseRRInput(rrText, { seamsText: seamsText });
+          return pdSeamVerdict(src, src.tsMs);
+        };
+        Object.keys(UNREADABLE).forEach(function (k) {
+          var u = pdState(UNREADABLE[k]);
+          T.eq('PulseDex · ' + k + ' gives seams null under the new reason, not a borrowed one', u.ann.seams + '/' + u.ann.reason + '/' + u.refuses, 'null/seam-sidecar-unreadable/false');
+          T.eq('PulseDex · ' + k + ' placed no row and left none unplaced: both are null, as with no sidecar', u.ann.placed + '/' + u.ann.unplaced, 'null/null');
+        });
+        /* `rr` is the one PulseDex stream with a device clock (`PD_SEAM_NO_DEVICE_CLOCK` names `ppi` and `hr`). */
+        var dFull = pdState(['# stream=rr rule=clock-seam bound_ms=60000 unit=ms basis=device-minus-host', COLS, '# final stream=rr seams=0 examined=39999'].join('\n'));
+        T.eq('PulseDex control · a header with no row on a stream with a device clock keeps its measured 0', dFull.ann.seams + '/' + dFull.ann.examined + '/' + dFull.ann.reason, '0/39999/null');
+        var dHdr = pdState(COLS);
+        T.eq('PulseDex control · a column header alone is a mark, and keeps the reason it has today', dHdr.ann.seams + '/' + dHdr.ann.reason, 'null/seam-basis-no-device-clock');
+      }
+      // ── the PulseDex banner, executed from the shipped source ────────────────────────────────────
+      var rnd = (typeof src !== 'undefined' && src && src['pulsedex-render.js']) || '';
+      var k0 = rnd.indexOf('function seamContextNote(');
+      if (k0 >= 0) {
+        var b0 = rnd.indexOf('{', k0),
+          depth = 0,
+          body = null;
+        for (var j = b0; j < rnd.length; j++) {
+          if (rnd[j] === '{') depth++;
+          else if (rnd[j] === '}' && --depth === 0) {
+            body = rnd.slice(k0, j + 1);
+            break;
+          }
+        }
+        var note = null;
+        try {
+          note = new Function('escapeHTML', 'pdEctopyRefuses', 'return (' + body + ');')(String, function () {
+            return null;
+          });
+        } catch (_e) {
+          note = null;
+        }
+        if (typeof note === 'function') {
+          var say = function (reason) {
+            try {
+              return String(note({ seamState: { seams: null, reason: reason } }));
+            } catch (e) {
+              return 'THROW ' + e.message;
+            }
+          };
+          T.ok(
+            'PulseDex page · the banner says that the file could not be read',
+            /seam-sidecar-unreadable/.test(say('seam-sidecar-unreadable')) && /could not read it/.test(say('seam-sidecar-unreadable')),
+            say('seam-sidecar-unreadable').slice(0, 200)
+          );
+          T.ok('PulseDex page · the banner prints no "null"', !/\bnull\b/.test(say('seam-sidecar-unreadable')), say('seam-sidecar-unreadable').slice(0, 300));
+          T.ok(
+            'PulseDex page control · a different reason keeps the text it has today',
+            /could not place it/.test(say('seam-rows-unplaced')) && !/could not read it/.test(say('seam-rows-unplaced')),
+            say('seam-rows-unplaced').slice(0, 200)
+          );
+        }
+      }
+    });
 
     /* The ACC COMPANION leg of §3.2 — the sidecar of a companion, which is a different ingest shape
        from the two legs before it. The defect it prevents is sharper than an unread file: posture is
@@ -121315,8 +121949,8 @@
           'PPG · a recorded seam inside either floor is placed and indexes no scored sample',
           JSON.stringify([seamIdx(30), seamIdx(1400)]),
           JSON.stringify([
-            { seamIdx: [], placed: 1, unplaced: 0 },
-            { seamIdx: [], placed: 1, unplaced: 0 }
+            { seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 },
+            { seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }
           ])
         );
         T.eq('PPG · CONTROL · a seam inside the scored span is indexed, and one past the file is unplaced', JSON.stringify([seamIdx(700).seamIdx.length, seamIdx(1600).unplaced]), '[1,1]');
@@ -140025,6 +140659,406 @@
       T.ok('…and the interference window refuses, never CLEAN against a 1 G stand-in', det != null && det.magInterf === null, 'magInterf ' + (det && det.magInterf));
     });
 
+    /* ∅ FOUR ROADS FROM A FILE TO A COUNT THAT WAS NOT TAKEN (Tern #24935: D1, D7, D8, D10). All the
+       input below is made up.
+       D1 · `correctRR` tested `v < 300 || v > 2000`, and both are false for NaN, so a value that is no
+            number passed as a kept beat and entered the reference. The next real jump then compared
+            against NaN and was kept too.
+       D7 · `parseSensorXYZ` left on a short row and on a bad `x` with no count, so
+            `_nonFiniteDropped: 0` read as "all rows kept".
+       D8 · `parseAccRunsTimed` read an empty duration as `+'' = 0`: a span of 0 ms, counted as a run.
+       D10 · `analyzeMotion` answered "not in a span" for a row with no host stamp, so a held sample
+            in a blanking run gave cover. */
+    group('PPGDex ∅ — a value that is no number is no beat, and a dropped inertial row has a count (D1 · D7 · D8 · D10)', 'ppgdex-dsp · regression', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && typeof P.correctRR === 'function' && typeof P.parseSensorXYZ === 'function' && typeof P.analyzeMotion === 'function')) {
+        T.ok('PPGDSP loaded with correctRR, parseSensorXYZ and analyzeMotion', false, 'the module did not load, so nothing below was examined');
+        return;
+      }
+      /* ── D1 ── */
+      var tt = [0, 1, 2, 3, 4, 5];
+      var ctl = P.correctRR([800, 810, 790, 1300, 800, 805], tt);
+      T.eq('D1 CONTROL · a clean series drops only the 1300 ms jump', JSON.stringify(ctl.nn), JSON.stringify([800, 810, 790, 800, 805]));
+      [
+        ['NaN', NaN],
+        ['undefined', undefined],
+        ['a string', 'x']
+      ].forEach(function (c) {
+        var r = P.correctRR([800, 810, c[1], 790, 1300, 800], tt);
+        T.eq('D1 ' + c[0] + ' · the series keeps only the four real intervals', JSON.stringify(r.nn), JSON.stringify([800, 810, 790, 800]));
+        T.eq('D1 ' + c[0] + ' · it is dropped with flag 1, and so is the jump behind it', JSON.stringify(r.flags), JSON.stringify([0, 0, 1, 0, 1, 0]));
+        T.eq('D1 ' + c[0] + ' · the drop count holds both', r.nDropped, 2);
+        T.eq('D1 ' + c[0] + ' · the kept times are the times of the kept intervals', JSON.stringify(r.tt), JSON.stringify([0, 1, 3, 5]));
+      });
+      /* ── D7 ── */
+      var H = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+      var row = function (i, x, y, z) {
+        return '2026-01-01T00:00:' + String(i).padStart(2, '0') + '.000;' + 1000000000 * i + ';' + x + ';' + y + ';' + z;
+      };
+      var txt = [H, row(0, 1, 2, 3), row(1, 'junk', 2, 3), row(2, 1, 'junk', 3), row(3, 1, 2, 3), '2026-01-01T00:00:04.000;4000000000;1;2', row(5, '', 2, 3), H, row(6, 1, 2, 3)].join('\n');
+      var x7 = P.parseSensorXYZ(txt);
+      T.eq('D7 · 3 good rows of 7 data rows are kept', x7.length, 3);
+      T.eq('D7 · a bad x, an empty x and a bad y are 3 non-finite rows', x7._nonFiniteDropped, 3);
+      T.eq('D7 · the row with 4 fields is 1 short row', x7._shortDropped, 1);
+      T.eq('D7 · kept + counted = the 7 data rows: the second header line has no count', x7.length + x7._nonFiniteDropped + x7._shortDropped + x7._unmappedDropped, 7);
+      var clean = P.parseSensorXYZ([H, row(0, 1, 2, 3), row(1, 1, 2, 3)].join('\n'));
+      T.ok(
+        'D7 CONTROL · a clean file carries both counts as 0, not as absent keys',
+        clean.length === 2 && clean._nonFiniteDropped === 0 && clean._shortDropped === 0,
+        clean._nonFiniteDropped + ' / ' + clean._shortDropped
+      );
+      /* ── D8 ── */
+      var SC = [
+        '# stream=ACC rule=x min_run=5',
+        'Phone timestamp;a;b;c;d;dur;e;f',
+        '2026-01-01T00:00:00.000;1;2;3;4;;6;7',
+        '2026-01-01T00:01:00.000;1;2;3;4; ;6;7',
+        '2026-01-01T00:02:00.000;1;2;3;4;500;6;7',
+        '2026-01-01T00:03:00.000;1;2;3;4;0;6;7'
+      ].join('\n');
+      var sc = P.parseSensorXYZ(txt, { runsText: SC })._runsSidecar;
+      T.ok('D8 · the sidecar parsed', !!(sc && Array.isArray(sc.spans)), 'no sidecar on the row array');
+      if (sc && Array.isArray(sc.spans)) {
+        T.eq('D8 · two rows have a duration, so two spans', sc.spans.length, 2);
+        T.eq('D8 · …and two emitted runs', sc.emitted, 2);
+        T.eq('D8 · the two rows with an empty duration are counted', sc.noDuration, 2);
+        T.eq(
+          'D8 CONTROL · a written duration of 0 is a value and keeps its span of 0 ms',
+          JSON.stringify(
+            sc.spans.map(function (q) {
+              return q.t1Ms - q.t0Ms;
+            })
+          ),
+          JSON.stringify([500, 0])
+        );
+      }
+      /* ── D10 ── 40 s at 10 Hz; the samples of seconds 10 to 20 are held, and the sidecar says so. */
+      var T0 = Date.UTC(2026, 0, 1);
+      var mkRows = function (noStampInRun, withSpan) {
+        var a = [];
+        for (var i = 0; i < 400; i++) {
+          var sec = i / 10,
+            inB = sec >= 10 && sec < 20;
+          a.push({
+            relNs: sec * 1e9,
+            tMs: inB && noStampInRun ? null : T0 + sec * 1000,
+            x: inB ? 5 : 300 * Math.sin(i),
+            y: inB ? 5 : 200 * Math.cos(i * 1.3),
+            z: inB ? 1000 : 1000 + 100 * Math.sin(i * 0.7)
+          });
+        }
+        if (withSpan) a._blankSpans = [{ t0Ms: T0 + 10000, t1Ms: T0 + 20000 }];
+        return a;
+      };
+      var mStamped = P.analyzeMotion(mkRows(false, true), null, T0, 40);
+      var mBare = P.analyzeMotion(mkRows(true, true), null, T0, 40);
+      var mNoSpan = P.analyzeMotion(mkRows(true, false), null, T0, 40);
+      T.ok(
+        'D10 CONTROL · stamped rows in the run give no cover at 15 s, and cover at 5 s',
+        mStamped.motionCoveredAtSec(15) === false && mStamped.motionCoveredAtSec(5) === true,
+        mStamped.motionCoveredAtSec(15) + ' / ' + mStamped.motionCoveredAtSec(5)
+      );
+      T.eq('D10 CONTROL · …and no row is unplaced', mStamped.nAccUnplacedByBlanking, 0);
+      T.ok('D10 · rows with no host stamp give no cover at 15 s', mBare.motionCoveredAtSec(15) === false, 'covered: a held sample scored as stillness');
+      T.ok('D10 · …and the cover at 5 s stays', mBare.motionCoveredAtSec(5) === true, 'the stamped rows lost their cover');
+      T.eq('D10 · the 100 rows with no host stamp are counted', mBare.nAccUnplacedByBlanking, 100);
+      T.eq('D10 · the covered part equals the stamped control', mBare.motionCoveredFrac, mStamped.motionCoveredFrac);
+      T.ok('D10 · with no blanking run the same rows stay valid: cover at 15 s', mNoSpan.motionCoveredAtSec(15) === true, 'a row with no host stamp lost its cover with no span to hold it against');
+      T.ok('D10 · …and the count is null, because no row was held against a span', mNoSpan.nAccUnplacedByBlanking === null, 'got ' + mNoSpan.nAccUnplacedByBlanking);
+    });
+
+    /* ∅ A SHARE OVER FEW BEATS CARRIES ITS COUNT (Tern #24953, D15). With 4 s of inertial rows in a
+       record of 300 s, the gate examined 5 of 330 beats and the page drew "100 %" for the analyzable
+       share with nothing beside it. Reduced coverage annotates: the value stays, and the count goes
+       beside it through one helper. All the records below are made up. */
+    /* Tern #25055 · D17, D18, D19. Made-up input only.
+       D17: `+''` is 0, so a runs row with an empty start field became a run from sample 0.
+       D18: a seam stamp from before the record landed on sample 0 and refused a good record.
+       D19: one unreadable host stamp ended the stamp list, so a dead-counter file lost its gap check. */
+    group(
+      'PpgDex ∅ — an empty sidecar field, a seam from before the record and one unreadable host stamp (D17, D18, D19)',
+      'ppgdex-dsp · oxydex-dsp · ecgdex-dsp · absence · sidecar · clock-seam',
+      function (T) {
+        var P = env.PPGDSP;
+        if (!P || typeof P.parsePinnedRuns !== 'function' || typeof P.placeRecordedPpgSeams !== 'function' || typeof P.parsePPG !== 'function') {
+          T.ok('PPGDSP.parsePinnedRuns, placeRecordedPpgSeams and parsePPG present', false, 'not exported');
+          return;
+        }
+        // ── D17 · the three readers of a runs sidecar ───────────────────────────────────────────────
+        var readers = [['PpgDex', P.parsePinnedRuns, 'PA']];
+        var O = env.OxyDex || env.OxyDSP || env.OXYDSP;
+        if (O && typeof O._parsePinnedRuns === 'function') readers.push(['OxyDex', O._parsePinnedRuns, 'PA']);
+        else T.skip('OxyDex reader of the runs sidecar', '_parsePinnedRuns not loaded');
+        var E = env.ECGDSP;
+        if (E && typeof E.parseEcgRuns === 'function') readers.push(['ECGDex', E.parseEcgRuns, 'ecg']);
+        else T.skip('ECGDex reader of the runs sidecar', 'parseEcgRuns not loaded');
+        readers.forEach(function (rd) {
+          var read = function (row) {
+            var o = rd[1]('# stream=' + rd[2] + ' min_run=5\n' + row);
+            return JSON.stringify([o.rows.length, !!o.malformed]);
+          };
+          T.eq(rd[0] + ' · CONTROL · a full row is one run', read('PA;ch0;1;1000;20;;;'), '[1,false]');
+          T.eq(rd[0] + ' · a start of 0 is a legal run', read('PA;ch0;1;0;20;;;'), '[1,false]');
+          T.eq(rd[0] + ' · an EMPTY start field is malformed, never a run from sample 0', read('PA;ch0;1;;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · an empty count field is malformed', read('PA;ch0;1;1000;;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a negative start is malformed', read('PA;ch0;1;-5;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a start with a fraction is malformed', read('PA;ch0;1;10.5;20;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a count with a fraction is malformed', read('PA;ch0;1;1000;2.5;;;'), '[0,true]');
+          T.eq(rd[0] + ' · a count of 0 is malformed', read('PA;ch0;1;1000;0;;;'), '[0,true]');
+        });
+        // ── D18 · the seam placer ───────────────────────────────────────────────────────────────────
+        var N = 600,
+          relSec = new Float64Array(N);
+        for (var i = 0; i < N; i++) relSec[i] = i * 0.5;
+        var t0 = Date.UTC(2026, 0, 1, 1, 0, 0);
+        var place = function (ms, edge) {
+          return JSON.stringify(P.placeRecordedPpgSeams([{ tMs: ms }], t0, relSec, N, edge));
+        };
+        T.eq('CONTROL · a seam inside the record lands on its sample', place(t0 + 100000), JSON.stringify({ seamIdx: [200], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('a seam from 2 h before the record is unplaced and counted apart, never put on sample 0', place(t0 - 7200000), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq('a seam 1 ms before the first sample is unplaced too', place(t0 - 1), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq('a seam at the first sample is placed and gives no index', place(t0), JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('a seam 1 ms after the first sample lands on sample 1', place(t0 + 1), JSON.stringify({ seamIdx: [1], placed: 1, unplaced: 0, beforeStart: 0 }));
+        // a record with a cut settle edge: samples 20..579 kept, the whole record starts at t0
+        var edge = { startMs: t0, fromMs: t0 + 10000, toMs: t0 + 289500, endMs: t0 + 299500 };
+        T.eq('with a cut edge · a seam inside the cut start is placed with no index, as before', place(t0 + 5000, edge), JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 }));
+        T.eq('with a cut edge · a seam from before the whole record is unplaced', place(t0 - 7200000, edge), JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 }));
+        T.eq(
+          'an edge object of an older build has no start and keeps its former reading',
+          place(t0 - 7200000, { fromMs: edge.fromMs, toMs: edge.toMs, endMs: edge.endMs }),
+          JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 })
+        );
+        // ── D19 · a dead-counter file with rows whose host stamp does not parse ─────────────────────
+        var iso = function (ms) {
+          return new Date(ms).toISOString().replace('Z', '');
+        };
+        /* 55 Hz, 600 s, no device counter. The hole removes the rows of a time range. `bad(k)` says
+         whether accepted row k carries an unreadable stamp. */
+        var build = function (holeFrom, holeTo, bad) {
+          var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+            k = 0;
+          for (var q = 0; q < 55 * 600; q++) {
+            var t = q / 55;
+            if (t >= holeFrom && t < holeTo) continue;
+            var ph = t % 1,
+              pulse = Math.exp(-Math.pow((ph - 0.25) / 0.09, 2));
+            var v = function (g) {
+              return Math.round(900000 - g * 3000 * pulse + 40 * Math.sin(q * 1.7 + g));
+            };
+            L.push((bad(k) ? 'not a stamp' : iso(t0 + t * 1000)) + ';;' + v(1) + ';' + v(1.1) + ';' + v(0.9) + ';650500');
+            k++;
+          }
+          return L.join('\n');
+        };
+        var run = function (a, b, bad) {
+          try {
+            var rec = P.parsePPG(build(a, b, bad));
+            return JSON.stringify([rec.fsBasis, Math.round(rec.fs), rec.hostStampAbsentRows, rec.hostSpan ? Math.round(rec.hostSpan.maxGapMs / 1000) : null]);
+          } catch (e) {
+            return 'REFUSED ' + (e && e.reason);
+          }
+        };
+        var none = function () {
+          return false;
+        };
+        var row7 = function (k) {
+          return k === 7;
+        };
+        var block = function (k) {
+          return k >= 5000 && k < 5300;
+        };
+        T.eq('CONTROL · every row stamped, no hole: the rate is 55 Hz and the count is 0', run(0, 0, none), '["host-span-rows",55,0,0]');
+        T.eq('CONTROL · every row stamped, a hole of 400 s refuses', run(100, 500, none), 'REFUSED host-span-split');
+        T.eq('one unreadable stamp does not remove the refusal of a hole of 400 s', run(100, 500, row7), 'REFUSED host-span-split');
+        /* THE ZONE (Tern #25275, Plover #25270). A stamp with a zone gave no row stamp at all, so the
+         file lost the gap check and a hole of 400 s went out at a wrong rate. */
+        var zoned = function (a, b, zone) {
+          try {
+            var rec = P.parsePPG(
+              build(a, b, none)
+                .split('\n')
+                .map(function (ln, li) {
+                  return li ? ln.replace(';;', zone + ';;') : ln;
+                })
+                .join('\n')
+            );
+            return JSON.stringify([rec.fsBasis, Math.round(rec.fs), rec.hostStampAbsentRows, rec.hostSpan ? Math.round(rec.hostSpan.maxGapMs / 1000) : null]);
+          } catch (e) {
+            return 'REFUSED ' + (e && e.reason);
+          }
+        };
+        ['+02:00', 'Z', '-0530'].forEach(function (zone) {
+          T.eq('stamps with the zone ' + zone + ' and a hole of 400 s refuse', zoned(100, 500, zone), 'REFUSED host-span-split');
+          T.eq('stamps with the zone ' + zone + ' and no hole give the result of the stamps with no zone', zoned(0, 0, zone), run(0, 0, none));
+        });
+        T.ok('a tail that is no zone is still no stamp, so the file has no rate', /^REFUSED /.test(zoned(0, 0, 'x')), zoned(0, 0, 'x'));
+        T.eq('one unreadable stamp and no hole: the gap check runs and the count is 1', run(0, 0, row7), '["host-span-rows",55,1,0]');
+        T.eq('a run of 300 rows with no stamp is not a hole: the largest gap stays under 1 s', run(0, 0, block), '["host-span-rows",55,300,0]');
+        T.eq('a hole of 120 s keeps its rate and publishes the hole, with one stamp unreadable', run(120, 240, row7), '["host-span-rows",44,1,120]');
+        /* The ring axis: 100 replies of 10 rows. The rows of a reply share one arrival stamp, and the
+         replies are 5 ms apart. Row 100 is the first row of a reply; row 105 is inside one. */
+        if (typeof P.ringRawAxis === 'function') {
+          var ring = function (noStampRow) {
+            var h = [];
+            for (var q = 0; q < 1000; q++) h.push(q === noStampRow ? Number.NaN : 1000 + Math.floor(q / 10) * 5);
+            var ax = P.ringRawAxis(h);
+            return ax.ok ? ax.replies : 'refused: ' + ax.reason;
+          };
+          T.eq('CONTROL · the ring axis counts 100 replies with each row stamped', ring(-1), 100);
+          T.eq('an unstamped row at the edge of a reply does not join two replies', ring(100), 100);
+          T.eq('an unstamped row inside a reply ends no reply', ring(105), 100);
+        } else T.skip('the ring axis keeps its replies beside an unstamped row', 'ringRawAxis not exported');
+        var live = P.parsePPG(
+          build(0, 0, none)
+            .split('\n')
+            .slice(0, 3000)
+            .map(function (l, k) {
+              return k === 0 ? l : l.replace(';;', ';' + Math.round(((k - 1) / 55) * 1e9 + 5e12) + ';');
+            })
+            .join('\n')
+        );
+        T.eq('∅ · a file with a live counter collects no stamps, so the count is null and not 0', live.hostStampAbsentRows, null);
+      }
+    );
+
+    /* Tern `v348` · D12 and D13. Made-up input only. */
+    group('PpgDex ∅ — a gravity vector of size 0 has no position, and a short PPI row has no rate (D12, D13)', 'ppgdex-dsp · absence · posture · device-ppi', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.analyzeMotion !== 'function' || typeof P.parseDevicePPI !== 'function') {
+        T.ok('PPGDSP.analyzeMotion and parseDevicePPI present', false, 'not exported');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1);
+      var rows = function (x, y, z) {
+        var a = [];
+        for (var i = 0; i < 3000; i++) a.push({ relNs: (i / 50) * 1e9, tMs: T0 + (i / 50) * 1000, x: x, y: y, z: z });
+        return a;
+      };
+      var pos = function (x, y, z) {
+        var m = P.analyzeMotion(rows(x, y, z), null, T0, 60);
+        var d = m.postureDetailAtSec(0, 30);
+        return JSON.stringify([d.position, d.conf, d.reason, m.postureAtSec(0, 30)]);
+      };
+      T.eq('CONTROL · a vector along z is supine, with a confidence and no reason', pos(10, 20, 990), '["supine",1,null,"supine"]');
+      T.eq('CONTROL · a vector along x is lateral, so the name still exists', JSON.parse(pos(990, 20, 10))[0], 'lateral');
+      T.eq('a vector of size 0 is unknown with a named reason, and the plain reader says unknown too', pos(0, 0, 0), '["unknown",null,"no-gravity-vector","unknown"]');
+      var hr = function (text) {
+        var r = P.parseDevicePPI(text);
+        return JSON.stringify(
+          r.map(function (b) {
+            return [b.ppi, b.hr];
+          })
+        );
+      };
+      T.eq('with no header · a row of 7 fields gives the rate of field 6', hr('2026-01-01T00:00:00.000;800;45;0;1;1;75'), '[[800,75]]');
+      T.eq('with no header · a row of 3 fields gives a null rate, never its error estimate', hr('2026-01-01T00:00:00.000;800;45'), '[[800,null]]');
+      T.eq('with no header · a row of 2 fields gives a null rate, never its interval', hr('2026-01-01T00:00:00.000;250'), '[[250,null]]');
+    });
+
+    /* Tern `v349` · D14. Made-up trains only: 600 device markers 0.19 s after 600 feet, with 4 ms of
+       made-up noise from a fixed generator. */
+    group('PpgDex — the detector stability pairs one marker with one foot, the nearest (D14)', 'ppgdex-dsp · allan · pairing · known-answer', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.detectorStability !== 'function') {
+        T.ok('PPGDSP.detectorStability present', false, 'not exported');
+        return;
+      }
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648 - 0.5;
+      };
+      var feet = [],
+        marks = [];
+      for (var i = 0; i < 600; i++) {
+        feet.push(i + 10);
+        marks.push(i + 10 + 0.19 + 0.008 * rnd());
+      }
+      var withFalse = function (offset) {
+        var a = [];
+        for (var k = 0; k < 600; k++) {
+          if (k % 10 === 0 && offset < 0) a.push(feet[k] + offset);
+          a.push(feet[k]);
+          if (k % 10 === 0 && offset > 0) a.push(feet[k] + offset);
+        }
+        return a;
+      };
+      var clean = P.detectorStability(feet, marks);
+      T.ok('CONTROL · the clean trains give 600 pairs and 100 %', !!clean && clean.nPaired === 600 && clean.pairedPct === 100, JSON.stringify(clean && [clean.nPaired, clean.pairedPct]));
+      var near = function (name, r) {
+        T.eq(name + ' · 600 pairs of 660 feet', JSON.stringify(r && [r.nPaired, r.pairedPct]), '[600,90.9]');
+        T.ok(
+          name + ' · the deviation at the shortest time stays close to the clean case',
+          !!r && !!clean && Math.abs(r.atShortestMs - clean.atShortestMs) <= 0.25 * clean.atShortestMs,
+          JSON.stringify([r && r.atShortestMs, clean && clean.atShortestMs])
+        );
+      };
+      near('a false foot 0.25 s after each tenth foot', P.detectorStability(withFalse(0.25), marks));
+      /* The false foot is 0.1 s BEFORE the true one, so it is 0.29 s from the marker and inside the
+         tolerance. A first claim would give it the marker. In the leg above the false foot is the
+         nearer one to the marker. In each case the foot at the median lag of the record keeps it. */
+      near('a false foot 0.1 s before each tenth foot', P.detectorStability(withFalse(-0.1), marks));
+      var swapped = marks.slice();
+      var tmp = swapped[100];
+      swapped[100] = swapped[300];
+      swapped[300] = tmp;
+      var sw = P.detectorStability(feet, swapped);
+      T.eq('markers out of order give the result of the sorted markers', JSON.stringify(sw && [sw.nPaired, sw.atShortestMs]), JSON.stringify(clean && [clean.nPaired, clean.atShortestMs]));
+      T.eq('the caller keeps its marker list: the sort is on a copy', swapped[100] > swapped[101], true);
+    });
+
+    /* Tern #25122, section 5. The expected rMSSD by age is a formula of the app, and no study has
+       confirmed it as a median. The page thus says "app estimate". */
+    group('PpgDex — the expected rMSSD by age reads as an app estimate, not as a median', 'ppgdex-profile · text · evidence', function (T) {
+      var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('the profile source is readable', prof.length > 2000, String(prof.length));
+      var line = /di\('Expected rMSSD',[^\n]*/.exec(prof);
+      T.ok('the line of the expected rMSSD exists', !!line, 'not found');
+      T.ok('it says "app estimate" beside the age', !!line && line[0].indexOf("'age ' + p.age + ' · app estimate'") >= 0, line ? line[0] : '');
+      T.ok('it does not call the value a median', !!line && !/median/.test(line[0]), line ? line[0] : '');
+    });
+
+    group('PpgDex ∅ — a share over few scored beats draws its count beside it (D15)', 'ppgdex-profile · ppgdex-app · absence · coverage', function (T) {
+      var PF = env.PPGProfile;
+      if (!(PF && typeof PF.beatCountNote === 'function' && typeof PF.withBeatCount === 'function')) {
+        T.ok('PPGProfile loaded with beatCountNote and withBeatCount', false, 'the module did not load, so nothing below was examined');
+        return;
+      }
+      var few = { nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 5 };
+      T.eq('5 scored beats of 330 read as a count', PF.beatCountNote(few), '5 of 330 beats scored');
+      T.eq('the motion share reads the examined count', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 4 }, 'examined'), '4 of 330 beats examined');
+      T.eq('the count goes behind the text', PF.withBeatCount('100% clean beats', few), '100% clean beats \u00b7 5 of 330 beats scored');
+      T.eq('an empty text gives the count alone', PF.withBeatCount('', few), '5 of 330 beats scored');
+      T.eq('the export names are read also', PF.beatCountNote({ beatsScored: 5, beatsMotionUncovered: 325, beatsMotionExamined: 5 }), '5 of 330 beats scored');
+      T.eq('a measured 0 scored beats is a count, not an absence', PF.beatCountNote({ nBeatsScored: 0, nBeatsMotionUncovered: 330 }), '0 of 330 beats scored');
+      T.eq('CONTROL · a fully covered record draws as before', PF.withBeatCount('SQI \u2265 0.5', { nBeatsScored: 330, nBeatsMotionUncovered: 0, nBeatsMotionExamined: 330 }), 'SQI \u2265 0.5');
+      T.eq('CONTROL · a record with no inertial file has no counts and draws as before', PF.withBeatCount('ACC+GYRO', {}, 'examined'), 'ACC+GYRO');
+      T.eq('an absent record gives no note', PF.beatCountNote(null), '');
+      T.eq('an examined count that is absent gives no note, and never "undefined of 330"', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325 }, 'examined'), '');
+      T.eq('a scored count that is absent gives no note', PF.beatCountNote({ nBeatsMotionUncovered: 325 }), '');
+      /* The page half. Each place that draws one of the four values calls the one helper. */
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('ANTI-VACUITY · the page source is loaded', app.length > 10000, 'length ' + app.length);
+      var calls = app.split('PPGProfile.withBeatCount(').length - 1;
+      T.eq('the page calls the helper at its 15 places', calls, 15);
+      T.eq('…4 of them with the examined count, for the motion-rejected share', app.split(", r, 'examined')").length - 1, 4);
+      [
+        ['the status line draws the analyzable share', "r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r)"],
+        ['the tile draws the clean-beat share', "withBeatCount(r.cleanBeatPct + '% clean beats', r)"],
+        ['the tile draws the mean SQI', "{ l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
+        ['the tile draws the motion-rejected share', "withBeatCount('ACC+GYRO gate', r, 'examined')"],
+        ['the quality card draws the analyzable share', "withBeatCount('clean-beat × motion gate', r)"],
+        ['the motion card draws the rejected share', "withBeatCount('idx &gt; 0.5', r, 'examined')"],
+        ['the table draws the mean SQI', "['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
+        ['the export review draws the analyzable share', "withBeatCount(q.analyzablePct + '%', q)"]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' through the helper', app.indexOf(c[1]) >= 0, 'not found: ' + c[1]);
+      });
+      /* The session list draws the rMSSD. That value does not come from the scored beats only, so the count stays off it. */
+      T.ok('the session list draws its rMSSD with no beat count', app.indexOf('rMSSD ${numTxt(s.rmssd)}</div>') >= 0, 'not found');
+      T.ok('…and no call of the helper takes an rMSSD', !/withBeatCount\([^)]*rmssd/.test(app), 'a call names rmssd');
+    });
+
     group('PPGDex §3a — an inertial GAP is not stillness, and an absent driver is not a confidence', 'ppgdex-dsp · regression', function (T) {
       var P = env.PPGDSP;
       if (!(P && typeof P.analyzeMotion === 'function')) {
@@ -151365,6 +152399,111 @@
       T.ok('…because minute ticks are whole minutes', U.scopeAxisTick(600) % 60 === 0 && U.scopeAxisTick(3600) % 60 === 0, 'ticks: ' + U.scopeAxisTick(600) + ', ' + U.scopeAxisTick(3600));
     });
 
+    /* ∅ THREE DRAWINGS GIVE AN ABSENT VALUE NO PLACE (row 2026-12-25-four-ppgdex-drawings-show-an-absent-
+       value-as-a-place, points 1, 3 and 4). The scope wrote 0 for a NaN sample, and 0 is its centre
+       line. `lineChart` printed a NaN mark into the SVG and put a null mark at x = 0. `poincare`
+       dropped a null interval and kept a NaN one. */
+    group('PpgDex drawings give no place to a sample, a mark or an interval that is no number', 'ppgdex-render · absence · render-harness', function (T) {
+      var U = env.PPGUI;
+      if (!U || !U.PPGScope || typeof U.buildEnvelope !== 'function' || typeof U.lineChart !== 'function' || typeof U.poincare !== 'function') {
+        T.skip('env.PPGUI available', 'PPGUI not co-loaded in this runner');
+        return;
+      }
+      function fakeCtx() {
+        var c = { ops: [], fillStyle: '' };
+        ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'fillRect', 'fillText', 'save', 'restore', 'rect', 'clip', 'arc', 'fill', 'strokeRect'].forEach(function (k) {
+          c[k] = function () {
+            c.ops.push({ op: k, a: [].slice.call(arguments) });
+          };
+        });
+        return c;
+      }
+      function scope(disp) {
+        var s = Object.create(U.PPGScope.prototype);
+        s.ctx = fakeCtx();
+        s.canvas = {
+          width: 1008,
+          height: 200,
+          getBoundingClientRect: function () {
+            return { width: 1008, height: 200, left: 0 };
+          }
+        };
+        s.mini = null;
+        s.mctx = null;
+        s.setData({ fs: 50, disp: disp, peakSamp: [], footSamp: [], sqi: [] });
+        return s;
+      }
+      // Point 1 — 200 samples of a sine, with NaN at 50 to 79.
+      var N = 200,
+        i,
+        d = new Float64Array(N),
+        clean = new Float64Array(N);
+      for (i = 0; i < N; i++) {
+        clean[i] = Math.sin((2 * Math.PI * i) / 40);
+        d[i] = i >= 50 && i < 80 ? NaN : clean[i];
+      }
+      var sc = scope(d),
+        sc0 = scope(clean);
+      T.eq('CONTROL · a signal with each sample finite has no mask', sc0.absent, null);
+      var nMask = 0;
+      for (i = 0; i < N; i++) nMask += sc.absent ? sc.absent[i] : 0;
+      T.eq('the mask marks the 30 samples that are NaN', nMask, 30);
+      T.ok('…and the finite samples keep the values of the clean signal', sc.int16[10] === sc0.int16[10] && sc.int16[120] === sc0.int16[120], sc.int16[10] + ' ' + sc0.int16[10]);
+      function trace(s) {
+        s.ctx.ops.length = 0;
+        s.view = { start: 0, span: N };
+        s.draw();
+        var o = s.ctx.ops,
+          k0 = -1;
+        for (var k = 0; k < o.length; k++) if (o[k].op === 'clip') k0 = k;
+        var seg = [];
+        for (k = k0 + 1; k < o.length && o[k].op !== 'stroke'; k++) if (o[k].op === 'moveTo' || o[k].op === 'lineTo') seg.push(o[k].op);
+        return { moves: seg.filter((x) => x === 'moveTo').length, pts: seg.length };
+      }
+      T.eq('CONTROL · the clean trace is one path of 200 points', JSON.stringify(trace(sc0)), '{"moves":1,"pts":200}');
+      T.eq('the trace with the NaN run is two paths of 170 points', JSON.stringify(trace(sc)), '{"moves":2,"pts":170}');
+      var vs = U.PPGScope.prototype._viewScale.call(sc, 50, 29, 1);
+      T.eq('a view of only absent samples takes the scale of the record, not a scale of 0', JSON.stringify([vs.lo, vs.hi]), JSON.stringify([sc.yLo, sc.yHi]));
+      // The envelope: a block of only absent samples holds no range.
+      var a16 = new Int16Array(32),
+        mk = new Uint8Array(32);
+      for (i = 0; i < 32; i++) a16[i] = 100 + i;
+      for (i = 8; i < 16; i++) mk[i] = 1;
+      mk[0] = 1;
+      var e = U.buildEnvelope(a16, 8, mk);
+      T.ok('a block of only absent samples keeps mins above maxs', e.mins[1] > e.maxs[1], e.mins[1] + ' ' + e.maxs[1]);
+      T.eq('a block with one absent sample reads the other seven', JSON.stringify([e.mins[0], e.maxs[0]]), '[101,107]');
+      T.eq('CONTROL · with no mask the envelope is the former one', JSON.stringify([U.buildEnvelope(a16, 8).mins[1], U.buildEnvelope(a16, 8).maxs[1]]), '[108,115]');
+      // A signal of only NaN draws no trace.
+      var allNaN = new Float64Array(N);
+      for (i = 0; i < N; i++) allNaN[i] = NaN;
+      var sn = scope(allNaN);
+      T.eq('a signal of only NaN draws no point', JSON.stringify(trace(sn)), '{"moves":0,"pts":0}');
+      T.ok('…and its y range is finite', Number.isFinite(sn.yLo) && Number.isFinite(sn.yHi) && sn.yHi > sn.yLo, sn.yLo + ' ' + sn.yHi);
+      // Point 3 — marks.
+      var pts = [
+        { x: 0, y: 1 },
+        { x: 1, y: 2 }
+      ];
+      var red = U.COLORS.red;
+      var nLines = function (svg) {
+        return svg.split('stroke="' + red + '"').length - 1;
+      };
+      var svgM = U.lineChart(pts, '#fff', { marks: [NaN, null, undefined, 0.5] });
+      T.eq('of four marks only the finite one draws a line', nLines(svgM), 1);
+      T.ok('…and the SVG holds no NaN', svgM.indexOf('NaN') < 0, 'NaN in the SVG');
+      T.eq('CONTROL · two finite marks draw two lines', nLines(U.lineChart(pts, '#fff', { marks: [0, 0.5] })), 2);
+      // Point 4 — intervals.
+      var dots = function (svg) {
+        return (svg.match(/<circle/g) || []).length;
+      };
+      var pcNaN = U.poincare([800, NaN, 810, 820, 805], 10, 20),
+        pcNull = U.poincare([800, null, 810, 820, 805], 10, 20);
+      T.ok('a NaN interval puts no NaN into the SVG', pcNaN.indexOf('NaN') < 0, 'NaN in the SVG');
+      T.eq('…and it removes its two pairs, as a null interval does', dots(pcNaN) + '=' + dots(pcNull), '2=2');
+      T.eq('CONTROL · five finite intervals draw four pairs', dots(U.poincare([800, 815, 810, 820, 805], 10, 20)), 4);
+    });
+
     /* ════ PPGScope Y SCALE IS PER-WINDOW — owner report 2026-11-07 ════
        A Verity night drew as a flat line with the systolic dots sitting on it, while an O2Ring night
        beside it drew a clean pulse. PPGScope scaled every view to the whole recording's min/max, so
@@ -158884,6 +160023,13 @@
           T.ok(n + ' · CONTROL · the value arm still prints the em dash for an absent rMSSD', /rm != null && !isNaN\(rm\) \? rm : '—'/.test(src), 'the value arm moved');
           return;
         }
+        /* DELIBERATE UPDATE (Tern #25157 section 3): the PpgDex card takes no class from the age value
+           at all, so an absent rMSSD cannot get one. */
+        if (/const sevShown = '';/.test(src)) {
+          T.ok(n + ' · the card and its value take no class', /const sevShown = '';\s*const vcShown = '';/.test(src) && !/rm >= exp/.test(src), 'a class from the age value is back');
+          T.ok(n + ' · CONTROL · the value arm still prints the em dash for an absent rMSSD', /rm != null && !isNaN\(rm\) \? rm : '—'/.test(src), 'the value arm moved');
+          return;
+        }
         T.ok(n + ' · the card asks whether the measurement EXISTS before it grades it', /const rmOk = Number\.isFinite\(rm\);/.test(src), 'rmOk is gone');
         T.ok(n + " · an absent rMSSD gets no severity class, so the card keeps .proj-card's own border", /const sev = !rmOk \? '' :/.test(src), 'the severity arm does not open on !rmOk');
         T.ok(n + ' · …and no value class, so the number keeps the body colour', /const vc = !rmOk \? '' :/.test(src), 'the value-class arm does not open on !rmOk');
@@ -159349,25 +160495,39 @@
       T.ok('the producer defines the ONE predicate beside the cascade', /function ageEntered\(p\)/.test(profSrc), 'predicate helper missing');
       T.ok('the hero note names the absence, never a blank line', /no age is entered, so the analysis ran on the population prior/.test(profSrc), 'the prior-note arm is missing');
       T.ok('…and it offers the remedy only where a measurement waits for it', /\(ratio == null \? '' : ' Enter your age/.test(profSrc), 'the remedy sentence is unconditional');
-      T.eq('both graded subscores fall to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 2);
+      /* 2026-12-23 (board #19919): the rMSSD subscore left the grid, because the hero headline is the
+         rMSSD now. DELIBERATE UPDATE (Tern #25157 section 3): the headline takes no colour on any arm. */
+      /* DELIBERATE UPDATE (Tern #25230 section 2): the pulse HR subscore takes no class from the age value. */
+      T.eq('no subscore takes a class from the age estimate', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
+      T.ok('the pulse HR subscore takes no class', /label: 'Pulse HR',[\s\S]{0,400}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
+      T.ok(
+        'the rMSSD headline takes no colour on any arm',
+        /const css = 'var\(--text2\)';/.test(profSrc) && /else tier = 'ms · not graded · ' \+ rg\.text;/.test(profSrc) && !/color = rg\.grade/.test(profSrc),
+        'the headline has a colour again'
+      );
+      T.ok(
+        'the hero note gives the measured value and the app estimate, and places the value nowhere',
+        /ageNote = `rMSSD \$\{r\.dispRm\} ms\. The app estimate for age \$\{p\.age\} is ~\$\{r\.expRmssd\} ms\.`/.test(profSrc) &&
+          !/<b>above<\/b>|<b>about typical<\/b>|<b>below<\/b>|favourable parasympathetic tone|watch recovery/.test(profSrc),
+        'a comparison word or an advice is back'
+      );
       T.ok(
         'the derived-norms list calls the expectations a prior when nobody entered an age',
         (profSrc.match(/population prior · age not entered/g) || []).length === 2,
         'derived-norm disclosure missing'
       );
-      T.ok('the bench card no longer grades against an unqualified prior', /const exp = r\.ageEntered \? r\.expRmssd : 30;/.test(profSrc), 'bench band still reads the prior');
+      T.ok('the bench card grades against no age value and no flat 30 ms', !/const exp = /.test(profSrc) && !/flat 30 ms because/.test(profSrc), 'the bench card reads a limit again');
       T.ok(
-        'the app rMSSD tile guards its age-norm label AND its grade',
-        // #18394 — the verdict sub and the low-confidence grade sit in front of the same two guards.
-        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) &&
-          /s: !Number\.isFinite\(r\.rmssd\) \|\| r\.hrvLowConfidence \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
-        'rMSSD tile unguarded'
+        'the app rMSSD tile reads the text of the one rule, and takes no class',
+        // #18394 — the verdict sub sits in front. Tern #25157 section 3 — no colour from the age value.
+        /sub: hrvVerdictSub \|\| rmG\.text,\s*s: 'neutral'/.test(appSrc) && !/≥30 good/.test(appSrc) && !/r\.rmssd >= r\.expRmssd/.test(appSrc),
+        'the rMSSD tile has a class or an age norm again'
       );
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
       T.ok(
         'the app Pulse-HR tile guards its age-norm label',
-        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc),
-        'Pulse HR tile unguarded'
+        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc),
+        'Pulse HR tile unguarded, or it names an age norm again'
       );
       T.ok('no card label still reads the age norm unguarded', !/sub: r\.expRHR \?|sub: r\.expRmssd \?/.test(appSrc), 'an unguarded age-norm label remains');
     });
@@ -159465,16 +160625,17 @@
       T.eq('PPG · optical resting HR = round(dispHr)', pp.autoRHR, 55);
       T.approx('PPG · VO₂max base = 15.3·HRmax/RHR', pp.vo2base, 50.1, 0.05);
       T.approx('PPG · VO₂max HRV-adjusted', pp.vo2adj, 51.5, 0.05);
-      T.eq('PPG · HRV score = 1.494·rMSSD − 13.37', pp.hrvScore, 46);
+      /* The HRV Score of PpgDex is REMOVED (owner ruling 2026-12-23, board #19919). The record carries
+         no score key and no reason key at any rMSSD, and the module exports no score function. */
+      T.ok('PPG · the personalised record carries no HRV score key', !('hrvScore' in pp) && !('hrvScoreReason' in pp), JSON.stringify(Object.keys(pp)));
+      T.eq('PPG · the profile module exports no score function', typeof env.PPGProfile.hrvScore, 'undefined');
+      T.ok(
+        'PPG · no rMSSD brings the key back (250, 251, 0, absent)',
+        [250, 251, 0, null].every(function (rm) {
+          return !('hrvScore' in env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 }));
+        })
+      );
       T.eq('PPG · age-expected rMSSD (age 40)', pp.expRmssd, 40);
-      var scoreAt = function (rm) {
-        var q = env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 });
-        return JSON.stringify([q.hrvScore, q.hrvScoreReason]);
-      };
-      T.eq('PPG · an rMSSD of 250 ms still scores, with no reason', scoreAt(250), '[100,null]');
-      T.eq('PPG · an rMSSD above 250 ms gives no score, and says why', scoreAt(251), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an rMSSD of 0 gives no score, and says why', scoreAt(0), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an absent rMSSD gives no score and keeps its own cause', scoreAt(null), '[null,null]');
 
       // ── GlucoDex · type-1 on MDI · lab A1c 7.0 % (age 50) ────────────────────────────
       P._setStore(mk());
@@ -198273,23 +199434,11 @@
         );
       }
 
-      /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
-         ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
-      var a6 = site('A6', /l: 'HRV Score',[\s\S]*?s: (r\.hrvScore == null \|\| r\.hrvLowConfidence \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad')\s*\}/, 'r');
-      T.ok(
-        '🔴 A6 · an HRV score of exactly 45 is OK — the floor is inclusive and scores are integers',
-        a6.all(function (f) {
-          return f({ hrvScore: 45 }) === 'ok';
-        }),
-        JSON.stringify({ got: a6.one({ hrvScore: 45 }) })
-      );
-      T.ok(
-        'A6 · CONTROL · 44 warn · 33 warn · 32 bad · absent neutral',
-        a6.all(function (f) {
-          return f({ hrvScore: 44 }) === 'warn' && f({ hrvScore: 33 }) === 'warn' && f({ hrvScore: 32 }) === 'bad' && f({ hrvScore: null }) === 'neutral';
-        }),
-        JSON.stringify({ a: a6.one({ hrvScore: 44 }), b: a6.one({ hrvScore: 33 }), c: a6.one({ hrvScore: 32 }) })
-      );
+      /* A6 — the HRV-score ladder is REMOVED with the tile (owner ruling 2026-12-23, board #19919). The
+         leg holds the removal: no tile, no score read and no score label in the shipped app source. */
+      var a6Src = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('A6 · the app source is readable', a6Src.length > 2000, String(a6Src.length));
+      T.eq('A6 · the app draws no HRV Score tile and reads no score', (a6Src.match(/l: 'HRV Score'|r\.hrvScore\b|hrvScoreReason/g) || []).length, 0);
 
       /* A7 :659 — the correction-rate ladder. Mutant: `< 5` → `<= 5`, moving the band boundary
          into the ok region while the printed percentage does not move. */
@@ -203365,7 +204514,7 @@
       T.eq('F017 · the empty sidecar names its own token on the record', rec.seamsSidecarErr, 'sidecar-empty');
       T.ok('F017 · the seam state reads that token before no-seam-sidecar', /\(rec && rec\.seamsSidecarErr\) \|\| 'no-seam-sidecar'/.test(src));
       // F020 — beats with no envelope census are not "no beats".
-      T.ok('F020 · the low-confidence reason splits on the clean-beat share', /cleanBeatPct == null\s*\?\s*'no beats were detected/.test(src));
+      T.ok('F020 · the low-confidence reason splits on the clean-beat share', /cleanBeatPct == null\s*\?\s*\(noBeatCause \|\| 'no beats were detected'\)/.test(src));
       // F021 — the own-export loader guards its reach for the shared clock.
       T.eq('F021 · no unguarded sortEventsByClock call in the loader', (src.match(/= Array\.isArray\(json\.ganglior_events\) \? DexClock\./g) || []).length, 0);
       T.ok(

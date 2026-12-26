@@ -56,11 +56,22 @@
     let nAbsent = 0,
       nFlat = 0,
       nEligible = 0;
+    /* A beat can leave before it is eligible on two grounds: its quality is below the limit, or its
+       window runs off the record. Each ground has a counter, so the refusal names the larger group
+       (Tern #25368, M1). The old code named the window for thirty beats of low quality. */
+    let nLowQuality = 0,
+      nOutside = 0;
     const footOffs = [];
     for (let k = 1; k < n - 1; k++) {
-      if (sqi && sqi[k] < 0.5) continue;
+      if (sqi && sqi[k] < 0.5) {
+        nLowQuality++;
+        continue;
+      }
       const p = peaks[k];
-      if (p - pre < 0 || p + post >= bp.length) continue;
+      if (p - pre < 0 || p + post >= bp.length) {
+        nOutside++;
+        continue;
+      }
       nEligible++;
       // normalise this beat foot→peak so amplitude differences don't smear the template
       const fi = Math.round(feet[k]);
@@ -112,12 +123,15 @@
       out.nUsed = used;
       out.nAbsentSkipped = nAbsent;
       out.nFlatSkipped = nFlat;
+      out.nLowQualitySkipped = nLowQuality;
       out.reason = null;
     }
     if (used < 4) {
       if (out) {
         out.reason = !nEligible
-          ? 'no-beat-fits-the-template-window'
+          ? nLowQuality > nOutside
+            ? 'no-beat-of-enough-quality'
+            : 'no-beat-fits-the-template-window'
           : nAbsent >= nEligible
             ? 'every-eligible-beat-holds-an-absent-sample'
             : nFlat >= nEligible
@@ -132,7 +146,7 @@
     const footOff = footOffs.length >= 4 ? Math.round(median(footOffs)) : null;
     const beat = new Float64Array(L);
     for (let j = 0; j < L; j++) beat[j] = median(cols[j]);
-    return { beat, pre, post, L, fs, nUsed: used, footOff, nEligible, nAbsentSkipped: nAbsent, nFlatSkipped: nFlat };
+    return { beat, pre, post, L, fs, nUsed: used, footOff, nEligible, nAbsentSkipped: nAbsent, nFlatSkipped: nFlat, nLowQualitySkipped: nLowQuality };
   }
 
   // ── delineate the median pulse → fiducials + indices ───────────────────────
@@ -156,6 +170,9 @@
     if (footI < 0 || footI >= sysI) return { valid: false, reason: 'foot-outside-template' };
     const footV = beat[footI];
     const amp = sysV - footV || 1;
+    /* ∅ A FLAT TEMPLATE HAS NO WIDTH (Tern #25393). With no amplitude the half level is not on the
+       pulse, both edges sat on the peak, and the width went out as 0 ms. */
+    const noAmp = !(Math.abs(sysV - footV) > 0);
     // first & second derivative
     const d1 = new Float64Array(L),
       d2 = new Float64Array(L);
@@ -188,8 +205,13 @@
     const notchPresent = notchI > 0 && diaI > notchI && diaV - beat[notchI] > 0.015 * amp;
     // half-amplitude pulse width
     const halfV = footV + amp * 0.5;
+    /* ∅ NO CROSSING AFTER THE PEAK IS NO WIDTH (Tern #25368, M5). `rgt` started at `sysI` and stayed
+       there when the pulse did not fall to half amplitude inside the template. The width was then
+       the left half only, and it went out as a measured number. The end of the template is no
+       answer: it is a lower limit, and it would look measured. So the right edge is null, the width
+       is null, and the result names the reason. */
     let l = sysI,
-      rgt = sysI;
+      rgt = /** @type {number | null} */ (null);
     for (let i = sysI; i >= footI; i--) {
       if (beat[i] <= halfV) {
         l = i;
@@ -204,7 +226,7 @@
     }
     const ms = (s) => (s / fs) * 1000;
     const riseTimeMs = ms(sysI - footI);
-    const pulseWidthMs = ms(rgt - l);
+    const pulseWidthMs = noAmp || rgt == null ? null : ms(rgt - l);
     // augmentation index = (P2 − P1)/PP  where P1=systolic, P2=reflected
     let aiPct = null,
       reflectionIndex = null;
@@ -282,10 +304,11 @@
       pre,
       fs,
       L,
-      marks: { footI, sysI, notchI: notchPresent ? notchI : -1, diaI: notchPresent ? diaI : -1, halfL: l, halfR: rgt, footV, sysV, halfV, aI, bI, cI, dI, eI },
+      marks: { footI, sysI, notchI: notchPresent ? notchI : -1, diaI: notchPresent ? diaI : -1, halfL: noAmp ? null : l, halfR: noAmp ? null : rgt, footV, sysV, halfV, aI, bI, cI, dI, eI },
       riseTimeMs: r1(riseTimeMs),
       crestTimeMs: r1(riseTimeMs),
       pulseWidthMs: r1(pulseWidthMs),
+      pulseWidthReason: noAmp ? 'no-pulse-amplitude' : rgt == null ? 'no-half-crossing-after-the-peak' : null,
       dicroticNotchPresent: notchPresent,
       augmentationIndexPct: aiPct,
       reflectionIndex,
@@ -562,7 +585,8 @@
             footOff: mp.footOff,
             nEligible: mp.nEligible,
             nAbsentSkipped: mp.nAbsentSkipped,
-            nFlatSkipped: mp.nFlatSkipped
+            nFlatSkipped: mp.nFlatSkipped,
+            nLowQualitySkipped: mp.nLowQualitySkipped
           }
         : null,
       /* THE POPULATION SURVIVES THE REFUSAL. A null template carried nothing at all, so a reader
@@ -571,6 +595,7 @@
       medianBeatEligible: mpPop.nEligible != null ? mpPop.nEligible : null,
       medianBeatAbsentSkipped: mpPop.nAbsentSkipped != null ? mpPop.nAbsentSkipped : null,
       medianBeatFlatSkipped: mpPop.nFlatSkipped != null ? mpPop.nFlatSkipped : null,
+      medianBeatLowQualitySkipped: mpPop.nLowQualitySkipped != null ? mpPop.nLowQualitySkipped : null,
       delin: del,
       riseTimeMs: del.valid ? del.riseTimeMs : null,
       crestTimeMs: del.valid ? del.crestTimeMs : null,
@@ -582,6 +607,8 @@
       sdppgBA: del.valid ? del.sdppgBA : null,
       sdppgAGI: del.valid ? del.sdppgAGI : null,
       pulseWidthMs: del.valid ? del.pulseWidthMs : null,
+      // Why the width is null: the reason of the template or of the delineation, or the absent right edge.
+      pulseWidthReason: del.valid ? del.pulseWidthReason : del.reason || 'no-median-template',
       perfusionIndexPct: pi,
       perfusionIndexSpan: piPop.nSpan,
       perfusionIndexCoveredAc: piPop.nCoveredAc,

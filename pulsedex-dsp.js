@@ -1815,6 +1815,7 @@
        · read, no row, basis known  → { seams: 0, examined: m, reason: null }      — a MEASURED zero
        · read, rows placed          → { seams: n, examined: m, placed: p, reason: null }
        · read, rows off the axis    → { seams: n, placed: p, reason: 'seams-unplaced-on-axis' }
+       · no mark of a sidecar       → { seams: null, reason: 'seam-sidecar-unreadable' } — see below
      `seams` counts the DECIDABLE rows, placed or not, because the file recorded them either way;
      `placed` is what reached the refusal, and the two differing is itself the finding.
 
@@ -1832,9 +1833,38 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
+  /* SM-1 (Tern #26544) — A SIDECAR THAT NOBODY COULD READ IS NOT A MEASURED ZERO. The text `junk`,
+     an HTML page and a cut first line all parse to an object with no row, and the last arm of the
+     state function then published `seams: 0` about a file that said nothing. The rule has FOUR
+     marks, and all four must be absent: no parameter line, no column header, no final line and no
+     data row. `sawHeader` alone is not the rule, because an old file can have rows and no header.
+     The stream, the bound and the examined count are read too: the parser fills them only from one
+     of the four marks, but the frame road can hand over an object that an older build made, with
+     those keys and without `params`. Such an object keeps the reading it has today.
+     A sidecar with a header and no row keeps its measured 0. */
+  function _pdSeamSidecarUnreadable(sc) {
+    return (
+      !sc.params &&
+      !sc.stream &&
+      !sc.sawHeader &&
+      !(sc.sessions && sc.sessions.length) &&
+      sc.seamsReported == null &&
+      sc.examined == null &&
+      sc.boundMs == null &&
+      !sc.dataRows &&
+      !(sc.rows && sc.rows.length)
+    );
+  }
   function _pdSeamState(src, placed, unplaced) {
     const sc = src && src._seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'no-seam-sidecar' };
+    /* Before the basis arm: that arm would name `seam-basis-no-device-clock`, which is a statement
+       about a stream this file never named. A borrowed reason is the same fault as a borrowed zero. */
+    if (_pdSeamSidecarUnreadable(sc)) {
+      /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
+         file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
+      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'seam-sidecar-unreadable' };
+    }
     if (sc.placedNone) {
       return {
         seams: null,
@@ -4166,7 +4196,7 @@
            ruling exists to forbid. `seams: null` with `seamsReason: 'no-seam-sidecar'` is the honest
            shape of a night nobody recorded seams for. The vocabulary is pre-stated and closed —
            `no-seam-sidecar`, `seam-rows-unplaced`, `seams-unplaced-on-axis`,
-           `seam-basis-no-device-clock`, or `null` beside a measured count — and the same keys ECGDex,
+           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, or `null` beside a measured count — and the same keys ECGDex,
            PpgDex and MotionDex publish, plus this node's `seamsFlatRows` (see `_pdSeamState`). */
         validity: {
           seams: _vSeam.seams,
