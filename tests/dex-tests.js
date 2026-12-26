@@ -131360,10 +131360,17 @@
           return { tMs: T0 + (e[0] + h) * 1e3, deviceStepMs: 8 + e[2] * 1e3, phoneDeltaMs: 8 + e[1] * 1e3, atRelMs: (e[0] + dv) * 1e3 };
         });
       };
-      var at = function (ev) {
+      var at = function (ev, keep) {
         var q = D.parseSensorXYZ(text(ev)),
           r = q.rows || q;
-        return D.placeRecordedAccSeams(rows(ev), r, T0, T0).seamIdx.map(function (x) {
+        return D.placeRecordedAccSeams(
+          rows(ev).filter(function (_, i) {
+            return !keep || keep(ev[i]);
+          }),
+          r,
+          T0,
+          T0
+        ).seamIdx.map(function (x) {
           return x / FS;
         });
       };
@@ -131463,6 +131470,78 @@
         330,
         0.1
       );
+      /* A HOST STEP UNDER 60 S HAS NO SIDECAR ROW, because the box writes a row for a larger step alone. The
+         parser sees the step, so the axis and the seam reader use the same shift. */
+      var box = function (name, ev) {
+        var big = function (e) {
+            return Math.abs(e[1] - e[2]) > 60;
+          },
+          want = ev.filter(big);
+        var got = at(ev, big);
+        T.eq('small host step, ' + name + ': each row of the box has a place', got.length, want.length);
+        want.forEach(function (e, i) {
+          T.approx('small host step, ' + name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+        // After the last device step the axis is at the true time, and after a host step it does not run back.
+        var a = axis(ev),
+          fwd = ev.some(function (e) {
+            return e[2] > 0 && e[2] < 60;
+          });
+        if (ev[ev.length - 1][2]) T.approx('small host step, ' + name + ': the end of the axis is right', a[410 * FS], 410, 0.1);
+        if (!fwd) T.eq('small host step, ' + name + ': the axis does not run back', back(a), null);
+      };
+      [-90, 100].forEach(function (d) {
+        var n = ', then a device step of ' + d + ' s';
+        box('host 50 s back' + n, [
+          [100, -50, 0],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward' + n, [
+          [100, 0, 30],
+          [300, 0, d]
+        ]);
+        box('host 50 s back, device 30 s forward' + n, [
+          [100, -50, 0],
+          [200, 0, 30],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward, host 50 s back' + n, [
+          [100, 0, 30],
+          [200, -50, 0],
+          [300, 0, d]
+        ]);
+        box('host 40 s back two times' + n, [
+          [100, -40, 0],
+          [200, -40, 0],
+          [300, 0, d]
+        ]);
+        box('host 50 s back and 50 s forward' + n, [
+          [100, -50, 0],
+          [200, 50, 0],
+          [300, 0, d]
+        ]);
+      });
+      box('host 50 s back, then 90 s back', [
+        [100, -50, 0],
+        [200, -90, 0],
+        [300, 0, -100]
+      ]);
+      box('host 50 s back, then 90 s forward', [
+        [100, -50, 0],
+        [200, 90, 0]
+      ]);
+      box('host 55 s back two times, then 90 s forward', [
+        [100, -55, 0],
+        [200, -55, 0],
+        [300, 90, 0],
+        [380, 0, -100]
+      ]);
+      box('host 50 s back before each of two device steps', [
+        [80, -50, 0],
+        [160, 0, -100],
+        [240, -50, 0],
+        [320, 0, -100]
+      ]);
     });
 
     group('MotionDex ∅ — a seam row of a host clock step lands on the device axis', 'motiondex-dsp · seam-sidecar · clock-contract', function (T) {
