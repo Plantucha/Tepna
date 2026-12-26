@@ -26,16 +26,27 @@
 #
 # ── WHAT IT DOES INSTEAD OF TRUSTING ITSELF ─────────────────────────────────────────────────────────
 #
-# * FULL STATE SNAPSHOT before and after — measurement status, SDK-mode status, trigger status, and the
-#   PPG/ACC settings menus. Any difference is reported as a SIDE EFFECT against the opcode that caused
-#   it, which is the only way an undocumented write announces itself.
-# * ABORT ON CHANGE. The sweep stops at the first unexplained state change rather than continuing to
-#   poke a device that has just done something unknown. Finding out WHICH opcode did it matters more
-#   than finishing the table.
+# * FULL STATE SNAPSHOT before the sweep and after EACH opcode — measurement status, SDK-mode status,
+#   trigger status, and the PPG/ACC settings menus. Only a clean `invalid_op` skips it: a silent opcode or
+#   one that answers an error can still act. Any difference is reported as a SIDE EFFECT against the opcode
+#   that caused it, which is the only way an undocumented write announces itself.
+# * A REPLY IS A FRAME THAT NAMES ITS REQUEST. The device does not number its replies, so a late one can
+#   arrive while the next opcode waits. Every frame that answers something else is kept in `foreign_frames`.
+# * ABORT ON CHANGE. The sweep stops at the first unexplained state change, or at the first state read with
+#   no answer, rather than continuing to poke a device that has just done something unknown. Finding out
+#   WHICH opcode did it matters more than finishing the table.
 # * KNOWN-DANGEROUS OPS ARE NAMED AND SKIPPED BY DEFAULT. 0x08/0x09 persist across power cycles (an
 #   armed trigger records on every boot); they are already understood, so there is nothing to learn by
 #   firing them and a real cost if a bare call happens to mean "enable".
-# * NOTHING IS LEFT RUNNING — the sweep ends by reading status and stopping anything active.
+# * A RECORDING THAT RAN BEFORE THE SWEEP IS NOT TOUCHED. If the opening status shows an active measurement,
+#   or gives no success reply, the tool sends no unknown opcode and no stop, and it exits 2. Stop the
+#   recording first with the normal tool; there is no override.
+# * NOTHING THE SWEEP STARTED IS LEFT RUNNING — it ends by reading status, stopping only what started during
+#   the sweep, and reading status again.
+# * THE REPORT IS WRITTEN AFTER EACH OPCODE, so a lost link or a killed run keeps the map so far.
+#
+# EXIT: 0 a whole sweep with no change · 1 a change, a state nobody read, or a sweep that stopped · 2 the
+# tool could not look (no consent, a bad range, a refused scan, or a refusal at the opening snapshot).
 #
 #   python probe_pmd_opcodes.py --address … --i-accept-the-risk --json opcodes.json
 #   python probe_pmd_opcodes.py --address … --dry-run          # print the plan, send nothing
@@ -52,6 +63,7 @@ import json
 from bleak import BleakClient, BleakScanner
 
 import polar_pmd as pmd
+from link_guard import require_free_link
 
 # Opcodes this project has established, so a hit is recognised rather than rediscovered.
 KNOWN = {
@@ -74,23 +86,53 @@ SKIP_BY_DEFAULT = {0x08, 0x09}
 SEND_SPACING_S, REPLY_TIMEOUT_S = 0.25, 5.0
 
 
+def _answers(cmd: bytes, frame: bytes) -> bool:
+    """Is `frame` the reply to `cmd`? `[0xF0, op, meas, …]`: the marker, then the opcode asked for, then the
+    measurement type when the command named one (two settings reads differ in nothing else)."""
+    return frame[:2] == bytes([pmd.CTRL_RESPONSE_MARKER, cmd[0]]) and (len(cmd) == 1 or frame[2:3] == cmd[1:2])
+
+
 class Control:
     def __init__(self, client):
         self.client, self.q = client, asyncio.Queue()
+        # Every frame that did not answer the command in hand, in order of arrival.
+        self.foreign: list[dict[str, Any]] = []
 
     async def start(self):
         await self.client.start_notify(pmd.PMD_CONTROL, lambda _s, d: self.q.put_nowait(bytes(d)))
 
+    def _keep(self, cmd: bytes, frame: bytes, before_send: bool) -> None:
+        self.foreign.append(
+            {
+                "during": cmd.hex(),
+                "before_send": before_send,
+                "op": f"{frame[1]:#04x}" if pmd.is_control_response(frame) else None,
+                "frame": frame.hex(),
+            }
+        )
+
     async def send(self, cmd: bytes, timeout: float | None = None):
+        """Send `cmd` and wait for ITS reply, or None.
+
+        Taking the first frame that came made a late reply to a silent opcode the answer of the NEXT one, so
+        the map showed a wrong opcode as existing. Any other frame is kept, and the wait goes on for the rest
+        of the timeout."""
         timeout = REPLY_TIMEOUT_S if timeout is None else timeout
         await asyncio.sleep(SEND_SPACING_S)
         while not self.q.empty():
-            self.q.get_nowait()
+            self._keep(cmd, self.q.get_nowait(), True)
         await self.client.write_gatt_char(pmd.PMD_CONTROL, cmd, response=True)
-        try:
-            return await asyncio.wait_for(self.q.get(), timeout)
-        except asyncio.TimeoutError:
-            return None
+        loop = asyncio.get_running_loop()
+        deadline, remain = loop.time() + timeout, timeout
+        while True:
+            try:
+                frame = await asyncio.wait_for(self.q.get(), remain)
+            except asyncio.TimeoutError:
+                return None
+            if _answers(cmd, frame):
+                return frame
+            self._keep(cmd, frame, False)
+            remain = deadline - loop.time()
 
 
 def status_of(reply) -> tuple[int, str]:
@@ -133,9 +175,95 @@ def diff(a: dict, b: dict) -> dict:
     }
 
 
-async def run(address, adapter, lo, hi, include_dangerous, dry_run) -> dict:
+def _active(reply: bytes | None) -> dict[int, int] | None:
+    """`{measurement type: state}` of each ACTIVE measurement, or None when the reply is not a success.
+
+    Not `pmd.parse_status_response`: it gives `{}` for an error reply, which reads as "nothing runs", and it
+    drops a type that this project has no name for, which would hide a recording of that type."""
+    if reply is None or status_of(reply)[0] != 0x00:
+        return None
+    return {b & 0x3F: b >> 6 for b in reply[5:] if b >> 6}
+
+
+def _meas_name(meas: int) -> str:
+    return pmd.MEAS_NAME.get(meas, f"{meas:#04x}")
+
+
+def _refusal(base: dict) -> str | None:
+    """Why the sweep must not start, read off the opening snapshot; None when it may."""
+    raw = base["measurement_status"]
+    status = bytes.fromhex(raw) if raw else None
+    active = _active(status)
+    if active is None:
+        return (
+            f"the opening status read gave no success reply ({status_of(status)[1]}), so it is unknown if a "
+            "measurement runs — no opcode was swept and nothing was stopped"
+        )
+    if active:
+        names = ", ".join(f"{_meas_name(m)} ({pmd.ACTIVE_NAME[s]})" for m, s in active.items())
+        return f"a measurement already runs: {names} — stop it with the normal tool first; nothing was stopped"
+    unread = [k for k, v in base.items() if v is None]
+    if unread:
+        return f"no answer to the opening read of {', '.join(unread)}, so no effect could be seen — nothing was swept"
+    return None
+
+
+async def _stop_started(cp, out: dict) -> None:
+    """Stop what runs now, and read the status again. The sweep refuses to start while a measurement runs,
+    so whatever runs here started during the sweep. Only the second status read says what stopped: the reply to a
+    stop is recorded, never believed."""
+    out["stopped"] = out["left_running"] = None
+    reply = await cp.send(pmd.status_cmd())
+    active = _active(reply)
+    if active:
+        out["stop_replies"] = {}
+        for m in active:
+            try:
+                out["stop_replies"][_meas_name(m)] = status_of(await cp.send(pmd.stop_cmd(m)))[1]
+            except Exception as exc:  # noqa: BLE001 — one refused stop must not cost the next one
+                out["stop_replies"][_meas_name(m)] = f"{type(exc).__name__}: {exc}"
+        reply = await cp.send(pmd.status_cmd())
+    now = _active(reply)
+    if active is None or now is None:
+        # ∅ ABSENCE-SURVEY 31a3180e5235: "nothing is running" from a read nobody answered, on the step that
+        # promises the sweep leaves nothing running. Unknown, and said so; nothing is stopped blind.
+        out["left_running_reason"] = (
+            f"the final status read gave no success reply ({status_of(reply)[1]}) — whether anything is still "
+            "running is unknown"
+        )
+        return
+    out["stopped"] = [_meas_name(m) for m in active if m not in now]
+    out["left_running"] = [_meas_name(m) for m in now]
+
+
+async def _close(cp, base: dict, out: dict) -> None:
+    """The closing snapshot, then the stops. Each has its own guard: a link lost in the first must not cost
+    the stops, and neither may cost the map."""
+    out["state_after"] = out["net_state_change"] = None
+    try:
+        out["state_after"] = await snapshot(cp)
+        out["net_state_change"] = diff(base, out["state_after"]) or "none"
+    except Exception as exc:  # noqa: BLE001 — a lost link is a finding
+        out["closing_snapshot_error"] = f"{type(exc).__name__}: {exc}"
+    try:
+        await _stop_started(cp, out)
+    except Exception as exc:  # noqa: BLE001
+        out["left_running_reason"] = (
+            f"{type(exc).__name__}: {exc} — the link failed in the final step, so whether anything is still "
+            "running is unknown"
+        )
+
+
+def _flush(path, out) -> None:
+    """Write the report NOW. A report that exists only on a clean exit is lost with the link or the run."""
+    if path:
+        with open(path, "w") as fh:
+            fh.write(json.dumps(out, indent=2, default=str) + "\n")
+
+
+async def run(address, adapter, lo, hi, include_dangerous, dry_run, json_path=None) -> dict:
     plan = [op for op in range(lo, hi + 1) if include_dangerous or op not in SKIP_BY_DEFAULT]
-    out = {
+    out: dict[str, Any] = {
         "address": address,
         "range": f"{lo:#04x}-{hi:#04x}",
         "probed_at": _dt.datetime.now().isoformat(),
@@ -151,65 +279,82 @@ async def run(address, adapter, lo, hi, include_dangerous, dry_run) -> dict:
         out["dry_run"] = "nothing was sent"
         return out
 
-    dev = None
+    _flush(json_path, out)  # a path that cannot be written fails here, before anything is sent
+    dev, scan_errors = None, []
     for _ in range(3):
-        dev = await BleakScanner.find_device_by_address(address, timeout=12.0)
+        try:
+            dev = await BleakScanner.find_device_by_address(address, timeout=12.0)
+        except Exception as exc:  # noqa: BLE001 — the adapter refused, which says nothing about the device
+            scan_errors.append(f"{type(exc).__name__}: {exc}")
+            continue
         if dev:
             break
+    if scan_errors:
+        out["scan_errors"] = scan_errors
     if dev is None:
-        return {**out, "error": "device not found — is it advertising, and is the daemon stopped?"}
+        out["error"] = (
+            "adapter refused to scan — see scan_errors"
+            if scan_errors
+            else "device not found — is it advertising, and is the daemon stopped?"
+        )
+        return out
 
-    async with BleakClient(dev, bluez={"adapter": adapter} if adapter else {}) as c:
-        cp = Control(c)
-        await cp.start()
-        base = await snapshot(cp)
-        out["state_before"] = base
-        results = {}
-        for op in plan:
-            # Annotated: the literal has one `str | None` value, so mypy fixes the value type there
-            # and every later row — a bool for `exists`, a dict for `side_effect` — reads as a
-            # mismatch. This is a probe record with heterogeneous fields by design.
-            entry: dict[str, Any] = {"known_as": KNOWN.get(op)}
-            try:
-                code, name = status_of(await cp.send(bytes([op])))
-            except Exception as exc:  # noqa: BLE001 — an ATT refusal is a result
-                entry["gatt_refused"] = f"{type(exc).__name__}: {exc}"
-                results[f"{op:#04x}"] = entry
-                out["aborted_at"] = f"{op:#04x}"
-                out["abort_reason"] = "link refused — cannot distinguish device state from link state"
-                break
-            entry["status"] = name
-            entry["exists"] = code != 0x01 and code != pmd.NO_ACK
-            entry["executed_bare"] = code == 0x00
-            results[f"{op:#04x}"] = entry
-            # A bare call that returned ok DID something. Snapshot immediately and stop if it shows.
-            if code == 0x00 and op not in (0x05, 0x06, 0x07):
-                d = diff(base, await snapshot(cp))
-                if d:
-                    entry["side_effect"] = d
-                    out["aborted_at"] = f"{op:#04x}"
-                    out["abort_reason"] = "state changed — stopping rather than poking further"
+    # THE REPORT HOLDS THE LIVE DICTS, and the whole session is inside a guard: a lost link is recorded as a
+    # finding and never erases the findings before it.
+    results: dict[str, Any] = {}
+    out["opcodes"] = results
+    try:
+        async with BleakClient(dev, bluez={"adapter": adapter} if adapter else {}) as c:
+            cp = Control(c)
+            out["foreign_frames"] = cp.foreign
+            await cp.start()
+            base = await snapshot(cp)
+            out["state_before"] = base
+            refused = _refusal(base)
+            if refused:
+                out["refused"] = refused
+                return out
+            for op in plan:
+                key = f"{op:#04x}"
+                entry: dict[str, Any] = {"known_as": KNOWN.get(op)}
+                results[key] = entry
+                stop = None
+                mark = len(cp.foreign)
+                try:
+                    code, entry["status"] = status_of(await cp.send(bytes([op])))
+                    # A silent opcode and a frame with no status byte say neither "exists" nor "absent".
+                    seen = code != pmd.NO_ACK
+                    entry["exists"] = code != 0x01 if seen else None
+                    entry["executed_bare"] = code == 0x00 if seen else None
+                    # A frame drained before the send answers an earlier command, so it is not of this opcode.
+                    foreign = [f for f in cp.foreign[mark:] if not f["before_send"]]
+                    if foreign:
+                        entry["foreign_frames"] = foreign
+                    _flush(json_path, out)
+                    if code != 0x01 or foreign:
+                        d = diff(base, await snapshot(cp))
+                        if d:
+                            entry["side_effect"] = d
+                            stop = (
+                                f"a state read after {key} had no answer, so its effect is unknown — "
+                                "stopping rather than poking further"
+                                if all("unread" in v for v in d.values())
+                                else f"state changed after {key} — stopping rather than poking further"
+                            )
+                except Exception as exc:  # noqa: BLE001 — an ATT refusal is a result
+                    # ADD the error, never replace the record: a reply read before the raise is a fact.
+                    if "status" in entry:
+                        entry["error"] = f"{type(exc).__name__}: {exc}"
+                        stop = f"the check after {key} failed, so its effect is unknown — stopping"
+                    else:
+                        entry["gatt_refused"] = f"{type(exc).__name__}: {exc}"
+                        stop = "link refused — cannot distinguish device state from link state"
+                if stop is not None:
+                    out["aborted_at"], out["abort_reason"] = key, stop
                     break
-        out["opcodes"] = results
-        after = await snapshot(cp)
-        out["state_after"] = after
-        out["net_state_change"] = diff(base, after) or "none"
-        # Never leave anything running.
-        raw = await cp.send(bytes([0x05]))
-        if raw is None:
-            # ∅ ABSENCE-SURVEY 31a3180e5235: an unanswered status read parsed to {} and published
-            # `left_running: []` — "nothing is running" from a read nobody answered, on the step that
-            # promises the sweep leaves nothing running. Unknown, and said so; nothing is stopped blind.
-            out["left_running"] = None
-            out["left_running_reason"] = (
-                "the final status read was not answered — whether anything is still running is unknown"
-            )
-            return out
-        st = pmd.parse_status_response(raw)
-        active = [m for m, s in st.items() if s != pmd.NO_MEASUREMENT]
-        for m in active:
-            await cp.send(pmd.stop_cmd(m))
-        out["left_running"] = [pmd.MEAS_NAME.get(m, hex(m)) for m in active]
+            await _close(cp, base, out)
+    except Exception as exc:  # noqa: BLE001
+        out["link_lost"] = f"{type(exc).__name__}: {exc}"
     return out
 
 
@@ -237,16 +382,21 @@ def main(argv=None) -> int:
             "A bare probe of an undocumented parameterless opcode EXECUTES it."
         )
         return 2
-    res = asyncio.run(run(a.address, a.adapter, a.lo, a.hi, a.include_dangerous, a.dry_run))
-    text = json.dumps(res, indent=2, default=str)
-    if a.json_path:
-        with open(a.json_path, "w") as fh:
-            fh.write(text + "\n")
-    print(text)
+    if not 0x00 <= a.lo <= a.hi <= 0xFF:
+        print(f"refusing: an opcode is one byte, and --from must not be above --to (got {a.lo:#04x} to {a.hi:#04x})")
+        return 2
+    if not a.dry_run:
+        require_free_link()
+    res = asyncio.run(run(a.address, a.adapter, a.lo, a.hi, a.include_dangerous, a.dry_run, a.json_path))
+    print(json.dumps(res, indent=2, default=str))
+    _flush(a.json_path, res)
+    if res.get("refused") or (res.get("error") and res.get("scan_errors")):
+        return 2  # the tool could not look: no opcode was swept, so this is neither a pass nor a finding
     # A sweep that promises to leave nothing running, and could not read whether anything is, did not
     # keep its promise: exit 1, as for an effect nobody saw (Tern #24406). The opcode map stays in the report.
-    unseen_end = "left_running" in res and res["left_running"] is None
-    return 1 if res.get("error") or res.get("aborted_at") or unseen_end else 0
+    moved = res.get("net_state_change", "none") != "none"  # a change, a key nobody read, or no closing snapshot
+    still = res.get("left_running", []) != []  # still running, or nobody could read it
+    return 1 if res.get("error") or res.get("aborted_at") or res.get("link_lost") or moved or still else 0
 
 
 if __name__ == "__main__":

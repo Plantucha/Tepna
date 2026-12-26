@@ -34,6 +34,7 @@ def _bounded_waits(monkeypatch):
         return await real(aw, timeout)
 
     monkeypatch.setattr(asyncio, "wait_for", bounded)
+    monkeypatch.setattr(pms, "require_free_link", lambda: None)  # no test asks this machine for its daemon
 
 
 def _fake_run_returning(mod, monkeypatch, result, seen=None):
@@ -113,7 +114,7 @@ def test_pmd_main_defaults_are_the_whole_documented_space(monkeypatch, capsys):
     _fake_run_returning(pms, monkeypatch, {}, seen)
     assert pms.main(["--address", "AA:BB", "--adapter", "hci1", "--i-accept-the-risk", "--include-dangerous"]) == 0
     capsys.readouterr()
-    assert seen["args"] == ("AA:BB", "hci1", 0x00, 0x3F, True, False)
+    assert seen["args"] == ("AA:BB", "hci1", 0x00, 0x3F, True, False, None)
 
 
 def test_pmd_main_requires_an_address():
