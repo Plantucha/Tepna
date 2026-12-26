@@ -883,7 +883,7 @@ def main():
     ap.add_argument(
         "--list", action="store_true", help="list the store and exit — the dry path, sends no START/DATA frames"
     )
-    ap.add_argument("--adapter", default=None, help="BlueZ adapter e.g. hci1 (omit = default)")
+    ap.add_argument("--adapter", help="BlueZ adapter e.g. hci1 (omit = default)")
     ap.add_argument("--serial", default="0000")
     ap.add_argument("--wait", type=int, default=0, help="seconds to keep retrying if the ring is asleep")
     # THE GUARD BELOW STAYS THE DEFAULT. This flag is the owner-authorised first contact and nothing
