@@ -421,6 +421,66 @@ def test_kill_of_a_leader_that_IGNORES_SIGTERM_still_ends_the_group():
     assert _dies_within(gpid), f"grandchild {gpid} outlived a leader that ignored SIGTERM"
 
 
+@pytest.mark.parametrize("lead", [False, True])
+def test_a_cancel_in_the_grace_still_kills_and_reaps_the_child(lead):
+    """Row `2026-12-26-a-second-cancel-stops-kill-before-the-sigkill`. The cancel left `kill` between SIGTERM
+    and SIGKILL, so a child that ignores SIGTERM lived on. The cancel itself must still reach the caller."""
+
+    async def go():
+        code = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('up', flush=True)\ntime.sleep(30)"
+        p = await asyncio.create_subprocess_exec(
+            sys.executable, "-c", code, stdout=asyncio.subprocess.PIPE, start_new_session=lead
+        )
+        assert await p.stdout.readline() == b"up\n"
+        task = asyncio.create_task(proc_util.kill(p))
+        await asyncio.sleep(0.2)
+        assert _alive(p.pid), "CONTROL: the child must be in the grace when the cancel arrives"
+        task.cancel()
+        try:
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            return _alive(p.pid), p.returncode
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                p.kill()
+
+    assert _run(go()) == (False, -signal.SIGKILL)
+
+
+@pytest.mark.parametrize("cancels", [1, 2])
+def test_a_cancel_never_skips_a_step_of_the_ladder(monkeypatch, caplog, cancels):
+    """One cancel lands in the grace, and a second one in the reap. The group gets its SIGKILL in each case."""
+    sent = []
+    monkeypatch.setattr(proc_util, "_leads_own_group", lambda pid: True)
+    monkeypatch.setattr(proc_util, "_killpg", lambda pgid, sig: sent.append((pgid, sig)))
+    monkeypatch.setattr(proc_util, "_REAP_S", 0.05)
+
+    class P:
+        pid = 4242
+        returncode = None
+
+        def kill(self):
+            sent.append("kill")
+
+        async def wait(self):
+            await asyncio.sleep(3600)
+
+    async def go():
+        task = asyncio.create_task(proc_util.kill(P()))
+        for _ in range(cancels):
+            await asyncio.sleep(0.01)
+            task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(asyncio.shield(task), timeout=2)
+
+    with caplog.at_level("WARNING", logger="tepna-capture"):
+        _run(go())
+    assert sent == [(4242, signal.SIGTERM), "kill", (4242, signal.SIGKILL)]
+    assert [r.getMessage() for r in caplog.records] == [
+        "[PROC] pid 4242 did not stop on SIGTERM before a cancel of its caller and got SIGKILL; it still runs after SIGKILL"
+    ]
+
+
 def test_kill_bounds_the_GROUP_GRACE_rather_than_waiting_forever(monkeypatch):
     """`wait_for(proc.wait(), _GROUP_GRACE_S)`. The grace lets a leader with a tail to flush write it,
     and a leader that never exits must not hold the teardown open for the daemon's lifetime.

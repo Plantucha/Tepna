@@ -149,23 +149,33 @@ async def kill(proc) -> None:
     elif getattr(proc, "returncode", None) is None:
         with contextlib.suppress(ProcessLookupError, OSError, ValueError):
             proc.terminate()  # to the pid alone, never to its group: that group is ours
-    with contextlib.suppress(Exception):
-        await asyncio.wait_for(proc.wait(), _GROUP_GRACE_S)
-    ignored = getattr(proc, "returncode", None) is None
-    if ignored:
-        with contextlib.suppress(ProcessLookupError, OSError, ValueError):
-            proc.kill()
-    with contextlib.suppress(Exception):
-        await asyncio.wait_for(proc.wait(), _REAP_S)
-    if lead:
-        # AFTER the reap, because a descendant can outlive the leader. SIGKILL is unrefusable and a
-        # group whose last member is gone raises ProcessLookupError, which `_killpg` swallows.
-        _killpg(pid, signal.SIGKILL)
-    if ignored:
-        left = "" if lead else "; a command that it started can still run"
-        if getattr(proc, "returncode", None) is None:
-            left = "; it still runs after SIGKILL" + left
-        _log.warning("[PROC] pid %s did not stop on SIGTERM and got SIGKILL%s", pid, left)
+    # 🔴 EACH STEP AFTER SIGTERM IS IN A `finally`. `suppress(Exception)` does not hold a `CancelledError`,
+    # so a cancel of the caller in the grace left here before SIGKILL, and a child that ignores SIGTERM
+    # lived on (row `2026-12-26-a-second-cancel-stops-kill-before-the-sigkill`). The cancel still reaches
+    # the caller, after a reap of at most `_REAP_S`.
+    cut = " before a cancel of its caller"
+    try:
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(proc.wait(), _GROUP_GRACE_S)
+        cut = ""
+    finally:
+        ignored = getattr(proc, "returncode", None) is None
+        if ignored:
+            with contextlib.suppress(ProcessLookupError, OSError, ValueError):
+                proc.kill()
+        try:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(proc.wait(), _REAP_S)
+        finally:
+            if lead:
+                # AFTER the reap, because a descendant can outlive the leader. SIGKILL is unrefusable and a
+                # group whose last member is gone raises ProcessLookupError, which `_killpg` swallows.
+                _killpg(pid, signal.SIGKILL)
+            if ignored:
+                left = "" if lead else "; a command that it started can still run"
+                if getattr(proc, "returncode", None) is None:
+                    left = "; it still runs after SIGKILL" + left
+                _log.warning("[PROC] pid %s did not stop on SIGTERM%s and got SIGKILL%s", pid, cut, left)
 
 
 def run_sudo(argv: list[str], *, timeout: float, input: str | None = None, **kw) -> subprocess.CompletedProcess:
