@@ -313,13 +313,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (nm && nm.usageHours != null && isFinite(nm.usageHours)) return { h: nm.usageHours, word: ' h mask-on' };
     return null;
   }
+  /* EDF-1 (board #26741) — the scored events of a set with no therapy file stand in no index. */
+  function _cpEventOnlyClause(night) {
+    var x = night && night.eventOnlySets;
+    if (!x || !(x.sets > 0)) return '';
+    return ' \u00b7 ' + x.events + ' scored event' + (x.events === 1 ? '' : 's') + ' not counted: ' + (x.sets === 1 ? 'a session' : x.sets + ' sessions') + ' with no therapy file';
+  }
   function _cpAhiSub(nm, night) {
     /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
        bare token does not tell a reader that the device kept scoring after the mask came off. The
        dictionary above already holds the sentence for every token the node can write. */
-    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
+    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return (nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored') + _cpEventOnlyClause(night);
     var span = _cpScoredSpan(nm);
-    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night);
+    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night) + _cpEventOnlyClause(night);
   }
 
   function renderKPIs(night) {
@@ -468,6 +474,18 @@ import { CpapDsp } from './cpapdex-dsp.js';
      therapy and no event from an hour that carried no therapy. `coverageKnown` is false when no
      session states both an anchor and an end — then `coveredMin` is null and the drawer keeps its
      old glyph, rather than painting every hour as unmeasured. Tern batch 130 F1. */
+  /* ∅ CRR-2 — a session states a null event count, or `eveObserved: false`, when its files carry no
+     event lane. A session that states neither (the codegen road) is not such a session. */
+  function _cpEventLane(s) {
+    return !(s && (s.nEvents === null || (s.metrics && s.metrics.eveObserved === false)));
+  }
+  function _cpNoEventLane(night) {
+    var ss = (night && night.sessions) || [];
+    return ss.length > 0 && !ss.some(_cpEventLane);
+  }
+  /* A count of one hour is a rate per hour only over a full hour of scored mask-on time. */
+  var CP_FULL_HOUR_MIN = 59.5;
+  var CP_BAR_UNGRADED = 'rgba(125,133,144,.55)';
   function ahiByHourBuckets(night) {
     var t0 = night && night.t0Ms;
     var hasT0 = t0 != null && isFinite(t0);
@@ -503,32 +521,45 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var sessionsWithRuns = 0;
     ((night && night.sessions) || []).forEach(function (sn) {
       var runs = sn && sn.maskOnSpans;
-      if (runs && runs.length) {
+      var scored = _cpEventLane(sn);
+      // An empty list is a mask that was never on, and it covers nothing. Unknown runs are `null`.
+      if (Array.isArray(runs)) {
         sessionsWithRuns++;
         runs.forEach(function (r) {
-          if (r && isFinite(r.a) && isFinite(r.b) && r.b > r.a) covSpans.push({ a: r.a, b: r.b });
+          if (r && isFinite(r.a) && isFinite(r.b) && r.b > r.a) covSpans.push({ a: r.a, b: r.b, scored: scored });
         });
         return;
       }
       var a = sn && sn.t0Ms,
         b = sn && sn.endMs;
-      if (a != null && isFinite(a) && b != null && isFinite(b) && b > a) covSpans.push({ a: a, b: b });
+      if (a != null && isFinite(a) && b != null && isFinite(b) && b > a) covSpans.push({ a: a, b: b, scored: scored });
     });
     var coverageBasis = coverageKnown ? (sessionsWithRuns ? 'mask-on-runs' : 'session-span') : null;
-    var coveredMin = coverageKnown
-      ? new Array(hours).fill(0).map(function (_z, i) {
-          var lo = t0 + i * 3600000,
-            hi = lo + 3600000;
-          return +covSpans
-            .reduce(function (m, x) {
-              return m + Math.max(0, Math.min(hi, x.b) - Math.max(lo, x.a)) / 60000;
-            }, 0)
-            .toFixed(1);
-        })
+    var minutesPerHour = function (list) {
+      return new Array(hours).fill(0).map(function (_z, i) {
+        var lo = t0 + i * 3600000,
+          hi = lo + 3600000;
+        return +list
+          .reduce(function (m, x) {
+            return m + Math.max(0, Math.min(hi, x.b) - Math.max(lo, x.a)) / 60000;
+          }, 0)
+          .toFixed(1);
+      });
+    };
+    var coveredMin = coverageKnown ? minutesPerHour(covSpans) : null;
+    /* ∅ CRR-2 — the minutes that a session WITH an event lane covers. An hour that only sessions
+       with no event lane cover has no event count, and 0 there is not a quiet hour. */
+    var scoredMin = coverageKnown
+      ? minutesPerHour(
+          covSpans.filter(function (x) {
+            return x.scored;
+          })
+        )
       : null;
     var buckets = new Array(hours).fill(0),
       untimed = 0,
-      outside = 0;
+      outside = 0,
+      offMask = 0;
     ((night && night.sessions) || []).forEach(function (s) {
       (s.events || []).forEach(function (ev) {
         if (ev.type === 'RE') return;
@@ -542,9 +573,29 @@ import { CpapDsp } from './cpapdex-dsp.js';
         var hi = Math.floor((tMs - t0) / 3600000);
         if (hi >= 0 && hi < hours) buckets[hi]++;
         else outside++;
+        /* CRR-3 — the test of `_cpEventsInSpans`, which decides what the index counts. An absent
+           list of runs partitions nothing, there and here. */
+        if (
+          Array.isArray(s.maskOnSpans) &&
+          !s.maskOnSpans.some(function (r) {
+            return r && tMs >= r.a && tMs <= r.b;
+          })
+        )
+          offMask++;
       });
     });
-    return { hours: hours, buckets: buckets, untimed: untimed, outside: outside, coveredMin: coveredMin, coverageKnown: coverageKnown, axisBasis: axisBasis, coverageBasis: coverageBasis };
+    return {
+      hours: hours,
+      buckets: buckets,
+      untimed: untimed,
+      outside: outside,
+      offMask: offMask,
+      coveredMin: coveredMin,
+      scoredMin: scoredMin,
+      coverageKnown: coverageKnown,
+      axisBasis: axisBasis,
+      coverageBasis: coverageBasis
+    };
   }
   function drawAhiByHour(cv, night) {
     if (!cv) return;
@@ -555,6 +606,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       H = 150,
       ctx = _prep(cv, W, H);
     ctx.clearRect(0, 0, W, H);
+    // The card states the absence in words; a bar here would state a count nobody made.
+    if (_cpNoEventLane(night)) return;
     var padL = 30,
       padB = 22,
       padT = 10,
@@ -589,7 +642,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
        height, and the note below counts them. `coveredMin` is null when no session states an anchor
        and an end: the chart then cannot tell the two apart, and keeps the old bar rather than
        claiming either. Tern batch 130 F1. */
-    var unmeasuredHours = 0;
+    var unmeasuredHours = 0,
+      unscoredHours = 0;
     for (var i = 0; i < hours; i++) {
       var v = buckets[i],
         bh = (v / max) * gh,
@@ -598,25 +652,33 @@ import { CpapDsp } from './cpapdex-dsp.js';
         rx = x + (bw - rw) / 2,
         ry = padT + gh - Math.max(bh, 2);
       var unmeasured = B.coveredMin != null && B.coveredMin[i] === 0;
-      if (unmeasured) {
+      var unscored = !unmeasured && B.scoredMin != null && B.scoredMin[i] === 0;
+      if (unmeasured || unscored) {
         /* A SHADED SLOT, not a bar: the glyph spans the whole plot height at a tenth of the bars'
            opacity, so it reads as a band with no value rather than as a tall measurement. A fill is
            also the only op every lane records, so the suite can assert the glyph. */
-        unmeasuredHours++;
+        if (unmeasured) unmeasuredHours++;
+        else unscoredHours++;
         ctx.fillStyle = 'rgba(125,133,144,.10)';
         ctx.fillRect(rx, padT, rw, gh);
       } else {
-        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : { ok: green, warn: amber, bad: red }[bandOf('residualAHI', v)] || txt;
+        /* CRR-4 — the bands are per hour. A part hour, or an hour of unknown coverage, holds a count
+           and no rate, so it takes no band colour. */
+        var fullHour = B.scoredMin != null && B.scoredMin[i] >= CP_FULL_HOUR_MIN;
+        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : (fullHour && { ok: green, warn: amber, bad: red }[bandOf('residualAHI', v)]) || CP_BAR_UNGRADED;
         ctx.fillRect(rx, ry, rw, Math.max(bh, 2));
       }
       ctx.fillStyle = txt;
       ctx.fillText('h' + (i + 1), x + bw / 2, padT + gh + 5);
     }
-    if (unmeasuredHours) {
+    var slotNotes = [];
+    if (unmeasuredHours) slotNotes.push(unmeasuredHours + ' hour' + (unmeasuredHours === 1 ? '' : 's') + ' off mask');
+    if (unscoredHours) slotNotes.push(unscoredHours + ' hour' + (unscoredHours === 1 ? '' : 's') + ' with no event lane');
+    if (slotNotes.length) {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = txt;
-      ctx.fillText(unmeasuredHours + ' hour' + (unmeasuredHours === 1 ? '' : 's') + ' off mask', padL + 2, padT);
+      ctx.fillText(slotNotes.join(' · '), padL + 2, padT);
     }
     /* The bars say where events fell. This says how many carried no time, so an untimed event is
        a stated absence rather than a bar. */
@@ -705,13 +767,31 @@ import { CpapDsp } from './cpapdex-dsp.js';
     );
   }
 
+  /* CRR-3 — why the bars and the index differ. The index counts the events of the mask-on runs only. */
+  function _cpOffMaskNote(night) {
+    var B = ahiByHourBuckets(night),
+      out = [];
+    var one = function (n) {
+      return n + (n === 1 ? ' event' : ' events');
+    };
+    if (B.offMask)
+      out.push(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.');
+    if (B.outside) out.push(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.');
+    return out.length ? '<div class="legend-row">' + esc(out.join(' ')) + '</div>' : '';
+  }
   function residualCard(night) {
     var nm = night.metrics || {};
+    var chart = _cpNoEventLane(night)
+      ? '<div class="legend-row">No hourly bars: ' + esc(_cpReason('no-eve-lane')) + '.</div>'
+      : '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
+        '<div class="legend-row">' +
+        evBadge('residualAHI') +
+        'events in each hour from the start of the night · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span> · gray: no full hour of scored mask-on time, so no band</div>' +
+        _cpOffMaskNote(night);
     return (
       '<div class="card">' +
       cardHead('Residual Events', 'device-scored EVE/CSL · the airflow ground truth', 'residualAHI') +
-      '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
-      '<div class="legend-row">apneas + hypopneas per therapy hour · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span></div>' +
+      chart +
       _cpUnknownAnnotations(nm) +
       '<div class="metric-grid" style="margin-top:14px">' +
       metricTile('residualAHI', fband('residualAHI', nm.residualAHI, 2), bandOf('residualAHI', nm.residualAHI)) +
@@ -1038,6 +1118,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           (D ? D.fmtClock(s.endMs) : '') +
           '</span>' +
           '<span class="sess-meta">' +
+          // An absent span prints a dash, and a dash has no grade.
+          (s.durMin != null && isFinite(s.durMin) ? evBadge('recordedHours') : '') +
           fnum(s.durMin, 0) +
           ' min · ' +
           /* ∅ Tern batch 215 (266 S3) — the row prints the node's own mask-on hours, which the
@@ -1106,11 +1188,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
           esc(metaBits.join(' · ')) +
           '</span>' +
           '<span class="evt-conf">' +
-          evBadge('eventConf') +
+          // fnum prints a dash for an absent number, and a dash has no grade.
+          (e.conf != null && isFinite(e.conf) ? evBadge('eventConf') : '') +
           'conf ' +
           fnum(e.conf, 2) +
           ' · ' +
-          evBadge('eventSqi') +
+          (e.sqi != null && isFinite(e.sqi) ? evBadge('eventSqi') : '') +
           'sqi ' +
           fnum(e.sqi, 2) +
           '</span>' +
@@ -1126,7 +1209,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
    MULTI-NIGHT LONGITUDINAL (OxyDex-style) — trends across loaded nights
    ════════════════════════════════════════════════════════════════════════ */
   var TREND_COL = { improving: 'var(--green)', declining: 'var(--red)', stable: 'var(--text3)', insufficient: 'var(--text4)', '—': 'var(--text4)' };
-  function drawNightTrend(cv, nights, id) {
+  function drawNightTrend(cv, nights, id, trendWord) {
     if (!cv || !global.CPAPCross) return;
     var def = global.CPAPCross.CPAP_DEFS[id];
     if (!def) return;
@@ -1157,8 +1240,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       gw = W - pad * 2,
       gh = H - pad * 2,
       n = vals.length;
-    var col = def.good === 'down' ? (vals[lastIdx(vals)] <= pts[0] ? _css('--green') : _css('--red')) : vals[lastIdx(vals)] >= pts[0] ? _css('--green') : _css('--red');
-    col = col || '#58a6ff';
+    /* CRR-8 — the line takes the colour of the trend word beside it. The first and the last night
+       alone graded a line that the word calls stable. With no word the line is neutral. */
+    var tok = /^var\((--[\w-]+)\)$/.exec(TREND_COL[trendWord] || '');
+    var col = (tok && _css(tok[1])) || { improving: '#3fb950', declining: '#f85149' }[trendWord] || '#7d8590';
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.6;
     /* ∅ A LINE ACROSS AN ABSENT NIGHT ASSERTS A CONTINUITY NOBODY MEASURED. The loop skipped a null
@@ -1352,6 +1437,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '</span>' +
           '<canvas class="chart trend-spark" data-trend="' +
           id +
+          '" data-trend-word="' +
+          esc(tl) +
           '" style="width:120px;height:34px"></canvas>' +
           '</div>';
       });
@@ -1468,6 +1555,30 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return 'fills the gap — the sessions of this night refused their on-device SA2 oximetry for different reasons (' + reasons.join(', ') + ')';
   }
 
+  /* A borrowed record whose values are not used: which record, how far away in time, and why. */
+  function _cpMinWords(min) {
+    var m = Math.abs(min);
+    return m >= 90 ? fnum(m / 60, 1) + ' h' : fnum(m, 0) + ' min';
+  }
+  function peerRefusedNote(p) {
+    var D = global.CpapDsp,
+      start = p.peerStartMs != null && D ? ' of ' + D.fmtDateTime(p.peerStartMs) : '';
+    var where =
+      p.gapMin != null
+        ? p.gapMin === 0
+          ? 'touches this night and shares no time with it'
+          : p.gapMin > 0
+            ? 'starts ' + _cpMinWords(p.gapMin) + ' after this night ends'
+            : 'ends ' + _cpMinWords(p.gapMin) + ' before this night starts'
+        : p.startOffsetMin == null
+          ? 'has no measured place against this night'
+          : p.startOffsetMin === 0
+            ? 'starts with this night'
+            : 'starts ' + _cpMinWords(p.startOffsetMin) + (p.startOffsetMin > 0 ? ' after' : ' before') + ' this night starts';
+    var why = p.overlapPct == null ? 'The time that both records share is not measured' : evBadge('peerOverlap') + 'It covers ' + p.overlapPct + '% of this night, and the limit is 10%';
+    return '<div class="xn-note">Not used: the ' + esc(p.source) + ' record' + esc(start) + ' ' + where + '. ' + why + ', so none of its values is shown.</div>';
+  }
+
   function crossNodeCard(night) {
     var CN = global.CpapCoimport;
     if (!CN) return '';
@@ -1477,7 +1588,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
       aut = cn.autonomic;
     var body = '';
 
-    if (oxi) {
+    if (oxi && oxi.valuesReason)
+      body += '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex<span class="xn-ov">not used</span></div>' + peerRefusedNote(oxi) + '</div>';
+    else if (oxi) {
       var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : sa2RefusalNote(oxi.nativeReasons);
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
@@ -1488,7 +1601,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
         nativeNote +
         '.</div>' +
         '<div class="metric-grid" style="margin-top:8px">' +
-        metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external') +
+        (oxi.odi == null && oxi.odi4 != null
+          ? metricTile('odi4', fnum(oxi.odi4, 2), 'neutral', '4 % falls, no band')
+          : metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external')) +
         metricTile('t90Pct', fband('t90Pct', oxi.t90, 2), bandOf('t90Pct', oxi.t90), 'OxyDex') +
         metricTile('spo2Nadir', fband('spo2Nadir', oxi.nadir, 0), bandOf('spo2Nadir', oxi.nadir), 'OxyDex') +
         metricTile('spo2Mean', fband('spo2Mean', oxi.mean, 1), bandOf('spo2Mean', oxi.mean), 'OxyDex') +
@@ -1498,23 +1613,40 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '<div class="xn-conc xn-' +
           (concordOk(cn.concordance) ? 'ok' : 'warn') +
           '">🔗 AHI ' +
+          evBadge('residualAHI') +
           fnum(cn.ahi, 1) +
           ' ↔ external ODI ' +
+          evBadge('odi') +
           fband('odi', oxi.odi, 1) +
           ': <b>' +
           esc(cn.concordance) +
           '</b> — ' +
           esc(cn.concordanceNote) +
           '.</div>';
+      else if (cn.concordanceNote) body += '<div class="xn-note">No AHI ↔ ODI verdict: ' + esc(cn.concordanceNote) + '.</div>';
       body += '</div>';
     }
 
-    if (aut) {
+    if (aut && aut.valuesReason)
+      body += '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex<span class="xn-ov">not used</span></div>' + peerRefusedNote(aut) + '</div>';
+    else if (aut) {
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#FF6B7A">⊕ Autonomic corroboration · ECGDex' +
         '<span class="xn-ov">' +
         (aut.overlapPct != null ? evBadge('peerOverlap') + aut.overlapPct + '% overlap' : 'paired') +
         '</span></div>';
+      /* A surge with no readable time is in no window, so the match count cannot hold it. When none has
+         a time, `surges` is null and the reason below already states the count. */
+      var untimedNote =
+        aut.surgesUntimed && aut.surges != null
+          ? ' ' +
+            aut.surgesUntimed +
+            ' more autonomic surge' +
+            (aut.surgesUntimed === 1 ? '' : 's') +
+            ' had no readable time, so this match leaves ' +
+            (aut.surgesUntimed === 1 ? 'it' : 'them') +
+            ' out.'
+          : '';
       if (aut.corroboratedPct != null)
         body +=
           '<div class="xn-note">' +
@@ -1528,7 +1660,24 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '/' +
           aut.apneasInWindow +
           ').' +
+          (aut.matchedExpected != null ? ' Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ').' : '') +
           (aut.apneasUnplaced ? ' ' + aut.apneasUnplaced + ' more had no time, so this share leaves them out.' : '') +
+          untimedNote +
+          '</div>';
+      else if (aut.corroborationAsserted === false)
+        body +=
+          '<div class="xn-note">' +
+          evBadge('apneaSurgeMatch') +
+          'Corroboration <b style="color:var(--text2)">not asserted</b>: ' +
+          aut.matched +
+          ' of ' +
+          aut.apneasInWindow +
+          ' scored apneas had a matching ECG autonomic surge' +
+          (aut.matchedExpected != null ? '. Chance alone gives ' + fnum(aut.matchedExpected, 1) + ' (p = ' + fnum(aut.matchedP, 3) + ')' : '') +
+          '. ' +
+          esc(aut.corroboratedPctReason.charAt(0).toUpperCase() + aut.corroboratedPctReason.slice(1)) +
+          '.' +
+          untimedNote +
           '</div>';
       else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
@@ -1573,6 +1722,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
 
   /* Primary hero — headline therapy-control read for the latest night, mirroring the
    suite's readiness-hero (ans-design.css). Residual AHI is the headline number. */
+  /* CRR-8 — the chip prints two graded numbers, so it takes the worse of their two bands. */
+  function _cpWorseBand(a, b) {
+    var order = ['ok', 'neutral', 'warn', 'bad'];
+    return order[Math.max(order.indexOf(a), order.indexOf(b), 0)];
+  }
   function heroCard(night) {
     if (!night) return '';
     var nm = night.metrics || {};
@@ -1670,7 +1824,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (nm.obstructiveIndex != null && nm.centralIndex != null)
       chips +=
         '<div class="readiness-zone-chip ' +
-        (nm.centralIndex > nm.obstructiveIndex ? 'warn' : 'ok') +
+        _cpWorseBand(bandOf('obstructiveIndex', nm.obstructiveIndex), bandOf('centralIndex', nm.centralIndex)) +
         '">' +
         evBadge('obstructiveIndex') +
         'OA ' +
@@ -1787,7 +1941,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     // The same nights as the trend figure beside each chart: a night dated in the future is in neither.
     nights = D.withoutFutureNights(nights, nowMs);
     container.querySelectorAll('canvas[data-trend]').forEach(function (cv) {
-      drawNightTrend(cv, nights, cv.dataset.trend);
+      drawNightTrend(cv, nights, cv.dataset.trend, cv.dataset.trendWord);
     });
   }
 
@@ -1953,7 +2107,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
   }
 
   // the clinical event timeline — chronological ganglior_events[] with evidence badges, capped for print.
-  function cpapEventTimeline(events, multiNight) {
+  function cpapEventTimeline(events, multiNight, nightStarts) {
     var evs = Array.isArray(events) ? events.slice() : [];
     if (!evs.length) return '<div class="ccl-none">No scored events in this export.</div>';
     /* ∅ §6 — the former `(a.tMs || 0)` key read a reloaded `t`-only event as 1970-01-01, so it sorted ahead of
@@ -1967,6 +2121,33 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
       return ka - kb;
     });
+    /* CRR-6 — the list stops at 40 rows, and the oldest night filled all of them. With the night
+       starts given, the latest night comes first and each night stays in time order. */
+    var starts = (multiNight && Array.isArray(nightStarts) ? nightStarts : [])
+      .filter(function (v) {
+        return typeof v === 'number' && isFinite(v);
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+    if (starts.length > 1) {
+      var nightIx = function (e) {
+        if (!e || typeof e.tMs !== 'number' || !isFinite(e.tMs)) return -2;
+        var k = -1;
+        while (k + 1 < starts.length && starts[k + 1] <= e.tMs) k++;
+        return k;
+      };
+      evs = evs
+        .map(function (e, i) {
+          return { e: e, i: i, n: nightIx(e) };
+        })
+        .sort(function (a, b) {
+          return b.n - a.n || a.i - b.i;
+        })
+        .map(function (x) {
+          return x.e;
+        });
+    }
     var apN = evs.filter(function (e) {
       return e.impulse === 'apnea' || e.impulse === 'hypopnea';
     }).length;
@@ -1988,12 +2169,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
         ' <span class="tl-meta">' +
         esc(_cpapEventMeta(e)) +
         '</span></span>' +
-        '<span class="tl-conf">conf ' +
+        '<span class="tl-conf">' +
+        (e.conf != null ? evBadge('eventConf') : '') + // a dash has no grade
+        'conf ' +
         esc(e.conf != null ? e.conf : '\u2014') +
         '</span>' +
         '</div>';
     });
-    if (evs.length > CAP) h += '<div class="ccl-tlmore">+ ' + (evs.length - CAP) + ' more · ' + evs.length + ' events total (' + apN + ' apnea/hypopnea)</div>';
+    if (evs.length > CAP)
+      h += '<div class="ccl-tlmore">+ ' + (evs.length - CAP) + ' more · ' + evs.length + ' events total (' + apN + ' apnea/hypopnea)' + (starts.length > 1 ? ' · latest night first' : '') + '</div>';
     h += '</div>';
     return h;
   }
@@ -2104,7 +2288,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var centralBand = bandOf('centralIndex', m.centralIndex);
     if (centralBand === 'warn' || centralBand === 'bad')
       finding('centralIndex', 'Central apnea index ' + fband('centralIndex', m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
-    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fband('usageHours', recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
+    /* CRR-1 — adherence counts MASK-ON hours, as the hero chip does. The recorded hours include the
+       time with the mask off. With no mask-on figure the sentence stays away. */
+    if (m.usageHours != null && isFinite(m.usageHours) && m.usageHours < 4)
+      finding('usageHours', 'Therapy ' + fband('usageHours', m.usageHours, 1) + ' h mask-on \u2014 below the 4 h adherence threshold.');
     if (findings.length)
       h +=
         '<div class="ccl-impression">' +
@@ -2121,7 +2308,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
     h += '<div class="ccl-sec">Key Measurements' + (els.length > 1 ? ' \u00b7 latest night (' + esc(D ? D.fmtDate(t0Last) : '') + ')' : '') + '</div>';
-    function kpi(id, label, val, note, cls) {
+    /* `note` is text and is escaped, so a badge cannot go inside it. A second number in the note takes
+       its own id: `tailId` places that badge, and `tail` is the escaped text that follows it. */
+    function kpi(id, label, val, note, cls, tailId, tail) {
       var badge = REG && REG.evBadge && id ? REG.evBadge(id) : '';
       return (
         '<div class="ccl-kpi"><div class="k-lab">' +
@@ -2133,7 +2322,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '">' +
         esc(val) +
         '</div>' +
-        (note ? '<div class="k-note">' + esc(note) + '</div>' : '') +
+        (note || tail ? '<div class="k-note">' + esc(note || '') + (tail ? evBadge(tailId) + esc(tail) : '') + '</div>' : '') +
         '</div>'
       );
     }
@@ -2149,9 +2338,18 @@ import { CpapDsp } from './cpapdex-dsp.js';
        the same shape the live page uses above. */
     if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fband('usageHours', m.usageHours, 1) + ' h', '\u2265 4 h mask-on', bandOf('usageHours', m.usageHours));
     else if (recHours != null)
-      h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ' + fnum(recHours, 1) + ' h recorded', 'neutral');
+      h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ', 'neutral', 'recordedHours', fnum(recHours, 1) + ' h recorded');
     if (m.medianPressure != null)
-      h += kpi('medianPressure', 'Median Pressure', fnum(m.medianPressure, 1), 'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? fnum(m.p95Pressure, 1) : '\u2014'), 'neutral');
+      h += kpi(
+        'medianPressure',
+        'Median Pressure',
+        fnum(m.medianPressure, 1),
+        'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? '' : '\u2014'),
+        'neutral',
+        'p95Pressure',
+        m.p95Pressure != null ? fnum(m.p95Pressure, 1) : ''
+      );
+    var leakSpan = m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : '';
     if (m.largeLeakPct != null)
       /* ∅ CLH-1 F1 — the stored export carries the span, and this tile printed the share with
          no exposure beside it. An export written before the DSP published the field says nothing,
@@ -2160,8 +2358,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
         'largeLeakPct',
         'Large Leak',
         fband('largeLeakPct', m.largeLeakPct, 1) + '%',
-        'median ' + (m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
-        bandOf('largeLeakPct', m.largeLeakPct)
+        'median ' + (m.medianLeak != null ? '' : '\u2014' + leakSpan),
+        bandOf('largeLeakPct', m.largeLeakPct),
+        'medianLeak',
+        m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' + leakSpan : ''
       );
     var oxiLanes = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
@@ -2190,7 +2390,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
 
     // event timeline
     h += '<div class="ccl-sec">Event Timeline</div>';
-    h += cpapEventTimeline(review.events, review.multiNight);
+    h += cpapEventTimeline(review.events, review.multiNight, datedEls.map(_elT0));
 
     // provenance + intended-use disclaimer + dxl stamp
     h += '<div class="ccl-disc">';
@@ -2245,7 +2445,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     h += '<div class="acq-panel">';
     h += chip('Validation', v, cls(v, 'VALID', 'INVALID'));
     h += chip('Completeness', c, cls(c, 'COMPLETE', 'PARTIAL'));
-    h += chip('Clock', ev.clock_status || UNK, ev.clock_status && ev.clock_status !== UNK ? 'good' : 'neutral');
+    // CRR-5 — only a clock that the device AND the host confirm earns the green chip.
+    h += chip('Clock', ev.clock_status || UNK, ev.clock_status === 'device+host' ? 'good' : 'neutral');
     /* The measured device-vs-reference offset (schema 1.1.0). Shown ONLY when actually measured — a
        missing offset is not zero, and a "0 s" chip would claim an agreement nobody checked. The
        provenance travels with it because an offset without when/against-what cannot be acted on. */
@@ -2268,15 +2469,22 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return h;
   }
 
+  /* The unit of a compared channel. A label that is not in the list gets no unit. */
+  var CMP_UNIT = { 'Flow.40ms': 'L/s', 'Press.40ms': 'cmH₂O' };
+
   function comparatorPanel(cmp, meta) {
     meta = meta || {};
-    var liveL = esc(meta.liveLabel || 'BLE live');
-    var sdL = esc(meta.sdLabel || 'device SD');
-    if (!cmp || !cmp.ok) {
+    // CRR-7 — `cardHead` and `kpiTile` escape their title and sub line. A text escaped here showed `&amp;`.
+    var liveL = meta.liveLabel || 'BLE live';
+    var sdL = meta.sdLabel || 'device SD';
+    /* A set in which every channel refused still carries the reason of each. Those cards say more than
+       "no channel could be compared". */
+    if (!cmp || (!cmp.ok && !(cmp.channels && Object.keys(cmp.channels).length))) {
       var why = (cmp && cmp.reason) || 'need both a BLE-live and a device-SD recording of the same night';
       return '<div class="card">' + cardHead('Live vs SD comparator') + '<div class="qc-note" style="color:var(--text3)">' + esc(why) + '</div></div>';
     }
     var chans = cmp.channels || {};
+    var flowLost = !!chans['Flow.40ms'] && chans['Flow.40ms'].reason === 'lag-not-found';
     var order = Object.keys(chans).sort(function (a, b) {
       return a === 'Flow.40ms' ? -1 : b === 'Flow.40ms' ? 1 : 0;
     });
@@ -2284,11 +2492,35 @@ import { CpapDsp } from './cpapdex-dsp.js';
     order.forEach(function (lab) {
       var c = chans[lab];
       if (!c) return;
+      if (!c.ok && c.reason === 'lag-not-found') {
+        h +=
+          '<div class="card">' +
+          cardHead('Offset not found — ' + lab, 'n = ' + fnum(c.overlapMin, 1) + ' min overlap') +
+          '<div class="qc-note" style="color:var(--red)">The two flows match best at an offset of more than ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s. Inside ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s the card would compare different breaths, so it gives no scale, no bias and no limits.</div>' +
+          '<div class="card-sub">The headers place the live start ' +
+          fnum(Math.abs(c.clockOffsetSec), 1) +
+          ' s ' +
+          (c.clockOffsetSec >= 0 ? 'after' : 'before') +
+          ' the SD start. The best correlation inside ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s is ' +
+          fnum(c.fineLagScore, 2) +
+          '. The search covers ±' +
+          fnum(c.wideSearch.reachSec, 0) +
+          ' s and only refuses: it never aligns the files. Ground of the rule: ' +
+          esc(c.wideSearch.basis) +
+          '.</div></div>';
+        return;
+      }
       if (!c.ok) {
         var isClock = /clock|disagree|offset/i.test(c.reason || '');
         h +=
           '<div class="card">' +
-          cardHead((isClock ? '⏱ Clock finding' : 'Cannot compare') + ' — ' + esc(lab)) +
+          cardHead((isClock ? '⏱ Clock finding' : 'Cannot compare') + ' — ' + lab) +
           '<div class="qc-note" style="color:var(--' +
           (isClock ? 'red' : 'text3') +
           ')">' +
@@ -2299,12 +2531,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
         return;
       }
       var nMin = fnum(c.overlapMin, 1);
+      var unit = Object.prototype.hasOwnProperty.call(CMP_UNIT, lab) ? CMP_UNIT[lab] : '';
+      /* CRR-7 — the registry holds no band for a comparator tile, and no source states a limit for the
+         scale, the bias or a small offset. The tiles stay neutral. Only a large clock offset is red. */
       var loaHalf = c.blandAltman ? (c.blandAltman.hiLoA - c.blandAltman.loLoA) / 2 : null;
       // RIDER 2 direction: alignmentOffsetSec = live_t0 − sd_t0 (positive ⇒ live starts LATER).
       var offAbs = Math.abs(c.alignmentOffsetSec);
       var offDir = c.alignmentOffsetSec >= 0 ? 'after' : 'before';
       h += '<div class="card">';
-      h += cardHead('Live vs SD — ' + esc(lab), liveL + ' vs ' + sdL + ' · device-clock aligned · n = ' + nMin + ' min overlap');
+      h += cardHead('Live vs SD — ' + lab, liveL + ' vs ' + sdL + ' · device-clock aligned · n = ' + nMin + ' min overlap');
       // RIDER 1: roles are assigned by POSITION, never sniffed — say so, so a user who dropped the two
       // files swapped can see it rather than silently reading inverted findings.
       h +=
@@ -2318,18 +2553,47 @@ import { CpapDsp } from './cpapdex-dsp.js';
           fnum(c.scale.a, 3) +
           ' (SD/live) is far from identity; reciprocal (live/SD) = ' +
           fnum(1 / c.scale.a, 3) +
-          '. Two explanations: a genuine amplitude difference, OR the live/SD roles are <b>swapped</b> (undetectable by content). Confirm the roles above — primary night = SD, second file = live — before trusting the direction of these findings.</div>';
+          '. Three explanations: a genuine amplitude difference, OR the live/SD roles are <b>swapped</b> (undetectable by content), OR the two clocks differ by more than the ±' +
+          fnum(c.lagSearchSec, 0) +
+          ' s of the fine search, so different breaths are compared' +
+          (c.appliedLagScore == null ? '' : ' (correlation at the best lag: ' + fnum(c.appliedLagScore, 2) + '; a low value points here)') +
+          '. Confirm the roles above — primary night = SD, second file = live — and the two clocks before trusting these findings.</div>';
+      }
+      if (c.wideSearch) {
+        h +=
+          '<div class="card-sub">' +
+          (c.wideSearch.ran
+            ? 'A wide search over ±' + fnum(c.wideSearch.reachSec, 0) + ' s found no better offset outside ±' + fnum(c.lagSearchSec, 0) + ' s.'
+            : 'No wide search ran: the files are too short for ' +
+              fnum(c.wideSearch.minOverlapSec / 60, 0) +
+              ' min of overlap at each offset of ±' +
+              fnum(c.wideSearch.reachSec, 0) +
+              ' s. An offset outside ±' +
+              fnum(c.lagSearchSec, 0) +
+              ' s can stay unseen. ' +
+              fnum(c.wideSearch.minOverlapSec / 60, 0) +
+              ' min is a choice from two layouts, and not a measured edge.') +
+          ' Ground of the rule: ' +
+          esc(c.wideSearch.basis) +
+          '.</div>';
+      } else if (flowLost) {
+        h +=
+          '<div class="qc-note" style="color:var(--red)">The flow of these two files gave no offset inside the fine search. The same clocks time this channel, so its values can compare different moments.</div>';
       }
       h += '<div class="kpi-grid">';
       /* ∅ A residual the regression never produced is named here, not printed as an em dash beside a
          measured one. `cpapdex-cross.js` answers `residSD: null` plus `residSDAbsentReason` when the
-         live channel carries no variance over the overlap. The grade also refuses: an absent scale is
-         not 0.05 away from identity, and `Math.abs(null - 1)` reads 1 only by a coercion. */
-      var _cmpResid = c.scale.residSD == null ? 'no residual — ' + esc(c.scale.residSDAbsentReason || 'the regression did not fit') : '±' + fnum(c.scale.residSD, 3) + ' L/s resid';
-      h += kpiTile('cmpScale', fnum(c.scale.a, 3), c.scale.a != null && Math.abs(c.scale.a - 1) < 0.05 ? 'good' : 'neutral', 'SD/live · ' + _cmpResid + ' · n ' + nMin + ' min');
-      h += kpiTile('cmpBias', fnum(c.blandAltman.bias, 3) + '<span class="kpi-u">L/s</span>', Math.abs(c.blandAltman.bias) < 0.05 ? 'good' : 'neutral', 'Bland–Altman · ' + liveL + '−' + sdL);
-      h += kpiTile('cmpLoA', '±' + fnum(loaHalf, 3) + '<span class="kpi-u">L/s</span>', 'neutral', '95% limits of agreement · n ' + nMin + ' min');
-      h += kpiTile('cmpAlignOffset', fnum(offAbs, 1) + '<span class="kpi-u">s</span>', offAbs < 600 ? 'good' : 'bad', 'live starts ' + fnum(offAbs, 1) + ' s ' + offDir + ' SD');
+         live channel carries no variance over the overlap. */
+      var _cmpResid = c.scale.residSD == null ? 'no residual — ' + (c.scale.residSDAbsentReason || 'the regression did not fit') : '±' + fnum(c.scale.residSD, 3) + (unit ? ' ' + unit : '') + ' resid';
+      h += kpiTile('cmpScale', fnum(c.scale.a, 3), 'neutral', 'SD/live · ' + _cmpResid + ' · n ' + nMin + ' min');
+      h += kpiTile('cmpBias', fnum(c.blandAltman.bias, 3) + '<span class="kpi-u">' + unit + '</span>', 'neutral', 'Bland–Altman · ' + liveL + '−' + sdL);
+      h += kpiTile('cmpLoA', '±' + fnum(loaHalf, 3) + '<span class="kpi-u">' + unit + '</span>', 'neutral', '95% limits of agreement · n ' + nMin + ' min');
+      h += kpiTile(
+        'cmpAlignOffset',
+        fnum(offAbs, 1) + '<span class="kpi-u">s</span>',
+        offAbs < 600 ? 'neutral' : 'bad',
+        'live starts ' + fnum(offAbs, 1) + ' s ' + offDir + ' SD' + (c.appliedLagScore == null ? '' : ' · correlation at the best lag ' + fnum(c.appliedLagScore, 2))
+      );
       h += kpiTile('cmpOverlap', nMin + '<span class="kpi-u">min</span>', 'neutral', c.divergence ? fnum(c.divergence.pairedSamples, 0) + ' paired samples' : '');
       h += '</div>';
       if (c.scaleOverTime && c.scaleOverTime.length) {
@@ -2338,11 +2602,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
         h +=
           '<div class="card-sub" style="margin-top:6px">' +
           evBadge('cmpScale') +
-          'Scale over time: <b style="color:var(--' +
-          (stable ? 'green' : unk ? 'text3' : 'red') +
-          ')">' +
+          // The limit has no source, so the word takes no colour and the limit stands beside it.
+          'Scale over time: <b>' +
           (unk ? 'single window' : stable ? 'stable' : 'drifting') +
           '</b>' +
+          (unk ? '' : ' · stable means a range below 0.05 over windows of 10 min') +
           '<br><canvas class="cmp-scale-spark" width="120" height="26" style="margin-top:4px" data-cmp-chan="' +
           esc(lab) +
           '"></canvas></div>';
