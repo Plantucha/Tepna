@@ -73386,6 +73386,11 @@
       var lwS = S.legWeights(sparse.c, sparse.cA, sparse.cB);
       T.eq('a pair with no confidence at one end is excluded from the fused count', lwS.nWeighted, 599);
       T.ok('…and the coverage says so rather than reading as complete', lwS.covered < 1, String(lwS.covered));
+      /* ∅ An empty map is not a series. The refusal names the cause that the map carries. */
+      var emptyA = Object.assign(new Map(), { reason: 'planted reason' });
+      T.eq('an empty map at one end refuses with the reason of the map', S.legWeights(sparse.c, emptyA, sparse.cB).reason, 'one end published an empty confidence series: planted reason');
+      T.eq('…also when it is the second end', S.legWeights(sparse.c, sparse.cA, emptyA).reason, 'one end published an empty confidence series: planted reason');
+      T.eq('…and two empty maps say both ends', S.legWeights(sparse.c, new Map(), new Map()).reason, 'both ends published an empty confidence series');
     });
 
     group('PAT coupling refuses times that are out of order, and says where (2026-09-28 finger legs)', 'pat · coupling · order · plant', function (T) {
@@ -88998,7 +89003,7 @@
           'self',
           'importScripts',
           'XMLHttpRequest',
-          body + '\nreturn { ecg: typeof ecgRpeakTimes === "function" ? ecgRpeakTimes : null };'
+          body + '\nreturn { ecg: typeof ecgRpeakTimes === "function" ? ecgRpeakTimes : null, published: typeof publishedConf === "function" ? publishedConf : null };'
         )(
           E,
           P,
@@ -89034,6 +89039,29 @@
         }
         return rows.join('\n');
       };
+      /* ∅ A SHORT RECORD, END TO END. Fifteen beats give no graded second, so the leg says that its
+         gate did not run and why, and the chest is not a corner with a confidence. */
+      var fullRows = mk(function (i) {
+        return T0 + (i * 1000) / FS;
+      }).split('\n');
+      var shortLeg = legs.ecg(fullRows.slice(0, 1 + 15 * FS).join('\n')),
+        longLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n'));
+      T.ok('ANTI-VACUITY · the short record has beats, and fewer than 20', shortLeg.nRaw > 0 && shortLeg.nRaw < 20, String(shortLeg.nRaw));
+      T.ok(
+        'a short record says that its gate did not run, and why',
+        shortLeg.artifactGate === false && /fewer than 20 beats/.test(shortLeg.artifactGateReason || ''),
+        JSON.stringify([shortLeg.artifactGate, shortLeg.artifactGateReason])
+      );
+      T.ok('…and its chest corner published no confidence', !!legs.published && legs.published(shortLeg.conf) === false && legs.published(null) === false);
+      T.ok(
+        'CONTROL · 60 s of the same record run the gate and publish a confidence',
+        longLeg.artifactGate === true && longLeg.artifactGateReason === null && legs.published(longLeg.conf) === true,
+        JSON.stringify([longLeg.artifactGate, longLeg.artifactGateReason])
+      );
+      T.ok(
+        'the worker asks publishedConf for each of its three corners',
+        /corners: \{ chest: publishedConf\(ecg\.conf\), finger: publishedConf\(fin\.conf\), ankle: publishedConf\(ppg\.conf\) \}/.test(wsrc)
+      );
       /* TWO FACTS, BOTH NEEDED, MEASURED 2026-11-26 while this fixture was built. A host clock that
          drifts 2 % separates the PIECEWISE map from the other two, and nothing else does: with the
          two clocks in step `parseECG` reads `tMsCorrected` false and all three axes agree. A 10 s
@@ -178693,6 +178721,18 @@
       T.ok('ANTI-VACUITY · the same beats over the WHOLE file (dropped seconds counted) are refused', scW.ok === false && scW.rateRatio > 0.2, 'rateRatio=' + scW.rateRatio.toFixed(3));
       var none = G.dropArtifactPeaks(peaks, null, fs, t0);
       T.ok('no confidence map ⇒ nothing dropped, and it SAYS the gate was not applied', none.kept.length === 100 && none.nDropped === 0 && none.applied === false);
+      /* ∅ An empty map graded no second. It kept each peak and still said that the gate ran. */
+      var emptyC = Object.assign(new Map(), { reason: 'planted reason' }),
+        gE = G.dropArtifactPeaks(peaks, emptyC, fs, t0),
+        gE2 = G.dropArtifactPeaks(peaks, new Map(), fs, t0);
+      T.ok(
+        'an EMPTY confidence map keeps each peak and says that the gate did NOT run',
+        gE.kept.length === 100 && gE.applied === false && gE.droppedSec === null,
+        JSON.stringify([gE.kept.length, gE.applied, gE.droppedSec])
+      );
+      T.eq('…with the reason of the map', gE.reason, 'planted reason');
+      T.eq('…and a sentence of its own when the map has none', gE2.reason, 'the confidence map is empty');
+      T.eq('CONTROL · a gate that ran gives no reason', g.reason, null);
     });
 
     /* ── THE HALF-AMPLITUDE FIDUCIAL (EXTERNAL-METHODS-SURVEY §1) ──────────────────────────────
