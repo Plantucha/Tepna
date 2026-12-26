@@ -146561,6 +146561,81 @@
         api.clear();
       });
       T.eq('ECGDex · a page that was cleared during the read loads nothing', JSON.stringify([g.loads, g.errs, g.gap]), '[[],[],[]]');
+      /* The companion lanes run here on a promise that settles at once. A lane whose only part has two
+         different copies has no file, and the reader of that lane gets `null`. */
+      var cut = function (from, to) {
+        var x = ecg.indexOf(from),
+          y = x < 0 ? -1 : ecg.indexOf(to, x);
+        return y < 0 ? '' : ecg.slice(x, y);
+      };
+      var mergeSrc = cut('  function mergeFileParts(', '\n  /* Two files hold the same bytes.'),
+        laneSrc = cut('    const _readLane = (groups) =>', '\n    Promise.all([_readLane(');
+      T.ok('the companion merge and the sidecar lane are readable', !!mergeSrc && !!laneSrc, mergeSrc.length + ' · ' + laneSrc.length);
+      if (!mergeSrc || !laneSrc) return;
+      var Settled = function (ex) {
+        var self = this;
+        ex(function (v) {
+          self.v = v;
+        });
+      };
+      Settled.resolve = function (v) {
+        return v instanceof Settled
+          ? v
+          : new Settled(function (res) {
+              res(v);
+            });
+      };
+      Settled.all = function (l) {
+        return Settled.resolve(
+          l.map(function (x) {
+            return x instanceof Settled ? x.v : x;
+          })
+        );
+      };
+      Settled.prototype.then = function (ok) {
+        return Settled.resolve(ok(this.v));
+      };
+      var FileStub = function (bits, name) {
+        this.name = name;
+        this.body = bits.join('');
+      };
+      var ReaderStub = function () {};
+      ReaderStub.prototype.readAsText = function (f) {
+        this.onload({ target: { result: f.body } });
+      };
+      var gaps = [];
+      var lanes = new Function('DSP', 'Promise', 'File', 'FileReader', 'DexIngest', 'addPartGap', mergeSrc + '\n' + laneSrc + '\nreturn { merge: mergeFileParts, read: _readLane };')(
+        env.ECGDSP,
+        Settled,
+        FileStub,
+        ReaderStub,
+        undefined,
+        function (m) {
+          if (m) gaps.push(m);
+        }
+      );
+      var side = function (name, text) {
+        return {
+          name: name,
+          body: text,
+          text: function () {
+            return text;
+          }
+        };
+      };
+      var one = 'cap_ACC_part01of01.txt';
+      T.eq('ECGDex · a companion stream with each part refused gives no file', lanes.merge([side(one, 'h\n1\n'), side(one, 'h\n2\n')]).v, null);
+      T.ok('…and the page names the part', gaps.length === 1 && /^cap_ACC\.txt holds part 1 more than once/.test(gaps[0]), JSON.stringify(gaps));
+      var kept = lanes.merge([side(one, 'h\n1\n'), side(one, 'h\n1\n')]).v;
+      T.eq('ECGDex · …and two equal copies give the file', kept && kept.name + '|' + kept.body.trim(), 'cap_ACC.txt|h\n1');
+      var runs = 'cap_RUNS_part01of01.txt',
+        read;
+      try {
+        read = lanes.read([[side(runs, 'h\n1\n'), side(runs, 'h\n2\n')], [side('next_RUNS.txt', 'n')]]).v;
+      } catch (e) {
+        read = 'threw: ' + e.message;
+      }
+      T.eq('ECGDex · a sidecar with each part refused is left out, and the next sidecar loads', JSON.stringify(read), '[{"name":"next_RUNS.txt","text":"n","stampMs":null}]');
     });
 
     /* ════ 25 · EMPTY / ALL-ZERO ONBOARD STREAM → EXPLICIT NULL (INGEST-AUDIT §3) ════
