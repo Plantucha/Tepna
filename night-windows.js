@@ -278,12 +278,39 @@
       return read + ' files read' + (left.length ? ' · not readable: ' + left.join(' · ') : '');
     });
   }
-  /* One channel of the night on the clock of the capture-host → `{ runs, clock, found }`. One run is one file. A second
-     copy of a file starts at the same stamp, and the longer copy counts. `found` counts the files that hold the
-     channel, so a page can tell "no file" from "no clock". */
+  /* The parts of one channel that hold no time gap → `{ parts: [{ sec, data }], reason }`, with `sec` from the header
+     stamp. An `EDF+D` file lets time pass between two records and states the start of each record, so a new part starts
+     where a record does not follow the one before it. A start that is absent, that goes back, or that is days away
+     refuses the file: its samples have no time, and a guess would move each later one. The rules and the 72 h are those
+     of `edfPlaceRecords` in EEGDex. */
+  var SPAN_MAX = 72 * 3600; // s
+  function partsOf(rec, ch) {
+    if (rec.continuity !== 'D') return { parts: [{ sec: 0, data: ch.data }], reason: null };
+    var on = rec.recordOnsets,
+      dur = rec.recDurSec,
+      per = ch.fs * dur,
+      parts = [],
+      from = 0;
+    var bad = !Array.isArray(on) || !on.length || !(per > 0) || Math.round(per * on.length) !== ch.data.length || !on.every(Number.isFinite);
+    for (var r = 1; !bad && r <= on.length; r++) {
+      var step = r < on.length ? on[r] - on[r - 1] - dur : Infinity;
+      if (step < -0.5 / ch.fs) bad = true;
+      else if (step > 0.5 / ch.fs) {
+        parts.push({ sec: on[from], data: ch.data.subarray(Math.round(from * per), Math.round(r * per)) });
+        from = r;
+      }
+    }
+    if (bad || on[on.length - 1] - on[0] + dur > SPAN_MAX) return { parts: [], reason: 'record-time-unreadable' };
+    return { parts: parts, reason: null };
+  }
+  /* One channel of the night on the clock of the capture-host → `{ runs, clock, found, left }`. One run is one part of
+     a file with no time gap, and `file` says which file it is from. A second copy of a file starts at the same stamp,
+     and the longer copy counts. `found` counts the files that hold the channel, so a page can tell "no file" from "no
+     clock". `left` counts the files that give no run, by reason. */
   function machineRuns(recs, companions, channel) {
     var seen = {},
-      out = { runs: [], clock: null, found: 0 };
+      refused = [],
+      out = { runs: [], clock: null, found: 0, left: {} };
     recs
       .map(function (rec) {
         return { rec: rec, ch: root.CpapDsp.chan(rec, channel) };
@@ -299,14 +326,46 @@
           al = root.CpapDsp.clockAlignment(companions, t0);
         out.found++;
         if (!out.clock || out.clock.shiftMs === null) out.clock = al;
-        if (al.shiftMs === null || seen[t0]) return;
+        if (seen[t0]) return;
+        var got = al.shiftMs === null ? { parts: [], reason: 'no-cpap-clock' } : partsOf(f.rec, f.ch);
+        if (got.reason) {
+          refused.push({ t0: t0, reason: got.reason });
+          return;
+        }
         seen[t0] = true;
-        out.runs.push({ t0: t0 + al.shiftMs, ch: f.ch });
+        got.parts.forEach(function (p) {
+          out.runs.push({ t0: t0 + p.sec * 1000 + al.shiftMs, file: t0, ch: Object.assign({}, f.ch, { data: p.data }) });
+        });
       });
+    // a refused copy counts one time, and not at all when another copy of the same file gave its runs
+    refused.forEach(function (x) {
+      if (seen[x.t0]) return;
+      if (x.t0 !== null) seen[x.t0] = true;
+      leave(out.left, x.reason);
+    });
     out.runs.sort(function (x, y) {
       return x.t0 - y.t0;
     });
     return out;
+  }
+  function leave(left, reason) {
+    left[reason] = (has(left, reason) ? left[reason] : 0) + 1;
+  }
+  // the files of the machine that the figures do not hold, one line for each reason; `more` adds the reasons of a page
+  var LEFT_OUT = {
+    'no-cpap-clock': 'time on the clock of the capture-host not known',
+    'record-time-unreadable': 'time gaps in the file, and the start of a record cannot be read'
+  };
+  function leftNote(left, badge, more) {
+    return Object.keys(left)
+      .map(function (k) {
+        return '<p class="nw-note">' + badge + ' ' + esc('Files of the CPAP machine not in these figures: ' + left[k] + ' (' + (LEFT_OUT[k] || more[k]) + ')') + '</p>';
+      })
+      .join('');
+  }
+  // the name of the night in the head of a page; a result with no start time takes the name of the night before away
+  function nightTag(doc, r, what) {
+    doc.getElementById('nightTag').textContent = r.t0Ms === null ? 'no night loaded' : day(r.t0Ms) + ', ' + what + ' ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
   }
   // the clock file of the CPAP machine, or an error that `readAll` reports
   function clockFile(body, name) {
@@ -353,6 +412,9 @@
     chart: chart,
     readAll: readAll,
     machineRuns: machineRuns,
+    leave: leave,
+    leftNote: leftNote,
+    nightTag: nightTag,
     clockFile: clockFile,
     onFiles: onFiles
   };
