@@ -1,0 +1,11 @@
+---
+bump: patch
+type: fixed
+nodes: [PpgDex, MotionDex]
+---
+
+The motion gap file: a row that cannot be read is now counted, and the page shows the count.
+
+- PpgDex counts each such row, and the signal quality table gives the count. A file with no readable row, or with no bytes, shows as not read, with the reason.
+- The respiratory-rate page gives the count beside the night. MotionDex now counts these rows for it.
+- MotionDex: a row with an empty duration is not a gap of 0 ms. It counts as a row that cannot be read.

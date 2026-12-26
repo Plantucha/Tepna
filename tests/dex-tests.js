@@ -87635,6 +87635,39 @@
       }
       T.eq('and no key appears twice', dup.join(','), '');
 
+      /* 3b · THE MOTION GAP FILE. A row that names no span leaves its gap in the signal, so the label that the
+         page draws gives the count. A file with no readable row, or with no bytes, is not a read one. */
+      var PD = env.PPGDSP;
+      var accLines = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+      for (var ai = 0; ai < 200; ai++) accLines += '\n2026-06-10T22:00:0' + Math.floor(ai / 25) + '.' + String((ai % 25) * 40).padStart(3, '0') + ';' + ai * 40000000 + ';' + (ai % 7) + ';20;1000';
+      var GOOD = '2026-06-10T22:00:01.000;X [mg];held;0;0;400;0;0',
+        BAD = ['2026-06-10T22:00:02.000;X [mg]', 'no stamp;X [mg];held;0;0;1000;0;0', '2026-06-10T22:00:04.000;X [mg];held;0;0;-5;0;0', '2026-06-10T22:00:05.000;X [mg];held;0;0;;0;0'];
+      var gapRow = function (runs) {
+        var rec = PD.parsePPG(eq.input);
+        rec.acc = PD.parseSensorXYZ(accLines, runs == null ? {} : { runsText: runs });
+        return P.buildNodeExport(PD.computeResult(rec), { rich: true }).signalQuality.sidecars.filter(function (x) {
+          return x.key === 'ACCRUNS';
+        })[0];
+      };
+      var fileOf = function (rows2) {
+        return ['# stream=ACC rule=held min_run=3'].concat(rows2).join('\n') + '\n';
+      };
+      var gSome = gapRow(fileOf([GOOD].concat(BAD))),
+        gBad = gapRow(fileOf(BAD)),
+        gClean = gapRow(fileOf([GOOD])),
+        gNone = gapRow(fileOf([])),
+        gEmpty = gapRow('');
+      T.eq(
+        'gap file · one good row and four bad ones reads read, with the count in the label',
+        gSome.state + '|' + gSome.label,
+        'read|Signal gaps — motion (4 malformed row(s) skipped, so their gaps are not removed)'
+      );
+      T.eq('gap file · bad rows only reads not-read, with the count', gBad.state + '|' + gBad.reason, 'not-read|the reader ran and placed no row: 4 malformed row(s)');
+      T.ok('gap file · a file of no bytes reads not-read, with its reason', gEmpty.state === 'not-read' && /present and empty/.test(gEmpty.reason), JSON.stringify(gEmpty));
+      T.eq('gap file · CONTROL · a clean file keeps the plain label', gClean.state + '|' + gClean.label, 'read|Signal gaps — motion');
+      T.eq('gap file · CONTROL · a rule and no row is a true zero', gNone.state + '|' + gNone.label, 'read|Signal gaps — motion');
+      T.eq('gap file · CONTROL · no file reads absent', gapRow(null).state, 'absent');
+
       // 4 · THE LANE CONTRACT — the spine refuses a ledger the caller half-wired.
       var S = env.SQTable;
       if (S && typeof S.sqLedgerRow === 'function') {
@@ -129933,6 +129966,36 @@
         /runsTxt \? M\.parseSensorXYZ\(txt, \{ runsText: runsTxt \}\) : M\.parseSensorXYZ\(txt\)/.test(appSrc),
         'parse call: ' + (/runsText: runsTxt/.test(appSrc) ? 'carries runsText' : 'BARE')
       );
+      T.ok('…and gives the page the count of the rows that it could not read', /badRows: rows\._runsSidecar\.malformedRows/.test(appSrc));
+      var vnAt = appSrc.indexOf('function validityNote('),
+        vnEnd = appSrc.indexOf('\n    }\n', vnAt);
+      var note = vnAt >= 0 && vnEnd > vnAt ? new Function('return (' + appSrc.slice(vnAt, vnEnd + 6) + ');')() : null;
+      T.ok('the note of the page is lifted from the shipped source', typeof note === 'function');
+      if (note) {
+        var RUNS_HEAD = '# stream=ACC rule=held min_run=3\n',
+          goodRow = '2026-06-10T22:00:00.000;X [mg];held;0;40;1500;0;0\n',
+          badRows = [
+            '2026-06-10T22:00:02.000;X [mg]\n',
+            'no stamp;X [mg];held;0;40;1000;0;0\n',
+            '2026-06-10T22:00:04.000;X [mg];held;0;40;-5;0;0\n',
+            '2026-06-10T22:00:05.000;X [mg];held;0;40;;0;0\n',
+            '2026-06-10T22:00:06.000;X [mg];held;0;0;1000;0;0\n'
+          ];
+        var scOf = function (rowsText) {
+          return MD.parseSensorXYZ(txt, { runsText: RUNS_HEAD + rowsText })._runsSidecar;
+        };
+        var noteOf = function (sc2) {
+          return note({ comparable: sc2.comparable, spans: sc2.spans.length, blankedSec: 2, badRows: sc2.malformedRows });
+        };
+        var sc5 = scOf(goodRow + badRows.join('')),
+          sc1 = scOf(goodRow + badRows[0]),
+          sc0 = scOf(goodRow);
+        T.eq('MotionDex counts a short row, a bad stamp, a bad, an empty duration and a count of 0', [sc5.malformedRows, sc5.malformed, sc5.spans.length, sc5.emitted], [5, true, 1, 1]);
+        T.eq('CONTROL · a clean sidecar counts none', [sc0.malformedRows, sc0.malformed, sc0.spans.length], [0, false, 1]);
+        T.ok('the page gives the count of the rows, and what it means', / · 5 rows not readable, so their gaps are not removed/.test(noteOf(sc5)), noteOf(sc5));
+        T.ok('…and one row reads as one', / · 1 row not readable, so its gap is not removed/.test(noteOf(sc1)), noteOf(sc1));
+        T.eq('CONTROL · a clean sidecar keeps the old note', noteOf(sc0), ' <small>[_ACCRUNS.txt: 1 recorded span · 2 s blanked]</small>');
+      }
       T.ok(
         '…and publishes the validity beside the night it describes',
         /validity: rows\._runsSidecar/.test(appSrc) && /validityNote\(src && src\.validity\)/.test(appSrc),
@@ -146381,6 +146444,12 @@
         T.eq('D8 · two rows have a duration, so two spans', sc.spans.length, 2);
         T.eq('D8 · …and two emitted runs', sc.emitted, 2);
         T.eq('D8 · the two rows with an empty duration are counted', sc.noDuration, 2);
+        /* A row that names no span leaves its gap in the signal, so each one is counted: a short row, a bad
+           stamp and a bad duration too, not the empty duration alone. */
+        T.eq('…and they are two malformed rows', sc.malformed, 2);
+        var more = SC + '\n2026-01-01T00:04:00.000;1;2\nno stamp;1;2;3;4;500;6;7\n2026-01-01T00:05:00.000;1;2;3;4;-5;6;7\n2026-01-01T00:06:00.000;1;2;3;4;x;6;7';
+        var mo = P.parseSensorXYZ(txt, { runsText: more })._runsSidecar;
+        T.eq('a short row, a bad stamp and two bad durations add to the count, and no span', [mo.malformed, mo.noDuration, mo.spans.length], [6, 2, 2]);
         T.eq(
           'D8 CONTROL · a written duration of 0 is a value and keeps its span of 0 ms',
           JSON.stringify(

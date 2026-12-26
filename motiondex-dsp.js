@@ -282,7 +282,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, emitted: 0, examined: null, sawHeader: false, comparable: false });
+    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, malformedRows: 0, emitted: 0, examined: null, sawHeader: false, comparable: false });
     var lines = String(text).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -304,13 +304,16 @@
       var c = line.split(';');
       if (c.length < 8) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       var stamp = parseTimestamp((c[0] || '').trim());
-      var dur = +c[5];
+      // an empty duration is no duration: `+''` is 0, and the row then gave a span of 0 ms
+      var dur = c[5].trim() ? +c[5] : NaN;
       var n = +c[4];
       if (!stamp || !isFinite(dur) || dur < 0 || !isFinite(n) || n <= 0) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       out.rows.push({ channel: (c[1] || '').trim(), value: +c[2], n: n });

@@ -6400,7 +6400,8 @@
   /* §3.2 — the `…_ACCRUNS.txt` validity sidecar as wall-clock spans, one per recorded blanking run.
      A node-local copy of ECGDex's `parseAccRunsTimed`: nodes never import each other (ARCHITECTURE
      -PRINCIPLES §2). Column 0 is the run's first-sample stamp, column 5 its duration in ms. A row that
-     does not parse adds no span, so a damaged sidecar can only blank LESS, never invent a run. */
+     does not parse adds no span, so a damaged sidecar can only blank LESS, never invent a run. `malformed`
+     counts each such row: the gap that it stood for stays in the signal, so a reader must be told. */
   function parseAccRunsTimed(text) {
     /* ∅ A PRESENT, EMPTY SIDECAR IS NOT AN ABSENT ONE (owner-deputy ruling 2026-11-26, board
        #9027; the full reading sits on `parsePinnedRuns` in `ppgdex-dsp.js`). The writer stamps its
@@ -6412,7 +6413,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, noDuration: 0, comparable: false });
+    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, malformed: 0, noDuration: 0, comparable: false });
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
@@ -6423,17 +6424,24 @@
       }
       if (/^Phone timestamp;/.test(line)) continue;
       const c = line.split(';');
-      if (c.length < 8) continue;
+      if (c.length < 8) {
+        out.malformed++;
+        continue;
+      }
       const st = parseTimestamp((c[0] || '').trim());
       /* ∅ An empty duration field is absent (Tern #24935 D8). `+''` is 0, so the row gave a span of
-         0 ms and counted as an emitted run. The row adds no span; `noDuration` counts it. */
+         0 ms and counted as an emitted run. The row adds no span; `malformed` counts it, and `noDuration` names it. */
       const durRaw = (c[5] || '').trim();
       if (!durRaw) {
+        out.malformed++;
         out.noDuration++;
         continue;
       }
       const dur = +durRaw;
-      if (!st || !isFinite(dur) || dur < 0) continue;
+      if (!st || !isFinite(dur) || dur < 0) {
+        out.malformed++;
+        continue;
+      }
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;
     }
@@ -6570,6 +6578,7 @@
     } else if (_accRuns) {
       /** @type {any} */ (out)._runsSidecar = _accRuns;
       if (_accRuns.spans.length) /** @type {any} */ (out)._blankSpans = _accRuns.spans;
+      else if (_accRuns.malformed) /** @type {any} */ (out)._runsSidecarReason = 'the reader ran and placed no row: ' + _accRuns.malformed + ' malformed row(s)';
     }
     return out;
   }
@@ -10120,7 +10129,9 @@
          derive the other, and the ledger row needs both to tell "no companion" from "no sidecar". */
       accSidecar: {
         loaded: !!(rec.acc && rec.acc.length),
-        runsRead: !!(rec.acc && rec.acc._runsSidecar)
+        runsRead: !!(rec.acc && rec.acc._runsSidecar),
+        runsReason: (rec.acc && rec.acc._runsSidecarReason) || null,
+        runsMalformed: rec.acc && rec.acc._runsSidecar ? rec.acc._runsSidecar.malformed : null
       },
       /* The device-beat referee, carried HERE because this is the object the emitter reads as `r`.
          ⚠️ My first attempt put it beside `sentinelRejected` in the quality object below, which is
@@ -11037,6 +11048,7 @@
           state: 'not-applicable',
           reason: 'this recording carries no motion companion, so no motion sidecar can apply to it'
         };
+      if (acc.runsReason) return { state: 'not-read', reason: acc.runsReason };
       if (acc.runsRead) return { state: 'read', reason: null };
       if (h.vendor) return { state: 'not-applicable', reason: h.naWhy('_ACCRUNS.txt') };
       return {
@@ -11461,7 +11473,12 @@
         }
       },
       sidecars: _PPG_SIDECAR_LEDGER.map(function (row) {
-        return _sqLedgerRow(row, rr, _PPG_LANES);
+        const led = _sqLedgerRow(row, rr, _PPG_LANES);
+        /* A `read` row carries no reason, and the page draws its label. So the count of the rows that
+           named no span goes in the label. */
+        const bad = row.lane === 'accRuns' && led.state === 'read' ? rr.accSidecar.runsMalformed : null;
+        if (bad) led.label += ' (' + bad + ' malformed row(s) skipped, so their gaps are not removed)';
+        return led;
       })
     };
   }

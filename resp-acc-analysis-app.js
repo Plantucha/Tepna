@@ -317,6 +317,7 @@
             source: '_ACCRUNS.txt',
             comparable: !!rows._runsSidecar.comparable,
             spans: (rows._blankSpans || []).length,
+            badRows: rows._runsSidecar.malformedRows,
             blankedSec: (rows._blankSpans || []).reduce(function (s, b) {
               return s + Math.max(0, (b.t1Ms - b.t0Ms) / 1000);
             }, 0)
@@ -1357,6 +1358,7 @@
         ' · ' +
         Math.round(v.blankedSec) +
         ' s blanked' +
+        (v.badRows ? ' · ' + v.badRows + ' row' + (v.badRows === 1 ? '' : 's') + ' not readable, so ' + (v.badRows === 1 ? 'its gap is' : 'their gaps are') + ' not removed' : '') +
         (v.comparable ? '' : ' · rule not comparable') +
         ']</small>'
       );
