@@ -33,9 +33,17 @@
  *   node tools/effort-event-window.mjs --selftest
  *   node tools/effort-event-window.mjs --verdict-sample
  *
+ * A GAP IS NOT A STILL CHEST. The filter holds the last value through a gap, so the envelope there is
+ * almost zero, and it is low beside the gap too. Each bin within 2 s of a gap leaves the event and the
+ * level of the night. A stretch with under half of its bins left is refused.
+ *
+ * EXIT 0 the study ran to its end, and a FAIL is such a run · 2 NOT_RUN, or an argument is refused.
+ *
  * The output and the record carry pooled figures and no night name.
  */
-import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
@@ -55,6 +63,8 @@ const CONTEXT_S = 90;
 const TAIL_S = 30;
 const SHARE = 0.7;
 const MAX_GAP_SHARE = 0.2;
+const GAP_MARGIN_S = 2;
+const MIN_KEPT_SHARE = 0.5;
 const FALLS = 0.7;
 const NORMAL = 0.9;
 const MIN_EVENTS = 30;
@@ -202,13 +212,23 @@ export function effortOf(rec) {
   return { t0: rec.t0, n, gap, e: Float64Array.from({ length: n }, (_, i) => Math.max(env[0][i], env[1][i], env[2][i])) };
 }
 
-/** The rows of one night. `events` carry the HOST stamp of the event end. */
+/** The bins that hold a gap or stand within `GAP_MARGIN_S` of one. The held value lowers the envelope there. */
+export function nearGap(gap) {
+  const out = new Uint8Array(gap.length),
+    m = GAP_MARGIN_S * HZ;
+  for (let i = 0; i < gap.length; i++) if (gap[i]) out.fill(1, Math.max(0, i - m), i + m + 1);
+  return out;
+}
+
+/** The rows of one night. `events` carry the HOST stamp of the event end, or the reason that they have none. */
 export function nightRows(events, efforts, id) {
-  const all = [];
-  for (const r of efforts) for (let i = 0; i < r.n; i += HZ) if (!r.gap[i]) all.push(r.e[i]);
+  const all = [],
+    out = new Map(efforts.map((r) => [r, nearGap(r.gap)]));
+  for (const r of efforts) for (let i = 0; i < r.n; i += HZ) if (!out.get(r)[i]) all.push(r.e[i]);
   const level = median(all);
   return events.map((ev) => {
     const head = { night: id, cls: ev.cls };
+    if (ev.refused) return { ...head, refused: ev.refused };
     if (!Number.isFinite(ev.durSec)) return { ...head, refused: 'no duration' };
     if (ev.durSec < MIN_DUR_S) return { ...head, refused: 'shorter than the scoring minimum' };
     if (ev.blanked) return { ...head, refused: 'the sidecar marks a blanked stretch' };
@@ -220,12 +240,14 @@ export function nightRows(events, efforts, id) {
         j = Math.round((ev.tMs + to * 1000 - r.t0) / BIN_MS);
       let g = 0;
       for (let q = i; q < j; q++) g += r.gap[q];
-      return g > (j - i) * MAX_GAP_SHARE ? null : median([...r.e.subarray(i, j)]);
+      const kept = [...r.e.subarray(i, j)].filter((_, k) => !out.get(r)[i + k]);
+      return g > (j - i) * MAX_GAP_SHARE || kept.length < (j - i) * MIN_KEPT_SHARE ? null : median(kept);
     };
     const event = at(-D, -(1 - SHARE) * D),
       after = at(0, SHARE * D),
       near = at(-D - 35, -D - 5);
-    if (event === null || after === null || !(near > 0) || !(level > 0)) return { ...head, refused: 'a gap in the chest motion' };
+    if (event === null || after === null || near === null || level === null) return { ...head, refused: 'a gap in the chest motion' };
+    if (!(near > 0) || !(level > 0)) return { ...head, refused: 'the chest motion never changes' };
     return { ...head, event: event / level, after: after / level, eventNear: event / near, afterNear: after / near };
   });
 }
@@ -381,32 +403,32 @@ export function recordOf(verdict, population) {
  * The shift is `CpapDsp.clockAlignment`, the reader that CPAPDex ships. It carries TWO terms, the offset
  * of the machine and the zone of the host. The card keeps one zone all year and the host does not, so a
  * reader that subtracts the offset alone puts each event of the winter one hour off.
+ *
+ * An apnea that the companion cannot place stays in `events` with its reason, so it counts as refused.
  */
 export function hostEvents(raw, recordings) {
   const { cpap } = realm();
   const companion = cpap.parseClockCompanion(raw);
   if (!companion) return { refused: 'the clock companion is malformed' };
   if (companion.offsetSec === null) return { refused: 'the clock companion states no offset' };
-  const events = [],
-    why = [];
+  const events = [];
   for (const { startMs, annotations } of recordings) {
     const apneas = annotations.map((a) => ({ a, m: /^(central|obstructive) apnea/i.exec(a.class || '') })).filter(({ a, m }) => m && Number.isFinite(a.tMs));
     if (!apneas.length) continue;
     const { shiftMs, reason } = cpap.clockAlignment([companion], startMs);
-    if (shiftMs === null) why.push(reason);
-    else for (const { a, m } of apneas) events.push({ cls: m[1].toLowerCase(), tMs: a.tMs + shiftMs, durSec: a.durSec });
+    const placed = shiftMs === null ? { tMs: null, refused: 'the clock companion does not place the event: ' + reason } : null;
+    for (const { a, m } of apneas) events.push({ cls: m[1].toLowerCase(), durSec: a.durSec, ...(placed || { tMs: a.tMs + shiftMs }) });
   }
-  return !events.length && why.length ? { refused: 'the clock companion places no event: ' + why[0] } : { events };
+  return { events };
 }
 
 function cardEvents(dir) {
   const path = join(dir, 'Tepna_CPAPCLOCK.json');
   if (!existsSync(path)) return { refused: 'no clock companion' };
-  const eve = readdirSync(dir).filter((x) => /_EVE\.edf$/.test(x));
-  return hostEvents(
-    JSON.parse(readFileSync(path, 'utf8')),
-    eve.map((f) => readEve(join(dir, f)))
-  );
+  const eve = readdirSync(dir)
+    .filter((x) => /_EVE\.edf$/.test(x))
+    .map((f) => readEve(join(dir, f)));
+  return { ...hostEvents(JSON.parse(readFileSync(path, 'utf8')), eve), unread: eve.filter((r) => r.unread).length };
 }
 
 const readEve = (path) => {
@@ -415,7 +437,7 @@ const readEve = (path) => {
     const rec = realm().edf.readEDF(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
     return { startMs: rec.clock ? rec.clock.t0Ms : null, annotations: rec.annotations || [] };
   } catch {
-    return { startMs: null, annotations: [] }; // an EVE file that nobody can read holds no event; the card keeps a header-only file for some nights
+    return { startMs: null, annotations: [], unread: true }; // the card keeps a header-only file for some nights, so the run goes on and `main` prints the count
   }
 };
 
@@ -485,6 +507,25 @@ function selftest() {
   ok(why({ ...e0, durSec: 8 }) === 'shorter than the scoring minimum', 'a short event is named');
   ok(why({ ...e0, tMs: T0 + 20000 }) === 'no chest motion around the event', 'an event without its context is named');
   ok(why({ ...e0, blanked: true }) === 'the sidecar marks a blanked stretch', 'a blanked stretch refuses the event');
+  const breath = plant({ events: 1, still: 1, dur: 30 }),
+    b0 = breath.events[0],
+    reads = (from, bins) => {
+      const x = [1, 0.5, 0.2].map((g) => Array.from({ length: 450 * HZ }, (_, i) => (i >= from && i < from + bins ? null : 1000 + 20 * g * Math.sin((2 * Math.PI * i) / HZ / 4.3))));
+      return nightRows([b0], [effortOf({ t0: T0, x })], 0)[0];
+    };
+  ok(Math.abs(reads(155 * HZ, 18).event - 1) < 0.07, 'a chest that breathes through a gap of 17 % still reads the level of the night');
+  ok(Math.abs(reads(155 * HZ, 0).event - 1) < 0.07, 'CONTROL · and so it does with no gap');
+  ok(reads(155 * HZ, 30).refused === 'a gap in the chest motion', 'a gap over the share refuses the event');
+  const broken = [1, 0.5, 0.2].map((g) =>
+    Array.from({ length: 450 * HZ }, (_, i) => ((i < 100 * HZ || i > 220 * HZ) && i % (8 * HZ) < 3 * HZ ? null : 1000 + 20 * g * Math.sin((2 * Math.PI * i) / HZ / 4.3)))
+  );
+  ok(Math.abs(nightRows([b0], [effortOf({ t0: T0, x: broken })], 0)[0].event - 1) < 0.1, 'gaps in the rest of the night do not lower its level');
+  const spread = { ...breath.efforts[0], gap: new Uint8Array(breath.efforts[0].n) };
+  for (const s of [153, 158, 163, 168]) spread.gap[s * HZ] = 1;
+  ok(nightRows([b0], [spread], 0)[0].refused === 'a gap in the chest motion', 'small gaps that leave under half of the bins refuse the event');
+  ok(String(nearGap(Uint8Array.from({ length: 30 }, (_, i) => +(i === 15)))) === String(Array.from({ length: 30 }, (_, i) => +(i >= 5 && i <= 25))), 'the margin is 2 s on each side');
+  const flat = effortOf({ t0: T0, x: [5, 5, 5].map((v) => new Array(450 * HZ).fill(v)) });
+  ok(why(e0, [flat]) === 'the chest motion never changes', 'a chest record that never moves has its own reason');
   const holes = { ...one.efforts[0], gap: new Uint8Array(one.efforts[0].n).fill(1, 150 * HZ, 160 * HZ) };
   ok(why(e0, [holes]) === 'a gap in the chest motion', 'a gap inside the event refuses it');
   const mix = judge(pool(nightRows([e0, { ...e0, durSec: null }], one.efforts, 0), few)).population;
@@ -496,7 +537,19 @@ function selftest() {
     place = (o, recs = [{ startMs: start, annotations: [apnea] }]) => hostEvents(note(o), recs);
   ok(place({}).events[0].tMs === start + 3600000 - 1200000, 'the offset of the machine moves an event back');
   ok(place({ hostZoneMin: -300 }).events[0].tMs === start - 1200000, 'the zone of the host moves it one hour more');
-  ok(/host-zone-unstated/.test(place({ hostZoneMin: null, hostZoneReason: 'host-zone-unstated' }).refused), 'a host zone that nobody stated refuses the night by name');
+  ok(/host-zone-unstated/.test(place({ hostZoneMin: null, hostZoneReason: 'host-zone-unstated' }).events[0].refused), 'a host zone that nobody stated refuses the event by name');
+  const later = start + 9 * 3600000,
+    two = place({}, [
+      { startMs: start, annotations: [apnea] },
+      { startMs: later, annotations: [apnea, apnea] }
+    ]).events;
+  ok(
+    two.length === 3 && !two[0].refused && two.slice(1).every((e) => /no-companion-covers-session/.test(e.refused) && e.tMs === null),
+    'an apnea that the companion does not cover stays, with its reason'
+  );
+  const lost = pool(nightRows(two.slice(1), [], 0), few);
+  ok(/does not place the event/.test(nightRows(two.slice(1), one.efforts, 0)[0].refused), '...the reason stays on its row');
+  ok(lost.eligible === 2 && lost.checked === 0, '...and it counts in the population');
   ok(/states no offset/.test(place({ offsetSec: null }).refused) && /malformed/.test(place({ deviceZoneMin: null }).refused), 'an absent offset and a broken companion have their own reasons');
   ok(place({}, [{ startMs: null, annotations: [] }]).events.length === 0, 'a file without an event refuses nothing');
 
@@ -522,6 +575,22 @@ function selftest() {
   ok(rec.claims.centralApneas === 50 && rec.claims.centralEvent === both.classes.central.event.value && rec.inputs.nightsInTheArchive === 12, 'the record repeats the verdict');
   ok(verdictSample().status === 'PASS', 'the sample passes on its planted nights');
 
+  /* THE COMMAND: a run that measured nothing exits 2, and it tells which event file nobody could read. */
+  const dir = mkdtempSync(join(tmpdir(), 'effort-event-'));
+  try {
+    const card = join(dir, 'cpap', 'DATALOG', '20260101');
+    mkdirSync(card, { recursive: true });
+    mkdirSync(join(dir, '2026-01-01'));
+    writeFileSync(join(dir, '2026-01-01', 'H10_ACC.txt'), '');
+    writeFileSync(join(card, 'Tepna_CPAPCLOCK.json'), JSON.stringify(note({})));
+    writeFileSync(join(card, '20260101_230000_EVE.edf'), 'no EDF');
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', dir], { encoding: 'utf8' });
+    ok(run.status === 2 && /"status":"NOT_RUN"/.test(run.stdout), 'a run with no event exits 2');
+    ok(/1 event file\(s\) could not be read/.test(run.stdout), 'an event file that nobody can read is counted');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
   if (bad.length) {
     for (const x of bad) console.error('  ✗ ' + x);
     console.error(`${bad.length} selftest(s) failed, ${passed} passed`);
@@ -543,6 +612,7 @@ function main(argv) {
   const before = snapshotNights(root),
     rows = [],
     why = {};
+  let unread = 0;
   const leave = (k) => {
     why[k] = Object.hasOwn(why, k) ? why[k] + 1 : 1;
   };
@@ -556,13 +626,14 @@ function main(argv) {
       continue;
     }
     const got = existsSync(card) ? cardEvents(card) : { refused: 'no card folder' };
+    if (got.unread) unread += got.unread;
     if (got.refused) {
       leave(got.refused);
       continue;
     }
     const spans = names.filter((f) => /H10.*_ACCRUNS\.txt$/.test(f)).flatMap((f) => blankedSpans(readFileSync(join(dir, f), 'utf8')));
     for (const e of got.events) e.blanked = spans.some(([a, b]) => a < e.tMs + e.durSec * 1000 && b > e.tMs - (e.durSec + 35) * 1000);
-    const efforts = got.events.length
+    const efforts = got.events.some((e) => !e.refused)
       ? acc
           .map((f) => reduceFile(join(dir, f)))
           .filter((r) => r && r.x[0].length > 600 * HZ)
@@ -573,6 +644,7 @@ function main(argv) {
   const population = populationVerdict(before, snapshotNights(root), { tool: TOOL, evidence: [TOOL] }),
     verdict = judge(pool(rows), { evidence: [TOOL, 'cpapdex-edf.js', 'tools/event-stamp-side.mjs'] });
   for (const [k, n] of Object.entries(why)) console.log(`  ${n} night(s) left out: ${k}`);
+  if (unread) console.log(`  ${unread} event file(s) could not be read, so no event of them is in the population`);
   printVerdict(verdict);
   console.log(ruleLine(population));
   const out = opt('--out');
@@ -580,6 +652,7 @@ function main(argv) {
     writeFileSync(join(writeRootOrDie(import.meta.url), out), JSON.stringify(recordOf(verdict, population), null, 2) + '\n');
     console.log('record written: ' + out);
   }
+  if (verdict.status === 'NOT_RUN') process.exitCode = 2;
 }
 
 if (isCliEntry(import.meta.url)) main(process.argv.slice(2));
