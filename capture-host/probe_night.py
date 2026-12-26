@@ -106,7 +106,7 @@ def write_marker(night_dir: str, *, on: bool, at: str, by: str = BY_MONITOR) -> 
         try:
             prev = json.loads(raw)
         except ValueError:
-            pass
+            prev = None  # not JSON: the lines below keep its text in the history
         if not isinstance(prev, dict):
             prev = None
             hist.append({"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")[:UNREAD_KEEP]})
