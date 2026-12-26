@@ -481,6 +481,31 @@ def test_a_cancel_never_skips_a_step_of_the_ladder(monkeypatch, caplog, cancels)
     ]
 
 
+@pytest.mark.parametrize("cancels", [1, 2])
+def test_PLANT_a_cancel_of_communicate_ends_the_child_and_reaches_the_caller(cancels):
+    """The child refuses SIGTERM, so the second cancel lands in the grace of `kill`. It must not save the child."""
+    code = "import signal,time;signal.signal(signal.SIGTERM,signal.SIG_IGN);print('up',flush=True);time.sleep(60)"
+
+    async def go():
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-c", code, stdout=asyncio.subprocess.PIPE)
+        try:
+            assert await proc.stdout.readline() == b"up\n"
+            task = asyncio.create_task(proc_util.communicate(proc, 60))
+            for _ in range(cancels):
+                await asyncio.sleep(0.1)
+                task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(asyncio.shield(task), timeout=20)
+            assert task.cancelled(), "the caller must see its own cancel"
+            return proc.returncode
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+
+    assert _run(go()) == -signal.SIGKILL
+
+
 def test_kill_bounds_the_GROUP_GRACE_rather_than_waiting_forever(monkeypatch):
     """`wait_for(proc.wait(), _GROUP_GRACE_S)`. The grace lets a leader with a tail to flush write it,
     and a leader that never exits must not hold the teardown open for the daemon's lifetime.

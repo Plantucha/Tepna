@@ -80,13 +80,14 @@ def sweep_group(pgid) -> bool:
 
 
 async def communicate(proc, timeout: float, stdin: bytes | None = None) -> tuple[bytes, bytes]:
-    """`proc.communicate(stdin)` bounded by `timeout`, KILLING and REAPING the child on expiry.
+    """`proc.communicate(stdin)` bounded by `timeout`, KILLING and REAPING the child on expiry or a cancel.
 
-    Re-raises `asyncio.TimeoutError` so every existing caller's timeout branch still runs unchanged —
-    this fixes what happens to the CHILD, not what the caller reports."""
+    Re-raises the `asyncio.TimeoutError` or the `asyncio.CancelledError`, so every existing caller's
+    branch still runs unchanged — this fixes what happens to the CHILD, not what the caller reports. A
+    cancel is not a timeout: without its own name here the child outlived a caller that was stopped."""
     try:
         return await asyncio.wait_for(proc.communicate(stdin), timeout)
-    except asyncio.TimeoutError:
+    except (asyncio.TimeoutError, asyncio.CancelledError):
         await kill(proc)
         raise
 
