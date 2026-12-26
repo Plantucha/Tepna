@@ -5618,7 +5618,7 @@
          `offMaskGaps` models the gaps BETWEEN sessions only, so a four-hour session with one hour of
          mask-off time printed nothing at all about it. */
         var rowHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: 62.5, metrics: {} }], offMaskGaps: [] });
-        T.ok('189 A2 · the session row names the mask-off minutes inside its own span', /⟂ mask off 62\.5 min inside this session/.test(rowHtml));
+        T.ok('189 A2 · the session row names the mask-off minutes inside its own span', /⟂ mask off 62\.5 min inside this session/.test(rowHtml.replace(/<[^>]*>/g, '')));
         var quietHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: null, metrics: {} }], offMaskGaps: [] });
         T.ok('189 A2 · …and a session with no measured mask-off time draws no such line', !/mask off/.test(quietHtml));
 
@@ -94353,18 +94353,23 @@
           { t0Ms: T0 + 1.5 * H, endMs: T0 + 3.5 * H, durMin: 120, usageHours: 2, nEvents: 0 }
         ]
       };
-      var over = CR.sessionsCard(overNight);
-      T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(over), over);
+      // The legs read the words of the row. A badge stands between the words and the number.
+      var words = function (n) {
+        return CR.sessionsCard(n).replace(/<[^>]*>/g, '');
+      };
+      var over = CR.sessionsCard(overNight),
+        overWords = words(overNight);
+      T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(overWords), overWords);
       T.ok('…and names the seam token', over.indexOf('sessions-overlap') > 0, 'the overlap printed no token');
       // The card HEAD says "off-mask gaps preserved", so the leg reads the ROW's own line: a gap line always states minutes.
-      T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(over) === false, 'a null gap printed as an em-dash gap');
+      T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(overWords) === false, 'a null gap printed as an em-dash gap');
       var gapNight = JSON.parse(JSON.stringify(overNight));
       gapNight.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: 45, overlapMin: null }];
-      var gapped = CR.sessionsCard(gapNight);
+      var gapped = words(gapNight);
       T.ok('CONTROL · a real gap still prints as a gap', /off-mask gap 45.0 min/.test(gapped), gapped);
       var unjudged = JSON.parse(JSON.stringify(overNight));
       unjudged.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: null }];
-      T.ok('…and a pair the node could not judge draws neither line', /off-mask gap \d|overlaps the next session/.test(CR.sessionsCard(unjudged)) === false, 'an unjudged pair drew a line');
+      T.ok('…and a pair the node could not judge draws neither line', /off-mask gap \d|overlaps the next session/.test(words(unjudged)) === false, 'an unjudged pair drew a line');
 
       /* 5 · 266 S1 to S4 — EVERY GRADED NUMBER CARRIES A DISC. */
       T.ok('266 S3 · the sessions card badges the mask-on hours it prints', discs(over) >= 3, 'discs: ' + discs(over));
@@ -96520,11 +96525,6 @@
         var good = run([c[0]], c[1]);
         T.eq('CONTROL · ' + c[0] + ' lands on its own time', [good.matched, good.corroboratedPct, 'surgesUntimed' in good], [1, 100, false]);
       });
-      var mixed = run(['23:00:00', '25:00:00'], 3600);
-      T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
-      var none = run([], 3600);
-      T.eq('CONTROL · a screen that ran and found no surge counts 0, and asserts no share', [none.surges, none.matched, none.corroborationAsserted, none.corroboratedPct], [0, 0, false, null]);
-    });
       // The time is the whole text, or it follows a year-first date. The seconds are the place of the time a search finds.
       [
         ['window 01:00 to 02:30', 10800],
@@ -96555,6 +96555,11 @@
       });
       var otherDay = run(['2026-01-13 01:05:00'], 11100);
       T.eq('a stated date stands, so a surge of another night does not move onto this one', [otherDay.matched === 1, 'surgesUntimed' in otherDay], [false, false]);
+      var mixed = run(['23:00:00', '25:00:00'], 3600);
+      T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
+      var none = run([], 3600);
+      T.eq('CONTROL · a screen that ran and found no surge counts 0, and asserts no share', [none.surges, none.matched, none.corroborationAsserted, none.corroboratedPct], [0, 0, false, null]);
+    });
 
     group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
       var CN = env.CpapCoimport;
@@ -158710,6 +158715,75 @@
      widened cut paints a badly-controlled night green. Wherever two metrics differ only by their band,
      they are asserted on the SAME input, so a copy-paste between them cannot survive. */
     /* #26465 and #26517. Each leg reads the HTML that the page gets, and not the source text. */
+    group('CPAPDex cards — the coverage, the session minutes and the band share carry a badge', 'cpapdex-render · cpapdex-registry · badges · absence', function (T) {
+      var CR = env.CpapRender,
+        REG = env.CpapRegistry;
+      if (!CR || !REG || typeof CR.comparatorPanel !== 'function' || typeof REG.evBadge !== 'function') {
+        T.skip('CpapRender and CpapRegistry wired', 'Node-lane only: the browser lane runs render in iframe rigs');
+        return;
+      }
+      var B = REG.evBadge,
+        T0 = Date.UTC(2026, 0, 10, 22, 0),
+        H = 3600000;
+      var has = function (html, part) {
+        return String(html).indexOf(part) >= 0;
+      };
+      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion'].forEach(function (id) {
+        T.eq('the registry grades ' + id + ' as measured', [(REG.REGISTRY[id] || {}).evidence, /class="ev/.test(B(id))], ['measured', true]);
+      });
+
+      var lane = function (cov) {
+        return { oximetry: { available: true, coverage: cov, odi: 1, t90Pct: 0, spo2Nadir: 90, spo2Mean: 95, pulseMedian: 60, artifactCount: 0, levelChangeCount: 0, events: [] } };
+      };
+      var oxi = function (covs) {
+        return CR.oximetryCard({ nSessions: covs.length, metrics: {}, offMaskGaps: [], sessions: covs.map(lane) });
+      };
+      T.ok('coverage · one session', has(oxi([0.98]), 'SA2 · ' + B('oxiCoverage') + '98% coverage · self-gated</span>'));
+      T.ok('coverage · one badge grades the list of the sessions', has(oxi([0.98, 0.72]), 'SA2 · ' + B('oxiCoverage') + '98% / 72% coverage by session'));
+      T.eq('coverage · an absent share prints a dash with no badge, never 0%', [has(oxi([null]), 'SA2 · — coverage'), has(oxi([null]), B('oxiCoverage'))], [true, false]);
+      T.eq('coverage · one absent share of two keeps the badge', [has(oxi([null, 0.72]), '— / 72% coverage by session'), has(oxi([null, 0.72]), B('oxiCoverage'))], [true, true]);
+
+      var strip = function (off, gap) {
+        return CR.sessionsCard({
+          nSessions: 2,
+          offMaskGaps: [Object.assign({ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: null }, gap)],
+          sessions: [
+            { t0Ms: T0, endMs: T0 + H, durMin: 60, usageHours: 1, nEvents: 0, maskOffMin: off },
+            { t0Ms: T0 + 2 * H, endMs: T0 + 3 * H, durMin: 60, usageHours: 1, nEvents: 0 }
+          ]
+        });
+      };
+      T.ok('session · the mask-off minutes', has(strip(12.5, {}), '⟂ mask off ' + B('maskOffMin') + '12.5 min inside'));
+      T.ok('session · the gap minutes', has(strip(null, { gapMin: 45 }), '⟂ off-mask gap ' + B('offMaskGapMin') + '45.0 min before'));
+      T.ok('session · the overlap minutes', has(strip(null, { overlapMin: 30 }), '⟂ overlaps the next session by ' + B('sessionOverlapMin') + '30.0 min'));
+      var none = strip(null, {});
+      T.eq(
+        'session · an absent number prints no line and no badge',
+        ['maskOffMin', 'offMaskGapMin', 'sessionOverlapMin'].map(function (id) {
+          return has(none, B(id));
+        }),
+        [false, false, false]
+      );
+
+      var X = env.CPAPCross;
+      if (!X || typeof X.compareChannel !== 'function') {
+        T.skip('env.CPAPCross.compareChannel available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      var live = [],
+        sd = [];
+      for (var i = 0; i < 10000; i++) {
+        var v = 0.5 * Math.sin(2 * Math.PI * (i / 100 + 3 * Math.sin(i / 925)));
+        live.push(v);
+        sd.push(v + (i % 10 === 0 ? 0.1 : 0));
+      }
+      var res = X.compareChannel({ t0Ms: 1e6, fs: 25, values: live }, { t0Ms: 1e6, fs: 25, values: sd });
+      T.ok('PRECONDITION · one sample of ten is outside the band', Math.abs(res.divergence.excursionFrac - 0.1) < 1e-3, String(res.divergence.excursionFrac));
+      T.ok('band · the share of the samples outside it', has(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': res } }), 'divergence: ' + B('cmpExcursion') + '10.0% of paired samples'));
+      res.divergence.excursionFrac = null;
+      T.ok('band · an absent share prints no badge', !has(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': res } }), B('cmpExcursion')));
+    });
+
     group('CPAPDex cards — a second number carries its own badge, and an untimed surge is stated', 'cpapdex-render · cpapdex-coimport · badges · absence', function (T) {
       var CR = env.CpapRender,
         CN = env.CpapCoimport,
@@ -160047,7 +160121,7 @@
         ],
         offMaskGaps: [{ afterIdx: 0, gapMin: 60 }]
       });
-      T.ok('sessionsCard · the off-mask gap is rendered between the sessions it separates', /off-mask gap 60\.0 min before next session/.test(sess));
+      T.ok('sessionsCard · the off-mask gap is rendered between the sessions it separates', /off-mask gap 60\.0 min before next session/.test(sess.replace(/<[^>]*>/g, '')));
       T.ok('sessionsCard · a truncated session is flagged with how much was read', /partial 5\/9/.test(sess));
       T.ok('sessionsCard · a complete session carries no partial pill', (sess.match(/partial /g) || []).length === 1);
       T.ok('sessionsCard · per-session SpO₂ presence is stated either way', /SpO₂ ✓/.test(sess) && /no SpO₂/.test(sess));
