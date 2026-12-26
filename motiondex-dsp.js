@@ -3309,7 +3309,7 @@
     if ((spec.hasData || (refused && spec.series)) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
-    } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
+    } else rateCovReason = noEffort ? 'no-respiratory-effort' : (refused && spec.reason) || 'no-rate-series'; // the cause that `respRateReason` names
     return {
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
@@ -3953,6 +3953,52 @@
        triples at least one second long at the rate of this file. One repeated triple is ordinary at
        rest, and a second of them is a frozen sensor or a repeated radio frame. */
   var MD_SQ_FLAT_SEC = 1;
+  /* THE EXPECTED COUNT WHEN THE SAMPLE RATE CHANGES IN THE FILE. One median step for the whole file
+     expects too few rows in a faster part, and the excess hid a hole: 25 Hz, a hole of 3 minutes and
+     50 Hz gave 33000 rows of 30001 expected, shown as 100 %. So each block of 256 steps has its own step.
+     · The step of a block is the mean of its SHORT steps: from half to 1.5 times its 10th percentile. A
+       block that lost most of its rows at random still holds single steps, so its loss does not read as a
+       slower rate. A mean also reads a stamp grid of whole ms, where a median jumps from 8 to 9.
+     · Within 10 % over all blocks the rate is one rate: the answer is null and the caller keeps its median.
+       The exception is a median of two steps or more, which a file has when it lost over half its rows.
+     · Else each step expects at least the one row that ends it. A step that is one step of its own block or
+       of a neighbour expects one. A longer one is a gap, and it expects half its rows at the rate before
+       it and half at the rate after it.
+     LIMIT: a part that lost each second row, with no single step left, looks the same as a slower rate. */
+  var MD_SQ_BLOCK = 256,
+    MD_SQ_ONE_RATE = 1.1;
+  function _mdExpectedByBlock(steps, stepSec) {
+    var nB = Math.floor(steps.length / MD_SQ_BLOCK);
+    if (nB < 2) return null;
+    var level = [],
+      lo = Infinity,
+      hi = 0,
+      b;
+    for (b = 0; b < nB; b++) {
+      var part = steps.slice(b * MD_SQ_BLOCK, b === nB - 1 ? steps.length : (b + 1) * MD_SQ_BLOCK).sort();
+      var short = part[Math.floor(part.length / 10)],
+        sum = 0,
+        k = 0;
+      for (var j = 0; j < part.length; j++)
+        if (part[j] >= 0.5 * short && part[j] <= 1.5 * short) {
+          sum += part[j];
+          k++;
+        }
+      level.push(sum / k);
+      if (sum / k < lo) lo = sum / k;
+      if (sum / k > hi) hi = sum / k;
+    }
+    if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
+    var expected = 1;
+    for (var i = 0; i < steps.length; i++) {
+      b = Math.min(nB - 1, Math.floor(i / MD_SQ_BLOCK));
+      var d = steps[i],
+        before = level[Math.max(0, b - 1)],
+        after = level[Math.min(nB - 1, b + 1)];
+      expected += d < 1.5 * Math.max(level[b], before, after) ? 1 : (d / before + d / after) / 2;
+    }
+    return { expected: Math.round(expected), stepLoSec: lo, stepHiSec: hi };
+  }
   function mdSqStream(rows, t0Ms) {
     if (!rows || !rows.length) return null;
     var base = streamBaseMs(rows),
@@ -3976,8 +4022,10 @@
       } else if (t < prev) backwards = true;
       prev = t;
     }
-    var sorted = steps.subarray(0, nSteps).sort();
+    var whole = !backwards && !_counterLost(rows);
+    var sorted = steps.slice(0, nSteps).sort();
     var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var byBlock = whole && stepSec ? _mdExpectedByBlock(steps.subarray(0, nSteps), stepSec) : null;
     var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
     var flatSamples = 0,
       flatRuns = 0,
@@ -4002,8 +4050,9 @@
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
-      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && whole ? prev - first : null,
+      expected: byBlock ? byBlock.expected : stepSec && whole ? Math.round((prev - first) / stepSec) + 1 : null,
+      stepRangeSec: byBlock ? { lo: byBlock.stepLoSec, hi: byBlock.stepHiSec } : null,
       backwards: backwards,
       counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
@@ -4121,7 +4170,10 @@
     }
     function coverageCell(c) {
       var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
-      var ok = !seam && c.expected != null && c.expected > 1;
+      /* More rows than the envelope can hold is a fault of the count, and a limit of 100 hid it. A stamp
+         grid of whole ms gives a small excess on a complete stream, so the limit stays up to 5 %. */
+      var tooMany = !seam && c.expected != null && c.stamps > 1.05 * c.expected;
+      var ok = !seam && !tooMany && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
         U.coverage,
@@ -4135,8 +4187,19 @@
                     ? 'the stamps of this stream run backwards'
                     : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
-          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
-        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+          : tooMany
+            ? 'more-rows-than-expected: this stream holds ' + c.stamps + ' stamps and one step for the whole file expects ' + c.expected + ', so its rate changed and no share is known'
+            : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        {
+          samples: c.samples,
+          stamps: c.stamps,
+          expected: c.expected,
+          stepSec: c.stepSec,
+          ...(c.stepRangeSec ? { stepRangeSec: c.stepRangeSec } : {}), // only where the expected count is not the span over `stepSec`
+          spanSec: c.spanSec,
+          resyncs: c.resyncs,
+          recordedSeams: c.recordedSeams
+        }
       );
     }
     function epochCell(name) {

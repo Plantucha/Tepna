@@ -45,7 +45,7 @@
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Stamps with a sample against the instants the recorded envelope holds at its median step — direct count'
+      cite: 'Stamps with a sample against the instants the recorded envelope holds at the step of each part — direct count'
     },
     sqEpochs: {
       label: 'Epoch population',

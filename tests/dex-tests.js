@@ -7833,7 +7833,13 @@
         JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]),
         '[null,null,null,"chest-stamps-absent"]'
       );
-      T.eq('…and its rate series is empty, with no coverage', JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]), '[[],null,"no-rate-series"]');
+      T.eq(
+        '…and its rate series is empty, with no coverage, for the reason of the rate',
+        JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]),
+        '[[],null,"chest-stamps-absent"]'
+      );
+      T.eq('…so the two reasons of one refusal are one reason', unstampedOut.rateCoverageReason, unstampedOut.respRateReason);
+      T.eq('control: a stream with no effort at all keeps its own coverage reason', [flatEff.rateCoverage, flatEff.rateCoverageReason], [null, 'no-respiratory-effort']);
 
       /* 7 · chestEffortMeasure:1873 — an epoch holding fewer than three samples has no amplitude. */
       var sparse = mk(200, function (i) {
@@ -112707,6 +112713,143 @@
        it aside and MotionDex reached the Integrator only from a hand-exported JSON. The ACC routes to
        `polar-acc` (signalType 'acc'), a chest frame and an arm frame of one night become ONE MotionDex
        run, and the sidecar/IMU files stay companions, never primaries. ════ */
+    group('MotionDex coverage — a change of the sample rate does not hide a loss', 'motiondex-dsp · signal quality · coverage · absence', function (T) {
+      /* One median step for the whole file expects too few rows in a faster part. 25 Hz with a hole of 3
+         minutes and 50 Hz after it gave 33000 rows of 30001 expected, and the limit of 100 % hid both. */
+      var MD = env.MotionDex;
+      if (!(MD && MD.sqCensus && MD.signalQuality)) {
+        T.ok('the census and the table are in this lane', false, 'MotionDex.sqCensus or signalQuality missing');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22);
+      // parts: [Hz, seconds]; a Hz of 0 is a hole. keep(i) answers whether row i arrived.
+      var stream = function (parts, keep) {
+        var rows = [],
+          t = 0,
+          at = 0;
+        parts.forEach(function (p) {
+          var n = Math.round(p[0] * p[1]);
+          for (var i = 0; i < n; i++, at++) {
+            var ns = Math.round((t + i / p[0]) * 1e9);
+            if (!keep || at === 0 || keep(at)) rows.push({ relNs: ns, tMs: T0 + ns / 1e6, x: at % 7, y: at % 11, z: 1000 });
+          }
+          t += p[1];
+        });
+        return rows;
+      };
+      var cell = function (parts, keep) {
+        var q = MD.sqCensus([{ name: 'chestAcc', rows: stream(parts, keep) }], { activity: 'chestAcc', position: 'chestAcc' }, T0);
+        return MD.signalQuality({ sqCensus: q }).channels.chestAcc.coverage;
+      };
+      var pct = function (c) {
+        return c.value == null ? c.value : Math.round(c.value * 10) / 10;
+      };
+      var seed = 7;
+      var lose = function (share, from) {
+        seed = 7;
+        return function (i) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          return i < (from || 0) || seed / 2147483648 >= share;
+        };
+      };
+
+      var hole = cell([
+        [25, 720],
+        [0, 180],
+        [50, 300]
+      ]);
+      T.eq('a hole between a slow and a fast part expects half its rows at each rate', [hole.stamps, hole.expected], [33000, 39750]);
+      T.eq('…so the share is 83 %, and not 100', pct(hole), 83);
+      T.approx('…and the cell names the two steps', hole.stepRangeSec && hole.stepRangeSec.lo * hole.stepRangeSec.hi, 0.02 * 0.04, 1e-6);
+      T.eq(
+        'a hole inside the slow part expects its rows at the slow rate',
+        cell([
+          [25, 300],
+          [0, 180],
+          [25, 420],
+          [50, 300]
+        ]).expected,
+        37500
+      );
+      [
+        ['50 Hz and then 25 Hz', [50, 25]],
+        ['50 Hz and then 35 Hz', [50, 35]],
+        ['25 Hz, 50 Hz and 25 Hz', [25, 50, 25]]
+      ].forEach(function (c) {
+        T.eq(
+          'a change with no loss reads 100 %: ' + c[0],
+          pct(
+            cell(
+              c[1].map(function (hz) {
+                return [hz, 400];
+              })
+            )
+          ),
+          100
+        );
+      });
+      T.approx(
+        'a random loss of 30 % shows across a change of the rate',
+        cell(
+          [
+            [25, 600],
+            [50, 600]
+          ],
+          lose(0.3)
+        ).value,
+        70,
+        1.5
+      );
+      T.approx('a random loss of 60 % in one half shows, and does not read as a slower rate', cell([[25, 1200]], lose(0.6, 15000)).value, 70, 1.5);
+      T.approx('a random loss of 60 % over the whole file shows', cell([[25, 1200]], lose(0.6)).value, 40, 1.5);
+
+      var one = cell([
+        [25, 720],
+        [0, 180],
+        [25, 300]
+      ]);
+      T.eq('control: one rate with a hole keeps its count, its share and its keys', [one.stamps, one.expected, pct(one), 'stepRangeSec' in one], [25500, 30000, 85, false]);
+      T.approx('control: one rate with a random loss of 30 % still shows it', cell([[25, 1200]], lose(0.3)).value, 70, 1.5);
+
+      // Too short for two blocks, so one step stands for the file, and the excess has a name.
+      var few = cell([
+        [25, 10],
+        [50, 5]
+      ]);
+      T.eq('a short stream with more rows than expected has no share', [few.value, few.stamps > few.expected], [null, true]);
+      T.ok('…and the reason names the excess', /^more-rows-than-expected: /.test(few.reason || ''), JSON.stringify(few));
+    });
+
+    group('A motion file whose name does not say Polar has no vendor', 'polar-acc · signal-adapters · absence · provenance', function (T) {
+      var SA = env.SignalAdapters,
+        MD = env.MotionDex;
+      if (!(SA && SA.byId && SA.byId('polar-acc') && MD && MD.parseSensorXYZ)) {
+        T.ok('the adapter and MotionDex are in this lane', false, 'polar-acc or MotionDex missing');
+        return;
+      }
+      var lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 26 * 60; i++)
+        lines.push(new Date(Date.UTC(2026, 5, 10, 22) + Math.round((i * 1000) / 26)).toISOString().slice(0, 23) + ';' + Math.round((i * 1e9) / 26) + ';' + (i % 9) + ';40;1000');
+      var text = lines.join('\n') + '\n';
+      var read = function (name) {
+        var hit = SA.detectAdapters({ name: name }, text.slice(0, 4096))[0];
+        var f = SA.runAdapter(hit.adapter, text, { files: [name], parseSensorXYZ: MD.parseSensorXYZ });
+        return { id: hit.id, routeVendor: hit.vendor, usable: f.usable, vendor: f.provenance.vendor, device: f.provenance.device, warn: f.provenance.warnings.join(' '), site: f.site };
+      };
+      var bare = read('strap_ACC.csv');
+      T.eq('the file still routes to MotionDex and is read', [bare.id, bare.usable], ['polar-acc', true]);
+      T.eq('…its vendor and its device are unknown, in the frame and in the route', [bare.vendor, bare.device, bare.routeVendor], [null, null, null]);
+      T.ok('…and a warning says so', /vendor and the device are unknown/.test(bare.warn), bare.warn);
+      [
+        ['Polar_H10_AAAA_20260617_010000_ACC.txt', 'H10', 'chest'],
+        ['Polar_Sense_BBBB_20260617_010000_ACC.txt', 'Verity Sense', 'arm']
+      ].forEach(function (c) {
+        var r = read(c[0]);
+        T.eq('control: ' + c[0] + ' keeps its names and its site', [r.vendor, r.routeVendor, r.device, r.site], ['Polar (Polar Sensor Logger)', 'Polar (Polar Sensor Logger)', c[1], c[2]]);
+        T.eq('control: …with no warning on its name', /unknown/.test(r.warn), false);
+      });
+    });
+
     group('ACC routes to MotionDex — polar-acc adapter, chest + arm pairing, one MotionDex export', 'polar-acc · signal-orchestrate · motiondex-dsp', function (T) {
       var SA = env.SignalAdapters,
         SF = env.SignalFrame,

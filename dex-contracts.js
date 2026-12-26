@@ -135,6 +135,7 @@
  * @property {string}  id                       unique adapter id (e.g. "polar-rr")
  * @property {string}  signalType               a SignalSpec key ("rr"|"ecg"|"spo2"|"cgm"|"eeg"|"flow"|"hr"|"acc")
  * @property {string} [vendor]                  human vendor/app name
+ * @property {(file: { name?: string }) => (string|null)} [vendorOf]  the vendor of THIS file; null when nothing names it
  * @property {string} [device]                  device model
  * @property {(file: { name?: string }, headText: string) => number} detect  confidence 0..1
  * @property {(text: string, ctx?: Object) => SignalFrame}           parse   text → normalized frame
@@ -146,7 +147,7 @@
  * @property {string}      id
  * @property {AdapterSpec} adapter
  * @property {string}      signalType
- * @property {string} [vendor]
+ * @property {string|null} [vendor]           null when the adapter cannot name the vendor of the file
  * @property {number}      confidence   0..1
  */
 

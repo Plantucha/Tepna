@@ -319,7 +319,7 @@
           relPath: relPath,
           klass: 'ambiguous',
           route: r,
-          note: 'best ' + r.best.vendor + ' (' + r.best.confidence.toFixed(2) + ') vs ' + r.runnerUp.vendor + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
+          note: 'best ' + (r.best.vendor || 'unknown vendor') + ' (' + r.best.confidence.toFixed(2) + ') vs ' + (r.runnerUp.vendor || 'unknown vendor') + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
         };
       }
       return {
@@ -919,7 +919,7 @@
         if (k === 'raw')
           right =
             '<span class="vendor">' +
-            esc(it.vendor) +
+            esc(it.vendor || 'unknown vendor') +
             '</span> <span class="sig">' +
             esc(it.signalType) +
             '</span> ' +
@@ -972,7 +972,7 @@
             '"' +
             (it.resolvedTo && it.resolvedTo.adapter === c.adapter ? ' selected' : '') +
             '>' +
-            esc(c.vendor) +
+            esc(c.vendor || 'unknown vendor') +
             ' / ' +
             esc(c.signalType) +
             ' (' +

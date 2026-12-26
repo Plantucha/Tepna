@@ -35,6 +35,11 @@
     return null; // unknown device: no slot is guessed (MotionDex reads it as the wrist/arm ACC)
   }
 
+  // Does the file name say Polar? A bare `_ACC` name with an `[mg]` column still routes here, and it names no maker.
+  function namesPolar(name) {
+    return /polar|verity|h10/i.test(name);
+  }
+
   function parserOf(ctx) {
     if (ctx && typeof ctx.parseSensorXYZ === 'function') return ctx.parseSensorXYZ;
     var M = root.MotionDex;
@@ -70,12 +75,16 @@
     signalType: 'acc',
     vendor: VENDOR,
     device: 'H10 / Verity Sense',
+    // The maker of THIS file, for the route list: null when the name does not say.
+    vendorOf: function (file) {
+      return namesPolar(((file && file.name) || '') + '') ? VENDOR : null;
+    },
     detect: function (file, headText) {
       var name = ((file && file.name) || '') + '';
       var head = headText || '';
       // the ACC stream only: the validity sidecar and the other IMU streams are companions, never primaries.
       if (!/_ACC\b|_ACC\./i.test(name) || /_ACCRUNS|_ACCRAW/i.test(name)) return 0;
-      var polar = /polar|verity|h10/i.test(name);
+      var polar = namesPolar(name);
       var mg = /\[\s*mg\s*\]|X\s*\[mg\]/i.test(head);
       if (polar && mg) return 0.97;
       if (polar) return 0.85;
@@ -84,14 +93,16 @@
     parse: function (text, ctx) {
       ctx = ctx || {};
       var name = (ctx.files && ctx.files[0]) || '';
-      var site = siteOf(name);
+      var site = siteOf(name),
+        known = namesPolar(name);
       var prov = {
         adapter: 'polar-acc',
-        vendor: VENDOR,
-        device: site === 'chest' ? 'H10' : site === 'arm' ? 'Verity Sense' : 'Polar',
+        vendor: known ? VENDOR : null,
+        device: !known ? null : site === 'chest' ? 'H10' : site === 'arm' ? 'Verity Sense' : 'Polar',
         files: ctx.files || null,
         warnings: /** @type {string[]} */ ([])
       };
+      if (!known) prov.warnings.push('the file name does not say which device made it, so the vendor and the device are unknown');
       var parse = parserOf(ctx);
       if (!parse) return root.SignalFrame.toSignalFrame('acc', { usable: false, reason: 'polar-acc: no parseSensorXYZ in scope (co-load motiondex-dsp.js)' }, prov);
       var comp = ctx.companions && typeof ctx.companions === 'object' ? ctx.companions : {};

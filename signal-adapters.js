@@ -86,7 +86,7 @@
       } catch {
         c = 0;
       }
-      if (c > 0) out.push({ id: a.id, adapter: a, signalType: a.signalType, vendor: a.vendor, confidence: Math.max(0, Math.min(1, c)) });
+      if (c > 0) out.push({ id: a.id, adapter: a, signalType: a.signalType, vendor: typeof a.vendorOf === 'function' ? a.vendorOf(file || {}) : a.vendor, confidence: Math.max(0, Math.min(1, c)) });
     }
     out.sort(function (x, y) {
       return y.confidence - x.confidence;
