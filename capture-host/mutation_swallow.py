@@ -41,6 +41,7 @@ class Attribution(TypedDict):
     call_argument: int
     attributable: int
     rows: list[dict]  # one per attributable survivor: module, key, callee, arg, fakes[{test, line, shape, unused}]
+    ambiguous: int  # `setattr` bindings whose fake name has two defs in one scope: no fake row, counted here
     candidates: dict  # test file → count of swallowing fakes (the grep-shaped population, stated beside)
 
 
@@ -83,14 +84,50 @@ def _callee_name(f: ast.expr) -> str | None:
     return None
 
 
+def _removed_argument(tb: ast.AST, ta: ast.AST) -> CallArg | None:
+    """The ONE argument of one call that `after` no longer has, or None when no single removal turns
+    `before` into `after`.
+
+    The mutator removes each argument of a call that has more than one. A pairwise compare cannot see
+    a removal at the end, because `zip` stops at the shorter list: `send(a, b)` → `send(a,)` and the
+    removal of `timeout=5` both read as "no argument changed" (board #27085). So this takes each
+    argument out of the BEFORE tree in turn and asks whether the whole tree then equals AFTER. The
+    answer is exact at every position, it names the argument that went, and it does not depend on
+    what the removed argument holds (a call inside it changes the call count, which the pairing
+    below refuses)."""
+    want = ast.dump(ta)
+    for call in [n for n in ast.walk(tb) if isinstance(n, ast.Call)]:
+        callee = _callee_name(call.func)
+        if callee is None:
+            continue
+        args, kws = call.args, call.keywords
+        for i, _ in enumerate(args):
+            call.args = args[:i] + args[i + 1 :]
+            hit = ast.dump(tb) == want
+            call.args = args
+            if hit:
+                return {"callee": callee, "kind": "pos", "which": i}
+        for j, kw in enumerate(kws):
+            call.keywords = kws[:j] + kws[j + 1 :]
+            hit = ast.dump(tb) == want
+            call.keywords = kws
+            if hit:
+                return {"callee": callee, "kind": "kw", "which": kw.arg or "**"}
+    return None
+
+
 def call_argument_of(before: str, after: str) -> CallArg | None:
     """Where the mutation sits, when it sits INSIDE AN ARGUMENT of a call whose callee is unchanged.
 
-    Walks both lines' trees in parallel (a mutation changes a value, not the shape — a shape change
-    returns None rather than guessing) and reports the innermost changed Call's differing argument."""
+    A REMOVED argument is found first, at any position. Otherwise this walks both lines' trees in
+    parallel (a mutation changes a value, not the shape — any other shape change returns None rather
+    than guessing) and reports the innermost changed Call's differing argument."""
     tb, ta = _parse_line(before), _parse_line(after)
     if tb is None or ta is None:
         return None
+    removed = _removed_argument(tb, ta)
+    if removed is not None:
+        return removed
     # Pair the CALLS by walk order, not every node: `f(data)` → `f(None)` swaps a Name (which carries a
     # `ctx` child) for a Constant (which does not), so whole-tree node counts differ while the call
     # structure is identical. Pairing calls keeps that mutation visible.
@@ -142,23 +179,49 @@ def _setattr_target(call: ast.Call) -> str | None:
     return None
 
 
-def swallowing_fakes(test_text: str) -> list[Fake]:
-    """Every fake in one test file whose signature accepts a parameter its body never reads.
+_Def = ast.FunctionDef | ast.AsyncFunctionDef
 
-    Four spellings, all keyed on the NAME the fake stands in for: `def seek(self, *a, **k)`, a method of
-    a fake class; `seek = lambda *a, **k: 0`; `monkeypatch.setattr(mod, "seek", lambda *a, **k: 0)`;
-    `monkeypatch.setattr(mod, "seek", fake_fn)` where `fake_fn` is a def in the same file. A fake whose
-    every parameter is read is NOT listed — it may still be wrong, but it is not a swallower."""
+
+def _scopes(tree: ast.AST) -> tuple[dict[int, dict[str, list[_Def]]], dict[int, tuple[int, ...]]]:
+    """The defs of each scope, and for each Call the scopes a name in it resolves through.
+
+    `defs[scope][name]` lists every def of that name whose nearest scope is `scope`. `chain[id(call)]`
+    is the function that holds the call, then each function around it, then the module. A class body
+    holds its methods and is in no chain: a method is not a name that a function can read. Scopes are
+    keyed by `id` of their node, the module by `id(tree)`."""
+    defs: dict[int, dict[str, list[_Def]]] = {}
+    chain: dict[int, tuple[int, ...]] = {}
+
+    def visit(node: ast.AST, home: int, around: tuple[int, ...]) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                defs.setdefault(home, {}).setdefault(child.name, []).append(child)
+                visit(child, id(child), (id(child),) + around)
+            elif isinstance(child, ast.ClassDef):
+                visit(child, id(child), around)
+            else:
+                if isinstance(child, ast.Call):
+                    chain[id(child)] = around
+                visit(child, home, around)
+
+    visit(tree, id(tree), (id(tree),))
+    return defs, chain
+
+
+def _scan_fakes(test_text: str) -> tuple[list[Fake], int]:
+    """`swallowing_fakes` plus the count of `setattr` bindings it could not resolve to ONE def."""
     try:
         tree = ast.parse(test_text)
     except SyntaxError:
-        return []
+        return [], 0
     out: list[Fake] = []
     bound: set[int] = set()
-    # defs first, in a pass of their own: a `setattr(mod, "x", fake)` may precede `def fake` in the file
-    defs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
-        n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
+    ambiguous = 0
+    # defs first, in a pass of their own: a `setattr(mod, "x", fake)` may precede `def fake` in the file.
+    # A NAME RESOLVES IN ITS SCOPE. One table for the whole file kept the LAST def of each name, and a
+    # test file has a local `def fake` in each test: the binding of one test then read the parameters
+    # of another test's def, which lost a row or wrote a false one (board #27085).
+    defs, chain = _scopes(tree)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             unused = _unused(_params(node.args), node.body)
@@ -179,15 +242,34 @@ def swallowing_fakes(test_text: str) -> list[Fake]:
                 unused = _unused(_params(fake.args), fake.body)
                 if unused:
                     out.append({"name": target, "line": node.lineno, "shape": "setattr-lambda", "unused": unused})
-            elif isinstance(fake, ast.Name) and fake.id in defs:
-                d = defs[fake.id]
+            elif isinstance(fake, ast.Name):
+                # the nearest scope that holds the name decides, as Python does: the function of the
+                # call first, then each function around it, then the module
+                found = [defs[s][fake.id] for s in chain[id(node)] if s in defs and fake.id in defs[s]]
+                if not found:
+                    continue
+                if len(found[0]) > 1:
+                    ambiguous += 1  # two defs of the name in one scope: which one is bound is not readable
+                    continue
+                d = found[0][0]
                 unused = _unused(_params(d.args), d.body)
                 if unused:
                     out.append({"name": target, "line": node.lineno, "shape": "setattr-def", "unused": unused})
                     bound.add(d.lineno)
     # A def that a setattr binds to a callee is ONE fake, reported under the callee's name — drop its
     # bare-def row so the candidate count does not carry the same swallower twice.
-    return [f for f in out if not (f["shape"] == "def" and f["line"] in bound)]
+    return [f for f in out if not (f["shape"] == "def" and f["line"] in bound)], ambiguous
+
+
+def swallowing_fakes(test_text: str) -> list[Fake]:
+    """Every fake in one test file whose signature accepts a parameter its body never reads.
+
+    Four spellings, all keyed on the NAME the fake stands in for: `def seek(self, *a, **k)`, a method of
+    a fake class; `seek = lambda *a, **k: 0`; `monkeypatch.setattr(mod, "seek", lambda *a, **k: 0)`;
+    `monkeypatch.setattr(mod, "seek", fake_fn)` where `fake_fn` is the def in scope at that call. A
+    fake whose every parameter is read is NOT listed — it may still be wrong, but it is not a
+    swallower. A name with two defs in one scope gives no row; `attribute` counts those."""
+    return _scan_fakes(test_text)[0]
 
 
 def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]]) -> Attribution:
@@ -199,10 +281,12 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
     n_call = 0
     fakes_cache: dict[str, list[Fake]] = {}
     candidates: dict[str, int] = {}
+    ambiguous = 0
     for tests in tests_by_module.values():
         for path, text in tests.items():
             if path not in fakes_cache:
-                fakes_cache[path] = swallowing_fakes(text)
+                fakes_cache[path], unresolved = _scan_fakes(text)
+                ambiguous += unresolved
                 if fakes_cache[path]:
                     candidates[path] = len(fakes_cache[path])
     for s in survivors:
@@ -240,5 +324,6 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
         "call_argument": n_call,
         "attributable": len(rows),
         "rows": rows,
+        "ambiguous": ambiguous,
         "candidates": candidates,
     }
