@@ -13,6 +13,7 @@
 import asyncio
 import calendar
 import re
+import runpy
 import time as _time
 
 import pytest
@@ -863,3 +864,37 @@ def test_the_session_spreads_each_later_raw_reply_over_the_gap_since_the_previou
         assert len(set(cur)) == 20, cur
         assert cur == sorted(cur)
         assert min(cur) > max(prev), (prev[-1], cur[0])
+
+
+# ── the radio option ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_named_radio_reaches_the_client_and_no_name_pins_nothing(tmp_path, monkeypatch):
+    for adapter, want in (
+        ("hci2", {"timeout": 25.0, "bluez": {"adapter": "hci2"}}),
+        (None, {"timeout": 25.0}),
+    ):
+        ring = _Ring()
+        _install(monkeypatch, ring)
+        assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), adapter=adapter)) == 0
+        assert ring.ctor == ("MAC", want)
+
+
+@pytest.mark.parametrize("more, want", [(["--adapter", "hci2"], {"adapter": "hci2"}), ([], None)])
+def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, more, want):
+    """The whole script runs up to its connect, so a flag that `main` never receives fails here."""
+    seen = []
+
+    class _Stop(Exception):
+        pass
+
+    def _client(addr, **kw):
+        seen.append((addr, kw.get("bluez")))
+        raise _Stop
+
+    monkeypatch.setattr("bleak.BleakClient", _client)
+    monkeypatch.setattr("link_guard.require_free_link", lambda: None)
+    monkeypatch.setattr("sys.argv", ["probe_buzz_fiducial.py", "--address", "MAC", *more])
+    with pytest.raises(_Stop):
+        runpy.run_path(probe.__file__, run_name="__main__")
+    assert seen == [("MAC", want)]

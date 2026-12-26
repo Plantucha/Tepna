@@ -13,7 +13,7 @@ THE OWNER RUNS THIS, between 10:00 and 17:30, with both sensors worn and a spare
 
     sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30
     cd /opt/tepna/capture-host
-    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Verity --b-radio hci2 --out ~/p3.json
+    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Sense --b-radio hci2 --out ~/p3.json
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 
 READING IT. A round counts only when BOTH single connects worked, because only then does a failed pair say

@@ -20,6 +20,9 @@ Read/stream opcodes otherwise. Runs with the capture daemon stopped (link_guard)
 
 Usage (on the box, daemon stopped):
     .venv/bin/python probe_buzz_fiducial.py --address <MAC> [--pre 5] [--post 10] [--out buzz.txt]
+
+`--adapter hciN` names the radio. Without it BlueZ takes its default radio, which can differ from the radio
+that the daemon uses for the ring.
 """
 
 from __future__ import annotations
@@ -200,10 +203,12 @@ async def main(
     sync: bool = False,
     stream: str = "raw",
     out_pleth: str | None = None,
+    adapter: str | None = None,
 ) -> int:
     import datetime as _dt
 
-    async with BleakClient(address, timeout=25.0) as c:
+    radio = {"bluez": {"adapter": adapter}} if adapter else {}
+    async with BleakClient(address, timeout=25.0, **radio) as c:
         ch = Chan(c)
         await ch.start()
         await ch.write(oxyii.auth_frame())
@@ -299,6 +304,7 @@ if __name__ == "__main__":
     ap.add_argument("--sync", action="store_true", help="push 0xC0 SET_UTC_TIME (host→ring RTC) before capture")
     ap.add_argument("--stream", choices=STREAMS, default="raw", help="which optical buffer to poll")
     ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
+    ap.add_argument("--adapter", default=None, help="hciN, the radio to use; the BlueZ default when absent")
     a = ap.parse_args()
     require_free_link()
-    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth)))
+    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth, a.adapter)))

@@ -10,10 +10,10 @@ THE OWNER RUNS THIS, between 10:00 and 17:30, with the sensors worn:
 
     sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30
     cd /opt/tepna/capture-host
-    .venv/bin/python probe_find_time.py --sensor H10 --sensor Verity --sensor Muse --out ~/p1.json
+    .venv/bin/python probe_find_time.py --sensor H10 --sensor Sense --sensor Muse --out ~/p1.json
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 
-Name only the sensors that you wear. The daemon comes back by itself after 30 minutes. The probe ends after
+Name only the sensors that you wear. `Sense` is the Verity: its name on a box can be `Polar Sense`. The daemon comes back by itself after 30 minutes. The probe ends after
 25 minutes at the latest, and it ends at once when the daemon is back.
 
 READING IT. A sensor that never answers was not worn, was linked to a phone, or was out of range. The probe
