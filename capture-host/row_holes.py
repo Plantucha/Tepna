@@ -69,13 +69,12 @@ def _row_after(fh: BinaryIO, at: int, limit: int) -> tuple[int, float] | None:
     """The first stamped row that starts after byte `at` and before byte `limit`: `(its byte, its second)`."""
     fh.seek(at)
     pos = at + len(fh.readline())
-    while pos < limit:
-        line = fh.readline()
+    for line in fh:  # the file bounds the loop, so a wrong position can end it late and never keep it open
+        if pos >= limit:
+            break
         t = _stamp(line)
         if t is not None:
             return pos, t
-        if not line:
-            break
         pos += len(line)
     return None
 
@@ -130,26 +129,29 @@ def _between(
     """Each pair of neighbour rows from `first` to `last` that lies more than `cut` apart, in time order.
     None when the clock goes back."""
     out: list[tuple[float, float]] = []
-    # (left row, right row, limit): a row between the two can only start before byte `limit`.
-    todo = [(first, last, last[0])]
-    while todo:
-        a, b, limit = todo.pop()
-        if b[1] < a[1] - SEAM_BACK_S:
-            return None
-        if b[1] - a[1] <= cut and b[0] - a[0] <= _BLOCK:
-            continue
-        if limit - a[0] <= 1:  # no row starts between the two, so they are neighbours
-            if b[1] - a[1] > cut:
-                out.append((a[1], b[1]))
-            continue
-        mid = (a[0] + limit - 1) // 2
-        row = _row_after(fh, mid, limit)
-        if row is None:
-            todo.append((a, b, mid + 1))
-        else:
-            todo.append((row, b, limit))
-            todo.append((a, row, mid + 1))  # popped first, so the holes come out in time order
-    return out
+    return out if _split(fh, first, last, last[0], cut, out) else None
+
+
+def _split(
+    fh: BinaryIO, a: tuple[int, float], b: tuple[int, float], limit: int, cut: float, out: list[tuple[float, float]]
+) -> bool:
+    """Add the holes from row `a` to row `b` to `out`, in time order. False when the clock goes back.
+
+    A row between the two can only start before byte `limit`. Each call halves the bytes from `a` to `limit`,
+    so the depth is the number of halvings: about 30 for a file of 1 GB."""
+    if b[1] < a[1] - SEAM_BACK_S:
+        return False
+    if b[1] - a[1] <= cut and b[0] - a[0] <= _BLOCK:
+        return True
+    if limit - a[0] <= 1:  # no row starts between the two, so they are neighbours
+        if b[1] - a[1] > cut:
+            out.append((a[1], b[1]))
+        return True
+    mid = (a[0] + limit - 1) // 2
+    row = _row_after(fh, mid, limit)
+    if row is None:
+        return _split(fh, a, b, mid + 1, cut, out)
+    return _split(fh, a, row, mid + 1, cut, out) and _split(fh, row, b, limit, cut, out)
 
 
 def file_holes(path: str) -> tuple[list[tuple[float, float]] | None, str | None]:
