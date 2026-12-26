@@ -23,10 +23,11 @@ def _row(session, state):
     return {"session": session, "state": state, "id": f"2592302100/{session}"}
 
 
-def test_ONLY_VERIFIED_AND_COMMITTED_RETIRE_A_SESSION_FROM_THE_DRAIN():
+def test_ONLY_COMMITTED_RETIRES_A_SESSION_FROM_THE_DRAIN():
     """DISCOVERED means the ring listed it. PARTIAL means a transfer began. FAILED means one ended
-    badly. None of those is 'the bytes are safe', so none may retire a session — otherwise a drain
-    skips exactly the files that never landed."""
+    badly. VERIFIED means good bytes in a `.part` that nothing renamed yet. None of those is 'the file is
+    in the night tree', so none may retire a session — otherwise a drain skips exactly the files that
+    never landed. A VERIFIED row did retire one until 2026-12-24, and no `new` pass repaired it."""
     flash = ["20260828232644", "20260829015107", "20260903174217", "20260903190037"]
     rows = [
         _row("20260828232644", INV.COMMITTED),
@@ -34,7 +35,7 @@ def test_ONLY_VERIFIED_AND_COMMITTED_RETIRE_A_SESSION_FROM_THE_DRAIN():
         _row("20260903174217", INV.DISCOVERED),
         _row("20260903190037", INV.PARTIAL),
     ]
-    assert INV.undrained(rows, flash) == ["20260903174217", "20260903190037"]
+    assert INV.undrained(rows, flash) == ["20260829015107", "20260903174217", "20260903190037"]
 
 
 def test_A_FAILED_ROW_IS_STILL_OWED():
@@ -292,6 +293,12 @@ def test_a_clean_drain_and_a_busy_slot_are_recorded_as_what_they_are(monkeypatch
         return {"new_files": ["x"] if which == "new" else ["main"]}
 
     assert _drive(monkeypatch, clean).get("drain") == "ok"
+
+    async def lossy(dev, root, which="latest", resume=False, trigger="manual"):
+        return {"new_files": ["x"], "incomplete": ["session b: no reply to START", "y"] if which == "new" else []}
+
+    # Files landed AND a session was lost: `ok` here is what let the power-off licence through.
+    assert _drive(monkeypatch, lossy).get("drain") == "incomplete: session b: no reply to START"
 
     async def busy(dev, root, which="latest", resume=False, trigger="manual"):
         if which == "new":
