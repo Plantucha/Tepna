@@ -334,6 +334,95 @@ const ok = (cond, what) => {
   netQueue(nightA, () => again++, d, defer);
   ok(again === 1 && ticks.length === 0, 'a night that holds its answer calls back at once and queues nothing');
 
+  /* ── MEASURED SECONDS BESIDE EACH EPOCH (Tern #26883, Lark #26878) ─────────────────────────────
+     A feature window is longer than an epoch, so an epoch inside a hole keeps finite columns and can
+     keep a stage. The record now counts the seconds of the signal inside the epoch, and the page
+     states how many scored epochs hold none. All input is made up. */
+  {
+    const T = 240,
+      AT = 120;
+    let sd = 7;
+    const rnd3 = () => {
+      sd = (Math.imul(sd, 1103515245) + 12345) & 0x7fffffff;
+      return sd / 0x7fffffff;
+    };
+    const sp = [],
+      hr = [];
+    for (let i = 0; i < T * EPOCH_S; i++) {
+      sp.push(Math.round(95 + 1.5 * Math.sin(i / 47) + rnd3()));
+      hr.push(Math.round(58 + 5 * Math.sin(i / 300) + 3 * rnd3()));
+    }
+    const cut = (a, sec) => a.map((v, i) => (i >= AT * EPOCH_S && i < AT * EPOCH_S + sec ? null : v));
+    /* The stage each epoch takes from the feature table alone, on a path that holds no count. */
+    const stagesOf = (a, b) => {
+      const f = nightFeatures(nightFromSeries(a, b), BLOCKS_USED);
+      const { mean, K } = netMeanPosterior(net, f);
+      return Array.from({ length: T }, (_, t) => {
+        let arg = 0;
+        for (let c = 1; c < K; c++) if (mean[t * K + c] > mean[t * K + arg]) arg = c;
+        return net.classes[arg];
+      });
+    };
+    const inner = (() => {
+      const r = readFileSync(new URL('../oxydex-render.js', import.meta.url), 'utf8');
+      const src = r.slice(r.indexOf('function oxyStageNetInner('), r.indexOf('function oxyStageNetSection('));
+      const w = { OxyDexStager: { netPeek: (n) => n._stageNet, stageStripSvg } };
+      return new Function('window', 'escHTML', '_oxyBadgeById', src + '\nreturn oxyStageNetInner;')(w, String, (id) => `<b data-badge="${id}"></b>`);
+    })();
+    const page = (r) => inner({ _stageNet: r });
+    const line = (sN, pN, n) => `scored epochs with no measured second of their own: SpO₂ ${sN} · pulse ${pN} (of ${n};`;
+    const cases = [
+      { name: 'no hole', a: sp, b: hr, ep: 0, spo2: 0, pulse: 0 },
+      { name: 'a 30 s hole in both', a: cut(sp, 30), b: cut(hr, 30), ep: 1, spo2: 1, pulse: 1 },
+      { name: 'a 300 s hole in both', a: cut(sp, 300), b: cut(hr, 300), ep: 10, spo2: 10, pulse: 10 },
+      { name: 'a 1 h pulse hole', a: sp, b: cut(hr, 3600), ep: 120, spo2: 0, pulse: 120 }
+    ];
+    for (const c of cases) {
+      const r = oxyNetStages(net, c.a, c.b);
+      const raw = (series, t) => series.slice(t * EPOCH_S, (t + 1) * EPOCH_S).filter((v) => v != null).length;
+      ok(
+        !r.err && r.epochs.every((e, t) => e.secondsByBlock && e.secondsByBlock.spo2 === raw(c.a, t) && e.secondsByBlock.pulse === raw(c.b, t)),
+        `${c.name}: each of the ${T} records counts the measured seconds of its own epoch`
+      );
+      const hole = r.epochs.slice(AT, AT + c.ep);
+      ok(hole.length === c.ep && hole.every((e) => e.stage != null && e.secondsByBlock.pulse === 0), `${c.name}: ${c.ep} hole epochs keep a stage and state 0 pulse seconds`);
+      ok(
+        r.scoredWithoutSeconds.spo2 === c.spo2 && r.scoredWithoutSeconds.pulse === c.pulse,
+        `${c.name}: the night counts them, SpO₂ ${r.scoredWithoutSeconds.spo2} want ${c.spo2}, pulse ${r.scoredWithoutSeconds.pulse} want ${c.pulse}`
+      );
+      ok(page(r).includes('data-badge="stageNet"></b>' + line(c.spo2, c.pulse, T)), `${c.name}: the page states both counts beside a badge`);
+      const ref = stagesOf(c.a, c.b);
+      ok(r.scored === T && r.epochs.every((e, t) => e.stage === ref[t]), `${c.name}: every stage equals the stage of a path that holds no count`);
+    }
+    /* A REFUSED EPOCH IS NOT A SCORED ONE: a 30 min hole refuses its middle, and the count takes the scored ones only. */
+    const long = oxyNetStages(net, cut(sp, 1800), cut(hr, 1800));
+    const kept = long.epochs.filter((e) => e.stage != null && e.secondsByBlock.spo2 === 0).length;
+    ok(
+      long.refused > 0 && kept > 0 && kept < 60 && long.scoredWithoutSeconds.spo2 === kept,
+      `a 30 min hole: ${long.refused} refused, and ${long.scoredWithoutSeconds.spo2} of 60 counted, want ${kept}`
+    );
+    /* A night with no pulse signal is refused whole. An absent signal has no second count, and 0 is for a signal that is there. */
+    const none = oxyNetStages(net, sp, null);
+    ok(
+      none.scored === 0 && none.epochs.every((e) => e.reason === 'no-pulse-block' && e.secondsByBlock.pulse === null && e.secondsByBlock.spo2 === EPOCH_S),
+      'an absent pulse signal gives a null second count, and the measured SpO₂ seconds are still counted'
+    );
+    ok(!page(none).includes('no measured second of their own'), 'a night with no scored epoch makes no statement about scored epochs');
+    const short = oxyNetStages(net, sp, hr.slice(0, AT * EPOCH_S));
+    ok(short.epochs[AT].secondsByBlock.pulse === 0 && short.scoredWithoutSeconds.pulse === AT, `a pulse series that ends early counts 0 after its end: ${short.scoredWithoutSeconds.pulse}`);
+
+    /* ── THE TWO SMALL GAPS (row 2026-12-25-two-small-gaps-in-the-answer-of-the-oxydex-stager) ───── */
+    const tail = oxyNetStages(net, sp.concat(Array(29).fill(95)), hr.concat(Array(29).fill(60)));
+    ok(
+      tail.nEpochs === T && tail.droppedSec === 29 && page(tail).includes('the last 29 s are shorter than one epoch and have no stage'),
+      `the answer and the page state the dropped seconds: ${tail.droppedSec}`
+    );
+    const whole = oxyNetStages(net, sp, hr);
+    ok(whole.droppedSec === 0 && !page(whole).includes('shorter than one epoch'), 'CONTROL · a night of whole epochs drops 0 s, and the page has no line about it');
+    ok(oxyNetStages({ ...net, source: { licence: 'x' } }, sp, hr).release === null, 'a source with no project and no release gives a null release');
+    ok(typeof whole.release === 'string' && whole.release.length > 0, 'CONTROL · the shipped file still names its release');
+  }
+
   /* ── THE STRIP NAMES ITS SOURCE ──────────────────────────────────────────────────────────────── */
   const strip = stageStripSvg(qa.epochs, qa.classes, 100, 40, 'built-in stage network strip');
   ok(/aria-label="built-in stage network strip, 160 epochs"/.test(strip) && (strip.match(/<rect /g) || []).length === 160, 'the strip carries its own label and one bar per scored epoch');

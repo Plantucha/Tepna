@@ -69,7 +69,22 @@
   OxyAccuracy.injectBias = function (series, biasPct) {
     if (!Array.isArray(series)) return null;
     if (typeof biasPct !== 'number' || Number.isNaN(biasPct)) return null;
+    /* An infinite bias is no shift: it would push each measured sample to the legal value 0 or
+       100. Each sample is then absent, and a row keeps its other fields (residue row
+       2026-12-24, Tern #24884 F3). */
+    var finiteBias = Number.isFinite(biasPct);
     return series.map(function (s) {
+      if (!finiteBias) {
+        if (s != null && typeof s === 'object' && 'spo2' in s) {
+          var gone = {};
+          for (var g in s) {
+            if (Object.prototype.hasOwnProperty.call(s, g)) gone[g] = s[g];
+          }
+          gone.spo2 = null;
+          return gone;
+        }
+        return null;
+      }
       if (s == null) return null;
       if (typeof s === 'number') return biasValue(s, biasPct);
       if (typeof s === 'object' && 'spo2' in s) {
@@ -103,6 +118,8 @@
          nMasked: <number>, nPhantom: <number>, nUncompared: <number>,
          nJoined: <biased events that two or more base events match>,
          nSplit: <base events that two or more biased events match>,
+           // the five counts are null when either event list is absent
+         eventsReason: null | 'no-base-events' | 'no-biased-events' | 'no-event-lists',
          reason: null | 'no-base-metrics' | 'no-biased-metrics' | 'no-shared-metric'
                                          // non-null = nothing was compared
        }
@@ -112,7 +129,8 @@
      and an invention at once.
      Absence rules: absDelta is null when either side is null. relDelta is null
      when base is null, 0, or biased is null — never 0/0 = 0. boundaryCross is
-     null when the delta is null. */
+     null when the delta is null. A delta's reason is 'non-finite-base' or 'non-finite-biased'
+     when a side is infinite; that side then reads null. */
 
   var BOUNDARIES = {
     /* ODI severity bands (/h). Metric names starting with 'odi' use these. */
@@ -163,7 +181,22 @@
     if (!ev) return null;
     var a0 = unit === 'sec' ? ev.startSec : ev.startIdx;
     var a1 = unit === 'sec' ? ev.endSec : ev.endIdx;
-    return a0 != null && a1 != null ? [a0, a1] : null;
+    /* A span is present only when its two ends are finite numbers: NaN never equals itself, so a
+       NaN span matched nothing, not even the same event (row 2026-12-24-an-event-with-a-nan-span-
+       is-lost-and-invented-at-once). */
+    return typeof a0 === 'number' && typeof a1 === 'number' && Number.isFinite(a0) && Number.isFinite(a1) ? [a0, a1] : null;
+  }
+
+  /* An end before its start is no span, and the event cannot match itself. It is refused with a
+     reason and named in uncomparedEvents (row 2026-12-24-an-event-with-a-reversed-span-does-not-
+     match-itself). */
+  function reversedSpan(ev) {
+    var units = ['sec', 'idx'];
+    for (var u = 0; u < units.length; u++) {
+      var sp = spanIn(ev, units[u]);
+      if (sp && sp[0] > sp[1]) return true;
+    }
+    return false;
   }
 
   function sharedSpans(a, b) {
@@ -207,6 +240,7 @@
       nUncompared: 0,
       nJoined: 0,
       nSplit: 0,
+      eventsReason: null,
       reason: null
     };
     // A report with no comparison in it is not a clean one, so it says why (§∅).
@@ -230,8 +264,12 @@
     for (k in keys) {
       var base = baseMetrics[k];
       var biased = biasedMetrics[k];
-      var bNum = typeof base === 'number' && !Number.isNaN(base) ? base : null;
-      var dNum = typeof biased === 'number' && !Number.isNaN(biased) ? biased : null;
+      /* An infinite value is no measurement: it gave NaN deltas and a crossing of every limit.
+         It is refused with a named reason (Tern #24884 F2). */
+      var bInf = typeof base === 'number' && (base === Infinity || base === -Infinity);
+      var dInf = typeof biased === 'number' && (biased === Infinity || biased === -Infinity);
+      var bNum = typeof base === 'number' && Number.isFinite(base) ? base : null;
+      var dNum = typeof biased === 'number' && Number.isFinite(biased) ? biased : null;
       var absDelta = bNum == null || dNum == null ? null : dNum - bNum;
       var relDelta = bNum == null || bNum === 0 || dNum == null ? null : (dNum - bNum) / Math.abs(bNum);
       var boundaryCross = null;
@@ -245,7 +283,8 @@
         biased: dNum,
         absDelta: absDelta,
         relDelta: relDelta,
-        boundaryCross: boundaryCross
+        boundaryCross: boundaryCross,
+        reason: bInf ? 'non-finite-base' : dInf ? 'non-finite-biased' : null
       };
     }
 
@@ -253,8 +292,24 @@
        Events match by a shared span, else by id. An unmatched event holding neither an id
        nor an interval has no identity to report a difference about, so it is named uncompared
        instead of being counted as a removal AND an invention. */
-    var baseEvents = Array.isArray(baseMetrics.events) ? baseMetrics.events : [];
-    var biasedEvents = Array.isArray(biasedMetrics.events) ? biasedMetrics.events : [];
+    /* An absent event list is not an empty one: the run reported no events at all, so no event
+       can be called masked or invented against it. The counts are null and eventsReason names the
+       absent side (Tern #24884 F1). */
+    var hasBaseList = Array.isArray(baseMetrics.events);
+    var hasBiasedList = Array.isArray(biasedMetrics.events);
+    if (!hasBaseList || !hasBiasedList) {
+      report.eventsReason = !hasBaseList && !hasBiasedList ? 'no-event-lists' : !hasBaseList ? 'no-base-events' : 'no-biased-events';
+      report.nMasked = report.nPhantom = report.nUncompared = report.nJoined = report.nSplit = null;
+      if (
+        !Object.keys(report.deltas).some(function (d) {
+          return report.deltas[d].absDelta !== null;
+        })
+      )
+        report.reason = 'no-shared-metric';
+      return report;
+    }
+    var baseEvents = baseMetrics.events;
+    var biasedEvents = biasedMetrics.events;
     /* A match is not one to one. Two clean events that the bias joins into one are both still
        there, and one clean event that the bias splits in two invents nothing, so each side counts
        every counterpart. The joins and the splits are counted on their own (case 2 of the row). */
@@ -265,11 +320,28 @@
     for (i = 0; i < baseEvents.length; i++) baseHits[i] = 0;
     for (j = 0; j < biasedEvents.length; j++) biasedHits[j] = 0;
     for (i = 0; i < baseEvents.length; i++) {
+      if (reversedSpan(baseEvents[i])) continue;
       for (j = 0; j < biasedEvents.length; j++) {
+        if (reversedSpan(biasedEvents[j])) continue;
         if (sameEvent(baseEvents[i], biasedEvents[j])) {
           baseHits[i]++;
           biasedHits[j]++;
         }
+      }
+    }
+    /* A refused event can carry the id of an event on the other side. That event then has its
+       counterpart, but no compare is possible, so it is not masked or invented. It goes to
+       uncomparedEvents with the reason counterpart-reversed (Tern #24903). */
+    var baseCounterpart = [];
+    var biasedCounterpart = [];
+    for (i = 0; i < baseEvents.length; i++) {
+      for (j = 0; j < biasedEvents.length; j++) {
+        var revA = reversedSpan(baseEvents[i]);
+        var revB = reversedSpan(biasedEvents[j]);
+        if (revA === revB || !hasId(baseEvents[i]) || !hasId(biasedEvents[j])) continue;
+        if (String(baseEvents[i].id) !== String(biasedEvents[j].id)) continue;
+        if (revA) biasedCounterpart[j] = true;
+        else baseCounterpart[i] = true;
       }
     }
     var matchedBase = [];
@@ -283,23 +355,22 @@
     }).length;
     for (i = 0; i < baseEvents.length; i++) {
       if (matchedBiased[i]) continue;
-      if (hasId(baseEvents[i]) || hasInterval(baseEvents[i])) report.maskedEvents.push(eventId(baseEvents[i], i));
+      if (reversedSpan(baseEvents[i])) report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base', reason: 'reversed-span' });
+      else if (baseCounterpart[i]) report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base', reason: 'counterpart-reversed' });
+      else if (hasId(baseEvents[i]) || hasInterval(baseEvents[i])) report.maskedEvents.push(eventId(baseEvents[i], i));
       else report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base' });
     }
     for (j = 0; j < biasedEvents.length; j++) {
       if (matchedBase[j]) continue;
-      if (hasId(biasedEvents[j]) || hasInterval(biasedEvents[j])) report.phantomEvents.push(eventId(biasedEvents[j], j));
+      if (reversedSpan(biasedEvents[j])) report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased', reason: 'reversed-span' });
+      else if (biasedCounterpart[j]) report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased', reason: 'counterpart-reversed' });
+      else if (hasId(biasedEvents[j]) || hasInterval(biasedEvents[j])) report.phantomEvents.push(eventId(biasedEvents[j], j));
       else report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased' });
     }
     report.nMasked = report.maskedEvents.length;
     report.nPhantom = report.phantomEvents.length;
     report.nUncompared = report.uncomparedEvents.length;
     /* Two event lists that are present are a comparison, two empty ones among them. */
-    var comparedEvents = Array.isArray(baseMetrics.events) && Array.isArray(biasedMetrics.events);
-    var comparedScalar = Object.keys(report.deltas).some(function (d) {
-      return report.deltas[d].absDelta !== null;
-    });
-    if (!comparedEvents && !comparedScalar) report.reason = 'no-shared-metric';
     return report;
   };
 
