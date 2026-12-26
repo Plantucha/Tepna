@@ -113929,6 +113929,11 @@
       var t0 = Date.UTC(2026, 10, 1, 22, 30, 5);
       T.eq('CONTROL · a dated recording writes its wall-clock stamp', rowFor({ t0Ms: t0, nn: [] })[0], '2026-11-01 22:30:05');
       T.eq('the Welltory row of an undated recording has an empty Date cell', rowFor({ t0Ms: null, nn: [] })[0], '');
+      T.eq(
+        'the total power of the Welltory row drops floating-point dust, and an absent total stays empty',
+        JSON.stringify([rowFor({ t0Ms: t0, nn: [], tp: 0.1 + 0.2 + 40.3 })[8], rowFor({ t0Ms: t0, nn: [], tp: null })[8]]),
+        JSON.stringify([40.6, ''])
+      );
       var rrText = function (t0Ms) {
         var got = null;
         new Function('RESULT', 'dl', 'showOK', rr + 'exportRR();')(
@@ -124391,11 +124396,27 @@
           T.ok('band rule · an HF band near ' + c[1] + ' ms² keeps three significant figures', Math.abs(o.hf - c[1]) < c[1] * 0.05, String(o.hf));
           T.ok('band rule · ANTI-VACUITY the old `Math.round` published that band as 0', Math.round(c[1]) === 0 && o.hf > 0, String(o.hf));
           T.eq('band rule · and the Task-Force identity holds under a strict comparison', o.vlf + o.lf + o.hf, o.tp);
-          T.ok('band rule · a band at or above 1 ms² stays a whole ms²', o.lf === Math.round(o.lf) || o.lf < 1, String(o.lf));
+        });
+        /* Row 2026-12-26 · the whole number started at 1 ms², so a band of 1.4 ms² read as 1. */
+        [1.7, 2.4, 8].forEach(function (amp) {
+          var s = series(amp, 0.25, 300),
+            o = E.lombScargle(s[0], s[1], 300),
+            ref = E.lombScargle(series(amp / 100, 0.25, 300)[0], series(amp / 100, 0.25, 300)[1], 300).hf * 1e4;
+          T.ok('band rule · ANTI-VACUITY the band of a ' + amp + ' ms wave is between 1 and 100 ms²', ref > 1 && ref < 100 && Math.abs(Math.round(ref) - ref) > 0.05, String(ref));
+          T.ok(
+            'band rule · a band from 1 to 100 ms² keeps three figures · ' + amp,
+            Math.abs(o.hf - ref) <= 0.02 * ref && o.hf !== Math.round(o.hf) && o.hf === +o.hf.toPrecision(3),
+            o.hf + ' against ' + ref
+          );
+          T.eq('band rule · … and the identity holds there too · ' + amp, o.vlf + o.lf + o.hf, o.tp);
         });
         var big = series(40, 0.25, 300),
           bigO = E.lombScargle(big[0], big[1], 300);
         T.ok('band rule CONTROL · a band of real size is a whole ms², as it was', bigO.hf >= 1 && bigO.hf === Math.round(bigO.hf), String(bigO.hf));
+        // above 1000 ms² three figures would drop the last digit of the whole number, so the limit shows here
+        var huge = series(63, 0.25, 300),
+          hugeO = E.lombScargle(huge[0], huge[1], 300);
+        T.ok('band rule · a band above 1000 ms² keeps each digit of its whole number', hugeO.hf > 1000 && hugeO.hf === Math.round(hugeO.hf) && hugeO.hf !== +hugeO.hf.toPrecision(3), String(hugeO.hf));
       }
     );
 
@@ -124697,6 +124718,9 @@
           return null;
         };
         T.ok('ANTI-VACUITY · the Total power row resolves on every arm', !!rowOf(clean, 'Total power') && !!rowOf(allBlank, 'Total power') && !!rowOf(oneWin, 'Total power'));
+        /* The total is the exact sum of the bands, so it can carry floating-point dust. The page drops it. */
+        T.ok('ANTI-VACUITY · the sum of these bands carries dust', String(0.1 + 0.2 + 40.3).length > 10, String(0.1 + 0.2 + 40.3));
+        T.eq('the Total power cell shows no floating-point dust', (rowOf(Object.assign({}, clean, { tp: 0.1 + 0.2 + 40.3 }), 'Total power') || [])[1], '40.6');
         T.eq('S3 app · a scored night names the basis and the windows it took the median over', (rowOf(clean, 'Total power') || [])[3], 'Lomb–Scargle ∫PSD · median over 19 scored 5-min windows');
         T.eq('S3 app · one window reads as one window, with the refused count beside it', (rowOf(oneWin, 'Total power') || [])[3], 'Lomb–Scargle ∫PSD · median over 1 scored 5-min window, 18 refused');
         T.eq(

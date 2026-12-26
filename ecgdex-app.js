@@ -2405,7 +2405,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ S2 — the band rows read `bandsAbsentReason` the way the resp-rate row above reads its own.
          A refused band kept a static note that described the band it had not measured. The family
          refusal still wins over this cell, inside `renderTable`'s own mapper below. */
-      ['Total power', r.tp, 'ms²', '—', 'neutral', _specNote(r, r.tp, 'Lomb–Scargle ∫PSD')],
+      // the total is the exact sum of three bands, so it can carry floating-point dust; seven figures drop it
+      ['Total power', r.tp == null ? r.tp : +r.tp.toPrecision(7), 'ms²', '—', 'neutral', _specNote(r, r.tp, 'Lomb–Scargle ∫PSD')],
       ['HF power', r.hf, 'ms²', '≥100', r.tier === 'ultra-short' ? 'neutral' : sc(r.hf, 100, 50), _specNote(r, r.hf, 'Parasympathetic band')],
       [
         'LF power',
@@ -2643,7 +2644,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           })()
         : '';
     const num = (v) => (v == null || v === '' || !isFinite(v) ? '' : v);
-    return [ts, num(r.hr), num(r.meanRR), num(r.sdnn), num(r.rmssd), num(r.pnn50), num(amo50), num(mode), num(r.tp), num(r.hf), num(r.lf), num(r.vlf), num(mxdmn)];
+    return [
+      ts,
+      num(r.hr),
+      num(r.meanRR),
+      num(r.sdnn),
+      num(r.rmssd),
+      num(r.pnn50),
+      num(amo50),
+      num(mode),
+      num(r.tp == null ? null : +r.tp.toPrecision(7)),
+      num(r.hf),
+      num(r.lf),
+      num(r.vlf),
+      num(mxdmn)
+    ];
   }
   function exportWelltoryCSV() {
     const list = recordingsSorted();
