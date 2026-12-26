@@ -54478,7 +54478,7 @@
         T.eq(
           k + ' · an engine answer with no slopeBasis refuses the label and the change',
           [undeclared.trend.label, undeclared.trend.labelReason, undeclared.change].join('|'),
-          'insufficient|undated-item|'
+          'insufficient|no-day-rate|'
         );
         // C2 — the window.
         var two = B([
@@ -104099,6 +104099,411 @@
     });
 
     group(
+      '∅ four cross modules — the fallback arm gives the answer of the envelope arm for absent and impossible input',
+      'crossnight · fallback · ecgdex-cross · motiondex-cross · oxydex-cross · glucodex-cross · absence · six-small-points',
+      function (T) {
+        /* ∅ — residue `2026-12-25-six-small-absence-points-in-the-cross-night-blocks-of-four-nodes`.
+           Each module runs in two realms, one with the envelope and one without it. Every item is made up. */
+        var srcs = env.sources || {};
+        var need = ['crossnight-envelope.js', 'ecgdex-cross.js', 'motiondex-cross.js', 'oxydex-cross.js', 'glucodex-cross.js'].filter(function (f) {
+          return !srcs[f];
+        });
+        if (need.length) {
+          T.skip('the fallback arms of four cross modules', 'env.sources has no ' + need.join(', '));
+          return;
+        }
+        var realm = function (file, name, withEnvelope) {
+          var box = {};
+          if (withEnvelope) new Function('window', 'module', 'DexKernel', 'DexClock', srcs['crossnight-envelope.js'])(box, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'module', 'DexKernel', 'DexClock', srcs[file])(box, undefined, env.DexKernel, env.DexClock);
+          T.eq(file + ' · the realm ' + (withEnvelope ? 'has' : 'has no') + ' envelope', !!box.CrossNightEnvelope, withEnvelope);
+          return box[name];
+        };
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+
+        // (1) a long, still recording with no `cvhr` block has a named cause.
+        var EE = realm('ecgdex-cross.js', 'ECGCross', true),
+          EF = realm('ecgdex-cross.js', 'ECGCross', false);
+        var ecg = function (i, extra) {
+          return Object.assign({ t0Ms: T0 + i * D, analyzablePct: 90, dispRm: 40 + i, longRec: true, ambulatory: false }, extra);
+        };
+        var refusedOf = function (items) {
+          return EE.crossNightBlock(items).metrics.cvhrIndex.refused;
+        };
+        T.eq('1 · three recordings with no cvhr block are refused for a named reason', refusedOf([ecg(0), ecg(1), ecg(2, { cvhr: null })]), {
+          n: 3,
+          byReason: { 'no-cvhr-block': 3 },
+          unexplained: 0
+        });
+        T.eq(
+          '1 · control: the three older reasons keep their names',
+          refusedOf([ecg(0, { longRec: false }), ecg(1, { ambulatory: true }), ecg(2, { cvhr: { index: null, reason: 'few-beats' } })]).byReason,
+          {
+            'short-record': 1,
+            ambulatory: 1,
+            'few-beats': 1
+          }
+        );
+        T.eq('1 · control: a cvhr block with no index and no reason stays unexplained', refusedOf([ecg(0, { cvhr: { index: null } })]), { n: 0, byReason: {}, unexplained: 1 });
+
+        // (2) an ECGDex fallback row keeps its two keys through JSON.
+        var bare = JSON.parse(JSON.stringify(EF.crossNightBlock([{ dispRm: 40 }]).nights[0]));
+        T.ok('2 · the row of an item with no stamp has the key t0Ms, and it is null', 't0Ms' in bare && bare.t0Ms === null, JSON.stringify(bare));
+        T.ok('2 · …and the key analyzablePct, and it is null', 'analyzablePct' in bare && bare.analyzablePct === null, JSON.stringify(bare));
+        T.eq('2 · …and it keeps the flag of the absent weight', bare.weightAbsent, true);
+        var full = EF.crossNightBlock([ecg(0, { analyzablePct: 0 })]).nights[0];
+        T.eq('2 · control: a measured stamp and a measured share of 0 stay', [full.t0Ms, full.analyzablePct, 'weightAbsent' in full], [T0, 0, false]);
+
+        // (3) the MotionDex fallback weighs a session by its covered share.
+        var ME = realm('motiondex-cross.js', 'MotionCross', true),
+          MF = realm('motiondex-cross.js', 'MotionCross', false);
+        var mot = function (i, imm, cov, supine, dwell) {
+          return { recording: { startEpochMs: T0 + i * D }, motion: { immobileFrac: imm, coveredFrac: cov, supineFrac: supine, dwellCoveredFrac: dwell } };
+        };
+        var sessions = [mot(0, 0.5, 1, 0.2, 1), mot(1, 0.5, 1, 0.2, 1), mot(2, 0.5, 1, 0.2, 0.1), mot(3, 0.1, 0.02, 0.8, 1)];
+        var mE = ME.crossNightBlock(sessions).metrics,
+          mF = MF.crossNightBlock(sessions);
+        // Weights 1, 1, 1 and the floor 0.05: (150 + 0.5) / 3.05 = 49.34. Equal weights gave 40.
+        T.approx('3 · a session 2 % covered has the floor weight: the mean is 49.34, not 40', mF.metrics.immobileFrac.mean, 49.34, 0.01);
+        T.eq('3 · …the mean of the envelope arm', mF.metrics.immobileFrac.mean, mE.immobileFrac.central.mean);
+        // The posture share weighs supineFrac: (20 + 20 + 2 + 80) / 3.1 = 39.35. The covered share gives 20.98.
+        T.approx('3 · supineFrac takes its own weight, the posture share', mF.metrics.supineFrac.mean, 39.35, 0.01);
+        T.eq('3 · …as in the envelope arm', mF.metrics.supineFrac.mean, mE.supineFrac.central.mean);
+        T.eq('3 · control: no session here has an absent share', mF.weightAbsentCount, 0);
+        var noShare = MF.crossNightBlock([mot(0, 0.5, 1), mot(1, 0.1, undefined)]);
+        T.approx('3 · a session with no share keeps the floor: (50 + 0.5) / 1.05', noShare.metrics.immobileFrac.mean, 48.1, 0.01);
+        T.eq('3 · …and the block counts it', noShare.weightAbsentCount, 1);
+        // The posture metric has its own weight, so its absent shares have their own count.
+        var posture = [mot(0, 0.5, 1, 0.2, 1), mot(1, 0.5, 1, 0.8, undefined), mot(2, 0.5, 1, undefined, undefined)];
+        var pF = MF.crossNightBlock(posture),
+          pE = ME.crossNightBlock(posture);
+        T.eq('3 · one absent posture share is counted on its metric, and a session with no value is not', pF.metrics.supineFrac.ownWeight, { weightAbsentCount: 1 });
+        T.eq('3 · …as in the envelope arm', pF.metrics.supineFrac.ownWeight, pE.metrics.supineFrac.ownWeight);
+        T.eq('3 · …while the activity count stays 0 in both arms', [pF.weightAbsentCount, pE.window.weightAbsentCount], [0, 0]);
+        T.eq('3 · control: a measured posture share counts 0', mF.metrics.supineFrac.ownWeight, { weightAbsentCount: 0 });
+        T.eq('3 · control: a metric with no weight of its own has no such key', 'ownWeight' in pF.metrics.immobileFrac, false);
+
+        // (4) the weight of an OxyDex night has an upper limit of 1.
+        var OE = realm('oxydex-cross.js', 'OXYCross', true),
+          OF = realm('oxydex-cross.js', 'OXYCross', false);
+        var oxy = function (i, spo2, cov) {
+          return { startTs: T0 + i * D, date: new Date(T0 + i * D).toISOString().slice(0, 10), stats: { meanSpo2: spo2, coverage: cov } };
+        };
+        T.eq('4 · a coverage of 900 % weighs 1', OF.nightWeight(oxy(0, 90, 900)), 1);
+        T.eq('4 · …and so does a block that records more than its span', OF.nightWeight(oxy(0, 90, { recordedSec: 900, spanSec: 100 })), 1);
+        T.eq('4 · control: 100 % weighs 1 and 62 % weighs 0.62', [OF.nightWeight(oxy(0, 90, 100)), OF.nightWeight(oxy(0, 90, 62))], [1, 0.62]);
+        var nights = [oxy(0, 90, 100), oxy(1, 90, 100), oxy(2, 90, 100), oxy(3, 98, 900)];
+        T.eq('4 · the fallback mean is 92, not 96', OF.crossNightBlock(nights).metrics.meanSpo2.mean, 92);
+        T.eq('4 · …the mean of the envelope arm', OE.crossNightBlock(nights).metrics.meanSpo2.central.mean, 92);
+
+        // (5) an OxyDex fallback row carries each metric of the list.
+        var ids = Object.keys(OF.OXY_DEFS);
+        var rich = oxy(0, 95, 100);
+        rich.odi4 = { rate: 3 };
+        rich.stats.t90pct = 0;
+        rich.stats.meanHr = 55;
+        rich.comp = { nsi: 12 };
+        rich.motSleep = { sleepEff: 88 };
+        var rows = JSON.parse(JSON.stringify(OF.crossNightBlock([rich, oxy(1, NaN, 100)]).nights));
+        T.eq('5 · the list has seven metrics', ids.length, 7);
+        T.eq('5 · the row keeps its date and stamp, and has each metric id', Object.keys(rows[0]), ['date', 'startTs'].concat(ids));
+        T.eq(
+          '5 · …with the measured values, and a measured 0 stays 0',
+          [rows[0].odi4, rows[0].meanSpo2, rows[0].t90, rows[0].nsi, rows[0].sleepEff, rows[0].meanHr, rows[0].pbIndex],
+          [3, 95, 0, 12, 88, 55, null]
+        );
+        T.eq(
+          '5 · a night that measured nothing has null for each metric',
+          ids.filter(function (id) {
+            return rows[1][id] !== null;
+          }),
+          []
+        );
+
+        // (6) an absent list gives the empty block on each arm.
+        var GE = realm('glucodex-cross.js', 'GluCross', true),
+          GF = realm('glucodex-cross.js', 'GluCross', false);
+        [
+          ['GlucoDex', GE, GF],
+          ['ECGDex', EE, EF],
+          ['MotionDex', ME, MF],
+          ['OxyDex', OE, OF]
+        ].forEach(function (m) {
+          [null, undefined].forEach(function (list) {
+            var ns = function (M) {
+              try {
+                var ms = M.crossNightBlock(list).metrics;
+                return Object.keys(ms)
+                  .map(function (k) {
+                    return ms[k].central ? ms[k].central.n : ms[k].n;
+                  })
+                  .filter(function (n) {
+                    return n;
+                  }).length;
+              } catch (e) {
+                return String(e.message);
+              }
+            };
+            T.eq('6 · ' + m[0] + ' · fallback · a list of ' + list + ' gives a block that counts no item', ns(m[2]), 0);
+            T.eq('6 · ' + m[0] + ' · envelope · …the same', ns(m[1]), 0);
+          });
+        });
+        T.eq('6 · control: a GlucoDex list with one day still counts it', GF.crossNightBlock([{ startMs: T0, gmi: 6.5, gmiDays: 14 }]).metrics.gmi.n, 1);
+      }
+    );
+
+    group(
+      '∅ the same faults in four more cross modules — the day weight, the absent list and the absent row keys',
+      'crossnight · fallback · glucodex-cross · ppgdex-cross · pulsedex-cross · cpapdex-cross · absence · six-small-points',
+      function (T) {
+        /* The second part of residue `2026-12-25-six-small-absence-points-in-the-cross-night-blocks-of-four-nodes`.
+           Every item is made up. */
+        var srcs = env.sources || {};
+        var MODS = [
+          ['glucodex-cross.js', 'GluCross'],
+          ['ppgdex-cross.js', 'PPGCross'],
+          ['pulsedex-cross.js', 'PulseCross'],
+          ['cpapdex-cross.js', 'CPAPCross']
+        ];
+        var need = ['crossnight-envelope.js'].concat(MODS.map((m) => m[0])).filter((f) => !srcs[f]);
+        if (need.length) {
+          T.skip('the fallback arms of four more cross modules', 'env.sources has no ' + need.join(', '));
+          return;
+        }
+        var realm = function (m, withEnvelope) {
+          var box = {};
+          if (withEnvelope) new Function('window', 'module', 'DexKernel', 'DexClock', srcs['crossnight-envelope.js'])(box, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'module', 'DexKernel', 'DexClock', srcs[m[0]])(box, undefined, env.DexKernel, env.DexClock);
+          T.eq(m[0] + ' · the realm ' + (withEnvelope ? 'has' : 'has no') + ' envelope', !!box.CrossNightEnvelope, withEnvelope);
+          return box[m[1]];
+        };
+        var F = {},
+          E = {};
+        MODS.forEach(function (m) {
+          F[m[1]] = realm(m, false);
+          E[m[1]] = realm(m, true);
+        });
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+
+        // The ODI metric has its own weight. A session with a rate and no hours gives a value and no weight.
+        var odiNight = function (i, sessions) {
+          return { t0Ms: T0 + i * D, metrics: { usageHours: 6 }, sessions: sessions };
+        };
+        var odiRun = [odiNight(0, [{ oximetry: { available: true, odi: 5, desatCount: 30, analyzedHours: 6 } }]), odiNight(1, [{ oximetry: { available: true, odi: 9 } }]), odiNight(2, [])];
+        var cF = F.CPAPCross.crossNightBlock(odiRun),
+          cE = E.CPAPCross.crossNightBlock(odiRun);
+        T.eq('CPAPDex · one absent ODI weight is counted on its metric, and a night with no ODI is not', cF.metrics.odi.ownWeight, { weightAbsentCount: 1 });
+        T.eq('CPAPDex · …as in the envelope arm', cF.metrics.odi.ownWeight, cE.metrics.odi.ownWeight);
+        T.eq('CPAPDex · control: a measured ODI weight counts 0', F.CPAPCross.crossNightBlock(odiRun.slice(0, 1)).metrics.odi.ownWeight, { weightAbsentCount: 0 });
+        // The absent list. CPAPDex stopped on both arms, and PpgDex on the fallback.
+        MODS.forEach(function (m) {
+          [null, undefined].forEach(function (list) {
+            [F, E].forEach(function (arm) {
+              var got;
+              try {
+                var ms = arm[m[1]].crossNightBlock(list).metrics;
+                got = Object.keys(ms).map((k) => (ms[k].central ? ms[k].central.n : ms[k].n) || 0); // absence-ok: a count of items
+                got = got.length > 0 && got.every((n) => n === 0) ? 'empty' : JSON.stringify(got);
+              } catch (e) {
+                got = String(e.message);
+              }
+              T.eq(m[0] + ' · ' + (arm === F ? 'fallback' : 'envelope') + ' · a list of ' + list + ' gives the empty block', got, 'empty');
+            });
+          });
+        });
+
+        // The GlucoDex day weight.
+        var met = F.GluCross.METRICS.filter((m) => m.id === 'gmi')[0];
+        var day = function (i, gmi, cov) {
+          return { startMs: T0 + i * D, gmi: gmi, gmiDays: 14, coveragePct: cov };
+        };
+        T.eq('GlucoDex · control: the made-up day gives its GMI to the metric', met.get(day(0, 6, 100)), 6);
+        var days = [day(0, 6, 100), day(1, 6, 100), day(2, 6, 100), day(3, 10, 2)];
+        var gF = F.GluCross.crossNightBlock(days);
+        // Weights 1, 1, 1 and the floor 0.05: 18.5 / 3.05 = 6.07. Equal weights gave 7.
+        T.approx('GlucoDex · a day 2 % covered has the floor weight: the mean is 6.07, not 7', gF.metrics.gmi.mean, 6.07, 0.01);
+        T.eq('GlucoDex · …the mean of the envelope arm', gF.metrics.gmi.mean, E.GluCross.crossNightBlock(days).metrics.gmi.central.mean);
+        T.eq('GlucoDex · control: no day here has an absent share', gF.weightAbsentCount, 0);
+        var over = [day(0, 6, 100), day(1, 10, 900)];
+        T.eq('GlucoDex · a share over 100 % weighs 1: the mean is 8', F.GluCross.crossNightBlock(over).metrics.gmi.mean, 8);
+        var none = F.GluCross.crossNightBlock([day(0, 6, 100), day(1, 10, null)]);
+        T.approx('GlucoDex · a day with no share keeps the floor: 6.5 / 1.05', none.metrics.gmi.mean, 6.19, 0.01);
+        T.eq('GlucoDex · …and the block counts it', none.weightAbsentCount, 1);
+
+        // The two row keys of PpgDex and PulseDex.
+        [
+          ['PPGCross', 'analyzablePct'],
+          ['PulseCross', 'coverage']
+        ].forEach(function (p) {
+          var one = function (it) {
+            return JSON.parse(JSON.stringify(F[p[0]].crossNightBlock([it]).nights[0]));
+          };
+          var bare = one({ rmssd: 35, dispRm: 35 });
+          T.ok(p[0] + ' · the row of an item with no stamp has t0Ms, and it is null', 't0Ms' in bare && bare.t0Ms === null, JSON.stringify(bare));
+          T.ok(p[0] + ' · …and ' + p[1] + ', and it is null', p[1] in bare && bare[p[1]] === null, JSON.stringify(bare));
+          T.eq(p[0] + ' · …and the row keeps its flag', bare.weightAbsent, true);
+          var it = { t0Ms: T0, rmssd: 35, dispRm: 35 };
+          it[p[1]] = 0;
+          var full = one(it);
+          T.eq(p[0] + ' · control: a measured stamp and a measured share of 0 stay', [full.t0Ms, full[p[1]], 'weightAbsent' in full], [T0, 0, false]);
+        });
+      }
+    );
+
+    group('∅ MotionDex timing census — the source, the verdict and the reason come from one object', 'motiondex-cross · crossnight · timing · absence', function (T) {
+      var MC = env.MotionCross;
+      if (!(MC && MC.timingCensus)) {
+        T.ok('the timing census is in this lane', false, 'MotionCross.timingCensus missing');
+        return;
+      }
+      var one = function (axis, timing, top) {
+        var it = { recording: { startEpochMs: Date.UTC(2026, 5, 10) }, motion: {} };
+        if (axis) it.recording.hostAxis = axis;
+        if (timing) it.recording.timing = timing;
+        if (top !== undefined) it.timingSource = top;
+        var c = MC.timingCensus([it]);
+        return [c.bySource, c.unknownSource, c.axisRefused, c.refusedReasons, c.basis];
+      };
+      var QUAL = 'host-stamps-axis-qualified',
+        UNQUAL = 'host-stamps-axis-unqualified',
+        UNREAD = 'host-stamps-verdict-partly-unread';
+      T.eq('a refusal of an axis with no source does not count against the source of the timing record', one({ ok: false, reason: 'rate-spread' }, { timingSource: 'host', ok: true }), [
+        { host: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('the axis keeps its own verdict when it names a source', one({ ok: false, reason: 'rate-spread', timingSource: 'device' }, { timingSource: 'host', ok: true }), [
+        { device: 1 },
+        0,
+        1,
+        ['rate-spread'],
+        UNQUAL
+      ]);
+      T.eq('an axis that names a source and no verdict takes none from the timing record', one({ timingSource: 'device' }, { timingSource: 'host', ok: false, reason: 'other' }), [
+        { device: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('a refused timing record gives its own reason', one({ ok: true, reason: 'axis-text' }, { timingSource: 'host', ok: false, reason: 'timing-text' }), [
+        { host: 1 },
+        0,
+        1,
+        ['timing-text'],
+        UNQUAL
+      ]);
+      T.eq('a refusal with no reason says so', one(null, { timingSource: 'host', ok: false })[3], ['the host axis refused and named no reason']);
+      [true, 7, {}, ''].forEach(function (bad) {
+        T.eq('a source of ' + JSON.stringify(bad) + ' names nothing, so the item is unread', one({ timingSource: bad, ok: true }), [{}, 1, 0, [], UNREAD]);
+      });
+      T.eq('…and the next object that names a source is read', one({ timingSource: true, ok: false }, { timingSource: 'host', ok: true }), [{ host: 1 }, 0, 0, [], QUAL]);
+      T.eq('control: a source on the item itself is still read', one(null, null, 'none'), [{ none: 1 }, 0, 0, [], UNQUAL]);
+    });
+
+    group(
+      '∅ eight cross engines — the slope basis names the fit that gave a value',
+      'crossnight · oxydex-cross · hrvdex-cross · ppgdex-cross · cpapdex-cross · glucodex-cross · ecgdex-cross · pulsedex-cross · motiondex-cross · crossnight-envelope · absence',
+      function (T) {
+        /* When every stamp is the same, the fit per day has no spread and no value. The basis read `day`
+           because it asked only for the stamps, so a reader had a day basis beside two null rates. */
+        var CNE = env.CrossNightEnvelope;
+        var ENGINES = {
+          OxyDex: env.OXYCross,
+          HRVDex: env.HRVCross,
+          PpgDex: env.PPGCross,
+          CPAPDex: env.CPAPCross,
+          GlucoDex: env.GluCross,
+          ECGDex: env.ECGCross,
+          PulseDex: env.PulseCross,
+          MotionDex: env.MotionCross
+        };
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+        var VALS = [1, 2, 3, 4, 5, 6, 7];
+        var pts = function (stamp) {
+          return VALS.map(function (v, i) {
+            return { x: i, t: stamp(i), v: v };
+          });
+        };
+        var fit = function (r) {
+          return [r.slopeBasis, r.slopePerDay, r.slopePerRecording];
+        };
+        T.ok('the envelope is in this lane', !!(CNE && CNE.build && CNE.validate), 'env.CrossNightEnvelope missing');
+        Object.keys(ENGINES).forEach(function (name) {
+          var E = ENGINES[name];
+          if (!(E && E.crossNight)) {
+            T.ok(name + ' · the engine is in this lane', false, 'crossNight missing');
+            return;
+          }
+          var same = E.crossNight(
+            pts(function () {
+              return T0;
+            })
+          );
+          T.eq(name + ' · equal stamps give the rate per recording, and the basis names it', fit(same), ['recording', null, 1]);
+          T.eq(name + ' · …and no fit per day has a quality', same.r2date, null);
+          var daily = E.crossNight(
+            pts(function (i) {
+              return T0 + 2 * i * D;
+            })
+          );
+          T.eq(name + ' · control: different stamps keep the rate per day', fit(daily), ['day', 0.5, null]);
+          var flat = E.crossNight(
+            [4, 4, 4].map(function (v, i) {
+              return { x: i, t: T0 + i * D, v: v };
+            })
+          );
+          T.eq(name + ' · control: a flat series has a measured rate of 0 per day', fit(flat), ['day', 0, null]);
+          var undated = E.crossNight(
+            pts(function (i) {
+              return i === 6 ? null : T0 + i * D;
+            })
+          );
+          T.eq(name + ' · control: one absent stamp keeps the rate per recording', fit(undated), ['recording', null, 1]);
+          T.eq(name + ' · control: one value has no fit and no basis', fit(E.crossNight([{ x: 0, t: T0, v: 1 }])), [null, null, null]);
+          if (!CNE) return;
+          var env7 = CNE.build({
+            node: 'TEST',
+            unit: 'night',
+            items: VALS.map(function (v) {
+              return { t0Ms: T0, v: v };
+            }),
+            metrics: [
+              {
+                id: 'v',
+                label: 'V',
+                unit: '',
+                goodDirection: 'up',
+                get: function (it) {
+                  return it.v;
+                }
+              }
+            ],
+            crossNight: E.crossNight
+          });
+          var m = env7.metrics.v;
+          T.eq(
+            name + ' · the envelope gives no label over equal stamps, and the reason does not say that a stamp is absent',
+            [m.trend.slopeBasis, m.trend.label, m.trend.labelReason, m.change],
+            ['recording', 'insufficient', 'no-day-rate', null]
+          );
+          T.eq(
+            name + ' · …and the validator accepts the absent change',
+            CNE.validate(env7).warnings.filter(function (w) {
+              return /change block is null/.test(w);
+            }),
+            []
+          );
+        });
+      }
+    );
+
+    group(
       '∅ six cross clones — an unmeasurable cross-night z is absent, never 0σ',
       'crossnight · pulsedex-cross · ppgdex-cross · ecgdex-cross · hrvdex-cross · glucodex-cross · motiondex-cross · absence · in-band-default',
       function (T) {
@@ -119329,6 +119734,9 @@
       T.eq('∅ · and its stamp reads null, never 0', b3.metrics.rmssd.droppedItems.tMs[0], null);
       T.eq('∅ · and its date reads null too', b3.metrics.rmssd.droppedItems.dates[0], null);
       T.eq('∅ · and the survivor-side undated count stays 0', b3.metrics.rmssd.undatedKept, 0);
+      var b4 = M.crossNightBlock([rec(0, null), rec(1, null), rec(2, null)]);
+      T.eq('∅ · no recording holds a value, so the count is 0', b4.metrics.rmssd.n, 0);
+      T.eq('∅ · and the order basis is null, never date (#24191 D4)', b4.metrics.rmssd.orderBasis, null);
     });
     /* Tern #23118 — one record length in one trend, and no generated recording beside real ones. */
     group('PulseDex cross rows — one record length per trend, and generated recordings leave', 'pulsedex-cross · pulsedex-dsp · absence', function (T) {
@@ -119531,6 +119939,10 @@
           T.eq(tag + ': a DROPPED recording with no stamp counts as undated', rn.droppedItems.undated, 1);
           T.eq(tag + ': its stamp reads null, never 0', rn.droppedItems.tMs[0], null);
           T.eq(tag + ': and its date reads null too', rn.droppedItems.dates[0], null);
+          /* ∅ #24191 D4 — no recording holds a value, so no axis ordered one. */
+          var rz = M.crossNightBlock([mk(0, null), mk(1, null), mk(2, null)]).metrics[id];
+          T.ok(tag + ': a metric that no recording holds still has a row', !!rz && rz.n === 0);
+          T.eq(tag + ': and its order basis is null, never date', rz && rz.orderBasis, null);
           if (arm !== 'envelope arm') return;
           /* THE CHANGE BLOCK NAMES WHAT IT COMPARED. The window is 14 days and the metric is present on
              days 0 to 8, so the two "halves" are days 0-3 and 5-8 and the second week is in neither. The
@@ -120133,7 +120545,8 @@
         T.eq(n + ' · A5 a dated row reads its date with no DSP module in the box', rows[0].date, '2026-06-10');
         T.eq(n + ' · A5 the next day reads the next date', rows[1].date, '2026-06-11');
         T.eq(n + ' · A5 an undated row has a null date', rows[2].date, null);
-        T.ok(n + ' · the row keeps its stamp', rows[0].t0Ms === D0 && rows[2].t0Ms === undefined);
+        // An absent stamp is null, so the key stays in the JSON.
+        T.ok(n + ' · the row keeps its stamp', rows[0].t0Ms === D0 && rows[2].t0Ms === null);
         var shareKey = n === 'PulseDex' ? 'coverage' : 'analyzablePct';
         T.eq(n + ' · the row keeps its measured share', rows[0][shareKey], 90);
         T.ok(n + ' · a measured row carries no absence flag', !('weightAbsent' in rows[0]));
