@@ -65854,7 +65854,11 @@
       T.eq('a stage counts all its epochs beside those with a spectrum', [r.byStage.light.epochs, r.byStage.light.stageEpochs].join(' of '), '2 of 3');
       /* Two deep epochs, and no spectrum in either. The night had deep sleep, so the row must not deny it. */
       var dark = D.stageBands([bands[0], null, { rel: null }], ['light', 'deep', 'deep']).byStage;
-      T.eq('a stage that has epochs and no spectrum says so, and counts them', JSON.stringify(dark.deep), JSON.stringify({ epochs: 0, stageEpochs: 2, noBandPowerEpochs: 0, rel: null, reason: 'no-spectrum-in-stage' }));
+      T.eq(
+        'a stage that has epochs and no spectrum says so, and counts them',
+        JSON.stringify(dark.deep),
+        JSON.stringify({ epochs: 0, stageEpochs: 2, noBandPowerEpochs: 0, rel: null, reason: 'no-spectrum-in-stage' })
+      );
       T.eq('CONTROL · a stage with no epoch in the same night keeps the first reason', dark.REM.reason + ' ' + dark.REM.stageEpochs, 'no-epoch-of-stage 0');
       T.eq('a band series of another length refuses', D.stageBands(bands, ['wake']).reason, 'no-epoch-bands');
       T.eq('absent bands refuse', D.stageBands(null, []).reason, 'no-epoch-bands');
@@ -65878,7 +65882,11 @@
         JSON.stringify(mixed.byStage.deep),
         JSON.stringify({ epochs: 0, stageEpochs: 2, noBandPowerEpochs: 1, rel: null, reason: 'no-band-power' })
       );
-      T.eq('∅ a stage whose epochs have no spectrum says so', JSON.stringify(mixed.byStage.REM), JSON.stringify({ epochs: 0, stageEpochs: 1, noBandPowerEpochs: 0, rel: null, reason: 'no-spectrum-in-stage' }));
+      T.eq(
+        '∅ a stage whose epochs have no spectrum says so',
+        JSON.stringify(mixed.byStage.REM),
+        JSON.stringify({ epochs: 0, stageEpochs: 1, noBandPowerEpochs: 0, rel: null, reason: 'no-spectrum-in-stage' })
+      );
 
       if (!env.stageNet || typeof D.buildNodeExport !== 'function' || typeof D.loadOwnExport !== 'function') {
         T.skip('env.stageNet, buildNodeExport and loadOwnExport available', 'the stage model did not reach this lane');
