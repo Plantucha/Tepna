@@ -36,6 +36,16 @@ import { PPGUI } from './ppgdex-render.js';
   let edfSources = {};
   let activeKey = null;
   let SCOPE = null;
+  /* THE NEWEST DROP KEEPS THE VIEW, whichever read ends last (the `SEQ` pattern of `eegdex-app.js`).
+     `SEQ` counts each drop and each Clear all. `VIEW_SEQ` is the count of the act that owns the view,
+     and `CLEAR_SEQ` is the count of the last Clear all. This page holds many sessions, so an older
+     drop that ends late still adds its sessions to the list, and it leaves the view alone. After a
+     Clear all it adds nothing. `keptSeq` holds the count of the drop that wrote each session, so an
+     older copy of one night never replaces the newer copy. */
+  let SEQ = 0,
+    VIEW_SEQ = 0,
+    CLEAR_SEQ = 0;
+  const keptSeq = {};
 
   // ── filename classification + timestamp ───────────────────────────────────
   // §2/§3 (ECG-INGEST-FOLLOWUPS): classification now delegates to the shared, gate-backed DexIngest.ppgKind
@@ -155,6 +165,7 @@ import { PPGUI } from './ppgdex-render.js';
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
     if (!files.length) return;
+    const seq = ++SEQ;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
@@ -166,12 +177,14 @@ import { PPGUI } from './ppgdex-render.js';
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await readMuseOptics(f);
+          if (seq < CLEAR_SEQ) return;
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
+        if (seq < CLEAR_SEQ) return;
         if (!parsed.length && museRefused.length) {
           showErr('No PPG in ' + museRefused.join(', ') + '.');
           showRefusal(museRefused);
@@ -181,7 +194,7 @@ import { PPGUI } from './ppgdex-render.js';
         // SELF-INGEST: a PpgDex OWN ganglior.node-export among the drop → review mode (a faithful VIEW of the
         // stored hrv/quality summary, no recompute). Foreign JSON falls through to the normal classify/skip path.
         try {
-          if (typeof ppgClearReview === 'function') ppgClearReview();
+          if (seq >= VIEW_SEQ && typeof ppgClearReview === 'function') ppgClearReview();
         } catch (_pc) {}
         for (const _p of parsed) {
           if (!/\.json$/i.test(_p.name || '') && (_p.text || '').replace(/^\uFEFF/, '').trimStart()[0] !== '{') continue;
@@ -192,6 +205,8 @@ import { PPGUI } from './ppgdex-render.js';
           if (_j && _j.schema && _j.schema.name === 'ganglior.node-export' && ((_j.schema.node || '') + '').trim() === 'PpgDex') {
             const _res = window.PpgDex && typeof window.PpgDex.loadOwnExport === 'function' ? window.PpgDex.loadOwnExport(_j) : null;
             if (_res && _res.ok) {
+              if (seq < VIEW_SEQ) return;
+              VIEW_SEQ = seq;
               if (typeof ppgRenderReview === 'function') ppgRenderReview(_res);
               if (typeof showOK === 'function') showOK('Loaded PpgDex export \u2014 review mode (not recomputed).');
               progress(0, '');
@@ -265,6 +280,7 @@ import { PPGUI } from './ppgdex-render.js';
               ringRawRefusal = ringRawRefusalOf(pf.name, e);
               progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + twin.name + '…');
               pf = await readPlain(twin);
+              if (seq < CLEAR_SEQ) return;
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
               skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
@@ -331,6 +347,7 @@ import { PPGUI } from './ppgdex-render.js';
             // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
             // reuses rec._preChannels for the consensus merge + HRV on the main thread.
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
+            if (seq < CLEAR_SEQ) return;
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
@@ -341,6 +358,8 @@ import { PPGUI } from './ppgdex-render.js';
             continue;
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
+          if (keptSeq[key] > seq && allSessions[key]) continue;
+          keptSeq[key] = seq;
           allSessions[key] = r;
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
@@ -350,7 +369,7 @@ import { PPGUI } from './ppgdex-render.js';
         }
         /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
         if (refused.length || museRefused.length) showRefusal(refused.concat(museRefused));
-        else if (added) clearRefusal();
+        else if (added && seq >= VIEW_SEQ) clearRefusal();
         if (added) {
           /* Show the LONGEST session of this drop, not the last one parsed. A night handed over with
              its next-morning fragment parsed the 3-min fragment last, so the overnight recording sat
@@ -367,11 +386,15 @@ import { PPGUI } from './ppgdex-render.js';
             const bd = allSessions[best] && allSessions[best].durSec;
             if (Number.isFinite(d) && !(Number.isFinite(bd) && bd >= d)) best = k;
           }
-          activeKey = best;
-          renderSession(allSessions[activeKey]);
-          try {
-            localStorage.setItem('ppgdex_active', activeKey);
-          } catch {}
+          const late = seq < VIEW_SEQ;
+          if (!late) {
+            VIEW_SEQ = seq;
+            activeKey = best;
+            renderSession(allSessions[activeKey]);
+            try {
+              localStorage.setItem('ppgdex_active', activeKey);
+            } catch {}
+          } else if (activeKey && allSessions[activeKey]) renderSession(allSessions[activeKey]); // the list grew, the view stays
           let msg = 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
           if (skipped.length) {
             const dups = skipped.filter((s) => s.kind === 'duplicate').length,
@@ -384,6 +407,7 @@ import { PPGUI } from './ppgdex-render.js';
           if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
           if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
+          if (late) msg += ' The view stays on the newer drop.';
           showOK(msg);
         }
         setTimeout(() => {
@@ -392,6 +416,7 @@ import { PPGUI } from './ppgdex-render.js';
         }, 700);
       })
       .catch((e) => {
+        if (seq < CLEAR_SEQ) return;
         showErr(e.message || String(e));
         showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
@@ -1938,6 +1963,7 @@ import { PPGUI } from './ppgdex-render.js';
 
   function clearAll() {
     clearRefusal();
+    CLEAR_SEQ = VIEW_SEQ = ++SEQ;
     allSessions = {};
     edfSources = {};
     activeKey = null;
