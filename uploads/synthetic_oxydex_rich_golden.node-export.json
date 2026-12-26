@@ -877,8 +877,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a028fb2998a9",
-        "computeHash": "aec07e313ed5"
+        "manifestHash": "17afcc416498",
+        "computeHash": "fbf8802128fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -906,8 +906,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a028fb2998a9",
-        "computeHash": "aec07e313ed5"
+        "manifestHash": "17afcc416498",
+        "computeHash": "fbf8802128fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -935,8 +935,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a028fb2998a9",
-        "computeHash": "aec07e313ed5"
+        "manifestHash": "17afcc416498",
+        "computeHash": "fbf8802128fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -964,8 +964,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a028fb2998a9",
-        "computeHash": "aec07e313ed5"
+        "manifestHash": "17afcc416498",
+        "computeHash": "fbf8802128fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1798,7 +1798,8 @@
     },
     "patScore": {
       "csScore": 0,
-      "csLabel": "0/3 indicators"
+      "csLabel": "0/3 indicators",
+      "csRead": 4
     },
     "dfa": {
       "alpha1": 2.046,

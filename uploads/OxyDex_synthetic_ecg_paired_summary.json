@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a028fb2998a9",
-          "computeHash": "aec07e313ed5"
+          "manifestHash": "17afcc416498",
+          "computeHash": "fbf8802128fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -418,8 +418,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a028fb2998a9",
-          "computeHash": "aec07e313ed5"
+          "manifestHash": "17afcc416498",
+          "computeHash": "fbf8802128fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -447,8 +447,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a028fb2998a9",
-          "computeHash": "aec07e313ed5"
+          "manifestHash": "17afcc416498",
+          "computeHash": "fbf8802128fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -476,8 +476,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a028fb2998a9",
-          "computeHash": "aec07e313ed5"
+          "manifestHash": "17afcc416498",
+          "computeHash": "fbf8802128fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1336,7 +1336,8 @@
       },
       "patScore": {
         "csScore": 1,
-        "csLabel": "1/3 indicators"
+        "csLabel": "1/3 indicators",
+        "csRead": 4
       },
       "dfa": {
         "alpha1": 2.023,
@@ -1412,13 +1413,20 @@
       "pairedEcgDate": "2026-06-13",
       "confirmedApnea": {
         "confirmed": 4,
+        "confirmReason": null,
         "desaturations": 4,
+        "placedDesaturations": 4,
+        "surgesWithNoTime": 0,
         "coveredDesaturations": null,
         "pct": null,
-        "indexTimed": 0
+        "indexTimed": 0,
+        "expectedByChance": null,
+        "pChance": null,
+        "chanceReason": "no-shared-window"
       },
       "desatArousalLatencySec": 1,
-      "apneaType": "mixed / co-incident",
+      "apneaType": null,
+      "apneaTypeReason": "no-shared-window",
       "pairedEvents": 4,
       "hypoxicDosePerEvent": null,
       "doseBasis": "confirmed desat",
