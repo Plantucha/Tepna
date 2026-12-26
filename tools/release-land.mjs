@@ -752,7 +752,19 @@ export const BUILD_TOOL_ENTRIES = ['tools/build.mjs', 'tools/build-docs.mjs', 't
 
 /* The files that `release.mjs` and the `timings` step write by name. The builders' outputs come from
    `rebase-safe.mjs` (`generatedSet`), so this list holds only what no builder owns. */
-export const RELEASE_WRITES = ['suite.manifest.json', 'CITATION.cff', 'RELEASE-MANIFEST.json', 'CHANGELOG.md', 'README.md', 'tests/group-timings.json'];
+export const RELEASE_WRITES = [
+  'suite.manifest.json',
+  'CITATION.cff',
+  'RELEASE-MANIFEST.json',
+  'CHANGELOG.md',
+  'README.md',
+  'tests/group-timings.json',
+  /* `build-docs.mjs` puts the version into these two, and its `--list-owned` names neither: the front
+     page is a hand-written file, and the served Science page is a copy that it does not sync. Without
+     them `--restamp` refused each real release tree as `foreign-file`. */
+  'index.html',
+  'docs/Science.html'
+];
 
 const isChangeset = (p) => /^changes\/[^/]+\.md$/.test(p);
 
@@ -1843,6 +1855,14 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     ok(
       !releaseProduces('oxydex-dsp.js', gen) && !releaseProduces('OxyDex.html', null) && !releaseProduces('changes/sub/a.md', gen),
       'a source file is not, and an unreadable builder list names no bundle'
+    );
+    // Read from the tree, not from a second list: a page that starts to carry the version reds this leg.
+    const realGen = generatedSet();
+    const stamped = must('git', ['grep', '-lE', '<div data-tepna-ver|"softwareVersion": *"[0-9]', '--', '*.html'], { cwd: ROOT }).trim().split('\n');
+    const notMine = stamped.filter((p) => !releaseProduces(p, realGen));
+    ok(
+      stamped.includes('index.html') && stamped.includes('docs/Science.html') && notMine.length === 0,
+      'each page of the tree that carries the suite version is a release path' + (notMine.length ? ': ' + notMine.join(', ') : '')
     );
     // RL-1 to RL-4 (Tern #26777)
     const liveArgs = { host: 'rig', self: 10, alive: (pid) => pid === 77 };
