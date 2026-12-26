@@ -136144,6 +136144,85 @@
       }
     });
 
+    /* ════ Residue 2026-12-26-the-cross-engines-give-a-trend-label-over-equal-stamps. Items with one
+       stamp stand in the order of arrival, so no label and no change between the halves describes them.
+       The envelope refused both. The fallback arm and two pages read the engine with no envelope. ════ */
+    group('Cross-night label — the engine gives no trend label over items with no measured order', 'crossnight · engine · fallback · §∅', function (T) {
+      var ALL = {
+        'ecgdex-cross.js': 'ECGCross',
+        'ppgdex-cross.js': 'PPGCross',
+        'pulsedex-cross.js': 'PulseCross',
+        'hrvdex-cross.js': 'HRVCross',
+        'glucodex-cross.js': 'GluCross',
+        'motiondex-cross.js': 'MotionCross',
+        'oxydex-cross.js': 'OXYCross',
+        'cpapdex-cross.js': 'CPAPCross'
+      };
+      var srcs = env.sources || {};
+      var D0 = Date.UTC(2026, 5, 10),
+        DAY = 86400000,
+        RISE = [40, 43, 47, 52, 58, 63, 69, 75];
+      var load = function (file, envelope) {
+        var box = envelope ? { CrossNightEnvelope: envelope } : {};
+        new Function('window', 'module', 'DexKernel', 'DexClock', srcs[file])(box, undefined, env.DexKernel, env.DexClock);
+        return box[ALL[file]];
+      };
+      var series = function (vals, stampOf) {
+        return vals.map(function (v, i) {
+          return { x: i, t: stampOf(i), v: v, w: 1 };
+        });
+      };
+      var same = function () {
+        return D0;
+      };
+      var daily = function (i) {
+        return D0 + i * DAY;
+      };
+      var says = function (st) {
+        return JSON.stringify([st.trendLabel, st.trendLabelReason, st.deltaHalves, st.ci]);
+      };
+      Object.keys(ALL).forEach(function (file) {
+        if (!srcs[file]) {
+          T.skip(file + ' · label legs', file + ' source not available in this runner');
+          return;
+        }
+        var M = load(file);
+        var eq = M.crossNight(series(RISE, same), { good: 'up' });
+        T.eq(file + ' · equal stamps give no label and no change, with the reason', says(eq), '["insufficient","no-day-rate",null,null]');
+        T.ok(
+          file + ' · …and tau and the slope per recording stay',
+          eq.tau === 1 && eq.slopePerRecording > 0 && eq.slopeBasis === 'recording',
+          JSON.stringify([eq.tau, eq.slopePerRecording, eq.slopeBasis])
+        );
+        var gap = M.crossNight(
+          series(RISE, function (i) {
+            return i === 7 ? null : daily(i);
+          }),
+          { good: 'up' }
+        );
+        T.eq(file + ' · one item with no stamp gives the other reason', says(gap), '["insufficient","undated-item",null,null]');
+        var ok = M.crossNight(series(RISE, daily), { good: 'up' });
+        T.ok(
+          file + ' · control: dated items keep the label and the change, and carry no reason',
+          ok.trendLabel === 'improving' && ok.deltaHalves > 0 && Array.isArray(ok.ci) && !('trendLabelReason' in ok),
+          says(ok)
+        );
+        var few = M.crossNight(series([40, 50, 60], same), { good: 'up' });
+        T.ok(file + ' · control: three items are too few by count, so they carry no reason', few.trendLabel === 'insufficient' && !('trendLabelReason' in few), says(few));
+      });
+      if (!srcs['oxydex-cross.js'] || !env.CrossNightEnvelope) {
+        T.skip('the two arms of one block', 'the engine source or the envelope is not in this runner');
+        return;
+      }
+      var nights = RISE.map(function (v) {
+        return { stats: { startTs: D0, meanSpo2: v } };
+      });
+      var fb = load('oxydex-cross.js').crossNightBlock(nights).metrics.meanSpo2,
+        en = load('oxydex-cross.js', env.CrossNightEnvelope).crossNightBlock(nights).metrics.meanSpo2;
+      T.eq('OxyDex · the fallback arm refuses the label over equal stamps', says(fb), '["insufficient","no-day-rate",null,null]');
+      T.eq('…as the envelope arm does', JSON.stringify([en.trend.label, en.trend.labelReason, en.change]), '["insufficient","no-day-rate",null]');
+    });
+
     /* ════ XW-1 (Tern batch 233 F-2, F-4, F-5, F-6) — the eight engines label a short series
        `insufficient`, weight the half-mean delta, and measure nothing over a zero weight ════ */
     group('XW-1 · every engine shares MK_MIN_N, weights its delta, and a zero weight measures nothing', 'crossnight · engine · absence · §∅ · xw-1', function (T) {
