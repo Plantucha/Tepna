@@ -128792,10 +128792,11 @@
       T.eq('only the one well-formed span is summed, so the null edge and the reversed row add nothing', bCov.blankMs, 2000);
       T.eq('the run count is every row handed over, the unusable ones included', bFlat.runs, BAD_SPANS.length);
       T.ok('ANTI-VACUITY · that share is above zero too, so a sum of 0 fails this leg as well', bFlat.value > 0);
-      /* 5a3 · A RESULT WITH NO DURATION HAS NO SPAN. `buildNodeExport` is public and takes a result a
-         caller built, so the table can meet a result with no `durSec`. The span is then null and the
-         two motion shares are absent. With `||` in the guard, `isFinite(null)` is true and the span
-         is published as 0 ms. The ledger excused that guard until 2026-12-26 (board #27088). */
+      /* 5a3 · THE SPAN IS THE MOTION STREAM'S OWN, so a result with no `durSec` keeps it. The divisor was
+         `r.durSec`, the active seconds of the ECG, until Tern #25222 point 5; a caller-built result with
+         no duration then had no span. The stamps of the stream do not depend on that field, so the span
+         and the share are the ones of the same rows with a duration. The stream that carries no two
+         stamps is the case with no span, and the legs below hold it. */
       var resNoDur = E.computeResult(
         (function () {
           var recN = E.parseECG(eq.input);
@@ -128805,12 +128806,15 @@
         })(),
         { rich: true }
       );
+      var withDur = E.buildNodeExport(resNoDur, { rich: true }).signalQuality || { channels: {} };
+      var dCov = (withDur.channels && withDur.channels.acc && withDur.channels.acc.coverage) || {};
       resNoDur.durSec = null;
       var tNoDur = E.buildNodeExport(resNoDur, { rich: true }).signalQuality || { channels: {} };
       var nCov = (tNoDur.channels && tNoDur.channels.acc && tNoDur.channels.acc.coverage) || {};
       T.eq('CONTROL · the blank runs are still summed on that result', nCov.blankMs, 3000);
-      T.eq('∅ a result with no duration publishes no motion span, never 0 ms', String(nCov.spanMs), 'null');
-      T.eq('∅ …and no covered share', String(nCov.value), 'null');
+      T.ok('ANTI-VACUITY · the same result with its duration has a span and a share above zero', dCov.spanMs > 0 && dCov.value > 0);
+      T.eq('a result with no duration keeps the span of the motion stamps', nCov.spanMs, dCov.spanMs);
+      T.eq('…and the covered share', nCov.value, dCov.value);
       var accAbs = tableOf(function (rec2) {
         rec2.deviceACC = accNoSc.acc;
         rec2.accFs = accNoSc.accFs;
