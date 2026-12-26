@@ -295,7 +295,7 @@
       });
       var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
       concordance = v.verdict;
-      concordanceNote = v.note;
+      concordanceNote = v.note + (offMaskText(nm) ? ' — ' + offMaskText(nm) : '');
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -678,6 +678,21 @@
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
+  /* Board #26395 — the events off the mask, in words, for each place that prints the AHI. An index
+     of 0 keeps its value when the device scored events off the mask, so the count stands beside it. A
+     RERA is never in the AHI, so it has its own count. An older export carries the total alone. */
+  function offMaskText(nm) {
+    var tot = nm && nm.nEventsOffMaskOn;
+    if (tot == null || !isFinite(tot) || !(tot > 0)) return '';
+    var a = nm.nAhiOffMaskOn,
+      r = nm.nReraOffMaskOn;
+    if (a == null || r == null || a + r !== tot) return tot + ' scored event' + (tot === 1 ? '' : 's') + ' off the mask, not in the index';
+    var parts = [];
+    if (a > 0) parts.push(a + ' apnea or hypopnea event' + (a === 1 ? '' : 's'));
+    if (r > 0) parts.push(r + ' RERA');
+    return parts.join(' and ') + ' off the mask, not in the index';
+  }
+
   /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
   function _band(id, val) {
     var R = global.CpapRegistry,
@@ -696,6 +711,12 @@
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
     if (typeof v === 'number') return dec != null ? (+v).toFixed(dec) : String(v);
     return String(v);
+  }
+  /* The sentence of a reason token has one body, in cpapdex-render.js, which loads after this file. So
+     it is read at the call. A page that carries no render module gets the token. */
+  function _reasonText(token) {
+    var R = global.CpapRender;
+    return R && R.reasonText ? R.reasonText(token) : String(token);
   }
   function cpapFullMetricsTable(night) {
     if (!night) return '';
@@ -722,7 +743,7 @@
        `night.therapyHours`, which sums the sessions' WALL spans, so it published the recording
        ENVELOPE under a mask-on label. Mask-on time never exceeds that envelope, so an off-mask night
        read ok against the ≥ 4 h CMS adherence grade that only mask-on hours can earn. The row now
-       draws and grades the resolver's figure, and it states the envelope beside the value in every
+       draws and grades the resolver's figure, and the row below it states the envelope in every
        case. When no mask-on figure exists the value refuses, and the note carries the DSP's own
        reason token rather than a borrowed one. `cpapdex-render.js` ships this shape on the live KPI,
        and the `durSec` comment above states the same distinction. */
@@ -733,9 +754,10 @@
       'hr',
       _bandRange('usageHours'),
       _band('usageHours', usageH),
-      (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
-        (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
+      usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')
     );
+    // The envelope is a second number, so it has its own row and its own badge (Tern #27232).
+    r('recordedHours', 'Recorded Hours', _fmt(night.therapyHours, 2), 'hr', '—', '', 'Sum of the session spans, not mask-on time');
 
     sec('Residual Events (device-scored EVE — top tier)');
     /* Shrike 2059 A4 · the rate divides by the span the event lane scored, not by therapy time. The
@@ -753,12 +775,12 @@
       '/hr',
       _bandRange('residualAHI'),
       _band('residualAHI', nm.residualAHI),
-      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan + (offMaskText(nm) ? ' · ' + offMaskText(nm) : '')
     );
     r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
     r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
     r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', nm.reraIndex == null && nm.reraIndexReason ? _reasonText(nm.reraIndexReason) : 'Respiratory-effort arousals / hr');
     r(
       'periodicBreathingPct',
       'Periodic Breathing',
@@ -999,6 +1021,7 @@
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
     ahiOdiVerdict: ahiOdiVerdict,
+    offMaskText: offMaskText,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
