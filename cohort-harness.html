@@ -16208,7 +16208,9 @@ const OxyDex = window.OxyDex;
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
   const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
+    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split(
+      '|'
+    );
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -23978,7 +23980,8 @@ const PulseDex = window.PulseDex;
           lbgi: 'mean(10·f² for f<0), f=1.509·(ln(BG)^1.084 − 5.381)',
           hbgi: 'mean(10·f² for f>0)',
           gvp: '(traceLength/flatLength − 1)·100',
-          mag: 'Σ|ΔBG| / hours',
+          // the sum means nothing without the step ΔBG was taken over (iglu takes 60 min, this takes the path step)
+          mag: 'Σ|ΔBG| / hours' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'),
           grade: 'mean of 425·(log10(log10(BG_mmol))+0.16)², capped 50',
           adrr: 'mean over days of (LRmax+HRmax) in Kovatchev risk space'
         },

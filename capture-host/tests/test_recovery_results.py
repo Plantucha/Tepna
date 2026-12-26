@@ -115,7 +115,7 @@ def _deaf_rig(monkeypatch, *, scan_result, restart_result, then=_UNSET):
 
 def test_a_restart_that_succeeds_resets_the_silence_count(monkeypatch):
     """The control: after a restart that came back, two quiet scans are needed before the next."""
-    ev = _deaf_rig(monkeypatch, scan_result=[], restart_result=True)
+    ev = _deaf_rig(monkeypatch, scan_result=capture.bonding.ScanList(), restart_result=True)
     first = ev.index("restart")
     assert ev[first + 1 : first + 4] == ["scan", "scan", "restart"]
 
@@ -123,13 +123,13 @@ def test_a_restart_that_succeeds_resets_the_silence_count(monkeypatch):
 def test_a_restart_that_did_not_come_back_keeps_the_radio_marked_deaf(monkeypatch):
     """`_restart_radio` returns False when bluetooth did not return. The rung ignored that and reset
     `silent` as for a cure; now the very next quiet scan fires again."""
-    ev = _deaf_rig(monkeypatch, scan_result=[], restart_result=False)
+    ev = _deaf_rig(monkeypatch, scan_result=capture.bonding.ScanList(), restart_result=False)
     first = ev.index("restart")
     assert ev[first + 1 : first + 3] == ["scan", "restart"]
 
 
 def test_deafness_restarts_are_capped_per_day(monkeypatch):
-    ev = _deaf_rig(monkeypatch, scan_result=[], restart_result=False)
+    ev = _deaf_rig(monkeypatch, scan_result=capture.bonding.ScanList(), restart_result=False)
     assert ev.count("restart") == bluez_wedge.MAX_RESTARTS_PER_DAY
     assert ev.count("scan") > ev.count("restart"), "the probe keeps running after the budget is spent"
 
@@ -144,7 +144,7 @@ def test_a_scan_that_read_nothing_never_restarts_the_radio(monkeypatch):
 def test_a_scan_that_read_nothing_after_a_failed_restart_does_not_fire_another(monkeypatch):
     """After a restart that failed `silent` stays at the threshold. A probe that then READ NOTHING must
     not tip it over: `radio_looks_deaf` is only asked about a scan that looked."""
-    ev = _deaf_rig(monkeypatch, scan_result=[], restart_result=False, then=None)
+    ev = _deaf_rig(monkeypatch, scan_result=capture.bonding.ScanList(), restart_result=False, then=None)
     assert ev.count("restart") == 1
 
 
@@ -160,5 +160,5 @@ def test_the_budget_resets_on_a_new_day(monkeypatch, n):
             return next(days)
 
     monkeypatch.setattr(capture._dt, "date", _D)
-    ev = _deaf_rig(monkeypatch, scan_result=[], restart_result=False)
+    ev = _deaf_rig(monkeypatch, scan_result=capture.bonding.ScanList(), restart_result=False)
     assert ev.count("restart") > bluez_wedge.MAX_RESTARTS_PER_DAY

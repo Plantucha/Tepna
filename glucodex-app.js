@@ -60,12 +60,20 @@ import './glucodex-profile.js';
   // ════════════════════════════════════════════════════════════════════════
   //  INGEST
   // ════════════════════════════════════════════════════════════════════════
+  /* THE NEWEST ACT OWNS THE PAGE, whichever read ends last (the `SEQ` pattern of `eegdex-app.js`).
+     `SEQ` counts each drop, each synthetic run and each Clear all, and `VIEW_SEQ` is the count of the
+     act that owns the page. This page holds one recording, so an older read that ends late writes
+     nothing. The chip takes the file name when the figures of that file are on the page, so it never
+     names a file above the figures of another. A refused file is named in its own message. */
+  let SEQ = 0,
+    VIEW_SEQ = 0;
   function loadCSV(file) {
-    showChip(file.name);
+    const seq = ++SEQ;
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
       setTimeout(() => {
+        if (seq < VIEW_SEQ) return;
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
@@ -79,6 +87,8 @@ import './glucodex-profile.js';
         if (_j && _j.schema && _j.schema.name === 'ganglior.node-export') {
           var _res = window.GlucoDex && typeof window.GlucoDex.loadOwnExport === 'function' ? window.GlucoDex.loadOwnExport(_j) : null;
           if (_res && _res.ok) {
+            VIEW_SEQ = seq;
+            showChip(file.name);
             if (typeof glucoRenderReview === 'function') glucoRenderReview(_res);
             showOK('Loaded GlucoDex export \u2014 review mode (not recomputed).');
             progress(0, '');
@@ -98,16 +108,18 @@ import './glucodex-profile.js';
           parsed = DSP.parseCSV(_txt);
           parsed.source = 'file';
         } catch (err) {
-          showErr(err.message || String(err));
+          showErr(file.name + ': ' + (err.message || String(err)));
           progress(0, '');
           $('prog').classList.remove('show');
           return;
         }
-        runPipeline(parsed);
+        VIEW_SEQ = seq;
+        runPipeline(parsed, file.name);
       }, 20);
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
     fr.onerror = () => {
+      if (seq < VIEW_SEQ) return;
       showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
       progress(0, '');
       $('prog').classList.remove('show');
@@ -133,6 +145,7 @@ import './glucodex-profile.js';
       showErr('Synthetic generator unavailable');
       return;
     }
+    VIEW_SEQ = ++SEQ;
     progress(4, 'Synthesizing ' + days + ' days of CGM…');
     showChip(sel === 'predm' ? 'synthetic · ' + days + '-day · pre-diabetes' : DexPatientGen.chip(r));
     setTimeout(() => {
@@ -149,7 +162,7 @@ import './glucodex-profile.js';
     }, 30);
   }
 
-  function runPipeline(parsed) {
+  function runPipeline(parsed, fileName) {
     clearAlerts();
     LASTPARSED = parsed;
     setTimeout(() => {
@@ -163,6 +176,7 @@ import './glucodex-profile.js';
         return;
       }
       RESULT = r;
+      if (fileName) showChip(fileName);
       // if a fusion JSON was already loaded, recompute against this recording
       if (ECGJSON) {
         try {
@@ -1355,11 +1369,17 @@ import './glucodex-profile.js';
           };
         }
       }
-      // T-wave alternans (µV) — electrical-instability marker, if exported
+      /* T-wave alternans (µV), if exported. The figure alone (ruling #25187, F2): it is a largest
+         difference of two averages, so noise only raises it, and 47 µV has no noise floor here. The
+         export keeps the key `abnormal`, and null says that this node judges nothing. */
       const twa = mo.twa != null ? mo.twa : mInt && mInt.twa != null ? mInt.twa : null;
-      /* F2 (board #25187): the page draws no colour and no word from `abnormal`. The limit of 47 µV has no
-         noise floor here, so the flag is not a finding. The export field stays for its readers. */
-      if (twa != null) morph.twa = { uv: twa, abnormal: twa >= 47, note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.' };
+      if (twa != null)
+        morph.twa = {
+          uv: twa,
+          controlUv: mo.tWaveAlternans && mo.tWaveAlternans.controlUv != null ? mo.tWaveAlternans.controlUv : null,
+          abnormal: null,
+          note: 'T-wave alternans from the ECGDex export, shown as it arrived. `controlUv` is the noise control from the same beats, and null says that the export holds none. The 47 µV limit of the clinical test has no noise floor for this figure, so GlucoDex does not judge it.'
+        };
       morph.trendAvailable = !!morph.qtcTrend;
       morph.twaAvailable = twa != null;
     }
@@ -1609,7 +1629,7 @@ import './glucodex-profile.js';
       ${(() => {
         const t = m.qtcTrend,
           tw = m.twa;
-        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b></div>` : '';
+        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b> · ${tw.controlUv == null ? 'no noise control in this export' : `noise control ${tw.controlUv} µV`}</div>` : '';
         if (t) {
           const pts = t.pairs.map((p, i) => ({ x: i, y: p.qtc }));
           const rstr = t.r == null ? '—' : t.r;
@@ -1956,6 +1976,7 @@ import './glucodex-profile.js';
   }
 
   function resetAll() {
+    VIEW_SEQ = ++SEQ;
     document.body.classList.remove('has-data');
     RESULT = null;
     ECGJSON = null;

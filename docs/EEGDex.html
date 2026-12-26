@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="23bd3fc6b96d" data-compute-hash="5aa1ed6949a8">
+<html lang="en" data-manifest-hash="2a62dfc6c9fb" data-compute-hash="5aa1ed6949a8">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -779,6 +779,12 @@ body[data-mode="research"]  div.sec-section[data-tier="research"] { display: blo
 body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display: block !important; }
+
+/* A chart card stacks its title, its caption and its canvas. As a flex row it pushes the canvas past
+   the card edge, and `overflow: hidden` cuts the chart off. */
+body[data-mode="advanced"] .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="research"]  { display: block !important; }
 
 
 /* ════════════════════════════════════════════════════════════════════════

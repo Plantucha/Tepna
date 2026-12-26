@@ -594,14 +594,15 @@
     return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
   }
 
-  /* ── THE STAGER LIVES IN TWO FILES AND A MODEL FILE ───────────────────────────────────────────
-     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-model.js`
-     evaluates the design blocks and the softmax pass, and the coefficients arrive as data. This
+  /* ── THE STAGER LIVES IN THREE FILES AND A MODEL FILE ──────────────────────────────────────────
+     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-net.js`
+     evaluates the nets, `eegdex-stage-model.js` prepares the inputs and holds the refusal rule, and
+     the weights arrive as data. This
      file holds no threshold of its own any more: `stageEpoch`, its fitted `TUNED` block and
      `smoothHypnogram` went with the band-power rule set (owner order 2026-11-25, board #8966).
 
-     NO SECOND SMOOTHER IS OURS TO ADD. The fit reads 5-epoch and 21-epoch means of its own inputs,
-     so a despiker over its output would smooth a series that is already smoothed, and the ECGDex
+     NO SECOND SMOOTHER IS OURS TO ADD. The net reads the whole night in both directions, so each
+     stage already rests on the epochs around it. A despiker would add a rule that nobody fitted, and the ECGDex
      warning about an unconditional despiker deleting every minority-stage singleton applies to any
      such pass. `stageSeries` below is the one stage path, and `analyze` calls it. */
 
@@ -649,7 +650,15 @@
 
      An NREM stretch is the span from sleep onset or the end of the previous REM period to the start
      of the next REM period, and only its N2 and N3 epochs with a spectrum count. A stretch with no
-     such epoch is EXCLUDED and counted, never entered as a zero. */
+     such epoch is EXCLUDED and counted, never entered as a zero.
+
+     A STRETCH KEEPS ITS NUMBER IN THE NIGHT (Tern #23680, D1). The fit once read the index of the measured
+     list, so a night at 1000, 800, 600 and 400 with its second stretch absent read -30 % per period and
+     not -20. `period` is now the number of the stretch in the night, and the fit reads that number. An
+     edge between two REM periods takes no number when each of its epochs has a stage and none is NREM: it
+     is wake, and no NREM period is there. An edge that holds an unscored epoch can hide NREM, so it keeps
+     its number and counts as excluded. The percentage stays against the first MEASURED stretch: when an
+     earlier stretch is excluded, the line at number 0 is an extrapolation and nobody measured it. */
   var SWA_MIN_EPOCHS = 4; // 2 min of staged NREM, under which a stretch's median is not a stretch
 
   function swaTrend(bands, stages) {
@@ -681,6 +690,10 @@
       at = spans[i][1];
     }
     if (at < stages.length) edges.push([at, stages.length]);
+    edges = edges.filter(function (edge) {
+      for (var k = edge[0]; k < edge[1]; k++) if (stages[k] == null || stages[k] === 'light' || stages[k] === 'deep') return true;
+      return false;
+    });
     out.population.stretches = edges.length;
     var power = []; // the medians before rounding: the fit reads these
     for (i = 0; i < edges.length; i++) {
@@ -695,13 +708,13 @@
       out.population.measured++;
       var med = median(vals);
       power.push(med);
-      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
+      out.periods.push({ period: i, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
     }
     if (out.periods.length < 2) {
       out.reason = 'under-two-nrem-stretches';
       return out;
     }
-    /* Least squares over the stretch index, reported against the FIRST stretch so the number is a
+    /* Least squares over the stretch number, reported against the FIRST stretch so the number is a
        percentage and not an amplitude. */
     var n = out.periods.length,
       sx = 0,
@@ -709,10 +722,11 @@
       sxx = 0,
       sxy = 0;
     for (i = 0; i < n; i++) {
-      sx += i;
+      var num = out.periods[i].period;
+      sx += num;
       sy += power[i];
-      sxx += i * i;
-      sxy += i * power[i];
+      sxx += num * num;
+      sxy += num * power[i];
     }
     var den = n * sxx - sx * sx;
     if (!(den > 0) || !(power[0] > 0)) {
@@ -790,7 +804,9 @@
      null there and drops out here; it never reads as a zero share.
 
      ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
-     reason `no-epoch-of-stage`. A night where no scored epoch carries bands reads `byStage: null`.
+     reason `no-epoch-of-stage`. A stage that has epochs, none of them with a spectrum, is a different fact and
+     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those with a
+     spectrum, which are the ones behind the shares. A night where no scored epoch carries bands reads `byStage: null`.
      Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
      row, so a reader sees a share over three epochs as a share over three epochs. */
   function stageBands(bands, stages) {
@@ -803,12 +819,15 @@
       bk = Object.keys(BANDS);
     for (i = 0; i < TRANSITION_KEYS.length; i++) {
       var key = TRANSITION_KEYS[i],
-        rows = [];
+        rows = [],
+        inStage = 0;
       for (j = 0; j < stages.length; j++) {
-        if (stages[j] === key && bands[j] && bands[j].rel) rows.push(bands[j].rel);
+        if (stages[j] !== key) continue;
+        inStage++;
+        if (bands[j] && bands[j].rel) rows.push(bands[j].rel);
       }
       if (!rows.length) {
-        byStage[key] = { epochs: 0, rel: null, reason: 'no-epoch-of-stage' };
+        byStage[key] = { epochs: 0, stageEpochs: inStage, rel: null, reason: inStage ? 'no-spectrum-in-stage' : 'no-epoch-of-stage' };
         continue;
       }
       any += rows.length;
@@ -822,7 +841,7 @@
           )
         );
       }
-      byStage[key] = { epochs: rows.length, rel: rel, reason: null };
+      byStage[key] = { epochs: rows.length, stageEpochs: inStage, rel: rel, reason: null };
     }
     if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
     return { byStage: byStage, reason: null };
@@ -855,6 +874,7 @@
       scored = 0,
       unkeyed = 0,
       nullBeforeOnset = false,
+      scoredBeforeOnset = false,
       first = -1,
       last = -1,
       firstRem = -1;
@@ -867,6 +887,7 @@
       scored++;
       if (tally[st] != null) tally[st]++;
       else unkeyed++;
+      if (first < 0 && !isSleepStage(st)) scoredBeforeOnset = true;
       if (isSleepStage(st)) {
         if (first < 0) first = i;
         last = i;
@@ -952,10 +973,16 @@
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
       /* EG-8 (residue 2026-12-04-eegdex-rem-latency-zero-over-an-unobserved-onset) · at `first === 0` the record began
          asleep, so no epoch witnessed the onset and both latencies would measure from an instant nobody saw. Both read
-         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset. */
+         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset.
+         D2 (Tern #23680) · epochs with no stage saw nothing more than a record that began asleep. So with no SCORED
+         epoch before the onset both latencies read null too. One scored wake epoch before it keeps the elapsed time,
+         and `unscoredSpans` gives the count beside the number. */
       if (first === 0) {
         absence.latencySleepMin = 'record-began-asleep';
         absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'record-began-asleep';
+      } else if (!scoredBeforeOnset) {
+        absence.latencySleepMin = 'onset-unobserved';
+        absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'onset-unobserved';
       } else {
         arch.latencySleepMin = +(first * minPerEp).toFixed(1);
         if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
@@ -1319,14 +1346,16 @@
   }
 
   /* ── §∅ WHAT THIS ENGINE CANNOT MEASURE, AND WHY EACH ONE IS ABSENT ────────────────────────────
-     The node registry declares three metrics that ONE EEG channel over an EDF ingest cannot produce.
+     The node registry declares two metrics that ONE EEG channel over an EDF ingest cannot produce.
      Each refusal carries its OWN reason, never a borrowed one: a null with no reason reads downstream
      as "the recording was absent", which is a different fact from "this instrument cannot see it".
 
-     Two of them are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
+     Both are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
      metric and `frontalAsym` needs the two frontal electrodes of that montage; the module header
-     above records the owner's park on that front end, so no ingest here will ever supply them. The
-     third is a composite over the two above, so it inherits their absence and says so.
+     above records the owner's park on that front end, so no ingest here will ever supply them.
+
+     The calm score LEFT this block, the registry and the guide (ruling #25122, card 18). It was a
+     composite with no weights defined, so it named a number that nothing could ever compute.
 
      `spindleDensity` LEFT THIS BLOCK when `detectSpindles` landed. Its refusal read
      `no-spindle-detector`, and that reason is now false, so the row had to go rather than stand as a
@@ -1334,8 +1363,7 @@
      every night the detector cannot answer for. */
   var REFUSALS = {
     contactPct: 'no-contact-sidecar',
-    frontalAsym: 'single-channel-ingest',
-    calmScore: 'depends-on-refused-inputs'
+    frontalAsym: 'single-channel-ingest'
   };
 
   function refusalBlock() {
@@ -2179,8 +2207,9 @@
         else lostFrames += pendingLost;
         /* ∅ · THE SEAM THE AXIS CANNOT CARRY. A backward host step names no span, so this writes NO
            hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
-           sample offset travels to `analyze`, which refuses the one epoch holding it. */
-        if (gap.backward && clockSeams.length < 64) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
+           sample offset travels to `analyze`, which refuses the one epoch holding it. The list has NO limit
+           (Tern #23727, E1): it is what refuses, and with a limit of 64 the epoch of the 65th step got a stage. */
+        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {

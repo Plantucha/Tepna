@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="24ae4c879f49" data-compute-hash="ad2bf73c120a">
+<html lang="en" data-manifest-hash="822c777bb7c0" data-compute-hash="fc77dfba38e3">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2hPeLa3EA5HeJbBus3/hogepGT9rZPvRF4yKZ0VFI5I=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D1EFvETLJjZRJiSIZCrxYCmgJymnJogdIyoZL7d0YZE=' 'sha256-EmvfCb1hMxrx/ycCnkL5JTaH0R0tCuIJZKuYnecEIAo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-QNjovzJuKs4i6dayZW0FF5WxlETZ2lql4V2RNR57JpE=' 'sha256-RhtyXYdO+0Jf4QBWO+Av67xsBJYK/v8VeOHYcEWNgm0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-lETq+dAuFI1ocrS35Umo/dyvnIqj2B/ZztgdGklrYuk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2hPeLa3EA5HeJbBus3/hogepGT9rZPvRF4yKZ0VFI5I=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D1EFvETLJjZRJiSIZCrxYCmgJymnJogdIyoZL7d0YZE=' 'sha256-EmvfCb1hMxrx/ycCnkL5JTaH0R0tCuIJZKuYnecEIAo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-RhtyXYdO+0Jf4QBWO+Av67xsBJYK/v8VeOHYcEWNgm0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-lETq+dAuFI1ocrS35Umo/dyvnIqj2B/ZztgdGklrYuk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r55p2rHJmaEcdDm+jeK34khPYE4PfjCr24hAWoFCC5E=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v4.0.0</title>
@@ -777,6 +777,12 @@ body[data-mode="research"]  div.sec-section[data-tier="research"] { display: blo
 body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display: block !important; }
+
+/* A chart card stacks its title, its caption and its canvas. As a flex row it pushes the canvas past
+   the card edge, and `overflow: hidden` cuts the chart off. */
+body[data-mode="advanced"] .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="secondary"],
+body[data-mode="research"]  .chart-card[data-tier="research"]  { display: block !important; }
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -35862,7 +35868,7 @@ function oxyComputeFusion(n, ecg) {
 
   // ── metric 2: hypoxic dose per confirmed CVHR event (%·min / event) ──
   var hbTotal = n.hb && n.hb.total != null ? n.hb.total : null;
-  var cvhrEv = ap && ap.cvhrEvents != null ? ap.cvhrEvents : null;
+  var cvhrEv = _cvhrNum(ap, 'cvhrEvents');
   // MSX-30 (Tern #17067) — an export with no `cvhrEvents` has no denominator: null, never a measured 0.
   // The dose guard below reads `doseDenom > 0`, which is false for null as it is for 0.
   var doseDenom = confirmed > 0 ? confirmed : cvhrEv;
@@ -36085,12 +36091,12 @@ function oxyEcgFusionSection(n, ecg) {
      AHI. A LEGACY export still carries the field, so re-keying on `cvhrIndex` is what actually stops
      the old number reaching the screen. Uncoloured on purpose — a severity class needs a validated
      threshold and §9 found none. */
-  if (ap && ap.cvhrIndex != null) {
+  if (_cvhrNum(ap, 'cvhrIndex') !== null) {
     html += tile(
       ap.cvhrIndex + '<span style="font-size:13px;color:var(--text3)"> /h</span>',
       'blue',
       'CVHR index (ECG)',
-      'cyclic HR variation — not an apnea count' + (ap.cvhrEvents != null ? ' · ' + ap.cvhrEvents + ' events' : '')
+      'cyclic HR variation — not an apnea count' + (_cvhrNum(ap, 'cvhrEvents') !== null ? ' · ' + ap.cvhrEvents + ' events' : '') + _cvhrMarkText(ap)
     );
   }
   // HR cross-check
@@ -36478,7 +36484,7 @@ function buildFullMetricsTable(n) {
     // 'ECG-estimated AHI' row retired (§10) — it carried a `<5` clinical target, which is AHI's
     // cut-point applied to a CVHR index that does not track AHI (r = −0.151). The row below is the
     // measured quantity, and it has no target to miss.
-    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '');
+    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', (ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '') + _cvhrMarkText(ap));
   }
 
   // ── Flags ──
@@ -36702,6 +36708,17 @@ function handleEcgJson(file) {
    (residue 2026-10-06-no-committed-fixture-pairs-an-ecg). It lives here, beside the computation it
    maps, so the app and the fixture regenerator build the SAME block from ONE source. The mapping is
    byte-for-byte the app's — moving it is not an occasion to change a field. */
+/* One CVHR number of an ECGDex file, or null. The file is input from outside and the tile below goes into
+   the page as HTML, so a text in one of these fields must never reach it. */
+function _cvhrNum(ap, key) {
+  var v = ap ? ap[key] : null;
+  return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+}
+/* The mark in words, for the two places that print the index. An absent mark and a mark of 0 print nothing. */
+function _cvhrMarkText(ap) {
+  var v = _cvhrNum(ap, 'cvhrEventsOnCorrected');
+  return v ? ' · ' + v + ' mainly on corrected beats' : '';
+}
 /* ECGDex's `estimatedAHI` and `riskCategory` are RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and
    ECGDex REMOVES them rather than nulling them (`ecgdex-dsp.js`), so a CURRENT export carries neither
    key and reading them here dropped out of `JSON.stringify` by luck. A LEGACY export still carrying
@@ -36713,6 +36730,9 @@ function handleEcgJson(file) {
 function _ecgApneaScreen(ap) {
   var out = { cvhrIndex: ap.cvhrIndex, cvhrEvents: ap.cvhrEvents };
   if (ap.cvhrHours != null) out.cvhrHours = ap.cvhrHours;
+  /* The count of events that rest mainly on corrected beats travels with the index, only where ECGDex
+     stated it. */
+  if (_cvhrNum(ap, 'cvhrEventsOnCorrected') !== null) out.cvhrEventsOnCorrected = ap.cvhrEventsOnCorrected;
   return out;
 }
 
