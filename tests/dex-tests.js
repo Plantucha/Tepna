@@ -95253,6 +95253,61 @@
       T.eq('a session built before the runs existed names that', hand({}), '1  no-leak-runs ');
       T.eq('a share with an empty run list names that', hand({ leakRuns: [] }), '1  no-leak-run 0');
       T.eq('a session under the 1 % rule gives no event', F.cpapEvents(night([{ t0Ms: T0, events: [], metrics: { largeLeakPct: 1 }, leakRuns: [{ onsetSec: 0, durSec: 1 }] }])).length, 0);
+      /* Tern #27211 — an EDF+D file lets time pass between two records. A run went across the gap, and
+         every onset after it was early by the length of the gap. */
+      var ch = function (label, dim, data) {
+        return { label: label, dim: dim, fs: 1, data: data, calibrated: true };
+      };
+      var edf = function (onsets, chans, more) {
+        return Object.assign(
+          {
+            clock: { t0Ms: T0 },
+            recDurSec: 60,
+            recordsRead: onsets ? onsets.length : 4,
+            continuity: 'D',
+            recordOnsets: onsets,
+            signals: Object.fromEntries(chans.map((c) => [c.label, c])),
+            annotations: []
+          },
+          more || {}
+        );
+      };
+      var lk = new Float32Array(240).fill(8);
+      for (k = 100; k < 150; k++) lk[k] = 30; // cells 100-119 are before the gap, 120-149 after it
+      for (k = 200; k < 210; k++) lk[k] = 30;
+      var lc = ch('Leak.2s', 'L/min', lk),
+        pc = ch('Press.2s', 'cmH2O', new Float32Array(240).fill(10));
+      var ran = function (set) {
+        var x = D.buildSessionFromEdf(set);
+        return JSON.stringify([x.leakRuns && x.leakRuns.map((q) => [q.onsetSec, q.durSec]), x.leakRunsReason]);
+      };
+      var GAP = [0, 60, 3720, 3780];
+      T.eq('a file with no gap times each run from its cells', ran({ PLD: edf(null, [lc, pc], { continuity: 'C' }) }), '[[[100,50],[200,10]],null]');
+      T.eq('an EDF+D file whose records touch gives the same runs', ran({ PLD: edf([0, 60, 120, 180], [lc, pc]) }), '[[[100,50],[200,10]],null]');
+      T.eq('a time gap ends the run, and the runs after it stand at their own time', ran({ PLD: edf(GAP, [lc, pc]) }), '[[[100,20],[3720,30],[3800,10]],null]');
+      T.eq('a first record that starts late moves each run', ran({ PLD: edf([5, 65, 125, 185], [lc, pc]) }), '[[[105,50],[205,10]],null]');
+      T.eq(
+        'record times that are absent, short in number or go back give no runs and name it',
+        [
+          ran({ PLD: edf([0, 60, null, 3780], [lc, pc]) }),
+          ran({ PLD: edf([null, 60, 120, 180], [lc, pc]) }),
+          ran({ PLD: edf(null, [lc, pc]) }),
+          ran({ PLD: edf([0, 60, 120], [lc, pc]) }),
+          ran({ PLD: edf([0, 60, 30, 180], [lc, pc]) })
+        ].join(),
+        Array(5).fill('[null,"record-time-unreadable"]').join()
+      );
+      T.eq(
+        'a mask from the BRP file does not pair with the leak when one of the two files has gaps',
+        [
+          ran({ PLD: edf(GAP, [lc]), BRP: edf(null, [pc], { continuity: 'C' }) }),
+          ran({ PLD: edf(null, [lc], { continuity: 'C' }), BRP: edf(GAP, [pc]) }),
+          ran({ PLD: edf(null, [lc], { continuity: 'C' }), BRP: edf(null, [pc], { continuity: 'C' }) })
+        ].join(),
+        '[null,"leak-mask-gap-unpaired"],[null,"leak-mask-gap-unpaired"],[[[100,50],[200,10]],null]'
+      );
+      var gapped = F.cpapEvents(night([D.buildSessionFromEdf({ PLD: edf(GAP, [lc, pc]) })])).filter((e) => e.impulse === 'large_leak');
+      T.eq('the event stands at the true time of the longest run', gapped.map((e) => (e.tMs - T0) / 1000 + ' ' + e.meta.nRuns + ' ' + e.meta.longestSec).join(), '3720 3 30');
     });
     /* Tern batch 238 F1 · CEX-1 — `cpapdex-fusion.js` summed a `null` session anchor with an event
        offset, so a scored apnea left the export stamped 1970-01-01. The writer now writes

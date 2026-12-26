@@ -263,25 +263,55 @@
      read a leak at the start of therapy. This finds each run of mask-on leak cells above
      CP_LARGE_LEAK_LPM, with the pairing `_maskByTime` uses. A cell with no finite value ends a run,
      and so does a mask-off cell. A cell is timed by the lane's OWN cadence; a lane that states none
-     gives no runs under a named reason, never runs timed by the mask's rate. */
+     gives no runs under a named reason, never runs timed by the mask's rate.
+     `placed` is the answer of `_laneParts`: a time gap in the file ends a run too, and each part is
+     timed from its own record onset. Without it the lane is one part that starts at 0. */
   var CP_LARGE_LEAK_LPM = 24;
-  function _leakRuns(lane, laneFs, mask, maskFs) {
+  function _leakRuns(lane, laneFs, mask, maskFs, placed) {
     if (!lane || !lane.length || !mask) return { runs: null, reason: 'no-leak-lane' };
     var same = lane.length === mask.length;
     if (!(laneFs > 0 && isFinite(laneFs))) return { runs: null, reason: 'leak-cadence-unstated' };
     if (!same && !(maskFs > 0 && isFinite(maskFs))) return { runs: null, reason: 'leak-cadence-unpaired' };
+    if (placed && placed.reason) return { runs: null, reason: placed.reason };
+    var parts = placed ? placed.parts : [{ at: 0, sec: 0 }];
     var runs = [],
+      p = 0,
       start = -1;
+    var close = function (end) {
+      if (start < 0) return;
+      runs.push({ onsetSec: +(parts[p].sec + (start - parts[p].at) / laneFs).toFixed(3), durSec: +((end - start) / laneFs).toFixed(3) });
+      start = -1;
+    };
     for (var i = 0; i <= lane.length; i++) {
+      if (p + 1 < parts.length && i === parts[p + 1].at) {
+        close(i);
+        p++;
+      }
       var mi = same ? i : Math.floor((i * maskFs) / laneFs);
       var on = i < lane.length && mi < mask.length && !!mask[mi] && isFinite(lane[i]) && lane[i] > CP_LARGE_LEAK_LPM;
-      if (on && start < 0) start = i;
-      else if (!on && start >= 0) {
-        runs.push({ onsetSec: +(start / laneFs).toFixed(3), durSec: +((i - start) / laneFs).toFixed(3) });
-        start = -1;
-      }
+      if (!on) close(i);
+      else if (start < 0) start = i;
     }
     return { runs: runs, reason: null };
+  }
+  /* The parts of one lane of `rec` with no time gap inside → `{ parts: [{ at, sec }], reason }`. `at`
+     is the first cell of the part and `sec` its time after the header stamp. An `EDF+D` file lets
+     time pass between two records, so the cell index is not a time there: each record states its own
+     onset. Onsets that are absent, that go back or that do not agree with the cell count place
+     nothing, and the caller gets the reason. A step of less than half a cell is not a gap. */
+  function _laneParts(rec, fs, nCells) {
+    if (!rec || rec.continuity !== 'D') return { parts: [{ at: 0, sec: 0 }], reason: null };
+    var refused = { parts: [], reason: 'record-time-unreadable' };
+    var on = rec.recordOnsets,
+      per = fs * rec.recDurSec;
+    if (!Array.isArray(on) || !on.length || !(per > 0) || !on.every(Number.isFinite) || Math.round(per * on.length) !== nCells) return refused;
+    var parts = [{ at: 0, sec: on[0] }];
+    for (var r = 1; r < on.length; r++) {
+      var step = on[r] - on[r - 1] - rec.recDurSec;
+      if (step < -0.5 / fs) return refused;
+      if (step > 0.5 / fs) parts.push({ at: Math.round(r * per), sec: on[r] });
+    }
+    return { parts: parts, reason: null };
   }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
@@ -2296,7 +2326,11 @@
        takes its own reason. A lane with some finite cells keeps its values, and the covered share
        travels beside them. */
     var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
-    var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    var leakPlaced = leakCh ? _laneParts(set.PLD, leakCh.fs, leakCh.data.length) : null;
+    /* A mask from the BRP file pairs with the leak by cell index, and a time gap in one of the two
+       files breaks that pairing. */
+    if (leakPlaced && pressureSource === 'BRP' && (set.PLD.continuity === 'D' || set.BRP.continuity === 'D')) leakPlaced = { parts: [], reason: 'leak-mask-gap-unpaired' };
+    var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs, leakPlaced);
     var leakMaskOnAll = leakPair.values;
     var leakMaskOn = leakMaskOnAll.filter(function (v) {
       return isFinite(v);
