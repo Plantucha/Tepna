@@ -16,7 +16,7 @@ step over 60 s, and a file without a step were not affected.
   anchors. Time does not run back at a step.
 - When no single row shows the step, or time would run back, those rows have an absent time. The
   record marks them in `stepAbsent`, and the segment names the count and the reason. The analysis, the
-  PAT worker and the trio worker drop the beats on such rows.
+  PAT worker and the trio worker drop the beats on such rows. The night merge keeps the marks.
 - A host clock that ran back, as at the end of summer time, does not move the samples.
 - `recording.offsetSegments` has three new fields for each segment: `offsetAppliedMs`, `absentRows` and
   `absentReason`.
