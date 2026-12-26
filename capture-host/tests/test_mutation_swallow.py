@@ -214,7 +214,7 @@ def test_tool_loads_selects_reports(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["survivors"] == 1 and out["call_argument"] == 0
     assert T.main(["--selftest"]) == 0
-    assert "all 19 selftests passed" in capsys.readouterr().out
+    assert "all 22 selftests passed" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         T.main([])
 
@@ -224,7 +224,7 @@ def test_selftest_reports_a_planted_failure(monkeypatch, capsys):
     monkeypatch.setattr(M, "parse_key", lambda k: ("x", "y"))
     assert T.selftest() == 1
     out = capsys.readouterr().out
-    assert "✗ parse_key rejects a malformed key" in out and "failed of 19" in out
+    assert "✗ parse_key rejects a malformed key" in out and "failed of 22" in out
 
 
 def test_a_named_artifact_that_does_not_load_refuses(tmp_path, capsys):
@@ -327,3 +327,160 @@ def test_one_module_with_no_test_is_named_and_the_others_still_report(tmp_path, 
     assert "o2ring.py" not in captured.err
     assert "refusing" not in captured.err
     assert json.loads(captured.out)["survivors"] == 2
+
+
+# ── A REMOVED ARGUMENT (board #27085 point 1, ruling #27088 point 4) ─────────────────────────────────
+# The mutator removes each argument of a call that has more than one. The pairwise compare stopped at
+# the shorter list, so a removal at the END of a call read as "no argument changed".
+
+
+def test_call_argument_of_locates_a_removed_positional_argument_at_each_position():
+    pos = lambda callee, i: {"callee": callee, "kind": "pos", "which": i}  # noqa: E731
+    assert M.call_argument_of("link.send(a, b)", "link.send(a,)") == pos("send", 1)  # the end: was None
+    assert M.call_argument_of("link.send(a, b)", "link.send(b)") == pos("send", 0)  # the answer of before
+    assert M.call_argument_of("f(a, b, c)", "f(b, c)") == pos("f", 0)
+    assert M.call_argument_of("f(a, b, c)", "f(a, c)") == pos("f", 1)
+    assert M.call_argument_of("f(a, b, c)", "f(a, b)") == pos("f", 2)
+    # the keywords stay where they are when a positional argument goes
+    assert M.call_argument_of("f(x, y, t=1)", "f(x, t=1)") == pos("f", 1)
+    # two equal arguments: the two removals are one mutant text, and the first position names it
+    assert M.call_argument_of("f(a, a)", "f(a)") == pos("f", 0)
+    # the removed argument can hold a call of its own
+    assert M.call_argument_of("send(a, g(b))", "send(a)") == pos("send", 1)
+
+
+def test_call_argument_of_locates_a_removed_keyword_argument_at_each_position():
+    kw = lambda callee, name: {"callee": callee, "kind": "kw", "which": name}  # noqa: E731
+    assert M.call_argument_of("C(addr, timeout=5)", "C(addr)") == kw("C", "timeout")  # was None
+    assert M.call_argument_of("f(a=1, b=2)", "f(a=1)") == kw("f", "b")  # the last of two: was None
+    assert M.call_argument_of("f(a=1, b=2)", "f(b=2)") == kw("f", "a")
+    assert M.call_argument_of("f(a=1, b=2, c=3)", "f(a=1, c=3)") == kw("f", "b")
+    assert M.call_argument_of("f(a=1, b=2, c=3)", "f(b=2, c=3)") == kw("f", "a")  # the pairwise compare says "b"
+    assert M.call_argument_of("f(x, **kw)", "f(x)") == kw("f", "**")
+
+
+def test_call_argument_of_names_the_call_that_lost_the_argument():
+    # the inner call lost it, not the outer one that holds the inner call
+    assert M.call_argument_of("outer(inner(a, b))", "outer(inner(a))") == {"callee": "inner", "kind": "pos", "which": 1}
+    assert M.call_argument_of("outer(x, inner(a, b))", "outer(inner(a, b))") == {
+        "callee": "outer",
+        "kind": "pos",
+        "which": 0,
+    }
+    # an earlier call that does not fit is put back whole before the next one is tried
+    assert M.call_argument_of("f(a, b) + g(c, d)", "f(a, b) + g(c)") == {"callee": "g", "kind": "pos", "which": 1}
+    assert M.call_argument_of("f(p=1, q=2) + g(c, d)", "f(p=1, q=2) + g(c)") == {
+        "callee": "g",
+        "kind": "pos",
+        "which": 1,
+    }
+    assert M.call_argument_of("f(p=1, q=2) + g(r=1, s=2)", "f(p=1, q=2) + g(r=1)") == {
+        "callee": "g",
+        "kind": "kw",
+        "which": "s",
+    }
+    # a callee with no name gives no result, and the search continues behind it
+    assert M.call_argument_of("fs[0](a, b)", "fs[0](a)") is None
+    assert M.call_argument_of("fs[0](a, b) + g(c, d)", "fs[0](a, b) + g(c)") == {
+        "callee": "g",
+        "kind": "pos",
+        "which": 1,
+    }
+
+
+def test_call_argument_of_refuses_what_is_not_one_removal():
+    assert M.call_argument_of("f(a, b, c)", "f(a)") is None  # two arguments went
+    assert M.call_argument_of("f(a)", "f(a, b)") is None  # an argument came: not this mutator
+    assert M.call_argument_of("f(a, b)", "g(a)") is None  # the callee changed as well
+    assert M.call_argument_of("f(a, t=1)", "f(a, u=1)") == {"callee": "f", "kind": "kw", "which": "t"}  # a change
+
+
+def test_attribute_counts_a_survivor_whose_last_argument_was_removed():
+    tests = {"mod.py": {"tests/test_mod.py": "def send(payload, *rest):\n    return len(payload)\n"}}
+    r = M.attribute([{"module": "mod.py", "key": "-link.send(frame, flags) | +link.send(frame,)"}], tests)
+    assert (r["call_argument"], r["attributable"]) == (1, 1)
+    assert r["rows"][0]["arg"] == "pos:1" and r["rows"][0]["fakes"][0]["unused"] == ["rest"]
+
+
+# ── THE DEF IN SCOPE AT THE SETATTR (board #27085 point 2) ───────────────────────────────────────────
+# One table for the whole file kept the LAST def of each name. A test file has a local `def fake` in
+# each test, so one test's binding read the parameters of another test's def.
+
+_SWALLOWS = "    def fake(*a, **k):\n        return 0\n"
+_READS = "    def fake(pos, whence):\n        return pos + whence\n"
+
+
+def _two_tests(first_body: str, first_callee: str, second_body: str, second_callee: str) -> str:
+    return (
+        "def test_one(monkeypatch):\n"
+        + first_body
+        + f"    monkeypatch.setattr(fh, '{first_callee}', fake)\n"
+        + "def test_two(monkeypatch):\n"
+        + second_body
+        + f"    monkeypatch.setattr(fh, '{second_callee}', fake)\n"
+    )
+
+
+def test_swallowing_fakes_reads_the_def_of_the_same_test_in_both_orders():
+    row = lambda text: [(f["name"], f["line"], f["shape"], f["unused"]) for f in M.swallowing_fakes(text)]  # noqa: E731
+    # the swallower first: its row was LOST, because the last `def fake` reads its parameters
+    assert row(_two_tests(_SWALLOWS, "seek", _READS, "tell")) == [("seek", 4, "setattr-def", ["a", "k"])]
+    # the swallower last: `tell` got a FALSE row with the unused parameters of the other def
+    assert row(_two_tests(_READS, "tell", _SWALLOWS, "seek")) == [("seek", 8, "setattr-def", ["a", "k"])]
+
+
+def test_swallowing_fakes_looks_in_the_function_first_then_around_it_then_in_the_module():
+    names = lambda text: sorted((f["name"], f["shape"]) for f in M.swallowing_fakes(text))  # noqa: E731
+    # a local def that reads hides a module def that swallows: `tell` has no row, the module def keeps its own
+    hidden = "def fake(*a):\n    return 0\ndef test_t(monkeypatch):\n" + _READS + "    setattr(fh, 'tell', fake)\n"
+    assert names(hidden) == [("fake", "def")]
+    # no local def: the module def is the one bound, and its bare row goes
+    assert names("def fake(*a):\n    return 0\ndef test_t(monkeypatch):\n    setattr(fh, 'tell', fake)\n") == [
+        ("tell", "setattr-def")
+    ]
+    # the def of an enclosing function is in scope of a function inside it
+    nested = (
+        "def test_t(monkeypatch):\n"
+        + _SWALLOWS
+        + "    def arm():\n        monkeypatch.setattr(fh, 'mid', fake)\n    arm()\n"
+    )
+    assert names(nested) == [("mid", "setattr-def")]
+    # a method is not a name that a function can read: no binding, and the method keeps its bare row
+    method = "class K:\n    def fake(self, *a):\n        return 0\ndef test_t(m):\n    m.setattr(fh, 'cls', fake)\n"
+    assert names(method) == [("fake", "def")]
+    assert M._scan_fakes(method)[1] == 0  # not found is not "two defs fit"
+    # a setattr inside a method resolves around the class, in the module
+    via = "def fake2(*a):\n    return 0\nclass K:\n    def m(self):\n        setattr(o, 'viaclass', fake2)\n"
+    assert names(via) == [("viaclass", "setattr-def")]
+
+
+_TWO_DEFS = (
+    "def test_t(monkeypatch, flag):\n"
+    "    if flag:\n"
+    "        def fake(*a):\n"
+    "            return 0\n"
+    "    else:\n"
+    "        def fake(x):\n"
+    "            return x\n"
+    "    monkeypatch.setattr(fh, 'seek', fake)\n"
+)
+
+
+def test_two_defs_of_the_name_in_one_scope_give_no_attribution_and_are_counted():
+    fakes, ambiguous = M._scan_fakes(_TWO_DEFS)
+    assert ambiguous == 1
+    assert [(f["name"], f["shape"]) for f in fakes] == [("fake", "def")]  # no `seek` row; the bare def stays
+    # the nearest scope decides: one def in the module does not settle two defs in the function
+    assert M._scan_fakes("def fake(*a):\n    return 0\n" + _TWO_DEFS)[1] == 1
+    # each binding is one case: two in one file are two
+    assert M._scan_fakes(_TWO_DEFS + "    monkeypatch.setattr(fh, 'tell', fake)\n")[1] == 2
+    assert M._scan_fakes("def (:") == ([], 0)
+    assert M._scan_fakes(FAKES)[1] == 0
+    surv = [{"module": "mod.py", "key": "-fh.seek(0, 2) | +fh.seek(1, 2)"}]
+    r = M.attribute(surv, {"mod.py": {"tests/t.py": _TWO_DEFS}, "other.py": {"tests/t.py": _TWO_DEFS}})
+    assert r["ambiguous"] == 1  # one file read once, counted once
+    assert (r["call_argument"], r["attributable"]) == (1, 0)
+    two = M.attribute(surv, {"mod.py": {"tests/t.py": _TWO_DEFS, "tests/u.py": _TWO_DEFS}})
+    assert two["ambiguous"] == 2
+    assert "two defs of the fake name in one scope (no attribution): 2" in T.report(two)
+    assert M.attribute(surv, {"mod.py": {"tests/t.py": FAKES}})["ambiguous"] == 0

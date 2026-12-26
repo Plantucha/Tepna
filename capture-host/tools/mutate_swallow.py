@@ -78,6 +78,7 @@ def report(r: M.Attribution) -> str:
         f"{r['attributable']} ATTRIBUTABLE to a swallowing fake in the module's own selection",
         f"  candidate fakes (grep-shaped population, NOT a defect count): {sum(r['candidates'].values())} across "
         f"{len(r['candidates'])} test file(s)",
+        f"  setattr bindings with two defs of the fake name in one scope (no attribution): {r['ambiguous']}",
     ]
     by: dict[tuple[str, str], list[dict]] = {}
     for row in r["rows"]:
@@ -176,7 +177,31 @@ def selftest() -> int:
     )
     check("parse_key rejects a malformed key", M.parse_key("no separator") is None and M.parse_key("+a | -b") is None)
     check("swallowing_fakes tolerates unparseable text", M.swallowing_fakes("def (:") == [])
-    n = 19
+    # a removed argument is located at the END of a call too, for the two kinds of argument
+    check(
+        "the removal of the last positional argument is located",
+        M.call_argument_of("link.send(a, b)", "link.send(a,)") == {"callee": "send", "kind": "pos", "which": 1},
+    )
+    check(
+        "the removal of a keyword argument is located",
+        M.call_argument_of("C(addr, timeout=5)", "C(addr)") == {"callee": "C", "kind": "kw", "which": "timeout"},
+    )
+    # a fake name resolves in the scope of its setattr, not to the last def of that name in the file
+    scoped = (
+        "def test_seek(monkeypatch):\n"
+        "    def fake(*a, **k):\n"
+        "        return 0\n"
+        "    monkeypatch.setattr(fh, 'seek', fake)\n"
+        "def test_tell(monkeypatch):\n"
+        "    def fake(pos, whence):\n"
+        "        return pos + whence\n"
+        "    monkeypatch.setattr(fh, 'tell', fake)\n"
+    )
+    check(
+        "each setattr reads the def of its own test",
+        [(f["name"], f["unused"]) for f in M.swallowing_fakes(scoped)] == [("seek", ["a", "k"])],
+    )
+    n = 22
     if fails:
         print("\n".join("  ✗ " + f for f in fails))
         print(f"{len(fails)} failed of {n}")
