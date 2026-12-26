@@ -634,18 +634,16 @@ function ppgFootTimes(text, runsText, opts) {
      ⚠️ `null` rather than a default when either call is unavailable, and the consumer must SHOW that.
      The O2Ring's single-channel drawn-axis PPG is the case Wren flagged as unverified: if confidence is
      not usable there, the corner renders UNWEIGHTED AND LABELLED, never silently weighted by 1 (§∅). */
-  var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(per[refIdx].bp, cons.feet, rec.fs, null, cons.agree || null) : null;
-  var _conf =
-    PPGDSP.beatConfidence && _sqi
-      ? PPGDSP.beatConfidence(
-          cons.feet.map(function (fIdx) {
-            return Math.round(fIdx);
-          }),
-          _sqi,
-          rec.fs,
-          rec.t0Ms
-        )
-      : null;
+  /* THE FEET ARE FRACTIONAL AND `beatSQI` READS WHOLE SAMPLES (board #27312). A fractional index reads
+     `undefined`, so each beat had no quality value and each second got the weight 1. The feet are
+     rounded for this read only: `times` above keeps the fractional feet.
+     With one voting channel the feet belong to the VOTER, so the quality is read there. */
+  var _sqiFeet = cons.feet.map(function (fIdx) {
+    return Math.round(fIdx);
+  });
+  var _sqiCh = cons.singleChannel ? PPGDSP.voterRefIdx(refIdx, per, rec.fs).idx : refIdx;
+  var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(per[_sqiCh].bp, _sqiFeet, rec.fs, null, cons.agree || null) : null;
+  var _conf = PPGDSP.beatConfidence && _sqi ? PPGDSP.beatConfidence(_sqiFeet, _sqi, rec.fs, rec.t0Ms) : null;
   // Forwarded for the same reason as the ECG leg above — this is the leg that can actually be DRAWN.
   // `feetIdx` / `nSamples`: worker-internal, for the arrival-floor axis below. Never posted.
   /* The seconds no channel measured, for `sharedClock`'s denominator — the optical twin of the ECG
