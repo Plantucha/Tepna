@@ -1064,19 +1064,11 @@ import { PPGUI } from './ppgdex-render.js';
     <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and drop the Ganglior <b>conf</b>; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
     ${(() => {
       if (!m.postureAtSec && !m.hasMag && !(r.epochs && r.epochs.some((e) => e.position && e.position !== 'unknown'))) return '';
-      const pc = {};
-      (r.epochs || []).forEach((e) => {
-        if (e.position) {
-          pc[e.position] = (pc[e.position] || 0) + 1;
-        }
-      });
-      const tot = (r.epochs || []).length || 1;
       const chip = (p, pct, interf) =>
         `<span style="display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line,#22303a);border-radius:999px;font-size:12px;margin:4px 6px 0 0;${interf ? 'opacity:.6' : ''}">${p}<b style="color:var(--teal,#3DE0D0)">${pct}%</b></span>`;
       const rows =
-        Object.entries(pc)
-          .sort((a, b) => b[1] - a[1])
-          .map(([p, n]) => chip(p, Math.round((n / tot) * 100)))
+        UI.limbShares(r.epochs)
+          .map((x) => chip(x.label, x.pct, !x.determined))
           .join('') || '<span class="dim">insufficient coverage (&lt;30 s/epoch)</span>';
       /* ∅ THE THREE COUNTS AND THE BASELINE REPORT THEIR OWN ABSENCE. `ppgdex-dsp.js` published
          `nAcc`, `nGyro` and `nMag` as 0 for a stream the session never carried, and a 0 G baseline

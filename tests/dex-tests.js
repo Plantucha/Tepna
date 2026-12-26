@@ -212058,6 +212058,63 @@
       );
     });
 
+    group('PPGDex ∅ — a limb position, a runs value and an index place each name what is absent', 'ppgdex-dsp · ppgdex-render · known-answer · RESIDUE 2026-12-24/25', function (T) {
+      var P = env.PPGDSP,
+        U = env.PPGUI;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.parsePinnedRuns !== 'function' || !U || typeof U.limbShares !== 'function') {
+        T.ok('PPGDSP.parsePPG, parsePinnedRuns and PPGUI.limbShares are present', false, 'a function is not exported');
+        return;
+      }
+      /* 1 · THE LIMB POSITION. Ten epochs: 5 supine, 2 lateral, 2 unknown and 1 with no value. */
+      var ep = ['unknown', 'lateral', 'supine', 'supine', null, 'supine', 'unknown', 'supine', 'lateral', 'supine'].map(function (p) {
+        return { position: p };
+      });
+      T.eq(
+        'the epochs with no position have one named share, after the positions',
+        JSON.stringify(U.limbShares(ep)),
+        JSON.stringify([
+          { label: 'supine', pct: 50, determined: true },
+          { label: 'lateral', pct: 20, determined: true },
+          { label: 'not determined', pct: 30, determined: false }
+        ])
+      );
+      T.eq('CONTROL · a night with each position known has no such share', JSON.stringify(U.limbShares([{ position: 'supine' }])), JSON.stringify([{ label: 'supine', pct: 100, determined: true }]));
+      T.eq('no epoch gives no share', U.limbShares([]).length + U.limbShares(null).length, 0);
+      var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
+
+      /* 2 · THE VALUE OF A RUNS ROW. */
+      var runs = P.parsePinnedRuns('# stream=PA min_run=5\nPA;ch0;;1000;20;;;\nPA;ch0; ;2000;20;;;\nPA;ch0;0;3000;20;;;\nPA;ch0;156;4000;20;;;\nPA;ch0;x;5000;20;;;');
+      T.eq(
+        'an empty value is null, and a recorded 0 stays 0',
+        JSON.stringify(
+          runs.rows.map(function (r) {
+            return r.value;
+          })
+        ),
+        JSON.stringify([null, null, 0, 156, null])
+      );
+      T.eq('…and each row keeps its span, so no blanked sample changes', JSON.stringify([runs.malformed, runs.emitted, runs.rows[0].first, runs.rows[0].n]), JSON.stringify([false, 5, 1000, 20]));
+
+      /* 3 · THE INDEX ROAD. 400 rows at 100 Hz, with a device counter in the first `k` rows only. */
+      var parse = function (k) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        for (var i = 0; i < 400; i++)
+          rows.push(
+            new Date(Date.UTC(2026, 10, 17, 3, 0, 0) + i * 10).toISOString().replace('Z', '') +
+              ';' +
+              (i < k ? String((i + 1) * 1e7) : '') +
+              ';' +
+              String(Math.round(1000 + 500 * Math.sin((2 * Math.PI * i) / 100)))
+          );
+        var r = P.parsePPG(rows.join('\n'), {});
+        return JSON.stringify([r.relSecFilledRows, r.counterAbsentRows]);
+      };
+      T.eq('a counter in 21 rows: the index road counts each row with no counter', parse(21), '[379,379]');
+      T.eq('a counter in 22 rows: the counter road gives the same kind of count', parse(22), '[378,378]');
+      T.eq('CONTROL · a counter in each row places no row by estimate', parse(400), '[0,0]');
+    });
+
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function') {

@@ -558,7 +558,10 @@
       const first = +c[3];
       const n = +c[4];
       const ch = (c[1] || '').trim();
-      const row = { stream: ch, value: +c[2], first: first, n: n };
+      /* ∅ An empty value field is a run whose value nobody recorded, not a run held at 0. The span comes
+         from the start and the count, so the row stays good. */
+      const value = c[2].trim() === '' || !Number.isFinite(+c[2]) ? null : +c[2];
+      const row = { stream: ch, value: value, first: first, n: n };
       out.rows.push(row);
       if (!out.byChannel[ch]) out.byChannel[ch] = [];
       out.byChannel[ch].push(row);
@@ -2621,7 +2624,12 @@
         _prev = i;
       }
     } else {
-      for (let i = 0; i < n; i++) relSec[i] = i / fs;
+      /* ∅ This road places EVERY row by its index, and a row with no counter has no other place. It is
+         an estimate here as it is above, so the count says so (row `rows-placed-by-index-…`, 2026-12-25). */
+      for (let i = 0; i < n; i++) {
+        relSec[i] = i / fs;
+        if (!Number.isFinite(nsArr[i])) relSecFilledRows++;
+      }
     }
     const chArr = nCh === 1 ? [Float32Array.from(ch0)] : nCh === 2 ? [Float32Array.from(ch0), Float32Array.from(ch1)] : [Float32Array.from(ch0), Float32Array.from(ch1), Float32Array.from(ch2)];
     /* §∅ P5 clause 2 — the `_PPGRUNS.txt` companion, when the ingest attached one. Parsed ONCE
