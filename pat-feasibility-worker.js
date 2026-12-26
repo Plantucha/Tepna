@@ -985,8 +985,13 @@ function coupledPAT(rTimes, fTimes, band, names, holes, seamsMs) {
     });
   /* Denominator per bin = the ECG beats falling in that same bin, so a bin's weight comes from the
      fraction of beats that paired, not from how many happened to. */
-  var rInBin = {};
+  /* A beat whose whole window lies in a recorded hole could not pair, so it is no miss of its bin. The same rule
+     as the denominator of `matchRate`. `driftStats` asks for a number of beats, so a bin that the hole leaves
+     almost empty does not qualify. */
+  var rInBin = {},
+    inHole = PATAlign.windowInHole(holes, PLO, PHI);
   for (var rb = 0; rb < rTimes.length; rb++) {
+    if (inHole(rTimes[rb])) continue;
     var rk = Math.floor((rTimes[rb] - t0) / (BIN_MIN * 60000));
     rInBin[rk] = (rInBin[rk] || 0) + 1;
   }
