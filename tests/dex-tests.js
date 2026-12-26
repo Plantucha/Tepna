@@ -108350,8 +108350,11 @@
       if (!(REG && REG.hypoxicBurden && REG.hd94)) return;
       var hb = REG.hypoxicBurden,
         hd = REG.hd94;
-      T.eq('hypoxicBurden is retiered to experimental (was a false validated)', hb.evidence, 'experimental');
-      T.eq('hypoxicBurden tier matches its fixed-94 sibling hd94', hb.evidence, hd.evidence);
+      /* 2026-12-25 (Tern #25475): the Modrat read lowered hypoxicBurden to heuristic. The read did not
+         test hd94, so the sibling keeps experimental and the two grades are no longer equal. */
+      T.eq('hypoxicBurden is heuristic after the Modrat read (was experimental, and before that a false validated)', hb.evidence, 'heuristic');
+      T.eq('the fixed-94 sibling hd94, which the read did not test, keeps experimental', hd.evidence, 'experimental');
+      T.ok('the cite does not say that the two grades match', !/tiered to match/i.test(hb.cite || ''), hb.cite);
       T.ok('the fixed-94 metric no longer CLAIMS Azarbarzin — it explicitly disclaims it', /NOT\s+Azarbarzin/i.test(hb.cite || ''), 'cite does not disclaim the Azarbarzin attribution: ' + hb.cite);
       T.ok('its cite describes the internal fixed-94 % AUC method', /94/.test(hb.cite || '') && /(fixed|AUC|Σ)/i.test(hb.cite || ''), 'cite does not describe the fixed-94 integral: ' + hb.cite);
       T.ok('and points to the metric that DOES implement Azarbarzin (Hypoxic Load)', /Hypoxic Load|computeHypoxicLoad/.test(hb.cite || ''), 'cite does not redirect to Hypoxic Load: ' + hb.cite);
@@ -148809,7 +148812,7 @@
         T.eq('§∅ OXYCross.nightWeight — a night with no stats at all ⇒ null', OX.nightWeight({}), null);
         T.approx('CONTROL · a MEASURED zero coverage still answers the floor, not null', OX.nightWeight({ stats: { startTs: day(0), coverage: 0 } }), 0.05, 1e-9);
         T.ok('OxyDex crossnight metrics all self-describe evidence (Longitudinal badge — COVERAGE-MANDATE)', everyEv(oxB));
-        T.eq('OxyDex pbIndex evidence = experimental (registry)', oxB.metrics.pbIndex.evidence, 'experimental');
+        T.eq('OxyDex pbIndex evidence = heuristic (registry, after the Modrat read of 2026-12-25)', oxB.metrics.pbIndex.evidence, 'heuristic');
         // Cross-night spread MUST be the SAMPLE SD (Bessel ÷N−1), never population ÷N (finding #69). meanSpo2
         // series = [90..97] (8 consecutive ints): mean 93.5, Σ(v−m)²=42 ⇒ sample √(42/7)=√6=2.449→r1 2.4;
         // population √(42/8)=√5.25=2.291→2.3. Pins central.sd + the CV% it feeds (100·√6/93.5=2.62→r1 2.6),
