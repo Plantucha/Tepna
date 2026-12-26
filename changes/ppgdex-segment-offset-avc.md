@@ -23,6 +23,8 @@ keep an error of the size of the smaller step.
   PAT worker and the trio worker drop the beats on such rows. The night merge keeps the marks.
 - A host clock that ran back, as at the end of summer time, does not move the samples. A jump of one
   hour forward, the start of summer time, does not move them also. Another forward jump moves them.
+  When a device step falls on the same row as the change to summer time, the parse does not see the
+  hour, and the samples after it are late by about one hour.
 - `recording.offsetSegments` has three new fields for each segment: `offsetAppliedMs`, `absentRows` and
   `absentReason`.
 
