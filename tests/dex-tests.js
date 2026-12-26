@@ -86960,6 +86960,164 @@
       T.eq('a floor of 1 is legal, not invalid', (atOne.absentReasons || {})['bad-posterior-floor'] || 0, 0);
       T.ok('…and it refuses every posterior under 1', (atOne.absentReasons || {})['ambiguous-posterior'] >= belowOff, String((atOne.absentReasons || {})['ambiguous-posterior']));
     });
+    /* ER-A (board #27272, ruling #27276). A re-loaded export can hold any JSON value, and its file is not this
+       node's own code. Each stored field gets markup, one at a time, and the whole review then holds no tag of it. */
+    group('EEGDex ER-A — a stored field of a re-loaded export reaches the review as text, never as markup', 'eegdex-render · self-ingest · escape', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || !D.loadOwnExport || !U || !U.renderReview) {
+        T.ok('EEGDSP.loadOwnExport and EEGUI.renderReview are available', false, 'not loaded');
+        return;
+      }
+      var STAGES = ['wake', 'light', 'deep', 'REM'],
+        MARK = '"><img src=x data-era>';
+      function stored() {
+        var t0 = Date.UTC(2020, 0, 1, 22),
+          hyp = [],
+          i;
+        for (i = 0; i < 8; i++) hyp.push({ epoch: i, tMs: t0 + i * 30000, stage: i === 7 ? null : STAGES[i >> 1], deepScore: 0.1, absentReason: i === 7 ? 'flat-signal' : null });
+        return {
+          schema: { name: 'ganglior.node-export', node: 'EEGDex', generated: 'g', provenance: { buildHash: 'h' } },
+          recording: { source: 'edf', startEpochMs: t0, durSec: 243, sampleRateHz: 256, channel: 'Fpz' },
+          sleep: {
+            epochSec: 30,
+            hypnogram: hyp,
+            scoredEpochs: 7,
+            stageCounts: { wake: 2, light: 2, deep: 2, REM: 1 },
+            stageSource: { kind: 'model', engine: 'net', id: 'm', sha16: 's', err: null },
+            tstHours: 0.04,
+            sleepEfficiencyPct: 71.4,
+            wakePct: 28.6,
+            lightPct: 40,
+            deepPct: 40,
+            remPct: 20,
+            latencySleepMin: 1,
+            latencyRemMin: null,
+            wasoMin: 0,
+            awakenings: 0,
+            stageShifts: 3,
+            remPeriods: 1,
+            architectureAbsence: { latencyRemMin: 'no-rem-epoch' },
+            unscoredSpans: { sleepPeriod: { unscored: 1, epochs: 6 }, beforeOnset: { unscored: 1, epochs: 2 } },
+            spindleDensity: 2,
+            spindlesPerMin: { light: 2, deep: 2 },
+            spindleReason: 'r',
+            spindlePopulation: { detections: 4, eligibleMin: 2 },
+            swaDecayPctPerPeriod: null,
+            swaReason: 'w',
+            swaPeriods: [{ period: 0, deltaPower: 1 }],
+            bands: {
+              rel: { delta: 50, theta: 20, alpha: 0, sigma: 5, beta: 5 },
+              relSum: 80,
+              alphaTheta: null,
+              ratioReason: 'a',
+              sef95: null,
+              sefReason: 'f',
+              totalPower: 100,
+              population: { epochs: 8, shareEpochs: 7, withBands: 8, noBandPowerEpochs: 1, ratioEpochs: 7, sefEpochs: 7 }
+            }
+          },
+          quality: {
+            analyzablePct: 87.5,
+            nUnscorable: 1,
+            nEpochs: 8,
+            tailSec: 3,
+            truncated: true,
+            recordsRead: 1,
+            numRecords: 2,
+            t0Reason: 't',
+            channelRule: 'c',
+            channelCandidates: ['d'],
+            refused: { contactPct: { value: null, reason: 'p' } }
+          },
+          ganglior_events: []
+        };
+      }
+      var g = U.renderReview.constructor('return this')(),
+        made = !g.document,
+        doc = made ? (g.document = {}) : g.document,
+        own = Object.getOwnPropertyDescriptor(doc, 'getElementById'),
+        els = {};
+      Object.defineProperty(doc, 'getElementById', {
+        configurable: true,
+        writable: true,
+        value: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      });
+      /* Every HTML text of the review: the eleven slots and the banner. */
+      function pageOf(json) {
+        var review = D.loadOwnExport(json);
+        els = {};
+        U.renderReview(review);
+        return (
+          Object.keys(els)
+            .map(function (id) {
+              return els[id].innerHTML;
+            })
+            .join('\n') + U.reviewBannerHtml(review)
+        );
+      }
+      function leavesOf(o, path, out) {
+        Object.keys(o).forEach(function (k) {
+          if (o[k] && typeof o[k] === 'object') leavesOf(o[k], path.concat(k), out);
+          else out.push(path.concat(k));
+        });
+        return out;
+      }
+      var paths = leavesOf(stored(), [], []).filter(function (p) {
+          return !(p[0] === 'schema' && (p[1] === 'name' || p[1] === 'node')); // these two decide if the file is an own export
+        }),
+        raw = [],
+        asText = [],
+        plain;
+      try {
+        plain = pageOf(stored());
+        paths.forEach(function (p) {
+          var j = stored(),
+            o = j,
+            html;
+          p.slice(0, -1).forEach(function (k) {
+            o = o[k];
+          });
+          o[p[p.length - 1]] = MARK;
+          html = pageOf(j);
+          if (html.indexOf('<img') >= 0) raw.push(p.join('.'));
+          if (html.indexOf('&lt;img src=x data-era') >= 0) asText.push(p.join('.'));
+        });
+      } finally {
+        if (made) delete g.document;
+        else if (own) Object.defineProperty(doc, 'getElementById', own);
+        else delete doc.getElementById;
+      }
+      T.eq('no stored field reaches the page as markup', raw.join(' '), '');
+      T.ok(
+        'CONTROL · the planted text is on the page, escaped, for the count fields and for the channel',
+        ['recording.channel', 'quality.nUnscorable', 'sleep.stageCounts.wake', 'sleep.bands.population.epochs', 'sleep.bands.population.shareEpochs', 'sleep.bands.population.withBands'].every(
+          function (p) {
+            return asText.indexOf(p) >= 0;
+          }
+        ),
+        asText.join(' ')
+      );
+      /* A normal export keeps its text, and a measured 0 is not an absence. */
+      function textOf(html) {
+        return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      }
+      T.ok('a normal export keeps its legend', textOf(plain).indexOf('wake 2 REM 1 light 2 deep 2 unscored 1 ') > 0);
+      T.ok(
+        '…and the note of the band bar',
+        textOf(plain).indexOf('over 7 of 8 epochs. 1 of the 8 epochs with a spectrum hold too little power in the five bands, so they give no share. The five') > 0
+      );
+      var hz = textOf(U.hypnoHtml({ hypnogram: [{ stage: 'wake' }], stageCounts: { wake: 0 }, quality: { nUnscorable: 0 } }));
+      T.ok('a measured 0 prints 0, and an absent count prints a dash', hz.indexOf('wake 0 REM — light — deep — unscored 0 ') > 0, hz.slice(0, 200));
+      T.ok('an absent unscored count prints a dash', textOf(U.hypnoHtml({ hypnogram: [{ stage: 'wake' }] })).indexOf('unscored — ') > 0);
+      function segs(v) {
+        return (U.bandHtml({ bands: { rel: { delta: v } } }).match(/style="width:[^"]*"/g) || []).join(' ');
+      }
+      T.eq('a finite share from 0 to 100 draws its segment', [0, 33.3, 100].map(segs).join(' '), 'style="width:0%" style="width:33.3%" style="width:100%"');
+      T.eq('any other value draws no segment', [-0.1, 100.1, NaN, Infinity, '50', true, null].map(segs).join(''), '');
+    });
     /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, EEGDex leg. The
        node wrote a `ganglior.node-export` and read none back. `EEGDSP.loadOwnExport` is the CPAPDex
        pattern of SELF-INGEST-FOLLOWUPS-2026-07-03: detect, refuse a foreign node by name, hand the
