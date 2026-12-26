@@ -12599,6 +12599,10 @@
        false for it. One of the four is enough to read the file, so a bad row beside a header keeps
        the good rows. The twin in `ppgdex-dsp.js` has the same rule. */
     if (!out.params && !out.sawHeader && out.runsDetected == null && out.examined == null && !out.rows.length) return { err: 'sidecar-unreadable' };
+    /* ∅ A BAD ROW IS A RUN THAT NOBODY CAN READ (Tern #27024). When each data row is bad, "zero runs" has
+       no support, so the answer is a refusal under the name ECGDex gives this state. The key exists on
+       this road only. One good row is enough to keep the file, with the flag. */
+    if (out.malformed && !out.rows.length) out.err = 'runs-rows-unplaced';
     out.comparable = out.minRun != null;
     return out;
   }
@@ -12677,7 +12681,7 @@
       rows.push({ tMs: ts.tMs, ch0: a, ch1: b, motion: isFinite(mo) ? mo : null, src: src });
     }
     var runsParsed = _parsePinnedRuns(opts && opts.runsText);
-    /* ∅ A PRESENT sidecar that is empty or unreadable maps no span, so it takes the no-sidecar road and
+    /* ∅ A PRESENT sidecar that is empty, unreadable or without one good row maps no span, so it takes the no-sidecar road and
        names itself. */
     var runsEmptyReason = runsParsed && runsParsed.err ? runsParsed.err : null;
     var runs = runsEmptyReason ? null : runsParsed;
@@ -12694,9 +12698,11 @@
       /** @type {any} */ (out).runsAbsentReason =
         runsEmptyReason === 'sidecar-unreadable'
           ? 'pinned-runs sidecar present, and it could not be read (sidecar-unreadable) — no rule line, no column header, no final line and no data row: validity ABSENT, never zero runs'
-          : 'pinned-runs sidecar present and empty (' +
-            runsEmptyReason +
-            ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
+          : runsEmptyReason === 'runs-rows-unplaced'
+            ? 'pinned-runs sidecar present, and none of its rows could be read (runs-rows-unplaced) — each data row is malformed, and a bad row is a run that nobody can read: validity ABSENT, never zero runs'
+            : 'pinned-runs sidecar present and empty (' +
+              runsEmptyReason +
+              ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
     return out;
   }
 

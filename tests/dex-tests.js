@@ -49951,6 +49951,26 @@
       var _oneBad = P.parsePPG2W(mkText(900, 300, 360), { runsText: _hdr + '\n' + _good + '\njunk\n' });
       T.eq('a runs file with one bad row keeps its good row, and carries the flag', JSON.stringify([_oneBad.blankSpans.length, _oneBad.runs.malformed]), JSON.stringify([1, true]));
 
+      /* ∅ EACH ROW BAD (Tern #27024): "zero runs" has no support. The two kinds of bad row, a short one
+         and one with an empty start, answer the same; a header with no row at all stays "zero runs". */
+      var _rule = '# stream=ppg2w rule=stuck min_run=200\n' + _hdr + '\n';
+      [
+        ['a short row', _rule + 'junk\n'],
+        ['a row with no start', _rule + iso(T0) + ';channel 0;100;;60;1;1;stuck\n']
+      ].forEach(function (c) {
+        var q = P.parsePPG2W(mkText(900, 300, 360), { runsText: c[1] });
+        T.ok(
+          '∅ a header with only ' + c[0] + ' gives no runs object, under its own reason',
+          q.runs === null && q.blankSpans.length === 0 && /\(runs-rows-unplaced\)/.test(String(q.runsAbsentReason)) && !/empty/.test(String(q.runsAbsentReason)),
+          String(q.runsAbsentReason)
+        );
+        if (env.PPGDSP && typeof env.PPGDSP.parsePinnedRuns === 'function')
+          T.eq('∅ …and the two copies agree on ' + c[0], JSON.stringify(P._parsePinnedRuns(c[1])), JSON.stringify(env.PPGDSP.parsePinnedRuns(c[1])));
+      });
+      var _none = P.parsePPG2W(mkText(900, 300, 360), { runsText: _rule });
+      T.ok('CONTROL · a rule and a header with no row stay a read file with zero runs', !!_none.runs && _none.runs.rows.length === 0 && _none.runsAbsentReason === undefined);
+      T.ok('CONTROL · …and the good file with one bad row carries no refusal', _oneBad.runs.err === undefined && _oneBad.runsAbsentReason === undefined);
+
       /* ∅ AN EMPTY CHANNEL CELL IS NO SAMPLE; A WRITTEN 0 IS ONE. */
       var _cells = function (a, b) {
         return P.parsePPG2W(['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion', iso(T0) + ';0;' + a + ';' + b + ';0', iso(T0 + 50) + ';1;7;8;0'].join('\n')).rows.map(function (q) {
@@ -128465,6 +128485,12 @@
           runsJunk.pinnedCrossCheck == null && /could not be read \(sidecar-unreadable\)/.test(String(runsJunk.pinnedSidecarReason)) && !/empty/.test(String(runsJunk.pinnedSidecarReason)),
           String(runsJunk.pinnedSidecarReason)
         );
+        var runsBad = P.parsePPG(text, { runsText: '# stream=ppg rule=stuck min_run=200\nPhone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\njunk\n' });
+        T.ok(
+          '∅ · a runs file with bad rows only leaves pinnedCrossCheck null under its own reason',
+          runsBad.pinnedCrossCheck == null && /\(runs-rows-unplaced\)/.test(String(runsBad.pinnedSidecarReason)) && !/empty/.test(String(runsBad.pinnedSidecarReason)),
+          String(runsBad.pinnedSidecarReason)
+        );
         T.ok('∅ · CONTROL · the no-sidecar record carries no such key, so neither road reads as the other', without.pinnedSidecarReason === undefined && withRuns.pinnedSidecarReason === undefined);
       } else T.skip('PpgDex.parsePPG unavailable');
       // (5) SOURCE-MIRRORS — the three production callers pass the text (no multi-file drop runs headless).
@@ -179562,6 +179588,8 @@
       T.ok('…and the bad row, while the good rows still refuse their bins', /one or more rows could not be read/.test(wR), wR);
       var wJ = warn(withRuns('junk'));
       T.ok('∅ an unreadable runs file is in the warnings under its own reason', /sidecar-unreadable/.test(wJ) && !/empty/.test(wJ), wJ);
+      var wB = warn(withRuns(RH + 'bad row\n'));
+      T.ok('∅ …a file with bad rows only under that reason', /runs-rows-unplaced/.test(wB) && !/empty/.test(wB), wB);
       T.ok('∅ …and an empty one under the empty reason', /present and empty \(sidecar-empty\)/.test(warn(withRuns(''))), warn(withRuns('')));
       /* ── CONTROL: the waveform ALONE still refuses, with the reason the adapter was given. ── */
       var solo = SA.runAdapter(r.best.adapter || r.best, WAVE, { files: [W2], parseCSV: O.parseCSV });

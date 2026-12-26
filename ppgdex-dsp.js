@@ -573,6 +573,10 @@
        false for it. One of the four is enough to read the file, so a bad row beside a header keeps
        the good rows. The twin in `oxydex-dsp.js` has the same rule. */
     if (!out.params && !out.sawHeader && out.runsDetected == null && out.examined == null && !out.rows.length) return { err: 'sidecar-unreadable' };
+    /* ∅ A BAD ROW IS A RUN THAT NOBODY CAN READ (Tern #27024). When each data row is bad, "zero runs" has
+       no support, so the answer is a refusal under the name ECGDex gives this state. The key exists on
+       this road only. One good row is enough to keep the file, with the flag. */
+    if (out.malformed && !out.rows.length) out.err = 'runs-rows-unplaced';
     out.comparable = out.minRun != null;
     return out;
   }
@@ -2618,7 +2622,7 @@
        which is the same label `_PPG.txt`'s header uses — so the two sides are joined on a name
        both files actually carry, not on an index one of them merely implies. */
     const _runsParsed = parsePinnedRuns(opts && opts.runsText);
-    /* ∅ A PRESENT sidecar that is empty or unreadable takes the NO-SIDECAR road below, because that road publishes the
+    /* ∅ A PRESENT sidecar that is empty, unreadable or without one good row takes the NO-SIDECAR road below, because that road publishes the
        absence (`pinnedCrossCheck: null`) rather than a zero. The reason travels on the record. */
     const _runsEmptyReason = _runsParsed && _runsParsed.err ? _runsParsed.err : null;
     const _runs = _runsEmptyReason ? null : _runsParsed;
@@ -3273,9 +3277,11 @@
       /** @type {any} */ (_rec).pinnedSidecarReason =
         _runsEmptyReason === 'sidecar-unreadable'
           ? 'pinned-runs sidecar present, and it could not be read (sidecar-unreadable) — no rule line, no column header, no final line and no data row: validity ABSENT, never zero runs'
-          : 'pinned-runs sidecar present and empty (' +
-            _runsEmptyReason +
-            ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
+          : _runsEmptyReason === 'runs-rows-unplaced'
+            ? 'pinned-runs sidecar present, and none of its rows could be read (runs-rows-unplaced) — each data row is malformed, and a bad row is a run that nobody can read: validity ABSENT, never zero runs'
+            : 'pinned-runs sidecar present and empty (' +
+              _runsEmptyReason +
+              ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
     return attachPpgSeams(_rec, { seamsText: opts && opts.seamsText });
   }
 
