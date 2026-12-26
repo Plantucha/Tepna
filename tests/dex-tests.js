@@ -71489,13 +71489,11 @@
             'median quality ' + (lone.call ? qMedian(lone.call.sqi) : 'none')
           );
           T.eq(name + ', one voter: that channel is column 1', lone.call ? lone.call.ch : null, 1);
-          /* CONTROLS. With two or more voters the read stays on the reference of the worker. The trio
-             worker ranks by variance, so the slow tone is its reference and it does not vote. */
+          /* CONTROLS. With two or more voters the read stays on the reference of the worker. In the
+             two-voter signal the slow tone is the reference of both workers, and it does not vote. */
           T.eq(name + ', three pulses: the read stays on the reference, column 0', tri.call ? tri.call.ch : null, 0);
-          if (name === 'trio worker') {
-            var two = run(twoText);
-            T.eq('trio worker, two voters: the read stays on the reference, column 0', two.call ? two.call.ch : null, 0);
-          }
+          var two = run(twoText);
+          T.eq(name + ', two voters: the read stays on the reference, column 0', two.call ? two.call.ch : null, 0);
         });
       }
 
