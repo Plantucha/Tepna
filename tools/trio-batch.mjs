@@ -5475,7 +5475,7 @@ for (const p of work) {
         /* The planner admitted the night on EVERY session. The kept ones must still meet its bound. */
         const legs = [p.ppg, p.oxy].filter((l) => l && l.length).map(recIv);
         const keptH = keptOverlapHours(rec.sessionsKept, legs);
-        if (keptH < MIN_OVERLAP) throw new Error(`ecg-kept-overlap-short: the sessions on one time base overlap the other legs for ${keptH.toFixed(2)} h < ${MIN_OVERLAP} h`);
+        if (keptH < MIN_OVERLAP) throw new Error(`ecg-kept-overlap-short: the ECG that stays in the fold overlaps the other legs for ${keptH.toFixed(2)} h < ${MIN_OVERLAP} h`);
       }
       if (p.accH10 && p.accH10.length) {
         /* ALL concurrent ACC sessions, laid on ONE UNIFORM GRID with the silence between them padded.

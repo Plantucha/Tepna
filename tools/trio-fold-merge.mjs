@@ -78,11 +78,19 @@ export function cutUnmeasured(recs) {
     const placed = bad.every((g) => Number.isInteger(g.idx) && g.idx >= 0 && g.idx <= len);
     const at = placed ? bad.reduce((m, g) => Math.min(m, g.idx), len) : 0;
     const good = (r.gaps || []).filter((g) => Number.isFinite(g.ms) && g.idx < at);
-    /* The stretch opens where the last good sample ends. The true start is later by the unknown length. */
-    const openMs = r.t0Ms + (at / r.fs) * 1000 + good.reduce((t, g) => t + Math.max(0, g.ms - 1000 / r.fs), 0);
+    /* The stretch opens where the last good sample ends. The true start is later by the unknown length.
+       The stamps of the file place that sample. A record with no stamps counts its samples and its gaps. */
+    const step = 1000 / r.fs;
+    const stamped = at && typeof r.tMsAt === 'function' ? r.tMsAt(at - 1) : null;
+    const lastMs = Number.isFinite(stamped) ? stamped : r.t0Ms + (at - 1) * step + good.reduce((t, g) => t + Math.max(0, g.ms - step), 0);
+    const openMs = lastMs + step;
     if (at < len) cuts.push({ startEpochMs: placed ? Math.round(openMs) : null, samples: len - at, fs: r.fs, holes: bad.length, place: placed ? 'known' : 'unknown' });
     if (!at) continue;
     const out = { ...r, int16: r.int16.subarray(0, at), gaps: good, durSec: at / r.fs };
+    /* A record of one fragment keeps the end that its parser read. That end now names the last good sample
+       (Swift, board #28044): with the old one, the export called the stretch recorded. */
+    if (r.endEpochMs != null) out.endEpochMs = Math.round(lastMs);
+    if (r.lastRelMs != null) out.lastRelMs = r.firstRelMs != null ? r.firstRelMs + lastMs - r.t0Ms : null;
     if (Array.isArray(r.clockResyncs)) out.clockResyncs = r.clockResyncs.filter((c) => c.idx < at);
     if (Array.isArray(r.blankingSpans)) out.blankingSpans = r.blankingSpans.map((s) => ({ ...s, n: Math.min(s.first + s.n, at) - s.first })).filter((s) => s.n > 0);
     kept.push(out);

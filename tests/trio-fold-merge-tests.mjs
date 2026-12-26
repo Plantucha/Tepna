@@ -191,7 +191,11 @@ for (const bad of HOLES) {
     sink()
   );
   const b = Fold.unmeasuredLeftOutBlock(two).unmeasuredLeftOut;
-  same([b.reason, b.stretches[0].durationSec, b.stretches[0].holes], ['ecg-unmeasured-hole', 95, 2], 'two holes in one fragment: the first one cuts, and the stretch counts once');
+  same(
+    [b.reason, b.stretches[0].durationSec, b.stretches[0].holes, b.leftOutHours],
+    ['ecg-unmeasured-hole', 95, 2, 0.03],
+    'two holes in one fragment: the first one cuts, and the stretch counts once'
+  );
   same(
     two.sessionsKept.map((x) => x.durSec),
     [5, 10],
@@ -201,6 +205,15 @@ for (const bad of HOLES) {
   same([odd.int16.length, odd.sessionsLeftOut.length, odd.sessionsKept.length, odd.unmeasuredLeftOut.length], [6500, 1, 1, 1], 'a cut and a session of another rate are both named');
   const late = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 1300, ms: Number.NaN }] }), ecg(60_000, 1300)], sink());
   same([late.int16.length, late.gaps.length, late.unmeasuredLeftOut], [2600, 1, undefined], 'a hole after the last sample moves nothing, so nothing leaves');
+  const at = [
+    { idx: 650, ms: 900 },
+    { idx: 650, ms: Number.NaN }
+  ];
+  const edge = mergeEcg([ecg(0, 1300, { gaps: at, clockResyncs: [{ idx: 650, atRelMs: 5000 }] })], sink());
+  same([edge.gaps, edge.clockResyncs], [[], []], 'a measured gap or a resync at the hole itself belongs to the samples that left');
+  // the stamps of this file run at 8 ms a sample, and its nominal rate gives 7.69 ms: the stamps place the end
+  const st = mergeEcg([ecg(0, 1300, { tMsAt: (i) => i * 8, endEpochMs: 10_392, gaps: [{ idx: 650, ms: Number.NaN }] })], sink());
+  same([st.endEpochMs, st.unmeasuredLeftOut[0].startEpochMs], [5192, 5200], 'the stamps of the file place the end of the record and the start of the stretch');
   eq(Fold.unmeasuredLeftOutBlock(twoFrag), null, 'a night whose holes all have a length has no such block');
   eq(Fold.unmeasuredLeftOutBlock(null), null, 'nor does an absent record');
 }

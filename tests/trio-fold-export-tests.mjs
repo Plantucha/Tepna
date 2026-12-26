@@ -193,6 +193,25 @@ same(
 for (const k of ['ecg', 'ppg', 'oxy']) same(tb.includes(`stateUncutSettle('${k}', ex`), true, `trio-batch.mjs measures the ${k} leg before the scrub`);
 same(/const lost = unreviewedDrops\(scrubbed\);/.test(tb), true, 'writeExport names a drop that nobody decided');
 
+/* ── ONE PARSED FILE WITH A CUT (Swift, board #28044) ── 1200 s of samples, 30 s of measured silence at 600 s, and a
+   hole of unknown length at 900 s of signal. The record ends at 930 s, and the export may not call the rest recorded. */
+{
+  const rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+  for (let k = 0; k < 156_000; k++) {
+    const ms = (k * 1000) / 130 + (k >= 78_000 ? 30_000 : 0);
+    rows.push(`${iso(T0 + ms)};${Math.round(ms * 1e6)};${ms.toFixed(3)};${k % 124 < 3 ? 1000 : Math.round(20 * Math.sin(k / 9))}`);
+  }
+  const whole = ctx.ECGDSP.parseECGLines(rows);
+  const holed = { ...whole, gaps: [...whole.gaps, { idx: 117_000, ms: Number.NaN }] };
+  const cut = mergeEcg([holed], { warn: noop });
+  const rec = ctx.ECGDex.compute(cut, { source: 'polar-h10-ecg' }).recording;
+  same(whole.endEpochMs - T0, 1_229_992, 'CONTROL · the parsed file ends after 1230 s');
+  same(rec.endEpochMs - T0, 929_992, 'a cut file ends at its last good sample');
+  same([rec.coverage.segments.map((x) => Math.round(x.durSec)), Math.round(rec.coverage.recordedSec)], [[600, 300], 900], '…and its coverage holds no part of the stretch that left');
+  same(cut.unmeasuredLeftOut[0].startEpochMs - T0, 930_000, '…and the stretch starts one step later');
+  same(holed.endEpochMs - T0, 1_229_992, '…and the parsed record keeps its own end');
+}
+
 if (fails.length) {
   console.error(`trio-fold-export: ${fails.length} FAILED of ${pass + fails.length}`);
   for (const f of fails) console.error('  ✗ ' + f);
