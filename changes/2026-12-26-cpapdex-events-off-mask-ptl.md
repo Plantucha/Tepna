@@ -15,3 +15,4 @@ CPAPDex no longer gives a RERA index of 0 for a night on which the device counte
 - **"New" button:** it now also removes the last status message.
 - **RERA tile:** a dash now states its cause. The three reasons `rera-capability-unwitnessed`, `device-rera-absent` and `device-rera-above-zero` each have a sentence.
 - **Usage tile:** the recorded hours below the usage value now carry their own badge. Before, they stood under the badge of the usage hours. A night with no recorded hours shows no text there.
+- **Full metrics table:** the recorded hours have their own row and badge, and the usage note no longer holds them. The RERA row gives the same sentence as the tile when it has no index.

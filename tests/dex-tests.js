@@ -91585,10 +91585,26 @@
         var tabOff = F.cpapFullMetricsTable(offMask(T0));
         var tabWorn = F.cpapFullMetricsTable(worn(T0));
         T.ok('the deep table draws the 2.5 h the mask was ON', /class="fmt-v">2\.50</.test(tabOff), 'it drew the 7.5 h envelope');
-        T.eq('no cell in that table reads 7.50 as the usage VALUE', (tabOff.match(/class="fmt-v">7\.50</g) || []).length, 0);
+        T.ok('the usage row does not read 7.50 as its VALUE', !/Usage Hours<\/td><td class="fmt-v">7\.50</.test(tabOff));
         T.ok('the 4 h CMS grade follows the mask-on figure', /2\.50<\/td><td>hr<\/td><td>≥4<\/td><td><span class="pill pill-yellow">/.test(tabOff), 'the envelope graded it OK');
         T.ok('CONTROL · the worn night draws 6.50 h and keeps its OK', /6\.50<\/td><td>hr<\/td><td>≥4<\/td><td><span class="pill pill-green">/.test(tabWorn));
-        T.ok('both tables still state the envelope, under a recording label', /7\.50 h recorded/.test(tabOff) && /7\.50 h recorded/.test(tabWorn));
+        /* Tern #27232 — the envelope is a second number, so it has its own row and its own badge. */
+        var recRow = function (v) {
+          return env.CpapRegistry.evBadge('recordedHours') + 'Recorded Hours</td><td class="fmt-v">' + v + '</td><td>hr</td>';
+        };
+        T.eq(
+          'both tables state the envelope one time, in its own row with its own badge',
+          [tabOff, tabWorn].map(function (h) {
+            return [h.split(recRow('7.50')).length - 1, /h recorded/.test(h)];
+          }),
+          [
+            [1, false],
+            [1, false]
+          ]
+        );
+        var noRec = offMask(T0);
+        noRec.therapyHours = null;
+        T.ok('∅ no recorded hours draws a dash in that row', F.cpapFullMetricsTable(noRec).indexOf(recRow('—')) > 0);
         /* ∅ A night whose mask-on time went unmeasured refuses the value and names the DSP's own
            reason token. The envelope stays in the note, where it is labelled as a recording. */
         var tabBlank = F.cpapFullMetricsTable(blankNight(T0));
@@ -91596,7 +91612,7 @@
            one, so a bare dash test passes whatever this row draws. */
         T.ok('∅ a night that measured no mask-on time refuses the value', /class="fmt-v">—<\/td><td>hr<\/td><td>≥4</.test(tabBlank), 'the usage row drew a figure');
         T.ok('∅ …and the note carries the reason the DSP recorded', /mask-on unmeasured · no-pressure-channel/.test(tabBlank), 'a borrowed reason is not this one');
-        T.eq('∅ nothing promotes the envelope into that empty cell', (tabBlank.match(/class="fmt-v">7\.50</g) || []).length, 0);
+        T.eq('∅ the envelope stands in its own row and in no other cell', (tabBlank.match(/class="fmt-v">7\.50</g) || []).length, 1);
       } else {
         T.skip('CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
       }
@@ -91673,7 +91689,7 @@
       }
 
       /* Fusion's two call sites, pinned by shape. The envelope keeps exactly one formatter, and it
-         sits under its own `h recorded` label — a bare envelope value would break the equality. */
+         sits in the `recordedHours` row — a bare envelope value would break the equality. */
       var _fus = _srcs['cpapdex-fusion.js'] || '';
       if (!_fus) {
         T.skip('env.sources["cpapdex-fusion.js"]', 'source text not exposed in this runner');
@@ -91682,8 +91698,8 @@
         T.eq('fusion · …and grades the same figure', (_fus.match(/_band\('usageHours', usageH\)/g) || []).length, 1);
         T.eq('fusion · the low-usage flag thresholds the resolver', (_fus.match(/lowUsage: usageH == null \? null : usageH < 2/g) || []).length, 1);
         T.eq(
-          'fusion · every envelope formatter sits under its own recorded label',
-          (_fus.match(/_fmt\(night\.therapyHours, 2\) \+ ' h recorded'/g) || []).length,
+          'fusion · every envelope formatter sits in the recordedHours row',
+          (_fus.match(/r\('recordedHours', 'Recorded Hours', _fmt\(night\.therapyHours, 2\)/g) || []).length,
           (_fus.match(/_fmt\(night\.therapyHours, 2\)/g) || []).length
         );
       }
@@ -110616,6 +110632,10 @@
         ].forEach(function (p) {
           var h = evCard(p[0], null);
           T.ok('the RERA tile gives a sentence for ' + p[0], h.indexOf(p[1]) > 0 && h.indexOf('(' + p[0] + ')') > 0);
+          var n = D.buildNight([clean]);
+          n.metrics.reraIndex = null;
+          n.metrics.reraIndexReason = p[0];
+          T.ok('the RERA row of the full table gives the same sentence for ' + p[0], F.cpapFullMetricsTable(n).indexOf(CR.reasonText(p[0])) > 0 && CR.reasonText(p[0]).indexOf(p[1]) >= 0);
         });
         T.ok('a RERA index of 0 states no refusal', !/RERA value for this night|scores RERA/.test(evCard(null, 0)));
         var MR = env.MetricRegistry,
