@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9bc4e7db1a79" data-compute-hash="f9c4a876ca80">
+<html lang="en" data-manifest-hash="1ea7fb1fa380" data-compute-hash="a1747333631a">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3TctAU7Or4YQAaivixXx17lsJofaNxMslWuPjgoDvj8=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9SRWv4uDV/KQu7tTJbGV5AFpVF8hn+mP6NY8PjzHF4I=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JySgB+VsCptl8+xkhXacdGaUm8PEKazb/KnyPykhh9k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QS/EOhSgO+7AKingVjpk1Dq8zuBKTBo17VgjjYI1kSQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j5GMUq+2er9OQSVnhDjxE6ddQmj8yxknF8o9rDtFOHs=' 'sha256-mMyRZITh3OlJXJ+gc8Z0nLAR30rdH5jWETcZFGF1I+c=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rNn2qBR8xDeE3IW87/CipAFKs+tsVFVYdpGH+EGlZ3A=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/IvuodIETo58FcCj7NfcUMp6izRIWdqAd1KTJoyoolI=' 'sha256-/gcRaQeCrvFy3Vd2ulH28QPAtjsMxIzStiY1WSTFHOw=' 'sha256-3TctAU7Or4YQAaivixXx17lsJofaNxMslWuPjgoDvj8=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDrFie66BGJLrUJD/vYe4AxdSpdqA+CBXt5euZZT+qo=' 'sha256-Rwa38H8hSAISe68EvLbi2qtJB+P0bhTkoDaEHnZTZ9w=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mjOK7nn3izMHwrndO5PAYOU34Z4yMz5i98V1wIrCGDs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rNn2qBR8xDeE3IW87/CipAFKs+tsVFVYdpGH+EGlZ3A=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v4.0.0</title>
@@ -9666,18 +9666,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        event the device scored, so an event the mask was off for raised a rate over a window it sat
        outside. The EDF sibling `buildSessionFromEdf` has partitioned on the mask-on runs since
        Tern batch 191 S3, so one node answered one question two ways. The partition body, the two
-       counts and the `events-outside-mask-on` token below are the sibling's, so the two roads keep
-       one spelling of the rule.
+       counts below are the sibling's, so the two roads keep one spelling of the rule.
 
        An event outside the runs stays in `events` and `nEvents`: it is an observation, and it
        leaves only the denominator it does not belong to. A set that lies ENTIRELY outside the runs
-       refuses, because `0.00` over it reads as a quiet night. The three keys are unconditional,
-       unlike the reason keys below them, because a consumer that moves between the two roads must
-       read one shape — and the goldens of this road are regenerated in the same change. */
+       keeps its index of 0, because the minutes on the mask had a scorer and it found no event there
+       (board #26395, which replaces batch 191 S3). The counts beside it carry the events that the
+       index does not hold, split into AHI events and RERA. The keys are unconditional, unlike the
+       reason keys below them, because a consumer that moves between the two roads must read one
+       shape. */
     var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
-    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms);
+    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms, fs);
     var eventsOnMask = evePart.known ? evePart.inside : d.events;
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
+    var offSplit = _cpOffMaskSplit(evePart);
     return {
       // ── Usage & Adherence ──
       usageHours: uh,
@@ -9707,18 +9708,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
           }),
       // ── Residual Events ──
-      residualAHI: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
-      centralIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['CA'], uh),
-      obstructiveIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA'], uh),
-      hypopneaIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['H'], uh),
+      residualAHI: _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
+      centralIndex: _eventRate(eventsOnMask, ['CA'], uh),
+      obstructiveIndex: _eventRate(eventsOnMask, ['OA'], uh),
+      hypopneaIndex: _eventRate(eventsOnMask, ['H'], uh),
       /* ∅ 256 F1 — the two counts the partition dropped, in the sibling's spelling. Both read
          `null` when the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: evePart.known ? evePart.outside.length : null,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: evePart.known ? evePart.unplaced.length : null,
       /* ∅ 256 F1 — the reason beside the four nulls above. This road carries no lane-presence
-         fact, so it cannot claim `no-eve-lane`; the two absences it can state are the unmeasured
-         denominator and a scored set that sits entirely outside the mask-on runs. */
-      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+         fact, so it cannot claim `no-eve-lane`; the one absence it can state is the unmeasured
+         denominator. */
+      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : null,
       // ── Leak Dynamics ──
       medianLeak: num(_p(d.leakMaskOn, 50)),
       p95Leak: num(_p(d.leakMaskOn, 95)),
@@ -9845,10 +9848,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      the bare runs therefore lost one period per run: on the 0.25 Hz PLD lane that is four seconds a
      run, and a 2 h session read 98.56 % where its own denominator says 98.61. Each run is extended
      by one period here, so the clip set and the denominator describe exactly the same cells. */
+  /* The end of a run in CELLS. One body for the PB clip and the event partition, so an event in the
+     last cell of a run is on the mask in the numerator, as that cell is in the denominator. */
+  function _cpRunEndMs(span, fs) {
+    return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var cellMs = fs > 0 && isFinite(fs) ? 1000 / fs : 0,
-      iv = intervals || [],
+    var iv = intervals || [],
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -9858,14 +9865,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       tot += (b - a) / 1000;
       for (var j = 0; j < spans.length; j++) {
         var lo = Math.max(a, spans[j].a),
-          hi = Math.min(b, spans[j].b + cellMs);
+          hi = Math.min(b, _cpRunEndMs(spans[j], fs));
         if (hi > lo) on += (hi - lo) / 1000;
       }
     }
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
-  function _cpEventsInSpans(events, spans, t0Ms) {
+  function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
     var inside = [],
@@ -9880,7 +9887,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       var hit = false;
       for (var j = 0; j < spans.length; j++) {
-        if (tMs >= spans[j].a && tMs <= spans[j].b) {
+        if (tMs >= spans[j].a && tMs < _cpRunEndMs(spans[j], fs)) {
           hit = true;
           break;
         }
@@ -9888,6 +9895,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       (hit ? inside : outside).push(e);
     }
     return { inside: inside, outside: outside, unplaced: unplaced, known: true };
+  }
+
+  /* The events off the mask, split: an apnea or hypopnea that the AHI does not hold, and a RERA,
+     which no AHI holds. One word for both reads a RERA as a lost apnea. */
+  function _cpOffMaskSplit(part) {
+    if (!part || !part.known) return { ahi: null, rera: null };
+    var ahi = 0,
+      rera = 0;
+    part.outside.forEach(function (e) {
+      if (e.type === 'RE') rera++;
+      else if (e.type === 'OA' || e.type === 'CA' || e.type === 'H' || e.type === 'UA') ahi++;
+    });
+    return { ahi: ahi, rera: rera };
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -10123,10 +10143,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     });
   }
   function complianceWindow(nights, nowMs) {
-    var DAY = 86400000;
     nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
-      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+      return n ? nightKey(n.t0Ms) : null;
     };
     var lastD = null,
       firstD = null;
@@ -10228,15 +10247,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       .map(function (x) {
         return x.n;
       });
-    /* ∅ THE X AXIS IS THE CALENDAR NIGHT OF `t0Ms`, never the position in the list, and the KPI says
-     hours per night. Two nights on one calendar day share an x, which OLS carries. A night with no
+    /* ∅ THE X AXIS IS `nightKey(t0Ms)`, never the position in the list and never the midnight day. A
+     mask put on at 00:20 belongs to the evening before, so the midnight day moved that night by one
+     and changed the slope. Two records of one night share an x, which OLS carries. A night with no
      stamp or no usage datum leaves the fit, and `usageTrend7dNights` publishes how many stayed.
      `usageTrend7dSpanDays` names the calendar span those nights cover, because a slope per night
      over 7 nights four days apart is not the claim a reader takes from "7d". */
     var win = chrono.slice(-7);
     var winUsage = win.map(usageH);
     var winDays = win.map(function (n) {
-      return n && n.t0Ms != null && isFinite(n.t0Ms) ? Math.floor(n.t0Ms / 86400000) : null;
+      return n ? nightKey(n.t0Ms) : null;
     });
     var fitDays = [];
     for (var wi = 0; wi < win.length; wi++) {
@@ -10244,7 +10264,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
-    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-night';
     /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
        Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
        every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the
@@ -10965,11 +10985,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       return { breathCount: null, breathRate: null, ieRatio: null, breathMaskOnSec: null, breathRateReason: 'mask-on lane carries no sample rate' };
     }
     var mOn = wantsMask ? opts.maskOn : null;
-    var mRatio = mOn ? opts.maskFs / fs : 0;
+    /* The seconds under the rate are the seconds this loop READS: a flow sample over a mask-on cell.
+       The count came from the flow lane and the seconds from the pressure lane alone, so a flow lane
+       of half the night gave half the rate. A flow sample past the last pressure cell has no mask
+       state, so it is not on the mask; the last state stood for all of them before. */
+    var nRead = 0;
     for (var i = 0; i < n; i++) {
       if (mOn) {
-        var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
-        if (!mOn[mi]) {
+        var mi = Math.floor((i * opts.maskFs) / fs);
+        if (mi >= mOn.length || !mOn[mi]) {
           lastSign = 0;
           prevOnset = -1; // a cut breath has no measured length
           continue;
@@ -10988,6 +11012,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         prevOnset = -1;
         continue;
       }
+      nRead++;
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
@@ -11014,19 +11039,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        thing that can red the old form, and that is what pins it.
        The numerator is gated too: breaths "detected" while the mask is off are noise crossings, and
        counting them against a smaller denominator would over-correct rather than correct. */
-    var onSec = null;
-    if (opts && opts.maskOn && opts.maskOn.length && opts.maskFs > 0) {
-      var onN = 0;
-      for (var q = 0; q < opts.maskOn.length; q++) if (opts.maskOn[q]) onN++;
-      onSec = onN / opts.maskFs;
-    }
+    var onSec = mOn ? +(nRead / fs).toFixed(3) : null;
+    var maskEverOn = false;
+    if (mOn) for (var q = 0; q < mOn.length && !maskEverOn; q++) maskEverOn = !!mOn[q];
     var breathRate = onSec != null && onSec > 0 ? +(breaths / (onSec / 60)).toFixed(1) : null;
     var breathRateReason =
       onSec == null
         ? 'no mask-on window (no pressure channel) — a breaths/min needs a measured denominator, not the recording length'
         : onSec > 0
           ? null
-          : 'mask never on — no measured time to divide by';
+          : maskEverOn
+            ? 'no flow sample while the mask was on — no measured time to divide by'
+            : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
@@ -11420,7 +11444,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
-    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms);
+    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms, fs);
     /* Tern batch 191 S3 — the INDEX reads the events the mask was on for, and the EXPORT keeps
        every event the device scored. An event outside the mask-on runs is still an observation: it
        leaves the denominator it does not belong to, and it stays in `events` and `nEvents`. The two
@@ -11461,13 +11485,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
     var eveObserved = !!(set.EVE && set.EVE.annotations);
-    /* ∅ Tern batch 191 S3 — a scored set whose every event sits outside the mask-on runs is not a
-       clean night. `eventsOnMask` is the inside bucket, so without this the four indices below
-       would divide 0 by a real `idxHours` and publish a measured-looking `0.00` for a device that
-       kept scoring after the mask came off. The arm needs a KNOWN set of runs and at least one
-       event outside it; an unplaced event decides nothing. */
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
-    var eveIndexable = eveObserved && idxHours > 0 && !eventsAllOffMaskOn;
+    /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
+       minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
+       the index keeps it. The count of the events off the mask stands beside the value on every
+       surface, because a 0 alone reads as a quiet night. */
+    var offSplit = _cpOffMaskSplit(evePart);
+    var eveIndexable = eveObserved && idxHours > 0;
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -11621,13 +11644,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          night from a night whose events all fell outside the mask-on runs. Both read `null` when
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: nEventsUnplaced,
       nAnnotationsUnknown: unknownAnn.n,
       annotationsUnknownTexts: unknownAnn.texts,
-      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
-         unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
-         THREE different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
+         an unmeasured denominator are two different absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -11814,6 +11838,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
          time, so it is a measured figure and it is null whenever either side is absent. */
       maskOnSpans: maskOnSpans,
+      // a run ends AT its last sample, and that sample stands for one cell of this length
+      maskOnCellMs: maskOnSpans ? 1000 / fs : null,
       maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
@@ -11861,6 +11887,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAhiOffMaskOn: offSplit.ahi,
+        nReraOffMaskOn: offSplit.rera,
         nAnnotationsUnknown: unknownAnn.n,
         annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
@@ -12286,6 +12314,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       annKnown = 0,
       annTexts = [];
     var offMaskEvents = 0,
+      offMaskAhi = 0,
+      offMaskRera = 0,
+      offMaskSplit = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
@@ -12330,6 +12361,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
+        if (p.nAhiOffMaskOn != null && p.nReraOffMaskOn != null) {
+          offMaskAhi += p.nAhiOffMaskOn;
+          offMaskRera += p.nReraOffMaskOn;
+          offMaskSplit++;
+        }
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
@@ -12419,11 +12455,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
     var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
-    /* ∅ Tern batch 191 S3, the night twin of the session arm. Every event this night scored fell
-       outside the mask-on runs, so the pooled count is 0 over real hours and `0.00` would read as a
-       clean night. The arm needs a session that could place its events and a count it dropped. */
-    var nightAllOffMaskOn = !!(offMaskKnown && nA === 0 && offMaskEvents > 0);
-    var nightIndexable = eveHours > 0 && !nightAllOffMaskOn;
+    /* Board #26395 — the night twin of the session arm: the events off the mask are a count beside
+       the four indices, and they remove no index. */
+    var nightIndexable = eveHours > 0;
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
       // maskOnLatency is a NIGHT-onset fact: how long until therapy started. Sessions are
@@ -12445,12 +12479,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      // a session that cannot split its count leaves the split of the night unknown
+      nAhiOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskAhi : null,
+      nReraOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskRera : null,
       nAnnotationsUnknown: annKnown ? annUnknown : null,
       annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nightAllOffMaskOn ? 'events-outside-mask-on' : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
@@ -13879,17 +13916,33 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return false;
   }
 
-  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. It moves a night
-     off `null` only on the exact reason it owns: an annotation-derived number stands, and a night
-     that was never scored keeps its own absence. The source says a zero came from the witness and
-     not from a count, because the two are different measurements. */
-  function resolveDeviceRera(night, witnessed) {
+  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. An
+     annotation-derived number stands, and a night that was never scored keeps its own absence.
+     The witness proves that the card scores RERA at all. It says nothing about ONE night, so the
+     zero also needs the `RIN` of that night to be 0. Before, a night with `RIN` 2.0 and no
+     annotation published 0 beside its own device value.
+       · `RIN` 0            → 0, source `device-witnessed-zero`
+       · `RIN` above 0      → null, `device-rera-above-zero`: the device counted events that the
+                              annotations on the mask do not hold. `RIN` itself is not published
+                              as `reraIndex`, because its denominator is the device's own.
+       · no `RIN` that day  → null, `device-rera-absent`
+     A later summary can answer again, because a second drop can bring a newer card file. A summary
+     with no `RIN` for the night takes no earlier answer away. */
+  var RERA_DEVICE_REASONS = ['rera-capability-unwitnessed', 'device-rera-absent', 'device-rera-above-zero'];
+  function resolveDeviceRera(night, witnessed, rin) {
     var m = night && night.metrics;
-    if (!m || m.reraIndex != null || m.reraIndexReason !== 'rera-capability-unwitnessed' || !witnessed) return false;
-    m.reraIndex = 0;
-    m.reraIndexReason = null;
-    m.reraIndexSource = 'device-witnessed-zero';
-    return true;
+    if (!m || !witnessed) return false;
+    var owned = m.reraIndex == null ? RERA_DEVICE_REASONS.indexOf(m.reraIndexReason) >= 0 : m.reraIndexSource === 'device-witnessed-zero';
+    if (!owned) return false;
+    if (rin == null || !isFinite(rin) || rin < 0) {
+      if (m.reraIndexReason === 'rera-capability-unwitnessed') m.reraIndexReason = 'device-rera-absent';
+      return false;
+    }
+    var zero = rin === 0;
+    m.reraIndex = zero ? 0 : null;
+    m.reraIndexReason = zero ? null : 'device-rera-above-zero';
+    m.reraIndexSource = zero ? 'device-witnessed-zero' : null;
+    return zero;
   }
 
   function attachStrSummary(nights, summary) {
@@ -13902,12 +13955,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
       // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
       var rec = byDay[nightKey(t0)];
+      resolveDeviceRera(night, reraWitness, rec ? rec.deviceRera : null);
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
       night.deviceRera = rec.deviceRera;
       night.deviceReraWitnessed = reraWitness;
-      resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
       night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
@@ -15464,7 +15517,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
   var KPI_CLS = { ok: 'good', warn: 'warn', bad: 'bad', neutral: 'neutral' };
 
   /* ── tiles ──────────────────────────────────────────────────────────────── */
-  function kpiTile(id, valHtml, statusSev, sub) {
+  /* `sub` is escaped, so a badge cannot go inside it. A second number there takes its own id: `tailId`
+     places that badge, and `tail` is the escaped text that follows it. The review page does the same. */
+  function kpiTile(id, valHtml, statusSev, sub, tailId, tail) {
     return (
       '<div class="kpi ' +
       (KPI_CLS[statusSev] || 'neutral') +
@@ -15480,7 +15535,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       '<div class="kpi-label">' +
       esc(lbl(id)) +
       '</div>' +
-      (sub ? '<div class="kpi-sub">' + esc(sub) + '</div>' : '') +
+      (sub || tail ? '<div class="kpi-sub">' + esc(sub || '') + (tail ? evBadge(tailId) + esc(tail) : '') + '</div>' : '') +
       '</div>'
     );
   }
@@ -15555,13 +15610,17 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     'snore-lane-empty': 'the snore channel holds no sample, so no snore was measured',
     'snore-lane-no-finite-sample': 'the snore channel holds cells and no number, so no snore was measured',
     'no-mask-on-snore-sample': 'the mask was never on while the snore channel ran',
-    'events-outside-mask-on': 'every scored event falls outside the mask-on runs, so no event sits over the measured hours',
     /* ∅ Tern batch 200 (244 M2, 256 F1, 256 F3) — the six tokens the mask-on denominator and the
        session seam can write. Each one printed as a BARE KEY before this, and `_cpReason` has no
        sentence to fall back on: a reader saw `mask-on-runs-unknown` and could not tell it from a
        night that carried no lane. The absence of a lane, a set of runs this reader cannot place, a
        denominator that was never measured and a mask that was never on are four different facts. */
     'no-eve-lane': 'the recording carries no event channel, so no event was scored',
+    /* The three refusals of the RERA index. No RERA mark is not a zero: the device must show that it
+       scores RERA, and its own daily value for the night must be 0. */
+    'rera-capability-unwitnessed': 'no RERA was marked, and no daily summary shows that this device scores RERA',
+    'device-rera-absent': 'no RERA was marked, and the daily summary holds no RERA value for this night',
+    'device-rera-above-zero': 'the daily summary counts RERA events that the event file does not hold for the time on the mask',
     'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
     'csl-clock-absent-session-start-used': 'the Cheyne-Stokes file states no start time, so its spans are placed as if it started with the therapy file',
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
@@ -15695,13 +15754,21 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     if (!x || !(x.sets > 0)) return '';
     return ' \u00b7 ' + x.events + ' scored event' + (x.events === 1 ? '' : 's') + ' not counted: ' + (x.sets === 1 ? 'a session' : x.sets + ' sessions') + ' with no therapy file';
   }
+  /* Board #26395 — the events off the mask stand beside the AHI on each surface that prints it. An
+     index of 0 with no such count reads as a quiet night. `CpapFusion.offMaskText` holds the words. */
+  function _cpOffMask(nm, lead) {
+    var t = nm && global.CpapFusion && global.CpapFusion.offMaskText ? global.CpapFusion.offMaskText(nm) : '';
+    return t ? lead + t : '';
+  }
   function _cpAhiSub(nm, night) {
-    /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
-       bare token does not tell a reader that the device kept scoring after the mask came off. The
-       dictionary above already holds the sentence for every token the node can write. */
     if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return (nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored') + _cpEventOnlyClause(night);
     var span = _cpScoredSpan(nm);
-    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night) + _cpEventOnlyClause(night);
+    return (
+      (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) +
+      _cpOffMask(nm, ' \u00b7 ') +
+      _cpUnmeasuredClause(night) +
+      _cpEventOnlyClause(night)
+    );
   }
 
   function renderKPIs(night) {
@@ -15727,9 +15794,10 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           night.nSessions +
           ' session' +
           (night.nSessions === 1 ? '' : 's') +
-          ' unmeasured \u00b7 ' +
-          fnum(night.therapyHours, 1) +
-          ' h recorded'
+          ' unmeasured' +
+          (night.therapyHours != null ? ' \u00b7 ' : ''),
+        'recordedHours',
+        night.therapyHours != null ? fnum(night.therapyHours, 1) + ' h recorded' : ''
       );
     /* The measured arm draws the POOLED MASK-ON figure and grades the 4 h adherence line on it.
        `night.therapyHours` sums the sessions' WALL spans, so it answered this label with the
@@ -15739,7 +15807,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         'usageHours',
         fband('usageHours', nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
         bandOf('usageHours', nm.usageHours),
-        night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' + fnum(night.therapyHours, 1) + ' h recorded' : '')
+        night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' : ''),
+        'recordedHours',
+        night.therapyHours != null ? fnum(night.therapyHours, 1) + ' h recorded' : ''
       );
     out += kpiTile('medianPressure', fnum(nm.medianPressure, 1) + '<span class="kpi-u">cmH₂O</span>', 'neutral', (s0.mode || '—') + ' · p95 ' + fnum(nm.p95Pressure, 1));
     /* ∅ The KPI carries the same gap as the card below it (Tern batch 130 F2): the pooled figure
@@ -15954,7 +16024,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         if (
           Array.isArray(s.maskOnSpans) &&
           !s.maskOnSpans.some(function (r) {
-            return r && tMs >= r.a && tMs <= r.b;
+            // the last sample of a run stands for one cell, as `_cpRunEndMs` counts it
+            return r && tMs >= r.a && (s.maskOnCellMs > 0 ? tMs < r.b + s.maskOnCellMs : tMs <= r.b);
           })
         )
           offMask++;
@@ -16174,7 +16245,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       metricTile('obstructiveIndex', fband('obstructiveIndex', nm.obstructiveIndex, 2), bandOf('obstructiveIndex', nm.obstructiveIndex)) +
       metricTile('centralIndex', fband('centralIndex', nm.centralIndex, 2), bandOf('centralIndex', nm.centralIndex)) +
       metricTile('hypopneaIndex', fband('hypopneaIndex', nm.hypopneaIndex, 2), bandOf('hypopneaIndex', nm.hypopneaIndex)) +
-      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral') +
+      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral', nm.reraIndex == null ? _cpReason(nm.reraIndexReason) || null : null) +
       metricTile(
         'periodicBreathingPct',
         fband('periodicBreathingPct', nm.periodicBreathingPct, 2),
@@ -16270,12 +16341,21 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     return seen.length ? seen.join(' · ') : null;
   }
 
+  /* The rate covers the minutes that the flow lane and the mask share. When they are fewer than the
+     mask-on minutes, the tile states both. A full cover stays silent. */
+  function _cpBreathSpan(m) {
+    if (m.breathMaskOnSec == null || !isFinite(m.breathMaskOnSec) || m.usageHours == null || !isFinite(m.usageHours)) return null;
+    var got = Math.round(m.breathMaskOnSec / 60),
+      of = Math.round(m.usageHours * 60);
+    return got < of ? 'over ' + got + ' of ' + of + ' min mask-on' : null;
+  }
+
   function ventCard(night) {
     var m = night.metrics || {};
     /* The lane reasons are prose in the detector's own words, and the pooled tokens
        (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
        as written, so one call states both. */
-    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : null;
+    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : _cpBreathSpan(m);
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
@@ -16731,7 +16811,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     if (lng.usageTrend7d == null) return lng.usageTrend7dReason || 'not fitted';
     var n = lng.usageTrend7dNights,
       span = lng.usageTrend7dSpanDays;
-    return n + (n === 1 ? ' night' : ' nights') + (span != null ? ' over ' + span + (span === 1 ? ' calendar day' : ' calendar days') : '');
+    return n + (n === 1 ? ' night' : ' nights') + (span != null ? ' over ' + span + (span === 1 ? ' calendar night' : ' calendar nights') : '');
   }
 
   /* ∅ Tern batch 180 (219 T1) — THE TILE NAMES THE BASIS OF THE MEAN. A residual-AHI mean is a
@@ -16878,6 +16958,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
              mask-on hour for, the same clause the tile carries. The rate is pooled over the measured
              ones only, so the count is the coverage of the number beside it. */
           _cpUnmeasuredClause(n) +
+          (nm.residualAHI != null ? _cpOffMask(nm, ' \u00b7 ') : '') +
           /* ∅ The sign was glued to `fnum`'s em dash, so an unmeasured leak printed `leak —%` — a
              unit over no value. The session row above already keeps the sign inside the measured
              arm, and this row now matches it. Tern batch 130 F4. */
@@ -17158,6 +17239,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       tier = 'Poorly controlled';
       note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
     }
+    if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
 
     var subs = '';
@@ -17656,7 +17738,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var ahi = m.residualAHI;
     if (ahi != null) {
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
-      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + '.');
+      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
       finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
@@ -17679,7 +17761,10 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         '</div>';
     else if (ahi != null)
       h +=
-        '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
+        '<div class="ccl-impression">' +
+        evBadge('residualAHI') +
+        esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range' + _cpOffMask(m, '; ') + '.') +
+        '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
@@ -17703,7 +17788,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5', bandOf('residualAHI', m.residualAHI));
+    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
     if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
     if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
     if (m.periodicBreathingPct != null)
@@ -18379,7 +18464,7 @@ __exports.CpapRender = window.CpapRender;
       });
       var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
       concordance = v.verdict;
-      concordanceNote = v.note;
+      concordanceNote = v.note + (offMaskText(nm) ? ' — ' + offMaskText(nm) : '');
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -18762,6 +18847,21 @@ __exports.CpapRender = window.CpapRender;
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
+  /* Board #26395 — the events off the mask, in words, for each place that prints the AHI. An index
+     of 0 keeps its value when the device scored events off the mask, so the count stands beside it. A
+     RERA is never in the AHI, so it has its own count. An older export carries the total alone. */
+  function offMaskText(nm) {
+    var tot = nm && nm.nEventsOffMaskOn;
+    if (tot == null || !isFinite(tot) || !(tot > 0)) return '';
+    var a = nm.nAhiOffMaskOn,
+      r = nm.nReraOffMaskOn;
+    if (a == null || r == null || a + r !== tot) return tot + ' scored event' + (tot === 1 ? '' : 's') + ' off the mask, not in the index';
+    var parts = [];
+    if (a > 0) parts.push(a + ' apnea or hypopnea event' + (a === 1 ? '' : 's'));
+    if (r > 0) parts.push(r + ' RERA');
+    return parts.join(' and ') + ' off the mask, not in the index';
+  }
+
   /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
   function _band(id, val) {
     var R = global.CpapRegistry,
@@ -18780,6 +18880,12 @@ __exports.CpapRender = window.CpapRender;
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
     if (typeof v === 'number') return dec != null ? (+v).toFixed(dec) : String(v);
     return String(v);
+  }
+  /* The sentence of a reason token has one body, in cpapdex-render.js, which loads after this file. So
+     it is read at the call. A page that carries no render module gets the token. */
+  function _reasonText(token) {
+    var R = global.CpapRender;
+    return R && R.reasonText ? R.reasonText(token) : String(token);
   }
   function cpapFullMetricsTable(night) {
     if (!night) return '';
@@ -18806,7 +18912,7 @@ __exports.CpapRender = window.CpapRender;
        `night.therapyHours`, which sums the sessions' WALL spans, so it published the recording
        ENVELOPE under a mask-on label. Mask-on time never exceeds that envelope, so an off-mask night
        read ok against the ≥ 4 h CMS adherence grade that only mask-on hours can earn. The row now
-       draws and grades the resolver's figure, and it states the envelope beside the value in every
+       draws and grades the resolver's figure, and the row below it states the envelope in every
        case. When no mask-on figure exists the value refuses, and the note carries the DSP's own
        reason token rather than a borrowed one. `cpapdex-render.js` ships this shape on the live KPI,
        and the `durSec` comment above states the same distinction. */
@@ -18817,9 +18923,10 @@ __exports.CpapRender = window.CpapRender;
       'hr',
       _bandRange('usageHours'),
       _band('usageHours', usageH),
-      (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
-        (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
+      usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')
     );
+    // The envelope is a second number, so it has its own row and its own badge (Tern #27232).
+    r('recordedHours', 'Recorded Hours', _fmt(night.therapyHours, 2), 'hr', '—', '', 'Sum of the session spans, not mask-on time');
 
     sec('Residual Events (device-scored EVE — top tier)');
     /* Shrike 2059 A4 · the rate divides by the span the event lane scored, not by therapy time. The
@@ -18837,12 +18944,12 @@ __exports.CpapRender = window.CpapRender;
       '/hr',
       _bandRange('residualAHI'),
       _band('residualAHI', nm.residualAHI),
-      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan + (offMaskText(nm) ? ' · ' + offMaskText(nm) : '')
     );
     r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
     r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
     r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', nm.reraIndex == null && nm.reraIndexReason ? _reasonText(nm.reraIndexReason) : 'Respiratory-effort arousals / hr');
     r(
       'periodicBreathingPct',
       'Periodic Breathing',
@@ -19083,6 +19190,7 @@ __exports.CpapRender = window.CpapRender;
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
     ahiOdiVerdict: ahiOdiVerdict,
+    offMaskText: offMaskText,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
@@ -19800,7 +19908,8 @@ __exports.CpapRender = window.CpapRender;
         // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
         var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
         concordance = v.verdict;
-        concNote = v.note + ' (borrowed oximetry)';
+        var offMask = global.CpapFusion.offMaskText(night.metrics);
+        concNote = v.note + ' (borrowed oximetry)' + (offMask ? ' — ' + offMask : '');
       } else if (oxi.valuesReason)
         /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
            night the borrowed record actually covers, so a reader can tell "nothing shared" from a
@@ -20995,6 +21104,8 @@ const { CpapRender } = __require('cpapdex-render.js');
       'Mask-on h absent reason',
       'Sessions',
       'Residual AHI (/hr)',
+      'AHI events off the mask',
+      'RERA off the mask',
       'Obstructive (/hr)',
       'Central (/hr)',
       'Median Pressure (cmH2O)',
@@ -21029,6 +21140,8 @@ const { CpapRender } = __require('cpapdex-render.js');
         on.reason,
         n.nSessions,
         nm.residualAHI,
+        nm.nAhiOffMaskOn,
+        nm.nReraOffMaskOn,
         nm.obstructiveIndex,
         nm.centralIndex,
         nm.medianPressure,
@@ -21159,6 +21272,7 @@ const { CpapRender } = __require('cpapdex-render.js');
         var eb = $('exportBar');
         if (eb) eb.classList.remove('show');
         if (input) input.value = '';
+        setStatus(); // the last message described nights that are no longer loaded
       });
     // SELF-INGEST §5 — inject the "scrub for sharing" toggle into the export bar (default ON). JS-injected
     // so the .src.html shell (and thus buildHash) stays put; read at export time via window._cpapScrub.
