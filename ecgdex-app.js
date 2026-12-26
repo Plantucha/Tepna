@@ -249,7 +249,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           // R1 provenance: the streamed primary ECG bypasses the FileReader hook —
           // attest each part explicitly (name/bytes/mtime) so the export records its true inputs.
           if (window.GangliorProvenance) files.forEach((f) => GangliorProvenance.noteInput(f));
-          runPipeline(rec, files[0] && files[0].name);
+          runPipeline(rec, files[0] && files[0].name, files.fileParts);
         }
       };
       w.postMessage({ files });
@@ -274,7 +274,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            reads to it as a parser called with no sidecar at all, which is the defect it counts. */
         runPipeline(
           _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
-          file.name
+          file.name,
+          files.fileParts
         );
       };
       fr.onerror = () => failRead(file.name, fr.error && fr.error.message);
@@ -521,7 +522,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // ════════════════════════════════════════════════════════════════════════
   //  PIPELINE
   // ════════════════════════════════════════════════════════════════════════
-  function runPipeline(rec, primaryName) {
+  function runPipeline(rec, primaryName, fileParts) {
     try {
       /* DEEP-AUDIT-II §10.4 — a parked companion belongs to ONE recording and is CONSUMED by it.
          These slots were cleared only by resetAll(), and the multi-file queue drain never cleared
@@ -560,6 +561,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           $('prog').classList.remove('show');
           return;
         }
+        r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
@@ -2753,7 +2755,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       plan.companionLanes[kind].forEach((parts) => {
         if (parts.length === 1)
           loader(parts[0]); // unchanged single-file path
-        else mergeFileParts(parts).then(loader); // concatenated multi-part stream
+        else
+          mergeFileParts(parts).then((file) => {
+            if (file) loader(file); // concatenated multi-part stream
+          });
       });
     });
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
@@ -2785,6 +2790,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           return Promise.resolve(f).then(
             (file) =>
               new Promise((res) => {
+                if (!file) return res(null); // each part was refused, and the page says so
                 const fr = new FileReader();
                 /* `stampMs` is a PROPERTY the picker reads off the candidate — it does not derive one
                    from the name. Omitting it makes every candidate unscoreable (§10.3) and the pick
@@ -3106,11 +3112,76 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function mergeFileParts(parts) {
     return Promise.all(parts.map((f) => f.text())).then((texts) => {
       const m = DSP.mergeMultipart(parts.map((f, i) => ({ name: f.name, text: texts[i] })))[0];
+      addPartGap(DSP.partsRefusedText([m]));
+      if (!m.parts) return null; // no part is left, so there is no file to load
       return new File([m.text], m.name, { type: 'text/plain' });
     });
   }
+  /* Two files hold the same bytes. A part of a night is large, so this reads one block at a time. */
+  async function sameBytes(a, b) {
+    if (a.size !== b.size) return false;
+    const BLOCK = 4 << 20;
+    for (let at = 0; at < a.size; at += BLOCK) {
+      const [x, y] = await Promise.all([a.slice(at, at + BLOCK).arrayBuffer(), b.slice(at, at + BLOCK).arrayBuffer()]);
+      const p = new Uint8Array(x),
+        q = new Uint8Array(y);
+      if (p.length !== q.length) return false;
+      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
+    }
+    return true;
+  }
+  /* The main ECG goes to the worker as files, so `mergeMultipart` does not see it. This is the same
+     rule for files: one copy of each part, and no copy of a part whose copies differ. */
+  async function settleFileParts(files) {
+    const keep = [],
+      refused = [];
+    const byPart = new Map();
+    files.forEach((f) => {
+      const n = DSP.partKey(f.name).part;
+      byPart.set(n, (byPart.get(n) || []).concat(f));
+    });
+    for (const [n, copies] of byPart) {
+      let same = true;
+      for (let i = 1; same && i < copies.length; i++) same = await sameBytes(copies[0], copies[i]);
+      if (same) keep.push(copies[0]);
+      else refused.push(n);
+    }
+    keep.fileParts = DSP.filePartsOf(
+      files.map((f) => f.name),
+      refused
+    );
+    return keep;
+  }
   function _processQueue() {
-    if (_loadQueue.length) loadECGFile(_loadQueue[0]);
+    if (!_loadQueue.length) return;
+    const files = _loadQueue[0];
+    const names = files.map((f) => f.name);
+    if (!DSP.partsDoubled(names).length) {
+      files.fileParts = DSP.filePartsOf(names, []);
+      loadECGFile(files);
+      return;
+    }
+    const base = DSP.partKey(names[0]).base;
+    settleFileParts(files).then(
+      (keep) => {
+        if (_loadQueue[0] !== files) return; // the reader cleared the page during the read
+        addPartGap(DSP.partsRefusedText([{ name: base, fileParts: keep.fileParts }]));
+        if (keep.length) {
+          _loadQueue[0] = keep;
+          loadECGFile(keep);
+          return;
+        }
+        showErr('Could not read ' + base + ': no part of it is left.');
+        _loadQueue.shift();
+        _processQueue();
+      },
+      (err) => {
+        if (_loadQueue[0] !== files) return;
+        showErr('Could not read ' + base + (err && err.message ? ': ' + err.message : '') + '.');
+        _loadQueue.shift();
+        _processQueue();
+      }
+    );
   }
   function recordingsSorted() {
     return Object.values(allRecordings).sort(_byStamp('t0Ms'));
@@ -3438,6 +3509,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     el.className = msg ? 'alert alert-red show' : 'alert';
     el.textContent = msg ? '⚠ ' + msg : '';
+  }
+  /* A refused part is known only after a read, so its sentence goes behind the one that is there. */
+  function addPartGap(msg) {
+    if (!msg) return;
+    const el = $('partGapLine');
+    const was = el && el.classList.contains('show') ? el.textContent.replace(/^⚠ /, '') : '';
+    showPartGap(was ? was + ' ' + msg : msg);
   }
   function showOK(m) {
     $('aOKmsg').textContent = m;

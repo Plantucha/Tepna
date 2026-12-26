@@ -275,7 +275,11 @@
       /* THE DEVICE-COUNTER RE-ANCHORS (declared 2026-12-19). The same refold dropped the key on 13 ECGDex
          and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
          A reader who loses it takes two fused device epochs for one. */
-      'clockResyncs'
+      'clockResyncs',
+      /* THE PARTS OF A SPLIT RECORDING (declared 2026-12-26). `{ got, total, absent[], refused[] }`:
+         two counts, part numbers and one enum reason. It holds no file name. Without it a recording
+         with an absent part reads as a complete one (§∅). */
+      'fileParts'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
@@ -406,7 +410,8 @@
       'edgeSettle',
       'epochGridStartMs',
       'epochGridSource',
-      'clockResyncs'
+      'clockResyncs',
+      'fileParts'
     ]
   };
 

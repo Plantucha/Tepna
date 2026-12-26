@@ -53,6 +53,7 @@ const {
   lombScargle,
   mergeMultipart,
   partsAbsentText,
+  partsRefusedText,
   parseRRInput,
   PD_SYNTH_HEADER,
   pdExcludeRuns,
@@ -241,8 +242,9 @@ function loadRawFiles(fileList) {
         }
         return true;
       });
-      showPartGap(partsAbsentText(list.map((it) => it.name)));
+      const _absentText = partsAbsentText(list.map((it) => it.name));
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
+      showPartGap([_absentText, partsRefusedText(list)].filter(Boolean).join(' '));
       const _before = Object.assign({}, allRecordings);
       const _keysBefore = new Set(Object.keys(allRecordings));
       const _rawBox = document.getElementById('rawPaste');
@@ -256,6 +258,7 @@ function loadRawFiles(fileList) {
         document.getElementById('rawPaste').value = it.text;
         _curFname = it.name;
         _curSeamsText = _pdPickSeams(it.name, _seamDrops);
+        _curFileParts = it.fileParts || null;
         const _why = calculate(); // stores into allRecordings + sets active
         if (_why) _unread.push(it.name + ' — ' + _why);
         if (activeKey == null || allRecordings[activeKey] === _before[activeKey]) return; // refused, nothing stored
@@ -267,6 +270,7 @@ function loadRawFiles(fileList) {
       });
       _curFname = null;
       _curSeamsText = null;
+      _curFileParts = null;
       /* Each `calculate` clears the alerts, so a refused file followed by a good one left no message. */
       if (_unread.length && list.length > 1) showErr('Not loaded: ' + _unread.join(' · '));
       if (!list.length && _seamDrops.length) showErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
@@ -328,6 +332,8 @@ let activeKey = null,
   /* the sidecar BYTES for the stream `calculate()` is about to read, set by the drop lane beside
      `_curFname` and cleared with it — the same carrier idiom, so no call signature changes. */
   _curSeamsText = null,
+  /* which parts of a split recording that stream holds — null for a file that is not split */
+  _curFileParts = null,
   /* The key a recomputation keeps. An undated record has no stamp to find itself again by. */
   _curKey = null,
   _rawSeen = null; // the text of the last calculation, as the input box holds it
@@ -825,12 +831,14 @@ function recalculateActive() {
   el.value = src.raw;
   _curFname = src.fname;
   _curSeamsText = src.seamsText;
+  _curFileParts = src.fileParts;
   _curKey = activeKey;
   try {
     return calculate();
   } finally {
     _curFname = null;
     _curSeamsText = null;
+    _curFileParts = null;
     _curKey = null;
   }
 }
@@ -1435,6 +1443,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     q75: quant(a, 0.75)
   };
   if (_curFname) lastResult.fname = _curFname;
+  if (_curFileParts) lastResult.fileParts = _curFileParts;
   // keep the cleaned interval series + stamps so a second signal can be beat-matched
   lastResult._series = {
     vals: a.slice(),
@@ -1456,7 +1465,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const _key = lastResult.t0Ms != null ? String(lastResult.t0Ms) : _curKey != null ? _curKey : 'rec_' + ++_recSeq;
   lastResult._key = _key;
   allRecordings[_key] = lastResult;
-  _recInputs.set(_key, { raw, fname: _curFname, seamsText: _curSeamsText });
+  _recInputs.set(_key, { raw, fname: _curFname, seamsText: _curSeamsText, fileParts: _curFileParts });
   activeKey = _key;
 
   renderContext(lastResult);

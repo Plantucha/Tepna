@@ -77257,6 +77257,9 @@
           return {};
         };
         store.DexClock = env.DexClock;
+        store.showPartGap = function (m) {
+          store.gapLine = m;
+        };
         store.console = { warn: quiet, log: quiet, info: quiet };
         store.welltoryData = null;
         store.cmpData = null;
@@ -77291,7 +77294,9 @@
             if (typeof k !== 'string') return undefined;
             if (k in t) return t[k];
             if (k in B) return B[k];
-            return k in globalThis && /^(Object|Array|Math|Number|String|Set|Map|Date|JSON|RegExp|Uint8Array|Float64Array|isFinite|isNaN|undefined|NaN|Infinity)$/.test(k) ? globalThis[k] : quiet;
+            return k in globalThis && /^(Object|Boolean|Array|Math|Number|String|Set|Map|Date|JSON|RegExp|Uint8Array|Float64Array|isFinite|isNaN|undefined|NaN|Infinity)$/.test(k)
+              ? globalThis[k]
+              : quiet;
           }
         });
         store.window = scope;
@@ -77328,6 +77333,9 @@
           },
           r: function () {
             return store.lastResult;
+          },
+          gap: function () {
+            return store.gapLine;
           },
           errs: errs
         };
@@ -77424,6 +77432,37 @@
         JSON.stringify([r.hrvReason, r.sdann, r.sdnnIdx, r.respRate, r.lsTP, r.mx, r.amo50])
       );
       T.ok('…and its result object carries no window note', !('siBasis' in r), JSON.stringify(r.siBasis));
+
+      /* THE PARTS OF A SPLIT RECORDING reach the result, the Mode control and the export. */
+      var PART = function (k) {
+        return 'Polar_H10_AAAA_20260601_070000_RR_part0' + k + 'of03.txt';
+      };
+      var partsIn = function (x) {
+        return JSON.stringify(((env.PulseDex.buildNodeExport(x || {}, {}) || {}).recording || {}).fileParts);
+      };
+      P = page();
+      P.drop([
+        [PART(1), rec(1200, 7, 950)],
+        [PART(2), rec(1200, 8, 950)],
+        [PART(2), rec(1200, 8, 960)]
+      ]);
+      var WANT = '{"got":1,"total":3,"absent":[3],"refused":[{"part":2,"reason":"part-conflict"}]}';
+      T.eq('🔴 a split recording names its absent part and its refused part in the export', partsIn(P.r()), WANT);
+      T.eq(
+        '…and on the page, in one line',
+        P.gap(),
+        'Polar_H10_AAAA_20260601_070000_RR.txt is not complete: part 3 of 3 is not in this drop. The results leave out that time. Polar_H10_AAAA_20260601_070000_RR.txt holds part 2 more than once, and the copies differ. The results use no copy and leave out that time.'
+      );
+      P.mode('morning');
+      T.eq('…and Mode keeps them', partsIn(P.r()), WANT);
+      P = page();
+      P.drop([[PART(1), rec(1200, 7, 950)]]);
+      T.eq('PRE · one part alone names the two absent ones', partsIn(P.r()), '{"got":1,"total":3,"absent":[2,3],"refused":[]}');
+      P.type(rec(1200, 9, 940));
+      P.mode('auto');
+      T.eq('…but text that the reader types after it takes none of it', partsIn(P.r()), undefined);
+      P.drop([['Polar_H10_AAAA_20260602_070000_RR.txt', rec(1200, 7, 950).replace(/2026-06-01/g, '2026-06-02')]]);
+      T.eq('CONTROL · the next recording, which is not split, takes none of it', partsIn(P.r()), undefined);
 
       P = page();
       P.drop([
@@ -84872,7 +84911,7 @@
         T.ok(
           'the small-file path delegates to ECGDSP.parseECG on BOTH branches (the third copy is deleted)',
           (app.match(/DSP\.parseECG\(e\.target\.result/g) || []).length === 2 &&
-            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name\s*\)/.test(app),
+            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name\s*(?:,\s*files\.fileParts\s*)?\)/.test(app),
           'the small-file branch must reach ECGDSP.parseECG with and without a sidecar, never a local parse'
         );
         T.ok('no app-local timestamp parser survives — one parse site, in the DSP', !/function parseTSfloat/.test(app), 'parseTSfloat is back; an unused parser is a mirror waiting for a caller');
@@ -146310,7 +146349,218 @@
         );
         T.eq(nm + ' CONTROL · no sentence for complete or single files', D.partsAbsentText(['cap_RR_part01of01.txt', 'other_RR.txt']), '');
         T.ok(nm + ' a huge total in a file name does not stop the page', D.partsAbsent(['cap_RR_part1of999999999.txt'])[0].absent.length < 10000);
+        /* A PART THAT IS IN A DROP TWICE (row 2026-12-24-a-part-that-is-in-a-drop-twice-is-joined-twice). */
+        var p1 = part(1, 3, H + '\n' + r(1, 801)),
+          p2 = part(2, 3, H + '\n' + r(2, 802)),
+          p2x = part(2, 3, H + '\n' + r(2, 902)),
+          p3 = part(3, 3, H + '\n' + r(3, 803));
+        var twice = fold([p1, p2, p3, p2]);
+        T.eq(nm + ' two equal copies of a part are one part', twice.text, [H, r(1, 801), r(2, 802), r(3, 803)].join('\n'));
+        T.eq(nm + ' …and the count is of parts, not of files', JSON.stringify([twice.parts, twice.fileParts]), '[3,{"got":3,"total":3,"absent":[],"refused":[]}]');
+        var clash = fold([p1, p2, p2x, p3]);
+        T.eq(nm + ' two copies that differ are both left out', clash.text, [H, r(1, 801), r(3, 803)].join('\n'));
+        T.eq(nm + ' …the part is refused by name, and it is not called absent', JSON.stringify(clash.fileParts), '{"got":2,"total":3,"absent":[],"refused":[{"part":2,"reason":"part-conflict"}]}');
+        T.eq(nm + ' …a third copy equal to the first does not clear the refusal', fold([p1, p2, p2x, p2, p3]).text, clash.text);
+        T.eq(
+          nm + ' the page sentence names the refused part',
+          D.partsRefusedText([clash]),
+          'cap_RR.txt holds part 2 more than once, and the copies differ. The results use no copy and leave out that time.'
+        );
+        T.eq(nm + ' CONTROL · no sentence when no part is refused', D.partsRefusedText([twice, { name: 'other_RR.txt', text: '1' }]), '');
+        T.eq(
+          nm + ' a refused FIRST part leaves the header of the next one',
+          fold([part(1, 2, H + '\n' + r(1, 801)), part(1, 2, H + '\n' + r(1, 901)), part(2, 2, H + '\n' + r(2, 802))]).text,
+          H + '\n' + r(2, 802)
+        );
+        var none = fold([part(1, 1, '801'), part(1, 1, '901')]);
+        T.eq(nm + ' with each part refused the file is still named, and it holds no row', JSON.stringify([none.name, none.text, none.parts]), '["cap_RR.txt","",0]');
+        T.eq(
+          nm + ' the doubled parts are named by recording and number',
+          JSON.stringify(D.partsDoubled([p1.name, p2.name, p2.name, 'x_RR_part02of03.txt', 'x_RR.txt', 'x_RR.txt'])),
+          '[{"base":"cap_RR.txt","part":2}]'
+        );
+        T.eq(nm + ' a file that is not a part states nothing about parts', D.filePartsOf(['cap_RR.txt'], []), null);
       });
+      /* THE EXPORT NAMES AN ABSENT PART (row 2026-12-24-the-export-does-not-name-an-absent-part). */
+      var FP = { got: 1, total: 3, absent: [3], refused: [{ part: 2, reason: 'part-conflict' }] };
+      var EX = env.ECGDSP,
+        PX = env.PPGDSP,
+        BX = env.PulseDex && env.PulseDex._bare;
+      var recs = function (nm, res, builders) {
+        builders.forEach(function (b) {
+          var plain = b[1](res);
+          T.ok(nm + ' ' + b[0] + ' CONTROL · a recording that is not split has no such field', !('fileParts' in plain.recording));
+          var had = res.fileParts;
+          res.fileParts = FP;
+          var out = b[1](res);
+          res.fileParts = had;
+          T.eq(nm + ' ' + b[0] + ' names the absent and the refused part', JSON.stringify(out.recording.fileParts), JSON.stringify(FP));
+          delete out.recording.fileParts;
+          var still = function (o) {
+            return JSON.stringify(o.recording);
+          };
+          T.eq(nm + ' ' + b[0] + ' …and the field moves no other key of the recording', still(out), still(plain));
+        });
+      };
+      var AT = { generated: '2026-01-01T00:00:00.000Z' };
+      if (EX && typeof EX.genSynthetic === 'function')
+        recs('ECGDex', EX.analyze(EX.genSynthetic({ durSec: 300, seed: 20261226 })), [
+          ['node export', (x) => EX.buildNodeExport(x, AT)],
+          ['summary export', (x) => EX.buildSummaryExport(x, AT)],
+          ['series export', (x) => EX.buildSeriesExport([x], AT).recordings[0]]
+        ]);
+      else T.ok('ECGDSP.genSynthetic present', false);
+      if (PX && typeof PX.parsePPG === 'function') {
+        /* 90 s of a made-up pulse at 60 a minute, in three channels. */
+        var ppgRows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var q = 0; q < 90 * 55; q++) {
+          var ms = Math.round((q * 1000) / 55),
+            v = Math.round(100000 + 900 * Math.sin((2 * Math.PI * ms) / 1000) + 300 * Math.sin((4 * Math.PI * ms) / 1000));
+          ppgRows.push(new Date(Date.UTC(2026, 6, 1) + ms).toISOString().slice(0, 23) + ';' + ms * 1e6 + ';' + v + ';' + (v + 50) + ';' + (v - 50) + ';1000');
+        }
+        recs('PpgDex', PX.analyze(PX.parsePPG(ppgRows.join('\n'))), [
+          ['node export', (x) => PX.buildNodeExport(x, AT)],
+          ['summary export', (x) => PX.buildSummaryExport(x, AT)],
+          ['series export', (x) => PX.buildSeriesExport([x], AT).sessions[0]]
+        ]);
+      } else T.ok('PPGDSP.parsePPG present', false);
+      if (BX && env.PulseDex.buildNodeExport) recs('PulseDex', { rmssd: 30, t0Ms: Date.UTC(2026, 0, 2) }, [['node export', (x) => env.PulseDex.buildNodeExport(x, AT)]]);
+      else T.ok('PulseDex.buildNodeExport present', false);
+      var DXs = env.DexExport;
+      if (DXs && typeof DXs.scrubExport === 'function') {
+        var scrd = DXs.scrubExport({ schema: { name: 'ganglior.node-export' }, recording: { source: 'ecg', fileParts: FP } });
+        T.eq('the shared scrub keeps the field', JSON.stringify(scrd.recording.fileParts), JSON.stringify(FP));
+        var scrs = DXs.scrubExport({ schema: { name: 'ganglior.node-export' }, recordings: [{ schema: {}, recording: { source: 'ecg', fileParts: FP } }] });
+        T.eq('…and in each element of a series export', JSON.stringify(scrs.recordings[0].recording.fileParts), JSON.stringify(FP));
+      } else T.ok('DexExport.scrubExport present', false);
+    });
+    group('Split recordings on the page — PpgDex and ECGDex carry the parts to the export', 'ppgdex-app · ecgdex-app · multi-part', function (T) {
+      var SRC = env.sources || {},
+        ppg = SRC['ppgdex-app.js'] || '',
+        ecg = SRC['ecgdex-app.js'] || '';
+      if (!ppg.trim() || !ecg.trim()) {
+        T.skip('the two load roads', 'sources not provided in this runner');
+        return;
+      }
+      T.ok(
+        'PpgDex · the analysis keeps what the merge says about the parts',
+        /r = DSP\.analyze\(rec, progress\);[\s\S]{0,200}?r\.fileParts = pf\.fileParts \|\| null;/.test(ppg),
+        'no carry after analyze'
+      );
+      T.ok(
+        'PpgDex · the page line holds the absent and the refused parts of the merged list',
+        /parsed = DSP\.mergeMultipart\(parsed\);[^\n]*\n\s*showPartGap\(\[absentText, DSP\.partsRefusedText\(parsed\)\]/.test(ppg),
+        'the sentence is not built from the merge'
+      );
+      T.ok('ECGDex · the analysis keeps the parts', /r\.fileParts = fileParts \|\| null;[^\n]*\n\s*RESULT = r;/.test(ecg), 'no carry after analyze');
+      T.eq('ECGDex · both load lanes hand the parts to the analysis', (ecg.match(/,\s*files\.fileParts\s*\)/g) || []).length, 2);
+      /* The queue runs here on stubs. `await` reads a plain value, because each stub gives one, and
+         `Promise.all` is the list itself. The rewrite is counted, so a moved `await` shows. */
+      var i = ecg.indexOf('  async function sameBytes('),
+        j = i < 0 ? -1 : ecg.indexOf('\n  function recordingsSorted(', i);
+      var src = j < 0 ? '' : ecg.slice(i, j);
+      T.eq('the queue is readable, with its two awaits', (src.match(/\bawait /g) || []).length, 2);
+      if (!src) return;
+      T.eq('…and one caller that waits for the files', src.split('settleFileParts(files).then(').length - 1, 1);
+      src = src
+        .replace(/async function/g, 'function')
+        .replace(/\bawait /g, '')
+        .replace('settleFileParts(files).then(', 'settled(settleFileParts, files).then(');
+      var file = function (name, text) {
+        var bytes = Uint8Array.from(text, function (c) {
+          return c.charCodeAt(0);
+        });
+        return {
+          name: name,
+          size: bytes.length,
+          text0: text,
+          slice: function (a, b) {
+            return {
+              arrayBuffer: function () {
+                if (text === 'UNREADABLE') throw new Error('permission denied');
+                return bytes.slice(a, b).buffer;
+              }
+            };
+          }
+        };
+      };
+      var run = function (queue, during) {
+        var got = { loads: [], errs: [], gap: [] };
+        var api = new Function(
+          'DSP',
+          'Promise',
+          'settled',
+          'loadECGFile',
+          'showErr',
+          'addPartGap',
+          'queue',
+          'var _loadQueue = queue;\n' + src + '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'
+        )(
+          env.ECGDSP,
+          {
+            all: function (l) {
+              return l;
+            }
+          },
+          function (fn, files) {
+            var v,
+              bad = null;
+            try {
+              v = fn(files);
+            } catch (e) {
+              bad = e;
+            }
+            if (during) during(api);
+            return {
+              then: function (ok, no) {
+                if (bad) no(bad);
+                else ok(v);
+              }
+            };
+          },
+          function (files) {
+            got.loads.push([
+              files
+                .map(function (f) {
+                  return f.text0;
+                })
+                .join('+'),
+              files.fileParts
+            ]);
+          },
+          function (m) {
+            got.errs.push(m);
+          },
+          function (m) {
+            if (m) got.gap.push(m);
+          },
+          queue
+        );
+        api.go();
+        return got;
+      };
+      var n = function (k, of) {
+        return 'cap_ECG_part0' + k + 'of0' + of + '.txt';
+      };
+      var g = run([[file(n(1, 3), 'aa'), file(n(3, 3), 'cc')]]);
+      T.eq('ECGDex · an absent part goes with the files to the analysis', JSON.stringify(g.loads), '[["aa+cc",{"got":2,"total":3,"absent":[2],"refused":[]}]]');
+      g = run([[file(n(1, 3), 'aa'), file(n(2, 3), 'bb'), file(n(2, 3), 'bb'), file(n(3, 3), 'cc')]]);
+      T.eq('ECGDex · two equal copies of a part load once', JSON.stringify([g.loads, g.gap]), '[[["aa+bb+cc",{"got":3,"total":3,"absent":[],"refused":[]}]],[]]');
+      g = run([[file(n(1, 3), 'aa'), file(n(2, 3), 'bb'), file(n(2, 3), 'bx'), file(n(3, 3), 'cc')]]);
+      T.eq('ECGDex · two copies of one size that differ load in no copy', JSON.stringify(g.loads), '[["aa+cc",{"got":2,"total":3,"absent":[],"refused":[{"part":2,"reason":"part-conflict"}]}]]');
+      T.ok('…and the page says so', g.gap.length === 1 && /^cap_ECG\.txt holds part 2 more than once/.test(g.gap[0]), JSON.stringify(g.gap));
+      g = run([[file(n(1, 2), 'aa'), file(n(1, 2), 'aaa'), file(n(2, 2), 'bb')]]);
+      T.eq('ECGDex · two copies of a different size differ', g.loads[0] && g.loads[0][0], 'bb');
+      g = run([[file(n(1, 2), ''), file(n(1, 2), 'aa'), file(n(2, 2), 'bb')]]);
+      T.eq('ECGDex · …and an empty copy is not equal to a full one', g.loads[0] && g.loads[0][0], 'bb');
+      g = run([[file(n(1, 1), 'aa'), file(n(1, 1), 'ab')], [file('next_ECG.txt', 'nn')]]);
+      T.eq('ECGDex · with no part left it says so, and the next recording loads', JSON.stringify([g.errs, g.loads]), '[["Could not read cap_ECG.txt: no part of it is left."],[["nn",null]]]');
+      g = run([[file(n(1, 1), 'UNREADABLE'), file(n(1, 1), 'UNREADABLE')], [file('next_ECG.txt', 'nn')]]);
+      T.eq('ECGDex · a copy that cannot be read names the file, and the next recording loads', JSON.stringify([g.errs, g.loads.length]), '[["Could not read cap_ECG.txt: permission denied."],1]');
+      g = run([[file(n(1, 1), 'aa'), file(n(1, 1), 'aa')]], function (api) {
+        api.clear();
+      });
+      T.eq('ECGDex · a page that was cleared during the read loads nothing', JSON.stringify([g.loads, g.errs, g.gap]), '[[],[],[]]');
     });
 
     /* ════ 25 · EMPTY / ALL-ZERO ONBOARD STREAM → EXPLICIT NULL (INGEST-AUDIT §3) ════

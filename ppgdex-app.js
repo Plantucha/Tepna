@@ -215,8 +215,9 @@ import { PPGUI } from './ppgdex-render.js';
             }
           }
         }
-        showPartGap(DSP.partsAbsentText(parsed.map((p) => p.name)));
+        const absentText = DSP.partsAbsentText(parsed.map((p) => p.name));
         parsed = DSP.mergeMultipart(parsed); // fold `…_partNNofMM.txt` into one stream per base
+        showPartGap([absentText, DSP.partsRefusedText(parsed)].filter(Boolean).join(' '));
         // §1 (ECG-INGEST-FOLLOWUPS-III): the loadFiles ORCHESTRATION — classify → foreign/skip set-aside →
         // duplicate-session de-dupe → per-primary device-ELIGIBILITY — is now the shared, headless, NAME-only
         // DexIngest.planIngestPpg (dex-ingest.js), the SAME source a Dex-Test-Suite group covers DIRECTLY (the
@@ -353,6 +354,7 @@ import { PPGUI } from './ppgdex-render.js';
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
+            r.fileParts = pf.fileParts || null; // which parts of a split recording the export must name
           } catch (e) {
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
