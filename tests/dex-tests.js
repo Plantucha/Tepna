@@ -28192,6 +28192,168 @@
         T.eq('ECGMorph.analyze passes opts.sqiType to the type floor', JSON.stringify(an.types), JSON.stringify(types(m, true)));
       }
     });
+    group('ECGDex main wave — an inverted lead gives the beats of the upright one, with opposite heights (synthetic)', 'ecgdex-dsp · mainWaveDirection · detectOriented', function (T) {
+      /* Rows of #28482 and #28495. Both detectors accept a positive lobe only, so each beat of an inverted lead sat
+         about 32 ms late, its score fell under the type floor, and all PVCs read `U`. The samples now turn over when
+         the main wave clearly points down (ratio 3 or more). Made-up ECG at 130 Hz only. */
+      var D = env.ECGDSP;
+      if (!D || typeof D.detectOriented !== 'function' || typeof D.genSynthetic !== 'function') {
+        T.skip('ECGDSP.detectOriented unavailable');
+        return;
+      }
+      var FS = 130,
+        sd = 1;
+      function rnd() {
+        sd = (sd * 1103515245 + 12345) & 0x7fffffff;
+        return sd / 0x7fffffff;
+      }
+      function gauss() {
+        return Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283185 * rnd());
+      }
+      function neg(x) {
+        return Int16Array.from(x, function (v) {
+          return v === -32768 ? 32767 : -v;
+        });
+      }
+      /* Usual beats: P, R, S of `sr` times R, T. */
+      function rec(sr, noise, seed, sec) {
+        sd = seed;
+        var N = FS * sec,
+          y = new Float64Array(N);
+        for (var t = 0.6; t < sec - 1; t += 0.85 + 0.03 * gauss())
+          [
+            [120, -0.17, 0.02],
+            [1000, 0, 0.011],
+            [-1000 * sr, 0.035, 0.012],
+            [250, 0.26, 0.045]
+          ].forEach(function (w) {
+            for (var i = Math.max(0, Math.floor((t + w[1] - 0.2) * FS)); i < Math.min(N, (t + w[1] + 0.2) * FS); i++) {
+              var d = (i / FS - t - w[1]) / w[2];
+              y[i] += w[0] * Math.exp(-0.5 * d * d);
+            }
+          });
+        return Int16Array.from(y, function (v) {
+          return v + noise * gauss();
+        });
+      }
+      function join() {
+        var parts = Array.prototype.slice.call(arguments),
+          n = parts.reduce(function (a, p) {
+            return a + p.length;
+          }, 0),
+          out = new Int16Array(n),
+          at = 0;
+        parts.forEach(function (p) {
+          out.set(p, at);
+          at += p.length;
+        });
+        return out;
+      }
+      var plain = function (x) {
+        var bp = D.bandpass(x, FS);
+        return Array.from(D.detectPeaks(x, bp, FS));
+      };
+      var same = function (a, b) {
+        return JSON.stringify(Array.from(a)) === JSON.stringify(Array.from(b));
+      };
+
+      // 1 · a whole record with early beats, upright and inverted
+      var g = D.genSynthetic({ durSec: 1800, scenario: 'ambulatory', seed: 91001 }),
+        up = D.analyze({ int16: g.int16, fs: FS }),
+        inv = D.analyze({ int16: neg(g.int16), fs: FS });
+      T.eq('the upright record is not turned over', up.mainWave.turnedOver, false);
+      T.eq('the inverted record is turned over', inv.mainWave.turnedOver, true);
+      T.ok('the record holds PVCs, so the next legs examine them (' + up.morph.nPVC + ')', up.morph.nPVC >= 2);
+      T.eq('the inverted record gives the same count of PVCs', inv.morph.nPVC, up.morph.nPVC);
+      T.ok('the inverted record gives the same type for each beat', same(inv.morph.types, up.morph.types));
+      T.ok('the inverted record gives the same beat places', same(D.detectOriented(neg(g.int16), FS).peaks, D.detectOriented(g.int16, FS).peaks));
+      ['st', 'Ramp', 'Tamp', 'Pamp'].forEach(function (k) {
+        T.ok(k + ' has the opposite sign, as recorded (' + up.morph.delin[k] + ')', up.morph.delin[k] !== 0 && inv.morph.delin[k] === -up.morph.delin[k]);
+      });
+      ['qrsDur', 'qt', 'pr'].forEach(function (k) {
+        T.ok(k + ' does not move (' + up.morph.delin[k] + ')', up.morph.delin[k] != null && inv.morph.delin[k] === up.morph.delin[k]);
+      });
+      T.eq('the rail count reads the samples as recorded', JSON.stringify(inv.ecgRail.samples), JSON.stringify(up.ecgRail.samples));
+
+      // 2 · a usual beat does not move, at the deepest S wave of the table and with noise
+      [0.3, 1.2, 2.4].forEach(function (sr) {
+        [0, 100].forEach(function (nz) {
+          var x = rec(sr, nz, 777 + nz, 240),
+            o = D.detectOriented(x, FS);
+          T.ok('S/R ' + sr + ', noise ' + nz + ': ratio ' + o.wave.ratio.toFixed(2) + ', and no beat moves', o.wave.turnedOver === false && same(o.peaks, plain(x)));
+        });
+      });
+
+      // 3 · S four times R: every beat moves by one constant time, and none is lost
+      var deep = rec(4, 0, 5, 240),
+        dO = D.detectOriented(deep, FS),
+        dP = plain(deep);
+      T.eq('S/R 4 is turned over', dO.wave.turnedOver, true);
+      T.eq('S/R 4 keeps the count of beats', dO.peaks.length, dP.length);
+      var shift = Array.from(dO.peaks, function (v, k) {
+        return v - dP[k];
+      });
+      T.ok(
+        'S/R 4 moves all beats by one time, to within a sample (' + Math.min.apply(null, shift) + ' to ' + Math.max.apply(null, shift) + ')',
+        Math.max.apply(null, shift) - Math.min.apply(null, shift) <= 1 && Math.min.apply(null, shift) > 0
+      );
+
+      // 4 · the wave turns over in the middle: no sign serves both parts
+      var half = rec(0.3, 0, 11, 900),
+        two = join(neg(rec(0.3, 0, 12, 1300)), half),
+        mixed = D.detectOriented(two, FS);
+      T.eq('a record that turns over names the reason', mixed.wave.reason, 'main-wave-direction-changes');
+      T.ok('...although most of its beats point down (' + mixed.wave.ratio.toFixed(2) + ')', mixed.wave.ratio >= 3 && !mixed.wave.turnedOver);
+      T.ok('...and it keeps its beats', same(mixed.peaks, plain(two)));
+
+      // 5 · noise has no direction, and neither has a thin block
+      sd = 21;
+      var walk = 0,
+        noise = Int16Array.from({ length: 600 * FS }, function () {
+          walk = 0.7 * walk + 60 * gauss(); // muscle-like: each sample keeps a part of the last one
+          return walk;
+        }),
+        night = join(neg(rec(0.3, 0, 13, 600)), noise, neg(rec(0.3, 0, 14, 1800))),
+        nW = D.detectOriented(night, FS).wave;
+      T.ok('the block of noise holds beats of the detector, so the leg examines a vote', plain(noise).length >= 60);
+      var nR = D.mainWaveDirection(noise, plain(noise), FS).ratio;
+      T.ok('...and its ratio is below 1, so a limit of 1 reads it as up (' + nR.toFixed(2) + ')', nR < 1);
+      T.ok('one block of noise does not stop the turn', nW.blocksUp === 0 && nW.turnedOver === true);
+      var beats = [],
+        x5 = neg(rec(0.3, 0, 15, 640));
+      x5.set(rec(0.3, 0, 16, 40), 600 * FS);
+      beats = plain(x5);
+      var thin = D.mainWaveDirection(x5, beats, FS);
+      T.ok('a block of fewer than 60 beats has no vote', thin.blocksUp === 0 && thin.blocksDown === 1);
+      T.eq('...so the record still turns over', thin.turnedOver, true);
+
+      // 6 · absence
+      var none = D.mainWaveDirection(new Int16Array(1000), [100, 500, null, NaN, 5000], FS);
+      T.eq('a flat stretch has no direction', none.ratio, null);
+      T.eq('...with a reason', none.reason, 'no-beat-to-read');
+      T.eq('...and it is not turned over', none.turnedOver, false);
+      T.eq('a ratio from 1 to 3 says that the direction is not clear', D.detectOriented(neg(rec(0.6, 0, 17, 120)), FS).wave.reason, 'main-wave-direction-not-clear');
+      var edge = neg(rec(0.3, 0, 18, 120));
+      for (var e = 0; e < edge.length; e++) edge[e] = edge[e] < -900 ? -32768 : edge[e];
+      T.ok(
+        'a sample of -32768 becomes the highest sample, and not the lowest',
+        D.detectOriented(edge, FS).wave.turnedOver && same(D.detectOriented(edge, FS).peaks, D.detectOriented(neg(edge), FS).peaks)
+      );
+
+      if (typeof D.buildNodeExport === 'function') {
+        var q = D.buildNodeExport(inv, { rich: true }).quality.mainWave;
+        T.eq('the export names the turn', q.turnedOver, true);
+        T.ok('...beside the ratio and the count of beats (' + q.downOverUp + ', ' + q.nBeats + ')', q.downOverUp >= 3 && q.nBeats > 1000 && q.reason === null);
+        T.eq('the summary export carries the same block', JSON.stringify(D.buildSummaryExport(inv, {}).quality.mainWave), JSON.stringify(q));
+      } else T.skip('buildNodeExport unavailable');
+
+      // 7 · the workers take the same road, and the export and the page name the direction
+      var src = env.sources || {};
+      ['pat-feasibility-worker.js', 'sensor-trio-worker.js'].forEach(function (f) {
+        if (!src[f]) return T.skip(f + ' source not in this lane');
+        T.ok(f + ' calls detectOriented and no detector of its own', src[f].indexOf('ECGDSP.detectOriented(') > 0 && src[f].indexOf('ECGDSP.detectPeaks(') < 0);
+      });
+    });
     group('ECGDex R placement — an inverted beat lands on its main lobe, and the usual beat does not move (synthetic)', 'ecgdex-dsp · refinePeaks · polarity', function (T) {
       /* Row 2026-12-24-ecgdex-places-an-inverted-beat-off-its-peak (Tern #22983, #23085, #23093). The first
          pass of `refinePeaks` snaps to the largest `bp`, so an inverted beat sat on a side lobe, 50–105 ms off.

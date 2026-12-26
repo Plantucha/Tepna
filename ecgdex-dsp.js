@@ -1185,6 +1185,82 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
+  //  THE DIRECTION OF THE MAIN WAVE — decided once for the record, before the beats are placed.
+  // ════════════════════════════════════════════════════════════════════════
+  /* Both detectors accept a positive lobe only. With the electrodes the other way round, each beat then sits on a side
+     lobe about 32 ms late. Its beat score falls under the floor for a type, and a PVC loses its name (Tern #28495).
+     The shape cannot give the polarity, because an inverted lead of shape X IS an upright lead of shape −X. It gives the
+     direction of the main wave only, so nothing here names an electrode.
+     The ratio is the reach below the local median over the reach above it, one figure per beat, and the median of all
+     beats. A usual upright beat with S/R up to 2.4 reads under 2.6 with noise, so the samples turn over from 3 only.
+     Between 1 and 3 the shape does not decide, and nothing moves. A record that points down in some blocks and up in
+     others keeps its samples too: one sign cannot serve both parts. */
+  const EC_BEAT_AROUND_SEC = 0.2; // each side of the beat, for its local median
+  const EC_BEAT_DOWN_SEC = 0.06; // each side of the index, for the reach of the wave
+  const EC_WAVE_TURN = 3; // the ratio from which the main wave clearly points down
+  /* The ratio below which a block clearly points up. It is not 1: the detectors also find beats in noise, on positive
+     lobes, and a block of noise alone reads 0.87 to 0.95. At a limit of 1 such a block outvoted a whole inverted night. */
+  const EC_WAVE_UP = 0.7;
+  const EC_WAVE_BLOCK_SEC = 600;
+  const EC_WAVE_BLOCK_BEATS = 60; // a block with fewer beats has no vote
+  /** @param {Int16Array|Float32Array|Float64Array} int16 @param {ArrayLike<number>} idx @param {number} fs */
+  function mainWaveDirection(int16, idx, fs) {
+    const N = int16.length,
+      around = Math.round(EC_BEAT_AROUND_SEC * fs),
+      reach = Math.max(2, Math.round(EC_BEAT_DOWN_SEC * fs)),
+      mid = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+    /** @type {number[]} */
+    const all = [];
+    /** @type {number[][]} */
+    const blocks = [];
+    for (let k = 0; k < idx.length; k++) {
+      const c = Math.round(idx[k]);
+      if (!(c >= 0 && c < N)) continue;
+      const m = mid(int16.slice(Math.max(0, c - around), Math.min(N, c + around + 1)));
+      let lo = m,
+        hi = m;
+      for (let i = Math.max(0, c - reach); i <= Math.min(N - 1, c + reach); i++) {
+        if (int16[i] < lo) lo = int16[i];
+        if (int16[i] > hi) hi = int16[i];
+      }
+      if (lo === hi) continue; // a flat stretch has no wave, so it has no direction
+      const r = (m - lo) / Math.max(1, hi - m); // 1 µV is one count: a wave with nothing above it stays finite
+      all.push(r);
+      const b = Math.floor(c / (EC_WAVE_BLOCK_SEC * fs));
+      (blocks[b] = blocks[b] || []).push(r);
+    }
+    const votes = blocks.filter((b) => b && b.length >= EC_WAVE_BLOCK_BEATS).map(mid);
+    const down = votes.filter((r) => r >= EC_WAVE_TURN).length,
+      up = votes.filter((r) => r < EC_WAVE_UP).length;
+    const ratio = all.length ? mid(all) : null;
+    const reason = ratio == null ? 'no-beat-to-read' : down && up ? 'main-wave-direction-changes' : ratio >= 1 && ratio < EC_WAVE_TURN ? 'main-wave-direction-not-clear' : null;
+    return { ratio, turnedOver: reason == null && ratio != null && ratio >= EC_WAVE_TURN, reason, beats: all.length, blocksDown: down, blocksUp: up };
+  }
+  /** The block that both exports write. @param {any} w `mainWave` of a result */
+  function mainWaveExport(w) {
+    if (!w) return null;
+    return { downOverUp: w.ratio == null ? null : +w.ratio.toFixed(2), turnedOver: w.turnedOver, reason: w.reason, nBeats: w.beats };
+  }
+  /** The samples with the opposite sign. −32768 has no opposite in 16 bits, so it becomes 32767. */
+  function oppositeSamples(int16) {
+    const y = int16.slice();
+    for (let i = 0; i < y.length; i++) y[i] = y[i] === -32768 ? 32767 : -y[i];
+    return y;
+  }
+  /* THE ONE ROAD TO THE FIRST BEATS, for `analyze` and for each worker that runs the detectors itself. `bp` and `peaks`
+     come from the turned copy when `wave.turnedOver` is true. The caller reads PLACES from them, and each HEIGHT from
+     the samples as recorded. */
+  function detectOriented(int16, fs) {
+    const bp = bandpass(int16, fs),
+      peaks = detectPeaks(int16, bp, fs),
+      wave = mainWaveDirection(int16, peaks, fs);
+    if (!wave.turnedOver) return { bp, peaks, wave };
+    const copy = oppositeSamples(int16),
+      bpCopy = bandpass(copy, fs);
+    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave };
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
   //  SUB-SAMPLE R-PEAK REFINEMENT — parabolic vertex on the band-passed signal.
   //  delta = 0.5*(a-c)/(a-2b+c);  t = (i+delta)/fs.  Recovers ~Ts/10 (~0.8 ms).
   // ════════════════════════════════════════════════════════════════════════
@@ -3330,24 +3406,17 @@
      together: the lead is inverted when the typical beat reaches farther below its own local median than above it. The
      refined index of an inverted beat sits on a side lobe of the band-pass filter, so the lowest sample needs a wider
      search. An upright lead keeps the highest of five samples. */
-  const EC_BEAT_AROUND_SEC = 0.2; // each side of the beat, for its local median
-  const EC_BEAT_DOWN_SEC = 0.06; // each side of the index, for the lowest sample of an inverted beat
   function beatHeights(int16, idx, fs) {
     const N = int16.length,
-      around = Math.round(EC_BEAT_AROUND_SEC * fs),
-      down = Math.max(2, Math.round(EC_BEAT_DOWN_SEC * fs)),
-      mid = (list) => Array.from(list).sort((a, b) => a - b)[list.length >> 1];
+      down = Math.max(2, Math.round(EC_BEAT_DOWN_SEC * fs));
     const near = (c, w) => int16.slice(Math.max(0, c - w), Math.min(N, c + w + 1));
-    const at = Array.from(idx, (v) => (Number.isFinite(v) && v >= 0 && Math.round(v) < N ? Math.round(v) : null));
-    const lean = [];
-    for (const c of at) {
-      if (c === null) continue;
-      const m = mid(near(c, around)),
-        own = near(c, down);
-      lean.push(Math.max(...own) - m - (m - Math.min(...own)));
-    }
-    const inverted = lean.length > 0 && mid(lean) < 0;
-    return at.map((c) => (c === null ? null : inverted ? -Math.min(...near(c, down)) : Math.max(...near(c, 2))));
+    const ratio = mainWaveDirection(int16, idx, fs).ratio,
+      inverted = ratio != null && ratio > 1;
+    return Array.from(idx, (v) => {
+      if (!(Number.isFinite(v) && v >= 0 && Math.round(v) < N)) return null;
+      const c = Math.round(v);
+      return inverted ? -Math.min(...near(c, down)) : Math.max(...near(c, 2));
+    });
   }
   function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs) {
     const n = nn.length;
@@ -4915,9 +4984,8 @@
     /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
     const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
-    const bp = bandpass(int16, fs);
+    const { bp, peaks, wave: mainWave } = detectOriented(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
-    const peaks = detectPeaks(int16, bp, fs);
     if (peaks.length < 12) throw new Error('Too few R-peaks detected — signal may be flat or not ECG.');
     const peaksB = detectPeaksB(bp, fs);
     prog(34, 'Sub-sample peak refinement…');
@@ -6098,6 +6166,7 @@
       /* The file's own saturation rails (`ecgRails`), matched by magnitude, and how many samples sit
          at them over the WHOLE record. `absent: true` + `samples: null` is "unmeasured", never clean. */
       ecgRail,
+      mainWave,
       /* ∅ F1 — the spans in which the amplifier reported no movement, on the SAMPLE axis the strip
          paints (`ecgFlatSpans`). The strip shades and labels them, and `flatSec` states how much of
          the record they cover, which the rich export publishes beside the other quality headlines. */
@@ -8356,6 +8425,7 @@
         analyzablePct: r.analyzablePct,
         cleanBeatPct: r.cleanBeatPct,
         coveragePct: r.coveragePct,
+        mainWave: mainWaveExport(r.mainWave), // the SAME block the node-export writes
         activeMin: r.activeMin,
         spanMin: r.spanMin,
         fileSpanMin: r.fileSpanMin,
@@ -9091,6 +9161,8 @@
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
     beatHeights,
+    mainWaveDirection,
+    detectOriented,
     cardiorespCoupling,
     dfaAlpha1,
     dfaAlpha2,
@@ -13086,6 +13158,10 @@
         cleanBeatPct: nz(r.cleanBeatPct),
         coveragePct: nz(r.coveragePct),
         ecgRail: r.ecgRail || null,
+        /* The direction of the main wave. `turnedOver` says that the beats were placed on a copy with the opposite
+           sign, so the beat times of two nights can differ by about 33 ms when only one of them was turned over. The
+           amplitudes and the ST level keep the sign of the samples as recorded. */
+        mainWave: mainWaveExport(r.mainWave),
         flatRuns: Array.isArray(r.flatSpans) ? r.flatSpans.length : null,
         flatSec: Array.isArray(r.flatSpans) ? nz(r.flatSec) : null
       };

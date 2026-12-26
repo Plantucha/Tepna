@@ -1244,6 +1244,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   };
   const qtWhy = (d) => (d && d.qtReason ? QT_WHY[d.qtReason] || d.qtReason : '');
   const qtWhyNote = (d) => (qtWhy(d) ? ' · withheld: ' + qtWhy(d) : '');
+  /* The amplitudes keep the sign of the recording, so the direction stands beside them. It is a fact about the shape
+     and says nothing about an electrode: an upright lead with a very deep S wave reads the same. */
+  const MAIN_WAVE_WHY = {
+    'main-wave-direction-changes': 'the main wave changes its direction in this recording, so beat times can shift by about 30 ms',
+    'main-wave-direction-not-clear': 'the direction of the main wave is not clear'
+  };
+  const mainWaveNote = (r) => {
+    const w = r && r.mainWave;
+    if (!w) return '';
+    return w.turnedOver ? ' · the main wave points down' : MAIN_WAVE_WHY[w.reason] ? ' · ' + MAIN_WAVE_WHY[w.reason] : '';
+  };
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1257,7 +1268,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (delinOK && m.medianBeat && m.medianBeat.valid) {
       $('medianBeatBody').innerHTML = UI.medianBeatChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
+        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}${mainWaveNote(r)}`;
     } else {
       $('medianBeatBody').innerHTML =
         `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ Median beat could not be built — too few clean, well-aligned normal beats in this recording. Interval delineation (QRS/QT/QTc/PR/ST) is withheld rather than reported as unreliable values.</div>`;
@@ -2344,7 +2355,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
                   ],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
-                  ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height'],
+                  ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height' + mainWaveNote(r)],
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
                 ]
               : [['Intervals (QRS/QT/PR)', 'withheld', '—', '—', 'neutral', 'No valid median beat — insufficient clean aligned beats']]),
