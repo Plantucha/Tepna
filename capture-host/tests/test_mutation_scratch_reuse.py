@@ -804,7 +804,17 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     (0.040 MB) as the evidence of its nine verdicts, and the static instrument takes a literal. Each costs
     one small copy, the same over-flag the power tool's entry already carries. The rest of the distance to
     2026-11-06's 12.32 / 21.23 MB is files that grew since, summed over the entries on both days and not
-    attributed here."""
+    attributed here.
+
+    Re-measured 2026-12-26: 39 static, 66 declared, 66 staged, 21.88 MB static / 39.89 MB union. SIX paths
+    arrive, all of them traced and none of them named. `.mergify.yml` (0.005 MB) is the read that caused
+    this fold: `tests/test_gate_limits_order.py` reads the queue limit `checks_timeout` and holds it above
+    the job limit of the mutation gate (board #26628). It is the THIRD dotted read, and the assertion below
+    names it. The other five are reads that the fold of 2026-11-29 predates: `EEGDex.src.html` (0.02 MB)
+    and the four night pages `breathing-rate-night.html` (2.59 MB), `clock-agreement-night.html` (0.25 MB),
+    `event-response-night.html` (0.60 MB) and `mask-leak-night.html` (0.60 MB). The trace of this day opened
+    them, so a scratch owes them. The rest of the distance to 2026-11-29's 15.85 / 27.19 MB is files that
+    grew since, summed over the entries on both days and not attributed here."""
     from pathlib import Path
     import pytest
 
@@ -816,11 +826,12 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (39, 60, 60), counts
+    assert counts == (39, 66, 66), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged
     assert ".github/workflows/tests.yml" in staged, staged
+    assert ".mergify.yml" in staged, staged
 
 
 def test_the_REAL_suite_has_exactly_the_root_reads_we_know_about():
