@@ -24889,6 +24889,12 @@
       }
       T.eq('not separable · no culprit', eq.culprit, null);
       T.eq('…with its reason', eq.culpritReason, 'sigmas-not-separable');
+      /* RESIDUE 2026-12-25-the-hat-says-not-separable-when-the-separation-test-did-not-run. */
+      var few = K.threeCorneredHat([1, 5, 2], [2, 3, 4], [6, 1, 3], { labels: L, minN: 3 });
+      T.eq('three pairs · the hat is solved, and the separation test did not run', [few.ok, few.n, few.separation, few.culprit, few.weightsBasis], [true, 3, null, null, 'equal']);
+      T.eq('…so the reason states no test result', few.culpritReason, 'separation-not-testable');
+      var four = K.threeCorneredHat([1, 5, 2, 4], [2, 3, 4, 1], [6, 1, 3, 2], { labels: L, minN: 4 });
+      T.eq('CONTROL · four pairs · the test ran, and the reason states its result', [four.ok, four.separation != null, four.culpritReason], [true, true, 'sigmas-not-separable']);
       T.ok('…the largest σ² is still readable as `loudest`', L.indexOf(eq.loudest) >= 0 && eq.sigma2[eq.loudest] === Math.max(eq.sigma2.A, eq.sigma2.B, eq.sigma2.C), eq.loudest);
       T.ok('…and the three weights are equal', Math.abs(eq.weights.A - 1 / 3) < 1e-9 && Math.abs(eq.weights.B - 1 / 3) < 1e-9, JSON.stringify(eq.weights));
       var sL = night(gen(6), 288, [1, 1, 4], 0),
@@ -24943,6 +24949,7 @@
           /not separable at n = 48/.test(R.tchNote({ tch: eq })) && !/carries the largest|null|NaN/.test(R.tchNote({ tch: eq })),
           R.tchNote({ tch: eq })
         );
+        T.eq('note · a test that did not run is not told as a result', R.tchNote({ tch: few }).split(',')[0], 'The data cannot test if the three sensors are separable at n = 3');
         T.ok('note · names the culprit when there is one', /^C carries the largest error variance/.test(R.tchNote({ tch: loud })), R.tchNote({ tch: loud }));
         var card = R.tchBars({ tch: eq, rmssd: { weightedMean: 40 } });
         T.ok('card · marks no row', card.indexOf('tch-culprit') < 0 && card.indexOf('\u25B2') < 0);
@@ -26123,12 +26130,13 @@
       var sharedN = normals(99, NE),
         sharedM = normals(77, NE); // common HR-noise + common motion drivers
       // per-node HR noise std `s`, planted pairwise correlation RHO; motion (when moSeed!=null) carries the SAME RHO
-      function mk(node, s, hrSeed, moSeed) {
+      function mk(node, s, hrSeed, moSeed, withRmssd) {
         var iH = normals(hrSeed, NE),
           iM = moSeed != null ? normals(moSeed, NE) : null,
           eps = [];
         for (var i = 0; i < NE; i++) {
           var e = { tMin: i * 5, hr: +(truthHR[i] + s * (wI * iH[i] + wC * sharedN[i])).toFixed(2) };
+          if (withRmssd) e.rmssd = e.hr;
           if (iM) e.motionIndex = +(wI * iM[i] + wC * sharedM[i]).toFixed(3);
           eps.push(e);
         }
@@ -26162,6 +26170,26 @@
         T.ok('HR-hat recovers σ²(OxyDex)≈16 (planted)', Math.abs(blk.tchHR.sigma2.OxyDex - 16) < 9, '' + blk.tchHR.sigma2.OxyDex.toFixed(1));
         T.ok('reconciled HR present + near truth', blk.hrReconciled != null && Math.abs(blk.hrReconciled - truthMean) < 4, 'hr=' + blk.hrReconciled + ' truth=' + truthMean);
         T.ok('note calls out the HR-hat culprit', /HR-hat/.test(blk.note) && /OxyDex/.test(blk.note));
+        /* The page asks for 12 pairs, so no night reaches the reason `separation-not-testable`. A hat that
+           gives it is put in here, and the two sentences of the note are read. */
+        var KT = env.IntegratorTCH,
+          hat0 = KT.threeCorneredHat;
+        var noteFor = function (why) {
+          KT.threeCorneredHat = function () {
+            return Object.assign(hat0.apply(KT, arguments), { culprit: null, culpritReason: why });
+          };
+          try {
+            var recs = [mk('ECGDex', 1, 11, 111, true), mk('PpgDex', 2, 22, 222, true), mk('PulseDex', 4, 33, 333, true)];
+            return FC(recs, 1000).blocks[0].note;
+          } finally {
+            KT.threeCorneredHat = hat0;
+          }
+        };
+        var nRan = noteFor('sigmas-not-separable'),
+          nNot = noteFor('separation-not-testable');
+        T.eq('note · the test ran · both hats say not separable', (nRan.match(/are not separable at n = \d+/g) || []).length, 2);
+        T.eq('note · the test did not run · neither hat says it', (nNot.match(/not separable/g) || []).length, 0);
+        T.eq('…and both say that the data cannot test it', (nNot.match(/the data cannot test if the three (sensors|HR estimators) are separable at n = \d+/g) || []).length, 2);
         // §1 — ρ DERIVED from cross-node motion (3 correlated motion series) and PASSED to the estimator
         T.ok(
           'ρ estimated from cross-node motion (3 nodes)',
@@ -26994,6 +27022,13 @@
           'card · CONTROL · a fully weighted mean names only its population',
           sub({ weightedMean: 48.2, weightedMeanN: 3, weightedMeanOf: 3, weightedMeanExcluded: null }),
           'inverse-variance weighted, over 3 of 3 sources'
+        );
+        T.eq(
+          'card · equal weights name the reason that the hat gave',
+          ['sigmas-not-separable', 'separation-not-testable'].map(function (why) {
+            return sub({ weightedMean: 48.2 }, { weightsBasis: 'equal', culpritReason: why });
+          }),
+          ['equal weights, the sensors are not separable', 'equal weights, the data cannot test if the sensors are separable']
         );
         T.eq('card · an UNREPORTED count draws no phrase, never "over N of N"', sub({ weightedMean: 48.2 }), 'inverse-variance weighted');
         var rsrc2 = (env.sources || {})['integrator-render.js'] || '';

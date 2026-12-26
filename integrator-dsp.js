@@ -6463,12 +6463,18 @@ function fuseHRVConsensus(recs, dtMs) {
               ' ms², ' +
               tch.method +
               ') — down-weight it in the reconciled value.'
-            : ' TCH: the three sensors are not separable at n = ' + tch.n + ', so it names no noisiest one.';
+            : (tch.culpritReason === 'separation-not-testable'
+                ? ' TCH: the data cannot test if the three sensors are separable at n = ' + tch.n
+                : ' TCH: the three sensors are not separable at n = ' + tch.n) + ', so it names no noisiest one.';
       if (tchHR && tchHR.ok)
         note +=
           ' HR-hat: ' +
           // one shared opening bracket: the surface gate counts the brackets inside strings and comments too
-          (tchHR.culprit != null ? tchHR.culprit + ' is the noisiest HR estimator' : 'the three HR estimators are not separable at n = ' + tchHR.n) +
+          (tchHR.culprit != null
+            ? tchHR.culprit + ' is the noisiest HR estimator'
+            : tchHR.culpritReason === 'separation-not-testable'
+              ? 'the data cannot test if the three HR estimators are separable at n = ' + tchHR.n
+              : 'the three HR estimators are not separable at n = ' + tchHR.n) +
           ' (' +
           (tchHR.culprit != null ? 'σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, ' : '') +
           tchHR.method +
