@@ -2249,6 +2249,18 @@
    },
    "note": "emits one tepna.verdict/1 for each family of OxyDex event indices on each primary set (gate `oxydex-event-study-<family>-<set>`): the count of pre-stated gates that the shipped hypoxic burden, periodic-breathing index, Cheyne-Stokes score and clustering index miss against the event scoring of a sleep laboratory. The method is in the pre-statement of the study; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
   },
+  "tools/sladit-agreement.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/sladit-agreement.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Study Sladit: GlucoDex against iglu 4.2.2, card by card, on one open CGM set. One tepna.verdict/1 for each class A card (PASS at 99 % or more of 100 or more checked days inside the pre-stated margin, FAIL under it, UNDERPOWERED under 100 checked days, NOT_RUN when the R leg died) rides in result.cards. The object that the tool emits is UNKNOWN BY DESIGN: the pre-statement gives no status for the set of cards, so no band stands at the top and the pooled share of pairs is a description. Population in DAYS of one person; checked + excluded = eligible, each excluded day with one named reason (gd-refused, censored-cell, ref-not-run, gd-card-absent, ref-card-absent). The margins, the floor of 202 cells and the minimum of 100 are constants of the tool; no flag moves one. Second study, Sladit 2 (gate `sladit-agreement:shanghai`): the same cards on a second open set at a step of 15 min. A Python reader outside the repository reads the Excel tables. The floor is 68 of 96 cells, and the report names a day where each tool gives zero (`both-zero`). The margins and the minimum of 100 do not change."
+  },
   "tools/timing-disruptors.mjs": {
    "bin": "decides",
    "status": "adopted",
