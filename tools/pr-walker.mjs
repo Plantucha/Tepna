@@ -1031,6 +1031,7 @@ export function regenBody(paths, mainSha) {
     '',
     `The walker built \`origin/main\` at \`${String(mainSha).slice(0, 9)}\` in its own checkout.`,
     `${paths.length} build output(s) differ from the committed bytes, and this PR carries only those paths.`,
+    'A source PR that merges after that commit is not in this PR. Its bundles wait for the next regeneration.',
     ...(paths.some((p) => /^(provenance|uploads)\//.test(p))
       ? ['', 'The fragments and the fixtures below moved in the identity of the code only. The regenerator of each node ran again, and no answer moved.']
       : []),
@@ -1262,7 +1263,26 @@ function regenerate(wt, nowMs) {
    so it starts no window. */
 export const REGEN_WINDOW_MIN = 180;
 
-export function regenDecision({ mainSha, last, regenOpen, dryRun, nowMs = null, windowMin = REGEN_WINDOW_MIN }) {
+/* A REGENERATION PR IS OLD WHEN A SOURCE PR MERGES AFTER ITS BUILD (Tern #27782 §4). Git reports no
+   conflict, so main then holds bundles behind their ledgers. The page says it, and no decision moves.
+   The merge of the regeneration PR moves main also, so the count leaves out each regeneration commit.
+   `null` means that git gave no list, which is not a count of 0. */
+export function laterMerges(run, from, to) {
+  if (!from || !to) return null;
+  try {
+    const subjects = String(run('git', ['log', '--format=%s', `${from}..${to}`])).split('\n');
+    return subjects.filter((s) => s && !s.startsWith(REGEN_SUBJECT)).length;
+  } catch {
+    return null;
+  }
+}
+function regenAge(last, mainSha, later) {
+  if (!last?.main || last.main === mainSha || later === 0) return '';
+  const count = Number.isInteger(later) ? `${later} other commit(s) merged after it` : 'the commits after it could not be counted';
+  return ` — the last build read main@${last.main.slice(0, 9)}, and ${count}: run \`node tools/build.mjs --all\` before you check a committed bundle`;
+}
+
+export function regenDecision({ mainSha, last, regenOpen, dryRun, nowMs = null, windowMin = REGEN_WINDOW_MIN, later = null }) {
   if (!mainSha) return { run: false, line: 'REGEN not planned: origin/main unreadable in the walker checkout' };
   if (last?.main === mainSha) {
     /* The sha stays recorded, so a stopped build does not re-run every pass. The outcome stays on the page
@@ -1272,12 +1292,12 @@ export function regenDecision({ mainSha, last, regenOpen, dryRun, nowMs = null, 
     if (typeof res !== 'string' || /^(opened:|current$)/.test(res)) return { run: false, line: null };
     return { run: false, line: `ALERT regen: main@${mainSha.slice(0, 9)} was not rebuilt — ${res} — standing until a later main builds` };
   }
-  if (regenOpen) return { run: false, line: `REGEN waits: walker regeneration PR #${regenOpen.number} is open` };
+  if (regenOpen) return { run: false, line: `REGEN waits: walker regeneration PR #${regenOpen.number} is open${regenAge(last, mainSha, later)}` };
   /* An unread clock or an unrecorded opening starts no wait: the window only ever delays a build. */
   const since = Number.isFinite(nowMs) && Number.isFinite(last?.openedAt) ? (nowMs - last.openedAt) / 60000 : null;
   if (since !== null && since >= 0 && since < windowMin) {
     const next = new Date(last.openedAt + windowMin * 60000).toISOString().slice(11, 16);
-    return { run: false, line: `REGEN waits: the last regeneration PR opened ${Math.round(since)} min ago — one per ${windowMin} min, next at ${next}Z` };
+    return { run: false, line: `REGEN waits: the last regeneration PR opened ${Math.round(since)} min ago — one per ${windowMin} min, next at ${next}Z${regenAge(last, mainSha, later)}` };
   }
   if (dryRun) return { run: false, line: `REGEN would build main@${mainSha.slice(0, 9)}` };
   return { run: true, line: null };
@@ -1779,7 +1799,8 @@ export function pass(opts) {
     mainSha = null;
   }
   const regenOpen = snap.prs.find((p) => (p.branch || '').startsWith(REGEN_BRANCH_PREFIX));
-  const rd = regenDecision({ mainSha, last: state.regen, regenOpen, dryRun: opts.dryRun, nowMs: now });
+  const later = laterMerges((c, args) => sh(c, args, { cwd: opts.worktree }), state.regen.main, mainSha);
+  const rd = regenDecision({ mainSha, last: state.regen, regenOpen, dryRun: opts.dryRun, nowMs: now, later });
   if (rd.line) resLines.push(rd.line);
   if (rd.run) {
     const rr = regenerate(opts.worktree, now);
@@ -2743,6 +2764,39 @@ function selftest() {
     eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 12 * H }, nowMs: 11 * H }).run, true, 'regen: an opening in the future starts no wait');
     eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H }, nowMs: 11 * H, windowMin: 30 }).run, true, 'regen: the window is a parameter');
     eq(regenDecision({ mainSha: S, last: {}, regenOpen: { number: 9 }, nowMs: 11 * H }).line.includes('#9'), true, 'regen: an open PR still answers before the window');
+    /* THE AGE OF THE LAST BUILD (Tern #27782 §4): both wait lines say it, and no decision moves. */
+    {
+      const B = 'b'.repeat(40);
+      const open = (x) => regenDecision({ mainSha: S, last: { main: B }, regenOpen: { number: 9 }, nowMs: 11 * H, ...x });
+      const wait = (x) => regenDecision({ mainSha: S, last: { main: B, openedAt: 10 * H }, nowMs: 11 * H, ...x });
+      for (const [name, f] of [
+        ['open', open],
+        ['window', wait]
+      ]) {
+        const r = f({ later: 2 });
+        eq(r.run, false, `regen age: the ${name} wait still waits`);
+        eq(/read main@bbbbbbbbb, and 2 other commit\(s\).*build\.mjs --all/.test(r.line), true, `regen age: the ${name} line names the build, the count and the command`);
+        eq(/build\.mjs --all/.test(f({ later: 0 }).line), false, `regen age: the ${name} line is short when only the regeneration merged`);
+        eq(/could not be counted/.test(f({ later: null }).line), true, `regen age: the ${name} line never reads an absent count as 0`);
+      }
+      eq(/build\.mjs --all/.test(open({ last: {}, later: 2 }).line), false, 'regen age: no recorded build makes no claim');
+      eq(regenDecision({ mainSha: S, last: { main: B, openedAt: 10 * H }, nowMs: 13 * H, later: 2 }).run, true, 'regen age: the window edge still builds');
+      const calls = [];
+      const log = (c, args) => (calls.push([c, ...args].join(' ')), `${REGEN_SUBJECT} (#9)\nfix(oxydex): a source (#8)\n`);
+      eq(laterMerges(log, B, S), 1, 'regen age: the count leaves out the regeneration commit');
+      eq(calls.join(), `git log --format=%s ${B}..${S}`, 'regen age: and it reads the range from the build to main');
+      eq(
+        laterMerges(() => '', B, S),
+        0,
+        'regen age: an empty range is 0'
+      );
+      eq(laterMerges(log, null, S), null, 'regen age: no recorded build gives no count');
+      const dead = () => {
+        throw new Error('bad object');
+      };
+      eq(laterMerges(dead, B, S), null, 'regen age: a failed read gives no count');
+      eq(/merges after that commit is not in this PR/.test(regenBody(['OxyDex.html'], S)), true, 'regen age: the body says what it cannot hold');
+    }
     eq(REGEN_SUBJECT.startsWith('regen:'), true, 'regen: the subject carries the commit-shape prefix');
     eq(/^Rule 0: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body opens with Rule 0');
     eq(/Fleet-Session: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body carries the trailer');
