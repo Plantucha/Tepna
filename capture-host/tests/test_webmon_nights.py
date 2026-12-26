@@ -971,11 +971,17 @@ def test_a_night_row_LISTS_EACH_RECORDING_with_its_own_start_and_end():
             "sessions": [{"start": "2026-10-10 13:00", "end": "2026-10-10 13:30", "daytime": True}],
         },
         {"night": "2026-10-11"},
+        {"night": "2026-10-12", "sessions": [{"start": "2026-10-12 22:00", "end": None, "daytime": False}]},
     ]
     prog = fn + "\nconst rows = " + json.dumps(rows) + ";\nconsole.log(JSON.stringify(rows.map(nSessions)));"
     r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout.strip()) == [" · 21:25–06:45, 09:18–10:15", " · 13:00–13:30 daytime", ""], r.stdout
+    assert json.loads(r.stdout.strip()) == [
+        " · 21:25–06:45, 09:18–10:15",
+        " · 13:00–13:30 daytime",
+        "",
+        " · 22:00–?",
+    ], r.stdout
     assert "bandN" not in html, "the per-band row count left with the second row"
 
 
@@ -1240,9 +1246,9 @@ def test_a_cell_with_no_worn_second_reads_not_worn_instead_of_loss():
     fn = _extract_fn(html, "nUnworn", "\nfunction nLost")
     cases = [
         {"wear": None},
-        {"wear": {"worn_s": 0, "unworn_s": 600, "unknown_s": 0}},
-        {"wear": {"worn_s": 5, "unworn_s": 600, "unknown_s": 0}},
-        {"wear": {"worn_s": 0, "unworn_s": 0, "unknown_s": 600}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 600, "unknown_s": 0}},
+        {"wear": {"worn_s": 5, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 600, "unknown_s": 0}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 0, "unknown_s": 600}},
     ]
     prog = fn + "\nconsole.log(JSON.stringify(" + json.dumps(cases) + ".map(nUnworn)));"
     r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
@@ -1269,17 +1275,23 @@ def test_a_cell_whose_wear_is_mostly_unknown_keeps_its_loss_grade():
     html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
     fn = _extract_fn(html, "nUnworn", "\nfunction nLost")
     cases = [
-        {"wear": {"worn_s": 0, "unworn_s": 600, "unknown_s": 28200}},
-        {"wear": {"worn_s": 0, "unworn_s": 950, "unknown_s": 50}},
-        {"wear": {"worn_s": 0, "unworn_s": 949, "unknown_s": 51}},
-        {"wear": {"worn_s": 0, "unworn_s": 600, "unknown_s": None}},
-        {"wear": {"worn_s": 0, "unworn_s": 600}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 600, "unknown_s": 28200}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 950, "unknown_s": 50}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 949, "unknown_s": 51}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 600, "unknown_s": None}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 0, "unworn_s": 600}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 30, "unworn_s": 950, "unknown_s": 20}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": 31, "unworn_s": 949, "unknown_s": 20}},
+        {"wear": {"worn_s": 0, "worn_held_s": 1, "unworn_held_s": 0, "unworn_s": 950, "unknown_s": 0}},
+        {"wear": {"worn_s": 0, "worn_held_s": 0, "unworn_held_s": None, "unworn_s": 950, "unknown_s": 0}},
+        {"wear": dict.fromkeys(("worn_s", "unworn_s", "worn_held_s", "unworn_held_s", "unknown_s"))},
     ]
     prog = fn + "\nconsole.log(JSON.stringify(" + json.dumps(cases) + ".map(nUnworn)));"
     r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert json.loads(r.stdout) == [False, True, False, False, False], (
-        "mostly unknown, exactly 5 %, just over 5 %, unknown null, unknown absent"
+    assert json.loads(r.stdout) == [False, True, False, False, False, True, False, False, False, False], (
+        "mostly unknown, exactly 5 %, just over 5 %, unknown null, unknown absent, then the inferred time: "
+        "5 % with the unknown, over 5 % with it, one inferred worn second, not-worn inferred null, a clock seam"
     )
 
 
@@ -2056,6 +2068,24 @@ def test_the_cell_of_an_unindexed_night_names_the_failure_rather_than_a_figure()
     assert "not indexed" in got["cell"] and "KeyError" in got["cell"], got
     assert "recorded nothing" not in got["cell"] and "data-night" not in got["cell"], got
     assert "width:" not in got["cell"], got
+
+
+def test_a_stream_with_a_clock_seam_names_it_in_its_cell_and_shows_no_figure():
+    """Tern NI-2 (#27555). The server gives no hours and no coverage for a clock that went back, with the
+    reason. "not measured yet" would say that a later count gives them, and it stays for a cell without one."""
+    import json
+
+    v = {"files": ["2026-11-07/Polar_H10_TEST_20261107180000_ECG.txt"], "bytes": 10, "loadable": True}
+    v |= {"hours": None, "coverage": None, "fragments": None, "pending": False, "wear": None, "primaries": 3}
+    seam = {"night": "2026-11-07", "ECGDex": {**v, "reason": "clock-seam"}}
+    none = {"night": "2026-11-07", "ECGDex": {**v, "reason": None}}
+    body = (
+        f"const A = {json.dumps(seam)}, B = {json.dumps(none)}, d = NIGHT_DEVICES.find(x => x.node === 'ECGDex');\n"
+        "console.log(JSON.stringify([nCls(A, d), nDevCell(A, d), nDevCell(B, d)]));"
+    )
+    cls, a, b = _n18_node(_n18_html(), body, cells=True)
+    assert cls == "unk" and "clock seam · 1 of 3 files" in a and "not measured yet" not in a, a
+    assert "not measured yet" in b and "clock seam" not in b, b
 
 
 def test_the_row_of_an_unindexed_night_prints_the_error_and_offers_no_click():
