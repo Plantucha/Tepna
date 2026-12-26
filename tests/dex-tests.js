@@ -161658,7 +161658,7 @@
           runPill([1, 2], { findings: [1] }, [], say);
           T.eq('F1 · a clean run reads exactly as before', said[0], 'fused 2 recordings · 1 finding');
           runPill([1], { findings: [] }, ['e.txt'], say);
-          T.eq('F1 · a run with one refusal counts it beside the recordings', said[0], 'fused 1 recording · 0 findings · 1 file(s) measured nothing');
+          T.eq('F1 · a run with one refusal counts it beside the recordings', said[0], 'fused 1 recording · 0 findings · 1 file(s) gave no export');
           T.eq('F1 · …and the pill is still the done tone, because the fusion did run', said[1], 'done');
         }
       }
