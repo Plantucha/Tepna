@@ -575,6 +575,7 @@ function selftest() {
   ok(noStart.length === 2 && noStart.every((e) => /no-device-start/.test(e.refused)), 'an apnea in a file with no start stays, with its reason');
   const split = pool([...nightRows([{ ...e0, durSec: null }], one.efforts, 0), ...nightRows([{ ...e0, cls: 'obstructive', durSec: null }], one.efforts, 0)], few);
   ok(split.refusedByClass['no duration'].central === 1 && split.refusedByClass['no duration'].obstructive === 1, 'each reason is counted for each class');
+  ok(judge(pool(nightRows([e0, { ...e0, durSec: null }], one.efforts, 0), few)).result.refusedByClass['no duration']?.central === 1, '...and the verdict carries that count');
   const lost = pool(nightRows(two.slice(1), [], 0), few);
   ok(/does not place the event/.test(nightRows(two.slice(1), one.efforts, 0)[0].refused), '...the reason stays on its row');
   ok(lost.eligible === 2 && lost.checked === 0, '...and it counts in the population');

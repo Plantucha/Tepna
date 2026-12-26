@@ -270,7 +270,7 @@ function selftest() {
   armsOf((b) => (seen.push(b[1]), { 300: { ppm: 100, clears: true } }), beats);
   ok(String(seen.map(Math.round)) === '1000000,999900,999800', 'each arm removes the drift that the arm before it found');
 
-  /* THE COMMAND over three made-up nights: a low drift, two unrelated trains, and a drift out of the search. */
+  /* THE COMMAND over four made-up nights: two low drifts, two unrelated trains, and a drift out of the search. */
   const root = mkdtempSync(join(tmpdir(), 'block-precision-'));
   try {
     let seed = 11;
@@ -292,6 +292,7 @@ function selftest() {
       put('PpgDex', 'ppi', b);
     };
     night('low', 60);
+    night('low2', 40);
     night('none', null);
     night('far', 350);
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', root, '--blocks', '300'], { encoding: 'utf8' });
