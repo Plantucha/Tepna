@@ -88179,9 +88179,10 @@
             spindlesPerMin: { light: 2, deep: 2 },
             spindleReason: 'r',
             spindlePopulation: { detections: 4, eligibleMin: 2 },
-            swaDecayPctPerPeriod: null,
+            swaDecayPctPerPeriod: -2,
             swaReason: 'w',
             swaPeriods: [{ period: 0, deltaPower: 1 }],
+            swaPopulation: { stretches: 3, measured: 1, excluded: 2 },
             bands: {
               rel: { delta: 50, theta: 20, alpha: 0, sigma: 5, beta: 5 },
               relSum: 80,
@@ -88293,6 +88294,91 @@
       }
       T.eq('a finite share from 0 to 100 draws its segment', [0, 33.3, 100].map(segs).join(' '), 'style="width:0%" style="width:33.3%" style="width:100%"');
       T.eq('any other value draws no segment', [-0.1, 100.1, NaN, Infinity, '50', true, null].map(segs).join(''), '');
+    });
+    /* Rows 2026-12-26-the-eegdex-review-shows-an-export-with-the-old-stage-names-as-unscored and
+       2026-12-26-the-eegdex-review-gives-no-count-of-stretches-for-the-slow-wave-decay. Made-up epochs only. */
+    group('EEGDex ER-B, ER-C — the review names an old stage name and counts the stretches of the slow-wave decay', 'eegdex-render · eegdex-dsp · self-ingest', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || !D.loadOwnExport || !D.swaTrend || !U || !U.hypnoHtml || !U.archHtml || !U.swaHtml) {
+        T.ok('EEGDSP and EEGUI are available with the parts of the review', false, 'not loaded');
+        return;
+      }
+      function hyp(stages, why) {
+        return {
+          epochSec: 30,
+          hypnogram: stages.map(function (s, i) {
+            return { epoch: i, tMs: Date.UTC(2020, 0, 1, 22) + i * 30000, stage: s, absentReason: s == null ? why : null };
+          })
+        };
+      }
+      var SAYS = 'have a stage name that this page does not draw';
+      var old = U.hypnoHtml(hyp(['W', 'N2', 'N1', 'N2', 'N3', 'REM', null], 'flat-signal'));
+      T.ok(
+        'five epochs with old names: the card counts them, lists each name one time and says that they are scored',
+        old.indexOf('5 of 7 epochs ' + SAYS + ': N1, N2, N3, W. These epochs are scored') > 0,
+        old
+      );
+      T.ok('CONTROL · a night with the four classes and one absence has no such note', U.hypnoHtml(hyp(['wake', 'light', 'deep', 'REM', null], 'flat-signal')).indexOf(SAYS) < 0);
+      T.ok(
+        'more than eight names: eight are printed and the others are counted',
+        U.hypnoHtml(hyp(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'b1'], null)).indexOf('10 of 10 epochs ' + SAYS + ': a1, a2, a3, a4, a5, a6, a7, a8 and 2 more. ') > 0
+      );
+
+      /* The hover of one unscored epoch: the sentence of the reason, then the raw key, then a named absence. */
+      T.ok('the hover of an unscored epoch gives the sentence of its reason', U.hypnoHtml(hyp(['wake', null], 'flat-signal')).indexOf('unscored — ' + U.ABSENCE_WHY['flat-signal'] + '"') > 0);
+      T.ok('a reason with no sentence prints its key', U.hypnoHtml(hyp(['wake', null], 'some-new-reason')).indexOf('unscored — some-new-reason"') > 0);
+      T.ok('an epoch with no reason says so', U.hypnoHtml(hyp(['wake', null], null)).indexOf('unscored — no reason given"') > 0);
+
+      /* Four NREM stretches with a falling median. No epoch of the second has a spectrum, so it is excluded.
+         Each stretch is longer than the 10 epochs over which two REM runs join. */
+      var bands = [],
+        st = [];
+      [100, null, 80, 60].forEach(function (power, k) {
+        var i;
+        if (k) for (i = 0; i < 12; i++) st.push('REM'), bands.push({ abs: { delta: 1 }, rel: { delta: 0.1 } });
+        for (i = 0; i < 12; i++) st.push('deep'), bands.push(power == null ? null : { abs: { delta: power }, rel: { delta: 0.5 } });
+      });
+      var swa = D.swaTrend(bands, st),
+        pop = { stretches: 4, measured: 3, excluded: 1 };
+      T.eq('the made-up night has four stretches and three medians', JSON.stringify(swa.population), JSON.stringify(pop));
+      function view(edit) {
+        var j = {
+          schema: { name: 'ganglior.node-export', node: 'EEGDex' },
+          recording: { source: 'edf', startEpochMs: Date.UTC(2020, 0, 1, 22), durSec: 60, sampleRateHz: 256 },
+          sleep: { epochSec: 30, hypnogram: [], swaDecayPctPerPeriod: swa.decayPctPerPeriod, swaReason: null, swaPeriods: swa.periods, swaPopulation: pop },
+          quality: {},
+          ganglior_events: []
+        };
+        if (edit) edit(j.sleep);
+        return D.loadOwnExport(JSON.parse(JSON.stringify(j))).view;
+      }
+      function rowOf(v) {
+        return (/least squares over (.*?) NREM stretches/.exec(U.archHtml(v)) || [])[1];
+      }
+      function noteOf(v) {
+        return (/One bar per NREM stretch, (.*?) excluded/.exec(U.swaHtml(v)) || [])[1];
+      }
+      T.eq('a new export gives the count beside the percentage', rowOf(view()), '3');
+      T.eq('…and the chart gives all three counts', noteOf(view()), '3 of 4 measured and 1');
+      var older = view(function (sl) {
+        delete sl.swaPopulation;
+      });
+      T.eq('an older export has no population, so the row counts its stored stretches', rowOf(older), '3');
+      T.eq('§∅ · …and the chart does not invent the number that was excluded', noteOf(older), '3 of — measured and —');
+      T.eq(
+        '§∅ · an export with no list of stretches gives no count',
+        rowOf(
+          view(function (sl) {
+            delete sl.swaPopulation;
+            delete sl.swaPeriods;
+          })
+        ),
+        '—'
+      );
+      if (typeof D.buildNodeExport === 'function') {
+        T.eq('the export writes the population of the trend', JSON.stringify(D.buildNodeExport({ swa: swa, hypnogram: [], quality: {} }).sleep.swaPopulation), JSON.stringify(pop));
+      }
     });
     /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, EEGDex leg. The
        node wrote a `ganglior.node-export` and read none back. `EEGDSP.loadOwnExport` is the CPAPDex
