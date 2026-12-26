@@ -1946,7 +1946,16 @@
   function edfPlaceRecords(edf, ch) {
     var cont = edf.continuity == null ? null : edf.continuity;
     var out = { samples: ch.data, shiftSec: 0, time: { continuity: cont, placed: 'end-to-end', reason: null, gapCount: 0, gapSec: 0, gaps: [] } };
-    if (cont !== 'D') return out;
+    if (cont !== 'D') {
+      /* A CONTINUOUS FILE STATES THE FRACTION OF ITS START in the onset of its first record, because the
+         header stamp holds whole seconds. That onset is from 0 to below 1 s. Another value contradicts the
+         header stamp, so it moves nothing and is named. */
+      var first = cont === 'C' && edf.startOnsetSec != null ? edf.startOnsetSec : null;
+      if (first === null) return out;
+      if (first >= 0 && first < 1) out.shiftSec = first;
+      else out.time.reason = 'start-onset-out-of-range';
+      return out;
+    }
     var on = edf.recordOnsets,
       nRec = edf.recordsRead,
       spr = ch._spr,
