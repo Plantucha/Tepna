@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9c88e89edf1f" data-compute-hash="d8998c1cae83">
+<html lang="en" data-manifest-hash="d558e20f489a" data-compute-hash="0a5bf818f78d">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q2mjDLAMaTgXBkhM3sTOQLZOfqF+BqVZXj+cOLx30vQ=' 'sha256-QOsKVtQJ9sGvXYU9oGuQWdu4yr+QuVdDET1448uXxlM=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dywdqokSPxRizpg+cztObAsQe81WfcU81wDaEnronWw=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8=' 'sha256-yhV6PXMcy7ZseIPkpVKwE3aWrUOnRzOvpkg9tkkoVNA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-F4TzjtVAZhGprAXQmxSDDbUyNi6rn/VW9v9ETL8o2jg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gcs/NS+5mOA4D1ryT3UxWEuExvYcJ05RQ5Lak+e7QMo=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QOsKVtQJ9sGvXYU9oGuQWdu4yr+QuVdDET1448uXxlM=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-YYjNCRfzkOlXWIOqh/2RbuDMzzKy3hMKGxXMdtDQZoU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u1ybFkokkaovbeepDj1ibpQjZjg3a8oF7vl4m0V2Itw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yo9GcgMoj8VhXMrIL5HGInOpulVZ7i4FicQ7yGzOD0M='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v4.0.0</title>
@@ -8539,7 +8539,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. It then missed its false-alarm gate, so the grade is experimental: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022). Most records with little fibrillation are not named'
+      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. It then missed its false-alarm gate, so the grade is experimental: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022). Most records with little fibrillation are not named. A clear result does not exclude atrial fibrillation.'
     },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
@@ -11079,12 +11079,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -11243,7 +11251,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -11624,7 +11632,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -11752,7 +11762,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -11765,7 +11780,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -11819,7 +11834,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,
@@ -23355,9 +23370,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                   uv: r.morph.twa.uv,
                   abnormal: r.morph.twa.abnormal,
                   nBeats: r.morph.twa.nBeats,
+                  // only on a refusal, so an export with a figure keeps its bytes
+                  ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
                   thresholdUv: 47,
-                  note: 'MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.'
                 }
               : null,
             afScreen: {
@@ -28945,8 +28962,27 @@ window.evBadge = evBadge;
     return 'Cause: ' + jump + ' sudden jumps · ' + pair + ' long-short pairs · ' + rest + ' weak signal or outside 300–2000 ms';
   }
 
+  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3). For the same gravity on +x ECGDex says
+     left and MotionDex says right, and no record gives the sign. So the page says "Side" for both,
+     and their shares add up. The export keeps its own values. */
+  function postureName(label) {
+    return label === 'Left side' || label === 'Right side' ? 'Side' : label;
+  }
+  function postureShares(breakdown) {
+    const out = [];
+    for (const p of breakdown || []) {
+      const label = postureName(p.label);
+      const had = out.find((o) => o.label === label);
+      if (had) had.pct = +(had.pct + p.pct).toFixed(1);
+      else out.push({ label, pct: p.pct });
+    }
+    return out.sort((a, b) => b.pct - a.pct);
+  }
+
   global.ECGUI = {
     ECGScope,
+    postureName,
+    postureShares,
     qtcSev,
     qtcShortNote,
     correctionCause,
@@ -29868,10 +29904,21 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   //  averaged templates (odd / even beats) updated with a capped step; TWA = max
   //  |odd − even| across the ST-T window. ≥47 µV = abnormal (MTWA marker of
   //  electrical instability). RR-matched normal beats only. Single lead, screen.
+  //  THE TURN FOLLOWS THE HEART, NOT THE LIST (rulings #25199, #25222). At each used beat the turn moves
+  //  by the beats that fit in the time since the last used beat. That time is the sum of the intervals,
+  //  and never a difference of `refIdx`: the index counts samples, so it leaves out the time of samples
+  //  that the strap lost. An absent interval in the sum loses the turn. A turn that moves by one on each used beat
+  //  swaps the two templates at each ectopic beat; a turn on the list index swaps them at each beat
+  //  that the detector did not find. Either way a true 60 µV read as 6 to 15.
+  //  A used beat can be 15 % from the median RR, so the count is certain up to 3 beats. Above that the
+  //  turn is lost and both templates start again. The figure comes from the last stretch of 40 used
+  //  beats or more. With no such stretch it is null, with a reason.
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
      runs for the reason `medianBeat` does. The parameter sits last and optional.
      @param {{first:number,n:number}[]} [blankSpans] */
+  const TWA_MIN_BEATS = 40; // used beats that one stretch needs
+  const TWA_MAX_COUNT = 3; // beats since the last used beat, above which the count is not certain
   function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
@@ -29887,12 +29934,19 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     if (medRR == null) return null;
     let A = null,
       B = null,
-      parity = 0,
+      turn = 0,
       used = 0;
+    let since = 0, // ms since the last used beat
+      known = true, // each interval of that sum is present
+      nUsed = 0,
+      kept = null;
     const CAP = 32; // µV step cap (classic MMA)
     for (let k = 2; k < n - 2; k++) {
+      if (rr[k] > 0) since += rr[k];
+      else known = false;
       if (sqi[k] < 0.6 || types[k] !== 'N') continue;
-      if (rr[k] < 0.85 * medRR || rr[k] > 1.15 * medRR) continue; // exclude RR-driven T changes
+      // exclude RR-driven T changes; an absent interval matches nothing, so its beat stays out too
+      if (!(rr[k] >= 0.85 * medRR && rr[k] <= 1.15 * medRR)) continue;
       const i = Math.round(refIdx[k]);
       if (i + je >= int16.length || i - pre < 0) continue;
       /* ∅ A1 — the beat's whole ST-T window, baseline samples included. A run inside it would reach
@@ -29904,30 +29958,44 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       const base = /** @type {number} */ (median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2]]));
       const vec = new Float64Array(L);
       for (let j = 0; j < L; j++) vec[j] = int16[i + js + j] - base;
+      if (nUsed) {
+        const count = Math.max(1, Math.round(since / medRR));
+        turn += count;
+        if (!known || count > TWA_MAX_COUNT) {
+          if (used >= TWA_MIN_BEATS) kept = { A, B, used };
+          A = B = null;
+          used = 0;
+        }
+      }
+      since = 0;
+      known = true;
+      nUsed++;
       if (!A) {
         A = vec.slice(0);
         B = vec.slice(0);
-        parity ^= 1;
         used++;
         continue;
       }
-      const cur = parity ? A : B;
+      const cur = turn % 2 ? A : B;
       for (let j = 0; j < L; j++) {
         let d = vec[j] - cur[j];
         if (d > CAP) d = CAP;
         else if (d < -CAP) d = -CAP;
         cur[j] += d / 8;
       }
-      parity ^= 1;
       used++;
     }
-    if (used < 40 || !A) return null;
+    const method = 'MMA (modified moving average, ST-T window)';
+    if (used >= TWA_MIN_BEATS) kept = { A, B, used };
+    if (!kept) {
+      return { uv: null, nBeats: null, beatsBlanked: nBlanked, abnormal: null, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : 'no-stretch-with-a-known-turn', method };
+    }
     let twa = 0;
     for (let j = 0; j < L; j++) {
-      const d = Math.abs(A[j] - B[j]);
+      const d = Math.abs(kept.A[j] - kept.B[j]);
       if (d > twa) twa = d;
     }
-    return { uv: +twa.toFixed(0), nBeats: used, beatsBlanked: nBlanked, abnormal: twa >= 47, method: 'MMA (modified moving average, ST-T window)' };
+    return { uv: +twa.toFixed(0), nBeats: kept.used, beatsBlanked: nBlanked, abnormal: twa >= 47, method };
   }
   function delineate(mb) {
     if (!mb || !mb.valid || !mb.beat) {
@@ -34046,9 +34114,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${(() => {
       const qt = m.qtcTrend,
         tw = m.twa;
-      const twaPill = tw
-        ? `<div class="gang-pill" style="border-color:var(--${tw.abnormal ? 'red' : 'green'});color:var(--${tw.abnormal ? 'red' : 'green'})">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv} µV${tw.abnormal ? ' · abnormal (≥47)' : ' · normal'}</div>`
-        : '';
+      /* The figure alone, with no colour and no verdict (ruling #25187, F2). It is the largest
+         difference of two averages, so noise only raises it: 50 µV of noise with no alternans
+         passed the 47 µV limit in 16 of 200 made-up records. */
+      const TWA_WHY = { 'too-few-beats': 'under 40 normal beats', 'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap' };
+      const twaPill = tw ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV`}</div>` : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
@@ -34062,7 +34132,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
       if (!qt && !tw) return '';
       return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">QTc trend: <b>${qt.length}</b> windows → export</div>` : `<div class="gang-pill" style="opacity:.7">QTc trend: too short for windows</div>`}</div>${chart}
-      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is a repolarisation-instability screen — ≥47 µV is the MTWA abnormal cutoff. Both single-lead, directional.</div>`;
+      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it, so the page gives no limit and no verdict. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
@@ -34477,9 +34547,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const respPill =
       dResp == null ? '' : dResp < 2 ? '<span class="pill pill-green">agree</span>' : dResp < 4 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">diverge</span>';
     // posture
-    const postureIcon = { Supine: '🛏️', Prone: '🛌', Upright: '🧍', Inverted: '🙃', 'Left side': '↩️', 'Right side': '↪️', 'Head-down': '🙃' }[a.posture] || '🧭';
-    const longPosture = a.postureBreakdown && a.postureBreakdown.length > 1;
-    const posturePills = longPosture ? a.postureBreakdown.map((p) => `<div class="gang-pill">${evBadge('Body position')}${p.label} <b>${p.pct}%</b></div>`).join('') : '';
+    const posture = UI.postureName(a.posture);
+    const postureIcon = { Supine: '🛏️', Prone: '🛌', Upright: '🧍', Inverted: '🙃', Side: '🛌', 'Head-down': '🙃' }[posture] || '🧭';
+    const shares = UI.postureShares(a.postureBreakdown);
+    const longPosture = shares.length > 1;
+    const posturePills = longPosture ? shares.map((p) => `<div class="gang-pill">${evBadge('Body position')}${p.label} <b>${p.pct}%</b></div>`).join('') : '';
     // motion tie: how many high-motion epochs fall in Wake/REM (vs deep/light)
     const stageAt = {};
     (r.stages || []).forEach((s) => (stageAt[s.tMin.toFixed(1)] = s.stage));
@@ -34515,7 +34587,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const motionTie = !hiPlaced
       ? `<b>Motion:</b> this motion stream has no measured placement against the ECG (${a.alignReason}), so no epoch tie is stated.`
       : quiet
-        ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + a.posture.toLowerCase() + ' measurement.'
+        ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + posture.toLowerCase() + ' measurement.'
         : `<b>Motion:</b> ${hi.length} high-motion epoch${hi.length > 1 ? 's' : ''} — <b>${stagePct}%</b> in Wake/REM (where movement is expected, corroborating the ECG-only sleep staging)${nearSurge ? `, ${nearSurge} coinciding with CVHR clusters` : ''}.`;
     /* Built FIRST because it computes (and caches on `r._accEx`) the paired-epoch agreement the note
        below must quote — the alternative was a second heavy pass over the whole ACC record. */
@@ -34527,7 +34599,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="acc-posture-main">
         <span class="acc-posture-icon">${postureIcon}</span>
         <div>
-          <div class="acc-posture-label">${evBadge('Body position')}${a.posture}</div>
+          <div class="acc-posture-label">${evBadge('Body position')}${posture}</div>
           <div class="acc-posture-sub">body position · tilt ${a.tiltDeg}° from horizontal${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
         </div>
       </div>
@@ -34540,7 +34612,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
-      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${a.posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
+      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
       <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
