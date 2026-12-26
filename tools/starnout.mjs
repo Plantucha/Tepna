@@ -686,6 +686,24 @@ export function selftest(say = console.log) {
   ok('gate 3: an underpowered band cannot fail', judge(madeUpRows(old, [1, 1, 1, 0.6], SIZES, { lost: { '60-69': 20 } }), old).result === 'underpowered');
   const one = judge(madeUpRows(old, [1, 1, 1, 0.82], SIZES), old);
   ok('gate 3: three good bands do not carry a band 60-69 at 0.82 to a pass', one.result !== 'pass' && one.bands[3].median < LO, one.result);
+  ok('gate 3: persons at 1.50 of the expected value fail', judge(madeUpRows(old, 1.5, SIZES), old).result === 'fail');
+  /* Each band is moved so that its own median is 2 % above the lower limit. */
+  const at = judge(madeUpRows(old, 1, SIZES, { spread: 0.3 }), old).bands.map((b) => (1.02 * LO) / b.median);
+  const wide = judge(madeUpRows(old, at, SIZES, { spread: 0.3 }), old);
+  ok(
+    'gate 3: medians inside with a pooled interval that goes outside are no pass',
+    wide.bands.every((b) => b.median >= LO && b.median <= HI) && wide.pooled.ci95[0] < LO && wide.result === 'not decided',
+    wide
+  );
+  /* The median of n normal values has a standard error of 1.2533 sd / sqrt(n). */
+  const ci = judge(madeUpRows(old, 1, [2000, 2000, 2000, 2000]), old);
+  const half = (c) => Math.log(c[1] / c[0]) / 2;
+  const se = (1.2533 * 0.1) / Math.sqrt(2000);
+  ok(
+    'interval: a band has the width of 99 %, and the pooled median that of 95 %',
+    Math.abs(half(ci.bands[0].ci99) / (2.576 * se) - 1) < 0.15 && Math.abs(half(ci.pooled.ci95) / ((1.96 * se) / 2) - 1) < 0.15,
+    [half(ci.bands[0].ci99) / se, (2 * half(ci.pooled.ci95)) / se]
+  );
   const good = { rmssd: 30, correctionRate: 1, nn: new Array(300).fill(900), nnCorrected: new Array(300).fill(0) };
   ok('usable: a clean result has no reason', unusable(good) === null);
   ok('usable: a null correction rate is an exclusion', unusable({ ...good, correctionRate: null }) === 'correction-rate-absent');
@@ -726,6 +744,13 @@ export function selftest(say = console.log) {
   long[450] = NaN;
   ok('window: no such part gives none', findWindow(long, 1) === null);
   ok('window: 420 s is enough and 419 s is not', findWindow(new Float64Array(420), 1) === 120 && findWindow(new Float64Array(419), 1) === null);
+
+  /* the marks: intervals of 1000 and 1040 ms in turn give an rMSSD of 40 ms. The beat 50 is early. */
+  const marks = [];
+  for (let i = 0, t = 0; i < 280; i++, t += i % 2 ? 1000 : 1040) marks.push({ sample: i === 50 ? t - 400 : t, code: i === 50 ? 5 : 1 });
+  const shift = marks.map((m) => ({ ...m, sample: m.sample + WIN_START * 1000 }));
+  ok('marks: a beat that is not normal takes its pairs away, and the rest give 40 ms', Math.abs(markRmssd(shift, 1000, WIN_START * 1000) - 40) < 1e-9, markRmssd(shift, 1000, WIN_START * 1000));
+  ok('marks: 100 pairs give a value and 99 do not', markRmssd(shift.slice(60, 162), 1000, WIN_START * 1000) !== null && markRmssd(shift.slice(60, 161), 1000, WIN_START * 1000) === null);
 
   /* the two sets, end to end */
   const tmp = mkdtempSync(join(tmpdir(), 'starnout-'));
