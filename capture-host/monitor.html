@@ -2452,6 +2452,20 @@ async function loadStorage(){
   renderStorageStatus();
 }
 
+// The ends of the time axis of a journal series. The points are drawn on `axisMs` (journal_line.place),
+// which has no step in the hour that a zone repeats. The labels are the civil time of the first and of
+// the last point (floating tMs: read as UTC, Clock Contract §5), with the zone when the two differ.
+function seriesSpan(segs){
+  let a = null, b = null;
+  for(const s of segs) for(const p of s.points){
+    if(!a || p.axisMs < a.axisMs) a = p;
+    if(!b || p.axisMs > b.axisMs) b = p;
+  }
+  const two = n => String(n).padStart(2, '0');
+  const zone = m => m == null ? '' : ` ${m < 0 ? '-' : '+'}${two(Math.floor(Math.abs(m)/60))}:${two(Math.abs(m)%60)}`;
+  const say = p => new Date(p.tMs).toISOString().slice(11,16) + (a.offsetMin === b.offsetMin ? '' : zone(p.offsetMin));
+  return { t0: a.axisMs, t1: b.axisMs > a.axisMs ? b.axisMs : a.axisMs + 60000, from: say(a), to: say(b) };
+}
 // Daemon memory (row 2026-10-13-daemon-mem-block-not-drawn). /api/memory returns one SEGMENT per daemon
 // PID; a line never crosses a segment, because a restart starts a new process and joining two of them
 // draws a fall that never happened. Every plotted key is a LEVEL (mem_series.SHAPES); the cumulative gc
@@ -2474,12 +2488,11 @@ async function loadMem(){
   const dpr = window.devicePixelRatio||1, W = cv.clientWidth||600, H = cv.clientHeight||180;
   cv.width = W*dpr; cv.height = H*dpr;
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
-  let t0 = Infinity, t1 = -Infinity, vmax = 0;
+  const { t0, t1, from, to } = seriesSpan(segs);
+  let vmax = 0;
   for(const s of segs) for(const p of s.points){
-    t0 = Math.min(t0, p.tMs); t1 = Math.max(t1, p.tMs);
     for(const [k] of MEM_KEYS) if(p[k] != null) vmax = Math.max(vmax, p[k]);
   }
-  if(t1 <= t0) t1 = t0 + 60000;
   const L = 44, R = 8, T = 8, B = 18, mb = Math.max(64, Math.ceil(vmax/1024/64)*64);
   const x = t => L + (t - t0)/(t1 - t0)*(W - L - R), y = kb => T + (1 - kb/1024/mb)*(H - T - B);
   g.font = '10px ui-monospace,monospace'; g.fillStyle = css.getPropertyValue('--text4');
@@ -2489,10 +2502,9 @@ async function loadMem(){
     g.beginPath(); g.moveTo(L, yy); g.lineTo(W - R, yy); g.stroke();
     g.fillText(`${v} MB`, 2, yy + 3);
   }
-  const hhmm = t => new Date(t).toISOString().slice(11,16);   // floating tMs: read as UTC (Clock Contract §5)
-  g.fillText(hhmm(t0), L, H - 4); g.fillText(hhmm(t1), W - R - 30, H - 4);
+  g.fillText(from, L, H - 4); g.fillText(to, W - R - 6*to.length, H - 4);
   g.setLineDash([3,3]);
-  for(const s of segs.slice(1)){ const xx = x(s.points[0].tMs); g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); }
+  for(const s of segs.slice(1)){ const xx = x(s.points[0].axisMs); g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); }
   g.setLineDash([]);
   for(const [k, , col] of MEM_KEYS){
     g.strokeStyle = css.getPropertyValue(col); g.lineWidth = 1.5;
@@ -2500,7 +2512,7 @@ async function loadMem(){
       g.beginPath(); let pen = false;
       for(const p of s.points){
         if(p[k] == null){ pen = false; continue; }
-        if(pen) g.lineTo(x(p.tMs), y(p[k])); else g.moveTo(x(p.tMs), y(p[k]));
+        if(pen) g.lineTo(x(p.axisMs), y(p[k])); else g.moveTo(x(p.axisMs), y(p[k]));
         pen = true;
       }
       g.stroke();
@@ -2533,12 +2545,11 @@ async function loadBleRate(){
   cv.width = W*dpr; cv.height = H*dpr;
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const BUDGET = bleBudgetPerHour();
-  let t0 = Infinity, t1 = -Infinity, vmax = 0;
+  const { t0, t1, from, to } = seriesSpan(segs);
+  let vmax = 0;
   for(const s of segs) for(const p of s.points) {
-    t0 = Math.min(t0, p.tMs); t1 = Math.max(t1, p.tMs);
     for(const dv of devs){ const r = p.rates[dv]; if(r && r.rate != null) vmax = Math.max(vmax, r.rate); }
   }
-  if(t1 <= t0) t1 = t0 + 60000;
   // The budget stays on the axis whatever the data does: a night that never approached it must still
   // show how far away it was, and a night that passed it must not rescale the line out of view.
   const top = Math.max(BUDGET*1.25, Math.ceil(vmax/5)*5) || 5;
@@ -2551,10 +2562,9 @@ async function loadBleRate(){
     g.beginPath(); g.moveTo(L, yy); g.lineTo(W - R, yy); g.stroke();
     g.fillText(`${Math.round(v)}/h`, 2, yy + 3);
   }
-  const hhmm = t => new Date(t).toISOString().slice(11,16);   // floating tMs: read as UTC (Clock Contract §5)
-  g.fillText(hhmm(t0), L, H - 4); g.fillText(hhmm(t1), W - R - 30, H - 4);
+  g.fillText(from, L, H - 4); g.fillText(to, W - R - 6*to.length, H - 4);
   g.setLineDash([3,3]);
-  for(const s of segs.slice(1)){ const xx = x(s.points[0].tMs); g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); }
+  for(const s of segs.slice(1)){ const xx = x(s.points[0].axisMs); g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); }
   g.strokeStyle = css.getPropertyValue('--red');
   g.beginPath(); g.moveTo(L, y(BUDGET)); g.lineTo(W - R, y(BUDGET)); g.stroke();
   g.setLineDash([]);
@@ -2566,7 +2576,7 @@ async function loadBleRate(){
       for(const p of s.points){
         const r = p.rates[dv];
         if(!r || r.rate == null){ pen = false; continue; }
-        if(pen) g.lineTo(x(p.tMs), y(r.rate)); else g.moveTo(x(p.tMs), y(r.rate));
+        if(pen) g.lineTo(x(p.axisMs), y(r.rate)); else g.moveTo(x(p.axisMs), y(r.rate));
         pen = true;
       }
       g.stroke();

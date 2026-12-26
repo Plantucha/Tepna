@@ -103,11 +103,11 @@ def series(lines) -> dict:
         if not segments or segments[-1]["pid"] != pid:
             segments.append({"pid": pid, "points": []})
         segments[-1]["points"].append(row)
-    for seg in segments:
-        seg["points"].sort(key=lambda p: p["tMs"])
+    axis = journal_line.place(segments)
     return {
         "schema": "tepna.ble-series/1",
         "shapes": SHAPES,
+        "axis": axis,
         "devices": sorted(devices),
         "segments": segments,
     }

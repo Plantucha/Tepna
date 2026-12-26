@@ -268,6 +268,18 @@ def test_points_are_sorted_by_time_within_a_segment():
     assert [p["rates"]["H10"]["rate"] for p in pts] == [2.0, 1.0]
 
 
+def test_PLANT_the_repeated_hour_keeps_the_order_of_the_journal():
+    lines = [
+        _bline(10, "02:10:00", MEASURED.format(rate="1.0"), zone="+02:00"),
+        _bline(10, "02:50:00", MEASURED.format(rate="2.0"), zone="+02:00"),
+        _bline(10, "02:20:00", MEASURED.format(rate="3.0"), zone="+01:00"),
+        _bline(10, "02:55:00", MEASURED.format(rate="4.0"), zone="+01:00"),
+    ]
+    out = ble_series.series(lines)
+    assert [p["rates"]["H10"]["rate"] for p in out["segments"][0]["points"]] == [1.0, 2.0, 3.0, 4.0]
+    assert out["axis"] == {"name": "instant", "key": "axisMs", "offsetMin": 120}
+
+
 def test_a_pid_that_returns_after_another_is_a_third_segment():
     lines = [
         _bline(10, "01:00:00", MEASURED.format(rate="1.0")),

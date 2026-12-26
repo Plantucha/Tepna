@@ -171,6 +171,21 @@ def test_PLANT_a_restart_opens_a_new_segment_and_no_point_crosses_it():
     assert s["shapes"]["gc_collections"] == "cumulative-per-pid" and s["shapes"]["rss_kb"] == "level"
 
 
+def test_PLANT_the_repeated_hour_keeps_the_order_of_the_journal():
+    """Two lines at +02:00, then two at +01:00 with the same civil hour. Sorted on `tMs` they mix."""
+    lines = [
+        _line(10, "02:10:00", 100, zone="+02:00"),
+        _line(10, "02:50:00", 110, zone="+02:00"),
+        _line(10, "02:20:00", 120, zone="+01:00"),
+        _line(10, "02:55:00", 130, zone="+01:00"),
+    ]
+    out = mem_series.series(lines)
+    pts = out["segments"][0]["points"]
+    assert [p["rss_kb"] for p in pts] == [100, 110, 120, 130]
+    assert [(p["axisMs"] - pts[0]["axisMs"]) // 60000 for p in pts] == [0, 40, 70, 105]
+    assert out["axis"] == {"name": "instant", "key": "axisMs", "offsetMin": 120}
+
+
 def test_a_pid_that_returns_after_another_is_a_third_segment():
     lines = [_line(10, "01:00:00", 1), _line(20, "01:01:00", 2), _line(10, "01:02:00", 3)]
     assert [g["pid"] for g in mem_series.series(lines)["segments"]] == [10, 20, 10]
@@ -268,9 +283,9 @@ def test_api_mem_says_unreadable_with_503_and_null_segments(tmp_path, monkeypatc
 
 
 # Row 2026-09-25-heap-growth-is-json-retention-not-a-buffer-leak. The journal's RssAnon and the probe's
-# traced bytes reach the drawer in ONE response on ONE axis, because a drawer holding two responses
-# still owes the join — and the probe block says which absence it is when the probe never ran.
-def test_api_mem_carries_the_heap_probe_block_on_the_same_axis(tmp_path, monkeypatch):
+# traced bytes reach the drawer in ONE response, each with its axis named, because a drawer holding two
+# responses still owes the join — and the probe block says which absence it is when the probe never ran.
+def test_api_mem_carries_the_heap_probe_block_and_names_its_axis(tmp_path, monkeypatch):
     monkeypatch.setattr(webmon._mem, "read_mem_series", lambda h: {"segments": []})
     status, body = _get(tmp_path, "/api/memory")
     assert status == 200
@@ -279,3 +294,4 @@ def test_api_mem_carries_the_heap_probe_block_on_the_same_axis(tmp_path, monkeyp
     assert probe["file"]["state"] == "absent" and probe["points"] is None
     assert probe["file"]["path"].endswith(os.path.join("captures", heap_series.PROBE_NAME))
     assert probe["shapes"]["traced_bytes"] == "level"
+    assert probe["axis"]["name"] == "capture"

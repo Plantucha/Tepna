@@ -382,6 +382,7 @@ def test_a_file_nobody_could_read_gives_the_whole_shape_of_a_series(tmp_path):
     assert out == {
         "schema": heap_series.SCHEMA,
         "shapes": heap_series.SHAPES,
+        "axis": {"name": "capture", "key": "tMs", "offsetMin": None},
         "points": None,
         "rates": None,
         "rowsUnreadable": None,

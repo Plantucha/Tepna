@@ -92,3 +92,38 @@ def test_a_journal_prefix_that_is_not_a_calendar_day_reads_absent_and_never_rais
     assert journal_line.stamp_of("2026-02-30T00:00:00Z" + SUFFIX) is None
     assert journal_line.stamp_of("2026-01-02T24:30:00Z" + SUFFIX) is None
     assert journal_line.stamp_of(PREFIX + "Z" + SUFFIX) is not None, "a real day still reads"
+
+
+def _pt(t_min, off):
+    return {"tMs": t_min * 60000, "offsetMin": off}
+
+
+def test_place_puts_all_segments_on_the_zone_of_the_first_point():
+    """A restart inside the repeated hour: the second process must stand AFTER the first in the picture."""
+    segs = [{"points": [_pt(130, 120)]}, {"points": [_pt(100, 60)]}]
+    assert journal_line.place(segs) == {"name": "instant", "key": "axisMs", "offsetMin": 120}
+    assert [s["points"][0]["axisMs"] // 60000 for s in segs] == [130, 160]
+
+
+def test_place_is_the_civil_time_when_the_zone_does_not_change():
+    segs = [{"points": [_pt(20, -240), _pt(10, -240)]}]
+    journal_line.place(segs)
+    assert [p["axisMs"] for p in segs[0]["points"]] == [p["tMs"] for p in segs[0]["points"]] == [600000, 1200000]
+
+
+def test_place_stays_civil_when_one_point_declared_no_zone():
+    """The distance of that point to the others is not known, so no point is moved."""
+    segs = [{"points": [_pt(20, 0), _pt(10, None)]}, {"points": [_pt(5, 60)]}]
+    assert journal_line.place(segs) == {"name": "civil", "key": "axisMs", "offsetMin": None}
+    assert [p["axisMs"] // 60000 for s in segs for p in s["points"]] == [10, 20, 5]
+
+
+def test_place_names_no_axis_when_there_is_no_point():
+    assert journal_line.place([]) is None
+    assert journal_line.place([{"points": []}]) is None
+
+
+def test_place_keeps_the_journal_order_of_two_lines_of_one_second():
+    segs = [{"points": [dict(_pt(1, 0), n=1), dict(_pt(1, 0), n=2)]}]
+    journal_line.place(segs)
+    assert [p["n"] for p in segs[0]["points"]] == [1, 2]

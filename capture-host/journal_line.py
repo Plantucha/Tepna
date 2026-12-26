@@ -83,3 +83,26 @@ def stamp_iso(text: str) -> dict | None:
     except ValueError:
         return None
     return {"tMs": t_ms, "offsetMin": off}
+
+
+def place(segments: list[dict]) -> dict | None:
+    """Give each point its `axisMs`, put each segment in the order of time, and name the axis.
+
+    `tMs` is the civil time as written, so the hour that a zone repeats has each `tMs` two times. An
+    order on it mixes the two passes, and a picture on it draws them on top of each other. When every
+    point declared its zone, `axisMs` is the clock of the FIRST point's zone, carried on without a
+    step: equal to `tMs` until the offset changes. One point without a zone has no known distance to
+    the others, so the whole response then stays on `tMs` and the axis says `civil`.
+
+    One axis for ALL segments, because the page draws them in one picture. `None` when no segment holds
+    a point: nothing was placed. The sort is stable, so two lines of one second keep the order that the
+    journal gave them."""
+    offsets = [p["offsetMin"] for seg in segments for p in seg["points"]]
+    if not offsets:
+        return None
+    ref = None if None in offsets else offsets[0]
+    for seg in segments:
+        for p in seg["points"]:
+            p["axisMs"] = p["tMs"] if ref is None else p["tMs"] - (p["offsetMin"] - ref) * 60000
+        seg["points"].sort(key=lambda p: p["axisMs"])
+    return {"name": "civil" if ref is None else "instant", "key": "axisMs", "offsetMin": ref}
