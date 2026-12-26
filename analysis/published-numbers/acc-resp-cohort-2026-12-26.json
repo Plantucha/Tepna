@@ -1,0 +1,51 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/resp-acc-headless.mjs",
+  "producerCommit": "1f290c273a",
+  "producerCommitReason": null,
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "invocation": "node tools/resp-acc-headless.mjs <staged-dir> --figures /srv/data/ibis-local/resp-acc-run-1/figures",
+  "generated": "2026-12-26",
+  "inputs": {
+    "path": "/srv/data/ibis-local/resp-acc-run-1/stage",
+    "committed": false,
+    "files": 50,
+    "digest": null,
+    "note": "the staged ACC + CPAP corpus is gitignored (real recordings); papers/figures/cohort-manifest.json is from the run of 2026-09-22; it lists the same 50 file names, but its night verdicts are not those of this run"
+  },
+  "publishedIn": "papers/acc-respiratory-rate.html (cohort description re-cut, correction block)",
+  "claims": {
+    "note": "values EXACTLY as the prose states them, so CLAIM … FROM … #claims/<key> compares equal",
+    "pairedNights": 49,
+    "scoredNights": 31,
+    "stagedAccFiles": 50,
+    "hours": 180.2,
+    "hoursNights": 31,
+    "hoursNightsAbsent": 0,
+    "epochs": 17551,
+    "epochsNights": 31,
+    "epochsNightsAbsent": 0,
+    "perNightBiasMin": -0.94,
+    "perNightBiasMax": 0.14,
+    "perNightMaeMin": 0.53,
+    "perNightMaeMax": 1.72,
+    "perNightMaeMedian": 0.71
+  },
+  "result": {
+    "note": "pooled over the scored nights; the per-night table stays off the repo (owner ruling 2026-09-24). This record is not the exact output of the tool: the verdictMix lines that held the clock offset or the unplaced time of one night are folded into lines with a count and no value. The inputs note is corrected too. Nothing else changed. SHA-256 of the output of the tool, kept on the rig: 8bb2448aaf42fc3cb5547596fb552bd82a54e28ef2e257f4fa515112870b4290",
+    "scoredPooled": {
+      "nights": 31,
+      "within2Median": 95.6,
+      "rMedian": 0.564
+    },
+    "verdictMix": {
+      "drift-consistent · pooled: confident offset": 10,
+      "drift-consistent · pooled: ambiguous": 9,
+      "drift-consistent · pooled: not confident": 12
+    },
+    "nightSetDigest": {
+      "digest": "022a3aaa6923",
+      "note": "sha256[0:12] over the sorted night labels — it pins the POPULATION, not the bytes"
+    }
+  }
+}
