@@ -54,7 +54,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { dissentStampOf, refpickOf } from './consensus-dissent-core.mjs';
 import { CFD_FRAC, fractionAmplitudeIndex, halfAmplitudeIndex } from './pat-fiducial.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { snapshotNights, populationVerdict, notANight, coverageIdentity } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { trioFoldDir } from './trio-dir.mjs';
@@ -81,6 +81,9 @@ const arg = (k, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const JSON_OUT = argv.includes('--json');
+/* AN UNKNOWN FLAG STOPS THE RUN BEFORE IT ASKS FOR A FOLDER. This tool has no selftest. Without the
+   refusal, `--selftest` ran the whole study on the default folder and exited 0. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(argv, { valued: ['--dir', '--night', '--surrogates'], boolean: ['--json', '--verdict-sample'] }, { tool: 'pat-matchrate-strict' });
 // Another module imports this file, so it asks for the folder only when it is the program that runs.
 const DIR = isCliEntry(import.meta.url) ? arg('--dir', trioFoldDir(ROOT, { flag: '--dir' })) : null;
 const ONLY = arg('--night', null);

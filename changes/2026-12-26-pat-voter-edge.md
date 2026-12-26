@@ -13,3 +13,6 @@ The record now holds the number of voters, and it says if the reference channel 
 
 An absent sample before the crossing now gives `null` and not `NaN`. The pick rule and each published
 PAT figure stay.
+
+`pat-matchrate-strict` now refuses an unknown flag with exit 2. Before, `--selftest` ran the whole
+study and exited 0, and the tool has no selftest.
