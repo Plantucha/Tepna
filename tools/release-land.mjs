@@ -1718,7 +1718,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     const input = mm('M\toxydex-dsp.js');
     ok(input.stop && input.inputs.join() === 'oxydex-dsp.js' && !input.shared.length, 'a build input alone stops the run');
     ok(
-      mm('M\ttools/deep/x.mjs').stop && mm('A\tNew.src.html').stop && mm('M\tclock.js').stop && mm('M\tcodegen/manifests/a.json').stop,
+      mm('M\ttools/deep/x.mjs').stop && mm('A\tpages/New.src.html').stop && mm('M\tclock.js').stop && mm('M\tcodegen/manifests/a.json').stop,
       'a builder import, a src page, a root runtime file and a codegen manifest are build inputs'
     );
     const cs = mm('A\tchanges/new-one.md');
