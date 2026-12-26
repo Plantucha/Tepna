@@ -174,6 +174,10 @@
         t0Ms: frame.t0Ms != null ? frame.t0Ms : null,
         offsetMin: frame.offsetMin != null ? frame.offsetMin : null,
         nBlocked: frame && frame.counts && frame.counts.nBlocked != null ? frame.counts.nBlocked : null,
+        /* RA-1 — the zero count and the places of the removed beats. A frame with neither sends null, and
+           PulseDex then publishes an unknown count, never a 0 that nobody measured (∅). */
+        nZeroIn: frame && frame.counts && frame.counts.nZeroIn != null ? frame.counts.nZeroIn : null,
+        removedBefore: (frame && frame.removedBefore) || null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
       { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest, provenance: hostProvenance(pw) }

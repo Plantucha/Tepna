@@ -143,6 +143,28 @@
     return { best: best, candidates: d, runnerUp: runnerUp, ambiguous: ambiguous, unknown: false };
   }
 
+  /* RA-3 (Tern #26699) — a file that names or declares another stream is not an RR file, for each RR
+     vendor. A device folder holds every stream side by side, so the vendor name alone says nothing on
+     which stream a file holds. `polar-rr` had this veto alone (DEEP-AUDIT-2026-07-11 §2). */
+  /** @param {string} name @param {string} head @returns {boolean} */
+  function isForeignToRR(name, head) {
+    return /_(ACC|MAGN?|GYRO?|PPG|ECG)\b/i.test(name) || /\[\s*(mg|g|dps|uv|µv|nt|gauss)\s*\]/i.test(head);
+  }
+
+  /* RA-2 (Tern #26699) — the day order that the preference decided. The file is parsed once more with
+     the other preference. A file that proves its own order, or whose stamps read the same in both
+     orders, gives equal stamps and no warning. */
+  /** @param {(text: string, opts: Object) => any} parse @param {string} text @param {any} raw @returns {string|null} */
+  function dayOrderWarning(parse, text, raw) {
+    if (!raw || !Array.isArray(raw.tsMs) || !/\d{1,2}\/\d{1,2}\/\d{4}/.test(text)) return null;
+    var other = parse(text, { preferDMY: true });
+    var ts = other && Array.isArray(other.tsMs) ? other.tsMs : [];
+    for (var i = 0; i < raw.tsMs.length; i++) {
+      if (!Object.is(raw.tsMs[i], ts[i])) return 'no row proves the order of day and month; the file is read with the month first, so the date can be wrong';
+    }
+    return null;
+  }
+
   function runAdapter(adapter, text, ctx) {
     if (!adapter || typeof adapter.parse !== 'function') return null;
     return adapter.parse(text, ctx || {});
@@ -158,6 +180,8 @@
     detectAdapters: detectAdapters,
     route: route,
     runAdapter: runAdapter,
+    isForeignToRR: isForeignToRR,
+    dayOrderWarning: dayOrderWarning,
     list: list,
     byId: byId,
     bySignal: bySignal,

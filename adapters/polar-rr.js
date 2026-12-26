@@ -40,8 +40,7 @@
          rail (~973 mg) landed inside PulseDex's 300–2000 ms interval window: a gravity vector was
          analyzed as a heart recording (HR 61.9 bpm, "overnight", stress 100, 36 `stress_peak` events, which PulseDex no longer has).
          Veto by stream name AND by declared unit, so a renamed file is still refused. */
-      if (/_(ACC|MAGN?|GYRO?|PPG|ECG)\b/i.test(name)) return 0;
-      if (/\[\s*(mg|g|dps|uv|µv|nt|gauss)\s*\]/i.test(head)) return 0; // a declared NON-interval unit
+      if (REG.isForeignToRR(name, head)) return 0; // the one veto of the RR adapters (signal-adapters.js)
       if (/_RR\b|_PPI\b|RR\.txt$|PPI\.txt$/i.test(name) && /polar|psl|verity|h10/i.test(name + ' ' + head)) return 0.97;
       if (/_RR\b|_PPI\b/i.test(name)) return 0.8; // PSL default per-stream naming
       // An RR/PP COLUMN is real evidence; the bare PSL timestamp envelope is not, and no longer votes
