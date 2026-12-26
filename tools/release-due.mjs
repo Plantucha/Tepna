@@ -27,8 +27,8 @@
  * gate and `verify-fixtures --check` before stamping, and refuses (exit 3) on a red tree — that
  * refusal lands in release-land's state file, which `--status` shows. It never launches a second
  * chain while one is recorded as unfinished (`hold`), and it never guesses an unreadable input: no
- * tag, no fetch, no count ⇒ `refuse`, exit 2 — a timer that cannot read the distance must not
- * report "not due".
+ * tag, no fetch, no count, or a tag dated after the clock ⇒ `refuse`, exit 2 — a timer that cannot
+ * read the distance must not report "not due", and must not start a release from an old count.
  *
  *   node tools/release-due.mjs               # decide, and LAUNCH the release chain (detached) when due
  *   node tools/release-due.mjs --foreground  # decide, and RUN the chain attached — the timer's mode
@@ -47,7 +47,7 @@
  * green about a chain that ran for under a second. So `--foreground` runs `release-land.mjs
  * --foreground` in this process (45–90 min; the unit is oneshot with no start timeout) and the verdict
  * is the CHAIN's exit status, never the spawn's: "launched" is not "ran", and this tool no longer
- * says PASS for a launch alone.
+ * says PASS for a launch alone. A detached launch is UNKNOWN: nobody has seen the chain end.
  *
  * THE JUDGE READING (WRITE-ROOT-ADOPTION §6). The tool counts the commits since the last tag in the
  * tree it resolves, and it starts the release chain of that tree. A run launched from another worktree
@@ -70,8 +70,12 @@ const require = createRequire(import.meta.url);
 export const RELEASE_MAX_DAYS = 7;
 export const RELEASE_MAX_COMMITS = 100;
 const DAY_MS = 86400000;
+/* Two machines can differ by some seconds, so a tag a little after the clock is legal. Past this
+   limit one of the two clocks is wrong, and the distance has no meaning. */
+export const MAX_TAG_AHEAD_MS = 3600000;
 
-/* The PURE decision. `snap` = { now, lastReleaseAt, commitsSince, running }:
+/* The PURE decision. `snap` = { fetched, now, lastReleaseAt, commitsSince, running }:
+ *   fetched              false ⇒ the commit count comes from an old origin/main, so it is unreadable
  *   now / lastReleaseAt  ISO strings or epoch ms; lastReleaseAt null ⇒ unreadable
  *   commitsSince         integer, null ⇒ unreadable
  *   running              true when release-land records an UNFINISHED run (in progress or crashed)
@@ -82,8 +86,15 @@ export function decide(snap) {
   const nowMs = toMs(s.now);
   const lastMs = toMs(s.lastReleaseAt);
   const commits = Number.isInteger(s.commitsSince) && s.commitsSince >= 0 ? s.commitsSince : null;
+  if (s.fetched === false) {
+    return { action: 'refuse', due: null, why: 'distance unreadable: the fetch of origin/main failed, so the commit count is from an old ref', distance: null };
+  }
   if (nowMs === null || lastMs === null || commits === null) {
     return { action: 'refuse', due: null, why: 'distance unreadable: ' + describeMissing(nowMs, lastMs, commits), distance: null };
+  }
+  if (lastMs - nowMs > MAX_TAG_AHEAD_MS) {
+    const ahead = round2((lastMs - nowMs) / 3600000);
+    return { action: 'refuse', due: null, why: `distance unreadable: the last release tag is ${ahead} h after the clock of this machine — one of the two clocks is wrong`, distance: null };
   }
   const days = (nowMs - lastMs) / DAY_MS;
   const byDays = days >= RELEASE_MAX_DAYS;
@@ -171,21 +182,29 @@ function launch() {
   return { pid: child.pid, log: logFile };
 }
 
-/* ONE tepna.verdict/1 per run. PASS = not due, or due and the chain was launched; FAIL = due and NOT
-   launched (`--report`, or `hold`) — a report that reads green about an overdue release is the
-   failure being abolished; UNKNOWN = the distance could not be read (result null, reason says what).
+/* ONE tepna.verdict/1 per run. PASS = not due, or due and the ATTACHED chain ended with exit 0;
+   FAIL = due and NOT launched (`--report`, or `hold`), or the attached chain failed — a report that
+   reads green about an overdue release is the failure being abolished; UNKNOWN = the distance could
+   not be read (result null, reason says what), or the chain was launched DETACHED, so this run did
+   not see its end (result holds the distance, reason names the log and the status command).
    The criterion is stated on the days axis with the commits bound in its name; `result` carries the
    measured position on BOTH axes, so a reader can re-derive the verdict from the record alone. */
 function verdictFor(d, snap, launched, report, commit) {
   const V = require(join(ROOT, 'verdict.js'));
-  const ran = launched && (launched.attached ? launched.exit === 0 : true);
-  const status = d.action === 'refuse' ? 'UNKNOWN' : d.action === 'wait' || ran ? 'PASS' : 'FAIL';
+  const ran = launched && launched.attached && launched.exit === 0;
+  const unseen = launched && !launched.attached;
+  const status = d.action === 'refuse' || unseen ? 'UNKNOWN' : d.action === 'wait' || ran ? 'PASS' : 'FAIL';
   const pass = status === 'PASS';
-  const why = launched && launched.attached && launched.exit !== 0 ? `release-land exited ${launched.exit} — see \`release-land.mjs --status\`` : d.why;
+  const examined = status === 'UNKNOWN' ? 0 : 1;
+  const why = unseen
+    ? `the chain was launched detached and this run did not see its end — log ${launched.log}, status \`release-land.mjs --status\``
+    : launched && launched.exit !== 0
+      ? `release-land exited ${launched.exit} — see \`release-land.mjs --status\``
+      : d.why;
   return V.make({
     gate: 'release-due',
     status,
-    population: { checked: d.action === 'refuse' ? 0 : 1, eligible: 1, excluded: d.action === 'refuse' ? 1 : 0 },
+    population: { checked: examined, eligible: 1, excluded: 1 - examined },
     criterion: {
       name: `release distance — due at ${RELEASE_MAX_DAYS} d since the last tag OR ${RELEASE_MAX_COMMITS} commits on main since it, whichever first; a due release is launched`,
       direction: 'lte',
@@ -199,7 +218,7 @@ function verdictFor(d, snap, launched, report, commit) {
           action: d.action,
           launched: !!launched,
           chainExit: launched && launched.attached ? launched.exit : null,
-          mode: report ? 'report' : launched && launched.attached ? 'attached' : 'detached'
+          mode: report ? 'report' : launched ? (launched.attached ? 'attached' : 'detached') : null
         }
       : null,
     reason: pass ? null : why,
@@ -210,6 +229,15 @@ function verdictFor(d, snap, launched, report, commit) {
 function headSha() {
   const s = git(['rev-parse', 'HEAD']);
   return s && /^[0-9a-f]{7,40}\s*$/.test(s) ? s.trim() : null;
+}
+
+/* The exit map of the header, pure. A detached launch is 0: the launch is what the run was asked for,
+   and the verdict says UNKNOWN about the chain. */
+export function exitFor(d, launched) {
+  if (d.action === 'refuse') return 2;
+  if (d.action === 'wait') return 0;
+  if (launched && launched.attached) return launched.exit === 0 ? 0 : 1;
+  return launched ? 0 : 1;
 }
 
 function main(argv) {
@@ -227,10 +255,7 @@ function main(argv) {
   if (launched && launched.attached) out(`  release-land finished with exit ${launched.exit} — status: node tools/release-land.mjs --status`);
   else if (launched) out(`  launched release.mjs --full, pid ${launched.pid}\n  log:    ${launched.log}\n  status: node tools/release-land.mjs --status`);
   if (JSON_OUT) console.log(JSON.stringify(verdictFor(d, snap, launched, REPORT, headSha())));
-  if (d.action === 'refuse') return 2;
-  if (d.action === 'wait') return 0;
-  if (launched && launched.attached) return launched.exit === 0 ? 0 : 1;
-  return launched ? 0 : 1;
+  return exitFor(d, launched);
 }
 
 /* ── selftest: the pure decision, pinned ─────────────────────────────────────────────────────── */
@@ -261,6 +286,14 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ok(decide({ now: 'garbage', lastReleaseAt: T0, commitsSince: 5 }).action === 'refuse', 'an unparseable clock refuses');
   ok(decide(null).action === 'refuse', 'no snapshot at all refuses');
   ok(decide({ now: Date.parse(at(8)), lastReleaseAt: Date.parse(T0), commitsSince: 0 }).action === 'release', 'epoch-ms inputs are accepted');
+  const F = (days, commits) => decide({ fetched: false, now: at(days), lastReleaseAt: T0, commitsSince: commits });
+  ok(F(2, 3).action === 'refuse' && /fetch/.test(F(2, 3).why), 'a failed fetch inside both bounds → refuse naming the fetch, never "not due"');
+  ok(F(8, 172).action === 'refuse' && /fetch/.test(F(8, 172).why), 'a failed fetch past both bounds → refuse, never a release from an old count');
+  ok(decide({ fetched: true, now: at(8), lastReleaseAt: T0, commitsSince: 3 }).action === 'release', 'CONTROL · a good fetch past the bound still releases');
+  ok(D(-3, 0).action === 'refuse' && /clock/.test(D(-3, 0).why) && D(-3, 0).distance === null, 'a tag 3 days after the clock → refuse naming the clock');
+  ok(D(-3, 172).action === 'refuse', 'a tag after the clock refuses with 172 commits also');
+  ok(D(-1 / 24, 0).action === 'wait', 'a tag exactly one hour after the clock stays legal');
+  ok(D(-1 / 24 - 1 / 86400, 0).action === 'refuse', 'a tag one hour and one second after the clock refuses');
   /* The land-state read is PURE above its spawn, so the exit map is testable against a literal
      list — row `2026-11-10-release-land-status-answers-one-for-a-failed-run-and-for-no-run`. */
   ok(landStateUnfinished(0, 'the chain is done') === false, 'exit 0: the chain is done, so nothing is unfinished');
@@ -293,7 +326,20 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const att = (exit) => verdictFor(DUE, { tag: 'v', fetched: true }, { attached: true, exit }, false, 'abcdef1');
   ok(att(0).status === 'PASS' && att(0).result.chainExit === 0 && att(0).result.mode === 'attached', 'attached chain exit 0 is PASS, and the record says so');
   ok(att(3).status === 'FAIL' && /exited 3/.test(att(3).reason), 'attached chain exit 3 (the wall) is FAIL naming the exit — a launch is not a run');
-  ok(verdictFor(DUE, { tag: 'v', fetched: true }, { pid: 1, log: 'x' }, false, 'abcdef1').result.mode === 'detached', 'a detached launch is recorded as such, never as a run');
+  const DET = { pid: 1, log: '/made-up/due-launch.log' };
+  const det = verdictFor(DUE, { tag: 'v', fetched: true }, DET, false, 'abcdef1');
+  ok(det.result.mode === 'detached', 'a detached launch is recorded as such, never as a run');
+  ok(det.status === 'UNKNOWN' && det.population.checked === 0, 'a detached launch is UNKNOWN — this run did not see the chain end');
+  ok(det.reason.includes(DET.log) && det.reason.includes('release-land.mjs --status'), 'the reason of a detached launch names its log and the status command');
+  ok(exitFor(DUE, DET) === 0, 'a detached launch exits 0, as the header says');
+  ok(
+    exitFor(DUE, null) === 1 && exitFor(DUE, { attached: true, exit: 3 }) === 1 && exitFor(DUE, { attached: true, exit: 0 }) === 0,
+    'due and not launched exits 1, and an attached chain gives its own result'
+  );
+  ok(exitFor(F(8, 172), null) === 2 && exitFor(D(2, 40), null) === 0, 'refuse exits 2 and wait exits 0');
+  const modeOf = (d, report) => verdictFor(d, { tag: 'v', fetched: true }, null, report, 'abcdef1').result.mode;
+  ok(modeOf(D(2, 40), false) === null && modeOf(D(9, 172, true), false) === null, 'a run that launched nothing has mode null (wait and hold)');
+  ok(modeOf(DUE, true) === 'report', 'a report run keeps the mode report');
   ok(verdictFor(decide({ now: at(2), lastReleaseAt: null, commitsSince: 1 }), { tag: null, fetched: false }, null, false, 'abcdef1').status === 'UNKNOWN', 'refuse is UNKNOWN with result null');
   console.log(`all ${ran} selftests passed`);
   process.exit(0);
