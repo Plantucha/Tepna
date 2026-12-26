@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="822c777bb7c0" data-compute-hash="fc77dfba38e3">
+<html lang="en" data-manifest-hash="d931cd5841d3" data-compute-hash="369c7c74471a">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2hPeLa3EA5HeJbBus3/hogepGT9rZPvRF4yKZ0VFI5I=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D1EFvETLJjZRJiSIZCrxYCmgJymnJogdIyoZL7d0YZE=' 'sha256-EmvfCb1hMxrx/ycCnkL5JTaH0R0tCuIJZKuYnecEIAo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-RhtyXYdO+0Jf4QBWO+Av67xsBJYK/v8VeOHYcEWNgm0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-lETq+dAuFI1ocrS35Umo/dyvnIqj2B/ZztgdGklrYuk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r55p2rHJmaEcdDm+jeK34khPYE4PfjCr24hAWoFCC5E=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-2hPeLa3EA5HeJbBus3/hogepGT9rZPvRF4yKZ0VFI5I=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D1EFvETLJjZRJiSIZCrxYCmgJymnJogdIyoZL7d0YZE=' 'sha256-EmvfCb1hMxrx/ycCnkL5JTaH0R0tCuIJZKuYnecEIAo=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-RhtyXYdO+0Jf4QBWO+Av67xsBJYK/v8VeOHYcEWNgm0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jvQEPoh0c2RrVNjdypZw72spEfy64NIbbcCdQviGkQk=' 'sha256-lETq+dAuFI1ocrS35Umo/dyvnIqj2B/ZztgdGklrYuk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r55p2rHJmaEcdDm+jeK34khPYE4PfjCr24hAWoFCC5E=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v4.0.0</title>
@@ -16175,12 +16175,20 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -16339,7 +16347,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -16720,7 +16728,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -16848,7 +16858,12 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -16861,7 +16876,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -16915,7 +16930,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,
