@@ -130546,7 +130546,11 @@
          the fabricated authority the ledger exists to prevent. So the source cell takes a brief, a repo
          PATH, or a `#PR`. Non-brief sources cannot back-reference, so the gate substitutes the analogous
          existence check: the path must be in the tree. Every row still names an origin that resolves. */
-      function residueVerdict(rows, briefs, fsPaths) {
+      /* A REMOVED FILE STAYS THE ORIGIN OF ITS ROWS. A source cell is never edited, so the PR that deletes
+         the file names it here, with its own number. The list is a named set and not a rule such as "a
+         closed row may name an absent path": an invented path must still red. Two legs below hold it. */
+      var REMOVED_SOURCES = { 'capture-host/ble_visibility.py': '#9097' };
+      function residueVerdict(rows, briefs, fsPaths, removed) {
         var v = { dupId: [], badSrc: [], badPromo: [], noBackRef: [] },
           seenId = {},
           pathSet = null;
@@ -130562,7 +130566,7 @@
           if (r.srcKind === 'pr') {
             /* a PR number is well-formed by construction and not resolvable offline (no network in any lane) */
           } else if (r.srcKind === 'path') {
-            if (pathSet && !pathSet[r.source]) v.badSrc.push(r.id + ' → ' + r.source + ' (no such path in the tree)');
+            if (pathSet && !pathSet[r.source] && !(removed && Object.hasOwn(removed, r.source))) v.badSrc.push(r.id + ' → ' + r.source + ' (no such path in the tree)');
           } else if (!briefs[r.source]) v.badSrc.push(r.id + ' → ' + r.source);
           else if (residueField(briefs[r.source]).indexOf(r.id) < 0) v.noBackRef.push(r.id + ' ← ' + r.source.replace(/-BRIEF\.md$/, '') + ' (Status line lacks **Residue:** ' + r.id + ')');
           if (r.promoted && (!briefs[r.promoted] || r.promoted === r.source)) v.badPromo.push(r.id + ' → ' + r.promoted);
@@ -130574,7 +130578,7 @@
          guards and CI gates live. `fsPathsAll` is the walk that admits dot-entries; the `|| fsPaths`
          fallback keeps a runner that has not been updated working rather than silently resolving
          nothing (a null pathSet SKIPS the check, which would be this defect wearing a green tick). */
-      var RV = residueVerdict(RR.rows, DL.briefs, DL.fsPathsAll || DL.fsPaths || null),
+      var RV = residueVerdict(RR.rows, DL.briefs, DL.fsPathsAll || DL.fsPaths || null, REMOVED_SOURCES),
         dupId = RV.dupId,
         badSrc = RV.badSrc,
         badPromo = RV.badPromo,
@@ -130585,6 +130589,16 @@
         badSrc.length === 0,
         badSrc.length ? badSrc.slice(0, 8).join('; ') : RR.rows.length + ' source(s) resolved'
       );
+      var removedBack = Object.keys(REMOVED_SOURCES).filter(function (p) {
+          return (DL.fsPathsAll || DL.fsPaths || []).indexOf(p) >= 0;
+        }),
+        removedIdle = Object.keys(REMOVED_SOURCES).filter(function (p) {
+          return !RR.rows.some(function (r) {
+            return r.source === p;
+          });
+        });
+      T.eq('check8d · no path of REMOVED_SOURCES is in the tree', removedBack.join(', '), '');
+      T.eq('check8d · each path of REMOVED_SOURCES is the source of a row', removedIdle.join(', '), '');
       T.ok('check8e · a promoted row (→ `brief`) points at a real brief other than its source', badPromo.length === 0, badPromo.length ? badPromo.join('; ') : 'ok');
       T.ok(
         'check8f · every row’s source brief points BACK (**Residue:** R<n> on its Status line)',
@@ -130731,6 +130745,15 @@
       T.ok(
         'self-test · check8d FIRES on a repo-path source absent from the tree, and NOT on one present',
         residueVerdict(plantSrc.rows, {}, ['capture-host/tools/find_unwired.py']).badSrc.length === 0 && residueVerdict(plantSrc.rows, {}, ['some/other/file.py']).badSrc.length === 1
+      );
+      T.eq(
+        'self-test · check8d ACCEPTS an absent source that the removed set names, and no other one',
+        [{ 'capture-host/tools/find_unwired.py': '#1' }, { 'some/other/file.py': '#1' }, {}]
+          .map(function (removed) {
+            return residueVerdict(plantSrc.rows, {}, ['a.py'], removed).badSrc.length;
+          })
+          .join(','),
+        '0,1,1'
       );
       T.ok('self-test · check8f does NOT demand a back-reference from a non-brief source', residueVerdict(plantSrc.rows, {}, ['capture-host/tools/find_unwired.py']).noBackRef.length === 0);
       /* ── check8b's cell counter now honours the backslash escape ────────────────────────────
