@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Tepna Shrike queue feeder (writes queue files only; loads no model, prompts nobody; owner 2026-12-25)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Tepna
+ExecStart=%h/.nvm/versions/node/v22.23.1/bin/node %h/Tepna/tools/compute-feeder.mjs shrike
+Nice=15
+MemoryMax=2G
+TimeoutStartSec=300

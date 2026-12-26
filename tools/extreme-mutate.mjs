@@ -49,8 +49,9 @@
  *   node tools/extreme-mutate.mjs --selftest
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFile, execFileSync } from 'node:child_process';
-import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine } from './run-progress.mjs';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine, suiteHash } from './run-progress.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { resolveStatePath, stateDirs } from './mutation-map.mjs';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,9 @@ import { createRequire } from 'node:module';
 import { stripNonCode } from './probe-equivalence.mjs';
 import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+
+/** The resume identity: the subject, the group, and the tests that give each verdict. */
+export const resumeKeyA = ({ root, file, group, src, bodies }) => fingerprint({ tool: 'extreme-mutate@2', file, group, src, bodies, suite: suiteHash(root) });
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import { verdictFromExit } from './mutate.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -537,6 +541,19 @@ if (IS_MAIN && has('--selftest')) {
   /* A1 · the four failures `ok: !err` used to fold into one. */
   eq('440 A1 · a non-zero exit WITH assertion output is a kill', K(outcomeOf({ code: 1 }, '  ✕ [oxydex-dsp] a\n')), 'false|false|null');
   eq('440 A1 · a non-zero exit with NO assertion output is INVALID, not a kill', K(outcomeOf({ code: 2 }, '')), 'false|true|no-output');
+  {
+    /* A new test must refuse the old verdicts: it can kill a mutant that the ledger calls a survivor. */
+    const root = mkdtempSync(join(tmpdir(), 'xmt-key-'));
+    mkdirSync(join(root, 'tests'));
+    writeFileSync(join(root, 'tests', 'a.js'), 'one');
+    const key = (over) => resumeKeyA({ root, file: 'f.js', group: 'g', src: 's', bodies: 2, ...over });
+    const k0 = key();
+    eq('CONTROL: the same inputs give the same resume identity', key(), k0);
+    eq('a changed source moves the resume identity', key({ src: 't' }) !== k0, true);
+    writeFileSync(join(root, 'tests', 'a.js'), 'two');
+    eq('a changed test moves the resume identity', key() !== k0, true);
+    rmSync(root, { recursive: true, force: true });
+  }
   eq('440 A1 · a spawn that produced no child names its errno', K(outcomeOf({ code: 'ENOENT' }, '')), 'false|true|no-exit:ENOENT');
   eq('440 A1 · an EACCES spawn carries ITS errno, not a borrowed one', K(outcomeOf({ code: 'EACCES' }, '')), 'false|true|no-exit:EACCES');
   /* A2 · the timeout. The harness kills with SIGTERM, and a run with assertion output already
@@ -946,13 +963,13 @@ if (IS_MAIN && !has('--selftest')) {
      nothing between its coverage header and its verdicts — so "is it working or wedged?" had no
      answer, and an interruption discarded every function it had already classified.
 
-     The fingerprint covers the source and group, so a ledger written against other code is
-     refused rather than merged. Unlike Level B this loop was ALREADY genuinely parallel (it
+     The fingerprint covers the source, the group and the tests, so a ledger written against other code
+     or an older suite is refused rather than merged. Unlike Level B this loop was ALREADY genuinely parallel (it
      awaits an async `run`), so the ETA divides by a job count that exists. */
   const keyOf = (b) => b.fn + '|' + b.line;
-  const fpA = fingerprint({ tool: 'extreme-mutate@1', file, group, src, bodies: bodies.length });
+  const fpA = resumeKeyA({ root: ROOT, file, group, src, bodies: bodies.length });
   const ledgerA = new ResumeLedger(resumePathA || null, fpA).load();
-  if (resumePathA && ledgerA.stale) process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs — starting from zero\n');
+  if (resumePathA && ledgerA.stale) process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs (source, group or tests changed) — starting from zero\n');
   ledgerA.begin();
   const allBodies = bodies;
   bodies = bodies.filter((b) => !ledgerA.has(keyOf(b)));

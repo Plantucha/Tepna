@@ -107,6 +107,9 @@ export function probesFrom(files) {
   return [...seen.values()];
 }
 
+/** The resume identity: the probes themselves. Two sets of one size are two sets. */
+export const resumeKey = (probes) => fingerprint({ tool: 'survivor-witness@2', model: MODEL, keys: probes.map((p) => p.key).sort() });
+
 export function checkWitness(a, b, decl) {
   try {
     const ctx = vm.createContext({ isFinite, Number, String, Array, Object, Math, JSON, parseFloat, parseInt, Date, Boolean });
@@ -184,6 +187,9 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     }
   ]);
   ok('identical condition pairs collapse to one probe', p.length === 1, String(p.length));
+  const K = (...keys) => resumeKey(keys.map((key) => ({ key })));
+  ok('another set of the same size gets another resume identity', K('a||b', 'c||d') !== K('a||b', 'e||f'));
+  ok('CONTROL: the order of the probes does not move it', K('a||b', 'c||d') === K('c||d', 'a||b'));
   /* §1 migration contract: the shared git-common location is tried FIRST. */
   ok('state dirs try the shared tepna-mutation location first', /tepna-mutation$/.test(STATE_DIRS[0]) && /\.mutation-sweeps$/.test(STATE_DIRS[1]));
   ok('writes land in the shared dir', WRITE_DIR === STATE_DIRS[0]);
@@ -245,7 +251,7 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
      witnesses once at the end and would have lost 423 of them to a Ctrl-C. */
   const out = join(paths.writeDir, 'survivor-witnesses.jsonl');
   mkdirSync(paths.writeDir, { recursive: true });
-  const led = new ResumeLedger(argv.includes('--resume') ? paths.ledger : null, fingerprint({ tool: 'survivor-witness@1', model: MODEL, n: probes.length })).load();
+  const led = new ResumeLedger(argv.includes('--resume') ? paths.ledger : null, resumeKey(probes)).load();
   if (led.stale) process.stderr.write('  ⚠ ledger describes different inputs — starting from zero\n');
   led.begin();
   const todo = probes.filter((p) => !led.has(p.key));
