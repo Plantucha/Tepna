@@ -66564,7 +66564,7 @@
           var liftW = function (name) {
             return (wsrc.match(new RegExp('\\nfunction ' + name + '\\([\\s\\S]*?\\n\\}')) || [''])[0];
           };
-          var hatN = new Function('self', ['_finiteRowsN', 'variance', 'cornerPairVars', 'cornerWhy', 'hatN'].map(liftW).join('\n') + '\nvar CLASSIC_SET = "h10,verity,o2";\nreturn hatN;')(env);
+          var hatN = new Function('self', ['_finiteRowsN', 'variance', 'cornerPairVars', 'cornerWhy', 'hatN'].map(liftW).join('\n') + '\nvar CLASSIC_SET = "h10,verity,o2";\nreturn hatN;')({ AnalysisStats: KST.S });
           var four = ['h10', 'verity', 'o2', 'forehead'];
           var rows = function (n) {
             return four.map(function (_, c) {
