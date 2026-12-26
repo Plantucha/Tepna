@@ -57,8 +57,10 @@ const VERDICT = /\b(normal|abnormal|mild|moderate|severe|pathologic\w*|diagnos\w
    strongest disclaimer: the card states "Not the published McGill Oximetry Score", names it as a
    pediatric tool (Brouillette/Nixon), and says "is not validated" - repeated in the badge title.
    That is dimension 3's option (b) done properly, so it passes ON ITS DISCLAIMER.
+   RETIRED 2026-12-25 (#25122 card 1, #25275 §1): the card is now "Oximetry grade" and has no
+   clinical-action table, so it issues no directive and the record had nothing left to declare.
    A card may only be added here with its disclaiming text quoted in the comment. */
-const DECLARED = new Map([['OxyDex MOS', 'card states "Not the published McGill Oximetry Score" and "is not validated" (#1529)']]);
+const DECLARED = new Map();
 
 function strip(html) {
   return html

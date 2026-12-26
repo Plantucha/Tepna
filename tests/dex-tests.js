@@ -10998,12 +10998,15 @@
       var l10 = OL.computeLCSP(still(600)),
         l100 = OL.computeLCSP(still(6000)),
         lh = OL.computeLCSP(still(6000, 3000));
+      T.eq('L5 · ten still minutes in a record of ten are ten minutes', l10.lcspMin, 10);
       T.eq(
-        'L5 · ten still minutes in a record of ten carry no label, and the reason',
-        [l10.lcspMin, l10.lcspLabel, l10.lcspLabelReason, l10.lcspRecordMin],
-        [10, null, 'record-shorter-than-band', 10]
+        'L5 · the still period carries no verdict label, no label reason and no record length (#25275)',
+        ['lcspLabel', 'lcspLabelReason', 'lcspRecordMin'].filter(function (k) {
+          return k in l10 || k in l100;
+        }),
+        []
       );
-      T.eq('L5 CONTROL · 100 still minutes keep their label and gain no field', [l100.lcspLabel, l100.lcspLabelReason === undefined], ['Good (≥90min)', true]);
+      T.eq('L5 CONTROL · 100 still minutes are 100 minutes', l100.lcspMin, 100);
       T.eq('L5 · a still run ends at a 2 h hole in the stamps', lh.lcspSec, 3000);
 
       var fsrc = (env.sources || {})['oxydex-fusion.js'];
@@ -12859,6 +12862,14 @@
       T.eq('absent ODI-4 and CT90 refuse — they do not score "Normal"', JSON.stringify(OD.computeMOS(null, null)), '{"mos":null,"mosLabel":null,"reason":"inputs-absent"}');
       T.eq('CONTROL · a MEASURED zero on both is still a real Normal — absence and zero part company here', JSON.stringify(OD.computeMOS(0, 0)), '{"mos":1,"mosLabel":"both under the lower limits"}');
       T.eq('CONTROL · a high ODI-4 still grades Abnormal', JSON.stringify(OD.computeMOS(40, 0).mos), '3');
+      /* #25275 §1 · the tests are ">=", so a value ON a limit reads "at or over" it. CT90 is in seconds. */
+      T.eq(
+        'the grade text says "at or over" for a value on each limit',
+        [OD.computeMOS(5, 0), OD.computeMOS(15, 0), OD.computeMOS(15, 300), OD.computeMOS(4.9, 59)].map(function (m) {
+          return m.mos + ' ' + m.mosLabel;
+        }),
+        ['2 one or both at or over the lower limit', '3 one at or over the upper limit', '4 both at or over the upper limit', '1 both under the lower limits']
+      );
 
       /* ── computeAHIestimates ALREADY refused on null — the defect was the CALLER feeding it 0.
          This pins the divergence that makes the caller's choice load-bearing: the same absent night
@@ -108734,8 +108745,11 @@
       if (!(REG && REG.hypoxicBurden && REG.hd94)) return;
       var hb = REG.hypoxicBurden,
         hd = REG.hd94;
-      T.eq('hypoxicBurden is retiered to experimental (was a false validated)', hb.evidence, 'experimental');
-      T.eq('hypoxicBurden tier matches its fixed-94 sibling hd94', hb.evidence, hd.evidence);
+      /* 2026-12-25 (Tern #25475): the Modrat read lowered hypoxicBurden to heuristic. The read did not
+         test hd94, so the sibling keeps experimental and the two grades are no longer equal. */
+      T.eq('hypoxicBurden is heuristic after the Modrat read (was experimental, and before that a false validated)', hb.evidence, 'heuristic');
+      T.eq('the fixed-94 sibling hd94, which the read did not test, keeps experimental', hd.evidence, 'experimental');
+      T.ok('the cite does not say that the two grades match', !/tiered to match/i.test(hb.cite || ''), hb.cite);
       T.ok('the fixed-94 metric no longer CLAIMS Azarbarzin — it explicitly disclaims it', /NOT\s+Azarbarzin/i.test(hb.cite || ''), 'cite does not disclaim the Azarbarzin attribution: ' + hb.cite);
       T.ok('its cite describes the internal fixed-94 % AUC method', /94/.test(hb.cite || '') && /(fixed|AUC|Σ)/i.test(hb.cite || ''), 'cite does not describe the fixed-94 integral: ' + hb.cite);
       T.ok('and points to the metric that DOES implement Azarbarzin (Hypoxic Load)', /Hypoxic Load|computeHypoxicLoad/.test(hb.cite || ''), 'cite does not redirect to Hypoxic Load: ' + hb.cite);
@@ -149193,7 +149207,7 @@
         T.eq('§∅ OXYCross.nightWeight — a night with no stats at all ⇒ null', OX.nightWeight({}), null);
         T.approx('CONTROL · a MEASURED zero coverage still answers the floor, not null', OX.nightWeight({ stats: { startTs: day(0), coverage: 0 } }), 0.05, 1e-9);
         T.ok('OxyDex crossnight metrics all self-describe evidence (Longitudinal badge — COVERAGE-MANDATE)', everyEv(oxB));
-        T.eq('OxyDex pbIndex evidence = experimental (registry)', oxB.metrics.pbIndex.evidence, 'experimental');
+        T.eq('OxyDex pbIndex evidence = heuristic (registry, after the Modrat read of 2026-12-25)', oxB.metrics.pbIndex.evidence, 'heuristic');
         // Cross-night spread MUST be the SAMPLE SD (Bessel ÷N−1), never population ÷N (finding #69). meanSpo2
         // series = [90..97] (8 consecutive ints): mean 93.5, Σ(v−m)²=42 ⇒ sample √(42/7)=√6=2.449→r1 2.4;
         // population √(42/8)=√5.25=2.291→2.3. Pins central.sd + the CV% it feeds (100·√6/93.5=2.62→r1 2.6),

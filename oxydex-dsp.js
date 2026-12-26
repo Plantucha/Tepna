@@ -2121,7 +2121,8 @@
     else if (odiHigh || ctHigh) score = 3;
     else if (odiMod || ctMod) score = 2;
     else score = 1;
-    var labels = ['', 'both under the lower limits', 'one or both at the lower limit', 'one over the upper limit', 'both over the upper limit'];
+    /* The tests above read "at or over" (>=), so the words say "at or over" too (#25275 §1). */
+    var labels = ['', 'both under the lower limits', 'one or both at or over the lower limit', 'one at or over the upper limit', 'both at or over the upper limit'];
     return { mos: score, mosLabel: labels[score] };
   }
 
@@ -8925,11 +8926,9 @@
     return {
       lcspSec: maxRun,
       lcspMin: lcspMin,
-      lcspStartMin: lcspStartMin,
-      /* OXY-L5 — a label is a verdict, so the record must be long enough to hold the best answer. Ten still
-         minutes in a record of ten were called "Severely fragmented", and nothing had broken them. */
-      ...(n < 90 * 60 ? { lcspLabelReason: 'record-shorter-than-band', lcspRecordMin: +(n / 60).toFixed(1) } : {}),
-      lcspLabel: n < 90 * 60 ? null : lcspMin < 20 ? 'Severely fragmented (<20min)' : lcspMin < 45 ? 'Fragmented (<45min)' : lcspMin < 90 ? 'Moderate' : 'Good (≥90min)'
+      lcspStartMin: lcspStartMin
+      /* The verdict label lcspLabel left on 2026-12-25 (#25275 §1): no source gives its 20/45/90-minute
+         bands. Its reason field lcspLabelReason and the record length lcspRecordMin left with it. */
     };
   }
 
