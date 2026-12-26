@@ -11,3 +11,4 @@ brief: VIGIL-GPS-STRATUM1-2026-10-10-BRIEF.md
 - A resync says that the log threshold was not written when the write failed. The resync itself goes on.
 - The installer asks `sudo` about the grant and starts no helper. Before, it said "no" for a grant that works.
 - The helper refuses a poll time of more than six digits. Such a number gave the fastest poll. It also refuses a first digit of 0.
+- Git ignores the temporary file of a config write. A leftover one would stop the updates of the box.
