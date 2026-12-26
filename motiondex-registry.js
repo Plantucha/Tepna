@@ -308,6 +308,64 @@
       evidence: 'measured',
       cite: 'First to last kept sample — a direct span, never a scheduled or requested duration'
     },
+    /* The counts that the quality card notes and the review banner print. Each one is a number on the page, so
+       each one carries a grade (row 2026-12-25-motiondex-prints-parser-and-event-counts-with-no-badge). */
+    recordedSeams: {
+      label: 'Recorded seams',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Gaps in the arrival stamps that the box recorded — a direct count from its sidecar'
+    },
+    clockResyncs: {
+      label: 'Device-clock steps',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Steps of the device clock that the parser found and re-anchored — a direct count'
+    },
+    counterLoss: {
+      label: 'Lost device-counter time',
+      unit: 's',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Time that the arrival stamps passed and the device counter did not count — a direct difference'
+    },
+    hzRange: {
+      label: 'Sample rate range',
+      unit: 'Hz',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Lowest and highest sample rate of the parts of the recording — a direct read'
+    },
+    blankedEpochs: {
+      label: 'Blanked epochs',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Epochs that the box called absent — a direct count'
+    },
+    elements: {
+      label: 'Stored sessions',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Sessions in the export file, and those with no event list — a direct count'
+    },
+    events: {
+      label: 'Stored posture-change events',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Entries in the event list of the export file. The count is direct, and each entry comes from the experimental posture classes'
+    },
     /* 🔗 EMITTED AT A NESTED PATH, not under this id's name — so it is NOT dormant: a compute site
        exists and its value reaches the export. `motionSQI()` computes it (motiondex-dsp.js:1314,
        `clamp(1 − clipFrac·5 − flatFrac − offFrac·2, 0, 1)`) and the node export surfaces it at

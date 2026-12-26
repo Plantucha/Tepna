@@ -3966,15 +3966,28 @@
      · Else a step that is one step of its own block or of a neighbour expects one row. A longer one is a gap,
        and it expects half its rows at the rate before it and half at the rate after it. A step under half a
        step expects none: the late stamp before it already expected two.
-     LIMITS: a part that lost each second row, with no single step left, looks the same as a slower rate.
-     Stamps that move by almost half a step each way read about 4 % too low on a complete stream. */
+     · THE STEPS MUST BE EVEN (Tern #28001). A host stamp can arrive late and keep its order; the next ones
+       then come close together, and the step of the block falls to almost zero. So each step is held against
+       the nearest whole number of block steps, from 1 up. It is even within a fifth of a step and 1 ms. When
+       under 90 % of any block is even, the answer is null and the caller keeps its one median. The block
+       that holds a change of the rate is the exception: it mixes two steps, and the block on each side is even.
+     · A STALL IS NO FASTER RATE. After a radio stall the late rows can arrive together, 1 ms apart. Blocks with
+       a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
+       time at it, within 2 %.
+     LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
+     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. */
   var MD_SQ_BLOCK = 256,
     MD_SQ_ONE_RATE = 1.1,
-    MD_SQ_PASSES = 30;
+    MD_SQ_PASSES = 30,
+    MD_SQ_EVEN_STEP = 0.2,
+    MD_SQ_EVEN_SEC = 0.001,
+    MD_SQ_EVEN_SHARE = 0.9,
+    MD_SQ_STALL_FILL = 0.02;
   function _mdExpectedByBlock(steps, stepSec) {
     var nB = Math.floor(steps.length / MD_SQ_BLOCK);
     if (nB < 2) return null;
     var level = [],
+      isEven = [],
       lo = Infinity,
       hi = 0,
       b;
@@ -3992,11 +4005,37 @@
         if (sum / k === step) break;
         step = sum / k;
       }
+      var even = 0,
+        within = MD_SQ_EVEN_STEP * step + Math.min(MD_SQ_EVEN_SEC, MD_SQ_EVEN_STEP * step);
+      for (j = 0; j < part.length; j++) if (Math.abs(part[j] - Math.max(1, Math.round(part[j] / step)) * step) <= within) even++;
+      isEven.push(even >= MD_SQ_EVEN_SHARE * part.length);
       level.push(step);
-      if (step < lo) lo = step;
-      if (step > hi) hi = step;
+    }
+    for (b = 1; b < nB; b++) {
+      if (level[b] * MD_SQ_ONE_RATE >= level[b - 1]) continue;
+      var beside = level[b - 1],
+        end = b;
+      while (end < nB && level[end] * MD_SQ_ONE_RATE < beside) end++;
+      var from = b * MD_SQ_BLOCK,
+        to = end === nB ? steps.length : end * MD_SQ_BLOCK,
+        time = 0;
+      for (var m = from; m < to; m++) time += steps[m];
+      if (Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from))
+        for (var f = b; f < end; f++) {
+          level[f] = beside;
+          isEven[f] = true;
+        }
+      b = end;
+    }
+    for (b = 0; b < nB; b++) {
+      if (level[b] < lo) lo = level[b];
+      if (level[b] > hi) hi = level[b];
     }
     if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
+    for (b = 0; b < nB; b++) {
+      if (isEven[b]) continue;
+      if (!(b > 0 && b < nB - 1 && isEven[b - 1] && isEven[b + 1])) return null;
+    }
     var expected = 1;
     for (var i = 0; i < steps.length; i++) {
       b = Math.min(nB - 1, Math.floor(i / MD_SQ_BLOCK));

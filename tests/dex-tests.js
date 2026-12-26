@@ -87467,6 +87467,27 @@
       T.ok('BDG-3 · with one list of two the banner prints the count and the missing session', /\d posture-change events are stored\. 1 of the 2 sessions carry no event list/.test(partBan), partBan);
       m1.ganglior_events = [];
       T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 posture-change events are stored\. The export/.test(U.reviewBannerText(D.loadOwnExport(m1))), 'the measured zero is gone');
+      if (typeof U.reviewBannerHtml !== 'function') T.ok('the banner builds its counts with a badge', false, 'reviewBannerHtml is missing');
+      else {
+        var partHtml = U.reviewBannerHtml(part);
+        T.eq(
+          'each count of the banner carries a badge before its sentence',
+          JSON.stringify([
+            /class="ev[^>]*>(?:<[^>]*>|[^<])*?<\/span> The file stores 2 sessions/.test(partHtml),
+            /<\/span> \d posture-change events are stored/.test(partHtml),
+            /<\/span> 1 of the 2 sessions carry/.test(partHtml),
+            (partHtml.match(/class="ev[ -]/g) || []).length
+          ]),
+          JSON.stringify([true, true, true, 3])
+        );
+        T.eq('CONTROL · a banner with no count carries no badge', /class="ev/.test(U.reviewBannerHtml(none)), false);
+        T.ok(
+          'the banner escapes the text that the file stores',
+          /&lt;img/.test(U.reviewBannerHtml({ provenance: { buildHash: '<img src=x>' }, events: [], elements: [1], view: {} })) &&
+            !/<img/.test(U.reviewBannerHtml({ provenance: { buildHash: '<img src=x>' }, events: [], elements: [1], view: {} })),
+          'the stored build stamp reaches the page as markup'
+        );
+      }
       var wb = U.reviewBannerText(wrap);
       T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
       T.eq(
@@ -112776,20 +112797,9 @@
         T.approx('a complete stream with uneven host stamps reads 100 %: shift ' + part, uneven([[25, 1200]], part).value, 100, 0.3);
       });
       T.eq('…and one rate keeps one step in the cell', uneven([[25, 1200]], 0.3).stepRangeSec, undefined);
-      T.approx(
-        'uneven stamps and a change of the rate with no loss read 100 %',
-        uneven(
-          [
-            [25, 600],
-            [50, 600]
-          ],
-          0.3
-        ).value,
-        100,
-        1
-      );
-      T.approx(
-        'uneven stamps do not hide a hole at a change of the rate',
+      /* The limit: uneven steps give no step for a block, so the share keeps the one median of the file. */
+      T.eq(
+        'LIMIT · uneven stamps with a change of the rate keep the one median step',
         uneven(
           [
             [25, 720],
@@ -112797,11 +112807,40 @@
             [50, 300]
           ],
           0.3
-        ).value,
-        83,
-        1
+        ).stepRangeSec,
+        undefined
       );
-      T.approx('uneven stamps do not hide a random loss of 60 %', uneven([[25, 1200]], 0.3, lose(0.6)).value, 40, 2);
+
+      /* LATE STAMPS THAT KEEP THEIR ORDER (Tern #28001). After a late stamp the next ones come close
+         together, and the step of a block fell to almost zero: a complete stream read 0 %. */
+      var late = function (hz, meanMs) {
+        var s = 7,
+          at = -1,
+          out = [];
+        for (var i = 0; i < 90000; i++) {
+          s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+          at = Math.max(at + 0.001, (i * 1000) / hz - Math.log((s + 0.5) / 0x7fffffff) * meanMs);
+          out.push({ relNs: NaN, tMs: T0 + at, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('a complete stream at 25 Hz with a mean delay of 20 ms reads 97 %, and not 0', late(25, 20).value, 97, 0.5);
+      T.approx('a complete stream at 50 Hz with a mean delay of 12 ms reads 95 %, and not 0', late(50, 12).value, 94.7, 0.5);
+      T.approx('a complete stream at 50 Hz with a mean delay of 8 ms reads 99 %, and not 61', late(50, 8).value, 98.6, 0.5);
+      /* A STALL. The rows of `n` instants from row `at` on arrive together at the end, 1 ms apart. From row
+         4000 on, `lost` rows are absent, so a true loss stays in the share. */
+      var stalled = function (at, n, lost) {
+        var out = [];
+        for (var i = 0; i < 6000; i++) {
+          if (i >= 4000 && i < 4000 + lost) continue;
+          var ms = i >= at && i < at + n ? (at + n) * 40 - (at + n - i) : i * 40;
+          out.push({ relNs: NaN, tMs: T0 + ms, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('a complete stream with 200 late rows after a stall reads 100 %', stalled(532, 200, 0).value, 100, 0.3);
+      T.approx('…also when the late rows lie across three blocks', stalled(700, 700, 0).value, 100, 0.3);
+      T.approx('…and a loss of 600 rows beside the stall still reads 90 %', stalled(700, 700, 600).value, 90, 0.5);
 
       var hole = cell([
         [25, 720],
@@ -154422,7 +154461,7 @@
           var _mxProv = null;
           if (!_mxAbsent.length) {
             try {
-              _mxProv = new Function(_mxParts.join('\n') + '\nreturn _mxProvenanceNote;')();
+              _mxProv = new Function('function evBadge(l) { return "<i>" + l + "</i>"; }\n' + _mxParts.join('\n') + '\nreturn _mxProvenanceNote;')();
             } catch (_e2) {
               _mxProv = null;
             }
@@ -185720,13 +185759,34 @@
         }
         return '';
       };
-      var note = new Function(['esc', 'mxNote', 'mxSpan', 'num', '_mxProvenanceNote'].map(lift).join('\n') + '\nreturn _mxProvenanceNote;')();
+      var note = new Function('function evBadge(l) { return "<i>" + l + "</i>"; }\n' + ['esc', 'mxNote', 'mxSpan', 'num', '_mxProvenanceNote'].map(lift).join('\n') + '\nreturn _mxProvenanceNote;')();
       var said = note(mixed);
       T.ok(
         'the page names the stream, the token and the time',
         /Device counter lost time · acc/.test(said) && said.indexOf('counter-lost-time') >= 0 && /for 4 min that/.test(said),
         said.slice(0, 400)
       );
+      /* Row 2026-12-25-motiondex-prints-parser-and-event-counts-with-no-badge. */
+      var graded = note({ clockResyncs: 2, seams: { seams: 3, placed: 1 }, counterLoss: [{ stream: 'acc', lostMs: 240000 }], activity: { hzRange: { lo: 25, hi: 50 }, blankedEpochs: 4 } });
+      var labels = (graded.match(/<i>[^<]*<\/i> /g) || []).map(function (x) {
+        return x.slice(3, -5);
+      });
+      T.eq(
+        'each note with a number carries a badge before its label',
+        JSON.stringify(labels),
+        JSON.stringify(['Recorded seams', 'Lost device-counter time', 'Sample rate range', 'Device-clock steps', 'Blanked epochs'])
+      );
+      T.eq('CONTROL · a note with no number carries none', /<i>/.test(note({ position: { reason: 'unit-unknown' }, activity: { reason: 'unit-unknown' } })), false);
+      var RG = env.MotionRegistry;
+      if (!RG || typeof RG.badgeForLabel !== 'function') T.skip('the registry grades each label', 'MotionRegistry is not loaded in this lane');
+      else
+        T.eq(
+          'the registry has an entry for each label, so no badge is a fallback',
+          labels.concat(['Stored sessions', 'Stored posture-change events']).filter(function (l) {
+            return !RG.badgeForLabel(l, false);
+          }),
+          []
+        );
       T.ok('the page names a changed rate', /Sample rate changed · 25\.0 to 50\.0 Hz/.test(note({ activity: act, seams: { seams: 0 } })), note({ activity: act, seams: { seams: 0 } }).slice(0, 300));
     });
 

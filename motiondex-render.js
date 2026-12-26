@@ -359,9 +359,20 @@
      noise. Every token is the node's OWN spelling, never a borrowed word standing in for it.
      Decision mine under CLAUDE.md §7, posted to the board as #4090. */
   /* A state with no token renders NO value element: an empty `<b>` is a container standing where a
-     value would go, and the count such a state carries already sits in its own label. */
-  function mxNote(label, value, sentence) {
-    return '<div class="mx-row"><span>' + esc(label) + '</span>' + (value == null ? '' : '<b><code>' + esc(value) + '</code></b>') + '</div>' + '<div class="kpi-sub">' + esc(sentence) + '</div>';
+     value would go, and the count such a state carries already sits in its own label.
+     `graded` is the registry label of a number in this line. A line with no number has none, and no badge. */
+  function mxNote(label, value, sentence, graded) {
+    return (
+      '<div class="mx-row"><span>' +
+      (graded ? evBadge(graded) + ' ' : '') +
+      esc(label) +
+      '</span>' +
+      (value == null ? '' : '<b><code>' + esc(value) + '</code></b>') +
+      '</div>' +
+      '<div class="kpi-sub">' +
+      esc(sentence) +
+      '</div>'
+    );
   }
 
   function _mxProvenanceNote(summary) {
@@ -404,7 +415,8 @@
         'The box recorded a gap in the arrival stamps. ' +
           (typeof s.placed === 'number'
             ? s.placed + ' of them ' + (s.placed === 1 ? 'lands' : 'land') + ' on this axis.'
-            : 'The reader published no placement for them, so how many land on this axis is UNKNOWN.')
+            : 'The reader published no placement for them, so how many land on this axis is UNKNOWN.'),
+        'Recorded seams'
       );
     }
 
@@ -413,21 +425,28 @@
       out += mxNote(
         '⏱ Device counter lost time · ' + c.stream,
         'counter-lost-time',
-        'Rows kept arriving for ' + mxSpan(c.lostMs / 1000) + ' that the device counter did not count. This stream has no duration and no epochs, because its rows cannot be placed.'
+        'Rows kept arriving for ' + mxSpan(c.lostMs / 1000) + ' that the device counter did not count. This stream has no duration and no epochs, because its rows cannot be placed.',
+        'Lost device-counter time'
       );
     });
     if (act.hzRange)
       out += mxNote(
         '📄 Sample rate changed · ' + num(act.hzRange.lo, 1) + ' to ' + num(act.hzRange.hi, 1) + ' Hz',
         null,
-        'The activity window has one length for the whole recording, set from the median rate.'
+        'The activity window has one length for the whole recording, set from the median rate.',
+        'Sample rate range'
       );
     if (typeof summary.clockResyncs === 'number' && summary.clockResyncs > 0)
-      out += mxNote('📄 Device-clock steps · ' + summary.clockResyncs, null, 'The parser re-anchored the axis at each step, so an epoch index either side of one describes a different clock.');
+      out += mxNote(
+        '📄 Device-clock steps · ' + summary.clockResyncs,
+        null,
+        'The parser re-anchored the axis at each step, so an epoch index either side of one describes a different clock.',
+        'Device-clock steps'
+      );
 
     // ── reduced COVERAGE annotates (owner ruling 2026-09-17), so the epoch counts above read honestly ──
     if (typeof act.blankedEpochs === 'number' && act.blankedEpochs > 0)
-      out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.');
+      out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.', 'Blanked epochs');
 
     return out;
   }
@@ -568,28 +587,41 @@
   }
 
   /* The banner names the build that MADE the export, never this page's own build. A field the
-     export does not carry is named as absent. Plain text: the caller sets it as `textContent`. */
-  function reviewBannerText(review) {
+     export does not carry is named as absent. A part with a count names the registry label of its badge. */
+  function reviewBannerParts(review) {
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
       els = review && review.elements ? review.elements.length : 0,
       noList = review ? review.eventsAbsentIn : null,
       n = review && Array.isArray(review.events) && !(noList && noList >= els) ? review.events.length : null,
       at = mxStamp(review && review.view ? review.view.t0Ms : null);
-    return (
+    return [
       'This is MotionDex’s own export, shown as stored and not recomputed on load. ' +
-      (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
-      (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
-      (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
-      (els > 1 ? 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' : '') +
-      (at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ') +
+        (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+        (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+        (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : ''),
+      els > 1 ? { graded: 'Stored sessions', text: 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' } : '',
+      at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ',
       /* A list that no session carries is named. `0` is the count of stored, empty lists. */
-      (n == null ? 'The export carries no posture-change event list.' : n + ' posture-change events are stored.') +
-      (n != null && noList ? ' ' + noList + ' of the ' + els + ' sessions carry no event list.' : '') +
-      ' The export carries no raw samples, so a figure over them reads “' +
-      NOT_STORED +
-      '”.'
-    );
+      n == null ? 'The export carries no posture-change event list. ' : { graded: 'Stored posture-change events', text: n + ' posture-change events are stored. ' },
+      n != null && noList ? { graded: 'Stored sessions', text: noList + ' of the ' + els + ' sessions carry no event list. ' } : '',
+      'The export carries no raw samples, so a figure over them reads “' + NOT_STORED + '”.'
+    ];
+  }
+  function reviewBannerText(review) {
+    return reviewBannerParts(review)
+      .map(function (p) {
+        return p.text || p;
+      })
+      .join('');
+  }
+  /* A count in the banner carries its badge before the sentence. The stored text is escaped. */
+  function reviewBannerHtml(review) {
+    return reviewBannerParts(review)
+      .map(function (p) {
+        return p.graded ? evBadge(p.graded) + ' ' + esc(p.text) : esc(p);
+      })
+      .join('');
   }
 
   // the share of the activity grid the node recorded, as stored; the count itself did not leave the node
@@ -682,7 +714,7 @@
       dot.className = 'mrb-dot';
       tag.appendChild(dot);
       tag.appendChild(document.createTextNode('Review mode'));
-      txt.textContent = reviewBannerText(review);
+      txt.innerHTML = reviewBannerHtml(review);
       ban.appendChild(tag);
       ban.appendChild(txt);
       kt.parentNode.insertBefore(ban, kt);
@@ -858,6 +890,7 @@
     liveQualityCard: liveQualityCard,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
+    reviewBannerHtml: reviewBannerHtml,
     reviewKpiHtml: reviewKpiHtml,
     reviewCardsHtml: reviewCardsHtml,
     injectSelfIngestCSS: injectSelfIngestCSS,
