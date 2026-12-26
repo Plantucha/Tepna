@@ -246,6 +246,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             tMsAt: t.tMsAt,
             tMsCorrected: t.tMsCorrected,
             clockResyncs: t.clockResyncs,
+            clockPlaces: t.clockPlaces,
             firstRelMs: t.firstRelMs,
             lastRelMs: t.lastRelMs,
             deviceEpoch: t.deviceEpoch,

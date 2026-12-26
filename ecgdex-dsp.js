@@ -5052,7 +5052,7 @@
        Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
        (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
        ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs);
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N, rec.settleEdgeMs, rec.clockPlaces);
     for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
     const _recSeamPlaced = _rsPlaced.placed,
       _recSeamUnplaced = _rsPlaced.unplaced;
@@ -9068,6 +9068,7 @@
       lastStamp = null,
       prevStamp = null;
     var candidates = [],
+      hostBacks = [],
       anchors = [];
     return {
       /* Called for the FIRST line only, and only when its last column is non-numeric (i.e. it is a
@@ -9129,6 +9130,9 @@
            durSec is DATA seconds, so t0+durSec lands short of the truth by exactly the dropout time.
            Measured on the 2026-07-16..26 capture corpus, that shortfall put ECGDex's own events
            outside its declared window on 11 of 11 nights, by +8 min to +326 min. */
+        /* A HOST CLOCK THAT WAS SET BACK, as a candidate: the text compare costs no parse and is right for ISO
+           stamps. `ecgTimingResolve` reads the size. The list has a limit, so that a junk column stays small. */
+        if (stamp !== null && lastStamp && stamp < lastStamp && hostBacks.length < 4096) hostBacks.push({ idx: sampleIdx - 1, stamp: stamp, prevStamp: lastStamp });
         lastStamp = p[0];
         sawFirstRow = true;
         /* This row follows a dropped one, so every device delta it opens spans the hole. The two rate
@@ -9238,6 +9242,7 @@
           headStamps: headStamps,
           lastStamp: lastStamp,
           candidates: candidates,
+          hostBacks: hostBacks,
           anchors: anchors
         };
       }
@@ -9266,11 +9271,12 @@
        duration nothing measured must stay visible as unmeasured (§2.6), never fabricated. */
     // ECG_RESYNC_BOUND_MS is hoisted to module scope — the `_ACC` companion judges a seam by the same bound.
     var ECG_GAP_CEIL_MS = 86400000;
-    /* The shortest hole that a step back can keep. The recorder computes the host stamp of a row back from
-       the arrival of its packet, so two rows at the edge of a packet can be 0.5 s apart with no hole. A
-       strap can start its counter again at each such edge, and the false holes then add up.
-       LIMIT: a real hole under 1 s at a step back stays lost, and the samples after it are early by it. */
-    var ECG_BACK_HOLE_MIN_MS = 1000;
+    /* The shortest hole that a step of the counter can keep, back or forward. The recorder computes the host
+       stamp of a row back from the arrival of its packet, or gives one stamp to the whole packet, so two rows
+       at the edge of a packet can be 0.5 s apart with no hole. A strap can start its counter again at each
+       such edge, and the false holes then add up.
+       LIMIT: a real hole of 1 s or less at such a step is lost, and the samples after it are early by it. */
+    var ECG_STEP_HOLE_MIN_MS = 1000;
     var ECG_HOST_JITTER_MS = 300; // the host stamps go back by 287 ms at most with no step of the clock
     /* THE RECORDING'S ANCHOR — Clock Contract §4: `t0Ms` is the tMs of the FIRST VALID sample, i.e.
        the first stamp that PARSES. A malformed leading row invalidates that ROW, not the night, so
@@ -9293,6 +9299,7 @@
     // ── the seams, in row order: each one may shift the device axis and may leave a real gap ──
     var gaps = [];
     var clockResyncs = [];
+    var clockMarks = []; // the rows where a clock stepped, for `placeRecordedSeams`
     var relOffsetMs = 0,
       nsOffsetMs = 0;
     var offsetAt = []; // {idx, relOffsetMs, nsOffsetMs} AFTER the seam at that row — for the anchors
@@ -9322,11 +9329,13 @@
       /* The phone stamps are parsed lazily, only at candidates. `pdc` clamps the known
          non-monotonic host stamps (≤287 ms backward) to zero rather than letting a negative
          "gap" through. */
-      var rsPd = null;
+      var rsPd = null,
+        rsCurMs = null;
       if (c.prevStamp != null) {
         var rsPrev = parseTimestamp(c.prevStamp);
         var rsCur = c.stamp != null ? parseTimestamp(c.stamp) : null;
         if (rsPrev && rsPrev.tMs != null && rsCur && rsCur.tMs != null) rsPd = rsCur.tMs - rsPrev.tMs;
+        if (rsCur) rsCurMs = rsCur.tMs;
       }
       var pdc = rsPd != null ? Math.max(0, rsPd) : null;
       if (c.d > 0) {
@@ -9346,7 +9355,7 @@
            LIMIT: in one row the host clock can go forward 200 s while the counter goes back. This reads a
            hole of 200 s, because the file cannot tell the two apart. PpgDex does the same. */
         var step = msStep || 0;
-        var hole = pdc != null && pdc > ECG_BACK_HOLE_MIN_MS;
+        var hole = pdc != null && pdc > ECG_STEP_HOLE_MIN_MS;
         // ONE BAD ROW: the next row goes on from the row before. No gap, and no sample moves.
         var past = c.nextRawMs != null ? c.nextRawMs - c.prevRawMs : 0;
         if (past > 0 && past <= step * 5 && (past >= step * 1.5 || !hole)) {
@@ -9362,15 +9371,17 @@
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: pdc != null ? Math.round(pdc) : null, atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (hole) gaps.push({ idx: c.idx, ms: goesOn, atRelMs: prevAdj, endRelMs: prevAdj + goesOn });
       } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
-        // CLOCK RESYNC — re-anchor; the honest gap is the phone delta, if it is a gap at all
-        relOffsetMs -= c.d - pdc;
+        // CLOCK RESYNC — re-anchor; the honest gap is the phone delta, if it is a gap at all. If not, one sample.
+        var fwdHole = pdc > ECG_STEP_HOLE_MIN_MS;
+        var fwdOn = fwdHole ? pdc : msStep || 0;
+        relOffsetMs -= c.d - fwdOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (c.rawNsMs != null && c.prevRawNsMs != null) {
           // the ns chain stepped at the same seam — re-anchor it identically
-          var nsAdj = c.rawNsMs - c.prevRawNsMs - pdc;
+          var nsAdj = c.rawNsMs - c.prevRawNsMs - fwdOn;
           if (Math.abs(nsAdj) > ECG_RESYNC_BOUND_MS) nsOffsetMs -= nsAdj;
         }
-        if (msStep && pdc > msStep * 2.5) gaps.push({ idx: c.idx, ms: pdc, atRelMs: prevAdj, endRelMs: prevAdj + pdc });
+        if (fwdHole) gaps.push({ idx: c.idx, ms: pdc, atRelMs: prevAdj, endRelMs: prevAdj + pdc });
       } else if (pdc == null && c.d > ECG_GAP_CEIL_MS) {
         // over the ceiling with no measurable phone delta: re-anchor, annotate, no gap entry
         relOffsetMs -= c.d;
@@ -9389,6 +9400,8 @@
          sample predates this seam's re-anchor, so it takes the offset as it stood on entry. Recorded
          for every candidate, gap or resync alike: a resync is a step too, and the reason the abscissa
          must not interpolate across it is the same. */
+      // the same test as `_placeOnAxis` uses for a sidecar row
+      if (rsPd != null && (c.d < -ECG_RESYNC_BOUND_MS || c.d - Math.max(0, rsPd) > ECG_RESYNC_BOUND_MS)) clockMarks.push({ idx: c.idx, tMs: rsCurMs, dev: true, stepMs: c.d });
       if (c.rawNsMs != null && c.prevRawNsMs != null) {
         seamAnchors.push({ idx: c.idx - 1, ns: c.prevRawNsMs + nsOffsetBefore });
         seamAnchors.push({ idx: c.idx, ns: c.rawNsMs + nsOffsetMs });
@@ -9880,7 +9893,7 @@
     var POLAR_EPOCH_MS = Date.UTC(2000, 0, 1); // sensor-ns epoch (capture-host `_POLAR_EPOCH`)
     var deviceEpochOffsetMs = scan.firstNsMs !== null && t0Ms !== null ? POLAR_EPOCH_MS + scan.firstNsMs - t0Ms : null;
     var deviceEpoch = deviceEpochOffsetMs !== null ? { offsetMs: Math.round(deviceEpochOffsetMs), plausible: Math.abs(deviceEpochOffsetMs) <= 48 * 3600e3 } : null;
-    return {
+    var timing = {
       fs: fs,
       /* THE RATE BEFORE THE HOST DIVISION (residue row
          `2026-10-29-the-timing-block-publishes-every-fact-about-the-rate-except-the-rate`). `fs`
@@ -10033,6 +10046,30 @@
             nDeviceContradictions: ecgHostAx.nDeviceContradictions > 0 ? ecgHostAx.nDeviceContradictions : undefined
           }
     };
+    var devRows = new Set(
+      clockMarks.map(function (m) {
+        return m.idx;
+      })
+    );
+    (scan.hostBacks || []).forEach(function (h) {
+      var a = parseTimestamp(h.prevStamp),
+        b = parseTimestamp(h.stamp);
+      var back = a && b && a.tMs != null && b.tMs != null ? b.tMs - a.tMs : 0;
+      if (b && back < -ECG_STEP_HOLE_MIN_MS && !devRows.has(h.idx)) clockMarks.push({ idx: h.idx, tMs: b.tMs, dev: false, stepMs: back });
+    });
+    clockMarks.sort(function (a, b) {
+      return a.idx - b.idx;
+    });
+    // absolute ms, so a cut of the record does not move them
+    timing.clockPlaces = clockMarks
+      .map(function (m) {
+        return { tMs: m.tMs, axisMs: timing.tMsAt(m.idx), dev: m.dev, stepMs: m.stepMs };
+      })
+      .filter(function (m) {
+        return m.axisMs != null && isFinite(m.axisMs);
+      });
+    if (!timing.clockPlaces.length) timing.clockPlaces = undefined;
+    return timing;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -10346,7 +10383,8 @@
      A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
      the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
      from the start of the stream, agrees. A row with a step missing keeps its stamp.
-     At a device step the parser puts the axis on at the host gap, and a negative gap counts as 0. */
+     At a device step the parser puts the axis on at the host gap, and a negative gap counts as 0.
+     This is the rule for a row that `_placeOnAxis` cannot place. */
   function _ecgSeamPos(row, shift, startMs) {
     var pos = row.tMs - shift,
       dev = row.deviceStepMs,
@@ -10361,6 +10399,28 @@
     if (Math.abs(step) <= ECG_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
     if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= ECG_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
     return { pos: moved, shift: shift + step };
+  }
+
+  /* THE SEAM READER USES THE SHIFT OF THE AXIS. A sidecar row whose stamp and kind are those of a mark sits where
+     the axis put that mark. Before a row with no mark, each small host step that came first gives its shift. */
+  function _placeOnAxis(row, places, st) {
+    var dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (!places || typeof dev !== 'number' || typeof pd !== 'number') return null;
+    var isDev = dev < -ECG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > ECG_RESYNC_BOUND_MS;
+    for (var j = st.next; j < places.length; j++) {
+      var p = places[j];
+      if (p.dev !== isDev || Math.abs(p.tMs - row.tMs) > 1) continue;
+      st.next = j + 1;
+      st.shift = row.tMs - p.axisMs;
+      return p.axisMs;
+    }
+    var before = row.tMs - Math.max(0, pd);
+    while (st.next < places.length && places[st.next].tMs <= before && (places[st.next].dev || places[st.next].stepMs >= -ECG_RESYNC_BOUND_MS)) {
+      st.shift = places[st.next].tMs - places[st.next].axisMs;
+      st.next++;
+    }
+    return null;
   }
 
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN BEAT AXIS. Pure and exported, so the
@@ -10379,20 +10439,24 @@
 
      `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no second: no scored window holds it. */
-  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
+  function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs, places) {
     var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     var startMs = edgeMs && edgeMs.startMs != null ? edgeMs.startMs : typeof axisFn === 'function' ? axisFn(0) : null;
-    var shift = 0;
+    var st = { shift: 0, next: 0 };
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
         continue;
       }
-      var at = _ecgSeamPos(recordedSeams[i], shift, startMs);
-      tMs = at.pos;
-      shift = at.shift;
+      var onAxis = _placeOnAxis(recordedSeams[i], places, st);
+      if (onAxis != null) tMs = onAxis;
+      else {
+        var at = _ecgSeamPos(recordedSeams[i], st.shift, startMs);
+        tMs = at.pos;
+        st.shift = at.shift;
+      }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
         out.placed++;
         continue;
@@ -10651,6 +10715,7 @@
       devMsAt: t.devMsAt,
       tMsCorrected: t.tMsCorrected,
       clockResyncs: t.clockResyncs,
+      clockPlaces: t.clockPlaces,
       gaps: t.gaps,
       t0Ms: t.t0Ms,
       offsetMin: t.offsetMin,

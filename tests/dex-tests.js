@@ -214569,7 +214569,7 @@
         ['an offset of 0.14 s for each packet, 1 reset', 1, 140],
         ['an offset of 0.14 s for each packet, 89 resets', 89, 140]
       ].forEach(function (c) {
-        [0.5, 20, 70].forEach(function (back) {
+        [0.5, 20, 70, -70, -300].forEach(function (back) {
           var f = packets(c[1], c[2], back),
             r = D.parseECG(f.text),
             w = lane(f.text),
@@ -214580,6 +214580,27 @@
           T.approx(n + ': and in the worker path', (w.tMsAt(f.truth.length - 1) - w.tMsAt(0)) / 1e3, f.truth[f.truth.length - 1], 0.3);
         });
       });
+      // The same hole at a forward step, for one stamp and for an offset for each packet.
+      [null, 140].forEach(function (offset) {
+        var f = packets(1, offset, -70, 5),
+          r = D.parseECG(f.text);
+        T.eq('forward step, a real hole of 5 s stays one gap', gapsOf(r).length, 1);
+        T.approx('forward step, … of its length', r.gaps[0].ms, 5000, 700);
+        T.approx('forward step, … and the end of the record is right', (r.tMsAt(f.truth.length - 1) - r.tMsAt(0)) / 1e3, f.truth[f.truth.length - 1], 0.7);
+      });
+      /* The place of a later gap. The export reads `atRelMs`, and it must hold the hole at the step back. */
+      var two = D.parseECG(
+        make(
+          720,
+          [[240, 0, -90]],
+          [
+            [200, 40],
+            [640, 20]
+          ]
+        ).text
+      ).gaps;
+      T.eq('a hole at a step back, then a second hole: two gaps', two.length, 2);
+      T.approx('… and the second gap starts at its true time', two[1].atRelMs, 640000, 50);
       var ph = packets(1, 140, 20, 5),
         pr = D.parseECG(ph.text);
       T.eq('packet stamps, a real hole of 5 s at the reset: one gap', JSON.stringify(gapsOf(pr)), '["26280:5"]');
@@ -214624,9 +214645,9 @@
         T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
       /* One event: [true second, host step in s, device step in s]. The text is a file that a box could
          write, and `rows` holds the seam rows beside it. */
-      var text = function (ev) {
+      var text = function (ev, len) {
         var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
-        for (var i = 0; i < 420 * FS; i++) {
+        for (var i = 0; i < (len || 420) * FS; i++) {
           var s = i / FS,
             h = s,
             dv = s;
@@ -214650,18 +214671,22 @@
           return { tMs: T0 + (e[0] + h) * 1e3, deviceStepMs: 8 + e[2] * 1e3, phoneDeltaMs: 8 + e[1] * 1e3, atRelMs: (e[0] + dv) * 1e3 };
         });
       };
-      var at = function (ev) {
+      var at = function (ev, keep) {
         var r = D.parseECG(text(ev)),
           nn = [];
         for (var i = 0; i < r.int16.length; i += 65) nn.push(i);
         return D.placeRecordedSeams(
-          rows(ev),
+          rows(ev).filter(function (_, i) {
+            return !keep || keep(ev[i]);
+          }),
           r.tMsAt,
           nn,
           nn.map(function (x) {
             return x / FS;
           }),
-          nn.length
+          nn.length,
+          null,
+          r.clockPlaces
         ).seamSec;
       };
       var lands = function (name, ev) {
@@ -214696,6 +214721,86 @@
         [200, 0, -100],
         [300, -80, 0]
       ]);
+      /* A HOST STEP UNDER 60 S HAS NO SIDECAR ROW, because the box writes a row for a larger step alone. The
+         parser sees the step, so the axis and the seam reader use the same shift. */
+      var box = function (name, ev) {
+        var big = function (e) {
+            return Math.abs(e[1] - e[2]) > 60;
+          },
+          want = ev.filter(big);
+        var got = at(ev, big);
+        T.eq('small host step, ' + name + ': each row of the box has a place', got.length, want.length);
+        want.forEach(function (e, i) {
+          T.approx('small host step, ' + name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+      };
+      [-90, 100].forEach(function (d) {
+        var n = ', then a device step of ' + d + ' s';
+        box('host 50 s back' + n, [
+          [100, -50, 0],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward' + n, [
+          [100, 0, 30],
+          [300, 0, d]
+        ]);
+        box('host 50 s back, device 30 s forward' + n, [
+          [100, -50, 0],
+          [200, 0, 30],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward, host 50 s back' + n, [
+          [100, 0, 30],
+          [200, -50, 0],
+          [300, 0, d]
+        ]);
+        box('host 40 s back two times' + n, [
+          [100, -40, 0],
+          [200, -40, 0],
+          [300, 0, d]
+        ]);
+        box('host 50 s back and 50 s forward' + n, [
+          [100, -50, 0],
+          [200, 50, 0],
+          [300, 0, d]
+        ]);
+      });
+      box('host 50 s back, then 90 s back', [
+        [100, -50, 0],
+        [200, -90, 0],
+        [300, 0, -100]
+      ]);
+      box('host 50 s back, then 90 s forward', [
+        [100, -50, 0],
+        [200, 90, 0]
+      ]);
+      box('host 55 s back two times, then 90 s forward', [
+        [100, -55, 0],
+        [200, -55, 0],
+        [300, 90, 0],
+        [380, 0, -100]
+      ]);
+      box('host 50 s back before each of two device steps', [
+        [80, -50, 0],
+        [160, 0, -100],
+        [240, -50, 0],
+        [320, 0, -100]
+      ]);
+      /* THE WHOLE ROAD, with the cut at the edges of the record. The host goes back 50 s at 600 s, and the device
+         clock steps at 1060 s. The old reader put the row at 1010 s, and a good epoch was refused too. */
+      var ev = [
+          [600, -50, 0],
+          [1060, 0, -300]
+        ],
+        rec = D.parseECG(text(ev, 2100));
+      rec.recordedSeams = rows(ev).slice(1);
+      var refused = D.analyzeSettled(rec).epochsRefused.filter(function (e) {
+        return e.reason === 'clock-seam';
+      });
+      T.eq('small host step, whole record: the seam refuses one epoch and not two', refused.length, 1);
+      // The app builds its record by hand from the same result, so it must name the field.
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      T.ok('the record that the app builds has the clock places', /clockPlaces: t\.clockPlaces/.test(app), app ? 'no such line' : 'the source is absent');
     });
 
     group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {

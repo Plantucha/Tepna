@@ -9,4 +9,4 @@ Each step back of the counter is now a seam, and the size of the hole comes from
 
 The parser now finds the `[ms]` column by its header name. In a file with no such column it read the third column, which can hold the ECG values. It now takes the steps from the nanosecond counter there.
 
-**Limits:** a hole under 1 s at a step back stays lost. The host stamps come from the arrival of packets, and a shorter host step can be only that. In one row, the host clock can go forward 200 s while the counter goes back. ECGDex then reads a hole of 200 s, because the file cannot tell the two apart. If two or more rows are low by less than 60 s, the step forward out of them still reads as a gap.
+**Limits:** a hole of 1 s or less at a step back stays lost. The host stamps come from the arrival of packets, and a shorter host step can be only that. In one row, the host clock can go forward 200 s while the counter goes back. ECGDex then reads a hole of 200 s, because the file cannot tell the two apart. If two or more rows are low by less than 60 s, the step forward out of them still reads as a gap.
