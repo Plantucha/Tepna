@@ -148195,6 +148195,15 @@
       var shortD = [t0 + 100000, t0 + 200000],
         S = cf(night(shortD), ecg([t0 + 110000, t0 + 210000], 310 / 60));
       T.ok('a shift that wraps to under 90 s stays out (fewer than 80 shifts)', S.chanceShifts > 0 && S.chanceShifts < 80, String(S.chanceShifts));
+      // 3b · a TIE counts: k is the shifts AT or above the count (Tern #27898). One desaturation has one surge
+      // 20 s after it. The other surge, 320 s before it, comes into the match limits (-15 s to 60 s) at a shift
+      // of 305 s to 380 s. That span holds 13 primes: 307 311 313 317 331 337 347 349 353 359 367 373 379. The
+      // most that one desaturation can match is one surge, so each of the 13 is a tie: p = (1 + 13) / 81.
+      var dT = t0 + H8 / 2,
+        TI = cf(night([dT]), ecg([dT - 320000, dT + 20000], 480));
+      T.eq('tie · one confirmed count and all 80 shifts', [TI.confirmed, TI.chanceShifts], [1, 80]);
+      T.eq('tie · a shifted count that EQUALS the real count goes into p: 14/81', TI.pSpurious, +(14 / 81).toFixed(3));
+      T.eq('tie · …so one pair that the shifts also give is not asserted', TI.belowChance, true);
       // 4 · ∅ no shared window ⇒ no chance level, a named reason, and the count is not asserted.
       var N = cf(night(desats), ecg(linked, null));
       T.eq('no ECG duration: the expected count is null, never a number', N.expectedConfirmed, null);
