@@ -2279,6 +2279,9 @@
      `split` is null for a file with no table. `why` then names columns that nobody can identify. */
   // A slash date counts too: beside a clock column it was not seen, and the night lost its start time.
   const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  /* A cell of a data row: digits, or a stamp, and nothing else. A label can hold digits beside its words
+     (`Time 2026-01-10`, `10 s mean HR`), so the whole cell must be data. */
+  const _PD_DATA_CELL = /^\s*"?\s*[-+]?\d[\d\s.,:/+-]*(T\d[\d.,:+-]*)?\s*(Z|[AP]\.?M\.?)?\s*"?\s*$/i;
   function _pdSplitSemi(l) {
     return l.split(/[;\t]/);
   }
@@ -2379,8 +2382,8 @@
       const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
-        // a row that starts with a stamp is data, so a blank interval in it does not make it the label row
-        if (p.length >= 2 && !_PD_STAMP.test(p[0] || '') && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
+        // a row with one cell of data is no label row, so a blank cell in it does not make it one
+        if (p.length >= 2 && !p.some((c) => _PD_DATA_CELL.test(c)) && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
           headerLine = p;
           break;
         }
@@ -2434,9 +2437,11 @@
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
       const _tsOpts = { preferDMY: _order.dmy, dmyLocked: _order.locked, dmyContradictory: _order.contradictory === true };
 
+      const labelAt = headerLine ? rows.indexOf(headerLine) : -1;
       for (const [ri, parts] of rows.entries()) {
         if (parts === headerLine) continue;
         if (parts.length < 2) {
+          if (ri < labelAt) continue; // a title line above the label row, such as `Start 22:00:00`
           /* A BLANK LAST CELL LEAVES ONE CELL. `2026-01-10 22:00:03,` lost its beat here with no count,
              and RMSSD joined the beats on each side. A comment, or a line with no separator and no
              stamp, is not a row of the table. */

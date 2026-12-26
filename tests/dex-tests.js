@@ -123021,6 +123021,56 @@
         P.parseRRInput(file('Timestamp,RR(ms)', stampRow(',')) + '\n# stopped at 22:10,\nEnd of the file').nCellUnread,
         0
       );
+      /* WHICH ROW IS THE LABEL ROW (Avocet #28279). A label can hold a date or a number beside its words,
+         and then it stays a label. A row with one cell of data is no label, at each place of its stamp. */
+      [';', ','].forEach(function (sep) {
+        var dated = P.parseRRInput(
+          file(['Phone timestamp 2026-01-10', 'PP-interval [ms]', 'error estimate [ms]', 'blocker'].join(sep), function (i) {
+            return ['2026-01-10 ' + clock(i), rr(i), 10, i % 4 === 3 ? 1 : 0].join(sep);
+          })
+        );
+        T.eq('a label row with a date in its first cell keeps the blocker column · ' + sep, JSON.stringify([dated.vals.length, dated.nCellUnread]), JSON.stringify([N - N / 4, 0]));
+        var named = P.parseRRInput(
+          file(['Time 2026-01-10', 'Mean RR', 'RR(ms)', '10 s mean HR'].join(sep), function (i) {
+            return ['2026-01-10 ' + clock(i), 700, rr(i), 75].join(sep);
+          })
+        );
+        T.eq('… and it names the interval column · ' + sep, named.vals.slice(0, 3).join(), '800,801,802');
+        var noLabel = function (cells) {
+          return P.parseRRInput(
+            file('', function (i) {
+              return cells(i, i === 4 || i === 21).join(sep);
+            })
+          );
+        };
+        var late = noLabel(function (i, blank) {
+          return [i + 1, blank ? '' : rr(i), '2026-01-10 ' + clock(i)];
+        });
+        T.eq(
+          'no label row, the stamp is last: each blank interval is counted and keeps its place · ' + sep,
+          JSON.stringify([late.vals.length, late.nCellUnread, late.removedBefore]),
+          JSON.stringify([N - 2, 2, [4, 20]])
+        );
+        var typed = noLabel(function (i, blank) {
+          return ['N', blank ? '' : rr(i), '2026-01-10 ' + clock(i)];
+        });
+        T.eq('… also when the first cell is a word · ' + sep, JSON.stringify([typed.vals.length, typed.nCellUnread, typed.removedBefore]), JSON.stringify([N - 2, 2, [4, 20]]));
+        var beside = noLabel(function (i, blank) {
+          return [rr(i), blank ? '' : 75, '2026-01-10 ' + clock(i)];
+        });
+        T.eq('… and a blank cell beside the interval loses no beat · ' + sep, JSON.stringify([beside.vals.length, beside.nCellUnread]), JSON.stringify([N, 0]));
+        var iso = noLabel(function (i, blank) {
+          return ['"2026-01-10T' + clock(i) + '.000Z"', blank ? '' : rr(i)];
+        });
+        T.eq('… and an ISO stamp in quotes is a cell of data · ' + sep, JSON.stringify([iso.vals.length, iso.nCellUnread]), JSON.stringify([N - 2, 2]));
+      });
+      var cut = P.parseRRInput(
+        file('Timestamp,RR(ms)', function (i) {
+          return i === 9 ? '2026-01-10 22:0' : stampRow(',')(i);
+        })
+      );
+      T.eq('a row that the writer cut after the stamp is an unread row, and keeps its place', JSON.stringify([cut.vals.length, cut.nCellUnread, cut.removedBefore]), JSON.stringify([N - 1, 1, [9]]));
+      T.eq('CONTROL · a title line with a clock above the label row is not a row', P.parseRRInput('Start 22:00:00\n' + file('Timestamp,RR(ms)', stampRow(','))).nCellUnread, 0);
       // A US DATE IN ITS OWN COLUMN — the clock column was the stamp, and the night lost its start time.
       [',', ';'].forEach(function (sep) {
         var split = function (date) {
