@@ -8,6 +8,7 @@ failure this could newly introduce is a destroyed night."""
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import signal
@@ -846,14 +847,19 @@ def test_the_updater_never_moves_a_ref_or_discards_a_tree():
     code = "\n".join(l for l in open(UPD, encoding="utf-8").read().splitlines() if not l.lstrip().startswith("#"))
     # The VERBS actually invoked, not any appearance of the word — "no git checkout at $REPO_DIR" is an
     # error message, and a substring scan that fails on it is a test that will be edited to shut it up.
-    verbs = set(re.findall(r"\bgit\s+-C\s+\S+\s+([a-z-]+)", code))
+    verbs = set(re.findall(r"\bgit\s+(?:--\S+\s+)*-C\s+\S+\s+(?:-c\s+\S+\s+)*([a-z-]+)", code))
     assert verbs, "the scan found no git invocations — it has stopped working"
     # `diff` is read-only: it is how the content gate asks whether the daemon's code moved (§5b).
-    assert verbs <= {"status", "rev-parse", "fetch", "merge", "diff"}, (
+    # `count-objects` is read-only. `gc` packs the store, and may drop nothing (step 6).
+    assert verbs <= {"status", "rev-parse", "fetch", "merge", "diff", "count-objects", "gc", "config"}, (
         f"unattended git verbs are {sorted(verbs)} — reset/clean/stash/checkout/push/update-ref would "
         f"destroy work whose only copy is on the box, at 3 a.m. (CLAUDE.md §2, §2b)"
     )
     assert "--ff-only" in code
+    assert re.findall(r"\bgc .*", code) and all("--no-prune" in g for g in re.findall(r"\bgc --auto.*", code))
+    # `config` may only read.
+    assert all(" --get " in g for g in re.findall(r"\bgit\s+-C\s+\S+\s+config .*", code))
+    assert "--prune=" not in code and "pruneExpire" not in code
 
 
 # ---------------------------------------------------------------- the published predicate (§3)
@@ -2220,3 +2226,162 @@ def test_a_held_pull_records_no_deferral_streak(box):
         r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
     assert r.returncode == 0, r.stderr
     assert not box["defers"].exists(), "counted a held pull as a restart debt"
+
+
+# ---------------------------------------------------------------- git's clean-up of its own store
+
+
+def _loose(box):
+    return int(_git(box["repo"], "count-objects").stdout.split()[0])
+
+
+def _in_folder_17(k):
+    """`k` file texts whose blob lands in `objects/17`: the one folder that git samples to see if work is due."""
+    out, i = [], 0
+    while len(out) < k:
+        text = f"{i}\n"
+        if hashlib.sha1(f"blob {len(text)}\0{text}".encode()).hexdigest().startswith("17"):
+            out.append(text)
+        i += 1
+    return out
+
+
+def _due(box):
+    """A store that `gc --auto` wants to clean, with each loose object still in use."""
+    for i, text in enumerate(_in_folder_17(6)):
+        (box["up"] / f"f{i}").write_text(text)
+        _git(box["up"], "add", f"f{i}")
+    _git(box["up"], "commit", "-qm", "many files")
+    _git(box["repo"], "config", "gc.auto", "1")
+    _git(box["repo"], "config", "maintenance.auto", "false")
+    _git(box["repo"], "pull", "-q", "--ff-only")
+    _git(box["repo"], "config", "--unset", "maintenance.auto")
+    assert _loose(box) >= 6
+
+
+def _gc_mark(box):
+    return box["fails"].with_name(box["fails"].name + ".gc-failed")
+
+
+def test_the_update_cleans_the_git_store_BEFORE_it_ends(box):
+    """🔴 git started this as a detached process, and systemd killed it with the unit: 12,009 loose objects
+    stayed 12,009 after two runs. So the objects must be packed when the script has returned."""
+    _due(box)
+    r = _run(box)
+    assert r.returncode == 0 and "git cleaned its store — loose before: " in r.stdout
+    assert _loose(box) == 0
+    # Nothing left to do: no line on an ordinary tick.
+    assert "cleaned" not in _run(box).stdout
+
+
+def test_the_clean_up_DELETES_no_object_that_nothing_refers_to(box):
+    """Work that somebody dropped on the box can live only there. Three weeks old is past git's own limit."""
+    _due(box)
+    lost = _git(box["repo"], "hash-object", "-w", str(box["status"])).stdout.strip()
+    old = time.time() - 21 * 86400
+    os.utime(box["repo"] / ".git" / "objects" / lost[:2] / lost[2:], (old, old))
+    r = _run(box)
+    assert "cleaned" in r.stdout
+    assert _git(box["repo"], "cat-file", "-e", lost).returncode == 0
+    # One such object is below git's limit, so it is no reason to wait a week.
+    assert "stay loose" not in r.stderr and not _gc_mark(box).exists()
+
+
+def _orphans(box, k):
+    """`k` loose objects that nothing refers to, in the folder that git samples."""
+    for text in _in_folder_17(k):
+        subprocess.run(
+            ["git", "-C", str(box["repo"]), "hash-object", "-w", "--stdin"], input=text, text=True, check=True
+        )
+
+
+@pytest.mark.parametrize(
+    "auto,k,waits", [("1", 2, True), ("256", 2, True), ("257", 2, False), (None, 27, False), (None, 28, True)]
+)
+def test_a_store_of_objects_that_NOTHING_refers_to_waits_a_week_and_says_so_once(box, auto, k, waits):
+    """`--no-prune` keeps them, so git wants the same clean-up at each hourly run, with no end. The limit is
+    git's own: `gc.auto` / 256, rounded up, and 6700 when nobody set it."""
+    if auto:
+        _git(box["repo"], "config", "gc.auto", auto)
+    _orphans(box, k)
+    before = _loose(box)
+    r = _run(box)
+    assert r.returncode == 0 and before >= k and not box["fails"].exists()
+    assert _gc_mark(box).exists() == waits
+    assert ("stay loose, because nothing refers to them" in r.stderr) == waits
+    if waits:
+        assert f"{_loose(box)} objects" in r.stderr and "The next clean-up is in 168h" in r.stderr
+    assert _loose(box) >= k
+    assert "stay loose" not in _run(box).stderr
+
+
+def test_a_store_with_the_clean_up_turned_OFF_is_never_over_the_limit(box):
+    _git(box["repo"], "config", "gc.auto", "0")
+    _orphans(box, 3)
+    assert "stay loose" not in _run(box).stderr and not _gc_mark(box).exists()
+
+
+def test_neither_the_fetch_nor_the_merge_starts_a_DETACHED_clean_up(box, tmp_path):
+    """Read from git's own trace of its children, for a run that really moves the checkout."""
+    _due(box)
+    _advance(box)
+    trace = tmp_path / "trace"
+    r = _run(box, GIT_TRACE=str(trace))
+    assert "updated" in r.stdout
+    seen = trace.read_text()
+    assert "fetch" in seen and "merge" in seen
+    assert "maintenance run" not in seen and "gc --auto" not in seen
+
+
+@pytest.mark.parametrize("why", ["recording", "unknown", "link", "pending", "no-restart", "restart", "held", "waiting"])
+def test_the_clean_up_waits_for_an_idle_box_and_a_full_run(box, tmp_path, why):
+    _due(box)
+    mode, env, before = [], {}, _loose(box)
+    if why == "recording":
+        _write_status(box["status"], {"Ring": True})
+    elif why == "unknown":
+        box["status"].unlink()
+    elif why == "link":
+        (box["ble"] / "hci0:1").write_text("")
+    elif why in ("pending", "no-restart"):
+        mode = [f"--{why}" + ("-only" if why == "pending" else "")]
+    elif why == "restart":
+        _advance(box)
+    elif why == "waiting":
+        _gc_mark(box).write_text(f"{int(time.time()) - 3600}\n")
+    if why == "held":
+        _advance(box, path="README")
+        with _folding(box) as mark:
+            r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+        assert "a fold is running" in r.stdout
+    else:
+        r = _run(box, *mode, **env)
+    assert "cleaned" not in r.stdout and _loose(box) >= before
+    assert box["called"].exists() == (why == "restart")
+
+
+def test_a_clean_up_that_hits_its_LIMIT_warns_once_and_is_not_a_failed_run(box):
+    """A stopped clean-up leaves a half-written pack, so a try each hour would fill the disk."""
+    _due(box)
+    r = _run(box, TEPNA_GC_LIMIT_S="0.001")
+    assert r.returncode == 0 and "exit 124" in r.stderr and "the next try is in 168h" in r.stderr
+    assert not box["fails"].exists() and _loose(box) > 0
+    r = _run(box)
+    assert "clean-up" not in r.stderr and _loose(box) > 0
+    # The wait ends, and a clean-up that works removes the mark.
+    _gc_mark(box).write_text(f"{int(time.time()) - 8 * 86400}\n")
+    assert "cleaned" in _run(box).stdout and not _gc_mark(box).exists()
+
+
+@pytest.mark.parametrize("stamp", ["garbage", "99999999999"])
+def test_a_MALFORMED_or_FUTURE_clean_up_mark_does_not_hold_it(box, stamp):
+    _due(box)
+    _gc_mark(box).write_text(stamp + "\n")
+    assert "cleaned" in _run(box).stdout
+
+
+def test_an_UNWRITABLE_clean_up_mark_warns_and_the_run_still_succeeds(box):
+    _due(box)
+    _mkdir(_gc_mark(box))
+    r = _run(box, TEPNA_GC_LIMIT_S="0.001")
+    assert r.returncode == 0 and "could not record the failed clean-up" in r.stderr
