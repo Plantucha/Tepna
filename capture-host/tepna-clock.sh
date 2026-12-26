@@ -118,7 +118,8 @@ case "$verb" in
     [ "$#" -ge 1 ] || { echo "no NTP server given" >&2; exit 2; }
     # Seven digits and more: the shell cannot compare a very long number, and the loop below then gave
     # `maxpoll 0`, the fastest poll there is. 999999 s is more than 11 days.
-    case "$maxpoll" in ''|*[!0-9]*|???????*) echo "bad maxpoll: $maxpoll" >&2; exit 2 ;; esac
+    # A first digit of 0 makes the number octal in the shell: 000064 was 52, and 08 was a shell error.
+    case "$maxpoll" in ''|*[!0-9]*|0*|???????*) echo "bad maxpoll: $maxpoll" >&2; exit 2 ;; esac
     for s in "$@"; do
       # hostname / IPv4 / IPv6 only — reject shell/whitespace metacharacters
       case "$s" in ''|*[!A-Za-z0-9.:-]*) echo "bad server: $s" >&2; exit 2 ;; esac

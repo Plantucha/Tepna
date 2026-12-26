@@ -350,8 +350,18 @@ def test_NO_list_of_sources_is_could_not_read_and_never_absent(tmp_path):
     assert "did not take" not in r.stderr and "ok:" not in r.stdout
 
 
-@pytest.mark.parametrize("poll, ok", [("999999", True), ("1000000", False), ("99999999999999999999", False)])
-def test_a_poll_time_of_more_than_six_digits_is_refused(tmp_path, poll, ok):
+@pytest.mark.parametrize(
+    "poll, ok",
+    [
+        ("999999", True),
+        ("1000000", False),
+        ("99999999999999999999", False),
+        ("000064", False),
+        ("08", False),
+        ("0", False),
+    ],
+)
+def test_a_poll_time_that_the_shell_cannot_read_is_refused(tmp_path, poll, ok):
     """The shell cannot compare the last one, and it became `maxpoll 0`: the fastest poll there is."""
     r, etc, _ = _run(tmp_path, "ntp", poll, "192.0.2.1")
     f = etc / "etc/chrony/sources.d/tepna.sources"
