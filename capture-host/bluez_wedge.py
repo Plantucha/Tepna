@@ -198,7 +198,8 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
 
     ⚠️ AN EARLY REFUSAL IS NOT A NEGATIVE EITHER. The one observed recovery took 32 s, so a poll that
     failed at 5 s says nothing about a device that was still on its way back. NOT_RETURNED needs a failed
-    poll in the second half of the window, or a failed FIRST poll after it."""
+    poll in the second half of the window, or a failed FIRST poll after it, within one more window
+    length: a poll hours later describes that later moment."""
     try:
         t0 = float(fired_ms)
         win = float(window_s) * 1000.0
@@ -227,7 +228,8 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
         # No clock and no poll at the window's end: an unknown 'now' is not a finished window.
         return UNKNOWN, "no clock and no poll at the window's end — cannot tell whether the window elapsed"
     late = any(ms >= t0 + win / 2 for ms, _ok in inside)
-    if not late and (not after or min(after, key=lambda r: (r[0], not r[1]))[1]):
+    soon = [r for r in after if r[0] <= t0 + 2 * win]
+    if not late and (not soon or min(soon, key=lambda r: (r[0], not r[1]))[1]):
         # `not r[1]` puts an answer before a refusal of the same instant.
         return UNKNOWN, "no poll failed late in the window — an early refusal cannot show an absent device"
     return NOT_RETURNED, (

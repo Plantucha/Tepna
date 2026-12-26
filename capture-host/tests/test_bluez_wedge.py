@@ -309,6 +309,12 @@ def test_NOT_RETURNED_NEEDS_A_REFUSAL_LATE_IN_THE_WINDOW_OR_THE_FIRST_ONE_AFTER_
     assert out(early, (end + 60_000, False), (end + 1, True)) == W.UNKNOWN
     # An answer and a refusal of the same instant: the answer wins.
     assert out(early, (end + 1, False), (end + 1, True)) == W.UNKNOWN
+    # The first poll after the window counts for one more window length, and not one ms longer.
+    limit = end + W.RECOVERY_WINDOW_S * 1000
+    assert out(early, (limit, False)) == W.NOT_RETURNED
+    assert out(early, (limit + 1, False)) == W.UNKNOWN
+    # A refusal late in the window needs no poll after it, so a far poll takes nothing away.
+    assert out((half, False), (limit + 1, False)) == W.NOT_RETURNED
 
 
 def test_BOTH_WINDOW_EDGES_COUNT_AND_EACH_REASON_STATES_ITS_SECONDS():
