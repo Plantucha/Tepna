@@ -208069,6 +208069,8 @@
       T.eq('…a row with no host gap keeps the first beat at or after', at([{ tMs: ax[900] }], ax), [300]);
       T.eq('…a stamp between two beats finds the same step', at([{ tMs: ax[900] - 400, phoneDeltaMs: -599400 }], ax), [900]);
       T.eq('…a row after the step is searched from the step on', at([row, { tMs: ax[1000] }], ax), [900, 1000]);
+      T.eq('…a stamp before the step that is 1 ms short of its beat still fits', at([{ tMs: ax[900], phoneDeltaMs: -598999 }], ax), [900]);
+      T.eq('…and so does a stamp 1 ms past the beat after it', at([{ tMs: ax[900] + 1, phoneDeltaMs: -599001 }], ax), [900]);
       T.eq('…and a row before it keeps its own beat', at([{ tMs: ax[500] }, row], ax), [500, 900]);
       T.eq('…a backward row with no step on the axis keeps the first beat at or after', at([{ tMs: T0 + 300000, phoneDeltaMs: -599000 }], axis(900, 0)), [300]);
       var early = axis(900, -1200000),
@@ -208125,6 +208127,7 @@
       T.eq('a final line that states 2 seams beside no row is not a zero', read(dis), [null, 0, 'seam-count-disagrees']);
       T.eq('…and it refuses nothing', [dis.rows, dis.refused], [null, valOf(null).refused]);
       T.eq('a file with cut rows only is not a zero', read(valOf(HDR + '2026-06-10 22:06:00;3\n' + fin(0))), [null, 1, 'seam-rows-unplaced']);
+      T.eq('…and its cut row is an unplaced seam', valOf(HDR + '2026-06-10 22:06:00;3\n' + fin(0)).v.seamsUnplaced, 1);
       T.eq('CONTROL · a final line of 0 beside no row is a measured 0', read(valOf(HDR + fin(0))), [0, 0, null]);
       T.eq('CONTROL · a file with no final line keeps its measured 0', read(valOf(HDR)), [0, 0, null]);
     });
