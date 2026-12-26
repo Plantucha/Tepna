@@ -60776,6 +60776,198 @@
       T.ok('a file that denies the floor while carrying the weights is refused by name', threw.indexOf('disagrees with itself') >= 0, 'the message read "' + threw + '"');
     });
 
+    group('EEGDex stages — the sign of the channel is not known, and the page counts the epochs that depend on it', 'eegdex · stage-net · channel-sign · export · render', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI,
+        F = env.EEGFEAT || (typeof EEGFEAT !== 'undefined' ? EEGFEAT : null);
+      T.ok('the engine, the page module and the net are here', !!(D && D.stageSignCount && U && U.signNote && env.stageNet), 'a module is absent');
+      if (!D || !D.stageSignCount || !U || !U.signNote || !env.stageNet) return;
+
+      /* A MADE-UP NIGHT OF 90 MINUTES, in blocks of 5 minutes over a small noise. One block holds a 10 Hz rhythm,
+         and the next holds slow waves. The uneven night has waves with a negative half of 0.4 s and a positive
+         half of 1.1 s. The even night has a continuous 1 Hz sine, whose two halves are the same. */
+      var FS = 128;
+      function night(even) {
+        var n = FS * 5400,
+          negS = 0.4,
+          posS = 1.1,
+          x = new Float64Array(n),
+          seed = 12345,
+          i,
+          t;
+        function rnd() {
+          seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+          return seed / 4294967296;
+        }
+        for (i = 0; i < n; i++) x[i] = (rnd() + rnd() + rnd() - 1.5) * 8 + (Math.floor(i / FS / 300) % 2 ? 0 : 12 * Math.sin((2 * Math.PI * 10 * i) / FS));
+        if (even) {
+          for (i = 0; i < n; i++) if (Math.floor(i / FS / 300) % 2) x[i] += 50 * Math.sin((2 * Math.PI * i) / FS);
+          return x;
+        }
+        for (t = 302; t < 5395; t += 1.9 * (0.7 + 0.6 * rnd())) {
+          if (Math.floor(t / 300) % 2 === 0) continue;
+          var A = 95 * (0.8 + 0.4 * rnd()),
+            j = Math.round(t * FS);
+          for (i = 0; i < FS * (negS + posS) && j + i < n; i++) {
+            var u = i / FS;
+            x[j + i] += u < negS ? -A * Math.sin((Math.PI * u) / negS) : ((A * negS) / posS) * Math.sin((Math.PI * (u - negS)) / posS);
+          }
+        }
+        return x;
+      }
+      function flip(x) {
+        return x.map(function (v) {
+          return -v;
+        });
+      }
+      function run(x, opts) {
+        return D.compute({ samples: x, fs: FS, channel: 'C4', t0Ms: null }, Object.assign({ model: env.stageNet }, opts || {}));
+      }
+      function names(r) {
+        return r.hypnogram.map(function (h) {
+          return h.stage;
+        });
+      }
+      function differ(a, b) {
+        var d = 0,
+          i;
+        for (i = 0; i < a.length; i++) if (a[i] != null && b[i] != null && a[i] !== b[i]) d++;
+        return d;
+      }
+      var x = night(false),
+        up = run(x),
+        down = run(flip(x)),
+        g = up.stageSign;
+      T.ok('an uneven night has stages that hang on the sign', g.changed > 40, JSON.stringify(g));
+      T.eq('the number beside it is the epochs that were compared', JSON.stringify([g.compared, g.oneSignOnly, g.reason]), JSON.stringify([180, 0, null]));
+      T.eq('the count is the difference that a full second run gives', g.changed, differ(names(up), names(down)));
+      T.eq('the same night with the opposite sign gives the same count', JSON.stringify(down.stageSign), JSON.stringify(g));
+      T.eq(
+        'the page keeps the stages of the signal as recorded',
+        JSON.stringify(names(up)),
+        JSON.stringify(
+          D.netStages({ samples: x, fs: FS }, env.stageNet).epochs.map(function (e) {
+            return e.stage;
+          })
+        )
+      );
+      var ev = run(night(true));
+      T.eq(
+        'CONTROL · a night with even waves has slow-wave stages, and its measured count is 0',
+        JSON.stringify([ev.stageSign.changed, ev.stageSign.compared, ev.stageCounts.deep > 0]),
+        '[0,180,true]'
+      );
+
+      if (F && F.eegSignColumns) {
+        /* A stretch that nobody measured: 20 s of one epoch, and one whole epoch. Both answers must leave the same cells empty. */
+        var holed = Float64Array.from(x);
+        holed.fill(NaN, FS * 330, FS * 350);
+        holed.fill(NaN, FS * 960, FS * 990);
+        var blk = function (z) {
+            return { nEpochs: 180, signals: { eeg: { fs: FS, data: z } } };
+          },
+          a = F.eegBlockExtract(blk(holed)),
+          b = F.eegBlockExtract(blk(flip(holed))),
+          c = F.eegSignColumns(blk(holed), a.cols),
+          moved = F.EEG_NAMES.filter(function (nm, k) {
+            return JSON.stringify(Array.from(a.cols[k])) !== JSON.stringify(Array.from(b.cols[k]));
+          });
+        T.eq('two columns of the 35 depend on the sign, and no other', moved.join(' '), 'eeg.ev.sw eeg.ev.kc');
+        T.eq(
+          'the short second pass gives the columns of a full one',
+          JSON.stringify([Array.from(c.sw), Array.from(c.kc)]),
+          JSON.stringify([Array.from(b.cols[F.EEG_NAMES.indexOf('eeg.ev.sw')]), Array.from(b.cols[F.EEG_NAMES.indexOf('eeg.ev.kc')])])
+        );
+        /* A second pass that throws costs the count alone. The stages of the night stay. */
+        var keep = F.eegSignColumns,
+          hurt = null;
+        F.eegSignColumns = function () {
+          throw new Error('planted');
+        };
+        try {
+          hurt = run(x);
+        } finally {
+          F.eegSignColumns = keep;
+        }
+        T.eq('∅ · a second pass that throws gives null and its reason', JSON.stringify([hurt.stageSign.changed, hurt.stageSign.compared, hurt.stageSign.reason]), '[null,null,"sign-pass-refused"]');
+        T.eq('…and the stages of the night stay', JSON.stringify(names(hurt)), JSON.stringify(names(up)));
+      } else T.ok('the feature module reached this lane', false, 'EEGFEAT is absent');
+
+      /* THE FLOOR. An epoch that the floor of the caller refuses under one sign is not a compared epoch. */
+      function ep(stage, p) {
+        return { stage: stage, posterior: [p, 1 - p] };
+      }
+      function hy(stage, why) {
+        return { stage: stage, absentReason: why || null };
+      }
+      var hyp = [hy('deep'), hy('deep'), hy('deep'), hy(null, 'ambiguous-posterior'), hy(null, 'ambiguous-posterior'), hy(null, 'flat-line'), hy('wake')],
+        inv = { epochs: [ep('deep', 0.9), ep('wake', 0.9), ep('wake', 0.6), ep('light', 0.9), ep('light', 0.6), ep('wake', 0.9), { stage: null }] };
+      T.eq(
+        'an epoch with a stage under one sign only is counted apart, and a refused epoch is in no count',
+        JSON.stringify(D.stageSignCount(hyp, inv, 0.7)),
+        JSON.stringify({ changed: 1, compared: 2, oneSignOnly: 3, reason: null })
+      );
+      T.eq(
+        '∅ · no compared epoch is no count of zero',
+        JSON.stringify(D.stageSignCount([hy('deep')], { epochs: [{ stage: null }] }, null)),
+        JSON.stringify({ changed: null, compared: 0, oneSignOnly: 1, reason: 'no-compared-epoch' })
+      );
+      T.eq(
+        '∅ · a refused second pass is null with its reason',
+        JSON.stringify(D.stageSignCount(hyp, { epochs: null, reason: 'sign-pass-refused' }, null)),
+        JSON.stringify({ changed: null, compared: null, oneSignOnly: null, reason: 'sign-pass-refused' })
+      );
+      var none = D.compute(D.genSynthetic()),
+        given = D.compute(D.genSynthetic(), { stages: new Array(60).fill('light') }),
+        brief = D.compute(D.genSynthetic(), { model: env.stageNet });
+      T.eq(
+        '∅ · no model, a given series and a refused night each name why there is no count',
+        JSON.stringify(
+          [none.stageSign, given.stageSign, brief.stageSign].map(function (q) {
+            return [q.changed, q.compared, q.reason];
+          })
+        ),
+        JSON.stringify([
+          [null, null, 'no-stage-model'],
+          [null, null, 'given-stage-series'],
+          [null, null, 'no-stage-answer']
+        ])
+      );
+
+      /* THE EXPORT carries the count and no stage of the second pass. */
+      var out = D.buildNodeExport(up, {}),
+        text = JSON.stringify(out);
+      T.ok('the export holds the count, the compared number and the reason', text.indexOf('"stageSign":' + JSON.stringify(g)) >= 0, text.slice(0, 200));
+      T.eq('a stored export gives the count back to the page', JSON.stringify((D.loadOwnExport(JSON.parse(text)).view || {}).stageSign), JSON.stringify(g));
+      T.ok('…and no stage of the reversed signal', !/inverted/.test(text), 'the second series reached the export');
+
+      /* THE PAGE. */
+      var model = { kind: 'model', engine: 'net', id: 'x', sha16: '0' },
+        say = function (q, src) {
+          return U.signNote({ stageSource: src === undefined ? model : src, stageSign: q });
+        },
+        card = U.hypnoHtml(up, null);
+      T.ok(
+        'the strip says that the sign is not known, and gives both numbers',
+        /sign of the EEG channel is not known/.test(card) && card.indexOf(g.changed + ' of 180 compared epochs') >= 0,
+        card.slice(-600)
+      );
+      T.ok(
+        'a count of 0 is not called a proof',
+        /0 of 180 compared epochs/.test(say({ changed: 0, compared: 180, oneSignOnly: 0, reason: null })) &&
+          /does not show that the sign is correct/.test(say({ changed: 0, compared: 180, oneSignOnly: 0, reason: null })),
+        'the limit is gone'
+      );
+      T.ok('a printed count carries its badge', /class="ev[ "]/.test(say(g)), say(g).slice(0, 200));
+      T.ok(
+        '∅ · an absent count prints its reason and no number',
+        /was not counted: the model refused the second computation/.test(say({ changed: null, reason: 'sign-pass-refused' })) && !/[0-9]/.test(say({ changed: null, reason: 'sign-pass-refused' })),
+        say({ changed: null, reason: 'sign-pass-refused' })
+      );
+      T.ok('an older export says that it holds no count', /this summary holds no such count/.test(say(null)), say(null));
+      T.eq('a given series and a night with no model get no sentence', say(g, { kind: 'given' }) + say(g, { kind: 'none' }) + say(g, null), '');
+    });
+
     group('EEGDex stage net — the switch, the dispatch and the deep score', 'eegdex · stage-net · switch · deep-score · absence', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI;
