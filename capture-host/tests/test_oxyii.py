@@ -1206,3 +1206,57 @@ def test_a_frame_cut_at_the_end_of_the_session_is_counted(cut):
     assert len(r.feed(last[: len(last) - cut])) == (1 if cut == 0 else 0)
     assert r.dropped_bytes == 1
     assert r.lost_at_end() == 1 + (0 if cut == 0 else len(last) - cut)
+
+
+# ── the three small limits of the ring readers ───────────────────────────────────────────────────────
+def _list_payload(n):
+    return bytes([n]) + b"".join(
+        f"202612{1 + i % 28:02d}{i % 24:02d}{i % 60:02d}00".encode() + b"\0\0" for i in range(n)
+    )
+
+
+@pytest.mark.parametrize("n", [127, 128, 255])
+def test_a_file_list_of_each_length_its_count_can_name_reaches_the_reader(n):
+    """From 128 sessions the payload was longer than the frame limit, so the reassembler removed the
+    whole list and the pull saw a ring with no reply."""
+    frame = oxyii.encode(oxyii.OP_FILE_LIST, _list_payload(n))
+    r = oxyii.Reassembler()
+    got = [f for i in range(0, len(frame), 244) for f in r.feed(frame[i : i + 244])]
+    assert got == [frame] and r.dropped_bytes == 0
+    assert len(oxyii.parse_file_list(oxyii.decode(got[0])[1])) == n
+
+
+@pytest.mark.parametrize(
+    "op, longest",
+    [(oxyii.OP_LIVE, 2048), (oxyii.OP_FILE_DATA, 2048), (oxyii.OP_FILE_LIST, 4081)],
+    ids=["live", "file data", "file list"],
+)
+def test_only_the_file_list_gets_the_larger_limit(op, longest):
+    """A damaged length on the live stream must not hold the frames after it for twice the time."""
+    good = oxyii.encode(oxyii.OP_LIVE, b"\x01\x02")
+    for ln, kept in ((longest, 0), (longest + 1, 7)):
+        head = bytes([0xA5, op, ~op & 0xFF, 0x00, 0x00, ln & 0xFF, ln >> 8])
+        r = oxyii.Reassembler()
+        assert r.feed(head + good) == ([good] if kept else [])
+        assert r.dropped_bytes == kept
+
+
+@pytest.mark.parametrize("at, key", [(34, "avg_spo2"), (35, "min_spo2"), (47, "avg_hr")])
+@pytest.mark.parametrize("raw, want", [(0, None), (255, None), (1, 1), (254, 254)])
+def test_a_trailer_byte_that_is_no_measurement_reads_as_None(at, key, raw, want):
+    tr = oxyii.parse_oxy_trailer(_fmt_a_file([(96, 50, 0)] * 60, {at: raw}))
+    assert tr[key] == want
+    assert tr["finalized"] is True and tr["desat_ge3"] == 17
+
+
+def test_a_trailer_count_of_0_stays_0():
+    """0 desaturations is a count, and only the three vital bytes have a value that means nothing."""
+    tr = oxyii.parse_oxy_trailer(_fmt_a_file([(96, 50, 0)] * 60, {36: 0, 37: 0, 39: 0, 41: 0}))
+    assert (tr["desat_ge3"], tr["desat_ge4"], tr["seconds_below_90"], tr["episodes_below_90"]) == (0, 0, 0, 0)
+
+
+def test_the_declared_count_of_a_wave_reply_is_readable_beside_its_samples():
+    short = _samples_a_payload(range(40), count=300)
+    assert (oxyii.samples_a_declared(short), len(oxyii.parse_samples_a(short))) == (300, 40)
+    assert oxyii.samples_a_declared(_samples_a_payload([], count=0)) == 0
+    assert oxyii.samples_a_declared(b"\x00" * 5) is None

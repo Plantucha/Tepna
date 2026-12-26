@@ -825,6 +825,39 @@ def test_emit_csv_with_and_without_trailer(tmp_path, capsys):
     assert (tmp_path / "20260830132000_b.csv").exists()
 
 
+def test_emit_csv_scales_the_times_of_a_ring_that_does_not_record_each_second(tmp_path, capsys):
+    """THE DEFECT: the pull wrote a second for each sample, and `parse_dat` run on the same file did not. Two
+    CSV files of one recording had different clocks."""
+    import parse_dat
+
+    data, n, _avg = parse_dat._build_synthetic_dat()
+    raw = bytearray(data)
+    raw[-48 + 12 : -48 + 14] = (2 * n).to_bytes(2, "little")
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(bytes(raw))
+    o2ring._emit_csv(str(p))
+    rows = (tmp_path / "20260830132000.csv").read_text().strip().split("\n")
+    assert rows[1].startswith("0,2026-08-30T13:20:00,") and rows[2].startswith("2,2026-08-30T13:20:02,")
+    assert f"({n} samples, 2 s each)" in capsys.readouterr().out
+    p.write_bytes(data)
+    o2ring._emit_csv(str(p))
+    rows = (tmp_path / "20260830132000.csv").read_text().strip().split("\n")
+    assert rows[2].startswith("1,2026-08-30T13:20:01,")
+    assert f"({n} samples, 1 s each)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("avg, word", [(0, "NOT COMPARED"), (255, "NOT COMPARED"), (1, "CHECK header offset")])
+def test_emit_csv_says_when_the_trailer_gives_no_average(tmp_path, capsys, avg, word):
+    import parse_dat
+
+    data = bytearray(parse_dat._build_synthetic_dat()[0])
+    data[-48 + 34] = avg
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(bytes(data))
+    o2ring._emit_csv(str(p))
+    assert f"self-consistency={word}\n" in capsys.readouterr().out
+
+
 def test_emit_csv_import_error(monkeypatch, tmp_path, capsys):
     monkeypatch.setitem(sys.modules, "parse_dat", None)
     o2ring._emit_csv(str(tmp_path / "x.dat"))

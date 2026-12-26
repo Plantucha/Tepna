@@ -109,6 +109,17 @@ def test_parse_dat_a_violated_band_is_FAIL_and_none_spo2_is_excluded():
     assert "want <=1" in v["reason"]
 
 
+def test_parse_dat_a_trailer_with_no_average_is_UNKNOWN_and_never_a_PASS():
+    v = ok(parse_dat.consistency_verdict(_dat_samples(10), {"avg_spo2": None, "total_seconds": 10}), "UNKNOWN")
+    assert v["result"]["bands_violated"] == 0 and v["result"]["trailer_avg_spo2"] is None
+    assert "states no average" in v["reason"]
+
+
+def test_parse_dat_a_trailer_with_no_average_still_FAILS_on_the_count():
+    v = ok(parse_dat.consistency_verdict(_dat_samples(10), {"avg_spo2": None, "total_seconds": 500}), "FAIL")
+    assert v["result"]["bands_violated"] == 1
+
+
 def test_parse_dat_no_valid_spo2_counts_the_mean_band_as_violated_like_self_consistency_does():
     s = [{"sec": 0, "spo2": None, "pulse": 60, "motion": 0}]
     v = ok(parse_dat.consistency_verdict(s, {"avg_spo2": 95, "total_seconds": 1}), "FAIL")

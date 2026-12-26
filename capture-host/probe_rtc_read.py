@@ -198,13 +198,13 @@ def clock_offset_s(rtc: dict, host) -> float:
     return (ring - host).total_seconds()
 
 
-async def read_clock(address: str) -> int:
+async def read_clock(address: str, adapter: str | None = None) -> int:
     """--clock: ONE GET_INFO read → the ring's RTC vs the host, as a signed offset. This is the pull-side
     drift check the differential probe proved possible: run it any time to see how far the free-running
     RTC has wandered since the last 0xC0 push (the daemon re-pushes 6-hourly)."""
     import datetime as _dt
 
-    async with BleakClient(address, timeout=25.0) as c:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
@@ -228,8 +228,8 @@ async def read_clock(address: str) -> int:
         return 0
 
 
-async def main(address: str, gap: float) -> int:
-    async with BleakClient(address, timeout=25.0) as c:
+async def main(address: str, gap: float, adapter: str | None = None) -> int:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         # handshake per oxyii live path
@@ -274,6 +274,7 @@ if __name__ == "__main__":
         sys.exit("probe_rtc_read: bleak is not installed — this probe needs a radio stack")
     ap = argparse.ArgumentParser()
     ap.add_argument("--address", required=True)
+    ap.add_argument("--adapter", help="hciN: the radio that the ring is bonded to (default: the BlueZ default)")
     ap.add_argument("--gap", type=float, default=10.0)
     ap.add_argument(
         "--clock",
@@ -283,5 +284,5 @@ if __name__ == "__main__":
     args = ap.parse_args()
     require_free_link()
     if args.clock:
-        sys.exit(asyncio.run(read_clock(args.address)))
-    sys.exit(asyncio.run(main(args.address, args.gap)))
+        sys.exit(asyncio.run(read_clock(args.address, args.adapter)))
+    sys.exit(asyncio.run(main(args.address, args.gap, args.adapter)))

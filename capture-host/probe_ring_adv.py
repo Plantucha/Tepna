@@ -19,7 +19,7 @@ What one row records (JSONL, one per sighting):
     AdvertisingFlags / AddressType / Connectable, when present) · the operator's LABEL of the ring's
     physical state at that instant · `expected` (address == the configured ring) · `hypothesis` (which of
     the two brief-quoted manufacturer ids, if any, this payload carries — a TAG for the analyst, not a
-    decision the tool makes).
+    decision the tool makes) · `run`, one random id per run of the tool.
 
 The label is the measurement. Run one invocation per phase of the protocol, or keep one running and
 change the label through `--label-file` (the tool re-reads it on every sighting), so a TRANSITION —
@@ -52,10 +52,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import statistics
 import sys
 import time
+import uuid
+from collections import Counter
 from typing import Any, Callable
 
 import torn_tail
@@ -201,6 +204,7 @@ async def run_probe(
     the air was without naming anyone)."""
     counters = {"written": 0, "dropped": 0, "expected_seen": 0}
     others: set[str] = set()
+    run = uuid.uuid4().hex  # `host_mono` restarts at a boot, and a file can hold many runs
     t_end = None if duration_s is None else mono() + duration_s
 
     def on_adv(device, adv):
@@ -218,7 +222,7 @@ async def run_probe(
         if not is_candidate(row):  # a stranger is counted whether or not keep_all writes it
             others.add(row["address"])
         if keep_row(row, keep_all=keep_all):
-            sink.write(row)
+            sink.write({**row, "run": run})
             counters["written"] += 1
             if progress:
                 progress(
@@ -251,22 +255,41 @@ def _quantile(xs: list[float], q: float) -> float:
     return s[int(round(q * (len(s) - 1)))]
 
 
-def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize(rows: list[dict[str, Any]], unreadable: int = 0) -> dict[str, Any]:
     """Per address × label: sightings, span, inter-advert intervals (median / p90 / max), RSSI range,
     the DISTINCT manufacturer payloads and local names seen. Intervals come from `host_mono`, so they
     are the host's view of the advert cadence including whatever the scanner dropped — a lower bound
-    on the ring's rate, never the rate itself, and the summary says so."""
+    on the ring's rate, never the rate itself, and the summary says so.
+
+    `rows` is in file order. An interval lies between two sightings of one address in ONE stretch: the same
+    run and the same label, with no other label between them. The pause between two runs, or the time under
+    another label, is not advert silence. `span_s` is the sum of the stretches. A row of an older file names
+    no run; there only a clock that steps back shows a new run."""
     by: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    gaps_of: dict[tuple[str, str], list[float]] = {}
+    last: dict[str, dict[str, Any]] = {}
+    stretches: Counter = Counter()
     for r in rows:
-        by.setdefault((r["address"], r["label"]), []).append(r)
+        key = (r["address"], r["label"])
+        by.setdefault(key, []).append(r)
+        prev = last.get(r["address"])
+        last[r["address"]] = r
+        if (
+            prev is not None
+            and prev["label"] == r["label"]
+            and prev.get("run") == r.get("run")
+            and prev["host_mono"] <= r["host_mono"]
+        ):
+            gaps_of.setdefault(key, []).append(r["host_mono"] - prev["host_mono"])
+        else:
+            stretches[key] += 1
     out: dict[str, Any] = {
         "note": "intervals are host-observed (scanner drops included): a LOWER bound on advert rate",
+        "unreadable_rows": unreadable,
         "groups": [],
     }
     for (addr, label), grp in sorted(by.items()):
-        grp.sort(key=lambda r: r["host_mono"])
-        monos = [r["host_mono"] for r in grp]
-        gaps = [b - a for a, b in zip(monos, monos[1:]) if b > a]
+        gaps = [g for g in gaps_of.get((addr, label), []) if g > 0]
         rssis = [r["rssi"] for r in grp if isinstance(r["rssi"], (int, float))]
         payloads = sorted({json.dumps(r["manufacturer_data"], sort_keys=True) for r in grp})
         out["groups"].append(
@@ -274,7 +297,8 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "address": addr,
                 "label": label,
                 "n": len(grp),
-                "span_s": round(monos[-1] - monos[0], 3),  # a group is never empty; one row → 0.0
+                "stretches": stretches[(addr, label)],
+                "span_s": round(math.fsum(gaps), 3),  # one row → 0.0
                 "interval_s": None
                 if not gaps
                 else {
@@ -292,9 +316,20 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def load_rows(path: str) -> list[dict[str, Any]]:
-    with open(path, encoding="utf-8") as fh:
-        return [json.loads(line) for line in fh if line.strip()]
+def load_rows(path: str) -> tuple[list[dict[str, Any]], int]:
+    """The rows of the file and the count of lines that hold no whole row. A power cut can end a run inside a
+    row; `JsonlSink` ends that line, and the rows on both sides of it stay good."""
+    rows: list[dict[str, Any]] = []
+    unreadable = 0
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                unreadable += 1
+    return rows, unreadable
 
 
 def _or_patterns():  # pragma: no cover - bleak/BlueZ type construction, exercised only on the box
@@ -328,7 +363,7 @@ def make_bleak_scanner_factory(mode: str, adapter: str | None):  # pragma: no co
 
 
 def _print_summary(path: str) -> int:
-    print(json.dumps(summarize(load_rows(path)), indent=1))
+    print(json.dumps(summarize(*load_rows(path)), indent=1))
     return 0
 
 

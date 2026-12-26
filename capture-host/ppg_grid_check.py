@@ -26,8 +26,9 @@
 #
 # Usage:  python3 ppg_grid_check.py <captures-root> [--threshold-pct 0.2] [--quiet]
 # Exit 0 = every file within tolerance, or the folder holds no O2Ring PPG file at all; exit 1 = at
-# least one file's timeline is materially inflated; exit 2 = files ARE present and NONE of them could
-# be measured, so the run examined nothing. The third code exists because the first two cannot say it:
+# least one file's timeline is materially wrong, too long or too short; exit 2 = files ARE present and
+# NONE of them could be measured, or the root is not a folder, so the run examined nothing. The third code
+# exists because the first two cannot say it:
 # a corpus this tool could not read is not a corpus it found clean (§∅ — a failed look is no
 # measurement). Reduced coverage ANNOTATES instead: a run that measured some files keeps its code and
 # prints the unreadable count beside the measured one (owner ruling 2026-09-17).
@@ -63,7 +64,7 @@ _O2_PPG_RE = re.compile(r"^Wellue_O2Ring-[\w-]+_\w+_\d{14}_PPG\.txt$")
 
 
 def _verdict(m: dict, threshold_pct: float, nominal_fs: float = NOMINAL_FS) -> str:
-    """'inflated' | 'rate-mismatch' | 'lossy' | 'ok' | 'unjudgeable'.
+    """'inflated' | 'rate-mismatch' | 'short-grid' | 'lossy' | 'ok' | 'unjudgeable'.
 
     The finding rests on separating the explanations for a grid that ran ahead of the host clock:
 
@@ -82,6 +83,10 @@ def _verdict(m: dict, threshold_pct: float, nominal_fs: float = NOMINAL_FS) -> s
     `sensor_ns` delta, so a purely uniform stretch leaves the delta set a SINGLETON."""
     if m["wall_s"] < MIN_SPAN_S:
         return "unjudgeable"
+    # The tolerance has two sides. A grid that claims LESS time than passed gives beat intervals that are
+    # too short, and it read `ok` while the test had an upper bound only.
+    if m["inflation"] * 100.0 < -threshold_pct:
+        return "short-grid"
     if m["inflation"] * 100.0 <= threshold_pct:
         return "ok"
     if m["rows_per_wall"] < NEAR_NOMINAL_FRAC * nominal_fs:
@@ -89,9 +94,12 @@ def _verdict(m: dict, threshold_pct: float, nominal_fs: float = NOMINAL_FS) -> s
     return "inflated" if m["gaps"] else "rate-mismatch"
 
 
-def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
-    """(first_data_line, last_data_line, row_count, {ns_delta: count}) — streamed, never loading the file
-    whole (these run 30-80 MB). Returns None if the file has fewer than two data rows.
+def _first_and_last_row(path: str) -> tuple[str, str, int, dict, bool] | None:
+    """(first_data_line, last_data_line, row_count, {ns_delta: count}, last_row_cut) — streamed, never
+    loading the file whole (these run 30-80 MB). Returns None if the file has fewer than two data rows.
+
+    A last line with no newline is a row that a stop cut. It is not counted and it is not the last row: a
+    cut in the ns column still parses, as a much smaller number. The fifth value reports it.
 
     The delta HISTOGRAM is what tells a phantom gap from a mis-calibrated step, and it costs one extra
     field-split per row on a pass the row count already required. It stays small by construction: a
@@ -100,10 +108,14 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
     n = 0
     deltas: dict[int, int] = {}
     prev_ns = None
+    cut = False
     try:
         with open(path, "r", errors="replace") as fh:
             fh.readline()  # header
             for line in fh:
+                if not line.endswith("\n"):
+                    cut = True
+                    break
                 line = line.rstrip("\n")
                 if not line:
                     continue
@@ -122,19 +134,19 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict] | None:
         return None
     if n < 2 or first is None or last is None:
         return None
-    return first, last, n, deltas
+    return first, last, n, deltas, cut
 
 
 def grid_inflation(path: str) -> dict | None:
     """Measure one O2Ring PPG file's claimed elapsed time against the host clock.
 
     Returns {rows, wall_s, grid_s, inflation, fabricated_s, rows_per_wall, gaps, gap_seconds,
-    distinct_steps, modal_step_ns} or None when the file is unreadable / too short / malformed. Never
+    distinct_steps, modal_step_ns, last_row_cut} or None when the file is unreadable / too short / malformed. Never
     raises, and never guesses: a file it cannot judge reports None rather than a reassuring zero."""
     got = _first_and_last_row(path)
     if got is None:
         return None
-    first, last, rows, deltas = got
+    first, last, rows, deltas, last_row_cut = got
     try:
         fp, lp = first.split(";"), last.split(";")
         if len(fp) < 3 or len(lp) < 3:
@@ -172,6 +184,7 @@ def grid_inflation(path: str) -> dict | None:
         "gap_seconds": gap_seconds,
         "distinct_steps": len(deltas),
         "modal_step_ns": modal,
+        "last_row_cut": last_row_cut,
     }
 
 
@@ -233,6 +246,10 @@ def main(argv=None) -> int:
     ap.add_argument("--quiet", action="store_true", help="print only the flagged files")
     a = ap.parse_args(argv)
 
+    if not os.path.isdir(a.root):
+        # `os.walk` gives nothing for a path that is not a folder, and that read as a folder with no file.
+        print(f"{a.root} is not a folder, so this run examined nothing")
+        return 2
     results, unreadable = scan_ex(a.root)
     if not results:
         if unreadable:
@@ -248,10 +265,11 @@ def main(argv=None) -> int:
     tallied = [(p, m, _verdict(m, a.threshold_pct)) for p, m in results]
     flagged = [(p, m) for p, m, v in tallied if v == "inflated"]
     rescalable = [(p, m) for p, m, v in tallied if v == "rate-mismatch"]
+    short = [(p, m) for p, m, v in tallied if v == "short-grid"]
     print(f"{'file':46s} {'rows':>9s} {'wall_s':>8s} {'inflation':>10s} {'rows/wall':>10s} {'gaps':>6s}  verdict")
     print("-" * 116)
     for p, m, v in tallied:
-        if a.quiet and v not in ("inflated", "rate-mismatch"):
+        if a.quiet and v not in ("inflated", "rate-mismatch", "short-grid"):
             continue
         print(
             f"{p[-46:]:46s} {m['rows']:9d} {m['wall_s']:8.1f} "
@@ -259,6 +277,7 @@ def main(argv=None) -> int:
             + {
                 "inflated": "<-- PHANTOM GAPS (not repairable)",
                 "rate-mismatch": "<-- UNIFORM RATE ERROR (exactly rescalable)",
+                "short-grid": "<-- SHORT GRID (less time than passed)",
                 "lossy": "lossy link (advance is real)",
                 "ok": "ok",
                 "unjudgeable": f"span <{MIN_SPAN_S:.0f}s — not judgeable",
@@ -267,12 +286,12 @@ def main(argv=None) -> int:
     print("-" * 116)
     counts = {
         k: sum(1 for _p, _m, v in tallied if v == k)
-        for k in ("inflated", "rate-mismatch", "lossy", "ok", "unjudgeable")
+        for k in ("inflated", "rate-mismatch", "short-grid", "lossy", "ok", "unjudgeable")
     }
     total_fab = sum(m["fabricated_s"] for _p, m in flagged)
     print(
         f"{len(results)} file(s) measured — {counts['inflated']} PHANTOM-GAP, "
-        f"{counts['rate-mismatch']} rate-mismatch, {counts['lossy']} lossy, {counts['ok']} ok, "
+        f"{counts['rate-mismatch']} rate-mismatch, {counts['short-grid']} short-grid, {counts['lossy']} lossy, {counts['ok']} ok, "
         f"{counts['unjudgeable']} too short to judge"
         + (f", {len(unreadable)} UNREADABLE (never measured)" if unreadable else "")
     )
@@ -306,7 +325,19 @@ def main(argv=None) -> int:
             print(f"    {p[-60:]:60s} scale x{m['wall_s'] / m['grid_s']:.6f}")
         if len(rescalable) > 10:
             print(f"    … and {len(rescalable) - 10} more")
-    return 1 if flagged or rescalable else 0
+    cut = [p for p, m in results if m["last_row_cut"]]
+    if cut:
+        print(f"\n{len(cut)} file(s) end in a cut row. That row is not counted, and the row before it is the last one:")
+        _print_unreadable(cut)
+    if short:
+        lost = sum(m["fabricated_s"] for _p, m in short)
+        print(
+            f"\nSHORT GRID ({len(short)} file(s), {lost:+.1f} s). Each of these claims less time than the "
+            "phone clock\nmeasured, so a beat interval read from it is too short. Two causes give this "
+            "result: a step that is\ntoo small, or lost samples with no gap inserted. This tool does not "
+            "tell them apart, so do not\nrescale these files on its word."
+        )
+    return 1 if flagged or rescalable or short else 0
 
 
 if __name__ == "__main__":  # pragma: no cover — CLI entry

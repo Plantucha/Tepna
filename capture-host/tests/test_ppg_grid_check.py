@@ -248,6 +248,43 @@ def test_a_torn_row_on_EITHER_side_makes_the_file_unjudgeable(tmp_path):
     assert pgc.grid_inflation(short_last) is None
 
 
+def _cut(path, line):
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(line)
+    return path
+
+
+@pytest.mark.parametrize("keep", [1, 12, 24, 25, 29, 33, 35, 38])
+def test_a_cut_last_row_costs_that_row_and_not_the_file(tmp_path, keep):
+    """A stop cuts the row at any byte. The file gave no result at all, or, with the cut in the ns column,
+    a grid that ends at a much smaller number. The rows before the cut are whole."""
+    rows = [_row(i * 10, i * 10_000_000) for i in range(200)]
+    whole = pgc.grid_inflation(_raw(tmp_path, rows))
+    assert whole["last_row_cut"] is False and whole["rows"] == 200
+    tail = _row(2000, 2_000_000_000)
+    assert keep < len(tail)
+    cut = pgc.grid_inflation(_cut(_raw(tmp_path, rows, name=_name("20260725020724")), tail[:keep]))
+    assert cut == {**whole, "last_row_cut": True}
+
+
+def test_one_whole_row_and_a_cut_one_are_not_two_rows(tmp_path):
+    p = _cut(_raw(tmp_path, [_row(0, 0)]), _row(10, 10_000_000))
+    assert pgc.grid_inflation(p) is None
+
+
+def test_the_report_names_each_file_with_a_cut_last_row(tmp_path, capsys):
+    good = _write(tmp_path, _name("20260725020723"), rows=600, wall_s=600 * STEP / 1e9)
+    bad = _write(tmp_path, _name("20260725030723"), rows=600, wall_s=600 * STEP / 1e9)
+    assert pgc.main([str(tmp_path)]) == 0
+    assert "cut row" not in capsys.readouterr().out
+    _cut(bad, "2026-07-25T02:07")
+    assert pgc.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    note = "\n1 file(s) end in a cut row. That row is not counted, and the row before it is the last one:\n"
+    assert out.endswith(note + f"    {os.path.basename(bad)}\n")
+    assert os.path.basename(good) not in out.split(note)[1]
+
+
 def _gappy(tmp_path):
     """Two gap jumps of known size on a 10-row grid: modal step 1e6 ns, two deltas of 3e6."""
     ns, rows = 0, []
@@ -415,6 +452,16 @@ def test_an_absent_file_still_reads_as_an_honest_zero(tmp_path, capsys):
     assert "no O2Ring PPG files found" in capsys.readouterr().out
 
 
+def test_a_root_that_is_not_a_folder_examined_nothing(tmp_path, capsys):
+    """A wrong path gave exit 0 and the text of a folder with no file: a failed look read as a clean corpus."""
+    absent = tmp_path / "absent"
+    a_file = tmp_path / "a_file"
+    a_file.write_text("x")
+    for root in (absent, a_file):
+        assert pgc.main([str(root)]) == 2
+        assert capsys.readouterr().out == f"{root} is not a folder, so this run examined nothing\n"
+
+
 def test_one_unreadable_file_beside_a_measured_one_annotates_and_keeps_the_code(tmp_path, capsys):
     """The owner's 2026-09-17 line, applied: a DISCONTINUITY refuses, reduced COVERAGE annotates.
 
@@ -543,7 +590,9 @@ def test_the_tally_counts_each_verdict_exactly_once(tmp_path, capsys):
     _rate_error(night, "20260725031500")  # rate-mismatch
     assert pgc.main([str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert ("2 file(s) measured — 0 PHANTOM-GAP, 1 rate-mismatch, 0 lossy, 0 ok, 1 too short to judge") in out
+    assert (
+        "2 file(s) measured — 0 PHANTOM-GAP, 1 rate-mismatch, 0 short-grid, 0 lossy, 0 ok, 1 too short to judge"
+    ) in out
 
 
 def test_the_tally_names_no_unreadable_count_when_every_file_was_read(tmp_path, capsys):
@@ -691,3 +740,27 @@ def test_the_inert_scan_sort_mutant_is_unkillable_and_the_battery_can_PROVE_it(t
             f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
             "equivalence, and the ledger entry must be withdrawn"
         )
+
+
+# ── a grid that claims LESS time than passed ────────────────────────────────────────────────────
+def test_a_grid_that_is_too_short_is_not_ok(tmp_path, capsys):
+    """THE DEFECT: the tolerance had an upper bound only, so a grid 5 % short read `ok` and exited 0."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    grid_s = (n - 1) * STEP / 1e9
+    f = _write(night, _name(), rows=n, wall_s=grid_s / 0.95)
+    assert pgc._verdict(pgc.grid_inflation(f), 0.2) == "short-grid"
+    assert pgc.main([str(tmp_path), "--quiet"]) == 1
+    out = capsys.readouterr().out
+    assert "<-- SHORT GRID (less time than passed)" in out
+    assert "1 short-grid, 0 lossy, 0 ok" in out
+    assert f"SHORT GRID (1 file(s), {grid_s - grid_s / 0.95:+.1f} s)." in out
+    assert pgc.main([str(tmp_path), "--threshold-pct", "9"]) == 0, "inside a tolerance of 9 %"
+
+
+def test_the_short_side_of_the_tolerance_is_inclusive():
+    m = {"wall_s": 600.0, "inflation": -0.25, "rows_per_wall": 125.0, "gaps": 0}
+    assert pgc._verdict(m, 25.0) == "ok"
+    assert pgc._verdict(m, 24.9) == "short-grid"
+    assert pgc._verdict({**m, "wall_s": 59.0}, 24.9) == "unjudgeable", "a short span is judged by nobody"
