@@ -16,6 +16,7 @@ import datetime as _dt
 import json
 import os
 import re
+import time
 from dataclasses import dataclass
 
 import link_guard
@@ -23,7 +24,8 @@ import link_guard
 STATUS_PATH = "/srv/tepna/captures/status.json"
 #: The hours in which a probe may hold a radio. A daemon stop between 18:00 and 10:00 splits a night.
 DAY_START_H, DAY_END_H = 10, 18
-#: A status file older than this names radios of an earlier boot, so its hciN numbers prove nothing.
+#: A status file older than this proves nothing about its hciN numbers. `read_status` also refuses a file
+#: that is older than the start of the box, because a start can give the radios other numbers.
 STATUS_MAX_AGE_S = 2700.0
 
 
@@ -37,6 +39,11 @@ class Sensor:
 def local_now() -> _dt.datetime:
     """The wall clock of the box."""
     return _dt.datetime.now()
+
+
+def up_s() -> float:
+    """Seconds since the box started. A step of the wall clock does not move it."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
 def label(name: str) -> str:
@@ -54,6 +61,8 @@ def read_status(path: str, now_s: float) -> dict:
         raise ValueError(f"cannot read the status file {path}: {type(e).__name__}") from e
     if age > STATUS_MAX_AGE_S:
         raise ValueError(f"the status file is {age / 60:.0f} min old, so its radio numbers can be wrong")
+    if age > up_s():
+        raise ValueError("the box started after the last write of the status file, so its radio numbers can be wrong")
     return status
 
 
