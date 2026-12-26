@@ -4,7 +4,7 @@ type: fixed
 brief: none
 ---
 
-Six HRVDex display faults are fixed.
+This change repairs six HRVDex display faults.
 
 - An empty date range now clears the CAMQ chart and the two count lines. The page kept the old ones.
 - The morning band covers empty days only between two morning readings. It ignored the rows on the two sides.

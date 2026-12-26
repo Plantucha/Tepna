@@ -1366,7 +1366,7 @@ function hileByMonth(rows) {
     const m = monthly[mo] || (monthly[mo] = {});
     if (typeof r.d_hile === 'number' && isFinite(r.d_hile)) {
       const day = Math.floor(r._date.getTime() / 86400000);
-      m[day] = Math.max(m[day] || 0, r.d_hile);
+      if (!(day in m) || r.d_hile > m[day]) m[day] = r.d_hile;
     }
   });
   const vals = Object.values(monthly).map((m) => Object.values(m));
