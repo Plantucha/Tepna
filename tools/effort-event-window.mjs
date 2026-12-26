@@ -29,13 +29,17 @@
  * because the card keeps summer time and the recorder does not. A night that states no offset or no host
  * zone is left out with that reason.
  *
- *   node tools/effort-event-window.mjs --captures <dir> [--out <record.json>]
+ *   node tools/effort-event-window.mjs --captures <dir> [--before <YYYY-MM-DD>] [--min-nights <n>] [--out <record.json>]
+ *   node tools/effort-event-window.mjs --captures <dir> [--before <YYYY-MM-DD>] --count
  *   node tools/effort-event-window.mjs --selftest
  *   node tools/effort-event-window.mjs --verdict-sample
  *
  * A GAP IS NOT A STILL CHEST. The filter holds the last value through a gap, so the envelope there is
  * almost zero, and it is low beside the gap too. Each bin within 2 s of a gap leaves the event and the
  * level of the night. A stretch with under half of its bins left is refused.
+ *
+ * `--before` offers only the night folders with an earlier date. `--count` prints how many are offered and
+ * opens none of them. With `--min-nights`, a run over fewer folders stops before it opens the first one.
  *
  * EXIT 0 the study ran to its end, and a FAIL is such a run · 2 NOT_RUN, or an argument is refused.
  *
@@ -361,7 +365,7 @@ export function judge(p, { evidence = [TOOL], at = null } = {}) {
 }
 
 /** The committed record. Its `claims` are what the paper cites. */
-export function recordOf(verdict, population) {
+export function recordOf(verdict, population, scope = null) {
   const { classes: k, auc: a, nights } = verdict.result;
   const pct = (x) => round(x * 100, 0);
   return {
@@ -369,10 +373,11 @@ export function recordOf(verdict, population) {
     producer: TOOL,
     producerCommit: verdict.producedBy.commit,
     producerCommitNote: PRODUCER_COMMIT_NOTE,
-    invocation: 'node tools/effort-event-window.mjs --captures <the capture archive, which this record does not publish> --out <this file>',
+    invocation: 'node tools/effort-event-window.mjs --captures <the capture archive, which this record does not publish>' + (scope ? ' --before ' + scope.before : '') + ' --out <this file>',
     generated: verdict.at.slice(0, 10),
     inputs: {
       nightsInTheArchive: population.population.eligible,
+      ...(scope ? { nightsOffered: scope.offered, nightsBefore: scope.before } : {}),
       committed: false,
       note: 'the CPAP card, its clock companions and the H10 motion files are real overnight recordings, never committed; this record publishes pooled figures and names no night (owner ruling 2026-09-24)'
     },
@@ -602,6 +607,9 @@ function selftest() {
   ok(sp.length === 1 && sp[0][0] === T0 && sp[0][1] === T0 + 1500, 'the sidecar names a blanked stretch');
   const rec = recordOf(judge(both), { population: { eligible: 12 }, result: null });
   ok(rec.claims.centralApneas === 50 && rec.claims.centralEvent === both.classes.central.event.value && rec.inputs.nightsInTheArchive === 12, 'the record repeats the verdict');
+  const cut = recordOf(judge(both), { population: { eligible: 12 }, result: null }, { before: '2026-01-05', offered: 4 });
+  ok(cut.inputs.nightsOffered === 4 && cut.inputs.nightsBefore === '2026-01-05' && / --before 2026-01-05 /.test(cut.invocation), 'the record names the limit of its nights');
+  ok(!('nightsOffered' in rec.inputs) && !/--before/.test(rec.invocation), 'a record with no limit names none');
   ok(verdictSample().status === 'PASS', 'the sample passes on its planted nights');
 
   /* THE COMMAND: a run that measured nothing exits 2, and it tells which event file nobody could read. */
@@ -616,6 +624,27 @@ function selftest() {
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', dir], { encoding: 'utf8' });
     ok(run.status === 2 && /"status":"NOT_RUN"/.test(run.stdout), 'a run with no event exits 2');
     ok(/1 event file\(s\) could not be read/.test(run.stdout), 'an event file that nobody can read is counted');
+
+    /* THE LIMIT OF THE NIGHTS: a later folder is not opened, and a count opens none. The later night holds
+       a companion that no reader can parse, so a run that opens it stops with an error. */
+    const late = join(dir, 'cpap', 'DATALOG', '20260102');
+    mkdirSync(late);
+    mkdirSync(join(dir, '2026-01-02'));
+    writeFileSync(join(dir, '2026-01-02', 'H10_ACC.txt'), '');
+    writeFileSync(join(late, 'Tepna_CPAPCLOCK.json'), 'no JSON');
+    const go = (...more) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', dir, ...more], { encoding: 'utf8' });
+    const all = go();
+    ok(all.status !== 0 && all.status !== 2 && /SyntaxError/.test(all.stderr), 'CONTROL: a run with no limit opens the later night');
+    const early = go('--before', '2026-01-02');
+    ok(early.status === 2 && /1 of 2 night folder\(s\) offered, each one before 2026-01-02/.test(early.stdout) && /"status":"NOT_RUN"/.test(early.stdout), 'a night on the limit day is not opened');
+    const count = go('--count');
+    ok(count.status === 0 && /2 of 2 night folder\(s\) offered/.test(count.stdout) && !/verdict/.test(count.stdout), 'a count opens no night');
+    const few = go('--min-nights', '3');
+    ok(few.status === 2 && /needs 3 night folders, so it opened none/.test(few.stderr) && !/verdict/.test(few.stdout), 'a run over too few folders opens none');
+    ok(
+      [['--before', '2026-1-5'], ['--before', '2026-02-30'], ['--before'], ['--min-nights', '0'], ['--min-nights', 'ten']].every((a) => go(...a).status === 2),
+      'a limit that is no day or no number is refused'
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -628,8 +657,20 @@ function selftest() {
   console.log(`all ${passed} selftests passed`);
 }
 
+/** The night folders of the archive that a run may open. A folder name starts with its date. */
+export function offeredNights(nights, before) {
+  return before === null ? nights : nights.filter((n) => n.slice(0, 10) < before);
+}
+
+/** A real day as `YYYY-MM-DD`, because a text such as `2026-1-5` sorts wrong against a folder name. */
+export function isDay(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text));
+  if (!m) return false;
+  return new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCMonth() === m[2] - 1; // a day too large rolls into the next month
+}
+
 function main(argv) {
-  refuseUnknownArgvOrExit(argv, { valued: ['--captures', '--out'], boolean: ['--selftest', '--verdict-sample'] }, { tool: 'effort-event-window' });
+  refuseUnknownArgvOrExit(argv, { valued: ['--captures', '--out', '--before', '--min-nights'], boolean: ['--selftest', '--verdict-sample', '--count'] }, { tool: 'effort-event-window' });
   if (argv.includes('--selftest')) return selftest();
   if (argv.includes('--verdict-sample')) return console.log(JSON.stringify(verdictSample()));
   const opt = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null);
@@ -638,14 +679,27 @@ function main(argv) {
     console.error('✗ effort-event-window: --captures must name a folder that holds the nights and cpap/DATALOG');
     process.exit(2);
   }
+  const day = opt('--before'),
+    least = opt('--min-nights');
+  if ((argv.includes('--before') && !isDay(day)) || (argv.includes('--min-nights') && !/^[1-9]\d*$/.test(String(least)))) {
+    console.error('✗ effort-event-window: --before takes a day as YYYY-MM-DD, and --min-nights takes a whole number above zero');
+    process.exit(2);
+  }
   const before = snapshotNights(root),
+    offered = offeredNights(before.nights, day),
     rows = [],
     why = {};
+  console.log(`  ${offered.length} of ${before.nights.length} night folder(s) offered${day === null ? '' : ', each one before ' + day}`);
+  if (argv.includes('--count')) return;
+  if (least !== null && offered.length < Number(least)) {
+    console.error(`✗ effort-event-window: the run needs ${least} night folders, so it opened none`);
+    process.exit(2);
+  }
   let unread = 0;
   const leave = (k) => {
     why[k] = Object.hasOwn(why, k) ? why[k] + 1 : 1;
   };
-  for (const night of before.nights) {
+  for (const night of offered) {
     const dir = join(root, night),
       card = join(root, 'cpap', 'DATALOG', night.replaceAll('-', ''));
     const names = readdirSync(dir).sort(),
@@ -678,7 +732,7 @@ function main(argv) {
   console.log(ruleLine(population));
   const out = opt('--out');
   if (out && verdict.result) {
-    writeFileSync(join(writeRootOrDie(import.meta.url), out), JSON.stringify(recordOf(verdict, population), null, 2) + '\n');
+    writeFileSync(join(writeRootOrDie(import.meta.url), out), JSON.stringify(recordOf(verdict, population, day === null ? null : { before: day, offered: offered.length }), null, 2) + '\n');
     console.log('record written: ' + out);
   }
   if (verdict.status === 'NOT_RUN') process.exitCode = 2;
