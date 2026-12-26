@@ -26,7 +26,7 @@
  *
  *   genSynthetic(opts)           opts.days (14), opts.profile ('healthy' | 'predm'), opts.cadence (5)
  *   parseNutrition(text)         CSV/TSV; delimiter auto-detected; header matched by SUBSTRING
- *   detectClampSaturation(vals)  a flat numeric array; returns `empty` when n < 20
+ *   detectClampSaturation(vals)  a flat numeric array; `detected: null` with a reason under 20 finite readings
  *   parseCSV(text) · coreMetrics(vals) · analyze(parsed, progress, opts)
  *
  * ── WHERE THE SURVIVORS ARE ──────────────────────────────────────────────────────────────────
@@ -86,34 +86,9 @@ export function subject(ctx) {
   return G && typeof G.detectClampSaturation === 'function' ? G : null;
 }
 
-function s(v) {
-  const seen = new WeakSet();
-  const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
-    if (x === null || typeof x !== 'object') return x;
-    if (seen.has(x)) return '[cyc]';
-    seen.add(x);
-    if (ArrayBuffer.isView(x)) return ['TA', x.length, Array.from(x.slice(0, 12)).map(norm)];
-    /* A long series is summarised rather than dropped — but the SUMMARY carries length, head, tail
-       AND a checksum, because a head/tail-only digest collapses two different middles into one
-       answer and would report a real difference as equivalence. */
-    if (Array.isArray(x)) {
-      if (x.length <= 40) return x.map(norm);
-      let sum = 0;
-      for (const e of x) sum = (sum * 31 + (typeof e === 'number' && Number.isFinite(e) ? Math.round(e * 1000) : 0)) % 2147483647;
-      return ['A', x.length, x.slice(0, 12).map(norm), x.slice(-6).map(norm), sum];
-    }
-    const o = {};
-    for (const k of Object.keys(x).sort()) o[k] = norm(x[k]);
-    return o;
-  };
-  try {
-    const out = JSON.stringify(norm(v));
-    return out === undefined ? 'U:' + String(v) : out;
-  } catch (e) {
-    return 'UNSER:' + String(e && e.message).slice(0, 40);
-  }
-}
+/* The digest of probe-realm.mjs: each member of a long list and of a typed array is in its hash, and
+   null, NaN and 0 stay apart (#26962 B2, #26969 condition 3). */
+import { digest as s } from '../probe-realm.mjs';
 const call = (fn, args) => {
   if (typeof fn !== 'function') return 'ABSENT';
   try {
@@ -149,6 +124,13 @@ const CLAMP_CASES = [];
   for (const n of [0, 1, 19, 20, 21, 300]) CLAMP_CASES.push(railed({ n }));
   for (const atFloor of [0, 1, 14, 15, 16, 46, 200]) CLAMP_CASES.push(railed({ atFloor }));
   for (const inner of [0, 1, 15, 45, 46]) CLAMP_CASES.push(railed({ inner }));
+  /* THE READING FLOOR, ON ITS EDGE (#26962 B1). `railed({ n })` adds 76 values before it reads `n`, so
+     the five small `n` above are one list of 76. These lists hold exactly 19, 20 and 21 finite readings
+     with a spread: `nRead <= 20` differs at 20 and `nRead < 19` differs at 19. The second three add
+     non-finite members, because the floor counts the finite readings and not the length. */
+  const exact = (k) => Array.from({ length: k }, (_, i) => (i < 8 ? 54 : 55 + ((i * 7) % 40)));
+  for (const k of [19, 20, 21]) CLAMP_CASES.push(exact(k));
+  for (const k of [19, 20, 21]) CLAMP_CASES.push(exact(k).flatMap((v, i) => (i % 4 ? [v] : [v, NaN])));
   CLAMP_CASES.push(thinningTail({}));
   CLAMP_CASES.push(railed({ floor: 40 }));
   CLAMP_CASES.push(railed({ floor: 400, base: 60 })); // a CEILING rail rather than a floor
@@ -577,7 +559,7 @@ const REACHED = {
     'bgRisk',
     'magRate',
     'grade',
-    'adrr',
+    'adrrStats',
     'hourOf',
     'dayKey',
     'hhmm',
