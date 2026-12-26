@@ -32,6 +32,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { anklePair, seamsOf } from './pat-dip-index.mjs';
+import { partialLine } from './pat-seams.mjs';
 import { loadDsps, getDsps } from './pat-matchrate-strict.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { notANight, populationVerdict, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
@@ -318,6 +319,7 @@ function main() {
       nDipsHit: hit.nDips,
       seamsApplied: real.seams ? real.seams.applied : null,
       seamsUnknown: seams.unknown,
+      seamsPartial: seams.partial,
       katzPct: +(100 * katz).toFixed(0),
       chanceKatzPct: chanceK.length ? +(100 * med(chanceK)).toFixed(0) : null,
       nQuiet,
@@ -374,6 +376,7 @@ function main() {
   }
   const seamBlind = rows.filter((r) => !r.skip && r.seamsApplied === false).length;
   console.log(`\nclock seams: ${seamBlind} of ${scored} scored night(s) had no seam list, so their dip index can hold a seam.`);
+  console.log(partialLine(rows.map((r) => r.seamsPartial)));
   /* THE TRIPLE IS ABOUT MOVEMENT, NOT ABOUT COVERAGE, so the status is labelled as such. `checked`
      is the intersection of the two snapshots — nights that were there throughout — and reading it
      as "scored" would publish 97 scored nights for a run that scored none. */
