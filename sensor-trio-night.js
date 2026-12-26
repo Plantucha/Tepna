@@ -877,7 +877,7 @@
   /* The check as the download has it. `read` and `readBy` are parts of 1, and the names with S are seconds. */
   function clockStepOut(c) {
     if (!c) return null;
-    return { state: c.state, read: c.read, readBy: c.readBy, moveS: c.moveS, moved: c.moved, limitS: c.limitS, rangeS: c.rangeS };
+    return { state: c.state, read: c.read, readBy: c.readBy, moveS: c.moveS, moved: c.moved, limitS: c.limitS, rangeS: c.rangeS, doubtS: c.doubtS };
   }
   /* The clock step check in the words of the worker. A night that stopped before the check has a dash. */
   function clockCard(real) {
