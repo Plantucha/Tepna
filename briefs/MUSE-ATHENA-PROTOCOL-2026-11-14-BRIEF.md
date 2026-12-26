@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (**RE-STAMP 2026-12-26 (Plover, tree only):** §6.5 settled the order of the EEG fields, and `muse_athena.py` uses it. §4 and the title of §6 said that it was open. Finch decides if the recordings that §4 names meet the box "A second capture". The scales stay open. · EARLIER: item 4's motion reader landed — verified 2026-11-30 over synthetic fixtures; §2.4 tick fold verified 2026-11-16, see §2.4) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (**RE-STAMP 2026-12-26 (Plover, tree only):** §6.5 settled the order of the EEG fields, and `muse_athena.py` uses it. §4 and the title of §6 said that it was open. The box "A second capture" is met by the worn capture of §6, tested by Finch. The scales stay open. · EARLIER: item 4's motion reader landed — verified 2026-11-30 over synthetic fixtures; §2.4 tick fold verified 2026-11-16, see §2.4) · **Created:** 2026-11-14
 
 # Muse S Athena — wire protocol, measured (unit `musenative`)
 
@@ -81,7 +81,11 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
     break in the packet counter, and only when the EEG record index confirms the step. A step longer than one index
     cycle (2 s) also needs the host clock. With no such witness the clock keeps the folded step.
 - [ ] **Units and scales** of every field (EEG µV per count, optical channel map, gyroscope scale).
-- [ ] **A second capture** must reproduce §2 before the recorder relies on it (one capture is one firmware state).
+- [x] **A second capture** must reproduce §2 before the recorder relies on it (one capture is one firmware state).
+  Met 2026-12-26 (Finch, board #27100): `muse-worn-hci1-20261114-221237.txt` (§6) reproduces §2.1 to §2.8, with a
+  tokeniser written from the text of §2. The same script gives the counts of §2 on the first capture. Limit: the two
+  captures come from one headband, two days apart, and the firmware of the first is not recorded. So §2 repeats, but
+  a second firmware is not tested.
 
 ## 5 · Plan
 
@@ -90,7 +94,7 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
   channel (§6.2–6.3), presets (§6.7). Measured, not yet in the code.
 - [ ] 2b. Put §6 into `muse_athena.py` with tests: tags 0x11 / 0x34 / 0x35 (verify their layouts first), EEG as 2 × 8,
   battery, the control codec. Second-capture replication of §2. Unit `musenative` did the code part, with the three
-  tags stored raw at their measured sizes. The replication is open. Unit `musepulse` (2026-11-22) decoded 0x34 as
+  tags stored raw at their measured sizes. The replication is done (§4, "A second capture"). Unit `musepulse` (2026-11-22) decoded 0x34 as
   3 samples × 4 optical channels at 64 Hz (`muse_athena.optics4`), measured on the worn test of 2026-11-15, and feeds
   the live PPG card. 0x11 and 0x35 stay raw.
 - [x] 3. GATT layout and start sequence, read from the BSD-3 library and credited; measured against the headband.
