@@ -110,6 +110,8 @@ FAIL_MARK="${TEPNA_FAIL_MARK:-/srv/tepna/.tepna-update-fails}"
 # so a failed send retries on the next run. Derived from FAIL_MARK, so a test that isolates one
 # isolates both.
 ALERT_MARK="${TEPNA_UPDATE_ALERT_MARK:-$FAIL_MARK.alerted}"
+# Why the last `--pending-only` tick held, so the reason is one line for each state and not one each 2 min.
+PENDING_HOLD_MARK="$FAIL_MARK.pending-hold"
 ALERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ALERT_CONFIG="${TEPNA_CONFIG:-$ALERT_DIR/config.yaml}"
 # The interpreter seam, as in tepna-report.sh: a test substitutes a recorder, so no test reaches a topic.
@@ -268,6 +270,11 @@ _streak_finish() {
 # outage that reported nothing at all, and the very next successful run clears the marker.
 FULL_RUN=0   # set to 1 only at the end of steps 1-4; see _streak_finish
 trap _streak_finish EXIT
+# 🔴 A RUN THAT SYSTEMD STOPS IS A FAILED RUN (2026-12-26, board #26681). Without this line bash runs the
+# EXIT trap on SIGTERM with the `$?` of the last command that ENDED, which is 0 by chance of the line
+# before. A fetch that hung to `TimeoutStartSec` then counted as no failure, and a restart that hung sent
+# the "recovered" alert. systemd signals the whole control group, so the child ends and this trap runs.
+trap 'exit 143' TERM
 
 # --- the DEFERRAL streak ------------------------------------------------------------------------
 # The same marker shape and the same failure-tolerance as the failure streak above: `<count> <epoch of
@@ -600,19 +607,41 @@ PY
 # excused, for the same reason the divide-by-one went. The mode's cheapness comes from skipping steps
 # 1-4, which is where the fetch and the merge are; the short-circuit saved a few lines of arithmetic.
 #
-# The marker is the authority on what the daemon is running (see DEPLOYED_MARK), and in this mode it
-# is the ONLY one: nothing is fetched, so `before` and `after` are the same local HEAD and cannot
-# themselves reveal a debt. An ABSENT marker therefore means this mode has nothing to act on, and step
-# 5's `restart_owed=0` branch does exactly nothing, silently.
+# The debt comes from step 5, which asks the running process first (`/api/version`) and the marker only
+# when it does not answer. Nothing is fetched, so `before` and `after` are the same local HEAD. With no
+# answer and no marker, this mode has nothing to act on, and step 5 does exactly nothing, silently.
 #
-# ⚠️ That is an ACCELERATOR's contract, not an authority's, and the distinction is what makes it safe:
-# this mode only ever closes a debt the ordinary tick already RECORDED. It cannot discover one, and it
-# is not the backstop — the half-hourly `auto` run still is, and it establishes the marker on every
-# restart and every deferral. A lost marker blinds that path in exactly the same way (`running_sha`
-# falls back to `$before` there too), so this adds no new blind spot; it declines to invent one.
+# 🔴 SO THIS MODE CAN DISCOVER A DEBT, and it must not take one that the full run refuses (2026-12-26,
+# board #26681). This comment said that it only closes a debt the ordinary tick RECORDED. That was true
+# while the marker was the one source. With the process as a source, any HEAD that is not the daemon's sha
+# is a debt: a branch that somebody checked out by hand was live two minutes after the full run had
+# refused to touch it. So the two conditions of step 1 hold here too. The full run is the one that goes
+# red for them; this tick says why it holds, once for each state, and exits 0.
+pending_hold_reason() {
+  # Prints the reason to hold, or nothing. `--no-optional-locks`: a look each 2 minutes must not take the
+  # index lock from a merge. A tree that git cannot read is not a clean tree.
+  local on tree
+  on="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+  [ "$on" = "$BRANCH" ] || { printf "the checkout is on '%s', not '%s'\n" "$on" "$BRANCH"; return; }
+  tree="$(git --no-optional-locks -C "$REPO_DIR" status --porcelain 2>/dev/null)" \
+    || { printf 'git cannot read the state of the checkout\n'; return; }
+  [ -z "$tree" ] || printf 'the checkout has uncommitted changes\n'
+}
+
 if [ "$MODE" = --pending-only ]; then
   [ -d "$REPO_DIR/.git" ] || die "no git checkout at $REPO_DIR"
   before="$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null)" || die "cannot read HEAD at $REPO_DIR"
+  hold="$(pending_hold_reason)"
+  if [ -n "$hold" ]; then
+    # Said only when the reason is recorded: with no mark this would be one line each 2 minutes, and the
+    # full run is red for the same reason and names it each hour.
+    if [ "$(cat "$PENDING_HOLD_MARK" 2>/dev/null)" != "$hold" ] \
+      && ( printf '%s\n' "$hold" > "$PENDING_HOLD_MARK" ) 2>/dev/null; then
+      say "no restart from this tick — ${hold}"
+    fi
+    exit 0
+  fi
+  rm -f "$PENDING_HOLD_MARK" 2>/dev/null
   unit_owed=0
   after="$before"                      # nothing is fetched in this mode; disk is where it already was
   drifted=0

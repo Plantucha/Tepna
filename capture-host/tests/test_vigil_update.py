@@ -10,6 +10,7 @@ import contextlib
 import fcntl
 import json
 import os
+import signal
 import subprocess
 import time
 
@@ -641,6 +642,64 @@ def test_a_pending_tick_that_FAILS_counts_in_the_streak(box, tmp_path):
     assert _run(box).returncode == 1
     r = _run(box, "--pending-only")
     assert r.returncode == 1 and "failure 2 IN A ROW" in r.stderr
+
+
+def _stopped(box, tmp_path, *mode, **env):
+    """Run the updater, and stop it as systemd does at its time limit: SIGTERM to the whole group.
+
+    Each case hangs in a child that writes `hung` first, so the signal always finds the script there."""
+    real = subprocess.run
+
+    def spawn(cmd, capture_output, text, env):
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=text, env=env, start_new_session=True
+        )
+        for _ in range(600):
+            if (tmp_path / "hung").exists() or proc.poll() is not None:
+                break
+            time.sleep(0.05)
+        os.killpg(proc.pid, signal.SIGTERM)
+        out, err = proc.communicate(timeout=30)
+        return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+    subprocess.run = spawn
+    try:
+        return _run(box, *mode, **env)
+    finally:
+        subprocess.run = real
+
+
+def _hanger(path, tmp_path):
+    path.write_text(f"#!/bin/sh\ntouch {tmp_path / 'hung'}\nexec sleep 60\n")
+    path.chmod(0o755)
+    return path
+
+
+def test_a_FETCH_that_systemd_stops_is_a_failure_in_the_streak(box, tmp_path):
+    """🔴 Bash runs the EXIT trap on SIGTERM with the exit code of the last command that ended, and that
+    was 0. Three runs in a row that hung to the limit left no streak and no alert."""
+    box["fails"].write_text(f"2 {int(time.time()) - 7200}\n")
+    hang = _hanger(tmp_path / "upload-pack", tmp_path)
+    _git(box["repo"], "config", "remote.origin.uploadpack", str(hang))
+    r = _stopped(box, tmp_path)
+    assert (tmp_path / "hung").exists() and r.returncode == 143
+    assert box["fails"].read_text().split()[0] == "3"
+    assert "failure 3 IN A ROW" in r.stderr
+    assert [a.split()[3] for a in _alerts(box)] == ["lost"]
+
+
+def test_a_RESTART_that_systemd_stops_never_reads_as_a_recovery(box, tmp_path):
+    """The full run had reached its restart, so the false 0 also passed the FULL_RUN test: it printed
+    "recovered", sent `back` and cleared the streak, for a unit that systemd had marked failed."""
+    box["fails"].write_text(f"2 {int(time.time()) - 7200}\n")
+    (tmp_path / "update-fails.alerted").write_text("")
+    _advance(box)
+    _hanger(box["helper"], tmp_path)
+    r = _stopped(box, tmp_path)
+    assert (tmp_path / "hung").exists() and r.returncode == 143
+    assert "recovered" not in r.stdout and _alerts(box) == []
+    assert box["fails"].read_text().split()[0] == "3"
+    assert (tmp_path / "update-fails.alerted").exists()
 
 
 def test_a_run_that_HELD_its_pull_does_not_clear_the_streak(box, tmp_path):
@@ -1397,6 +1456,64 @@ def test_pending_only_with_an_ABSENT_marker_does_nothing_because_it_is_an_ACCELE
     assert not box["called"].exists(), "and above all it did not restart a box it knows nothing about"
     # …while the ordinary tick, which fetches, remains the backstop and is not silent.
     assert "up to date" in _run(box).stdout
+
+
+def _hand_commit(box):
+    """New daemon code in the checkout that `main` upstream does not have."""
+    (box["repo"] / "capture-host").mkdir(exist_ok=True)
+    (box["repo"] / "capture-host" / "capture.py").write_text("by hand\n")
+    _git(box["repo"], "add", "capture-host/capture.py")
+    _git(box["repo"], "commit", "-qm", "by hand")
+
+
+def test_pending_only_never_restarts_onto_ANOTHER_BRANCH(box, tmp_path):
+    """🔴 The full run refuses this checkout, and two minutes later this tick restarted the daemon on it:
+    the running process is a source of the debt since 2026-09-21, so this mode can discover one."""
+    old = _git(box["repo"], "rev-parse", "HEAD").stdout.strip()
+    _git(box["repo"], "checkout", "-qb", "hand")
+    _hand_commit(box)
+    r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+    assert r.returncode == 0 and not box["called"].exists()
+    assert r.stdout == "no restart from this tick — the checkout is on 'hand', not 'main'\n"
+    # One line for each state, not one each 2 minutes.
+    r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+    assert r.stdout == "" and r.stderr == "" and not box["called"].exists()
+    # A new state is a new line.
+    _git(box["repo"], "checkout", "-qb", "other")
+    assert "'other'" in _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old)).stdout
+
+
+def test_pending_only_never_restarts_onto_a_DIRTY_tree_and_takes_the_debt_when_it_is_clean(box, tmp_path):
+    old = _git(box["repo"], "rev-parse", "HEAD").stdout.strip()
+    _hand_commit(box)
+    stray = box["repo"] / "stray.txt"
+    stray.write_text("x")
+    for want in ("no restart from this tick — the checkout has uncommitted changes\n", ""):
+        r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+        assert (r.returncode, r.stdout, r.stderr) == (0, want, "") and not box["called"].exists()
+    stray.unlink()
+    r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+    assert "daemon restarted" in r.stdout and box["called"].exists()
+    # The state ended, so the same state later is a new one.
+    stray.write_text("x")
+    assert "uncommitted" in _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old)).stdout
+
+
+def test_pending_only_holds_when_git_cannot_read_the_tree(box):
+    old = _git(box["repo"], "rev-parse", "HEAD").stdout.strip()
+    _hand_commit(box)
+    (box["repo"] / ".git" / "index").write_bytes(b"not an index")
+    r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+    assert "git cannot read the state of the checkout" in r.stdout and not box["called"].exists()
+
+
+def test_pending_only_with_an_UNWRITABLE_hold_mark_is_silent_and_still_holds(box, tmp_path):
+    old = _git(box["repo"], "rev-parse", "HEAD").stdout.strip()
+    _git(box["repo"], "checkout", "-qb", "hand")
+    _hand_commit(box)
+    _mkdir(tmp_path / "update-fails.pending-hold")
+    r = _run(box, "--pending-only", TEPNA_VERSION_FETCH=_version(old))
+    assert (r.returncode, r.stdout, r.stderr) == (0, "", "") and not box["called"].exists()
 
 
 def test_pending_only_honours_the_content_gate_and_does_not_restart_for_docs(box):
