@@ -9947,7 +9947,8 @@
             applied: false,
             reason: ecgHostAx.reason || 'no host anchors',
             // No usable host↔device anchor set ⇒ the published axis rides the device crystal alone.
-            timingSource: 'device',
+            // A refused counter gives no axis either: the time is the sample index, and no clock timed it.
+            timingSource: ecgHostAx.counterRefused ? 'none' : 'device',
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
             nAnchorsAbsent: ecgAnchorsAbsent > 0 ? ecgAnchorsAbsent : undefined,
             nDeviceRepeats: ecgHostAx.nDeviceRepeats > 0 ? ecgHostAx.nDeviceRepeats : undefined,

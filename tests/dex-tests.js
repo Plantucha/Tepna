@@ -214396,7 +214396,8 @@
       var FS = 130,
         T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
       /* A made-up file. `ev` holds [true second, host step in s, device step in s], where the device step
-         'zero' restarts the counter at 0. `holes` holds [true second, length in s]: rows that the file
+         'zero' restarts the counter at 0,
+         and 'still' stops it for 20 s. `holes` holds [true second, length in s]: rows that the file
          lost. `truth` is the true second of each row that stays. */
       var make = function (len, ev, holes) {
         var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
@@ -214412,7 +214413,7 @@
           ev.forEach(function (e) {
             if (s < e[0]) return;
             h += e[1];
-            dv = e[2] === 'zero' ? s - e[0] : dv + e[2];
+            dv = e[2] === 'zero' ? s - e[0] : e[2] === 'still' ? dv - Math.min(20, s - e[0]) : dv + e[2];
           });
           truth.push(s);
           var v = Math.round(1000 * Math.exp(-Math.pow((((s * 0.93) % 1) - 0.5) / 0.02, 2)));
@@ -214449,13 +214450,19 @@
         T.eq(name + ': the host axis refuses', JSON.stringify([ha.ok, ha.applied, r.tMsCorrected]), '[false,false,false]');
         T.ok(name + ': the reason names the counter', /^device-counter-not-monotone/.test(ha.reason), String(ha.reason));
         T.eq(name + ': no ppm and no step size leaves the parser', JSON.stringify([ha.ppm, ha.spanPpm, ha.maxStepMs]), '[null,null,null]');
+        T.eq(name + ': the export names no clock as the source of the time', ha.timingSource, 'none');
         T.approx(name + ': fs stays on the rate of the samples', r.fs, FS, 1e-3);
         T.eq(name + ': the drift profile holds no rate, no window and no step', JSON.stringify([dp.night, dp.windows, dp.steps, dp.stepsExamined]), '[null,[],null,0]');
         T.ok(name + ': and it gives the same reason', dp.stepsReason === ha.reason && dp.nightReason.indexOf(ha.reason) > 0, String(dp.stepsReason));
         T.eq(name + ': the worker path publishes the same block', JSON.stringify(w.hostAxis), JSON.stringify(ha));
         return r;
       };
-      refuses('a whole jump of 250 s, 420 s', 420, [[240, 0, -250]]);
+      var whole = refuses('a whole jump of 250 s, 420 s', 420, [[240, 0, -250]]);
+      T.ok('the count of contradictions stays beside the refusal', whole.hostAxis.nDeviceContradictions > 0, String(whole.hostAxis.nDeviceContradictions));
+      refuses('a counter that stood still for 20 s', 420, [[240, 0, 'still']]);
+      // 100 s is 26 anchor steps of 500 rows, so the two clocks give the same pairs a second time.
+      var twice = refuses('the two clocks step back 100 s', 420, [[240, -100, -100]]);
+      T.ok('the count of repeats stays beside the refusal', twice.hostAxis.nDeviceRepeats > 0, String(twice.hostAxis.nDeviceRepeats));
       refuses('a jump of 250.0037 s, 420 s', 420, [[240, 0, -250.0037]]);
       refuses('a whole jump of 250 s, 600 s', 600, [[240, 0, -250]]);
       refuses('a jump of 250.0037 s, 600 s', 600, [[240, 0, -250.0037]]);
@@ -214473,11 +214480,15 @@
         var r = refuses(d[0], 420, [[240, 0, -250.0037]], [[d[1], 30]]);
         T.eq(d[0] + ': the file has one gap', r.gaps.length, 1);
       });
+      // Control. A refusal for another reason keeps the device clock as the source: this record is short.
+      var short = D.parseECG(make(5, []).text).hostAxis;
+      T.eq('control, 5 s: too few anchors, and the device clock is still the source', JSON.stringify([short.ok, short.timingSource]), '[false,"device"]');
       // Controls. A counter that runs forward keeps its host axis, with a dropout and without one.
       [[], [[100, 30]]].forEach(function (holes) {
         var f = make(420, [], holes),
           r = D.parseECG(f.text);
         T.eq('control, ' + holes.length + ' dropout(s): the host axis is accepted', r.hostAxis.ok, true);
+        T.ok('control, ' + holes.length + ' dropout(s): the export names a clock', r.hostAxis.timingSource !== 'none', r.hostAxis.timingSource);
         T.approx('control, ' + holes.length + ' dropout(s): each sample keeps its true time', worst(r, f.truth), 0, 0.05);
         T.ok(
           'control, ' + holes.length + ' dropout(s): the drift profile examined its steps',
