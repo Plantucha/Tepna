@@ -421,11 +421,12 @@
   /* The strap leg, with the two others in `.beside`. A night with no flow or no clock refuses all three. */
   function analyse(recs, companions, chest, seams, beats) {
     var got = N.machineRuns(recs, companions, 'Flow'),
-      none = !got.found ? 'no-flow-file' : !got.runs.length ? 'no-cpap-clock' : null,
+      none = !got.found ? 'no-flow-file' : got.runs.length ? null : got.left['record-time-unreadable'] ? 'record-time-unreadable' : 'no-cpap-clock',
       runs = none ? [] : breathsOf(got.runs);
     var legs = Object.keys(LEG).map(function (key) {
       var leg = newLeg(key, none);
       leg.clock = got.clock;
+      leg.left = got.left;
       if (none) return leg;
       leg.t0Ms = runs[0].from;
       leg.t1Ms = Math.max.apply(null, runs.map(pick('to')));
@@ -512,12 +513,14 @@
       file: 'There is no optical pulse from the Verity Sense in these files (Polar_VeritySense_…_PPG.txt).'
     }
   };
+  var TIMELESS = 'The flow file has time gaps, and the start of a record in it cannot be read, so its samples have no time.';
   function why(r) {
     var it = 'the ' + LEG[r.key].name;
     if (r.reason === 'too-few-comparisons') return N.fewPlacements(r.placements);
     return {
       'no-flow-file': 'None of these files holds the airflow of the CPAP card (…_BRP.edf).',
       'no-cpap-clock': 'The clock of the CPAP machine is not known for this night, so the flow cannot be placed on the time of ' + it + '.',
+      'record-time-unreadable': TIMELESS,
       'no-signal-file': LEG[r.key].file,
       'clock-seam': 'A clock stepped during the recording of ' + it + ', so one shift does not fit the whole night.',
       'strap-still': 'The strap shows no breathing movement at all in this recording.',
@@ -670,7 +673,8 @@
       })
     );
   }
-  function renderLeg(doc, r) {
+  // `note` is the markup below the tiles
+  function renderLeg(doc, r, note) {
     var id = LEG[r.key].id;
     var put = function (name, html) {
       doc.getElementById(name + id).innerHTML = html;
@@ -680,7 +684,7 @@
     };
     var some = r.used.length > 0;
     doc.getElementById('verdict' + id).textContent = JSON.stringify(verdictOf(r), null, 1);
-    put('tiles', some ? tiles(r) : '<div class="fn-card">' + none(why(r)) + N.clockNote(r.clock, badge('flow')) + '</div>');
+    put('tiles', (some ? tiles(r) : '<div class="fn-card">' + none(why(r)) + N.clockNote(r.clock, badge('flow')) + '</div>') + note);
     show('cChart', some);
     show('cHours', some);
     if (!some) return;
@@ -691,9 +695,11 @@
   }
   function render(doc, r) {
     doc.getElementById('result').hidden = false;
-    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', mask on ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
+    N.nightTag(doc, r, 'mask on');
+    // the three legs read the same flow files, so one note; when no file gave a run, the reason of the night says why
+    var left = r.t0Ms === null ? '' : N.leftNote(r.left, badge('flow'));
     [r].concat(r.beside).forEach(function (leg) {
-      renderLeg(doc, leg);
+      renderLeg(doc, leg, leg === r && left ? '<div class="fn-card nw-tile">' + left + '</div>' : '');
     });
   }
 
