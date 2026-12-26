@@ -131429,6 +131429,20 @@
         240,
         0.1
       );
+      /* A real hole before the device step stays in the axis. The rows of 40 s are not in the file, so
+         the first row after the hole is row 200 * FS, and its place is 240 s. */
+      var holed = D.parseSensorXYZ(
+        text([
+          [60, -90, 0],
+          [240, 0, 100]
+        ])
+          .split('\n')
+          .filter(function (l, i) {
+            return i <= 200 * FS || i > 240 * FS;
+          })
+          .join('\n')
+      );
+      T.approx('a hole of 40 s before the device step stays in the axis', (holed.rows || holed)[200 * FS].relNs / 1e9, 240, 0.1);
       T.approx(
         'a forward host step stays in the axis at the next device step',
         axis([
