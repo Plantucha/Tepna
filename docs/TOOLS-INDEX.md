@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**436 tools** · 435 with a purpose line · **1 without**
+**437 tools** · 436 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -88,6 +88,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`corpus-scope.mjs`](../tools/corpus-scope.mjs) | count a file pattern across EVERY corpus root, and say which roots were searched. |
 | [`corpus-tier.mjs`](../tools/corpus-tier.mjs) | KEEP THE LAST 30 NIGHTS LOCAL; EVERYTHING OLDER BECOMES A SYMLINK INTO THE NAS. |
 | [`cpap-corpus.mjs`](../tools/cpap-corpus.mjs) | drive a WHOLE ResMed SD card through the REAL CPAPDex. Walks a day-foldered SD-card tree, groups each night's EDF files into session sets, and runs the real headless surface —… |
+| [`cpap-oxy-couple-core.mjs`](../tools/cpap-oxy-couple-core.mjs) | which ring time, which CPAP night and which event class the coupling tool scores. |
 | [`cpap-oxy-couple.mjs`](../tools/cpap-oxy-couple.mjs) | cross-node event↔event coupling with a SHUFFLED NULL. Folds O2Ring (OxyDex) into a CPAP corpus and asks the question the Integrator cannot currently ask: is a co-occurrence between two… |
 | [`cpap-sa2-agreement.mjs`](../tools/cpap-sa2-agreement.mjs) | the CPAP's wired SpO₂ against the ring's WHY — CPAP-SA2-OXIMETRY-SOURCE-2026-08-01-BRIEF. |
 | [`cvhr-edge-widen.mjs`](../tools/cvhr-edge-widen.mjs) | what widening the CVHR dropout exclusion by the detector's own support costs |
