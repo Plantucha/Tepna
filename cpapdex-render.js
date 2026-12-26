@@ -179,7 +179,6 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'snore-lane-empty': 'the snore channel holds no sample, so no snore was measured',
     'snore-lane-no-finite-sample': 'the snore channel holds cells and no number, so no snore was measured',
     'no-mask-on-snore-sample': 'the mask was never on while the snore channel ran',
-    'events-outside-mask-on': 'every scored event falls outside the mask-on runs, so no event sits over the measured hours',
     /* ∅ Tern batch 200 (244 M2, 256 F1, 256 F3) — the six tokens the mask-on denominator and the
        session seam can write. Each one printed as a BARE KEY before this, and `_cpReason` has no
        sentence to fall back on: a reader saw `mask-on-runs-unknown` and could not tell it from a
@@ -319,13 +318,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (!x || !(x.sets > 0)) return '';
     return ' \u00b7 ' + x.events + ' scored event' + (x.events === 1 ? '' : 's') + ' not counted: ' + (x.sets === 1 ? 'a session' : x.sets + ' sessions') + ' with no therapy file';
   }
+  /* Board #26395 — the events off the mask stand beside the AHI on each surface that prints it. An
+     index of 0 with no such count reads as a quiet night. `CpapFusion.offMaskText` holds the words. */
+  function _cpOffMask(nm, lead) {
+    var t = nm && global.CpapFusion && global.CpapFusion.offMaskText ? global.CpapFusion.offMaskText(nm) : '';
+    return t ? lead + t : '';
+  }
   function _cpAhiSub(nm, night) {
-    /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
-       bare token does not tell a reader that the device kept scoring after the mask came off. The
-       dictionary above already holds the sentence for every token the node can write. */
     if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return (nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored') + _cpEventOnlyClause(night);
     var span = _cpScoredSpan(nm);
-    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night) + _cpEventOnlyClause(night);
+    return (
+      (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) +
+      _cpOffMask(nm, ' \u00b7 ') +
+      _cpUnmeasuredClause(night) +
+      _cpEventOnlyClause(night)
+    );
   }
 
   function renderKPIs(night) {
@@ -1512,6 +1519,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
              mask-on hour for, the same clause the tile carries. The rate is pooled over the measured
              ones only, so the count is the coverage of the number beside it. */
           _cpUnmeasuredClause(n) +
+          (nm.residualAHI != null ? _cpOffMask(nm, ' \u00b7 ') : '') +
           /* ∅ The sign was glued to `fnum`'s em dash, so an unmeasured leak printed `leak —%` — a
              unit over no value. The session row above already keeps the sign inside the measured
              arm, and this row now matches it. Tern batch 130 F4. */
@@ -1792,6 +1800,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       tier = 'Poorly controlled';
       note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
     }
+    if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
 
     var subs = '';
@@ -2290,7 +2299,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var ahi = m.residualAHI;
     if (ahi != null) {
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
-      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + '.');
+      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
       finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
@@ -2313,7 +2322,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '</div>';
     else if (ahi != null)
       h +=
-        '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
+        '<div class="ccl-impression">' +
+        evBadge('residualAHI') +
+        esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range' + _cpOffMask(m, '; ') + '.') +
+        '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
@@ -2337,7 +2349,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5', bandOf('residualAHI', m.residualAHI));
+    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
     if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
     if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
     if (m.periodicBreathingPct != null)

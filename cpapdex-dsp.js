@@ -538,18 +538,19 @@
        event the device scored, so an event the mask was off for raised a rate over a window it sat
        outside. The EDF sibling `buildSessionFromEdf` has partitioned on the mask-on runs since
        Tern batch 191 S3, so one node answered one question two ways. The partition body, the two
-       counts and the `events-outside-mask-on` token below are the sibling's, so the two roads keep
-       one spelling of the rule.
+       counts below are the sibling's, so the two roads keep one spelling of the rule.
 
        An event outside the runs stays in `events` and `nEvents`: it is an observation, and it
        leaves only the denominator it does not belong to. A set that lies ENTIRELY outside the runs
-       refuses, because `0.00` over it reads as a quiet night. The three keys are unconditional,
-       unlike the reason keys below them, because a consumer that moves between the two roads must
-       read one shape — and the goldens of this road are regenerated in the same change. */
+       keeps its index of 0, because the minutes on the mask had a scorer and it found no event there
+       (board #26395, which replaces batch 191 S3). The counts beside it carry the events that the
+       index does not hold, split into AHI events and RERA. The keys are unconditional, unlike the
+       reason keys below them, because a consumer that moves between the two roads must read one
+       shape. */
     var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
     var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms, fs);
     var eventsOnMask = evePart.known ? evePart.inside : d.events;
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
+    var offSplit = _cpOffMaskSplit(evePart);
     return {
       // ── Usage & Adherence ──
       usageHours: uh,
@@ -579,18 +580,20 @@
             pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
           }),
       // ── Residual Events ──
-      residualAHI: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
-      centralIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['CA'], uh),
-      obstructiveIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA'], uh),
-      hypopneaIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['H'], uh),
+      residualAHI: _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
+      centralIndex: _eventRate(eventsOnMask, ['CA'], uh),
+      obstructiveIndex: _eventRate(eventsOnMask, ['OA'], uh),
+      hypopneaIndex: _eventRate(eventsOnMask, ['H'], uh),
       /* ∅ 256 F1 — the two counts the partition dropped, in the sibling's spelling. Both read
          `null` when the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: evePart.known ? evePart.outside.length : null,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: evePart.known ? evePart.unplaced.length : null,
       /* ∅ 256 F1 — the reason beside the four nulls above. This road carries no lane-presence
-         fact, so it cannot claim `no-eve-lane`; the two absences it can state are the unmeasured
-         denominator and a scored set that sits entirely outside the mask-on runs. */
-      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+         fact, so it cannot claim `no-eve-lane`; the one absence it can state is the unmeasured
+         denominator. */
+      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : null,
       // ── Leak Dynamics ──
       medianLeak: num(_p(d.leakMaskOn, 50)),
       p95Leak: num(_p(d.leakMaskOn, 95)),
@@ -764,6 +767,19 @@
       (hit ? inside : outside).push(e);
     }
     return { inside: inside, outside: outside, unplaced: unplaced, known: true };
+  }
+
+  /* The events off the mask, split: an apnea or hypopnea that the AHI does not hold, and a RERA,
+     which no AHI holds. One word for both reads a RERA as a lost apnea. */
+  function _cpOffMaskSplit(part) {
+    if (!part || !part.known) return { ahi: null, rera: null };
+    var ahi = 0,
+      rera = 0;
+    part.outside.forEach(function (e) {
+      if (e.type === 'RE') rera++;
+      else if (e.type === 'OA' || e.type === 'CA' || e.type === 'H' || e.type === 'UA') ahi++;
+    });
+    return { ahi: ahi, rera: rera };
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -2341,13 +2357,12 @@
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
     var eveObserved = !!(set.EVE && set.EVE.annotations);
-    /* ∅ Tern batch 191 S3 — a scored set whose every event sits outside the mask-on runs is not a
-       clean night. `eventsOnMask` is the inside bucket, so without this the four indices below
-       would divide 0 by a real `idxHours` and publish a measured-looking `0.00` for a device that
-       kept scoring after the mask came off. The arm needs a KNOWN set of runs and at least one
-       event outside it; an unplaced event decides nothing. */
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
-    var eveIndexable = eveObserved && idxHours > 0 && !eventsAllOffMaskOn;
+    /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
+       minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
+       the index keeps it. The count of the events off the mask stands beside the value on every
+       surface, because a 0 alone reads as a quiet night. */
+    var offSplit = _cpOffMaskSplit(evePart);
+    var eveIndexable = eveObserved && idxHours > 0;
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -2501,13 +2516,14 @@
          night from a night whose events all fell outside the mask-on runs. Both read `null` when
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: nEventsUnplaced,
       nAnnotationsUnknown: unknownAnn.n,
       annotationsUnknownTexts: unknownAnn.texts,
-      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
-         unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
-         THREE different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
+         an unmeasured denominator are two different absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -2743,6 +2759,8 @@
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAhiOffMaskOn: offSplit.ahi,
+        nReraOffMaskOn: offSplit.rera,
         nAnnotationsUnknown: unknownAnn.n,
         annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
@@ -3168,6 +3186,9 @@
       annKnown = 0,
       annTexts = [];
     var offMaskEvents = 0,
+      offMaskAhi = 0,
+      offMaskRera = 0,
+      offMaskSplit = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
@@ -3212,6 +3233,11 @@
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
+        if (p.nAhiOffMaskOn != null && p.nReraOffMaskOn != null) {
+          offMaskAhi += p.nAhiOffMaskOn;
+          offMaskRera += p.nReraOffMaskOn;
+          offMaskSplit++;
+        }
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
@@ -3301,11 +3327,9 @@
     // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
     var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
-    /* ∅ Tern batch 191 S3, the night twin of the session arm. Every event this night scored fell
-       outside the mask-on runs, so the pooled count is 0 over real hours and `0.00` would read as a
-       clean night. The arm needs a session that could place its events and a count it dropped. */
-    var nightAllOffMaskOn = !!(offMaskKnown && nA === 0 && offMaskEvents > 0);
-    var nightIndexable = eveHours > 0 && !nightAllOffMaskOn;
+    /* Board #26395 — the night twin of the session arm: the events off the mask are a count beside
+       the four indices, and they remove no index. */
+    var nightIndexable = eveHours > 0;
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
       // maskOnLatency is a NIGHT-onset fact: how long until therapy started. Sessions are
@@ -3327,12 +3351,15 @@
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      // a session that cannot split its count leaves the split of the night unknown
+      nAhiOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskAhi : null,
+      nReraOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskRera : null,
       nAnnotationsUnknown: annKnown ? annUnknown : null,
       annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nightAllOffMaskOn ? 'events-outside-mask-on' : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
