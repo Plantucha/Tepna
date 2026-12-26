@@ -13018,7 +13018,7 @@
           offsetMin: input.offsetMin != null ? input.offsetMin : null,
           durSec: N / (fs || 130),
           blankingSpans: null,
-          blankingSpansReason: 'signal frame without its parsed record: holes, clock steps and blanking were not read',
+          blankingSpansReason: 'signal frame without a parsed record that agrees with it: holes, clock steps and blanking were not read',
           seamsSidecar: input.seamsSidecar || null,
           recordedSeams: input.recordedSeams || null,
           recordedSeamsReason: input.recordedSeamsReason || null

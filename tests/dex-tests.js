@@ -78239,7 +78239,16 @@
               iso(T0 + o.blank[0] * 1000) + ';ecg;300;' + first + ';' + nb + ';' + o.blank[1] * 1000 + ';1;stuck'
             ].join('\n')
           : null;
-        return { text: L.join('\n') + '\n', runs: runs };
+        /* o.seam: the box recorded one clock step at that second */
+        var seams = o.seam
+          ? [
+              '# stream=ecg rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host',
+              'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms',
+              iso(T0 + o.seam * 1000) + ';' + o.seam * FS + ';5000.0;7.7;4992.3;-12.0;' + (o.seam * 1000).toFixed(1),
+              '# final stream=ecg seams=1 examined=5000'
+            ].join('\n')
+          : null;
+        return { text: L.join('\n') + '\n', runs: runs, seams: seams };
       };
       var look = function (r) {
         var x = E.buildNodeExport(r, { kernel: K, rich: true });
@@ -78260,8 +78269,8 @@
       };
       var both = function (o) {
         var f = file(o);
-        var frame = ad.parse(f.text, { files: ['H10_ECG.txt'], companions: f.runs ? { runs: f.runs } : null });
-        return { frame: frame, a: look(E.computeResult(f.text, { kernel: K, runsText: f.runs })), b: look(E.computeResult(frame, { kernel: K })) };
+        var frame = ad.parse(f.text, { files: ['H10_ECG.txt'], companions: f.runs || f.seams ? { runs: f.runs, seams: f.seams } : null });
+        return { frame: frame, a: look(E.computeResult(f.text, { kernel: K, runsText: f.runs, seamsText: f.seams })), b: look(E.computeResult(frame, { kernel: K })) };
       };
       var same = function (name, p) {
         T.eq(name + ' · the two roads open the same windows', p.b.opens, p.a.opens);
@@ -78304,6 +78313,12 @@
       var bhi = both({ blank: [900, 60], holes: [[960, 1080]], noCounter: true });
       T.eq('…also on the index axis', bhi.a.refused, '12:20 blanking-run');
 
+      /* The frame road read the clock step sidecar and then had no axis to place it on. */
+      var st = both({ seam: 1100 });
+      same('a recorded clock step', st);
+      T.eq('a recorded clock step refuses its own window', st.b.refused, '17:20 clock-seam');
+      T.eq('…and it stands on the axis', [st.b.x.recording.validity.seamsPlaced, st.b.x.recording.validity.seamsUnplaced], [1, 0]);
+
       /* THE IDENTITY CHECK. A later step gives the frame other samples, and the record of the old ones
          stays on it. The record must not win. */
       var swapped = Object.assign({}, two.frame, { samples: clean.frame.samples });
@@ -78315,9 +78330,9 @@
       /* A frame with no record: null with a reason, never an empty list or a zero. */
       var bare = look(E.computeResult(Object.assign({}, two.frame), { kernel: K }));
       T.eq('a frame without its record · blanking is null', bare.x.recording.validity.blankingSpans, null);
-      T.ok('…with a reason that names the missing record', /without its parsed record/.test(String(bare.x.recording.validity.blankingSpansReason)));
+      T.ok('…with a reason that names the missing record', /without a parsed record that agrees/.test(String(bare.x.recording.validity.blankingSpansReason)));
       T.eq('…the resync count is null', bare.x.recording.timing.resyncs, null);
-      T.ok('CONTROL · a frame with its record gives no such reason', !/without its parsed record/.test(JSON.stringify(two.b.x)));
+      T.ok('CONTROL · a frame with its record gives no such reason', !/without a parsed record that agrees/.test(JSON.stringify(two.b.x)));
 
       /* The keys that a later step adds to the frame still reach the result. */
       var added = clean.frame;
