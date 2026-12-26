@@ -87,6 +87,12 @@
       if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
       if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + HR_MIN + '–' + HR_MAX + ' bpm, counted and kept as the vendor wrote them');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = b.vals.some(function (v) {
+        return v !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'hr',
         {
@@ -95,17 +101,18 @@
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped heart-rate sample'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no heart-rate sample holds a value (' + samples.length + ' stamped, all absent)' : 'no stamped heart-rate sample'
         },
         prov
       );
       /* `toSignalFrame` copies only the canonical fields, so the ingest census rides beside them
          (the shape `libre-cgm.js` established with `censored` / `rowsDropped`). Every member is a
          count this parse actually took, so a 0 here means "looked, found none". */
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.outOfRange = outOfRange;
       frame.offsetsSeen = b.offsetsSeen;
       frame.provenance.derived = true;

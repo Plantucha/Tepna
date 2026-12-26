@@ -148069,6 +148069,59 @@
       T.eq('duration gap · …it is counted as malformed', durGap.malformed, 1);
       T.eq('CONTROL · …and the NEXT row is unaffected', durGap.tsMs[2], U(28, 23, 20));
 
+      T.eq('duration gap · …and the one sample that has no place is counted', durGap.samplesLost, 1);
+      T.eq(
+        'lists of different length lose the whole row, and the longer list is the count',
+        JSON.stringify(
+          (function (b) {
+            return [b.malformed, b.samplesLost, b.tsMs.length];
+          })(W.parseBlocks(file([row('2026-03-28T23:00:00+01:00', [60, 60], [1, 1, 1]), row('2026-03-28T23:20:00+01:00', [60], [2])]), {}))
+        ),
+        '[1,3,1]'
+      );
+      T.eq(
+        'CONTROL · whole rows lose nothing and give no sentence',
+        JSON.stringify(
+          (function (b) {
+            return [b.samplesLost, W.lossNote(b)];
+          })(W.parseBlocks(file([row('2026-03-28T23:20:00+01:00', [60], [2])]), {}))
+        ),
+        '[0,null]'
+      );
+
+      // a row that is no list has an unknown count, and the sentence never prints it as 0
+      var noList = W.parseBlocks(file(['2026-03-28T23:00:00+01:00,x,y', '2026-03-28T23:01:00+01:00', row('2026-03-28T23:20:00+01:00', [60], [2])]), {});
+      T.eq('a row with no list is counted apart', JSON.stringify([noList.malformed, noList.rowsUncounted, noList.samplesLost]), '[2,2,0]');
+      T.eq('…and its sample count is said to be unknown, not 0', W.lossNote(noList), '2 malformed rows with no list to read; the number of samples in them is not known');
+      var both = W.lossNote(W.parseBlocks(file(['2026-03-28T23:00:00+01:00,x,y', row('2026-03-28T23:20:00+01:00', [null, 60], [2, 2])]), {}));
+      T.ok('…and the two kinds are said apart', /^1 malformed row \(.* 1 sample in them .*; 1 malformed row with no list/.test(both), both);
+      // ── 7b · each adapter: stamps with no value are not a recording, and a lost sample is said ──
+      ['withings-bed-hr', 'withings-watch-spo2', 'withings-bed-sleep', 'withings-watch-sleep'].forEach(function (id) {
+        var read = function (rows) {
+          return SA.byId(id).parse(file(rows), {});
+        };
+        var v = id === 'withings-bed-hr' ? 60 : id === 'withings-watch-spo2' ? 96 : 1;
+        var none = read([row('2026-03-28T23:00:00+01:00', [60, 60], [null, null])]);
+        T.ok(
+          id + ' · a file with no value is not usable, and says so',
+          none.usable === false && /holds a (value|stage) \(2 stamped, all absent\)/.test(String(none.reason)),
+          JSON.stringify([none.usable, none.reason])
+        );
+        var one = read([row('2026-03-28T23:00:00+01:00', [60, 60], [null, v])]);
+        T.ok(
+          id + ' · CONTROL · one value is enough, with no reason and no lost sample',
+          one.usable === true && one.reason === null && one.samplesLost === 0 && !/malformed/.test(one.provenance.warnings.join()),
+          JSON.stringify([one.usable, one.reason, one.provenance.warnings])
+        );
+        var gap = read([row('2026-03-28T23:00:00+01:00', [60, null, 60, 60], [v, v, v, v])]);
+        T.ok(
+          id + ' · a lost sample is counted and said',
+          gap.usable === true && gap.samplesLost === 2 && /1 malformed row .* 2 samples in them/.test(gap.provenance.warnings.join()),
+          JSON.stringify([gap.samplesLost, gap.provenance.warnings])
+        );
+      });
+      T.eq('hr · a file of only 0 bpm still holds values: 0 is a reading', SA.byId('withings-bed-hr').parse(file([row('2026-03-28T23:00:00+01:00', [60], [0])]), {}).usable, true);
+
       // ── 8 · the two stage sets: the mat resolves four classes, the watch resolves two ──
       T.eq('mat · stageSet declared on the frame', mat.stageSet, 'wake-light-deep-rem');
       T.eq(
