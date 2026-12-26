@@ -1262,7 +1262,17 @@
     var fsy = m.floorSync;
     if (fsy && fsy.available && m.cpCorr && m.cpCorr.ok) {
       var cov = function (L) {
-        return L.windows - L.refused + '/' + L.windows + ' floor windows usable (' + L.stream + ' stream)' + (L.unmapped ? ' · ' + L.unmapped + ' beats with no floor dropped' : '');
+        return (
+          L.windows -
+          L.refused +
+          '/' +
+          L.windows +
+          ' floor windows usable (' +
+          L.stream +
+          ' stream)' +
+          (L.thin ? ' · ' + L.thin + ' with too few packets' : '') +
+          (L.unmapped ? ' · ' + L.unmapped + ' beats with no floor dropped' : '')
+        );
       };
       cards.push('<div style="height:1px;background:rgba(255,255,255,.08);margin:2px 0"></div>');
       var accBad = accFails(fsy);

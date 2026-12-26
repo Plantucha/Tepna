@@ -48231,6 +48231,18 @@
         />2</.test(mvCard) && /floor-moved: H10 2 of 9/.test(mvCard) && /class="ev"/.test(mvCard),
         mvCard.slice(0, 300) || 'no card'
       );
+      var fpLeg = function (thin) {
+        return { windows: 9, refused: thin || 0, thin: thin };
+      };
+      var fpHtml = function (a, b) {
+        return draw(night({ floorSync: { available: true, bufferingDiffMs: 156, ecg: fpLeg(a), ppg: fpLeg(b) } }));
+      };
+      T.ok(
+        'few-packets · the anchor card names the thin windows of each device',
+        /usable: H10 6\/9 · Verity 9\/9 · too few packets: H10 3 · Verity none/.test(fpHtml(3, 0)),
+        'the text is not on the page'
+      );
+      T.ok('few-packets · no thin window, or an older payload with no count, adds no text', !/too few packets/.test(fpHtml(0, 0) + fpHtml(undefined, undefined)), 'the text is on the page');
       T.ok('floor-moved · a payload with no movement draws no such card', !/floor movement/.test(html), 'an empty card was drawn');
       var bare = draw(night({ cpCorr: undefined, vdCorr: undefined, floorSync: { available: false, reason: 'no packet-arrival sidecar for either device' } }));
       T.ok(
@@ -185159,6 +185171,7 @@
           };
         for (var x = 0; x < o.min * MIN; x += 560) {
           var late = o.lateMs ? o.lateMs(x, fr) : fr() * 30;
+          if (o.keep && !o.keep(x / MIN, Math.round(x / 560))) continue;
           lines.push(new Date(fT0 + x + 30 + hostStep(x) + late).toISOString().slice(0, 23) + ';;ecg;;' + Math.round(devOf(x) * 1e6) + ';1;0');
         }
         var m = W.floorMap(lines.join('\n'), 'ecg');
@@ -185201,7 +185214,8 @@
         return mi > 34 && mi < 56;
       });
       T.ok('FR-1 · a 40 ms host-clock step does not leak into the windows that do not hold it', frStep <= 0.6, 'worst error ' + frStep.toFixed(2) + ' ms away from the step');
-      /* The first window has no floor (one packet is 11 ms before all others, so it is smeared), so the first anchor is at minute 15. Its
+      /* The first window has no floor (one packet is 11 ms before all others, so it is smeared), so the first anchor is at minute 15.
+         The clock is 100 ppm fast, so the record goes 0.5 s past minute 90, and that tail is one thin window. Its
          rate serves the half window that it was measured over; before minute 10 the offset is flat. */
       var frHead = frRun({
         min: 90,
@@ -185217,7 +185231,7 @@
       };
       T.ok(
         'FR-1 · the rate of a window goes no further than half a window from its anchor',
-        frHead.m.ok && frHead.m.refused === 1 && Math.abs(frMove(2, 9)) < 1e-6 && Math.abs(frMove(11, 14) + 18) < 1,
+        frHead.m.ok && frHead.m.refused === 2 && frHead.m.thin === 1 && Math.abs(frMove(2, 9)) < 1e-6 && Math.abs(frMove(11, 14) + 18) < 1,
         frHead.m.ok ? frHead.m.refused + ' refused; minutes 2 to 9 move ' + frMove(2, 9).toFixed(2) + ' ms, 11 to 14 move ' + frMove(11, 14).toFixed(2) + ' ms' : frHead.m.reason
       );
       /* The last window is 2 minutes long. Its two lowest packets are about 1 s apart across the minute edge and
@@ -185260,6 +185274,51 @@
           r.m.ok ? r.m.moved + ' moved; no floor in minutes ' + lost[0] + ' to ' + lost[lost.length - 1] + '; worst error elsewhere ' + w.toFixed(2) + ' ms' : r.m.reason
         );
       });
+      // ── few-packets · a window that the floor cannot use is counted, with its reason ─────────────────
+      var fpCount = function (m) {
+        return m.ok ? [m.windows, m.refused, m.thin, m.moved].join() : m.reason;
+      };
+      var fpThin = frRun({
+        min: 90,
+        keep: function (x, i) {
+          return x < 40 || i % 20 === 0;
+        }
+      });
+      T.eq('few-packets · 40 full minutes and 50 thin ones: 9 windows, 5 refused, all 5 by name', fpCount(fpThin.m), '9,5,5,0');
+      var fpHole = frRun({
+        min: 90,
+        keep: function (x) {
+          return x < 30 || x >= 50;
+        }
+      });
+      T.eq('few-packets · a window with NO packet counts too', fpCount(fpHole.m), '9,2,2,0');
+      T.eq('few-packets · a full record has none', fpCount(frRun({ min: 90 }).m), '9,0,0,0');
+      T.ok(
+        'few-packets · the count moves no floor: the full minutes keep the true offset',
+        frWorst(fpThin, 0, 34) <= 0.6 && frWorst(fpHole, 0, 29) <= 0.6 && frWorst(fpHole, 50, 89) <= 0.6,
+        [frWorst(fpThin, 0, 34), frWorst(fpHole, 0, 29), frWorst(fpHole, 50, 89)].join(' / ')
+      );
+      var fpNone = frRun({
+        min: 90,
+        keep: function (x, i) {
+          return x < 20 || i % 20 === 0;
+        }
+      }).m;
+      T.ok(
+        'few-packets · a refused map names the thin windows, and calls none of them smeared',
+        !fpNone.ok && /2 usable .*0 refused as smeared, 0 refused: floor-moved, 7 refused: few-packets/.test(fpNone.reason),
+        fpNone.ok ? 'ok' : fpNone.reason
+      );
+      var fpStep = frRun({
+        min: 90,
+        stepAtMin: 45,
+        stepMs: 200,
+        keep: function (x) {
+          return x < 40 || x >= 49.3;
+        }
+      });
+      T.eq('few-packets · a step inside a thin window: the thin one by its own name, its neighbours as floor-moved', fpCount(fpStep.m), '9,3,1,2');
+      T.ok('few-packets · …so no line is drawn over the step', Number.isNaN(fpStep.errAt(42)) && Number.isNaN(fpStep.errAt(49.5)), [fpStep.errAt(42), fpStep.errAt(49.5)].join(' / '));
       var mvNone = frRun({ min: 90 });
       T.eq('floor-moved · no step ⇒ nothing goes out', JSON.stringify([mvNone.m.moved, mvLost(mvNone).length, mvNone.m.moveLimitMs]), '[0,0,15]');
       T.eq('floor-moved · …and at least 80 minutes were judged, so that 0 is a measured 0', mvNone.m.movesJudged >= 80, true);

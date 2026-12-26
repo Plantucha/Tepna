@@ -1472,6 +1472,7 @@ function floorMap(sidecarText, meas, pick) {
     if (sorted[j].lo < sorted[j - 1].hi) return { ok: false, rows: rows, reason: 'device-counter segments overlap (the counter went backwards) — one device time would map to two host times' };
   var windows = 0,
     refused = 0,
+    thin = 0,
     moved = 0,
     movesJudged = 0,
     moveLimitMs = null,
@@ -1494,6 +1495,11 @@ function floorMap(sidecarText, meas, pick) {
     movesJudged += mv.judged;
     if (mv.limitMs != null) moveLimitMs = Math.max(mv.limitMs, moveLimitMs == null ? 0 : moveLimitMs);
     sg.moved = [];
+    /* A window with NO packet has no key in `by`. It is a window of this segment all the same: `few-packets`. */
+    var empty = Math.floor((sg.hi - sg.lo) / FLOOR_WIN_MS) + 1 - Object.keys(by).length;
+    windows += empty;
+    refused += empty;
+    thin += empty;
     Object.keys(by)
       .map(Number)
       .sort(function (x, y) {
@@ -1501,8 +1507,12 @@ function floorMap(sidecarText, meas, pick) {
       })
       .forEach(function (w) {
         var g = by[w];
-        if (g.length < FLOOR_MIN_PACKETS) return;
         windows++;
+        if (g.length < FLOOR_MIN_PACKETS) {
+          refused++;
+          thin++;
+          return;
+        }
         var mid = median(
             g.map(function (p) {
               return p[0];
@@ -1556,10 +1566,12 @@ function floorMap(sidecarText, meas, pick) {
         '` (< ' +
         FLOOR_MIN_WINDOWS +
         '; ' +
-        (refused - moved) +
+        (refused - moved - thin) +
         ' refused as smeared, ' +
         moved +
-        ' refused: floor-moved, median spread ' +
+        ' refused: floor-moved, ' +
+        thin +
+        ' refused: few-packets, median spread ' +
         (spreads.length ? median(spreads).toFixed(1) : '—') +
         ' ms)'
     };
@@ -1614,6 +1626,7 @@ function floorMap(sidecarText, meas, pick) {
     packets: pk.length,
     windows: windows,
     refused: refused,
+    thin: thin,
     moved: moved,
     movesJudged: movesJudged,
     moveLimitMs: moveLimitMs,
@@ -2371,6 +2384,7 @@ self.onmessage = function (e) {
                 stream: f.meas,
                 windows: f.windows,
                 refused: f.refused,
+                thin: f.thin,
                 moved: f.moved,
                 movesJudged: f.movesJudged,
                 moveLimitMs: f.moveLimitMs,
@@ -2424,6 +2438,7 @@ self.onmessage = function (e) {
                     stream: 'PPG_FRAME',
                     windows: fR.windows,
                     refused: fR.refused,
+                    thin: fR.thin,
                     moved: fR.moved,
                     movesJudged: fR.movesJudged,
                     moveLimitMs: fR.moveLimitMs,
