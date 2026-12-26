@@ -214342,6 +214342,55 @@
       );
     });
 
+    group('ECGDex ∅ — a seam row of a host clock step lands on the device axis', 'ecgdex-dsp · seam-sidecar · clock-contract', function (T) {
+      var E = env.ECGDSP;
+      if (!(E && E.placeRecordedSeams)) {
+        T.eq('ECGDSP.placeRecordedSeams is there', 'absent', 'present');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      /* One seam row: the axis second where it lies, the host shift before it, its device step and its
+         host step in seconds. The stamp is what a box writes: the host clock after the step. */
+      var row = function (sec, before, dev, host) {
+        return { tMs: T0 + (sec + before + host - dev) * 1000, deviceStepMs: dev * 1000, phoneDeltaMs: host * 1000, atRelMs: sec * 1000 };
+      };
+      var back = row(600, 0, 0, -300),
+        fwd = row(600, 0, 0, 300),
+        far = row(600, 0, 0, -900);
+      var pk = [];
+      for (var i = 0; i < 1500; i++) pk.push(i);
+      var axis = function (k) {
+        return T0 + k * 1000;
+      };
+      var out = function (r, edge) {
+        return E.placeRecordedSeams(r, axis, pk, pk, pk.length, edge);
+      };
+      var at = function (r) {
+        return out(r).seamSec;
+      };
+      T.eq('a backward host step lands where the device counter holds it, not on the earlier row with that stamp', at([back]), [600]);
+      T.eq('…without the two steps the row keeps the first place at or after its stamp', at([{ tMs: back.tMs }]), [300]);
+      T.eq('…a row after the step loses the same shift', at([back, row(900, -300, 0, -100)]), [600, 900]);
+      T.eq('…a host step at the bound of 60 s is no step', at([row(600, 0, 0, -60)]), [540]);
+      T.eq('a step to a time before the record is in the record when at_rel_ms agrees', at([far]), [600]);
+      T.eq('a forward host step does not land late', at([fwd]), [600]);
+      T.eq('…and when at_rel_ms names another stretch the row keeps its former place', at([Object.assign({}, far, { atRelMs: 9e6 })]), [0]);
+      T.eq('a device step keeps the shift: the parser puts the axis on at the host gap', at([back, { tMs: T0 + 400e3 + 1000, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 701]);
+      T.eq('…a counter that jumped back is a device step too', at([{ tMs: T0 + 700e3, deviceStepMs: -100e3, phoneDeltaMs: 1000, atRelMs: 0 }]), [700]);
+      T.eq(
+        '…a device step and a backward host step in one row count the host step once',
+        at([
+          { tMs: T0 + 400e3, deviceStepMs: 1e9, phoneDeltaMs: -200e3, atRelMs: 1e9 },
+          { tMs: T0 + 500e3, deviceStepMs: 0, phoneDeltaMs: -100e3, atRelMs: 1e9 }
+        ]),
+        [600, 800]
+      );
+      var edge = { startMs: T0 - 300e3, fromMs: T0, toMs: T0 + 1400e3, endMs: T0 + 1500e3 };
+      T.eq('a cut record measures at_rel_ms from its own first sample', out([Object.assign({}, far, { atRelMs: 900e3 })], edge).seamSec, [600]);
+      T.eq('a move to a time before the record is no move', at([row(-200, 0, 0, 300)]), [100]);
+      T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), [0]);
+    });
+
     group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {
       var D = env.ECGDSP;
       if (

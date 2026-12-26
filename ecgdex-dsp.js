@@ -4735,7 +4735,7 @@
       devMsAt: typeof rec.devMsAt === 'function' ? (i) => rec.devMsAt(i + a) : rec.devMsAt,
       tMsAt: typeof rec.tMsAt === 'function' ? (i) => rec.tMsAt(i + a) : rec.tMsAt,
       indexBaseSec: p.baseSec,
-      settleEdgeMs: typeof rec.tMsAt === 'function' ? { fromMs: rec.tMsAt(a), toMs: rec.tMsAt(b - 1), endMs: rec.tMsAt(rec.int16.length - 1) } : null
+      settleEdgeMs: typeof rec.tMsAt === 'function' ? { startMs: rec.tMsAt(0), fromMs: rec.tMsAt(a), toMs: rec.tMsAt(b - 1), endMs: rec.tMsAt(rec.int16.length - 1) } : null
     });
   }
 
@@ -10244,12 +10244,36 @@
     return out;
   }
 
+  /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `tMsAt` follows the device counter through it.
+     `row` holds both steps of its interval. When the device step is sane and the host step is not, the host clock was set, and
+     the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
+     amount, summed in file order; the position is the stamp less the shift.
+     A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
+     the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
+     from the start of the stream, agrees. A row with a step missing keeps its stamp.
+     At a device step the parser puts the axis on at the host gap, and a negative gap counts as 0. */
+  function _ecgSeamPos(row, shift, startMs) {
+    var pos = row.tMs - shift,
+      dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
+    if (dev < -ECG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > ECG_RESYNC_BOUND_MS) {
+      var after = shift + Math.min(0, pd);
+      return { pos: row.tMs - after, shift: after };
+    }
+    var step = pd - dev,
+      moved = pos - step;
+    if (Math.abs(step) <= ECG_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
+    if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= ECG_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
+    return { pos: moved, shift: shift + step };
+  }
+
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN BEAT AXIS. Pure and exported, so the
      placement is testable without a 600 s synthetic recording: `axisFn(sampleIndex)` → floating
      wall-clock ms (`rec.tMsAt`), `nnPeak[k]` the sample index of kept beat k, `tt[k]` its second in
      the frame the epoch windows use. Returns the seconds to refuse plus the two counts.
 
-     A seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp, which is what §7's own
+     A seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp (less a host step, `_ecgSeamPos`), which is what §7's own
      `clockResyncs` loop does one block up with the device index — the same rule on the one axis a
      seam does not break. Three states are counted, never guessed:
        · no axis (a rec that never came from a parse) → every row unplaced
@@ -10263,12 +10287,17 @@
   function placeRecordedSeams(recordedSeams, axisFn, nnPeak, tt, N, edgeMs) {
     var out = { seamSec: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
+    var startMs = edgeMs && edgeMs.startMs != null ? edgeMs.startMs : typeof axisFn === 'function' ? axisFn(0) : null;
+    var shift = 0;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (typeof axisFn !== 'function' || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
         continue;
       }
+      var at = _ecgSeamPos(recordedSeams[i], shift, startMs);
+      tMs = at.pos;
+      shift = at.shift;
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
         out.placed++;
         continue;
