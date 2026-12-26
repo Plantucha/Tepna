@@ -936,8 +936,10 @@
       ' times as many random numbers as the generator holds. Some windows thus share numbers, and more trials add less information than their count says.'
     );
   }
+  let ranLane = null; // the lane that made the figures on the page
   /* `gpu` is true only for the WebGPU lane; the worker, serial and sync lanes use the page's generator. */
   function assembleResult(dyn, rest, rhoS, real, gpu) {
+    ranLane = 'cpu-pool'; // `run` names the GPU lane after this call
     Object.assign(RESULT, {
       cfg: { ...CFG },
       nGrid: N_GRID,
@@ -1277,6 +1279,7 @@
       console.warn('real arm:', e.message);
     }
     assembleResult(dyn, rest, rhoS, real, GPU_OK);
+    if (GPU_OK) ranLane = 'webgpu';
     RESULT.duration = durSweep;
     RESULT.shortRun = short;
     RESULT.rhoReason = rhoReason;
@@ -1360,7 +1363,9 @@
   window.__trioResult = function () {
     return RESULT && RESULT.dynamic ? RESULT : null;
   };
+  // The lane of the finished run. The device can go away after it, so `ready` answers only before a run.
   window.__trioLane = function () {
+    if (ranLane) return ranLane;
     return typeof TrioGPU !== 'undefined' && TrioGPU.ready ? 'webgpu' : 'cpu-pool';
   };
 
