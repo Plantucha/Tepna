@@ -64345,6 +64345,26 @@
       T.eq('a packet with no device time does not start the count', lead(bare('') + bare(1000) + at(file(3), 6000)), 5000);
       T.eq('an optical packet with no device time leaves the lead unknown', lead(bare(1000) + at(file(3), '')), null);
       T.eq('a refused row before the first packet leaves the lead unknown', lead('torn\n' + bare(1000) + at(file(3), 6000)), null);
+      var late = file(3).split(';1;0;'); // each row of the three has its own device time
+      T.eq('the lead is that of the first optical packet, not of a later one', lead(bare(1000) + late.map((t, i) => (i ? ';' + (5000 + i * 1000) + ';0;' : '') + t).join('')), 5000);
+      /* The device time of a row is that of its FIRST record. The optical record here is the second one,
+         1000 ticks later, and once it is 1000 ticks later across the fold of the tick. */
+      var second = (tick) => {
+        var eeg = new Uint8Array(M.RECORD_SIZE[M.TAG_EEG]),
+          opt = record(0, (tick + 1000) * M.NS_PER_TICK, false, (j) => 100000 + j),
+          both = new Uint8Array(eeg.length + opt.length);
+        eeg[0] = M.TAG_EEG;
+        eeg[2] = tick & 0xff;
+        eeg[3] = (tick >> 8) & 0xff;
+        eeg[4] = (tick >> 16) & 0xff;
+        both.set(eeg);
+        both.set(opt, eeg.length);
+        return row(both, Date.UTC(2026, 10, 18, 22, 0, 0));
+      };
+      T.eq('an optical record that is not the first of its packet adds its own distance', lead(bare(1000) + at(second(0), 6000)), 5000 + 1000 * M.NS_PER_TICK);
+      /* A fold is 2684354.56 ticks and a record holds whole ticks, so this distance is right to one tick. */
+      var folded = lead(bare(1000) + at(second(Math.floor(M.WRAP_NS / M.NS_PER_TICK) - 500), 6000));
+      T.ok('…and the distance is right to one tick across a fold', Math.abs(folded - (5000 + 1000 * M.NS_PER_TICK)) < M.NS_PER_TICK, 'got ' + folded);
       T.eq('a file with no optical sample has no lead', lead(bare(1000)), null);
 
       /* The device writes a record that starts just before a fold as a NEGATIVE time. Read unsigned, the
@@ -118755,6 +118775,11 @@
       T.eq('a lead of 0 is a lead', rels(one, 0), [2100000]);
       T.eq('a session after a final line counts from its own first packet, so its time is absent', rels(one + line(950, '5000.000') + '\n' + FINAL, LEAD), [1800000, null]);
       T.eq('a session that stopped with no final line shows by its packet number', rels(HEAD + line(900, '2100000.000') + '\n' + line(12, '5000.000') + '\n', LEAD), [1800000, null]);
+      T.eq(
+        'a session that stopped with no final line and no seam shows by the resume line of the writer',
+        rels(HEAD + '# host_axis=floating rows=appended-at-resume\n' + line(1, '5000.000') + '\n', LEAD),
+        [null]
+      );
       T.eq('two seams of one session both move', rels(HEAD + line(900, '2100000.000') + '\n' + line(901, '2100050.000') + '\n', LEAD), [1800000, 1800050]);
       T.eq('a CRLF file reads the same', rels(one.replace(/\n/g, '\r\n'), LEAD), [1800000]);
       T.eq('another stream keeps its name, so the reader refuses it', P.parsePpgSeams(P.museSeamsText(one.replace(/stream=muse/g, 'stream=acc'), LEAD)).rejectedReasons, ['stream=acc']);
