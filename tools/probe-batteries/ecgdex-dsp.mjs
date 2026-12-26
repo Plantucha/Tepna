@@ -93,35 +93,9 @@ export function subject(ctx) {
 /* Stable stringify. A long series is SUMMARISED rather than dropped, but the summary carries length,
    head, tail AND a checksum — a head/tail digest collapses two different middles into one answer and
    would report a real difference as equivalence. */
-function s(v) {
-  const seen = new WeakSet();
-  const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
-    if (x === null || typeof x !== 'object') return x;
-    if (seen.has(x)) return '[cyc]';
-    seen.add(x);
-    if (ArrayBuffer.isView(x)) {
-      let sum = 0;
-      for (let i = 0; i < x.length; i++) sum = (sum * 31 + (Number.isFinite(x[i]) ? Math.round(x[i] * 1000) : 0)) % 2147483647;
-      return ['TA', x.length, Array.from(x.slice(0, 10)).map(norm), sum];
-    }
-    if (Array.isArray(x)) {
-      if (x.length <= 40) return x.map(norm);
-      let sum = 0;
-      for (const e of x) sum = (sum * 31 + (typeof e === 'number' && Number.isFinite(e) ? Math.round(e * 1000) : 0)) % 2147483647;
-      return ['A', x.length, x.slice(0, 10).map(norm), x.slice(-5).map(norm), sum];
-    }
-    const o = {};
-    for (const k of Object.keys(x).sort()) o[k] = norm(x[k]);
-    return o;
-  };
-  try {
-    const out = JSON.stringify(norm(v));
-    return out === undefined ? 'U:' + String(v) : out;
-  } catch (e) {
-    return 'UNSER:' + String(e && e.message).slice(0, 40);
-  }
-}
+/* The digest of probe-realm.mjs: each member of a long list and of a typed array is in its hash, and
+   null, NaN and 0 stay apart (#26962 B2, #26969 condition 3). */
+import { digest as s } from '../probe-realm.mjs';
 const call = (fn, args) => {
   if (typeof fn !== 'function') return 'ABSENT';
   try {
