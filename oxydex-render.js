@@ -3446,6 +3446,21 @@ function oxyStageNetInner(n) {
     ' refused' +
     (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') +
     '</div>';
+  /* ∅ — a feature window is longer than an epoch, so an epoch inside a dropout can keep a stage. The
+     owner's rule keeps the value and asks for the covered span beside it (Tern #26883). */
+  var bare = out.scoredWithoutSeconds;
+  if (out.scored > 0 && bare)
+    h +=
+      '<div class="cite-note">' +
+      _oxyBadgeById('stageNet') +
+      'scored epochs with no measured second of their own: SpO₂ ' +
+      bare.spo2 +
+      ' · pulse ' +
+      bare.pulse +
+      ' (of ' +
+      out.scored +
+      '; the network reads the signal around them)</div>';
+  if (out.droppedSec > 0) h += '<div class="cite-note">' + _oxyBadgeById('stageNet') + 'the last ' + out.droppedSec + ' s are shorter than one epoch and have no stage</div>';
   h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
   return h;
 }
