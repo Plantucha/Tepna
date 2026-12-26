@@ -484,3 +484,27 @@ def test_two_defs_of_the_name_in_one_scope_give_no_attribution_and_are_counted()
     assert two["ambiguous"] == 2
     assert "two defs of the fake name in one scope (no attribution): 2" in T.report(two)
     assert M.attribute(surv, {"mod.py": {"tests/t.py": FAKES}})["ambiguous"] == 0
+
+
+def test_a_setattr_of_a_name_with_no_def_does_not_stop_the_scan():
+    # `imported` has no def in the file, so its binding gives no row. The binding after it still does.
+    text = (
+        "def test_t(monkeypatch):\n"
+        "    def fake(*a):\n"
+        "        return 0\n"
+        "    monkeypatch.setattr(fh, 'tell', imported)\n"
+        "    monkeypatch.setattr(fh, 'seek', fake)\n"
+    )
+    assert [(f["name"], f["shape"]) for f in M._scan_fakes(text)[0]] == [("seek", "setattr-def")]
+
+
+def test_a_class_is_a_scope_of_its_own_keyed_by_its_node():
+    import ast
+
+    tree = ast.parse(
+        "class K:\n    def m(self, x):\n        return 0\n\nclass L:\n    def n(self):\n        return 0\n"
+    )
+    defs, _chain = M._scopes(tree)
+    k, l = tree.body
+    assert sorted(defs) == sorted([id(k), id(l)])  # one scope for each class, and none for the module
+    assert (list(defs[id(k)]), list(defs[id(l)])) == (["m"], ["n"])
