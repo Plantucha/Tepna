@@ -41,6 +41,9 @@
    §∅ shape and not this defect. They count in `bare`, they stay out of `bareTuned`, and the
    criterion reads the tuned set.
 
+   AN ADDITION IS A COUNT. Two sites with one anchor and one value share a key, so a key that the base
+   holds once and this branch holds twice is one addition.
+
    PRECISION IS NOT A CONSTANT. `+conf.toFixed(2)` and `Math.round(c * 100) / 100` publish a derived
    number, and the 2 and the 100 set decimal places. `stripPrecision` removes those two idioms before
    the class is read, which is what makes this census agree with Magpie's own count at #5736.
@@ -53,10 +56,10 @@
    nothing. So a census that reaches no site reports the file count in its prose and nothing in `result`.
 
    ABSENCE IS NULL (§∅). A file this tool cannot read is `unreadable` with a reason, never a file
-   with zero sites; it leaves `eligible` and the verdict says so.
+   with zero sites. It counts in `eligible` and in `excluded`, and the verdict is SHORTFALL, never PASS.
    ════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -72,12 +75,15 @@ const GATE = 'bus-conf-provenance';
 export const PROVENANCE_MARKERS = [/PROVENANCE/, /SOURCE/i, /\bDOI\b/i, /\bdoi:/i, /\bet al\b/i, /CLAIM /];
 /** How many lines above a site this tool reads. Magpie's filter used four, so the sets compare. */
 export const LOOKBACK = 4;
+/** How many lines one value can take. */
+const VALUE_LINES = 40;
 /** The classes a site falls in. `literal` is the only one the criterion can judge. */
 export const CLASSES = ['literal', 'named', 'dynamic'];
 
 // ── PURE ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The value expression that follows one `conf:` — to the comma at depth 0, or the line's end. PURE. */
+/** The value expression that follows one `conf:` — to the comma, the semicolon or the closing bracket at
+    depth 0. It can go over the end of a line, because the formatter wraps a long value. PURE. */
 export function valueAfter(line, from) {
   let depth = 0;
   let out = '';
@@ -87,10 +93,10 @@ export function valueAfter(line, from) {
     else if (')]}'.includes(c)) {
       if (depth === 0) break;
       depth--;
-    } else if (c === ',' && depth === 0) break;
+    } else if ((c === ',' || c === ';') && depth === 0) break;
     out += c;
   }
-  return out.trim();
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -156,7 +162,7 @@ export function censusText(file, text) {
     for (let k = 0; k < rawHits - codeHits.length; k++)
       rows.push({ file, key: `${file}#comment:${i}:${k}`, class: 'comment', provenance: null, why: 'the site sits in a comment, so it publishes nothing' });
     for (const m of codeHits) {
-      const value = valueAfter(bare, m.index + m[0].length);
+      const value = valueAfter(bareLines.slice(i, i + VALUE_LINES).join('\n'), m.index + m[0].length);
       const { class: cls, degenerate } = classifyValue(value);
       let provenance = false;
       for (let j = i - 1; j >= 0 && j >= i - LOOKBACK; j--) if (markerIsComment(raw[j] ?? '', bareLines[j] ?? '')) provenance = true;
@@ -186,15 +192,46 @@ export function tally(rows) {
   };
 }
 
+const isBareTuned = (r) => r.class === 'literal' && !r.degenerate && !r.provenance;
+
+/** How many times each key stands in a census, and how many of those sites are tuned and bare. PURE. */
+export function keyCounts(rows) {
+  const out = new Map();
+  for (const r of rows) {
+    if (!out.has(r.key)) out.set(r.key, { all: 0, bare: 0 });
+    const c = out.get(r.key);
+    c.all++;
+    if (isBareTuned(r)) c.bare++;
+  }
+  return out;
+}
+
+/** The tuned bare sites that the head holds over the base, key by key. A site that lost its citation is
+    no added site, so the growth of the key is the limit. The last sites of a key are the ones named. PURE. */
+export function addedSites(headRows, baseCounts) {
+  const left = new Map();
+  for (const [key, n] of keyCounts(headRows)) {
+    const was = baseCounts.get(key);
+    left.set(key, was ? Math.min(n.all - was.all, n.bare - was.bare) : n.bare);
+  }
+  const added = [];
+  for (const r of headRows.filter(isBareTuned).reverse()) {
+    if (!(left.get(r.key) > 0)) continue;
+    left.set(r.key, left.get(r.key) - 1);
+    added.unshift(r);
+  }
+  return added;
+}
+
 /**
- * ONE `tepna.verdict/1` over the census. PURE.
+ * ONE `tepna.verdict/1` over the census. PURE. `baseKeys` is a `keyCounts` map.
  * Order: NOT_RUN (it examined nothing) → SHORTFALL (no base, so addition is unjudged) → FAIL
- * (a branch added a tuned bare site) → PASS.
+ * (a branch added a tuned bare site) → SHORTFALL (a file nobody could read) → PASS.
  */
 export function provenanceVerdict(headRows, baseKeys, { base = null, commit = null, at = null, files = 0 } = {}) {
   const t = headRows == null ? null : tally(headRows);
   const historical = t ? t.bareTuned.map((r) => `${r.file}#${r.anchor} = ${r.value}`) : [];
-  const added = t && baseKeys ? t.bareTuned.filter((r) => !baseKeys.has(r.key)) : [];
+  const added = t && baseKeys ? addedSites(headRows, baseKeys) : [];
   const result = {
     files,
     sites: t ? t.eligible : null,
@@ -240,6 +277,7 @@ export function provenanceVerdict(headRows, baseKeys, { base = null, commit = nu
       reason: `the base ref ${base || '(none given)'} gave no merge base with HEAD, so no site could be judged as ADDED; the census above still stands`
     };
   if (added.length) return { ...base_, status: 'FAIL', population, result, reason: `${added.length} tuned bus conf site(s) this branch adds carry no provenance line in the ${LOOKBACK} lines above` };
+  if (t.unreadable) return { ...base_, status: 'SHORTFALL', population, result, reason: `${t.unreadable} DSP file(s) could not be read, so no site in them was judged` };
   return { ...base_, status: 'PASS', population, result, reason: null };
 }
 
@@ -286,18 +324,18 @@ export function surveyCheckout(root) {
   return { files, rows: files.flatMap((f) => censusText(f, textOf(root, f))) };
 }
 
-/** Every key the files held where this branch left `ref`, or `null` when git names no such commit. The tip
+/** The count of every key the files held where this branch left `ref`, or `null` when git names no such commit. The tip
     of `ref` would read each site it removed since as one this branch added (board #21340). */
 export function baseKeysAt(root, ref, files) {
   const from = mergeBaseOf(root, ref);
   if (!from) return null;
-  const keys = new Set();
+  const rows = [];
   for (const f of files) {
     const text = textAtRef(root, from, f);
     if (text == null) continue;
-    for (const r of censusText(f, text)) keys.add(r.key);
+    rows.push(...censusText(f, text));
   }
-  return keys;
+  return keyCounts(rows);
 }
 
 // ── SELFTEST ─────────────────────────────────────────────────────────────────────────────────────
@@ -373,11 +411,11 @@ function selftest() {
 
   // the verdict
   const headRows = censusText('hrvdex-dsp.js', plain);
-  const vAdded = provenanceVerdict(headRows, new Set(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
+  const vAdded = provenanceVerdict(headRows, new Map(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
   ok('a tuned bare site a branch adds FAILS', vAdded.status === 'FAIL');
   ok('the FAIL names the site by anchor', vAdded.result.added[0] === 'hrvdex-dsp.js#hrv_low = 0.4');
   ok('the FAIL validates', V.validate(vAdded).ok);
-  const vHeld = provenanceVerdict(headRows, new Set(headRows.map((r) => r.key)), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
+  const vHeld = provenanceVerdict(headRows, keyCounts(headRows), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
   ok('a bare site the base already holds PASSES', vHeld.status === 'PASS');
   ok('a PASS carries no reason', vHeld.reason === null);
   ok('the PASS still names the history', vHeld.result.historical.length === 1);
@@ -386,20 +424,41 @@ function selftest() {
   ok('an unreadable base is SHORTFALL, never a PASS', vNoBase.status === 'SHORTFALL');
   ok('the SHORTFALL names the ref it could not read', /nosuchref/.test(vNoBase.reason));
   ok('the SHORTFALL validates', V.validate(vNoBase).ok);
-  const vNone = provenanceVerdict([], new Set(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 0 });
+  const vNone = provenanceVerdict([], new Map(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 0 });
   ok('an empty census examines nothing', vNone.status === 'NOT_RUN');
   ok('the NOT_RUN validates', V.validate(vNone).ok);
   ok('the NOT_RUN carries a null result, because it measured nothing', vNone.result === null);
-  const vNull = provenanceVerdict(null, new Set(), { at: '2026-11-12T19:00:00Z' });
+  const vNull = provenanceVerdict(null, new Map(), { at: '2026-11-12T19:00:00Z' });
   ok('a null census examines nothing', vNull.status === 'NOT_RUN');
   ok('the null census validates too', V.validate(vNull).ok);
   ok('an unknown commit says WHY it is null, never drops the field', vNull.producedBy.commit === null && typeof vNull.producedBy.commitReason === 'string');
   ok('a known commit carries no reason', vHeld.producedBy.commit === 'abc123def' && !('commitReason' in vHeld.producedBy));
   const degen = censusText('motiondex-dsp.js', ["if (!rows) return { conf: 0, flags: ['no-data'] };"].join('\n'));
-  const vDeg = provenanceVerdict(degen, new Set(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
+  const vDeg = provenanceVerdict(degen, new Map(), { base: 'origin/main', commit: 'abc123def', at: '2026-11-12T19:00:00Z', files: 1 });
   ok('a degenerate bound a branch adds does not FAIL', vDeg.status === 'PASS');
   ok('the degenerate site is still reported', vDeg.result.bare === 1 && vDeg.result.bareTuned === 0);
   for (const v of [vAdded, vHeld, vNoBase, vNone, vNull, vDeg]) ok(`${v.status} keeps the population arithmetic`, v.population.checked + v.population.excluded === v.population.eligible);
+
+  // an addition is a count, and a value can take more than one line
+  const judge = (head, was) => provenanceVerdict(censusText('a-dsp.js', head), keyCounts(censusText('a-dsp.js', was)), { base: 'x', at: '2026-11-12T19:00:00Z', files: 1 });
+  const oneSite = "ev.push({ impulse: 'a', conf: 0.4 });\n";
+  const twin = judge(oneSite + oneSite, oneSite);
+  ok('a second site with the same anchor and value is one addition', twin.status === 'FAIL' && twin.result.addedBareTuned === 1);
+  ok('two such sites that the base holds too PASS', judge(oneSite + oneSite, oneSite + oneSite).status === 'PASS');
+  ok('a removed twin is no addition', judge(oneSite, oneSite + oneSite).status === 'PASS');
+  const citedSite = '// PROVENANCE: #1\n' + oneSite;
+  ok('a bare twin of a cited site is an addition', judge(citedSite + '\n\n\n\n' + oneSite, citedSite).result.addedBareTuned === 1);
+  ok('a site that lost its citation is no added site', judge(oneSite, citedSite).status === 'PASS');
+  ok('...and a cited twin of a bare site is none', judge(oneSite + '\n\n\n\n' + citedSite, oneSite).status === 'PASS');
+  const ternary = "ev.push({\n  impulse: 'z',\n  conf:\n    q > 3 ? 0.82 : 0.41\n});\n";
+  const call = "ev.push({\n  impulse: 'z',\n  conf: Math.min(\n    0.97,\n    q\n  ),\n  meta: 7\n});\n";
+  ok('a value on the next line is read', judge(oneSite + ternary, oneSite).result.added[0] === 'a-dsp.js#z = q > 3 ? 0.82 : 0.41');
+  ok('a wrapped call is read to its end, and no further', judge(oneSite + call, oneSite).result.added[0] === 'a-dsp.js#z = Math.min( 0.97, q )');
+  ok('a semicolon ends a value', valueAfter('conf: q;\nlet z = 0.3;', 5) === 'q');
+  const partRows = [...censusText('a-dsp.js', oneSite), ...un];
+  const vPart = provenanceVerdict(partRows, keyCounts(partRows), { base: 'x', at: '2026-11-12T19:00:00Z', files: 2 });
+  ok('a file nobody could read is SHORTFALL, never a PASS', vPart.status === 'SHORTFALL' && /could not be read/.test(vPart.reason) && V.validate(vPart).ok);
+  ok('...and an addition beside it still FAILS', provenanceVerdict(partRows, new Map(), { base: 'x', at: '2026-11-12T19:00:00Z', files: 2 }).status === 'FAIL');
 
   // THE ANTI-VACUITY CONTROL — a zero over a whole file set is a tell, not a result (#5736)
   let real = null;
@@ -447,6 +506,8 @@ function selftest() {
       ok('the command exits 2 when a stated base gives no merge base', code('--base', unrelated) === 2);
       ok('the command exits 2 on an unknown ref and on a --base with no ref', code('--base', 'no-such-ref') === 2 && code('--base') === 2);
       ok('CONTROL: with no --base the command exits 0', code() === 0);
+      symlinkSync('nowhere', join(dir, 'gone-dsp.js'));
+      ok('the command exits 2 when it cannot read a file', code('--base', tip) === 2);
     }
   );
 
@@ -463,7 +524,7 @@ function main() {
 
   if (argv.includes('--verdict-sample')) {
     const rows = censusText('hrvdex-dsp.js', ["ev.push({ impulse: 'hrv_low', conf: 0.4 });"].join('\n'));
-    const v = provenanceVerdict(rows, new Set(rows.map((r) => r.key)), { base: 'origin/main', commit: null, at: '2026-11-12T19:00:00Z', files: 1 });
+    const v = provenanceVerdict(rows, keyCounts(rows), { base: 'origin/main', commit: null, at: '2026-11-12T19:00:00Z', files: 1 });
     console.log(JSON.stringify(v));
     process.exit(0);
   }
@@ -494,6 +555,7 @@ function main() {
   /* A STATED --base THAT JUDGED NO ADDITION COULD NOT LOOK. Exit 0 would be a green step about a question
      nobody examined (Tern #21359). A run that states no base asks for the census only, and keeps 0. */
   if (argv.includes('--base') && !keys) process.exit(2);
+  if (v.result.unreadableFiles) process.exit(2);
   process.exit(0);
 }
 
