@@ -2000,7 +2000,10 @@ function _stepLook(maps, names, t0, nb, o) {
    block goes out, so 29 of 40 made-up flat nights with no step were refused (Tern #26698). A mean over 9 s, two
    times, takes the breath out, and each pair must then move by the same time within STEP_AGREE_S. That look only has
    to tell a breath from a step, so its own limits are wider. When it confirms no move, the night is `unread`
-   and `doubtS` has the largest move of the first look. */
+   and `doubtS` has the largest move of the first look.
+   A VERY LARGE BREATH CAN STILL GIVE A FALSE STEP. On made-up nights of 3 h with no step, a breath of 5 bpm
+   beside a slow part of 0.3 to 0.4 bpm gave 3 false steps of 60 at 6 s and 4 of 60 at 6.5 s. It refuses the
+   night; it gives no wrong figure. */
 function clockStep(maps, names) {
   var t0 = -Infinity,
     t1 = Infinity,
@@ -2118,7 +2121,13 @@ function clockStepText(step, seams, names) {
         files,
       tone: 'warn'
     };
-  return { val: 'no step found', sub: pct + ' % of the night was read. ' + blind + ' ' + files, tone: step.read < 0.5 ? 'warn' : 'good' };
+  /* A night of which less than half was read says so in its headline, not only in the small line (TR-2). */
+  var little = step.read < 0.5;
+  return {
+    val: little ? 'no step in the ' + (step.read < 0.005 ? '<1' : pct) + ' % that was read' : 'no step found',
+    sub: pct + ' % of the night was read. ' + blind + ' ' + files,
+    tone: little ? 'warn' : 'good'
+  };
 }
 /* The count and the limit that one seam file states. It places no seam; the node parsers do that. `count: null`
    always has a reason, and `limitS` is null when the file names no limit (§∅). */

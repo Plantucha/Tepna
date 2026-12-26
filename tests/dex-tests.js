@@ -80868,6 +80868,16 @@
         tBreath.sub
       );
       T.ok('unread: a heart rate that repeats itself is a named reason', /a heart rate that repeats itself/.test(tFlat.sub), tFlat.sub);
+      T.eq('a part below half a percent: the headline does not read 0 % either', tLittle.val, 'no step in the <1 % that was read');
+      [
+        [0.08, 'no step in the 8 % that was read', 'warn'],
+        [0.49, 'no step in the 49 % that was read', 'warn'],
+        [0.5, 'no step found', 'good'],
+        [1, 'no step found', 'good']
+      ].forEach(function (c) {
+        var t = W.clockStepText(Object.assign({}, quiet, { read: c[0] }), seams, TRIO);
+        T.eq('🔴 the headline of a night read to ' + c[0], [t.val, t.tone], [c[1], c[2]]);
+      });
       T.ok('a part below half a percent does not read as 0 %', /^less than 1 % of the night was read/.test(tLittle.sub), tLittle.sub);
       T.ok('a step that no one device explains blames no device', !/moved against the other two/.test(tTwo.sub) && tTwo.tone === 'bad', tTwo.sub);
       T.ok('the seam line names the count, the limit and the absent files', /H10 1 \(only steps above 0\.5 s have a row\) · Verity unknown \(no seam file\)/.test(tQuiet.sub), tQuiet.sub);
