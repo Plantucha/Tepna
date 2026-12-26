@@ -556,7 +556,7 @@ def test_main_pull(monkeypatch, tmp_path):
 
     async def fake_pull(addr, session, out, adapter=None):
         seen["session"] = session
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -683,6 +683,8 @@ def test_main_pull_prints_the_file_manifest(monkeypatch, tmp_path, capsys):
             "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}],
             "total_bytes": 12,
             "unenumerated": 0,
+            "refused": [],
+            "ok": True,
         }
 
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -1698,25 +1700,91 @@ def test_reading_the_clock_back_round_trips_every_component(monkeypatch):
     assert _run(go()) == when, "every field, not the three the old test happened to name"
 
 
-def test_a_clock_reply_that_omits_components_defaults_them_to_zero(monkeypatch):
-    """Thirteen survivors sat in the `tt.get(field, DEFAULT)` defaults — minute defaulting to 1, second
-    read from field 4, millis defaulted to None. A reply carrying every field cannot see any of them,
-    which is exactly what the round-trip test above supplies. PbTime is proto2 and every member is
-    OPTIONAL: the H10 answers GET_LOCAL_TIME without millis, so a partial reply is the ordinary one."""
+def test_a_clock_reply_without_milliseconds_is_whole(monkeypatch):
+    """The milliseconds are the one OPTIONAL member of PbTime, with 0 as the declared default, and the H10
+    answers without them. The date, the hour, the minute and the seconds are `required`.
+
+    This test used to say that every member is optional, and it held a reply with no time at all to
+    midnight. The message definition of Polar does not say that, and a cut reply looks the same."""
     import datetime as dt
 
     c = FakeClient()
-    c.time_reply = ps._pb_msg(1, ps._pb_date(2026, 7, 19)) + ps._pb_msg(2, b"")  # date only, no PbTime
+    hms = ps._pb_uint(1, 13) + ps._pb_uint(2, 45) + ps._pb_uint(3, 30)
+    c.time_reply = ps._pb_msg(1, ps._pb_date(2026, 7, 19)) + ps._pb_msg(2, hms)
     _install(monkeypatch, c)
 
     async def go():
         async with ps.PolarPsFtp("AA:BB") as fs:
             return await fs.get_local_time()
 
-    assert _run(go()) == dt.datetime(2026, 7, 19, 0, 0, 0, 0), "midnight, not 00:01 and not a crash"
+    assert _run(go()) == dt.datetime(2026, 7, 19, 13, 45, 30, 0)
     assert dict(c.queries)[ps.GET_LOCAL_TIME] == b"", (
         "a read carries no params — mutant 1 gives `query` a non-empty default nobody passes"
     )
+
+
+@pytest.mark.parametrize("cut", ("date", "time"))
+def test_a_clock_reply_with_a_member_cut_after_its_last_number_is_no_time(monkeypatch, cut):
+    """Each required number is there, and one more member starts and does not end. The outer lengths fit,
+    so only the strict read of the inner message sees the cut."""
+    torn = b"\x2a\x05ab"  # member 5 declares 5 bytes and holds 2
+    date, hms = ps._pb_date(2026, 7, 19), ps._pb_time(13, 45, 30, 0)
+    c = FakeClient()
+    c.time_reply = ps._pb_msg(1, date + (torn if cut == "date" else b"")) + ps._pb_msg(
+        2, hms + (torn if cut == "time" else b"")
+    )
+    _install(monkeypatch, c)
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            return await fs.get_local_time()
+
+    assert _run(go()) is None
+
+
+@pytest.mark.parametrize("field", (1, 2, 3))
+def test_a_clock_reply_that_lacks_a_REQUIRED_component_is_no_time(monkeypatch, field):
+    """Each one alone, in the date and in the time. A default for one of them is an invented clock."""
+    hms = {1: 13, 2: 45, 3: 30}
+    ymd = {1: 2026, 2: 7, 3: 19}
+    less = lambda d: b"".join(ps._pb_uint(k, v) for k, v in d.items() if k != field)  # noqa: E731
+    whole = lambda d: b"".join(ps._pb_uint(k, v) for k, v in d.items())  # noqa: E731
+    for reply in (
+        ps._pb_msg(1, whole(ymd)) + ps._pb_msg(2, less(hms)),
+        ps._pb_msg(1, less(ymd)) + ps._pb_msg(2, whole(hms)),
+    ):
+        c = FakeClient()
+        c.time_reply = reply
+        _install(monkeypatch, c)
+
+        async def go():
+            async with ps.PolarPsFtp("AA:BB") as fs:
+                return await fs.get_local_time()
+
+        assert _run(go()) is None
+
+
+def test_a_clock_reply_CUT_at_any_byte_is_no_time(monkeypatch):
+    """A cut at four bytes gave 13:45:00 for 13:45:30, and a cut at eight gave midnight."""
+    import datetime as dt
+
+    when = dt.datetime(2026, 7, 19, 13, 45, 30, 250000)
+    whole = ps.encode_set_local_time(when, 0)
+    seen = []
+    for n in range(1, len(whole) + 1):
+        c = FakeClient()
+        c.time_reply = whole[:n]
+        _install(monkeypatch, c)
+
+        async def go():
+            async with ps.PolarPsFtp("AA:BB") as fs:
+                return await fs.get_local_time()
+
+        seen.append(_run(go()))
+    assert seen[-1] == when, "the control: the whole reply reads"
+    # A cut that falls exactly between two members leaves a message that is whole by its own lengths. Only
+    # the time zone follows the time, so such a reply still carries the full time.
+    assert set(seen[:-1]) <= {None, when} and seen[:-3] == [None] * (len(whole) - 3), seen
 
 
 def test_a_reply_with_only_the_date_is_refused(monkeypatch):
@@ -1771,6 +1839,7 @@ def test_the_manifest_describes_every_file_it_wrote(monkeypatch, tmp_path):
         "files",
         "new_files",
         "short",
+        "refused",
         "ok",
         "total_bytes",
         "unreadable_dirs",
@@ -2095,7 +2164,7 @@ def test_a_pull_of_every_session_gives_each_one_its_own_directory(monkeypatch, t
 
     async def fake_pull(addr, session, out, adapter=None):
         seen.append((addr, session, out, adapter))
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2124,12 +2193,16 @@ def test_the_pull_cli_marks_a_truncated_file_as_a_mismatch(monkeypatch, tmp_path
             "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}, {"name": "PLETH.GZ", "bytes": 9, "ok": False}],
             "total_bytes": 21,
             "unenumerated": 0,
+            "refused": [],
+            "ok": False,
         }
 
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
     _refuse_enumeration(monkeypatch)
     _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
-    ps.main()
+    with pytest.raises(SystemExit) as exc:
+        ps.main()
+    assert exc.value.code == 1, "a script reads the exit code, not the word MISMATCH"
     lines = capsys.readouterr().out.splitlines()
     assert "        12  BPM.GZ  OK" in lines
     assert "         9  PLETH.GZ  MISMATCH" in lines
@@ -2456,12 +2529,14 @@ def test_the_pull_CLI_refuses_to_call_a_CUT_LIST_a_full_BACKUP(monkeypatch, tmp_
 
     async def fake_pull(addr, session, out, adapter=None):
         pulled.append(session)
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
     _argv(monkeypatch, "--address", "AA:BB", "pull", "--out", str(tmp_path))
-    ps.main()
+    with pytest.raises(SystemExit) as exc:
+        ps.main()
+    assert exc.value.code == 1, "a pull over a cut list did not empty the device"
 
     out = capsys.readouterr().out
     assert "AT LEAST" in out, "the session count this pull covered is a floor, and must say so"
@@ -2476,7 +2551,7 @@ def test_the_pull_CLI_says_NOTHING_about_completeness_on_a_clean_list(monkeypatc
         return [{"path": "/U/0/20260719/E/034500/"}], _COMPLETE
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2491,7 +2566,7 @@ def test_a_pull_of_ONE_named_session_does_not_enumerate_the_device(monkeypatch, 
     enumerating here would spend a PS-FTP walk the operator did not ask for, on a 23-byte-MTU link."""
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     _refuse_enumeration(monkeypatch)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2509,12 +2584,16 @@ def test_a_named_session_pull_over_a_cut_subtree_says_so(monkeypatch, tmp_path, 
             "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}],
             "total_bytes": 12,
             "unenumerated": 2,
+            "refused": [],
+            "ok": False,
         }
 
     _refuse_enumeration(monkeypatch)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
     _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
-    ps.main()
+    with pytest.raises(SystemExit) as exc:
+        ps.main()
+    assert exc.value.code == 1
     out = capsys.readouterr().out
     assert "INCOMPLETE" in out, f"a pull over a subtree it could not enumerate must say so; got {out!r}"
     assert "2 director" in out, "the warning must carry the count, not just the word"
@@ -2525,7 +2604,7 @@ def test_a_named_session_pull_over_a_whole_subtree_stays_quiet(monkeypatch, tmp_
     """The positive control. A warning printed on every pull is one an operator stops reading."""
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0, "refused": [], "ok": True}
 
     _refuse_enumeration(monkeypatch)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
