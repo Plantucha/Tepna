@@ -24,10 +24,13 @@ import pytest
 
 import loss_audit as _la
 import probe_night as pn
+import journal_nulls
+
 
 pytestmark = pytest.mark.usefixtures("no_host_journal")
 
 
+_NULLS = journal_nulls.null_readers()
 AT = "2026-10-13T18:36:15"
 ARMED = f"{AT} vigil tepna-capture[854652]: INFO heap probe: ARMED (tracemalloc, 25 frames)"
 
@@ -83,6 +86,37 @@ def test_a_marker_whose_history_is_rubbish_is_not_carried_forward(tmp_path):
     _marker(tmp_path, {"on": True, "at": AT, "by": "monitor", "history": ["x", None, {"on": False}]})
     got = pn.write_marker(str(tmp_path), on=False, at="2026-10-13T20:00:00")
     assert got["history"] == [{"on": False}, {"on": True, "at": AT, "by": "monitor"}]
+
+
+@pytest.mark.parametrize("raw", [b'{"on": true, "at": "2026-10-13T18:3', b"[1, 2]", b"null", b"\xff\xfe", b""])
+def test_a_marker_that_does_not_parse_goes_into_the_history_as_text(tmp_path, raw):
+    """The press after it wrote an empty history, so each earlier statement was lost and nothing said so."""
+    (tmp_path / pn.MARKER_NAME).write_bytes(raw)
+    got = pn.write_marker(str(tmp_path), on=False, at=AT)
+    lost = {"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")}
+    assert got == {"on": False, "at": AT, "by": "monitor", "history": [lost]}
+    later = pn.write_marker(str(tmp_path), on=True, at="2026-10-13T20:00:00")
+    assert later["history"] == [lost, {"on": False, "at": AT, "by": "monitor"}], "the next press keeps it"
+
+
+def test_the_text_of_an_unread_marker_has_a_bound(tmp_path):
+    (tmp_path / pn.MARKER_NAME).write_text("x" * (pn.UNREAD_KEEP + 1))
+    assert pn.write_marker(str(tmp_path), on=True, at=AT)["history"][0]["unread"] == "x" * pn.UNREAD_KEEP
+
+
+def test_a_marker_that_does_not_open_is_not_replaced(tmp_path, monkeypatch):
+    """The read fails and the file is good, so a write here loses the history."""
+    pn.write_marker(str(tmp_path), on=True, at=AT)
+    before = (tmp_path / pn.MARKER_NAME).read_bytes()
+
+    def no_read(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    with monkeypatch.context() as m:
+        m.setattr(pn.pathlib.Path, "read_bytes", no_read)
+        with pytest.raises(PermissionError):
+            pn.write_marker(str(tmp_path), on=False, at="2026-10-13T20:00:00")
+    assert (tmp_path / pn.MARKER_NAME).read_bytes() == before
 
 
 def test_the_stamp_a_declaration_carries_is_local_civil_time_to_the_second(tmp_path):
@@ -348,3 +382,162 @@ def test_the_marker_is_written_as_READABLE_json_a_person_can_check_on_the_box(tm
     text = (tmp_path / pn.MARKER_NAME).read_text(encoding="utf-8")
     assert '\n  "on": true,' in text and '\n  "at": "' in text
     assert text.endswith("\n"), "and it ends with a newline, like every file the box writes"
+
+
+# ── a night is declared when the TRACE meets its band, not when the probe armed ─────────────────────
+
+
+def _lines(*rows):
+    """`("2026-10-13 21:00", "tracing (")` as the reader returns it. Every line here is made up."""
+    return [(dt.datetime.fromisoformat(at), f"{at} box tepna-capture[1]: INFO heap probe: {text}") for at, text in rows]
+
+
+ARM, TRACING, SNAP = "ARMED — waiting for capture", "tracing (gc pass timer armed=True)", "snapshot 1/2 — 1.0 MB"
+STOP, DONE, OFF = "STOPPED at 3 capture stall(s)", "finished — tracing stopped", "OFF — heap_probe.enabled is false"
+LIVE = "capture is live — tracing starts in 30 min"
+
+
+def _span(since, until, end):
+    return {"from": since and since.replace(" ", "T"), "to": until and until.replace(" ", "T"), "end": end}
+
+
+@pytest.mark.parametrize(
+    "rows, spans",
+    [
+        ([], []),
+        ([("2026-10-13 18:36:00", ARM), ("2026-10-13 18:40:00", LIVE)], []),  # armed, and no trace ran
+        (
+            [("2026-10-13 21:00:00", TRACING), ("2026-10-13 22:00:00", SNAP), ("2026-10-13 23:00:00", DONE)],
+            [("2026-10-13 21:00:00", "2026-10-13 23:00:00", "finished")],
+        ),
+        (  # `finished` always follows `STOPPED`, and it is not a second trace
+            [("2026-10-13 21:00:00", TRACING), ("2026-10-13 21:30:00", STOP), ("2026-10-13 21:30:01", DONE)],
+            [("2026-10-13 21:00:00", "2026-10-13 21:30:00", "stopped")],
+        ),
+        *(  # the daemon stopped during the trace: each of the three start lines ends it
+            (
+                [("2026-10-13 21:00:00", TRACING), ("2026-10-13 21:20:00", start), ("2026-10-14 02:00:00", OFF)],
+                [("2026-10-13 21:00:00", "2026-10-13 21:20:00", "daemon start")],
+            )
+            for start in (OFF, "not requested — no consumable x", ARM)
+        ),
+        ([("2026-10-13 21:00:00", TRACING)], [("2026-10-13 21:00:00", None, None)]),
+        ([("2026-10-12 19:00:00", DONE)], [(None, "2026-10-12 19:00:00", "finished")]),
+        (
+            [("2026-10-12 19:00:00", SNAP), ("2026-10-12 19:30:00", STOP), ("2026-10-12 19:30:01", DONE)],
+            [(None, "2026-10-12 19:30:00", "stopped")],
+        ),
+        (  # a snapshot shows a trace that started before the window, and the daemon then stopped in it
+            [("2026-10-12 19:00:00", SNAP), ("2026-10-12 19:30:00", OFF)],
+            [(None, "2026-10-12 19:30:00", "daemon start")],
+        ),
+        (  # a daemon start is an edge: an end line after it belongs to no trace that this window can show
+            [("2026-10-13 18:00:00", OFF), ("2026-10-13 19:00:00", DONE)],
+            [],
+        ),
+        (
+            [
+                ("2026-10-13 12:00:00", TRACING),
+                ("2026-10-13 13:00:00", DONE),
+                ("2026-10-13 21:00:00", TRACING),
+                ("2026-10-13 22:00:00", DONE),
+            ],
+            [
+                ("2026-10-13 12:00:00", "2026-10-13 13:00:00", "finished"),
+                ("2026-10-13 21:00:00", "2026-10-13 22:00:00", "finished"),
+            ],
+        ),
+    ],
+)
+def test_the_lines_of_the_probe_give_its_traces(rows, spans):
+    assert pn.trace_spans(_lines(*rows)) == [_span(*s) for s in spans]
+
+
+def _declared(tmp_path, spans, night="2026-10-13"):
+    d = tmp_path / night
+    d.mkdir(exist_ok=True)
+    return pn.declaration(str(d), {"probe_armed": [{"at": AT, "line": ARMED}], "probe_spans": spans})
+
+
+@pytest.mark.parametrize(
+    "since, until, on",
+    [
+        ("2026-10-13T15:00:00", "2026-10-13T17:00:00", False),  # finished before the band of 18:00
+        ("2026-10-13T15:00:00", "2026-10-13T18:00:00", False),  # it ends where the band starts
+        ("2026-10-13T15:00:00", "2026-10-13T18:00:01", True),
+        ("2026-10-13T21:00:00", "2026-10-13T23:00:00", True),
+        ("2026-10-14T07:00:00", "2026-10-14T09:00:00", True),  # after 06:00, and the band ends at 10:00
+        ("2026-10-14T09:59:59", None, True),
+        ("2026-10-14T10:00:00", "2026-10-14T12:00:00", False),  # it starts where the band ends
+        ("2026-10-13T15:00:00", None, True),  # no end in the journal: it runs to the end of the band
+        (None, "2026-10-13T17:00:00", False),
+        (None, "2026-10-13T19:00:00", True),
+    ],
+)
+def test_a_night_is_declared_when_the_trace_meets_its_band(tmp_path, since, until, on):
+    """The audit of the night holds an ARMED line each time, and that line alone declares nothing."""
+    got = _declared(tmp_path, [{"from": since, "to": until, "end": None}])
+    if not on:
+        assert got is None
+        return
+    assert got == {
+        "on": True,
+        "source": "journal",
+        "at": since,
+        "reason": "probe night: declared by journal heap-probe trace from "
+        f"{since or 'an unknown start'} to {until or 'an unknown end'}",
+    }
+
+
+def test_the_trace_in_the_band_declares_the_night_and_an_earlier_one_does_not_hide_it(tmp_path):
+    spans = [
+        {"from": "2026-10-13T12:00:00", "to": "2026-10-13T13:00:00", "end": "finished"},
+        {"from": "2026-10-13T21:00:00", "to": "2026-10-13T22:00:00", "end": "finished"},
+    ]
+    assert _declared(tmp_path, spans)["at"] == "2026-10-13T21:00:00"
+
+
+def test_an_armed_probe_with_no_trace_leaves_the_night_to_the_judge_and_the_chip_says_so(tmp_path):
+    assert _declared(tmp_path, []) is None
+    audit = {"probe_armed": [{"at": AT, "line": ARMED}], "probe_spans": []}
+    assert pn.state(str(tmp_path / "2026-10-13"), audit)["journal_armed"] is False
+
+
+def test_a_folder_with_no_date_has_no_band_so_the_journal_half_is_unread(tmp_path):
+    spans = [{"from": "2026-10-13T21:00:00", "to": None, "end": None}]
+    assert _declared(tmp_path, spans, night="undated") is None
+    assert pn.state(str(tmp_path / "undated"), {"probe_spans": spans})["journal_armed"] is None
+
+
+def test_span_records_tells_UNREAD_apart_from_READ_AND_NO_TRACE():
+    for audit in (None, "not an audit", {}, {"probe_spans": None}, {"probe_spans": "x"}):
+        assert pn.span_records(audit) is None, audit
+    assert pn.span_records({"probe_spans": []}) == []
+    assert pn.span_records({"probe_spans": [{"from": AT}, "junk"]}) == [{"from": AT}]
+
+
+def test_an_audit_with_an_UNREAD_journal_does_not_fall_back_to_a_no(tmp_path):
+    d = tmp_path / "2026-10-13"
+    d.mkdir()
+    assert pn.state(str(d), {"probe_armed": None, "probe_spans": None})["journal_armed"] is None
+
+
+@pytest.mark.parametrize("folder, on", [("2026-10-13", True), ("2026-10-14", False)])
+def test_the_audit_asks_for_the_WHOLE_band_and_writes_the_trace_of_the_morning(tmp_path, folder, on):
+    """A trace from 07:00 is inside the band of the night, and the window of the other readers ends at 06:00.
+    The audit of the NEXT night sees the same lines and is not declared by them."""
+    journal = _lines(("2026-10-14 06:40:00", ARM), ("2026-10-14 07:00:00", TRACING), ("2026-10-14 08:00:00", DONE))
+
+    def probe_armed(since, until):
+        return [r for r in journal if since <= r[0] < until]
+
+    night = tmp_path / folder
+    out = _la.audit_night(str(night), [], **{**_NULLS, "probe_armed": probe_armed})
+    assert out["probe_spans"] == [_span("2026-10-14 07:00:00", "2026-10-14 08:00:00", "finished")]
+    assert [r["at"] for r in out["probe_armed"]] == ["2026-10-14T06:40:00"], "the ARMED lines, and no other line"
+    assert (pn.declaration(str(night), out) is not None) is on
+
+
+def test_an_unread_journal_writes_null_spans(tmp_path):
+    out = _la.audit_night(str(tmp_path / "2026-10-13"), [], **_NULLS)
+    assert out["probe_spans"] is None
