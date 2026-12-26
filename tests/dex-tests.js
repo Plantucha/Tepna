@@ -206595,6 +206595,38 @@
       );
     });
 
+    group('PpgDex · a repeated header line is not a bad row', 'ppgdex-dsp · parse · absence-is-null', function (T) {
+      var P = env.PPGDSP;
+      var H = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+        OTHER = 'row;Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
+      var make = function (mid) {
+        var L = [H];
+        for (var i = 0; i < 1100; i++) {
+          if (i === 600 && mid) L.push(mid);
+          var v = Math.round(200000 + 3000 * Math.sin((2 * Math.PI * 1.1 * i) / 55));
+          L.push(
+            new Date(Date.UTC(2026, 5, 12, 22, 0, 0) + Math.round((i * 1000) / 55)).toISOString().replace('Z', '') + ';' + Math.round((i * 1e9) / 55 + 5e12) + ';' + v + ';' + v + ';' + v + ';650500'
+          );
+        }
+        return L.join('\n');
+      };
+      var read = function (mid) {
+        var r = P.parsePPG(make(mid), {});
+        return JSON.stringify([r.n, r.rowsSeen, r.rowsDropped, r.rowsDroppedBy.ch0, r.headerRepeats]);
+      };
+      T.eq('a clean file has no repeat, and says 0', read(null), '[1100,1100,0,0,0]');
+      T.eq('one more header line counts apart, and no row is lost', read(H), '[1100,1100,0,0,1]');
+      T.eq('a line that is no header still counts as a bad row', read('a;b;c;d;e;f'), '[1100,1101,1,1,0]');
+      T.eq('a header with other columns is no repeat', read(OTHER), '[1100,1101,1,1,0]');
+      var why = null;
+      try {
+        P.parsePPG(H + '\n' + H + '\n', {});
+      } catch (e) {
+        why = e.reason;
+      }
+      T.eq('a file of two header lines is an empty stream, not a file of bad values', why, 'empty-stream');
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {

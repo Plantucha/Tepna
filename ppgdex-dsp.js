@@ -1734,6 +1734,7 @@
        what separates them, and they cost one increment per line — no parse, nothing on the hot path.
        `rowsSeen` counts BEFORE the field floor on purpose: a two-column junk file has rows, and counting
        after that floor would report it as an absence, which is the very confusion this fixes. */
+    let headerRepeats = 0;
     let rowsSeen = 0,
       rowsShaped = 0;
     // Minimum data-row field count. 6 for the Verity layout; a single-optical-column file
@@ -1756,9 +1757,15 @@
          comment that did would silently become the header. */
       if (line.charCodeAt(0) === 35) continue;
       const p = line.split(';');
-      if (/timestamp/i.test(line) && !pcols) {
+      if (/timestamp/i.test(line)) {
         const hc = ppgColsFromHeader(line);
-        if (hc) {
+        /* ∅ A REPEATED HEADER IS NOT A BAD ROW. It has no sample, so it is no row that the sensor lost.
+           The columns must be the same: a header with other columns still counts as a dropped row. */
+        if (pcols && hc && JSON.stringify(hc) === JSON.stringify(pcols)) {
+          headerRepeats++;
+          continue;
+        }
+        if (hc && !pcols) {
           pcols = hc;
           if (hc.chIdx.length === 1) minFields = 3;
           // The dual-wavelength row is FIVE fields (phone;ns;ch0;ch1;motion). The default of 6 is the
@@ -2907,6 +2914,7 @@
          dropped row leaves no hole in them. Published per cause and per column; a column this layout
          does not carry reads `null`, never `0`, because a `0` would claim the column was checked. */
       rowsSeen,
+      headerRepeats, // header lines after the first, with the same columns: they are not rows
       rowsShaped,
       rowsDropped: drop.short + drop.layout + drop.ch0 + drop.ch1 + drop.ch2 + drop.ambient,
       rowsDroppedBy: {
