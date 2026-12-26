@@ -43,9 +43,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readScopeHeader } from './mutate.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
@@ -72,7 +73,7 @@ export function draftsDir(root = ROOT, { run = execFileSync } = {}) {
 
 /** One journal line per mutant KEY, LAST write wins — a planned line is later rewritten with its
  *  verdict, and a resumed sweep appends. Reading first-wins would report the plan, not the result. */
-export function parseJournal(text) {
+export function parseJournal(text, { keepVerdict = false } = {}) {
   const byKey = new Map();
   for (const line of String(text).split('\n')) {
     const s = line.trim();
@@ -84,6 +85,14 @@ export function parseJournal(text) {
       continue; // a torn last line from an interrupted sweep is not a verdict
     }
     if (!rec || typeof rec.k !== 'string') continue;
+    /* A START LINE AFTER A VERDICT. `mutate.mjs` writes `{k}` each time a mutant runs, and an
+       `--incremental` run appends, so a run that stops before its verdict leaves `{k,v}` then `{k}`.
+       `readJournal` in mutate.mjs keeps that verdict. The two journals need different answers:
+       BEFORE (`keepVerdict`): the verdict was measured, so it stays — or a measured survivor reads as
+       "never judged" and its later kill is credited nowhere.
+       AFTER: the key stays UNJUDGED. The older verdict there can come from the suite before the
+       adoption, and it must not count as "still surviving". */
+    if (keepVerdict && rec.v === undefined && byKey.has(rec.k)) continue;
     byKey.set(rec.k, rec);
   }
   return byKey;
@@ -161,6 +170,7 @@ export function adoptionDelta({ before, after, adopted = [] }) {
     killedUnattributed: [],
     stillSurviving: 0,
     regressed: [], // KILLED before, SURVIVED after — an adoption that BROKE a kill
+    invalidAfter: [], // a verdict before, INVALID after — the after-sweep could not judge it
     unjudgedBefore: 0,
     unjudgedAfter: 0,
     newlyUnjudged: [], // terminated before, does not now — a harness finding
@@ -185,6 +195,12 @@ export function adoptionDelta({ before, after, adopted = [] }) {
     if (ca === 'ABSENT') {
       out.absentAfter++;
       if (cb === 'SURVIVED') out.survivorsAbsent++;
+      continue;
+    }
+    if (ca === 'INVALID') {
+      /* A mutant with a measured verdict that the after-sweep could not judge (a red environment). It
+         is no kill and no survivor, and without a count of its own the terms do not sum. */
+      if (cb === 'SURVIVED' || cb === 'KILLED') out.invalidAfter.push({ k, was: cb });
       continue;
     }
     if (cb === 'KILLED' && ca === 'SURVIVED') {
@@ -219,6 +235,7 @@ export function metricsRow(file, adopted, d, stamp, id = null) {
     killedUnattributed: d.killedUnattributed.length,
     stillSurviving: d.stillSurviving,
     regressed: d.regressed.length,
+    invalidAfter: d.invalidAfter.length,
     unjudgedBefore: d.unjudgedBefore,
     unjudgedAfter: d.unjudgedAfter,
     newlyUnjudged: d.newlyUnjudged.length,
@@ -284,6 +301,7 @@ export function deltaBlock(file, adopted, d, stamp) {
   if (d.absentAfter) L.push(`   ABSENT from the after-journal: ${d.absentAfter} of ${d.beforeTotal} — that sweep never planned them, so they are no term of the delta.`);
   if (d.drift.moved) L.push(`   SOURCE MOVED: ${d.drift.moved} of ${d.drift.shared} line number(s) in both journals carry other text, so the two sweeps did not read one source.`);
   if (d.torn && (d.torn.before || d.torn.after)) L.push(`   TORN journal lines skipped: ${d.torn.before} before, ${d.torn.after} after — a verdict on one of them is lost.`);
+  if (d.invalidAfter.length) L.push(`   INVALID after: ${d.invalidAfter.length} mutant(s) had a verdict before and the after-sweep could not judge them — no delta term.`);
   if (d.regressed.length) L.push(`   REGRESSED: ${d.regressed.length} mutant(s) were KILLED before and SURVIVE now.`);
   L.push('');
   L.push(`   UNJUDGED (planned, never judged — non-termination, budget, interruption): ${d.unjudgedBefore} -> ${d.unjudgedAfter}.`);
@@ -301,14 +319,41 @@ export function deltaBlock(file, adopted, d, stamp) {
   return L.join('\n');
 }
 
-/** Insert or REPLACE the block, idempotently. Anything outside the markers is preserved byte-for-byte. */
+/** Why the block in a drafts file cannot be replaced, or null. A start mark with no end mark is a torn
+ *  block. A second start mark before the first end mark is what one write of the old code left after a
+ *  torn block. In the two cases a replace from the first start mark to the next end mark removes the
+ *  draft text between them, and that text has no copy. */
+export function blockFault(existing) {
+  const s = String(existing);
+  const i = s.indexOf(MARK_A);
+  if (i < 0) return null;
+  const lineOf = (at) => s.slice(0, at).split('\n').length;
+  const j = s.indexOf(MARK_B, i);
+  if (j < 0) return `line ${lineOf(i)} starts an ADOPTION DELTA block that has no end mark`;
+  const i2 = s.indexOf(MARK_A, i + MARK_A.length);
+  if (i2 >= 0 && i2 < j) return `line ${lineOf(i2)} starts a second ADOPTION DELTA block before the block of line ${lineOf(i)} ends`;
+  return null;
+}
+
+/** Insert or REPLACE the block, idempotently. Anything outside the markers is preserved byte-for-byte.
+ *  It throws on a `blockFault`: `main` asks first and refuses, and no other caller can delete drafts. */
 export function upsertBlock(existing, block) {
   const s = String(existing);
+  const fault = blockFault(s);
+  if (fault) throw new Error(fault);
   const i = s.indexOf(MARK_A);
   if (i < 0) return (s.endsWith('\n') || s === '' ? s : `${s}\n`) + block + '\n';
   const j = s.indexOf(MARK_B, i);
-  if (j < 0) return `${s}\n${block}\n`;
   return s.slice(0, i) + block + s.slice(j + MARK_B.length);
+}
+
+/** Two paths that name one file, also through a link. A path that does not resolve is not the same. */
+export function samePath(a, b, { real = realpathSync } = {}) {
+  try {
+    return real(a) === real(b);
+  } catch {
+    return false;
+  }
 }
 
 /** The global handles a source file assigns (`root.CpapEdf =`, `global.PPGDSP =`), lowercased. A
@@ -495,6 +540,7 @@ function main(argv) {
     const i = argv.indexOf(f);
     return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
   };
+  refuseUnknownArgvOrExit(argv, { valued: ['--file', '--before', '--after'], boolean: ['--selftest', '--write', '--json'] }, { tool: 'mutation-adoption-delta' });
   if (has('--selftest')) return selftest();
   const file = opt('--file');
   const beforeP = opt('--before');
@@ -522,9 +568,19 @@ function main(argv) {
   const adopted = existsSync(suitePath) ? adoptedGroupTitles(readFileSync(suitePath, 'utf8'), stem, srcText) : [];
   const beforeText = readFileSync(beforeP, 'utf8');
   const afterText = readFileSync(afterP, 'utf8');
-  const d = adoptionDelta({ before: parseJournal(beforeText), after: parseJournal(afterText), adopted });
+  const d = adoptionDelta({ before: parseJournal(beforeText, { keepVerdict: true }), after: parseJournal(afterText), adopted });
   d.torn = { before: tornLines(beforeText), after: tornLines(afterText) };
+  /* The drafts file is read BEFORE a row or a block is written, so a refused run leaves nothing. */
+  const dd = has('--write') ? draftsDir() : null;
+  const df = dd ? join(dd, `${file}.drafts.js`) : null;
+  const dfText = df && existsSync(df) ? readFileSync(df, 'utf8') : null;
+  const fault = dfText === null ? null : blockFault(dfText);
+  if (fault) {
+    console.error(`refusing: ${df}: ${fault}. A write would remove the draft text between the marks. Repair the file by hand first. Nothing was written.`);
+    return 2;
+  }
   const refusal =
+    (samePath(beforeP, afterP) ? `--before and --after name one file (${afterP}), so each term is 0 by construction` : null) ||
     wrongFile(beforeText, file, 'before') ||
     wrongFile(afterText, file, 'after') ||
     (adopted.length ? null : `no mutation-drafts group is tagged "${stem}", so the delta is 0 by construction and not by measurement`) ||
@@ -533,15 +589,20 @@ function main(argv) {
     console.error(`refusing: ${refusal}. There is no delta to measure.`);
     return exitFor('NOT_RUN', { couldNotLook: true });
   }
+  /* SAME BYTES ARE NOT A REFUSAL. A verdict line holds `ms`, a lap DURATION and not a wall time, and
+     `lapMs` gives null for it when the lap clock did not start. Two true sweeps of a small journal can
+     thus give equal bytes, and a true zero would be refused. The line below says what was seen. */
+  if (beforeText === afterText) console.error('warning: the two journals hold the same bytes. If they are copies of one sweep, this delta is no measurement.');
   const stamp = new Date().toISOString().slice(0, 10);
   const row = metricsRow(file, adopted, d, stamp, measurementId(file, beforeText, afterText, adopted));
   if (has('--json')) console.log(JSON.stringify({ row, adopted, torn: d.torn }, null, 2));
   else console.log(deltaBlock(file, adopted, d, stamp));
   if (has('--write')) {
-    const dd = draftsDir();
-    const df = join(dd, `${file}.drafts.js`);
-    if (existsSync(df)) {
-      writeFileSync(df, upsertBlock(readFileSync(df, 'utf8'), deltaBlock(file, adopted, d, stamp)));
+    if (dfText !== null) {
+      /* through a temporary file and a rename: a stopped write leaves the old file, never a torn block */
+      const tmp = `${df}.tmp-${process.pid}`;
+      writeFileSync(tmp, upsertBlock(dfText, deltaBlock(file, adopted, d, stamp)));
+      renameSync(tmp, df);
       console.log(`\nwrote the delta beside the drafts: ${df}`);
     } else {
       console.error(`\nwarning: no drafts file at ${df} — block not written (the measurement above still stands).`);
@@ -557,4 +618,4 @@ function main(argv) {
   return 0;
 }
 
-process.exit(main(process.argv.slice(2)));
+if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
