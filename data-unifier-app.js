@@ -471,6 +471,11 @@
         if (note) note.textContent = why ? 'no export: the ' + res.frame.signalType + ' parser host did not boot: ' + why : 'no export: this signalType has no emitter on this page';
         return;
       }
+      // WS-1 — a refusal is no document: state its reason and download nothing.
+      if (exp.refused === true) {
+        if (note) note.textContent = 'no export: ' + (exp.reason || '?');
+        return;
+      }
       download(exportName(res), exp);
       if (note) note.textContent = _emitNote(exp) + ' · drop into Integrator';
     });

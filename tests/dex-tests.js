@@ -4598,6 +4598,14 @@
       click(0);
       T.eq('DU-1 · a click aimed at the waiting card exports nothing', st.downloads.length, 0);
       T.ok('DU-1 control · the plain file beside it has its button', /button class="emit" data-idx="1"/.test(html(1)), html(1).slice(-200));
+      /* WS-1 — a compute that refuses a usable frame gives a reason and no file. */
+      var emitWas = win.SignalOrchestrate.emitNodeExport;
+      win.SignalOrchestrate.emitNodeExport = function () {
+        return { refused: true, reason: 'planted reason' };
+      };
+      T.eq('WS-1 · a refused export shows its reason', click(1), 'no export: planted reason');
+      T.eq('WS-1 · … and downloads nothing', st.downloads.length, 0);
+      win.SignalOrchestrate.emitNodeExport = emitWas;
 
       /* ── DU-1 · after the pick: each of the two adapters ──────────────────────────────────── */
       pick(0, '0');
@@ -146835,6 +146843,18 @@
           JSON.stringify(SO.emitRRNodeExport({ signalType: 'rr', usable: false, provenance: {} }, recHost(logR))),
           '{"refused":true,"reason":"frame-not-usable"}'
         );
+        /* WS-1 (Tern #26749) — rows with the key OxyDex reads, so only the flag can refuse them. */
+        var spotRows = Array.from({ length: 1200 }, (_, i) => ({ tMs: Date.UTC(2026, 5, 3, 22, 0, i), spo2: 96, hr: 60, motion: 0, pi: null })),
+          spotFrame = (flag) => Object.assign({ signalType: 'spo2', kind: 'samples', usable: true, reason: null, samples: spotRows, provenance: { adapter: 'so1-test' } }, flag),
+          logS = [],
+          gotS = SO.emitNodeExport(spotFrame({ spotReads: true }), recHost(logS));
+        T.ok('WS-1 · spot reads are refused, and the reason names them', !!gotS && gotS.refused === true && /^spot reads/.test(String(gotS.reason)), JSON.stringify(gotS));
+        T.eq('WS-1 · … and OxyDex is not called', logS.length, 0);
+        [{}, { spotReads: false }].forEach(function (flag) {
+          var logC = [];
+          SO.emitNodeExport(spotFrame(flag), recHost(logC));
+          T.eq('WS-1 CONTROL · the same rows with ' + (flag.spotReads === false ? 'a false flag' : 'no flag') + ' reach OxyDex', logC.join(), 'OxyDex.compute');
+        });
         // control · a usable frame still reaches the DSP
         var logU = [];
         SO.emitRRNodeExport({ signalType: 'rr', kind: 'intervals', usable: true, intervals: [800, 810], tsMs: null, t0Ms: null, provenance: { adapter: 'so1-test' } }, recHost(logU));
@@ -161583,6 +161603,19 @@
           T.ok('F1 · …and its run note names the node that answered no export', /^the rr compute answered no export/.test(String(none.it.runNote)), String(none.it.runNote));
           T.eq('F1 · …and `computed` stays null, so the manifest cannot read a document', none.it.computed, null);
           T.ok('F1 · …and the note says the file reached the fusion with nothing', /no document$/.test(String(none.it.runNote)), String(none.it.runNote));
+          var refusing = {
+            canEmit: function () {
+              return true;
+            },
+            emitNodeExport: function () {
+              return { refused: true, reason: 'planted reason' };
+            }
+          };
+          var ref = runEmit(refusing, FRAME, { ok: true }, { relPath: 'spot.csv' }, 'spo2', {}, [], []);
+          T.eq('WS-1 · a refusal is no document, so it does not enter the fusion', ref.exports.length, 0);
+          T.eq('WS-1 · … the file is in the list of files with no export', ref.noExport, ['spot.csv']);
+          T.eq('WS-1 · … its run note carries the reason', ref.it.runNote, 'the spo2 compute refused this file: planted reason');
+          T.eq('WS-1 · … and `computed` is null', ref.it.computed, null);
           var hrvNone = runEmit(measuredNothing, FRAME, { ok: true }, { relPath: 'night-3.txt' }, 'hrv', {}, [], []);
           T.ok('F1 · the note names the SIGNAL that refused, never a borrowed one', /^the hrv compute/.test(String(hrvNone.it.runNote)), String(hrvNone.it.runNote));
 

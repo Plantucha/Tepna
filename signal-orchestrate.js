@@ -194,6 +194,9 @@
   function emitSpO2NodeExport(frame, ow) {
     var refused = _refusal(frame);
     if (refused) return refused;
+    /* WS-1 — spot reads are good data, so the frame stays usable. The night metrics need a continuous
+       trace, so this road refuses them by the flag of the adapter and not by the shape of a row. */
+    if (frame.spotReads === true) return { refused: true, reason: 'spot reads — the OxyDex night metrics need a continuous SpO₂ trace' };
     ow = ow || _oxyWin;
     if (!(ow && ow.OxyDex && typeof ow.OxyDex.compute === 'function')) throw new Error('signal-orchestrate: OxyDex.compute unavailable (co-load the namespaced oxydex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
