@@ -30,6 +30,7 @@ import datetime as _dt
 import json
 import os
 import pathlib
+import re
 from typing import Any, Iterable
 
 import nightqc as _nqc
@@ -183,11 +184,10 @@ def span_records(audit: dict | None) -> list[dict] | None:
 
 def night_band(night_dir: str) -> tuple | None:
     """The `[begin, end)` band of the night that this folder names, in floating seconds, or `None`."""
-    try:
-        d = _dt.datetime.strptime(os.path.basename(night_dir.rstrip("/")), "%Y-%m-%d")
-    except ValueError:
+    name = os.path.basename(night_dir.rstrip("/"))
+    if not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", name):
         return None
-    evening = _nqc.floating_stamp_s(d.strftime("%Y%m%d") + "230000")
+    evening = _nqc.floating_stamp_s(name.replace("-", "") + "230000")
     return None if evening is None else _nqc.night_band(evening)
 
 
