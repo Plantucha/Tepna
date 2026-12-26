@@ -168,7 +168,7 @@ def test_run_reports_a_non_enoent_os_error(tmp_path):
     p.write_text("#!/bin/sh\ntrue\n")
     p.chmod(0o644)
     rc, out = _run(stg._run([str(p)], 5))
-    assert rc == 1 and "PermissionError" in out
+    assert rc == 126 and out.startswith(f"{p}: cannot start — PermissionError(")
 
 
 def test_run_returns_output_on_success():
@@ -454,7 +454,10 @@ def test_a_folder_or_a_file_the_remote_lacks_is_still_pending():
     assert stg._pending_items(out) == ["cd+++++++++ 2026-01-02/", "<f+++++++++ a.txt", ".f..t...... b.txt"]
 
 
-def test_a_mount_unit_refuses_a_host_that_ends_in_a_newline():
+def test_a_mount_unit_holds_no_newline_from_a_host():
+    """`mount_unit` calls `validate` now, and `validate` strips the two ends of a host. So a newline at
+    the end does not reach the unit, and one in the middle is refused as before."""
     t = {"protocol": "nfs", "mountpoint": "/mnt/nas", "host": "nas.local\n", "share": "/x"}
-    with pytest.raises(stg.StorageError, match="invalid host"):
-        stg.mount_unit(t)
+    assert "\nWhat=nas.local:/x\nWhere=/mnt/nas\n" in stg.mount_unit(t)["unit"]
+    with pytest.raises(stg.StorageError, match="^invalid host 'nas\\\\nlocal' — a hostname, IPv4, or \\[IPv6\\]$"):
+        stg.mount_unit({**t, "host": "nas\nlocal"})

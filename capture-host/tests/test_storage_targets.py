@@ -311,19 +311,26 @@ def test_dest_status_local_protocol_accepts_allowed_root(monkeypatch, tmp_path):
     assert s["path"] == str(mp)
 
 
-def test_dest_status_honors_an_explicit_kind_over_the_protocol_default(tmp_path):
-    """An explicit "kind" wins over the protocol's default kind: nfs maps to the mount kind, but a
-    target that declares kind=transfer must take the transfer path — ready, with no filesystem
-    probe at all."""
-    s = st.dest_status({"kind": "transfer", "protocol": "nfs", "mountpoint": str(tmp_path / "archive")})
-    assert s == {"ready": True, "path": None, "checked": None, "reason": None}
+def test_dest_status_reads_the_kind_from_the_protocol_and_never_from_the_target(tmp_path, monkeypatch):
+    """THE PROTOCOL DECIDES, as in `validate`. This test held the opposite until 2026-12-26: an NFS
+    target that said `kind: transfer` was "ready" with no look at its mountpoint, so a stored target
+    with a wrong `kind` showed a ready offload over a folder with no mount."""
+    monkeypatch.setattr(st, "MOUNT_ROOTS", (str(tmp_path),))
+    mp = tmp_path / "archive"
+    mp.mkdir()
+    plain = st.dest_status({"protocol": "nfs", "mountpoint": str(mp)})
+    assert plain["ready"] is False and plain["checked"] == st.CHECK_ISMOUNT
+    assert st.dest_status({"kind": "transfer", "protocol": "nfs", "mountpoint": str(mp)}) == plain
+    ready = {"ready": True, "path": None, "checked": None, "reason": None}
+    assert st.dest_status({"kind": "mount", "protocol": "rsync", "mountpoint": str(mp)}) == ready
 
 
-def test_dest_status_unknown_protocol_falls_back_to_transfer_kind():
-    """The ("transfer",) default is the documented fallback for an unrecognized protocol: the kind
-    resolves to transfer and the target is ready without a filesystem probe — never a crash."""
+def test_dest_status_of_an_unknown_protocol_is_not_ready_and_does_not_raise():
+    """No sender exists for it, so `push_night` refuses it, and "ready" was a promise with nothing behind
+    it. The answer is the refusal, with no filesystem probe and no exception."""
     s = st.dest_status({"protocol": "bogus"})
-    assert s == {"ready": True, "path": None, "checked": None, "reason": None}
+    why = "bogus transfer is not implemented on the box yet — configure it as a mount target, or use rsync"
+    assert s == {"ready": False, "path": None, "checked": None, "reason": why}
 
 
 def test_dest_status_local_protocol_reason_names_the_missing_path(tmp_path):

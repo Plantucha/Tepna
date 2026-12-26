@@ -791,7 +791,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # +`_cpap_note_hand_stop`.
     # 396 → 398 on 2026-12-25: `_queue_link_event` and `_write_link_events`, the LINK rows of each connect and
     # disconnect. Both have their own tests in test_link_event_rows.py, with each fault planted by hand.
-    assert n == 398, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 398 → 400 on 2026-12-26: `_dest_blocker` and `_mirror_unconfirmed`, the question to the storage target
+    # before each copy and in the retention gate. Their tests are in test_storage_target_second_pass.py.
+    assert n == 400, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

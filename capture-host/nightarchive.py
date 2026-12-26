@@ -540,9 +540,16 @@ def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKE
     with the marker's, and the marker is made after the loop. So a file appended after its own copy
     and before the marker carries an mtime OLDER than the marker. The night then reads unchanged, and
     the mirror keeps the short copy until some other write moves a source past the marker. A night
-    that changed during the pass stays unmarked, and the next cycle offers it again."""
+    that changed during the pass stays unmarked, and the next cycle offers it again.
+
+    REFUSES when `dest/<night>` is the night's own folder. Each file there is its own "copy", so the
+    pass would copy nothing and then write the marker, and the retention gate would read one copy as two."""
     src = os.path.join(captures_dir, night)
     dst = os.path.join(dest, night)
+    if same_folder(src, dst):
+        raise OSError(
+            errno.EINVAL, "the destination is the folder that holds the night, so no second copy is made", dst
+        )
     os.makedirs(dst, exist_ok=True)
     copied = 0
     seen: dict[str, tuple[int, int]] = {}
@@ -564,6 +571,32 @@ def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKE
     if _signatures(src, marker) == seen:
         write_marker(src, mount_target(dest), marker)  # mark done so this night is not re-scanned
     return copied
+
+
+def same_folder(a: str, b: str) -> bool:
+    """True when both paths name ONE folder, by device and inode. The comparison is not on the text of
+    the paths, so a symbolic link and a bind mount get the answer of the folder they lead to. A path
+    that is not there names no folder."""
+    try:
+        sa, sb = os.stat(a), os.stat(b)
+    except OSError:
+        return False
+    return (sa.st_dev, sa.st_ino) == (sb.st_dev, sb.st_ino)
+
+
+def is_or_inside(outer: str, path: str) -> bool:
+    """True when `path` IS the folder `outer`, or is a place inside it.
+
+    `realpath` goes first, so a symbolic link gets the answer of the place it points at, and `commonpath`
+    compares whole path components. Two different resolved paths can still name one folder (a bind
+    mount), and `same_folder` finds that case."""
+    rp, ro = os.path.realpath(path), os.path.realpath(outer)
+    return os.path.commonpath([rp, ro]) == ro or same_folder(rp, ro)
+
+
+def dest_in_captures(captures_dir: str, dest: str) -> bool:
+    """True when `dest` IS the captures folder, or is a place inside it. A mirror there is no second copy."""
+    return is_or_inside(captures_dir, dest)
 
 
 def _signatures(night_dir: str, marker: str) -> dict[str, tuple[int, int] | None]:

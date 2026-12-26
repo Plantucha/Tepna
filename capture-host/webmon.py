@@ -31,6 +31,7 @@ import probe_night as _probe
 import muse_athena
 import polar_pmd as pmd  # for SDK_MODE — the feature bit, named once, not spelled "0x9" here
 import polar_psftp
+import nightarchive
 import storage_targets
 import stitch_31d as _stitch
 import alerts
@@ -1942,6 +1943,19 @@ def make_app(
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         except (KeyError, TypeError) as e:
             return web.json_response({"ok": False, "error": f"malformed body: {e}"}, status=400)
+        if tgt is not None and tgt["kind"] == "mount":
+            # A mirror into the captures folder is no second copy: a night copied onto itself moves no
+            # file, and the retention gate would then count one copy as two. Refused before the write.
+            captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
+            if await asyncio.to_thread(nightarchive.dest_in_captures, captures, tgt["mountpoint"]):
+                return web.json_response(
+                    {
+                        "ok": False,
+                        "error": f"mountpoint {tgt['mountpoint']!r} is the captures folder or is inside it — "
+                        f"a copy there is no second copy. Give a folder on a different disk.",
+                    },
+                    status=400,
+                )
         a = cfg.setdefault("archive", {})
         a["enabled"] = bool(body.get("enabled", True)) and tgt is not None
         a["schedule"] = sched
