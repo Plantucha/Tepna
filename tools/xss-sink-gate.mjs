@@ -341,9 +341,9 @@ export const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
-    match: 'sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + \' · highest <strong style="color:var(--status-ok)">\' + hiD +',
+    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · highest <strong>' + hiD +",
     reason:
-      "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(1) or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
+      "the stat line of the weekday card on the Patterns tab, read again on 2026-12-26 when the two days lost their status colour. hiD and loD are names from the in-source array PATTERN_WEEKDAYS, or an empty string. hi and lo are averages through toFixed(1), and hiN and loN are Array.length. The metric name comes from _patLabel(), which looks the key up in PATTERN_METRICS and returns the label of that in-source table, or the literal 'unlisted metric'. So no file name and no parsed cell reaches the markup. The only raw markup is the output of evBadge(), which is MetricRegistry.badge() over that label, and that helper escapes its own attributes."
   },
   {
     file: 'hrvdex-render.js',
