@@ -40,6 +40,8 @@
  * and the PR records the curve.
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 
+import { numberKey } from '../probe-realm.mjs';
+
 export const deps = ['kernel-constants.js', 'clock.js', 'clock-seam.js'];
 
 export function realmGlobals() {
@@ -136,13 +138,13 @@ export function subject(ctx) {
 }
 
 /* ── FINGERPRINTING ──────────────────────────────────────────────────────────────────────────
-   Same normaliser the other batteries use: numbers rounded to 1e-6 so a last-bit difference is not
+   Numbers go through the shared `numberKey` of `probe-realm.mjs`, so a last-bit difference is not
    read as a behaviour change, non-finite numbers kept as themselves (an Infinity IS the difference
    several of these mutants produce), and a throw kept as its message. */
-function s(v) {
+export function s(v) {
   const seen = new WeakSet();
   const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
+    if (typeof x === 'number') return numberKey(x);
     if (x === null || typeof x !== 'object') return x;
     if (seen.has(x)) return '[cyc]';
     seen.add(x);
