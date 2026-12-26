@@ -1313,6 +1313,19 @@
       ].forEach(function (c) {
         T.eq('rail · ' + c[0] + ' to ' + c[1] + ' mg/dL with ' + c[2].join(' and ') + ' readings at the two ends', ends(c[0], c[1], c[2]), c[3]);
       });
+      // The three limits of the pile-up at their exact value, on a floor of 55 mg/dL (Tern #27732): `near` holds the readings beside it.
+      var pile = function (at, near, total) {
+        var v = near.slice();
+        for (var k = 0; k < at; k++) v.push(55);
+        while (v.length < total - 1) v.push(100 + (v.length % 50));
+        return G.detectClampSaturation(v.concat(300)).floor.saturated;
+      };
+      T.eq('pile-up · 3 readings on the end are enough', pile(3, [], 100), true);
+      T.eq('pile-up · 2 readings on the end are not', pile(2, [], 100), false);
+      T.eq('pile-up · a share of exactly 0.3 % is enough', pile(3, [], 1000), true);
+      T.eq('pile-up · a share of 0.27 % is not', pile(3, [], 1100), false);
+      T.eq('pile-up · exactly 2.5 times the bins beside it is enough', pile(5, [56, 56, 57, 57], 100), true);
+      T.eq('pile-up · a reading 0.5 mg/dL inside the end is not on the end', pile(2, [55.5, 55.5, 55.5, 55.5, 55.5], 100), false);
 
       var t0 = Date.UTC(2026, 4, 3, 0, 0, 0);
       var clampOf = function (vals) {
