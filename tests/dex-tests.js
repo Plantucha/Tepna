@@ -172983,6 +172983,24 @@
         var set = CD._synthEdfSet({ oxi: true, cs: true });
         var fr = A.parse('', { edfSets: [set] });
         T.ok('parse(ctx.edfSets) → schema-valid cpap frame', SF.validateFrame(fr).ok, SF.validateFrame(fr).errors.join('; '));
+        /* EDF-2 (board #26739) — the night opens with a set that has no waveform. */
+        var evOnly = { EVE: Object.assign({}, set.EVE, { clock: { t0Ms: set.BRP.clock.t0Ms - 3600000 } }) };
+        var fr2 = A.parse('', { edfSets: [evOnly, set] });
+        T.ok('EDF-2 · a later set with a Flow makes the frame usable', fr2.usable === true && fr2.samples === fr.samples, String(fr2.reason));
+        T.eq('EDF-2 · t0Ms is the start of the set that gave the samples', fr2.t0Ms, set.BRP.clock.t0Ms);
+        T.eq('EDF-2 · both sets still ride the sidecar', fr2.edfSets.length, 2);
+        var flowKey = Object.keys(set.BRP.signals).filter(function (k) {
+          return /^Flow/.test(k);
+        })[0];
+        var badSig = {};
+        badSig[flowKey] = Object.assign({}, set.BRP.signals[flowKey], { calibrated: false });
+        var badSet = { BRP: Object.assign({}, set.BRP, { clock: { t0Ms: set.BRP.clock.t0Ms - 7200000 }, signals: badSig }) };
+        var fr3 = A.parse('', { edfSets: [badSet, set] });
+        T.ok('EDF-2 · an uncalibrated Flow gives way to a readable one', fr3.usable === true && fr3.t0Ms === set.BRP.clock.t0Ms, String(fr3.reason));
+        var fr4 = A.parse('', { edfSets: [evOnly, badSet] });
+        T.ok('EDF-2 · no readable Flow keeps the refusal and names the cause', fr4.usable === false && /UNCALIBRATED/.test(fr4.reason || ''), String(fr4.reason));
+        var fr5 = A.parse('', { edfSets: [evOnly, evOnly] });
+        T.ok('EDF-2 · no Flow at all keeps the refusal of today', fr5.usable === false && /no BRP Flow waveform/.test(fr5.reason || ''), String(fr5.reason));
         T.ok('  … carries the edfSets sidecar CPAPDex.compute() rebuilds the night from', Array.isArray(fr.edfSets) && fr.edfSets.length === 1);
         T.ok('  … samples = the 25 Hz BRP Flow waveform', !!(fr.samples && fr.samples.length) && fr.fs === 25, fr.fs);
         T.ok('  … t0Ms is finite (floating, off the decoded EDF header — not the filename)', isFinite(fr.t0Ms), fr.t0Ms);
