@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2a62dfc6c9fb" data-compute-hash="5aa1ed6949a8">
+<html lang="en" data-manifest-hash="f5d21367c47e" data-compute-hash="68777284dae2">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2aeb4RKKV7xl6o6N12QU5ke+HZm4yJDFI4OoojxnIRU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IOqS7SHRVbAfNEFd3q10rSlFR+Oe+moNPPjaQizTUas=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UOLJkaCARC2ik0MY/wxAOQOzfeptiJNudYZikyR+Q3I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rw/cDgTacZodDcFJ3mx8wQrjUIjt8+VKRbGXSl3Cunw=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yOmtnkbSXoEipc3JGsu7qoRRi9BTpu2+Jd0lLAJI7SQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v4.0.0</title>
@@ -2854,7 +2854,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       <!-- ONE STAGER (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page carried a
            fitted formula beside the net, under a control with two settings. The owner order of
            2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
-      <p class="chart-note">One fitted model ships in this page: a small recurrent net over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
+      <p class="chart-note">One fitted model ships in this page: three small recurrent nets, averaged, over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -2864,10 +2864,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     <div class="section-title" id="egHypno" style="display:none">Hypnogram <span class="st-note">30 s epochs · four classes: wake, light, deep, REM · unscored epochs hatched</span></div>
     <div class="card" id="egHypnoCard" style="display:none"></div>
 
-    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">eleven numbers over the staged series · each absence names its own reason</span></div>
+    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">twelve numbers over the staged series · each absence names its own reason</span></div>
     <div class="card" id="egArchCard" style="display:none"></div>
 
-    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over scored epochs</span></div>
+    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over the epochs with a spectrum</span></div>
     <div class="card" id="egBandsCard" style="display:none"></div>
 
     <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
@@ -2898,10 +2898,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
     <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
-         stage models were fitted on eight open sleep corpora, and two of the three licences ask
+         stage model was fitted on eight open sleep corpora, and two of the three licences ask
          for a notice wherever the fitted numbers go: CC BY 4.0 §3(a)(1) names the six elements
          below, and ODC-By 1.0 §4.3 asks for its own sentence, which this notice gives verbatim.
-         The page inlines two of those model files, so a reader holding the page alone must still
+         The page inlines the one model file, so a reader holding the page alone must still
          be able to read whose data is behind them. CC0 1.0 asks for nothing and its three sets are
          named anyway: a notice that lists only the sets that compel one tells the reader less than
          the truth.
@@ -2913,9 +2913,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
          and the record it reaches are in that table, which §3(a)(2) permits in the place of six
          links on a wellness page. -->
     <p class="chart-note">
-      <b>The stage models are fitted on open sleep data, and this page carries only fitted
+      <b>The stage model is fitted on open sleep data, and this page carries only fitted
       numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the
-      coefficients and the weights FROM the contents of the data sets below; it changed no data set
+      weights FROM the contents of the data sets below; it changed no data set
       and it redistributes none. © 2026 Michal Planicka for those fitted numbers, Apache-2.0.
       Each set is offered by its own creators with no warranty of any kind, and this page passes
       that on.
@@ -6197,7 +6197,7 @@ var EEG_REGISTRY = {
   contactPct: { label:'% Contact', unit:'%', goodDirection:'up', depth:'basic', evidence:'measured',
     cite:'Per-channel contact quality — direct sensor readout' },
   analyzablePct: { label:'% Analyzable', unit:'%', goodDirection:'up', depth:'basic', evidence:'measured',
-    cite:'Analyzable coverage after artifact rejection — direct' },
+    cite:'Epochs with a stage over all epochs, counted directly. A model decides which epochs get a stage, so this is not a measure of artifacts' },
   totalPower: { label:'Total Power', unit:'(amplitude)²', goodDirection:'neutral', depth:'advanced', evidence:'measured',
     cite:'Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel\'s own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²' },
   sampleRate: { label:'Sample rate', unit:'Hz', goodDirection:'neutral', depth:'advanced', evidence:'measured',
@@ -6219,29 +6219,27 @@ var EEG_REGISTRY = {
   sef95: { label:'SEF95', unit:'Hz', goodDirection:'neutral', depth:'advanced', evidence:'measured',
     cite:'Spectral edge frequency — a definition over the same PSD the band shares divide, with no tuned constant and no stage assumption. The 45 Hz ceiling is this engine\'s own, so the answer is an edge of the EXAMINED band and never of the channel' },
   remPct: { label:'REM %', unit:'%', goodDirection:'neutral', depth:'basic', evidence:'experimental',
-    cite:'REM fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so every number taken from the series carries `experimental` and never PSG\'s tier' },
+    cite:'REM fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG\'s tier' },
   spindleDensity: { label:'Spindles', unit:'/min', goodDirection:'up', depth:'research', evidence:'heuristic',
     cite:'Sleep-spindle density (11–16 Hz bursts) — published memory-consolidation marker. The DETECTOR is a relative-envelope rule this suite wrote, and it FAILED its read of 2026-12-24 against the marks of one expert on 8 excerpts. It counts too many spindles: about 7 of 10 detections matched no mark. The read used the rule before its repair at the epoch edges. So the metric carries the suite\'s own tier and never the marker\'s. Marks: DREAMS Sleep Spindles Database, by University of Mons, TCTS Laboratory (Stéphanie Devuyst, Thierry Dutoit), and Université Libre de Bruxelles, CHU de Charleroi Sleep Laboratory (Myriam Kerkhofs); licence CC BY-NC-ND 3.0 Unported' },
   frontalAsym: { label:'FAA', unit:'', goodDirection:'neutral', depth:'research', evidence:'experimental',
     cite:'Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support' },
-  calmScore: { label:'Calm', unit:'', goodDirection:'up', depth:'advanced', evidence:'heuristic',
-    cite:'Calm score — heuristic wellness composite, not a validated EEG metric' },
   hypnogram: { label:'Hypnogram', unit:'', goodDirection:'neutral', depth:'basic', evidence:'experimental',
-    cite:'The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. Three of the fit\'s own thresholds carry no citation this repo verified: the share of an epoch\'s inputs that must be measured before a class is reported, the width of its short running mean and the width of its long one. the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so every number taken from the series carries `experimental` and never PSG\'s tier' },
+    cite:'The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. One of its own thresholds carries no citation this repo verified: the share of an epoch\'s inputs that must be measured before a class is reported. The series comes from three small recurrent nets, averaged, over one EEG channel. Their weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG\'s tier' },
   tst: { label:'TST', unit:'h', goodDirection:'neutral', depth:'basic', evidence:'experimental',
     cite:'Total sleep time from the staged series — it inherits the stager tier, never the clock tier' },
   sleepEff: { label:'SE', unit:'%', goodDirection:'up', depth:'basic', evidence:'experimental',
     cite:'Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake' },
   deepPct: { label:'Deep %', unit:'%', goodDirection:'neutral', depth:'basic', evidence:'experimental',
-    cite:'Deep fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so every number taken from the series carries `experimental` and never PSG\'s tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures' },
+    cite:'Deep fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG\'s tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures' },
   lightPct: { label:'Light %', unit:'%', goodDirection:'neutral', depth:'basic', evidence:'experimental',
-    cite:'Light fraction from the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so every number taken from the series carries `experimental` and never PSG\'s tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number' },
+    cite:'Light fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port\'s agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG\'s tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number' },
   wakePct: { label:'Wake %', unit:'%', goodDirection:'down', depth:'advanced', evidence:'experimental',
     cite:'Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator' },
   sleepLatency: { label:'SOL', unit:'min', goodDirection:'down', depth:'basic', evidence:'experimental',
-    cite:'Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact' },
+    cite:'Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact. With no scored epoch before the onset it has no value, because nobody saw the onset' },
   remLatency: { label:'REM Lat', unit:'min', goodDirection:'neutral', depth:'advanced', evidence:'experimental',
-    cite:'REM latency from the staged hypnogram — it inherits the stager\'s REM tier, and a night with no REM epoch reports the absence with its own reason' },
+    cite:'REM latency from the staged hypnogram, with no value when no scored epoch comes before the onset — it inherits the stager\'s REM tier, and a night with no REM epoch reports the absence with its own reason' },
   waso: { label:'WASO', unit:'min', goodDirection:'down', depth:'basic', evidence:'experimental',
     cite:'Wake after sleep onset from the staged hypnogram. The bounds are STRICT, so wake before onset and wake after the final sleep epoch are not WASO' },
   awakenings: { label:'Awak', unit:'count', goodDirection:'down', depth:'advanced', evidence:'heuristic',
@@ -6252,8 +6250,8 @@ var EEG_REGISTRY = {
     cite:'Band shares conditioned on the staged series. The shares are the established band readout, but the stage that selects each epoch comes from this suite\'s own fit, which no scored reference has measured, so the row carries the suite\'s own tier' },
   stageShifts: { label:'Shifts', unit:'count', goodDirection:'down', depth:'advanced', evidence:'heuristic',
     cite:'Stage-shift count from the staged series. The fragmentation figure once quoted here measured the band-power rule set, which is gone, and NOTHING has yet measured this fit\'s transition count against the simulator\'s planted truth — so the number carries the suite\'s own tier and names no agreement' },
-  remPeriods: { label:'REM Per', unit:'count', goodDirection:'neutral', depth:'advanced', evidence:'experimental',
-    cite:'REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so' },
+  remPeriods: { label:'REM Per', unit:'count', goodDirection:'neutral', depth:'advanced', evidence:'heuristic',
+    cite:'REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so. The merge gap of 5 minutes is a rule of this suite that nothing measured, so the count carries the suite\'s own tier' },
   swaDecay: { label:'SWA Decay', unit:'%/period', goodDirection:'neutral', depth:'research', evidence:'heuristic',
     cite:'The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite\'s own tier' },
   swaDeltaPower: { label:'NREM delta power', unit:'(amplitude)²', goodDirection:'neutral', depth:'research', evidence:'measured',
@@ -6278,7 +6276,7 @@ var EEG_LABEL_ALIAS = {
   'fraction of the recording with all electrodes in good contact':'contactPct',
   'analyzable':'analyzablePct',
   '% analyzable':'analyzablePct',
-  'fraction of the recording usable after artifact rejection':'analyzablePct',
+  'share of the epochs to which the stager gave a stage':'analyzablePct',
   'total spectral power':'totalPower',
   'total power':'totalPower',
   'broadband eeg power over (0, 45] hz, the band the transform sums':'totalPower',
@@ -6316,10 +6314,7 @@ var EEG_LABEL_ALIAS = {
   'frontal alpha asymmetry':'frontalAsym',
   'faa':'frontalAsym',
   'ln(α right) − ln(α left) over frontal channels (af7/af8)':'frontalAsym',
-  'calm score':'calmScore',
-  'calm':'calmScore',
-  'composite relaxation index blended from band ratios':'calmScore',
-  'per-epoch stage series from the fitted stage formula over one eeg channel':'hypnogram',
+  'per-epoch stage series from the fitted stage model over one eeg channel':'hypnogram',
   'total sleep time':'tst',
   'hours of epochs scored light, deep or rem':'tst',
   'sleep efficiency':'sleepEff',
@@ -6358,7 +6353,7 @@ var EEG_LABEL_ALIAS = {
   'count of rem runs, merged across a non-rem gap of up to 5 minutes':'remPeriods',
   'slow-wave activity decline':'swaDecay',
   'swa decay':'swaDecay',
-  'change in nrem delta power per nrem stretch, against the first stretch':'swaDecay',
+  'change in nrem delta power per nrem stretch, against the first measured stretch':'swaDecay',
   'nrem stretch delta power':'swaDeltaPower',
   'nrem delta power':'swaDeltaPower',
   'median delta-band power of the epochs in one nrem stretch':'swaDeltaPower',
@@ -10615,11 +10610,10 @@ global.EegRegistry = {
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
-<!-- The SECOND model's evaluator. It reads the same prepared inputs as the formula — it calls
-     `EEGSTAGE.prepare` rather than carrying a second copy — and it holds the arithmetic of a small
-     two-direction recurrent net and no weight. It must load AFTER the formula's evaluator, because
-     it resolves `EEGSTAGE` and refuses by name without it. Nothing reads it yet: the switch that
-     offers it to a reader is the next unit of
+<!-- The evaluator of the one stage model of this page. It takes its prepared inputs from
+     `EEGSTAGE.prepare` rather than carrying a second copy, and it holds the arithmetic of a small
+     two-direction recurrent net and no weight. It must load AFTER `eegdex-stage-model.js`, because
+     it resolves `EEGSTAGE` and refuses by name without it. Brief:
      `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`. -->
 <script data-inline-src="eegdex-stage-net.js">/*
  * eegdex-stage-net.js — Tepna
@@ -10628,17 +10622,16 @@ global.EegRegistry = {
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  * ═════════════════════════════════════════════════════════════════════════════
- * EEGDex — the evaluator of the stage NET, the second model of the same node.
+ * EEGDex — the evaluator of the stage NET, the one stage model of the node.
  * `window.EEGNET`. Brief: `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`.
  *
  * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
  * A model file of schema `tepna.stage-net/1` carries `mu`, `sd`, the hidden
  * width, the layout of the gates in words, and one tensor set per net. This
  * file holds the ARITHMETIC of that layout and no weight. So a better net is a
- * NEW FILE and no new code, exactly as `eegdex-stage-model.js` is for the
- * formula.
+ * NEW FILE and no new code.
  *
- * ── IT SHARES THE FORMULA'S PREPARED INPUT, AND THAT IS MEASURED ─────────────
+ * ── IT TAKES ITS PREPARED INPUT FROM `EEGSTAGE`, AND THAT IS MEASURED ────────
  * The fit's loader reads 36 columns (the 35 of block `eeg`, then
  * `time_of_night`), counts the absent share of those 36 as `miss`, sets
  * `present` from the whole night, fills every non-finite value with 0 and cuts
@@ -10672,8 +10665,8 @@ global.EegRegistry = {
  * node may not hold two refusal thresholds.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
- * It is not the shipped stager and it surfaces no number. `eegdex-dsp.js` holds
- * the band-power stager, and that stays the default.
+ * It surfaces no number of its own. `stageSeries` of `eegdex-dsp.js` calls it,
+ * and that is the one stage path of the node.
  */
 (function (root) {
   'use strict';
@@ -11253,12 +11246,20 @@ global.EegRegistry = {
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -11417,7 +11418,7 @@ global.EegRegistry = {
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -11798,7 +11799,9 @@ global.EegRegistry = {
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -11926,7 +11929,12 @@ global.EegRegistry = {
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -11939,7 +11947,7 @@ global.EegRegistry = {
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -11993,7 +12001,7 @@ global.EegRegistry = {
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,
@@ -12638,14 +12646,15 @@ global.EegRegistry = {
     return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
   }
 
-  /* ── THE STAGER LIVES IN TWO FILES AND A MODEL FILE ───────────────────────────────────────────
-     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-model.js`
-     evaluates the design blocks and the softmax pass, and the coefficients arrive as data. This
+  /* ── THE STAGER LIVES IN THREE FILES AND A MODEL FILE ──────────────────────────────────────────
+     `eegdex-stage-features.js` computes the 35 inputs per 30 s epoch, `eegdex-stage-net.js`
+     evaluates the nets, `eegdex-stage-model.js` prepares the inputs and holds the refusal rule, and
+     the weights arrive as data. This
      file holds no threshold of its own any more: `stageEpoch`, its fitted `TUNED` block and
      `smoothHypnogram` went with the band-power rule set (owner order 2026-11-25, board #8966).
 
-     NO SECOND SMOOTHER IS OURS TO ADD. The fit reads 5-epoch and 21-epoch means of its own inputs,
-     so a despiker over its output would smooth a series that is already smoothed, and the ECGDex
+     NO SECOND SMOOTHER IS OURS TO ADD. The net reads the whole night in both directions, so each
+     stage already rests on the epochs around it. A despiker would add a rule that nobody fitted, and the ECGDex
      warning about an unconditional despiker deleting every minority-stage singleton applies to any
      such pass. `stageSeries` below is the one stage path, and `analyze` calls it. */
 
@@ -12693,7 +12702,15 @@ global.EegRegistry = {
 
      An NREM stretch is the span from sleep onset or the end of the previous REM period to the start
      of the next REM period, and only its N2 and N3 epochs with a spectrum count. A stretch with no
-     such epoch is EXCLUDED and counted, never entered as a zero. */
+     such epoch is EXCLUDED and counted, never entered as a zero.
+
+     A STRETCH KEEPS ITS NUMBER IN THE NIGHT (Tern #23680, D1). The fit once read the index of the measured
+     list, so a night at 1000, 800, 600 and 400 with its second stretch absent read -30 % per period and
+     not -20. `period` is now the number of the stretch in the night, and the fit reads that number. An
+     edge between two REM periods takes no number when each of its epochs has a stage and none is NREM: it
+     is wake, and no NREM period is there. An edge that holds an unscored epoch can hide NREM, so it keeps
+     its number and counts as excluded. The percentage stays against the first MEASURED stretch: when an
+     earlier stretch is excluded, the line at number 0 is an extrapolation and nobody measured it. */
   var SWA_MIN_EPOCHS = 4; // 2 min of staged NREM, under which a stretch's median is not a stretch
 
   function swaTrend(bands, stages) {
@@ -12725,6 +12742,10 @@ global.EegRegistry = {
       at = spans[i][1];
     }
     if (at < stages.length) edges.push([at, stages.length]);
+    edges = edges.filter(function (edge) {
+      for (var k = edge[0]; k < edge[1]; k++) if (stages[k] == null || stages[k] === 'light' || stages[k] === 'deep') return true;
+      return false;
+    });
     out.population.stretches = edges.length;
     var power = []; // the medians before rounding: the fit reads these
     for (i = 0; i < edges.length; i++) {
@@ -12739,13 +12760,13 @@ global.EegRegistry = {
       out.population.measured++;
       var med = median(vals);
       power.push(med);
-      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
+      out.periods.push({ period: i, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
     }
     if (out.periods.length < 2) {
       out.reason = 'under-two-nrem-stretches';
       return out;
     }
-    /* Least squares over the stretch index, reported against the FIRST stretch so the number is a
+    /* Least squares over the stretch number, reported against the FIRST stretch so the number is a
        percentage and not an amplitude. */
     var n = out.periods.length,
       sx = 0,
@@ -12753,10 +12774,11 @@ global.EegRegistry = {
       sxx = 0,
       sxy = 0;
     for (i = 0; i < n; i++) {
-      sx += i;
+      var num = out.periods[i].period;
+      sx += num;
       sy += power[i];
-      sxx += i * i;
-      sxy += i * power[i];
+      sxx += num * num;
+      sxy += num * power[i];
     }
     var den = n * sxx - sx * sx;
     if (!(den > 0) || !(power[0] > 0)) {
@@ -12834,7 +12856,9 @@ global.EegRegistry = {
      null there and drops out here; it never reads as a zero share.
 
      ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
-     reason `no-epoch-of-stage`. A night where no scored epoch carries bands reads `byStage: null`.
+     reason `no-epoch-of-stage`. A stage that has epochs, none of them with a spectrum, is a different fact and
+     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those with a
+     spectrum, which are the ones behind the shares. A night where no scored epoch carries bands reads `byStage: null`.
      Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
      row, so a reader sees a share over three epochs as a share over three epochs. */
   function stageBands(bands, stages) {
@@ -12847,12 +12871,15 @@ global.EegRegistry = {
       bk = Object.keys(BANDS);
     for (i = 0; i < TRANSITION_KEYS.length; i++) {
       var key = TRANSITION_KEYS[i],
-        rows = [];
+        rows = [],
+        inStage = 0;
       for (j = 0; j < stages.length; j++) {
-        if (stages[j] === key && bands[j] && bands[j].rel) rows.push(bands[j].rel);
+        if (stages[j] !== key) continue;
+        inStage++;
+        if (bands[j] && bands[j].rel) rows.push(bands[j].rel);
       }
       if (!rows.length) {
-        byStage[key] = { epochs: 0, rel: null, reason: 'no-epoch-of-stage' };
+        byStage[key] = { epochs: 0, stageEpochs: inStage, rel: null, reason: inStage ? 'no-spectrum-in-stage' : 'no-epoch-of-stage' };
         continue;
       }
       any += rows.length;
@@ -12866,7 +12893,7 @@ global.EegRegistry = {
           )
         );
       }
-      byStage[key] = { epochs: rows.length, rel: rel, reason: null };
+      byStage[key] = { epochs: rows.length, stageEpochs: inStage, rel: rel, reason: null };
     }
     if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
     return { byStage: byStage, reason: null };
@@ -12899,6 +12926,7 @@ global.EegRegistry = {
       scored = 0,
       unkeyed = 0,
       nullBeforeOnset = false,
+      scoredBeforeOnset = false,
       first = -1,
       last = -1,
       firstRem = -1;
@@ -12911,6 +12939,7 @@ global.EegRegistry = {
       scored++;
       if (tally[st] != null) tally[st]++;
       else unkeyed++;
+      if (first < 0 && !isSleepStage(st)) scoredBeforeOnset = true;
       if (isSleepStage(st)) {
         if (first < 0) first = i;
         last = i;
@@ -12996,10 +13025,16 @@ global.EegRegistry = {
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
       /* EG-8 (residue 2026-12-04-eegdex-rem-latency-zero-over-an-unobserved-onset) · at `first === 0` the record began
          asleep, so no epoch witnessed the onset and both latencies would measure from an instant nobody saw. Both read
-         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset. */
+         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset.
+         D2 (Tern #23680) · epochs with no stage saw nothing more than a record that began asleep. So with no SCORED
+         epoch before the onset both latencies read null too. One scored wake epoch before it keeps the elapsed time,
+         and `unscoredSpans` gives the count beside the number. */
       if (first === 0) {
         absence.latencySleepMin = 'record-began-asleep';
         absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'record-began-asleep';
+      } else if (!scoredBeforeOnset) {
+        absence.latencySleepMin = 'onset-unobserved';
+        absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'onset-unobserved';
       } else {
         arch.latencySleepMin = +(first * minPerEp).toFixed(1);
         if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
@@ -13363,14 +13398,16 @@ global.EegRegistry = {
   }
 
   /* ── §∅ WHAT THIS ENGINE CANNOT MEASURE, AND WHY EACH ONE IS ABSENT ────────────────────────────
-     The node registry declares three metrics that ONE EEG channel over an EDF ingest cannot produce.
+     The node registry declares two metrics that ONE EEG channel over an EDF ingest cannot produce.
      Each refusal carries its OWN reason, never a borrowed one: a null with no reason reads downstream
      as "the recording was absent", which is a different fact from "this instrument cannot see it".
 
-     Two of them are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
+     Both are absent BY DESIGN rather than pending a fix. `contactPct` is the headband contact
      metric and `frontalAsym` needs the two frontal electrodes of that montage; the module header
-     above records the owner's park on that front end, so no ingest here will ever supply them. The
-     third is a composite over the two above, so it inherits their absence and says so.
+     above records the owner's park on that front end, so no ingest here will ever supply them.
+
+     The calm score LEFT this block, the registry and the guide (ruling #25122, card 18). It was a
+     composite with no weights defined, so it named a number that nothing could ever compute.
 
      `spindleDensity` LEFT THIS BLOCK when `detectSpindles` landed. Its refusal read
      `no-spindle-detector`, and that reason is now false, so the row had to go rather than stand as a
@@ -13378,8 +13415,7 @@ global.EegRegistry = {
      every night the detector cannot answer for. */
   var REFUSALS = {
     contactPct: 'no-contact-sidecar',
-    frontalAsym: 'single-channel-ingest',
-    calmScore: 'depends-on-refused-inputs'
+    frontalAsym: 'single-channel-ingest'
   };
 
   function refusalBlock() {
@@ -14223,8 +14259,9 @@ global.EegRegistry = {
         else lostFrames += pendingLost;
         /* ∅ · THE SEAM THE AXIS CANNOT CARRY. A backward host step names no span, so this writes NO
            hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
-           sample offset travels to `analyze`, which refuses the one epoch holding it. */
-        if (gap.backward && clockSeams.length < 64) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
+           sample offset travels to `analyze`, which refuses the one epoch holding it. The list has NO limit
+           (Tern #23727, E1): it is what refuses, and with a limit of 64 the epoch of the 65th step got a stage. */
+        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {
@@ -15737,12 +15774,11 @@ __exports.EEGDSP = window.EEGDSP;
 
      `spindleDensity` LEFT this table when the detector landed: it is a measured row below, and a
      surface that still refused it would say the engine cannot see what it now counts. */
-  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA', calmScore: 'Calm' };
-  var REFUSAL_ORDER = ['contactPct', 'frontalAsym', 'calmScore'];
+  var REFUSAL_LABEL = { contactPct: '% Contact', frontalAsym: 'FAA' };
+  var REFUSAL_ORDER = ['contactPct', 'frontalAsym'];
   var REFUSAL_WHY = {
     'no-contact-sidecar': 'no contact sidecar — the headband montage this metric needs is not ingested',
-    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent',
-    'depends-on-refused-inputs': 'a derived score over the two refusals above'
+    'single-channel-ingest': 'one EEG channel — the frontal pair this metric needs is absent'
   };
 
   /* ∅ · WHY AN ARCHITECTURE NUMBER IS ABSENT, in the reader's words. The DSP's reason keys are the
@@ -15754,7 +15790,7 @@ __exports.EEGDSP = window.EEGDSP;
     'no-rem-epoch': 'no epoch was scored REM',
     'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
     'record-began-asleep': 'the first scored epoch is already sleep, so nothing measured how long sleep took to begin',
-    'onset-unobserved': 'REM is the first sleep seen, after epochs that nobody scored, so the true onset is unknown',
+    'onset-unobserved': 'epochs that nobody scored come before the first sleep seen, so the true onset is unknown',
     'unknown-stage-name': 'the stage model gave a name that this page does not know, so no figure is computed',
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
@@ -15796,6 +15832,33 @@ __exports.EEGDSP = window.EEGDSP;
       num(h, 1) +
       ' h, and this page reads it as one night. Wake during the day counts as WASO and lowers SE, and a nap can set SOL and REM Lat. Cut the record to the night before you read these figures. The 12 h limit for this note is a page rule, not a validated limit.</p>'
     );
+  }
+
+  /* THE CAUTION OF THE TWELVE SUMMARIES (board #25316, #25469; the words are Tern's). A study on a public pool
+     held each summary against a pre-stated agreement rule, and none met it. The line stands above the
+     figures and removes none of them. It prints only when a figure that it names is present: over a card of
+     dashes there is no value to read as an estimate. */
+  function archCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < ARCH_ROWS.length; i++) {
+      if (a[ARCH_ROWS[i][1]] != null) {
+        return '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>';
+      }
+    }
+    return '';
+  }
+
+  /* The short line below the tiles, for the five tiles that repeat a row of that card. It sits INSIDE the grid
+     and spans it, so the fill that clears the tiles also clears the line. */
+  var TILE_CAUTION_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct'];
+  function tileCautionNote(summary) {
+    var a = (summary && summary.architecture) || {};
+    for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
+      if (a[TILE_CAUTION_KEYS[i]] != null) {
+        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.</p>';
+      }
+    }
+    return '';
   }
 
   function num(v, d) {
@@ -16169,7 +16232,7 @@ __exports.EEGDSP = window.EEGDSP;
          series must see what it is not. */
       '<p class="chart-note">' +
       esc(
-        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; three of its own thresholds carry no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported, and the widths of its short and long running means. No blind read has judged this port against an expert score, so every number taken from this series is graded experimental, and no agreement figure stands beside it.' +
+        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the weights of its three nets were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; one of its own thresholds carries no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported. No blind read has judged this port against an expert score, so no number taken from this series is graded above experimental, and no agreement figure stands beside it.' +
           (positionNote(summary) ? ' ' + positionNote(summary) : '')
       ) +
       '</p>' +
@@ -16251,7 +16314,7 @@ __exports.EEGDSP = window.EEGDSP;
       i,
       e,
       why;
-    out = longRecordNote(summary);
+    out = archCautionNote(summary) + longRecordNote(summary);
     for (i = 0; i < ARCH_ROWS.length; i++) {
       e = ARCH_ROWS[i];
       if (a[e[1]] == null) {
@@ -16272,7 +16335,7 @@ __exports.EEGDSP = window.EEGDSP;
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
     else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', sw.reason || 'absent, with no reason given');
-    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, against the first');
+    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
 
@@ -16363,6 +16426,7 @@ __exports.EEGDSP = window.EEGDSP;
     'partial-hole': 'a hole inside an otherwise present epoch',
     'flat-signal': 'the epoch never moves, so it carries no spectrum',
     'no-spectrum': 'the transform returned no power',
+    'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
     'clock-seam': 'the clock stepped back inside the epoch',
@@ -16386,6 +16450,7 @@ __exports.EEGDSP = window.EEGDSP;
     'partial-hole': '#F0A860',
     'flat-signal': '#FFD166',
     'no-spectrum': '#58A6FF',
+    'no-band-power': '#A3E4D7',
     'rail-run': '#E0527F',
     'flat-run': '#C9B037',
     'clock-seam': '#FF8C42',
@@ -16465,7 +16530,8 @@ __exports.EEGDSP = window.EEGDSP;
   }
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
-     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter. */
+     elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
+     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start. */
   function xTicks(H, n, epochSec, t0Ms) {
     var out = '',
       i,
@@ -16474,7 +16540,7 @@ __exports.EEGDSP = window.EEGDSP;
       lab;
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
-      ep = Math.round(frac * (n > 1 ? n - 1 : 0));
+      ep = Math.round(frac * n);
       lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
@@ -16557,6 +16623,7 @@ __exports.EEGDSP = window.EEGDSP;
       body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
       absentCols = 0,
       partialCols = 0,
+      mixedCols = 0,
       refusedEpochs = 0,
       cells = 0;
     /* ONE GROUP PER LEVEL, so the fill and the opacity are written ten times rather than once per
@@ -16582,22 +16649,33 @@ __exports.EEGDSP = window.EEGDSP;
       refusedEpochs += to - from - withBins;
       if (withBins && withBins < to - from) partialCols++;
       if (!withBins) {
-        var why = rows[from].reason || 'no-spectrum';
+        /* D (Tern #24090) — the column once took the reason of its FIRST epoch, so one flat epoch beside
+           seven absent ones read as eight flat epochs. Each reason now takes the share of the column
+           that its epochs hold, and each share names its own count. */
+        var parts = reasonCounts(rows.slice(from, to)),
+          y = P.t,
+          pi;
         absentCols++;
-        body +=
-          '<rect x="' +
-          x.toFixed(1) +
-          '" y="' +
-          P.t +
-          '" width="' +
-          (cw + 0.6).toFixed(1) +
-          '" height="' +
-          (nb * cellH).toFixed(1) +
-          '" fill="' +
-          (ABSENCE_COLOR[why] || C.dim) +
-          '" opacity=".5"><title>' +
-          esc('epochs ' + from + '–' + (to - 1) + ' · ' + (ABSENCE_WHY[why] || why)) +
-          '</title></rect>';
+        if (parts.length > 1) mixedCols++;
+        for (pi = 0; pi < parts.length; pi++) {
+          var why = parts[pi].reason,
+            ph = (nb * cellH * parts[pi].n) / (to - from);
+          body +=
+            '<rect x="' +
+            x.toFixed(1) +
+            '" y="' +
+            +y.toFixed(1) +
+            '" width="' +
+            (cw + 0.6).toFixed(1) +
+            '" height="' +
+            ph.toFixed(1) +
+            '" fill="' +
+            (ABSENCE_COLOR[why] || C.dim) +
+            '" opacity=".5"><title>' +
+            esc('epochs ' + from + '–' + (to - 1) + ' · ' + (parts.length > 1 ? parts[pi].n + ' of ' + (to - from) + ' · ' : '') + (ABSENCE_WHY[why] || why)) +
+            '</title></rect>';
+          y += ph;
+        }
         continue;
       }
       for (j = 0; j < nb; j++) {
@@ -16652,7 +16730,8 @@ __exports.EEGDSP = window.EEGDSP;
           absentCols +
           ' of ' +
           bks.length +
-          ' columns carry no spectrum and are drawn in their own reason’s colour. ' +
+          ' columns carry no spectrum and are drawn in the colour of each reason they hold. ' +
+          (mixedCols ? mixedCols + ' of them hold more than one reason, and each reason takes its share of the height. ' : '') +
           refusedEpochs +
           ' of ' +
           n +
@@ -16665,8 +16744,34 @@ __exports.EEGDSP = window.EEGDSP;
           ' cells.'
       ) +
       '</p>' +
-      absenceLegend(rows, 'Every epoch in this night carries a spectrum.')
+      /* A (Tern #24090) — a row with bins HAS a spectrum, whatever its reason refuses. The reason
+         `no-band-power` refuses the band shares only, so it is no entry of this legend. */
+      absenceLegend(
+        rows
+          .filter(function (r) {
+            return !r.bins;
+          })
+          .map(function (r) {
+            return { reason: r.reason || 'no-spectrum' };
+          }),
+        'Every epoch in this night carries a spectrum.'
+      )
     );
+  }
+
+  /* The reasons of a group of rows with no spectrum, in order of appearance, each with its count. */
+  function reasonCounts(rows) {
+    var out = [],
+      i,
+      j,
+      why;
+    for (i = 0; i < rows.length; i++) {
+      why = rows[i].reason || 'no-spectrum';
+      for (j = 0; j < out.length && out[j].reason !== why; j++);
+      if (j === out.length) out.push({ reason: why, n: 0 });
+      out[j].n++;
+    }
+    return out;
   }
 
   /* The legend the spectrogram and the absence timeline share: one entry per reason PRESENT, with
@@ -16756,6 +16861,8 @@ __exports.EEGDSP = window.EEGDSP;
       series[k] = pts;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">No epoch in this night published a band share.</p>';
+    var noBand = 0;
+    for (i = 0; i < n; i++) if (rows[i].reason === 'no-band-power') noBand++;
     var sx = function (col) {
       return P.l + (bks.length < 2 ? 0 : (col / (bks.length - 1)) * (CH.W - P.l - P.r));
     };
@@ -16802,7 +16909,8 @@ __exports.EEGDSP = window.EEGDSP;
           bks.length +
           ' groups), because a segment drawn across it would claim a share this night never measured. A group that stands alone between two such groups is a dot (' +
           dots +
-          ' per band).'
+          ' per band).' +
+          (noBand ? ' ' + noBand + ' of ' + n + ' epochs have a spectrum and no power in the five bands, so they count as absent here.' : '')
       ) +
       '</p>'
     );
@@ -16813,6 +16921,33 @@ __exports.EEGDSP = window.EEGDSP;
      fits anything: `swa.fit` carries the slope and the intercept that produced the published
      percentage, so the line a reader sees is the line the number came from. A second fit here would
      be a second calculation of one claim, and the two would part the moment either side changed. */
+  /* The number of a stretch in the night, counted from 0. An export from before D1 numbered its measured list, and one
+     with no number at all takes the place in the list. */
+  function swaNumber(per, i) {
+    var k = per[i].period;
+    return typeof k === 'number' && isFinite(k) ? k : i;
+  }
+  /* What the percentage is a percentage OF. When an earlier stretch is excluded, the start of the line is not a
+     measurement, and the row says so. */
+  function swaAgainst(sw) {
+    var per = sw.periods || [],
+      k = per.length ? swaNumber(per, 0) : 0;
+    return k > 0 ? 'against stretch ' + (k + 1) + ', the first measured one; the line before it is an extrapolation' : 'against the first stretch';
+  }
+
+  /* The part of the fit that the chart can show, from the first place to the place `last`. Delta power is never
+     negative, so a straight fit of a steep decay stops where it reaches zero. `null` when no part is above zero. */
+  function swaFitSpan(fit, last) {
+    var at = function (k) {
+        return fit.intercept + fit.slope * k;
+      },
+      zero = fit.slope ? -fit.intercept / fit.slope : 0,
+      a = at(0) < 0 ? zero : 0,
+      b = at(last) < 0 ? zero : last;
+    if (at(0) < 0 && at(last) < 0) return null;
+    return { from: a, to: b, y0: Math.max(0, at(a)), y1: Math.max(0, at(b)), cut: a > 0 || b < last };
+  }
+
   function swaHtml(summary) {
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
@@ -16821,6 +16956,9 @@ __exports.EEGDSP = window.EEGDSP;
     var P = CH.P,
       H = 170,
       ymx = 0,
+      last = swaNumber(per, per.length - 1),
+      stretches = sw.population ? sw.population.stretches : null,
+      slots = stretches > last + 1 ? stretches : last + 1, // an excluded stretch keeps an empty place
       i,
       v;
     for (i = 0; i < per.length; i++) {
@@ -16828,18 +16966,18 @@ __exports.EEGDSP = window.EEGDSP;
       if (v != null && isFinite(v) && v > ymx) ymx = v;
     }
     if (sw.fit) {
-      v = sw.fit.intercept + sw.fit.slope * (per.length - 1);
+      v = sw.fit.intercept + sw.fit.slope * last;
       if (v > ymx) ymx = v;
       if (sw.fit.intercept > ymx) ymx = sw.fit.intercept;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">Every NREM stretch in this night measured no delta power.</p>';
     var span = CH.W - P.l - P.r,
-      bw = (span / per.length) * 0.62,
+      bw = (span / slots) * 0.62,
       sy = function (y) {
         return H - P.b - (y / ymx) * (H - P.t - P.b);
       },
       cx = function (k) {
-        return P.l + ((k + 0.5) / per.length) * span;
+        return P.l + ((k + 0.5) / slots) * span;
       };
     var body = frameOf(H, ymx >= 1 ? num(ymx, 2) : pow(ymx), '0'),
       bars = '',
@@ -16849,7 +16987,7 @@ __exports.EEGDSP = window.EEGDSP;
       if (v == null || !isFinite(v)) continue;
       bars +=
         '<rect x="' +
-        (cx(i) - bw / 2).toFixed(1) +
+        (cx(swaNumber(per, i)) - bw / 2).toFixed(1) +
         '" y="' +
         sy(v).toFixed(1) +
         '" width="' +
@@ -16859,30 +16997,27 @@ __exports.EEGDSP = window.EEGDSP;
         '" fill="' +
         BAND_COLOR.delta +
         '" opacity=".72" rx="2"><title>' +
-        esc('stretch ' + (i + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
+        esc('stretch ' + (swaNumber(per, i) + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
         '</title></rect>';
-      labs += tx(cx(i).toFixed(1), H - 6, String(i + 1), 'middle');
+      labs += tx(cx(swaNumber(per, i)).toFixed(1), H - 6, String(swaNumber(per, i) + 1), 'middle');
     }
     body += bars + labs;
-    if (sw.fit) {
+    var line = sw.fit ? swaFitSpan(sw.fit, last) : null;
+    if (line) {
       body +=
         '<line x1="' +
-        cx(0).toFixed(1) +
+        cx(line.from).toFixed(1) +
         '" y1="' +
-        sy(sw.fit.intercept).toFixed(1) +
+        sy(line.y0).toFixed(1) +
         '" x2="' +
-        cx(per.length - 1).toFixed(1) +
+        cx(line.to).toFixed(1) +
         '" y2="' +
-        sy(sw.fit.intercept + sw.fit.slope * (per.length - 1)).toFixed(1) +
+        sy(line.y1).toFixed(1) +
         '" stroke="#FF6B7A" stroke-width="1.6" stroke-dasharray="5 3"/>';
     }
     var pop = sw.population || {};
     return (
-      row(
-        'SWA Decay',
-        sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period',
-        sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : 'against the first stretch'
-      ) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -16901,19 +17036,25 @@ __exports.EEGDSP = window.EEGDSP;
           (pop.stretches == null ? '—' : pop.stretches) +
           ' measured and ' +
           (pop.excluded == null ? '—' : pop.excluded) +
-          ' excluded. '
+          ' excluded. An excluded stretch keeps its number and its empty place. '
       ) +
       (sw.fit
         ? esc(
-            'The dashed line is the engine’s own least squares, slope ' +
+            (line ? 'The dashed line' : 'The fit') +
+              ' is the engine’s own least squares, slope ' +
               pow(sw.fit.slope) +
               ' a stretch from ' +
               pow(sw.fit.intercept) +
-              ' at the first, which is the fit the percentage above reports. '
+              ' at stretch 1, which is the fit the percentage above reports. ' +
+              (!line
+                ? 'The fit is below zero at each stretch, and power cannot be, so no line is drawn. '
+                : line.cut
+                  ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
+                  : '')
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
       esc(
-        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch. The x axis counts stretches and not hours.'
+        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
       '</p>'
     );
@@ -17187,7 +17328,7 @@ __exports.EEGDSP = window.EEGDSP;
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(summary));
     var title = $('egKPI');
     if (title) title.style.display = '';
     var sn = synthNote(summary);
@@ -17354,7 +17495,7 @@ __exports.EEGDSP = window.EEGDSP;
       b.ratioReason || b.reason || 'refused'
     );
     var grid = $('egKpiGrid');
-    if (grid) setHTML(grid, k);
+    if (grid) setHTML(grid, k + tileCautionNote(v));
     if (anchor) anchor.style.display = '';
     var sn = synthNote(v);
     fill('egHypnoCard', 'egHypno', sn + longRecordNote(v) + hypnoHtml(v, null));
@@ -17415,6 +17556,8 @@ __exports.EEGDSP = window.EEGDSP;
     hypModal: hypModal,
     archHtml: archHtml,
     longRecordNote: longRecordNote,
+    archCautionNote: archCautionNote,
+    tileCautionNote: tileCautionNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
     sqTable: sqTable,
