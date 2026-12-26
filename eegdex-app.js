@@ -228,7 +228,7 @@ import { EEGUI } from './eegdex-render.js';
       var bad = netFault(m);
       if (bad) return { ok: false, refusedNet: true, why: file.name + ' — the net cannot score a night: ' + bad };
       /* The caller loads it: only the caller knows whether the drop is still the newest one. */
-      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded' };
     });
   }
 
@@ -248,13 +248,19 @@ import { EEGUI } from './eegdex-render.js';
      status line: the later write erased the earlier one. So a refused model file beside a night left
      no sentence, or the model's sentence erased the night's channel line. `NIGHT_NOTE` holds the
      night's own line and `MODEL_NOTE` the model file's answer of the same drop; `nightStatus` is the
-     one writer of the night's line and it prints both, whichever read ends first. A new drop empties
-     both, and so does Clear all. */
-  var MODEL_NOTE = '',
+     one writer of the night's line and it prints both, whichever read ends first. A drop with a recording
+     empties both, and so does Clear all. A drop of a model file alone keeps the line of the night on screen.
+
+     `MODEL_NOTE` is a function that gives the text, or nothing. The text says if the model scores a night,
+     and the page can take or lose its night between the read of the model and the last write of the line. */
+  var MODEL_NOTE = null,
     NIGHT_NOTE = '';
+  function modelScores() {
+    return FRAME ? ', and it scores this night in place of the built-in model' : '. The page holds no recording to score, so it scores the next one in place of the built-in model';
+  }
   function nightStatus(msg) {
     NIGHT_NOTE = msg;
-    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
+    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE() : ''));
   }
 
   function fileNames(list) {
@@ -285,8 +291,8 @@ import { EEGUI } from './eegdex-render.js';
     var withRecording = files.length > 0;
     var seq = ++SEQ;
     if (withRecording) NIGHT_SEQ = seq;
-    MODEL_NOTE = '';
-    NIGHT_NOTE = '';
+    MODEL_NOTE = null;
+    if (withRecording || !FRAME) NIGHT_NOTE = '';
     /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
     var moreModels = models.length > 1 ? ' · ' + (models.length - 1) + ' other .json file(s) ignored: ' + fileNames(models.slice(1)) : '';
     if (models.length) {
@@ -309,13 +315,16 @@ import { EEGUI } from './eegdex-render.js';
           if (withRecording) {
             /* …and the export that lost is NAMED on that line: a file the page read and did not
                show is a refusal, and the reader dropped it to see it. */
-            MODEL_NOTE = models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            MODEL_NOTE = function () {
+              return models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            };
             if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
             return;
           }
           NIGHT_SEQ = seq;
           FRAME = null;
           RESULT = null;
+          NIGHT_NOTE = '';
           setExportReady(false);
           EEGUI.renderReview(r.review);
           return;
@@ -323,15 +332,13 @@ import { EEGUI } from './eegdex-render.js';
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();
-        if (!withRecording) {
-          setStatus(r.why + moreModels);
-          return;
-        }
-        /* With a recording in the drop the answer joins the night's line. A night line that is
-           already written is written again with it; one still to come takes it in `showFrame`. */
-        MODEL_NOTE = r.why + moreModels;
+        /* The answer joins the night's line. A night line that is already written is written again with
+           it, also when the model file came alone; one still to come takes it in `showFrame`. */
+        MODEL_NOTE = function () {
+          return r.why + (r.model ? modelScores() : '') + moreModels;
+        };
         if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
-        else setStatus(MODEL_NOTE);
+        else setStatus(MODEL_NOTE());
       });
       if (!files.length) return;
     }
@@ -537,7 +544,7 @@ import { EEGUI } from './eegdex-render.js';
        note holds the demo's line and never that of the night before it. The sentence about an absent
        model stays out of the note, because that model can still arrive. */
     var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
-    MODEL_NOTE = '';
+    MODEL_NOTE = null;
     nightStatus(demoLine);
     if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
     setExportReady(true);
@@ -667,7 +674,7 @@ import { EEGUI } from './eegdex-render.js';
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of
            the page rather than part of the night. */
-        MODEL_NOTE = '';
+        MODEL_NOTE = null;
         NIGHT_NOTE = '';
         setStatus('Cleared.');
       });

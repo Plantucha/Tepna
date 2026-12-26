@@ -1213,7 +1213,7 @@
     }
 
     /* ── §🔒.7 · THE EPOCH TIMES ARE PLACED ON THE HOST AXIS WHEN ONE DISCIPLINES THIS RECORDING ──
-       `i * EPOCH_SEC * 1000` is a DEVICE duration, not a host one: `spe` is `round(EPOCH_SEC * fs)`
+       `i * spe / fs` is a DEVICE duration, not a host one: `spe` is `round(EPOCH_SEC * fs)`
        samples and `fs` counts samples per device-second, so the offset carries the device's whole
        rate error with it. At the measured -49.9 ppm an 8 h night places its last stage transition
        about 1.4 s off the host timeline, and `buildNodeExport` copies these times into
@@ -1233,7 +1233,11 @@
       corrWhy = null,
       devMs = [], // the device time of each epoch start, counted from the first sample
       qc;
-    for (qc = 0; qc < nEp; qc++) devMs.push(qc * EPOCH_SEC * 1000 + holeMsBefore(rec.clockSeams, qc * spe));
+    /* An epoch holds `spe` whole samples. When 30 s is not a whole number of samples, the epoch is not 30 s
+       long, so its start comes from its first sample and the rate. At 99.95 Hz the count of 30 s steps is
+       4.8 s early after 8 h. At a whole number the step stays 30,000 ms exactly, with no rounding error. */
+    var epMs = Math.abs(spe - EPOCH_SEC * fs) < 1e-6 ? EPOCH_SEC * 1000 : (spe / fs) * 1000;
+    for (qc = 0; qc < nEp; qc++) devMs.push(Math.round(qc * epMs) + holeMsBefore(rec.clockSeams, qc * spe));
     if (!hostCorr) corrWhy = 'no-host-disciplined-axis';
     else if (devMs0 === null) corrWhy = 'no-device-anchor';
     else {
@@ -1816,7 +1820,8 @@
           dropped++;
           continue;
         }
-        samp.push(env[i]);
+        /* A sample of a hole entered the filter as 0. It is no background, so it leaves the baseline. */
+        if (!mask[i]) samp.push(env[i]);
       }
       var base = median(samp);
       if (!(base > 0)) {
@@ -1829,7 +1834,7 @@
       /* THE COVERED SAMPLES OF THIS EPOCH, at the full rate. `dropped` above counts the DECIMATED
          samples the baseline left out, which is a quarter of them, so it cannot state a span. */
       var maskedN = 0;
-      if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
+      for (i = from; i < to; i++) if (mask[i] || (rm && rm[i - from])) maskedN++;
       coveredN += to - from - maskedN;
       stageCoveredN[st] += to - from - maskedN;
       /* Runs above the LOW threshold of the epoch each sample lies in. An eligible epoch beside this
@@ -2392,7 +2397,7 @@
        out: this node quotes no rate to gate.
 
        The quantity that DOES carry the drift reaches the bus. `compute` places every epoch at
-       `t0Ms + i * EPOCH_SEC * 1000`, which is device-index arithmetic, and `buildNodeExport` copies
+       `t0Ms + i * spe / fs`, which is device-index arithmetic, and `buildNodeExport` copies
        it into `ganglior_events[].t` and `.tMs`. At -49.9 ppm an 8 h night publishes its last stage
        transition about 1.4 s off the host timeline, so a fusion consumer pairs it against another
        device's beat on the wrong axis. §🔒.7's line is that a drawn axis may be PLACED on the host

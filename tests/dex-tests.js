@@ -4257,7 +4257,7 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
         [
           'activeModel',
           'activeWhy',
@@ -4266,6 +4266,7 @@
           'modelInPlace',
           'takeModel',
           'rescore',
+          'modelScores',
           'nightStatus',
           'fileNames',
           'ignoredNote',
@@ -64437,8 +64438,33 @@
         return q;
       };
       s = tryNet(function () {});
-      T.ok('CONTROL · the shipped net runs, and the line says that it scores', /the fitted net MINE loaded, and it scores/.test(s.said), s.said);
+      T.ok(
+        'CONTROL · the shipped net runs, and with no night the line promises the next one',
+        /the fitted net MINE loaded\. The page holds no recording to score, so it scores the next one/.test(s.said),
+        s.said
+      );
       T.eq('…and it scores the night', s.scored, 'MINE');
+      /* Row 2026-12-24-eegdex-model-line-names-a-night-that-is-not-there. */
+      s = mk(env.EEGNET);
+      var mineNet = JSON.parse(JSON.stringify(env.stageNet));
+      mineNet.id = 'MINE';
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      var nightOnly = s.line();
+      s.drop(file('m.json', JSON.stringify(mineNet)));
+      s.end('m.json');
+      T.ok('a model file alone keeps the line of the night on the page', s.line().indexOf(nightOnly + ' · model file: m.json') === 0, s.line());
+      T.ok('…and it says that it scores this night', /MINE loaded, and it scores this night in place of the built-in model/.test(s.line()), s.line());
+      s = mk(env.EEGNET);
+      s.drop(file('n.edf'), file('m.json', JSON.stringify(mineNet)));
+      s.end('m.json');
+      T.ok('a model read before its night names no night yet', /holds no recording to score/.test(s.line()), s.line());
+      s.end('n.edf');
+      T.ok('…and the line of the night then says that it scores this night', /^n\.edf.*MINE loaded, and it scores this night/.test(s.line()) && !/no recording/.test(s.line()), s.line());
+      s.click('egClear');
+      s.drop(file('m.json', JSON.stringify(mineNet)));
+      s.end('m.json');
+      T.ok('after Clear all the line of the old night does not come back', /^m\.json/.test(s.line()) && /holds no recording/.test(s.line()), s.line());
       [
         [
           'no net list',
@@ -65322,8 +65348,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
-        ['activeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        ['activeModel', 'rescore', 'modelScores', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
@@ -65387,7 +65413,7 @@
       d.F.ingest([{ name: 'a.edf' }]);
       d.refuse = true;
       d.F.ingest([{ name: 'm.json' }]);
-      T.eq('A5 · the model reason is the LAST write, after the render that writes the status line', d.status(), 'model refused: bad schema');
+      T.eq('A5 · the model reason is the LAST write, after the render that writes the status line', d.status(), 'a.edf · channel F7 · model file: model refused: bad schema');
       /* SLX-5 (reviewer item 945, S1) — a model file and a recording in ONE drop. The two reads end in
          no fixed order and each wrote the whole line, so one sentence was lost either way. Each leg
          asserts the line the reader sees at the end. */
@@ -66147,6 +66173,43 @@
       far[Math.round(70 * FS)] = NaN;
       var f = D.detectSpindles(far, FS, hyp);
       T.eq('a hole five seconds away drops neither detection', JSON.stringify([f.spindles.length, f.population.excludedByHole]), JSON.stringify([2, 0]));
+      /* Row 2026-12-24-a-direct-spindle-count-reads-a-hole-as-covered-signal. A hole enters the filter as
+         zeros. With 11 s of zeros in each epoch, the median of the epoch fell and noise became spindles. */
+      var wide = sig.slice(0),
+        ep,
+        rnd = 4242;
+      for (i = 0; i < N; i++) {
+        rnd = (Math.imul(rnd, 1103515245) + 12345) & 0x7fffffff;
+        wide[i] += 20 * (rnd / 2147483648 - 0.5);
+      }
+      var whole = D.detectSpindles(wide.slice(0), FS, hyp);
+      for (ep = 0; ep < 4; ep++) for (i = 0; i < 11 * FS; i++) wide[(ep * 30 + 19) * FS + i] = NaN;
+      var w = D.detectSpindles(wide, FS, hyp);
+      T.eq('the noise night without a hole gives the two bursts', whole.spindles.length, 2);
+      T.eq('a hole of 11 s in each epoch adds no spindle', w.spindles.length, 2);
+      T.eq('…and the covered minutes leave the hole out', JSON.stringify([whole.population.coveredMin, w.population.coveredMin]), JSON.stringify([2, +((4 * 19) / 60).toFixed(2)]));
+      T.eq('…while the eligible minutes do not change', w.population.eligibleMin, whole.population.eligibleMin);
+    });
+
+    /* Row 2026-12-24-an-eeg-epoch-time-drifts-when-30-s-is-not-a-whole-sample-count. */
+    group('EEGDex places an epoch at the time of its first sample', 'eegdex · epoch-time · fractional-rate', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !D.analyze) {
+        T.ok('env.EEGDSP.analyze is present', false, 'missing');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 5, 23, 0, 0);
+      function last(fs) {
+        var spe = Math.round(30 * fs),
+          x = new Float64Array(20 * spe),
+          k;
+        for (k = 0; k < x.length; k++) x[k] = Math.sin(k / 11) * 20 + Math.sin(k / 3.1) * 4;
+        var r = D.analyze({ eeg: x, fs: fs, t0Ms: T0 }, {});
+        return r.hypnogram && r.hypnogram.length === 20 ? r.hypnogram[19].tMs - T0 : r.err || r.hypnogram.length;
+      }
+      T.eq('CONTROL · at 100 Hz epoch 19 starts at 570 s exactly', last(100), 570000);
+      T.eq('at 99.95 Hz an epoch holds 2,999 samples, so epoch 19 starts later', last(99.95), Math.round(((19 * 2999) / 99.95) * 1000));
+      T.eq('at 100.01 Hz an epoch holds 3,000 samples, so epoch 19 starts earlier', last(100.01), Math.round(((19 * 3000) / 100.01) * 1000));
     });
 
     group('EEGDex reads the planted SWA decline and reads a flat night as flat', 'eegdex · swa · pre-stated', function (T) {
