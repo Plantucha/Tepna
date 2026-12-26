@@ -101,12 +101,22 @@ export function runFamily(ctx, fam, subj) {
 
 const hashOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 24);
 
+/** One number of a digest. The rounding hides the last bits, so a mutant that only changes the order of a
+ *  sum stays equal. From 1 up it keeps six decimals: a stamp in ms has 13 digits, and it must keep each one.
+ *  Below 1 it keeps nine significant digits. Six decimals there gave one answer for 3e-7 and 4e-7. */
+export function numberKey(x) {
+  if (!Number.isFinite(x)) return 'N:' + String(x);
+  if (Math.abs(x) < 1) return Number(x.toPrecision(9));
+  const r = Math.round(x * 1e6) / 1e6;
+  return Number.isFinite(r) ? r : x; // above about 1.8e302 the product overflows, and JSON writes that as null
+}
+
 /** The digest of one answer. Each member of a long list and of a typed array is in the hash.
  *  null, NaN, the two infinities, undefined and 0 stay apart. Object keys are sorted. */
 export function digest(v) {
   const seen = new WeakSet();
   const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
+    if (typeof x === 'number') return numberKey(x);
     if (x === undefined) return 'U:undefined';
     if (typeof x === 'bigint') return 'B:' + String(x);
     if (typeof x === 'function') return 'F:' + (x.name || '');
@@ -290,6 +300,13 @@ function selftest() {
   );
   ok('digest · a typed array and a list with equal values differ', digest(new Float64Array([1, 2])) !== digest([1, 2]));
   ok('digest · two typed-array types with equal values differ', digest(new Float64Array(60)) !== digest(new Float32Array(60)));
+  ok('digest · 3e-7 and 4e-7 differ, and so do their negatives', digest(3e-7) !== digest(4e-7) && digest(-3e-7) !== digest(-4e-7), digest([3e-7, 4e-7]));
+  ok('digest · 3e-7 is not 0, and 3e-7 is not -3e-7', digest(3e-7) !== digest(0) && digest(3e-7) !== digest(-3e-7));
+  ok('digest · nine significant digits below 1: the ninth is read, the tenth is not', digest(0.000123456781) !== digest(0.000123456782) && digest(0.0001234567811) === digest(0.0001234567812));
+  ok('digest · the last bits of a sum do not matter, below 1 and above', digest(0.1 + 0.2) === digest(0.3) && digest(1.1 + 2.2) === digest(3.3));
+  ok('digest · from 1 up six decimals are read', digest(1.000001) !== digest(1.000002) && digest(-1.000001) !== digest(-1.000002));
+  ok('digest · two stamps that are 1 ms apart differ, also below zero', digest(1767225600000) !== digest(1767225600001) && digest(-1767225600000) !== digest(-1767225600001));
+  ok('digest · the largest number is not null', digest([Number.MAX_VALUE]) !== digest([null]), digest([Number.MAX_VALUE]));
   ok('digest · a short list is given in full', digest([1, null, 0]) === '[1,null,0]', digest([1, null, 0]));
   ok('digest · a short list keeps undefined and null apart', digest([undefined]) !== digest([null]));
   ok(

@@ -29,6 +29,8 @@
  * rather than ones invented here — it is both a subject and the source of every other family's data.
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 
+import { numberKey } from '../probe-realm.mjs';
+
 export const deps = ['kernel-constants.js', 'clock.js'];
 
 export function realmGlobals() {
@@ -80,7 +82,7 @@ export function subject(ctx) {
 function s(v) {
   const seen = new WeakSet();
   const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
+    if (typeof x === 'number') return numberKey(x);
     if (x === null || typeof x !== 'object') return x;
     if (seen.has(x)) return '[cyc]';
     seen.add(x);
