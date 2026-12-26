@@ -500,6 +500,434 @@ def test_A_REFUSED_NAME_NEVER_MATCHES_A_SAVED_NAME_THAT_IS_REFUSED_TOO(tmp_path)
     assert U.saved_for(str(tmp_path), "c\nd") is None
 
 
+# ── the join at the start of the daemon ───────────────────────────────────────────────────────────
+class Radio:
+    """The helper with a state: `status` tells what the last `join` or `leave` did."""
+
+    def __init__(self, up=False, join_rcs=(), addr="192.0.2.7/24"):
+        self.up, self.join_rcs, self.calls, self.addr = up, list(join_rcs), [], addr
+
+    async def __call__(self, action, args, stdin_text):
+        self.calls.append(action)
+        if action == "status":
+            return 0, "wpa_state=COMPLETED\n" if self.up else "wpa_state=INTERFACE_DISABLED\n", ""
+        if action == "join":
+            self.args = list(args)
+            self.name_hex, self.key, _end = stdin_text.split("\n")
+            rc = self.join_rcs.pop(0) if self.join_rcs else 0
+            self.up = rc == 0
+            return rc, f"wlan0 UP {self.addr}\n", "" if rc == 0 else "did not associate"
+        self.up = False
+        return 0, "down", ""
+
+
+@pytest.fixture(autouse=True)
+def free_radio(monkeypatch):
+    """The lock, the count and the choice are of the process, so each test gets its own."""
+    monkeypatch.setattr(U, "_harvests", 0)
+    monkeypatch.setattr(U, "_owed", False)
+    monkeypatch.setattr(U, "_choice", None)
+    monkeypatch.setattr(U, "_RADIO", asyncio.Lock())
+
+
+def _start(root, radio, between=None):
+    """Run the start join with no real wait. `between(n)` runs in the wait before try `n`."""
+    waits = []
+
+    async def sleep(s):
+        waits.append(s)
+        if between:
+            got = between(len(waits) - 1)
+            if got is not None:
+                await got
+
+    return asyncio.run(U.rejoin_at_start(str(root), sleep=sleep, runner=radio)), waits
+
+
+def test_THE_START_JOINS_THE_NETWORK_THAT_A_PERSON_CONNECTED(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), CAFE_TEXT, PW, ssid_hex=CAFE_HEX)
+    radio = Radio()
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, radio) == ((True, None), [0])
+    assert radio.calls == ["status", "join"]
+    assert (radio.args, radio.name_hex, radio.key) == ([], CAFE_HEX, W.derive_psk("Café", PW))
+    assert "joined" in caplog.text and "WARNING" not in caplog.text
+
+
+def test_A_START_JOIN_WITH_NO_ADDRESS_IS_A_JOIN_WITH_A_WARNING(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, Radio(addr="169.254.7.9/16")) == ((True, None), [0])
+    warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warned == [f"wifi: joined {SSID}, but the link has no address from that network yet"]
+
+
+@pytest.mark.parametrize("wish", [None, False, "yes", 1])
+def test_ONLY_A_STORED_TRUE_IS_A_WISH(tmp_path, free_radio, wish):
+    U.save_network(str(tmp_path), SSID, PW)
+    path = tmp_path / "wifi-uplink.json"
+    rec = json.loads(path.read_text())
+    assert rec.pop("autojoin") is True
+    path.write_text(json.dumps(rec if wish is None else {**rec, "autojoin": wish}))
+    radio = Radio()
+    assert _start(tmp_path, radio) == ((False, None), [0])
+    assert radio.calls == []
+
+
+def test_NOTHING_SAVED_TOUCHES_NO_RADIO(tmp_path, free_radio):
+    radio = Radio()
+    assert _start(tmp_path, radio) == ((False, None), [0])
+    assert radio.calls == []
+
+
+def test_AN_UPLINK_THAT_IS_UP_IS_LEFT_ALONE(tmp_path, free_radio):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio(up=True)
+    assert _start(tmp_path, radio) == ((False, "the uplink is up"), [0])
+    assert radio.calls == ["status"]
+
+
+def test_A_ROUTER_THAT_COMES_BACK_LATE_IS_TRIED_AGAIN(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("INFO"):
+        assert _start(tmp_path, Radio(join_rcs=[6, 6, 0])) == ((True, None), [0, 60, 300])
+    assert caplog.text.count(f"did not come back yet: could not join {SSID}: did not associate") == 2
+
+
+def test_A_NETWORK_THAT_STAYS_AWAY_ENDS_WITH_ONE_WARNING(tmp_path, free_radio, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+    with caplog.at_level("WARNING"):
+        assert _start(tmp_path, Radio(join_rcs=[6] * 9)) == (
+            (False, f"could not join {SSID}: did not associate"),
+            [0, 60, 300, 900],
+        )
+    assert [r.message for r in caplog.records] == [
+        "wifi: the saved network did not come back after the start (could not join HotelWifi: did not associate) — press Connect to try again"
+    ]
+
+
+def test_A_DISCONNECT_BETWEEN_TWO_TRIES_ENDS_THE_JOIN(tmp_path, free_radio):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio(join_rcs=[6])
+    got = _start(tmp_path, radio, lambda n: U.set_autojoin(str(tmp_path), False) and None if n == 1 else None)
+    assert got == ((False, f"could not join {SSID}: did not associate"), [0, 60])
+    assert radio.calls == ["status", "join"]
+
+
+def test_NO_JOIN_WHILE_A_HARVEST_HAS_THE_RADIO_AND_ONE_AFTER_IT(tmp_path, free_radio):
+    """The uplink was down when the harvest took the radio, so its resume restores nothing. The next try
+    of the start does."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Radio()
+    took = []
+
+    async def take():
+        took.append(await U.suspend_for_harvest(str(tmp_path), runner=radio))
+
+    async def give_back():
+        took.append(await U.resume_after_harvest(str(tmp_path), took[0][0], runner=radio))
+
+    got = _start(tmp_path, radio, lambda n: {0: take, 2: give_back}[n]() if n in (0, 2) else None)
+    assert got == ((True, None), [0, 60, 300])
+    assert [t[0] for t in took] == [False, False]
+    assert radio.calls == ["status", "status", "join"], "one status of the harvest, then the one try after it"
+
+
+def test_A_HARVEST_WAITS_FOR_A_JOIN_IN_PROGRESS_AND_THEN_SUSPENDS_IT(tmp_path, free_radio):
+    """Without the wait, the harvest reads "down", takes the radio, and the join then lands on top of the
+    card."""
+    U.save_network(str(tmp_path), SSID, PW)
+
+    async def go():
+        in_join, release = asyncio.Event(), asyncio.Event()
+
+        class Slow(Radio):
+            async def __call__(self, action, args, stdin_text):
+                if action == "join":
+                    in_join.set()
+                    await release.wait()
+                return await super().__call__(action, args, stdin_text)
+
+        radio = Slow()
+        start = asyncio.create_task(U.rejoin_at_start(str(tmp_path), runner=radio))
+        await in_join.wait()
+        harvest = asyncio.create_task(U.suspend_for_harvest(str(tmp_path), runner=radio))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert radio.calls == ["status"], "the harvest asked before the join ended"
+        release.set()
+        return await start, await harvest, radio.calls
+
+    start, harvest, calls = asyncio.run(go())
+    assert start == (True, None) and harvest[0] is True
+    assert calls == ["status", "join", "status", "leave"]
+
+
+def test_A_HARVEST_THAT_NEVER_TOOK_THE_RADIO_GIVES_NOTHING_BACK(tmp_path, free_radio):
+    """A direct read of the card ends while another harvest holds the radio. The count must stay."""
+    radio = Radio()
+
+    async def go():
+        await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        direct = await U.resume_after_harvest(str(tmp_path), None, runner=radio)
+        held = U._harvests
+        for _ in range(2):
+            await U.resume_after_harvest(str(tmp_path), False, runner=radio)
+        return direct, held, U._harvests
+
+    assert asyncio.run(go()) == ((False, "the harvest did not take the radio"), 1, 0)
+
+
+def test_THE_WISH_IS_STORED_BESIDE_THE_KEY_AND_THE_FILE_STAYS_PRIVATE(tmp_path):
+    root = str(tmp_path)
+    assert U.set_autojoin(root, False) is False and not (tmp_path / "wifi-uplink.json").exists()
+    U.save_network(root, SSID, PW)
+    before = U.load_saved(root)
+    assert U.set_autojoin(root, False) is True
+    assert U.load_saved(root) == {**before, "autojoin": False}
+    assert stat.S_IMODE(os.stat(tmp_path / "wifi-uplink.json").st_mode) == 0o600
+    assert U.set_autojoin(root, True) is True and U.load_saved(root) == before
+
+
+def test_A_WISH_THAT_CANNOT_BE_STORED_IS_A_WARNING_AND_NO_CRASH(tmp_path, monkeypatch, caplog):
+    U.save_network(str(tmp_path), SSID, PW)
+
+    def refuse(*_a):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(U, "_write_saved", refuse)
+    assert U.set_autojoin(str(tmp_path), False) is False
+    assert "could not store that the start joins 'HotelWifi': False" in caplog.text
+    assert "read-only file system" in caplog.text
+
+
+# ── a person acts while a card harvest has the radio ──────────────────────────────────────────────
+GUEST = "guest network"
+
+
+class Named(Radio):
+    """The radio with the name of its network: a list of every name that a join asked for."""
+
+    def __init__(self, up=False, join_rcs=()):
+        super().__init__(up, join_rcs)
+        self.joined = []
+
+    async def __call__(self, action, args, stdin_text):
+        if action == "join":
+            name, key, _end = stdin_text.split("\n")
+            self.joined.append((bytes.fromhex(name).decode(), key))
+        return await super().__call__(action, args, stdin_text)
+
+
+def _harvest(root, radio, person, card_ends=True):
+    """One harvest over an uplink that is up. `person()` acts in the middle, then the card lets go."""
+    U.save_network(str(root), SSID, PW)
+
+    async def go():
+        suspended, _why = await U.suspend_for_harvest(str(root), runner=radio)
+        assert suspended is True
+        await person()
+        if card_ends:
+            radio.up = False
+        radio.joined.clear()
+        return await U.resume_after_harvest(str(root), suspended, runner=radio)
+
+    return asyncio.run(go())
+
+
+def test_A_DISCONNECT_DURING_A_HARVEST_STAYS_IN_FORCE_AT_ITS_END(tmp_path, free_radio):
+    radio = Named(up=True)
+    got = _harvest(tmp_path, radio, lambda: U.disconnect(runner=radio))
+    assert got == (False, "a person disconnected the uplink")
+    assert radio.joined == [] and radio.up is False
+    assert U._harvests == 0, "the harvest is over, whatever the person did"
+
+
+def test_A_DISCONNECT_IS_OVER_WHEN_A_LATER_HARVEST_FINDS_THE_UPLINK_UP(tmp_path, free_radio):
+    """The helper can fail to take the uplink down. The next harvest does, so it also gives it back."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        await U.disconnect(runner=radio)
+        radio.up = True
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
+
+    assert asyncio.run(go())[0] is True
+    assert radio.joined == [(SSID, PSK)]
+
+
+def test_A_DISCONNECT_BEFORE_THE_SECOND_OF_TWO_HARVESTS_HOLDS_FOR_BOTH(tmp_path, free_radio):
+    """The second one finds the uplink down, so it cannot end the Disconnect."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        first, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        await U.disconnect(runner=radio)
+        second, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        return [await U.resume_after_harvest(str(tmp_path), s, runner=radio) for s in (first, second)]
+
+    assert asyncio.run(go()) == [
+        (False, "another card harvest has the radio"),
+        (False, "a person disconnected the uplink"),
+    ]
+    assert radio.joined == []
+
+
+@pytest.mark.parametrize("security", [W.SECURED, W.OPEN])
+def test_A_CONNECT_DURING_A_HARVEST_IS_THE_NETWORK_THAT_COMES_BACK(tmp_path, free_radio, security):
+    """With no "remember" the file still names the old network. The harvest put that one back."""
+    radio = Named(up=True)
+    word = "" if security == W.OPEN else "guest word"
+    got = _harvest(tmp_path, radio, lambda: U.connect(GUEST, word, security, runner=radio))
+    assert got[0] is True
+    assert radio.joined == [(GUEST, "OPEN" if security == W.OPEN else W.derive_psk(GUEST, word))]
+
+
+def test_A_CONNECT_DURING_A_HARVEST_THAT_STILL_HOLDS_IS_LEFT_ALONE(tmp_path, free_radio):
+    radio = Named(up=True)
+    got = _harvest(tmp_path, radio, lambda: U.connect(GUEST, "guest word", runner=radio), card_ends=False)
+    assert got == (False, "the uplink is up")
+    assert radio.joined == [] and radio.up is True
+
+
+def test_A_CONNECT_THAT_FAILED_DURING_A_HARVEST_CHOOSES_NOTHING(tmp_path, free_radio):
+    radio = Named(up=True, join_rcs=[1])
+    got = _harvest(tmp_path, radio, lambda: U.connect(GUEST, "guest word", runner=radio))
+    assert got[0] is True
+    assert radio.joined == [(SSID, PSK)]
+
+
+def test_A_FORGET_DURING_A_HARVEST_ALSO_REMOVES_THE_KEY_IN_MEMORY(tmp_path, free_radio):
+    radio = Named(up=True)
+
+    async def person():
+        await U.connect(GUEST, "guest word", runner=radio)
+        U.forget_network(str(tmp_path))
+
+    assert _harvest(tmp_path, radio, person) == (False, "nothing saved to rejoin")
+    assert radio.joined == []
+
+
+def test_A_FORGET_DOES_NOT_END_A_DISCONNECT(tmp_path, free_radio):
+    radio = Named(up=True)
+
+    async def person():
+        await U.disconnect(runner=radio)
+        U.forget_network(str(tmp_path))
+        U.save_network(str(tmp_path), SSID, PW)
+
+    assert _harvest(tmp_path, radio, person) == (False, "a person disconnected the uplink")
+
+
+@pytest.mark.parametrize("act", ["disconnect", "suspend"])
+def test_THE_JOIN_AT_THE_END_OF_A_HARVEST_HOLDS_THE_RADIO(tmp_path, free_radio, act):
+    """A Disconnect that came in the middle of that join lost: the join ended after it."""
+    U.save_network(str(tmp_path), SSID, PW)
+    order = []
+
+    class Slow(Radio):
+        async def __call__(self, action, args, stdin_text):
+            if action == "join":
+                order.append("join starts")
+                await asyncio.sleep(0.01)
+                order.append("join ends")
+            if action == "leave":
+                order.append("leave")
+            return await super().__call__(action, args, stdin_text)
+
+    radio = Slow(up=True)
+
+    async def go():
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        order.clear()
+        back = asyncio.create_task(U.resume_after_harvest(str(tmp_path), suspended, runner=radio))
+        while not order:
+            await asyncio.sleep(0)
+        await (
+            U.disconnect(runner=radio) if act == "disconnect" else U.suspend_for_harvest(str(tmp_path), runner=radio)
+        )
+        await back
+
+    asyncio.run(asyncio.wait_for(go(), 5))
+    assert order == ["join starts", "join ends", "leave"] and radio.up is False
+
+
+@pytest.mark.parametrize("ends", ["the one that suspended ends first", "the one that suspended ends last"])
+@pytest.mark.parametrize("person", ["nobody", "before", "between"])
+def test_OF_TWO_HARVESTS_ONLY_THE_LAST_TO_END_JOINS(tmp_path, free_radio, ends, person):
+    """The nightly loop and a manual pull can overlap. The first to end took the radio from the other."""
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        if person == "before":
+            await U.connect(GUEST, "guest word", runner=radio)
+        a, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        b, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        assert (a, b) == (True, False)
+        if person == "between":
+            await U.connect(GUEST, "guest word", runner=radio)
+            radio.up = False  # the card takes it
+        radio.joined.clear()
+        first, last = (a, b) if "first" in ends else (b, a)
+        early = await U.resume_after_harvest(str(tmp_path), first, runner=radio)
+        assert early == (False, "another card harvest has the radio") and radio.joined == []
+        return await U.resume_after_harvest(str(tmp_path), last, runner=radio)
+
+    assert asyncio.run(go())[0] is True
+    assert [name for name, _key in radio.joined] == [SSID if person == "nobody" else GUEST]
+    assert (U._harvests, U._owed) == (0, False)
+
+
+@pytest.mark.parametrize("person", ["nobody", "connect", "a harvest before"])
+def test_A_LINK_THAT_FAILED_BY_ITSELF_STAYS_DOWN(tmp_path, free_radio, person):
+    U.save_network(str(tmp_path), SSID, PW)
+    radio = Named(up=True)
+
+    async def go():
+        if person == "connect":
+            await U.connect(GUEST, "guest word", runner=radio)
+        if person == "a harvest before":
+            before, _ = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+            await U.resume_after_harvest(str(tmp_path), before, runner=radio)
+        radio.up = False
+        radio.joined.clear()
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
+
+    assert asyncio.run(go()) == (False, "uplink is idle — nothing was suspended")
+    assert radio.joined == []
+
+
+def test_A_CONNECT_DURING_A_HARVEST_THAT_SUSPENDED_NOTHING_ALSO_COMES_BACK(tmp_path, free_radio):
+    radio = Named()
+
+    async def go():
+        suspended, _why = await U.suspend_for_harvest(str(tmp_path), runner=radio)
+        assert suspended is False
+        await U.connect(GUEST, "guest word", runner=radio)
+        radio.up = False
+        radio.joined.clear()
+        return await U.resume_after_harvest(str(tmp_path), suspended, runner=radio)
+
+    assert asyncio.run(go())[0] is True
+    assert [name for name, _key in radio.joined] == [GUEST]
+
+
+def test_A_HARVEST_THAT_COULD_NOT_ASK_FOR_THE_RADIO_HOLDS_NOTHING(tmp_path, free_radio):
+    """Its caller got an exception and no answer, so it gives nothing back."""
+
+    async def broken(*_a):
+        raise RuntimeError("no helper")
+
+    with pytest.raises(RuntimeError, match="no helper"):
+        asyncio.run(U.suspend_for_harvest(str(tmp_path), runner=broken))
+    assert (U._harvests, U._owed) == (0, False)
+
+
 def test_NO_BYTE_OF_THE_NAME_REACHES_THE_HELPER_AS_TEXT():
     """Root writes the name into the config of its supplicant. As hex, no name can add a line to it."""
     name = 'a"\n}\nnetwork={ é'
