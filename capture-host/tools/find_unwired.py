@@ -256,14 +256,6 @@ ALLOW_FUNCS = {
     # speculative: the declarations they write were derived from 386 real SA2 files and are
     # checked against the card by tests/test_cpap_edf_sa2.py. RETIRE when an SA2 sink lands; if
     # the ring is never written into the CPAP tree, DELETE both with these entries.
-    # ── Adapter-visibility log, WRITE half (2026-09-04). PENDING, and the consumer is NAMED.
-    # The gate is exactly right about which two: read_records/visibility/format_visibility are
-    # reachable through main(), the hand-invoked reporter, and these two are not — because nothing
-    # WRITES the log yet. The periodic per-adapter scan that would call them belongs in the daemon,
-    # and that touches production capture, which is an owner call. RETIRE when that scan lands; if
-    # the daemon never collects, DELETE these with ble_visibility itself.
-    "make_record": "ble_visibility — one scan round -> one record, carrying `devices_seen` so a rate is computable later. PENDING the daemon's periodic per-adapter scan; the reader half (main()) is live and hand-invoked today",
-    "append_record": "ble_visibility — appends a record to the JSONL log. PENDING the same daemon scan as make_record; deliberately separate from it so the record format is testable without touching a file",
     "build_sa2": "cpap_edf — writes the ResMed SA2 oximetry container the AS11 leaves empty when no wired sensor is attached. PENDING an SA2 sink that feeds it from the O2Ring; delete with declaration_matches if that never lands",
     "device_start_from_host": "cpap_edf — the ONE boundary where an SA2 crosses from the host-stamped ring onto the AS11's device axis, so it lands beside its device-stamped BRP (Clock Contract §7/§12). Unwired for the SAME reason as build_sa2 above: no SA2 sink exists yet. It is deliberately NOT inlined into build_sa2 — the builder stays a pure encoder under declare-never-correct, and this refuses on an unmeasured offset rather than writing a well-formed file wrong by an unknown amount. RETIRE with build_sa2; if the ring is never written into the CPAP tree, delete all three together.",
     "declaration_matches": "cpap_edf — diffs a real file's signal block against the derived cpap_edf_dict. Used by the card test today; PENDING a runtime check that verifies a written EDF against the dictionary before it reaches the harvest tree",
@@ -1130,7 +1122,7 @@ def scan(root: "str | None" = None) -> dict:
             # already-ships. An ENTRY POINT is exempt from scan 6, so the day a module grows
             # `if __name__ == "__main__"` its entry stops being able to match — it excuses nothing
             # from then on, and scoping this to the candidate set would hide exactly that case.
-            # Measured 2026-11-04: `unseal` and `ble_visibility` had both grown one, and both entries
+            # Measured 2026-11-04: `unseal` and one more module had both grown one, and both entries
             # sat spent and green because ALLOW_MODULES was in NO staleness table at all.
             "ALLOW_MODULES": pop_modules,
         }[label]

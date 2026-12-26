@@ -169,10 +169,10 @@ def read_ledger(root: str) -> list[dict]:
             #     then fails on string indices. It MASQUERADES.
             # Both measured on main before this gate was written.
             #
-            # Skipped SILENTLY, matching the `except ValueError` above rather than the louder rule in
-            # `ble_visibility.read_records`: this module has no logger and no print by design, and the
-            # ledger's authority question is "which rows committed a round", to which a foreign line is
-            # a settled no rather than a gap in a population being counted.
+            # Skipped SILENTLY, matching the `except ValueError` above and not a louder rule that counts the
+            # bad lines: this module has no logger and no print by design, and the ledger's authority
+            # question is "which rows committed a round", to which a foreign line is a settled no rather
+            # than a gap in a population being counted.
             if not isinstance(obj, dict):
                 continue
             rows.append(obj)

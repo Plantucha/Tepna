@@ -93,7 +93,7 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # pass by having already got the answer; the `len(cells) <= col` bound on a row carrying exactly `col`
 # cells; and the DST-seam log, whose arguments are the only trace a seam leaves, now asserted through
 # caplog for both its count and its values). The 8 declared here are the open()/strip keyword family
-# this ledger already carries for ble_visibility.py and writers.py, with the LC_ALL=C probe re-run.
+# this ledger already carries for writers.py, with the LC_ALL=C probe re-run.
 # ⚠️ One of them differs from its writers.py twin and the entry says so: dropping `errors="replace"` is
 # NOT killable on STARTS.csv (ASCII fields only) where it IS killable on the arrival sidecar's header
 # (device bytes) — the same keyword, two files, two answers.
@@ -279,7 +279,6 @@ RATCHET = {
     "as11_link.py": 4,
     "as11_pull.py": 2,
     "battery_history.py": 1,
-    "ble_visibility.py": 4,
     "blind_spots.py": 1,
     "bonding.py": 4,
     "clock.js": 0,
