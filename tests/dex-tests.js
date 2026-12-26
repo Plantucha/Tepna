@@ -78698,11 +78698,12 @@
         T.skip('the PulseDex render and registry sources', 'sources not provided in this runner');
         return;
       }
-      var row = /\n\s*(\['Total Power', r\.tp,[^\n]*\]),\n/.exec(rnd);
-      T.ok('the Total Power row is extractable', !!row, row ? 'found' : 'the anchor stopped matching');
-      if (row) {
+      var row = /\n\s*(\['Total Power', _tpTxt\(r\.tp\),[^\n]*\]),\n/.exec(rnd),
+        tpFn = /\nconst _tpTxt = [^\n]*\n/.exec(rnd);
+      T.ok('the Total Power row is extractable', !!(row && tpFn), row && tpFn ? 'found' : 'the anchor stopped matching');
+      if (row && tpFn) {
         var note = function (basis) {
-          return new Function('r', 'return ' + row[1] + ';')({ tp: 100, specBasis: basis })[5];
+          return new Function('r', tpFn[0] + 'return ' + row[1] + ';')({ tp: 100, specBasis: basis })[5];
         };
         T.eq('window medians: the row names the sum of the three', note('window-median'), 'VLF + LF + HF power — the sum of the three window medians');
         T.eq('one spectrum: the row names the three bands and no median', note('whole-record'), 'VLF + LF + HF power');
@@ -146913,7 +146914,7 @@
       );
       T.ok(
         'PpgDex · the page line holds the absent and the refused parts of the merged list',
-        /parsed = DSP\.mergeMultipart\(parsed\);[^\n]*\n\s*showPartGap\(\[absentText, DSP\.partsRefusedText\(parsed\)\]/.test(ppg),
+        /parsed = DSP\.mergeMultipart\(parsed\);[^\n]*\n\s*showPartGap\(\[seq < VIEW_SEQ \? partGapText\(\) : '', absentText, DSP\.partsRefusedText\(parsed\)\]/.test(ppg),
         'the sentence is not built from the merge'
       );
       T.ok('ECGDex · the analysis keeps the parts', /r\.fileParts = fileParts \|\| null;[^\n]*\n\s*RESULT = r;/.test(ecg), 'no carry after analyze');
@@ -202169,7 +202170,8 @@
             T.ok('#25122 · the table has no row named Health', !full.row('Health'));
             // #25157 · the CSV row is built by the shipped function: the Health cell is absent, and a measured cell stands.
             var rowSrc = /\nfunction wtRowObj\(r\) \{[\s\S]*?\n\}\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
-            var csvRow = rowSrc ? new Function(rowSrc[0] + 'return wtRowObj;')()({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
+            var tpSrc = /\nconst _tpTxt = [^\n]*\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
+            var csvRow = rowSrc && tpSrc ? new Function(tpSrc[0] + rowSrc[0] + 'return wtRowObj;')()({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
             T.eq('#25157 · the Welltory CSV row has no Health value, and keeps the rMSSD', ['Health' in csvRow, csvRow.rMSSD].join(' '), 'false 41');
             T.eq('PULSE-4 control · …and Clean signal is ok', full.row('Clean signal')[4], 'ok');
             var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
