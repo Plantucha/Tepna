@@ -494,6 +494,15 @@ def test_a_file_that_keeps_its_size_or_goes_away_makes_the_night_go_again(box, m
     assert nightarchive.pending_nights(cap, set()) == [N1]
 
 
+def test_a_file_with_a_new_size_and_its_old_time_makes_the_night_go_again(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    _mark(cap, "folder", monkeypatch)
+    assert nightarchive.pending_nights(cap, set()) == []
+    _put(cap, N1, {"a.txt": "xy"}, at=T0)
+    assert nightarchive.pending_nights(cap, set()) == [N1]
+
+
 def test_a_file_with_a_time_after_the_marker_does_not_make_an_unchanged_night_go_each_time(box, monkeypatch):
     cap, _ = box
     _put(cap, N1, {"a.txt": "x"}, at=T0 + 20_000)
