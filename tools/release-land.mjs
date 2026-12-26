@@ -1290,12 +1290,12 @@ function restamp(argv) {
   try {
     facts = restampFacts(old);
   } catch (e) {
-    console.error('RESTAMP REFUSED (unreadable): ' + String(e.message || e).split('\n')[0]);
+    console.error('restamp refused (unreadable): ' + String(e.message || e).split('\n')[0]);
     return 1;
   }
   const no = restampRefusal(facts);
   if (no) {
-    console.error('RESTAMP REFUSED (' + no.reason + '): ' + no.why);
+    console.error('restamp refused (' + no.reason + '): ' + no.why);
     return 1;
   }
   const st = newState(argv);
@@ -1454,7 +1454,7 @@ function main(argv) {
       return 1;
     }
     if (liveRun(st)) {
-      console.error('RESUME REFUSED (run-live): the run of v' + st.to + ' is alive (process ' + st.pid + '); stop it first');
+      console.error('resume refused (run-live): the run of v' + st.to + ' is alive (process ' + st.pid + '); stop it first');
       return 1;
     }
     st.failed = null;
