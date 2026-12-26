@@ -143,6 +143,7 @@ class Decision:
         "leak",
         "leak_state",
         "fg_raw",
+        "baseline_late",
     )
 
     def as_row(self) -> str:
@@ -163,6 +164,7 @@ class Decision:
             "leak": ev.get("leak"),
             "leak_state": ev.get("leak_state"),
             "fg_raw": ev.get("fg_raw"),
+            "baseline_late": ev.get("baseline_late"),
         }
         return ";".join("" if cells[f] is None else str(cells[f]) for f in self.ROW_FIELDS)
 
@@ -198,6 +200,8 @@ class CPAPSessionSupervisor:
         # LastTherapyUseDateTime marker captured at session start; a strictly-greater later
         # value is the device's own "this session ended" verdict.
         self._baseline_use: int | None = None
+        # "late" when the start read held no marker and a later Therapy read gave the baseline; else None.
+        self._baseline_late: str | None = None
         # Host-ms at which the current uninterrupted Standby run began (fallback-stop timer).
         self._standby_since_ms: int | None = None
 
@@ -238,8 +242,21 @@ class CPAPSessionSupervisor:
                 "fg_raw": obs.fg_raw,
                 "baseline_use": self._baseline_use,
                 "standby_since_ms": self._standby_since_ms,
+                "baseline_late": self._baseline_late,
             },
         )
+
+    def _stop(self, obs: Observation, *, prior: SessionState, trigger: str, confidence: str) -> Decision:
+        """Close the session. The Decision is built BEFORE the two drivers are cleared, so the row names
+        the baseline and the Standby run that caused the stop."""
+        self._state = SessionState.IDLE
+        decision = self._decide(
+            obs, prior=prior, transition="stop", action="stop_capture", trigger=trigger, confidence=confidence
+        )
+        self._baseline_use = None
+        self._baseline_late = None
+        self._standby_since_ms = None
+        return self._emit(decision)
 
     def observe(self, obs: Observation) -> Decision:
         prior = self._state
@@ -297,23 +314,17 @@ class CPAPSessionSupervisor:
             and obs.last_therapy_use is not None
             and obs.last_therapy_use > self._baseline_use
         ):
-            self._state = SessionState.IDLE
-            self._baseline_use = None
-            self._standby_since_ms = None
-            return self._emit(
-                self._decide(
-                    obs,
-                    prior=prior,
-                    transition="stop",
-                    action="stop_capture",
-                    trigger="device_verdict",
-                    confidence="confirmed",
-                )
-            )
+            return self._stop(obs, prior=prior, trigger="device_verdict", confidence="confirmed")
 
         # FGState==Therapy → still running; clear any Standby-blip timer (mask-on recovery).
         if obs.fg_state == TherapyState.THERAPY:
             self._standby_since_ms = None
+            # The start read held no marker: take the first one that comes during Therapy. The marker only
+            # goes up, so a late baseline is never below the true one and cannot cause a false stop. A
+            # Standby read gives none: its marker can already hold the end of THIS session.
+            if self._baseline_use is None and obs.last_therapy_use is not None:
+                self._baseline_use = obs.last_therapy_use
+                self._baseline_late = "late"
             return self._emit(
                 self._decide(
                     obs,
@@ -344,9 +355,6 @@ class CPAPSessionSupervisor:
                     )
                 )
             if obs.host_ms - self._standby_since_ms >= self.stop_debounce_ms:
-                self._state = SessionState.IDLE
-                self._baseline_use = None
-                self._standby_since_ms = None
                 # No pressure read is no corroboration: the stop rests on FGState alone.
                 if obs.mask_pressure is None:
                     confidence = "fgstate_only"
@@ -354,16 +362,7 @@ class CPAPSessionSupervisor:
                     confidence = "conflicted"
                 else:
                     confidence = "corroborated"
-                return self._emit(
-                    self._decide(
-                        obs,
-                        prior=prior,
-                        transition="stop",
-                        action="stop_capture",
-                        trigger="sustained_standby",
-                        confidence=confidence,
-                    )
-                )
+                return self._stop(obs, prior=prior, trigger="sustained_standby", confidence=confidence)
             return self._emit(
                 self._decide(
                     obs,

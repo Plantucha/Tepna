@@ -352,7 +352,7 @@ def test_every_field_of_every_decision_through_a_device_verdict_stop():
         (_obs(T0 + 4, fg=TherapyState.STANDBY, use=100), (A, A, None, None, "standby_pending", "held", 100, T0 + 4)),
         (
             _obs(T0 + 5, fg=TherapyState.STANDBY, use=101),
-            (A, I, "stop", "stop_capture", "device_verdict", "confirmed", None, None),
+            (A, I, "stop", "stop_capture", "device_verdict", "confirmed", 100, T0 + 4),
         ),
     ]
     for obs, want in seq:
@@ -373,8 +373,54 @@ def test_every_field_of_every_decision_through_a_sustained_standby_stop():
         (_obs(T0 + 3, fg=TherapyState.STANDBY, use=100), (A, A, None, None, "standby_pending", "held", 100, T0 + 2)),
         (
             _obs(T0 + 2 + 40_000, fg=TherapyState.STANDBY, use=100),
-            (A, I, "stop", "stop_capture", "sustained_standby", "fgstate_only", None, None),
+            (A, I, "stop", "stop_capture", "sustained_standby", "fgstate_only", 100, T0 + 2),
         ),
     ]
     for obs, want in seq:
         assert _fields(sup.observe(obs)) == want, obs
+
+
+# --- the baseline: named on the stop, taken late when the start read had none ------------------
+
+
+def test_a_stop_names_its_drivers_and_the_next_session_starts_without_them():
+    """The row of a stop holds the baseline that caused it, and the next start holds only its own."""
+    sup = CPAPSessionSupervisor()
+    sup.observe(_obs(T0, fg=TherapyState.THERAPY, use=100))
+    stop = sup.observe(_obs(T0 + 1, fg=TherapyState.STANDBY, use=101))
+    assert dict(zip(Decision.ROW_FIELDS, stop.as_row().split(";")))["baseline_use"] == "100"
+    idle = sup.observe(_obs(T0 + 2, fg=TherapyState.STANDBY, use=101))
+    assert idle.evidence["baseline_use"] is None and idle.evidence["standby_since_ms"] is None
+
+
+def test_a_marker_unread_at_the_start_is_taken_from_the_next_therapy_read():
+    """One unread marker at the start switched the device's own verdict off for the whole session."""
+    sup = CPAPSessionSupervisor()
+    start = sup.observe(_obs(T0, fg=TherapyState.THERAPY, use=None))
+    assert start.evidence["baseline_use"] is None and start.evidence["baseline_late"] is None
+    still = sup.observe(_obs(T0 + 1, fg=TherapyState.THERAPY, use=None))
+    assert still.evidence["baseline_late"] is None
+    late = sup.observe(_obs(T0 + 2, fg=TherapyState.THERAPY, use=100))
+    assert (late.transition, late.evidence["baseline_use"], late.evidence["baseline_late"]) == (None, 100, "late")
+    stop = sup.observe(_obs(T0 + 3, fg=TherapyState.STANDBY, use=101))
+    assert (stop.trigger, stop.evidence["baseline_late"]) == ("device_verdict", "late")
+    assert stop.as_row().split(";")[-1] == "late"
+    # The next session has its marker in time, so its row does not say "late".
+    again = sup.observe(_obs(T0 + 4, fg=TherapyState.THERAPY, use=101))
+    assert (again.transition, again.evidence["baseline_late"]) == ("start", None)
+
+
+def test_a_marker_read_in_time_is_never_replaced_or_called_late():
+    sup = CPAPSessionSupervisor()
+    sup.observe(_obs(T0, fg=TherapyState.THERAPY, use=100))
+    d = sup.observe(_obs(T0 + 1, fg=TherapyState.THERAPY, use=99))
+    assert (d.evidence["baseline_use"], d.evidence["baseline_late"]) == (100, None)
+
+
+def test_a_standby_read_gives_no_baseline():
+    """Its marker can already hold the end of this session, and then the verdict would never come."""
+    sup = CPAPSessionSupervisor()
+    sup.observe(_obs(T0, fg=TherapyState.THERAPY, use=None))
+    for fg in (TherapyState.STANDBY, None):
+        d = sup.observe(_obs(T0 + 1, fg=fg, use=101))
+        assert d.evidence["baseline_use"] is None and d.evidence["baseline_late"] is None

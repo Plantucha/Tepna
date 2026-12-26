@@ -109,10 +109,10 @@ def test_the_journal_names_a_word_this_box_does_not_know():
     assert cells["fg_state"] == "" and cells["fg_raw"] == "MaskFit" and cells["reachable"] == "True"
 
 
-def test_the_raw_word_is_the_LAST_column_and_blank_on_a_failed_poll():
-    assert Decision.ROW_FIELDS[-1] == "fg_raw"
+def test_the_raw_word_is_a_TAIL_column_and_blank_on_a_failed_poll():
+    assert Decision.ROW_FIELDS[-2:] == ("fg_raw", "baseline_late")
     row = R.UnreachableRow(T0, "OSError").as_row().split(";")
-    assert len(row) == len(Decision.ROW_FIELDS) and row[-1] == ""
+    assert len(row) == len(Decision.ROW_FIELDS) and row[-2:] == ["", ""]
 
 
 # ── 3 · a cycle that saw nothing breaks the Standby run ───────────────────────────────────────────

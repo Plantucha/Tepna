@@ -255,6 +255,27 @@ def test_AN_UNRECOGNISED_CLASS_WITH_ABSENCE_WORDING_IS_STILL_AN_ABSENCE():
     assert B.classify_failure(Exception("no device with that address")) == B.ABSENT
 
 
+def test_a_radio_that_bluez_does_not_have_is_not_an_absent_device():
+    """bleak's own text for a radio that is gone also says "not found". Nothing looked through it, so a
+    clean miss on the other radio must not become a sweep of two."""
+    gone = B.classify_failure(RuntimeError("adapter 'hci1' not found"))
+    assert gone == B.NO_RADIO
+    absent, why = B.absence_verdict([("hci0", B.ABSENT), ("hci1", gone)])
+    assert not absent and "hci1=no-radio" in why
+
+
+def test_no_bluetooth_socket_is_not_an_absent_device():
+    """The CLASS name `FileNotFoundError` holds "notfound", whatever the message says."""
+    assert B.classify_failure(FileNotFoundError(2, "No such file or directory")) == B.OTHER
+
+
+def test_a_plain_error_from_a_device_that_answered_is_not_an_absence():
+    """The same case as `_REACHED_TYPES`, when bleak raises it as a plain error."""
+    for what in ("characteristic", "descriptor"):
+        e = RuntimeError(f"{what} at /org/bluez/hci0/dev_X/service0001 not found, device may be disconnected")
+        assert B.classify_failure(e) == B.OTHER, what
+
+
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 # Owner issue #2170: "the configured adapter has answered 0 of 755 discoveries, and the failover uses
 # the wearables radio." The issue could not establish WHY hci0 never answers — and the reason is that

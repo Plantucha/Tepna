@@ -715,12 +715,12 @@ def test_a_FAILED_PRIMARY_READ_NEVER_ASKS_FOR_Leak():
 
 def test_the_tail_columns_leave_every_POSITIONAL_READER_untouched():
     """Every reader of this journal takes `[0]`, `[5]`, `[7]`, `[8]` behind a `len(parts) < 9` guard,
-    so the three later columns must sit at the END and nowhere else."""
+    so the four later columns must sit at the END and nowhere else."""
     import cpap_live
     import cpap_stream_watch
     from cpap_supervisor import Decision
 
-    assert Decision.ROW_FIELDS[-3:] == ("leak", "leak_state", "fg_raw")
+    assert Decision.ROW_FIELDS[-4:] == ("leak", "leak_state", "fg_raw", "baseline_late")
     assert Decision.ROW_FIELDS[:9][0::8] == ("host_ms", "fg_state")
     get_items, _seen = _leak_seam(THERAPY_GR, {"Leak": 12.5})
     decision, _calls = _poll_with(get_items)

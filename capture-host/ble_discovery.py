@@ -36,10 +36,13 @@
 
 from __future__ import annotations
 
-__all__ = ["ABSENT", "CONTENDED", "OTHER", "classify_failure", "discovery_order", "absence_verdict"]
+import re
+
+__all__ = ["ABSENT", "CONTENDED", "NO_RADIO", "OTHER", "classify_failure", "discovery_order", "absence_verdict"]
 
 ABSENT = "absent"  # the scan ran and the device was not there
 CONTENDED = "contended"  # the scan could not run — the radio was busy, wedged, or unanswered
+NO_RADIO = "no-radio"  # bluez does not have this adapter, so nothing looked
 OTHER = "other"  # anything else; treated as contention-shaped for retry, but named as itself
 
 # Substrings of the exception TEXT/class that mean "this adapter could not answer", as opposed to
@@ -105,9 +108,15 @@ _ABSENCE_TYPES = ("bleakdevicenotfounderror",)
 # attempt to be ABSENT, so OTHER blocks a sweep exactly as CONTENDED does.
 _REACHED_TYPES = ("bleakcharacteristicnotfounderror",)
 
+# The same two meanings when bleak gives them a plain `BleakError`, so only the text tells them apart
+# (bleak 3.0.2, `backends/bluezdbus/manager.py`): `adapter 'hci1' not found` is about the RADIO, and
+# `characteristic at <path> not found, device may be disconnected` comes from a device that answered.
+_NO_RADIO_TEXT = re.compile(r"\badapter '[^']*' not found")
+_REACHED_TEXT = re.compile(r"\b(?:characteristic|descriptor) at \S+ not found")
+
 
 def classify_failure(exc) -> str:
-    """`ABSENT` | `CONTENDED` | `OTHER` for one adapter's attempt. PURE.
+    """`ABSENT` | `CONTENDED` | `NO_RADIO` | `OTHER` for one adapter's attempt. PURE.
 
     🔴 THE DISCRIMINATOR THE POLL USED TO SWALLOW. "The scan ran and found nothing" and "the scan
     could not run" need OPPOSITE responses — the first is evidence about the device, the second is
@@ -156,6 +165,10 @@ def classify_failure(exc) -> str:
         return OTHER  # we CONNECTED; whatever failed after that is not an absence
     if type(exc).__name__.lower() in _ABSENCE_TYPES:
         return ABSENT  # ...otherwise an unambiguous type outranks timeout WORDING
+    if _NO_RADIO_TEXT.search(text):
+        return NO_RADIO  # the words "not found" are about the adapter, not about the device
+    if isinstance(exc, FileNotFoundError) or _REACHED_TEXT.search(text):
+        return OTHER  # no D-Bus socket to ask, or a device that answered — neither one is an absence
     if any(m in text for m in _CONTENTION_AMBIGUOUS):
         return CONTENDED
     if any(m in text for m in _ABSENCE):

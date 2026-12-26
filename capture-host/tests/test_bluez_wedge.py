@@ -286,9 +286,29 @@ def test_A_REFUSED_POLL_WITH_NO_CLOCK_IS_NOT_A_NEGATIVE_UNTIL_THE_WINDOW_IS_SHOW
     # A poll at the window's end proves it elapsed; one past the end does too, and neither is evidence.
     end = T0 + W.RECOVERY_WINDOW_S * 1000
     assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end, False)])[0] == W.NOT_RETURNED
-    assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end + 60_000, True)])[0] == W.NOT_RETURNED
-    # A clock at the window's end proves it too.
-    assert W.recovery_outcome(T0, [(T0 + 5_000, False)], now_ms=end)[0] == W.NOT_RETURNED
+    assert W.recovery_outcome(T0, [(T0 + 5_000, False), (end + 60_000, True)])[0] == W.UNKNOWN
+    # A clock at the window's end proves it too, and the early refusal is still no evidence.
+    out, why = W.recovery_outcome(T0, [(T0 + 5_000, False)], now_ms=end)
+    assert out == W.UNKNOWN and "no poll failed late in the window" in why
+
+
+def test_NOT_RETURNED_NEEDS_A_REFUSAL_LATE_IN_THE_WINDOW_OR_THE_FIRST_ONE_AFTER_IT():
+    """The one observed recovery took 32 s, so a refusal at 5 s cannot show an absent device."""
+    end = T0 + W.RECOVERY_WINDOW_S * 1000
+    half = T0 + W.RECOVERY_WINDOW_S * 500
+    early = (T0 + 5_000, False)
+
+    def out(*polls):
+        return W.recovery_outcome(T0, polls)[0]
+
+    # Late in the window: the half itself counts, one ms before it does not.
+    assert out((half, False), (end + 60_000, True)) == W.NOT_RETURNED
+    assert out((half - 1, False), (end + 60_000, True)) == W.UNKNOWN
+    # The FIRST poll after the window decides, in any order of the rows; a later refusal does not.
+    assert out(early, (end + 1, False), (end + 60_000, True)) == W.NOT_RETURNED
+    assert out(early, (end + 60_000, False), (end + 1, True)) == W.UNKNOWN
+    # An answer and a refusal of the same instant: the answer wins.
+    assert out(early, (end + 1, False), (end + 1, True)) == W.UNKNOWN
 
 
 def test_BOTH_WINDOW_EDGES_COUNT_AND_EACH_REASON_STATES_ITS_SECONDS():

@@ -194,20 +194,25 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
     ⚠️ NO OBSERVATION IS NOT A NEGATIVE. A window that elapsed with nobody looking returns UNKNOWN,
     never NOT_RETURNED — and that distinction is the whole point, because NOT_RETURNED is the state
     that would license reporting zero therapy for a night. Concluding "the machine was off" from
-    "we stopped polling" is exactly the fabrication this module refuses everywhere else."""
+    "we stopped polling" is exactly the fabrication this module refuses everywhere else.
+
+    ⚠️ AN EARLY REFUSAL IS NOT A NEGATIVE EITHER. The one observed recovery took 32 s, so a poll that
+    failed at 5 s says nothing about a device that was still on its way back. NOT_RETURNED needs a failed
+    poll in the second half of the window, or a failed FIRST poll after it."""
     try:
         t0 = float(fired_ms)
         win = float(window_s) * 1000.0
     except (TypeError, ValueError):
         return UNKNOWN, "unusable fire timestamp"
     inside = []
-    polled = []  # every readable poll stamp; one at or past the window's end proves the window elapsed
+    after = []  # every readable poll at or past the window's end; one of them proves the window elapsed
     for row in observations or ():
         try:
             ms, ok = float(row[0]), bool(row[1])
         except (TypeError, ValueError, IndexError):
             continue  # a torn row is not evidence either way
-        polled.append(ms)
+        if ms >= t0 + win:
+            after.append((ms, ok))
         if t0 <= ms <= t0 + win:
             inside.append((ms, ok))
     if any(ok for _ms, ok in inside):
@@ -218,9 +223,13 @@ def recovery_outcome(fired_ms, observations, window_s: float = RECOVERY_WINDOW_S
         return PENDING, f"{(t0 + win - now) / 1000.0:.0f}s of the recovery window still to run"
     if not inside:
         return UNKNOWN, "the window elapsed with no poll at all — nobody looked, so nothing is known"
-    if now is None and not any(ms >= t0 + win for ms in polled):
+    if now is None and not after:
         # No clock and no poll at the window's end: an unknown 'now' is not a finished window.
         return UNKNOWN, "no clock and no poll at the window's end — cannot tell whether the window elapsed"
+    late = any(ms >= t0 + win / 2 for ms, _ok in inside)
+    if not late and (not after or min(after, key=lambda r: (r[0], not r[1]))[1]):
+        # `not r[1]` puts an answer before a refusal of the same instant.
+        return UNKNOWN, "no poll failed late in the window — an early refusal cannot show an absent device"
     return NOT_RETURNED, (
         f"{len(inside)} poll(s) across {window_s:.0f}s after the restart and the device answered none of them"
     )
