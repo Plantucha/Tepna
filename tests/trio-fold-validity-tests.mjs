@@ -645,6 +645,40 @@ const ppgRuns = (spans) => ecgRuns(spans, { stream: 'ppg', channel: 'channel 0' 
   ok(ownSidecarPaths(bcSrc).length === 0, `and the pinnedSource label builds no sidecar path of its own (${ownSidecarPaths(bcSrc).join(' | ').slice(0, 90)})`);
 }
 
+/* ── PG-1: A FOOT ON A ROW WITH NO TIME LEAVES EACH COPY ─────────────────────────────
+   The device column steps by 30 s, spread over 300 rows, so no single row shows the step and the parse
+   marks the rows between the two anchors. The same record without the marks keeps those feet. */
+{
+  const lines = synthPpg(6600, -1, -1).split('\n');
+  const text = lines
+    .map((l, i) => {
+      if (!i) return l;
+      const c = l.split(';');
+      c[1] = String(Number(c[1]) + 1e8 * Math.min(300, Math.max(0, i - 3300)));
+      return c.join(';');
+    })
+    .join('\n');
+  const { PPGDSP } = getDsps();
+  const mask = PPGDSP.parsePPG(text).stepAbsent;
+  const nAbsent = mask ? mask.reduce((t, v) => t + v, 0) : 0;
+  ok(nAbsent >= 300, `ANTI-VACUITY · the parse marks the rows of the step (${nAbsent})`);
+  for (const [name, read] of [
+    ['pat-matchrate-strict', ppgFootTimes],
+    ['beat-correspondence', bcPpgFootTimes]
+  ]) {
+    for (const holdGaps of [true, false]) {
+      const kept = read(text, null, { holdGaps }).n;
+      const all = read(synthPpg(6600, -1, -1), null, { holdGaps }).n;
+      ok(
+        all - kept >= Math.floor(nAbsent / PPG_FS) && all - kept <= Math.ceil(nAbsent / PPG_FS) + 2,
+        `${name}, hold ${holdGaps}: the feet of the absent rows leave (${all} > ${kept}, ${nAbsent} rows)`
+      );
+    }
+  }
+  const lit = readFileSync(join(here, '..', 'tools', 'pat-literature-spec.mjs'), 'utf8');
+  ok(/dropGapFeet\(gapDrop\.cons, rec\.stepAbsent, PPGDSP\.stepAbsentBeats\)/.test(lit), 'pat-literature-spec exports no reader, so its source is read for the same cut');
+}
+
 /* ── ∅ SLICE 1: THE NIGHT READERS THAT ALREADY HELD A PATH ─────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar. Fourteen `tools/` files read a PPG or
    ECG stream FROM A PATH and parsed it with no `runsText`, so every sample inside a run the box

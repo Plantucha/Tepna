@@ -350,6 +350,12 @@ eq(twoPpg.relSec[9] < 1, true, 'while the first fragment still starts at its own
 eq(twoPpg.durSec, twoPpg.relSec[19], 'and the duration is the last sample’s own offset');
 eq(twoPpg.ch[0][10], 1, 'the second fragment’s first sample is its own first sample, not a padded zero');
 
+/* PG-1. The rows that the parse could not place at a clock step stay marked on the merged axis. */
+eq('stepAbsent' in twoPpg, false, 'no fragment has an absent row, so the merged record has no such key');
+const markedPpg = mergePpg([ppg(1_000_000, 10, 55), ppg(1_060_000, 10, 55, { stepAbsent: Uint8Array.from([0, 0, 1, 1, 0, 0, 0, 0, 0, 0]) })], sink());
+eq([...markedPpg.stepAbsent].flatMap((v, i) => (v ? [i] : [])).join(), '12,13', 'the marks of the second fragment move with its samples');
+eq(markedPpg.stepAbsent.length, markedPpg.n, 'and the mask covers each merged sample');
+
 /* SESSIONS AT DIFFERENT SAMPLE RATES MUST NOT SHARE A GRID. Measured 2026-08-03: a night merged
    under the first fragment's 55 Hz while most of it was 176 Hz exported 108.6 bpm against the chest
    ECG's 52.1, because beat detection derives its refractory window in SAMPLES from `fs`. The
