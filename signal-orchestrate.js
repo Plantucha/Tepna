@@ -178,6 +178,9 @@
            PulseDex then publishes an unknown count, never a 0 that nobody measured (∅). */
         nZeroIn: frame && frame.counts && frame.counts.nZeroIn != null ? frame.counts.nZeroIn : null,
         removedBefore: (frame && frame.removedBefore) || null,
+        /* RA-4 — with no blocker column, `nBlocked` 0 is not a measured zero. This flag says so. */
+        nCellUnread: frame && frame.counts && frame.counts.nCellUnread != null ? frame.counts.nCellUnread : null,
+        blockerColumnAbsent: frame && frame.counts && typeof frame.counts.blockerColumnAbsent === 'boolean' ? frame.counts.blockerColumnAbsent : null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
       { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest, provenance: hostProvenance(pw) }

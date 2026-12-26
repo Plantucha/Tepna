@@ -74998,7 +74998,11 @@
       T.ok('the frame still validates', SF.validateFrame(fr).ok === true, SF.validateFrame(fr).errors.join('; '));
       /* CONTROL (§∅): a parser that reports no counts gives null counts, never 0. */
       var bare = SF.toSignalFrame('rr', { vals: [800, 810, 795], t0Ms: null, usable: false, reason: 'short' }, { adapter: 'x' });
-      T.eq('an unreported count is null, not 0', JSON.stringify(bare.counts), JSON.stringify({ nRaw: null, nUsable: null, nBlocked: null, timeRatio: null, nZeroIn: null }));
+      T.eq(
+        'an unreported count is null, not 0',
+        JSON.stringify(bare.counts),
+        JSON.stringify({ nRaw: null, nUsable: null, nBlocked: null, timeRatio: null, nZeroIn: null, nCellUnread: null, blockerColumnAbsent: null })
+      );
       /* A samples frame removes nothing by interval, so it carries no counts object. */
       var smp = SF.toSignalFrame('ecg', { samples: [1, 2, 3], fs: 130, t0Ms: null, usable: false, reason: 'short' }, { adapter: 'x' });
       T.eq('a samples frame carries counts null', smp.counts, null);
@@ -109574,10 +109578,19 @@
             'polar-rr',
             file('Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported', 3000, (i, t) => iso(t) + ';' + rrAt(i) + ';5;' + (i % 10 === 9 ? 1 : 0) + ';1;1'),
             299,
-            0
+            0,
+            [false, 0]
           ],
-          ['zero beats', 'coospo-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (i % 10 === 9 ? 0 : rrAt(i))), 299, 300],
-          ['no removed beat', 'polar-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (900 + (i % 5) * 4)), 0, 0]
+          ['zero beats', 'coospo-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (i % 10 === 9 ? 0 : rrAt(i))), 299, 300, [true, 0]],
+          [
+            'unread cells and zero beats',
+            'coospo-rr',
+            file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (i % 50 === 25 ? '' : i % 10 === 9 ? 0 : rrAt(i))),
+            359,
+            300,
+            [true, 60]
+          ],
+          ['no removed beat', 'polar-rr', file('Phone timestamp;RR-interval [ms]', 3000, (i, t) => iso(t) + ';' + (900 + (i % 5) * 4)), 0, 0, [true, 0]]
         ];
         cases.forEach(function (c) {
           var frame = run(c[1], c[2]),
@@ -109591,6 +109604,10 @@
           T.eq(c[0] + ' · the pairs across a removed beat', f.pairsStraddling, c[3]);
           T.eq(c[0] + ' · … and the direct road agrees', d.pairsStraddling, c[3]);
           T.eq(c[0] + ' · the zero count is the true one', viaFrame.recording.nZero, c[4]);
+          // RA-4 — the blocker flag and the unread cells cross the frame too.
+          var keys = (e) => JSON.stringify([e.recording.blockerColumnAbsent, e.recording.nCellUnread]);
+          T.eq(c[0] + ' · the blocker flag and the unread cells', keys(viaFrame), JSON.stringify(c[5]));
+          T.eq(c[0] + ' · … and the direct road agrees', keys(direct), JSON.stringify(c[5]));
           T.eq(c[0] + ' · the frame is valid', SF.validateFrame(frame).ok, true);
         });
         // ∅ — a parser that reports neither key leaves both unknown.
@@ -109615,6 +109632,9 @@
         T.eq('the emitter sends the two unknowns as null', JSON.stringify([seen.removedBefore, seen.nZeroIn]), '[null,null]');
         SO.emitRRNodeExport(none, spy);
         T.eq('the emitter sends a measured none as [] and 0', JSON.stringify([seen.removedBefore, seen.nZeroIn]), '[[],0]');
+        T.eq('the emitter sends an unknown flag and an unknown cell count as null', JSON.stringify([seen.blockerColumnAbsent, seen.nCellUnread]), '[null,null]');
+        var bareRec = SO.emitRRNodeExport(bare, { PulseDex: PD }).recording;
+        T.eq('… and the export publishes both as null', JSON.stringify([bareRec.blockerColumnAbsent, bareRec.nCellUnread]), '[null,null]');
         T.eq('an unknown zero count is published as null, never 0', SO.emitRRNodeExport(bare, { PulseDex: PD }).recording.nZero, null);
         T.ok('contentId reads the intervals only', !!bare.contentId && bare.contentId === none.contentId && none.contentId === some.contentId, [bare.contentId, none.contentId, some.contentId].join());
       }

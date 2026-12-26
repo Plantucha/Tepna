@@ -54,6 +54,8 @@
  * @property {number|null} nBlocked   intervals the parser blocked as artifacts
  * @property {number|null} timeRatio  summed intervals over the stamped span
  * @property {number|null} nZeroIn    intervals of 0 ms or less the parser removed
+ * @property {number|null} nCellUnread  rows whose interval cell held no number
+ * @property {boolean|null} blockerColumnAbsent  true = no blocker column was read, so nBlocked 0 is not a measured zero
  *
  * @typedef {Object} SignalFrame   The ONLY thing DSP should consume (brief §2.2).
  * @property {('rr'|'ecg'|'spo2'|'cgm'|'eeg'|'flow'|'hr'|'acc'|'hrv')} signalType  a SignalSpec key
@@ -293,7 +295,9 @@
         nUsable: _count(raw.nUsable),
         nBlocked: _count(raw.nBlocked),
         timeRatio: typeof raw.timeRatio === 'number' && isFinite(raw.timeRatio) ? raw.timeRatio : null,
-        nZeroIn: _count(raw.nZeroIn)
+        nZeroIn: _count(raw.nZeroIn),
+        nCellUnread: _count(raw.nCellUnread),
+        blockerColumnAbsent: typeof raw.blockerColumnAbsent === 'boolean' ? raw.blockerColumnAbsent : null
       };
     } else if (kind === 'samples') {
       frame.samples = raw.samples != null ? raw.samples : null;
