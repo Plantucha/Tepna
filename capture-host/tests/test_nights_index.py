@@ -9,6 +9,7 @@ import os
 
 import pytest
 
+import nightqc
 import nights_index as ni
 
 ISO_ROWS = (
@@ -550,12 +551,22 @@ def test_stream_stats_edge_rows_and_unreadable_paths(tmp_path):
         "Phone timestamp;x\n\n2026-09-20T22:00:00.000;1\nnot a stamp\n2026-09-20T22:00:0X.000;1\n"
         "2026-09-20T22:00:01.000;1\n2026-09-20T22:00:02.000;1\n"
     )
-    assert ni.stream_stats(str(p)) == {"fragments": 1, "coverage": 1.0, "gaps_s": 0.0, "span_s": 2.0, "gap_s": 2.0}
+    assert ni.stream_stats(str(p)) == {
+        "fragments": 1,
+        "coverage": 1.0,
+        "gaps_s": 0.0,
+        "span_s": 2.0,
+        "gap_s": 2.0,
+        "reason": None,
+    }
     one = tmp_path / "one.txt"
     one.write_text("Phone timestamp;x\n2026-09-20T22:00:00.000;1\n")
     assert ni.stream_stats(str(one)) is None
-    assert ni.stream_stats(str(tmp_path / "missing.txt")) is None
-    assert ni._cadence_gap(str(tmp_path / "missing.txt")) == ni.GAP_S
+    # A file that cannot be opened is not a stream without stamps: the error reaches `cached_stats`.
+    with pytest.raises(FileNotFoundError):
+        ni.stream_stats(str(tmp_path / "missing.txt"), gap_s=2.0)
+    with pytest.raises(FileNotFoundError):
+        ni._cadence_gap(str(tmp_path / "missing.txt"))
     hdr = tmp_path / "hdr.txt"
     hdr.write_text("Phone timestamp;x\n")
     assert ni._cadence_gap(str(hdr)) == ni.GAP_S and ni.stream_stats(str(hdr)) is None
@@ -779,6 +790,7 @@ def test_the_gap_cut_is_strict_so_a_hole_exactly_at_the_threshold_is_not_one(tmp
         "gaps_s": 0.0,
         "span_s": 55.0,
         "gap_s": 5.0,
+        "reason": None,
     }
     # and one microsecond past the cut IS a gap, so the boundary is where it is claimed to be
     q = tmp_path / "past.txt"
@@ -799,28 +811,61 @@ def test_every_hole_is_summed_not_only_the_last(tmp_path):
     assert st["gaps_s"] != 21.0, "only the last hole was counted — the accumulator became an assignment"
 
 
-def test_the_midnight_wrap_boundary_is_twelve_hours_back_not_more(tmp_path):
-    """`if t < prev - 43200` — mutants are `<=` and `43201`.
+def test_a_step_back_over_the_seam_limit_refuses_and_one_at_the_limit_does_not(tmp_path):
+    """Tern NI-2 (#27555). The limit is strict: 60 s back is two batches that overlap, and 61 s is a seam."""
 
-    ⚠️ `_row_seconds` returns SECONDS OF DAY, not an absolute instant: the date in the stamp is ignored.
-    My first version of this test built the two cases from wall-clock dates and measured nothing — a
-    23:59:59 row reads 86 399.999, which is a step FORWARD from noon, not back. The wrap is about the
-    seconds-of-day counter running backwards, so the cases have to be built in that space.
+    def rows(*stamps):
+        p = tmp_path / "s.txt"
+        p.write_text("Phone timestamp;v\n" + "".join(f"2026-09-28T{t}.000;1\n" for t in stamps))
+        return ni.stream_stats(str(p), gap_s=300.0)
 
-    A step back of EXACTLY 43 200 s is not a wrap: the stream reverses, `prev <= first`, and the answer
-    is None. `<=` would wrap it and invent a 12-hour span out of a backwards stream.
-    A step back of 43 200.5 s IS a wrap: it becomes the next day and the span is real. `43201` would
-    refuse it and return None instead."""
-    hdr = "Phone timestamp;v"
-    # 13:53:20.000 = 50 000 s of day; 01:53:20.000 = 6 800 s → exactly 43 200 s back
-    at_cut = tmp_path / "at_cut.txt"
-    at_cut.write_text(hdr + "\n2026-09-28T13:53:20.000;1\n2026-09-28T01:53:20.000;1\n")
-    assert ni.stream_stats(str(at_cut), gap_s=5.0) is None, "exactly 12 h back is not a wrap — `<=` would wrap it"
-    # 01:53:19.500 = 6 799.5 s → 43 200.5 s back, past the cut
-    past_cut = tmp_path / "past_cut.txt"
-    past_cut.write_text(hdr + "\n2026-09-28T13:53:20.000;1\n2026-09-28T01:53:19.500;1\n")
-    st = ni.stream_stats(str(past_cut), gap_s=5.0)
-    assert st is not None and st["span_s"] == 43199.5, st  # `43201` would refuse this and return None
+    held = rows("21:00:00", "21:02:00", "21:01:00", "21:04:00")
+    assert held == {
+        "fragments": 1,
+        "coverage": 1.0,
+        "gaps_s": 0.0,
+        "span_s": 240.0,
+        "gap_s": 300.0,
+        "reason": None,
+    }
+    assert rows("21:00:00", "21:02:00", "21:00:59", "21:04:00") == {
+        "fragments": None,
+        "coverage": None,
+        "gaps_s": None,
+        "span_s": None,
+        "gap_s": 300.0,
+        "reason": "clock-seam",
+    }
+
+
+def test_a_seam_result_rounds_its_cut_as_every_other_result_does(tmp_path):
+    p = tmp_path / "s.txt"
+    p.write_text("Phone timestamp;v\n2026-09-28T21:00:00.000;1\n2026-09-28T20:00:00.000;1\n")
+    assert ni.stream_stats(str(p), gap_s=2.34567)["gap_s"] == 2.35
+
+
+def test_a_hole_is_as_long_as_its_dates_say(tmp_path):
+    """The seconds of the day alone read a 13 h hole as a step back, and a 24 h hole as no hole at all."""
+    p = tmp_path / "s.txt"
+    for last, hole in (("2026-09-29T12:00:00.000", 13.0), ("2026-09-29T23:00:01.000", 24.0 + 1 / 3600)):
+        p.write_text(f"Phone timestamp;v\n2026-09-28T22:59:59.000;1\n2026-09-28T23:00:00.000;1\n{last};1\n")
+        st = ni.stream_stats(str(p), gap_s=5.0)
+        assert st["fragments"] == 2 and st["gaps_s"] == round(hole * 3600, 1), (last, st)
+
+
+def test_the_ring_layout_reads_its_own_date_over_midnight(tmp_path):
+    """`HH:MM:SS DD/MM/YYYY`: 01/10 is the day after 30/09, and never the tenth of January."""
+    p = tmp_path / "ring.csv"
+    p.write_text("Time,v\n23:59:59 30/09/2026,1\n00:00:01 01/10/2026,1\n00:00:02 01/10/2026,1\n")
+    st = ni.stream_stats(str(p), gap_s=5.0)
+    assert st["span_s"] == 3.0 and st["fragments"] == 1 and st["reason"] is None, st
+
+
+def test_a_row_whose_date_is_no_day_is_skipped_and_the_next_row_still_counts(tmp_path):
+    p = tmp_path / "s.txt"
+    p.write_text("Phone timestamp;v\n2026-09-28T21:00:00.000;1\n2026-19-28T21:00:01.000;1\n2026-09-28T21:00:02.000;1\n")
+    st = ni.stream_stats(str(p), gap_s=5.0)
+    assert st["span_s"] == 2.0 and st["fragments"] == 1, st
 
 
 def test_a_stream_whose_span_is_zero_or_backwards_yields_none_not_a_division(tmp_path):
@@ -2689,7 +2734,7 @@ def test_the_LISTING_hands_the_SAME_DEADLINE_to_the_SPAN_PASS(tmp_path, monkeypa
     that happens before any night is opened."""
     seen: list = []
     monkeypatch.setattr(
-        ni, "_session_spans", lambda root, deadline=None, unread=None: seen.append(("spans", deadline)) or {}
+        ni, "_session_spans", lambda root, deadline=None, unread=None, ends=None: seen.append(("spans", deadline)) or {}
     )
     monkeypatch.setattr(ni, "night_entry", lambda c, d, deadline, stamps=None: seen.append(("entry", deadline)) or {})
     monkeypatch.setattr(ni.time, "monotonic", lambda: 1000.0)
@@ -2955,7 +3000,19 @@ def _f(hms):
     return ni._floating_of(_dt.datetime.fromisoformat(f"2026-11-07T{hms}"))
 
 
-def test_worn_changes_keeps_only_the_changes_per_serial_and_skips_torn_rows(tmp_path):
+def _parts(worn, unworn, unknown, worn_held=0.0, unworn_held=0.0):
+    """The five parts of a wear read with no clock seam."""
+    return {
+        "worn_s": worn,
+        "unworn_s": unworn,
+        "worn_held_s": worn_held,
+        "unworn_held_s": unworn_held,
+        "unknown_s": unknown,
+        "reason": None,
+    }
+
+
+def test_worn_rows_keeps_each_decision_row_per_serial_and_skips_torn_rows(tmp_path):
     p = tmp_path / "WORN.csv"
     p.write_text(
         _WORN_HEAD
@@ -2968,32 +3025,37 @@ def test_worn_changes_keeps_only_the_changes_per_serial_and_skips_torn_rows(tmp_
         + _worn_row("18:03:00", 1)
         + _worn_row("18:04:00", 1, serial="0001")
     )
-    got = ni._worn_changes(str(p))
+    got = ni._worn_rows(str(p))[0]
     assert got == {
-        "TEST0009": [(_f("18:00:00"), False), (_f("18:02:00"), None), (_f("18:03:00"), True)],
+        "TEST0009": [
+            (_f("18:00:00"), False),
+            (_f("18:01:00"), False),
+            (_f("18:02:00"), None),
+            (_f("18:03:00"), True),
+        ],
         "0001": [(_f("18:04:00"), True)],
     }
 
 
-def test_worn_changes_memo_reads_a_grown_file_again_and_keeps_one_entry(tmp_path):
+def test_worn_rows_memo_reads_a_grown_file_again_and_keeps_one_entry(tmp_path):
     p = tmp_path / "WORN.csv"
     p.write_text(_WORN_HEAD + _worn_row("18:00:00", 0))
-    first = ni._worn_changes(str(p))
-    assert ni._worn_changes(str(p)) is first, "an unchanged file is read once"
+    first = ni._worn_rows(str(p))
+    assert ni._worn_rows(str(p)) is first, "an unchanged file is read once"
     with open(p, "a") as fh:
         fh.write(_worn_row("18:05:00", 1))
-    assert ni._worn_changes(str(p))["TEST0009"][-1] == (_f("18:05:00"), True)
+    assert ni._worn_rows(str(p))[0]["TEST0009"][-1] == (_f("18:05:00"), True)
     assert sum(1 for k in ni._WORN_MEMO if k[0] == str(p)) == 1
 
 
-def test_worn_changes_reads_nothing_from_an_absent_file_a_foreign_header_or_a_directory(tmp_path):
-    assert ni._worn_changes(str(tmp_path / "absent.csv")) == {}
+def test_worn_rows_reads_nothing_from_an_absent_file_a_foreign_header_or_a_directory(tmp_path):
+    assert ni._worn_rows(str(tmp_path / "absent.csv")) == ({}, [])
     q = tmp_path / "other.csv"
     q.write_text("a;b;c\n1;2;3\n")
-    assert ni._worn_changes(str(q)) == {}
+    assert ni._worn_rows(str(q)) == ({}, [])
     d = tmp_path / "dir.csv"
     d.mkdir()
-    assert ni._worn_changes(str(d)) == {}
+    assert ni._worn_rows(str(d)) == ({}, [])
 
 
 def test_worn_seconds_holds_each_decision_until_the_next_and_calls_the_time_before_any_unknown(tmp_path):
@@ -3001,13 +3063,15 @@ def test_worn_seconds_holds_each_decision_until_the_next_and_calls_the_time_befo
         _WORN_HEAD + _worn_row("18:00:10", 0) + _worn_row("18:00:40", 1) + _worn_row("18:02:00", 0)
     )
     got = ni.worn_seconds([str(tmp_path)], "TEST0009", _f("18:00:00"), _f("18:01:00"))
-    assert got == {"worn_s": 20.0, "unworn_s": 30.0, "unknown_s": 10.0}
+    assert got == _parts(20.0, 30.0, 10.0)
 
 
 def test_worn_seconds_takes_the_decision_in_force_at_the_start_and_stops_at_the_end(tmp_path):
-    (tmp_path / "WORN.csv").write_text(_WORN_HEAD + _worn_row("17:00:00", 0) + _worn_row("19:00:00", 1))
+    (tmp_path / "WORN.csv").write_text(
+        _WORN_HEAD + _worn_row("17:50:00", 0) + _worn_row("18:49:59", 0) + _worn_row("19:00:00", 1)
+    )
     got = ni.worn_seconds([str(tmp_path)], "TEST0009", _f("18:00:00"), _f("18:10:00"))
-    assert got == {"worn_s": 0.0, "unworn_s": 600.0, "unknown_s": 0.0}
+    assert got == _parts(0.0, 0.0, 0.0, unworn_held=600.0)
 
 
 def test_worn_seconds_is_none_without_a_decision_or_over_an_empty_span(tmp_path):
@@ -3028,16 +3092,16 @@ def _desk_night(root, worn_cells, segments=((0, 100), (400, 100))):
 
 def test_an_unworn_stream_with_holes_carries_its_not_worn_seconds(tmp_path):
     """MEASURED on the capture box 2026-11-07: a Verity on a desk read "25 frag · 92 % lost" as a night."""
-    nd = _desk_night(tmp_path, [("17:59:00", 0), ("18:03:00", 0)])
+    nd = _desk_night(tmp_path, [("17:59:00", 0), ("18:04:00", 0)])
     v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
     assert v["coverage"] < 0.95
-    assert v["wear"] == {"worn_s": 0.0, "unworn_s": v["span_s"], "unknown_s": 0.0}
+    assert v["wear"] == _parts(0.0, v["span_s"], 0.0)
 
 
 def test_a_worn_stream_with_holes_keeps_its_worn_seconds(tmp_path):
-    nd = _desk_night(tmp_path, [("18:00:00", 1)])
+    nd = _desk_night(tmp_path, [("18:00:00", 1), ("18:08:00", 1)])
     v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
-    assert v["wear"]["worn_s"] == v["span_s"] and v["wear"]["unworn_s"] == 0.0
+    assert v["wear"] == _parts(319.0, 0.0, 0.0, worn_held=180.0) and v["span_s"] == 499.0
 
 
 def test_a_full_stream_reads_no_wear(tmp_path):
@@ -3088,23 +3152,23 @@ def test_a_single_session_night_and_an_unmeasured_one_carry_no_count_to_explain(
 
 
 # ── the wear read: one case per mutant that mutate-diff found on #4556 ─────────────────────────────────
-def test_worn_changes_reads_a_crlf_file_with_padded_cells_and_worn_in_the_last_column(tmp_path):
+def test_worn_rows_reads_a_crlf_file_with_padded_cells_and_worn_in_the_last_column(tmp_path):
     p = tmp_path / "WORN.csv"
     p.write_bytes(
         b"Phone timestamp ; device ;worn \r\n"
         b"2026-11-07T18:00:00.000; Polar Sense TEST0009 ; 0 \r\n"
         b"2026-11-07T18:01:00.000;Polar Sense TEST0009;1\r\n"
     )
-    assert ni._worn_changes(str(p)) == {"TEST0009": [(_f("18:00:00"), False), (_f("18:01:00"), True)]}
+    assert ni._worn_rows(str(p))[0] == {"TEST0009": [(_f("18:00:00"), False), (_f("18:01:00"), True)]}
 
 
-def test_worn_changes_reads_past_a_byte_that_is_not_utf_8(tmp_path):
+def test_worn_rows_reads_past_a_byte_that_is_not_utf_8(tmp_path):
     """A torn byte in another column costs nothing: the reader replaces it and keeps the decision."""
     p = tmp_path / "WORN.csv"
     p.write_bytes(
         _WORN_HEAD.encode() + b"2026-11-07T18:00:00.000;Polar Sense TEST0009;AA:BB:CC:DD:EE:01;1;\xff\xfe;x;\n"
     )
-    assert ni._worn_changes(str(p)) == {"TEST0009": [(_f("18:00:00"), True)]}
+    assert ni._worn_rows(str(p))[0] == {"TEST0009": [(_f("18:00:00"), True)]}
 
 
 def test_worn_seconds_adds_each_return_to_a_state(tmp_path):
@@ -3116,7 +3180,7 @@ def test_worn_seconds_adds_each_return_to_a_state(tmp_path):
         + _worn_row("18:00:40", 1)
     )
     got = ni.worn_seconds([str(tmp_path)], "TEST0009", _f("18:00:00"), _f("18:01:00"))
-    assert got == {"worn_s": 30.0, "unworn_s": 20.0, "unknown_s": 10.0}
+    assert got == _parts(30.0, 20.0, 10.0)
 
 
 def test_worn_seconds_rounds_each_share_to_a_tenth_of_a_second(tmp_path):
@@ -3126,7 +3190,7 @@ def test_worn_seconds_rounds_each_share_to_a_tenth_of_a_second(tmp_path):
         + "2026-11-07T18:00:40.710;Polar Sense TEST0009;AA:BB:CC:DD:EE:01;1;x;change;\n"
     )
     got = ni.worn_seconds([str(tmp_path)], "TEST0009", _f("18:00:00"), _f("18:01:00"))
-    assert got == {"worn_s": 19.3, "unworn_s": 30.4, "unknown_s": 10.3}
+    assert got == _parts(19.3, 30.4, 10.3)
 
 
 def test_worn_seconds_orders_two_folders_by_time_alone_and_keeps_the_folder_order_on_a_tie(tmp_path):
@@ -3134,10 +3198,10 @@ def test_worn_seconds_orders_two_folders_by_time_alone_and_keeps_the_folder_orde
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()
     b.mkdir()
-    (a / "WORN.csv").write_text(_WORN_HEAD + _worn_row("17:00:00", 1))
-    (b / "WORN.csv").write_text(_WORN_HEAD + _worn_row("17:00:00", 0))
+    (a / "WORN.csv").write_text(_WORN_HEAD + _worn_row("18:00:00", 1))
+    (b / "WORN.csv").write_text(_WORN_HEAD + _worn_row("18:00:00", 0) + _worn_row("18:10:00", 0))
     got = ni.worn_seconds([str(a), str(b)], "TEST0009", _f("18:00:00"), _f("18:10:00"))
-    assert got == {"worn_s": 0.0, "unworn_s": 600.0, "unknown_s": 0.0}
+    assert got == _parts(0.0, 300.0, 0.0, unworn_held=300.0)
 
 
 def test_a_cell_at_exactly_95_percent_reads_no_wear(tmp_path, monkeypatch):
@@ -3149,12 +3213,12 @@ def test_a_cell_at_exactly_95_percent_reads_no_wear(tmp_path, monkeypatch):
 
 def test_the_wear_read_follows_the_row_stamps_to_the_stream_it_measures(tmp_path):
     """The row's stamps pick the stream: a larger full stream of another session is not this row's."""
-    nd = _desk_night(tmp_path, [("17:59:00", 0)])
+    nd = _desk_night(tmp_path, [("17:59:00", 0), ("18:09:00", 0)])
     other = nd / "Polar_VeritySense_TEST0009_20261107200000_PPG.txt"
     _stream(other, [(0, 900)], start="2026-11-07T20:00:00")
     mine = ni.session_epoch("Polar_VeritySense_TEST0009_20261107180000_PPG.txt")
     v = ni.night_entry(str(tmp_path), str(nd), deadline=None, stamps=frozenset({mine}))["PPGDex"]
-    assert v["coverage"] < 0.95 and v["wear"]["unworn_s"] == v["span_s"]
+    assert v["coverage"] < 0.95 and v["wear"] == _parts(0.0, 240.0, 0.0, unworn_held=259.0)
 
 
 def test_the_wear_read_finds_a_worn_file_in_the_next_date_folder_of_the_recording(tmp_path):
@@ -3167,10 +3231,13 @@ def test_the_wear_read_finds_a_worn_file_in_the_next_date_folder_of_the_recordin
         d8 / "Polar_VeritySense_TEST0009_20261108014748_PPG.txt", [(0, 100), (400, 100)], start="2026-11-08T01:47:48"
     )
     (d8 / "WORN.csv").write_text(
-        _WORN_HEAD + "2026-11-08T01:40:00.000;Polar Sense TEST0009;AA:BB:CC:DD:EE:01;0;x;change;\n"
+        _WORN_HEAD
+        + "".join(
+            f"2026-11-08T{t}.000;Polar Sense TEST0009;AA:BB:CC:DD:EE:01;0;x;change;\n" for t in ("01:40:00", "02:10:00")
+        )
     )
     v = ni.night_entry(str(tmp_path), str(d7), deadline=None)["PPGDex"]
-    assert v["wear"] == {"worn_s": 0.0, "unworn_s": v["span_s"], "unknown_s": 0.0}
+    assert v["wear"] == _parts(0.0, 0.0, 0.0, unworn_held=v["span_s"])
 
 
 def test_every_streams_validity_sidecar_is_listed_by_the_writers_own_rule(tmp_path):
@@ -3800,3 +3867,268 @@ def test_a_cell_with_no_file_of_its_primary_has_no_count_of_primaries(tmp_path):
     assert cell["bytes"] > 0
     assert cell["hours"] is None
     assert cell["primaries"] is None
+
+
+# ── NI-1 to NI-5 (board #27547, ruled in #27555) ───────────────────────────────────────────────────────
+def _wear(tmp_path, cells, t0="18:00:00", t1="19:30:00"):
+    (tmp_path / "WORN.csv").write_text(_WORN_HEAD + "".join(_worn_row(t, w) for t, w in cells))
+    return ni.worn_seconds([str(tmp_path)], "TEST0009", _f(t0), _f(t1))
+
+
+def test_NI1_a_wear_log_that_stopped_does_not_decide_the_rest_of_the_night(tmp_path):
+    """The log stopped at 18:10 and the stream ran to 19:30. Its last decision covered all of it."""
+    got = _wear(tmp_path, [("18:00:00", 0), ("18:05:00", 0), ("18:10:00", 0)])
+    assert got == _parts(0.0, 900.0, 4500.0)
+
+
+def test_NI1_the_same_decision_bridges_less_than_one_recording_gap(tmp_path):
+    """The daemon writes no row while it has no link, so a desk device has long steps between equal rows."""
+    got = _wear(tmp_path, [("18:00:00", 0), ("18:59:59", 0)], t1="18:59:59")
+    assert got == _parts(0.0, 300.0, 0.0, unworn_held=3299.0)
+    got = _wear(tmp_path, [("18:00:00", 0), ("19:00:00", 0)], t1="19:00:00")
+    assert got == _parts(0.0, 300.0, 3300.0)
+
+
+def test_NI1_a_changed_decision_is_held_five_minutes_and_never_past_the_change(tmp_path):
+    got = _wear(tmp_path, [("18:00:00", 0), ("18:20:00", 1), ("18:22:00", 0)], t1="18:30:00")
+    assert got == _parts(120.0, 600.0, 1080.0)
+
+
+def test_NI1_the_first_five_minutes_are_a_decision_and_the_rest_is_an_inference(tmp_path):
+    """Tern #27584: a state held for more than 300 s is an inference, so it goes in a field of its own."""
+    got = _wear(tmp_path, [("18:00:00", 1), ("18:05:00", 1), ("18:11:40", 1)], t1="18:11:40")
+    assert got == _parts(600.0, 0.0, 0.0, worn_held=100.0)
+    got = _wear(tmp_path, [("18:00:00", ""), ("18:10:00", "")], t1="18:10:00")
+    assert got == _parts(0.0, 0.0, 600.0), "an abstention that is held is unknown time, and no inference"
+
+
+def test_NI1_a_state_that_changed_after_400_s_holds_300_s_and_infers_nothing(tmp_path):
+    got = _wear(tmp_path, [("18:00:00", 0), ("18:06:40", 1)], t1="18:06:40")
+    assert got == _parts(0.0, 300.0, 100.0)
+
+
+def test_NI1_the_last_row_holds_300_s_and_infers_nothing(tmp_path):
+    got = _wear(tmp_path, [("18:00:00", 1)], t1="18:20:00")
+    assert got == _parts(300.0, 0.0, 900.0)
+
+
+_REFUSED = {**_parts(None, None, None, None, None), "reason": "clock-seam"}
+
+
+def _two_steps(tmp_path, first, second, t0, t1, serial="TEST0009"):
+    """The wear of TEST0009, with a row of `serial` at `first` and then one at `second` in the log."""
+    (tmp_path / "WORN.csv").write_text(
+        _WORN_HEAD + _worn_row("12:00:00", 0) + _worn_row(first, 0, serial) + _worn_row(second, 0, serial)
+    )
+    return ni.worn_seconds([str(tmp_path)], "TEST0009", _f(t0), _f(t1))
+
+
+def test_NI1_no_hold_crosses_a_step_back_of_the_log(tmp_path):
+    """The rows are sorted by time, and the sort hides the step: 18:30 then 18:10 read as one held state."""
+    assert _two_steps(tmp_path, "18:30:00", "18:10:00", "18:00:00", "18:40:00") == _REFUSED
+    got = _two_steps(tmp_path, "18:30:00", "18:10:00", "18:00:00", "18:40:00", serial="0001")
+    assert got == _REFUSED, "one host clock stamps each device, so the rows of another device show the step"
+    assert _two_steps(tmp_path, "18:01:00", "18:00:00", "18:00:00", "18:40:00")["reason"] is None, "60 s is no step"
+    assert _two_steps(tmp_path, "18:01:01", "18:00:00", "18:00:00", "18:40:00") == _REFUSED
+
+
+def test_NI1_a_step_back_refuses_the_wear_within_one_recording_gap_and_no_farther(tmp_path):
+    """The step goes from 18:30 back to 18:10. A state can hold for less than one hour on each side."""
+    before = [_two_steps(tmp_path, "18:30:00", "18:10:00", "17:00:00", t1) for t1 in ("17:10:00", "17:10:01")]
+    assert [w["reason"] for w in before] == [None, "clock-seam"]
+    behind = [_two_steps(tmp_path, "18:30:00", "18:10:00", t0, "19:50:00") for t0 in ("19:30:00", "19:29:59")]
+    assert [w["reason"] for w in behind] == [None, "clock-seam"]
+
+
+def test_NI1_a_step_back_in_one_of_two_folders_is_enough(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    (a / "WORN.csv").write_text(_WORN_HEAD + _worn_row("18:00:00", 0))
+    (b / "WORN.csv").write_text(_WORN_HEAD + _worn_row("18:30:00", 0) + _worn_row("18:10:00", 0))
+    for dirs in ([str(a), str(b)], [str(b), str(a)]):
+        assert ni.worn_seconds(dirs, "TEST0009", _f("18:00:00"), _f("18:40:00")) == _REFUSED
+
+
+def test_NI1_an_abstention_is_unknown_time_and_ends_the_decision_before_it(tmp_path):
+    got = _wear(tmp_path, [("18:00:00", 0), ("18:01:00", ""), ("18:02:00", 0)], t1="18:03:00")
+    assert got == _parts(0.0, 120.0, 60.0)
+
+
+def test_NI1_a_decision_outside_the_span_adds_nothing_to_it(tmp_path):
+    got = _wear(tmp_path, [("17:00:00", 1), ("20:00:00", 1)], t1="18:10:00")
+    assert got == _parts(0.0, 0.0, 600.0)
+
+
+def _seam_night(root, segments, *, name="Polar_VeritySense_TEST0009_20261107180000_PPG.txt"):
+    """A made-up PPG stream of 1 s rows. Each segment is `(start stamp, rows)`."""
+    nd = root / "captures" / "2026-11-07"
+    nd.mkdir(parents=True, exist_ok=True)
+    body = "Phone timestamp;x\n"
+    for start, n in segments:
+        t = _dt.datetime.fromisoformat(f"2026-11-07T{start}")
+        body += "".join(f"{(t + _dt.timedelta(seconds=k)).isoformat()}.000;1\n" for k in range(n))
+    (nd / name).write_text(body)
+    return nd
+
+
+def test_NI2_a_clock_that_goes_back_gives_no_hours_and_no_coverage_and_names_the_reason(tmp_path):
+    nd = _seam_night(tmp_path, [("20:00:00", 1800), ("19:30:00", 3000)])
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert {k: v[k] for k in ("hours", "coverage", "fragments", "gaps_s", "span_s", "reason", "wear", "pending")} == {
+        "hours": None,
+        "coverage": None,
+        "fragments": None,
+        "gaps_s": None,
+        "span_s": None,
+        "reason": "clock-seam",
+        "wear": None,
+        "pending": False,
+    }
+    assert v["primaries"] == 1 and v["bytes"] > 0
+
+
+def test_NI2_a_clock_that_ends_before_its_start_names_the_same_reason(tmp_path):
+    """No alternative gives hours here, so the reason comes from the first alternative that has files."""
+    nd = _seam_night(tmp_path, [("20:00:00", 600), ("18:30:00", 600)])
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert v["hours"] is None and v["reason"] == "clock-seam", v
+
+
+def test_NI2_a_clock_that_goes_forward_stays_a_hole(tmp_path):
+    nd = _seam_night(tmp_path, [("18:00:00", 1800), ("19:30:00", 1800)])
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert v["fragments"] == 2 and v["hours"] == 2.0 and v["reason"] is None, v
+
+
+def test_NI2_the_first_alternative_with_files_is_the_one_that_is_read(tmp_path):
+    """MotionDex has three alternatives. The first two give no hours, and the first one has the seam."""
+    alts = ni.NODES["MotionDex"][1]
+    first, second = (a.replace("*", "TEST0009_20261107180000") for a in alts[:2])
+    _seam_night(tmp_path, [("20:00:00", 60), ("18:30:00", 60)], name=first)
+    nd = _seam_night(tmp_path, [("20:00:00", 1)], name=second)
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["MotionDex"]
+    assert v["reason"] == "clock-seam" and v["hours"] is None, v
+
+
+def test_NI2_an_edf_primary_without_hours_gets_no_stats_pass(tmp_path, monkeypatch):
+    """An EDF has no row stamps, so a pass over its bytes can only cost time."""
+    root = str(tmp_path)
+    d = _night(root, h10=False, verity=False, ring=False)
+    made = [os.path.join(b, f) for b, _d, fs in os.walk(root) for f in fs if f.endswith(".edf")]
+    for f in made:
+        _edf(f, records=0)
+    monkeypatch.setattr(ni, "cached_stats", lambda *a: pytest.fail("an EDF was read for stamps"))
+    v = ni.night_entry(os.path.join(root, "captures"), d, deadline=None)["CPAPDex"]
+    assert made and v["hours"] is None and v["reason"] is None and v["primaries"] is None, v
+
+
+def _failing_open(monkeypatch, module, target):
+    """Each `open` of `target` in `module` fails with an I/O error; every other file opens."""
+    real = open
+
+    def fake(path, *a, **k):
+        if str(path) == str(target):
+            raise OSError(5, "Input/output error")
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(module, "open", fake, raising=False)
+
+
+def _fresh_cache():
+    ni._cache.clear()
+    ni._cache_loaded_from = None
+
+
+def test_NI3_a_stats_pass_that_could_not_read_the_file_keeps_nothing(tmp_path, monkeypatch):
+    nd = _seam_night(tmp_path, [("18:00:00", 100)])
+    f = next(nd.iterdir())
+    captures = str(tmp_path / "captures")
+    _fresh_cache()
+    with monkeypatch.context() as m:
+        _failing_open(m, ni, f)
+        assert ni.cached_stats(captures, str(f), None) == (None, False)
+    assert os.path.relpath(f, captures) not in ni._cache
+    assert ni.cached_stats(captures, str(f), None)[0]["span_s"] == 99.0
+
+
+@pytest.mark.parametrize("which", ["nightqc", "nights_index"])
+def test_NI3_an_end_that_could_not_be_read_is_read_again(tmp_path, monkeypatch, which):
+    """Two readers give the end: the host column, then the row's own stamp for a file without one."""
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    f = captures / "s.csv"
+    head = "Phone timestamp;x\n" if which == "nightqc" else "a;x\n"
+    f.write_text(head + "2026-11-07T18:00:00.000;1\n")
+    _fresh_cache()
+    with monkeypatch.context() as m:
+        _failing_open(m, nightqc if which == "nightqc" else ni, f)
+        assert ni.cached_row_end(str(captures), str(f)) is None
+    assert ni._cache == {}
+    assert ni.cached_row_end(str(captures), str(f)) == _f("18:00:00")
+
+
+def test_NI3_the_default_readers_still_answer_none_for_a_file_they_cannot_open(tmp_path):
+    gone = str(tmp_path / "gone.txt")
+    assert nightqc.file_last_row_floating_s(gone) is None and ni._tail_stamp(gone) is None
+
+
+def test_NI4_only_an_absent_captures_folder_is_an_empty_list(tmp_path, monkeypatch):
+    assert ni.list_nights(str(tmp_path)) == []
+
+    def deny(path):
+        raise PermissionError(13, "Permission denied", path)
+
+    monkeypatch.setattr(ni.os, "listdir", deny)
+    with pytest.raises(PermissionError):
+        ni.list_nights(str(tmp_path))
+    with pytest.raises(PermissionError):
+        ni.index_nights(str(tmp_path), budget_s=None)
+
+
+def test_NI4_a_night_folder_that_cannot_be_listed_is_a_row_with_its_error(tmp_path, monkeypatch):
+    _seam_night(tmp_path, [("18:00:00", 100)])
+    bad = tmp_path / "captures" / "2026-11-05"
+    bad.mkdir()
+    (tmp_path / "captures" / "2026-11-04").mkdir()
+    real = os.scandir
+
+    def scandir(path="."):
+        if str(path) == str(bad):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(ni.os, "scandir", scandir)
+    rows = ni.index_nights(str(tmp_path), budget_s=None)
+    assert [r["night"] for r in rows] == ["2026-11-05", "2026-11-07"], "an empty folder still gets no row"
+    assert rows[0]["error"].startswith("PermissionError: ") and "PPGDex" not in rows[0]
+    assert "error" not in rows[1] and rows[1]["PPGDex"]["hours"] is not None
+
+
+def test_NI5_a_recording_with_no_stamped_row_has_a_start_and_no_end(tmp_path):
+    nd = tmp_path / "captures" / "2026-11-07"
+    nd.mkdir(parents=True)
+    (nd / "Polar_VeritySense_TEST0009_20261107180000_PPG.txt").write_text("Phone timestamp;x\n")
+    (row,) = ni.index_nights(str(tmp_path), budget_s=None)
+    assert row["sessions"] == [{"start": "2026-11-07 18:00", "end": None, "daytime": False}]
+
+
+def test_NI5_the_known_ends_hold_no_seed_and_no_end_before_its_start(tmp_path):
+    """One row ON the start is a measured end; one row before it is a clock that went back."""
+    nd = tmp_path / "captures" / "2026-11-07"
+    nd.mkdir(parents=True)
+    for start, row in (("180000", "18:00:00"), ("190000", "18:59:00"), ("200000", None)):
+        body = "" if row is None else f"2026-11-07T{row}.000;1\n"
+        (nd / f"Polar_VeritySense_TEST0009_20261107{start}_PPG.txt").write_text("Phone timestamp;x\n" + body)
+    ends: dict = {}
+    spans = ni._session_spans(str(tmp_path), ends=ends)
+    assert ends == {_f("18:00:00"): _f("18:00:00")}
+    assert spans == {_f(t): _f(t) for t in ("18:00:00", "19:00:00", "20:00:00")}
+
+
+def test_NI5_an_end_before_the_last_start_of_the_chain_is_not_the_recordings_end():
+    a, b = _f("18:00:00"), _f("18:30:00")
+    chain = frozenset({a, b})
+    assert ni._session_of(chain, {a: _f("18:20:00")})["end"] is None
+    assert ni._session_of(chain, {a: b})["end"] == "2026-11-07 18:30"
+    assert ni._session_of(chain, {a: _f("18:40:00"), b: _f("18:35:00")})["end"] == "2026-11-07 18:40"
