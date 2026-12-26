@@ -417,7 +417,10 @@ function ecgRpeakTimes(text, runsText) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha 2a7803bfd4cc
+   @port-sha 3918d1e1739b
+   RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
+   not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
+   held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
    RECONCILED 2026-12-22 against that source text. The worker refuses a recording whose rows are ALL
    device markers, because the hold then fills every row with 0. This copy refuses it too, with the
    same reason, and its raw leg still runs.
@@ -530,7 +533,7 @@ function ppgFootTimes(text, runsText, opts) {
   /* @polarity-decision applies
      The residuals this spec holds against the literature now come from the whole channel set. */
   const gapDrop = dropGapFeet(PPGDSP.consensusBeats(per, refIdx, rec.fs), hold ? rec.gap : null, PPGDSP.gapBeats);
-  let cons = gapDrop.cons;
+  let cons = dropGapFeet(gapDrop.cons, rec.stepAbsent, PPGDSP.stepAbsentBeats).cons;
   /* `opts.pinnedFromRecompute` MEASURES the move that consuming the recompute would make, rather
      than asserting it: the spans then come from the recompute `parsePPG` publishes on every path,
      and row 2026-10-28-pat-legs-refuse-only-the-spans-a-sidecar-confirmed still holds the question
