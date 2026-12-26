@@ -1286,3 +1286,33 @@ def test_a_device_that_only_SCANS_was_not_heard_advertising():
     s = ble_sniff.summarise(_pcap(_adv(0x3, RESMED_WIRE + PHONE_WIRE)), RESMED)
     assert s["follow_adv_packets"] == 0
     assert ble_sniff.audit(s, None, {RESMED}, set())["heard"] == []
+
+
+@pytest.mark.parametrize(
+    "text, said",
+    [
+        ("devices:\n  - {key: k-made-up\nx: 1\n", "the config is not readable as YAML at line 3"),
+        ("devices: \x01\n", "the config is not readable as YAML"),
+        ("- a\n", "the config holds no list of devices"),
+        ("devices: ring\n", "the config holds no list of devices"),
+        ("devices: [ring]\n", "the config holds no list of devices"),
+    ],
+)
+def test_a_config_that_names_no_devices_is_a_usage_error_and_quotes_nothing(tmp_path, capsys, text, said):
+    """An empty address set would call each device of this box a foreign one, so the audit refuses."""
+    p = tmp_path / "c.pcap"
+    p.write_bytes(_pcap(_adv(0x0)))
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(text)
+    with pytest.raises(ValueError) as got:
+        ble_sniff.device_addresses(str(cfg))
+    assert str(got.value) == said and (got.value.__suppress_context__ or got.value.__context__ is None)
+    assert ble_sniff.main([str(p), "--config", str(cfg)]) == 2
+    err = capsys.readouterr().err
+    assert "bad arguments" in err and "made-up" not in err
+
+
+def test_a_config_entry_that_is_empty_names_no_device(tmp_path):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("devices:\n  -\n  - {name: x}\n")
+    assert ble_sniff.device_addresses(str(cfg)) == set()

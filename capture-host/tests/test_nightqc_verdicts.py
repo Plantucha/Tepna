@@ -152,7 +152,7 @@ def test_backcheck_names_its_evidence_and_counts_only_whole_positive_clip_region
     o = nightqc.backcheck_verdict(d, {"class_b": [odd, clipped, *held], "class_b_files": names})
     verdict.validate(o)
     assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 3 and o["result"]["held_streams"] == 2
-    assert o["reason"] == (f"2 of 4 file(s) held, or clipped over 1%: {names[2]}: held; {names[3]}: held")
+    assert o["reason"] == (f"2 of 4 file(s) held, constant, or clipped over 1%: {names[2]}: held; {names[3]}: held")
     # UNKNOWN keeps what the foreign blocks held, so a reader can see that the sets do not meet.
     o = nightqc.backcheck_verdict(d, {"class_b": [clipped], "class_b_files": names[2:]})
     assert o["status"] == "UNKNOWN" and o["result"]["clip_regions"] == 3, o
@@ -175,9 +175,20 @@ def test_backcheck_pass_over_every_class_b_file(tmp_path):
     assert o["result"] == {
         "clip_regions": 0,
         "held_streams": 0,
+        "constant_channels": 0,
         "files": {
-            "Wellue_O2Ring-S_S8AW_20260919_PPG.txt": {"clip_regions": 0, "held": False, "clipped_share": 0.0},
-            "Polar_H10_0284_20260919_ECG.txt": {"clip_regions": 0, "held": False, "clipped_share": 0.0},
+            "Wellue_O2Ring-S_S8AW_20260919_PPG.txt": {
+                "clip_regions": 0,
+                "held": False,
+                "clipped_share": 0.0,
+                "constant_channels": [],
+            },
+            "Polar_H10_0284_20260919_ECG.txt": {
+                "clip_regions": 0,
+                "held": False,
+                "clipped_share": 0.0,
+                "constant_channels": [],
+            },
         },
     }
 
@@ -193,7 +204,7 @@ def test_backcheck_fail_counts_clips_across_channels_and_held_streams_per_file(t
     }
     o = nightqc.backcheck_verdict(d, summ)
     assert o["status"] == "FAIL" and o["result"]["clip_regions"] == 27 and o["result"]["held_streams"] == 1
-    assert o["reason"] == "1 of 3 file(s) held, or clipped over 1%: B_1_ECG.txt: held"
+    assert o["reason"] == "1 of 3 file(s) held, constant, or clipped over 1%: B_1_ECG.txt: held"
 
 
 def test_backcheck_makes_the_skipped_files_VISIBLE_as_excluded(tmp_path):
@@ -568,7 +579,12 @@ def test_a_short_clip_is_counted_and_does_not_fail_the_night(tmp_path):
     verdict.validate(o)
     assert o["status"] == "PASS" and o["reason"] is None
     assert o["result"]["clip_regions"] == 2
-    assert o["result"]["files"]["A_1_PPG.txt"] == {"clip_regions": 2, "held": False, "clipped_share": 0.01}
+    assert o["result"]["files"]["A_1_PPG.txt"] == {
+        "clip_regions": 2,
+        "held": False,
+        "clipped_share": 0.01,
+        "constant_channels": [],
+    }
 
 
 def test_a_file_clipped_over_the_limit_fails_and_names_its_share(tmp_path):
@@ -581,7 +597,7 @@ def test_a_file_clipped_over_the_limit_fails_and_names_its_share(tmp_path):
     o = nightqc.backcheck_verdict(d, {"class_b": blocks})
     verdict.validate(o)
     assert o["status"] == "FAIL"
-    assert o["reason"] == "1 of 3 file(s) held, or clipped over 1%: A_1_PPG.txt: 1.01% in 1 clip region(s)"
+    assert o["reason"] == "1 of 3 file(s) held, constant, or clipped over 1%: A_1_PPG.txt: 1.01% in 1 clip region(s)"
 
 
 def test_clipped_regions_with_no_readable_share_are_UNKNOWN(tmp_path):
