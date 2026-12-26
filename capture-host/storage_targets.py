@@ -68,6 +68,11 @@ _ALLOWED_KEYS = {
     "options",
     "enabled",
     "verify",
+    # `validate` writes `kind` into its own output and the web handler stores that output, so the stored
+    # form of a target holds this key. `validate` never READS it: the value comes from the protocol on
+    # each pass, and a stored value that disagrees is replaced. Without the key here the second pass
+    # (the archive poller at its start) refused each target that the web handler had saved.
+    "kind",
 }
 _SECRET_KEYS = {"password", "pass", "passwd", "secret", "token", "key", "psk", "chap_secret"}
 
@@ -189,7 +194,10 @@ def _share_name(v, field: str) -> str:
 def validate(t: dict) -> dict:
     """Normalise + validate one target. Raises StorageError with a message meant for the operator.
 
-    Refuses a secret outright rather than storing it (see the module header)."""
+    Refuses a secret outright rather than storing it (see the module header).
+
+    ITS OWN OUTPUT IS VALID INPUT, and a second pass returns the same target. `kind` is accepted for
+    that reason only: the value in the output is the one the protocol gives, never the one that came in."""
     if not isinstance(t, dict):
         raise StorageError("target must be an object")
     for k in t:
@@ -402,6 +410,21 @@ def dest_status(target: dict) -> dict:
         "checked": None,
         "reason": None,
     }  # a transfer target is probed by test_target(), not by a filesystem check
+
+
+def mount_target_of(acfg: object) -> dict | None:
+    """The `target` of an archive section when its PROTOCOL is of the mount kind, else None.
+
+    The answer comes from the protocol and never from a stored `kind`, so a section that a person wrote
+    and a section that the web handler stored get one answer. The copy that comes back holds the derived
+    `kind` and the protocol in lower case, which is the form `dest_status` reads."""
+    t = acfg.get("target") if isinstance(acfg, dict) else None
+    if not isinstance(t, dict):
+        return None
+    proto = str(t.get("protocol")).lower()
+    if proto not in PROTOCOLS or PROTOCOLS[proto][0] != "mount":
+        return None
+    return {**t, "protocol": proto, "kind": "mount"}
 
 
 _UNIT_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:_.")

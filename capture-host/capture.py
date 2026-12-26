@@ -1925,7 +1925,12 @@ async def startup_defense_check(hci: "str | None", cfg: "dict | None" = None) ->
         if kw["archive_enabled"] and dest:
             try:
                 # ismount, NOT isdir — an unmounted mountpoint is a writable empty dir on the boot disk.
-                kw["archive_dest_ready"] = os.path.ismount(str(dest))
+                # A target of the mount kind answers for itself: `dest_status` asks for a mount below a
+                # network share and for a folder below `local`, which is a plain folder by definition.
+                mnt = storage_targets.mount_target_of(acfg)
+                kw["archive_dest_ready"] = (
+                    storage_targets.dest_status(mnt)["ready"] if mnt is not None else os.path.ismount(str(dest))
+                )
             except Exception:
                 kw["archive_dest_ready"] = None
         # §B2 tripwire — read each configured sensor's Trusted flag off the radio THAT sensor uses. Bounded
@@ -11202,6 +11207,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     # Mirrors archive_poller's own default so the "uncovered" report subtracts what is actually being
     # mirrored — a reporter that keeps naming handled subtrees stops being read (audit F2).
     archive_subtrees, _ = nightarchive.subtree_names(acfg.get("include_subtrees", ["stored", "cpap"]))
+    archive_mount = storage_targets.mount_target_of(acfg)
     # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
     # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
     # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
@@ -11250,7 +11256,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             if archive_enabled and keep_nights > 0 and acfg.get("dest"):
                 # `archive_dest` is passed so the gate CONFIRMS the mirror rather than trusting the
                 # `.archived` marker — the marker records that a copy was made, not that it survives.
-                blocked = await asyncio.to_thread(nightarchive.unarchived_nights, captures, archive_dest)
+                blocked = await asyncio.to_thread(_mirror_unconfirmed, captures, archive_dest, archive_mount)
                 protect |= blocked
             elif archive_enabled and keep_nights > 0:
                 # TRANSFER TARGET. Two gates, both fail-safe: a night with no marker was never pushed
@@ -13165,6 +13171,36 @@ def _suite_version(root: str) -> str | None:
         return None
 
 
+def _dest_blocker(dest: str, mnt: dict | None) -> str | None:
+    """Why no file may go to the mirror `dest` now, or None when one may.
+
+    With a target of the mount kind in the config, the answer is `storage_targets.dest_status`: a network
+    share must be MOUNTED, because its mountpoint with no mount is an empty folder on the boot disk, and
+    `isdir` says yes to that folder. A `dest` with no target keeps the `isdir` test, because a served
+    folder is a permitted dest there."""
+    if mnt is not None:
+        status = storage_targets.dest_status(mnt)
+        if not status["ready"]:
+            return str(status["reason"])
+    if not os.path.isdir(dest):
+        return "it is not present (backup volume unmounted?)"
+    return None
+
+
+def _mirror_unconfirmed(captures: str, dest: str, mnt: dict | None) -> set[str]:
+    """The nights that retention must keep for a MIRROR dest: each night with no second copy that this
+    call can confirm.
+
+    That is EACH night in two cases, because a marker there is not evidence of a second copy:
+      • the dest is the captures folder or is inside it — the copy of a night onto itself copies no file
+        and an old pass wrote the marker;
+      • the target is not ready — a mountpoint with no mount holds what the mirror wrote to the boot disk.
+    In each other case `nightarchive.unarchived_nights` confirms the mirror file by file."""
+    if nightarchive.dest_in_captures(captures, dest) or _dest_blocker(dest, mnt) is not None:
+        return set(diskguard.list_nights(captures))
+    return nightarchive.unarchived_nights(captures, dest)
+
+
 async def archive_poller(cfg: dict, root: str):
     """Mirror each COMPLETED night (not tonight — still being written) to a configured destination: a NAS
     mount, the served dir, a backup disk. Idempotent + resumable (a `.archived` marker per night). MIRROR,
@@ -13193,6 +13229,8 @@ async def archive_poller(cfg: dict, root: str):
     # branch below is typed as taking a dict, never a maybe-dict.
     xfer: dict | None = target if isinstance(target, dict) and target.get("kind") == "transfer" else None
     transfer = xfer is not None
+    # The target of the mount kind, or None. With one in the config each cycle asks `dest_status` first.
+    mnt = storage_targets.mount_target_of({"target": target})
     if not acfg.get("enabled") or not (acfg.get("dest") or transfer):
         log.info(
             "archive: OFF — %s",
@@ -13288,12 +13326,13 @@ async def archive_poller(cfg: dict, root: str):
             # NAS that went away) leaves its mountpoint dir present-but-empty, so blindly creating the
             # tree would silently mirror ~2 GB/night onto the BOOT filesystem and fill it. A missing dest
             # means "backup volume not mounted" — skip this cycle and say so, don't invent a directory.
-            if not await asyncio.to_thread(os.path.isdir, dest):
+            why = await asyncio.to_thread(_dest_blocker, dest, mnt)
+            if why is not None:
                 if not _archive_dest_warned:
                     log.warning(
-                        "archive: dest %s is not present — backup volume unmounted? skipping "
-                        "until it reappears (never creating it on the boot disk)",
+                        "archive: dest %s is not ready — %s; skipping until it is (never creating it on the boot disk)",
                         dest,
+                        why,
                     )
                     _archive_dest_warned = True
                 STATUS.setdefault("archive", {}).update({"dest": dest, "dest_present": False})
@@ -13325,7 +13364,7 @@ async def archive_poller(cfg: dict, root: str):
                 except OSError as e:  # one bad file holds its own night back and no other one
                     failed[night] = nightarchive._why(e)
                     log.warning("archive: %s NOT mirrored to %s — %s", night, dest, failed[night])
-                    if not await asyncio.to_thread(os.path.isdir, dest):
+                    if await asyncio.to_thread(_dest_blocker, dest, mnt) is not None:
                         break  # the disk went away, so no other night can go
                     continue
                 log.info("archive: mirrored %s (%d file(s)) → %s", night, n, dest)
@@ -13337,7 +13376,7 @@ async def archive_poller(cfg: dict, root: str):
             # this was deferred for does not exist. Same to_thread reasoning as the night loop above.
             # These are NEVER pruned — see mirror_subtree's warning before changing that.
             for name in subtrees:
-                if not await asyncio.to_thread(os.path.isdir, dest):
+                if await asyncio.to_thread(_dest_blocker, dest, mnt) is not None:
                     break  # never make the tree on the disk below a mount that went away
                 try:
                     n = await asyncio.to_thread(nightarchive.mirror_subtree, captures, name, dest)
