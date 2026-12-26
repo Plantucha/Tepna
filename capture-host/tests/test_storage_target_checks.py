@@ -115,7 +115,15 @@ def test_own_options_keep_the_credentials_file():
     assert _options(unit) == f"ro,vers=3.0,credentials={CRED}"
 
 
-@pytest.mark.parametrize("own", ["ro,credentials=/etc/tepna/other.cred", "credentials=/etc/tepna/other.cred,ro"])
+@pytest.mark.parametrize(
+    "own",
+    [
+        "ro,credentials=/etc/tepna/other.cred",
+        "credentials=/etc/tepna/other.cred,ro",
+        "ro,cred=/etc/tepna/other.cred",  # the short name that `mount.cifs` takes for the same option
+        "cred=/etc/tepna/other.cred,ro",
+    ],
+)
 def test_options_that_name_a_credentials_file_get_no_second_one(own):
     assert _options(st.mount_unit({**SMB, "credentials_file": CRED, "options": own})) == own
 
@@ -127,8 +135,9 @@ def test_the_default_options_are_as_before():
 
 
 def test_an_option_whose_name_ends_in_credentials_is_not_the_credentials_option():
-    unit = st.mount_unit({**SMB, "credentials_file": CRED, "options": "ro,xcredentials=1"})
-    assert _options(unit) == f"ro,xcredentials=1,credentials={CRED}"
+    for other in ("ro,xcredentials=1", "ro,xcred=1", "ro,credx=1", "ro,creds=1"):
+        unit = st.mount_unit({**SMB, "credentials_file": CRED, "options": other})
+        assert _options(unit) == f"{other},credentials={CRED}", other
 
 
 # ── ST-6 · 30, 12 and 10 stop the loop ───────────────────────────────────────────────────────────────

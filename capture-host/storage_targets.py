@@ -465,7 +465,8 @@ def _unit_value(v: str) -> str:
     return v.replace("%", "%%")
 
 
-_CRED_OPT = re.compile(r"(?:^|,)credentials=")  # a mount option list that names its credentials file
+# A mount option list that names its credentials file. `mount.cifs` takes `cred=` for `credentials=`.
+_CRED_OPT = re.compile(r"(?:^|,)cred(?:entials)?=")
 
 
 def mount_unit(target: dict) -> dict:
