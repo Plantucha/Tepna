@@ -66531,7 +66531,10 @@
           );
           /* EACH REASON OF THE SOLVER HAS WORDS (RESIDUE 2026-12-26). The solver gives its reason to every corner
              of a refused hat. The codes come from its source, so a new one with no words reds this leg. */
-          var hatSrc = String(env.AnalysisStats.nCornerHat);
+          // The browser suite binds no `env.AnalysisStats`, so the kernel comes from the helper that both lanes use.
+          var KST = dexAnalysisStats(env);
+          T.ok('the kernel of the solver is there in this lane', !!KST.S, KST.reason);
+          var hatSrc = String(KST.S.nCornerHat);
           var codes = (hatSrc.match(/fail\('[^']+'(?! \+)/g) || []).map(function (s) {
             return s.slice(6, -1);
           });
@@ -66607,7 +66610,7 @@
             return html;
           };
           var solve = function (pv) {
-            return Object.assign(env.AnalysisStats.nCornerHat(pv, four, { windows: 100, unit: 'bpm^2' }), { seconds: 100 });
+            return Object.assign(KST.S.nCornerHat(pv, four, { windows: 100, unit: 'bpm^2' }), { seconds: 100 });
           };
           var no = draw({ ok: false, reason: 'singular-design', seconds: 5 });
           T.ok('🔴 a full refusal prints the code and its words', no.indexOf('<code>singular-design</code> — the pairs of corners do not fix one answer.') > 0, no);
@@ -66628,13 +66631,13 @@
           gs = gs.slice(gs.lastIndexOf('<th>triple</th>'));
           T.ok('a sub-hat prints a reason that the worker gave, before its variance', gs.indexOf('<td>nulled: lead &lt;fault</td>') > 0 && gs.indexOf('negative variance') < 0, gs.slice(0, 400));
           T.eq('…and a null with no reason and no variance reads not solved', (gs.match(/<td>not solved<\/td>/g) || []).length, 1);
-          var negHat = env.AnalysisStats.nCornerHat({ 'a|b': -1, 'a|c': 2, 'b|c': 2 }, ['a', 'b', 'c'], { windows: 100 });
+          var negHat = KST.S.nCornerHat({ 'a|b': -1, 'a|c': 2, 'b|c': 2 }, ['a', 'b', 'c'], { windows: 100 });
           T.ok(
             'a pair variance below 0 does not read as a corner that solved negative',
             /pair/.test(say(negHat.reason)) && say(negHat.reason) !== say('negative-variance'),
             negHat.reason + ' → ' + say(negHat.reason)
           );
-          var few = env.AnalysisStats.nCornerHat({}, ['a', 'b', 'c'], { windows: 3 });
+          var few = KST.S.nCornerHat({}, ['a', 'b', 'c'], { windows: 3 });
           T.ok('the count of windows in the default reason has words too', say(few.reason) !== few.reason, few.reason);
         }
         T.eq('🔴 the page writes "negative variance" for a corner in one place, the word list', (nsrc.match(/'negative variance[^']*'/g) || []).length, 1);
