@@ -785,7 +785,13 @@ def _wpa_up(iface: str, ssid: str, psk: str, addr: str, timeout: float) -> bool:
             rc, out = _card_wifi("status", iface, timeout=8)
             up = rc == 0 and "wpa_state=COMPLETED" in out
         if up:
-            _card_wifi("addr", iface, addr, timeout=10)  # NO route, ever
+            rc, out = _card_wifi("addr", iface, addr, timeout=10)  # NO route, ever
+            # AN ADDRESS THAT IS ALREADY THERE IS NOT A REFUSAL. An inherited supplicant (see above) can come
+            # with the address of the run before it, and `ip` prints one of two texts, by the kernel version.
+            if rc and not any(t in out for t in ("File exists", "already assigned")):
+                log.error("cpap: the card's Wi-Fi is up, but %s got no address (rc=%s, %s)", iface, rc, _last_line(out))
+                _wpa_down(iface)
+                return False
             return True
         time.sleep(1.0)
     log.warning("cpap: wpa_supplicant did not associate to %r within %.0fs", ssid, timeout)
