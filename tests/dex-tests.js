@@ -46408,8 +46408,8 @@
         var f = new Function('var _s = 0;\n' + cut(t, 'function rnd()', 'function gauss()') + '\nreturn function (x) { _s = x; rnd(); return _s; };')();
         return f;
       }
-      T.eq('the worker generator reaches 2^31 - 1 states', Math.pow(2, rank(pageStep(wrk))) - 1, M.states.cpu);
-      T.eq('the page generator reaches the same count', Math.pow(2, rank(pageStep(src))) - 1, M.states.cpu);
+      T.eq('🔴 the worker generator loses no bit, so it reaches 2^32 - 1 states', Math.pow(2, rank(pageStep(wrk))) - 1, M.states);
+      T.eq('the page generator reaches the same count', Math.pow(2, rank(pageStep(src))) - 1, M.states);
       T.ok('the shader has the three shifts of the full generator', /x \^= x << 13u;\s*x \^= x >> 17u;\s*x \^= x << 5u;/.test(gpu));
       T.eq(
         'the full generator reaches 2^32 - 1 states',
@@ -46421,8 +46421,52 @@
             return (x ^ (x << 5)) >>> 0;
           })
         ) - 1,
-        M.states.gpu
+        M.states
       );
+      /* Rank says that no bit is lost. One cycle through every state is a second fact: the step, repeated
+         2^32 - 1 times, gives the start again, and a repeat of that number divided by one of its five
+         prime factors does not. */
+      function power(step, e) {
+        var out = [],
+          sq = [],
+          b;
+        function go(cols, x) {
+          for (var v = 0, k = 0; k < 32; k++) if ((x >>> k) & 1) v ^= cols[k];
+          return v >>> 0;
+        }
+        for (b = 0; b < 32; b++) {
+          out.push((1 << b) >>> 0);
+          sq.push(step((1 << b) >>> 0) >>> 0);
+        }
+        while (e > 0) {
+          if (e % 2)
+            out = out.map(function (x) {
+              return go(sq, x);
+            });
+          sq = sq.map(function (x) {
+            return go(sq, x);
+          });
+          e = Math.floor(e / 2);
+        }
+        return out.every(function (x, k) {
+          return x === (1 << k) >>> 0;
+        });
+      }
+      [
+        ['worker', wrk],
+        ['page', src]
+      ].forEach(function (g) {
+        var step = pageStep(g[1]);
+        T.ok('the ' + g[0] + ' generator comes back to its start after 2^32 - 1 steps', power(step, 4294967295));
+        T.eq(
+          '…and not after a part of them',
+          [3, 5, 17, 257, 65537].filter(function (q) {
+            return power(step, 4294967295 / q);
+          }).length,
+          0
+        );
+        T.ok('🔴 the ' + g[0] + ' seed that went to the state 0 does not', step(0xfc001fff) !== 0, String(step(0xfc001fff)));
+      });
 
       /* The draws of one resting window of the worker, counted on its own code. */
       var n = 0,
@@ -46449,7 +46493,7 @@
       T.eq('the last count of trials that fits says nothing', M.text(M.use(7456, 3600, true)), '');
       T.ok('🔴 one more trial than that gives the sentence', /1\.0 times as many random numbers/.test(M.text(M.use(7457, 3600, true))), M.text(M.use(7457, 3600, true)));
       T.ok('🔴 the largest run that the page permits gives its own ratio', /10000000 trials\) drew 1341\.2 times/.test(M.text(M.use(10000000, 3600, true))), M.text(M.use(10000000, 3600, true)));
-      T.ok('🔴 the worker lane has the same sentence', /N=20, 20000 trials\) drew 6\.7 times/.test(M.text(M.use(20000, 3600, false))), M.text(M.use(20000, 3600, false)));
+      T.ok('🔴 the worker lane has the same sentence', /N=20, 20000 trials\) drew 3\.4 times/.test(M.text(M.use(20000, 3600, false))), M.text(M.use(20000, 3600, false)));
       T.eq('a result with no count gives no sentence', M.text(null), '');
 
       var flat = src.replace(/\s+/g, ' ');

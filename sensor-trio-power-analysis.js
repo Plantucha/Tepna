@@ -111,7 +111,7 @@
   function rnd() {
     _s ^= _s << 13;
     _s >>>= 0;
-    _s ^= _s >> 17;
+    _s ^= _s >>> 17; // the same shift as the worker and the shader
     _s ^= _s << 5;
     _s >>>= 0;
     return _s / 4294967296;
@@ -907,18 +907,17 @@
     }
     return res;
   }
-  /* THE GENERATOR IS FINITE. The WebGPU lane steps through 2^32 - 1 states. `rnd()` of this page and of the
-     worker shifts with a sign (`>> 17`), which loses one bit, so it reaches 2^31 - 1. A cell that draws more
+  /* THE GENERATOR IS FINITE. The shader, and `rnd()` of this page and of the worker, step through one cycle
+     of 2^32 - 1 states. A cell that draws more
      numbers than that must use some of them two times. A limit on the trials is not the remedy: at N=20 it
      would stop the WebGPU lane near 7,400 trials, and the ±0.15 column needs 20,000.
      The largest cell is the resting one at the largest N. Per second it draws 8 numbers (four Gaussian
      values), and 2 more in the worker for the trend that the shader leaves out. */
-  const RNG_STATES = { gpu: 4294967295, cpu: 2147483647 };
+  const RNG_STATES = 4294967295;
   function drawUse(trials, winSec, gpu) {
     const N = N_GRID[N_GRID.length - 1];
     const drawn = trials * N * (gpu ? 8 * winSec + 1 : 10 * winSec + 2);
-    const states = gpu ? RNG_STATES.gpu : RNG_STATES.cpu;
-    return { N: N, trials: trials, drawn: drawn, states: states, times: drawn / states };
+    return { N: N, trials: trials, drawn: drawn, states: RNG_STATES, times: drawn / RNG_STATES };
   }
   /* '' when each number of the largest cell can be a different one. */
   function drawUseText(u) {
