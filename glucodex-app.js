@@ -899,14 +899,35 @@ import './glucodex-profile.js';
     $('variSection').style.display = 'block';
   }
 
+  /* The per-day dawn chart. A day's difference is negative when glucose FELL from the 03–06 h nadir
+     window to the 06–08 h window. The axis spans the smallest and the largest of 0 and the values, so
+     a fall draws below 0 and 0 stays on the axis. `lineChart` keeps its own floor for its other
+     callers; the zero line comes from a second call that puts the dashed reference at 0, so the app
+     holds no copy of the chart geometry. With no negative value the options and the picture are the
+     ones the chart always had. */
+  function dawnChart(days, present) {
+    const pts = days.map((d, i) => ({ x: i, y: d.delta }));
+    const vals = pts.map((p) => p.y).filter((v) => v != null && isFinite(v));
+    const color = present ? UI.COLORS.amber : UI.COLORS.teal;
+    const opts = { W: 680, H: 130, ymn: Math.min(0, ...vals), ymx: Math.max(0, ...vals), med: 20, yfmt: window.GluDisp.axis, xfmt: (x) => 'd' + (x + 1) };
+    const svg = UI.lineChart(pts, color, opts);
+    if (!(opts.ymn < 0)) return svg;
+    const ref = /<line [^>]*stroke-dasharray="4 4"[^>]*\/>/.exec(UI.lineChart(pts, color, { ...opts, med: 0 }));
+    if (!ref) return svg;
+    const zero = ref[0]
+      .replace(/ stroke="[^"]*"/, ` stroke="${UI.COLORS.dim}"`)
+      .replace(/ stroke-dasharray="[^"]*"/, '')
+      .replace(/ opacity="[^"]*"/, '');
+    return svg.replace('<path d=', zero + '\n    <path d=');
+  }
+
   function renderPatterns(r) {
     // dawn per-day mini-trend
     let dawnHtml = '';
     if (r.dawn.days && r.dawn.days.length) {
-      const pts = r.dawn.days.map((d, i) => ({ x: i, y: d.delta }));
       dawnHtml =
         `<div class="mini-h" style="margin-top:4px">${evBadge('Dawn phenomenon')}Dawn rise per day <span class="mini-sub">nadir(03–06h) → pre-breakfast(06–08h) · median ${UI.signedText(r.dawn.medianDelta)} ${window.GluDisp.label()}${r.dawn.present ? ' · flagged ≥' + window.GluDisp.tick(20) : ''}</span></div>` +
-        UI.lineChart(pts, r.dawn.present ? UI.COLORS.amber : UI.COLORS.teal, { W: 680, H: 130, ymn: 0, med: 20, yfmt: window.GluDisp.axis, xfmt: (x) => 'd' + (x + 1) });
+        dawnChart(r.dawn.days, r.dawn.present);
     }
     // nocturnal hypos
     // null is a refusal (no measured rate), so it prints as one and never as a count of 0
