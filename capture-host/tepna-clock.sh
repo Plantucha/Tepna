@@ -70,14 +70,40 @@ ensure_logchange() {
     echo present
     return
   fi
-  mkdir -p "$(dirname "$CHRONY_LOGCHANGE")"
+  # Explicit returns: the caller reads the exit code, and `set -e` is off inside a tested command.
+  mkdir -p "$(dirname "$CHRONY_LOGCHANGE")" || return 1
   {
     echo '# Managed by the Tepna Vigil monitor — do not hand-edit.'
     echo '# tepna-clock.sh sync arms makestep 0.1 3; the chrony default logchange 1.0 would not'
     echo '# record a step inside the 0.1-1.0 s band that arm permits. Binds at the next chronyd start.'
     echo 'logchange 0.1'
-  } > "$CHRONY_LOGCHANGE"
+  } > "$CHRONY_LOGCHANGE" || return 1
   echo written
+}
+
+# WHAT CHRONY DID WITH THE SERVERS. `chronyc reload sources` ends well when chrony refused a line. Measured on
+# vigil 2026-12-26: the LAN server was in chrony.conf and in our file, chrony logged "Could not add source …:
+# Already in use" at each start, and it polled at 2^10 s where our file said 2^9. The monitor had said "ok".
+# The first file (chrony.conf, then the include folders) that sets server $1, our own file excepted.
+set_elsewhere() {
+  for f in "$ETC_ROOT/etc/chrony/chrony.conf" "$ETC_ROOT"/etc/chrony/conf.d/*.conf \
+    "$ETC_ROOT"/etc/chrony/sources.d/*.sources "$ETC_ROOT"/run/chrony-dhcp/*.sources; do
+    if [ "$f" = "$CHRONY_SOURCES" ] || [ ! -f "$f" ]; then continue; fi
+    if awk -v want="$1" 'tolower($1) ~ /^(server|pool|peer)$/ && tolower($2) == tolower(want) { hit = 1 }
+      END { exit !hit }' "$f"; then
+      echo "$f"
+      return
+    fi
+  done
+}
+# Each server of "$@" that chrony does not list, on one line. Exit 1: chrony gave no list, so nobody knows.
+# -N prints the name as the file gives it, and -a also lists a name that has no address yet.
+not_listed() {
+  listed="$(chronyc -c -N sources -a 2>/dev/null)" || return 1
+  for s in "$@"; do
+    printf '%s\n' "$listed" | awk -F, -v want="$s" 'tolower($3) == tolower(want) { hit = 1 } END { exit !hit }' ||
+      printf '%s ' "$s"
+  done
 }
 
 DAEMON="$(time_daemon)"
@@ -90,7 +116,9 @@ case "$verb" in
     maxpoll="${1:-2048}"
     shift 2>/dev/null || true
     [ "$#" -ge 1 ] || { echo "no NTP server given" >&2; exit 2; }
-    case "$maxpoll" in ''|*[!0-9]*) echo "bad maxpoll: $maxpoll" >&2; exit 2 ;; esac
+    # Seven digits and more: the shell cannot compare a very long number, and the loop below then gave
+    # `maxpoll 0`, the fastest poll there is. 999999 s is more than 11 days.
+    case "$maxpoll" in ''|*[!0-9]*|???????*) echo "bad maxpoll: $maxpoll" >&2; exit 2 ;; esac
     for s in "$@"; do
       # hostname / IPv4 / IPv6 only — reject shell/whitespace metacharacters
       case "$s" in ''|*[!A-Za-z0-9.:-]*) echo "bad server: $s" >&2; exit 2 ;; esac
@@ -101,18 +129,41 @@ case "$verb" in
       while [ "$n" -gt 1 ] && [ "$i" -lt 31 ]; do n=$((n / 2)); i=$((i + 1)); done
       [ "$i" -ge 0 ] && [ "$i" -le 31 ] && mp="$i"
       mkdir -p "$(dirname "$CHRONY_SOURCES")"
+      before="$(awk '$1 == "server" { print $2 }' "$CHRONY_SOURCES" 2>/dev/null)" || before=""
       {
         echo "# Managed by the Tepna Vigil monitor — do not hand-edit."
         for s in "$@"; do echo "server $s iburst prefer maxpoll $mp"; done
       } > "$CHRONY_SOURCES"
       timedatectl set-ntp true 2>/dev/null || true
       # Reload in place. NOT a restart — see the `sync` verb: a restart unsynchronises the box for ~60 s.
-      if chronyc reload sources >/dev/null 2>&1; then
-        echo "ok: NTP=$* maxpoll=2^${mp}s (chrony, $CHRONY_SOURCES)"
-      else
-        echo "wrote $CHRONY_SOURCES but 'chronyc reload sources' failed — chronyd may need a restart" >&2
-        exit 1
+      if ! chronyc reload sources >/dev/null 2>&1; then
+        echo "wrote $CHRONY_SOURCES but 'chronyc reload sources' failed — chronyd may need a restart" >&2; exit 1
       fi
+      wrong=0
+      for s in "$@"; do
+        f="$(set_elsewhere "$s")"
+        [ -z "$f" ] || { wrong=1; echo "$s is already set in $f — chrony keeps the first entry, so maxpoll 2^${mp}s has no effect" >&2; }
+      done
+      # A server that this call takes away and that another file still sets stays in use.
+      for s in $before; do
+        case " $* " in *" $s "*) continue ;; esac
+        f="$(set_elsewhere "$s")"
+        [ -z "$f" ] || { wrong=1; echo "$s stays in use — $f sets it too" >&2; }
+      done
+      # chrony takes a moment to add a source, so an absent one gets two more looks.
+      for try in 1 2 3; do
+        read_ok=1
+        missing="$(not_listed "$@")" || read_ok=0
+        if [ "$read_ok" = 1 ] && [ -z "$missing" ]; then break; fi
+        [ "$try" = 3 ] || sleep 1
+      done
+      if [ "$read_ok" = 0 ]; then
+        wrong=1; echo "could not read the source list of chrony, so nobody knows which servers it took" >&2
+      elif [ -n "$missing" ]; then
+        wrong=1; echo "chrony did not take: ${missing% }" >&2
+      fi
+      if [ "$wrong" = 1 ]; then echo "wrote $CHRONY_SOURCES, and not all of it is in effect" >&2; exit 1; fi
+      echo "ok: NTP=$* maxpoll=2^${mp}s (chrony, $CHRONY_SOURCES)"
     else
       mkdir -p "$(dirname "$DROPIN")"
       {
@@ -136,12 +187,15 @@ case "$verb" in
       # stamping captures, briefly destroying the clock to "sync" it is worse than reporting a failure.
       # And the old code echoed "makestep" whichever branch ran, so the message could not be trusted.
       # Install the step LOG threshold before arming the step, so the arm and its record move together.
-      case "$(ensure_logchange)" in
-        present) lcmsg="logchange 0.1 already in $CHRONY_LOGCHANGE" ;;
-        *) lcmsg="logchange 0.1 written to $CHRONY_LOGCHANGE — it binds at the next chronyd start, so a step inside the 0.1-1.0 s band stays unlogged until then" ;;
+      lcstate="$(ensure_logchange)" || lcstate=failed
+      case "$lcstate" in
+        present) lcmsg="; logchange 0.1 already in $CHRONY_LOGCHANGE" ;;
+        written) lcmsg="; logchange 0.1 written to $CHRONY_LOGCHANGE — it binds at the next chronyd start, so a step inside the 0.1-1.0 s band stays unlogged until then" ;;
+        # The resync goes on: the log threshold is a record of the step, and not a condition for it.
+        *) lcmsg=""; echo "warning: could not write logchange 0.1 to $CHRONY_LOGCHANGE — a step inside the 0.1-1.0 s band stays unlogged" >&2 ;;
       esac
       if chronyc burst 4/4 >/dev/null 2>&1 && chronyc makestep 0.1 3 >/dev/null 2>&1; then
-        echo "ok: resync triggered (chrony burst + conditional step); $lcmsg"
+        echo "ok: resync triggered (chrony burst + conditional step)$lcmsg"
       else
         echo "chronyc could not be reached — is chronyd running?" >&2; exit 1
       fi

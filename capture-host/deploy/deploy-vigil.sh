@@ -6,8 +6,9 @@
 set -euo pipefail
 
 REPO=https://github.com/Plantucha/Tepna.git
-DEST="${TEPNA_DEPLOY_DEST:-/opt/tepna}"   # the two overrides are for the tests
+DEST="${TEPNA_DEPLOY_DEST:-/opt/tepna}"   # the overrides are for the tests
 DATA="${TEPNA_DEPLOY_DATA:-/srv/tepna}"
+CHRONY="${TEPNA_DEPLOY_CHRONY:-/etc/chrony}"
 NTP_SERVER=192.168.0.123
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -78,10 +79,20 @@ sudo udevadm trigger --action=add --attr-match=idVendor=2357 || true
 sudo udevadm trigger --action=add --attr-match=idVendor=8087 || true
 
 say "6/8  chrony -> $NTP_SERVER"
-if ! grep -q "^server $NTP_SERVER" /etc/chrony/chrony.conf 2>/dev/null; then
-  echo "server $NTP_SERVER iburst prefer" | sudo tee -a /etc/chrony/chrony.conf >/dev/null
-fi
+# ONE FILE HOLDS OUR SERVERS: sources.d/tepna.sources, written by the helper behind the monitor's clock page.
+# This step added the server to chrony.conf until 2026-12-26. chrony keeps the first entry of a server, so the
+# line there made the monitor's poll time have no effect, and the monitor could not take the server away.
 sudo systemctl restart chrony
+old="$(awk -v s="$NTP_SERVER" '$1 == "server" && $2 == s { print FNR; exit }' "$CHRONY/chrony.conf" 2>/dev/null)" || old=""
+if [ -n "$old" ]; then
+  echo "   $CHRONY/chrony.conf line $old sets $NTP_SERVER, from an older deploy. The monitor cannot change it."
+  echo "   Remove that line by hand, and then set the server on the clock page of the monitor."
+elif [ -e "$CHRONY/sources.d/tepna.sources" ]; then
+  echo "   $CHRONY/sources.d/tepna.sources exists — left alone, the monitor owns it"
+else
+  sudo sh "$DEST/capture-host/tepna-clock.sh" ntp 1024 "$NTP_SERVER" ||
+    { echo "   ✗ the NTP server is not in effect (see above)"; FAILED+=("6 NTP server"); }
+fi
 sleep 2; chronyc -n tracking | sed -n '1,3p;/Root dispersion/p;/Leap/p' || true
 
 say "7/8  config"

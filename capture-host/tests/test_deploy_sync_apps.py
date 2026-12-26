@@ -1401,7 +1401,7 @@ def test_a_ledger_in_provenance_is_no_app(tmp_path):
 DEPLOY = os.path.join(HERE, "deploy", "deploy-vigil.sh")
 
 
-def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False, install=1):
+def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False, install=1, ntp=0):
     """`sudo` here only writes its arguments down, so no package, no rule and no service is in reach."""
     dest, stubs, calls = tmp_path / "opt", tmp_path / "bin", tmp_path / "calls"
     host = dest / "capture-host"
@@ -1418,7 +1418,10 @@ def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False, install=1):
     stub(host / "deploy/sync-apps.sh", f"exit {sync}")
     # `echo … | sudo tee`: a stand-in that ends before it reads kills the echo, and pipefail ends the deploy
     # the first run says "drift": it exits 1 for a file that it repaired. `etc` is the second run.
-    stub(stubs / "sudo", f'case "$*" in *check-system-files.sh*) exit {install} ;; tee*) cat >/dev/null ;; esac')
+    stub(
+        stubs / "sudo",
+        f'case "$*" in *check-system-files.sh*) exit {install} ;; *tepna-clock.sh*) exit {ntp} ;; tee*) cat >/dev/null ;; esac',
+    )
     stub(host / "deploy/check-system-files.sh", f"exit {etc}")
     stub(stubs / "git", f'case "$*" in {git or "-"}) exit 1 ;; esac')
     for name in ("chronyc", "hciconfig", "lsusb", "timedatectl", "sleep", "df", "python3"):
@@ -1431,6 +1434,7 @@ def _deploy(tmp_path, *, git="", sync=0, etc=0, clone=False, install=1):
         "USER": "nobody",
         "TEPNA_DEPLOY_DEST": str(dest),
         "TEPNA_DEPLOY_DATA": str(tmp_path / "data"),
+        "TEPNA_DEPLOY_CHRONY": str(tmp_path / "chrony"),
     }
     r = subprocess.run(["bash", DEPLOY], capture_output=True, text=True, env=env, timeout=60)
     return r, calls.read_text()
@@ -1477,6 +1481,58 @@ def test_the_deploy_keeps_the_exit_code_of_a_failed_reload(tmp_path, etc, named)
     r, _calls = _deploy(tmp_path, install=3, etc=etc)
     assert r.returncode == 1 and "/etc reload FAILED" in r.stdout
     assert [ln[len("✗ FAILED: ") :] for ln in r.stdout.splitlines() if ln.startswith("✗ FAILED: ")] == named
+
+
+# The address is the one of the script, so no test repeats it.
+NTP = re.findall(r"(?m)^NTP_SERVER=(\S+)$", open(DEPLOY, encoding="utf-8").read())[0]
+
+
+def _chrony(tmp_path, conf=None, sources=None):
+    d = tmp_path / "chrony"
+    (d / "sources.d").mkdir(parents=True)
+    if conf is not None:
+        (d / "chrony.conf").write_text(conf)
+    if sources is not None:
+        (d / "sources.d" / "tepna.sources").write_text(sources)
+    return d
+
+
+def test_the_deploy_sets_the_NTP_server_through_the_helper_and_in_no_other_way(tmp_path):
+    """chrony keeps the first entry of a server, so a line in chrony.conf makes the monitor's own have no effect."""
+    _chrony(
+        tmp_path,
+        conf=f"# server {NTP}\nserver {NTP[:-1]} iburst\nallow {NTP}\nserver {NTP}.example\npool ntp.example\n",
+    )
+    r, calls = _deploy(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    helper = f"sudo sh {tmp_path}/opt/capture-host/tepna-clock.sh ntp 1024 {NTP}"
+    assert calls.count(helper) == 1
+    # A stopped chrony cannot say which servers it took.
+    assert calls.index("sudo systemctl restart chrony") < calls.index(helper)
+    assert "tee" not in calls
+    code = [ln for ln in open(DEPLOY, encoding="utf-8").read().splitlines() if not ln.lstrip().startswith("#")]
+    assert not [ln for ln in code if re.search(r"""["'](server|pool|peer) """, ln)], "a step writes a server line"
+
+
+@pytest.mark.parametrize("sources", [None, "server 192.0.2.1\n"])
+def test_the_deploy_names_an_OLD_server_line_and_does_not_touch_it(tmp_path, sources):
+    d = _chrony(tmp_path, conf=f"# chrony\nserver {NTP} iburst prefer\n", sources=sources)
+    r, calls = _deploy(tmp_path)
+    assert r.returncode == 0 and f"{d}/chrony.conf line 2 sets {NTP}" in r.stdout
+    assert "tepna-clock.sh ntp" not in calls
+    assert (d / "chrony.conf").read_text() == f"# chrony\nserver {NTP} iburst prefer\n"
+
+
+def test_the_deploy_keeps_the_servers_that_the_monitor_set(tmp_path):
+    _chrony(tmp_path, conf="", sources="server 192.0.2.1\n")
+    r, calls = _deploy(tmp_path)
+    assert r.returncode == 0 and "left alone, the monitor owns it" in r.stdout
+    assert "tepna-clock.sh ntp" not in calls
+
+
+def test_an_NTP_server_that_is_not_in_effect_is_a_named_failure(tmp_path):
+    r, _calls = _deploy(tmp_path, ntp=1)
+    assert r.returncode == 1 and "✗ FAILED: 6 NTP server" in r.stdout
 
 
 # ══ WHAT THE CHECK COMPARES, AND WHAT ITS EXIT CODE SAYS (2026-12-24) ═════════════════════════════
