@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-25 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet is read, 2026-12-24: the stage vote is not decided, and its texts are not on main. The Modrat read has no result yet. Bodovat waits for four choices of the owner. Round 2 of study 2 is read, #8524. Prist is read: FAIL, 2026-12-24) · **Created:** 2026-12-22
+**Status:** IN-PROGRESS — 2026-12-26 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet is read, 2026-12-24: the stage vote is not decided, and its texts are not on main. Modrat is read: FAIL, 2026-12-25, #8906. Bodovat waits for four choices of the owner. Round 2 of study 2 is read, #8524. Prist is read: FAIL, 2026-12-24) · **Created:** 2026-12-22
 
 # The study series after studies 1 to 3: names, order, sessions and the home of each part
 
@@ -64,7 +64,7 @@ stage refit Klimbat at 100. On that scale study 1 (Chrupat) was 15, Lapat was 50
 
 | Name | Pre-statement | Build | Start |
 |---|---|---|---|
-| Modrat | Jay | Plover repairs the dip-slope fault of OxyDex first | 2026-12-22 |
+| Modrat | Jay | Plover repaired the dip-slope fault of OxyDex first (#8732) | read 2026-12-25: FAIL, see `pre-statements/2026-12-23-oxydex-event-indices-study.result.md` |
 | Bodovat | Lark writes one sheet for each score; the owner rules | one pull request for each node | after round 2 of study 2 |
 | Vrtet | Rook | Rook | 2026-12-22, with the licence and sensor-site check |
 | Tikat | Swift | Swift | after its open PpgDex pull requests |
@@ -92,7 +92,11 @@ A variant of a closed idea is a new idea with new lines.
    the epoch rates met all six lines, on the same 81 records as round 1. So the result supports a code
    change and no higher grade. That change of `freq.respRate` is a different unit, and it is not on main.
    The result is `pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`.
-2. Modrat: repair of the dip-slope fault, pre-statement, stamp, tool, one run, report.
+2. Modrat: **read on 2026-12-25** (#8906). Status `FAIL`: no index met all its gates. Family P
+   (`pbIndex` and `csScore`) is `UNKNOWN` on `psg-audio`, because that set has too few positive records. The run used the code
+   after the repair of the dip slope (#8732), not the stamped file. Notes 1 to 4 of the pre-statement hold
+   the changes after the stamp.
+   The result is `pre-statements/2026-12-23-oxydex-event-indices-study.result.md`.
 3. Vrtet: read on 2026-12-24, one read of the test part of COVISLEEP. Status `UNKNOWN`: 71 records checked
    of 74. Question 1, the stage vote, is not decided. Question 2 passes: the share from `stageConsensus`
    rises with the stage kappa of a recording, but weakly (rho 0.35, 55 recordings). No grade changes, and
@@ -103,6 +107,8 @@ A variant of a closed idea is a new idea with new lines.
 5. Tikat: pre-statement, stamp, development, one read.
 6. Drimat: starts after Tikat has a result.
 7. Prist: done 2026-12-24. One read, status FAIL: L1, L3 and L5 do not pass. No third run.
+   Prist 2 is a new study with its own pre-statement and another set. It is read, 2026-12-25 (#8993).
+   Status `FAIL`: L1, L2 and L5 do not pass, and L3 passes.
 
 ## Acceptance
 

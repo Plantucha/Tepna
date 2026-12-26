@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT. The box writes it since 2026-12-19. The questions of §8 stay open) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT. The box writes it since 2026-12-19. The grid question of §8 has an answer. The oscillator and band-edge questions stay open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -429,3 +429,6 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
   it measures, as a pre-stated criterion.
 - Does the per-window strip use the node's epoch or a fixed 30 s grid? The Combinator needs one
   grid across nodes.
+  **Answered, checked 2026-12-26 (Plover).** The strip uses the epoch of the node (the ticked item above).
+  The Combinator has its own grid of five minutes of the wall clock: `WIN_MS` in `tools/combinator.mjs`,
+  and §6 of `COMBINATOR-2026-11-14-BRIEF.md`.

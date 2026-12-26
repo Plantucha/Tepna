@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`; only HF has no row yet) · **Created:** 2026-12-25
+**Status:** IN-PROGRESS — 2026-12-25 (the read is complete, and the study is `FAIL`. **2026-12-26 (Plover):** HF still has no single cause in the table. Causes B and C now have rows in `briefs/RESIDUE.md`, #9012. Cause A has none) · **Created:** 2026-12-25
 
 # Kolisat: PulseDex and HRVDex against public HRV tools
 
@@ -356,5 +356,7 @@ Section 6 of the text gives the reason: the paper uses squared distances, and R1
 - [x] The text and note 1 have their stamps, and one read is complete.
 - [x] This brief holds all 35 judged figures.
 - [ ] Each of the eight fails has a row: definition or error. Seven have one, and HF is open.
+      2026-12-26 (Plover): the ledger holds cause B as `2026-12-25-a-curved-trend-raises-the-hf-power-of-pulsedex` and cause C as
+      `2026-12-25-a-small-band-power-of-pulsedex-shows-as-a-whole-number`. The share of each cause is not known, so the box stays open.
 - [x] TP, VLF, LF and SD2 have the same row.
 - [ ] Each definition is in the guide, and each error has a repair in its own pull request.

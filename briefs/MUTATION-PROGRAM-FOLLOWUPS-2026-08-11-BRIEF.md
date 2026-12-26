@@ -748,6 +748,11 @@ assumed. Two things a reader must carry away before costing this brief:
       Node lane cannot reach it. A box that its own text satisfies is not a Done-when. The honest
       closer is limb one: a DOM harness or state injection that produces the field. Nothing asserts
       on the produced `Date` column or the JSONL `date` today.
+      **Re-read 2026-12-26 (Plover): half met, so the box stays open.** §9.2 is about the two exporters
+      of `hrvdex-app.js`, which read `rows`. The note above describes the exporter of OxyDex, which reads
+      `allNights`. Since #8771 (2026-12-24) the Node lane runs both HRVDex exporters with injected rows.
+      It asserts the CSV `Date` column. It parses the JSONL and asserts `time` and `synthetic`, but not
+      `date`. One assertion on `jl[0].date` in that group closes the box.
 - [x] **CLOSED — verified 2026-10-18 (Osprey): this box DUPLICATES the ticked §9.4 box below.**
       `getHooks()` landed on HRVDex and OxyDex in #1206, both DSPs carry it today, and the suite
       references it 22 times. One item sat open while its own answer sat ticked four lines down,
@@ -800,6 +805,9 @@ assumed. Two things a reader must carry away before costing this brief:
       mention of its common-mode blindness. One caller reads it, at `:1031`. The shape to copy is
       `integrator-tch.js:22` through `:31`, which states the caveat and tells the consumer to surface
       it. This is a one-site edit in the analysis lane, not this brief's lane.
+      **Re-read 2026-12-26 (Plover): still open.** The function has no caveat on main, and its lines
+      moved, so find it by name. `sensor-trio-worker.js` carries a mirror, `_consensusTrustF`. The
+      caveat goes to both sites.
 
 ### How to count this checklist
 
