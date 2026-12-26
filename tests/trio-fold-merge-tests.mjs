@@ -468,6 +468,12 @@ ok(
 );
 ok(imports(dsw, 'unmeasuredLeftOutBlock') && /const cut = unmeasuredLeftOutBlock\(rec\);\s*if \(cut\)\s*console\.log\(/.test(dsw), 'and the sigma-window tool says what it left out');
 ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments');
+for (const [call, leg] of [
+  ['annotateNoStart(ex, rec, `${p.key}: ECG`)', 'ECG'],
+  ['annotateNoStart(ex, rec, `${p.key}: PPG`)', 'PPG'],
+  ['annotateNoStart(fex, frec, `${p.key}: O2Ring PPG`)', 'O2Ring PPG']
+])
+  ok(imports(tb, 'annotateNoStart') && tb.includes(call), `the ${leg} export names a fragment with no start`);
 
 /* The sigma-window tool's own two rows: no text join of a night's parts, and no parser of its own.
    Both are stated as an ABSENCE, which is the half a positive assertion cannot cover — the join and
@@ -499,6 +505,36 @@ for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
   eq(p.n, 20, `PPG start ${bad}: the samples with no start are left out`);
   ok(p.relSec.every(Number.isFinite), `PPG start ${bad}: each sample keeps a finite time`);
   eq(sp.lines.filter((l) => l.includes('1 of 3 fragment(s) left out, 4 samples')).length, 1, `PPG start ${bad}: one warning names what is left out`);
+}
+{
+  /* Residue 2026-12-26-the-export-does-not-name-a-fragment-left-out-for-no-start. */
+  const named = (reason, fragments) => ({ noStartLeftOut: { reason, samples: fragments.reduce((t, f) => t + f.samples, 0), fragments } });
+  const two = Fold.noStartLeftOutBlock(mergeEcg([ecg(0, 1300), ecg(Number.NaN, 260), ecg(null, 130)], sink()));
+  same(
+    two,
+    named('no-start-time', [
+      { samples: 260, sampleRateHz: 130, durationSec: 2 },
+      { samples: 130, sampleRateHz: 130, durationSec: 1 }
+    ]),
+    'the ECG block names each fragment with no start, and their samples'
+  );
+  const p = mergePpg([ppg(0, 10, 55), ppg(Number.NaN, 11, 55), ppg(60_000, 10, 55)], sink());
+  same(Fold.noStartLeftOutBlock(p), named('no-start-time', [{ samples: 11, sampleRateHz: 55, durationSec: 0.2 }]), 'and so does the PPG block');
+  same([p.n, p.relSec.length], [20, 20], '…and the merged PPG record keeps its good samples');
+  for (const fs of [Number.NaN, null, 0]) {
+    const m = mergeEcg([ecg(0, 1300), { ...ecg(Number.NaN, 260), fs }], sink());
+    same(Fold.noStartLeftOutBlock(m).noStartLeftOut.fragments, [{ samples: 260, sampleRateHz: null, durationSec: null }], `a fragment with a rate of ${fs} has no known length`);
+  }
+  const all = mergeEcg([ecg(0, 6500), ecg(8_000_000, 1300, { fs: 130.2 }), ecg(Number.NaN, 260)], { ...sink(), leaveOutOddRate: true });
+  same([all.sessionsLeftOut.length, all.noStartLeftOut.length], [1, 1], 'a session of another rate and a fragment with no start are both named');
+  eq(Fold.noStartLeftOutBlock(goodPair), null, 'a night whose fragments all have a start has no such block');
+  eq(Fold.noStartLeftOutBlock(null), null, 'nor does an absent record');
+  const said = [];
+  const ex = Fold.annotateNoStart({ recording: { timing: { a: 1 } } }, p, 'night: PPG', (l) => said.push(l));
+  same(ex.recording.timing, { a: 1, ...Fold.noStartLeftOutBlock(p) }, 'the export keeps its timing block and gains the count');
+  same([said.length, /night: PPG — 1 fragment\(s\) LEFT OUT \(no-start-time\), 11 samples/.test(said[0])], [1, true], 'and the fold prints one result line');
+  const clean = Fold.annotateNoStart({ recording: {} }, goodPair, 'night: ECG', (l) => said.push(l));
+  same([clean, said.length], [{ recording: {} }, 1], 'a clean night gains no block and no line');
 }
 eq(mergeEcg([ecg(Number.NaN, 1300)], sink()), null, 'one ECG fragment with no start is not a record');
 eq(mergePpg([ppg(Number.NaN, 10, 55)], sink()), null, 'and one PPG fragment with no start is not one either');

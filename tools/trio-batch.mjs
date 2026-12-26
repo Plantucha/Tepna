@@ -125,7 +125,7 @@ import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
-import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredLeftOutBlock } from './trio-fold-merge.mjs';
+import { annotateNoStart, keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
 const __filename = fileURLToPath(import.meta.url); // re-spawned as the child (see DISPATCH)
@@ -5551,6 +5551,7 @@ for (const p of work) {
         ex.recording.timing = { ...ex.recording.timing, ...sessionsLeftOutBlock(rec) };
       }
       if (cutBlock) ex.recording.timing = { ...ex.recording.timing, ...cutBlock };
+      annotateNoStart(ex, rec, `${p.key}: ECG`);
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ ECGDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {
@@ -5607,6 +5608,7 @@ for (const p of work) {
       rec.gyro = xyz(p.gyro, null);
       rec.magn = xyz(p.magn, null);
       const ex = PpgDex.compute(rec, { ...COMMON, epochWindow, source: 'polar-sense-ppg' });
+      annotateNoStart(ex, rec, `${p.key}: PPG`);
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ PpgDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {
@@ -5639,6 +5641,7 @@ for (const p of work) {
     try {
       const frec = mergePpg(p.o2ppg.map((f) => PpgDex.parsePPG(readFileSync(f.full, 'utf8'), { runsText: readRuns(f.full, 'PPG') })));
       const fex = PpgDex.compute(frec, { ...COMMON, epochWindow, source: 'o2ring-finger-ppg' });
+      annotateNoStart(fex, frec, `${p.key}: O2Ring PPG`);
       const fh = hoursOf(fex);
       if (!KEEP_DAYTIME && fh != null && fh < MIN_HOURS) console.log(`    ⊘ PpgDexFinger  ${fh.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {

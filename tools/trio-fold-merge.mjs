@@ -131,25 +131,53 @@ export function sessionsLeftOutBlock(rec) {
 /** ∅ A FRAGMENT WITH NO FINITE START HAS NO PLACE ON THE NIGHT (residue
  *  2026-12-24-the-ecg-merge-accepts-a-fragment-with-a-start-of-nan). A test for null alone let NaN pass: the
  *  join then wrote no gap, and the end of that fragment was NaN too, so the next join lost its gap as well.
- *  Such a fragment is left out, and the warning says how much signal goes with it. */
+ *  Such a fragment is left out. The warning says how much signal goes with it, and the merged record names it
+ *  in `noStartLeftOut` for the export (residue 2026-12-26-the-export-does-not-name-a-fragment-left-out-for-no-start). */
 function withStart(recs, warn, label, samples) {
-  const lost = recs.filter((r) => !Number.isFinite(r.t0Ms));
-  if (!lost.length) return recs;
-  const n = lost.reduce((t, r) => t + samples(r), 0);
-  warn(`  ⚠ ${label} merge: ${lost.length} of ${recs.length} fragment(s) left out, ${n} samples — no start time, so no place on the night`);
-  return recs.filter((r) => Number.isFinite(r.t0Ms));
+  const lost = recs.filter((r) => !Number.isFinite(r.t0Ms)).map((r) => ({ samples: samples(r), fs: r.fs > 0 ? r.fs : null }));
+  if (lost.length) warn(`  ⚠ ${label} merge: ${lost.length} of ${recs.length} fragment(s) left out, ${samplesOf(lost)} samples — no start time, so no place on the night`);
+  return { placed: recs.filter((r) => Number.isFinite(r.t0Ms)), lost };
+}
+const samplesOf = (l) => l.reduce((t, r) => t + r.samples, 0);
+const nameLost = (merged, lost) => merged && { ...merged, noStartLeftOut: lost };
+
+/** The export block for the fragments that `withStart` left out, or null when it left none out. A fragment
+ *  with no rate has no known length, so its `durationSec` is null. */
+export function noStartLeftOutBlock(rec) {
+  const lost = rec && rec.noStartLeftOut;
+  if (!lost || !lost.length) return null;
+  return {
+    noStartLeftOut: {
+      reason: 'no-start-time',
+      samples: samplesOf(lost),
+      fragments: lost.map((r) => ({ samples: r.samples, sampleRateHz: r.fs, durationSec: r.fs ? +(r.samples / r.fs).toFixed(1) : null }))
+    }
+  };
+}
+
+/** Puts that block in `recording.timing` of an export. It also prints a result line, because the parent
+ *  process of a fold drops the plain warnings of its children. */
+export function annotateNoStart(ex, rec, label, say = console.log) {
+  const block = noStartLeftOutBlock(rec);
+  if (!block) return ex;
+  const b = block.noStartLeftOut;
+  say(`    · ${label} — ${b.fragments.length} fragment(s) LEFT OUT (${b.reason}), ${b.samples} samples`);
+  ex.recording.timing = { ...ex.recording.timing, ...block };
+  return ex;
 }
 
 /** `opts.leaveOutOddRate` keeps the sessions on the longest one's time base and names the rest. Without it
  *  a rate disagreement throws, so a caller that cannot publish the annotation never loses a session in silence. */
 export function mergeEcg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
-  recs = withStart(
+  const { placed, lost } = withStart(
     recs.filter((r) => r && r.int16 && r.int16.length),
     warn,
     'ECG',
     (r) => r.int16.length
-  ).sort((a, b) => a.t0Ms - b.t0Ms);
+  );
+  if (lost.length) return nameLost(mergeEcg(placed, opts), lost);
+  recs = placed.sort((a, b) => a.t0Ms - b.t0Ms);
   const { recs: whole, cuts } = cutUnmeasured(recs);
   if (cuts.length) {
     const text = `${cuts.length} stretch(es) of ECG, ${cutHours(cuts)} h, left out — each follows a hole of unknown length`;
@@ -314,12 +342,14 @@ function _sumReported(recs, key) {
 }
 export function mergePpg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
-  recs = withStart(
+  const { placed, lost } = withStart(
     recs.filter((r) => r && r.n),
     warn,
     'PPG',
     (r) => r.n
-  ).sort((a, b) => a.t0Ms - b.t0Ms);
+  );
+  if (lost.length) return nameLost(mergePpg(placed, opts), lost);
+  recs = placed.sort((a, b) => a.t0Ms - b.t0Ms);
   if (recs.length <= 1) return recs[0] || null;
   /* SESSIONS AT DIFFERENT SAMPLE RATES MUST NOT SHARE A GRID. This merge concatenates samples and
      stamps ONE `fs`; it used to take `recs[0].fs` and validate only channel count and site, so a
