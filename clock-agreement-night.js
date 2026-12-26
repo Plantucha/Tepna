@@ -587,14 +587,14 @@
       (at[x.k] = at[x.k] || []).push(x.ms);
     });
     a.bins.forEach(function (x) {
-      mine[x.k] = (mine[x.k] || 0) + 1;
+      mine[x.k] = (mine[x.k] || 0) + 1; // absence-ok: a tally starts at a legal zero
     });
     /* A host that stepped back gave two minutes one name. They pair in their order when both streams have
        both. When one stream has only one of them, nothing says which one it is, so that minute stays out. */
     var d = [],
       seen = {};
     a.bins.forEach(function (x) {
-      var turn = seen[x.k] || 0;
+      var turn = seen[x.k] || 0; // absence-ok: a tally, and no earlier turn is a legal zero
       seen[x.k] = turn + 1;
       if (at[x.k] && at[x.k].length === mine[x.k]) d.push({ k: x.k, ms: x.ms - at[x.k][turn] });
     });
