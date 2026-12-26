@@ -182,24 +182,34 @@
   function findJumps(seg) {
     var cand = [];
     for (var i = 1; i < seg.host.length; i++) if (Math.abs(seg.host[i] - seg.host[i - 1] - (seg.dev[i] - seg.dev[i - 1])) >= JUMP_MS) cand.push(i);
-    if (!cand.length) return [];
+    var out = [];
+    out.open = []; // the moves that the levels did not confirm
+    if (!cand.length) return out;
     var bins = minuteBins(seg, cand);
     var isCut = {};
     cand.forEach(function (c) {
       isCut[c] = true;
     });
-    var out = [];
     bins.forEach(function (b, j) {
       if (!isCut[b.at]) return;
       var a = j,
         z = j + 1;
       while (a > 0 && j - a < STEP_SIDE && (a === j || !isCut[bins[a].at])) a--;
       while (z < bins.length && z - j < STEP_SIDE && !isCut[bins[z].at]) z++;
-      if (j - a < JUMP_SIDE || z - j < JUMP_SIDE) return;
       var i = b.at,
         jump = seg.host[i] - seg.host[i - 1] - (seg.dev[i] - seg.dev[i - 1]),
-        ms = level(bins, j, z) - level(bins, a, j);
-      if (Math.abs(ms - jump) > Math.abs(jump) / 2) return;
+        open = { tMs: seg.host[i], ms: jump, i0: i, i1: i, why: 'end' };
+      if (j - a < JUMP_SIDE || z - j < JUMP_SIDE) {
+        if (!(j - a < JUMP_SIDE && a === 0) && !(z - j < JUMP_SIDE && z === bins.length)) open.why = 'jump';
+        out.open.push(open);
+        return;
+      }
+      var ms = level(bins, j, z) - level(bins, a, j);
+      if (Math.abs(ms - jump) > Math.abs(jump) / 2) {
+        open.why = 'level';
+        out.open.push(open);
+        return;
+      }
       out.push({
         tMs: Math.floor(seg.host[i] / MIN) * MIN,
         ms: ms,
@@ -307,6 +317,20 @@
   function mayBeAStep(ax) {
     return !ax.ok && ax.ppm != null;
   }
+  /* The largest move that the levels did not confirm, when that move is why the rate was refused: the stream
+     is a clock as soon as it is cut there. A column with a false rate of its own stays "not a clock". */
+  function openJump(seg, jumps, steps) {
+    if (!jumps.open.length) return null;
+    var all = steps.concat(jumps.open).sort(function (x, y) {
+      return x.i0 - y.i0;
+    });
+    var cut = longestStretch(seg, all);
+    if (refusal(axisOf(seg, cut[0], cut[1]))) return null;
+    var top = jumps.open.reduce(function (m, x) {
+      return Math.abs(x.ms) > Math.abs(m.ms) ? x : m;
+    });
+    return { tMs: top.tMs, ms: top.ms, why: top.why };
+  }
 
   function stream(file, meas, seg, part, parts) {
     var whole = axisOf(seg, 0, seg.host.length);
@@ -334,6 +358,8 @@
       deviceDrawn: whole.deviceDrawn == null ? null : whole.deviceDrawn,
       bins: [],
       steps: [],
+      // the move that kept the stream out, when the levels could not confirm it
+      open: null,
       ppm: null,
       ppmUncertainty: null,
       jitterMs: null,
@@ -343,7 +369,11 @@
     };
     if (why && !mayBeAStep(whole)) return out;
     var jumps = findJumps(seg);
-    if (why && !jumps.length) return out;
+    if (why && !jumps.length) {
+      out.open = openJump(seg, jumps, []);
+      if (out.open) out.reason = 'step-not-confirmed';
+      return out;
+    }
     out.bins = minuteBins(
       seg,
       jumps.map(function (x) {
@@ -359,7 +389,11 @@
     var ax = axisOf(seg, cut[0], cut[1]);
     out.reason = refusal(ax);
     out.deviceDrawn = ax.deviceDrawn == null ? null : ax.deviceDrawn;
-    if (out.reason) return out;
+    if (out.reason) {
+      out.open = mayBeAStep(ax) ? openJump(seg, jumps, out.steps) : null;
+      if (out.open) out.reason = 'step-not-confirmed';
+      return out;
+    }
     out.ppm = ax.ppm;
     out.ppmUncertainty = ax.stability ? ax.stability.ppmUncertainty : null;
     out.jitterMs = ax.stackJitterMs;
@@ -437,6 +471,9 @@
   function near(a, b) {
     if (a.ms > 0 !== b.ms > 0) return false;
     if (Math.max(Math.abs(a.ms), Math.abs(b.ms)) >= JUMP_MS && Math.abs(a.ms - b.ms) >= JUMP_MS) return false;
+    return atOnce(a, b);
+  }
+  function atOnce(a, b) {
     return Math.max(lo(a) - hi(b), lo(b) - hi(a)) <= NEAR_MS;
   }
   function lo(x) {
@@ -507,8 +544,20 @@
         });
     });
     out.forEach(function (x) {
+      /* Only a second device that recorded across this time and did not move shows that the host clock
+         held still. Without it, a host step and a step of this device look the same. */
+      x.witness = streams.some(function (o) {
+        return (
+          o.dev !== x.dev &&
+          covers(o, x) &&
+          !o.steps.some(function (y) {
+            return atOnce(x, y);
+          })
+        );
+      });
       if (x.host) x.kind = 'host';
       else if (x.kind !== 'one-stream' && x.gapMs >= SILENCE_MS) x.kind = 'reconnect';
+      else if (x.kind === 'device' && !x.witness) x.kind = 'host-or-device';
       delete x.host;
     });
     return out;
@@ -642,7 +691,15 @@
       t0Ms: t0,
       t1Ms: t1,
       host: t0 == null ? null : hostSummary(hostRows, t0, t1),
-      reason: used.length ? null : streams.length ? 'no-device-clock-in-these-files' : 'no-packet-arrival-log'
+      reason: used.length
+        ? null
+        : !streams.length
+          ? 'no-packet-arrival-log'
+          : streams.some(function (s) {
+                return s.open;
+              })
+            ? 'step-not-confirmed'
+            : 'no-device-clock-in-these-files'
     };
   }
 
@@ -653,16 +710,25 @@
     shift: ['measured', 'one-minute medians of (host stamp − device stamp), as change from the first shared minutes'],
     step: ['emerging', 'a level change of ' + STEP_MS + ' ms or more between five-minute medians — the limit was set on seven archived nights, and no outside clock has checked it'],
     back: ['measured', 'how far the device counter fell behind the elapsed host time, at a place where it ran back by more than ' + RESET_MS / 1000 + ' s'],
+    open: ['heuristic', 'the difference of the host stamps minus the difference of the device stamps, across two packets — the levels did not confirm it as a step'],
     cause: ['heuristic', 'whose step it is: read from which streams moved together, never measured directly'],
     host: ['measured', 'the capture host’s own chrony state, one row about every two minutes']
   };
+  var NO_WITNESS = 'No second device recorded across this time without a step, so the page cannot tell the two apart.';
   var CAUSE = {
     host: 'The host clock. More than one device moved at the same time, in the same direction.',
     reconnect: 'A new connection. The packets stopped first, and a new connection has a new link delay.',
     device: 'This device. All its streams moved, so its clock stepped or its link began to hold packets.',
     'single-stream': 'This device has one stream, so its clock and its link cannot be told apart.',
+    'host-or-device': 'The host clock or this device. ' + NO_WITNESS,
     'one-stream': 'Not the clock. The other streams of this device did not move, so this one was delivered late.'
   };
+  function causeText(s) {
+    if (s.witness || (s.kind !== 'single-stream' && s.kind !== 'reconnect')) return CAUSE[s.kind];
+    return s.kind === 'reconnect'
+      ? 'A new connection, or a step of the host clock in the silence. ' + NO_WITNESS
+      : 'The host clock, the clock of this device or its link. This device has one stream, and no second device recorded across this time without a step.';
+  }
   var STREAM_NAME = { ecg: 'ECG', acc: 'motion', ppg: 'optical', ppi: 'beat intervals', gyro: 'gyroscope', mag: 'magnetometer', MUSE_FRAME: 'all sensors', OXYLIVE_DURATION_S: 'seconds counter' };
   function esc(x) {
     return String(x).replace(/[&<>"']/g, function (c) {
@@ -826,7 +892,7 @@
         ['time', 'device', 'stream', badge('step') + ' moved', badge('cause') + ' whose step'],
         r.steps.map(function (s) {
           var span = Math.abs(s.toMs - s.fromMs) >= MIN ? clock(s.fromMs) + ' → ' + clock(s.toMs) : clock(s.tMs);
-          return row([span, esc(s.name), esc(streamName(s.meas)), moved(s.ms), '<span class="ca-why">' + esc(CAUSE[s.kind]) + '</span>']);
+          return row([span, esc(s.name), esc(streamName(s.meas)), moved(s.ms), '<span class="ca-why">' + esc(causeText(s)) + '</span>']);
         })
       ) + tail
     );
@@ -848,6 +914,15 @@
         : '<p class="ca-note">No device here has two streams, so the smallest shift this page can resolve is not measured for this night.</p>')
     );
   }
+  var OPEN_WHY = {
+    end: 'It is too near an end of the stream to confirm.',
+    jump: 'It is too near a second such move to confirm.',
+    level: 'The minutes before and after it do not agree with it, so it is not confirmed.'
+  };
+  function whyNot(s) {
+    if (!s.open) return esc(s.reason);
+    return badge('open') + ' The two clocks moved apart by ' + moved(s.open.ms) + ' at ' + clock(s.open.tMs) + '. ' + OPEN_WHY[s.open.why] + ' With this move in it, the stream gives no rate.';
+  }
   function streamTable(r) {
     var good = [],
       refused = {},
@@ -857,7 +932,7 @@
         good.push(s);
         return;
       }
-      var k = s.name + '|' + s.meas + '|' + s.reason;
+      var k = s.name + '|' + s.meas + '|' + s.reason + (s.open ? '|' + s.open.tMs + '|' + s.open.ms : '');
       if (!refused[k]) {
         refused[k] = { s: s, n: 0, ms: 0 };
         order.push(refused[k]);
@@ -887,11 +962,11 @@
       : none('No stream in these files has a device clock that can be compared.');
     if (order.length)
       html +=
-        '<p class="ca-note">Not a clock, so not compared:</p>' +
+        '<p class="ca-note">Not compared, with the reason:</p>' +
         table(
           ['device', 'stream', 'recorded', 'why'],
           order.map(function (o) {
-            return row([esc(o.s.name), esc(streamName(o.s.meas)), len(o.ms), '<span class="ca-why">' + esc(o.s.reason) + '</span>']);
+            return row([esc(o.s.name), esc(streamName(o.s.meas)), len(o.ms), '<span class="ca-why">' + whyNot(o.s) + '</span>']);
           })
         );
     return html;
@@ -1063,7 +1138,9 @@
 
   var REASON = {
     'no-packet-arrival-log': 'None of these files is a packet arrival log (…_PMDARRIVAL.csv), or every one of them is empty.',
-    'no-device-clock-in-these-files': 'These files hold packets, but no device in them has a clock that can be compared with the host.'
+    'no-device-clock-in-these-files': 'These files hold packets, but no device in them has a clock that can be compared with the host.',
+    'step-not-confirmed':
+      'The two clocks moved apart in these files, at a place where the page cannot confirm the step. No stream gives a rate, so nothing is compared. The table gives the time and the amount.'
   };
   function render(doc, r) {
     var put = function (id, html) {
