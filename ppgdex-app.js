@@ -1614,7 +1614,7 @@ import { PPGUI } from './ppgdex-render.js';
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
-      <td><span class="cn-trend ${trCol}">${st.trendLabel}</span></td>
+      <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
       if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)

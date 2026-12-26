@@ -123043,6 +123043,17 @@
         var h2 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: leg } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
         T.ok('CONTROL · the legacy flat arm still prints its mean', h2.indexOf('94.50') >= 0);
         T.ok('…and the legacy trend word prints from trendLabel, which the card never read', /k-note">worsening</.test(h2));
+        win.CrossNightEnvelope = env.CrossNightEnvelope;
+        var why = { label: 'Mean SpO2', central: { mean: 94.5 }, trend: { label: 'insufficient', labelReason: 'no-day-rate' } };
+        var hw = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: why } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        T.ok(
+          'an insufficient trend word prints with its reason',
+          /k-note">insufficient · no spread in the start times</.test(hw),
+          hw.slice(hw.indexOf('Multi-night'), hw.indexOf('Multi-night') + 400)
+        );
+        var hw2 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: env1 } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        T.ok('CONTROL · a trend word with no reason prints alone', /k-note">improving</.test(hw2));
+        delete win.CrossNightEnvelope;
         var nul = { label: 'Mean SpO2', central: { mean: null }, trend: { label: '—' } };
         var h3 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: nul } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
         T.ok('∅ an absent envelope mean prints the dash, never 0.00 or NaN', /k-val">—</.test(h3) && h3.indexOf('NaN') < 0 && h3.indexOf('0.00') < 0);
@@ -136147,6 +136158,41 @@
     /* ════ Residue 2026-12-26-the-cross-engines-give-a-trend-label-over-equal-stamps. Items with one
        stamp stand in the order of arrival, so no label and no change between the halves describes them.
        The envelope refused both. The fallback arm and two pages read the engine with no envelope. ════ */
+    group('Cross-night label — the pages print the reason of an insufficient trend', 'crossnight · envelope · pages · §∅', function (T) {
+      var tt = env.CrossNightEnvelope && env.CrossNightEnvelope.trendText;
+      T.ok('the envelope gives trendText', typeof tt === 'function');
+      if (typeof tt !== 'function') return;
+      T.eq('equal start times', tt('insufficient', 'no-day-rate'), 'insufficient · no spread in the start times');
+      T.eq('an undated item', tt('insufficient', 'undated-item'), 'insufficient · a start time is absent');
+      T.eq('no reason: the word stands alone', tt('stable', undefined), 'stable');
+      T.eq('a null reason: the word stands alone', tt('insufficient', null), 'insufficient');
+      T.eq('a reason that the list does not hold: the word stands alone', tt('insufficient', 'other'), 'insufficient');
+      T.eq('a reason with the name of an object member: the word stands alone', tt('insufficient', 'constructor'), 'insufficient');
+      /* The reason words come from the engine. A new spelling there must not go silent on the pages. */
+      if (env.ECGCross && typeof env.ECGCross.crossNight === 'function') {
+        var same = [1, 2, 3, 4, 5].map(function (v) {
+          return { x: v, v: v, w: 1, t: Date.UTC(2026, 0, 5) };
+        });
+        var und = same.map(function (o, i) {
+          return { x: o.x, v: o.v, w: 1, t: i > 2 ? null : Date.UTC(2026, 0, 5 + i) };
+        });
+        [same, und].forEach(function (list, k) {
+          var st = env.ECGCross.crossNight(list, { good: 'up' });
+          T.ok(
+            (k ? 'undated' : 'equal') + ' · the engine reason has page words',
+            !!st.trendLabelReason && tt(st.trendLabel, st.trendLabelReason) !== st.trendLabel,
+            JSON.stringify([st.trendLabel, st.trendLabelReason])
+          );
+        });
+      } else T.skip('the engine reasons', 'ECGCross is not loaded in this lane');
+      /* Each page passes the label AND its reason; a cell that prints the bare label loses the reason. */
+      var CALL = 'window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason)';
+      ['ecgdex-app.js', 'pulsedex-app.js', 'ppgdex-app.js', 'oxydex-render.js'].forEach(function (f) {
+        var src = (env.sources || {})[f] || '';
+        if (!src) return T.skip(f, 'the source is not loaded in this lane');
+        T.eq(f + ' · one trend cell, with the reason', src.split(CALL).length - 1, 1);
+      });
+    });
     group('Cross-night label — the engine gives no trend label over items with no measured order', 'crossnight · engine · fallback · §∅', function (T) {
       var ALL = {
         'ecgdex-cross.js': 'ECGCross',
@@ -136641,6 +136687,7 @@
           ECGDSP: EP,
           ECGUI: EU,
           ECGCross: env.ECGCross,
+          CrossNightEnvelope: env.CrossNightEnvelope,
           matchMedia: function () {
             return { addEventListener: noop };
           },
@@ -136898,7 +136945,8 @@
         var ux = env.ECGCross.crossNightBlock(und).metrics.rmssd;
         var up = page(und);
         T.eq('XN-2 · ANTI-VACUITY the export refuses the direction over an undated recording', ux.trend.label, 'insufficient');
-        T.eq('XN-2 · the page prints the direction of the export (was improving)', up.rows.rMSSD.dir, 'insufficient');
+        T.eq('XN-2 · the page prints the direction of the export, with its reason (was improving)', up.rows.rMSSD.dir, 'insufficient · a start time is absent');
+        T.eq('XN-2 · CONTROL two recordings are too few: the word stands with no reason', page(series([40, 42])).rows.rMSSD.dir, 'insufficient');
         T.eq('XN-2 · the page prints the z of the export (was +1.94σ)', up.rows.rMSSD.z, (ux.baseline.zLatest > 0 ? '+' : '') + ux.baseline.zLatest + 'σ');
         T.ok('XN-2 · the z reads the newest dated recording, under the baseline', ux.baseline.zLatest < 0);
         T.ok('XN-2 · the note counts the undated recordings', up.note.indexOf('2 of 5 recordings carry no date') >= 0, up.note);

@@ -318,6 +318,15 @@
     return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
   }
 
+  /* The trend word for a page. `insufficient` has two meanings: too few recordings, and recordings with
+     no measured order. Without the reason, a reader can think that the page needs more nights. A label
+     with no reason, or with a reason that this list does not hold, stands as it is. */
+  const LABEL_REASONS = { 'no-day-rate': 'no spread in the start times', 'undated-item': 'a start time is absent' };
+  function trendText(label, reason) {
+    const why = Object.prototype.hasOwnProperty.call(LABEL_REASONS, reason) ? LABEL_REASONS[reason] : null;
+    return why ? label + ' · ' + why : label;
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
   function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
@@ -508,5 +517,5 @@
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
+  global.CrossNightEnvelope = { build, trendText, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);

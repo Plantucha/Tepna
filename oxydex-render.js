@@ -443,6 +443,8 @@ function oxyClinicalSummary(review, nights) {
         var mean = cm != null && isFinite(cm) ? (+cm).toFixed(2) : m.value != null ? m.value : '—';
         var trendWord = m.trend && typeof m.trend === 'object' ? m.trend.label : typeof m.trend === 'string' ? m.trend : m.trendLabel;
         if (trendWord === '—') trendWord = null;
+        var trendWhy = m.trend && typeof m.trend === 'object' ? m.trend.labelReason : m.trendLabelReason;
+        if (trendWord && window.CrossNightEnvelope) trendWord = window.CrossNightEnvelope.trendText(trendWord, trendWhy);
         /* The stored grade comes first. An export that stores no grade takes the grade of this node's
            registry for the same id. With neither, the card says so and prints no invented grade. */
         var badge = typeof window !== 'undefined' && window.MetricRegistry && m.evidence ? window.MetricRegistry.badge(m.evidence, '') : '';
@@ -2199,7 +2201,14 @@ function renderAll() {
             var st = window.OXYCross.crossNight(ser, { good: def.good });
             var zsev = st.zLatest == null ? '' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'good';
             var ciSig = st.ci && (st.ci[0] > 0 || st.ci[1] < 0) ? ' · Δ sig' : '';
-            var sub = 'τ ' + (st.tau == null ? '—' : st.tau) + ' · p ' + (st.p == null ? '—' : st.p) + ' · ' + st.trendLabel + ciSig;
+            var sub =
+              'τ ' +
+              (st.tau == null ? '—' : st.tau) +
+              ' · p ' +
+              (st.p == null ? '—' : st.p) +
+              ' · ' +
+              (window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel) +
+              ciSig;
             _rbHtml += metric(
               rd.label + ' z',
               st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ',
