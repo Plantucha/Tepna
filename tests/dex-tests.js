@@ -124398,7 +124398,7 @@
           T.eq('band rule · and the Task-Force identity holds under a strict comparison', o.vlf + o.lf + o.hf, o.tp);
         });
         /* Row 2026-12-26 · the whole number started at 1 ms², so a band of 1.4 ms² read as 1. */
-        [1.7, 2.4, 8].forEach(function (amp) {
+        [1.7, 2.4, 8, 12.5].forEach(function (amp) {
           var s = series(amp, 0.25, 300),
             o = E.lombScargle(s[0], s[1], 300),
             ref = E.lombScargle(series(amp / 100, 0.25, 300)[0], series(amp / 100, 0.25, 300)[1], 300).hf * 1e4;
@@ -124410,6 +124410,15 @@
           );
           T.eq('band rule · … and the identity holds there too · ' + amp, o.vlf + o.lf + o.hf, o.tp);
         });
+        /* Grebe #28512 · the night band of a long record is a median over its windows, by the same rule. */
+        var win = function (v, l, h) {
+          return { vlf: v, lf: l, hf: h };
+        };
+        T.eq(
+          'band rule · the night median of a small band keeps three figures, and the total is the sum',
+          JSON.stringify(E.nightBands([win(900, 4.65, 0.034), win(1200.5, 1.2, 0.02), win(2000, 77.86, 0.05)])),
+          '{"vlf":1201,"lf":4.65,"hf":0.034,"tp":' + (1201 + 4.65 + 0.034) + '}'
+        );
         var big = series(40, 0.25, 300),
           bigO = E.lombScargle(big[0], big[1], 300);
         T.ok('band rule CONTROL · a band of real size is a whole ms², as it was', bigO.hf >= 1 && bigO.hf === Math.round(bigO.hf), String(bigO.hf));
@@ -124466,6 +124475,7 @@
         );
         T.ok('S3 · and publishes its bands', clean.tp > 0 && clean.hf > 0, 'tp ' + clean.tp + ', hf ' + clean.hf);
         T.eq('S3 · the Task-Force identity holds on the epoch road too', clean.vlf + clean.lf + clean.hf, clean.tp);
+        T.eq('S3 · the four bands are the night medians of its epochs', JSON.stringify([clean.vlf, clean.lf, clean.hf, clean.tp]), JSON.stringify(Object.values(E.nightBands(clean.epochs))));
 
         // ── S3 · no window scored, so the night holds no spectrum ──
         T.eq('S3 · a long record with no scored window refuses the bands', JSON.stringify([allBlank.tp, allBlank.vlf, allBlank.lf, allBlank.hf, allBlank.lfhf]), '[null,null,null,null,null]');

@@ -2192,6 +2192,15 @@
   function _ecBandMs2(v) {
     return v > 0 && v < 100 ? +v.toPrecision(3) : Math.round(v);
   }
+  /* The bands of a long record: the median of each one over its scored 5-min windows, by the band rule.
+     The total is DEFINED as the sum of the three reported bands. */
+  function nightBands(epochs) {
+    const med = (k) => _ecBandMs2(median(epochs.map((e) => e[k])));
+    const vlf = med('vlf'),
+      lf = med('lf'),
+      hf = med('hf');
+    return { vlf, lf, hf, tp: vlf + lf + hf };
+  }
   /** MET-8e — the night value of the band peaks and VHF over the scored 5-min windows.
       @param {any[]} epochs @returns {any} */
   function _ecEpochPeaks(epochs) {
@@ -5501,12 +5510,9 @@
        construction (df = 0.0025 Hz is finer than the epoch's own 1/300 s = 0.0033 Hz resolution), so the
        lottery cannot arise — and every band comes from the same transform on the same window.
        tp is DEFINED as the sum of the reported bands, so vlf+lf+hf == tp exactly, by construction. */
-      const _med = (k) => _ecBandMs2(median(epochs.map((e) => e[k])));
-      const _vlf = _med('vlf'),
-        _lf = _med('lf'),
-        _hf = _med('hf');
+      const { vlf: _vlf, lf: _lf, hf: _hf, tp: _tp } = nightBands(epochs);
       spec = {
-        tp: _vlf + _lf + _hf,
+        tp: _tp,
         hf: _hf,
         lf: _lf,
         vlf: _vlf,
@@ -8976,6 +8982,7 @@
     partKey,
     mergeMultipart,
     lombScargle,
+    nightBands,
     nuOf,
     /* Exported so their refusal guards are directly assertable. Additive only — no existing caller
        reaches them through this surface, and the internal call sites are unchanged. */
