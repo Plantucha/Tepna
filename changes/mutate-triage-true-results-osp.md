@@ -9,8 +9,8 @@ fix(tools): the mutation triage writes the full mutated line, keeps its backup, 
 #26790, ruling #26799).
 
 - `--apply` wrote the `after` field of a mutant. The generator cuts that field at 100 characters, so
-  a longer source line was written cut and did not parse. Each gate then failed, and that read as a
-  kill. `--apply` now writes `mutated`, the full line, and refuses a mutant record that has none. A
+  `--apply` cut each longer source line, and the line did not parse. Each gate then failed, and that
+  read as a kill. `--apply` now writes `mutated`, the full line, and refuses a mutant record that has none. A
   file with CRLF line ends keeps the CR on the mutated line.
 - A second `--apply --force` wrote the first mutant into the backup. `--apply` now refuses while a
   backup of that file is there, with `--force` also. `--revert` is the way out.
