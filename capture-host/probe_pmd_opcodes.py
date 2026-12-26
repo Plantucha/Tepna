@@ -349,7 +349,7 @@ async def run(address, adapter, lo, hi, include_dangerous, dry_run, json_path=No
                     else:
                         entry["gatt_refused"] = f"{type(exc).__name__}: {exc}"
                         stop = "link refused — cannot distinguish device state from link state"
-                if stop:
+                if stop is not None:
                     out["aborted_at"], out["abort_reason"] = key, stop
                     break
             await _close(cp, base, out)

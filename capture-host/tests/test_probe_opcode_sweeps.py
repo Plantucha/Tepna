@@ -1579,6 +1579,29 @@ def test_pmd_PO3_the_file_holds_each_reply_BEFORE_the_next_command(monkeypatch, 
     assert list(held[b"\x0d"]) == ["0x0b", "0x0c"]
 
 
+def test_pmd_PO3_the_file_of_the_COMMAND_LINE_is_written_during_the_sweep(monkeypatch, tmp_path, capsys):
+    """`main` also writes the file at the end, so only a read during the sweep shows that `run` got the path."""
+    p, held = tmp_path / "o.json", {}
+
+    class _Reads(_PmdClient):
+        async def write_gatt_char(self, _c, data, response=False):
+            held.setdefault(bytes(data), p.exists() and list(json.loads(p.read_text()).get("opcodes", {})))
+            await super().write_gatt_char(_c, data, response)
+
+    _patch_pmd(monkeypatch, _Reads())
+    argv = ["--address", "A", "--i-accept-the-risk", "--from", "0x0b", "--to", "0x0c", "--json", str(p)]
+    assert pms.main(argv) == 0
+    capsys.readouterr()
+    assert held[b"\x0c"] == ["0x0b"]
+
+
+def test_pmd_PO1_a_command_with_parameters_is_answered_by_its_opcode_and_type_only():
+    """A reply echoes the measurement type and never the parameters after it."""
+    start = bytes([0x02, pmd.PPG, 0x00, 0x01])
+    assert pms._answers(start, _ack(0x00, 0x02, pmd.PPG))
+    assert not pms._answers(start, _ack(0x00, 0x02, pmd.ACC))
+
+
 def test_pmd_PO3_a_failed_effect_check_keeps_the_reply_it_already_had(monkeypatch):
     class _CheckDies(_PmdClient):
         async def write_gatt_char(self, _c, data, response=False):
@@ -1715,6 +1738,10 @@ def test_pmd_PO8_the_ends_of_the_byte_and_a_range_of_one_are_accepted(capsys):
     [
         (_status((pmd.PPG, pmd.OFFLINE_ACTIVE)), "a measurement already runs: ppg (offline)"),
         (_status((pmd.ACC, pmd.ONLINE_ACTIVE)), "acc (online)"),
+        (
+            _status((pmd.PPG, pmd.OFFLINE_ACTIVE), (pmd.ACC, pmd.ONLINE_ACTIVE)),
+            "already runs: ppg (offline), acc (online) — stop it",
+        ),
         (_ack(0x00, 0x05) + bytes([(pmd.OFFLINE_ACTIVE << 6) | 0x0E]), "0x0e (offline)"),  # a type with no name here
         (_ack(0x01, 0x05), "no success reply (invalid_op)"),
         (None, "no success reply (no_response)"),
