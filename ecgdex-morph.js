@@ -598,7 +598,8 @@
         .map((w) => w.qtc)
         .slice()
         .sort((a, b) => a - b);
-      const _med = _qs[_qs.length >> 1];
+      const _mid = _qs.length >> 1,
+        _med = _qs.length % 2 ? _qs[_mid] : (_qs[_mid - 1] + _qs[_mid]) / 2;
       for (const w of out) w.unstable = Math.abs(w.qtc - _med) > 60;
     }
     return out;

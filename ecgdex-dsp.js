@@ -1573,7 +1573,7 @@
   function longShortPairs(rr, corrected, spansGap) {
     const n = rr.length,
       out = new Uint8Array(n);
-    const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+    const mid = median;
     for (let k = 1; k + 2 < n; k++) {
       if (spansGap[k] || spansGap[k + 1] || (corrected[k] && corrected[k + 1])) continue;
       const seg = [];
@@ -4017,7 +4017,7 @@
     const actVals = /** @type {number[]} */ (rawMot.filter((m) => m.act != null).map((m) => m.act)).slice().sort((a, b) => a - b);
     if (!actVals.length) return null;
     const qOf = (p) => actVals[Math.min(actVals.length - 1, Math.floor(actVals.length * p))];
-    const floor = qOf(0.5),
+    const floor = median(actVals),
       span = Math.max(qOf(0.95) - floor, 1e-6); // typical-sleep median → 0, p95 → 100
     const out = new Map();
     /** @type {any} */ (out)._hasRange = motionHasRange(floor, qOf(0.95));
@@ -6418,8 +6418,7 @@
         if (Math.abs(v) < RR_ALIGN_PLAUSIBLE_MS) d.push(Math.abs(v));
       }
       if (d.length < RR_ALIGN_MIN_PAIRS) continue;
-      d.sort((a, b) => a - b);
-      const med = d[d.length >> 1];
+      const med = median(d);
       if (med < bs) {
         bs = med;
         bo = off;
@@ -6560,8 +6559,7 @@
         byWindow.push(null);
         continue;
       }
-      d.sort((a, b) => a - b);
-      byWindow.push(+d[d.length >> 1].toFixed(2));
+      byWindow.push(+median(d).toFixed(2));
     }
     const seen = byWindow.filter((v) => v != null);
     /* THE BASELINE IS THE BEST WINDOW, NOT THE FIRST. Comparing against the first window assumes the
@@ -6653,8 +6651,7 @@
         o[i] = x[i];
         continue;
       }
-      s.sort((a, b) => a - b);
-      o[i] = s[s.length >> 1];
+      o[i] = median(s);
     }
     return o;
   }
@@ -8002,7 +7999,7 @@
       }
       const actVals = /** @type {number[]} */ (rawMot.filter((m) => m.act != null).map((m) => m.act)).slice().sort((a, b) => a - b);
       const qOf = (p) => (actVals.length ? actVals[Math.min(actVals.length - 1, Math.floor(actVals.length * p))] : 0);
-      const floor = qOf(0.5),
+      const floor = median(actVals) ?? 0,
         top = qOf(0.95),
         /* THE VOTE NEEDS A NIGHT WITH A RANGE (Tern #19855, row R1). The index below scales the night by
            its own median and 95th percentile. When fewer than about 5 % of the epochs move, or most
@@ -10838,14 +10835,10 @@
       t0 = null,
       prev = -1;
     var close = function () {
-      var per = dt
-        .map(function (d, k) {
-          return d / n[k];
-        })
-        .sort(function (a, b) {
-          return a - b;
-        });
-      var lim = (onDevice ? 1.5 : 2) * per[per.length >> 1],
+      var per = dt.map(function (d, k) {
+        return d / n[k];
+      });
+      var lim = (onDevice ? 1.5 : 2) * median(per),
         count = 0,
         sum = 0;
       for (var k = 0; k < dt.length; k++) {
@@ -10871,10 +10864,7 @@
       n = [];
     }
     if (rates.length < 5) return null;
-    rates.sort(function (a, b) {
-      return a - b;
-    });
-    return rates[rates.length >> 1];
+    return median(rates);
   }
 
   function parseDeviceACC(text, opts) {
@@ -11125,10 +11115,7 @@
           _cv = accAnchors[u1].hostMs - _d0.hostMs - (accAnchors[u1].devMs - _d0.devMs);
         _dif.push(Math.abs(_cv - _pv));
       }
-      _dif.sort(function (a, b) {
-        return a - b;
-      });
-      var _jit = _dif.length ? _dif[_dif.length >> 1] : null,
+      var _jit = median(_dif),
         _spanMs = accAnchors[accAnchors.length - 1].devMs - accAnchors[0].devMs;
       if (_jit != null && _spanMs > 0) accJitPpm = +((1e6 * _jit) / _spanMs).toFixed(2);
     }
@@ -11211,10 +11198,7 @@
     if (ts2.length > 5) {
       var dt = [];
       for (var m = 1; m < ts2.length; m++) dt.push(ts2[m] - ts2[m - 1]);
-      dt.sort(function (a, b) {
-        return a - b;
-      });
-      var md = dt[dt.length >> 1];
+      var md = median(dt);
       if (md > 0) {
         fs = Math.max(1, Math.min(200, Math.round(1000 / md)));
         accFsSource = 'ms-delta';
@@ -11281,10 +11265,7 @@
       if (!(isFinite(_r.x) && isFinite(_r.y) && isFinite(_r.z))) continue;
       _accMagS.push(Math.sqrt(_r.x * _r.x + _r.y * _r.y + _r.z * _r.z));
     }
-    _accMagS.sort(function (a, b) {
-      return a - b;
-    });
-    var _accMag = _accMagS.length ? _accMagS[_accMagS.length >> 1] : null;
+    var _accMag = median(_accMagS);
     var _accUnit = null;
     if (_accMag != null) {
       if (_accMag >= 0.5 && _accMag <= 1.8) _accUnit = 'g';

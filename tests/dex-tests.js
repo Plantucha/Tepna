@@ -76053,6 +76053,131 @@
         still = motion(500);
       T.eq('a motion series with no point has no median', [hole.motionSeries.length, hole.motionMedian], [0, null]);
       T.eq('CONTROL · a sensor that did not move has a measured median of 0', [still.motionSeries.length > 0, still.motionMedian], [true, 0]);
+
+      // THE OTHER SITES (Kestrel #28032). Each input splits into two equal halves, so the median lies between them.
+      var fill = function (n, f) {
+        return Array.from({ length: n }, function (_, i) {
+          return f(i);
+        });
+      };
+      var none = fill(14, function () {
+        return 0;
+      });
+      // neighbours: six of 1000 ms and six of 1040 ms. The spread around 1020 is 20, and around 1040 it is 40, which hides the pair
+      T.eq(
+        'the median and the spread that judge a long-short pair',
+        Array.from(D.longShortPairs([1000, 1000, 1000, 1000, 1000, 1000, 900, 1140, 1040, 1040, 1040, 1040, 1040, 1040], none, none)).join(''),
+        '00000011000000'
+      );
+      var seed = 7,
+        own = fill(4000, function () {
+          seed = (seed * 16807) % 2147483647;
+          return Math.round(900 + (200 * seed) / 2147483647);
+        }),
+        al = D.alignFirmwareRR(
+          own,
+          own.map(function (v, i) {
+            return { rr: v + (i % 2 ? 6 : 2) };
+          }),
+          {}
+        );
+      T.eq('the difference to the device intervals, half 2 ms and half 6 ms', [al.offset, al.medianAbsMs], [0, 4]);
+      T.eq('…and in each tenth of the record', al.medianAbsByWindow.join(), '4,4,4,4,4,4,4,4,4,4');
+      var ramp = fill(240, function (i) {
+          return 60 + (i % 60);
+        }),
+        vh = D.validateHR(
+          Float64Array.from(ramp),
+          ramp.map(function (h, i) {
+            return { tsMs: T0 + i * 1000, hr: h };
+          }),
+          T0
+        );
+      // the second 1 reads the seconds 0 to 5, that is 60 to 65
+      T.eq('the heart rate at the edge of the smoothing window, six values', vh.overlay[1].ecg, 62.5);
+      var levels = [1, 1, 1, 5, 5, 9],
+        moved = [];
+      for (var q = 0; q < 1800 * 25; q++) moved.push({ x: 0, y: 0, z: 1000 + (q % 2 ? levels[Math.floor(q / 7500)] * 10 : 0), tsMs: T0 + q * 40 });
+      var act = D.epochMotion(
+        moved,
+        25,
+        T0,
+        1800,
+        levels.map(function (_, i) {
+          return { tMin: i * 5 };
+        })
+      );
+      // the floor is 3, the middle of 1 and 5, and the top is 9: (5 - 3) / (9 - 3)
+      T.eq('the motion index over an even count of epochs', Math.round([...act.values()][3]), 33);
+      var accOf = function (steps, mag, withDevice) {
+        var ms = T0,
+          dev = 0,
+          s = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n';
+        steps.forEach(function (d, i) {
+          ms += d;
+          dev += 40;
+          s += new Date(ms).toISOString().slice(0, 23) + ';' + (withDevice ? String(dev * 1e6) : '') + ';0;0;' + mag(i) + '\n';
+        });
+        return D.parseDeviceACC(s);
+      };
+      var g1 = function () {
+        return 1000;
+      };
+      // 20 steps of 40 ms and 20 of 50 ms: the median step is 45 ms, which rounds to 22 Hz
+      T.eq(
+        'the motion rate of a short file, from the median step',
+        accOf(
+          fill(41, function (i) {
+            return i % 2 ? 40 : 50;
+          }),
+          g1
+        ).accFs,
+        22
+      );
+      // three blocks at 25 Hz and three at 20 Hz
+      T.eq(
+        'the motion rate of a longer file, from the median of the blocks',
+        accOf(
+          fill(1501, function (i) {
+            return i <= 750 ? 40 : 50;
+          }),
+          g1
+        ).accFs,
+        22.5
+      );
+      // the host steps differ from the device steps by 2 ms and by 6 ms, half each: 4 ms over 16 s
+      T.eq(
+        'the jitter of the host stamps',
+        accOf(
+          fill(401, function (i) {
+            return i ? [42, 38, 46, 34][(i - 1) % 4] : 40;
+          }),
+          g1,
+          true
+        ).accTiming.hostJitterPpm,
+        250
+      );
+      // half 1.7 and half 1.84: the middle is 1.77, inside the band of the unit g, which ends at 1.8
+      var unit = accOf(
+        fill(40, function () {
+          return 40;
+        }),
+        function (i) {
+          return i % 2 ? 1.7 : 1.84;
+        }
+      ).accQuality;
+      T.eq('the size of the motion vector, and its unit', [unit.magMedian, unit.magUnit], [1.77, 'g']);
+      /* The legs above do not reach the motion vote and the QTc trend. This one reads the source.
+         `beatConfidence` keeps its two: its text is the same in PpgDex, so both nodes change in one commit. */
+      ['ecgdex-dsp.js', 'ecgdex-morph.js'].forEach(function (f) {
+        var src = (env.sources || {})[f];
+        if (typeof src !== 'string') {
+          T.skip('no upper middle value in ' + f, 'this lane does not hold the source text');
+          return;
+        }
+        var kept = f === 'ecgdex-dsp.js' ? ['cAbs[cAbs.length >> 1]', 'qAbs[qAbs.length >> 1]'] : [];
+        T.eq('no other upper middle value in ' + f, src.match(/\w+\[\w+\.length >> 1\]|qOf\(0\.5\)/g) || [], kept);
+      });
     });
 
     group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
