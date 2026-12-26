@@ -1305,6 +1305,10 @@ function arrivalHostMs(stamp) {
   var r = typeof DexClock !== 'undefined' && DexClock.parseTimestamp ? DexClock.parseTimestamp(stamp) : null;
   return r && isFinite(r.tMs) ? r.tMs : null;
 }
+/* ∅ A field with no text is not a number. `+''` is 0, and 0 passes `isFinite`, so the text is tested first. */
+function fieldNum(s) {
+  return s == null || !String(s).trim() ? NaN : +s;
+}
 /* Per data row, the device counter in ms (NaN for an unparseable stamp). Comment lines are skipped the way the
    parsers skip them; the caller compares the row count to the DSP's sample count and refuses on a mismatch, so
    a row the DSP rejected can never shift every later index. */
@@ -1319,7 +1323,7 @@ function devMsColumn(text) {
   for (var i = 1; i < L.length; i++) {
     var line = L[i];
     if (!line || line.charAt(0) === '#') continue;
-    var v = +line.split(';')[ci];
+    var v = fieldNum(line.split(';')[ci]);
     out.push(isFinite(v) ? v / 1e6 : NaN);
   }
   return Float64Array.from(out);
@@ -1920,10 +1924,11 @@ function accFloorCheck(h10AccText, verAccText, fA, fB, t0, t1) {
     for (var i = 1; i < L.length; i++) {
       if (!L[i] || L[i].charAt(0) === '#') continue;
       var c = L[i].split(';'),
-        dev = +c[ci] / 1e6,
+        dev = fieldNum(c[ci]) / 1e6,
         off = isFinite(dev) ? fmap.map(dev) : null;
       if (off == null) continue;
-      out.push({ tMs: dev + off, x: +c[ix], y: +c[ix + 1], z: +c[ix + 2] });
+      // an empty axis reads NaN, and `envelope` leaves that sample out: 0 mg would read as a movement
+      out.push({ tMs: dev + off, x: fieldNum(c[ix]), y: fieldNum(c[ix + 1]), z: fieldNum(c[ix + 2]) });
     }
     return out;
   }

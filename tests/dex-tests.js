@@ -224343,6 +224343,58 @@
       T.eq('the sample-count loop names the same cause', last(64, true).notchReason, 'under-four-clean-pulses');
     });
 
+    /* An empty field became 0, because `+''` is 0 and 0 is finite. Made-up rows through the real functions. */
+    group('PAT worker · an empty stamp and an empty axis field are absent, not 0', 'pat-feasibility-worker · realm · §∅', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!wsrc || !env.PATAlign) {
+        T.skip('worker source / PATAlign not in env');
+        return;
+      }
+      var seen = [];
+      var align = Object.assign({}, env.PATAlign, {
+        envelope: function (sm) {
+          seen.push(sm);
+          return null;
+        }
+      });
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var W = new Function('PATAlign', 'PATGate', 'self', 'importScripts', wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn { dev: devMsColumn, floor: accFloorCheck };')(
+        align,
+        env.PATGate,
+        shim,
+        function () {}
+      );
+      var col = W.dev('Phone timestamp;sensor timestamp [ns];x\na;1000000;5\nb;;5\nc;  ;5\nd;q;5\ne;0;5\nf\ng;3000000;5');
+      T.eq('one entry for each row, so no later index moves', col.length, 7);
+      T.ok('an empty stamp, a blank stamp, a letter and a short row read NaN', isNaN(col[1]) && isNaN(col[2]) && isNaN(col[3]) && isNaN(col[5]), Array.from(col).join());
+      T.ok('a real stamp of 0 stays 0, and the others stay as they are', col[0] === 1 && col[4] === 0 && col[6] === 3, Array.from(col).join());
+
+      var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 40; i++) rows.push('t;' + i * 20000000 + ';10;0;1000');
+      rows[6] = 't;' + 5 * 20000000 + ';;0;1000';
+      rows[7] = 't;' + 6 * 20000000 + ';10;0; ';
+      rows[8] = 't;;10;0;1000';
+      var fm = {
+        map: function () {
+          return 0;
+        }
+      };
+      W.floor(rows.join('\n'), rows.join('\n'), fm, fm, 0, 800);
+      var sm = seen[0] || [];
+      T.eq('the accelerometer row with no stamp gives no sample', sm.length, 39);
+      T.ok('an empty axis field reads NaN, and an axis that rests at 0 stays 0', !!sm[6] && isNaN(sm[5].x) && isNaN(sm[6].z) && sm[5].y === 0, JSON.stringify([sm[5], sm[6]]));
+      var still = env.PATAlign.envelope(sm, 0, 800, { dtMs: 20 });
+      T.ok(
+        'a wrist at rest with two empty fields shows no movement',
+        !!still &&
+          Array.from(still).every(function (v) {
+            return !(v > 1);
+          }),
+        still && Array.from(still).join()
+      );
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
