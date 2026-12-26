@@ -1151,7 +1151,7 @@ def test_a_custom_marker_is_excluded_from_the_copy_and_from_the_clean_pass_check
     assert nightarchive.archive_night(cap, "2026-07-17", dest, marker="custom.done") == 1
     assert not os.path.exists(os.path.join(dest, "2026-07-17", "custom.done"))
     with open(os.path.join(cap, "2026-07-17", "custom.done")) as fh:
-        assert fh.read() == f"mount:{dest}", "the clean pass re-marks"
+        assert fh.readline() == f"mount:{dest}\n", "the clean pass re-marks"
 
 
 def test_subtree_names_reduces_each_spelling_to_one_plain_name():

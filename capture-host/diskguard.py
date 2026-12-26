@@ -14,11 +14,13 @@
 # is strictly worse. So the emergency signal is loud, and the deletion is bounded by the retention count.
 from __future__ import annotations
 
+import collections
 import os
 import re
 import datetime
 import shutil
 import time
+from collections.abc import Callable
 
 # A night directory is EXACTLY writers.night_dir()'s layout: <root>/captures/YYYY-MM-DD. Matching on the
 # strict date shape means the sibling `incoming/` and `stored/` dirs (and anything else) are never touched.
@@ -110,7 +112,41 @@ def list_nights(captures_dir: str) -> list[str]:
 NOT_ACTIVITY = frozenset({"STALLS.jsonl"})
 
 
-def active_nights(captures_dir: str, settle_sec: float, _now=time.time) -> set[str]:
+#: A change of the wall clock against the monotonic clock larger than this is a step. A clock that NTP slews
+#: moves less than 2 s in an hour, and the settle times are minutes.
+CLOCK_STEP_S = 5.0
+
+
+class SteppedClock:
+    """The wall clock for a file age, corrected for a recent step ahead.
+
+    A file age is the wall clock minus an `mtime`. A step ahead by more than the settle time made each file
+    look old, so a night that still recorded read as settled until its next write. The monotonic clock does
+    not step, so a change in the distance between the two clocks is the step. For one settle time after a
+    step is SEEN, `now` gives the time that the earlier frame would show. After that, each file from before
+    the step is older than the settle time in both frames, and the correction ends."""
+
+    def __init__(self, wall=time.time, mono=time.monotonic) -> None:
+        self._wall, self._mono = wall, mono
+        self._offset = wall() - mono()
+        self._left: collections.deque[tuple[float, float]] = collections.deque(maxlen=16)  # (seen at, old offset)
+
+    def now(self, settle_sec: float) -> float:
+        """The earliest time of the frames that a file of the last `settle_sec` can have its `mtime` in."""
+        wall, mono = self._wall(), self._mono()
+        offset = wall - mono
+        if abs(offset - self._offset) > CLOCK_STEP_S:
+            self._left.append((mono, self._offset))
+        self._offset = offset
+        # A copy, because worker threads ask this clock too, and one can append while another one reads.
+        return min([wall, *(mono + old for seen, old in list(self._left) if mono - seen < settle_sec)])
+
+
+#: One for the process, made at import, so it also sees a step before the first question.
+_CLOCK = SteppedClock()
+
+
+def active_nights(captures_dir: str, settle_sec: float, _now: Callable[[], float] | None = None) -> set[str]:
     """Night dirs still being WRITTEN — any file modified within `settle_sec`. This is the anchor a
     24/7 daemon needs at midnight: a session that started before midnight keeps appending to its
     START-date folder well past 00:00, so the wall-clock date is the WRONG key for "which night is in
@@ -118,13 +154,14 @@ def active_nights(captures_dir: str, settle_sec: float, _now=time.time) -> set[s
     (retention) a night must treat an active night as untouchable and act only on settled ones.
 
     Returns a set — a cross-midnight reconnect that opened a fresh date dir can leave TWO active at once
-    (the pre- and post-midnight folders), and both must be protected. `_now` is injectable for tests.
+    (the pre- and post-midnight folders), and both must be protected. `_now` is injectable for tests;
+    without it the time comes from `SteppedClock`, so a step of the wall clock does not settle a night.
 
     NOT THE SOLID-NIGHT SETTLE TRIGGER. A night's verdict is owed when night N's own newest DEVICE-data write
     is `settle_sec` old (`nightqc.data_settled`), seen on the next loss-poller tick. Night N+1's first write
     is not consulted, and any device still writing into N — worn past the next night's first file — holds N
     open until its last write plus the settle window. This set answers a wider question (any file at all)."""
-    now = _now()
+    now = _CLOCK.now(settle_sec) if _now is None else _now()
     out: set[str] = set()
     for n in list_nights(captures_dir):
         d = os.path.join(captures_dir, n)
