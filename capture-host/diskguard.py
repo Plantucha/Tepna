@@ -170,11 +170,19 @@ def active_nights(captures_dir: str, settle_sec: float, _now: Callable[[], float
                 if f in NOT_ACTIVITY:
                     continue  # the box writing about the night is not the night being written
                 p = os.path.join(d, f)
-                if os.path.isfile(p) and (now - os.path.getmtime(p)) < settle_sec:
+                try:
+                    fresh = os.path.isfile(p) and (now - os.path.getmtime(p)) < settle_sec
+                except FileNotFoundError:
+                    # ONE FILE went away between the two calls: a `.tmp` that a writer renamed into
+                    # place. That says nothing about the other files, so the scan reads them. This
+                    # error stopped the scan of the whole night before, and a night with a new stream
+                    # behind the temporary file read as settled: the unsafe direction for this set.
+                    continue
+                if fresh:
                     out.add(n)
                     break
         except FileNotFoundError:
-            continue  # a night that vanished mid-scan is genuinely not active
+            continue  # from `listdir` only: a night that vanished mid-scan is genuinely not active
         except OSError:
             # ANY OTHER failure to read the night means we do not KNOW whether it is being written —
             # EACCES, EIO on a failing disk, EMFILE on a busy daemon. This set's only consumer is a
