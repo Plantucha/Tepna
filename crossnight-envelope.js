@@ -337,7 +337,9 @@
        sort order, and the sort puts an undated item last. That order is not a measured sequence, so
        a trend label and a first-half-to-second-half change over it describe the sort, not the
        nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
-       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       label and writes no change block. The reason is `undated-item` when a point has no stamp, and
+       `no-day-rate` when every point has one and the engine still gave no rate per day, as it does
+       for stamps that are all equal. The n<2 early return carries
        `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
     const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
@@ -393,7 +395,7 @@
       }
     };
     // C1 — additive, present only when the trend refused for want of a dated order.
-    if (undated) out.trend.labelReason = 'undated-item';
+    if (undated) out.trend.labelReason = points.every((p) => Number.isFinite(p.t)) ? 'no-day-rate' : 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
@@ -432,7 +434,7 @@
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       // C1 — an undated order refuses the change block by design, and names the reason.
-      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
+      W(!(m.n >= 7) || m.change != null || (m.trend && (m.trend.labelReason === 'undated-item' || m.trend.labelReason === 'no-day-rate')), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
