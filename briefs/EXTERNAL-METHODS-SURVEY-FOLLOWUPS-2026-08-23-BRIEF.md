@@ -276,26 +276,34 @@ recovery figure there carries its denominator and its acceptance rule.
 them? The answer to §3 of the survey brief stands on the old ratio, so this run tests it again.
 
 **Run.** `tools/acc-shared-movement.mjs` with its defaults (sigma 4, 28 moves of the arm), one time. No
-sweep. The nights are those of the capture mirror before 2026-11-15.
+sweep. The input folder is `/srv/data/tepna-corpus/smoketest-captures`, and the run takes its night
+folders before 2026-11-15. It leaves out a file whose name has a date of 2026-11-15 or later, and it
+prints the count of such files and of the selected nights. The tool is the file at commit `6c0566c1e0`,
+SHA-256 `75956a692d62c25982b3cae2e6d23b1b4f4bd8a6c88ff2b3313c1f6495f9f5d1`. The run
+refuses each other version.
 
 **One night.**
 
 | State | Condition |
 |---|---|
-| not usable | no pair of recordings, no false share, or fewer than 20 measured movements |
+| not usable | no pair of recordings, no false share, a median false share of 1, or fewer than 20 measured movements |
 | above chance | the share is larger than each false share of that night |
 | at chance | each other usable night |
 
 With no shared movement, the true share is the largest of 29 values in about 1 night of 29. Moves near
 each other are not fully independent, so 1/29 is an approximation.
 
+**The corrected share.** The raw share also holds the agreement by chance. The corrected share of a night
+is `(share − median false share) / (1 − median false share)`. It is 0 at chance and 1 when the arm confirms
+each movement.
+
 **All nights.** `n` = usable nights. `k` = nights above chance.
 
 | Result | Condition | What it means for §3 |
 |---|---|---|
 | UNDERPOWERED | `n` is less than 10 | no answer; the old answer stays with its note |
-| MOST SHARED | `k` is half of `n` or more, and the median share is 0.5 or more | the §3 answer is withdrawn, and the method question is open again |
-| SOME SHARED | not MOST SHARED, and `P(X >= k)` is 0.01 or less for `X ~ Binomial(n, 1/29)` | the arm confirms real movements, but less than half on a usual night; the §3 answer stays |
+| MOST SHARED | `k` is half of `n` or more, and the median corrected share is 0.5 or more | the §3 answer is withdrawn, and the method question is open again |
+| SOME SHARED | not MOST SHARED, and `P(X >= k)` is 0.01 or less for `X ~ Binomial(n, 1/29)` | the arm confirms real movements, but not most of them on most nights; the §3 answer stays |
 | NOT ABOVE CHANCE | each other case | the run finds no shared movement; this does not prove that there is none |
 
 The limit of 0.5 is a choice: a method that aligns on movements needs most of them on the two devices.
