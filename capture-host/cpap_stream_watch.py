@@ -36,7 +36,9 @@ __all__ = [
     "MAX_GAP_S",
     "assess",
     "therapy_minutes",
+    "therapy_lower_limit",
     "stream_minutes",
+    "headers_not_read",
 ]
 
 OK = "ok"
@@ -75,6 +77,53 @@ def _span(window_note):
     return f" across {window_note}" if window_note else ""
 
 
+def _why_failed(unreachable) -> str:
+    """What the failed polls say, for the detail line, or "" when the journal holds none. PURE.
+
+    F2's journal half: SAY WHY, when the journal knows. The state stays UNKNOWN and no number changes — see
+    `unreachable_reason` for why unanimous not-found cannot be promoted to 0 without evidence the radio
+    worked — but "the machine was never found" and "the radio was contended" stop being the same sentence,
+    because they need opposite responses."""
+    if not isinstance(unreachable, dict) or not unreachable.get("n"):
+        return ""
+    if unreachable.get("unanimous_absent"):
+        return (
+            f" — every one of {unreachable['n']} failed poll(s) reported the machine NOT "
+            f"FOUND ({unreachable['dominant']}). Consistent with the machine being off, "
+            f"and equally consistent with a radio that could not hear it all night; "
+            f"nothing in this journal separates those"
+        )
+    return (
+        f" — {unreachable['n']} failed poll(s), mostly {unreachable['dominant']}. At "
+        f"least one blames the RADIO rather than the machine, so this is a capture "
+        f"fault, not evidence about therapy"
+    )
+
+
+def _refused(observed: float, s: float, cover, therapy_limit: bool, unread: int, unreachable) -> dict:
+    """UNKNOWN for a night whose numbers are lower limits. The numbers stay beside the state. PURE."""
+    parts = []
+    if therapy_limit:
+        parts.append(
+            f"the detector saw {observed:.0f} min of therapy and most of its polls failed, so that is a lower limit"
+        )
+    if unread:
+        parts.append(
+            f"{unread} EDF file(s) could not be read or placed, so {s:.0f} min of live stream is a lower limit"
+        )
+    return {
+        "state": UNKNOWN,
+        "therapy_min": round(observed + s, 1),
+        "therapy_observed_min": round(observed, 1),
+        "stream_min": round(s, 1),
+        "cover": None if cover is None else round(cover, 3),
+        "unreachable": unreachable,
+        "detail": "; ".join(parts)
+        + " — this night cannot be judged"
+        + (_why_failed(unreachable) if therapy_limit else ""),
+    }
+
+
 def assess(
     therapy_min,
     stream_min,
@@ -85,6 +134,8 @@ def assess(
     last_error=None,
     unreachable=None,
     window_note=None,
+    therapy_lower_limit: bool = False,
+    stream_unread: int = 0,
 ) -> dict:
     """`{state, detail, therapy_min, stream_min, cover}` — did the live stream record the session? PURE.
 
@@ -95,27 +146,13 @@ def assess(
     `attempts`/`last_error` come from auto-start's SESSION-KEYED record and separate a failed
     automation from a missed click. They are keyword-only and default to None so every existing caller
     keeps its exact behaviour — a box without auto-start armed has no record and still reports
-    NEVER_STARTED, which is the truth there."""
+    NEVER_STARTED, which is the truth there.
+
+    `therapy_lower_limit` and `stream_unread` say that a number is a LOWER LIMIT (`therapy_lower_limit`,
+    `headers_not_read`). More therapy only lowers the cover, so on a therapy limit each finding stays true and
+    each OK is refused. More stream only raises it, so on a stream limit a covered night stays OK and
+    DIED_EARLY is refused. "Too short" is a claim about the whole session: either limit refuses it."""
     if therapy_min is None:
-        # F2's journal half: SAY WHY, when the journal knows. The state stays UNKNOWN and the number
-        # stays None — see `unreachable_reason` for why unanimous not-found cannot be promoted to 0
-        # without evidence the radio worked — but "the machine was never found" and "the radio was
-        # contended" stop being the same sentence, because they need opposite responses.
-        why = ""
-        if isinstance(unreachable, dict) and unreachable.get("n"):
-            if unreachable.get("unanimous_absent"):
-                why = (
-                    f" — every one of {unreachable['n']} failed poll(s) reported the machine NOT "
-                    f"FOUND ({unreachable['dominant']}). Consistent with the machine being off, "
-                    f"and equally consistent with a radio that could not hear it all night; "
-                    f"nothing in this journal separates those"
-                )
-            else:
-                why = (
-                    f" — {unreachable['n']} failed poll(s), mostly {unreachable['dominant']}. At "
-                    f"least one blames the RADIO rather than the machine, so this is a capture "
-                    f"fault, not evidence about therapy"
-                )
         return {
             "state": UNKNOWN,
             "therapy_min": None,
@@ -124,7 +161,7 @@ def assess(
             "unreachable": unreachable,
             "detail": "no therapy duration measured (detector off, its journal absent, or its polls "
             "carried no state) — "
-            "this is not evidence that no therapy ran" + why,
+            "this is not evidence that no therapy ran" + _why_failed(unreachable),
         }
     if stream_min is None:
         # The stream side was not measured (every EDF header unreadable). Reading it as 0 would
@@ -170,6 +207,8 @@ def assess(
             "detail": f"unusable durations: therapy={therapy_min!r} stream={stream_min!r}",
         }
     if t < float(min_therapy_min):
+        if therapy_lower_limit or stream_unread:
+            return _refused(observed, s, None, therapy_lower_limit, stream_unread, unreachable)
         return {
             "state": OK,
             "therapy_min": round(t, 1),
@@ -180,6 +219,7 @@ def assess(
             f"— too short to call a missed capture",
         }
     cover = 0.0 if t <= 0 else s / t
+    ran = f"at least {t:.0f}" if therapy_lower_limit else f"{t:.0f}"  # the finding holds, the length does not
     if s <= 0:
         # 🔴 A FAILED AUTOMATION MUST NEVER WEAR THE MANUAL-GAP LABEL. On disk, "nobody clicked" and
         # "auto-start tried five times and could not connect" are byte-identical: both are an empty
@@ -199,7 +239,7 @@ def assess(
                 "stream_min": 0.0,
                 "cover": 0.0,
                 "attempts": n,
-                "detail": f"therapy ran {t:.0f} min and auto-start failed {n} time(s) — the "
+                "detail": f"therapy ran {ran} min and auto-start failed {n} time(s) — the "
                 f"automation tried and could not open the stream"
                 + (f" (last error: {last_error})" if last_error else ""),
             }
@@ -209,19 +249,23 @@ def assess(
             "therapy_observed_min": round(observed, 1),
             "stream_min": 0.0,
             "cover": 0.0,
-            "detail": f"therapy ran {t:.0f} min and the live stream was never opened — nobody "
+            "detail": f"therapy ran {ran} min and the live stream was never opened — nobody "
             f"started it by hand (POST /api/cpap/stream), and auto-start left no attempt for this session",
         }
     if cover < float(min_cover):
+        if stream_unread:
+            return _refused(observed, s, cover, therapy_lower_limit, stream_unread, unreachable)
         return {
             "state": DIED_EARLY,
             "therapy_min": round(t, 1),
             "therapy_observed_min": round(observed, 1),
             "stream_min": round(s, 1),
             "cover": round(cover, 3),
-            "detail": f"the live stream covered {s:.0f} of {t:.0f} therapy min{_span(window_note)} ({100 * cover:.1f} %) "
+            "detail": f"the live stream covered {s:.0f} of {ran} therapy min{_span(window_note)} ({100 * cover:.1f} %) "
             f"— it opened and stopped early",
         }
+    if therapy_lower_limit:
+        return _refused(observed, s, cover, therapy_lower_limit, stream_unread, unreachable)
     return {
         "state": OK,
         "therapy_min": round(t, 1),
@@ -346,6 +390,24 @@ def therapy_minutes(
     UNKNOWN rather than a finding. Zero would say "no therapy ran", which is a claim about the machine;
     None says "this journal cannot tell us", which is a claim about the evidence. Conflating them makes
     a broken detector look like a quiet night."""
+    minutes, dominated = _therapy_sum(text, max_gap_s, since_ms, until_ms)
+    return None if dominated else minutes
+
+
+def therapy_lower_limit(text: str, *, since_ms: float | None = None, until_ms: float | None = None):
+    """The same minutes when failed polls dominate the window, or None with fewer than two observations. PURE.
+
+    🔴 THE MACHINE IS OFF MOST OF THE DAY, so on a noon-to-noon window a dominated journal is an ordinary day
+    and not a broken detector. A failed poll can hide therapy and cannot invent it: the observed minutes stay
+    a lower limit, and they still prove a capture that never started. `therapy_minutes` alone refused that
+    night whole (Heron, #23822 W1). The caller must tell `assess` that the number is a limit."""
+    return _therapy_sum(text, MAX_GAP_S, since_ms, until_ms)[0]
+
+
+def _therapy_sum(
+    text: str, max_gap_s: float, since_ms: float | None, until_ms: float | None
+) -> "tuple[float | None, bool]":
+    """`(observed minutes, failed polls dominate)` — the one sum behind both readings above. PURE."""
     rows = []
     unreachable = 0
     for line in str(text or "").splitlines():
@@ -373,12 +435,12 @@ def therapy_minutes(
             continue
         rows.append((ms, parts[8].strip()))
     if len(rows) < 2:
-        return None
+        return None, False
     # ⚠️ COVERAGE, NOT MERE PRESENCE. A mostly-unreachable journal can still hold a couple of real
     # observations, and summing therapy across them reports a confident few minutes for a night nobody
-    # watched — the exact poisoning the unreachable row was added to EXPOSE rather than create.
-    if unreachable > len(rows) * (1.0 - MIN_OBSERVED_FRAC) / MIN_OBSERVED_FRAC:
-        return None
+    # watched — the exact poisoning the unreachable row was added to EXPOSE rather than create. The flag
+    # travels with the sum, so no reader takes the few minutes for the night.
+    lower_limit = unreachable > len(rows) * (1.0 - MIN_OBSERVED_FRAC) / MIN_OBSERVED_FRAC
     rows.sort()
     total = 0.0
     for (t0, fg), (t1, _) in zip(rows, rows[1:]):
@@ -396,7 +458,7 @@ def therapy_minutes(
             total += 30.0
     # The LAST Therapy row contributes nothing, so this under-reads by up to one poll (~30 s). That is
     # the safe direction: under-reporting therapy can only make the watchdog quieter, never noisier.
-    return total / 60.0
+    return total / 60.0, lower_limit
 
 
 def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | None = None):
@@ -415,9 +477,26 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
     Returns None when the readable headers give no minutes and at least one header could not be read or
     placed: that file can be the stream of this night, so 0.0 would read as "no stream this night" on
     no evidence. A readable file of the night BEFORE adds 0 here and must not hide it."""
-    headers = list(headers or [])
-    readable = []
-    for h in headers:
+    readable, unplaced = _header_spans(headers, since_ms, until_ms)
+    total = sum(readable)
+    if unplaced and not total:
+        return None
+    return total / 60.0
+
+
+def headers_not_read(headers, *, since_ms: float | None = None, until_ms: float | None = None) -> int:
+    """How many headers `stream_minutes` could not read or place. PURE.
+
+    With one or more, its minutes are a LOWER LIMIT: that file can hold the rest of the stream, so a short
+    sum is no proof that the stream died."""
+    return _header_spans(headers, since_ms, until_ms)[1]
+
+
+def _header_spans(headers, since_ms: float | None, until_ms: float | None) -> "tuple[list[float], int]":
+    """`(seconds of each readable header inside the window, count of the others)`. PURE."""
+    readable: list[float] = []
+    unplaced = 0
+    for h in headers or []:
         try:
             n, dur = float(h[0]), float(h[1])
             span_s = n * dur if n > 0 and dur > 0 else 0.0
@@ -425,12 +504,9 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
                 span_s = _inside_s(float(h[2]), span_s, since_ms, until_ms)
             readable.append(span_s)
         except (TypeError, ValueError, IndexError):
-            continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
+            unplaced += 1  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
-    total = sum(readable)
-    if not total and len(readable) < len(headers):
-        return None
-    return total / 60.0
+    return readable, unplaced
 
 
 def _inside_s(start_ms: float, span_s: float, since_ms: float | None, until_ms: float | None) -> float:

@@ -795,7 +795,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # before each copy and in the retention gate. Their tests are in test_storage_target_second_pass.py.
     # 400 → 401 on 2026-12-24 (each night has its own stall cap, board #23630): `_stall_night` names the night
     # that the sampler counts by. +1, which is the whole delta.
-    assert n == 401, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 401 → 402 on 2026-12-24 (a failed 31-day stitch is seen, board #23726 P1): `_publish_stitch` puts the
+    # stitch of a poll in the journal and in the status. +1, which is the whole delta.
+    assert n == 402, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
