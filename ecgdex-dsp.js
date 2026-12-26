@@ -9025,6 +9025,8 @@
                                function's own `toString()`, so the worker RUNS this text rather
                                than a copy of it (gate: `ecgdex-app · worker runs the DSP's scan`).
                                It parses no timestamps — every stamp it meets travels out RAW.
+                               One exception reads a SIZE and gives no clock: `isoMs` keeps packet
+                               jitter out of the bounded list of host steps back.
        · `ecgTimingResolve()` — every DECISION, on the main thread where DexClock lives: which
                                candidates are resyncs, which axis sets `fs`, whether the host
                                correction is trustworthy, where each sample sits in time.
@@ -9070,6 +9072,11 @@
     var candidates = [],
       hostBacks = [],
       anchors = [];
+    // The size of a host step only, never a clock: the shared parser does not travel into the Worker. NaN = not an ISO stamp.
+    var isoMs = function (v) {
+      var m = /^\s*(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?/.exec(v);
+      return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + Number(m[7] || 0) * 1000 : NaN;
+    };
     return {
       /* Called for the FIRST line only, and only when its last column is non-numeric (i.e. it is a
          header). Locating the ns column BY HEADER NAME rather than by position is the same rule
@@ -9131,8 +9138,11 @@
            Measured on the 2026-07-16..26 capture corpus, that shortfall put ECGDex's own events
            outside its declared window on 11 of 11 nights, by +8 min to +326 min. */
         /* A HOST CLOCK THAT WAS SET BACK, as a candidate: the text compare costs no parse and is right for ISO
-           stamps. `ecgTimingResolve` reads the size. The list has a limit, so that a junk column stays small. */
-        if (stamp !== null && lastStamp && stamp < lastStamp && hostBacks.length < 4096) hostBacks.push({ idx: sampleIdx - 1, stamp: stamp, prevStamp: lastStamp });
+           stamps. `ecgTimingResolve` reads the size. The list has a limit, so that a junk column stays small.
+           Packet jitter puts thousands of stamps a few ms back, so a step that is clearly under the 1 s of the
+           resolver does not take a place in the list. A stamp that `isoMs` cannot read keeps its place. */
+        if (stamp !== null && lastStamp && stamp < lastStamp && hostBacks.length < 4096 && !(isoMs(stamp) - isoMs(lastStamp) > -999))
+          hostBacks.push({ idx: sampleIdx - 1, stamp: stamp, prevStamp: lastStamp });
         lastStamp = p[0];
         sawFirstRow = true;
         /* This row follows a dropped one, so every device delta it opens spans the hole. The two rate

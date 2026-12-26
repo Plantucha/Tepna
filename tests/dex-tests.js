@@ -214645,6 +214645,7 @@
         T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
       /* One event: [true second, host step in s, device step in s]. The text is a file that a box could
          write, and `rows` holds the seam rows beside it. */
+      var jitterMs = 0;
       var text = function (ev, len) {
         var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
         for (var i = 0; i < (len || 420) * FS; i++) {
@@ -214658,7 +214659,7 @@
             }
           });
           var v = Math.round(1000 * Math.exp(-Math.pow((((s * 0.93) % 1) - 0.5) / 0.02, 2)));
-          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round((1000 + dv) * 1e6) + '000;' + (dv * 1000).toFixed(3) + ';' + v);
+          L.push(new Date(T0 + Math.round(h * 1000) + (jitterMs && i % 2 ? jitterMs : 0)).toISOString().slice(0, 23) + ';' + Math.round((1000 + dv) * 1e6) + '000;' + (dv * 1000).toFixed(3) + ';' + v);
         }
         return L.join('\n') + '\n';
       };
@@ -214798,6 +214799,29 @@
         return e.reason === 'clock-seam';
       });
       T.eq('small host step, whole record: the seam refuses one epoch and not two', refused.length, 1);
+      /* PACKET JITTER puts every second stamp 12 ms back: over 19,000 of them before the real step. They must
+         not fill the list of candidates, which holds 4096. */
+      jitterMs = 20;
+      var jev = [
+          [300, -50, 0],
+          [380, 0, -100]
+        ],
+        jr = D.parseECG(text(jev));
+      box('jitter, host 50 s back, then a device step', jev);
+      box('jitter, host 50 s back, then 90 s back', [
+        [300, -50, 0],
+        [380, -90, 0]
+      ]);
+      jitterMs = 0;
+      T.eq(
+        'small host step, jitter: the marks are the two real steps',
+        JSON.stringify(
+          (jr.clockPlaces || []).map(function (m) {
+            return [m.dev, Math.round((m.axisMs - T0) / 1000)];
+          })
+        ),
+        '[[false,300],[true,380]]'
+      );
       // The app builds its record by hand from the same result, so it must name the field.
       var app = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok('the record that the app builds has the clock places', /clockPlaces: t\.clockPlaces/.test(app), app ? 'no such line' : 'the source is absent');
