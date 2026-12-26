@@ -7,6 +7,7 @@ of the contract."""
 
 import datetime as dt
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -749,7 +750,7 @@ def test_a_header_WITHOUT_its_counts_never_reads_as_current(tmp_path, monkeypatc
     for drop in ("files", "bytes"):
         stripped = {kk: v for kk, v in real.items() if kk != drop}
         monkeypatch.setattr(sealbox, "existing_header", lambda _p, h=stripped: h)
-        monkeypatch.setattr(sealbox, "sealed_signature", lambda *_a: None)  # no record speaks for it either
+        monkeypatch.setattr(sealbox, "sealed_record", lambda *_a: None)  # no record speaks for it either
         o = _run(tmp_path, ob, k, store, str(one))
         assert o["status"] == "PASS" and o["result"]["revision"] == real["revision"] + 1, (drop, o)
 
@@ -973,19 +974,20 @@ def test_the_write_records_the_captured_files_apart_from_the_box_records(tmp_pat
 @pytest.mark.parametrize(
     "text",
     [None, "not json", "[]", '{"result": null}', '{"result": {"revision": 1}}', '{"result": {"captured": 5}}']
-    + ['{"result": {"revision": 2, "captured": {"files": 1}}}'],
+    + ['{"result": {"revision": 2, "captured": {"files": 1}}}', '{"result": {"standing": 5}}']
+    + ['{"result": {"revision": 1, "captured": {}, "standing": {"revision": 2, "captured": {}}}}'],
 )
 def test_a_record_that_does_not_speak_for_this_revision_is_absent(tmp_path, text):
     path = tmp_path / "v.json"
     if text is not None:
         path.write_text(text, encoding="utf-8")
-    assert sealbox.sealed_signature(str(path), {"revision": 1}) is None
+    assert sealbox.sealed_record(str(path), {"revision": 1}) is None
 
 
 def test_a_record_of_this_revision_gives_its_captured_signature(tmp_path):
     path = tmp_path / "v.json"
     path.write_text('{"result": {"revision": 3, "captured": {"files": 1}}}', encoding="utf-8")
-    assert sealbox.sealed_signature(str(path), {"revision": 3}) == {"files": 1}
+    assert sealbox.sealed_record(str(path), {"revision": 3})["captured"] == {"files": 1}
 
 
 def test_a_seal_with_no_record_compares_the_header_counts(tmp_path):
@@ -1054,7 +1056,7 @@ def test_the_record_decodes_the_same_on_a_box_with_any_locale(tmp_path, monkeypa
         return open(*a, **k)
 
     monkeypatch.setattr(sealbox, "open", spy, raising=False)
-    assert sealbox.sealed_signature(str(path), {"revision": 3}) == {"files": 1}
+    assert sealbox.sealed_record(str(path), {"revision": 3})["captured"] == {"files": 1}
     assert seen == ["utf-8"]
 
 
@@ -1126,6 +1128,101 @@ def test_equal_captures_with_a_new_box_record_re_issue_and_without_a_record_byte
     open(os.path.join(night, "QC-SUMMARY.json"), "w").write("")  # 2 bytes became 0, the files stay
     o = _run(tmp_path, ob, k, store, night)
     assert o["status"] == "PASS" and o["result"]["revision"] == 4
+
+
+# ── a lost file is seen by its name, and a refusal holds (Rook, board #23753) ────────────────────────
+
+LOST = "Polar_H10_0284_20260912_ACC.txt"
+SEALED = ["Polar_H10_0284_20260911_ACC.txt", LOST, "Polar_H10_0284_20260919_ECG.txt"]
+
+
+@pytest.mark.parametrize("text", ["x;y\n3;4\n5;6\n7;8\n", "x;y\n3;4\n"])
+def test_a_lost_file_beside_a_new_one_keeps_the_seal_on_each_pass(tmp_path, text):
+    """The new file is larger than the lost one, or the same size: no total falls, and the seal stays. The
+    second and the third pass refuse as well, because the refusal carries the record of the standing seal."""
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    first = json.load(open(sp + ".verdict.json", encoding="utf-8"))["result"]
+    os.unlink(os.path.join(night, LOST))
+    _record(night, "Polar_H10_0284_20260913_ACC.txt", text)
+    for _pass in range(3):
+        o = _run(tmp_path, ob, k, store, night)
+        _both(o)
+        assert o["status"] == "UNKNOWN" and o["result"] == {"standing": first}
+        assert "fewer of the captured files by name (2 of 3) than seal revision 2" in o["reason"]
+        assert sealbox._sha256_file(sp) == sha
+    os.unlink(os.path.join(night, "Polar_H10_0284_20260913_ACC.txt"))
+    _record(night, LOST, "x;y\n3;4\n")  # the file is back: the seal matches the night again
+    assert _run(tmp_path, ob, k, store, night)["status"] == "NOT_APPLICABLE"
+
+
+def test_a_refusal_for_fewer_bytes_holds_on_the_next_pass(tmp_path):
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    _record(night, "Polar_H10_0284_20260919_ECG.txt", "a;b\n")
+    reasons = {_run(tmp_path, ob, k, store, night)["reason"] for _pass in range(3)}
+    assert len(reasons) == 1 and "fewer captured bytes (20 of 24)" in reasons.pop()
+    assert sealbox._sha256_file(sp) == sha
+
+
+def test_a_failed_reissue_carries_the_record_of_the_seal_that_stays(tmp_path, monkeypatch):
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    first = json.load(open(sp + ".verdict.json", encoding="utf-8"))["result"]
+    _record(night, "Polar_H10_0284_20260913_ACC.txt", "x;y\n")
+    with monkeypatch.context() as m:
+        m.setattr(sealbox._unseal, "verdict", lambda *_a, **_k: {"status": "FAIL", "reason": "made up"})
+        o = _run(tmp_path, ob, k, store, night)
+    _both(o)
+    assert o["status"] == "FAIL" and o["result"]["revision"] == 3 and o["result"]["standing"] == first
+    os.unlink(os.path.join(night, LOST))
+    assert _run(tmp_path, ob, k, store, night)["status"] == "UNKNOWN"
+    assert sealbox._sha256_file(sp) == sha
+
+
+def test_new_files_re_issue_and_the_new_record_names_them_and_holds_no_old_record(tmp_path):
+    (_kd, ob, k, store, night), sp, _sha = _three(tmp_path)
+    _record(night, "Polar_H10_0284_20260913_ACC.txt", "x;y\n")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and len(o["result"]["names"]) == 4 and "standing" not in o["result"]
+
+
+def test_the_record_holds_no_plain_name_and_the_digest_needs_the_card_key(tmp_path):
+    (_kd, _ob, _k, store, night), sp, _sha = _three(tmp_path)
+    text = open(sp + ".verdict.json", encoding="utf-8").read()
+    assert "Polar" not in text and "0284" not in text
+    key = sealbox.card_key_for(store, 1)
+    want = sorted(hmac.new(key, b"tepna-captured-name:" + n.encode(), hashlib.sha256).hexdigest()[:16] for n in SEALED)
+    assert json.loads(text)["result"]["names"] == want == sealbox.captured_names(night, key)
+    assert not set(want) & set(sealbox.captured_names(night, bytes(32)))
+
+
+def test_a_name_of_a_write_in_progress_and_a_box_record_do_not_count_as_a_captured_name(tmp_path):
+    _kd, _ob, _k, _store, night = _box(tmp_path)
+    before = sealbox.captured_names(night, bytes(32))
+    assert len(before) == 1  # the night holds a QC summary as well
+    for name in ("a_ECG.txt.part", "a_ECG.txt.tmp"):
+        _record(night, name, "x")
+    assert sealbox.captured_names(night, bytes(32)) == before
+    _record(night, "a_ECG.txt", "x")
+    assert len(sealbox.captured_names(night, bytes(32))) == 2
+
+
+@pytest.mark.parametrize("case", ["old record", "no card key"])
+def test_with_no_names_to_compare_the_counts_decide(tmp_path, case):
+    """The limit of the check: a record from before the names, or a card key that the store no longer holds."""
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    os.unlink(os.path.join(night, LOST))
+    _record(night, "Polar_H10_0284_20260913_ACC.txt", "x;y\n3;4\n5;6\n")
+    if case == "old record":
+        obj = json.load(open(sp + ".verdict.json", encoding="utf-8"))
+        del obj["result"]["names"]
+        json.dump(obj, open(sp + ".verdict.json", "w", encoding="utf-8"))
+        o = _run(tmp_path, ob, k, store, night)
+        assert o["status"] == "PASS" and o["result"]["revision"] == 3 and len(o["result"]["names"]) == 3
+    else:
+        record = open(sp + ".verdict.json", encoding="utf-8").read()
+        o = _run(tmp_path, ob, k, {**store, "keys": {}}, night)
+        _both(o)
+        assert o["status"] == "NOT_RUN" and "no longer holds" in o["reason"]
+        assert sealbox._sha256_file(sp) == sha and open(sp + ".verdict.json", encoding="utf-8").read() == record
 
 
 # ── a killed seal child leaves no temp file in the outbox (Heron, read 30 B2) ────────────────────────
