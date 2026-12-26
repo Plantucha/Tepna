@@ -206780,6 +206780,61 @@
       T.eq('the whole-record form still gives a bare null', P.sampEn(ramp.slice(0, 59)), null);
     });
 
+    group('PpgDex · the pulse template of a short input names its cause', 'ppgdex-morph · absence-is-null', function (T) {
+      var PM = env.PPGMorph,
+        fs = 100;
+      var rec = function (nBeats, tailSec) {
+        var n = Math.round((nBeats + 1 + (tailSec || 0)) * fs),
+          bp = new Float64Array(n),
+          raw = new Float64Array(n),
+          rel = new Float64Array(n),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          var f = Math.round((b + 0.75) * fs);
+          feet.push(f);
+          peaks.push(f + 25);
+          for (var j = -20; j < 80; j++) if (f + j >= 0 && f + j < n) bp[f + j] = j < 0 ? 0 : j <= 25 ? j / 25 : Math.max(0, 1 - (j - 25) / 50);
+        }
+        for (var i = 0; i < n; i++) {
+          rel[i] = i / fs;
+          raw[i] = 1000 + bp[i];
+        }
+        return {
+          bp: bp,
+          raw: raw,
+          rel: rel,
+          det: { peaks: peaks, feet: feet },
+          sqi: peaks.map(function () {
+            return 1;
+          })
+        };
+      };
+      var an = function (r) {
+        return PM.analyze(r.bp, r.raw, r.det, fs, r.sqi, null, r.rel);
+      };
+      var a3 = an(rec(3));
+      T.eq('three beats: the template names the floor and counts the one beat between', JSON.stringify([a3.medianBeatReason, a3.medianBeatEligible]), '["under-four-beats",1]');
+      var a7 = an(rec(7));
+      T.eq('seven beats: a template, and the empty window list has a reason', JSON.stringify([!!a7.medianBeat, a7.perWindow.length, a7.perWindowReason]), '[true,0,"under-eight-beats"]');
+      // 65 beats at one second: the first window is full and the last one is short.
+      var last = function (nBeats, floor) {
+        var r = rec(nBeats),
+          w = PM.perWindowMorph(r.bp, r.raw, r.det, fs, r.sqi, 60, null, floor ? null : r.rel);
+        return w[w.length - 1];
+      };
+      var five = last(64),
+        six = last(65);
+      T.eq(
+        'a window of five beats has no template, and its row says why beside its perfusion index',
+        JSON.stringify([five.beats, five.riseTimeMs, five.reason, five.notchReason]),
+        '[5,null,"under-four-clean-pulses","under-four-clean-pulses"]'
+      );
+      T.ok('…and it keeps the perfusion index', five.pi > 0, String(five.pi));
+      T.eq('a window of six beats has a value and no reason', JSON.stringify([six.beats, six.riseTimeMs, six.reason]), '[6,250,null]');
+      T.eq('the sample-count loop names the same cause', last(64, true).notchReason, 'under-four-clean-pulses');
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
