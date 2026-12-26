@@ -1472,7 +1472,7 @@
     /* §∅ A5 — every member of `meas` is a positive concentration, so `m > 0` holds by construction
        and the old `m > 0 ? … : 0` fallback is gone with the zero readings that reached it. */
     const cv = sd == null ? null : (sd / m) * 100;
-    const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
+    const gmi = 3.31 + 0.02392 * m; // GMI % (an estimate, NOT a lab A1c)
     const ea1c = (m + 46.7) / 28.7; // ADAG eHbA1c %
     let tbr2 = 0,
       tbr1 = 0,
@@ -3733,9 +3733,7 @@
         stabilityScoreFormula:
           'clamp(0.55·TIR + 0.45·cvScore − min(28, hypoTBR·5)); cvScore=clamp(100−(CV−25)·3); hypoTBR excludes flagged compression artifacts. Read alongside dataQualityConfidence.',
         metabolicAge: null /* Metabolic Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat. */,
-        gmiVsLabA1c: r.gmiCheck
-          ? { gmi: r.gmiCheck.gmi, labA1c: r.gmiCheck.lab, deltaPct: r.gmiCheck.delta, agree: r.gmiCheck.agree, note: 'validates the GMI proxy against the user lab value' }
-          : null,
+        gmiVsLabA1c: r.gmiCheck ? { gmi: r.gmiCheck.gmi, labA1c: r.gmiCheck.lab, deltaPct: r.gmiCheck.delta, agree: r.gmiCheck.agree, note: 'compares the GMI with the user lab value' } : null,
         sensorBiasCalibration: r.calib
           ? {
               labImpliedEAG: r.calib.labEAG,
