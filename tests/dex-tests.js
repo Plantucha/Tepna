@@ -68979,6 +68979,78 @@
           var bad = S.tchSigmasPairwiseFromVars(8.9074, 11.5749, 11.9125, { bc: 0.95 });
           T.eq('pairwise · refuses rather than inventing a σ when none exists', bad.ok, false);
           T.ok('pairwise · the refusal names a reason', typeof bad.reason === 'string' && bad.reason.length > 10, bad.reason);
+          /* THE UNIT DOES NOT DECIDE THE ANSWER. The limits of the solve are absolute numbers, so the
+             two-root triple above came back `ok: true` at 2e6 and at 1e-5. The scales are on σ. */
+          var UNITS = [1e-5, 1e-3, 0.7, 1, 1000, 1e5, 2e6];
+          var inUnit = function (a, b, c, rab, rac, rbc, u) {
+            return S.tchSigmasPairwiseFromVars(mkV(a * u, b * u, rab), mkV(a * u, c * u, rac), mkV(b * u, c * u, rbc), { ab: rab, ac: rac, bc: rbc });
+          };
+          UNITS.forEach(function (u) {
+            var two = inUnit(1.5, 1.5, 5, 0.6, -0.2, 0.3, u);
+            T.eq('pairwise · unit ' + u + ' · the two-root triple is refused', [two.ok, (two.roots || []).length].join(), 'false,2');
+            T.ok(
+              'pairwise · unit ' + u + ' · a quoted root is in the unit of the caller',
+              (two.roots || []).some(function (r) {
+                return Math.abs(r.c / u - 5) < 1e-6;
+              }),
+              JSON.stringify(two.roots)
+            );
+            var one = inUnit(2, 3, 4, 0.42, 0, 0, u);
+            T.ok('pairwise · unit ' + u + ' · the one-root triple solves', one.ok === true, one.reason || 'ok');
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (a)', one.a / u, 2, 1e-6);
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (b)', one.b / u, 3, 1e-6);
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (c)', one.c / u, 4, 1e-6);
+            // Each number of a refusal is in the unit of the caller too: every σ of every root, and its text.
+            T.ok(
+              'pairwise · unit ' + u + ' · each root reproduces the variance of the caller',
+              (two.roots || []).length > 1 &&
+                two.roots.every(function (r) {
+                  return Math.abs((r.a * r.a + r.b * r.b - 2 * 0.6 * r.a * r.b) / (u * u) - (1.5 * 1.5 + 1.5 * 1.5 - 2 * 0.6 * 1.5 * 1.5)) < 1e-6;
+                }),
+              JSON.stringify(two.roots)
+            );
+            T.ok(
+              'pairwise · unit ' + u + ' · the reason quotes the same roots',
+              (two.roots || []).every(function (r) {
+                return [r.a, r.b, r.c].every(function (q) {
+                  return two.reason.indexOf(q >= 0.01 ? q.toFixed(4) : q.toPrecision(5)) >= 0;
+                });
+              }),
+              two.reason
+            );
+            T.approx('pairwise · unit ' + u + ' · the classic σ is in the unit of the caller', one.classic.c / u, Math.sqrt((20 + 25 - (13 - 2 * 0.42 * 6)) / 2), 1e-6);
+            T.approx('pairwise · unit ' + u + ' · …its a', one.classic.a / u, Math.sqrt((13 - 2 * 0.42 * 6 + 20 - 25) / 2), 1e-6);
+            T.approx('pairwise · unit ' + u + ' · …its b', one.classic.b / u, Math.sqrt((13 - 2 * 0.42 * 6 + 25 - 20) / 2), 1e-6);
+            T.ok('pairwise · unit ' + u + ' · the residual is in the squared unit of the caller', one.residual < 1e-6 * u * u, one.residual);
+          });
+          // The refusal of three zeros named the residual of the solve before, not the zeros.
+          var zero = S.tchSigmasPairwiseFromVars(0, 0, 0, { bc: 0.2 });
+          T.eq('pairwise · three zero variances give no σ, and the code names them', JSON.stringify([zero.ok, zero.code, zero.a]), '[false,"pair-variance-zero",null]');
+          // The residual in the text of a refused descent is in the squared unit of the caller.
+          var resOf = function (u) {
+            var no = S.tchSigmasPairwiseFromVars(0.5 * u * u, u * u, 9 * u * u, { ab: 0.3, bc: 0.7 });
+            return Number((/residual ([0-9.e+-]+)/.exec(no.reason || '') || [])[1]);
+          };
+          T.ok('pairwise · the quoted residual scales with the unit', resOf(1) > 0 && Math.abs(resOf(1024) / resOf(1) / (1024 * 1024) - 1) < 0.02, resOf(1) + ' and ' + resOf(1024));
+          var tiny = S.tchSigmasPairwiseFromVars(5e-324, 5e-324, 5e-324, { bc: 0.2 });
+          T.eq('pairwise · variances below the range of the scale are refused by name', JSON.stringify([tiny.ok, tiny.code]), '[false,"pair-variance-too-small"]');
+          /* The refusal of a σ below the residual quotes three numbers. σ is in the unit of the caller, and
+             the share and the residual are in its square. Unit 1024 is a power of 2, so the two solves run on
+             the same bits and the ratios are exact but for the three printed digits. */
+          var lowOf = function (u) {
+            var no = S.tchSigmasPairwiseFromVars(1e-12 * u * u, 4 * u * u, 4 * u * u, { bc: 0.2 });
+            var m = /^sigma-below-residual — σb ([0-9.e+-]+) moves its equations by ([0-9.e+-]+), not more than the residual ([0-9.e+-]+) /.exec(no.reason || '') || [];
+            return { sigma: Number(m[1]), share: Number(m[2]), residual: Number(m[3]) };
+          };
+          var low1 = lowOf(1),
+            lowU = lowOf(1024);
+          T.ok('pairwise · the quoted σ below the residual scales with the unit', low1.sigma > 0 && Math.abs(lowU.sigma / low1.sigma / 1024 - 1) < 0.01, JSON.stringify([low1, lowU]));
+          T.ok('pairwise · …its share scales with the square', low1.share > 0 && Math.abs(lowU.share / low1.share / (1024 * 1024) - 1) < 0.01, JSON.stringify([low1, lowU]));
+          T.ok('pairwise · …and so does the residual beside it', low1.residual > 0 && Math.abs(lowU.residual / low1.residual / (1024 * 1024) - 1) < 0.01, JSON.stringify([low1, lowU]));
+          [NaN, Infinity].forEach(function (q) {
+            var no = S.tchSigmasPairwiseFromVars(q, 4, 4, { bc: 0.2 });
+            T.ok('pairwise · a pair variance of ' + q + ' is refused by name', no.ok === false && no.code === 'pair-variance-absent', no.reason);
+          });
         }
         // (3) inject a 20-s H10 over-detection burst (spurious QRS ⇒ HR spikes) ⇒ classic σ_h10 detonates
         var hhb = hhc.slice(),
