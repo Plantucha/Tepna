@@ -27,9 +27,12 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import hashlib
+import json
 import os
 import shutil
 import time
+from collections.abc import Callable, Mapping
 
 import datetime as _dt
 
@@ -129,18 +132,33 @@ def mount_target(dest: str) -> str:
     return f"mount:{dest}"
 
 
-def write_marker(night_dir: str, target: str, marker: str = _MARKER) -> None:
-    """Mark a night as copied to `target`. The name lets a night go again when the target changes."""
+def _digest(seen: Mapping[str, tuple[int, int] | None]) -> str:
+    """One value for the names, the sizes and the mtimes of a night (`_signatures`)."""
+    return hashlib.sha256(json.dumps(sorted(seen.items())).encode()).hexdigest()
+
+
+def write_marker(
+    night_dir: str, target: str, seen: Mapping[str, tuple[int, int] | None], marker: str = _MARKER
+) -> None:
+    """Mark a night as copied to `target`: the name of the target, then the digest of `seen`, the files as
+    the copy read them. The name lets a night go again when the target changes, and the digest when a file does."""
     with open(os.path.join(night_dir, marker), "w", encoding="utf-8") as fh:
-        fh.write(target)
+        fh.write(f"{target}\n{_digest(seen)}\n")
+
+
+def _marker_lines(night_dir: str, marker: str) -> tuple[str, str]:
+    """`(target, digest)` of a marker. A marker from before 2026-12-26 has no digest, so that one is empty.
+    Raises OSError when there is no marker to read."""
+    with open(os.path.join(night_dir, marker), encoding="utf-8", errors="replace") as fh:
+        target, _, digest = fh.read().partition("\n")
+    return target, digest.strip()
 
 
 def _names_other_target(night_dir: str, target: str, marker: str) -> bool:
     """True when the marker names a target that is not `target`. A marker from before 2026-12-24 is empty and
     counts for the target of today: without that, one deploy offers every night of the box again."""
     try:
-        with open(os.path.join(night_dir, marker), encoding="utf-8", errors="replace") as fh:
-            return fh.read() not in ("", target)
+        return _marker_lines(night_dir, marker)[0] not in ("", target)
     except OSError:
         return True  # a second offer costs a comparison, a wrong skip costs the copy
 
@@ -148,7 +166,7 @@ def _names_other_target(night_dir: str, target: str, marker: str) -> bool:
 def adopt_old_markers(captures_dir: str, target: str, marker: str = _MARKER) -> None:
     """Write the target of today into each marker that names none, so the NEXT change of the target shows.
 
-    The mtime stays: `_grew_since_marker` compares the files with it, and a newer one would hide a file that
+    The mtime stays: `_grew_since_marker` compares the files with it when there is no digest, and a newer one would hide a file that
     changed after its copy. So the text goes to a second file, which takes the old mtime and then the name.
     That file is beside the nights, because a file inside one would be a file of the night."""
     for n in diskguard.list_nights(captures_dir):
@@ -199,17 +217,23 @@ def rel_files(night_dir: str, marker: str = _MARKER) -> list[str]:
 
 
 def _grew_since_marker(night_dir: str, marker: str) -> bool:
-    """True when any file in `night_dir` is newer than its `.archived` marker — i.e. the night gained
-    data AFTER it was mirrored, so the mirror is now incomplete. Fails SAFE: anything unreadable counts
-    as grown, because a re-offer costs only the files that differ while a wrong skip loses them.
+    """True when `night_dir` is not the night that its `.archived` marker was written for, so the mirror is
+    now incomplete. Fails SAFE: anything unreadable counts as grown, because a re-offer costs only the files
+    that differ while a wrong skip loses them.
+
+    THE DIGEST DECIDES, AND NOT A TIME (Tern, board #28412). The test was `mtime > marker mtime`. A copy made
+    while the box clock was ahead left a marker with a time in the future. After the clock went back, each later
+    byte looked older than that marker, and nothing offered the night again. A marker from before the digest
+    keeps the time test: without it, one deploy offers every night of the box again.
 
     Walks the night at every depth (`rel_files`): it used to scan only the top level, so a night that
     gained data ONLY inside a subdirectory looked finished and was never re-offered."""
     try:
+        _target, digest = _marker_lines(night_dir, marker)
+        if digest:
+            now = _signatures(night_dir, marker)
+            return None in now.values() or _digest(now) != digest
         m = os.stat(os.path.join(night_dir, marker)).st_mtime
-    except OSError:
-        return True
-    try:
         rels = rel_files(night_dir, marker)
     except OSError:
         return True
@@ -231,7 +255,10 @@ COPY_STALL_AFTER_SEC = 6 * 3600.0
 
 
 def copy_blocked_nights(
-    captures_dir: str, settle_sec: float, _now=time.time, _newest=nightqc.newest_data_mtime
+    captures_dir: str,
+    settle_sec: float,
+    _now: Callable[[], float] | None = None,
+    _newest=nightqc.newest_data_mtime,
 ) -> set[str]:
     """The nights a non-destructive COPY must skip: those whose DEVICE data is still arriving.
 
@@ -257,8 +284,9 @@ def copy_blocked_nights(
 
     Fails SAFE in the same direction as `active_nights`: a night we cannot read counts as blocked,
     because the doubt must not license the copy of a half-written file we then mark confirmed.
-    `_now` and `_newest` are injectable for tests."""
-    now = _now()
+    `_now` and `_newest` are injectable for tests; without `_now` a step of the wall clock ahead does not
+    release a night that still records (`diskguard.SteppedClock`)."""
+    now = diskguard._CLOCK.now(settle_sec) if _now is None else _now()
     out: set[str] = set()
     for n in diskguard.list_nights(captures_dir):
         d = os.path.join(captures_dir, n)
@@ -536,10 +564,8 @@ def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKE
     Returns the number of files actually copied. `_copy` is injectable for tests.
 
     The marker goes down only when the night still reads as this pass read it: the same files, each
-    with the size and mtime it had before its copy. `_grew_since_marker` compares each source's mtime
-    with the marker's, and the marker is made after the loop. So a file appended after its own copy
-    and before the marker carries an mtime OLDER than the marker. The night then reads unchanged, and
-    the mirror keeps the short copy until some other write moves a source past the marker. A night
+    with the size and mtime it had before its copy. The marker holds the digest of that reading, so a
+    file appended after its own copy must keep the marker away or make its digest differ. A night
     that changed during the pass stays unmarked, and the next cycle offers it again.
 
     REFUSES when `dest/<night>` is the night's own folder. Each file there is its own "copy", so the
@@ -569,7 +595,7 @@ def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKE
         _copy_whole(sp, dp, st, dest, _copy)
         copied += 1
     if _signatures(src, marker) == seen:
-        write_marker(src, mount_target(dest), marker)  # mark done so this night is not re-scanned
+        write_marker(src, mount_target(dest), seen, marker)  # mark done so this night is not re-scanned
     return copied
 
 

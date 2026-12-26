@@ -309,7 +309,7 @@ def test_the_confirmer_leaves_out_the_marker_that_it_was_given(box):
 def test_a_marker_is_utf8_when_written_and_when_read(box, monkeypatch):
     night = os.path.dirname(_file(box.cap, NIGHT, "a.txt"))
     calls = _opened(monkeypatch)
-    nightarchive.write_marker(night, "mount:/záloha")
+    nightarchive.write_marker(night, "mount:/záloha", {})
     assert nightarchive._names_other_target(night, "mount:/záloha", MARK) is False
     path = os.path.join(night, MARK)
     assert calls == [(path, "utf-8", None), (path, "utf-8", "replace")]

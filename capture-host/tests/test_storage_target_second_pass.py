@@ -397,7 +397,7 @@ def test_the_gate_keeps_each_night_when_the_dest_is_the_captures_folder(tmp_path
     cap = tmp_path / "captures"
     for n in NIGHTS:
         _night(cap, n)
-        nightarchive.write_marker(str(cap / n), "")  # the marker of an old pass onto itself
+        (cap / n / nightarchive._MARKER).write_text("")  # the marker of an old pass onto itself
     inside = cap / "backup"
     inside.mkdir()
     link = tmp_path / "link"

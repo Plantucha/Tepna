@@ -28,6 +28,7 @@ from _srcscan import module_source
 H10, VERITY, RING = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
 RADIO, SPARE = "AA:BB:CC:DD:E0:10", "AA:BB:CC:DD:E0:11"
 NOON = dt.datetime(2026, 12, 25, 12, 0)
+UP_S = box.up_s  # the real one; `long_up` replaces it in each test
 
 
 def status(**retry):
@@ -51,6 +52,12 @@ def status_file(tmp_path):
     p = tmp_path / "status.json"
     p.write_text(json.dumps(status()))
     return str(p)
+
+
+@pytest.fixture(autouse=True)
+def long_up(monkeypatch):
+    """The box started a day ago, so the up time of the test machine decides nothing."""
+    monkeypatch.setattr(box, "up_s", lambda: 86_400.0)
 
 
 @pytest.fixture
@@ -682,6 +689,40 @@ def test_the_age_limit_of_the_status_file_is_included_and_the_age_is_in_minutes(
     with pytest.raises(ValueError) as e:
         box.read_status(status_file, 1_000_000 + 7200.0)
     assert str(e.value) == "the status file is 120 min old, so its radio numbers can be wrong"
+
+
+def test_a_status_file_from_before_the_start_of_the_box_is_refused(status_file, monkeypatch):
+    """A file of 10 min is inside the age limit, and a box that started 5 min ago can have other radio numbers."""
+    os.utime(status_file, (1_000_000, 1_000_000))
+    monkeypatch.setattr(box, "up_s", lambda: 300.0)
+    with pytest.raises(ValueError) as e:
+        box.read_status(status_file, 1_000_600)
+    assert str(e.value) == (
+        "the box started after the last write of the status file, so its radio numbers can be wrong"
+    )
+    assert box.read_status(status_file, 1_000_300)["devices"], "a file as old as the start is from this start"
+    with pytest.raises(ValueError):
+        box.read_status(status_file, 1_000_300.5)
+
+
+def test_the_up_time_is_the_boot_clock_of_the_kernel():
+    before = time.clock_gettime(time.CLOCK_BOOTTIME)
+    assert before <= UP_S() <= time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+def test_the_up_time_counts_the_time_in_a_suspend(monkeypatch):
+    """`CLOCK_MONOTONIC` stops in a suspend. The two clocks agree on a box that never slept, so the id is held."""
+    monkeypatch.setattr(box.time, "clock_gettime", lambda clock: {time.CLOCK_BOOTTIME: 900.0}.get(clock, 300.0))
+    assert UP_S() == 900.0
+
+
+def test_a_status_file_from_the_future_is_not_read(status_file):
+    """A box that starts with a clock behind sees such a file: its age is negative and passes each upper limit."""
+    os.utime(status_file, (1_000_000, 1_000_000))
+    assert box.read_status(status_file, 999_995)["devices"], "a write during the read is not the future"
+    with pytest.raises(ValueError) as e:
+        box.read_status(status_file, 999_994.5)
+    assert str(e.value) == "the status file has a time in the future, so its age is not known"
 
 
 @pytest.mark.parametrize("second, micro", [(30, 0), (0, 500_000), (0, 1), (1, 0)])

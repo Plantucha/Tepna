@@ -12660,12 +12660,12 @@ async def _archive_transfer(
             if res.get("link_failure"):
                 return  # not about this night (`_LINK_FAILURE_RCS`): the next one gets the same answer
             continue
-        # The same question as `archive_night`: does the night still read as it did BEFORE the push? A file
-        # that is written after the check and before the marker is older than the marker, so nothing else sees it.
+        # The same question as `archive_night`: does the night still read as it did BEFORE the push? The marker
+        # holds `before`, so a file that is written after this check makes the night go again.
         try:
             held_still = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER) == before
             if held_still:
-                nightarchive.write_marker(src, where)
+                nightarchive.write_marker(src, where, before)
         except OSError as e:
             failed[night] = nightarchive._why(e)
             log.warning("archive: %s went out, but its marker did not go down (%s)", night, failed[night])
@@ -15524,6 +15524,10 @@ def proc_rss_kb(status_path: str = "/proc/self/status", keys: tuple = _RSS_KEYS)
 _HWM_RESET_SLACK_KB = 2048
 
 
+#: `{status path: why}` for a process whose last peak reset failed. The next read still holds the old peak.
+_HWM_NOT_RESET: dict[str, str] = {}
+
+
 def hwm_since_last_kb(status_path: str = "/proc/self/status", clear_path: str = "/proc/self/clear_refs") -> tuple:
     """`(kB, reason)`: this process's peak resident set SINCE THE LAST CALL, then the peak is reset.
 
@@ -15541,6 +15545,11 @@ def hwm_since_last_kb(status_path: str = "/proc/self/status", clear_path: str = 
     §∅: an unreadable `VmHWM` is `None`, never 0. A refused reset keeps the figure and names the refusal,
     because the figure is then the peak since process start, not since the last line.
 
+    THE LINE AFTER A REFUSED RESET NEEDS A REASON AS WELL. The read comes before the reset, so its figure
+    still holds the peak from before the refusal, also when its own reset works. It gave that old peak as
+    the peak of its own minute (residue 2026-12-26-the-line-after-a-refused-peak-reset-gives-an-old-peak-
+    with-no-reason). `_HWM_NOT_RESET` keeps the refusal for that one line.
+
     🔴 AN ACCEPTED WRITE IS NOT AN HONOURED RESET. The write only has to reach the file; the kernel is
     free to ignore it, and then every later figure is the peak since the process started while the line
     says it is the peak of its own minute. The gate's own mutation runner showed it: the same 371004 kB
@@ -15548,18 +15557,23 @@ def hwm_since_last_kb(status_path: str = "/proc/self/status", clear_path: str = 
     reset is VERIFIED here — `VmHWM` is re-read against `VmRSS`, and a peak still standing above the
     resident set is reported as a named refusal, exactly like an `OSError`."""
     hwm = proc_rss_kb(status_path, keys=("VmHWM",))["VmHWM"]
+    before = _HWM_NOT_RESET.pop(status_path, None)
     try:
         with open(clear_path, "w", encoding="ascii") as fh:
             fh.write("5")
     except OSError as e:
+        _HWM_NOT_RESET[status_path] = f"refused, {type(e).__name__}"
         return hwm, f"VmHWM reset refused ({type(e).__name__}): the figure is the peak since process start"
     post = proc_rss_kb(status_path, keys=("VmHWM", "VmRSS"))
     peak, rss = post["VmHWM"], post["VmRSS"]
     if peak is not None and rss is not None and peak - rss > _HWM_RESET_SLACK_KB:
+        _HWM_NOT_RESET[status_path] = "not honoured"
         return hwm, (
             f"VmHWM reset not honoured ({peak} kB still over VmRSS {rss} kB after the write): "
             "the figure is the peak since process start"
         )
+    if before is not None:
+        return hwm, f"VmHWM reset failed on the line before ({before}): the figure is not the peak of this line alone"
     return hwm, None
 
 
