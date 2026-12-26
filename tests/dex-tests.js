@@ -146120,6 +146120,77 @@
       T.eq('the caller keeps its marker list: the sort is on a copy', swapped[100] > swapped[101], true);
     });
 
+    /* Residue 2026-12-25-ppgdex-detector-stability-refuses-with-no-reason. Six causes gave one bare
+       null, and the card of a marker file then drew no block. Each beat time here is made up. */
+    group('PpgDex — the detector stability names the cause of each refusal, and the card prints it', 'ppgdex-dsp · ppgdex-app · absence · known-answer · §∅', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.detectorStability !== 'function') {
+        T.ok('PPGDSP.detectorStability present', false, 'not exported');
+        return;
+      }
+      var run = function (feet, marks) {
+        var d = {};
+        var r = P.detectorStability(feet, marks, undefined, d);
+        return { r: r, d: d };
+      };
+      var train = function (n, off) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(i + off + 0.004 * Math.sin(i * i));
+        return out;
+      };
+      var why = function (label, feet, marks, reason, counts) {
+        var x = run(feet, marks);
+        T.eq(label + ' · the value stays null', x.r, null);
+        T.eq(label + ' · the reason and the counts', JSON.stringify([x.d.reason, x.d.nSelf, x.d.nDevice, x.d.matched]), JSON.stringify([reason].concat(counts)));
+      };
+      var feet = train(600, 0);
+      why('3 feet', train(3, 0), train(600, 0.19), 'too-few-feet', [3, 600, null]);
+      why('no feet at all', null, train(600, 0.19), 'too-few-feet', [0, 600, null]);
+      why('63 feet, one under the limit', train(63, 0), train(63, 0.19), 'too-few-feet', [63, 63, null]);
+      why('2 markers', feet, [0.19, 1.19], 'too-few-markers', [600, 2, null]);
+      why('no marker series', feet, null, 'too-few-markers', [600, 0, null]);
+      why('no marker within 0.3 s of a foot', feet, train(600, 0.5), 'too-few-pairs', [600, 600, 0]);
+      why('600 equal times pair once', new Array(600).fill(5), new Array(600).fill(5), 'too-few-pairs', [600, 600, 1]);
+      var whole = [];
+      for (var i = 0; i < 600; i++) whole.push(i);
+      why('two equal trains have no slope', whole, whole.slice(), 'no-slope', [600, 600, 600]);
+      var good = run(
+        feet,
+        train(600, 0.19).map(function (t, k) {
+          return t + 0.003 * Math.sin(7 * k);
+        })
+      );
+      T.eq('CONTROL · a clean pair of trains gives a value and a null reason', JSON.stringify([!!good.r, good.d.reason]), '[true,null]');
+      T.eq('CONTROL · a call with no diag object still gives a bare null', P.detectorStability([1, 2, 3], feet), null);
+
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      var body = src.slice(src.indexOf('function detectorStability('), src.indexOf('pairedPct: r1((100 * ph.length)'));
+      var tokens = (body.match(/refuse\('[a-z-]+'/g) || []).map(function (s) {
+        return s.slice(8, -1);
+      });
+      T.eq('the function names six causes and has no bare null of its own', JSON.stringify([tokens.length, (body.match(/return null;/g) || []).length]), '[6,1]');
+
+      var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      var a = app.indexOf('function stabilityRefusalText('),
+        z = app.indexOf('function stabilityBlock(');
+      T.ok('the text function is in the app', a > 0 && z > a, a + ' ' + z);
+      var text = new Function(app.slice(a, z) + '; return stabilityRefusalText;')();
+      var counts = { nSelf: 10, nDevice: 2, matched: 7, minPairs: 64 };
+      var bad = tokens.filter(function (k) {
+        var s = text({ stabilityReason: k, stabilityCounts: counts });
+        return /^Reason: /.test(s) || /undefined|null/.test(s);
+      });
+      T.eq('each cause has a sentence of its own with its counts', JSON.stringify([tokens.length, bad]), '[6,[]]');
+      T.eq('a cause with no sentence prints its name', text({ stabilityReason: 'new-cause' }), 'Reason: new-cause.');
+      var blockSrc = app.slice(z, app.indexOf('const s = v.stability;', z)) + '}';
+      var block = new Function(app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
+      var html = block({ usable: true, source: 'o2ring-marker', stability: null, stabilityReason: 'too-few-pairs', stabilityCounts: counts });
+      T.ok('the card of a marker file prints the refusal, where it was empty', /Detector stability/.test(html) && /Only 7 beats/.test(html), html);
+      T.ok('CONTROL · the card of a companion file keeps its own text', /BLE transport jitter/.test(block({ usable: true, source: 'device-ppi', stability: null })), 'text gone');
+      T.eq('CONTROL · a comparison that is not usable prints no block', block({ usable: false }), '');
+      T.ok('the export carries the reason beside the null', /stabilityReason: r\.validation\.stabilityReason \|\| null/.test(src), 'the key is gone');
+    });
+
     /* Tern #25122, section 5. The expected rMSSD by age is a formula of the app, and no study has
        confirmed it as a median. The page thus says "app estimate". */
     group('PpgDex — the expected rMSSD by age reads as an app estimate, not as a median', 'ppgdex-profile · text · evidence', function (T) {

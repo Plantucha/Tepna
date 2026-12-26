@@ -1135,13 +1135,27 @@ import { PPGUI } from './ppgdex-render.js';
       </div>
       <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
   }
+  /* Each cause that `detectorStability` can name has its own sentence. A cause with no sentence here
+     prints its name, so a new cause is never an empty block. */
+  function stabilityRefusalText(v) {
+    const c = v.stabilityCounts || {};
+    const texts = {
+      'too-few-feet': `The app found ${c.nSelf} beats, and this measurement needs ${c.minPairs}.`,
+      'too-few-markers': `The device wrote ${c.nDevice} beat markers, and this measurement needs 3 or more.`,
+      'too-few-pairs': `Only ${c.matched} beats of the app have a device marker near them, and this measurement needs ${c.minPairs}.`,
+      'no-time-span': 'The paired beats cover no time.',
+      'short-curve': 'The record gives fewer than 3 averaging times.',
+      'no-slope': 'The differences between the two detectors give no slope.'
+    };
+    return texts[v.stabilityReason] || `Reason: ${v.stabilityReason || 'not given'}.`;
+  }
   function stabilityBlock(v) {
     if (!v || !v.usable) return '';
     if (!v.stability) {
       // Absent for a REASON, and the reason is the interesting part — say it rather than hide the row.
       return v.source === 'device-ppi'
         ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source. This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.</span></div>`
-        : '';
+        : `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available. ${stabilityRefusalText(v)}</span></div>`;
     }
     const s = v.stability;
     const good = s.slope < -0.75;

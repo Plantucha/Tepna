@@ -7673,8 +7673,21 @@
   /* Pairs two beat-time series (SECONDS, on the same axis) and returns the stability of their
      disagreement. `maxPairSec` rejects a beat with no counterpart rather than pairing it across a
      dropout — a fabricated pair injects a step the curve would read as wander. */
-  function detectorStability(selfSec, fwSec, maxPairSec) {
-    if (!selfSec || !fwSec || selfSec.length < ALLAN_MIN_PAIRS || fwSec.length < 3) return null;
+  /* A REFUSAL HAS A NAME. Six causes gave one bare null, so a reader could not tell a short record from
+     a device that wrote no usable marker. The return value stays null, because each caller tests it.
+     The optional `diag` object takes the cause and its counts: `too-few-feet`, `too-few-markers`,
+     `too-few-pairs`, `no-time-span`, `short-curve` or `no-slope`. On success `diag.reason` is null.
+     With finite times, 64 pairs always give a time span and a curve, so `no-time-span` and
+     `short-curve` are guards that no made-up input has reached. */
+  function detectorStability(selfSec, fwSec, maxPairSec, diag) {
+    const nSelf = selfSec ? selfSec.length : 0,
+      nDevice = fwSec ? fwSec.length : 0;
+    const refuse = (reason, matched) => {
+      if (diag) Object.assign(diag, { reason, nSelf, nDevice, matched: matched == null ? null : matched, minPairs: ALLAN_MIN_PAIRS });
+      return null;
+    };
+    if (!selfSec || nSelf < ALLAN_MIN_PAIRS) return refuse('too-few-feet');
+    if (!fwSec || nDevice < 3) return refuse('too-few-markers');
     const tol = maxPairSec || 0.3;
     /* ONE MARKER PAIRS WITH ONE FOOT (Tern `v349`, D14). The search below had no such guard, so a
        false foot inside the tolerance took the marker of its true neighbour a second time: 660 feet
@@ -7732,14 +7745,15 @@
       ph.push((t - fw[pairs[q][1]]) * 1000);
       bt.push(t);
     }
-    if (ph.length < ALLAN_MIN_PAIRS) return null;
+    if (ph.length < ALLAN_MIN_PAIRS) return refuse('too-few-pairs', ph.length);
     const tau0 = (bt[bt.length - 1] - bt[0]) / (bt.length - 1);
-    if (!(tau0 > 0)) return null;
+    if (!(tau0 > 0)) return refuse('no-time-span', ph.length);
     const curve = allanFromPhase(ph, tau0);
-    if (curve.length < 3) return null;
+    if (curve.length < 3) return refuse('short-curve', ph.length);
     const fit = allanSlopeFit(curve);
     const cls = classifyAllan(fit && fit.slope, fit && fit.se, fit && fit.nTau);
-    if (!cls) return null;
+    if (!cls) return refuse('no-slope', ph.length);
+    if (diag) diag.reason = null;
     let best = curve[0];
     for (const p of curve) if (p.adev < best.adev) best = p;
     return {
@@ -9758,8 +9772,17 @@
        measure BLE transport jitter on top of detector jitter and report the sum as detector noise —
        a worse answer than none. Null there, and the card says why rather than showing a number that
        does not mean what it appears to. */
-    if (validation && validation.usable && ppiSource === 'o2ring-marker' && rec.beatMarkerSec) {
-      validation.stability = detectorStability(footSec, Array.from(rec.beatMarkerSec));
+    if (validation && validation.usable) {
+      if (ppiSource === 'o2ring-marker' && rec.beatMarkerSec) {
+        const diag = { reason: null };
+        validation.stability = detectorStability(footSec, Array.from(rec.beatMarkerSec), undefined, diag);
+        validation.stabilityReason = diag.reason;
+        validation.stabilityCounts = diag.reason ? { nSelf: diag.nSelf, nDevice: diag.nDevice, matched: diag.matched, minPairs: diag.minPairs } : null;
+      } else {
+        validation.stability = null;
+        validation.stabilityReason = 'no-shared-time-axis';
+        validation.stabilityCounts = null;
+      }
     }
     /* ── THE DEVICE-BEAT REFEREE, published whenever BOTH trains exist ───────────────────────────────
        Deliberately NOT gated on `ppiSource === 'o2ring-marker'` the way the stability leg above is, and
@@ -12870,6 +12893,7 @@
                     knownLimitation: 'noise/meaning are unreliable when slope sits on a category boundary (±0.75, ±0.25); branch on slope, not on the label'
                   }
                 : null,
+              stabilityReason: r.validation.stabilityReason || null,
               note: 'self-PPI vs firmware PPI; both sides artifact-corrected. Validation lane only — PPI not handed to PulseDex'
             }
           : { note: 'no usable firmware PPI' },
