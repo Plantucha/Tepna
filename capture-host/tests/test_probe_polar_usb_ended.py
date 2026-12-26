@@ -215,3 +215,44 @@ def test_the_head_of_a_failed_reply_is_capped_at_48_bytes(monkeypatch):
     _install(monkeypatch, dev)
     r = probe.fetch("/dev/hidraw0", "/U/0/")
     assert r["bytes"] == 53 and r["head"] == big[:48].hex()
+
+
+# ── the bytes before the body: what one short reply needs to prove the size rule ─────────────────────
+
+
+def _raw(size, flags, num, length, body, initial):
+    head = bytes([probe.IN_REPORT_ID, (size << 2) | flags, num]) + (length if initial else b"")
+    return probe.to_report(head + body)
+
+
+def test_the_result_keeps_the_header_of_the_first_and_the_last_real_reply(monkeypatch):
+    """Row 2026-12-25-the-usb-probe-takes-the-size-field-as-the-body-length: the result kept the body only,
+    so a run could not show the size byte and the length bytes of the reply that it read."""
+    a = _raw(len(_ENTRY_A), 0, 7, b"\x2a\x01", _ENTRY_A, True)
+    b = _raw(len(_ENTRY_A), 0, 8, b"", _ENTRY_A, False)
+    c = _raw(len(_ENTRY_A), 1, 9, b"", _ENTRY_A, False)
+    filler = bytes([probe.IN_REPORT_ID, 0x04, 0x00]) + bytes(61)
+    _install(monkeypatch, _Dev([filler, a, b, c]))
+    r = probe.fetch("/dev/hidraw0", "/U/0/")
+    assert r["ok"] is True and r["real"] == 3 and r["idle"] == 1
+    assert r["first_header"] == a[:5].hex(), "report id, size and flags, packet number, two length bytes"
+    assert r["first_header"].endswith("072a01")
+    assert r["last_header"] == c[:3].hex(), "a later reply has no length bytes"
+
+
+def test_one_report_gives_the_same_first_and_last_header(monkeypatch):
+    a = _raw(len(_ENTRY_A), 1, 0, b"\x2a\x01", _ENTRY_A, True)
+    _install(monkeypatch, _Dev([a]))
+    r = probe.fetch("/dev/hidraw0", "/U/0/")
+    assert r["first_header"] == r["last_header"] == a[:5].hex()
+
+
+def test_a_failed_write_keeps_the_header_and_no_real_reply_has_none(monkeypatch):
+    a = _raw(len(_ENTRY_A), 0, 0, b"\x2a\x01", _ENTRY_A, True)
+    _install(monkeypatch, _Dev([a], fail_write_at=2))
+    r = probe.fetch("/dev/hidraw0", "/U/0/")
+    assert "error" in r and r["first_header"] == r["last_header"] == a[:5].hex()
+    for dev in (_Dev([], fail_write_at=1), _Dev([])):  # a pipe error, then a quiet pipe
+        _install(monkeypatch, dev)
+        r = probe.fetch("/dev/hidraw0", "/U/0/")
+        assert "error" in r and r["first_header"] is None and r["last_header"] is None

@@ -260,6 +260,12 @@ def reply_body(rep: bytes, initial: bool) -> bytes:
     return rep[off : off + reply_size(rep)]
 
 
+def reply_header(rep: bytes, initial: bool) -> str:
+    """The bytes before the body, as hex. `reply_size` seems to count more than the body, and one short
+    reply can prove it: its size byte and its length bytes, against the records that it holds."""
+    return rep[: _HDR_FIRST if initial else _HDR_REST].hex()
+
+
 def _no_reply_text(idle: int, foreign: int) -> str:
     """The error text of a fetch with no real reply. It follows the counts, because the three states
     have three causes: filler means a closed window, a foreign report means another sender on the
@@ -314,6 +320,8 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
 
     `foreign` counts reports whose id is not IN_REPORT_ID. They are no part of the reply, and they
     count against `max_packets` so that a flood of them cannot run to the deadline unbounded.
+    `first_header` and `last_header` hold the bytes before the body in the first and the last real reply,
+    as hex, and None when no real reply came. The two are equal for a reply of one report.
     `entry_count` is the full number of entries; `entries` shows at most ENTRY_CAP of them."""
     try:
         request = build_request(path)
@@ -326,6 +334,8 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
     except OSError as e:
         return {"ok": False, "error": f"cannot open {dev}: {e.strerror}"}
     body, pkt_num, initial, idle, real, ended, foreign = bytearray(), 0, True, 0, 0, False, 0
+    first_header: str | None = None
+    last_header: str | None = None
     try:
         while select.select([fd], [], [], 0)[0]:  # drain anything stale
             _read_report(fd)
@@ -348,6 +358,9 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
                 continue
             real += 1
             body += reply_body(rep, initial)
+            last_header = reply_header(rep, initial)
+            if initial:
+                first_header = last_header
             initial = False
             if reply_is_end(rep):
                 ended = True
@@ -360,6 +373,8 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
                 "idle": idle,
                 "real": 0,
                 "foreign": foreign,
+                "first_header": None,
+                "last_header": None,
                 "error": _no_reply_text(idle, foreign),
             }
         entries: list[tuple[str, int]] | None
@@ -379,6 +394,8 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
             "idle": idle,
             "real": real,
             "foreign": foreign,
+            "first_header": first_header,
+            "last_header": last_header,
             "bytes": len(body),
             "entry_count": len(entries) if entries is not None else None,
             "entries": entries[:ENTRY_CAP] if entries is not None else None,
@@ -392,6 +409,8 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
             "idle": idle,
             "real": real,
             "foreign": foreign,
+            "first_header": first_header,
+            "last_header": last_header,
             "bytes": len(body),
             "head": bytes(body)[:48].hex() if body else None,
         }
