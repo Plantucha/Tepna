@@ -44781,6 +44781,7 @@
       // Refusals: a p on inputs that cannot carry the test would be a fabricated verdict.
       T.eq('n < 2 refuses', CS.rayleighP(1, 0.5), null);
       T.eq('rBar > 1 is not a mean resultant length — refuses', CS.rayleighP(10, 1.2), null);
+      T.eq('…but a rounding excess over 1 is a perfect lock', CS.rayleighP(10, 1.0000000000000002), CS.rayleighP(10, 1));
       T.eq('non-finite n refuses', CS.rayleighP(NaN, 0.5), null);
 
       /* meanResultantLength is pinned against the DSP's own inline computation: same angles, same

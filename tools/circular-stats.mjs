@@ -39,7 +39,9 @@
 /* Rayleigh test p-value for mean resultant length `rBar` over `n` angles.
    Returns null — never a fabricated 1.0 or 0.0 — when the inputs cannot carry the test:
    fewer than 2 angles (no dispersion to test) or rBar outside [0, 1] (not a mean resultant length). */
-export function rayleighP(n, rBar) {
+export function rayleighP(n, r) {
+  // A perfect lock can come out a few ulp above 1. That is rounding, and not a value out of range.
+  const rBar = r > 1 && r <= 1 + 1e-9 ? 1 : r;
   if (!Number.isFinite(n) || n < 2 || !Number.isFinite(rBar) || rBar < 0 || rBar > 1) return null;
   const R = n * rBar;
   const inner = 1 + 4 * n + 4 * (n * n - R * R);
