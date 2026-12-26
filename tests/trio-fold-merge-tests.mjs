@@ -98,87 +98,111 @@ same(
   ok(Math.abs(startMs(2600) - 140_000) < 0.01, 'and the third one also, after a hole in each fragment before it');
   same(m3.overlaps, [], 'and no overlap is reported');
 }
-/* ∅ A hole with no finite length: the join after it stays, and the merged list does not hold the hole. */
-for (const bad of [Number.NaN, null, undefined]) {
+/* ∅ A hole of unknown length moves each later sample of its own fragment, so the fragment ends there. The
+   time up to the next fragment is known, and it becomes one gap at the join. */
+const HOLES = [Number.NaN, null, undefined, Number.POSITIVE_INFINITY];
+const step = 1000 / 130;
+for (const bad of HOLES) {
   const s = sink();
-  const m = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: bad }] }), ecg(90_000, 1300)], s);
-  same(m.gaps, [{ idx: 1300, ms: 80_000 + 1000 / 130 }], `a hole of ${bad} ms is left out, and the join gap after it stays`);
-  eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `and one warning counts it (${bad})`);
+  const src = ecg(0, 1300, { gaps: [{ idx: 650, ms: bad }] });
+  const m = mergeEcg([src, ecg(90_000, 1300)], s);
+  eq(m.int16.length, 1950, `a hole of ${bad} ms: the 650 samples after it leave, and the next fragment stays`);
+  same(m.gaps, [{ idx: 650, ms: 85_000 + step }], `…and the gap at the join runs from the hole to the next start (${bad})`);
+  eq(s.lines.filter((l) => l.includes('1 stretch(es) of ECG') && l.includes('unknown length')).length, 1, `…with one warning (${bad})`);
+  same([src.int16.length, src.gaps.length], [1300, 1], `…and the parsed record is not edited (${bad})`);
 }
-/* …and the record says where it stood: from the hole to the end of its own fragment, on the merged axis.
-   The hole is in the SECOND of three fragments and beside a measured one, so a list that keeps the index of
-   the fragment, or runs to the end of the night, or takes each hole of the fragment, gives another answer. */
-for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
+/* The hole is in the SECOND of three fragments and after a measured one, so a cut on the merged index, a cut to
+   the end of the night, or a start time with no measured gap in it, gives another answer. */
+for (const bad of HOLES) {
   const m = mergeEcg(
     [
       ecg(0, 1300),
       ecg(20_000, 1300, {
         gaps: [
           { idx: 100, ms: 900 },
-          { idx: 650, ms: bad }
+          { idx: 650, ms: bad },
+          { idx: 700, ms: 400 }
+        ],
+        clockResyncs: [
+          { idx: 200, atRelMs: 1 },
+          { idx: 800, atRelMs: 2 }
+        ],
+        blankingSpans: [
+          { first: 600, n: 100 },
+          { first: 900, n: 50 }
         ]
       }),
       ecg(60_000, 1300)
     ],
     sink()
   );
-  same(m.unmeasuredGaps, [{ idx: 1950, endIdx: 2600 }], `the hole keeps its merged index and the end of its fragment (${bad})`);
-  eq(m.gaps.filter((g) => g.idx === 1950).length, 0, `and it is not a gap with a length (${bad})`);
+  eq(m.int16.length, 3250, `three fragments: only the tail of the second one leaves (${bad})`);
+  const near = (x) => x.map((g) => ({ idx: g.idx, ms: +g.ms.toFixed(6) }));
+  /* The second fragment starts at 20 s and holds 5 s of samples and 900 ms less one step of silence. */
+  same(
+    near(m.gaps),
+    near([
+      { idx: 1300, ms: 10_000 + step },
+      { idx: 1400, ms: 900 },
+      { idx: 1950, ms: 34_100 + 2 * step }
+    ]),
+    `…a measured gap before the hole stays, and one after it leaves (${bad})`
+  );
+  same(
+    (m.clockResyncs || []).map((c) => c.idx),
+    [1500],
+    `…a resync after the hole leaves (${bad})`
+  );
+  same(
+    m.blankingSpans.map((b) => [b.first, b.n]),
+    [[1900, 50]],
+    `…and a blanking span ends at the hole (${bad})`
+  );
+  same(
+    Fold.unmeasuredLeftOutBlock(m).unmeasuredLeftOut.stretches,
+    [{ startEpochMs: 25_892, durationSec: 5, holes: 1, place: 'known' }],
+    `…and the block gives the start and the length of the stretch (${bad})`
+  );
 }
-same(twoFrag.unmeasuredGaps, [], 'a night with no such hole says so with an empty list');
 /* A night of ONE fragment skips the merge, so its hole needs the same treatment (Lark, board #21529). */
-for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
-  const s = sink();
-  const holes = [
-    { idx: 100, ms: 900 },
-    { idx: 650, ms: bad }
-  ];
-  const src = ecg(0, 1300, { gaps: holes });
-  const m = mergeEcg([src], s);
-  same(m.gaps, [{ idx: 100, ms: 900 }], `one fragment: the measured hole stays in gaps, and the other one leaves (${bad})`);
-  same(m.unmeasuredGaps, [{ idx: 650, endIdx: 1300 }], `…to the list that names its stretch (${bad})`);
-  eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `…with one warning (${bad})`);
-  eq(src.gaps.length, 2, `…and the parsed record is not edited (${bad})`);
-}
 {
-  // One session of two stays after the rate rule, so the record that stays has no merge either.
-  const kept = mergeEcg([ecg(0, 13_000, { gaps: [{ idx: 650, ms: Number.NaN }] }), ecg(200_000, 1300, { fs: 133.2 })], { ...sink(), leaveOutOddRate: true });
-  same(kept.unmeasuredGaps, [{ idx: 650, endIdx: 13_000 }], 'the one session that the rate rule keeps names its hole too');
-  same(kept.gaps, [], '…and holds no gap with no length');
-}
-/* ── THE READERS REFUSE OVER SUCH A HOLE (residue 2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole) ──
-   The stretch after the hole stands early by an unknown time, and no window reason of the DSP covers it, so
-   the reason names the hole and the span it shifts. Each leg below fails on a helper that always gives null,
-   on one that ignores the union, and on one that refuses a record whose holes all have a length. */
-{
-  const R = Fold.unmeasuredHoleRefusal;
-  eq(typeof R, 'function', 'the merge exports the refusal of an unmeasured hole');
-  if (typeof R === 'function') {
-    const holed = mergeEcg([ecg(0, 1300), ecg(20_000, 1300, { gaps: [{ idx: 650, ms: Number.NaN }] }), ecg(60_000, 1300)], sink());
-    const why = R(holed);
-    ok(typeof why === 'string' && why.startsWith('ecg-unmeasured-hole: 1 hole(s)'), `a merged night with one such hole refuses by name: ${why}`);
-    /* 650 samples at 130 Hz = 5.0 s = 0.1 min: the stretch from the hole to the end of its fragment. */
-    ok(typeof why === 'string' && why.includes('0.1 min'), `and it gives the span that the hole shifts: ${why}`);
-    const two = mergeEcg(
-      [
-        ecg(0, 13_000, {
-          gaps: [
-            { idx: 650, ms: Number.NaN },
-            { idx: 6_500, ms: null }
-          ]
-        }),
-        ecg(200_000, 1300)
-      ],
-      sink()
-    );
-    const why2 = R(two);
-    /* Both holes shift one tail, 650 → 13,000: 12,350 samples = 95 s = 1.6 min, not 2.3 min (the sum). */
-    ok(typeof why2 === 'string' && why2.startsWith('ecg-unmeasured-hole: 2 hole(s)') && why2.includes('1.6 min'), `two holes in one fragment count their stretch once: ${why2}`);
-    eq(R(twoFrag), null, 'a merged night whose holes all have a length gives no refusal');
-    eq(R(mergeEcg([ecg(0, 1300, { gaps: [{ idx: 100, ms: 900 }] })], sink())), null, 'nor does the one fragment of a night with a measured hole');
-    eq(R(null), null, 'and an absent record is not refused here (its own reader says so)');
-    ok(String(R({ unmeasuredGaps: [{ idx: 0, endIdx: 40 }], fs: null })).includes('40 samples'), 'with no rate, the span is given in samples, never in a made-up time');
-  }
+  const one = mergeEcg(
+    [
+      ecg(0, 1300, {
+        gaps: [
+          { idx: 100, ms: 900 },
+          { idx: 650, ms: Number.NaN }
+        ]
+      })
+    ],
+    sink()
+  );
+  same([one.int16.length, one.durSec, one.gaps], [650, 5, [{ idx: 100, ms: 900 }]], 'one fragment ends at its hole, and its length says so');
+  const two = mergeEcg(
+    [
+      ecg(0, 13_000, {
+        gaps: [
+          { idx: 6_500, ms: null },
+          { idx: 650, ms: Number.NaN }
+        ]
+      }),
+      ecg(200_000, 1300)
+    ],
+    sink()
+  );
+  const b = Fold.unmeasuredLeftOutBlock(two).unmeasuredLeftOut;
+  same([b.reason, b.stretches[0].durationSec, b.stretches[0].holes], ['ecg-unmeasured-hole', 95, 2], 'two holes in one fragment: the first one cuts, and the stretch counts once');
+  same(
+    two.sessionsKept.map((x) => x.durSec),
+    [5, 10],
+    'the kept sessions carry the length that stays, so the overlap bound reads it'
+  );
+  const odd = mergeEcg([ecg(0, 13_000, { gaps: [{ idx: 6_500, ms: Number.NaN }] }), { ...ecg(200_000, 1300), fs: 133 }], { ...sink(), leaveOutOddRate: true });
+  same([odd.int16.length, odd.sessionsLeftOut.length, odd.sessionsKept.length, odd.unmeasuredLeftOut.length], [6500, 1, 1, 1], 'a cut and a session of another rate are both named');
+  const late = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 1300, ms: Number.NaN }] }), ecg(60_000, 1300)], sink());
+  same([late.int16.length, late.gaps.length, late.unmeasuredLeftOut], [2600, 1, undefined], 'a hole after the last sample moves nothing, so nothing leaves');
+  eq(Fold.unmeasuredLeftOutBlock(twoFrag), null, 'a night whose holes all have a length has no such block');
+  eq(Fold.unmeasuredLeftOutBlock(null), null, 'nor does an absent record');
 }
 
 /* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
@@ -426,14 +450,10 @@ ok(/\{ leaveOutOddRate: true \}/.test(tb) && /sessionsLeftOutBlock\(rec\)/.test(
 ok(/const keptH = keptOverlapHours\(rec\.sessionsKept, legs\)/.test(tb), 'the fold reads the floor off that function');
 ok(/keptH < MIN_OVERLAP\) throw new Error\(`ecg-kept-overlap-short/.test(tb), 'and it refuses with a named reason when the kept sessions miss the overlap floor');
 ok(
-  imports(tb, 'unmeasuredHoleRefusal') && /const holeRefusal = unmeasuredHoleRefusal\(rec\);\s*if \(holeRefusal\) throw new Error\(holeRefusal\);/.test(tb),
-  'the fold refuses the ECG leg of a night with an unmeasured hole, by its reason'
+  imports(tb, 'unmeasuredLeftOutBlock') && /if \(leftOut \|\| cutBlock\) \{/.test(tb) && /if \(cutBlock\) ex\.recording\.timing = \{ \.\.\.ex\.recording\.timing, \.\.\.cutBlock \};/.test(tb),
+  'the fold holds a night with a cut to the overlap floor, and its export names the cut'
 );
-ok(
-  imports(dsw, 'unmeasuredHoleRefusal') &&
-    /const holeRefusal = unmeasuredHoleRefusal\(rec\);\s*if \(holeRefusal\) \{\s*console\.error\(`\[ECG\] REFUSED: \$\{holeRefusal\}[^`]*`\);\s*process\.exit\(2\);/.test(dsw),
-  'and the sigma-window tool writes no ECG file over one'
-);
+ok(imports(dsw, 'unmeasuredLeftOutBlock') && /const cut = unmeasuredLeftOutBlock\(rec\);\s*if \(cut\)\s*console\.log\(/.test(dsw), 'and the sigma-window tool says what it left out');
 ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments');
 
 /* The sigma-window tool's own two rows: no text join of a night's parts, and no parser of its own.
@@ -473,17 +493,23 @@ eq(mergePpg([ppg(Number.NaN, 10, 55)], sink()), null, 'and one PPG fragment with
   const s = sink();
   mergeEcg([ecg(0, 1300), ecg(60_000, 1300)], s);
   same(s.lines, [], 'fragments that all have a start give no warning');
-  const text = (gaps) => String(Fold.unmeasuredHoleRefusal(mergeEcg([ecg(0, 1300, { gaps }), ecg(60_000, 1300)], sink())));
-  const past = { idx: 5000, ms: Number.NaN };
+  /* A hole with no valid place can stand anywhere, so its whole fragment leaves, with no made-up start. */
   for (const [name, g] of [
-    ['past the end', past],
-    ['with no index', { ms: Number.NaN }]
+    ['past the end', { idx: 5000, ms: Number.NaN }],
+    ['with no index', { ms: Number.NaN }],
+    ['before the start', { idx: -3, ms: Number.NaN }]
   ]) {
-    const t = text([g]);
-    ok(t.startsWith('ecg-unmeasured-hole: 1 hole(s)') && t.includes('an unknown part of ECG') && !/NaN|-\d/.test(t), `a hole ${name} still refuses, with no made-up length: ${t}`);
+    const m = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: Number.NaN }, g] }), ecg(60_000, 1300)], sink());
+    same([m.int16.length, m.t0Ms], [1300, 60_000], `a hole ${name} takes its whole fragment out`);
+    same(Fold.unmeasuredLeftOutBlock(m).unmeasuredLeftOut.stretches, [{ startEpochMs: null, durationSec: 10, holes: 2, place: 'unknown' }], `…and the block says that its place is unknown (${name})`);
   }
-  const mixed = text([{ idx: 650, ms: Number.NaN }, past]);
-  ok(mixed.startsWith('ecg-unmeasured-hole: 2 hole(s)') && mixed.includes('0.1 min') && mixed.includes('1 of the holes'), `a good hole keeps its stretch beside a bad one: ${mixed}`);
+  let why = null;
+  try {
+    mergeEcg([ecg(0, 1300, { gaps: [{ ms: Number.NaN }] })], sink());
+  } catch (e) {
+    why = e.message;
+  }
+  ok(String(why).startsWith('ecg-unmeasured-hole: ') && String(why).includes('no sample stays'), `a night with no sample left refuses by name: ${why}`);
 }
 
 if (fails.length) {

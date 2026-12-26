@@ -125,7 +125,7 @@ import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
-import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredHoleRefusal } from './trio-fold-merge.mjs';
+import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
 const __filename = fileURLToPath(import.meta.url); // re-spawned as the child (see DISPATCH)
@@ -5460,15 +5460,18 @@ for (const p of work) {
         p.ecg.map((f) => ECGDex.parseECGLines(readLinesBounded(f.full), { runsText: readRuns(f.full, 'ECG') })),
         { leaveOutOddRate: true }
       );
-      /* ∅ A hole with no measured length shifts the rest of its fragment by an unknown time. The node has
-         no window reason for that stretch, so the ECG leg of the night refuses, by name. */
-      const holeRefusal = unmeasuredHoleRefusal(rec);
-      if (holeRefusal) throw new Error(holeRefusal);
       const leftOut = rec && rec.sessionsLeftOut;
       if (leftOut) {
         /* A result line, because the dispatching parent drops a child's plain warnings. */
         const lo = sessionsLeftOutBlock(rec).sessionsLeftOut;
         console.log(`    · ${p.key}: ECG — ${lo.sessions.length} session(s) LEFT OUT (${lo.reason}), ${lo.leftOutHours} h; ${lo.coveredHours} h folded on one time base`);
+      }
+      const cutBlock = unmeasuredLeftOutBlock(rec);
+      if (cutBlock) {
+        const c = cutBlock.unmeasuredLeftOut;
+        console.log(`    · ${p.key}: ECG — ${c.stretches.length} stretch(es) LEFT OUT (${c.reason}), ${c.leftOutHours} h; ${c.coveredHours} h kept`);
+      }
+      if (leftOut || cutBlock) {
         /* The planner admitted the night on EVERY session. The kept ones must still meet its bound. */
         const legs = [p.ppg, p.oxy].filter((l) => l && l.length).map(recIv);
         const keptH = keptOverlapHours(rec.sessionsKept, legs);
@@ -5547,6 +5550,7 @@ for (const p of work) {
       if (leftOut) {
         ex.recording.timing = { ...ex.recording.timing, ...sessionsLeftOutBlock(rec) };
       }
+      if (cutBlock) ex.recording.timing = { ...ex.recording.timing, ...cutBlock };
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ ECGDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {

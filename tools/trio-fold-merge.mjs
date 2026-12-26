@@ -46,6 +46,7 @@ export function splitEcgByRate(recs) {
   const odd = (r) => Math.abs((r.fs || fs) - fs) > ECG_FS_MERGE_HZ;
   return { kept: recs.filter((r) => !odd(r)), leftOut: recs.filter(odd).map(ecgSessionSpan) };
 }
+const ECG_HOLE_REASON = 'ecg-unmeasured-hole';
 const ecgSessionSpan = (r) => ({ t0Ms: r.t0Ms, durSec: +(r.int16.length / r.fs).toFixed(1), fs: r.fs });
 const hoursOfSpans = (l) => +(l.reduce((s, r) => s + r.durSec, 0) / 3600).toFixed(2);
 
@@ -56,28 +57,52 @@ export function keptOverlapHours(sessionsKept, legs) {
   return ivSpan(legs.reduce((acc, l) => ivIntersect(acc, l), kept)) / 3600e3;
 }
 
-/** ∅ THE REFUSAL OF A MERGED ECG RECORD THAT HOLDS A HOLE WITH NO FINITE LENGTH (residue
- *  2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole). The samples from each hole to the end of its
- *  fragment stand early by a time that nobody measured. That is a discontinuity, and by the owner's ruling
- *  of 2026-09-17 a discontinuity refuses. The DSP has no window reason for this stretch, so a window over it
- *  gives a number at the wrong time. Until a window reason exists, the reader refuses the ECG leg of the
- *  night, and this text names the reason.
- *  A record with no `unmeasuredGaps` field is the one fragment of a night with a length for each hole
- *  (`oneFragment`), so it gives no refusal. No parser writes such a hole today.
- *  @returns {string|null} the reason, `ecg-unmeasured-hole: …`, or null when each hole has a length */
-export function unmeasuredHoleRefusal(rec) {
-  const um = rec && rec.unmeasuredGaps;
-  if (!Array.isArray(um) || !um.length) return null;
-  /* A hole whose index is absent, or stands past the end of its fragment, has no stretch to add: it once
-     gave the text a NaN or a negative length. An absent index is NaN here, and
-     NaN fails the test too. The refusal still counts the hole, and says that its place is unknown. */
-  const placed = um.filter((g) => g.idx <= g.endIdx);
-  /* Two holes in one fragment shift the same tail, so the span is the union of the stretches. */
-  const span = ivSpan(mergeIv(placed.map((g) => [g.idx, g.endIdx])));
-  const len = !placed.length ? 'an unknown part' : rec.fs > 0 ? `${(span / rec.fs / 60).toFixed(1)} min` : `${span} samples`;
-  const lost = um.length - placed.length;
-  const more = lost && placed.length ? ` (${lost} of the holes have no valid place, so the stretch can be longer)` : '';
-  return `ecg-unmeasured-hole: ${um.length} hole(s) with no measured length; ${len} of ECG after them stand early by an unknown time${more}, and no window can refuse that stretch`;
+/** ∅ THE STRETCH AFTER A HOLE OF UNKNOWN LENGTH LEAVES THE RECORD (residue
+ *  2026-12-26-an-unmeasured-ecg-hole-refuses-the-whole-night-and-not-the-window). A gap whose `ms` is not
+ *  finite moves each later sample of ITS OWN fragment by a time that nobody measured. The samples before it
+ *  are good, and the next fragment has a start stamp of its own. So the fragment ends at its first such hole.
+ *  The time up to the next fragment is then a gap of KNOWN length, which each reader already handles, and no
+ *  reader needs a window reason for it. A hole with no valid place can stand anywhere in its fragment, so the
+ *  whole fragment leaves. The parsed records stay as they are. No parser writes such a hole today.
+ *  @returns {{recs: any[], cuts: {startEpochMs: number|null, samples: number, fs: number, holes: number, place: 'known'|'unknown'}[]}} */
+export function cutUnmeasured(recs) {
+  const cuts = [];
+  const kept = [];
+  for (const r of recs) {
+    const bad = (r.gaps || []).filter((g) => !Number.isFinite(g.ms));
+    if (!bad.length) {
+      kept.push(r);
+      continue;
+    }
+    const len = r.int16.length;
+    const placed = bad.every((g) => Number.isInteger(g.idx) && g.idx >= 0 && g.idx <= len);
+    const at = placed ? bad.reduce((m, g) => Math.min(m, g.idx), len) : 0;
+    const good = (r.gaps || []).filter((g) => Number.isFinite(g.ms) && g.idx < at);
+    /* The stretch opens where the last good sample ends. The true start is later by the unknown length. */
+    const openMs = r.t0Ms + (at / r.fs) * 1000 + good.reduce((t, g) => t + Math.max(0, g.ms - 1000 / r.fs), 0);
+    if (at < len) cuts.push({ startEpochMs: placed ? Math.round(openMs) : null, samples: len - at, fs: r.fs, holes: bad.length, place: placed ? 'known' : 'unknown' });
+    if (!at) continue;
+    const out = { ...r, int16: r.int16.subarray(0, at), gaps: good, durSec: at / r.fs };
+    if (Array.isArray(r.clockResyncs)) out.clockResyncs = r.clockResyncs.filter((c) => c.idx < at);
+    if (Array.isArray(r.blankingSpans)) out.blankingSpans = r.blankingSpans.map((s) => ({ ...s, n: Math.min(s.first + s.n, at) - s.first })).filter((s) => s.n > 0);
+    kept.push(out);
+  }
+  return { recs: kept, cuts };
+}
+const cutHours = (cuts) => +(cuts.reduce((t, c) => t + c.samples / c.fs, 0) / 3600).toFixed(2);
+
+/** The export block for the stretches that `cutUnmeasured` left out, or null when it left none out. */
+export function unmeasuredLeftOutBlock(rec) {
+  const cuts = rec && rec.unmeasuredLeftOut;
+  if (!cuts || !cuts.length) return null;
+  return {
+    unmeasuredLeftOut: {
+      reason: ECG_HOLE_REASON,
+      coveredHours: hoursOfSpans(rec.sessionsKept),
+      leftOutHours: cutHours(cuts),
+      stretches: cuts.map((c) => ({ startEpochMs: c.startEpochMs, durationSec: +(c.samples / c.fs).toFixed(1), holes: c.holes, place: c.place }))
+    }
+  };
 }
 
 /** What the export says about the sessions `mergeEcg` left out, for `recording.timing`; `null` when none was. */
@@ -93,18 +118,6 @@ export function sessionsLeftOutBlock(rec) {
       sessions: out.map((s) => ({ startEpochMs: s.t0Ms, durationSec: s.durSec, sampleRateHz: s.fs }))
     }
   };
-}
-
-const unmeasuredText = (n) => `  ⚠ ECG merge: ${n} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`;
-
-/** The one fragment of a night. It comes back AS IS, unless it holds a hole with no finite length: then that
- *  hole moves from `gaps` to `unmeasuredGaps`, as in a merge of two or more. So a missing field here says
- *  that each hole has a length. */
-function oneFragment(rec, warn) {
-  const bad = rec ? (rec.gaps || []).filter((g) => !Number.isFinite(g.ms)) : [];
-  if (!bad.length) return rec || null;
-  warn(unmeasuredText(bad.length));
-  return { ...rec, gaps: rec.gaps.filter((g) => Number.isFinite(g.ms)), unmeasuredGaps: bad.map((g) => ({ idx: g.idx, endIdx: rec.int16.length })) };
 }
 
 /** ∅ A FRAGMENT WITH NO FINITE START HAS NO PLACE ON THE NIGHT (residue
@@ -129,6 +142,15 @@ export function mergeEcg(recs, opts) {
     'ECG',
     (r) => r.int16.length
   ).sort((a, b) => a.t0Ms - b.t0Ms);
+  const { recs: whole, cuts } = cutUnmeasured(recs);
+  if (cuts.length) {
+    const text = `${cuts.length} stretch(es) of ECG, ${cutHours(cuts)} h, left out — each follows a hole of unknown length`;
+    if (!whole.length) throw new Error(`${ECG_HOLE_REASON}: ${text}, and no sample stays`);
+    warn(`  ⚠ ECG merge: ${text}`);
+    const merged = mergeEcg(whole, opts);
+    return { ...merged, sessionsKept: merged.sessionsKept || whole.map(ecgSessionSpan), unmeasuredLeftOut: cuts };
+  }
+  recs = whole;
   if (opts && opts.leaveOutOddRate) {
     const { kept, leftOut } = splitEcgByRate(recs);
     if (leftOut.length) {
@@ -139,7 +161,7 @@ export function mergeEcg(recs, opts) {
       return { ...mergeEcg(kept, { warn }), sessionsKept, sessionsLeftOut: leftOut };
     }
   }
-  if (recs.length <= 1) return oneFragment(recs[0], warn);
+  if (recs.length <= 1) return recs[0] || null;
   /* The LONGEST fragment's fs, not the first one's. Both are `130 Hz + host-axis correction`, but the
      correction is only applied to fragments that clear ECGDex's span gate (40 min), so `recs[0]` is
      routinely a 5-second reconnect stub carrying the raw device crystal while a 7-hour fragment on the
@@ -160,7 +182,6 @@ export function mergeEcg(recs, opts) {
   const out = new Int16Array(n);
   const gaps = [];
   const overlaps = [];
-  const unmeasuredGaps = [];
   const resyncRows = [];
   let idx = 0,
     prevEndMs = null;
@@ -193,14 +214,8 @@ export function mergeEcg(recs, opts) {
          If this fires, the merge is lying about elapsed time and the fold should be treated as suspect. */
       if (d < 0) overlaps.push({ idx, ms: d });
     }
-    /* ∅ A HOLE WITH NO FINITE LENGTH IS NOT A GAP. One NaN made the end of its fragment NaN, so the next
-       join wrote neither a gap nor an overlap. It is left out of `gaps`: the beat clock adds each `ms`,
-       and it cannot add this one. The next fragment still starts at its own stamp.
-       `unmeasuredGaps` says WHERE it stood, on the merged sample axis. The samples from `idx` up to, but
-       not including, `endIdx` (the end of the fragment) stand early by a length that nobody measured, so
-       a reader can refuse that stretch. */
-    const holes = (r.gaps || []).filter((g) => Number.isFinite(g.ms));
-    for (const g of r.gaps || []) if (!Number.isFinite(g.ms)) unmeasuredGaps.push({ idx: g.idx + idx, endIdx: idx + r.int16.length });
+    /* Each gap here has a finite length: `cutUnmeasured` ran first. */
+    const holes = r.gaps || [];
     for (const g of holes) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
        happened in — two of the three poisoned nights (08-23, 08-27) are multi-fragment, and without
@@ -217,7 +232,6 @@ export function mergeEcg(recs, opts) {
     const deadMs = holes.reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
-  if (unmeasuredGaps.length) warn(unmeasuredText(unmeasuredGaps.length));
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
   /* The `_ECGRUNS.txt` blanking spans of every fragment, on the merged sample axis
@@ -236,7 +250,6 @@ export function mergeEcg(recs, opts) {
     int16: out,
     fs,
     gaps,
-    unmeasuredGaps,
     overlaps,
     clockResyncs,
     t0Ms: recs[0].t0Ms,
