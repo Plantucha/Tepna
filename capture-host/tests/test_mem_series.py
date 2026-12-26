@@ -10,8 +10,10 @@ import os
 import subprocess
 from types import SimpleNamespace
 
+import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+import capture
 import heap_series
 import mem_series
 import telemetry
@@ -39,6 +41,9 @@ def test_a_full_line_parses_every_field_with_its_floating_clock():
     assert r["rss_kb"] == 161488 and r["rss_anon_kb"] == 135864 and r["swap_kb"] == 0
     assert r["main_arena_kb"] == 77320 and r["system_kb"] == 77320 and r["uordblks_kb"] == 52630
     assert r["hwm_kb"] == 170000 and r["heaps"] == 8 and r["gc_collections"] == [0, 36, 0]
+    # The clean control for the two plants below: a line with no refusal and no pymalloc segment.
+    assert r["hwm_reason"] is None
+    assert (r["pymalloc_arenas"], r["pymalloc_held_kb"], r["pymalloc_live_kb"]) == (None, None, None)
 
 
 def test_an_absent_or_null_figure_is_None_never_zero():
@@ -48,6 +53,84 @@ def test_an_absent_or_null_figure_is_None_never_zero():
     bare = mem_series.parse_mem_line("2026-01-02T01:00:00Z synthbox python[5]: x INFO mem: VmRSS 7 kB")
     assert bare["rss_kb"] == 7 and bare["heaps"] is None and bare["gc_collections"] is None
     assert bare["offsetMin"] == 0
+
+
+# ── THE WRITER'S OWN LINE ────────────────────────────────────────────────────────────────────────────
+# The lines below come from `capture.mem_log_line` and the reasons from `capture.hwm_since_last_kb`, so a
+# writer that changes its words reds here. The inputs are made up: a status file in tmp and a made-up snap.
+HEAD = "2026-01-02T01:00:00Z synthbox python[5]: 2026-01-02 01:00:00,000 INFO "
+PYMALLOC = {"arenas": 3, "held": 3 * 1048576, "live": 2048, "reason": None}
+
+
+def _snap():
+    return {
+        "rss_kb": {"VmRSS": 1000, "RssAnon": 900, "RssFile": 100, "VmSwap": 0},
+        "mallinfo2": dict.fromkeys(capture._MALLINFO2_FIELDS, 0) | {"reason": None},
+        "arenas": {
+            "heaps": 2,
+            "fast": None,
+            "rest": 0,
+            "mmap": 0,
+            "system_current": 0,
+            "system_max": 0,
+            "reason": None,
+        },
+        "gc": {"counts": [1, 0, 0], "collections": [0, 1, 0], "enabled": True},
+    }
+
+
+def _refusal(tmp_path, kind):
+    """`(kB, reason)` from the writer itself: a reset the kernel refused, or one it did not honour."""
+    status = tmp_path / "status"
+    status.write_text("VmHWM:\t  900000 kB\nVmRSS:\t    1000 kB\n")
+    clear = tmp_path / "clear_refs"
+    clear.write_text("")
+    # `refused`: the write itself fails. `not honoured`: the write lands and the peak does not move.
+    clear_path = str(tmp_path / "no-such-dir" / "clear_refs") if kind == "refused" else str(clear)
+    return capture.hwm_since_last_kb(str(status), clear_path)
+
+
+@pytest.mark.parametrize("kind", ["refused", "not honoured"])
+def test_PLANT_a_reset_the_kernel_did_not_do_gives_no_window_peak_and_the_writers_reason(tmp_path, kind):
+    """The writer keeps the figure and says it is the peak since process start. Under the key of a
+    window that figure is a value nobody measured, so the key is None and the reason has its own key."""
+    hwm, reason = _refusal(tmp_path, kind)
+    assert hwm == 900000 and reason.startswith(f"VmHWM reset {kind} (")
+    # The reason as the LAST segment, then with another reason after it: it ends at its own segment.
+    for pymalloc in (None, PYMALLOC | {"reason": "pymalloc said no"}):
+        line = HEAD + capture.mem_log_line(_snap(), hwm, reason, pymalloc)
+        assert "VmHWM since last line 900000 kB" in line  # the figure stays in the journal line
+        r = mem_series.parse_mem_line(line)
+        assert r["hwm_kb"] is None and r["hwm_reason"] == reason
+        assert r["rss_kb"] == 1000  # the refusal takes the window peak only
+
+
+def test_a_reset_the_kernel_did_keeps_its_window_peak():
+    """The control: the same line with no reason is a peak of its own window."""
+    r = mem_series.parse_mem_line(HEAD + capture.mem_log_line(_snap(), 900000, None, PYMALLOC))
+    assert r["hwm_kb"] == 900000 and r["hwm_reason"] is None
+
+
+def test_PLANT_the_window_peak_has_its_own_shape_and_is_not_a_level():
+    """A level can be drawn as a curve. A peak of a window cannot: the largest figure in a span is its peak."""
+    shapes = mem_series.series([])["shapes"]
+    assert shapes["hwm_kb"] == "peak-since-last-line"
+    levels = [k for k, _ in mem_series.KB_FIELDS if k != "hwm_kb"] + [k for k, _ in mem_series.PYMALLOC_FIELDS]
+    assert len(levels) == 14 and all(shapes[k] == "level" for k in levels)
+    assert set(shapes) == set(levels) | {"hwm_kb", "heaps", "gc_collections"}
+
+
+def test_PLANT_the_pymalloc_segment_gives_three_figures_and_an_unmeasured_one_is_None():
+    r = mem_series.parse_mem_line(HEAD + capture.mem_log_line(_snap(), 5, None, PYMALLOC))
+    # Three different numbers, so a figure under the wrong key cannot pass. Bytes become kB in the writer.
+    assert (r["pymalloc_arenas"], r["pymalloc_held_kb"], r["pymalloc_live_kb"]) == (3, 3072, 2)
+    unread = {"arenas": None, "held": None, "live": None, "reason": "no pymalloc here"}
+    r = mem_series.parse_mem_line(HEAD + capture.mem_log_line(_snap(), 5, None, unread))
+    assert (r["pymalloc_arenas"], r["pymalloc_held_kb"], r["pymalloc_live_kb"]) == (None, None, None)
+    # A daemon that read no pymalloc figures writes no segment: absent, and never zero.
+    r = mem_series.parse_mem_line(HEAD + capture.mem_log_line(_snap(), 5))
+    assert (r["pymalloc_arenas"], r["pymalloc_held_kb"], r["pymalloc_live_kb"]) == (None, None, None)
+    assert r["hwm_kb"] == 5
 
 
 def test_a_zoneless_and_a_positive_zone_stamp():

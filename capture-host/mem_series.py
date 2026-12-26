@@ -12,10 +12,19 @@ THE DECISION THE ROW ASKED FOR — which shape each key is:
   · the gc `collections` totals are CUMULATIVE since process start, so a restart resets them to zero
     and a stitched curve reads as "the problem went away" (the trap row
     `2026-09-16-ble-counters-not-drawn` names). They are reported per process, never across one.
+  · `hwm_kb` is the PEAK of one window, the time since the line before it, so it is neither a level
+    nor a total: two lines cannot be joined into a curve of it, and the largest figure in a span is
+    the peak of that span.
 So the series is split into one SEGMENT PER DAEMON PID, and no point carries a value from another PID.
 
+A REFUSED RESET IS NOT A WINDOW. `hwm_since_last_kb` resets the kernel's peak after each read. When the
+kernel refuses the reset, or accepts the write and does not act on it, the writer keeps the figure and
+appends the reason, because the figure is then the peak since the process started. Such a figure under
+the key of a window is a value that nobody measured, so `hwm_kb` is `None` on that line and
+`hwm_reason` carries the writer's own words. The figure itself stays in the journal line.
+
 §∅: a figure the line printed as `null`, or a segment an older line does not carry (`VmSwap`, the
-windowed VmHWM), is `None` — never 0. `read_mem_series` returns `None`, never an empty series, when the
+windowed VmHWM, the pymalloc figures), is `None` — never 0. `read_mem_series` returns `None`, never an empty series, when the
 journal cannot be read: an empty series says "the daemon logged nothing", which is a different fact.
 
 Clock Contract §1: `tMs` is floating wall-clock ms from the journal stamp's components as written and
@@ -45,12 +54,23 @@ KB_FIELDS = (
     ("mmap_kb", "mmap"),
     ("hwm_kb", "VmHWM since last line"),
 )
+#: `(output key, the label inside the pymalloc segment)`. A line whose daemon read no pymalloc figures
+#: carries no such segment, and then each key is `None`. The arena count is a count, not kB.
+PYMALLOC_FIELDS = (("pymalloc_arenas", "arenas"), ("pymalloc_held_kb", "held"), ("pymalloc_live_kb", "live"))
 #: The row's decision, published with the series so a reader never has to infer it.
-SHAPES = {k: "level" for k, _ in KB_FIELDS} | {"heaps": "level", "gc_collections": "cumulative-per-pid"}
+SHAPES = (
+    {k: "level" for k, _ in KB_FIELDS}
+    | {k: "level" for k, _ in PYMALLOC_FIELDS}
+    | {"hwm_kb": "peak-since-last-line", "heaps": "level", "gc_collections": "cumulative-per-pid"}
+)
 
 _FIELD = {label: re.compile(r"(?:^|[ ·])" + re.escape(label) + r" (null|\d+)(?: kB)?") for _, label in KB_FIELDS}
 _HEAPS = re.compile(r"all arenas heaps (null|\d+)")
 _COLLECTIONS = re.compile(r"collections ((?:null|\d+)(?:,(?:null|\d+))*)")
+_PYMALLOC = re.compile(r"pymalloc arenas (null|\d+) held (null|\d+) kB live (null|\d+) kB")
+#: Both refusals of `hwm_since_last_kb` open with these words. The reason ends at the next separator
+#: or at the end of the line, because the writer appends each reason as its own ` · ` segment.
+_HWM_RESET = re.compile(r"VmHWM reset .*?(?= · |$)")
 MEM_NEEDLE = "INFO mem: VmRSS "
 
 
@@ -74,6 +94,13 @@ def parse_mem_line(line: str) -> dict | None:
     row["heaps"] = _num(h.group(1)) if h else None
     c = _COLLECTIONS.search(body)
     row["gc_collections"] = [_num(v) for v in c.group(1).split(",")] if c else None
+    pm = _PYMALLOC.search(body)
+    for n, (key, _label) in enumerate(PYMALLOC_FIELDS, start=1):
+        row[key] = _num(pm.group(n)) if pm else None
+    reset = _HWM_RESET.search(body)
+    row["hwm_reason"] = reset.group(0) if reset else None
+    if reset:
+        row["hwm_kb"] = None
     return row
 
 

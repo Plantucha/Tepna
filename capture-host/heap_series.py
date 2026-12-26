@@ -19,9 +19,18 @@ stamps each row with a naive local ISO, so `offsetMin` is `None` by Clock Contra
     list says the probe ran and recorded nothing, which is the opposite finding;
   · the probe is opt-in on the box and last ran 2026-09-25, so `file.ageHours` travels with every read
     and a stale file can never be drawn as tonight;
-  · a rate needs two rows that BOTH streamed. An interval with `covered_capture` false produces an
-    empty diff for the same reason a leak-free interval does, so such a pair is `NOT_APPLICABLE` with
-    its figures `None` — never a flat 21 MB/h presented as a measurement;
+  · a rate needs an interval that streamed, and the flag of the SECOND row is the one that says so.
+    The probe watches capture while it waits and takes the snapshot afterwards, so each row's
+    `covered_capture` describes the interval that ENDS at that row. The flag of the first row is about
+    the interval before the pair. An interval with the flag false produces an empty diff for the same
+    reason a leak-free interval does, so such a pair is `NOT_APPLICABLE` with its figures `None` —
+    never a flat 21 MB/h presented as a measurement;
+  · the flag of the second row covers only the part after the row written directly before it. Two
+    points that are not neighbours in the file, because a row between them carried no readable stamp
+    or because the stamps do not follow the order of writing, have a part nobody vouched for. Such a
+    pair is `NOT_APPLICABLE` with its own reason;
+  · a run that stopped itself before its first row still ran. Its `stopped.at` gives the age then, and
+    `file.ageFrom` says which stamp the age came from;
   · a figure the row carried as `null` stays `None` through the rate, and the pair names it in
     `absent`, because a growth of `None` and a growth of 0 are different answers."""
 
@@ -110,6 +119,9 @@ def _rss_anon(p: dict) -> int | None:
 def rates(points: list[dict]) -> list[dict]:
     """Adjacent pairs → the two growth rates over ONE interval, which is what the row asked for.
 
+    `points` are the points `series` builds: each carries `row`, its place in the file. A pair with
+    a positive span reads it, to know that no other row was written between its two ends.
+
     Both figures are read over the SAME span, so `traced_bytes_per_hour` and `rss_anon_kb_per_hour` are
     finally comparable: tracemalloc's 9.2 MiB/h and the journal's 21 MB/h were never measured over one
     interval, so neither was evidence about the other."""
@@ -122,7 +134,17 @@ def rates(points: list[dict]) -> list[dict]:
             pair["reason"] = (
                 "two rows at the same stamp or out of order — a rate over a zero or negative span is not a rate"
             )
-        elif a["covered_capture"] is not True or b["covered_capture"] is not True:
+        elif b["row"] - a["row"] != 1:
+            pair |= {"traced_bytes_per_hour": None, "rss_anon_kb_per_hour": None, "status": "NOT_APPLICABLE"}
+            pair["reason"] = (
+                "the two rows are not neighbours in the file — a row between them carried no readable "
+                "stamp, or the stamps do not follow the order of writing — and the flag of the later row "
+                "covers only the part after the row written directly before it"
+            )
+        elif b["covered_capture"] is not True:
+            # The flag of `b` alone: the writer waits, watching capture, and THEN takes the snapshot, so
+            # a row's flag describes the interval that ends at it. The flag of `a` is about the interval
+            # before this pair.
             pair |= {"traced_bytes_per_hour": None, "rss_anon_kb_per_hour": None, "status": "NOT_APPLICABLE"}
             pair["reason"] = (
                 "an interval that did not stream, or did not say — an empty diff here is the absence of "
@@ -154,7 +176,9 @@ def series(doc) -> dict:
             "snapshotsPlanned": None,
             "reason": "the probe file carries no `rows` list, so nothing was read — which is not an empty series",
         }
-    points = [p for p in (probe_point(r) for r in rows) if p is not None]
+    # `row` is the place in the file. A row this could not stamp leaves a hole in the sequence, and
+    # `rates` reads the hole: a pair across it has a part that no flag covers.
+    points = [p | {"row": i} for i, p in enumerate(probe_point(r) for r in rows) if p is not None]
     points.sort(key=lambda p: p["tMs"])
     return {
         "schema": SCHEMA,
@@ -193,8 +217,16 @@ def _no_series(file: dict) -> dict:
         "stopped": None,
         "snapshotsPlanned": None,
         "reason": file["reason"],
-        "file": file | {"lastRunTMs": None, "ageHours": None},
+        "file": file | {"lastRunTMs": None, "ageHours": None, "ageFrom": None},
     }
+
+
+def _stopped_ms(stopped) -> int | None:
+    """The stamp of the probe's own stop record, or `None` when it carries none this can read."""
+    if not isinstance(stopped, dict):
+        return None
+    head = journal_line.stamp_iso(str(stopped.get("at")))
+    return None if head is None else head["tMs"]
 
 
 def read_heap_series(path: str, now: _dt.datetime | None = None, read=None) -> dict:
@@ -228,9 +260,16 @@ def read_heap_series(path: str, now: _dt.datetime | None = None, read=None) -> d
     except ValueError as e:
         return _no_series(file | {"state": "unreadable", "reason": f"the probe file is not JSON ({type(e).__name__})"})
     out = series(doc)
-    last = out["points"][-1]["tMs"] if out["points"] else None
+    # A run that halted before its first row has no point, and it still ran: its stop record is then
+    # the newest stamp in the file. `ageFrom` names the source, because a stop is not a snapshot.
+    source: str | None
+    if out["points"]:
+        last, source = out["points"][-1]["tMs"], "rows"
+    else:
+        last = _stopped_ms(out["stopped"])
+        source = None if last is None else "stopped"
     # The age is half the reason this read exists: the probe last ran 2026-09-25, and a series drawn
     # with no age beside it reads as tonight's heap.
     ref_ms = journal_line.floating_ms(now or _dt.datetime.now())
     age = None if last is None else round((ref_ms - last) / _HOUR_MS, 2)
-    return {**out, "file": file | {"lastRunTMs": last, "ageHours": age}}
+    return {**out, "file": file | {"lastRunTMs": last, "ageHours": age, "ageFrom": source}}
