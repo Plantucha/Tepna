@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _srcscan import split_segment, until_anchor  # noqa: E402
 from test_monitor_device_cards import _extract  # noqa: E402
 
 CASES: dict[str, dict[str, Any]] = {
@@ -167,7 +168,7 @@ def test_a_strip_that_could_not_read_the_holes_says_so():
 def test_the_strip_has_a_colour_and_a_height_for_each_state():
     """An unknown state is drawn as `idle`, and "not recording" is the wrong answer for a hole."""
     page = open(os.path.join(os.path.dirname(__file__), "..", "monitor.html"), encoding="utf-8").read()
-    table = page.split("const TL_STATE = {", 1)[1].split("};", 1)[0]
+    table = until_anchor(split_segment(page, "const TL_STATE = {", 1, where="monitor.html"), "};", where="TL_STATE")
     rows = [line.split(":", 1) for line in table.strip().splitlines()]
     assert [k.strip() for k, _ in rows] == ["captured", "degraded", "nosignal", "wedged", "gap", "idle"]
     assert len({v.split("c:'")[1][:7] for _, v in rows}) == 6
