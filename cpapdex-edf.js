@@ -36,15 +36,23 @@
       .replace(/\u0000+$/, '')
       .trim();
   }
+  // The text of a number field ends at the first NUL: some writers pad with NUL, then spaces.
+  function numText(buf, start, len) {
+    return ascii(buf, start, len).split('\u0000')[0].trim();
+  }
   function asciiInt(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseInt(s, 10);
-    return isNaN(n) ? null : n;
+    // A whole number, or the field is absent: `12x` read as 12. A decimal part of zero is still whole.
+    var s = numText(buf, start, len);
+    return /^[+-]?\d+(\.0*)?$/.test(s) ? Number(s) : null;
   }
   function asciiNum(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
+    var s = numText(buf, start, len);
+    /* THE FULL TEXT IS THE NUMBER, OR THE FIELD IS ABSENT. `parseFloat` stops at the first character that
+       it cannot read, so a maximum of `25,5` read as 25 and changed the scale of the signal. It also
+       gives Infinity for `1e999` and for the word. `Number` alone would take `0x10`. */
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -222,7 +230,7 @@
    readEDF(arrayBuffer) → decoded record
    {
      edfPlus, startDate, startTime, clock:{t0Ms,dateAnchorMs,offsetMin},
-     numRecords, recDurSec, ns, truncated, recordsRead,
+     numRecords, recDurSec, ns, truncated, recordsRead, recordsUnread,
      signals: { <label>: { data:Float32Array, fs, dim, physMin, physMax } },
      annotations: [ { onsetSec, durSec, text, class, tMs } ]
    }
@@ -358,6 +366,10 @@
       : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
         ? { state: 'complete', reason: null, basis: 'device-header' }
         : { state: 'unknown', reason: null, basis: null };
+    /* A declared count BELOW the records present: the reader takes the declared count, and the rest of
+       the file is not read. `truncated` says that the file is too short, so it stays false here. This is
+       the number of whole records that are present and were not read. */
+    var recordsUnread = maxWhole - recordsRead;
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -393,6 +405,14 @@
          declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
       var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
+      var _sMin = _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      var _sMax = _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      /* A range can hold two finite numbers and still give samples that are not finite: `1e39` is past the
+         Float32 that holds a sample. Such a range calibrates nothing. */
+      if (_cal && !(isFinite(Math.fround(_sMin)) && isFinite(Math.fround(_sMax)))) {
+        _cal = false;
+        _sMin = _sMax = null;
+      }
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
         /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
@@ -407,8 +427,8 @@
         /* THE ENDS OF THE STORED SAMPLE, in physical units. An EDF sample is an int16, so no sample can
            lie past these two values. The declared range can be narrower than the samples: some writers
            give it as a scale. `null` when the channel has no calibration. */
-        storedMin: _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
-        storedMax: _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
+        storedMin: _sMin,
+        storedMax: _sMax,
         _spr: spr,
         _w: 0
       };
@@ -486,6 +506,7 @@
       clock: clock,
       numRecords: numRecords,
       recordsRead: recordsRead,
+      recordsUnread: recordsUnread,
       truncated: truncated,
       /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
          divides into whole records and still falls short of the declared count, the bytes do not say

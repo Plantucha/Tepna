@@ -98939,6 +98939,91 @@
       T.eq('control: a file whose labels are unique names none', okRec.duplicateLabels.length, 0);
     });
 
+    group('CPAPDex EDF header — records present and not read, and a number field that is no number', 'cpapdex-edf', function (T) {
+      var E = env.CpapEdf;
+      if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
+        T.skip('CpapEdf._buildSyntheticEDF + readEDF exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      // the same signal-header offsets as the geometry groups, for the two signals of the builder
+      var PMIN = 256 + 104 * 2,
+        PMAX = 256 + 112 * 2,
+        DUR = 244;
+      var read = function (opts, at, text) {
+        var b = E._buildSyntheticEDF(Object.assign({ records: 5 }, opts));
+        var u8 = new Uint8Array(b);
+        if (at != null) for (var i = 0; i < 8; i++) u8[at + i] = i < text.length ? text.charCodeAt(i) : 0x20;
+        return E.readEDF(b);
+      };
+      var counts = function (declared, cut) {
+        var f = read({ numRecordsField: declared, truncateBytes: cut || 0 });
+        return [f.recordsRead, f.recordsUnread, f.truncated, f.signals['Press.40ms'].data.length].join(' ');
+      };
+      T.eq('CONTROL · 5 declared, 5 present: none is left', counts(5), '5 0 false 50');
+      T.eq('CONTROL · 7 declared: the file is too short, and none is left', counts(7), '5 0 true 50');
+      T.eq('2 declared, 5 present: 3 records are named as not read', counts(2), '2 3 false 20');
+      T.eq('0 declared, 5 present: the recording is not empty', counts(0), '0 5 false 0');
+      T.eq('no declared count: all are read', counts(-1), '5 0 false 50');
+      T.eq('a partial record at the end is not counted as a whole one', counts(2, 10), '2 2 false 20');
+
+      var lane = function (at, text) {
+        var p = read({}, at, text).signals['Press.40ms'];
+        return p.calibrated + ' ' + p._scale + ' ' + p.storedMin + ' ' + p.storedMax;
+      };
+      ['25,5', '25.5x', '1e999', 'Infinity', '0x10', '1e39', '1e308', '.', ''].forEach(function (bad) {
+        T.eq('a physical maximum of "' + bad + '" calibrates nothing', lane(PMAX, bad), 'false null null null');
+      });
+      T.eq('a physical minimum of "-1e999" calibrates nothing', lane(PMIN, '-1e999'), 'false null null null');
+      /* The whole-number fields, by the same rule (Tern, board answer on `asciiInt`). A field of text
+         padded with NUL, or with NUL and then spaces, still reads. */
+      var DMIN = 256 + 120 * 2,
+        DMAX = 256 + 128 * 2,
+        SPR = 256 + 216 * 2,
+        NUL = String.fromCharCode(0);
+      ['2048x', '20 48', '2048.5', '2e3', '0x800', 'x', ''].forEach(function (bad) {
+        T.eq('a digital maximum of "' + bad + '" calibrates nothing', lane(DMAX, bad), 'false null null null');
+      });
+      var whole = lane(DMAX, '2048');
+      T.ok('CONTROL · a digital maximum of "2048" calibrates', /^true /.test(whole), whole);
+      ['2048.0', '2048.', '+2048', '02048', ' 2048', '2048' + NUL + NUL, '2048' + NUL + '  ', '2048' + NUL + 'xyz'].forEach(function (good) {
+        T.eq('a digital maximum of ' + JSON.stringify(good) + ' is 2048', lane(DMAX, good), whole);
+      });
+      T.ok('a negative digital minimum reads', /^true /.test(lane(DMIN, '-1024')) && lane(DMIN, '-1024') !== lane(DMIN, '1024'), lane(DMIN, '-1024'));
+      T.eq('a negative digital minimum with NUL padding reads the same', lane(DMIN, '-1024' + NUL), lane(DMIN, '-1024'));
+      T.eq('a physical maximum with NUL and then spaces reads', lane(PMAX, '25.5' + NUL + ' '), lane(PMAX, '25.5'));
+      var recordsOf = function (text) {
+        var f = read({}, 236, text);
+        return f.recordsRead + ' ' + f.recordsUnread;
+      };
+      T.eq('a declared count of "2" is taken', recordsOf('2'), '2 3');
+      T.eq('a declared count of "2x" is no count, so all the records are read', recordsOf('2x'), '5 0');
+      T.eq('a declared count of "-1" reads them all', recordsOf('-1'), '5 0');
+      var stride = '';
+      try {
+        read({}, SPR, '10x');
+      } catch (e) {
+        stride = e.message.slice(0, 35);
+      }
+      T.eq('a samples-per-record of "10x" refuses the file', stride, 'EDF: unreadable samples-per-record ');
+      ['25.5', '+25.5', '2.55e1', '2.55E+01', '0025.50'].forEach(function (good) {
+        T.eq('CONTROL · a maximum of "' + good + '" is a number', lane(PMAX, good), lane(PMAX, '25.5'));
+        T.ok('CONTROL · … and it calibrates', /^true /.test(lane(PMAX, good)), lane(PMAX, good));
+      });
+
+      var duration = function (text) {
+        try {
+          return 'fs ' + read({}, DUR, text).signals['Press.40ms'].fs;
+        } catch (e) {
+          return e.message.slice(0, 32);
+        }
+      };
+      ['Infinity', '1e999', '1,5', '1 s'].forEach(function (bad) {
+        T.eq('a record duration of "' + bad + '" is refused', duration(bad), 'EDF: unreadable record duration ');
+      });
+      T.eq('CONTROL · a duration of "1.0" gives the rate', duration('1.0'), 'fs 10');
+      T.eq('CONTROL · a duration of "0.00" stays legal, with no rate', duration('0.00'), 'fs null');
+    });
+
     group('CPAPDex EDF geometry — ∅ a record of zero bytes, an undeclared count and a flat physical range (Tern batch 126 A1/A2/A3, batch 118 L3)', 'cpapdex-edf · absence', function (T) {
       var E = env.CpapEdf;
       if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
