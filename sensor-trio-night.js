@@ -1077,7 +1077,9 @@
   }
   /* §∅ · THE WORDS FOR A CORNER WITH NO σ̂. The worker names the reason beside each null corner, and the
      page prints that reason. It never guesses one: "negative variance" stood here for each null corner,
-     also for a corner whose variance nobody measured. PURE, so the suite runs it. */
+     also for a corner whose variance nobody measured. PURE, so the suite runs it.
+     A PAIR variance below 0 gets no literature note: `neg` stays null there. The note is about a corner that
+     solves negative from good pairs, and a pair below 0 is a fault of the input. */
   function whyNoSigma(o, k) {
     const r = o && o.cornerReason ? o.cornerReason[k] : null;
     if (!r) return 'no σ̂, and no reason recorded';
@@ -1088,7 +1090,11 @@
       'no-shared-seconds': 'fewer than two shared seconds',
       'no-weighted-pairs': 'no second with a weight',
       'fewer-than-12-windows': 'fewer than 12 shared seconds',
-      'pair-variance-absent': 'a pair of corners has no variance'
+      'pair-variance-absent': 'a pair of corners has no variance',
+      'pair-variance-negative': 'a pair of corners has a variance below zero, so the solver refused',
+      'singular-design': 'the pairs of corners do not fix one answer',
+      'duplicate-corner-name': 'two corners have the same name',
+      'fewer-than-three-corners': 'fewer than three corners'
     };
     return Object.prototype.hasOwnProperty.call(words, r) ? words[r] : String(r);
   }
@@ -1328,10 +1334,13 @@
     const H = ['<h3>' + FK.length + ' corners — the matrix behind the hat ' + evb('four') + '</h3>'];
     if (!F || !F.ok) {
       const why = (F && F.reason) || (real ? 'the worker sent no matrix for this night' : 'no night solved');
+      const words = whyNoSigma({ cornerReason: { all: why } }, 'all');
       H.push(
         '<p><b>The solver returned no matrix:</b> <code>' +
           esc(String(why)) +
-          '</code>.' +
+          '</code>' +
+          (words === String(why) ? '' : ' — ' + esc(words)) +
+          '.' +
           (F && Number.isFinite(F.seconds) ? ' Shared overlap ' + F.seconds + ' s.' : '') +
           ' ∅ The refusal is the result — no number is drawn from an input this page could not measure.</p>'
       );
@@ -1363,8 +1372,7 @@
     H.push('<table class="tbl"><thead><tr><th>corner</th><th>σ̂ (bpm)</th><th>σ̂² (bpm²)</th><th>note</th></tr></thead><tbody>');
     for (const k of FK) {
       const sg = F.sigma ? F.sigma[k] : null,
-        vr = F.variance ? F.variance[k] : null,
-        rs = F.cornerReason ? F.cornerReason[k] : null;
+        vr = F.variance ? F.variance[k] : null;
       H.push(
         '<tr><td>' +
           esc(nm(k)) +
@@ -1377,12 +1385,12 @@
           '</td><td>' +
           cell(vr) +
           '</td><td>' +
-          (rs ? '<code>' + esc(String(rs)) + '</code>' : sg == null ? 'not solved' : '') +
+          (sg == null ? esc(whyNoSigma(F, k)) : '') +
           '</td></tr>'
       );
     }
     H.push('</tbody></table>');
-    /* A NEGATIVE CORNER KEEPS ITS SOLVED VARIANCE and reads σ̂ null with `negative-variance` beside it,
+    /* A NEGATIVE CORNER KEEPS ITS SOLVED VARIANCE and reads σ̂ null with the words of `negative-variance` beside it,
        which is the treatment the three-corner path already gives. Least squares can push a corner
        negative that an exact triple kept positive, and the reverse — which is why the sub-hats below
        are worth drawing rather than summarising. */
@@ -1413,6 +1421,12 @@
       '<p>With N corners each corner sits in (N−1)(N−2)/2 of the triples. The hat is linear in the pairwise variances, so one corner’s σ̂ moves when ANOTHER corner’s stream changes (memory <code>tch-corners-are-coupled</code>: σ_H10 moved 0.20 bpm on one night with <code>ecgdex-dsp.js</code> byte-identical). The spread down each column below IS that coupling, on one night.</p>'
     );
     const subs = Array.isArray(F.subHats) ? F.subHats : [];
+    /* The solver gives a sub-hat no reason, only its variances. A variance below zero is the reason then. */
+    const subWhy = (sh, k) => {
+      const given = sh.cornerReason && sh.cornerReason[k];
+      if (!given && !(sh.variance && sh.variance[k] < 0)) return 'not solved';
+      return whyNoSigma({ cornerReason: { [k]: given || 'negative-variance' } }, k);
+    };
     if (!subs.length) H.push('<p class="mut">The solver returned no sub-hats for this night.</p>');
     else {
       H.push('<table class="tbl"><thead><tr><th>triple</th>');
@@ -1424,7 +1438,7 @@
         for (const k of FK) {
           const inIt = names.indexOf(k) >= 0;
           const sg = inIt && sh.sigma ? sh.sigma[k] : null;
-          H.push('<td>' + (!inIt ? '<span class="mut">·</span>' : sg == null ? '<code>' + esc(String((sh.cornerReason && sh.cornerReason[k]) || 'not solved')) + '</code>' : cell(sg)) + '</td>');
+          H.push('<td>' + (!inIt ? '<span class="mut">·</span>' : sg == null ? esc(subWhy(sh, k)) : cell(sg)) + '</td>');
         }
         H.push('</tr>');
       }
