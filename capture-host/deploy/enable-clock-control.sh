@@ -123,9 +123,9 @@ fi
 say "4/4  verify"
 echo "  unit           : $state / NoNewPrivileges=$(systemctl show tepna-capture -p NoNewPrivileges --value)"
 echo "  helper resolved: $(sudo -u $USER_ "$SRC/.venv/bin/python" -c "import sys;sys.path.insert(0,'$SRC');import helper_path as h;p=h.resolve('tepna-clock.sh');print(p,'| safely-owned:',h.is_safely_owned(p))" 2>/dev/null)"
-# shellcheck disable=SC2016  # the backticks are PROSE — Markdown-style emphasis inside a message we
-# print, not a command substitution we forgot to escape. Single quotes are exactly right here.
-echo "  sudo -n works  : $(sudo -u $USER_ sudo -n $DST/tepna-clock.sh status >/dev/null 2>&1 && echo yes || echo 'no (check the helper accepts `status`)')"
+# `-l <command>` asks sudo whether the grant covers the helper, and runs nothing. This called the verb `status`,
+# which the helper does not have, so it said "no" on each box where the grant works.
+echo "  sudo -n works  : $(sudo -u $USER_ sudo -n -l $DST/tepna-clock.sh >/dev/null 2>&1 && echo yes || echo "no (check /etc/sudoers.d/tepna)")"
 code=$(curl -s -o /tmp/cs.json -w '%{http_code}' --max-time 20 -X POST http://127.0.0.1:8760/api/clock/sync)
 echo "  POST /api/clock/sync -> HTTP $code"
 echo "  response: $(head -c 200 /tmp/cs.json)"

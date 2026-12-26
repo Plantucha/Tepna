@@ -11,6 +11,7 @@ restart during a recording was possible, or that a failed step printed a tick an
 the module skips for the real root."""
 
 import os
+import re
 import shutil
 import subprocess
 
@@ -101,6 +102,16 @@ def test_the_clock_installer_asks_the_guard_as_the_service_user_before_it_change
     assert "sudo -u vigil rm -f /srv/tepna/run/tepna-uplink.conf" in calls, "it can hold a key, and root does not"
     assert "unit           : active / " in r.stdout
     assert "✗" not in r.stdout
+
+
+@pytest.mark.parametrize("fail, said", [((), "yes"), (("*-n?-l*",), "no (check /etc/sudoers.d/tepna)")])
+def test_the_clock_installer_asks_sudo_about_the_grant_and_runs_no_helper(tmp_path, fail, said):
+    """It called the verb `status`, which the helper does not have, so a grant that works read "no"."""
+    box = Box(tmp_path, fail=fail)
+    r = _clock(box)
+    assert f"sudo -n works  : {said}\n" in r.stdout, r.stdout + r.stderr
+    helper = [c for c in box.calls if "tepna-clock.sh" in c and "sudo -n" in c]
+    assert len(helper) == 1 and re.search(r"sudo -n -l \S+/tepna-clock\.sh$", helper[0]), helper
 
 
 def test_no_folder_for_the_uplink_is_exit_1_before_the_restart(tmp_path):
