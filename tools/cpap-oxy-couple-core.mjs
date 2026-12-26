@@ -55,6 +55,8 @@ const overlapMs = (a, b) => a.reduce((sum, x) => sum + b.reduce((t, y) => t + Ma
 export function pairNights(rings, cpaps) {
   const files = [];
   const byCpap = new Map();
+  // ∅ a CPAP night that states no start or no therapy time has no place, and a length of 0 would blame the ring file
+  const placed = cpaps.filter((c) => Number.isFinite(c.recording.startEpochMs) && Number.isFinite(c.recording.therapyHours));
   for (const o of rings) {
     if (o.reason) {
       files.push({ file: o.file, used: false, reason: o.reason });
@@ -66,9 +68,9 @@ export function pairNights(rings, cpaps) {
     }
     const env = [[o.spans[0][0], o.spans[o.spans.length - 1][1]]];
     let best = null;
-    for (const c of cpaps) {
+    for (const c of placed) {
       const t0 = c.recording.startEpochMs;
-      const ov = overlapMs(env, [[t0, t0 + (c.recording.therapyHours || 0) * 3600000]]);
+      const ov = overlapMs(env, [[t0, t0 + c.recording.therapyHours * 3600000]]);
       if (ov > MIN_OVERLAP_MS && (!best || ov > best.ov)) best = { c, ov };
     }
     if (!best) {
@@ -101,7 +103,7 @@ export function pairNights(rings, cpaps) {
     }
     nights.push(night);
   }
-  return { nights, files };
+  return { nights, files, cpapUnplaced: cpaps.length - placed.length };
 }
 
 /* A device that scored an apnea without its kind says `unclassified`. That is no obstructive apnea. */
@@ -174,7 +176,7 @@ export function couplingPerNight(evs, window) {
     }
     const r = EventCoupling.coupling(nightEvs, desats, { window, coverage: spans });
     nTot += r.n;
-    exclTot += r.excluded || 0;
+    exclTot += r.excluded;
     hitsTot += r.hits;
     if (isFinite(r.chancePct)) chanceWeighted += r.chancePct * r.n;
     if (r.saturated) satNights++;

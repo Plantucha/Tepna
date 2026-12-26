@@ -233,11 +233,12 @@ const rings = snapBefore.members.map((f) => {
     return { file: f, reason: `unreadable: ${err.message}` };
   }
 });
-const { nights, files } = pairNights(rings, CP);
+const { nights, files, cpapUnplaced } = pairNights(rings, CP);
 const used = files.filter((x) => x.used);
 const computed = rings.filter((r) => !r.reason).length;
 const holesUnknown = nights.filter((n) => !n.holesKnown).length;
 console.log(`OxyDex nights: ${computed}  |  CPAP nights scored (>1 h overlap, measured clock): ${nights.length} from ${used.length} ring file(s)`);
+if (cpapUnplaced) console.log(`  ⚠ ${cpapUnplaced} CPAP night(s) state no start or no therapy time, so no ring file can pair with them`);
 if (holesUnknown) console.log(`  ⚠ ${holesUnknown} night(s): the ring export shows no 1 Hz series, so its holes are unknown and count as observed`);
 
 /* ── each class of CPAP event against the desats of its own night ── */

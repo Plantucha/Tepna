@@ -71,6 +71,7 @@ const ring = (file, a, b) => ({ file, spans: [[T0 + a * H, T0 + b * H]], holesKn
     'each file that is not used has one reason'
   );
   same(bad.nights, [], 'a night with no ring file is not scored');
+  same([bad.cpapUnplaced, pairNights([A], [night(OK, { therapyHours: null }), night(OK)]).cpapUnplaced], [0, 1], 'a CPAP night with no therapy time is counted');
 }
 
 const ev = (cls, impulse = 'apnea') => ({ impulse, tMs: T0, meta: { class: cls, durSec: 20 } });
