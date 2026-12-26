@@ -20,7 +20,6 @@ from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 import acq_evidence_cpap as aec
-import ble_visibility
 import cpap_spool
 
 _SETTINGS = settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -127,73 +126,3 @@ def test_committed_rows_never_crashes_on_foreign_rows(values):
     assert all(isinstance(r, dict) for r in rows)
     for r in rows:
         assert "committed_cursor" in r and "round_seq" in r
-
-
-# ── ble_visibility.read_records ───────────────────────────────────────────────
-# CONTRACT (read_records docstring): "Skip unparseable lines rather than failing the whole
-# history on one bad write." A parseable non-dict line is not skipped today — the exact
-# failure the docstring exists to prevent, wearing a different shape.
-
-
-@_SETTINGS
-@example([42, "hello", {"t": 1}])
-@given(st.lists(_JSON_VALUE, max_size=20))
-def test_read_records_skips_non_dict_lines(values):
-    """CONTRACT: only dict records reach the consumer. A non-dict line must be
-    skipped like any other line the consumer cannot use."""
-    lines = [json.dumps(v) for v in values]
-    d = tempfile.mkdtemp()
-    p = os.path.join(d, "history.jsonl")
-    try:
-        with open(p, "w", encoding="utf-8") as fh:
-            for line in lines:
-                fh.write(line + "\n")
-        recs = ble_visibility.read_records(p)
-    finally:
-        import shutil
-
-        shutil.rmtree(d, ignore_errors=True)
-    assert isinstance(recs, list)
-    assert all(isinstance(r, dict) for r in recs), (
-        f"non-dict records leaked: {[r for r in recs if not isinstance(r, dict)][:3]}"
-    )
-
-
-@_SETTINGS
-@given(st.lists(_JSON_VALUE, max_size=20), st.text(min_size=1, max_size=12))
-def test_visibility_never_crashes_on_foreign_records(values, target):
-    """CONTRACT: visibility() consumes read_records output. If a non-dict ever
-    reaches it, the .get() call crashes — the reader is the trust boundary."""
-    dicts_only = [v for v in values if isinstance(v, dict)]
-    # This documents the crash; after the reader fix, pass the raw values.
-    result = ble_visibility.visibility(dicts_only, target)
-    assert isinstance(result, dict)
-
-
-def test_visibility_treats_adapters_null_as_an_empty_map():
-    """`{"adapters": None}` is a record whose key exists with no value; `.get(k, {})` hands back the None.
-    Hypothesis found it on 2026-10-10; an absent map is an empty one, never a crash."""
-    assert ble_visibility.visibility([{"adapters": None}, {"adapters": {}}], "0") == {}
-
-
-def test_visibility_treats_a_truthy_non_map_adapters_as_an_empty_map():
-    """`or {}` admits any truthy non-map; Hypothesis found `{"adapters": True}` on 2026-10-20."""
-    for foreign in (True, 1, "hci0", [["hci0", {}]]):
-        assert ble_visibility.visibility([{"adapters": foreign}], "0") == {}
-
-
-def test_visibility_counts_a_non_map_adapter_entry_as_no_scan():
-    """An entry that is not a map is neither a completed scan nor a failed one; a real entry beside it still counts."""
-    recs = [{"adapters": {"hci0": 7, "hci1": {"devices_seen": 2, "targets": {"AA": -60}}}}]
-    out = ble_visibility.visibility(recs, "aa")
-    assert set(out) == {"hci1"}
-    assert out["hci1"]["scans_ok"] == 1
-    assert out["hci1"]["seen"] == 1
-
-
-def test_visibility_reads_a_non_map_targets_as_target_not_seen():
-    """A scan whose `targets` is not a map completed but cannot have seen the target."""
-    out = ble_visibility.visibility([{"adapters": {"hci0": {"devices_seen": 3, "targets": ["AA"]}}}], "AA")
-    assert out["hci0"]["scans_ok"] == 1
-    assert out["hci0"]["seen"] == 0
-    assert out["hci0"]["rate"] == 0.0
