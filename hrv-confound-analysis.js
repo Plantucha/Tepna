@@ -980,7 +980,7 @@
     ctx.fillText('raw rMSSD  AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(3) : '—'), X(0.42), Y(0.18));
     ctx.fillStyle = '#3DE0D0';
     ctx.fillText('age-adjusted  AUC ' + (rAdj.auc != null ? rAdj.auc.toFixed(3) : '—'), X(0.42), Y(0.1));
-    $('rocLegend').innerHTML =
+    $('rocLegend').textContent =
       'Detecting moderate+ OSA (AHI≥15). Age-adjustment (residual vs expected-for-age) lifts the curve — the same sensor, de-confounded.' +
       (nCmp != null ? ' Both curves use the ' + nCmp + ' nights with an age.' : '');
   }

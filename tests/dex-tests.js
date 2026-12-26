@@ -211731,7 +211731,7 @@
           T.eq('🔴 P2 · the result has the raw AUC of the nights with an age', mixed.aucRawAged, base.aucRaw);
           T.eq('P2 · ...and the adjusted AUC of the same nights', mixed.aucAdj, base.aucAdj);
           T.eq('🔴 P2 · the tile compares the two AUCs of the same nights', P.el('hAuc').textContent, base.aucRaw.toFixed(2) + ' → ' + base.aucAdj.toFixed(2));
-          T.ok('🔴 P2 · ...and the legend of the figure gives the count of those nights', /40 nights with an age/.test(P.el('rocLegend').innerHTML), P.el('rocLegend').innerHTML);
+          T.ok('🔴 P2 · ...and the legend of the figure gives the count of those nights', /40 nights with an age/.test(P.el('rocLegend').textContent), P.el('rocLegend').textContent);
         }
         T.eq('🔴 P2 · CONTROL · with an age on each night the two raw AUCs are one number', base.aucRawAged, base.aucRaw);
 
