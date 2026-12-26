@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (deferred 2026-11-29 — The first item waits on the owner's choice of reference. Crane triaged this for board #10106.) · Previous header: IN-PROGRESS — 2026-10-21 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The tool's selftest, its argv refusal and the `docs-ledger` group all re-ran green here, so the ticked items hold. The first item stays blocked on the owner's choice of reference. With no corpus mounted the tool refuses by itself and names the absence, which is the contract rather than a failure. · **Created:** 2026-10-12 · **Relates:** `AHI-SURROGATE-REFIT-SIZING-2026-10-12-BRIEF.md` (PROPOSED, §5 and §8), `docs/SHHS-COHORT-REFERENCE.md`, `docs/CORPUS-LOCATIONS.md`
+**Status:** IN-PROGRESS — 2026-12-26 (Plover: the owner chose the measured counts as the reference of this brief, board #27403. The first item stays open, because `SURVEY` in `tools/derive-open-ahi.mjs` still holds the hand figures and the tool reports `FAIL` against them) · Previous header: PROPOSED, deferred 2026-11-29, for the owner's choice of reference (Crane, board #10106) · Earlier header: IN-PROGRESS — 2026-10-21 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The tool's selftest, its argv refusal and the `docs-ledger` group all re-ran green here, so the ticked items hold. The first item stays blocked on the owner's choice of reference. With no corpus mounted the tool refuses by itself and names the absence, which is the contract rather than a failure. · **Created:** 2026-10-12 · **Relates:** `AHI-SURROGATE-REFIT-SIZING-2026-10-12-BRIEF.md` (PROPOSED, §5 and §8), `docs/SHHS-COHORT-REFERENCE.md`, `docs/CORPUS-LOCATIONS.md`
 
 # Deriving an AHI from open-dataset annotations — 156 distinct of 579 recordings, and the four sets that carry no respiratory event at all
 
@@ -357,11 +357,19 @@ a `~$` basename by name.
 reference. Until then §6 stands as written, the tool reports FAIL against it, and the per-record
 indices stay in the private note of §0.
 
+**The owner decided on 2026-12-26: use the measured counts** (relayed by Kestrel, board #27403). The
+column "the tool, 2026-10-20" in the table above is the reference from that date. The hand figures stay
+in the text as history, and the `FAIL` of 2026-10-20 stays the result of the criterion in §6. The answer
+names the counts only, so the per-record indices stay in the private note of §0. The tool does not
+follow the decision yet: its `SURVEY` table holds the hand figures.
+
 ## 7 · Acceptance
 
 - [ ] 1. `tools/derive-open-ahi.mjs` reproduces 115 ISRUC and 39 iSleeps AHIs, and the 13 nulls with
       their reasons. **Refuted for ISRUC on 2026-10-20 — §6a.** iSleeps reproduces exactly; ISRUC reads
-      120 derived of 128 with 6 unscored, and the item waits on the owner's choice of reference.
+      120 derived of 128 with 6 unscored, and the item waited on the owner's choice of reference.
+      **2026-12-26:** the owner chose the measured counts (§6a). The item closes when `SURVEY` in the
+      tool holds them and a run over both sets agrees.
 - [x] 2. A test covers the `SN28` shape: scored events, no stage column, result `null`.
 - [x] 3. A test covers the ISRUC epoch-prefix strip, with a fixture cell reading `66 AR`.
 - [x] 4. The tool refuses an unread argv token, as `tools/verify-fixtures.mjs` now does.
