@@ -18,7 +18,6 @@ import pytest
 import adapter_hci
 import as11_clock
 import as11_version
-import ble_visibility
 import capture
 import cpap_events
 import cpap_inventory_adapter
@@ -434,10 +433,6 @@ def test_a_journal_of_columns_cuts_a_torn_row_before_the_next_one(tmp_path, monk
     assert path.read_bytes() == whole
 
 
-def _visibility(d):
-    ble_visibility.append_record(str(d / "b.jsonl"), {"v": 1})
-
-
 def _events(d):
     r = cpap_events.EventRecorder(str(d / "e.jsonl"))
     r.note({"a": 1}, host_epoch=5.0)
@@ -459,7 +454,7 @@ def _probe(d):
     s._fh.close()
 
 
-@pytest.mark.parametrize("append", [_visibility, _events, _inventory, _job, _probe])
+@pytest.mark.parametrize("append", [_events, _inventory, _job, _probe])
 def test_a_journal_of_json_lines_keeps_the_row_that_follows_a_torn_one(tmp_path, append):
     root = tmp_path / "root"
     root.mkdir()

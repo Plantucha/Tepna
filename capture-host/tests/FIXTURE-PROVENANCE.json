@@ -193,12 +193,6 @@
       "source": "bytes and addresses built in the test; every address is in synthetic_addresses",
       "sha256": null
     },
-    "test_ble_visibility.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
-    },
     "test_bluez_wedge_wire.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -851,6 +845,12 @@
       "class": "derived",
       "kind": "real-night-values",
       "source": "\"Transcribed from a real capture (Polar_H10_02849638_20260610_211534_PPI.txt, first data row)\"",
+      "sha256": null
+    },
+    "test_row_holes.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and rows built in the test; no provenance claim in the file",
       "sha256": null
     },
     "test_scan_coexistence.py": {
