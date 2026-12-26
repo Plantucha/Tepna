@@ -148509,6 +148509,18 @@
       T.eq('fusion · no ECG window ⇒ coveredDesats null, not all 10', U.coveredDesats, null);
       T.eq('fusion · …so confPct is null, never a green 0 of 10', U.confPct, null);
       T.eq('fusion · …and no burden is scoped to an unknown share', U.hbCov, null);
+      // A start that is a text is no start: `+` joined it to the length, so the window ended far in the future.
+      var TX = G.oxyComputeFusion(nightAt(desats), ecg({ startEpochMs: String(t0), durationMin: 60 }));
+      T.eq('fusion · an ECG start given as a text ⇒ no window, so coverage is unknown', [TX.coveredDesats, TX.confPct], [null, null]);
+      var TD = G.oxyComputeFusion(nightAt(desats), ecg({ startEpochMs: t0, durationMin: '60' }));
+      T.eq('fusion · …and so does a length given as a text', TD.coveredDesats, null);
+      var TS = ecg({ startEpochMs: String(t0), durationMin: 60 });
+      try {
+        setByDate({ 'ecg-1': TS }); // the key the loader gives a start it cannot read
+        T.eq('fusion · an ECG whose start is a text pairs with no night', G.oxyEcgForNight({ t0Ms: t0, date: '2026-06-12', stats: { durationMin: 480 } }), null);
+      } finally {
+        setByDate(undefined);
+      }
       var noDes = G.oxyComputeFusion(nightAt([]), ecg({ startEpochMs: t0, durationMin: 60 }));
       // strict `=== null`: JSON.stringify(NaN) is "null", which let two NaN-producing mutants through a JSON compare
       T.ok('fusion · no desats ⇒ the covered share is undefined ⇒ no whole-night burden per window event', noDes.hbCov === null && noDes.dosePerEv === null, String([noDes.hbCov, noDes.dosePerEv]));
@@ -148546,6 +148558,7 @@
         uns = rowOf(shtml, 'Unstaged');
       T.ok('fusion · REM: the deepest bucket fills 100 % (the max over ALL stages, not the last)', /width:100%/.test(rem) && /−8% deepest · −8% mean · 1×/.test(rem), rem);
       T.ok('fusion · REM is ECG-staged: no "no ECG coverage"', rem !== '' && rem.indexOf('no ECG coverage') < 0, rem);
+      T.ok('fusion · Deep: a stage with no depth has an empty bar', deep.indexOf('efz-stagebar') >= 0 && deep.indexOf('efz-stagefill') < 0, deep);
       T.ok('fusion · Deep: no depth recorded, and no "(depth on 0)"', /depth not recorded · 1×/.test(deep) && deep.indexOf('depth on') < 0, deep);
       T.ok(
         'fusion · Unstaged: deepest 6 (the max, not the first), mean 4.5, every event measured ⇒ no "(depth on")',
@@ -189483,12 +189496,96 @@
        recorded from the code cannot notice the code being wrong:
          Tanaka 2001    HRmax = 208 − 0.7 × age      → age 49 ⇒ round(173.7) = 174
          Uth-Sørensen   VO2max = 15.3 × HRmax/HRrest → 15.3 × 174/60 = 44.37 ⇒ 44.4  */
+    /* Kestrel #27795 — six low rows of the ledger: a stored count of 0, the reasons of the cross-night census,
+       and two registry entries whose best value is in the middle. */
+    group('OxyDex · an absent cross-night value names its reason, and a stored count of 0 stays 0', 'oxydex-dsp · oxydex-cross · oxydex-registry · absence', function (T) {
+      var OD = env.OxyDex,
+        B = (OD && OD._bare) || {},
+        OX = env.OXYCross;
+      if (typeof B.processNight !== 'function' || !OX || !B.oxyBuildNightElement || !B.parseJSONL) {
+        T.ok('the OxyDex DSP and OXYCross are reachable', false, 'not loaded — this group must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var mk = function (day, n, spo2, hr, motion) {
+        var rows = [];
+        for (var i = 0; i < n; i++)
+          rows.push({ tMs: t0 + day * 86400000 + i * 1000, t: new Date(t0 + day * 86400000 + i * 1000), spo2: typeof spo2 === 'function' ? spo2(i) : spo2, hr: hr, motion: motion });
+        return B.processNight(rows, 'made-up-' + day + '.csv');
+      };
+      var good = mk(0, 900, 95, 60, 0),
+        empty = mk(1, 900, null, null, null),
+        few = mk(
+          2,
+          900,
+          function (i) {
+            return i < 30 ? 95 : null;
+          },
+          60,
+          0
+        );
+      T.eq('CONTROL · a measured night carries no reason key', 'absentReasons' in good, false);
+      T.eq('a night with no reading names one reason for each absent metric', empty.absentReasons, {
+        odi4: 'no-measured-spo2',
+        meanSpo2: 'no-measured-spo2',
+        t90: 'no-measured-spo2',
+        nsi: 'no-measured-component',
+        sleepEff: 'motion-column-absent',
+        meanHr: 'no-measured-pulse',
+        pbIndex: 'no-measured-spo2'
+      });
+      T.eq('30 measured seconds are too few for an ODI, and the mean is still a value', [few.absentReasons, few.stats.meanSpo2], [{ odi4: 'under-60-measured-seconds' }, 95]);
+      var el = B.oxyBuildNightElement(empty),
+        back = B.parseJSONL(JSON.stringify(el))[0];
+      T.eq('the export carries the reasons, and a reload keeps them', [el.absentReasons, back.absentReasons], [empty.absentReasons, empty.absentReasons]);
+      T.eq('CONTROL · the export of a measured night has no such key', 'absentReasons' in B.oxyBuildNightElement(good), false);
+
+      var block = OX.crossNightBlock([good, empty, few]);
+      T.eq('the census counts the two causes of the absent ODI-4', block.metrics.odi4.droppedItems.byReason, { 'no-measured-spo2': 1, 'under-60-measured-seconds': 1 });
+      if (env.CrossNightEnvelope || block.metrics.odi4.refused)
+        T.eq('…and the envelope explains both', block.metrics.odi4.refused, { n: 2, byReason: { 'no-measured-spo2': 1, 'under-60-measured-seconds': 1 }, unexplained: 0 });
+      var old = { t0Ms: t0, stats: { meanSpo2: null, startTs: t0 }, sleepWakeReason: 'motion-column-stuck' };
+      var oldB = OX.crossNightBlock([good, few, old]);
+      T.eq('an older night with no reason counts as no-value', oldB.metrics.meanSpo2.droppedItems.byReason, { 'no-value': 1 });
+      T.eq('…and its motion reason explains the sleep efficiency', oldB.metrics.sleepEff.droppedItems.byReason, { 'motion-column-stuck': 1 });
+      T.eq(
+        'a reason beside a present value is not counted',
+        OX.crossNightBlock([good, few, Object.assign({}, good, { absentReasons: { meanHr: 'no-measured-pulse' } })]).metrics.meanHr.droppedItems.byReason,
+        {}
+      );
+
+      var reN = function (v) {
+        var e = JSON.parse(JSON.stringify(B.oxyBuildNightElement(good)));
+        e.hrv = Object.assign({}, e.hrv, { n: v });
+        return B.parseJSONL(JSON.stringify(e))[0].hrv.n;
+      };
+      T.eq('a stored HRV sample count of 0 reloads as 0', reN(0), 0);
+      T.eq('CONTROL · a count of 700 stays, and an absent count is null', [reN(700), reN(null)], [700, null]);
+
+      var REG = String((env.sources || {})['oxydex-registry.js'] || '');
+      if (!REG) T.skip('oxydex-registry.js source', 'sources not provided in this runner');
+      else
+        ['hrAsym', 'sqDrift'].forEach(function (id) {
+          var m = REG.match(new RegExp('\\n    ' + id + ": \\{[\\s\\S]*?goodDirection: '(\\w*)'"));
+          T.eq(id + ' is best in the middle, so the registry names no better side', m && m[1], 'neutral');
+        });
+    });
+
     group('OxyDex computeVO2maxEstimate — the formula and its refusals', 'oxydex-dsp · vo2max', function (T) {
       var O = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var B = (O && (O._bare || O)) || {};
       var fn = B.computeVO2maxEstimate;
       T.ok('OxyDex._bare.computeVO2maxEstimate reachable', typeof fn === 'function', 'export computeVO2maxEstimate from oxydex-dsp.js');
-      if (typeof fn === 'function') {
+      if (typeof fn !== 'function') return;
+      /* The record asks a hook who gave the age and the sex, and an earlier group can leave an entered profile
+         in the shared store. This group sets its own hook, so the record is the same alone and in a full run. */
+      var hooks0 = O.getHooks();
+      O.setHooks({
+        upVO2category: function () {
+          return { cat: 'Fair', pct: '10–25th', assumed: ['sex', 'age'], label: 'Fair (made-up tier)' };
+        }
+      });
+      try {
         var mkRows = function (n, hr, motion) {
           var out = [];
           for (var i = 0; i < n; i++) out.push({ hr: hr, motion: motion === undefined ? 0 : motion, spo2: 96 });
@@ -189499,6 +189596,7 @@
         // ── the formula, at a hand-derived point ──
         var r = fn(mkRows(1800, 60), HRV0, null, null, 49);
         T.ok('a 1800-row motion-free night yields an estimate', r != null, JSON.stringify(r));
+        T.eq('the record names the facts that nobody entered, from the hook of this group', (r || {}).vo2Assumed, ['sex', 'age']);
         T.eq('Tanaka HRmax = round(208 − 0.7·49) = 174', (r || {}).hrMax, 174);
         T.eq('Uth-Sørensen 15.3 × 174/60 = 44.4 ml/kg/min', (r || {}).vo2max != null ? (r || {}).vo2max : (r || {}).vo2est, 44.4);
         T.eq('HRrest is the 5th-percentile motion-free HR (all rows 60 ⇒ 60)', (r || {}).hrRest, 60);
@@ -189542,6 +189640,8 @@
         var rS = fn(spread, HRV0, null, null, 49);
         T.eq('spread night · HRrest is the 5th percentile (50), NOT the median (80)', (rS || {}).hrRest, 50);
         T.eq('spread night · 15.3 × 174/50 = 53.2 ml/kg/min', (rS || {}).vo2max != null ? (rS || {}).vo2max : (rS || {}).vo2est, 53.2);
+      } finally {
+        O.setHooks(hooks0);
       }
     });
 

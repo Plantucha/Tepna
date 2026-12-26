@@ -803,7 +803,7 @@
     hrAsym: {
       label: 'HR Asymmetry',
       unit: 'ratio',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'heuristic',
       cite: 'Mean rise of HR between adjacent samples / mean fall (oxydex-dsp.js computeHRAsymmetry); the 0.85 and 1.15 limits are the limits of this suite'
@@ -1132,7 +1132,7 @@
       label: 'Night drift',
       emittedAt: 'signalQuality.channels.spo2.drift.value',
       unit: 'ppm',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Ring clock rate against the host clock, from the reads of the ring clock log through DexClock.hostAxis (Clock Contract §7)'

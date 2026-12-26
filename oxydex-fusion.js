@@ -82,13 +82,20 @@ function _oxyNightWindow(n) {
   var dur = n.stats && n.stats.durationMin != null ? n.stats.durationMin : 0;
   return { a: n.t0Ms, b: n.t0Ms + dur * 60000 };
 }
+/* The start of an ECG export, or null. The file is input from outside: a start given as a text made `+` join it
+   to the length, so the window ended far in the future. Only a finite number is a start. */
+function _oxyEcgStart(ecg) {
+  var v = ecg && ecg.recording ? ecg.recording.startEpochMs : null;
+  return typeof v === 'number' && isFinite(v) ? v : null;
+}
 function _oxyEcgWindow(ecg) {
-  var rec = ecg && ecg.recording;
-  if (!rec || rec.startEpochMs == null) return null;
+  var rec = ecg && ecg.recording,
+    a = _oxyEcgStart(ecg);
+  if (a == null) return null;
   // ∅ as for the night: no recorded duration ⇒ no window (never a 0-minute one)
   var durMin = rec.durationMin != null ? rec.durationMin : rec.durationSec != null ? rec.durationSec / 60 : null;
-  if (durMin == null || !isFinite(durMin)) return null;
-  return { a: rec.startEpochMs, b: rec.startEpochMs + durMin * 60000 };
+  if (typeof durMin !== 'number' || !isFinite(durMin)) return null;
+  return { a: a, b: a + durMin * 60000 };
 }
 function oxyEcgForNight(n) {
   if (!n || !window._ecgByDate) return null;
@@ -106,7 +113,8 @@ function oxyEcgForNight(n) {
         ew = _oxyEcgWindow(ecg);
       // PAIRING needs only the start: an ECG with no recorded duration is matched by its start (a point), as it always
       // was. COVERAGE (oxyComputeFusion) is where the unknown end must refuse, so _oxyEcgWindow itself returns null.
-      if (!ew && ecg && ecg.recording && ecg.recording.startEpochMs != null) ew = { a: ecg.recording.startEpochMs, b: ecg.recording.startEpochMs };
+      var st = _oxyEcgStart(ecg);
+      if (!ew && st != null) ew = { a: st, b: st };
       if (!ew) {
         // ECG lacks a usable window → fall back to civil-date equality only
         if (k === n.date) {
@@ -409,7 +417,7 @@ function oxyComputeFusion(n, ecg) {
       surgesSeen++;
       // Clock §6 — a modern emitter writes absolute floating `tMs`; use it verbatim before any
       // reconstruction from the date-less `t` (F9: this site ignored it, cpapdex-coimport did not).
-      var ms = typeof ev.tMs === 'number' && isFinite(ev.tMs) ? ev.tMs : _oxyHHMMSStoMs(rec.startEpochMs, ev.t, prev);
+      var ms = typeof ev.tMs === 'number' && isFinite(ev.tMs) ? ev.tMs : _oxyHHMMSStoMs(_oxyEcgStart(ecg), ev.t, prev);
       if (ms != null) {
         surges.push(ms);
         prev = ms;
@@ -533,7 +541,7 @@ function oxyComputeFusion(n, ecg) {
   // aggregate OxyDex proxy. OxyDex's own REM/deep proxy is surfaced separately
   // as context (stageProxyCtx).
   var stageAgg = {}; // stage -> {sum,count,deepest}
-  var hasEcgStaging = !!(ecg.timeseries && Array.isArray(ecg.timeseries.sleepStages) && ecg.timeseries.sleepStages.length && rec.startEpochMs != null);
+  var hasEcgStaging = !!(ecg.timeseries && Array.isArray(ecg.timeseries.sleepStages) && ecg.timeseries.sleepStages.length && _oxyEcgStart(ecg) != null);
   for (var di = 0; di < desatMs.length; di++) {
     var stg = null;
     if (hasEcgStaging) {
@@ -846,9 +854,10 @@ function oxyEcgFusionSection(n, ecg) {
         '"><span class="efz-stagename">' +
         nm +
         '</span>' +
-        '<span class="efz-stagebar"><span class="efz-stagefill" style="width:' +
-        Math.max(w, 6) +
-        '%"></span></span>' +
+        '<span class="efz-stagebar">' +
+        // no recorded depth ⇒ no fill: the 6 % floor is for a small MEASURED depth
+        (a.deepest != null ? '<span class="efz-stagefill" style="width:' + Math.max(w, 6) + '%"></span>' : '') +
+        '</span>' +
         '<span class="efz-stageval">' +
         (a.measured ? '−' + a.deepest.toFixed(0) + '% deepest · −' + mean + '% mean · ' : 'depth not recorded · ') +
         a.count +

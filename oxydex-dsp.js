@@ -4800,6 +4800,10 @@
       }
     }
     night_obj.summary = computeSmartSummary(night_obj);
+    /* ∅ the cross-night trend drops an absent value, and it could not say why (board #25452 O2). Written only
+       when a value is absent, so a night with all seven keeps its export bytes. */
+    var _absent = oxyAbsentReasons(night_obj);
+    if (_absent) night_obj.absentReasons = _absent;
     /* THE CRITERION TRAVELS WITH THE NUMBER — but only when it is not the shipped one. `stats` and this
        object are serialized WHOLESALE into the export, so an always-present `odiCriterion` would move
        EVERY night's export bytes, including the committed provenance fixtures (the same reason
@@ -7213,6 +7217,30 @@
     });
 
     return { sleepEff: sleepEff, wasoWindows: wasoWindows, wasoPct: wasoPct, posShifts: posShifts };
+  }
+
+  /* Why each cross-night metric of a night is absent, keyed by the metric id of `oxydex-cross.js`, or null when
+     all seven have a value. Each cause is the refusal of the builder that wrote the null: no measured SpO₂ or
+     pulse sample, under 60 measured seconds for the ODI, no usable motion column, no component for the NSI,
+     and no recorded minutes for the PB index. An absent value whose cause is none of these gets no reason. */
+  function oxyAbsentReasons(n) {
+    var st = n.stats || {},
+      out = {},
+      noSpo2 = st.spo2MeasuredSec === 0;
+    if (!n.odi4 || n.odi4.rate == null) {
+      if (noSpo2) out.odi4 = 'no-measured-spo2';
+      else if (st.spo2MeasuredSec < 60) out.odi4 = 'under-60-measured-seconds';
+    }
+    if (st.meanSpo2 == null && noSpo2) out.meanSpo2 = 'no-measured-spo2';
+    if (st.t90pct == null && noSpo2) out.t90 = 'no-measured-spo2';
+    if (n.comp && n.comp.nsi == null && n.comp.nsiComponents === 0) out.nsi = 'no-measured-component';
+    if ((!n.motSleep || n.motSleep.sleepEff == null) && n.sleepWakeReason) out.sleepEff = n.sleepWakeReason;
+    if (st.meanHr == null) out.meanHr = 'no-measured-pulse';
+    var min = st.recordedMin != null ? st.recordedMin : st.durationMin;
+    if (n.osc && n.osc.episodeCount == null) {
+      if (noSpo2) out.pbIndex = 'no-measured-spo2';
+    } else if (n.osc && !(min > 0)) out.pbIndex = 'no-recorded-minutes';
+    return Object.keys(out).length ? out : null;
   }
 
   // 4. CROSS-SIGNAL — 4 combined SpO2+HR metrics
@@ -10733,7 +10761,7 @@
                 sdsd: obj.hrv.sdsd != null ? obj.hrv.sdsd : null,
                 sdsdReason: obj.hrv.sdsdReason || null,
                 maxHr: obj.hrv.maxHr != null ? obj.hrv.maxHr : null,
-                n: obj.hrv.n || null
+                n: obj.hrv.n != null ? obj.hrv.n : null
               }
             : null,
           spikes: (function () {
@@ -10871,6 +10899,7 @@
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
           sleepWake: (obj.newMetrics || {}).sleepWake || null,
+          ...(obj.absentReasons && typeof obj.absentReasons === 'object' ? { absentReasons: obj.absentReasons } : {}),
           ...((obj.newMetrics || {}).sleepWakeReason ? { sleepWakeReason: obj.newMetrics.sleepWakeReason } : {}),
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
@@ -11528,6 +11557,7 @@
       /* RICH ONLY, and per night for the reason `coverage` is: a quality claim describes ONE recording.
          A caller that does not ask gets the same bytes as before the key existed. */
       ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
+      ...(n.absentReasons ? { absentReasons: n.absentReasons } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -11695,8 +11725,9 @@
           node: 'OxyDex',
           conf: oxyDesatConf(d),
           /* roadmap §2/§3 — the event names the night that produced it: `inputHash` is the recording's
-             contentId, `evidenceRef` the attached acquisition envelope's session_id (null + reason on a
-             CSV/legacy input). `t`-only / ref-less legacy consumers keep working. */
+             contentId, `evidenceRef` the attached acquisition envelope's session_id (null on a CSV/legacy
+             input). The event carries no reason for a null: the measurement blocks of the same night do, as
+             `envelopeReason` and `inputReason`. `t`-only / ref-less legacy consumers keep working. */
           evidenceRef: n.acquisitionEvidence && n.acquisitionEvidence.session_id ? String(n.acquisitionEvidence.session_id) : null,
           inputHash: n.contentId != null ? n.contentId : null,
           /* `tMs` is the NADIR — the event's instant for scoring, and that stays the contract. But the
