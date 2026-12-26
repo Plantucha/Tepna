@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "3f41bad0d1d4"
+      "oxydex-dsp.js": "8949404d51eb"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "a5f8d4233b34"
+      "pulsedex-dsp.js": "e1615bb9ff2d"
     }
   },
   "yield": {
@@ -1123,11 +1123,25 @@
       "old": "5cfde43332da",
       "new": "a5f8d4233b34",
       "reason": "The label OTR became SNS/PSNS over pNN50 in the list of rows that carry a note on excluded beats. No calculation changed. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "oxydex-dsp.js",
+      "old": "3f41bad0d1d4",
+      "new": "8949404d51eb",
+      "reason": "The reader of the run sidecar takes an empty start or count field as a malformed row, not as sample 0. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "pulsedex-dsp.js",
+      "old": "a5f8d4233b34",
+      "new": "e1615bb9ff2d",
+      "reason": "The seam state gives null with the reason seam-sidecar-unreadable for a sidecar that nobody could read. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-25T17:05:50.692Z",
+  "measuredAt": "2026-12-25T23:01:13.934Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "82254ed950"
+    "commit": "84e98dfcfb"
   }
 }
