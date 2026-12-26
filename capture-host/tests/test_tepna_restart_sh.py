@@ -279,4 +279,18 @@ def test_restart_disarms_a_pending_deadman(tmp_path):
     r, calls = _run(tmp_path, "restart")
     assert r.returncode == 0
     assert "systemctl stop tepna-capture-deadman.timer" in calls
-    assert calls.index("deadman") < calls.index("systemctl restart"), "disarm before restarting"
+    order = [calls.index(c) for c in ("systemctl restart", "systemctl is-active", "deadman")]
+    assert order == sorted(order), f"disarm only after the check for `active`:\n{calls}"
+
+
+def test_a_refused_restart_keeps_the_deadman(tmp_path):
+    r, calls = _run(tmp_path, "restart", restart_rc=1)
+    assert r.returncode == 1
+    assert "systemctl restart" in calls and "deadman" not in calls
+
+
+def test_a_restart_that_does_not_come_up_keeps_the_deadman(tmp_path):
+    """The restart exits 0 and the unit is not active: the pending timer is what starts it again."""
+    r, calls = _run(tmp_path, "restart", state="failed")
+    assert r.returncode == 1
+    assert "systemctl is-active" in calls and "deadman" not in calls
