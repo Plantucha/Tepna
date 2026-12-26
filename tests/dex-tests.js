@@ -160538,6 +160538,8 @@
       T.eq('copies that differ in a shared value both stay, and are counted', bad.vals.length + ' ' + said(bad), '5 0|0|1|0');
       T.eq('…and copies that differ in a shared duration', said(parse([short, row(S, [60, 30, 60], [50, 51, 52])])), '0|0|1|0');
       T.eq('an absent sample in a dropped copy is counted once', parse([row(S, [60, 60], [50, null]), row(S, [60, 60, 60], [50, null, 52])]).samplesAbsent, 1);
+      var third = parse([long, other, row(S, [60, 60, 60, 60], [50, 99, 52, 53])]);
+      T.eq('a third copy joins the one of two different copies that it agrees with', third.vals.join() + ' ' + said(third), '50,50,51,99,52,52,53 1|3|1|0');
       var zones = parse([short, row('2026-03-28T23:00:00+02:00', [60, 60, 60], [50, 51, 52])]);
       T.eq('CONTROL · one wall time in two zones is two blocks', zones.vals.length + ' ' + said(zones), '5 0|0|0|0');
       T.eq('CONTROL · a file with no overlap has no sentence', W.overlapNote(parse([long])), null);
