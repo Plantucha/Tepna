@@ -139387,6 +139387,225 @@
       T.ok('a clean scan names what it examined in the verdict text', /0 added path\(s\) present in the base/.test(vc.why), vc.why);
     });
 
+    /* Board #27423 (verdict #27449): five ways in which wt-done removed a tree it must keep, or named one
+       it would not remove. Each leg has a control that passes, so a tool that refuses all of it reds. The
+       end-to-end legs run a COPY of the tool in a made-up repository, with a made-up `gh` first on PATH. */
+    group('wt-done — an unread PR, a later commit, a run by path, a lock: each keeps its tree, and the list agrees with the run', 'tools · wt-done · refusals', function (T) {
+      var W = env.wtDone;
+      if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !W || typeof W.laterCommitsLanded !== 'function') {
+        T.skip('needs Node child_process and tools/wt-done.mjs — not available in the browser lane', 'the group drives the real tool and git against a made-up repository, and the browser lane has no child_process');
+        return;
+      }
+      var fs = env.nodeFs,
+        P = env.nodePath;
+      var calls = [];
+      var says = function (text) {
+        return function (cmd, args, opts) {
+          calls.push({ cmd: cmd, args: args, opts: opts });
+          return text;
+        };
+      };
+      var down = function () {
+        throw Object.assign(new Error('Command failed'), { stderr: 'error connecting to api\nmore\n' });
+      };
+
+      // ── WD-1 · a failed read is UNREAD, an empty answer is "no PR" ──
+      T.eq('an empty answer is no PR', W.prFor('claude/x', says('[]')).state, null);
+      T.eq('the gh call names its repository by cwd', calls[0].opts && calls[0].opts.cwd, W.REPO_ROOT);
+      T.eq('an OPEN PR reads OPEN', W.prFor('claude/x', says('[{"state":"OPEN","mergedAt":null}]')).state, 'OPEN');
+      T.eq('an outage reads UNREAD', JSON.stringify([W.prFor('claude/x', down).state, W.prFor('claude/x', down).why]), '["UNREAD","error connecting to api"]');
+      T.eq('an answer that is not a list reads UNREAD', W.prFor('claude/x', says('{"message":"x"}')).state, 'UNREAD');
+      T.eq('--pr under an outage reads UNREAD', W.prByNumber(7, down).state, 'UNREAD');
+      T.eq('the tip search under an outage reads UNREAD', W.searchTip('a1', down).state, 'UNREAD');
+      T.eq('the batch of the list under an outage reads UNREAD', W.tipFinder(down)('a1').state, 'UNREAD');
+      calls = [];
+      var find = W.tipFinder(says('[{"number":5,"state":"MERGED","mergedAt":"2026-01-02T00:00:00Z","headRefOid":"a1","headRefName":"claude/y"}]'));
+      T.eq('the batch finds a PR by its tip', find('a1').number, 5);
+      T.eq('and a tip that no PR has reads no PR', find('b2').state, null);
+      T.eq('two tips cost one call', calls.length, 1);
+      var proofs = { landless: { ok: true, kind: 'empty', commitsAhead: 0, remoteRef: true }, pushed: { ok: true, remote: 'origin/x' }, landedElsewhere: { ok: true, why: 'all' } };
+      var V = function (o) {
+        return W.verdict(Object.assign({ prState: null, dirtyCount: 0, isMain: false }, o));
+      };
+      ['landless', 'pushed', 'landedElsewhere'].forEach(function (k) {
+        var one = {};
+        one[k] = proofs[k];
+        T.ok('control · ' + k + ' passes when GitHub answered "no PR"', V(one).ok === true, V(one).why);
+        one.prState = 'UNREAD';
+        one.prWhy = 'outage';
+        T.ok(k + ' does not stand in for an unread PR', V(one).ok === false && /outage/.test(V(one).why), V(one).why);
+      });
+      T.eq('origin holds the branch', W.onOrigin('x', says('a1\trefs/heads/x\n')), true);
+      T.eq('a longer name that ends the same is another branch', W.onOrigin('x', says('a1\trefs/heads/other/x\n')), false);
+      T.eq('an origin that does not answer is null, not absent', W.onOrigin('x', down), null);
+      var blind = V({ landless: { ok: false, why: 'x', commitsAhead: 2, remoteRef: null } }).why;
+      T.ok('and the refusal says so, with no flag offered', /could not be read/.test(blind) && !/is not on origin|--pushed|--landed/.test(blind), blind);
+
+      // ── WD-3 · an argument that is a path in the tree ──
+      var base = fs.mkdtempSync(P.join(env.nodeOs.tmpdir(), 'wtdone-ref-'));
+      var tree = P.join(base, 'tree');
+      var proc = P.join(base, 'proc');
+      var mk = function (pid, cwd, argv) {
+        var d = P.join(proc, String(pid));
+        fs.mkdirSync(d, { recursive: true });
+        if (cwd) fs.symlinkSync(cwd, P.join(d, 'cwd'));
+        fs.writeFileSync(P.join(d, 'stat'), pid + ' (n) S 1 ' + pid + ' 0 0');
+        fs.writeFileSync(P.join(d, 'cmdline'), argv.join('\0') + '\0');
+      };
+      mk(100, base, ['node', 'wt-done.mjs', tree]); // the scanner names the tree and is not a user
+      mk(201, base, ['node', P.join(tree, 'a.mjs')]);
+      mk(202, base, ['node', 'tree/a.mjs']);
+      mk(203, base, ['x', '--out=' + P.join(tree, 'o')]);
+      mk(204, null, ['node', P.join(tree, 'a.mjs')]); // no readable cwd
+      mk(301, base, ['node', tree + '-two/a.mjs']); // a sibling with a longer name
+      mk(302, null, ['node', 'tree/a.mjs']); // relative, and no cwd to count from
+      mk(303, base, ['node', 'a.mjs', '']);
+      var users = W.usersOfPath(tree, { procRoot: proc, self: 100 }).users.map(function (u) {
+        return u.pid;
+      });
+      T.eq('absolute, relative and =path arguments are users; the scanner and a sibling are not', users.sort().join(' '), '201 202 203 204');
+
+      // ── WD-6 · a lock is read ──
+      var wl = W.parseWorktrees('worktree /a\nbranch refs/heads/x\nlocked\n\nworktree /b\ndetached\nlocked by a bench\n\nworktree /c\ndetached\n');
+      T.eq('a lock is read, with and without a reason', JSON.stringify([wl[0].locked, wl[1].locked, wl[2].locked === undefined]), '["","by a bench",true]');
+      T.ok('a lock with no reason refuses', V({ locked: '', landless: proofs.landless }).ok === false, 'locked');
+
+      // ── the end-to-end repository ──
+      var root = P.join(base, 'e2e');
+      var repo = P.join(root, 'repo');
+      var bin = P.join(root, 'bin');
+      fs.mkdirSync(P.join(repo, 'tools'), { recursive: true });
+      fs.mkdirSync(bin);
+      var envv = Object.assign({}, process.env, { PATH: bin + ':' + process.env.PATH, PRS: root, GIT_CONFIG_GLOBAL: P.join(root, 'gitconfig'), XDG_CONFIG_HOME: root });
+      Object.keys(envv).forEach(function (k) {
+        if (/^GIT_/.test(k) && k !== 'GIT_CONFIG_GLOBAL') delete envv[k];
+      });
+      fs.writeFileSync(envv.GIT_CONFIG_GLOBAL, '[user]\n\tname = T\n\temail = t@e\n[commit]\n\tgpgsign = false\n');
+      var git = function (dir, args, date) {
+        var r = env.nodeSpawnSync('git', ['-C', dir].concat(args), { encoding: 'utf8', env: date ? Object.assign({}, envv, { GIT_COMMITTER_DATE: date }) : envv });
+        if (r.status !== 0) throw new Error('git ' + args.join(' ') + ': ' + r.stderr);
+        return r.stdout.trim();
+      };
+      var put = function (dir, rel, text, msg, date) {
+        fs.writeFileSync(P.join(dir, rel), text);
+        git(dir, ['add', '--', rel]);
+        git(dir, ['commit', '-q', '-m', msg], date);
+      };
+      ['wt-done', 'argv-guard', 'git-env'].forEach(function (n) {
+        fs.copyFileSync(P.join(W.REPO_ROOT, 'tools', n + '.mjs'), P.join(repo, 'tools', n + '.mjs'));
+      });
+      fs.writeFileSync(P.join(repo, 'tools', 'rebase-safe.mjs'), "for (const p of process.argv.slice(3)) console.log((p.endsWith('.gen') ? 'generated' : 'source') + '\\t' + p);\n");
+      fs.writeFileSync(P.join(repo, 'app.mjs'), 'export const LIMIT = 5;\n');
+      fs.writeFileSync(
+        P.join(bin, 'gh'),
+        '#!/bin/bash\n[ -n "$GH_DOWN" ] && { echo "error connecting to api" >&2; exit 1; }\ngit rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repository" >&2; exit 1; }\nh=\nwhile [ $# -gt 0 ]; do [ "$1" = --head ] && h=$2; shift; done\nf="$PRS/pr-${h##*/}.json"\nif [ -n "$h" ] && [ -f "$f" ]; then cat "$f"; else echo "[]"; fi\n',
+        { mode: 0o755 }
+      );
+      git(root, ['init', '-q', '--bare', '-b', 'main', 'origin.git']);
+      git(repo, ['init', '-q', '-b', 'main']);
+      git(repo, ['add', '.']);
+      git(repo, ['commit', '-q', '-m', 'base'], '2026-01-01T00:00:00Z');
+      git(repo, ['remote', 'add', 'origin', P.join(root, 'origin.git')]);
+      git(repo, ['push', '-q', 'origin', 'main']);
+      git(repo, ['fetch', '-q', 'origin']);
+      var add = function (n) {
+        git(repo, ['worktree', 'add', '-q', P.join(root, n), '-b', 'claude/' + n, 'origin/main']);
+        return P.join(root, n);
+      };
+      var pr = function (n, state, at) {
+        fs.writeFileSync(P.join(root, 'pr-' + n + '.json'), JSON.stringify([{ state: state, mergedAt: at }]));
+      };
+      var tool = function (args, more, cwd) {
+        var r = env.nodeSpawnSync(process.execPath, [P.join(repo, 'tools', 'wt-done.mjs')].concat(args), { cwd: cwd || repo, encoding: 'utf8', env: Object.assign({}, envv, more || {}) });
+        return { code: r.status, text: r.stdout + r.stderr };
+      };
+
+      // WD-1 end to end: the tree of an OPEN PR, whose branch is on origin
+      var a = add('aa');
+      put(a, 'n.mjs', 'export const x = 1;\n', 'x');
+      git(a, ['push', '-q', 'origin', 'claude/aa']);
+      pr('aa', 'OPEN', null);
+      var o1 = tool(['--pushed', a], { GH_DOWN: '1' });
+      T.ok('🔴 a gh outage with --pushed keeps the tree', fs.existsSync(a) && o1.code === 1 && /cannot read the PR state/.test(o1.text), o1.text);
+      var o2 = tool(['--pushed', a], {}, root);
+      T.ok('🔴 from outside a repository the PR reads OPEN and the tree stays', fs.existsSync(a) && /PR is OPEN/.test(o2.text), o2.text);
+      fs.rmSync(P.join(root, 'pr-aa.json'));
+      var o3 = tool(['--pushed', a], {}, root);
+      T.ok('control · with no PR and the branch on origin, --pushed removes it', !fs.existsSync(a) && o3.code === 0, o3.text);
+
+      // WD-2 end to end: three names landed by the squash, then commits after the merge
+      var AT = '2026-01-03T00:00:00Z';
+      var feat = 'export const new_name_one = 1;\nexport const new_name_two = 2;\nexport const new_name_three = 3;\n';
+      var d = add('dd');
+      put(d, 'feat.mjs', feat, 'feat', '2026-01-02T00:00:00Z');
+      put(repo, 'feat.mjs', feat, 'squash', AT);
+      git(repo, ['push', '-q', 'origin', 'main']);
+      pr('dd', 'MERGED', AT);
+      var later = function () {
+        return W.laterCommitsLanded(d, AT, {
+          base: 'refs/remotes/origin/main',
+          classify: function (ps) {
+            return new Map(
+              ps.map(function (p) {
+                return [p, /\.gen$/.test(p) ? 'generated' : 'source'];
+              })
+            );
+          }
+        });
+      };
+      T.ok('no commit after the merge: nothing to prove', later().ok === true, later().why);
+      git(d, ['commit', '-q', '--allow-empty', '-m', 'run CI again']);
+      put(d, 'b.gen', 'built\n', 'bundle');
+      T.ok('a commit with no file and a generated file need no name', later().ok === true && /2 later commit/.test(later().why), later().why);
+      var clean = git(d, ['rev-parse', 'HEAD']);
+      put(d, 'app.mjs', 'export const LIMIT = 9;\n', 'later work, never pushed');
+      var o4 = tool(['--landed', d]);
+      T.ok('🔴 --landed keeps a later commit that adds no name, and names its sha', fs.existsSync(d) && o4.text.indexOf(git(d, ['rev-parse', 'HEAD']).slice(0, 9)) > 0, o4.text);
+      git(d, ['reset', '-q', '--hard', clean]);
+      put(d, 'app.mjs', 'export const LIMIT = new_name_one + new_name_two * new_name_three;\n', 'logic with old names');
+      T.ok('🔴 names that the merged PR brought do not prove a later commit that uses them', later().ok === false && /adds no new name/.test(later().why), later().why);
+      git(d, ['reset', '-q', '--hard', clean]);
+      var more = 'export const late_name_one = 1;\nexport const late_name_two = 2;\nexport const late_name_three = 3;\n';
+      put(d, 'late.mjs', more, 'later names');
+      T.ok('later names that are not on main refuse', later().ok === false && /late_name_one/.test(later().why), later().why);
+      put(repo, 'late.mjs', more, 'they land');
+      git(repo, ['push', '-q', 'origin', 'main']);
+      T.ok('and they pass when main holds them', later().ok === true, later().why);
+      T.ok('a base that cannot be read refuses', W.laterCommitsLanded(d, AT, { base: 'refs/heads/none' }).ok === false, 'none');
+
+      // WD-5 end to end: the list and the run read the same facts
+      var e = add('ee');
+      put(e, 'only.md', 'the only copy\n', 'only', '2026-01-02T00:00:00Z');
+      pr('ee', 'MERGED', AT);
+      var rowOf = function (n) {
+        return (
+          tool(['--list'])
+            .text.split('\n')
+            .filter(function (l) {
+              return l.indexOf(P.join(root, n) + ' ') >= 0;
+            })[0] || ''
+        );
+      };
+      var row = rowOf('ee');
+      T.ok('🔴 the list keeps the tree that the run refuses', /^keep /.test(row) && /only\.md/.test(row), row);
+      T.ok('and the run refuses it with the same reason', tool([e]).text.indexOf(row.split(' — ')[1]) > 0, row);
+
+      // WD-6 end to end: one refusal of git does not end the run
+      var f1 = add('ff'),
+        f2 = add('fg'),
+        f3 = add('fh');
+      T.ok('control · an empty tree is REMOVABLE in the list', /^REMOVABLE /.test(rowOf('ff')), rowOf('ff'));
+      git(repo, ['worktree', 'lock', '--reason', 'a bench', f1]);
+      T.ok('🔴 a locked tree is kept in the list, with the reason', /^keep .*LOCKED \(a bench\)/.test(rowOf('ff')), rowOf('ff'));
+      var real = env.nodeSpawnSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+      fs.writeFileSync(P.join(bin, 'git'), '#!/bin/bash\ncase "$*" in *"worktree remove $NO_RM") echo "fatal: planted" >&2; exit 128;; esac\nexec ' + real + ' "$@"\n', { mode: 0o755 });
+      var o5 = tool([f1, f2, f3], { NO_RM: f2 });
+      T.ok('the locked tree and the tree that git refuses stay', fs.existsSync(f1) && fs.existsSync(f2) && /fatal: planted/.test(o5.text), o5.text);
+      T.ok('🔴 the next target is still examined and removed', !fs.existsSync(f3), o5.text);
+      T.ok('the run reports the failure with exit 1 and no stack', o5.code === 1 && !/node:internal|at main/.test(o5.text), o5.text);
+      fs.rmSync(base, { recursive: true, force: true });
+    });
+
     group('PPGDex §∅ — pinned spans: both extremes, marker-transparent, and the widening is DERIVED', 'ppgdex-dsp · absence-as-value', function (T) {
       var P = env.PPGDSP;
       if (!(P && typeof P.pinnedSpans === 'function' && typeof P.settlingWidenSec === 'function')) {

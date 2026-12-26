@@ -266,6 +266,7 @@
       "trio-batch mergeEcg carries deviceEpoch + timingSource across the merge :: trio-fold-merge source wired",
       "wt-done — `--landed` proves it by identifiers, and refuses when it examined too few :: needs tools/wt-done.mjs — not available in the browser lane",
       "wt-done — an added path the base never carried refuses, and a consumed changeset does not :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
+      "wt-done — an unread PR, a later commit, a run by path, a lock: each keeps its tree, and the list agrees with the run :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
       "wt-done — resolves its repository from its own location, not the shell cwd :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
       "wt-done — the INVOCATION is not a user, but a peer session is :: needs Node fs/os and tools/wt-done.mjs — not available in the browser lane",
       "wt-done — the tree count ignores a hiding config, an absent tree is named, and a detached primary stays (WD-1) :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
