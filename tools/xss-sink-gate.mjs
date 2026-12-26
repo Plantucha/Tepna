@@ -464,6 +464,12 @@ export const ALLOW = [
     match: "$('crossNightTable').innerHTML = !nRows",
     reason:
       'the ECGDex cross-night table, read when the page began to print the exported block. nRows is a counter, and with no row the sink gets an empty string. Each row holds a label and a unit from ECGCross.METRICS, numbers of crossNightBlock, the trend word of the envelope engine, and an SVG from lineChart over numbers. No recording name and no other text of a file enters a row.'
+  },
+  {
+    file: 'motiondex-render.js',
+    match: 'txt.innerHTML = reviewBannerHtml(review)',
+    reason:
+      'the review banner of MotionDex, read when its counts got a badge. reviewBannerHtml (this file) sends each sentence through esc, also the one that holds the build stamp and the date of the stored export. The one markup it adds is evBadge over two label literals of this file. A test gives it a build stamp with an img tag and reads the escaped text.'
   }
 ];
 
