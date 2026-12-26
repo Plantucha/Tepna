@@ -146191,6 +146191,48 @@
       T.ok('the export carries the reason beside the null', /stabilityReason: r\.validation\.stabilityReason \|\| null/.test(src), 'the key is gone');
     });
 
+    /* Tern #27721, section 4. A companion interval file has no time axis in common with the feet, so the
+       result must name that cause. Made-up pulse and made-up intervals, from the file text to the export. */
+    group('PpgDex — a companion interval file refuses the detector stability by name', 'ppgdex-dsp · validation · export · absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.buildSummaryExport !== 'function' || typeof P.parseDevicePPI !== 'function') {
+        T.ok('PPGDSP.buildSummaryExport and parseDevicePPI present', false, 'not exported');
+        return;
+      }
+      var stamp = function (ms) {
+        return new Date(Date.UTC(2026, 0, 1) + ms).toISOString().slice(0, 23);
+      };
+      var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 180 * 55; i++) {
+        var ms = (i * 1000) / 55;
+        var v = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * ms) / 1000) + 600 * Math.sin((4 * Math.PI * ms) / 1000));
+        rows.push([stamp(ms), Math.round(ms * 1e6), v, v + 50, v - 50, 400].join(';'));
+      }
+      var ppi = ['Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported;hr [bpm]'];
+      for (var k = 0; k < 178; k++) ppi.push([stamp(k * 1000), 1000 + (k % 3), 10, 0, 1, 1, 60].join(';'));
+      var dev = P.parseDevicePPI(ppi.join('\n'));
+      T.eq('the companion file gives its 178 intervals', Array.isArray(dev) ? dev.length : JSON.stringify(dev), 178);
+      var text = rows.join('\n');
+      var find = function (o) {
+        if (!o || typeof o !== 'object') return null;
+        if ('stabilityReason' in o) return o;
+        for (var key in o) {
+          var hit = find(o[key]);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      var rec = P.parsePPG(text);
+      rec.devicePPI = dev;
+      var res = P.analyze(rec, null);
+      var val = res.validation;
+      T.ok('CONTROL · the comparison with the companion file is usable', !!val && val.usable === true, JSON.stringify(val));
+      T.eq('the result names the cause beside its null', JSON.stringify([val.stability, val.stabilityReason, val.stabilityCounts]), '[null,"no-shared-time-axis",null]');
+      var out = find(P.buildSummaryExport(res, {}));
+      T.eq('the export names the same cause', out && out.stabilityReason, 'no-shared-time-axis');
+      T.eq('CONTROL · with no companion file, the export has no comparison and no cause', (find(P.buildSummaryExport(P.analyze(P.parsePPG(text), null), {})) || {}).stabilityReason || null, null);
+    });
+
     /* Tern #25122, section 5. The expected rMSSD by age is a formula of the app, and no study has
        confirmed it as a median. The page thus says "app estimate". */
     group('PpgDex — the expected rMSSD by age reads as an app estimate, not as a median', 'ppgdex-profile · text · evidence', function (T) {
