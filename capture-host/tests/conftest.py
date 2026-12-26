@@ -341,6 +341,11 @@ def _capture_events_are_not_leaked(request):
 # leaks left at teardown by legitimate tests: `_LAST_DATA` 4137, `_IDLE_TIMER_NAMED` 261, `_LAST_PULL_OK` 6.
 # A tripwire would convict all of them. (That sweep measured PRESENCE at teardown, not authorship — it
 # names the test that ran, not necessarily the one that wrote the key.)
+#
+# `ADAPTER` IS RESET HERE TOO (board #27865). It is a scalar, so it goes back to its module default `None`
+# rather than being cleared. `main()` and a failover write it, and two test files cleared it BEFORE each of
+# their own tests only, so their last test handed a pinned radio to whatever file the worker ran next. The
+# measured case: `rssi_poller` passes `refresh=True` to `resolve_hci` only with a pin set.
 _RUNNER_STATE_GLOBALS = ("_LAST_DATA", "_LAST_PULL_OK", "_IDLE_TIMER_NAMED", "_SILENT_BEHIND_LIVE")
 
 
@@ -354,9 +359,11 @@ def _runner_state_is_not_leaked():
 
     for _name in _RUNNER_STATE_GLOBALS:
         getattr(_capture, _name).clear()
+    _capture.ADAPTER = None
     yield
     for _name in _RUNNER_STATE_GLOBALS:
         getattr(_capture, _name).clear()
+    _capture.ADAPTER = None
 
 
 @_pytest.fixture(autouse=True)

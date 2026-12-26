@@ -147,7 +147,7 @@ def test_a_timed_row_has_no_event_and_the_edge_comes_before_it(tmp_path, monkeyp
 
 
 def test_an_edge_during_the_signal_read_comes_before_the_timed_row(tmp_path, monkeypatch):
-    async def hci(_a):
+    async def hci(_a, refresh=False):
         return "hci1"
 
     async def read(_a, _addr):
