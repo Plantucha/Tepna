@@ -70,6 +70,8 @@ examined, the other says something was and the rule does not bind. The validator
   or a `SHORTFALL` is exempt, because a control or a subgroup can miss when the main figure meets the line.
 - **One status** — `status` is the only field that decides. An added key named `verdict`, `outcome`,
   `state`, `result_status`, `overall` or `Status`, in any case of letters, must not hold a word of the enum.
+  The check reads these names at the top level only. A second status in `result`, under another name or
+  in another word passes, so a consumer reads `status` and no other field.
 - **`evidence`** — what a reader would open to re-derive the verdict: tool path, committed records,
   fixture globs. `PASS`, `FAIL` and `SHORTFALL` with an empty list are invalid — a claim with nothing
   to open.

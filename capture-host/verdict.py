@@ -58,6 +58,9 @@ _SHA = re.compile(r"[0-9a-f]{7,40}")
 _ISO_UTC = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?Z")
 #: A field with one of these names states a result, so a status word in it is a SECOND STATUS —
 #: `verdict.js RESULT_NAMES`. Lower case; the key is compared in any case.
+#: THE LIMIT: `validate` reads these names at the top level only, and only a text that is a status word. A
+#: second status below the top level, under another name, or in another word passes. Do not add names for such
+#: a shape, because the list can never be complete. `status` is the only field that decides.
 RESULT_NAMES = ("verdict", "outcome", "state", "result_status", "overall")
 NO_GIT_REASON = "the tree this ran in is not a git checkout (build_id.probe found no sha)"
 
