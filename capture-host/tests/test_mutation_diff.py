@@ -5809,3 +5809,49 @@ def test_a_refutation_without_two_detections_AND_a_named_test_is_refused(first, 
 
 def test_two_detections_with_a_named_witness_are_a_refutation():
     assert M.refutation_witnessed(1, 1, ["tests/a.py::t1"]) == (True, "")
+
+
+# ── the two limits of the gate step (Tern, board #26628) ─────────────────────────────────────────────
+def test_the_rests_count_the_clean_runs_in_the_step_limit_and_not_in_the_mutation_limit():
+    """`gate_rests` gives `(mutation rest, step rest)`. The mutation limit does not count the clean
+    runs (#3202). The step limit counts all of the time. A rest goes below zero and stays a number."""
+    from mutation_diff import gate_rests
+
+    # 1000 s into the step, 400 s of it in clean runs: 600 s of mutation time
+    assert gate_rests(1000.0, 400.0, 3300.0, 3300.0) == (2700.0, 2300.0)
+    # each argument has its own place: four different numbers give two different rests
+    assert gate_rests(50.0, 20.0, 100.0, 70.0) == (70.0, 20.0)
+    # past each limit: negative, never clamped
+    assert gate_rests(4000.0, 100.0, 3300.0, 3300.0) == (-600.0, -700.0)
+    # no clean run at all: the two rests differ only by the two limits
+    assert gate_rests(10.0, 0.0, 30.0, 25.0) == (20.0, 15.0)
+
+
+def test_the_limit_note_names_the_limit_with_the_smaller_rest_and_gives_the_times():
+    """A refusal names the limit that ended the run, with the step time and the mutation time."""
+    from mutation_diff import gate_limit_note
+
+    # clean runs took 1212 s of 3312 s: the step limit has the smaller rest
+    step = gate_limit_note(3312.4, 1212.0, 3300.0, 3300.0)
+    assert step == (
+        "limit: the step limit (3300s, clean runs in it); step time 3312s, mutation time 2100s, clean runs 1212s"
+    )
+    # a mutation limit below the step limit, and no clean run: the mutation limit has the smaller rest
+    mutation = gate_limit_note(650.0, 50.0, 500.0, 3300.0)
+    assert mutation == (
+        "limit: the mutation limit (500s, clean runs not in it); step time 650s, mutation time 600s, clean runs 50s"
+    )
+    # a tie names the step limit, because it is the outer one of the two
+    assert gate_limit_note(100.0, 0.0, 3300.0, 3300.0).startswith("limit: the step limit (3300s")
+    # one second apart on each side of the tie
+    assert gate_limit_note(100.0, 0.0, 3299.0, 3300.0).startswith("limit: the mutation limit (3299s")
+    assert gate_limit_note(100.0, 0.0, 3301.0, 3300.0).startswith("limit: the step limit (3300s")
+
+
+def test_the_shipped_limits_are_55_minutes_each():
+    """The numbers of the ruling. `tests/test_gate_limits_order.py` holds their order against the
+    job limit and the queue limit; this test holds the two values."""
+    import mutation_diff as _m
+
+    assert (_m.GATE_BUDGET_SEC, _m.GATE_STEP_SEC) == (3300, 3300)
+    assert (_m.QUEUE_START_WAIT_MIN, _m.JOB_PREP_MIN) == (24, 3)

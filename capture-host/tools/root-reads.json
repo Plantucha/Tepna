@@ -21,6 +21,15 @@
       ]
     },
     {
+      "path": ".mergify.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "CPAPDex.src.html",
       "found": [
         "traced"
@@ -37,6 +46,15 @@
     },
     {
       "path": "ECGDex.src.html",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "EEGDex.src.html",
       "found": [
         "traced"
       ],
@@ -123,6 +141,15 @@
       ]
     },
     {
+      "path": "breathing-rate-night.html",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "briefs/BLE-SNIFFER-DUTY-CYCLE-2026-09-07-BRIEF.md",
       "found": [
         "named"
@@ -171,6 +198,15 @@
       ]
     },
     {
+      "path": "clock-agreement-night.html",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "clock.js",
       "found": [
         "traced",
@@ -207,6 +243,15 @@
       ]
     },
     {
+      "path": "event-response-night.html",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "glucodex-dsp.js",
       "found": [
         "traced",
@@ -230,6 +275,15 @@
       "path": "index.html",
       "found": [
         "named"
+      ]
+    },
+    {
+      "path": "mask-leak-night.html",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
       ]
     },
     {
@@ -564,6 +618,20 @@
     },
     {
       "token": "hci1",
+      "how": [
+        "exec"
+      ],
+      "why": "not a file \u2014 an argv token a traced subprocess carried"
+    },
+    {
+      "token": "net/wlan0",
+      "how": [
+        "exec"
+      ],
+      "why": "not a file \u2014 an argv token a traced subprocess carried"
+    },
+    {
+      "token": "sys-net/wlan0",
       "how": [
         "exec"
       ],
