@@ -31,6 +31,7 @@ import { ECGUI } from './ecgdex-render.js';
     /* One entry for each ECG of each drop, in drop order: `{ parts, drop, started }`. The head is the
        one that loads. `drop` holds the sidecar lists of its own drop and says when they are read. */
     _loadQueue = [],
+    _dropTurn = Promise.resolve(), // settles when the newest drop has joined the queue
     _queueFails = [], // one sentence for each file of the queue that gave no result
     /* SAMPLE-VALIDITY-ENVELOPE §3.2 — `_ECGRUNS.txt` texts from this drop, keyed by the file's own
        FILENAME stamp. Filename, not a parsed t0Ms: the text has to reach parseECGText BEFORE a rec
@@ -2746,8 +2747,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (/OH1|VERITY/.test(key)) return 'OH1';
     return key.replace(/^POLAR_/, '').replace(/_/g, ' ');
   }
-  async function loadFiles(fileList) {
+  /* DROPS LOAD IN THE ORDER OF THE DROPS. A drop reads file headers before it joins the load queue, so
+     a slow older drop could join after a newer one and take the screen. Each drop now waits for the
+     one before it. The list is copied at once, because the file input empties it after the event. */
+  function loadFiles(fileList) {
     const files = Array.from(fileList || []);
+    const turn = _dropTurn.then(() => _loadDrop(files));
+    const next = () => {};
+    _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
+    return turn;
+  }
+  async function _loadDrop(files) {
     if (!files.length) return;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.

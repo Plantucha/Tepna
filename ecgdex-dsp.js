@@ -1747,8 +1747,7 @@
       for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
         if (j !== k && !spansGap[j] && sqi[j] >= sqiThr && (inRange(rr[j]) || steady[j])) seg.push(rr[j]);
       }
-      seg.sort((a, b) => a - b);
-      const med = seg.length ? seg[seg.length >> 1] : 0;
+      const med = seg.length ? median(seg) : 0;
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
       const rangeBad = sqi[k] < sqiThr || (!steady[k] && (nn[k] < 300 || nn[k] > 2000));
       const ectopic = med && dev > ectopyThr;
@@ -1801,9 +1800,8 @@
       for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
         if (!pairMark[j] && !corrected[j] && !spansGap[j]) seg.push(rr[j]);
       }
-      seg.sort((a, b) => a - b);
       if (seg.length) {
-        nn[k] = seg[seg.length >> 1];
+        nn[k] = median(seg);
         replaced[k] = 1;
       }
       pairMark[k] = 2;
@@ -6268,8 +6266,7 @@
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) {
         if (j !== i && (_rrInRange(vals[j]) || steady[j])) seg.push(vals[j]);
       }
-      seg.sort((a, b) => a - b);
-      const med = seg.length ? seg[seg.length >> 1] : 0;
+      const med = seg.length ? median(seg) : 0;
       meds[i] = med;
       hard[i] = !steady[i] && !_rrInRange(vals[i]) ? 1 : 0;
       old[i] = hard[i] || (med && Math.abs(vals[i] - med) / med > 0.2) ? 1 : 0;
@@ -7321,7 +7318,7 @@
       motionSeries.push({ x: +(((b + 0.5) * binSec + off) / 60).toFixed(2), y: +Math.sqrt(v / c).toFixed(1) });
     }
     const mvVals = motionSeries.map((p) => p.y),
-      mvMed = mvVals.length ? median(mvVals) : 0;
+      mvMed = median(mvVals); // ∅ null when no bin was measured: a 0 would read as a sensor that did not move
     // per-epoch movement + posture timeline
     const actSeries = [],
       postureSeries = [];
@@ -7380,7 +7377,7 @@
       postureBreakdown: _placed ? postureBreakdown : null,
       postureTransitions: _placed ? transitions : null,
       motionSeries: _placed ? motionSeries : null,
-      motionMedian: +mvMed.toFixed(1),
+      motionMedian: mvMed == null ? null : +mvMed.toFixed(1),
       activitySeries: _placed ? actSeries : null,
       activityMedian: _placed && actMed != null ? +actMed.toFixed(1) : null,
       ...(_placed && actMed == null ? { activityMedianReason: 'no epoch held 30 s of motion samples' } : {}),
@@ -8869,10 +8866,7 @@
     if (accEx && accEx.rracc) {
       (epochs || []).forEach((e) => {
         const w = accEx.rracc.filter((x) => x.conf === 'high' && x.tStartMin >= e.tMin && x.tStartMin < e.tMin + 5).map((x) => x.rr);
-        if (w.length) {
-          w.sort((a, b) => a - b);
-          at[e.tMin.toFixed(1)] = +w[w.length >> 1].toFixed(1);
-        }
+        if (w.length) at[e.tMin.toFixed(1)] = +median(w).toFixed(1);
       });
     }
     return at;
@@ -10791,7 +10785,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    var out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, comparable: false });
+    var out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, malformed: 0, comparable: false });
     var lines = String(text).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -10805,10 +10799,14 @@
       }
       if (/^Phone timestamp;/.test(line)) continue;
       var c = line.split(';');
-      if (c.length < 8) continue;
-      var st = parseTimestamp((c[0] || '').trim());
-      var dur = +c[5];
-      if (!st || !isFinite(dur) || dur < 0) continue;
+      /* A row that names no span is counted. The gap it stood for stays in the signal, so a reader
+         must be able to say how many there were. An empty duration is no duration: `+''` is 0. */
+      var st = c.length < 8 ? null : parseTimestamp((c[0] || '').trim());
+      var dur = c.length < 8 || !c[5].trim() ? NaN : +c[5];
+      if (!st || !isFinite(dur) || dur < 0) {
+        out.malformed++;
+        continue;
+      }
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;
     }
@@ -11370,6 +11368,7 @@
     } else if (_accRuns) {
       /** @type {any} */ (out)._runsSidecar = _accRuns;
       if (_accRuns.spans.length) /** @type {any} */ (out)._blankSpans = _accRuns.spans;
+      else if (_accRuns.malformed) /** @type {any} */ (out)._runsSidecarReason = 'the reader ran and placed no row: ' + _accRuns.malformed + ' malformed row(s)';
     }
     /* §3.2's idiom: the blocks ride on the row array itself, so every path that already carries
        `deviceACC` — the app's module global, `planCompanionGraft`, the `analyze` reshape — carries
@@ -11838,6 +11837,7 @@
           state: 'not-applicable',
           reason: 'this recording carries no motion companion, so no motion sidecar can apply to it'
         };
+      if (acc._runsSidecarReason) return { state: 'not-read', reason: acc._runsSidecarReason };
       if (acc._runsSidecar) return { state: 'read', reason: null };
       if (h.vendor) return { state: 'not-applicable', reason: h.naWhy('_ACCRUNS.txt') };
       return {
@@ -12464,7 +12464,12 @@
         }
       },
       sidecars: _ECG_SIDECAR_LEDGER.map(function (row) {
-        return _sqLedgerRow(row, r, _ECG_LANES);
+        var led = _sqLedgerRow(row, r, _ECG_LANES);
+        /* A `read` row carries no reason, and the page draws its label. So the count of the rows that
+           named no span goes in the label. */
+        var ar = row.lane === 'accRuns' && led.state === 'read' ? r.deviceACC._runsSidecar : null;
+        if (ar && ar.malformed) led.label += ' (' + ar.malformed + ' malformed row(s) skipped, so their gaps are not removed)';
+        return led;
       })
     };
   }

@@ -6741,8 +6741,9 @@
       for (var i = 0; i < n; i++) v.push(900 + 250 * Math.sin(i / 2) + (r() - 0.5) * 20);
       return v;
     };
-    /* The old rule, counted here: more than 20 % from the median of the in-range neighbours, 5 a side. */
-    var _jumpOld20 = function (v) {
+    /* The old rule, counted here: more than 20 % from the median of the in-range neighbours, 5 a side.
+       ECGDex takes the mean of the two middle values of an even count, and PulseDex takes the upper one. */
+    var _jumpOld20 = function (v, meanOfTwo) {
       var c = 0;
       for (var i = 0; i < v.length; i++) {
         var seg = [];
@@ -6750,7 +6751,8 @@
         seg.sort(function (x, y) {
           return x - y;
         });
-        var m = seg[seg.length >> 1];
+        var h = seg.length >> 1,
+          m = meanOfTwo && seg.length && seg.length % 2 === 0 ? (seg[h - 1] + seg[h]) / 2 : seg[h];
         if (m && Math.abs(v[i] - m) / m > 0.2) c++;
       }
       return c;
@@ -6830,7 +6832,7 @@
         return D.buildNN(times, v, sqi);
       };
       var sw = _jumpSwing(2000, 11),
-        old20 = _jumpOld20(sw),
+        old20 = _jumpOld20(sw, true),
         res = mk(sw);
       T.ok('ANTI-VACUITY · the smooth swing holds many beats 20 % from the local median', old20 >= 200, 'old-rule beats ' + old20);
       T.ok('the smooth swing keeps its real beats: at most 1 % corrected as ectopy', res.nEctopyCorrected <= 20, 'nEctopyCorrected ' + res.nEctopyCorrected + ', old rule ' + old20);
@@ -6842,9 +6844,9 @@
       var rp = mk(pv);
       T.ok('a premature beat in a quiet record is still corrected, with its pause', rp.corrected[500] === 1 && rp.corrected[501] === 1, 'corrected ' + rp.corrected[500] + ',' + rp.corrected[501]);
       var shortSw = _jumpSwing(80, 11);
-      T.eq('a swing of 80 beats keeps each beat, where the old rule replaced ' + _jumpOld20(shortSw), mk(shortSw).nEctopyCorrected, 0);
+      T.eq('a swing of 80 beats keeps each beat, where the old rule replaced ' + _jumpOld20(shortSw, true), mk(shortSw).nEctopyCorrected, 0);
       var tiny = _jumpSwing(25, 11);
-      T.ok('under 30 differences the old rule applies', _jumpOld20(tiny) > 0 && mk(tiny).nEctopyCorrected === _jumpOld20(tiny), String(mk(tiny).nEctopyCorrected));
+      T.ok('under 30 differences the old rule applies', _jumpOld20(tiny, true) > 0 && mk(tiny).nEctopyCorrected === _jumpOld20(tiny, true), String(mk(tiny).nEctopyCorrected));
       /* The ECGDex twin of PDJ-1 (Rook #18939, Tern #18983). Slow breathing in a short record, with no early beat. */
       [
         [0.1, 200, 120],
@@ -6861,7 +6863,7 @@
           t += v[i] / 1000;
         }
         var k = mk(v).nEctopyCorrected;
-        T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % corrected', k <= 0.02 * v.length && _jumpOld20(v) > 0.15 * v.length, 'corrected ' + k + ', old rule ' + _jumpOld20(v));
+        T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % corrected', k <= 0.02 * v.length && _jumpOld20(v, true) > 0.15 * v.length, 'corrected ' + k + ', old rule ' + _jumpOld20(v, true));
       });
       /* The short branch is for a swing only (Lark #20535, Tern #20540). Random intervals keep the old rule,
          or a record of noise loses its low-confidence mark. The irregular rhythm is made up: mean 650 ms,
@@ -6929,19 +6931,23 @@
             return a.corrected[k] === 1;
           }) &&
             a.correctionRate <= 15 &&
-            _jumpOld20(sway) > 50,
-          a.correctionRate + ' %, old rule ' + _jumpOld20(sway)
+            _jumpOld20(sway, true) > 50,
+          a.correctionRate + ' %, old rule ' + _jumpOld20(sway, true)
         );
         T.eq(
           'runs of 4 fast beats are no swing: the old rule stays and the record has the mark, record ' + seed,
           [mk(fast).nEctopyCorrected, D.hrvConfidence(100, mk(fast).correctionRate).low],
-          [_jumpOld20(fast), true]
+          [_jumpOld20(fast, true), true]
         );
       });
       /* The pair rule adds a mark or two of its own, so this reads the count and not the PulseDex flags. */
       var many = random(800, 3, hiss),
         nMany = mk(many).nEctopyCorrected;
-      T.ok('with 91 quiet differences the rule does not ask for a swing: 800 intervals of noise keep the jump test', nMany > 0 && nMany < 0.6 * _jumpOld20(many), nMany + ' of ' + _jumpOld20(many));
+      T.ok(
+        'with 91 quiet differences the rule does not ask for a swing: 800 intervals of noise keep the jump test',
+        nMany > 0 && nMany < 0.6 * _jumpOld20(many, true),
+        nMany + ' of ' + _jumpOld20(many, true)
+      );
       /* 120 beats with an early beat and its pause in each 12: the scale from all differences still finds them. */
       var ep = [],
         gp = _jumpRng(9),
@@ -75967,6 +75973,86 @@
       T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
+
+      /* a subscore that FAILED keeps its chip, with a dash and the reason; one that does not exist has none */
+      var chip = function (html, label) {
+        return (
+          html.split('<div class="readiness-subscore">').filter(function (c) {
+            return c.indexOf('<div class="rs-label">' + label + '</div>') >= 0;
+          })[0] || null
+        );
+      };
+      var night = { longRec: true, ambulatory: false };
+      var failed = [
+        ['CVHR/h', hero(Object.assign({ cvhr: { index: null, events: [], reason: '41 beats < 60' } }, night)), '41 beats &lt; 60'],
+        ['DFA α1', hero({ dfa1: null, dfa1Reason: 'fewer than 16 intervals <x>' }), 'fewer than 16 intervals &lt;x&gt;']
+      ];
+      failed.forEach(function (f) {
+        var c = chip(f[1], f[0]) || '';
+        T.ok(f[0] + ' that failed draws a dash with no grade', /<div class="rs-val neutral">—<\/div>/.test(c), c || 'no chip');
+        T.ok('…and its reason, escaped', c.indexOf('<div class="rs-label">' + f[2] + '</div>') >= 0, c || 'no chip');
+      });
+      T.eq('a CVHR/h with no reason draws no chip', chip(hero(Object.assign({ cvhr: { index: null, events: [] } }, night)), 'CVHR/h'), null);
+      T.eq('a DFA α1 with no reason draws no chip', chip(hero({ dfa1: null, dfa1Reason: null }), 'DFA α1'), null);
+      T.ok('CONTROL · a CVHR/h of 0 is a measurement', /rs-val neutral">0</.test(chip(hero(Object.assign({ cvhr: { index: 0, events: [] } }, night)), 'CVHR/h') || ''), 'no 0');
+    });
+
+    group('ECGDex medians — an even count takes the mean of the two middle values, and no value gives null', 'ecgdex-dsp · median · known-answer', function (T) {
+      var D = env.ECGDSP;
+      if (!D) {
+        T.skip('the ECGDex medians', 'ECGDSP is not in this runner');
+        return;
+      }
+      var nnOf = function (rr) {
+        var s = 0;
+        return D.buildNN(
+          rr.map(function (v) {
+            return (s += v / 1000);
+          }),
+          rr,
+          rr.map(function () {
+            return 1;
+          })
+        );
+      };
+      // five neighbours of 1000 ms and five of 1040 ms: the median is 1020, and the upper middle value is 1040
+      var spike = [1000, 1000, 1000, 1000, 1000, 2500, 1040, 1040, 1040, 1040, 1040];
+      T.eq('the local median that replaces an interval out of range', nnOf(spike).nn[5], 1020);
+      var pair = nnOf([1000, 1000, 1000, 1000, 880, 1160, 1040, 1040, 1040, 1040, 1040, 1040]);
+      T.eq('CONTROL · the long-short rule repaired the pair', pair.nLongShortCorrected > 0, true);
+      T.eq('the median that replaces the first interval of a long-short pair', pair.nn[4], 1020);
+      var dev = D.validateRR(
+        spike.map(function () {
+          return 1000;
+        }),
+        spike.map(function (v) {
+          return { rr: v };
+        })
+      );
+      T.eq('the same median in the series of the device', dev.devMean, 1020);
+      var at = function (rates) {
+        return D.accRespAt(
+          {
+            rracc: rates.map(function (v, i) {
+              return { conf: 'high', tStartMin: i, rr: v };
+            })
+          },
+          [{ tMin: 0 }]
+        )['0.0'];
+      };
+      T.eq('the motion breathing rate of an epoch, four values', at([18, 10, 14, 12]), 13);
+      T.eq('CONTROL · three values give the middle one', at([18, 10, 14]), 14);
+
+      var T0 = Date.UTC(2026, 0, 1, 22),
+        motion = function (v) {
+          var rows = [];
+          for (var i = 0; i < 4000; i++) rows.push({ x: v, y: v, z: v, tsMs: T0 + i * 40 });
+          return D.accAnalyze(rows, 25, T0, 160, []);
+        };
+      var hole = motion(NaN),
+        still = motion(500);
+      T.eq('a motion series with no point has no median', [hole.motionSeries.length, hole.motionMedian], [0, null]);
+      T.eq('CONTROL · a sensor that did not move has a measured median of 0', [still.motionSeries.length > 0, still.motionMedian], [true, 0]);
     });
 
     group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
@@ -85495,13 +85581,13 @@
            DFA 1.118 -> 1.086, sample entropy 1.008 -> 1.007, and the gappy twin 1.084 -> 1.072 and
            1.006 -> 1.004. The claim of the group is unchanged, and the DISCRIMINATOR below still
            holds both readings within 0.04 of the clean twin. */
-        T.eq('the clean twin is the reference · DFA α1', clean.dfa1, 1.086);
-        T.eq('the clean twin is the reference · sample entropy', clean.sampen, 1.007);
+        T.eq('the clean twin is the reference · DFA α1', clean.dfa1, 1.091);
+        T.eq('the clean twin is the reference · sample entropy', clean.sampen, 1.008);
         /* THE DEFECT IN TWO NUMBERS. Over the same generator and the same seed, one 60 s dropout
            took sample entropy from 1.008 to 0.003 — a reading that says "no complexity at all" —
            and lifted DFA α1 from 1.118 to 1.73, out of the 0.9-1.2 band the app grades against. */
-        T.eq('§∅ · the gappy twin now reads DFA α1 beside the clean one', gappy.dfa1, 1.072);
-        T.eq('§∅ · …and sample entropy beside it too', gappy.sampen, 1.004);
+        T.eq('§∅ · the gappy twin now reads DFA α1 beside the clean one', gappy.dfa1, 1.075);
+        T.eq('§∅ · …and sample entropy beside it too', gappy.sampen, 1.006);
         T.ok(
           '§∅ · THE DISCRIMINATOR · both readings sit within 0.04 of the clean twin',
           Math.abs(gappy.dfa1 - clean.dfa1) < 0.04 && Math.abs(gappy.sampen - clean.sampen) < 0.04,
@@ -85523,8 +85609,8 @@
            and only the Poincaré block read it. Now both statistics do. */
         var g900 = run(900, 400, 460);
         T.eq('ANTI-VACUITY · 900 s reaches three epochs, so this is the adopted-window road', g900.epochs.length, 3);
-        T.eq('the adopted window reads its own mask too · DFA α1', g900.dfa1, 1.026);
-        T.eq('…and sample entropy', g900.sampen, 0.919);
+        T.eq('the adopted window reads its own mask too · DFA α1', g900.dfa1, 1.027);
+        T.eq('…and sample entropy', g900.sampen, 0.917);
       }
 
       /* ── THE WIRING. A statistic that takes a mask the engine never hands it is the defect in a
@@ -102143,10 +102229,10 @@
         var m = app.match(new RegExp('\\n {2}(?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}(?=\\n)'));
         return m ? m[0] : null;
       };
-      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_processQueue', '_jobLive', '_finishJob', 'resetAll'];
+      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_loadDrop', '_processQueue', '_jobLive', '_finishJob', 'resetAll'];
       var parts = names.map(lift);
       T.ok(
-        'the nine functions are extractable',
+        'the ten functions are extractable',
         parts.every(Boolean),
         'missing: ' +
           names
@@ -102157,14 +102243,19 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[8].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
+      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
-        .slice(0, 8)
+        .slice(0, 9)
         .join('\n')
-        .replace('async function loadFiles', 'function* loadFiles')
+        .replace('async function _loadDrop', 'function* _dropSteps')
         .replace(/\bawait /g, 'yield ');
+      // the async body runs on the synchronous promise: each `yield` waits for the value it gives
+      body +=
+        '\nfunction _loadDrop(files) { return new Promise(function (res, rej) { var g = _dropSteps(files);' +
+        ' (function step(v) { var st; try { st = g.next(v); } catch (e) { return rej(e); }' +
+        ' if (st.done) return res(st.value); Promise.resolve(st.value).then(step, rej); })(); }); }';
 
       // a promise whose callbacks run in the turn that settles it
       var P = function (ex) {
@@ -102295,8 +102386,8 @@
             function (n) {
               return /_ECG/.test(n) ? 'ecg' : 'other';
             },
-          sniffEcgKind: function () {
-            return 'ecg';
+          sniffEcgKind: function (f) {
+            return f.sniff || 'ecg';
           },
           reportSkipped: function () {},
           mergeFileParts: function () {
@@ -102327,7 +102418,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _queueFails = [], _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
             body +
             '\nfunction reset() {' +
             clear +
@@ -102342,9 +102433,7 @@
           var files = [].slice.call(arguments).map(function (n) {
             return typeof n === 'string' ? { name: n, size: 10 } : n;
           });
-          var g = w.api.load(files),
-            st = g.next();
-          while (!st.done) st = g.next(st.value);
+          w.api.load(files);
         };
         // turn the timer until nothing waits; a card that throws ends its own timer only
         w.turn = function () {
@@ -102378,6 +102467,30 @@
       c.read(N(1), 'one');
       c.read(N(2), 'two');
       T.eq('control · two good files of one drop both load, in order, with no error', [c.shown, c.err, c.api.left()], [['one', 'two'], null, 0]);
+
+      /* a slow header read: the older drop still joins first, so the newer recording is the last one shown */
+      [
+        ['reads slowly', 'ecg', ['old', 'new']],
+        ['fails its header read', null, ['new']]
+      ].forEach(function (row) {
+        var settle,
+          slow = page();
+        slow.drop({
+          name: N(1),
+          size: 10,
+          sniff: new P(function (res, rej) {
+            settle = row[1] ? res : rej;
+          })
+        });
+        slow.drop(N(2));
+        settle(row[1] || new Error('header lost'));
+        // each pass gives a recording to the read that waits, whichever drop started it
+        for (var pass = 0; pass < 2; pass++) {
+          slow.read(N(2), 'new');
+          slow.read(N(1), 'old');
+        }
+        T.eq('an older drop that ' + row[0] + ': the newer drop is the recording on screen', slow.shown, row[2]);
+      });
 
       /* EQ-1 · a bad file first, then a good one: in the same drop, and in a later drop */
       [
@@ -110785,7 +110898,7 @@
       );
       // Anti-vacuity: a night with no sleep would satisfy every shape leg above with zeros.
       T.ok('rich: sleep.totalSleepMin is a positive number (the night staged)', !!(_sl && typeof _sl.totalSleepMin === 'number' && _sl.totalSleepMin > 0), _sl && _sl.totalSleepMin);
-      T.ok('rich: totalSleepMin is REM + NREM, rounded (Wake is not sleep)', !!(_sm && _sl.totalSleepMin === Math.round(_sm.REM + _sm.NREM)), _sm && _sl.totalSleepMin + ' vs ' + (_sm.REM + _sm.NREM));
+      T.ok('rich: totalSleepMin is REM + NREM, with no rounding (Wake is not sleep)', !!(_sm && _sl.totalSleepMin === _sm.REM + _sm.NREM), _sm && _sl.totalSleepMin + ' vs ' + (_sm.REM + _sm.NREM));
       T.ok(
         'rich: sleep.unstagedMin is a finite, non-negative number (PR 4548 added it)',
         !!(_sl && typeof _sl.unstagedMin === 'number' && isFinite(_sl.unstagedMin) && _sl.unstagedMin >= 0),
@@ -128590,6 +128703,33 @@
       );
       T.eq('a motion companion WITH one reads read, and names no reason', (ledgerOf(accRead, 'ACCRUNS') || {}).state + '/' + ((ledgerOf(accRead, 'ACCRUNS') || {}).reason === null), 'read/true');
       T.eq('CONTROL · the committed recording carries no companion, so the row is not-applicable', (ledgerOf(sq, 'ACCRUNS') || {}).state, 'not-applicable');
+
+      /* A ROW THAT NAMES NO SPAN IS COUNTED. The parser skipped a short row, a bad stamp and a bad
+         duration with no count, so the gap stayed in the signal and nothing said so. */
+      var HEAD = RUNS_TEXT.split('\n').slice(0, -4).join('\n') + '\n',
+        GOOD = '2026-06-10T22:00:01.000;X [mg];held;0;0;1000;0;0',
+        BAD = ['2026-06-10T22:00:02.000;X [mg]', 'no stamp;X [mg];held;0;0;1000;0;0', '2026-06-10T22:00:04.000;X [mg];held;0;0;-5;0;0', '2026-06-10T22:00:05.000;X [mg];held;0;0;;0;0'];
+      var motionOf = function (rowsText) {
+        var p = E.parseDeviceACC(ACC_TEXT, { runsText: HEAD + rowsText.join('\n') });
+        var t = tableOf(function (rec2) {
+          rec2.deviceACC = p.acc;
+          rec2.accFs = p.accFs;
+        });
+        return { sc: p.acc._runsSidecar, row: ledgerOf(t, 'ACCRUNS') || {}, cov: t.channels.acc.coverage.value };
+      };
+      var clean = motionOf([GOOD]),
+        some = motionOf([GOOD].concat(BAD)),
+        allBad = motionOf(BAD),
+        none = motionOf([]);
+      T.eq('a clean motion sidecar counts no malformed row, and its label is the plain one', clean.sc.malformed + '|' + clean.row.label, '0|Signal gaps — motion');
+      T.eq('one good row and four bad ones give one span and a count of four', some.sc.spans.length + '/' + some.sc.malformed, '1/4');
+      T.ok('…the row reads read, and the text the page draws gives the count', some.row.state === 'read' && /4 malformed row\(s\) skipped/.test(some.row.label), JSON.stringify(some.row));
+      T.eq(
+        'a sidecar with bad rows only reads not-read, with the count, and gives no coverage',
+        [allBad.row.state, allBad.row.reason, allBad.cov],
+        ['not-read', 'the reader ran and placed no row: 4 malformed row(s)', null]
+      );
+      T.eq('CONTROL · a sidecar with its rule and no row is a true zero, so it reads read', none.row.state + '/' + none.sc.malformed, 'read/0');
 
       /* 5c · THE ECG RUN AND SEAM LANES. `absent` is the box writing nothing, `not-read` is the reader
          running and placing no row, and `read` is a placed census — three states, of which the
