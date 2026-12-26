@@ -23289,6 +23289,15 @@
           '2 glycemic events · 288 readings'
         );
         T.eq('…and no count when the export carries none', SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 } }), '2 glycemic events');
+        var oxyNight = function (odi, mn) {
+          return { odi4: { rate: odi }, stats: { minSpo2: mn } };
+        };
+        var oxySum = function (nights) {
+          return SUM({ schema: { node: 'OxyDex' }, nights: nights });
+        };
+        T.eq('the OxyDex line of one night is unchanged', oxySum([oxyNight(4, 88)]), 'ODI 4 · minSpO₂ 88%');
+        T.eq('…two nights: the line says which night it shows', oxySum([oxyNight(4, 88), oxyNight(9, 70)]), 'night 1 of 2 · ODI 4 · minSpO₂ 88%');
+        T.eq('…and an absent lowest value has no unit', oxySum([oxyNight(4, null)]), 'ODI 4 · minSpO₂ —');
         T.eq('the HRVDex line prints its measurement count', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: { measurements: 41 } }), '1 events · 41 measurements');
         T.eq('…and an absent count is not 0 measurements', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: {} }), '1 events');
         T.eq('SignalOrchestrate · a PSL split name keeps its instant', FS('Polar_H10_AAAAAAAA_20260919_183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
@@ -49186,6 +49195,14 @@
         var _noRule = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\n' + iso(T0) + ';channel 0;100;0;9;1;1;stuck\n';
         T.eq('…and a sidecar with NO rule line (comparable:false, never a default min_run)', JSON.stringify(P._parsePinnedRuns(_noRule)), JSON.stringify(env.PPGDSP.parsePinnedRuns(_noRule)));
       } else T.ok('PPGDSP.parsePinnedRuns reachable for the parity compare', false, 'the two copies are ungated in this runner');
+      // ∅ An empty value field is an absent value, not a run held at 0 (Tern #25122). A written 0 stays 0.
+      var heldOf = function (v) {
+        var r = P._parsePinnedRuns(['# stream=ppg2w min_run=8', '2026-01-01T00:00:00;ch0;' + v + ';10;20;a;b;c'].join('\n'));
+        return [r.rows.length, r.rows.length ? r.rows[0].value : 'no row', r.malformed];
+      };
+      T.eq('∅ an empty value field gives null and keeps the run', heldOf(''), [1, null, false]);
+      T.eq('∅ …a field of spaces reads the same way', heldOf('  '), [1, null, false]);
+      T.eq('∅ …and a written 0 stays a value', heldOf('0'), [1, 0, false]);
       T.ok('no sidecar → null, never an empty observation', P._parsePinnedRuns(undefined) === null);
       /* ∅ ruling 2026-11-26 (board #9027): a PRESENT, EMPTY sidecar is a named refusal on both copies,
          and the parity gate reads it too — the writer stamps its header on open, so 0 bytes is a
@@ -61783,9 +61800,28 @@
       );
       T.ok('…a refused rate travels as null with its reason', axOf(regular).ppm === null && /^drawn-axis/.test(axOf(regular).ppmReason), JSON.stringify(axOf(regular)));
       T.ok('…and a night with no log carries no such key', !('hostAxis' in O.attachHostAxis({ recording: {} }, {}).recording));
+      // ∅ The app's key is always there: a refused axis names its reason.
+      var why = function (nights) {
+        var b = O.hostAxisBlock(nights);
+        return [b.ok, b.ppm, b.ppmReason];
+      };
+      T.eq('the export of a night with no log names the reason', why([{}]), [false, null, 'no-ring-clock-log']);
+      T.eq('…and so does an export of two nights, even when each has an axis', why([{ rtcDrift: d }, { rtcDrift: d }]), [false, null, 'multiple-nights']);
+      var few = O.rtcDrift(
+        nightOf(),
+        log(2, 10, function () {
+          return 1.2;
+        })
+      );
       T.ok(
-        'the app exports the same block, for one night only',
-        /hostAxis: nights\.length === 1 \? OxyDex\.attachHostAxis\(/.test((env.sources && env.sources['oxydex-app.js']) || ''),
+        '…a log with too few reads keeps its own reason and its count',
+        /^too-few-reads/.test(O.hostAxisBlock([{ rtcDrift: few }]).ppmReason) && O.hostAxisBlock([{ rtcDrift: few }]).anchors === 2,
+        JSON.stringify(O.hostAxisBlock([{ rtcDrift: few }]))
+      );
+      T.eq('…and one night with an axis gives the block of attachHostAxis', O.hostAxisBlock([{ rtcDrift: d }]), axOf(d));
+      T.ok(
+        'the app exports the same block, through the one function that also names a refusal',
+        /hostAxis: OxyDex\.hostAxisBlock\(nights\)/.test((env.sources && env.sources['oxydex-app.js']) || ''),
         'the app is the only road on which a night meets its log'
       );
       var attached = { stats: { startTs: T0, durationMin: 480 }, sqCensus: dead && O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]), _o2BinSource: true };
@@ -113101,7 +113137,7 @@
              blind the moment the strings were reworded — caught only because the ANTI-VACUITY count
              below is an assertion rather than a comment. Keying on the lead's SHAPE survives any
              rewording, which is the whole point of having a source leg. */
-          return /return n\.patScore \?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
+          return /return n\.patScore\b[^?]*\?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
         });
         T.ok('ANTI-VACUITY · the CS lead string is found by the scan (the UARS lead left with #25122 card 8)', leadLines.length === 1, leadLines.length + ' found');
         T.ok(
@@ -197707,7 +197743,18 @@
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The behavior protected is ensuring that the csScore field is properly initialized to 0 instead of causing a ru */
       {
         var out = NS._bare.computePatternScores(null);
-        T.eq('OxyDex._bare.computePatternScores(null) → out.csScore', JSON.stringify(out.csScore), '0');
+        // ∅ No input is no reading: the score is null since 2026-12-26 (it was 0, "no indicator met").
+        T.eq('OxyDex._bare.computePatternScores(null) → no indicator read', out, { csScore: null, csLabel: 'no indicator could be read', csRead: 0 });
+        // Readable inputs that meet no indicator keep the measured 0, with four indicators read.
+        var none = NS._bare.computePatternScores({ pbCycleLen: null }, { episodeCount: 0 }, { crcIdx: 0.9 }, [], { rate: 12 });
+        T.eq('…four read and none met is a measured 0', none, { csScore: 0, csLabel: '0/3 indicators', csRead: 4 });
+        // Six episodes with no pulse: the arousal and the coupling indicator have no answer.
+        var part = NS._bare.computePatternScores({ pbCycleLen: 60 }, { episodeCount: 6 }, { crcIdx: null, divergePct: null }, [], { rate: 12 });
+        T.eq('…a part that is read states its count', part, { csScore: 1, csLabel: '1/3 indicators (2 of 4 read)', csRead: 2 });
+        // An absent ODI-4 with six episodes has no answer; an ODI-4 of 12 rules the indicator out alone.
+        var odiOnly = NS._bare.computePatternScores(null, null, null, [], { rate: 12 });
+        T.eq('…one measured input that rules an indicator out is a reading', odiOnly, { csScore: 0, csLabel: '0/3 indicators (1 of 4 read)', csRead: 1 });
+        T.eq('…and an absent ODI-4 beside six episodes is not', NS._bare.computePatternScores(null, { episodeCount: 6 }, null, [], { rate: null }).csRead, 0);
       }
       /* mutant: bool && → ||  @ var periodic = best >= cfg.PB_MIN_CYCLES && cv !== null && cv < cfg.PB_MAX_CYCLE_CV;
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly identifies whether SpO2 data shows periodic patterns or not, distinguishing between tru */

@@ -510,8 +510,10 @@
     if (node === 'OxyDex' || (Array.isArray(exp.nights) && exp.nights[0])) {
       var nn = (exp.nights && exp.nights[0]) || {};
       var odi = nn.odi4 && nn.odi4.rate != null ? nn.odi4.rate : '—';
-      var mn = nn.stats && nn.stats.minSpo2 != null ? nn.stats.minSpo2 : '—';
-      return 'ODI ' + odi + ' · minSpO₂ ' + mn + '%';
+      var mn = nn.stats && nn.stats.minSpo2 != null ? nn.stats.minSpo2 + '%' : '—';
+      // The line reads the first night only, so an export of more nights says which one it shows.
+      var nN = Array.isArray(exp.nights) ? exp.nights.length : 0;
+      return (nN > 1 ? 'night 1 of ' + nN + ' · ' : '') + 'ODI ' + odi + ' · minSpO₂ ' + mn;
     }
     if (node === 'HRVDex' || (exp.recording && exp.recording.source === 'welltory')) {
       var nMeas = exp.recording && exp.recording.measurements;

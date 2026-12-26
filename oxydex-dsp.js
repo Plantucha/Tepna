@@ -2620,6 +2620,23 @@
     // ∅ `null < 3` is TRUE, so a refused ODI-4 scored the "low ODI despite high PB burden" point.
     if (odi4 && _has(odi4.rate) && odi4.rate < 3 && osc && osc.episodeCount >= 5) cs++;
     cs = Math.min(3, cs);
+    /* ∅ (row 2026-12-25-oxydex-gives-no-sign-for-an-unread-indicator-or-axis) — "no indicator was met" and
+       "no indicator could be read" both gave 0. An indicator is READ when its inputs decide the answer:
+       one measured input that rules it out is sufficient. With none read the score is null. */
+    var ep = osc && _has(osc.episodeCount) ? osc.episodeCount : null;
+    var odiRate = odi4 && _has(odi4.rate) ? odi4.rate : null;
+    var arousalMet = !!(
+      flags &&
+      flags.some(function (f) {
+        return f.code.indexOf('BLUNTED_AROUSAL') >= 0;
+      })
+    );
+    var csRead = [
+      !!(pbMet && pbMet.pbCycleLen != null) || (ep != null && ep < 1),
+      arousalMet || (ep != null && (ep < 6 || !!(cross && cross.divergePct != null))),
+      !!(cross && cross.crcIdx != null),
+      (odiRate != null && (odiRate >= 3 || ep != null)) || (ep != null && ep < 5)
+    ].filter(Boolean).length;
 
     /* THE LIKELIHOOD LADDER IS WITHDRAWN (OXYDEX-PB-OVERCALL-FOLLOWUPS §2).
        The CS ladder read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
@@ -2636,7 +2653,12 @@
        context line at the one-line impression, which the parent already tempered. */
     var csLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
     // The UARS count beside it left on 2026-12-25 (#25122 card 8): no source gives its criteria.
-    return { csScore: cs, csLabel: csLabels[cs] };
+    // The label states the count of read indicators only when it is short of the four.
+    return {
+      csScore: csRead ? cs : null,
+      csLabel: csRead ? csLabels[cs] + (csRead < 4 ? ' (' + csRead + ' of 4 read)' : '') : 'no indicator could be read',
+      csRead: csRead
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -3968,7 +3990,7 @@
            read the identical sentence twice ("… CS pattern indicators 3/3 — screening signal, no
            periodicity test; CS pattern indicators 3/3 — screening signal, no periodicity test."). The
            lead carries the count; the context line carries the caveat, once. */
-        return n.patScore ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
+        return n.patScore && n.patScore.csScore != null ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
       },
       hrnDip: function () {
         return n.hrnDip ? 'blunted nocturnal HR dip ' + n.hrnDip.hrnDip + '%' : 'HR dip unavailable';
@@ -12099,6 +12121,24 @@
     return out;
   }
 
+  /* ∅ The axis key of the app's export. It was undefined for two or more nights and for a night with no
+     log, so the JSON had no key, as in an older export. A refused axis is `ok: false` with no rate, and
+     `ppmReason` names the cause. */
+  function oxyHostAxisBlock(nights) {
+    var one = nights && nights.length === 1 ? nights[0] : null;
+    var made = one ? oxyAttachHostAxis({ recording: {} }, one).recording.hostAxis : null;
+    if (made) return made;
+    var d = one && one.rtcDrift ? one.rtcDrift : null;
+    return {
+      ok: false,
+      applied: false,
+      source: d ? 'ring-clock-log' : null,
+      anchors: d && d.anchors != null ? d.anchors : null,
+      ppm: null,
+      ppmReason: d ? d.reason || 'no-axis' : one ? 'no-ring-clock-log' : nights && nights.length ? 'multiple-nights' : 'no-night'
+    };
+  }
+
   /* Why a night is not built, by name (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason).
      `oxyComputeNight` answers null for each refusal, so its caller cannot tell an empty file from a
      coarse one. This names the reason: `no-rows`, `cadence-too-coarse` with the words of
@@ -12255,6 +12295,7 @@
   OxyDex.sqCensus = oxySqCensus;
   OxyDex.rtcDrift = _oxyRtcDrift;
   OxyDex.attachHostAxis = oxyAttachHostAxis;
+  OxyDex.hostAxisBlock = oxyHostAxisBlock;
   OxyDex.buildMeasurementBlocks = oxyBuildMeasurementBlocks;
   OxyDex.bundleCodeIdentity = oxyBundleCodeIdentity;
   OxyDex.buildGangliorEvents = oxyBuildGangliorEvents;
@@ -12387,7 +12428,9 @@
       var first = +c[3];
       var n = +c[4];
       var ch = (c[1] || '').trim();
-      var row = { stream: ch, value: +c[2], first: first, n: n };
+      // ∅ An empty value field is not a run held at 0: the run stays, and its value is null.
+      var held = /\S/.test(c[2]) && isFinite(+c[2]) ? +c[2] : null;
+      var row = { stream: ch, value: held, first: first, n: n };
       out.rows.push(row);
       if (!out.byChannel[ch]) out.byChannel[ch] = [];
       out.byChannel[ch].push(row);
