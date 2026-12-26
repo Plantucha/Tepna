@@ -1331,6 +1331,7 @@ import { CpapRender } from './cpapdex-render.js';
         var eb = $('exportBar');
         if (eb) eb.classList.remove('show');
         if (input) input.value = '';
+        setStatus(); // the last message described nights that are no longer loaded
       });
     // SELF-INGEST §5 — inject the "scrub for sharing" toggle into the export bar (default ON). JS-injected
     // so the .src.html shell (and thus buildHash) stays put; read at export time via window._cpapScrub.

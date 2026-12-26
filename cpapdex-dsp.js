@@ -1015,10 +1015,9 @@
     });
   }
   function complianceWindow(nights, nowMs) {
-    var DAY = 86400000;
     nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
-      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+      return n ? nightKey(n.t0Ms) : null;
     };
     var lastD = null,
       firstD = null;
@@ -1120,15 +1119,16 @@
       .map(function (x) {
         return x.n;
       });
-    /* ∅ THE X AXIS IS THE CALENDAR NIGHT OF `t0Ms`, never the position in the list, and the KPI says
-     hours per night. Two nights on one calendar day share an x, which OLS carries. A night with no
+    /* ∅ THE X AXIS IS `nightKey(t0Ms)`, never the position in the list and never the midnight day. A
+     mask put on at 00:20 belongs to the evening before, so the midnight day moved that night by one
+     and changed the slope. Two records of one night share an x, which OLS carries. A night with no
      stamp or no usage datum leaves the fit, and `usageTrend7dNights` publishes how many stayed.
      `usageTrend7dSpanDays` names the calendar span those nights cover, because a slope per night
      over 7 nights four days apart is not the claim a reader takes from "7d". */
     var win = chrono.slice(-7);
     var winUsage = win.map(usageH);
     var winDays = win.map(function (n) {
-      return n && n.t0Ms != null && isFinite(n.t0Ms) ? Math.floor(n.t0Ms / 86400000) : null;
+      return n ? nightKey(n.t0Ms) : null;
     });
     var fitDays = [];
     for (var wi = 0; wi < win.length; wi++) {
@@ -1136,7 +1136,7 @@
     }
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
-    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-night';
     /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
        Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
        every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the

@@ -91440,8 +91440,49 @@
       T.eq('CONTROL · a fitted run carries no refusal reason', D.buildLongitudinal(adjacentRun).usageTrend7dReason, null);
       /* ∅ Two nights on ONE calendar day give one x, so the fit has no slope to publish. */
       var sameDay = D.buildLongitudinal([risingAt(0, 4), { t0Ms: T0 + 3600000, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 5 }, sessions: [{}] }]);
-      T.eq('∅ two nights on one calendar day publish no slope', sameDay.usageTrend7d, null);
-      T.eq('∅ and the refusal names the calendar day', sameDay.usageTrend7dReason, 'one-calendar-day');
+      T.eq('∅ two records of one night publish no slope', sameDay.usageTrend7d, null);
+      T.eq('∅ and the refusal names the calendar night', sameDay.usageTrend7dReason, 'one-calendar-night');
+      /* 1d · "New" CLEARS THE STATUS LINE. The page has no exported handler, so this leg cuts the handler
+         out of the source and runs it over a stub page. */
+      var appSrc = (env.sources || {})['cpapdex-app.js'] || '';
+      var from = appSrc.indexOf("again.addEventListener('click', function () {");
+      var to = appSrc.indexOf('\n      });', from);
+      if (from < 0 || to < 0) T.ok('"New" handler found in cpapdex-app.js', false, 'the slice found no handler');
+      else {
+        var said = ['Loaded 3 nights'];
+        var cleared = 0;
+        var body = appSrc.slice(appSrc.indexOf('{', from) + 1, to);
+        new Function('clearLoaded', 'global', 'window', 'document', '$', 'input', 'setStatus', body)(
+          function () {
+            cleared++;
+          },
+          {},
+          {},
+          { body: { classList: { remove: function () {} } } },
+          function () {
+            return null;
+          },
+          null,
+          function (m) {
+            said.push(m || '');
+          }
+        );
+        T.eq('CONTROL · "New" clears the loaded nights once', cleared, 1);
+        T.eq('"New" leaves no status message of the nights it removed', said[said.length - 1], '');
+      }
+      /* 1c · THE AXIS IS THE NIGHT, NOT THE MIDNIGHT DAY (board #26395, CD-4). T0 is 22:00. A mask put
+         on at 00:20 belongs to the evening before. */
+      var lateRun = adjacentRun.map(function (n, i) {
+        return i % 2 ? Object.assign({}, n, { t0Ms: n.t0Ms + 140 * 60000 }) : n;
+      });
+      var late = D.buildLongitudinal(lateRun);
+      T.eq('CD-4 · a mask put on at 00:20 every second night keeps the slope and the span', [late.usageTrend7d, late.usageTrend7dSpanDays], [0.1, 7]);
+      var lastLate = D.buildLongitudinal([risingAt(0, 4), risingAt(1 + 140 / 1440, 5)]);
+      T.eq('CD-4 · a late last night is the next night, so 1 h more is 1 h per night over 2 nights', [lastLate.usageTrend7d, lastLate.usageTrend7dSpanDays], [1, 2]);
+      var twoNightsOneDay = D.buildLongitudinal([risingAt(-1 + 130 / 1440, 5), risingAt(110 / 1440, 6)]);
+      T.eq('CD-4 · 00:10 and 23:50 of one date are two nights, and they have a slope', [twoNightsOneDay.usageTrend7d, twoNightsOneDay.usageTrend7dReason], [1, null]);
+      var oneNightTwoDays = D.buildLongitudinal([risingAt(110 / 1440, 5), risingAt(140 / 1440, 6)]);
+      T.eq('CD-4 · 23:50 and 00:20 are one night on two dates, and they have none', [oneNightTwoDays.usageTrend7d, oneNightTwoDays.usageTrend7dReason], [null, 'one-calendar-night']);
       /* ∅ A night with no stamp carries no calendar position, so it never borrows a neighbour's. */
       var noStamp = D.buildLongitudinal([{ t0Ms: null, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 4 }, sessions: [{}] }, risingAt(1, 5)]);
       T.eq('∅ a night with no stamp leaves the fit', noStamp.usageTrend7dNights, 1);
@@ -91512,9 +91553,9 @@
         /* The usage-trend tile states the nights the slope fitted and the calendar span they cover,
            because a slope per night over nights four days apart is not the claim "7d" makes. */
         var spacedHist = CR.renderHistory([risingAt(0, 4), risingAt(4, 4.4), risingAt(8, 4.8)]);
-        T.ok('the usage-trend tile names its fitted nights and calendar span', /3 nights over 9 calendar days/.test(spacedHist), 'the tile stated the slope with no span');
+        T.ok('the usage-trend tile names its fitted nights and calendar span', /3 nights over 9 calendar nights/.test(spacedHist), 'the tile stated the slope with no span');
         var sameDayHist = CR.renderHistory([risingAt(0, 4), { t0Ms: T0 + 3600000, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 5 }, sessions: [{}] }]);
-        T.ok('∅ and it prints the refusal reason rather than a slope', /one-calendar-day/.test(sameDayHist));
+        T.ok('∅ and it prints the refusal reason rather than a slope', /one-calendar-night/.test(sameDayHist));
       } else {
         T.skip('CpapRender.renderHistory', 'cpapdex-render.js not co-loaded in this runner');
       }

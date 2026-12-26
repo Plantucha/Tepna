@@ -1372,7 +1372,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (lng.usageTrend7d == null) return lng.usageTrend7dReason || 'not fitted';
     var n = lng.usageTrend7dNights,
       span = lng.usageTrend7dSpanDays;
-    return n + (n === 1 ? ' night' : ' nights') + (span != null ? ' over ' + span + (span === 1 ? ' calendar day' : ' calendar days') : '');
+    return n + (n === 1 ? ' night' : ' nights') + (span != null ? ' over ' + span + (span === 1 ? ' calendar night' : ' calendar nights') : '');
   }
 
   /* ∅ Tern batch 180 (219 T1) — THE TILE NAMES THE BASIS OF THE MEAN. A residual-AHI mean is a
