@@ -2,6 +2,9 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 import os
 import shutil
+import time
+
+import pytest
 
 import diskguard
 
@@ -501,3 +504,119 @@ def test_tree_bytes_counts_one_file_with_two_names_once(tmp_path):
     os.link(root / "a" / "one", root / "b" / "second-name")
     _sparse(root / "b" / "same-size", 5000)
     assert diskguard.tree_bytes(str(root)) == 10_000
+
+
+# ── a step of the wall clock does not settle a night that still records (Heron, board #27122) ────────
+
+
+class _Clocks:
+    """A wall clock that can step and a monotonic clock that cannot."""
+
+    def __init__(self):
+        self.t, self.step = 0.0, 0.0
+        self.clock = diskguard.SteppedClock(lambda: 1_000_000.0 + self.t + self.step, lambda: 50.0 + self.t)
+
+    def now(self, settle=600):
+        return self.clock.now(settle) - 1_000_000.0
+
+
+def test_a_step_ahead_keeps_the_earlier_time_for_one_settle_time_and_no_longer():
+    c = _Clocks()
+    c.t = 100.0
+    assert c.now() == 100.0
+    c.step = 7200.0
+    assert c.now() == 100.0
+    c.t = 699.0
+    assert c.now() == 699.0
+    c.t = 700.0  # one settle time after the step was seen
+    assert c.now() == 7900.0
+
+
+def test_a_step_before_the_first_question_is_seen():
+    c = _Clocks()
+    c.step = 7200.0
+    assert c.now() == 0.0
+
+
+def test_the_settle_time_of_each_question_decides_how_long_the_step_counts():
+    c = _Clocks()
+    c.step = 7200.0
+    c.now()
+    c.t = 300.0
+    assert (c.now(200), c.now(300), c.now(301)) == (7500.0, 7500.0, 300.0)
+
+
+def test_two_steps_ahead_keep_the_earliest_time_and_each_ends_by_itself():
+    c = _Clocks()
+    c.step = 1000.0
+    assert c.now() == 0.0
+    c.t, c.step = 400.0, 3000.0
+    assert c.now() == 400.0
+    c.t = 600.0  # the first step ends; the second one was seen at 400
+    assert c.now() == 1600.0
+    c.t = 1000.0
+    assert c.now() == 4000.0
+
+
+def test_the_clock_keeps_the_last_16_steps_and_forgets_the_one_before_them():
+    """A clock that steps at each question must not make the list grow without an end."""
+    c = _Clocks()
+    for n in range(1, 17):
+        c.step = 1000.0 * n
+        assert c.now() == 0.0
+    c.step = 17_000.0
+    assert c.now() == 1000.0
+
+
+def test_a_step_back_changes_nothing():
+    c = _Clocks()
+    c.step = -7200.0
+    assert c.now() == -7200.0
+
+
+@pytest.mark.parametrize("move, seen", [(5.0, False), (5.5, True)])
+def test_a_move_up_to_the_limit_is_no_step_and_slow_moves_do_not_add_up(move, seen):
+    c = _Clocks()
+    c.step = move
+    assert c.now() == (0.0 if seen else move)
+    if not seen:
+        c.step = 2 * move  # each move is measured from the last question, so a slew is never a step
+        assert c.now() == 2 * move
+
+
+def test_a_recording_night_stays_active_after_a_step_ahead_and_an_old_night_stays_settled(tmp_path, monkeypatch):
+    """The row: a clock 2 h ahead and a settle time of 30 min. A finished night does not become active."""
+    cap = tmp_path / "captures"
+    c = _Clocks()
+    for name, mtime in (("2026-07-19", 1_000_000.0 - 60), ("2026-07-18", 1_000_000.0 - 40_000)):
+        (cap / name).mkdir(parents=True)
+        f = cap / name / "ECG.txt"
+        f.write_text("x")
+        os.utime(f, (mtime, mtime))
+    monkeypatch.setattr(diskguard, "_CLOCK", c.clock)
+    assert diskguard.active_nights(str(cap), 1800) == {"2026-07-19"}
+    c.step = 7200.0
+    assert diskguard.active_nights(str(cap), 1800) == {"2026-07-19"}
+    c.t = 1739.0
+    assert diskguard.active_nights(str(cap), 1800) == {"2026-07-19"}
+    c.t = 1740.0  # 30 min after its last write: the night settles at its true time
+    assert diskguard.active_nights(str(cap), 1800) == set()
+
+
+def test_the_clock_of_the_process_gives_the_wall_clock():
+    before = time.time()
+    assert before <= diskguard._CLOCK.now(600) <= time.time()
+
+
+def test_a_step_that_another_thread_sees_during_the_question_does_not_break_the_answer():
+    """Worker threads ask the one clock of the process. Here the append comes exactly in the walk of the steps."""
+    clock = diskguard.SteppedClock(wall=lambda: 1000.0, mono=lambda: 100.0)
+
+    class Seen(float):
+        def __rsub__(self, mono):
+            clock._left.append((100.0, 800.0))  # the step of the other thread
+            return mono - float(self)
+
+    clock._left.append((Seen(90.0), 850.0))
+    clock._left.append((95.0, 840.0))
+    assert clock.now(60.0) == 940.0

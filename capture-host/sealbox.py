@@ -28,12 +28,14 @@ from __future__ import annotations
 import contextlib
 import datetime as _dt
 import hashlib
+import hmac
 import html
 import importlib
 import json
 import logging
 import os
 import re
+from typing import Any
 import socket
 
 from cryptography.hazmat.primitives import serialization
@@ -352,18 +354,35 @@ def captured_signature(night_dir: str) -> dict:
     return {"files": files, "bytes": size, "records": records}
 
 
-def sealed_signature(verdict_path: str, header: dict) -> dict | None:
-    """The `captured_signature` recorded by the write that produced the standing seal. None when no record
-    speaks for THIS revision: a seal from before the field, a record a later refusal replaced, or a record
-    beside a seal that an operator restored. The caller then compares the header's own counts."""
+def captured_names(night_dir: str, card_key: bytes) -> list[str]:
+    """One keyed digest per captured file name, sorted. `captured_signature` holds totals only, so a night
+    that lost one file and got a larger one looked like growth, and its re-issue dropped the lost file.
+
+    A DIGEST AND NOT THE NAME: the record is plain text beside an encrypted seal, it goes to each copy target,
+    and a capture name holds the device id. The key is the card key of the seal, so only a holder of the card
+    can test a name. A `.part` or a `.tmp` name is a write in progress that its finished name replaces, so it does not count."""
+    return sorted(
+        hmac.new(card_key, b"tepna-captured-name:" + os.fsencode(rel), hashlib.sha256).hexdigest()[:16]
+        for rel, _path in _seal._night_files(night_dir)
+        if rel not in _nightarchive._BOX_DERIVED and not rel.endswith((".part", ".tmp"))
+    )
+
+
+def sealed_record(verdict_path: str, header: Any) -> dict | None:
+    """The `result` of the write that produced the standing seal, or None when no record speaks for THIS
+    revision: a seal from before the counts, or a record beside a seal that an operator restored. A later refusal writes its own object to the same path and carries this one as `standing`:
+    without it the refusal of a smaller night held for one pass, and the next pass replaced the seal."""
     try:
         with open(verdict_path, encoding="utf-8") as fh:
             result = json.load(fh)["result"]
-        if result["revision"] != header["revision"]:
-            return None
-        return result["captured"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None  # no readable record is an absent one: the header's counts decide
+        result = result.get("standing", result)
+        # a header that could not be read this time names no revision: the record is kept, and the next pass that
+        # reads the seal compares it
+        revision = header.get("revision", result["revision"])
+        return result if result["revision"] == revision and "captured" in result else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        # no readable record is an absent one: the header's counts decide. No seal (`header` is None) has no record.
+        return None
 
 
 def existing_header(seal_path: str) -> dict | None:
@@ -432,7 +451,7 @@ def seal_or_reissue(
       FAIL            the freshly written seal did NOT verify — the temp file is removed, the previous
                       seal (if any) is kept, and the reason is the reader's refusal kind
       NOT_RUN         a precondition is missing (the night has no files; the night's keyId is not in
-                      the store)
+                      the store); the record of a standing seal stays in place, as for NOT_APPLICABLE
       UNKNOWN         the sealer raised
     """
     final = os.path.join(outbox, f"{box_id}-{night}.tepna")
@@ -455,7 +474,15 @@ def seal_or_reissue(
             commit=commit,
         )
 
+    # A refusal goes over the record of the standing seal, so it carries that record. A NOT_RUN can carry no
+    # result (the verdict contract), so with a record to keep it is returned and not written.
+    standing = sealed_record(vpath, header)
+
     def _emit(status, result, reason, checked=1):
+        if status == "NOT_RUN" and standing is not None:
+            return _obj(status, None, reason, checked)
+        if status != "PASS" and standing is not None:
+            result = {**(result or {}), "standing": standing}
         obj = _obj(status, result, reason, checked)
         try:
             _verdict.write(vpath, obj)
@@ -489,10 +516,24 @@ def seal_or_reissue(
             "so it is NOT replaced",
             checked=0,
         )
+    # BEFORE the two "nothing to do" answers: a night that lost one file and got another of the same size has
+    # equal totals, and the answer "still matches" hid the loss.
+    if header is not None:
+        ck = card_key_for(store, int(header["keyId"]))
+        names = captured_names(night_dir, ck) if ck is not None else None  # no key: the counts decide
+        shrunk = _shrunk(header, standing, captured, names, n_files)
+        if shrunk is not None:
+            return _emit(
+                "UNKNOWN",
+                None,
+                f"the night holds fewer {shrunk} than seal revision {header['revision']} — a delete that stopped "
+                "half way leaves this, so the complete seal is NOT replaced: only an operator re-seals a smaller night",
+                checked=0,
+            )
     # A header without its counts cannot show the seal is current: a missing count matches nothing (∅), it is
     # not compared as a -1 that only happens never to equal a real count.
     seen_files, seen_bytes = (header or {}).get("files"), (header or {}).get("bytes")
-    if header is not None and sealed_signature(vpath, header) == captured:
+    if header is not None and (standing or {}).get("captured") == captured:
         return _obj(
             "NOT_APPLICABLE",
             None,
@@ -513,15 +554,6 @@ def seal_or_reissue(
             "NOT_APPLICABLE",
             None,
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
-        )
-    shrunk = _shrunk(header, sealed_signature(vpath, header), captured, n_files) if header is not None else None
-    if header is not None and shrunk is not None:
-        return _emit(
-            "UNKNOWN",
-            None,
-            f"the night holds fewer {shrunk} than seal revision {header['revision']} — a delete that stopped "
-            "half way leaves this, so the complete seal is NOT replaced: only an operator re-seals a smaller night",
-            checked=0,
         )
     revision = 1 if header is None else int(header["revision"]) + 1
     if header is None:
@@ -550,6 +582,7 @@ def seal_or_reissue(
             f"before the seal, so the night's close instant cannot be measured",
             checked=0,
         )
+    names = captured_names(night_dir, card_key)  # before the seal, as the counts are
     # A first seal goes to a temp name as well (Shrike report 844 F1): written to its final name, it sat
     # in the synced outbox before the reader verified it, and a FAIL unlinked a file a client may hold.
     target = final + (".part" if header is None else ".rev.part")
@@ -581,6 +614,7 @@ def seal_or_reissue(
         "files": n_files,
         "bytes": n_bytes,
         "captured": captured,
+        "names": names,
         "fingerprint": fp,
         "reader": check.get("status"),
         "sha256": seal_sha,
@@ -608,18 +642,27 @@ def seal_or_reissue(
     return _emit("PASS", result, None)
 
 
-def _shrunk(header: dict, sealed: dict | None, captured: dict, n_files: int) -> str | None:
+def _shrunk(header: dict, standing: dict | None, captured: dict, names: list[str] | None, n_files: int) -> str | None:
     """What the night lost since its seal, as words for the reason (`captured files (4 of 6)`), or None.
 
     A re-issue replaces the standing seal, and the seal is the record that stays after retention removes
     the night. `prune_old_nights` can stop half way through a night (a permission error), and a re-issue
     of what remains replaced the complete seal with a smaller one (Heron, read 30 B1). The write-time
     record names the captured counts of the seal. With no record for this revision, the header's file
-    count decides, and not its bytes: those include the box's own records, which a re-judge rewrites."""
+    count decides, and not its bytes: those include the box's own records, which a re-judge rewrites.
+
+    THE NAMES DECIDE AS WELL: one lost file beside a new larger one lowers neither total. A record from before
+    the names holds counts only, and so does a night whose card key the store no longer holds."""
+    record = standing or {}
+    sealed, sealed_names = record.get("captured"), record.get("names")
     if sealed is not None:
         for what in ("files", "bytes"):
             if captured[what] < sealed[what]:
                 return f"captured {what} ({captured[what]} of {sealed[what]})"
+        if names is not None and sealed_names is not None:
+            kept = len(set(sealed_names).intersection(names))
+            if kept < len(sealed_names):
+                return f"of the captured files by name ({kept} of {len(sealed_names)})"
         return None
     seen = header.get("files")
     if seen is not None and n_files < int(seen):
