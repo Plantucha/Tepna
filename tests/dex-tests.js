@@ -73878,7 +73878,8 @@
       const app = (env.sources && env.sources['ppgdex-app.js']) || '';
       T.ok(
         '🔴 the VO₂max tile names a rate from an earlier recording',
-        /r\.rhrBasis === 'detected'\s*\? 'from the rate of an earlier recording · this one: ' \+ r\.rhrHoldReason/.test(app),
+        /sub: window\.PPGProfile\.vo2Sub\(r\),/.test(app) &&
+          env.PPGProfile.vo2Sub({ rhrEff: 60, vo2adj: 41, vo2Personal: true, rhrBasis: 'detected', rhrHoldReason: 'short' }) === 'from the rate of an earlier recording · this one: short',
         String(app.length)
       );
     });
@@ -74165,8 +74166,14 @@
       const hr = app.indexOf("l: 'Pulse HR',");
       const card = app.slice(hr, hr + 500);
       T.ok('CONTROL · the pulse-rate card is in the app', hr > 0);
-      T.ok('L3 · with no rate, the card prints the cause that the DSP names', /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason :/.test(card), card);
-      T.ok("CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)", /r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm' : 'mean'/.test(card));
+      const rateSub = env.PPGProfile.rateSub;
+      T.ok('the card reads the one rule for its sub-line', /sub: window\.PPGProfile\.rateSub\(r\),/.test(card), card);
+      T.eq('L3 · with no rate, the card prints the cause that the DSP names', rateSub({ dispHr: null, nBeatsReason: 'no beat found' }), 'no beat found');
+      T.eq(
+        "CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)",
+        rateSub({ dispHr: 60 }) + '|' + rateSub({ dispHr: 60, ageEntered: true, expRHR: 62 }),
+        'mean|app estimate ~62 bpm'
+      );
       // #19488 item 3 · one band table: each card literal equals the registry table.
       const B = env.PpgRegistry && env.PpgRegistry.BANDS;
       T.ok('item 3 · the registry publishes the band table', !!(B && B.hr && B.analyzablePct && B.correctionRate && B.rmssd && B.dfa1));
@@ -166719,7 +166726,7 @@
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
       T.ok(
         'the app Pulse-HR tile guards its age-norm label',
-        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc),
+        /sub: window\.PPGProfile\.rateSub\(r\),/.test(appSrc) && /return r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(profSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc + profSrc),
         'Pulse HR tile unguarded, or it names an age norm again'
       );
       T.ok('no card label still reads the age norm unguarded', !/sub: r\.expRHR \?|sub: r\.expRmssd \?/.test(appSrc), 'an unguarded age-norm label remains');
@@ -206591,7 +206598,7 @@
         var profSite = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '');
         var hero = profSite('A5w · hero band', /const pb = (perfusionBand\([^;]*\));/, 'r,perfusionBand');
         var bench = profSite('A5w · bench band', /const piBand = (perfusionBand\([^;]*\));/, 'r,perfusionBand,pi');
-        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.why [^;]*);/, 'piBand');
+        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.sev [^;]*);/, 'piBand');
         T.eq(
           '🔴 A5w · the hero passes the site of the record',
           hero.one({ perfusionIndex: 0.3, site: 'wrist' }, bandOf).sev + '|' + hero.one({ perfusionIndex: 0.3, site: 'finger' }, bandOf).sev,
