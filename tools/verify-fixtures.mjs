@@ -275,6 +275,17 @@ export function bootstrapExempt(failLines, firstStamp, failing) {
   return { exempt: only31 && allFirst, named: [...new Set(named)] };
 }
 
+/* A BUNDLE BEHIND ITS LEDGER IS NOT A STALE FIXTURE (Tern #27782 §4). A regeneration PR carries the
+   bundles of the commit it built, so a source PR that merges after it leaves a new ledger beside an old
+   bundle. The remedy is then a build, not a run over the corpus. `pairs` holds one row for each app. */
+export function bundlesBehind(pairs) {
+  return pairs.filter((p) => p.ledger && p.live && p.ledger !== p.live).map((p) => p.bundle);
+}
+export function behindHint(behind) {
+  if (!behind.length) return '';
+  return `\n  ${behind.length} bundle(s) do not match the code identity in their ledger: ${behind.join(', ')}.\n  Build first, then check again:\n    node tools/build.mjs --all`;
+}
+
 /* SELFTEST — runs under `npm run check` via tools/selftest-all.mjs, so the refusal is exercised on
    every gate rather than on the rare day someone adds a fixture. Placed before any corpus work so it
    needs neither the corpus nor the ledger. */
@@ -394,6 +405,16 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   leg(suiteSummary(whole).failing === 0, 'a green summary counts 0 failing');
   leg(bootstrapExempt([L(NEW)], NEW, 2).exempt === false, 'two counted failures with one ✕ line is not the bootstrap');
   leg(bootstrapExempt([L(NEW)], NEW, null).exempt === false, 'an unread failing count is not the bootstrap');
+  /* A BUNDLE BEHIND ITS LEDGER asks for a build, and an unread hash accuses nobody. */
+  const behind = bundlesBehind([
+    { bundle: 'Old.html', ledger: 'aaa', live: 'bbb' },
+    { bundle: 'Same.html', ledger: 'aaa', live: 'aaa' },
+    { bundle: 'Unread.html', ledger: 'aaa', live: null },
+    { bundle: 'Unlisted.html', ledger: undefined, live: 'bbb' }
+  ]);
+  leg(behind.join() === 'Old.html', `only the bundle that differs from its ledger is behind (${behind.join()})`);
+  leg(/^\n  1 bundle\(s\).*Old\.html/.test(behindHint(behind)) && /build\.mjs --all/.test(behindHint(behind)), 'the hint names the bundle and the build command');
+  leg(behindHint([]) === '', 'CONTROL · no bundle behind gives no hint');
   for (const [text, why] of [
     ['', 'a silent child'],
     ['Tepna test suite  ✓ all 0 assertions passed  (0 groups)', 'a suite that passed 0 assertions'],
@@ -567,6 +588,14 @@ async function main() {
       );
     }
     if (stale.length) {
+      const pairs = [];
+      for (const b of new Set(stale.map((k) => fixtures[k].bundle))) {
+        const p = b ? path.join(REPO, b) : null;
+        const fr = Object.values(_frags).find((f) => f.bundle === b);
+        if (p && fr && fs.existsSync(p)) pairs.push({ bundle: b, ledger: fr.manifestHash, live: await ManifestGate.manifestHashFromText(fs.readFileSync(p, 'utf8')) });
+      }
+      const hint = behindHint(bundlesBehind(pairs));
+      if (hint) console.error(paint(hint, C.yellow));
       console.error(
         paint(`\n✕ ${stale.length} fixture(s) UNVERIFIED under the current compute closure.`, C.red) +
           '\n  Their producing code changed and NOTHING has re-run them since. Fix:\n' +
