@@ -173,15 +173,29 @@ rawZone.addEventListener('drop', (e) => {
 
 // Load one or many RR recordings. Each becomes its own stored result (multi-day);
 // the last one loaded becomes the active view. A single file behaves exactly as before.
+/* THE NEWEST DROP KEEPS THE VIEW, whichever read ends last (the `SEQ` pattern of `eegdex-app.js`).
+   `_dropSeq` counts each drop and each Clear all. `_viewSeq` is the count of the act that owns the
+   view, and `_clearSeq` is the count of the last Clear all. This page holds many recordings, so an
+   older drop that ends late still adds its recordings, and then the view goes back to the newer drop.
+   After a Clear all it adds nothing. `_keptSeq` holds the count of the drop that wrote each recording,
+   so an older copy of one night never replaces the newer copy. The chip takes the name when the
+   figures of that drop are on the page, so it never names a file above the figures of another. */
+let _dropSeq = 0,
+  _viewSeq = 0,
+  _clearSeq = 0;
+const _keptSeq = {};
 function loadRawFiles(fileList) {
   const arr = [...fileList];
-  showChip(arr.length > 1 ? arr.length + ' files' : arr[0].name);
+  const seq = ++_dropSeq;
+  const label = arr.length > 1 ? arr.length + ' files' : arr[0].name;
   Promise.all(arr.map((f) => f.text().then((t) => ({ name: f.name, text: t }))))
     .then((list) => {
+      if (seq < _clearSeq) return;
+      const late = seq < _viewSeq;
       // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
       // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
       try {
-        if (typeof pulseClearReview === 'function') pulseClearReview();
+        if (!late && typeof pulseClearReview === 'function') pulseClearReview();
       } catch (_pc) {}
       var _envItem = list.find(function (it) {
         try {
@@ -194,6 +208,9 @@ function loadRawFiles(fileList) {
       if (_envItem) {
         var _res = typeof pulseLoadOwnExport === 'function' ? pulseLoadOwnExport(JSON.parse(_envItem.text)) : null;
         if (_res && _res.ok) {
+          if (late) return;
+          _viewSeq = seq;
+          showChip(label);
           try {
             window._pulseReview = _res;
           } catch (_w) {}
@@ -225,15 +242,31 @@ function loadRawFiles(fileList) {
         return true;
       });
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
+      const _before = Object.assign({}, allRecordings);
       const _keysBefore = new Set(Object.keys(allRecordings));
+      const _rawBox = document.getElementById('rawPaste');
+      const _view = { key: activeKey, raw: _rawBox.value };
+      let _stored = 0;
       list.forEach((it) => {
         document.getElementById('rawPaste').value = it.text;
         _curFname = it.name;
         _curSeamsText = _pdPickSeams(it.name, _seamDrops);
         calculate(); // stores into allRecordings + sets active
+        if (activeKey == null || allRecordings[activeKey] === _before[activeKey]) return; // refused, nothing stored
+        _stored++;
+        if (_before[activeKey] && _keptSeq[activeKey] > seq) allRecordings[activeKey] = _before[activeKey];
+        else _keptSeq[activeKey] = seq;
       });
       _curFname = null;
       _curSeamsText = null;
+      if (late) {
+        _rawBox.value = _view.raw;
+        if (_view.key != null) selectRecordingPx(_view.key);
+        if (_stored) showOK(label + ' was dropped earlier. It is held, and the view stays on the newer drop.');
+        return;
+      }
+      if (_stored) _viewSeq = seq;
+      if (_stored || activeKey == null) showChip(label);
       /* Show the LONGEST recording of this drop, not the last one parsed: a night handed over with a
        25-min next-morning fragment otherwise headlined the fragment (audit 2026-11-11, night 2026-11-04). */
       const _newKeys = Object.keys(allRecordings).filter((k) => !_keysBefore.has(k));
@@ -247,6 +280,7 @@ function loadRawFiles(fileList) {
       }
     })
     .catch((err) => {
+      if (seq < _clearSeq) return;
       /* A file that cannot be read names itself (Shrike report 2332 A1). `Promise.all` had no rejection
        handler, so one unreadable file in a drop stopped the whole load with no message. */
       const what = arr.length > 1 ? 'the ' + arr.length + ' dropped files' : arr[0].name;
@@ -1865,6 +1899,7 @@ function exportSummaryCSV() {
 
 // ─── RESET ────────────────────────────────────────────────────────────────────
 function resetAll() {
+  _clearSeq = _viewSeq = ++_dropSeq;
   document.body.classList.remove('has-data');
   document.getElementById('sec-profile').style.display = 'none';
   document.getElementById('profilePanel').style.display = 'none';

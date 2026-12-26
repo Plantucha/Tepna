@@ -352,11 +352,17 @@
     }
   }
 
+  /* THE NEWEST DROP OWNS THE RESULT LIST, whichever read ends last (the `SEQ` pattern of
+     `eegdex-app.js`). A slow older drop used to put its own list in place of the newer one. Each drop
+     takes the next count, and a drop that is no longer the newest writes nothing after a wait. */
+  var SEQ = 0;
+
   async function handleFiles(fileList) {
     var files = Array.prototype.slice.call(fileList).filter(function (f) {
       return f && f.size != null;
     });
     if (!files.length) return;
+    var seq = ++SEQ;
     setStatus('routing ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…', 'run');
     // DEEP-AUDIT-II §10.1 — this booted a hardcoded pulse/oxy/hrv trio, so a dropped ECG / PPG / CGM
     // / CPAP file reached emitNodeExport() with no host and threw a message blaming a co-load that IS
@@ -365,6 +371,7 @@
     var wins = {},
       hostFail = {};
     var booted = await ORCH.bootHosts(ORCH.emittableTypes());
+    if (seq !== SEQ) return;
     booted.forEach(function (b) {
       if (b.ok) wins[b.type] = b.win;
       else hostFail[b.type] = b.error;
@@ -390,6 +397,7 @@
       } catch (e) {
         entries.push({ name: files[ri].name, text: '', __err: e.message });
       }
+      if (seq !== SEQ) return;
     }
     /* Tern batch 88 L2 — AN UNREADABLE FILE IS NOT AN EMPTY COMPANION. A read failure stores an
        entry with `__err` and `text: ''`, and the whole list went on to `pairCompanions`. The
