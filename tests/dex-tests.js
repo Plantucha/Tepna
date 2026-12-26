@@ -66933,8 +66933,90 @@
       });
       T.eq('a step backwards ends a run', back.runs, 2);
 
+      /* A CLOCK STEP BACKWARDS (`night_edf.py plan_records`). Ten records, then the clock steps back.
+         A record that starts before the last kept one ends is dropped and counted, so no onset goes
+         back and none is before the start of the file. */
+      var stepped = function (backMs, n) {
+        return E.build({
+          kind: 'PPG',
+          fs: FS,
+          n: n,
+          tAtMs: function (k) {
+            return T0 + (k * 1000) / FS - (k >= 1300 ? backMs : 0);
+          },
+          channels: [{ label: 'channel 0', data: new Int16Array(n) }]
+        });
+      };
+      var onsetsOf = function (b) {
+        return R.readEDF(b.bytes.buffer).recordOnsets;
+      };
+      var rises = function (list) {
+        return list.every(function (x, q) {
+          return x != null && x >= 0 && (q === 0 || x > list[q - 1]);
+        });
+      };
+      var s3 = stepped(3000, 1300 + 8 * FS);
+      T.eq('3 s back: the three records that repeat a time are dropped', s3.records, 15);
+      T.eq('…and their samples are counted under their own name', s3.outOfOrder, 3 * FS);
+      T.eq('…and not as a tail', s3.dropped, 0);
+      T.ok('…and every onset rises', rises(onsetsOf(s3)), JSON.stringify(onsetsOf(s3)));
+      T.ok(
+        '…and the file says so',
+        R.readEDF(s3.bytes.buffer).annotations.some(function (a) {
+          return a.text === '390 samples out of time order are not in this file';
+        })
+      );
+      T.ok('…and so does the message of the page', E.doneText(s3).indexOf('390 samples out of time order left out') > 0, E.doneText(s3));
+      var s1h = stepped(3600000, 1300 + 8 * FS);
+      T.eq('1 h back: only the ten records before the step stay', s1h.records, 10);
+      T.ok('…and no onset is before the start of the file', rises(onsetsOf(s1h)), JSON.stringify(onsetsOf(s1h)));
+      T.eq('a clean file drops nothing for its order', out.outOfOrder, 0);
+      T.eq('…and its message does not name an order fault', E.doneText(out).indexOf('time order'), -1);
+      /* Half a sample is the allowance where a run starts: 3.85 ms at 130 Hz. An absent sample ends the
+         first run at the end of its tenth record, and the next run starts `early` ms before that. */
+      var early = function (ms) {
+        var data = new Float32Array(1301 + FS);
+        data[1300] = NaN;
+        return E.build({
+          kind: 'PPG',
+          fs: FS,
+          n: data.length,
+          tAtMs: function (k) {
+            return T0 + ((k > 1300 ? k - 1 : k) * 1000) / FS - (k > 1300 ? ms : 0);
+          },
+          channels: [{ label: 'channel 0', data: data }]
+        });
+      };
+      T.eq('a new run 3 ms early stays', [early(3).runs, early(3).records, early(3).outOfOrder].join(), '2,11,0');
+      T.eq('a new run 5 ms early loses its first record', [early(5).runs, early(5).records, early(5).outOfOrder].join(), '2,10,130');
+      /* Inside a run a small overlap stays: 55.4 Hz holds 55 samples in a record of 0.993 s. */
+      var slow = E.build({
+        kind: 'PPG',
+        fs: 55.4,
+        n: 554,
+        tAtMs: function (k) {
+          return T0 + (k * 1000) / 55.4;
+        },
+        channels: [{ label: 'channel 0', data: new Int16Array(554) }]
+      });
+      T.eq('a small overlap inside a run drops no record', [slow.records, slow.outOfOrder].join(), '10,0');
+      T.ok(
+        'the file states the measured rate and the samples in one record, and calls neither nominal',
+        (function () {
+          var tx = R.readEDF(slow.bytes.buffer).annotations.map(function (a) {
+            return a.text;
+          });
+          return tx.indexOf('rate 55.4 Hz measured, 55 samples in one record') >= 0 && tx.join('|').indexOf('nominal') < 0;
+        })()
+      );
+
       /* Refusals name their reason. */
       T.eq('no clock function refuses', E.build({ fs: FS, n: N, tAtMs: null, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-clock');
+      T.eq('a start time with no clock for each sample is another fact', E.build({ fs: FS, n: N, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-sample-clock');
+      T.ok('…and its text does not say that the stamp is absent', E.refusalText('no-sample-clock').indexOf('no clock stamp') < 0 && E.refusalText('no-clock').indexOf('no clock stamp') > 0);
+      var deep = new Float32Array(N).fill(-12002801);
+      T.eq('a value wider than its header field refuses, and is not cut', E.build({ fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: deep }] }).reason, 'value-too-wide');
+      T.eq('an 8-character value still exports', E.build({ fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: new Float32Array(N).fill(-1200280) }] }).ok, true);
       T.eq('no rate refuses', E.build({ fs: 0, n: N, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-rate');
       T.eq('no channel refuses', E.build({ fs: FS, n: N, tAtMs: clock, channels: [] }).reason, 'no-channels');
       T.eq('a channel shorter than n refuses', E.build({ fs: FS, n: N + 1, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'short-channel');
@@ -66969,6 +67051,7 @@
       T.eq('so its EDF refuses', E.build(eo).reason, 'no-clock');
       var ed = E.build(E.ecgOptions({ int16: ecg, fs: FS, t0Ms: T0, tMsAt: clock }));
       T.eq('a dated ECG recording exports', ed.records, 10);
+      T.eq('a dated ECG recording with no sample clock does not claim an absent stamp', E.build(E.ecgOptions({ int16: ecg, fs: FS, t0Ms: T0 })).reason, 'no-sample-clock');
       var relSec = new Float64Array(N);
       for (i = 0; i < N; i++) relSec[i] = (clock(i) - T0) / 1000;
       var po = E.ppgOptions({ ch: [gappy, Float32Array.from(ecg)], amb: new Float32Array(N), relSec: relSec, fs: FS, t0Ms: T0 });
@@ -66982,9 +67065,98 @@
         JSON.stringify(['channel 0', 'channel 1', 'ambient'])
       );
       T.eq('it places sample i at t0Ms + relSec * 1000', po.tAtMs(700), clock(700));
+      var fill = E.build(E.ppgOptions({ ch: [Float32Array.from(ecg)], relSec: relSec, relSecFilledRows: 40, fs: FS, t0Ms: T0 }));
+      T.eq('the count of samples with a placed clock reaches the result', fill.filled, 40);
+      T.ok(
+        '…and the file, as a count of the recording',
+        R.readEDF(fill.bytes.buffer).annotations.some(function (a) {
+          return a.text === '40 samples of the recording have a clock placed between their neighbours';
+        })
+      );
+      T.ok('…and the message of the page', E.doneText(fill).indexOf('40 samples of the recording') > 0);
+      T.eq(
+        'a recording with none does not name them',
+        E.doneText(E.build(E.ppgOptions({ ch: [Float32Array.from(ecg)], relSec: relSec, relSecFilledRows: 0, fs: FS, t0Ms: T0 }))).indexOf('placed'),
+        -1
+      );
       var pshort = E.ppgOptions({ ch: [Float32Array.from(ecg)], amb: new Float32Array(3), relSec: relSec, fs: FS, t0Ms: T0 });
       T.eq('an ambient lane that does not cover every sample stays out', pshort.channels.length, 1);
       T.eq('an undated PPG recording has no clock', E.ppgOptions({ ch: [ecg], relSec: relSec, fs: FS, t0Ms: null }).tAtMs, null);
+    });
+
+    /* THE ECGDex BUTTON REFUSED EVERY RECORDING, and the group above passed, because its ECG legs pass
+       a hand-made object that holds `tMsAt`. This group starts from the text of a file. */
+    group('The ECGDex EDF export starts from the parsed recording, and the page keeps that recording', 'edf · ecgdex-app · parsed-source', function (T) {
+      var E = env.DexEdf,
+        R = env.CpapEdf,
+        DSP = env.ECGDSP;
+      if (!E || !R || !DSP) {
+        T.skip('env.DexEdf, env.CpapEdf and env.ECGDSP available', 'one of them is not executed by this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 5, 22, 0, 0);
+      var text = function (dated) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        for (var i = 0; i < 130 * 60; i++) {
+          var ms = (i * 1000) / 130 + (i >= 130 * 30 ? 20000 : 0);
+          var ph = (ms % 857) / 857;
+          var uv = Math.round(1100 * Math.exp(-0.5 * Math.pow((ph - 0.4) / 0.012, 2)) + ((i * 7919) % 21) - 10);
+          L.push((dated ? new Date(T0 + Math.round(ms)).toISOString().replace('Z', '') : '') + ';' + Math.round(8.2e17 + ms * 1e6) + ';' + ms.toFixed(3) + ';' + uv);
+        }
+        return L.join('\n');
+      };
+      var rec = DSP.parseECG(text(true));
+      var out = E.build(E.ecgOptions(E.ecgSource(rec)));
+      T.eq('a dated file exports', out.ok, true, out.reason);
+      T.eq('…every second of it, around the 20 s hole', [out.records, out.runs].join(), '60,2');
+      var f = out.ok ? R.readEDF(out.bytes.buffer) : { recordOnsets: [], startTime: null, signals: {} };
+      T.eq('…from its own start time', f.startTime, '22.00.00');
+      T.ok('…and the hole stays a hole', Math.abs(f.recordOnsets[30] - f.recordOnsets[29] - 21) < 0.02, f.recordOnsets[29] + ' → ' + f.recordOnsets[30]);
+      var sig = f.signals['ECG ecg'];
+      T.ok(
+        '…and each sample reads back',
+        !!sig &&
+          sig.data.length === rec.int16.length &&
+          Array.prototype.every.call(sig.data, function (v, i) {
+            return v === rec.int16[i];
+          })
+      );
+      T.eq('an undated file refuses for its absent start time', E.build(E.ecgOptions(E.ecgSource(DSP.parseECG(text(false))))).reason, 'no-clock');
+
+      var app = (env.sources && env.sources['ecgdex-app.js']) || '';
+      if (app.length < 1000) {
+        T.skip('ecgdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      T.ok('the page keeps the parsed recording under the key of its result', /allRecordings\[key\] = r;\s+if \(window\.DexEdf\) edfSources\[key\] = window\.DexEdf\.ecgSource\(rec\);/.test(app));
+      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[activeKey\];\s+delete edfSources\[activeKey\];/.test(app));
+      T.ok('a clear of the page empties the list', /allRecordings = \{\};\s+edfSources = \{\};\s+activeKey = null;/.test(app));
+      var ppg = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('PpgDex keeps the count of samples with a placed clock', /edfSources\[key\] = \{[^}]*relSecFilledRows: recWhole\.relSecFilledRows/.test(ppg));
+      /* The button itself, over two kept recordings: it exports the one on the page. */
+      var i0 = app.indexOf('  function exportEDF() {'),
+        i1 = app.indexOf('\n  }\n', i0);
+      T.ok('the slice marker is present · exportEDF', i0 >= 0 && i1 > i0);
+      var press = function (key, sources, result) {
+        var st = { file: null, ok: '', err: '' };
+        new Function(
+          'window',
+          'RESULT',
+          'edfSources',
+          'activeKey',
+          'st',
+          'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\nfunction dl(b, n) { st.file = n; }\n' + app.slice(i0, i1 + 5) + '\nexportEDF();'
+        )({ DexEdf: E }, result, sources, key, st);
+        return st;
+      };
+      var later = Object.assign({}, E.ecgSource(rec), { t0Ms: T0 + 2 * 86400000 });
+      var kept = { a: E.ecgSource(rec), b: later };
+      T.eq('the button exports the recording on the page', press('a', kept, {}).file, 'ecgdex_ECG_2026-01-05.edf');
+      T.eq('…and the other one after a change', press('b', kept, {}).file, 'ecgdex_ECG_2026-01-07.edf');
+      T.ok('…and says what it wrote', press('a', kept, {}).ok.indexOf('60 one-second records in 2 run(s)') > 0);
+      var gone = press('c', kept, {});
+      T.ok('a recording with no kept samples gets a message and no file', gone.file === null && gone.err.indexOf('not on the page') > 0);
+      T.eq('an empty page does nothing', JSON.stringify(press(null, {}, null)), JSON.stringify({ file: null, ok: '', err: '' }));
     });
 
     group('The shared device frame reader answers the layout its capture host writes', 'muse · frame · known-answer', function (T) {
