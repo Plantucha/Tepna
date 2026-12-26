@@ -3519,7 +3519,9 @@
     var rec = (el && el.recording) || {},
       sl = (el && el.sleep) || {},
       q = (el && el.quality) || {},
-      spm = sl.spindlesPerMin || null;
+      spm = sl.spindlesPerMin || null,
+      /* Three counts, or nothing: a changed file can hold a number or a text here. */
+      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null;
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -3565,7 +3567,11 @@
         periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [],
         /* An older export holds the measured stretches and not their population. The number of measured
            stretches is the length of that list. Nobody wrote how many were excluded, so that stays null. */
-        population: sl.swaPopulation || (Array.isArray(sl.swaPeriods) ? { stretches: null, measured: sl.swaPeriods.length, excluded: null } : null)
+        population: swp
+          ? { stretches: eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
+          : Array.isArray(sl.swaPeriods)
+            ? { stretches: null, measured: sl.swaPeriods.length, excluded: null }
+            : null
       },
       bands: eegKeep(sl.bands),
       quality: {

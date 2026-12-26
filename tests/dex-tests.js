@@ -88390,6 +88390,16 @@
 
       /* The hover of one unscored epoch: the sentence of the reason, then the raw key, then a named absence. */
       T.ok('the hover of an unscored epoch gives the sentence of its reason', U.hypnoHtml(hyp(['wake', null], 'flat-signal')).indexOf('unscored — ' + U.ABSENCE_WHY['flat-signal'] + '"') > 0);
+      T.ok('the note on hatched columns covers an old stage name', old.indexOf('A hatched column is an epoch with none of the four classes below') > 0, old);
+      var long = [];
+      for (var e = 0; e < 1200; e++) long.push('N2');
+      var merged = U.hypnoHtml(hyp(long, null));
+      T.ok(
+        '…and on a chart that merges epochs it speaks of the most common result',
+        merged.indexOf('epochs merged') > 0 && merged.indexOf('A hatched column has none of the four classes below as its most common result') > 0,
+        merged.slice(-1500)
+      );
+      T.ok('CONTROL · the merged chart does not say that a column is one epoch', merged.indexOf('A hatched column is an epoch') < 0);
       T.ok('a reason with no sentence prints its key', U.hypnoHtml(hyp(['wake', null], 'some-new-reason')).indexOf('unscored — some-new-reason"') > 0);
       T.ok('an epoch with no reason says so', U.hypnoHtml(hyp(['wake', null], null)).indexOf('unscored — no reason given"') > 0);
 
@@ -88428,6 +88438,21 @@
         delete sl.swaPopulation;
       });
       T.eq('an older export has no population, so the row counts its stored stretches', rowOf(older), '3');
+      [3, 'three', true, [4, 3, 1]].forEach(function (bad) {
+        var v = view(function (sl) {
+          sl.swaPopulation = bad;
+        });
+        T.eq('a population that is no object reads as an older export: ' + JSON.stringify(bad), [rowOf(v), noteOf(v)], ['3', '3 of — measured and —']);
+      });
+      T.eq(
+        'a population with one count gives a dash for the other two, and never "undefined"',
+        noteOf(
+          view(function (sl) {
+            sl.swaPopulation = { measured: 3 };
+          })
+        ),
+        '3 of — measured and —'
+      );
       T.eq('§∅ · …and the chart does not invent the number that was excluded', noteOf(older), '3 of — measured and —');
       T.eq(
         '§∅ · an export with no list of stretches gives no count',

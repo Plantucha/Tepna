@@ -486,7 +486,7 @@
           ' epochs have a stage name that this page does not draw: ' +
           names.slice(0, 8).join(', ') +
           (names.length > 8 ? ' and ' + (names.length - 8) + ' more' : '') +
-          '. These epochs are scored, and their columns are hatched. An EEGDex export from before 2026-11-26 can hold W, N1, N2 and N3. The page does not map these names to its four classes.'
+          '. These epochs are scored, but this page has no colour for them, so it hatches them. An EEGDex export from before 2026-11-26 can hold W, N1, N2 and N3. The page does not map these names to its four classes.'
       ) +
       '</p>'
     );
@@ -579,7 +579,9 @@
       otherStagesNote(hyp) +
       '<p class="chart-note">' +
       esc(
-        'A hatched column is an epoch with no class, and its hover carries the reason. ' +
+        (per > 1
+          ? 'A hatched column has none of the four classes below as its most common result, and its hover carries that result. '
+          : 'A hatched column is an epoch with none of the four classes below, and its hover carries the reason or the stored name. ') +
           (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
           'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
           'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
