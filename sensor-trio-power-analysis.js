@@ -907,7 +907,34 @@
     }
     return res;
   }
-  function assembleResult(dyn, rest, rhoS, real) {
+  /* THE GENERATOR IS FINITE. The WebGPU lane steps through 2^32 - 1 states. `rnd()` of this page and of the
+     worker shifts with a sign (`>> 17`), which loses one bit, so it reaches 2^31 - 1. A cell that draws more
+     numbers than that must use some of them two times. A limit on the trials is not the remedy: at N=20 it
+     would stop the WebGPU lane near 7,400 trials, and the ±0.15 column needs 20,000.
+     The largest cell is the resting one at the largest N. Per second it draws 8 numbers (four Gaussian
+     values), and 2 more in the worker for the trend that the shader leaves out. */
+  const RNG_STATES = { gpu: 4294967295, cpu: 2147483647 };
+  function drawUse(trials, winSec, gpu) {
+    const N = N_GRID[N_GRID.length - 1];
+    const drawn = trials * N * (gpu ? 8 * winSec + 1 : 10 * winSec + 2);
+    const states = gpu ? RNG_STATES.gpu : RNG_STATES.cpu;
+    return { N: N, trials: trials, drawn: drawn, states: states, times: drawn / states };
+  }
+  /* '' when each number of the largest cell can be a different one. */
+  function drawUseText(u) {
+    if (!u || !(u.times > 1)) return '';
+    return (
+      'The largest cell (resting, N=' +
+      u.N +
+      ', ' +
+      u.trials +
+      ' trials) drew ' +
+      u.times.toFixed(1) +
+      ' times as many random numbers as the generator holds. Some windows thus share numbers, and more trials add less information than their count says.'
+    );
+  }
+  /* `gpu` is true only for the WebGPU lane; the worker, serial and sync lanes use the page's generator. */
+  function assembleResult(dyn, rest, rhoS, real, gpu) {
     Object.assign(RESULT, {
       cfg: { ...CFG },
       nGrid: N_GRID,
@@ -922,6 +949,7 @@
       real: real,
       minN: { dynamic: minNTable(dyn), resting: minNTable(rest) },
       minNTrue: { dynamic: minNTrueTable(dyn), resting: minNTrueTable(rest) },
+      drawUse: drawUse(CFG.trials, CFG.winSec, gpu === true),
       // the parallel lanes write these four after this call; no other lane may show an older run's
       duration: null,
       minMinutes: null,
@@ -1245,7 +1273,7 @@
     } catch (e) {
       console.warn('real arm:', e.message);
     }
-    assembleResult(dyn, rest, rhoS, real);
+    assembleResult(dyn, rest, rhoS, real, GPU_OK);
     RESULT.duration = durSweep;
     RESULT.shortRun = short;
     RESULT.rhoReason = rhoReason;
@@ -1950,7 +1978,7 @@
       p.style.cssText = 'color:#aab8cc;font-size:12px;margin:8px 0 0';
       tbl.parentNode.insertBefore(p, tbl.nextSibling);
     }
-    p.textContent = minNoteText(RESULT.minNTrue);
+    p.textContent = [minNoteText(RESULT.minNTrue), drawUseText(RESULT.drawUse)].filter(Boolean).join(' ');
   }
   function fillRealTbl() {
     const tb = $('realTbl').querySelector('tbody');
