@@ -341,6 +341,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="nav">
           <a href="#sleep" onclick="closeDrawer()">
     </div>
+
+    <div class="nav-lbl">Signal-Quality Table</div>
+    <div class="nav">
+          <a href="#quality" onclick="closeDrawer()">
+    </div>
   </div>
 </div>
 
@@ -374,6 +379,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <a href="#sleep"><span class="nav-dot"></span>Sleep Architecture</a>
     </div>
 
+    <div class="nav-lbl">Signal-Quality Table</div>
+    <div class="nav">
+      <a href="#quality"><span class="nav-dot"></span>Signal-Quality Table</a>
+    </div>
+
   <div class="nav-lbl">Reference</div>
   <div class="nav">
     <a href="#abbr"><span class="nav-dot"></span>Abbreviation Index</a>
@@ -384,7 +394,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · cards generated from eegdex.manifest.json · page shell authored<br>
-        25 metrics · 3 sections
+        37 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -397,7 +407,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      25 metrics total: 13 Core · 9 Advanced · 3 Research
+      37 metrics total: 13 Core · 18 Advanced · 6 Research
     </p>
   </div>
 
@@ -416,7 +426,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">25 metrics · 3 sections</span>
+    <span class="qj-count">37 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -438,7 +448,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
           Signal &amp; Contact
         </div>
         <div class="qj-links"><a href="#signal" class="qj-sec">Signal &amp; Contact</a></div>
-        <div class="qj-metrics"><a href="#signal" class="qm">% Contact</a><a href="#signal" class="qm">% Analyzable</a><a href="#signal" class="qm">Total Power</a></div>
+        <div class="qj-metrics"><a href="#signal" class="qm">% Contact</a><a href="#signal" class="qm">% Analyzable</a><a href="#signal" class="qm">Total Power</a><a href="#signal" class="qm">Sample rate</a><a href="#signal" class="qm">Duration</a></div>
       </div>
 
       <div class="qj-group">
@@ -456,7 +466,16 @@ body.light .mob-drawer-panel{background:#FFFFFF}
           Sleep Architecture
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
-        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a></div>
+        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
+      </div>
+
+      <div class="qj-group">
+        <div class="qj-group-header">
+          <span class="qj-dot" style="background:var(--purple)"></span>
+          Signal-Quality Table
+        </div>
+        <div class="qj-links"><a href="#quality" class="qj-sec">Signal-Quality Table</a></div>
+        <div class="qj-metrics"><a href="#quality" class="qm">Coverage</a><a href="#quality" class="qm">Epoch population</a><a href="#quality" class="qm">Axis rate</a><a href="#quality" class="qm">Flatline share</a><a href="#quality" class="qm">Rail census</a><a href="#quality" class="qm">Sidecar census</a></div>
       </div>
     </div>
     <div class="qj-no-results" id="qjNoResults" hidden>No metrics match your search.</div>
@@ -534,12 +553,47 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">Σ P(f) over (0, 45] Hz,  P(f) = 2·|X(f)|² / (N · Σw²)</div>
-      <div class="ft">A 20 µV sine adds 200 µV², its variance, at each sample rate. Exports made before 2026-12-22 hold 14 % to 18 % of this.</div>
-      
+      <div class="ft">Σ P(f) over (0, 45] Hz</div>
+      <div class="fn">P(f) = 2·|X(f)|² / (N · Σw²). A 20 µV sine adds 200 µV², its variance, at each sample rate. Exports made before 2026-12-22 hold 14 % to 18 % of this.</div>
     </div>
     
     <span class="ev-corner ev-measured" title="Total Power — Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel's own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Sample rate</span>
+        <span class="mf">Samples per second of the staged channel, as the input declares it</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">fs of the staged channel, read from the input</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Sample rate — Sample rate of the staged channel — read from the input header or stream, a direct read"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Duration</span>
+        <span class="mf">Length of the staged channel, from its sample count and its sample rate</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">samples / fs / 60</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Duration — Recording span — the sample count over the sample rate, a direct count"></span>
   </div>
   </div>
 </div>
@@ -709,11 +763,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">remEpochs / totalSleepEpochs</div>
+      <div class="ft">100 × REM epochs / sleep epochs</div>
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the staged hypnogram — it inherits the single-channel stager's tier, never the reference standard's. PSG EEG staging is the reference standard; this stager is not PSG-validated"></span>
+    <span class="ev-corner ev-experimental" title="REM % — REM fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc" data-tier="research">
@@ -727,7 +781,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">detections / staged NREM minutes, over an epoch-relative sigma envelope</div>
+      <div class="ft">detections / staged light and deep minutes, over an epoch-relative sigma envelope</div>
       
     </div>
     
@@ -767,7 +821,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Hypnogram — per-epoch stage series from three small recurrent nets, averaged, over one EEG channel — four classes: wake, light, deep and REM. No blind read has judged this port against an expert score. THE SCORED DOMAIN IS THE RECORDING, not an in-bed window: the node declares no in-bed state, so an epoch recorded outside the domain the model was fit on still reaches the stager, and the fit answers a posterior there as it does anywhere. A posterior floor refuses such an epoch as ambiguous-posterior and publishes no stage for it. The floor ships OFF, its default is null, and no figure on this page moves until a judged value turns it on. A low posterior says this model named no class; it never says the wearer left the bed"></span>
+    <span class="ev-corner ev-experimental" title="Hypnogram — The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. One of its own thresholds carries no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported. The series comes from three small recurrent nets, averaged, over one EEG channel. Their weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier"></span>
   </div>
 
   <div class="mc">
@@ -785,7 +839,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="TST — Total sleep time from the staged hypnogram — it inherits the stager tier, never the clock tier"></span>
+    <span class="ev-corner ev-experimental" title="TST — Total sleep time from the staged series — it inherits the stager tier, never the clock tier"></span>
   </div>
 
   <div class="mc">
@@ -800,17 +854,17 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × sleepEpochs / scoredEpochs</div>
-      
+      <div class="fn">An epoch refused as ambiguous-posterior is not in the denominator, so a posterior floor that is on moves this figure. The floor is off by default.</div>
     </div>
     
-    <span class="ev-corner ev-experimental" title="SE — Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake. An epoch refused as ambiguous-posterior leaves this denominator by the same rule, so turning the posterior floor on moves this figure"></span>
+    <span class="ev-corner ev-experimental" title="SE — Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake"></span>
   </div>
 
   <div class="mc">
     <div class="mh">
       <div class="mi">
         <span class="ma">Deep %</span>
-        <span class="mf">Fraction of total sleep time the model classes deep</span>
+        <span class="mf">Fraction of total sleep time scored deep, the slow-wave share</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
@@ -818,17 +872,17 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × deep / sleepEpochs</div>
-      
+      <div class="fn">`deep` is the class name of the model, and it is not AASM N3. A frontal derivation recognises deep sleep less well than a central one.</div>
     </div>
     
-    <span class="ev-corner ev-experimental" title="Deep % — deep fraction from the staged hypnogram. `deep` is the fitted model's own class name and it is not AASM N3. A frontal derivation recognises deep sleep less well than a central one"></span>
+    <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
   </div>
 
   <div class="mc">
     <div class="mh">
       <div class="mi">
         <span class="ma">Light %</span>
-        <span class="mf">Fraction of total sleep time the model classes light</span>
+        <span class="mf">Fraction of total sleep time scored light, the fit's one non-deep NREM class</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
@@ -836,10 +890,10 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × light / sleepEpochs</div>
-      
+      <div class="fn">`light` is the one non-deep NREM class of the model, and it is neither N1 nor N2.</div>
     </div>
     
-    <span class="ev-corner ev-experimental" title="Light % — light fraction from the staged hypnogram. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2"></span>
+    <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -853,11 +907,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">100 × W / scoredEpochs</div>
-      
+      <div class="ft">100 × wake / scoredEpochs</div>
+      <div class="fn">An epoch refused as ambiguous-posterior is not in the denominator, so a posterior floor that is on moves this figure. The floor is off by default.</div>
     </div>
     
-    <span class="ev-corner ev-experimental" title="Wake % — Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator. An epoch refused as ambiguous-posterior leaves this denominator too, so turning the posterior floor on moves this figure"></span>
+    <span class="ev-corner ev-experimental" title="Wake % — Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator"></span>
   </div>
 
   <div class="mc">
@@ -917,6 +971,60 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <div class="mc" data-tier="secondary">
     <div class="mh">
       <div class="mi">
+        <span class="ma">Awak</span>
+        <span class="mf">Count of wake runs between sleep onset and the final sleep epoch</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">maximal wake runs strictly between the first and the last sleep epoch, where an unscorable epoch BREAKS the run</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Awak — Awakening count from the staged series, over the strict bounds that WASO sums. NOTHING has yet measured this fit's wake runs against the simulator's planted truth, so the number carries the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="research">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Transitions</span>
+        <span class="mf">Counts of each stage-to-stage step between adjacent scored epochs</span>
+      </div>
+      <span class="mt tr">Research</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">counts[from][to] over each pair of adjacent scored epochs, self-steps included; a pair that touches an unscorable epoch is in no cell</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Transitions — Transition counts from the staged series, with their pair count as the population. No agreement against a scored reference is measured, so the counts carry the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="research">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Stage bands</span>
+        <span class="mf">Each stage's median relative power in the five engine bands, over that stage's scored epochs</span>
+      </div>
+      <span class="mt tr">Research</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">for each stage, the median over its scored epochs with a spectrum of P(band) / Σ P(f) over (0, 45] Hz, for delta, theta, alpha, sigma and beta; the epoch count travels beside each row</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Stage bands — Band shares conditioned on the staged series. The shares are the established band readout, but the stage that selects each epoch comes from this suite's own fit, which no scored reference has measured, so the row carries the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
         <span class="ma">Shifts</span>
         <span class="mf">Count of stage transitions over the scored series</span>
       </div>
@@ -929,7 +1037,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-heuristic" title="Shifts — Stage-shift count from the staged hypnogram. Measured against the simulator's planted truth this engine reports roughly twice the planted transitions, because an epoch-independent rule set fragments a stable stage, so the number reads this stager's fragmentation as much as the night's"></span>
+    <span class="ev-corner ev-heuristic" title="Shifts — Stage-shift count from the staged series. The fragmentation figure once quoted here measured the band-power rule set, which is gone, and NOTHING has yet measured this fit's transition count against the simulator's planted truth — so the number carries the suite's own tier and names no agreement"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -966,6 +1074,147 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     </div>
     
     <span class="ev-corner ev-heuristic" title="SWA Decay — The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="research">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">NREM delta power</span>
+        <span class="mf">Median delta-band power of the epochs in one NREM stretch</span>
+      </div>
+      <span class="mt tr">Research</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">median over the epochs of one NREM stretch of P([0.5, 4) Hz)</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="NREM delta power — Absolute delta power of one NREM stretch — direct from the PSD, in the squared amplitude unit of the channel. The staged series sets where a stretch starts and ends, and the power inside it is a direct statistic"></span>
+  </div>
+  </div>
+</div>
+
+
+<div class="rs" id="quality">
+  <div class="sh">
+    <div class="si" style="background:var(--purple)">
+      🧪
+    </div>
+    <div>
+      <div class="st">Signal-Quality Table</div>
+      <div class="sd">The six facts of the shared signal-quality table that an EEG input can fill (SIGNAL-QUALITY-TABLE-2026-11-14 §7). Each one is a census of the captured samples or a read of the recording clock, so each is measured. The four facts this node does not compute — a composite score, a night drift, a reference delta, an in-band or a mains ratio — draw no card, and this section declares none of them: a grade for a measurement the node never makes is a fabricated grade, not a missing one.</div>
+    </div>
+  </div>
+  <div class="mg">
+  
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Coverage</span>
+        <span class="mf">Share of the channel's samples that are real, counted sample by sample</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × real samples / samples the record declares</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Coverage — Count of real samples over the samples the record declares — direct census"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Epoch population</span>
+        <span class="mf">Count of 30 s windows the epoch walk placed over the record</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">count(windows the walk placed)</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Epoch population — Count of the windows the walk placed — direct census"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Axis rate</span>
+        <span class="mf">Rate of the device clock against the host-disciplined axis, where the input carries a second clock</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">DexClock.hostAxis(anchors).ppm</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Axis rate — Device rate against the host axis — read off two clocks of the same rows. An input carrying one clock publishes no rate and names that"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Flatline share</span>
+        <span class="mf">Share of the samples inside a constant run of at least one period of the slowest band this node measures</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × samples in a constant run ≥ 0.5 s / samples</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Flatline share — Share of the stream inside a flat run — direct census against a pre-stated run length"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Rail census</span>
+        <span class="mf">Share of the samples at or beyond the full-scale range the input declares</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × samples at or beyond the declared bound for ≥ 0.1 s / samples</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Rail census — Samples at the declared rail — direct census against a DECLARED bound. A road that declares no range publishes no number and names the missing declaration"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Sidecar census</span>
+        <span class="mf">Count of validity companions this node could read, by state</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">count(sidecar registry rows naming this node's streams, by state)</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Sidecar census — Count of the sidecar registry's rows that name this node's streams — direct census"></span>
   </div>
   </div>
 </div>

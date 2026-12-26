@@ -304,7 +304,7 @@
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">Σ P(f) over (0, 45] Hz</div>
-      
+      <div class="fn">P(f) = 2·|X(f)|² / (N · Σw²). A 20 µV sine adds 200 µV², its variance, at each sample rate. Exports made before 2026-12-22 hold 14 % to 18 % of this.</div>
     </div>
     
     <span class="ev-corner ev-measured" title="Total Power — Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel's own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²"></span>
@@ -497,7 +497,7 @@
     </div>
     <div>
       <div class="st">Sleep Architecture</div>
-      <div class="sd">EEG-staged hypnogram and micro-architecture markers</div>
+      <div class="sd">EEG-staged hypnogram and micro-architecture markers — scored over the recording given, which declares no in-bed window</div>
     </div>
   </div>
   <div class="mg">
@@ -604,7 +604,7 @@
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × sleepEpochs / scoredEpochs</div>
-      
+      <div class="fn">An epoch refused as ambiguous-posterior is not in the denominator, so a posterior floor that is on moves this figure. The floor is off by default.</div>
     </div>
     
     <span class="ev-corner ev-experimental" title="SE — Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake"></span>
@@ -622,7 +622,7 @@
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × deep / sleepEpochs</div>
-      
+      <div class="fn">`deep` is the class name of the model, and it is not AASM N3. A frontal derivation recognises deep sleep less well than a central one.</div>
     </div>
     
     <span class="ev-corner ev-experimental" title="Deep % — Deep fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. It REPLACES `n3Pct`, which read a three-way NREM split this node no longer measures"></span>
@@ -640,7 +640,7 @@
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × light / sleepEpochs</div>
-      
+      <div class="fn">`light` is the one non-deep NREM class of the model, and it is neither N1 nor N2.</div>
     </div>
     
     <span class="ev-corner ev-experimental" title="Light % — Light fraction from the fitted stage model over one EEG channel. Its weights were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so no number taken from the series is graded above `experimental`, and none carries PSG's tier. `light` is ONE class, and it is neither N1 nor N2: it REPLACES `n1Pct` and `n2Pct`, and no sum of the two is this number"></span>
@@ -658,7 +658,7 @@
     <div class="fb">
       <div class="fl">Formula</div>
       <div class="ft">100 × wake / scoredEpochs</div>
-      
+      <div class="fn">An epoch refused as ambiguous-posterior is not in the denominator, so a posterior floor that is on moves this figure. The floor is off by default.</div>
     </div>
     
     <span class="ev-corner ev-experimental" title="Wake % — Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator"></span>

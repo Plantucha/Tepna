@@ -2782,7 +2782,10 @@ function readCodegenManifests() {
       const metrics = ((json && json.sections) || []).flatMap((s) => s.metrics || []).map((m) => ({ id: m.id, fullName: m.fullName, formula: m.formula, cite: m.cite }));
       return { name: f, warning: (json && json.warning) || null, hasStatusKey: /"status"\s*:/.test(text), metrics };
     });
-  return { dir: 'codegen/manifests', files };
+  /* The page that `dex-gen.js` writes from the EEGDex manifest. `verify:codegen` holds it to the
+     manifest, so the authored guide at the root has to agree with this page alone. */
+  const gen = join(ROOT, 'codegen/generated/eegdex-reference.html');
+  return { dir: 'codegen/manifests', files, eegdexGenerated: existsSync(gen) ? readFileSync(gen, 'utf8') : null };
 }
 
 /* codegen frozen-copy comparator — runs `dex-gen.js --check` (byte-compare, writes nothing) of a
