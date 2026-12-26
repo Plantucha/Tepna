@@ -11,10 +11,9 @@
 
   "dataModel": {
     "fields": {
-      "eeg":        "Float32Array[ch] — µV, 256 Hz, 4 channels (TP9, AF7, AF8, TP10)",
-      "timestamps": "Float64Array — floating wall-clock ms per sample (Clock Contract)",
-      "sampleRate": "number — Hz",
-      "contact":    "Float32Array[ch] — per-channel contact quality 0..1"
+      "eeg":        "Float32Array or Float64Array — one EEG channel, in the unit that the file states (null when the file states none)",
+      "fs":         "number — Hz, the rate of that channel in the file",
+      "t0Ms":       "number or null — floating wall-clock ms of the first sample (Clock Contract)"
     }
   },
 

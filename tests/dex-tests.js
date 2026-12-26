@@ -65648,7 +65648,7 @@
       /* THE CONTROL: a trend with no fit must name its reason rather than draw a flat line. */
       var noFit = D.swaTrend(null, null);
       T.eq('a refused trend publishes no fit', noFit.fit, null);
-      T.ok('and the figure names the refusal instead of drawing', U.swaHtml({ swa: noFit, nEpochs: 0 }).indexOf(noFit.reason) >= 0, noFit.reason);
+      T.ok('and the figure names the refusal instead of drawing', U.swaHtml({ swa: noFit, nEpochs: 0 }).indexOf(U.RESULT_WHY[noFit.reason]) >= 0, noFit.reason);
 
       /* THE MARKUP BUDGET IS PINNED, because the two heaviest figures were 244 kB and 282 kB
          before the runs were merged and the attributes grouped. Both ceilings were set against a
@@ -87007,6 +87007,119 @@
         else delete doc.getElementById;
       }
       T.ok('R5 · the status line of the review carries the note', /2 epochs · the stored night is truncated, 3 of 10 records absent$/.test(els.egStatus.textContent), els.egStatus.textContent);
+    });
+
+    group('EEGDex words — an absent result says why, a rate names its own minutes, and four common labels are EEG', 'eegdex-render · eegdex-dsp · absence · labels', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || !U) {
+        T.skip('env.EEGDSP and env.EEGUI available', 'eegdex-dsp.js or eegdex-render.js is not executed by this lane');
+        return;
+      }
+      // the labels
+      function pick(labels) {
+        var signals = {};
+        labels.forEach(function (l) {
+          signals[l] = { data: new Float32Array(200), fs: 100, dim: 'uV' };
+        });
+        return D.ingestEDF(null, {
+          edf: {
+            readEDF: function () {
+              return { signals: signals, startMs: null };
+            }
+          }
+        });
+      }
+      ['EEG1', 'EEG2', 'EEG_1', 'T3-A2', 'T8', 'EEG C3-A2', 'C4'].forEach(function (l) {
+        T.ok('the label ' + l + ' is an EEG label', pick([l]).reason !== 'no-eeg-channel', JSON.stringify(pick([l]).reason));
+      });
+      ['EEGlike', 'T30', 'T31-A2', 'Temp', 'SpO2', 'Press.40ms'].forEach(function (l) {
+        T.eq('CONTROL · the label ' + l + ' is no EEG label', pick([l]).reason, 'no-eeg-channel');
+      });
+
+      // a night with no spindle search
+      function hyp(stages, why) {
+        return stages.map(function (s, i) {
+          return { epoch: i, tMs: null, stage: s, conf: null, absentReason: s == null ? (why ? why[i] : 'signal-absent') : null };
+        });
+      }
+      function night(sp, h) {
+        return { epochSec: 30, durSec: h.length * 30, t0Ms: null, hypnogram: h, spindles: sp, quality: {} };
+      }
+      var wakeH = hyp(['wake', 'wake', 'wake']);
+      var none = D.detectSpindles(new Float32Array(9000), 100, wakeH),
+        noneHtml = U.spindleRasterHtml(night(none, wakeH));
+      T.eq('the made-up wake night has no rate', [none.density, none.reason].join('|'), '|no-staged-nrem-epoch');
+      T.ok('no search prints no zero count', !/0 detections are drawn/.test(noneHtml) && !/dropped for touching/.test(noneHtml), noneHtml.slice(-900));
+      T.ok('…and prints the reason as a sentence', noneHtml.indexOf('No detection is drawn, and no count exists: no epoch was scored light or deep') >= 0, noneHtml.slice(-900));
+      T.ok('…and no raw key', noneHtml.indexOf('no-staged-nrem-epoch') < 0, 'the raw key is on the page');
+
+      // a rate: 6 detections over 2.5 covered minutes of a 4 min span
+      function found(extra) {
+        var s = {
+          density: 2.4,
+          byStage: { light: 2.4, deep: null },
+          reason: null,
+          population: { detections: 6, excludedByHole: 1, eligibleMin: 4, coveredMin: 2.5 },
+          spindles: [{ atSec: 10, stage: 'light' }]
+        };
+        for (var k in extra || {}) s[k] = extra[k];
+        return s;
+      }
+      var lightH = hyp(['light', 'light', 'light']),
+        rate = U.spindleRasterHtml(night(found(), lightH)),
+        card = U.archHtml(night(found(), lightH));
+      T.ok('the chart prints the minutes the rate divides by', rate.indexOf('6 detections over 2.5 measured NREM min') >= 0, rate.slice(0, 500));
+      T.ok('CONTROL · a night with a search keeps its counts', /1 detections are drawn and 1 were dropped/.test(rate), rate.slice(-900));
+      T.ok('the card prints the same minutes', card.indexOf('6 detections over 2.5 measured NREM min') >= 0, card.slice(-900));
+      T.ok('an absent rate of one stage has a reason', card.indexOf('light 2.40 · deep — (no deep epoch was searched)') >= 0, card.slice(-900));
+      var old = U.spindleRasterHtml(night(found({ population: { detections: 6, excludedByHole: 0, eligibleMin: 4 } }), lightH));
+      T.ok('an older export with no covered minutes says so', old.indexOf('4 staged NREM min; the measured minutes are not stated') >= 0, old.slice(0, 500));
+
+      // a stage name from outside
+      var odd = U.spindleRasterHtml(night(found({ spindles: [{ atSec: 10, stage: 'N9' }] }), lightH)),
+        awake = U.spindleRasterHtml(night(found({ spindles: [{ atSec: 10, stage: 'wake' }] }), lightH));
+      T.ok('a detection in an unknown stage has its own title', /<path [^>]*opacity="\.6"><title>Detections in a stage whose name this page does not know/.test(odd), odd.slice(0, 200));
+      T.ok('CONTROL · a detection in a known stage has not', awake.indexOf('does not know') < 0, 'title present');
+      var wakeTick = (awake.match(/<path [^>]*v8"[^>]*stroke="([^"]+)"/) || [])[1];
+      T.ok('…and its tick does not take the wake colour', !!wakeTick && !new RegExp('v8"[^>]*stroke="' + wakeTick + '"').test(odd), String(wakeTick));
+
+      // the hover of an unscored run
+      var runH = U.spindleRasterHtml(night(found(), hyp([null, null, null, 'light'], ['signal-absent', 'signal-absent', 'flat-run', null])));
+      T.ok(
+        'an unscored run names each reason with its count',
+        runH.indexOf('epochs 0–2 · unscored — 2 of 3: every sample in the epoch is absent · 1 of 3: the signal holds one value for part of the epoch') >= 0,
+        runH.slice(0, 900)
+      );
+      var bare = U.spindleRasterHtml(night(found(), hyp([null, 'light'], [null, null])));
+      T.ok('an unscored run with no reason says that', bare.indexOf('epochs 0–0 · unscored — no reason given') >= 0, bare.slice(0, 900));
+
+      // the tail
+      T.ok('a tail of 0.03 s keeps its size', U.tailNote({ tailSec: 0.03 }).indexOf('the last 0.030 s ') === 0, U.tailNote({ tailSec: 0.03 }));
+      T.ok('CONTROL · a tail of 12.34 s keeps one decimal', U.tailNote({ tailSec: 12.34 }).indexOf('the last 12.3 s ') === 0, U.tailNote({ tailSec: 12.34 }));
+      T.eq('CONTROL · no tail, no note', U.tailNote({ tailSec: 0 }), '');
+
+      // every key the engine can give a night has a sentence
+      var gave = [
+        D.detectSpindles(null, 100, wakeH).reason,
+        D.detectSpindles(new Float32Array(9000), 0, wakeH).reason,
+        D.detectSpindles(new Float32Array(9000), 100, null).reason,
+        D.detectSpindles(new Float32Array(9000), 100, hyp([null, null, null])).reason,
+        D.detectSpindles(new Float32Array(9000), 100, lightH).reason,
+        D.swaTrend(null, null).reason,
+        D.swaTrend([null], ['wake']).reason,
+        D.swaTrend([null, null], ['light', 'light']).reason
+      ];
+      T.eq(
+        'each reason has a sentence',
+        gave
+          .filter(function (k) {
+            return !k || !U.RESULT_WHY[k];
+          })
+          .join(','),
+        ''
+      );
+      T.eq('ANTI-VACUITY · the eight inputs give eight reasons', Object.keys(gave.reduce((m, k) => ((m[k] = 1), m), {})).length, 8);
     });
 
     group('EEGDex DXS-1a — a posterior under the floor refuses the stage and keeps the posterior', 'eegdex-dsp · absence · posterior-floor', function (T) {
