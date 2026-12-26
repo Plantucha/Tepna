@@ -97,7 +97,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       },
       "sdnn": {
         "label": "SDNN",
@@ -161,7 +161,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       },
       "lnRMSSD": {
         "label": "ln rMSSD",
@@ -276,7 +276,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       },
       "dfaAlpha1": {
         "label": "DFA α1",
@@ -340,7 +340,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       },
       "dfaAlpha2": {
         "label": "DFA α2",
@@ -404,7 +404,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       },
       "si": {
         "label": "Baevsky SI",
@@ -468,7 +468,7 @@
           }
         },
         "undatedKept": 0,
-        "orderBasis": "date"
+        "orderBasis": null
       }
     },
     "series": [
