@@ -206627,6 +206627,51 @@
       T.eq('a file of two header lines is an empty stream, not a file of bad values', why, 'empty-stream');
     });
 
+    group('PpgDex · an interval that is not a number refuses by name', 'ppgdex-dsp · absence-is-null · intervals', function (T) {
+      var P = env.PPGDSP;
+      var nn = [],
+        tt = [],
+        t = 0;
+      for (var i = 0; i < 400; i++) {
+        nn.push(900 + Math.round(120 * Math.sin((2 * Math.PI * t) / 40)));
+        t += nn[i] / 1000;
+        tt.push(t);
+      }
+      var bad = nn.slice();
+      bad[200] = NaN;
+      var none = nn.map(function () {
+        return NaN;
+      });
+      var cv = function (x) {
+        var r = P.cvhrFromNN(x, tt);
+        return JSON.stringify([r.index, r.events.length, r.reason]);
+      };
+      var clean = P.cvhrFromNN(nn, tt);
+      T.ok('ANTI-VACUITY · the clean series has events and an index', clean.events.length > 0 && clean.index > 0 && clean.reason === null, cv(nn));
+      T.eq('cvhrFromNN · one NaN interval refuses', cv(bad), '[null,0,"non-finite-interval"]');
+      T.eq('cvhrFromNN · a series of only NaN has no index of 0', cv(none), '[null,0,"non-finite-interval"]');
+
+      var td = P.timeDomain(bad);
+      T.eq('timeDomain · each number is null', JSON.stringify([td.meanRR, td.sdnn, td.rmssd, td.pnn50, td.hr, td.lnRMSSD, td.triIdx, td.hrBasis]), '[null,null,null,null,null,null,null,null]');
+      T.ok('timeDomain · …and it is null, not NaN', td.meanRR === null && td.hr === null && td.pnn50 === null, String([td.meanRR, td.hr, td.pnn50]));
+      T.eq('timeDomain · both arms name the cause', td.dispersionReason + ' ' + td.beatPairReason, 'non-finite-interval non-finite-interval');
+      var omit = nn.map(function (_, k) {
+        return k === 200;
+      });
+      var tdOmit = P.timeDomain(bad, null, omit);
+      T.ok('timeDomain · a NaN that the caller omits does not refuse', tdOmit.dispersionReason === null && tdOmit.beatPairReason === null && tdOmit.meanRR > 0, JSON.stringify(tdOmit));
+
+      var ok = P.lombScargle(tt, nn),
+        ls = P.lombScargle(tt, bad),
+        badT = tt.slice();
+      badT[200] = NaN;
+      var lt = P.lombScargle(badT, nn);
+      T.ok('lombScargle control · the clean series has each band', ok.lf > 0 && ok.bandReason === undefined, JSON.stringify(ok));
+      T.eq('lombScargle · a NaN interval gives its own reason, not a short span', JSON.stringify([ls.lf, ls.bandReason, ls.respRateReason]), '[null,"non-finite-interval","non-finite-interval"]');
+      T.eq('lombScargle · a NaN beat time gives its own reason', JSON.stringify([lt.lf, lt.bandReason]), '[null,"non-finite-beat-time"]');
+      T.eq('lombScargle control · a short span keeps its reason', P.lombScargle(tt.slice(0, 9), nn.slice(0, 9)).bandReason, 'span-below-band-resolution');
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {

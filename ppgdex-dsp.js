@@ -5112,6 +5112,9 @@
     if (!tt) return { events: [], index: null, reason: 'no beat-time series — tt absent' };
     if (tt.length !== N) return { events: [], index: null, reason: 'tt/nn length mismatch ' + tt.length + ' ≠ ' + N };
     if (N < 60) return { events: [], index: null, reason: 'beats ' + N + ' < 60' };
+    /* ∅ An interval that is not a number spreads through each average below and removes events with no
+       trace. `correctRR` drops such an interval first, so this is for a direct caller. */
+    if (!nn.every(Number.isFinite)) return { events: [], index: null, reason: 'non-finite-interval' };
     const tEnd = tt[N - 1];
     // F10 — refuse an implausible SPAN before `M` sizes six arrays from it (see PPG_MAX_SPAN_S).
     if (!isFinite(tEnd) || tEnd > PPG_MAX_SPAN_S) return { events: [], index: null, reason: 'implausible-span' };
@@ -5330,7 +5333,7 @@
        straddles a time discontinuity, which is the DISCONTINUITY case of the owner's 2026-09-17
        ruling — a discontinuity refuses, and only reduced coverage annotates. The refusal is PER ARM:
        the beat-to-beat arm below holds its own population and its own reason. (Muse N1-21.) */
-    const dispersionReason = keep.length >= 2 ? null : 'omit-leaves-under-2-intervals';
+    const dispersionReason = keep.length < 2 ? 'omit-leaves-under-2-intervals' : keep.every(Number.isFinite) ? null : 'non-finite-interval';
     const base = keep;
     const meanRR = dispersionReason ? null : mean(base),
       sdnn = dispersionReason ? null : std(base); // dispersion: over ALL accepted NN, minus non-measurements
@@ -5342,6 +5345,7 @@
     let sumSq = 0,
       cnt = 0,
       nn50 = 0,
+      badPairs = 0,
       omittedPairs = 0;
     for (let i = 1; i < nn.length; i++) {
       if (cleanMask && !(cleanMask[i - 1] && cleanMask[i])) continue;
@@ -5358,6 +5362,10 @@
         continue;
       }
       const d = nn[i] - nn[i - 1];
+      if (!Number.isFinite(d)) {
+        badPairs++;
+        continue;
+      }
       sumSq += d * d;
       cnt++;
       if (Math.abs(d) > 50) nn50++;
@@ -5367,7 +5375,7 @@
        `cleanMask` and `adj` had excluded: the published number was the one the caller refused. The
        caller cannot tell that from the numbers, because the old return carried no population and no
        reason. `nBeatPairs` now travels beside them. (Muse N1-21.) */
-    const beatPairReason = cnt >= 1 ? null : 'no-clean-adjacent-pair';
+    const beatPairReason = badPairs ? 'non-finite-interval' : cnt >= 1 ? null : 'no-clean-adjacent-pair';
     const rmssd = beatPairReason ? null : Math.sqrt(sumSq / cnt),
       pnn50 = beatPairReason ? null : (100 * nn50) / cnt;
     const hr = meanRR == null ? null : 60000 / meanRR;
@@ -5857,7 +5865,8 @@
     const spanSec = t.length > 1 ? t[t.length - 1] - t[0] : 0;
     const resFloorHz = spanSec > 0 ? 1 / spanSec : Infinity;
     const bandRefused = (b) => resFloorHz >= bands[b][1];
-    const spanReason = 'span-below-band-resolution';
+    // ∅ An input that is not a number makes each band NaN, and the span is then not the cause.
+    const spanReason = !nn.every(Number.isFinite) ? 'non-finite-interval' : !t.every(Number.isFinite) ? 'non-finite-beat-time' : 'span-below-band-resolution';
     const fmin = 0.003,
       fmax = 0.4,
       df = 0.002;
