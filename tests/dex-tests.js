@@ -77373,6 +77373,46 @@
           });
           var amb8 = solve8(plant8([2.3, 3.9, 3.4], [0.1, 0.6, 0.1], 1));
           T.eq('HAT-8 · an answer from a later start is refused when a second root exists', JSON.stringify([amb8.ok, (amb8.roots || []).length]), '[false,2]');
+          /* The legs of the second read (#28745). Each row turns red for its own cut in the list of starts. */
+          [
+            { w: [4.6, 0.6, 2.6], r: [0.8, 0, 0], one: true, cut: 'the equal start alone' },
+            { w: [0.8, 4.581, 5.128], r: [-0.657, 0.607, 0.789], cut: 'no scaled first start, no factor 0.25, no second-root search' },
+            { w: [3.046, 3.561, 0.969], r: [0.758, -0.472, 0.722], cut: 'no scaled equal start' },
+            { w: [0.723, 4.662, 0.568], r: [0.726, -0.244, -0.639], cut: 'no factor 4' }
+          ].forEach(function (c) {
+            var got = solve8(plant8(c.w, c.r, 1));
+            if (c.one)
+              T.ok(
+                'HAT-8 · planted σ ' + c.w.join('/') + ' comes back (cut: ' + c.cut + ')',
+                got.ok === true && near(got.a, c.w[0], 1e-6) && near(got.b, c.w[1], 1e-6) && near(got.c, c.w[2], 1e-6),
+                JSON.stringify([got.ok, got.a, got.b, got.c, got.reason])
+              );
+            else T.eq('HAT-8 · planted σ ' + c.w.join('/') + ' has two roots and is refused (cut: ' + c.cut + ')', JSON.stringify([got.ok, (got.roots || []).length]), '[false,2]');
+          });
+          var limits8 = function (w, r) {
+            var q = plant8(w, r, 1),
+              p = S.tchRhoCrit(q.v[0], q.v[1], q.v[2], q.rho).pairs;
+            return ['ab', 'ac', 'bc']
+              .map(function (k) {
+                return ['down', 'up']
+                  .filter(function (d) {
+                    return p[k] && p[k][d];
+                  })
+                  .map(function (d) {
+                    return k + ' ' + d + ' ' + p[k][d].at.toFixed(3);
+                  })
+                  .join(', ');
+              })
+              .join('; ');
+          };
+          T.eq('HAT-8 · each pair has its one limit (cut: the near start of another sign or another pair)', limits8([1.74, 1.97, 4.69], [0.33, 0.12, -0.08]), 'ab up 0.911; ac up 0.396; bc up 0.056');
+          T.ok(
+            'HAT-8 · the pair ac has its lower limit at 0.018 (cut: no near start)',
+            /ac down 0\.018/.test(limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])),
+            limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])
+          );
+          /* Three cuts have no leg, because no input of either reader reaches them: the near start in the
+             wrong unit (250 triples), the first weak root taken, and the weak root lost (9,000 triples each). */
           var none8 = S.tchSigmasPairwiseFromVars(1, 1, 100, { bc: 0.2 });
           T.eq('HAT-8 · variances that no σ makes are refused after all the starts', JSON.stringify([none8.ok, none8.code, none8.starts]), '[false,"no-triple-found",18]');
           T.ok(
