@@ -193,7 +193,9 @@ import { PPGUI } from './ppgdex-render.js';
         }
         // SELF-INGEST: a PpgDex OWN ganglior.node-export among the drop → review mode (a faithful VIEW of the
         // stored hrv/quality summary, no recompute). Foreign JSON falls through to the normal classify/skip path.
-        showPartGap('');
+        /* The line of the missing parts belongs to the drop that owns the view. An older drop that ends
+           late adds its own text behind that line and does not clear it. */
+        if (seq >= VIEW_SEQ) showPartGap('');
         try {
           if (seq >= VIEW_SEQ && typeof ppgClearReview === 'function') ppgClearReview();
         } catch (_pc) {}
@@ -217,7 +219,7 @@ import { PPGUI } from './ppgdex-render.js';
         }
         const absentText = DSP.partsAbsentText(parsed.map((p) => p.name));
         parsed = DSP.mergeMultipart(parsed); // fold `…_partNNofMM.txt` into one stream per base
-        showPartGap([absentText, DSP.partsRefusedText(parsed)].filter(Boolean).join(' '));
+        showPartGap([seq < VIEW_SEQ ? partGapText() : '', absentText, DSP.partsRefusedText(parsed)].filter(Boolean).join(' '));
         // §1 (ECG-INGEST-FOLLOWUPS-III): the loadFiles ORCHESTRATION — classify → foreign/skip set-aside →
         // duplicate-session de-dupe → per-primary device-ELIGIBILITY — is now the shared, headless, NAME-only
         // DexIngest.planIngestPpg (dex-ingest.js), the SAME source a Dex-Test-Suite group covers DIRECTLY (the
@@ -2049,6 +2051,10 @@ import { PPGUI } from './ppgdex-render.js';
   }
   /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
      after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+  function partGapText() {
+    const el = $('partGapLine');
+    return el && el.classList.contains('show') ? el.textContent.replace(/^⚠ /, '') : '';
+  }
   function showPartGap(msg) {
     let el = $('partGapLine');
     if (!el) {

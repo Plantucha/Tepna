@@ -2078,6 +2078,7 @@
         examined: null,
         placed: null,
         unplaced: null,
+        rejectedRows: null,
         unplacedBeforeStart: null,
         flatRows: null,
         boundMs: null,

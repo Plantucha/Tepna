@@ -199,7 +199,7 @@ window.evBadge = evBadge;
     return (
       '\u2713 <b>Shared time.</b> ' +
       share +
-      ' The autonomic values are from this ECG night. The glucose values (CV, MAGE, dawn rise, night CV) are from the full CGM record, not from this night only.'
+      ' The autonomic values and the night CV are from this ECG night. The other glucose values (CV, MAGE, dawn rise) are from the full CGM record, not from this night only.'
     );
   }
   /* An episode list is null when the rate was refused: the detectors time a run, so nothing was looked

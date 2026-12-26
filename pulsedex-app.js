@@ -195,7 +195,10 @@ function loadRawFiles(fileList) {
       const late = seq < _viewSeq;
       // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
       // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
-      showPartGap('');
+      /* The line of the missing parts belongs to the drop that owns the view. An older drop that ends late
+         adds its own text behind that line and does not clear it. */
+      const _gapKept = late ? partGapText() : '';
+      if (!late) showPartGap('');
       try {
         if (!late && typeof pulseClearReview === 'function') pulseClearReview();
       } catch (_pc) {}
@@ -245,7 +248,7 @@ function loadRawFiles(fileList) {
       });
       const _absentText = partsAbsentText(list.map((it) => it.name));
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
-      showPartGap([_absentText, partsRefusedText(list)].filter(Boolean).join(' '));
+      showPartGap([_gapKept, _absentText, partsRefusedText(list)].filter(Boolean).join(' '));
       const _before = Object.assign({}, allRecordings);
       const _keysBefore = new Set(Object.keys(allRecordings));
       const _rawBox = document.getElementById('rawPaste');
@@ -2042,6 +2045,10 @@ function clearAlerts() {
 }
 /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
    after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+function partGapText() {
+  const el = document.getElementById('partGapLine');
+  return el && el.classList.contains('show') ? el.textContent.replace(/^⚠ /, '') : '';
+}
 function showPartGap(msg) {
   let el = document.getElementById('partGapLine');
   if (!el) {

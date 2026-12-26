@@ -2143,6 +2143,7 @@
           box.GLUUI.COLORS = keepUI.COLORS;
           box.GluDisp.axis = keepUI.axis;
         }
+      }
 
       /* 10j · THE ENDS OF THE CGM FILE ARE NOT A MEASUREMENT (Tern #24048). A sensor gap over the ECG night
          read as "Aligned night" and "no nocturnal hypos on the ECG night". `flagged` marks the cells from
@@ -64410,7 +64411,15 @@
               value: '',
               textContent: '',
               innerHTML: '',
-              classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+              className: '',
+              classList: {
+                add: function () {},
+                remove: function () {},
+                toggle: function () {},
+                contains: function (c) {
+                  return (' ' + els[id].className + ' ').indexOf(' ' + c + ' ') >= 0;
+                }
+              },
               addEventListener: function (k, f) {
                 this.on[k] = f;
               }
@@ -64518,6 +64527,17 @@
       T.eq('an older drop still in its host boot writes no status line', s.status, 'done fast');
     });
 
+    /* a file with `_part` in its name stands for a split recording with an absent part */
+    function _absentStub(names) {
+      return names
+        .filter(function (n) {
+          return n.indexOf('_part') >= 0;
+        })
+        .map(function (n) {
+          return n + ' is alone.';
+        })
+        .join(' ');
+    }
     group('PpgDex app — the newest drop keeps the view, and an older one joins the list', 'ppgdex-app · drop-order · clear-all', function (T) {
       var src = (env.sources || {})['ppgdex-app.js'] || '';
       if (src.length < 1000) {
@@ -64548,6 +64568,8 @@
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
             rig.gen(_appSlice(T, src, 'loadFiles')) +
             _appSlice(T, src, 'clearAll') +
+            _appSlice(T, src, 'partGapText') +
+            _appSlice(T, src, 'showPartGap') +
             '\nreturn { load: loadFiles, clear: clearAll, get: function (k) { return allSessions[k]; }, keys: function () { return Object.keys(allSessions).join(","); } };'
         )(
           {
@@ -64567,6 +64589,10 @@
           {
             mergeMultipart: function (p) {
               return p;
+            },
+            partsAbsentText: _absentStub,
+            partsRefusedText: function () {
+              return '';
             },
             parsePPG: function (t) {
               if (t === 'bad') throw new Error('no PPG');
@@ -64631,6 +64657,21 @@
       s = mk();
       r = s.rig;
       s.drop(r.file('slow.txt', '1'));
+      s.drop(r.file('slow_part02.txt', '3'));
+      s.drop(r.file('fast_part02.txt', '2'));
+      r.end('fast_part02.txt');
+      T.eq('the newer drop names its absent part', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone.');
+      r.end('slow.txt');
+      T.eq('an older drop that ends late does not clear that line', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone.');
+      r.end('slow_part02.txt');
+      T.eq('…and its own absent part goes behind it', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone. slow_part02.txt is alone.');
+      s.drop(r.file('next.txt', '4'));
+      r.end('next.txt');
+      T.eq('CONTROL · the next drop clears the line', r.el('partGapLine').textContent, '');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1'));
       s.drop(r.file('fast.txt', '1'));
       r.end('fast.txt');
       r.end('slow.txt');
@@ -64685,18 +64726,25 @@
           'window',
           'Promise',
           'st',
-          'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, cmpData = null, welltoryData = null;\n' +
+          'partsAbsentText',
+          'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, _curFileParts = null, _curKey = null, _rawSeen = null, cmpData = null, welltoryData = null;\n' +
+            'const _recInputs = new Map();\nfunction partsRefusedText() { return ""; }\n' +
             'var _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nfunction mergeMultipart(l) { return l; }\n' +
             'function showChip(n) { st.chip = n; }\nfunction showOK(m) { st.ok = m; }\nfunction showErr(m) { st.err = m; }\n' +
             'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
             'function pulseLoadOwnExport() { return { ok: true }; }\n' +
-            'function calculate() { var p = document.getElementById("rawPaste").value.split(":"); if (p[0] === "bad") { showErr("no RR"); return; }\n' +
-            '  allRecordings[p[0]] = { id: p[1], durMin: 9 }; activeKey = p[0]; st.shown = p[1]; }\n' +
+            'function calculate() { var raw = document.getElementById("rawPaste").value, p = raw.split(":"); st.err = ""; _rawSeen = raw;\n' +
+            '  if (p[0] === "bad") { showErr("no RR"); return "no RR"; }\n' +
+            '  allRecordings[p[0]] = { id: p[1], durMin: 9, fname: _curFname }; activeKey = p[0]; st.shown = p[1];\n' +
+            '  _recInputs.set(p[0], { raw: raw, fname: _curFname, seamsText: null, fileParts: null }); return null; }\n' +
             'function selectRecordingPx(k) { activeKey = k; st.shown = allRecordings[k].id; }\n' +
             'function clearAlerts() {}\nfunction renderComparison() {}\n' +
             cut('let _dropSeq = 0', 'loadRawFiles') +
             cut('function resetAll() {', 'resetAll') +
-            '\nreturn { load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
+            cut('function recalculateActive() {', 'recalculateActive') +
+            cut('function partGapText() {', 'partGapText') +
+            cut('function showPartGap(msg) {', 'showPartGap') +
+            '\nreturn { mode: recalculateActive, name: function () { return allRecordings[activeKey].fname; }, load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
         )(
           {
             getElementById: rig.el,
@@ -64707,7 +64755,8 @@
           },
           {},
           rig.SP,
-          st
+          st,
+          _absentStub
         );
         st.api = api;
         st.drop = function () {
@@ -64739,6 +64788,8 @@
       T.eq('…its recording joins the list', s.api.all(), 'slow,fast');
       T.eq('…the text box holds the newer recording', r.el('rawPaste').value, '2:fast');
       T.ok('…and the message names the older file', /^slow\.txt was dropped earlier\. It is held/.test(s.ok), s.ok);
+      s.api.mode();
+      T.eq('…and the Mode control still computes the newer recording with its file name', s.shown + ' ' + s.api.name(), 'fast fast.txt');
 
       s = mk();
       r = s.rig;
@@ -64747,6 +64798,23 @@
       r.end('fast.txt');
       r.end('slow.txt');
       T.eq('an older copy of one night does not replace the newer copy', s.api.all() + ' ' + s.shown, 'fast fast');
+      s.api.mode();
+      T.eq('…and the Mode control computes the newer copy, not the text of the older one', s.api.all() + ' ' + s.api.name(), 'fast fast.txt');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow.txt', '1:slow'), r.file('no.txt', 'bad'), r.file('slow_part02.txt', '3:part'));
+      s.drop(r.file('fast_part02.txt', '2:fast'));
+      r.end('fast_part02.txt');
+      T.eq('the newer drop names its absent part', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone.');
+      r.end('slow.txt');
+      r.end('no.txt');
+      r.end('slow_part02.txt');
+      T.eq('an older drop that ends late keeps that line and adds its own', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone. slow_part02.txt is alone.');
+      T.eq('…and it names its refused file', s.err, 'Not loaded: no.txt — no RR');
+      s.drop(r.file('next.txt', '4:next'));
+      r.end('next.txt');
+      T.eq('CONTROL · the next drop clears the line', r.el('partGapLine').textContent, '');
 
       s = mk();
       r = s.rig;
@@ -64771,6 +64839,13 @@
       r.end('fast.txt');
       r.end('own.json');
       T.eq('an older stored export does not take the page', s.review + ' ' + s.chip, 'null fast.txt');
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('own.json', own));
+      s.drop(r.file('fast_part02.txt', '2:fast'));
+      r.end('fast_part02.txt');
+      r.end('own.json');
+      T.eq('…and it does not clear the line of the absent part', r.el('partGapLine').textContent, '⚠ fast_part02.txt is alone.');
 
       s = mk();
       r = s.rig;
@@ -117711,6 +117786,7 @@
           var u = pdState(UNREADABLE[k]);
           T.eq('PulseDex · ' + k + ' gives seams null under the new reason, not a borrowed one', u.ann.seams + '/' + u.ann.reason + '/' + u.refuses, 'null/seam-sidecar-unreadable/false');
           T.eq('PulseDex · ' + k + ' placed no row and left none unplaced: both are null, as with no sidecar', u.ann.placed + '/' + u.ann.unplaced, 'null/null');
+          T.eq('PulseDex · ' + k + ' has each key that a record with no sidecar has', Object.keys(u.ann).sort().join(), Object.keys(pdState(null).ann).sort().join());
         });
         /* `rr` is the one PulseDex stream with a device clock (`PD_SEAM_NO_DEVICE_CLOCK` names `ppi` and `hr`). */
         var dFull = pdState(['# stream=rr rule=clock-seam bound_ms=60000 unit=ms basis=device-minus-host', COLS, '# final stream=rr seams=0 examined=39999'].join('\n'));
@@ -206420,6 +206496,11 @@
       T.eq('…and 0 is a value, graded bad', GU.sevHigh(0, 70, 50), 'bad');
       var oneMin = GU.alignedText(60000, 8 * 3600000);
       T.ok('A2 · an overlap of one minute prints one minute of the 480', oneMin.indexOf('covers 1 min of the 480 min') >= 0, oneMin);
+      T.ok(
+        'A2 · the night CV is on the side of the ECG night, because it reads that night only',
+        oneMin.indexOf('The autonomic values and the night CV are from this ECG night') >= 0 && oneMin.indexOf('(CV, MAGE, dawn rise) are from the full CGM record') >= 0,
+        oneMin
+      );
       T.ok('A2 · it names the full CGM record as the glucose side', oneMin.indexOf('full CGM record') >= 0 && oneMin.indexOf('same night') === -1, oneMin);
       var whole = GU.alignedText(8 * 3600000, 8 * 3600000);
       T.ok('A2 · a full overlap says that the whole ECG is covered', whole.indexOf('covers the whole ECG recording (480 min)') >= 0 && whole.indexOf('full CGM record') >= 0, whole);
