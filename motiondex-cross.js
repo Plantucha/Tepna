@@ -656,6 +656,7 @@
     };
     return block;
   }
+  const _itemShare = (s) => _share(s && s.motion ? s.motion.coveredFrac : null);
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -667,7 +668,7 @@
         /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
            A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
            and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
-        weightOf: (s) => _share(s && s.motion ? s.motion.coveredFrac : null),
+        weightOf: _itemShare,
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
@@ -675,12 +676,20 @@
       return _mxTimingCensus(_mxDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort((a, b) => _byStamp(_t0(a), _t0(b)));
     const out = { doc: 'session-to-session robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
+    /* MX-3 on this arm too: every session weighed 1 here, so a session 2 % covered weighed as much as a
+       full one. The weight is the envelope's: a metric's own `weightOf` first, then the covered share.
+       `crossNight` reads a null weight as 1, so an absent share keeps the 0.05 floor coefficient, and
+       `weightAbsentCount` carries the absence. */
+    const shares = sorted.map(_itemShare);
     for (const m of METRICS) {
-      const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
+      const w = typeof m.weightOf === 'function' ? sorted.map(m.weightOf) : shares;
+      const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: w[i] == null ? 0.05 : w[i] }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
+    out.weightAbsentCount = shares.filter((w) => w == null).length;
     return _mxTimingCensus(_mxDroppedCensus(out, sorted), sorted);
   }
 

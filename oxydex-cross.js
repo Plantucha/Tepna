@@ -548,7 +548,9 @@
     /* §∅ — a non-finite share is unmeasured too. `-Infinity` passed the null test and went through
        `Math.max` as a measured 5 % night (residue 2026-12-01-the-oxydex-night-weight-passes-a-non-
        finite-coverage-through). The global `isFinite` keeps a numeric string weighing as before. */
-    return c != null && isFinite(c) ? Math.max(0.05, c / 100) : null;
+    /* A share has an upper limit of 1. Only `CrossNightEnvelope.build` set it, so on the fallback arm
+       and on the robust-baseline card a night stated at 900 % weighed as nine full nights. */
+    return c != null && isFinite(c) ? Math.max(0.05, Math.min(1, c / 100)) : null;
   }
   /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
      non-finite value out and publishes `n` over the survivors alone, so a 20-night fold with 6
@@ -643,7 +645,14 @@
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
     out.nights = nightsChrono.map(function (n) {
-      return { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n), odi4: n.odi4 ? n.odi4.rate : null, meanSpo2: n.stats ? n.stats.meanSpo2 : null, nsi: n.comp ? n.comp.nsi : null };
+      /* A fallback row carries EVERY metric of `OXY_DEFS`, under the metric id. It carried three of the
+         seven. A metric with no finite value is null, so the key stays in the JSON. */
+      var row = { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n) };
+      for (var id in OXY_DEFS) {
+        var v = OXY_DEFS[id].get(n);
+        row[id] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
     });
     return _oxyDroppedCensus(out, nightsChrono);
   }

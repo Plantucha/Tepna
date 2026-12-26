@@ -462,9 +462,10 @@
       unit: '/h',
       goodDirection: 'down',
       evidence: 'emerging',
-      // ∅ API sweep F129 — a result with no `cvhr` block has no index; the reason getter below guards it the same way.
+      /* ∅ API sweep F129 — a result with no `cvhr` block has no index. The reason getter names that case
+         `no-cvhr-block`; it answered null, so the envelope counted a known cause as `unexplained`. */
       get: (s) => (s.longRec && !s.ambulatory && s.cvhr ? s.cvhr.index : null),
-      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
+      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : !s.cvhr ? 'no-cvhr-block' : s.cvhr.reason || null)
     },
     { id: 'decelCapacity', label: 'Decel. capacity', unit: 'ms', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dc }
   ];
@@ -539,7 +540,8 @@
       return _ecgDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort(_byStamp('t0Ms'));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort(_byStamp('t0Ms'));
     /* §∅ — The fallback arm cannot answer `null`: `crossNight` reads `p.w != null ? p.w : 1`, so a
        null weight becomes a FULL recording one layer down. So an absence keeps the floor COEFFICIENT
        and travels on a flag beside the number, in the envelope's own vocabulary. */
@@ -552,9 +554,11 @@
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
     /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
-       A metric with no finite value on the row is `null`, so the key stays in the JSON. */
+       A metric with no finite value on the row is `null`, so the key stays in the JSON. The stamp and
+       the share take the same rule: JSON drops an `undefined`, and the row then lost the two keys. */
     out.nights = sorted.map((s, i) => {
-      const row = { t0Ms: s.t0Ms, date: fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      const t0 = typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+      const row = { t0Ms: t0, date: fmtDateUTC(t0), analyzablePct: covAbsent[i] ? null : s.analyzablePct, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
       for (const m of METRICS) {
         const v = m.get(s);
         row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;

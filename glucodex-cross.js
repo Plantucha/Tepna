@@ -582,7 +582,8 @@
        key does not apply here. An undated entry sorts LAST in arrival order, the same absence the
        envelope path's own `t0Of` answers with `null`. */
     const _sortKey = (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null);
-    const sorted = [...list].sort((a, b) => {
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort((a, b) => {
       const ka = _sortKey(a);
       const kb = _sortKey(b);
       if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
