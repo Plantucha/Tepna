@@ -178144,7 +178144,11 @@
         writeOffenders.length ? 'fixturesDir must be the repo-local UP in: ' + JSON.stringify(writeOffenders) : '8 regen tools pinned'
       );
       // ── the message that turned a dead end into a one-step recovery ───────────────────────────
-      T.ok('an absent input names the path that was searched', /looked in \$\{corpusDir\}/.test(core), 'INPUT ABSENT must print the resolved corpus dir');
+      T.ok(
+        'an absent input names each path that was searched',
+        /looked in \$\{fixturesDir\}, then in \$\{corpusDir\}/.test(core),
+        'INPUT ABSENT must print the folder of this checkout and the resolved corpus dir'
+      );
       T.ok('the summary separates an unreached input from a deliberate skip', /NOT REACHED/.test(core) && /absent\+\+/.test(core), 'a hole must not be counted as `skipped`');
       /* ── THE THIRD CONSUMER: the test runner (2026-10-19) ─────────────────────────────────────────
          §3.4 gated the two halves of the fixture workflow — the regen tools that WRITE and the verify
