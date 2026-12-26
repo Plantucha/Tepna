@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: fixed
-brief: SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13
+brief: SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13-BRIEF.md
 ---
 
 Declare a probe night when the trace of the heap probe meets the band of the night, 18:00 to 10:00. Before, a line `heap probe: ARMED` declared the night, although the trace had ended before the evening or no trace ran. A trace after 06:00 declared nothing, because the window of the audit ended there.

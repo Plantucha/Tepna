@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: fixed
-brief: SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13
+brief: SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13-BRIEF.md
 ---
 
 Judge a night again when its probe declaration changes after the verdict, for a new mark and for a mark that somebody took back. Before, the stored verdict stayed until the data or the judge code moved.
