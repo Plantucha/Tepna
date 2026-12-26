@@ -118715,7 +118715,12 @@
         head: el('head')
       };
       var shelf = {};
-      var win = { OxyDex: OXY, addEventListener: function () {}, document: doc, allNights: shelf, UP: {}, _gcWin: 999, _gcSmooth: false, _lineChartCache: {}, _hrvChartUid: 0 };
+      /* The render file writes `reviewView` on the namespace of its window. The realm has its own object, so that
+         write does not reach the shared `OxyDex`, where a later group would find it. */
+      var ns = Object.create(OXY);
+      ns.setHooks = function () {};
+      var shared = OXY.reviewView;
+      var win = { OxyDex: ns, addEventListener: function () {}, document: doc, allNights: shelf, UP: {}, _gcWin: 999, _gcSmooth: false, _lineChartCache: {}, _hrvChartUid: 0 };
       win.window = win.self = win.globalThis = win;
       win.localStorage = {
         getItem: function () {
@@ -118734,8 +118739,6 @@
           return typeof k === 'string' && k in o && !(k in Object.prototype);
         }
       });
-      var hooks = OXY.setHooks;
-      OXY.setHooks = function () {};
       var esc = null,
         M = null,
         realmErr = '';
@@ -118756,8 +118759,8 @@
       } catch (e) {
         realmErr = String((e && e.stack) || e);
       }
-      OXY.setHooks = hooks;
       T.ok('the render module loads in this realm', !!M, realmErr);
+      T.ok('...and it does not change the shared OxyDex namespace', OXY.reviewView === shared && ns.reviewView !== shared);
       if (!M) return;
 
       // ── a made-up night, seven hours at one row a second ──
