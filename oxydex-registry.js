@@ -667,7 +667,7 @@
     sd1: { label: 'SD1', unit: 'bpm*', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Poincaré SD1 from 1 Hz pulse — proxy' },
     sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Poincaré SD1/SD2 ratio — proxy' },
     /* training-zone heuristics from HR */
-    readiness: { label: 'Readiness', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'OxyDex recovery-readiness composite — internal' },
+    readiness: { label: 'Readiness', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OxyDex recovery-readiness composite — internal' },
     z2win: { label: 'Z2 Window', unit: 'bpm', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Karvonen zone-2 training window — population heuristic' },
     mafHr: { label: 'MAF HR', unit: 'bpm', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Maffetone aerobic ceiling — 180−age heuristic' },
     karvZone: {
@@ -800,7 +800,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: 'SD/mean x100 of motion-free HR — an SDNN proxy normalised by rate, not an HRV standard'
+      cite: 'SD/mean x100 of each measured HR second — an SDNN proxy normalised by rate, not an HRV standard'
     },
     hrDecelRuns: {
       label: 'HR Deceleration Runs',

@@ -108265,6 +108265,47 @@
       var spikeHtml = M.nightDetail(spikeNight, 0);
       T.eq('L4086 · a rise above the ruler is CLAMPED to the 100 % track', (spikeHtml.match(/spike-fill" style="width:(\d+)%/) || [])[1], '100');
       T.eq('CONTROL · …and the badge still states the measured rise', (spikeHtml.match(/spike-badge">\+(\d+)</) || [])[1], '150');
+      /* ∅ Asleep / Awake over an unusable motion column (Tern #25055 §3): the page names the refusal
+         where the chart would be, and a strip with unscored epochs names their minutes. */
+      var swT0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var swSp = [];
+      for (var swI = 0; swI < 7200; swI++) swSp.push(96);
+      var swBase = {
+        date: '2026-01-01',
+        t0Ms: swT0,
+        spo2Series: swSp,
+        hrSeries: swSp.map(function () {
+          return 58;
+        }),
+        stats: spikeNight.stats,
+        spikes: []
+      };
+      var swRefused = M.nightDetail(Object.assign({}, swBase, { sleepWake: null, sleepWakeReason: 'motion-column-absent' }), 0);
+      T.ok(
+        'Asleep/Awake · a refused night says why where the chart would be',
+        /Asleep \/ Awake · <span class="cite-note">not scored — the night has no motion column/.test(swRefused),
+        swRefused.slice(0, 200)
+      );
+      var swStuck = M.nightDetail(Object.assign({}, swBase, { sleepWake: null, sleepWakeReason: 'motion-column-stuck' }), 0);
+      T.ok('Asleep/Awake · …and a stuck column says stuck', /not scored — the motion column is stuck at one value/.test(swStuck));
+      var swStrip = {
+        method: 'x',
+        epochSec: 30,
+        nEpochs: 240,
+        segments: [
+          { tMin: 0, stage: 'Asleep' },
+          { tMin: 30, stage: null },
+          { tMin: 60, stage: 'Asleep' }
+        ],
+        asleepMin: 90,
+        wakeMin: 0,
+        onsetMin: 0,
+        finalWakeMin: 120
+      };
+      var swHoled = M.nightDetail(Object.assign({}, swBase, { sleepWake: swStrip }), 0);
+      T.ok('Asleep/Awake · a strip with 30 unscored minutes names them', /90 min asleep · 0 min awake · 30 min not scored \(no motion reading\)/.test(swHoled));
+      var swFull = M.nightDetail(Object.assign({}, swBase, { sleepWake: Object.assign({}, swStrip, { asleepMin: 120 }) }), 0);
+      T.ok('CONTROL · Asleep/Awake · a fully scored strip adds no clause', /120 min asleep · 0 min awake · over-counts sleep/.test(swFull) && !/not scored/.test(swFull));
 
       /* RG-1 (Tern batch 141 F2 and F1, batch 125 A4) — absence prints as absence. */
       var noDetail = M.nightDetail({ date: '2026-11-01', stats: spikeNight.stats, spikes: [{ time: '01:02:03', baseline: null, peak: null, duration: null, spo2: null }] }, 0);
@@ -108357,7 +108398,7 @@
       );
       var srcOx = String((env.sources || {})['oxydex-render.js'] || '').replace(/\s+/g, ' ');
       T.ok(
-        'RG-1 A4 · the readiness hero names the stability score when no readiness block answered',
+        'RG-1 A4 · the Advanced block of the hero names the stability score when no readiness block answered',
         srcOx.length > 1000 && /last\.karv \|\| !last\.stab \? 'Recovery Readiness' : 'Stability Score · no readiness block'/.test(srcOx),
         'hero label lost its source switch'
       );
@@ -186001,6 +186042,76 @@
       T.eq('under 1 h ⇒ no strip', B.computeSleepWake(rows.slice(0, 3000), t0), null);
     });
 
+    /* ── ∅ WAKE NEEDS MOTION (Plover #25019, Tern #25055 §3) ─────────────────────────────────────
+       Both arms of the Wake rule read motion, so an epoch with a pulse and no motion value had no test,
+       and a night with no usable motion column read Asleep from end to end: a made-up 7 h night gave
+       420 min asleep and 0 awake. Such an epoch is null now, and such a night refuses with the fault
+       named. A still night of measured zeros is a CONTROL: it keeps its strip. */
+    group('OxyDex ∅ · Asleep/Awake needs motion: an epoch without it is null, a night without it refuses', 'oxydex-dsp · sleepWake · absence · motion', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeSleepWake !== 'function' || typeof B.processNight !== 'function') {
+        T.ok('OxyDex._bare.computeSleepWake and processNight are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var at = function (s, min) {
+        var cur = null;
+        for (var k = 0; k < s.segments.length && s.segments[k].tMin <= min; k++) cur = s.segments[k].stage;
+        return cur;
+      };
+      // 2 h still at 1 Hz; motion unread from 30 to 60 min, the pulse kept
+      var mk = function (motionAt) {
+        var rows = [];
+        for (var i = 0; i < 7200; i++) rows.push({ tMs: t0 + i * 1000, hr: 58, spo2: 96, motion: motionAt(i) });
+        return rows;
+      };
+      var holed = B.computeSleepWake(
+        mk(function (i) {
+          return i >= 1800 && i < 3600 ? null : 0;
+        }),
+        t0
+      );
+      T.eq('an epoch with a pulse and no motion value is null, not Asleep', holed && at(holed, 45), null);
+      T.eq('…the 30 unread minutes are in neither sum', holed && [holed.asleepMin, holed.wakeMin].join(' '), '90 0');
+      T.eq('…and a still epoch beside them stays Asleep', holed && at(holed, 15), 'Asleep');
+      var still = B.computeSleepWake(
+        mk(function () {
+          return 0;
+        }),
+        t0
+      );
+      T.eq('CONTROL · the same night with measured stillness sleeps 120 min', still && still.asleepMin, 120);
+      var none = B.computeSleepWake(
+        mk(function () {
+          return null;
+        }),
+        t0
+      );
+      T.eq('a night where no epoch has a motion value gives no strip, not 0 asleep and 0 awake', none, null);
+
+      // processNight: the night refuses on an unusable column, with the fault named
+      var night = function (motionAt) {
+        var rows = [];
+        for (var s = 0; s < 4 * 3600; s++) rows.push({ tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: 96, hr: 58 + (s % 7 === 0 ? 1 : 0), motion: motionAt(s) });
+        return B.processNight(rows, 'sw.csv');
+      };
+      var absent = night(function () {
+        return null;
+      });
+      T.eq('a night with no motion column has no Asleep/Awake', absent.sleepWake, null);
+      T.eq('…and names why', absent.sleepWakeReason, 'motion-column-absent');
+      var stuck = night(function () {
+        return 5;
+      });
+      T.eq('a night with a stuck motion column has no Asleep/Awake', stuck.sleepWake, null);
+      T.eq('…and names why', stuck.sleepWakeReason, 'motion-column-stuck');
+      var ok = night(function (s) {
+        return s >= 7200 && s < 7500 && s % 4 === 0 ? 3 : 0;
+      });
+      T.ok('CONTROL · a night with a measured motion column keeps its strip', !!(ok.sleepWake && ok.sleepWake.segments && ok.sleepWake.segments.length));
+      T.ok('CONTROL · …and carries no reason key, so its export is unchanged', !('sleepWakeReason' in ok));
+    });
+
     group('OxyDex B3 · a derived metric over an unmeasured input is no metric', 'oxydex-dsp · derived · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
       if (!B || typeof B.computeOxyCrash !== 'function') {
@@ -194946,29 +195057,88 @@
           T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
           return;
         }
+        // The value and the band are in the render file, because the hero reads them too. The duration helper is in the shell.
         function slice(name) {
+          var src = name !== '_oxyFmtDurMin' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
           var head = '\nfunction ' + name + '(';
-          var i = shell.indexOf(head);
-          var j = i < 0 ? -1 : shell.indexOf('\n}\n', i);
+          var i = src.indexOf(head);
+          var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
           T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
-          return i < 0 || j < 0 ? '' : shell.slice(i + 1, j + 3);
+          return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
         }
-        var F = new Function(['_oxySrbScore', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxySrbScore,d:_oxyFmtDurMin};')();
+        T.ok('the shell keeps no second copy of the value or the band', !/function _oxy(OdiBand|HeadOdi)\(|< 15 \? 'warn'/.test(shell));
+        var F = new Function(['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand,d:_oxyFmtDurMin};')();
         if (typeof F.s !== 'function' || typeof F.d !== 'function') {
           T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
           return;
         }
 
-        // ── ABS-OX-1 · the unscored night the DSP writes ──────────────────────────────────────
-        var unscored = { readiness: null, readinessTier: null, readinessColor: 'neutral' };
-        T.eq('ABS-OX-1 · an unscored night projects to null, NOT 0', F.s(unscored), null);
-        T.eq('ABS-OX-1 · …and a karv block that is absent entirely is null too', F.s(null), null);
-        T.eq('ABS-OX-1 · …and a non-numeric readiness is null, never NaN or 0', F.s({ readiness: 'n/a' }), null);
-        /* CONTROL · §∅ runs both ways: a MEASURED 0 is a real readiness and must survive as 0, so the
-         refusal can never be written as `!readiness` or `|| null`. */
-        T.eq('ABS-OX-1 · CONTROL · a MEASURED readiness of 0 survives as 0', F.s({ readiness: 0, readinessTier: 'Rest Day', readinessColor: 'bad' }), 0);
-        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ readiness: 72 }), 72);
-        T.eq('ABS-OX-1 · CONTROL · a numeric string still reads', F.s({ readiness: '72' }), 72);
+        // ── ABS-OX-1 · the night with no scorable coverage: `odi4.rate` is null ───────────────
+        T.eq('ABS-OX-1 · a night with a refused index projects to null, NOT 0', F.s({ odi4: { rate: null, count: null } }), null);
+        T.eq('ABS-OX-1 · …and a night with no odi4 block is null too', F.s({}), null);
+        T.eq('ABS-OX-1 · …and an absent night is null', F.s(null), null);
+        T.eq('ABS-OX-1 · …and NaN is null, never a number', F.s({ odi4: { rate: NaN } }), null);
+        /* CONTROL · §∅ runs both ways: a measured 0 events an hour is a real index and stays 0, so the
+         refusal can never be written as `!rate` or `|| null`. */
+        T.eq('ABS-OX-1 · CONTROL · a MEASURED index of 0 stays 0', F.s({ odi4: { rate: 0 } }), 0);
+        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ odi4: { rate: 7.2 } }), 7.2);
+        T.eq('ABS-OX-1 · an absent index has no band', F.b(null), null);
+        T.eq('ABS-OX-1 · the bands change at 5 and at 15', [0, 4.9, 5, 14.9, 15].map(F.b).join(' '), 'good good warn warn bad');
+
+        // ── the block that paints the two surfaces, executed over a stub page ────────────────────
+        var pa = shell.indexOf('\nfunction _oxySetEl('),
+          pb = pa < 0 ? -1 : shell.indexOf('// ── Mobile nav scroll-to-section', pa);
+        T.ok('the paint block sliced', pa >= 0 && pb > pa);
+        if (pa >= 0 && pb > pa) {
+          var pels = {},
+            hooked = null;
+          var pdoc = {
+            getElementById: function (id) {
+              return (pels[id] = pels[id] || { textContent: '', innerHTML: '', className: '', style: {}, classList: { add: function () {}, remove: function () {} } });
+            }
+          };
+          var pwin = {
+            OxyDex: {
+              setHooks: function (h) {
+                hooked = h.renderAll;
+              }
+            }
+          };
+          var store = {};
+          new Function('renderAll', 'allNights', 'document', 'window', 'evBadge', 'escHTML', ['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb))(
+            function () {},
+            store,
+            pdoc,
+            pwin,
+            function (l) {
+              return '[' + l + ']';
+            },
+            String
+          );
+          T.eq('the engine hook gets the override, so a loaded file reaches the shell', typeof hooked, 'function');
+          if (typeof hooked === 'function') {
+            store.a = { date: '2026-11-01', odi4: { rate: 7.2 }, stats: { meanSpo2: 95.5, durationMin: 466 }, hrv: { rmssd: 31 } };
+            hooked();
+            T.eq('the sidebar and the phone header print the ODI-4', pels.srbScore.textContent + ' ' + pels.mshScore.textContent, '7.2 7.2');
+            T.eq('…with its disc', pels.srbLabel.innerHTML, '[ODI-4]ODI-4 /h');
+            T.eq('…and the status, SpO₂ and Sleep text', [pels.sidebarStatus.textContent, pels.mshSpo2.textContent, pels.mshSleep.textContent].join(' '), 'Data Loaded 95.5% 7h46m');
+            /* The two limits, on the surface: the ink of the sidebar and of the phone header. */
+            var inks = [4.9, 5, 14.9, 15].map(function (v) {
+              store.a.odi4.rate = v;
+              hooked();
+              return pels.srbScore.style.color.replace(/.*--status-(\w+).*/, '$1') + '/' + pels.mshScore.style.color.replace(/.*--status-(\w+).*/, '$1');
+            });
+            T.eq('the badge and the phone header change their band at 5 and at 15', inks.join(' '), 'ok/ok caution/caution caution/caution concern/concern');
+            store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
+            hooked();
+            T.eq(
+              'a later night with no index prints em-dashes, not the value of the night before',
+              [pels.srbScore.textContent, pels.mshScore.textContent, pels.mshSpo2.textContent].join(' '),
+              '— — —'
+            );
+            T.eq('…and the note says why', pels.srbNote.textContent, 'Not scored · 2026-11-02');
+          }
+        }
 
         // ── ABS-OX-2 · the unmeasured duration the DSP writes (`_durBad`) ─────────────────────
         T.eq('ABS-OX-2 · an unmeasured duration is named, never printed as 0h00m', F.d(null), '—');
@@ -194987,13 +195157,122 @@
           shell.indexOf('parseInt(last.karv.readiness, 10)||0') < 0 && !/parseInt\(\s*last\.karv\.readiness[^)]*\)\s*\|\|\s*0/.test(shell)
         );
         T.ok('ABS-OX-2 · the shell no longer defaults durationMin to 0', !/last\.stats\.durationMin\s*\|\|\s*0/.test(shell));
-        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _rScore == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _rScore == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_rScore != null\) rbEl\.classList\.add\(/.test(shell));
-        T.ok('ABS-OX-1 · …the tier text never reads the literal "null"', /\(last\.karv\.readinessTier \|\| 'Not scored'\)/.test(shell));
-        T.ok("ABS-OX-1 · …and the 'neutral' colour is no longer mapped to concern", /readinessColor === 'bad'/.test(shell) && /: 'var\(--text3\)'/.test(shell));
+        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _odi == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _odi == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_odiBand\) rbEl\.classList\.add\(/.test(shell));
+        T.ok('ABS-OX-1 · …the note says "Not scored" for that night', /\(_odi == null \? 'Not scored · ' : ''\)/.test(shell));
+        T.ok('ABS-OX-1 · …and an absent band takes the neutral ink', /_odiBand === 'bad' \? 'var\(--status-concern\)' : 'var\(--text3\)'/.test(shell));
+        T.ok('the two surfaces that show at each depth read no Readiness field', !/last\.karv/.test(shell), 'the shell reads last.karv again');
       }
     );
+
+    /* ── RECOVERY READINESS SHOWS AT A LOWER DEPTH (owner ruling 2026-12-23) ───────────────────────
+       Recovery Readiness is an experimental composite of this suite. It was the headline of OxyDex at
+       Core depth. The headline is now ODI-4. The legs execute the hero block of `oxydex-render.js`
+       (a slice, because `renderAll` needs a page). The GlucoDex half of this ruling (the Stability
+       Score) lands in its own commit. */
+    group('Recovery Readiness shows at a lower depth — the OxyDex hero leads with ODI-4', 'oxydex-render · registry · depth · §∅', function (T) {
+      var S = env.sources || {};
+      var OX = S['oxydex-render.js'] || '';
+      T.ok('the OxyDex render source is wired into this lane', OX.length > 1000, String(OX.length));
+      if (!(OX.length > 1000)) return;
+      var OR = env.OXY_REGISTRY || (env.OxyRegistry && env.OxyRegistry.METRICS);
+      T.ok('the OxyDex registry is wired into this lane', !!(OR && OR.readiness));
+      if (OR && OR.readiness) {
+        T.eq('registry · Readiness depth', OR.readiness.depth, 'advanced');
+        T.eq('registry · the grade did not move', OR.readiness.evidence, 'experimental');
+        var coreExp = [];
+        Object.keys(OR).forEach(function (k) {
+          if (OR[k] && OR[k].depth === 'basic' && OR[k].evidence === 'experimental') coreExp.push(k);
+        });
+        T.eq('no experimental metric of OxyDex shows at Core depth', coreExp.join(' '), '');
+      }
+
+      /* ── OxyDex ── */
+      var a = OX.indexOf('    var last = nights[0];\n    if (last) {'),
+        b = a < 0 ? -1 : OX.indexOf("      try {\n        if (typeof oxyHeroBenchCard === 'function')", a);
+      T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
+      if (a >= 0 && b > a) {
+        var bandAt = OX.indexOf('\nfunction _oxyHeadOdi('),
+          bandEnd = OX.indexOf('\nfunction _oxyOdiBand(', bandAt),
+          band = bandAt < 0 || bandEnd < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandEnd) + 3);
+        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 1200);
+        // The hero reads the class of the Stability Score through the one helper of the render file.
+        var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
+          grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
+        T.ok('the class helper of the Stability Score sliced', grade.length > 60 && grade.length < 600);
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        var paint = function (n) {
+          return hero(
+            [n],
+            function (v, f) {
+              return v == null ? '' : f(v);
+            },
+            function (c) {
+              return 'c-' + c;
+            },
+            String,
+            function (l) {
+              return '[' + l + ']';
+            }
+          );
+        };
+        /* What a reader sees at Core depth: the text with the block of the Advanced depth cut out. The
+           block holds no nested div after its last child, so its end is the first corner badge. */
+        var core = function (h) {
+          var i = h.indexOf('<div class="readiness-lower" data-tier="secondary">'),
+            j = h.indexOf('<span class="ev-corner">');
+          return i >= 0 && j > i ? h.slice(0, i) + h.slice(j) : h;
+        };
+        var karv = { readiness: 83, readinessColor: 'good', readinessTier: 'Full Training', readinessDriver: 'HR floor', trainingNote: 'Train hard today', zones: {} };
+        var full = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 7.2 }, karv: karv });
+        T.ok('OxyDex · the headline is the ODI-4 of the night', full.indexOf('<div class="readiness-score">7.2<span class="rs-unit">/h</span></div>') >= 0, full.slice(0, 400));
+        T.ok('OxyDex · the corner disc grades ODI-4', full.indexOf('<span class="ev-corner">[ODI-4]</span>') >= 0);
+        T.ok(
+          'OxyDex · Readiness keeps its value, its disc and its note in the Advanced block',
+          /readiness-lower" data-tier="secondary">.*\[Recovery Readiness\].*83%.*Full Training.*HR floor.*Train hard today/.test(full),
+          full
+        );
+        T.ok('OxyDex · Core depth shows no Readiness and no advice', !/Readiness<|Recovery Readiness|83%|Full Training|Train hard/.test(core(full)), core(full));
+        T.ok('OxyDex · the cut removed the block, so the leg above can fail', core(full).length < full.length);
+        T.eq(
+          'OxyDex · the hero changes its band at 5 and at 15, as the badge and the phone header do',
+          [4.9, 5, 14.9, 15]
+            .map(function (v) {
+              return /--readiness-color:var\(--status-(\w+)\)/.exec(paint({ date: '2026-11-01', stats: {}, odi4: { rate: v }, karv: karv }))[1];
+            })
+            .join(' '),
+          'ok caution caution concern'
+        );
+        var refused = paint({ date: '2026-11-01', stats: {}, odi4: { rate: null }, karv: karv });
+        T.ok(
+          'OxyDex · a refused index prints the em-dash, the reason and the neutral ink',
+          /readiness-score">—</.test(refused) && refused.indexOf('not scored on this night') >= 0 && refused.indexOf('--readiness-color:var(--text3)') >= 0,
+          refused.slice(0, 400)
+        );
+        T.eq(
+          'OxyDex · an index that is not a finite number paints the same hero as a refused one',
+          [NaN, Infinity, undefined]
+            .map(function (v) {
+              return paint({ date: '2026-11-01', stats: {}, odi4: { rate: v }, karv: karv }) === refused;
+            })
+            .join(' '),
+          'true true true'
+        );
+        var zero = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 0 } });
+        T.ok('OxyDex · CONTROL · a measured 0 prints 0 in the good ink', /readiness-score">0</.test(zero) && zero.indexOf('--readiness-color:var(--status-ok)') >= 0, zero.slice(0, 400));
+        var stab = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 3 }, stab: { score: 64, grade: 'Fair' } });
+        T.ok('OxyDex · with no readiness block, the Advanced block names the Stability Score', /readiness-lower.*\[Sleep Stability\]Stability Score · no readiness block.*64%/.test(stab), stab);
+      }
+      T.ok(
+        'OxyDex · a tagged chart card has its own hide rule, because `.chart-wrap` is flex !important',
+        /\.chart-wrap\[data-tier="secondary"\], \.chart-wrap\[data-tier="research"\] \{ display:none !important; \}/.test((env.srcHtml || {})['OxyDex.src.html'] || '')
+      );
+      T.ok('OxyDex · the trend chart of Readiness is Advanced', OX.indexOf('id="sec-karv" data-tier="secondary"') > 0);
+      T.ok('OxyDex · the pill of a night row is Advanced', /nr-readiness-pill ' \+ stsCls\(readCls\) \+ '" data-tier="secondary"/.test(OX));
+      T.ok('OxyDex · the training-zone section is Advanced', /<div class="sec-section" data-tier="secondary">';\s*html \+= '<div class="sec-label">🏋️ Next-Day Training Zones/.test(OX));
+      T.ok('OxyDex · the summary tile of Readiness is Advanced', /ssKPI\('Readiness'.*'secondary'\)/.test(OX));
+    });
 
     /* ── CLAUDE.md §👥.4 option 3 — an `EXIT=` sentinel dies WITH its writer (residue
        2026-09-22-sentinel-waiter-outlives-its-producer). `( cmd ; echo "EXIT=$?" ) &` survives the CHILD
@@ -195895,10 +196174,12 @@
       T.eq('synthetic: all-null stays all-null under -4%', OA.injectBias([null, null], -4), [null, null]);
       /* Empty series: not an error, just empty. */
       T.eq('synthetic: empty series stays empty', OA.injectBias([], 2), []);
-      /* sensitivityReport on empty metrics: deltas empty, zero events — never fabricated zeros. */
+      /* sensitivityReport on empty metrics: no event list on either side, so the counts are absent,
+         never fabricated zeros (Tern #24884 F1). */
       var r = OA.sensitivityReport({}, {}, 2);
-      T.eq('synthetic: empty metrics give zero masked', r.nMasked, 0);
-      T.eq('synthetic: empty metrics give zero phantom', r.nPhantom, 0);
+      T.eq('synthetic: empty metrics give a null masked count', r.nMasked, null);
+      T.eq('synthetic: empty metrics give a null phantom count', r.nPhantom, null);
+      T.eq('synthetic: and the report names the two absent lists', r.eventsReason, 'no-event-lists');
     });
 
     /* ABSENCE — one desaturation event with no interval was reported as BOTH masked and phantom: the
@@ -195987,11 +196268,12 @@
       var r2s = OA.sensitivityReport({ events: [ev(null, 10, 80)] }, { events: [ev(null, 10, 40), ev(null, 50, 80)] }, 2);
       T.eq('case 2 · a split masks nothing and invents nothing', [r2s.nMasked, r2s.nPhantom], [0, 0]);
       T.eq('case 2 · the split is counted', [r2s.nJoined, r2s.nSplit], [0, 1]);
-      T.eq(
-        'case 2 CONTROL · a report with no events counts no join and no split',
-        [OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nJoined, OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nSplit],
-        [0, 0]
-      );
+      /* ∅ Tern #24884 F1: a report with NO event list measured no event, so it counts no join as null,
+         with the reason; an EMPTY list is a measured zero. */
+      var r2n = OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2);
+      T.eq('case 2 · a report with no event lists counts no join and no split as null', [r2n.nJoined, r2n.nSplit, r2n.eventsReason], [null, null, 'no-event-lists']);
+      var r2e = OA.sensitivityReport({ odi3: 1, events: [] }, { odi3: 2, events: [] }, 2);
+      T.eq('case 2 CONTROL · a report with two empty event lists counts no join and no split', [r2e.nJoined, r2e.nSplit], [0, 0]);
       /* Case 3 · a value on a limit is in the band above it; each passed limit is named. */
       T.eq('case 3 · ODI 5 to 5.1 crosses no limit', OA.sensitivityReport({ odi4: 5 }, { odi4: 5.1 }, -1).deltas.odi4.boundaryCross, null);
       T.eq('case 3 · ODI 5.1 to 5 crosses no limit', OA.sensitivityReport({ odi4: 5.1 }, { odi4: 5 }, 1).deltas.odi4.boundaryCross, null);
@@ -196011,6 +196293,68 @@
       T.eq('case 5 · 600 to 660 s does not match rows 150 to 640', [r5.nMasked, r5.nPhantom], [1, 1]);
       var r5c = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660, startIdx: 1, endIdx: 2 }] }, { events: [{ startIdx: 2, endIdx: 9 }] }, 2);
       T.eq('case 5 CONTROL · an event with both units matches on the unit the other carries', [r5c.nMasked, r5c.nPhantom], [0, 0]);
+    });
+
+    /* Tern #24884: five more absence cases in the accuracy harness, all on made-up input.
+       F1 an absent event list read as an empty one, so an event of the other side counted as
+       masked or invented. F2 an infinite metric passed as a number and gave NaN deltas. F3 an
+       infinite bias moved each measured sample to the legal value 0 or 100. The NaN-span and
+       reversed-span rows of 2026-12-24: such an event matched nothing, not even itself. */
+    group('OxyDex math — an absent list, an infinite value and a bad span are no difference', 'oxydex · math-correctness · bias-sensitivity · absence', function (T) {
+      var OA = env.OxyAccuracy;
+      if (!OA || typeof OA.sensitivityReport !== 'function' || typeof OA.injectBias !== 'function') {
+        T.ok('OxyAccuracy is reachable', false, 'oxydex-accuracy.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var f1 = OA.sensitivityReport({ odi4: 3 }, { odi4: 3, events: [{ startSec: 0, endSec: 10 }] }, -2);
+      T.eq('F1 · no base list: the counts are null and the reason names it', [f1.nPhantom, f1.nMasked, f1.eventsReason], [null, null, 'no-base-events']);
+      T.eq('F1 · the shared scalar is still a comparison', f1.reason, null);
+      var f1b = OA.sensitivityReport({ odi4: 3, events: [{ startSec: 0, endSec: 10 }] }, { odi4: 3 }, 2);
+      T.eq('F1 · no biased list: the counts are null and the reason names it', [f1b.nMasked, f1b.eventsReason], [null, 'no-biased-events']);
+      var f1c = OA.sensitivityReport({ events: [] }, { events: [{ startSec: 0, endSec: 10 }] }, -2);
+      T.eq('F1 CONTROL · an empty base list still counts an invented event', [f1c.nPhantom, f1c.eventsReason], [1, null]);
+      var f2 = OA.sensitivityReport({ odi4: Infinity }, { odi4: Infinity }, 2);
+      T.eq('F2 · two infinite values give no delta and a named reason', [f2.deltas.odi4.absDelta, f2.deltas.odi4.relDelta, f2.deltas.odi4.reason], [null, null, 'non-finite-base']);
+      T.eq('F2 · and the report compared nothing', f2.reason, 'no-shared-metric');
+      var f2b = OA.sensitivityReport({ odi4: Infinity }, { odi4: 4 }, 2).deltas.odi4;
+      T.eq('F2 · an infinite base crosses no limit', [f2b.base, f2b.boundaryCross, f2b.reason], [null, null, 'non-finite-base']);
+      var f2c = OA.sensitivityReport({ odi4: 4 }, { odi4: -Infinity }, 2).deltas.odi4;
+      T.eq('F2 · an infinite biased value is named on its side', [f2c.biased, f2c.reason], [null, 'non-finite-biased']);
+      T.eq('F2 CONTROL · two finite values carry no reason', OA.sensitivityReport({ odi4: 4 }, { odi4: 6 }, 2).deltas.odi4.reason, null);
+      T.eq('F3 · an infinite bias leaves each sample absent', OA.injectBias([95, null, 80], Infinity), [null, null, null]);
+      T.eq('F3 · a bias of -Infinity never gives the legal value 0', OA.injectBias([95], -Infinity), [null]);
+      T.eq('F3 · a row keeps its other fields', OA.injectBias([{ spo2: 95, t: 1 }], Infinity), [{ spo2: null, t: 1 }]);
+      var nan = OA.sensitivityReport({ events: [{ startSec: NaN, endSec: 10 }] }, { events: [{ startSec: NaN, endSec: 10 }] }, 2);
+      T.eq('NaN span · the event is neither masked nor invented', [nan.nMasked, nan.nPhantom, nan.nUncompared], [0, 0, 2]);
+      var nanId = OA.sensitivityReport({ events: [{ id: 'a', startSec: NaN, endSec: NaN }] }, { events: [{ id: 'a', startSec: NaN, endSec: NaN }] }, 2);
+      T.eq('NaN span · the id then decides', [nanId.nMasked, nanId.nPhantom, nanId.nUncompared], [0, 0, 0]);
+      var rev = OA.sensitivityReport({ events: [{ id: 'a', startSec: 10, endSec: 5 }] }, { events: [{ id: 'a', startSec: 10, endSec: 5 }] }, 2);
+      T.eq('reversed span · the event is neither masked nor invented', [rev.nMasked, rev.nPhantom, rev.nUncompared], [0, 0, 2]);
+      T.eq(
+        'reversed span · each side names the refusal',
+        rev.uncomparedEvents.map(function (u) {
+          return u.side + ':' + u.reason;
+        }),
+        ['base:reversed-span', 'biased:reversed-span']
+      );
+      /* Tern #24903: one side reversed, the other side normal, with one id. */
+      var revN = OA.sensitivityReport({ events: [{ id: 1, startSec: 10, endSec: 5 }] }, { events: [{ id: 1, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('reversed base · the normal biased event is not invented', [revN.nMasked, revN.nPhantom, revN.nUncompared], [0, 0, 2]);
+      T.eq(
+        'reversed base · the counterpart names its own reason',
+        revN.uncomparedEvents.map(function (u) {
+          return u.side + ':' + u.reason;
+        }),
+        ['base:reversed-span', 'biased:counterpart-reversed']
+      );
+      var nRev = OA.sensitivityReport({ events: [{ id: 1, startSec: 5, endSec: 10 }] }, { events: [{ id: 1, startSec: 10, endSec: 5 }] }, 2);
+      T.eq('reversed biased · the normal base event is not masked', [nRev.nMasked, nRev.nPhantom, nRev.nUncompared], [0, 0, 2]);
+      var nanN = OA.sensitivityReport({ events: [{ id: 1, startSec: NaN, endSec: NaN }] }, { events: [{ id: 1, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('NaN base · the id decides against a normal span', [nanN.nMasked, nanN.nPhantom, nanN.nUncompared], [0, 0, 0]);
+      var revOther = OA.sensitivityReport({ events: [{ id: 1, startSec: 10, endSec: 5 }] }, { events: [{ id: 2, startSec: 5, endSec: 10 }] }, 2);
+      T.eq('reversed CONTROL · another id is still invented', [revOther.nPhantom, revOther.nUncompared], [1, 1]);
+      var revC = OA.sensitivityReport({ events: [{ startSec: 5, endSec: 5 }] }, { events: [{ startSec: 5, endSec: 5 }] }, 2);
+      T.eq('reversed span CONTROL · a span of one instant still matches', [revC.nMasked, revC.nPhantom, revC.nUncompared], [0, 0, 0]);
     });
 
     /* ════ OxyDex Target 1 — the known-answer fixture drives the REAL DSP helpers ════
