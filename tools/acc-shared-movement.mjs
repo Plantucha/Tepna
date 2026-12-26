@@ -22,6 +22,10 @@
  * and it falls when the movements have more peaks. `movementsOf` groups the candidates into movements,
  * and `movementShare` = confirmed movements / measured movements.
  *
+ * A SHARE IS READ BESIDE ITS FALSE SHARE (board #27340). An arm that shares nothing still matches by
+ * chance, and slow arm noise gave up to 0.42 on made-up pairs. `falseShareOf` moves the arm in time and
+ * counts again. The tool prints the two and does not subtract one from the other.
+ *
  * That share is the discriminator §3 needs:
  *
  *   many movements, few confirmed ⇒ the chest moves and the arm does not corroborate. The PAIR is
@@ -175,8 +179,8 @@ export function movementsOf(cand, gap) {
   };
 }
 
-function score(PATAlign, envA, envB, t0, opts) {
-  const o = { ...PATAlign.DEFAULTS, ...opts };
+/* The movements of one pair of envelopes, on the scan of the aligner. */
+function countShared(PATAlign, envA, envB, t0, opts, o) {
   const r = PATAlign.alignByAnchors(envA, envB, t0, opts);
   const anchors = r.anchors || [];
   /* The same scan that the aligner makes, because it returns the count of its candidates and not their
@@ -188,6 +192,43 @@ function score(PATAlign, envA, envB, t0, opts) {
     bins.map((c) => ({ c, anchor: at.has(c), measured: measurable(envA, envB, c, o) })),
     o.anchorMinGapMs / o.dtMs
   );
+  return { r, anchors, bins, mv };
+}
+
+/* THE MOVES OF THE ARM, in seconds, each used in the two directions. Each is longer than the lag search
+   plus the window (4.8 s), so no true match stays, and below 30 min, because the quantity of movement
+   changes in the night. They are primes, so movements at a constant interval meet few of them. */
+export const FALSE_MOVES_S = Object.freeze([61, 127, 211, 307, 401, 503, 601, 727, 853, 977, 1103, 1301, 1499, 1709].flatMap((s) => [-s, s]));
+export const FALSE_MIN_MOVES = 20;
+
+/* ∅ An envelope moved by `n` bins. The end never wraps to the start: a bin with no data is NaN. */
+export function movedBy(env, n) {
+  const out = new Float32Array(env.length).fill(Number.NaN);
+  for (let i = Math.max(0, n); i < env.length + Math.min(0, n); i++) out[i] = env[i - n];
+  return out;
+}
+
+/* THE FALSE SHARE: the share again, with the arm moved. A move gives a value when half or more of the
+   measured movements can still be measured, so a share of one or two movements does not set the range. */
+function falseShareOf(PATAlign, envA, envB, t0, opts, o, mv) {
+  const nMeasured = mv.movements - mv.movementsNotMeasured;
+  const none = (n, reason) => ({ falseShareMedian: null, falseShareMin: null, falseShareMax: null, falseShareMoves: n, falseShareReason: reason });
+  if (!nMeasured) return none(0, 'no measured movement');
+  const v = [];
+  for (const s of FALSE_MOVES_S) {
+    const m = countShared(PATAlign, envA, movedBy(envB, Math.round((s * 1000) / o.dtMs)), t0, opts, o).mv;
+    if (m.movementShare != null && m.movements - m.movementsNotMeasured >= nMeasured / 2) v.push(m.movementShare);
+  }
+  if (v.length < FALSE_MIN_MOVES) return none(v.length, `only ${v.length} of ${FALSE_MOVES_S.length} moves gave a value, and ${FALSE_MIN_MOVES} are necessary`);
+  return { falseShareMedian: +median(v).toFixed(3), falseShareMin: Math.min(...v), falseShareMax: Math.max(...v), falseShareMoves: v.length, falseShareReason: null };
+}
+
+const falseText = (x) =>
+  x.falseShareMedian == null ? `false share null (${x.falseShareReason})` : `false share ${x.falseShareMedian} [${x.falseShareMin} to ${x.falseShareMax}, ${x.falseShareMoves} moves]`;
+
+function score(PATAlign, envA, envB, t0, opts) {
+  const o = { ...PATAlign.DEFAULTS, ...opts };
+  const { r, anchors, bins, mv } = countShared(PATAlign, envA, envB, t0, opts, o);
   /* ∅ THE RATE DIVIDES BY THE TIME THE CHEST WAS MEASURED, not by the overlap: a hole holds no
      candidate. Zero candidates over measured time is a rate of 0. `null` = no measured time. */
   let nBins = 0;
@@ -198,6 +239,7 @@ function score(PATAlign, envA, envB, t0, opts) {
     candidates: bins.length,
     anchors: anchors.length,
     ...mv,
+    ...falseShareOf(PATAlign, envA, envB, t0, opts, o, mv),
     chestMeasuredH: +chestH.toFixed(3),
     candidatesPerHour: nBins ? +(bins.length / chestH).toFixed(1) : null,
     ok: !!r.ok,
@@ -288,8 +330,8 @@ function selftest() {
   const starts = Array.from({ length: 30 }, (_, i) => 60 + i * 115);
   const nA = noise(1, 10);
   const nB = noise(2, 10);
-  const run = (A, B) => {
-    const t1 = T0 + SEC * 1000;
+  const run = (A, B, sec = SEC) => {
+    const t1 = T0 + sec * 1000;
     return score(PATAlign, PATAlign.envelope(A, T0, t1, {}), PATAlign.envelope(B, T0, t1, {}), T0, {});
   };
   const forPeaks = (f) => [1, 2, 3, 4].map(f);
@@ -350,6 +392,37 @@ function selftest() {
   const falseShare = { 'slow noise': forPeaks((k) => run(trace(starts, k, nA), trace([], 1, slow(3)))), '300 own movements': forPeaks((k) => run(trace(starts, k, nA), trace(times, 1, nB))) };
   for (const [name, rs] of Object.entries(falseShare))
     ok(`an arm with ${name} and nothing shared: the false share is above 0 and below 0.5`, rs.every((q) => q.movementShare < 0.5) && rs.some((q) => q.movementShare > 0), `1 to 4 peaks: ${say(rs)}`);
+
+  /* AS-4: THE FALSE SHARE BESIDE THE SHARE. */
+  ok(
+    'there are 20 or more moves, half in each direction, longer than the lag search plus the window and below 30 min',
+    FALSE_MOVES_S.length >= 20 &&
+      FALSE_MOVES_S.filter((s) => s > 0).length * 2 === FALSE_MOVES_S.length &&
+      FALSE_MOVES_S.every((s) => Math.abs(s) * 1000 > PATAlign.DEFAULTS.maxLagMs + 2 * PATAlign.DEFAULTS.windowHalfMs && Math.abs(s) < 1800)
+  );
+  const later = [...movedBy(Float32Array.of(1, 2, 3), 1)];
+  const earlier = [...movedBy(Float32Array.of(1, 2, 3), -1)];
+  ok('a moved arm does not wrap, and a bin with no data is not a number', String(later) === 'NaN,1,2' && String(earlier) === '2,3,NaN', `${later} | ${earlier}`);
+  const jitter = noise(5, 60);
+  const irregular = starts.map((s, i) => s + 30 + jitter[i]);
+  const same = run(trace(irregular, 2, nA), trace(irregular, 2, nB));
+  ok('an exact copy has a share of 1 and a low false share', same.movementShare === 1 && same.falseShareMedian != null && same.falseShareMedian < 0.1, falseText(same));
+  const own = run(trace(irregular, 2, nA), trace(times, 1, nB));
+  ok(
+    'an arm with only its own movements has a share in the range of its false shares',
+    own.falseShareMedian > 0 && own.movementShare >= own.falseShareMin && own.movementShare <= own.falseShareMax,
+    `share ${own.movementShare}, ${falseText(own)}`
+  );
+  /* A move of 127 s puts each movement on the next one. The range shows it and the median does not. */
+  const steady = Array.from({ length: 27 }, (_, i) => 60 + i * 127);
+  const beat = run(trace(steady, 1, nA), trace(steady, 1, nB));
+  ok('movements at a constant interval: the move by that interval gives a false match, in the range only', beat.falseShareMax === 1 && beat.falseShareMedian < 0.1, falseText(beat));
+  const brief = run(trace(starts, 1, nA), trace(starts, 1, nB), 1200);
+  ok(
+    'with too few moves that gave a value, the false share is null with a reason',
+    brief.movementShare === 1 && brief.falseShareMedian === null && brief.falseShareMoves < FALSE_MIN_MOVES && /moves gave a value/.test(brief.falseShareReason),
+    falseText(brief)
+  );
 
   /* Condition 1: the length of a movement has a limit. Candidates each 1 s for 12 s, gap 60 bins. */
   const row = (cs, anchors = [], bad = []) =>
@@ -463,13 +536,15 @@ if (IS_CLI) {
     }
     rows.push(r);
     if (r.sweep) {
-      console.error(`  ${n}  ` + r.sweep.map((x) => `s${x.sigma}:${x.movementsConfirmed}/${x.movements - x.movementsNotMeasured}=${x.movementShare}${x.ok ? '' : '\u2717'}`).join('  '));
+      console.error(
+        `  ${n}  ` + r.sweep.map((x) => `s${x.sigma}:${x.movementsConfirmed}/${x.movements - x.movementsNotMeasured}=${x.movementShare} (${falseText(x)})${x.ok ? '' : '\u2717'}`).join('  ')
+      );
       continue;
     }
     console.error(
       r.skipped
         ? `  ${n}  SKIP  ${r.skipped}`
-        : `  ${n}  ${r.ok ? 'ALIGNS ' : 'REFUSES'}  cand ${String(r.candidates).padStart(4)}  anchors ${String(r.anchors).padStart(4)}  movements ${r.movementsConfirmed}/${r.movements - r.movementsNotMeasured} = ${r.movementShare}  not measured ${r.movementsNotMeasured}  skipped ${r.candidatesSkipped}  ${r.candidatesPerHour}/h over ${r.chestMeasuredH} h of chest  medCorr ${r.medianCorr}`
+        : `  ${n}  ${r.ok ? 'ALIGNS ' : 'REFUSES'}  cand ${String(r.candidates).padStart(4)}  anchors ${String(r.anchors).padStart(4)}  movements ${r.movementsConfirmed}/${r.movements - r.movementsNotMeasured} = ${r.movementShare}  ${falseText(r)}  not measured ${r.movementsNotMeasured}  skipped ${r.candidatesSkipped}  ${r.candidatesPerHour}/h over ${r.chestMeasuredH} h of chest  medCorr ${r.medianCorr}`
     );
   }
   const used = rows.filter((r) => !r.skipped);
@@ -526,6 +601,8 @@ if (IS_CLI) {
         medAnchors: f('anchors'),
         medMovementShare: f('movementShare'),
         nMovementShare: vals('movementShare').length,
+        medFalseShare: f('falseShareMedian'),
+        nFalseShare: vals('falseShareMedian').length,
         refusals: col.filter((c) => !c.ok).length,
         totalAnchors: col.reduce((a, c) => a + c.anchors, 0),
         totalCandidates: col.reduce((a, c) => a + (c.candidates || 0), 0)
@@ -534,7 +611,7 @@ if (IS_CLI) {
     console.error('');
     for (const b of bySigma)
       console.error(
-        `  sigma=${String(b.sigma).padStart(4)}  cand/h ${String(b.medCandidatesPerHour).padStart(6)}  anchors ${String(b.medAnchors).padStart(5)}  share ${String(b.medMovementShare).padStart(6)} (n=${b.nMovementShare})  refusals ${b.refusals}/${b.nights}`
+        `  sigma=${String(b.sigma).padStart(4)}  cand/h ${String(b.medCandidatesPerHour).padStart(6)}  anchors ${String(b.medAnchors).padStart(5)}  share ${String(b.medMovementShare).padStart(6)} (n=${b.nMovementShare})  false share ${String(b.medFalseShare).padStart(6)} (n=${b.nFalseShare})  refusals ${b.refusals}/${b.nights}`
       );
     const validitySweep = validityLine(VALIDITY);
     if (validitySweep) console.error('  ' + validitySweep);
@@ -558,9 +635,15 @@ if (IS_CLI) {
         measured: used.length,
         aligns: pass.length,
         refuses: failn.length,
-        all: { candidates: st(used, 'candidates'), anchors: st(used, 'anchors'), movementShare: st(used, 'movementShare'), candidatesPerHour: st(used, 'candidatesPerHour') },
-        aligning: { candidates: st(pass, 'candidates'), anchors: st(pass, 'anchors'), movementShare: st(pass, 'movementShare') },
-        refusing: { candidates: st(failn, 'candidates'), anchors: st(failn, 'anchors'), movementShare: st(failn, 'movementShare') },
+        all: {
+          candidates: st(used, 'candidates'),
+          anchors: st(used, 'anchors'),
+          movementShare: st(used, 'movementShare'),
+          falseShareMedian: st(used, 'falseShareMedian'),
+          candidatesPerHour: st(used, 'candidatesPerHour')
+        },
+        aligning: { candidates: st(pass, 'candidates'), anchors: st(pass, 'anchors'), movementShare: st(pass, 'movementShare'), falseShareMedian: st(pass, 'falseShareMedian') },
+        refusing: { candidates: st(failn, 'candidates'), anchors: st(failn, 'anchors'), movementShare: st(failn, 'movementShare'), falseShareMedian: st(failn, 'falseShareMedian') },
         rows
       },
       null,
