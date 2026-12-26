@@ -17,11 +17,13 @@
 # <night>/STALLS.jsonl so the next one names itself.
 """The stall sampler: one row per event-loop stall, carrying the stack of every thread during it."""
 
+import collections as _collections
 import datetime as _dt
+import os as _os
 import sys as _sys
 import threading as _threading
 import time as _time
-import traceback as _tb
+import types as _types
 
 #: The brief's figure. `capture._LOOP_LAG_STALL_MS` is 100 ms and stays there, because the two answer
 #: different questions: 100 ms counts the CADENCE of lag, and a count is cheap. A stack sample across
@@ -43,9 +45,17 @@ THRESHOLD_MS = 500.0
 SAMPLE_INTERVAL_S = 0.025
 #: Innermost frames kept per thread. The job's own call is at the top; its caller chain names the poller.
 TOP_FRAMES = 6
-#: Rows per sampler, after which it stops writing and SAYS SO in the row that reaches the cap. A stall
-#: storm must not fill the disk the recordings live on, and must not go quiet either.
+#: Rows per NIGHT FILE, after which the sampler stops writing there and SAYS SO in the row that reaches
+#: the cap. A stall storm must not fill the disk the recordings live on, and must not go quiet either.
+#: The count belongs to the night and not to the sampler, which lives as long as the daemon: one count
+#: for all nights left each night after a storm with no row, and an armed sampler with no row reads as a
+#: night with no stall (Tern #23630, S1). A row with no night costs no file, so it uses none of the cap.
+#: A restart of the daemon starts a new count for the same file.
 MAX_ROWS = 200
+#: Seconds between two looks at a capped night while the watch runs. The closing row of a night goes out
+#: at the first look that finds the night over. One look lists the night folders, so it is rare, and it
+#: runs only while a closing row is owed.
+CLOSE_CHECK_S = 60.0
 
 
 #: How often the LOOP touches its own heartbeat. The watchdog computes the lag against this, so an
@@ -105,21 +115,32 @@ def thread_names(row: dict) -> str:
     return ", ".join(sorted(parts))
 
 
-def thread_stacks(limit: int = TOP_FRAMES, exclude_ident: int | None = None) -> dict:
+def thread_stacks(limit: int = TOP_FRAMES, exclude_ident: int | None = None, first_ident: int | None = None) -> dict:
     """Every live thread's innermost `limit` frames, innermost first, keyed by thread id.
 
     `exclude_ident` drops the sampler's own thread, which is otherwise in every sample naming itself.
 
+    `first_ident` is walked first. The threads run on during the walk, so the first stack is the closest
+    to the instant of the sample, and the loop thread is the one a stall is about.
+
+    ⚠️ IT WALKS THE FRAMES AND READS NO SOURCE FILE. `traceback.extract_stack` stats and loads the source
+    of each frame for a text line that no row carries. On a stall that waits for the disk, that read waits
+    for the same disk (Tern #23630, S2).
+
     ⚠️ A thread with no `threading` object reports `"thread": null`, never a made-up name: a raw thread
     from a C extension is exactly the holder a borrowed name would hide."""
-    named = {t.ident: t.name for t in _threading.enumerate()}
-    out: dict[str, dict] = {}
-    for ident, frame in _sys._current_frames().items():
+    walked: dict[int, list[str]] = {}
+    for ident, top in sorted(_sys._current_frames().items(), key=lambda kv: kv[0] != first_ident):
         if ident == exclude_ident:
             continue
-        frames = [f"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})" for s in _tb.extract_stack(frame)[-limit:]]
-        out[str(ident)] = {"thread": named.get(ident), "frames": list(reversed(frames))}
-    return out
+        frames = walked[ident] = []
+        frame: _types.FrameType | None = top
+        while frame is not None and len(frames) < limit:
+            code = frame.f_code
+            frames.append(f"{code.co_name} ({_os.path.basename(code.co_filename)}:{frame.f_lineno})")
+            frame = frame.f_back
+    named = {t.ident: t.name for t in _threading.enumerate()}
+    return {str(ident): {"thread": named.get(ident), "frames": frames} for ident, frames in walked.items()}
 
 
 #: `/proc/self/stat` field 12 is `majflt`, the faults that went to the disk, and `/proc/self/status`
@@ -244,6 +265,7 @@ class StallSampler:
         interval_s: float = SAMPLE_INTERVAL_S,
         fault_every: int = FAULT_EVERY,
         loop_ident: int | None = None,
+        night=lambda: "",
     ) -> None:
         self.threshold_ms = float(threshold_ms)
         #: THE THREAD THAT RUNS THE EVENT LOOP, named by the caller from that thread. A row samples every
@@ -252,10 +274,17 @@ class StallSampler:
         self.loop_ident = loop_ident
         self.max_rows = int(max_rows)
         self.limit = int(limit)
+        #: `night()` names the night a row belongs to, or None when no night is capturing and only the
+        #: journal can hold the row. The default is one file for every row.
+        self._night = night
+        #: THE TOTALS OF THE WATCH, for the shutdown line. The cap reads the count of the night below.
         self.rows_written = 0
         #: Episodes past the cap. Counted rather than ignored, and the capped row carries the count so
         #: far — a sampler that went quiet because of its own limit must never read as a quiet night.
         self.rows_dropped = 0
+        #: Rows per night file, and the episodes past the cap of a night that no closing row holds yet.
+        self._filed: _collections.Counter[str] = _collections.Counter()
+        self._dropped: _collections.Counter[str] = _collections.Counter()
         #: The denominators the shutdown line needs (API sweep, 2026-12-14, the stall census): every
         #: episode OPENED, and every row the sink kept only in the journal because no night was
         #: capturing. The sink says so by returning False; any other return reads as filed.
@@ -265,10 +294,12 @@ class StallSampler:
         #: at shutdown — a swallowed exception that nothing counts is an instrument that lies by silence.
         self.errors = 0
         self._open: dict | None = None
-        #: THE WORST EPISODE PAST THE CAP, and whether the watch ended inside it (WXT-13, Shrike 847 S3).
-        #: The row that reached the cap said `dropped_before: 0`, and every later drop lived only in
-        #: this object. `run` now writes this episode as ONE closing row, which carries the final count.
-        self._held: tuple[dict, bool] | None = None
+        #: THE WORST EPISODE PAST THE CAP of each night, and whether the watch ended inside it (WXT-13,
+        #: Shrike 847 S3). The row that reached the cap said `dropped_before: 0`, and every later drop
+        #: lived only in this object. `run` writes this episode as ONE closing row, which carries the count.
+        self._held: dict[str, tuple[dict, bool]] = {}
+        #: The monotonic instant of the next look at the nights that owe a closing row.
+        self._close_due = 0.0
         #: The counter reader, injected so every branch of a row is testable without a `/proc`.
         self._faults = faults
         #: The LAST HEALTHY TICK's counters. A stall that keeps the GIL leaves no tick inside itself,
@@ -313,15 +344,23 @@ class StallSampler:
         if over:
             if self._open is None:
                 self.episodes += 1
+                # THE EPISODE OPENS BEFORE THE SAMPLE (Tern #23630, S3). A sample that raised used to leave
+                # no open episode, so each later tick of the same stall opened and counted one more.
                 self._open = {
                     "at": wall if wall is not None else _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
                     "sampled_at_lag_ms": round(lag_ms, 1),
                     "max_lag_ms": round(lag_ms, 1),
                     "samples": 1,
-                    "stacks": thread_stacks(self.limit, _threading.get_ident()) or None,
+                    "stacks": None,
+                    "stacks_reason": "only-the-sampler-thread-was-running",
                     "faults_prev": prev,
                     "faults_open": faults,
                 }
+                try:
+                    self._open["stacks"] = thread_stacks(self.limit, _threading.get_ident(), self.loop_ident) or None
+                except Exception as e:  # noqa: BLE001 — the row keeps its duration and names the failure
+                    self.errors += 1
+                    self._open["stacks_reason"] = f"the stack sample raised {type(e).__name__}"
             else:
                 self._open["max_lag_ms"] = max(self._open["max_lag_ms"], round(lag_ms, 1))
                 self._open["samples"] += 1
@@ -334,25 +373,41 @@ class StallSampler:
         return self._row(ep, truncated=False)
 
     def _row(self, ep: dict, *, truncated: bool) -> dict | None:
-        """One episode as a row, or `None` when the cap already closed the file.
+        """One episode as a row, or `None` when the cap already closed the file of its night.
 
         `truncated` says whether the episode ENDED. A row built on the way out of `run` has an
         episode that was still open, so its `lag_ms` is the worst lag SAMPLED and not the stall's
         real duration. §∅ and the 2026-09-17 ruling put that on the annotate side, not the refuse
         side: the window still describes one continuous stretch of a stall, and the alternative is
         to publish nothing about exactly the freeze the operator stopped the daemon to capture."""
-        if self.rows_written >= self.max_rows:
-            self.rows_dropped += 1
-            if self._held is None or ep["max_lag_ms"] > self._held[0]["max_lag_ms"]:
-                self._held = (ep, truncated)
-            return None
+        night = self._which_night()
+        if night is not None:
+            if self._filed[night] >= self.max_rows:
+                self.rows_dropped += 1
+                self._dropped[night] += 1
+                held = self._held.get(night)
+                if held is None or ep["max_lag_ms"] > held[0]["max_lag_ms"]:
+                    self._held[night] = (ep, truncated)
+                return None
+            self._filed[night] += 1
         self.rows_written += 1
-        return self._fields(ep, truncated=truncated, closes_cap=False)
+        return self._fields(ep, night, truncated=truncated, closes_cap=False)
 
-    def _fields(self, ep: dict, *, truncated: bool, closes_cap: bool) -> dict:
+    def _which_night(self) -> str | None:
+        """The night of a row, or None. A failed look counts as an error, and the journal takes the row."""
+        try:
+            return self._night()
+        except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
+            self.errors += 1
+            return None
+
+    def _fields(self, ep: dict, night: str | None, *, truncated: bool, closes_cap: bool) -> dict:
         """The row of one episode. `closes_cap` marks the one row `run` writes past the cap."""
         return {
             "schema": "tepna.stall/1",
+            #: The night whose file takes this row, or null for a row that only the journal holds. The sink
+            #: files by it, so the count and the file can never disagree about the night.
+            "night": night,
             "at": ep["at"],
             "lag_ms": ep["max_lag_ms"],
             "sampled_at_lag_ms": ep["sampled_at_lag_ms"],
@@ -364,11 +419,11 @@ class StallSampler:
             "interval_ms": self.interval_ms,
             #: The key of the loop thread in `stacks`, or null when the caller named no loop thread.
             "loop_thread": None if self.loop_ident is None else str(self.loop_ident),
-            "capped": self.rows_written >= self.max_rows,
-            "dropped_before": self.rows_dropped,
+            "capped": night is not None and self._filed[night] >= self.max_rows,
+            "dropped_before": 0 if night is None else self._dropped[night],
             #: `True` on the closing row only. Its `dropped_before` is the episodes past the cap that no
-            #: row holds. A capped file with no closing row did not end cleanly, so a reader cannot
-            #: know how many episodes it lost.
+            #: row holds, counted since the closing row before it. A capped file with no closing row did
+            #: not end cleanly, so a reader cannot know how many episodes it lost.
             "closes_cap": closes_cap,
             #: `True` only on the shutdown flush. An open episode used to die with `self._open` when
             #: `run` returned, so a stall still open at SIGTERM sat in no row and in no counter,
@@ -379,7 +434,7 @@ class StallSampler:
             #: empty object there would read as "every thread was idle", which is the one thing a
             #: 16 s freeze was not. A row with a null here still carries its duration, which is a
             #: reduced-coverage annotation rather than a refusal.
-            "stacks_reason": None if ep["stacks"] else "only-the-sampler-thread-was-running",
+            "stacks_reason": None if ep["stacks"] else ep["stacks_reason"],
             #: WHAT THE BLIND INTERVAL COST. A truncated episode has no closing tick, so
             #: `majflt_episode` is null there with the reason beside it, while `majflt_blind` still
             #: reads: the pair that brackets the unsampled interval closed when the episode opened.
@@ -407,15 +462,18 @@ class StallSampler:
         # own interval here must not leave the rows claiming the default.
         self.interval_ms = period_ms(interval_s)
         while not stop():
+            at = now()
             try:
-                row = self.tick(now(), heartbeat())
+                row = self.tick(at, heartbeat())
                 if row is not None and sink(row) is False:
                     self.rows_unfiled += 1
             except Exception:  # noqa: BLE001 — see the docstring: never take the capture down
                 self.errors += 1
+            self._close_ended_nights(sink, at)
             sleep(interval_s)
         self._flush_open(sink)
-        self._close_cap(sink)
+        for night in list(self._held):
+            self._close_cap(sink, night)
 
     def _flush_open(self, sink) -> None:
         """Publish an episode that the watch ENDED INSIDE, with `truncated: True`.
@@ -436,19 +494,32 @@ class StallSampler:
         except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
             self.errors += 1
 
-    def _close_cap(self, sink) -> None:
-        """Write the worst episode past the cap as the closing row, with the count of the others.
+    def _close_ended_nights(self, sink, now_s: float) -> None:
+        """Write the closing row of each capped night that is over, while the watch still runs.
 
-        WXT-13 (Shrike 847 S3). The file grows by one row past the cap, never more, so the cap still
-        bounds the disk. The episode in the row leaves the dropped count."""
-        held, self._held = self._held, None
-        if held is None:
+        The watch lives for weeks. A closing row held until its end would reach the folder long after the
+        night was sealed, and until then the night would say that it lost an unknown count."""
+        if not self._held or now_s < self._close_due:
             return
+        self._close_due = now_s + CLOSE_CHECK_S
+        current = self._which_night()
+        for night in [n for n in self._held if n != current]:
+            self._close_cap(sink, night)
+
+    def _close_cap(self, sink, night: str) -> None:
+        """Write the worst episode past the cap of `night` as its closing row, with the count of the others.
+
+        WXT-13 (Shrike 847 S3). A file grows by one row past the cap each time its night ends, so the cap
+        still bounds the disk. The episode in the row leaves the dropped count. The count of the night then
+        starts again at 0, so the closing rows of one file add up."""
+        ep, truncated = self._held.pop(night)
         self.rows_dropped -= 1
         self.rows_written += 1
+        self._dropped[night] -= 1
         try:
-            row = self._fields(held[0], truncated=held[1], closes_cap=True)
+            row = self._fields(ep, night, truncated=truncated, closes_cap=True)
             if sink(row) is False:
                 self.rows_unfiled += 1
         except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
             self.errors += 1
+        del self._dropped[night]

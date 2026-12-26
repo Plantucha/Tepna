@@ -793,7 +793,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # disconnect. Both have their own tests in test_link_event_rows.py, with each fault planted by hand.
     # 398 → 400 on 2026-12-26: `_dest_blocker` and `_mirror_unconfirmed`, the question to the storage target
     # before each copy and in the retention gate. Their tests are in test_storage_target_second_pass.py.
-    assert n == 400, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 400 → 401 on 2026-12-24 (each night has its own stall cap, board #23630): `_stall_night` names the night
+    # that the sampler counts by. +1, which is the whole delta.
+    assert n == 401, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
