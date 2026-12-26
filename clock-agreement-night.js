@@ -874,8 +874,9 @@
     });
     doc.getElementById('cStreams').hidden = !r.streams.length;
     put('streams', streamTable(r));
+    // a refusal takes the name of the night before away
+    doc.getElementById('nightTag').textContent = ok ? day(r.t0Ms) + ' ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms) : 'no night loaded';
     if (!ok) return;
-    doc.getElementById('nightTag').textContent = day(r.t0Ms) + ' ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
     put('chartBadge', badge('shift') + ' host stamp − device stamp, one-minute medians, from the start of each recording');
     put('chart', chart(r, doc.getElementById('chart').clientWidth));
     put('steps', stepTable(r));

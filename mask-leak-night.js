@@ -78,15 +78,33 @@
 
   /* The leak of the night in L/min on the clock of the capture-host → `{ runs, clock, reason }`. */
   function leakRuns(recs, companions) {
-    var got = N.machineRuns(recs, companions, 'Leak');
-    var runs = got.runs
-      .filter(function (r) {
-        return r.ch.fs && root.CpapDsp.leakToLpm(r.ch) !== null;
-      })
-      .map(function (r) {
-        return { t0: r.t0, step: 1 / r.ch.fs, lpm: root.CpapDsp.leakToLpm(r.ch) };
-      });
-    return { runs: runs, clock: got.clock, reason: runs.length ? null : !got.found ? 'no-leak-file' : !got.runs.length ? 'no-cpap-clock' : 'no-leak-unit' };
+    var got = N.machineRuns(recs, companions, 'Leak'),
+      files = {},
+      runs = [];
+    got.runs.forEach(function (r) {
+      var lpm = r.ch.fs ? root.CpapDsp.leakToLpm(r.ch) : null;
+      var f = has(files, r.file) ? files[r.file] : (files[r.file] = { runs: [], unit: true, some: false });
+      if (lpm === null) f.unit = false;
+      else {
+        f.some = f.some || lpm.some(Number.isFinite);
+        f.runs.push({ t0: r.t0, step: 1 / r.ch.fs, lpm: lpm });
+      }
+    });
+    // a file with no unit, or with no sample that is a number, measured no leak: it is not a file with no high leak
+    Object.keys(files).forEach(function (k) {
+      var f = files[k];
+      if (!f.unit) N.leave(got.left, 'no-leak-unit');
+      else if (!f.some) N.leave(got.left, 'no-leak-sample');
+      else runs = runs.concat(f.runs);
+    });
+    runs.sort(function (x, y) {
+      return x.t0 - y.t0;
+    });
+    // with no run at all, the reason is the one of the file that came nearest to an answer
+    var reason = ['no-leak-sample', 'no-leak-unit', 'record-time-unreadable', 'no-cpap-clock'].find(function (k) {
+      return has(got.left, k);
+    });
+    return { runs: runs, clock: got.clock, left: got.left, reason: runs.length ? null : reason || 'no-leak-file' };
   }
   // one run → its stretches, in seconds from the start of the run; an absent sample ends a stretch
   function stretchesOf(run) {
@@ -158,9 +176,17 @@
     }
     return out;
   }
+  function besides(s, a, b, moved) {
+    return values(s, a + DELAY - BESIDE, a + DELAY, moved).concat(values(s, b + DELAY, b + DELAY + BESIDE, moved));
+  }
+  // why `around` gives nothing for a stretch: the SpO2 in it, the SpO2 beside it, or other leaks that take that time
+  function lacks(s, a, b) {
+    if (values(s, a + DELAY, b + DELAY).length < COVER * (b - a)) return 'too-little-oxygen-inside';
+    return besides(s, a, b).length < BESIDE_MIN ? 'too-little-oxygen-beside' : 'other-leaks-beside';
+  }
   function around(s, a, b, moved) {
     var inside = values(s, a + DELAY, b + DELAY),
-      beside = values(s, a + DELAY - BESIDE, a + DELAY, moved).concat(values(s, b + DELAY, b + DELAY + BESIDE, moved));
+      beside = besides(s, a, b, moved);
     if (inside.length < COVER * (b - a) || beside.length < BESIDE_MIN) return null;
     return { inside: mean(inside), beside: mean(beside), by: mean(inside) - mean(beside), sec: inside.length, low: Math.min.apply(null, inside) };
   }
@@ -194,6 +220,7 @@
     var out = {
       reason: got.reason,
       clock: got.clock,
+      left: got.left,
       stretches: [],
       used: [],
       excluded: {},
@@ -222,8 +249,8 @@
       var r = around(s, x.from, x.to, 0);
       if (r) Object.assign(x, r);
       else {
-        x.reason = 'oxygen-does-not-fill-the-windows';
-        out.excluded[x.reason] = has(out.excluded, x.reason) ? out.excluded[x.reason] + 1 : 1;
+        x.reason = lacks(s, x.from, x.to);
+        N.leave(out.excluded, x.reason);
       }
     });
     if (out.reason) return out;
@@ -279,9 +306,19 @@
     'no-leak-file': 'None of these files holds the mask leak of the CPAP card (…_PLD.edf).',
     'no-cpap-clock': 'The clock of the CPAP machine is not known for this night, so a leak cannot be placed on the SpO2.',
     'no-leak-unit': 'The card does not state the unit of the leak, so the limit in L/min cannot be applied.',
+    'no-leak-sample': 'The leak channel of the card holds no sample that is a number, so the leak was not measured.',
+    'record-time-unreadable': 'The leak file has time gaps, and the start of a record in it cannot be read, so its samples have no time.',
     'no-long-leak': 'The leak did not stay above ' + LIMIT + ' L/min for ' + LONG + ' s at any time in this night, so there is nothing to look at.',
     'no-oxygen': 'There is no SpO2 from the ring in these files (Wellue_O2Ring-S_…_SPO2.csv).',
     'too-little-leak-with-oxygen': 'An answer needs at least ' + MIN_STRETCHES + ' stretches of high leak that the ring covers, and ' + MIN_MINUTES + ' min of them together.'
+  };
+  // why a file of the machine is not in the figures, beside the reasons of `night-windows.js`
+  var LEFT_OUT = { 'no-leak-unit': 'leak channel with no unit', 'no-leak-sample': 'leak channel with no sample that is a number' };
+  // why one stretch has no figure
+  var STRETCH_WHY = {
+    'too-little-oxygen-inside': 'too little SpO₂ in this stretch',
+    'too-little-oxygen-beside': 'too little SpO₂ beside this stretch',
+    'other-leaks-beside': 'other high leaks take the time beside this stretch'
   };
   function why(r) {
     if (r.reason === 'too-few-comparisons') return N.fewPlacements(r.placements);
@@ -304,7 +341,7 @@
         badge('oxygen'),
         'Stretches used',
         r.used.length + ' of ' + r.stretches.length,
-        left ? left + ' left out, with the reason in the list below' : 'the ring covers each stretch and the time beside it'
+        left ? left + ' left out, with the reason in the list below' : 'each has SpO₂ for at least ' + 100 * COVER + ' % of its length, and for ' + BESIDE_MIN + ' s or more beside it'
       );
     if (!c) return html + '<div class="fn-card nw-tile">' + none(why(r)) + '</div>';
     return (
@@ -390,7 +427,7 @@
             cell(x.by, function (v) {
               return N.signed(v, 1);
             }),
-            x.reason ? '<span class="nw-why">the SpO₂ has a gap here</span>' : ''
+            x.reason ? '<span class="nw-why">' + esc(STRETCH_WHY[x.reason]) + '</span>' : ''
           ]);
         })
       ) + (r.stretches.length > ROWS ? none(r.stretches.length - ROWS + ' more stretches are not listed. The figures above use them.') : '')
@@ -405,10 +442,15 @@
     };
     show('result', true);
     doc.getElementById('verdict').textContent = JSON.stringify(verdictOf(r), null, 1);
-    put('tiles', r.used.length ? tiles(r) : '<div class="fn-card">' + none(why(r)) + N.clockNote(r.clock, badge('leak')) + '</div>');
+    // when no file gave a run, the reason of the night already says why
+    var left = r.t0Ms === null ? '' : N.leftNote(r.left, badge('leak'), LEFT_OUT);
+    put(
+      'tiles',
+      r.used.length ? tiles(r) + (left ? '<div class="fn-card nw-tile">' + left + '</div>' : '') : '<div class="fn-card">' + none(why(r)) + left + N.clockNote(r.clock, badge('leak')) + '</div>'
+    );
     show('cChart', !!r.profile);
     show('cStretches', r.stretches.length > 0);
-    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', mask on ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
+    N.nightTag(doc, r, 'mask on');
     if (r.stretches.length) put('stretches', stretchTable(r) + N.clockNote(r.clock, badge('leak')));
     if (!r.profile) return;
     put('chartBadge', badge('change') + ' Change from the SpO₂ in the 5 min on each side of a stretch');
