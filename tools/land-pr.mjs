@@ -94,7 +94,15 @@ export function decide(snap) {
   if (failed > 0) {
     const rf = snap.requiredFailed;
     if (rf == null) return { action: 'fail', why: `${failed} check(s) failed; required set unknown so all treated as blocking` };
-    if (rf > 0) return { action: 'fail', why: `required check(s) failed: ${(snap.failedNames || []).join(', ') || rf}` };
+    if (rf > 0) {
+      /* Only a REQUIRED name goes into the list of required failures. An advisory red stands apart,
+         so the operator does not repair a check that could not block (board #26929, LP-3). */
+      const reqSet = new Set(snap.required || []);
+      const names = snap.failedNames || [];
+      const blocking = names.filter((n) => reqSet.has(n));
+      const advisory = names.filter((n) => !reqSet.has(n));
+      return { action: 'fail', why: `required check(s) failed: ${blocking.join(', ') || rf}` + (advisory.length ? ` (advisory, not blocking: ${advisory.join(', ')})` : '') };
+    }
     /* ADVISORY-ONLY RED: fall through and keep landing. Deliberately no logging here — `decide` is
        PURE, which is what makes it gate-backable, and the caller's per-poll line already prints the
        bucket counts, so `fail:1` remains visible beside the action it did not cause. */
@@ -166,6 +174,16 @@ export function decide(snap) {
      Observed on #1095: `mergeable=UNKNOWN` for minutes while every check was green. */
   if (snap.mergeState === 'UNKNOWN') return { action: 'wait', why: 'GitHub still computing mergeability' };
 
+  /* A DRAFT IS NOT THIS TOOL'S TO MERGE. The walker undrafts a PR, never a person and never this
+     tool. GitHub can report a draft as CLEAN, so the flag `isDraft` is read beside the merge state. */
+  if (snap.isDraft === true || snap.mergeState === 'DRAFT') return { action: 'wait', why: 'the PR is a draft: the walker undrafts it, this tool does not' };
+
+  /* BLOCKED WITH GREEN CHECKS IS A WAIT. GitHub holds the merge for a reason outside the checks: a
+     review, a rule or the queue. A merge call then gets a refusal each time, and three refusals
+     ended the run as `stuck` with the PR open and nobody beside it (board #26929, LP-2). The
+     deadline ends this wait with exit 3. */
+  if (snap.mergeState === 'BLOCKED') return { action: 'wait', why: 'GitHub blocks the merge with green checks (a review, a rule or the queue)' };
+
   return { action: 'merge', why: 'green and up to date' + advisoryNote };
 }
 
@@ -190,6 +208,30 @@ export function numArg(argv, k, d) {
   return v;
 }
 
+/** The flags of this tool. A flag in `VALUE_FLAGS` takes the next argument as its value. */
+export const VALUE_FLAGS = ['--timeout-min', '--interval-s'];
+export const BOOL_FLAGS = ['--dry-run'];
+
+/** The PR number of a command line. PURE. The value of a flag is never the PR number, so
+    `--timeout-min 60 1095` reads 1095 and not 60 (board #26929, LP-1). No number, two numbers or an
+    argument that is not a number and not a known flag gives `error` and no number. */
+export function prArg(argv) {
+  const nums = [];
+  for (let i = 0; i < (argv || []).length; i++) {
+    const a = argv[i];
+    if (VALUE_FLAGS.includes(a)) {
+      i += 1;
+      continue;
+    }
+    if (BOOL_FLAGS.includes(a)) continue;
+    if (/^[1-9]\d*$/.test(a)) nums.push(a);
+    else return { pr: null, error: `unknown argument ${JSON.stringify(a)}` };
+  }
+  if (nums.length === 0) return { pr: null, error: 'no PR number' };
+  if (nums.length > 1) return { pr: null, error: `more than one PR number: ${nums.join(', ')}` };
+  return { pr: nums[0], error: null };
+}
+
 /** What a `gh pr merge` that exited 0 achieved, read from the PR state AFTER it. PURE.
     Exit 0 also means "queued" (merge queue, or auto-merge armed), so only MERGED is landed. */
 export function mergeOutcome(state) {
@@ -200,22 +242,23 @@ export function mergeOutcome(state) {
 /* ── I/O ────────────────────────────────────────────────────────────────────────────────────── */
 const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 
-function snapshot(pr) {
-  const view = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'state,mergeStateStatus']));
+/* `run` and `required` are arguments so that the selftest can give made-up replies. A field that
+   `decide()` reads must be in the query AND in the return value, and only a run of both shows it. */
+export function snapshot(pr, { run = gh, required = requiredContexts } = {}) {
+  const view = JSON.parse(run(['pr', 'view', String(pr), '--json', 'state,mergeStateStatus,isDraft']));
   let checks = [];
   let readable = true;
   try {
-    checks = JSON.parse(gh(['pr', 'checks', String(pr), '--json', 'name,bucket']));
+    checks = JSON.parse(run(['pr', 'checks', String(pr), '--json', 'name,bucket']));
   } catch {
-    /* `gh pr checks` exits non-zero when any check is failing — that is a VERDICT, not an error, and
-       throwing it away would turn a red PR into an unreadable one. But a THROW here also covers the
-       network dying, and those two must not produce the same snapshot: see the `readable` guard in
-       `decide()`. If stdout parsed, the non-zero exit was the verdict and the snapshot is readable;
-       if it did not, we know nothing and must say so rather than reporting zero checks. */
+    /* A throw here means that the check list could not be read: the network, the API or the JSON.
+       With `--json`, `gh pr checks` exits 0 for a PR with failed or pending checks (measured
+       2026-12-26 on open PRs, board #26929 and #26937), so a red PR does not come this way. The
+       snapshot is then UNREADABLE and not empty: see the `readable` guard in `decide()`. */
     checks = [];
     readable = false;
   }
-  const rq = requiredContexts();
+  const rq = required();
   const req = rq.list;
   const reqSet = new Set(req);
   const buckets = {};
@@ -223,6 +266,7 @@ function snapshot(pr) {
   return {
     state: view.state,
     mergeState: view.mergeStateStatus,
+    isDraft: view.isDraft === true,
     buckets,
     readable,
     reported: checks.map((c) => c.name),
@@ -260,8 +304,10 @@ export function requiredContexts(rules = liveRules) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const pr = argv.find((a) => /^\d+$/.test(a));
+  const parsed = prArg(argv);
+  const pr = parsed.pr;
   if (!pr) {
+    console.error(`✗ ${parsed.error}`);
     console.error('usage: node tools/land-pr.mjs <PR#> [--timeout-min N] [--interval-s N] [--dry-run]');
     process.exit(2);
   }
@@ -397,6 +443,44 @@ if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
   ok('decide: an unconcluded required check with advisory pending waits', decide(S({ pass: 1, skipping: 1, pending: 1 }, { requiredPending: 0, unconcluded: ['test'] })).action === 'wait');
   ok('decide: a skipped ADVISORY check does not hold a green PR', decide(S({ pass: 2, skipping: 1 }, { reported: ['test', 'typecheck', 'mutation'], unconcluded: ['mutation'] })).action === 'merge');
   ok('decide: required checks that concluded still merge', decide(S({ pass: 2 }, { unconcluded: [] })).action === 'merge');
+  /* LP-1 to LP-3 of board #26929, one leg for each row. */
+  ok('prArg: the number before the flags is the PR', prArg(['1095', '--timeout-min', '60']).pr === '1095');
+  ok('prArg: the value of --timeout-min is not the PR', prArg(['--timeout-min', '60', '1095']).pr === '1095');
+  ok('prArg: the values of two flags are not the PR', prArg(['--interval-s', '45', '--timeout-min', '60', '1095']).pr === '1095');
+  ok('prArg: `undefined` beside a flag gives no PR', prArg(['undefined', '--timeout-min', '5']).pr === null && /unknown argument "undefined"/.test(prArg(['undefined', '--timeout-min', '5']).error));
+  ok('prArg: no number gives no PR', prArg(['--timeout-min', '60']).pr === null && prArg(['--timeout-min', '60']).error === 'no PR number' && prArg([]).pr === null);
+  ok('prArg: two numbers give no PR and name both', prArg(['12', '34']).pr === null && /12, 34/.test(prArg(['12', '34']).error));
+  ok('prArg: an unknown flag gives no PR', prArg(['1095', '--force']).pr === null && /--force/.test(prArg(['1095', '--force']).error));
+  ok('prArg: --dry-run is a known flag', prArg(['1095', '--dry-run']).pr === '1095' && prArg(['--dry-run', '1095']).pr === '1095');
+  ok('prArg: zero is not a PR number', prArg(['0']).pr === null);
+  const blocked = decide(S({ pass: 2 }, { mergeState: 'BLOCKED' }));
+  ok('decide: BLOCKED with green checks waits', blocked.action === 'wait');
+  ok('decide: the BLOCKED wait has its own reason', /GitHub blocks the merge/.test(blocked.why));
+  ok(
+    'decide: CLEAN, UNSTABLE and HAS_HOOKS with green checks merge',
+    ['CLEAN', 'UNSTABLE', 'HAS_HOOKS'].every((m) => decide(S({ pass: 2 }, { mergeState: m })).action === 'merge')
+  );
+  ok('decide: the merge state DRAFT waits', decide(S({ pass: 2 }, { mergeState: 'DRAFT' })).action === 'wait' && /draft/.test(decide(S({ pass: 2 }, { mergeState: 'DRAFT' })).why));
+  ok('decide: a draft that GitHub calls CLEAN waits', decide(S({ pass: 2 }, { isDraft: true })).action === 'wait');
+  ok('decide: isDraft false does not hold a green PR', decide(S({ pass: 2 }, { isDraft: false })).action === 'merge');
+  /* The made-up `gh` answers only the fields that the query names, as the real one does. */
+  const viewed = (view) =>
+    snapshot(1, {
+      run: (args) => {
+        if (args[1] === 'checks') return JSON.stringify([{ name: 'test', bucket: 'pass' }]);
+        return JSON.stringify(Object.fromEntries(args[args.indexOf('--json') + 1].split(',').map((k) => [k, view[k]])));
+      },
+      required: () => ({ list: ['test'], readable: true })
+    });
+  const cleanView = { state: 'OPEN', mergeStateStatus: 'CLEAN', isDraft: false };
+  const draftSnap = viewed({ ...cleanView, isDraft: true });
+  ok('snapshot: the draft flag of GitHub reaches decide, and the draft waits', draftSnap.isDraft === true && decide(draftSnap).action === 'wait');
+  ok('snapshot: CONTROL a PR that is not a draft merges from the same replies', decide(viewed(cleanView)).action === 'merge');
+  const mixed = decide(S({ pass: 1, fail: 2 }, { reported: ['test', 'typecheck', 'mutation (diff-scoped)'], requiredFailed: 1, requiredPending: 0, failedNames: ['test', 'mutation (diff-scoped)'] }));
+  ok('decide: the failure text names the required check alone as required', mixed.action === 'fail' && /^required check\(s\) failed: test( |$)/.test(mixed.why));
+  ok('decide: the failure text gives the advisory check apart', /\(advisory, not blocking: mutation \(diff-scoped\)\)$/.test(mixed.why));
+  const reqOnly = decide(S({ pass: 1, fail: 1 }, { requiredFailed: 1, requiredPending: 0, failedNames: ['test'] }));
+  ok('decide: a required failure alone has no advisory part', reqOnly.why === 'required check(s) failed: test');
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }
