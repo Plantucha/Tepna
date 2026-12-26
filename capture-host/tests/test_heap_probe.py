@@ -24,6 +24,7 @@ import tracemalloc
 import pytest
 
 import capture
+import probe_night
 import _srcscan
 
 
@@ -748,6 +749,30 @@ def _probe_with_stalls(tmp_path, monkeypatch, per_interval, snapshots=4):
     cfg = {"heap_probe": {"enabled": True, "start_after_min": 0, "interval_min": 1, "snapshots": snapshots}}
     _run(capture.heap_probe(cfg, str(tmp_path)))
     return json.loads((tmp_path / "captures" / capture.HEAP_PROBE_NAME).read_text()), polls["n"]
+
+
+def _spans(caplog):
+    at = capture._dt.datetime(2026, 10, 13, 21, 0, 0)
+    return probe_night.trace_spans([(at, r.getMessage()) for r in caplog.records])
+
+
+@pytest.mark.parametrize("per_interval, end", [([], "finished"), ([["ring"], ["ring", "strap"]], "stopped")])
+def test_the_lines_of_a_REAL_run_give_ONE_trace_with_its_end(
+    tmp_path, monkeypatch, caplog, _no_retries, per_interval, end
+):
+    """`probe_night` reads these lines from the journal. The probe writes them here, so a line that changes
+    its words in `capture.py` reds this test and does not lose the declaration of a night."""
+    with caplog.at_level("INFO"):
+        _probe_with_stalls(tmp_path, monkeypatch, per_interval, snapshots=2)
+    assert _spans(caplog) == [{"from": "2026-10-13T21:00:00", "to": "2026-10-13T21:00:00", "end": end}]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_each_daemon_start_without_a_trace_writes_a_line_that_ENDS_an_older_trace(tmp_path, caplog, enabled):
+    with caplog.at_level("INFO"):
+        _run(capture.heap_probe({"heap_probe": {"enabled": enabled}}, str(tmp_path)))
+    lines = [r.getMessage() for r in caplog.records]
+    assert [ln for ln in lines if any(n in ln for n in probe_night.START_NEEDLES)] == lines[:1]
 
 
 def test_the_probe_STOPS_at_the_third_capture_stall(tmp_path, monkeypatch, caplog, _no_retries):

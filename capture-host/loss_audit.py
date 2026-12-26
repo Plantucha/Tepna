@@ -899,11 +899,16 @@ def read_journal_shape(since: _dt.datetime, until: _dt.datetime, run=subprocess.
     return journal_shape(r.stdout.split("\n"), (until - since).total_seconds())
 
 
+#: Hours from the night's midnight to the end of the probe's journal window: the band ends at 10:00 on the
+#: next day, and one more hour holds a night whose clock moved. A trace after the band declares nothing.
+PROBE_WINDOW_END_H = 24 + nightqc._NIGHT_END_H + 1
+
+
 def read_probe_armed(
     since: _dt.datetime, until: _dt.datetime, run=subprocess.run
 ) -> list[tuple[_dt.datetime, str]] | None:
-    """`[(local stamp, the raw line)]` for the window's `heap probe: ARMED` lines, or `None` when
-    journalctl is unavailable.
+    """`[(local stamp, the raw line)]` for the window's `heap probe:` lines, or `None` when
+    journalctl is unavailable. `probe_night.trace_spans` reads the traces from them.
 
     WHY THE AUDIT CARRIES THIS AT ALL (SOLID-NIGHT-COWEAR-AND-PROBE §2). The heap probe injects
     event-loop stalls of 1-12 s on purpose, so a night it traced cannot be judged solid or not solid —
@@ -911,12 +916,11 @@ def read_probe_armed(
     night writes what it read, beside the night, exactly as `read_clock_events` does and for the same
     reason: journald rotates, and a night must stay answerable from its own files.
 
-    THE WINDOW IS THE AUDIT'S OWN (the night's date minus 6 h to plus 30 h), not the night band's: the
-    line is logged at DAEMON START, which is routinely hours before the band opens. A probe armed
-    before that window is not a declaration about this night — the probe is one-shot and finishes
-    within hours of arming (30 min to live capture, then two snapshots 60 min apart).
+    THE WINDOW STARTS WITH THE AUDIT'S OWN (the night's date minus 6 h), because a trace can start before
+    the band. It ends after the band does (`PROBE_WINDOW_END_H`): the audit's own window ends at 06:00,
+    and the band ends at 10:00.
 
-    `None`, never `[]`, when the journal cannot be read: `[]` says no probe armed, which lets the
+    `None`, never `[]`, when the journal cannot be read: `[]` says no probe line, which lets the
     ordinary judge run, and the two must not collapse (§∅)."""
     try:
         r = run(
@@ -942,7 +946,7 @@ def read_probe_armed(
         return None
     out: list[tuple[_dt.datetime, str]] = []
     for ln in r.stdout.split("\n"):
-        if _probe.ARMED_NEEDLE not in ln:
+        if _probe.PROBE_NEEDLE not in ln:
             continue
         m = re.match(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})", ln)
         if m:
@@ -2584,12 +2588,13 @@ def audit_night(
         day = None
     # The journal window as the readers' leading arguments: (since, until), or EMPTY for an undated night.
     window: tuple[_dt.datetime, ...]
+    probe_window: tuple[_dt.datetime, ...]
     if day is None:
         # ∅ NO ANCHOR, NO WINDOW (Clock Contract §2.6/§4). The window used to fall back to TODAY's
         # midnight, so every journal-derived field below described a span the night never had. With no
         # date the journal is not read at all: each reader's own "unavailable" shape is written instead.
         # No placeholder bounds either: a `None` pair that nothing reads is a value no test can observe.
-        window = ()
+        window = probe_window = ()
 
         def _unread(*_a):
             return None
@@ -2601,6 +2606,7 @@ def audit_night(
 
     else:
         window = (day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30))
+        probe_window = (window[0], day + _dt.timedelta(hours=PROBE_WINDOW_END_H))
     # The gap stamps are on the capture axis and the journal is on civil time. A clock change inside a
     # session puts them one hour apart, so on such a night the readers get the journal on the capture axis.
     absorbed, clock_unread = absorbed_spans(night_dir)
@@ -2665,9 +2671,14 @@ def audit_night(
     # THE PROBE DECLARATION'S JOURNAL HALF (SOLID-NIGHT-COWEAR-AND-PROBE §2), written beside the night
     # for the reason `clock_events` above is: the verdict side has no journal and journald rotates.
     # `None` (unread) stays distinct from `[]` (read, no probe armed) — only the second may let a night
-    # be judged.
-    pa = probe_armed(*window)
-    out["probe_armed"] = None if pa is None else [{"at": t.isoformat(timespec="seconds"), "line": ln} for t, ln in pa]
+    # be judged. `probe_spans` is what declares the night; the ARMED lines stay as the record of a request.
+    pa = probe_armed(*probe_window)
+    out["probe_armed"] = (
+        None
+        if pa is None
+        else [{"at": t.isoformat(timespec="seconds"), "line": ln} for t, ln in pa if _probe.ARMED_NEEDLE in ln]
+    )
+    out["probe_spans"] = None if pa is None else _probe.trace_spans(pa)
     out["probe_armed_source"] = "journalctl -u tepna-capture" if pa is not None else "unavailable"
     # The ring's SAMPLE-based completeness, beside the night's time-based gap ledger and never folded
     # into it. The two are in different units and answer different questions; residue

@@ -3242,7 +3242,7 @@ function renderSolidNight(sn){
 //
 // ∅ TWO NULLS SAY DIFFERENT THINGS AND BOTH ARE DRAWN. `marker_on: null` is "nobody has pressed the
 // button for this night", not "off"; `journal_armed: null` is "no audit has read the journal yet", not
-// "no probe armed". A chip that painted either as a false would tell an operator the box had been
+// "no probe ran". A chip that painted either as a false would tell an operator the box had been
 // checked when nothing had looked.
 function renderProbeNight(pn){
   const det = $('#pnDetail'), btn = $('#pnBtn');
@@ -3254,11 +3254,11 @@ function renderProbeNight(pn){
   // declaration, which the journal can hold on by itself.
   btn.textContent = pn.marker_on === true ? 'Clear probe night' : 'Mark probe night';
   btn.disabled = false;
-  const where = pn.source === 'journal' ? 'the daemon armed the heap probe'
+  const where = pn.source === 'journal' ? 'the journal shows the heap probe'
               : pn.source === 'monitor' ? 'marked on the monitor' : null;
   const bits = [`${pn.night || '—'}: ${pn.on ? 'probe night' : 'judged as a night'}`];
   if(where) bits.push(`${where}${pn.at ? ' at ' + pn.at : ''}`);
-  if(journal && pn.marker_on === false) bits.push('the button is off, and the armed probe still declares it');
+  if(journal && pn.marker_on === false) bits.push('the button is off, and the journal still declares it');
   if(pn.marker_on === null) bits.push('no button press for this night');
   if(pn.journal_armed === null) bits.push('no audit has read the journal yet');
   det.textContent = bits.join(' · ');
