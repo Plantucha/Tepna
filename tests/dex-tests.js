@@ -49920,6 +49920,55 @@
       );
       T.ok('∅ …and a night with NO sidecar carries no such key', P.parsePPG2W(mkText(900, 300, 360)).runsAbsentReason === undefined);
 
+      /* ∅ TEXT THAT IS NOT A RUNS FILE (Tern #26958). It parsed as "read, a bad row, zero runs". Each
+         line the writer can stamp is a control on its own: one of them is enough to read the file. */
+      var _hdr = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule',
+        _good = iso(T0) + ';channel 0;100;' + 300 * HZ + ';' + 60 * HZ + ';1;1;stuck';
+      var _un = JSON.stringify({ err: 'sidecar-unreadable' });
+      var _texts = [
+        ['junk', 'junk', true],
+        ['a web page', '<!DOCTYPE html>\n<html><body>404</body></html>\n', true],
+        ['a comment that is not the rule line', '# hello\n', true],
+        ['the rule line alone', '# stream=ppg2w rule=stuck min_run=200', false],
+        ['the column header alone', _hdr, false],
+        ['the final line alone', '# total_runs=0 examined=99', false],
+        ['a final line with the examined count only', '# examined=99', false],
+        ['a final line with the run count only', '# total_runs=0', false],
+        ['a data row alone', _good, false],
+        ['a header, a good row and a bad row', _hdr + '\n' + _good + '\njunk\n', false]
+      ];
+      _texts.forEach(function (c) {
+        var got = JSON.stringify(P._parsePinnedRuns(c[1]));
+        T.ok('∅ ' + c[0] + (c[2] ? ' is not readable' : ' is enough to read the file'), (got === _un) === c[2], got);
+        if (env.PPGDSP && typeof env.PPGDSP.parsePinnedRuns === 'function') T.eq('∅ …and the two copies agree on ' + c[0], got, JSON.stringify(env.PPGDSP.parsePinnedRuns(c[1])));
+      });
+      var _junk = P.parsePPG2W(mkText(900, 300, 360), { runsText: 'junk' });
+      T.ok(
+        '∅ a ring night with an UNREADABLE runs file names it, and does not call it empty',
+        _junk.runs === null && /could not be read \(sidecar-unreadable\)/.test(_junk.runsAbsentReason) && !/empty/.test(_junk.runsAbsentReason),
+        String(_junk.runsAbsentReason)
+      );
+      var _oneBad = P.parsePPG2W(mkText(900, 300, 360), { runsText: _hdr + '\n' + _good + '\njunk\n' });
+      T.eq('a runs file with one bad row keeps its good row, and carries the flag', JSON.stringify([_oneBad.blankSpans.length, _oneBad.runs.malformed]), JSON.stringify([1, true]));
+
+      /* ∅ AN EMPTY CHANNEL CELL IS NO SAMPLE; A WRITTEN 0 IS ONE. */
+      var _cells = function (a, b) {
+        return P.parsePPG2W(['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion', iso(T0) + ';0;' + a + ';' + b + ';0', iso(T0 + 50) + ';1;7;8;0'].join('\n')).rows.map(function (q) {
+          return [q.ch0, q.ch1, q.src];
+        });
+      };
+      T.eq('∅ an empty channel 0 gives no sample, and the next row keeps its source index', JSON.stringify(_cells('', '5')), JSON.stringify([[7, 8, 1]]));
+      T.eq('∅ …an empty channel 1 gives none', JSON.stringify(_cells('5', '')), JSON.stringify([[7, 8, 1]]));
+      T.eq('∅ …and a cell of spaces gives none', JSON.stringify(_cells('5', '  ')), JSON.stringify([[7, 8, 1]]));
+      T.eq(
+        'CONTROL · a written 0 stays a sample, on the two channels',
+        JSON.stringify([_cells('0', '5')[0], _cells('5', '0')[0]]),
+        JSON.stringify([
+          [0, 5, 0],
+          [5, 0, 0]
+        ])
+      );
+
       // ── 2 · THE SPAN LANDS ON THE RIGHT WALL TIME ─────────────────────────────────────────────
       var r = P.parsePPG2W(mkText(900, 300, 360), { runsText: RUNS });
       T.eq('the sidecar span is mapped to time', r.blankSpans.length, 1);
@@ -128410,6 +128459,12 @@
         var runsEmpty = P.parsePPG(text, { runsText: '' });
         T.ok('∅ · an EMPTY runs sidecar leaves pinnedCrossCheck null, never a zero cross-check', runsEmpty.pinnedCrossCheck == null);
         T.ok('∅ · …and the record names the file as present and empty', /present and empty \(sidecar-empty\)/.test(String(runsEmpty.pinnedSidecarReason)), String(runsEmpty.pinnedSidecarReason));
+        var runsJunk = P.parsePPG(text, { runsText: 'junk' });
+        T.ok(
+          '∅ · an UNREADABLE runs file leaves pinnedCrossCheck null under its own reason, and is not called empty',
+          runsJunk.pinnedCrossCheck == null && /could not be read \(sidecar-unreadable\)/.test(String(runsJunk.pinnedSidecarReason)) && !/empty/.test(String(runsJunk.pinnedSidecarReason)),
+          String(runsJunk.pinnedSidecarReason)
+        );
         T.ok('∅ · CONTROL · the no-sidecar record carries no such key, so neither road reads as the other', without.pinnedSidecarReason === undefined && withRuns.pinnedSidecarReason === undefined);
       } else T.skip('PpgDex.parsePPG unavailable');
       // (5) SOURCE-MIRRORS — the three production callers pass the text (no multi-file drop runs headless).
@@ -179396,7 +179451,7 @@
        ⚠️ The fixture is 270,000 waveform rows, because the 40-bin gate is real and a smaller one
        proves nothing about a USABLE night (measured: 54,000 rows yields 9 bins and both paths agree on
        `null`, which is an equality between two absences). It costs ~1.7 s. */
-    group('the spo2 companion lane — a paired _PPG2W drop yields the SAME trend in either host', 'adapters · signal-orchestrate · companions · o2ring-ppg2w', function (T) {
+    group('the spo2 companion lane — a paired _PPG2W drop gives the trend in OxyDex and a named refusal in the Unifier', 'adapters · signal-orchestrate · companions · o2ring-ppg2w', function (T) {
       var SA = env.SignalAdapters,
         SO = env.SignalOrchestrate,
         O = (env.OxyDex && env.OxyDex._bare && env.OxyDex._bare.parsePPG2W ? env.OxyDex._bare : null) || env.OxyDex;
@@ -179483,23 +179538,31 @@
         A.usable === true && A.trend.length > 0,
         A.reason || 'trend n=' + (A.trend ? A.trend.length : 0)
       );
-      T.ok('the Unifier path produces one too', !!(B && B.usable === true && B.samples && B.samples.length > 0), (B && B.reason) || 'samples=' + (B && B.samples ? B.samples.length : 'null'));
-      if (A.usable && B && B.usable) {
-        T.eq(
-          '…and the two are the SAME SERIES — the trend does not depend on which host ingested it',
-          JSON.stringify(
-            B.samples.map(function (x) {
-              return [x.tMs, x.spo2];
-            })
-          ),
-          JSON.stringify(
-            A.trend.map(function (x) {
-              return [x.tMs, x.spo2w];
-            })
-          )
-        );
-        T.ok('…over a real number of bins, stated so a future shrink is visible', A.trend.length >= 40, 'n=' + A.trend.length);
-      }
+      /* 🔴 THE FRAME REFUSES, DELIBERATELY (Tern #26958). This leg used to assert a usable frame with the
+         same series. The host then ran the event analysis over one value each 60 s, and published event
+         counts that no sample supports. The trend stays on OxyDex's own road, asserted just above. */
+      T.ok('the Unifier path gives NO usable frame for a good trend', !!(B && B.usable === false && !(B.samples && B.samples.length)), JSON.stringify(B && B.usable));
+      T.ok(
+        '…the reason names the 60 s step and the finer record that the event analysis needs, and says what was read',
+        /one value each 60 s/.test((B && B.reason) || '') && /event analysis needs a finer record/.test((B && B.reason) || '') && /read 270000 samples over [\d.]+ s/.test((B && B.reason) || ''),
+        (B && B.reason) || '(none)'
+      );
+      var warn = function (f) {
+        return ((f && f.provenance && f.provenance.warnings) || []).join(' | ');
+      };
+      T.eq('CONTROL · a clean pair carries no warning', warn(B), '');
+      /* The warnings of the parse reach the frame. The old return built a second provenance with none. */
+      var RH = '# stream=ppg2w rule=stuck min_run=200\nPhone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\n';
+      var withRuns = function (txt) {
+        return SA.runAdapter(r.best.adapter || r.best, WAVE, { files: [W2], parseCSV: O.parseCSV, companions: { spo2: CSVT, ppg2wruns: txt } });
+      };
+      var wR = warn(withRuns(RH + 'x;channel 0;1;60000;300;1;1;stuck\nx;channel 0;1;99999999;300;1;1;stuck\nbad row\n'));
+      T.ok('the refused bins are in the warnings as a count', /(^|\| )[1-9]\d* bin\(s\) of the trend refused \(blanking-run\)/.test(wR), wR);
+      T.ok('…and the run that has no place in time', /(^|\| )1 recorded blanking run\(s\) could not be placed in time/.test(wR), wR);
+      T.ok('…and the bad row, while the good rows still refuse their bins', /one or more rows could not be read/.test(wR), wR);
+      var wJ = warn(withRuns('junk'));
+      T.ok('∅ an unreadable runs file is in the warnings under its own reason', /sidecar-unreadable/.test(wJ) && !/empty/.test(wJ), wJ);
+      T.ok('∅ …and an empty one under the empty reason', /present and empty \(sidecar-empty\)/.test(warn(withRuns(''))), warn(withRuns('')));
       /* ── CONTROL: the waveform ALONE still refuses, with the reason the adapter was given. ── */
       var solo = SA.runAdapter(r.best.adapter || r.best, WAVE, { files: [W2], parseCSV: O.parseCSV });
       T.ok('control · the waveform dropped ALONE still refuses — the lane did not make it guess', solo && solo.usable === false, JSON.stringify(solo && solo.usable));

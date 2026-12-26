@@ -12593,6 +12593,12 @@
     /* A sidecar with no rule line cannot be compared against anything; an EMPTY one that DOES carry
        its rule is a real observation at that rule — the writer looked and emitted nothing. Those are
        different facts and the flag keeps them apart. */
+    /* ∅ TEXT THAT IS NOT A RUNS FILE IS NOT A RUNS FILE WITH NO RUNS (Tern #26958). With no rule line,
+       no column header, no final line and no data row, nothing in the text came from the writer: a web
+       page or a damaged file says nothing about the signal. It gets its own reason, because "empty" is
+       false for it. One of the four is enough to read the file, so a bad row beside a header keeps
+       the good rows. The twin in `ppgdex-dsp.js` has the same rule. */
+    if (!out.params && !out.sawHeader && out.runsDetected == null && out.examined == null && !out.rows.length) return { err: 'sidecar-unreadable' };
     out.comparable = out.minRun != null;
     return out;
   }
@@ -12664,11 +12670,15 @@
            Only a written number is a reading, the rule `parseCSV` already applies to this channel
            (Muse hunt U-12). No consumer reads the field today, so no published value moves. */
         mo = p[4].trim() === '' ? NaN : +p[4];
+      /* ∅ AN EMPTY CHANNEL CELL IS NOT A SAMPLE OF 0 (Tern #26958). `+''` is 0, and 0 is a legal
+         reading, so the row must state it. `src` already counted the row, so the sidecar join holds. */
+      if (p[2].trim() === '' || p[3].trim() === '') continue;
       if (!isFinite(a) || !isFinite(b)) continue;
       rows.push({ tMs: ts.tMs, ch0: a, ch1: b, motion: isFinite(mo) ? mo : null, src: src });
     }
     var runsParsed = _parsePinnedRuns(opts && opts.runsText);
-    /* ∅ A PRESENT, EMPTY sidecar maps no span, so it takes the no-sidecar road and names itself. */
+    /* ∅ A PRESENT sidecar that is empty or unreadable maps no span, so it takes the no-sidecar road and
+       names itself. */
     var runsEmptyReason = runsParsed && runsParsed.err ? runsParsed.err : null;
     var runs = runsEmptyReason ? null : runsParsed;
     var mapped = _ppg2wBlankSpans(rows, runs);
@@ -12682,9 +12692,11 @@
     /* The key exists only on this road, so a night with a sidecar or with none is byte-identical. */
     if (runsEmptyReason)
       /** @type {any} */ (out).runsAbsentReason =
-        'pinned-runs sidecar present and empty (' +
-        runsEmptyReason +
-        ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
+        runsEmptyReason === 'sidecar-unreadable'
+          ? 'pinned-runs sidecar present, and it could not be read (sidecar-unreadable) — no rule line, no column header, no final line and no data row: validity ABSENT, never zero runs'
+          : 'pinned-runs sidecar present and empty (' +
+            runsEmptyReason +
+            ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
     return out;
   }
 

@@ -567,6 +567,12 @@
     /* A sidecar with no rule line cannot be compared against anything; an EMPTY one that DOES carry
        its rule is a real observation at that rule — the writer looked and emitted nothing. Those are
        different facts and the flag keeps them apart. */
+    /* ∅ TEXT THAT IS NOT A RUNS FILE IS NOT A RUNS FILE WITH NO RUNS (Tern #26958). With no rule line,
+       no column header, no final line and no data row, nothing in the text came from the writer: a web
+       page or a damaged file says nothing about the signal. It gets its own reason, because "empty" is
+       false for it. One of the four is enough to read the file, so a bad row beside a header keeps
+       the good rows. The twin in `oxydex-dsp.js` has the same rule. */
+    if (!out.params && !out.sawHeader && out.runsDetected == null && out.examined == null && !out.rows.length) return { err: 'sidecar-unreadable' };
     out.comparable = out.minRun != null;
     return out;
   }
@@ -2612,7 +2618,7 @@
        which is the same label `_PPG.txt`'s header uses — so the two sides are joined on a name
        both files actually carry, not on an index one of them merely implies. */
     const _runsParsed = parsePinnedRuns(opts && opts.runsText);
-    /* ∅ A PRESENT, EMPTY sidecar takes the NO-SIDECAR road below, because that road publishes the
+    /* ∅ A PRESENT sidecar that is empty or unreadable takes the NO-SIDECAR road below, because that road publishes the
        absence (`pinnedCrossCheck: null`) rather than a zero. The reason travels on the record. */
     const _runsEmptyReason = _runsParsed && _runsParsed.err ? _runsParsed.err : null;
     const _runs = _runsEmptyReason ? null : _runsParsed;
@@ -3261,13 +3267,15 @@
     /* `opts.seamsText` is the `…_PPGSEAMS.txt` companion's bytes when the caller paired one. LAST and
        OPTIONAL per §🧪: a call without it leaves `_rec` byte-identical, so no existing fixture moves. */
     /* ∅ `pinnedCrossCheck` is null on both roads, and a reader cannot tell "no sidecar was paired"
-       from "the paired sidecar was empty". This key names the second, and it exists on no other
+       from "the paired sidecar was empty or unreadable". This key names the second, and it exists on no other
        road, so no record that carries a sidecar or none moves. */
     if (_runsEmptyReason)
       /** @type {any} */ (_rec).pinnedSidecarReason =
-        'pinned-runs sidecar present and empty (' +
-        _runsEmptyReason +
-        ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
+        _runsEmptyReason === 'sidecar-unreadable'
+          ? 'pinned-runs sidecar present, and it could not be read (sidecar-unreadable) — no rule line, no column header, no final line and no data row: validity ABSENT, never zero runs'
+          : 'pinned-runs sidecar present and empty (' +
+            _runsEmptyReason +
+            ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
     return attachPpgSeams(_rec, { seamsText: opts && opts.seamsText });
   }
 
