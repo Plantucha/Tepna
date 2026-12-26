@@ -535,6 +535,11 @@
     "swaDecayPctPerPeriod": null,
     "swaReason": "no-sleep-onset",
     "swaPeriods": [],
+    "swaPopulation": {
+      "stretches": 0,
+      "measured": 0,
+      "excluded": 0
+    },
     "bands": {
       "totalPower": 154.868,
       "alphaRel": 9.3,
