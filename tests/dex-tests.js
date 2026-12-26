@@ -108417,6 +108417,19 @@
                 }),
                 [0, 0, 0, 0, 0, 0, 0]
               );
+              var _row = function (reason) {
+                return { nodes: ['CPAPDex', 'ECGDex'], reason: reason };
+              };
+              ['overlap-too-short-to-search', 'a-heart-rate-is-flat'].forEach(function (why) {
+                var _un = _cpap({ rateSearch: { findings: [], pairs: [_row(why)] } });
+                T.ok(
+                  'clock search · ' + pair[0] + ' · a pair that was not searched (' + why + ') keeps the line, and the line does not blame the breathing rate',
+                  _un.length === 1 && /It has a heart rate/.test(_un[0]) && !/breathing rate/.test(_un[0]),
+                  _un.join(' | ')
+                );
+              });
+              T.eq('clock search · ' + pair[0] + ' · one searched pair is sufficient', _cpap({ rateSearch: { findings: [], pairs: [_row('a-heart-rate-is-flat'), _row(null)] } }).length, 0);
+              T.eq('clock search · ' + pair[0] + ' · a refused measurement of the clock does not hide the line', _cpap(null, null, { applied: [], refused: [{ node: 'CPAPDex' }] }).length, 1);
               T.eq('clock search · ' + pair[0] + ' · a clock that was measured for another node does not hide the line', _cpap(null, null, { applied: [{ node: 'OxyDex' }] }).length, 1);
               T.ok(
                 'clock search · ' + pair[0] + ' · the page gives the nodes and the measured clocks to the function',
