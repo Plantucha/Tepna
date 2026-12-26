@@ -614,7 +614,7 @@ import './glucodex-profile.js';
         sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
         s: bandOf('gmi', r.gmi, r.mean)
       },
-      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
+      { l: 'Est. HbA1c', v: UI.pctText(r.ea1c), sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
     ];
     if (r.gmiCheck)
       personalized.push({ l: 'GMI vs Lab', v: (r.gmiCheck.delta > 0 ? '+' : '') + r.gmiCheck.delta + '%', sub: 'GMI ' + r.gmi + ' vs lab ' + r.gmiCheck.lab, s: r.gmiCheck.agree ? 'ok' : 'warn' });
@@ -666,8 +666,8 @@ import './glucodex-profile.js';
         s: bandOf('gvp', r.gvp)
       },
       ...(r.modd != null ? [{ l: 'MODD', v: window.GluDisp.spread(r.modd), sub: window.GluDisp.label() + ' · day-to-day' + moddCount(r), s: moddBand(r) }] : []),
-      { l: 'LBGI', v: r.lbgi, sub: 'low-BG risk', s: bandOf('lbgi', r.lbgi) },
-      { l: 'HBGI', v: r.hbgi, sub: 'high-BG risk', s: bandOf('hbgi', r.hbgi) },
+      { l: 'LBGI', v: r.lbgi == null ? '—' : r.lbgi, sub: 'low-BG risk', s: bandOf('lbgi', r.lbgi) },
+      { l: 'HBGI', v: r.hbgi == null ? '—' : r.hbgi, sub: 'high-BG risk', s: bandOf('hbgi', r.hbgi) },
       ...(r.dawn.present ? [{ l: 'Dawn rise', v: '+' + window.GluDisp.val(r.dawn.medianDelta), sub: window.GluDisp.label() + ' · median', s: bandOf('dawnRise', r.dawn.medianDelta) }] : []),
       ...(r.nocturnalHypo && r.nocturnalHypo.length ? [{ l: 'Nocturnal hypo', v: r.nocturnalHypo.length, sub: 'episodes ' + window.GluDisp.cmp('<', 70), s: 'bad' }] : []),
       {
@@ -1940,7 +1940,7 @@ import './glucodex-profile.js';
       .map(
         ([m, v, u, nr, s, n]) => `<tr>
     <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
-    <td class="${s}">${v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
+    <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
       )

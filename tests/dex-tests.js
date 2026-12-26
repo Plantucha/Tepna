@@ -1736,16 +1736,49 @@
       rK.tir = { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null };
       rK.titr = null;
       rK.cv = null;
+      ['mean', 'sd', 'gmi', 'ea1c', 'lbgi', 'hbgi', 'jIndex', 'gvp', 'max'].forEach(function (k) {
+        rK[k] = null;
+      });
       box.__fixture = rK;
       cap.runPipeline({});
       var kpiHtml = els.kpiGrid.innerHTML;
       ['Time in Range', 'Tight Range', 'Time Below', 'Time Above'].forEach(function (l) {
         T.ok('an absent share prints a dash in the tile ' + l, tileOf(l).indexOf('\u2014') >= 0 && !/\b0(\.0)?%/.test(tileOf(l)), JSON.stringify(tileOf(l)));
       });
-      T.ok('…and no tile prints the token `null`', kpiHtml.indexOf('null%') < 0, 'null% on the page');
+      T.ok('…and no tile prints the token `null`', !/\bnull\b/.test(kpiHtml.replace(/<[^>]*>/g, ' ')), JSON.stringify(kpiHtml.replace(/<[^>]*>/g, ' ').match(/.{0,40}\bnull\b/g)));
+      /* The grade of an absent share is neutral, in the tile and in the row of the table. */
+      var gradeOfTile = function (label) {
+        var before = String(els.kpiGrid.innerHTML).split(label)[0];
+        return before.slice(before.lastIndexOf('<div class="kpi ') + 16).split('"')[0];
+      };
+      var gradeOfRow = function (label) {
+        var row = (box.__summaryRows || []).filter(function (x) {
+          return x[0] === label;
+        })[0];
+        return row ? row[4] : 'no row';
+      };
+      T.eq('an absent Time in Range and an absent Tight Range grade neutral in their tiles', gradeOfTile('Time in Range') + ' ' + gradeOfTile('Tight Range'), 'neutral neutral');
+      T.eq('…and in their rows of the results table', gradeOfRow('TIR 70–180') + ' ' + gradeOfRow('TITR 70–140'), 'neutral neutral');
+      T.ok(
+        '…and no cell of the table prints the token `null`',
+        !/\bnull\b/.test(els.tblBody.innerHTML.replace(/<[^>]*>/g, ' ')),
+        JSON.stringify(els.tblBody.innerHTML.replace(/<[^>]*>/g, ' ').match(/.{0,40}\bnull\b/g))
+      );
+      ['tbr1', 'tbr2', 'tar1', 'tar2'].forEach(function (k) {
+        var one = fixture();
+        one.tir[k] = null;
+        box.__fixture = one;
+        cap.runPipeline({});
+        T.ok(
+          'one absent part of a sum gives a dash, not the other part (' + k + ')',
+          tileOf(k.indexOf('tbr') === 0 ? 'Time Below' : 'Time Above').indexOf('\u2014') >= 0,
+          tileOf(k.indexOf('tbr') === 0 ? 'Time Below' : 'Time Above')
+        );
+      });
       box.__fixture = fixture();
       cap.runPipeline({});
       T.ok('CONTROL · measured shares print their sums', /2\.6%/.test(tileOf('Time Below')) && /19\.0%/.test(tileOf('Time Above')), JSON.stringify([tileOf('Time Below'), tileOf('Time Above')]));
+      T.eq('CONTROL · measured shares keep their grades', gradeOfTile('Time in Range') + ' ' + gradeOfTile('Tight Range') + ' ' + gradeOfRow('TITR 70–140'), 'ok ok ok');
 
       /* 3c · THE LAB A1c SHIFT. With no mean there is no bias, so the trace is not analysed again. */
       var realAnalyze = box.GLUDSP.analyze,
