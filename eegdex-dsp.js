@@ -1846,7 +1846,9 @@
      NO SILENT FALLBACK. The reader lives in another module, so a realm that did not load it gets a
      NAMED refusal. A guard that quietly returned null here would turn a load-order bug into "this
      file has no EEG", which is the same class of lie one layer up. */
-  var EEG_LABEL_RE = /\b(EEG|C3|C4|O1|O2|F3|F4|F7|F8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b/i;
+  /* `EEG` may carry a number (`EEG1`, `EEG_1`), so it needs no word end before a digit or an underscore.
+     T3 to T6 are the old names of the temporal electrodes T7, T8, P7 and P8. */
+  var EEG_LABEL_RE = /\b(?:EEG(?![a-z])|(?:C3|C4|O1|O2|F3|F4|F7|F8|T3|T4|T5|T6|T7|T8|P7|P8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b)/i;
 
   /* ── EDF+D: EACH RECORD AT ITS OWN ONSET (Tern batch 190 F1, EF-1) ──────────────────────────
      An `EDF+D` file states the onset of every data record, and the reader decodes the records end to
