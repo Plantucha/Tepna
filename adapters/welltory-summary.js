@@ -43,10 +43,10 @@
   // boundary, and recompute a unit-safe Stress Index. Returns a small audit.
   function applyBaevskyGuard(rows) {
     var Q = root.DexUnits;
-    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, refused: 0, msNormalized: 0, total: rows.length };
+    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, settled: 0, refused: 0, msNormalized: 0, total: rows.length };
     if (!(Q && Q.guardBaevsky)) return audit; // degrade gracefully if quantity.js isn't loaded
     rows.forEach(function (r) {
-      var g = Q.guardBaevsky(r._mode, r._mxdmn);
+      var g = Q.guardBaevsky(r._mode, r._mxdmn, r._meanRR);
       var si = Q.baevskySI(r._amo50, g.modeS, g.mxdmnS);
       r._baevsky = { modeS: g.modeS, mxdmnS: g.mxdmnS, si: si, assumedMs: g.assumedMs, flagged: g.flagged };
       /* A refused row has no index: the unit of its MxDMn is not settled. The refusal and its reason
@@ -55,8 +55,13 @@
         r._baevsky.refused = g.refused;
         r._baevsky.reason = g.reason;
       }
-      if (g.assumedMs) audit.msNormalized++;
-      if (g.refused) audit.refused++;
+      if (g.assumedMs && si != null) audit.msNormalized++; // the warning is about the index, so the row must have one
+      // With no Mode there is no index to refuse, so that row is not counted (as `_siRefused` in hrvdex-dsp.js).
+      if (g.refused) {
+        if (r._mode != null) audit.refused++;
+      } else if (g.settledBy === 'mode') {
+        if (si != null) audit.settled++; // a settled unit is not a value outside its range
+      }
       // The warning says that an index is surfaced. An absent Mode or MxDMn gives none, so it is not counted.
       else if (g.flagged && si != null) audit.flagged++;
     });
@@ -114,7 +119,10 @@
       if (ba.applied) {
         if (ba.msNormalized) prov.warnings.push('Baevsky guard: ' + ba.msNormalized + '/' + ba.total + ' row(s) had ms-scale Mode/MxDMn normalized to seconds before the Stress Index.');
         if (ba.refused)
-          prov.warnings.push('Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with Mode in milliseconds — the unit of MxDMn is not settled, so no Stress Index.');
+          prov.warnings.push(
+            'Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 and no Mode or Mean RR that settles its unit — the unit of MxDMn is not settled, so no Stress Index.'
+          );
+        if (ba.settled) prov.warnings.push('Baevsky guard: ' + ba.settled + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3, read as seconds because Mode is in seconds.');
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
