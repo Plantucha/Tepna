@@ -37,7 +37,10 @@ export function artifactShare(times, cleaner) {
    (`linear`): a dropout then adds no time, so every later beat moves by the dead time, which makes
    the dropout a step on THAT axis and on no other.
    `recorded` says what the seam sidecar said: a number of seams, or null with a reason. A null is
-   UNKNOWN, never a clean clock. The parser's own resyncs are counted whatever the sidecar says. */
+   UNKNOWN, never a clean clock. The parser's own resyncs are counted whatever the sidecar says.
+   `unplaced` counts the steps with no time. The parser drops a seam row with an unparsed stamp and
+   counts it in `seamsSidecar.rejected`, so that count joins here. For a sidecar of another stream
+   `rejected` counts the foreign rows, which are no steps of this stream. */
 export function clockSteps(rec, { at, stepAtGaps = false } = {}) {
   const steps = [];
   const add = (tMs, kind) => {
@@ -46,11 +49,16 @@ export function clockSteps(rec, { at, stepAtGaps = false } = {}) {
   };
   let unplaced = 0;
   const seams = Array.isArray(rec.recordedSeams) ? rec.recordedSeams : null;
+  const sidecar = rec.seamsSidecar;
+  if (sidecar && sidecar.streamKnown !== false && Number.isFinite(sidecar.rejected)) unplaced += sidecar.rejected;
   for (const s of seams || []) add(s?.tMs, 'seam');
   for (const c of rec.clockResyncs || []) add(at(c.idx), 'resync');
   if (stepAtGaps) for (const g of rec.gaps || []) add(at(g.idx), 'dead-time');
   return { steps, unplaced, recorded: seams ? seams.length : null, reason: seams ? null : rec.recordedSeamsReason || 'no seam sidecar' };
 }
+
+/* The line a tool prints for the steps with no time, at zero also. */
+export const unplacedLine = (n) => `${n} clock step(s) carry no time and refuse nothing`;
 
 /* The steps strictly inside (lo, hi). A step ON an edge leaves one continuous stretch on each side. */
 export const stepsInside = (steps, lo, hi) => steps.filter((s) => s.tMs > lo && s.tMs < hi);
@@ -87,6 +95,11 @@ function selftest() {
   ok(none.recorded === null && none.reason === 'no seam sidecar' && none.steps.length === 0, 'no sidecar reads as unknown, never as 0 seams');
   ok(clockSteps({ recordedSeams: [] }, { at }).recorded === 0, 'an empty sidecar reads as a measured 0');
   ok(clockSteps({ recordedSeams: [{}] }, { at }).unplaced === 1, 'a seam with no time is counted, never dropped');
+  const lost = clockSteps({ recordedSeams: [{ tMs: 5000 }], seamsSidecar: { rejected: 2, streamKnown: true } }, { at });
+  ok(lost.unplaced === 2 && lost.recorded === 1 && lost.steps.length === 1, 'a seam row the parser rejected is an unplaced step, and the good row stays');
+  ok(clockSteps({ recordedSeams: null, seamsSidecar: { rejected: 2, streamKnown: false } }, { at }).unplaced === 0, 'the rows of another stream are no steps of this one');
+  ok(clockSteps({ recordedSeams: [], seamsSidecar: { rejected: 0, streamKnown: true } }, { at }).unplaced === 0, 'a clean sidecar has no unplaced step');
+  ok(/^0 clock step/.test(unplacedLine(0)) && /^3 clock step/.test(unplacedLine(3)), 'the line prints a zero');
   ok(stepsInside(s.steps, 1500, 5001).length === 1 && stepsInside(s.steps, 1500, 5000).length === 0, 'a step on the edge is outside the window');
   console.log(bad ? `pat-window-gates: ${bad} of ${ran} FAILED` : `✓ all ${ran} selftests passed`);
   return bad === 0;

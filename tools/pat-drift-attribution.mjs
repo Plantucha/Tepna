@@ -96,7 +96,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { coverageIdentity, NIGHT_RE, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
-import { clockSteps, stepsInside } from './pat-window-gates.mjs';
+import { clockSteps, stepsInside, unplacedLine } from './pat-window-gates.mjs';
 import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
@@ -327,6 +327,7 @@ async function main() {
   console.log(`bands on |obs-pred|/|obs|: <=${BAND_EXPLAINS} CLOCK EXPLAINS · <=${BAND_PARTIAL} PARTIAL · else CLOCK DOES NOT EXPLAIN\n`);
   console.log('night         ppmECG  ppmPPG   predicted   censored      RAW  |o-p|/o  rawR2   anchors@span ECG PPG   verdict');
   let seamsUnknown = 0;
+  let stepsUnplaced = 0;
   let gapNights = 0;
   /* THE SCORED SET IS THE SNAPSHOT THIS RUN REPORTS, never a second walk. `NIGHT_RE` is the SHARED NIGHT
      RULE and goes to `snapshotNights`, which measures it over the same listing;
@@ -433,6 +434,7 @@ async function main() {
     const pred = pE == null || pP == null ? Number.NaN : (pP - pE) * 1e-6;
     const nSteps = stepsInside([...eClock.steps, ...pClock.steps], orc.mid, orc.hi).length;
     if (eClock.recorded == null || pClock.recorded == null) seamsUnknown++;
+    stepsUnplaced += eClock.unplaced + pClock.unplaced;
     if (ECG_AXIS === 'linear' && nGaps) gapNights++;
     const a = attribute(rawFit?.slope ?? Number.NaN, pred, { corrected: eAx?.applied === true && pAx?.applied === true, nSteps }); // RAW arm decides
     covered.push({ night: n, ok: true });
@@ -466,6 +468,7 @@ async function main() {
   const seamValidity = validityLine(SEAM_VALIDITY);
   if (seamValidity) console.log('  seam channel: ' + seamValidity);
   if (seamsUnknown) console.log(`  ${seamsUnknown} scored night(s) hold a stream with no readable seam sidecar: recorded seams UNKNOWN there, parser resyncs still counted`);
+  console.log(`  ${unplacedLine(stepsUnplaced)}`);
   if (gapNights) console.log(`  ${gapNights} scored night(s) hold an ECG dropout on the linear axis, which folds no dead time: read those slopes on --ecg-axis counter`);
 }
 
