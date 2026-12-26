@@ -1303,6 +1303,18 @@
    "status": "exempt",
    "reason": "selftest assertion printer \u2014 the machine-readable result is the exit code and the `all N selftests passed` line that selftest-all parses; not a verdict about data"
   },
+  "tools/cgm-variability-check.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/cgm-variability-check.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Residue 2026-12-26: whether the variance family of a CGM file has a heavy tail. The limit on SD / MADn, 1.2, is a constant of the tool and is stated before a file is read. LOW and HIGH cells make the ratio a lower bound, so a ratio under the limit is then UNKNOWN. The sample reads a planted level file."
+  },
   "tools/checkout-advance.mjs": {
    "bin": "decides",
    "status": "adopted",
