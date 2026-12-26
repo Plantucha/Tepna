@@ -256,6 +256,8 @@ import { EEGUI } from './eegdex-render.js';
   var MODEL_NOTE = null,
     NIGHT_NOTE = '';
   function modelScores() {
+    /* A refused night stays on the page with its reason, and no model scores it (Avocet #28178). */
+    if (FRAME && RESULT && RESULT.err) return '. The page refused this night, so it scores the next one in place of the built-in model';
     return FRAME ? ', and it scores this night in place of the built-in model' : '. The page holds no recording to score, so it scores the next one in place of the built-in model';
   }
   function nightStatus(msg) {

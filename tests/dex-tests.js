@@ -64167,7 +64167,7 @@
         new Function('EEGDSP', 'EEGUI', 'document', 'window', 'location', 'FileReader', 'Promise', body)(
           {
             ingestEDF: function (buf) {
-              return { ok: true, id: buf, channel: 'C4' };
+              return buf === 'UNREADABLE' ? { ok: false, reason: 'no-eeg-channel' } : { ok: true, id: buf, channel: 'C4' };
             },
             ingestMuseRaw: function (texts) {
               st.given = texts;
@@ -64177,7 +64177,7 @@
               return { ok: true, id: 'demo', channel: 'S' };
             },
             compute: function (frame, o) {
-              return { id: frame.id, net: o.model ? o.model.id : null };
+              return frame.id === 'REFUSED' ? { id: frame.id, err: 'no usable epoch' } : { id: frame.id, net: o.model ? o.model.id : null };
             },
             loadOwnExport: function (m) {
               return { ok: true, id: m.id };
@@ -64455,6 +64455,24 @@
       s.end('m.json');
       T.ok('a model file alone keeps the line of the night on the page', s.line().indexOf(nightOnly + ' · model file: m.json') === 0, s.line());
       T.ok('…and it says that it scores this night', /MINE loaded, and it scores this night in place of the built-in model/.test(s.line()), s.line());
+      /* A night that `compute` refuses keeps its line, and no model scores it (Avocet #28178). */
+      s = mk(env.EEGNET);
+      s.drop({ name: 'r.edf', data: 'REFUSED' });
+      s.end('r.edf');
+      s.drop(file('m.json', JSON.stringify(mineNet)));
+      s.end('m.json');
+      T.ok(
+        'a refused night keeps its reason, and the model line does not say that it scores that night',
+        /^r\.edf.*no usable epoch · model file: m\.json.*MINE loaded\. The page refused this night, so it scores the next one/.test(s.line()) && !/it scores this night/.test(s.line()),
+        s.line()
+      );
+      s = mk(env.EEGNET);
+      s.drop({ name: 'u.edf', data: 'UNREADABLE' });
+      s.end('u.edf');
+      T.ok('CONTROL · a recording with no EEG channel gives its own line', /^u\.edf.*no EEG analyzed/.test(s.line()), s.line());
+      s.drop(file('m.json', JSON.stringify(mineNet)));
+      s.end('m.json');
+      T.ok('a model file alone after that recording empties the old line', /^m\.json.*holds no recording to score/.test(s.line()) && !/u\.edf/.test(s.line()), s.line());
       s = mk(env.EEGNET);
       s.drop(file('n.edf'), file('m.json', JSON.stringify(mineNet)));
       s.end('m.json');
