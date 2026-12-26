@@ -149,6 +149,7 @@ export const STEPS = [
   'test:trio-fold-clock',
   'test:trio-fold-validity',
   'test:trio-fold-export',
+  'test:cpap-oxy-couple',
   'test:trio-fold-merge',
   'test:trio-fold-flush',
   'test:read-lines-bounded',
