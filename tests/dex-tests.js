@@ -139238,19 +139238,20 @@
         );
         return JSON.stringify(v.signs) + ' maj ' + v.maj + ' n ' + n + ' ' + calls.join();
       }
-      T.eq('two channels with no pulse do not outvote the one with a pulse', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs), '[1,null,null] maj 0 n 0 ');
+      T.eq('two channels with no pulse do not outvote the one with a pulse', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs), '[null,null,null] maj 0 n 0 ');
       T.eq('CONTROL · without a rate no cadence can be judged, and each channel votes', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)]), '[1,-1,-1] maj -1 n 1 0:-1');
       T.eq('CONTROL · three voters, 2-1: the dissenter is detected again', pass([ch(1, 66), ch(-1, 66), ch(1, 66)], fs), '[1,-1,1] maj 1 n 1 1:1');
       T.eq('two voters agree, and a channel that fails the test disagrees: it is detected again', pass([ch(-1, 66), ch(1, 18), ch(-1, 66)], fs), '[-1,1,-1] maj -1 n 1 1:-1');
       T.eq('two voters agree, and the third channel agrees with no vote: nothing moves', pass([ch(1, 66), ch(1, 18), ch(1, 66)], fs), '[1,null,1] maj 0 n 0 ');
       T.eq('two voters disagree, and a channel with no pulse does not decide', pass([ch(1, 66), ch(-1, 66), ch(-1, 18)], fs), '[1,-1,null] maj 0 n 0 ');
       T.eq('no channel passes the test: nothing moves', pass([ch(1, 18), ch(-1, 18), ch(-1, 0)], fs), '[null,null,null] maj 0 n 0 ');
-      T.eq('an absent channel and an absent set give no vote', pass([null, ch(1, 66)], fs) + '|' + JSON.stringify(D.polarityVote(null, fs)), '[null,1] maj 0 n 0 |{"signs":[],"maj":0}');
+      T.eq('an absent channel and an absent set give no vote', pass([null, ch(1, 66)], fs) + '|' + JSON.stringify(D.polarityVote(null, fs)), '[null,null] maj 0 n 0 |{"signs":[],"maj":0}');
 
       var CD = env.ConsensusDissent;
       if (CD && typeof CD.stampOf === 'function') {
         var v1 = D.polarityVote([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs);
-        T.eq('the stamp of one voter reads "alone", and not a majority', CD.stampOf(v1.signs, v1.maj, 0).shape, 'alone');
+        var s1 = CD.stampOf(v1.signs, v1.maj, 0).shape;
+        T.ok('the stamp of a set with no vote reads neither a majority nor a tie', s1 !== 'majority' && s1 !== 'tie', s1);
       } else T.skip('consensus-dissent.js is not in this lane', 'env.ConsensusDissent');
       // Four channels: the pass corrects two, so neither lane may call the set a tie.
       var v4 = D.polarityVote([ch(1, 66), ch(1, 66), ch(-1, 18), ch(-1, 18)], fs);
@@ -139292,6 +139293,139 @@
       T.eq('two channels with no pulse do not move the feet', JSON.stringify(Array.from(bad.footSamp)), JSON.stringify(Array.from(ref.footSamp)));
       var three = feet([good, pulse(900), pulse(1100)], [1, -1, 1]);
       T.eq('CONTROL · analyze still corrects a pulse channel that two others outvote', three.channelStability && three.channelStability.polarityFlipped, 1);
+
+      // Noise passes the rate test, so only the beats can refuse it. Seeded, made-up signals.
+      function rng(seed) {
+        return function () {
+          seed = (seed + 0x6d2b79f5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function gauss(r) {
+        return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+      }
+      var m = fs * 120;
+      function noise(r, walk) {
+        var a = new Float32Array(m),
+          w = 0;
+        for (var i = 0; i < m; i++) a[i] = 50000 + (walk ? (w += 5 * gauss(r)) : 50 * gauss(r));
+        return a;
+      }
+      function beats(r, sign, times) {
+        var a = new Float32Array(m);
+        for (var i = 0; i < m; i++) a[i] = 50000 + 20 * gauss(r);
+        times.forEach(function (at) {
+          for (var i = Math.max(0, Math.floor((at - 0.5) * fs)); i < Math.min(m, (at + 1) * fs); i++) {
+            var u = i / fs - at;
+            a[i] += sign * 1000 * (Math.exp(-Math.pow(u / 0.1, 2)) + 0.4 * Math.exp(-Math.pow((u - 0.3) / 0.12, 2)));
+          }
+        });
+        return a;
+      }
+      function steady() {
+        var t = [];
+        for (var at = 0.6; at < 119; at += 0.9) t.push(at);
+        return t;
+      }
+      [false, true].forEach(function (walk) {
+        var rated = 0,
+          moved = 0;
+        for (var sd = 1; sd <= 12; sd++) {
+          var r = rng(sd * 977);
+          var g0 = D.detectChannel(beats(r, 1, steady()), fs, 1);
+          var n1 = D.detectChannel(noise(r, walk), fs, -1);
+          var n2 = D.detectChannel(noise(r, walk), fs, -1);
+          [n1, n2].forEach(function (c) {
+            var bpm = c.peaks.length / 2;
+            if (bpm >= 30 && bpm <= 220) rated++;
+          });
+          if (D.polarityVote([g0, n1, n2], fs).maj !== 0) moved++;
+        }
+        var nm = walk ? 'a slow random walk' : 'white noise';
+        T.eq(nm + ': each noise channel has a plausible rate (the rate test cannot refuse it)', rated, 24);
+        T.eq(nm + ': two such channels never outvote the pulse, 12 seeds', moved, 0);
+      });
+      // An irregular rhythm. Two channels upright and one upside down, in each of the three places.
+      var ir = rng(41),
+        uneven = [];
+      for (var at = 0.6; at < 119; at += 0.45 + 0.7 * ir()) uneven.push(at);
+      var got = [0, 1, 2].map(function (down) {
+        var set = [0, 1, 2].map(function (i) {
+          return D.detectChannel(beats(ir, 1, uneven), fs, i === down ? -1 : 1);
+        });
+        var v = D.polarityVote(set, fs);
+        return v.maj + ':' + v.signs.join();
+      });
+      T.eq('an irregular rhythm: the two upright channels outvote the one upside down', got.join(' '), '1:-1,1,1 1:1,-1,1 1:1,1,-1');
+      // Beats in common, straight from peak lists.
+      function at66(shift, count) {
+        var pk = [];
+        for (var k = 0; k < count; k++) pk.push(50 * k + shift + 100);
+        return pk;
+      }
+      function maj3(a, b) {
+        return D.polarityVote(
+          [
+            { sign: -1, peaks: a },
+            { sign: -1, peaks: b },
+            { sign: 1, peaks: at66(0, 40) }
+          ],
+          fs
+        ).maj;
+      }
+      T.eq('four beats are not sufficient for a vote, five are', maj3(at66(0, 4), at66(0, 4)) + ',' + maj3(at66(0, 5), at66(0, 5)), '0,-1');
+      // 3 samples at 55 Hz are 55 ms, and 4 samples are 73 ms.
+      function moved4(steps) {
+        return at66(0, 40).map(function (x, k) {
+          return x + steps[k % 4];
+        });
+      }
+      var two = function (b) {
+        return D.polarityVote(
+          [
+            { sign: 1, peaks: at66(0, 40) },
+            { sign: 1, peaks: b },
+            { sign: -1, peaks: [] }
+          ],
+          fs
+        ).maj;
+      };
+      T.eq(
+        'a beat 3 samples (55 ms) from the lag is in common',
+        two(
+          at66(0, 40).map(function (x, k) {
+            return x + [0, 3, -3][k % 3];
+          })
+        ),
+        1
+      );
+      T.eq(
+        '...and a beat 4 samples (73 ms) from it is not',
+        two(
+          at66(0, 40).map(function (x, k) {
+            return x + [0, 4, -4][k % 3];
+          })
+        ),
+        0
+      );
+      var half = moved4([0, 10, 0, -10]);
+      T.eq('one half of the beats in common is sufficient', two(half), 1);
+      half[0] += 10;
+      T.eq('...and one beat fewer is not', two(half), 0);
+      var few = function (a, b) {
+        return D.polarityVote(
+          [
+            { sign: 1, peaks: at66(0, a) },
+            { sign: 1, peaks: at66(0, b) },
+            { sign: -1, peaks: [] }
+          ],
+          fs
+        ).maj;
+      };
+      T.eq('a channel with one third of the beats of the other has too few in common, in either order', few(60, 20) + ',' + few(20, 60), '0,0');
+      T.eq('a constant lag of 10 samples keeps the beats in common', two(at66(10, 40)), 1);
     });
 
     /* ════ THE TWO LANES MUST NAME THE SAME ABSTENTION ════

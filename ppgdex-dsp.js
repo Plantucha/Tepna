@@ -3700,21 +3700,53 @@
     }
     return changed;
   }
-  /* WHO VOTES ON THE POLARITY. Only a channel that passes the voter test of the beat consensus
-     (`_consVoterOk`). A channel with no pulse still gets a sign from `orient`, and that sign says
-     nothing. Two such channels were a strict majority against one good channel, and the pass then
-     inverted the only channel that carried the pulse.
+  /* THE SHARE OF BEATS TWO CHANNELS HAVE IN COMMON. Each beat of `a` takes the nearest beat of `b`. The
+     median of those lags is the lag of the pair, and the share is the part of the beats that is within
+     `POL_LAG_TOL_SEC` of it. The answer is the smaller share of the two directions.
+     Two channels of one polarity mark the same beats, so their lag is small and constant. Noise marks its
+     own places. Made-up signals at 55 and 176 Hz: noise against a pulse, or against noise, gives 0.22 or
+     less. LIMIT: for two channels of OPPOSITE polarity the lag can be near half a beat, and then the
+     share can fall below the limit. No majority depends on that: it has two voters of one sign. */
+  const POL_LAG_TOL_SEC = 0.06;
+  const POL_SHARE_MIN = 0.5;
+  const POL_MIN_BEATS = 5; // a few beats always agree with their own median lag
+  function _sharedBeats(a, b, fs) {
+    if (!a || !b || !(fs > 0) || a.length < POL_MIN_BEATS || b.length < POL_MIN_BEATS) return 0;
+    const oneWay = (x, y) => {
+      const lags = [];
+      let j = 0;
+      for (const at of x) {
+        while (j + 1 < y.length && Math.abs(y[j + 1] - at) <= Math.abs(y[j] - at)) j++;
+        lags.push(y[j] - at);
+      }
+      const mid = median(lags);
+      return lags.filter((l) => Math.abs(l - mid) <= POL_LAG_TOL_SEC * fs).length / lags.length;
+    };
+    return Math.min(oneWay(a, b), oneWay(b, a));
+  }
+  /* WHO VOTES ON THE POLARITY. A channel that passes the voter test of the beat consensus
+     (`_consVoterOk`) and that shares its beats with another such channel. A channel with no pulse still
+     gets a sign from `orient`, and that sign says nothing. Two such channels were a strict majority
+     against one good channel, and the pass then inverted the only channel that carried the pulse. The
+     voter test reads the rate only, and filtered noise has a plausible rate, so the beats decide.
        · fewer than two voters with a sign, or a tie between them: `maj` is 0, and nothing moves;
        · a strict majority of the voters: `maj` is its sign when any channel disagrees, voter or not.
-         A channel that was detected upside down can fail the voter test for that reason, so the
+         A channel that was detected upside down can fail the test for that reason, so the
          re-detection must still reach it.
      `signs` is what a dissent stamp reads. A channel with no vote is `null` there, unless the pass
      re-detects it. Read it BEFORE the pass.
-     Without `fs` no cadence can be judged, and each channel votes. */
+     Without `fs` no beat can be judged, and each channel votes. */
   function polarityVote(perChannel, fs) {
     const all = Array.from(perChannel || [], (pc) => (pc && pc.sign != null ? pc.sign : null));
     if (!(fs > 0)) return { signs: all, maj: consensusSign(all) };
-    const votes = all.map((sign, i) => (sign != null && _consVoterOk(perChannel[i].peaks, fs) ? sign : null));
+    const able = all.map((sign, i) => sign != null && _consVoterOk(perChannel[i].peaks, fs));
+    const votes = all.map(() => null);
+    for (let i = 0; i < all.length; i++)
+      for (let k = i + 1; k < all.length; k++)
+        if (able[i] && able[k] && _sharedBeats(perChannel[i].peaks, perChannel[k].peaks, fs) >= POL_SHARE_MIN) {
+          votes[i] = all[i];
+          votes[k] = all[k];
+        }
     const neg = votes.filter((v) => v === -1).length;
     const pos = votes.filter((v) => v === 1).length;
     if (neg + pos < 2 || neg === pos) return { signs: votes, maj: 0 };
