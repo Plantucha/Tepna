@@ -50,7 +50,10 @@ export function seamTimes(text) {
 
 /* One final line for each writer session, so the counts are summed. `failures` came later than the rest
    of the line, and a line without it states no failure count. A session with `examined=0` beside one that
-   examined intervals is a short session, so only the total counts. */
+   examined intervals is a short session, so only the total counts.
+   Each final line is also compared with the rows above it, because two sessions can have opposite errors.
+   LIMIT: a session that wrote no row and did not close leaves no trace when a later one closes. The writer
+   puts no new column line in a file that it resumes, so this reader cannot see that session. */
 const FINAL = /^# final stream=\S+ seams=(\d+) examined=(\d+)(?: failures=(\d+))?\s*$/;
 function finalLineGap(lines) {
   let finals = 0;
@@ -59,6 +62,7 @@ function finalLineGap(lines) {
   let failures = 0;
   let closed = 0;
   let open = 0;
+  let off = 0;
   for (const line of lines) {
     const m = FINAL.exec(line);
     if (m) {
@@ -66,6 +70,7 @@ function finalLineGap(lines) {
       claimed += Number(m[1]);
       examined += Number(m[2]);
       failures += m[3] === undefined ? 0 : Number(m[3]);
+      if (Number(m[1]) !== open) off++;
       closed += open;
       open = 0;
     } else if (line && !line.startsWith('#') && !/^phone_ts;/i.test(line)) open++;
@@ -74,6 +79,7 @@ function finalLineGap(lines) {
   const why = [];
   if (open) why.push(`${open} row(s) after the last final line`);
   if (claimed !== closed) why.push(`the final lines count ${claimed} seam(s) over ${closed} row(s)`);
+  else if (off) why.push(`${off} final line(s) do not agree with the rows of their session`);
   if (!examined) why.push('no interval examined');
   if (failures) why.push(`${failures} write failure(s)`);
   return why.length ? why.join(', ') : null;
@@ -192,6 +198,7 @@ function selftest() {
   ok('a write failure is named', part(fin(0, 10, 7)) === '7 write failure(s)');
   ok('two causes are both named', part(fin(0, 0, 7)) === 'no interval examined, 7 write failure(s)');
   ok('the sessions of one file are summed, and one short session is no gap', part(fin(0, 0, 0) + ROW + fin(1, 10, 0)) === null && part(fin(0, 10, 0) + fin(0, 0, 0)) === null);
+  ok('two sessions with opposite errors do not hide each other', part(fin(1, 10, 0) + ROW + fin(0, 10, 0)) === '2 final line(s) do not agree with the rows of their session');
   ok('failures of an early session stay', part(fin(0, 10, 2) + fin(0, 10, 0)) === '2 write failure(s)');
   ok('a last session that did not close is named', part(fin(0, 10, 0) + ROW) === '1 row(s) after the last final line');
   ok('an unreadable row counts as a row', part('garbage;1;2\n' + ROW + fin(2, 10, 0)) === null);
