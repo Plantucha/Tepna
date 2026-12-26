@@ -52,6 +52,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { stripNonCode } from './probe-equivalence.mjs';
+import { openRealm, runFamily } from './probe-realm.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -143,13 +144,14 @@ const counterOver = (hits) => (n) => {
 
 /* Run every family's probe once. A throw is RECORDED: the hits before it are real, but a function
    without a hit was not shown to be unreached by that family. */
-export async function runFamilies(families, subj, hits) {
+export async function runFamilies(families, subj, hits, ctx = null) {
   const ran = [];
   for (const fam of families) {
     for (const k in hits) delete hits[k];
     let threw = null;
     try {
-      await fam.probe(subj);
+      /* With a realm, each family starts from the seed, as probe-equivalence runs it. */
+      await (ctx ? runFamily(ctx, fam, subj) : fam.probe(subj));
     } catch (e) {
       threw = String((e && e.message) || e).split('\n')[0] || 'threw with no message';
     }
@@ -306,8 +308,7 @@ if (IS_MAIN && !has('--selftest')) {
   if (!(battery.families && battery.families.length)) cannot(`the battery of ${file} has no family, so nothing was examined`);
 
   const hits = Object.create(null);
-  const ctx = battery.realmGlobals ? battery.realmGlobals() : {};
-  ctx.globalThis = ctx;
+  const ctx = openRealm(battery);
   ctx.__hit = counterOver(hits);
   let subj;
   try {
@@ -319,7 +320,7 @@ if (IS_MAIN && !has('--selftest')) {
   }
   if (!subj) cannot('battery.subject() returned nothing — the instrumented module did not publish its namespace');
 
-  const ran = await runFamilies(battery.families, subj, hits);
+  const ran = await runFamilies(battery.families, subj, hits, ctx);
   const threw = ran.filter((r) => r.threw !== null);
   const names = census.counted.map((s) => s.name);
   const cls = classifyReach(names, ran);

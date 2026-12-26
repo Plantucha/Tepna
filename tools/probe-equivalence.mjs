@@ -108,6 +108,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { openRealm, runFamily } from './probe-realm.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -257,6 +258,24 @@ export function functionRange(src, name) {
    controls, or the battery is only proven to reach the top of it. A plain `i * len/n` stride does
    not reach the tail (over 10 items picking 3 it stops at index 6 of 9), which is the half a control
    sample most needs to cover: the deepest, least-exercised code sits at the end of a long function. */
+/** `functionRange`, with its ambiguity refusal as a value: { range } or { range: null, ambiguous: <text> }. */
+export function locateFamily(src, fn) {
+  try {
+    return { range: functionRange(src, fn), ambiguous: null };
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (!/AMBIGUOUS/.test(msg)) throw e;
+    return { range: null, ambiguous: msg.split('\n')[0] };
+  }
+}
+
+/** Two answers of one family on the unchanged source are the same list, member by member. */
+export function sameAnswers(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 export function sampleEvenly(arr, n) {
   if (n <= 0) return [];
   if (arr.length <= n) return arr.slice();
@@ -413,7 +432,8 @@ export function ledgerIndent(text) {
    `families` is one `{ name, outcome }` per DECLARED family. `outcome` is the reason it ended:
    'clean' | 'blind' (both EVALUATED — the controls ran) or one of the withheld reasons
    'fn-not-found' | 'baseline-threw' | 'probe-not-array' | 'degenerate-battery' | 'no-controls' |
-   'no-control-ran' | 'kill-list-absent' (excluded — the criterion never bound). */
+   'no-control-ran' | 'kill-list-absent' | 'fn-ambiguous' | 'not-repeatable' (excluded — the criterion
+   never bound). */
 export const EVALUATED = new Set(['clean', 'blind']);
 
 /* THE EMITTED PROBE STRING MUST BE ABLE TO EXPRESS A PARTIAL CONTROL DROP.
@@ -738,6 +758,36 @@ if (IS_MAIN && has('--selftest')) {
     'suppression is the unrecoverable direction; duplication is not'
   );
 
+  // ── a family that cannot be located, or that does not repeat, is excluded by name ─────────────
+  const _two = 'function f(a) {\n  return a;\n}\nfunction g() {\n  function f(b) {\n    return b;\n  }\n  return f;\n}\n';
+  ok(
+    'locate · an ambiguous name is a value, not a throw',
+    (() => {
+      const l = locateFamily(_two, 'f');
+      return l.range === null && /AMBIGUOUS — 2 declarations/.test(l.ambiguous);
+    })(),
+    JSON.stringify(locateFamily(_two, 'f'))
+  );
+  ok(
+    'locate · a single name gives its range',
+    (() => {
+      const l = locateFamily(_two, 'g');
+      return l.ambiguous === null && l.range && l.range.start === 4;
+    })(),
+    JSON.stringify(locateFamily(_two, 'g'))
+  );
+  ok(
+    'locate · an absent name gives a null range and no ambiguity',
+    (() => {
+      const l = locateFamily(_two, 'nope');
+      return l.range === null && l.ambiguous === null;
+    })()
+  );
+  ok('repeat · equal answer lists are the same', sameAnswers(['a', 'b'], ['a', 'b']) && sameAnswers([], []));
+  ok('repeat · one changed member is not the same', !sameAnswers(['a', 'b'], ['a', 'c']));
+  ok('repeat · a shorter second answer is not the same', !sameAnswers(['a', 'b'], ['a']) && !sameAnswers(['a'], ['a', 'b']));
+  ok('repeat · a second run that gave no answer is not the same', !sameAnswers(['a'], null) && !sameAnswers(null, null));
+
   // ── the verdict: every reachable status, the population equality, and what FAIL convicts ──────
   const _F = (o) => ({ name: 'f_' + o, outcome: o });
   const _sv = { distinguishable: 3, noDistinguishing: 5, realmFail: 0, hung: 0 };
@@ -809,9 +859,9 @@ async function probeOne(base) {
   const battery = await import(bPath);
   const src = readFileSync(join(ROOT, req.file), 'utf8');
   const deps = (battery.deps || []).map((f) => readFileSync(join(ROOT, f), 'utf8'));
-  const ctx = battery.realmGlobals ? battery.realmGlobals() : {};
-  ctx.globalThis = ctx;
-  if (!ctx.console) ctx.console = { log() {}, warn() {}, error() {} };
+  /* The seeded realm of probe-realm.mjs: a host `Math.random` or a host clock in the realm made each
+     mutant of such a family look different (#26969, B5). */
+  const ctx = openRealm(battery);
   try {
     for (const d of deps) vm.runInNewContext(d.replace(/^export\s.*$/gm, ''), ctx, { timeout: 15000 });
     vm.runInNewContext(applyMutant(src.split('\n'), req.mutant).replace(/^export\s.*$/gm, ''), ctx, { timeout: 15000 });
@@ -826,7 +876,7 @@ async function probeOne(base) {
   }
   if (!subj) return write({ err: 'battery.subject() returned nothing' });
   try {
-    write({ fp: battery.families[req.family].probe(subj) });
+    write({ fp: runFamily(ctx, battery.families[req.family], subj) });
   } catch (e) {
     write({ fp: ['THREW:' + String(e && e.message).slice(0, 60)] });
   }
@@ -939,9 +989,7 @@ async function main() {
   }
 
   function makeRealm(src) {
-    const ctx = battery.realmGlobals ? battery.realmGlobals() : {};
-    ctx.globalThis = ctx;
-    if (!ctx.console) ctx.console = { log() {}, warn() {}, error() {} };
+    const ctx = openRealm(battery);
     try {
       for (const d of DEPS) vm.runInNewContext(d.replace(/^export\s.*$/gm, ''), ctx, { timeout: 15000 });
     } catch (e) {
@@ -954,7 +1002,7 @@ async function main() {
     }
     try {
       const s = battery.subject(ctx);
-      return s ? { s } : { err: 'battery.subject() returned nothing' };
+      return s ? { s, ctx } : { err: 'battery.subject() returned nothing' };
     } catch (e) {
       return { err: 'subject: ' + String(e && e.message).slice(0, 60) };
     }
@@ -980,7 +1028,16 @@ async function main() {
   const svTotal = { distinguishable: 0, noDistinguishing: 0, realmFail: 0, hung: 0 };
 
   for (const [famIdx, fam] of battery.families.entries()) {
-    const range = functionRange(SRC, fam.fn);
+    /* An AMBIGUOUS name is a refusal of THIS family, by name. Uncaught, the throw of `functionRange`
+       ended the whole run at that family: `glucodex-dsp.js` declares `perDay` two times, so no family
+       after it ran and `--emit` wrote nothing (found 2026-12-26). */
+    const located = locateFamily(SRC, fam.fn);
+    if (located.ambiguous) {
+      console.log(`▸ ${fam.name}\n  ✗ SKIPPED — ${located.ambiguous}\n`);
+      famRows.push({ name: fam.name, outcome: 'fn-ambiguous' });
+      continue;
+    }
+    const range = located.range;
     if (!range) {
       console.log(`▸ ${fam.name}\n  ✗ SKIPPED — function \`${fam.fn}\` not found in ${FILE}\n`);
       famRows.push({ name: fam.name, outcome: 'fn-not-found' });
@@ -995,7 +1052,8 @@ async function main() {
 
     let baseFp;
     try {
-      baseFp = fam.probe(base.s);
+      /* `runFamily` starts the seed again, so this answer is the answer of the child's fresh realm. */
+      baseFp = runFamily(base.ctx, fam, base.s);
     } catch (e) {
       console.log(`▸ ${fam.name}\n  ✗ SKIPPED — baseline battery threw: ${String(e && e.message).slice(0, 70)}\n`);
       famRows.push({ name: fam.name, outcome: 'baseline-threw' });
@@ -1004,6 +1062,21 @@ async function main() {
     if (!Array.isArray(baseFp)) {
       console.log(`▸ ${fam.name}\n  ✗ SKIPPED — probe() must return an ARRAY (one entry per input) so variety can be checked\n`);
       famRows.push({ name: fam.name, outcome: 'probe-not-array' });
+      continue;
+    }
+    /* THE UNCHANGED SOURCE MUST REPEAT ITS OWN ANSWER (#26969, B5). A second, fresh realm runs the
+       family again. If the two answers differ, each mutant of the family looks different, each
+       control "separates" for no reason, and no equivalent mutant can be found. */
+    const again = makeRealm(SRC);
+    let againFp = null;
+    try {
+      againFp = again.err ? null : runFamily(again.ctx, fam, again.s);
+    } catch {
+      againFp = null;
+    }
+    if (!sameAnswers(baseFp, againFp)) {
+      console.log(`▸ ${fam.name}\n  ✗ SKIPPED — the unchanged source gave two different answers to this battery, so a difference of a mutant proves nothing\n`);
+      famRows.push({ name: fam.name, outcome: 'not-repeatable' });
       continue;
     }
     const minDistinct = fam.minDistinct || 2;

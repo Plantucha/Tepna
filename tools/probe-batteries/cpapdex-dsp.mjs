@@ -92,27 +92,9 @@ export function subject(ctx) {
   return D && typeof D.detectDesats === 'function' ? D : null;
 }
 
-function s(v) {
-  const seen = new WeakSet();
-  const norm = (x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : 'N:' + String(x);
-    if (x === null || typeof x !== 'object') return x;
-    if (seen.has(x)) return '[cyc]';
-    seen.add(x);
-    if (ArrayBuffer.isView(x)) return ['TA', x.length, Array.from(x.slice(0, 12)).map(norm)];
-    if (Array.isArray(x)) return x.length > 40 ? [x.length, x.slice(0, 20).map(norm), x.slice(-8).map(norm)] : x.map(norm);
-    const o = {};
-    for (const k of Object.keys(x).sort()) o[k] = norm(x[k]);
-    return o;
-  };
-  try {
-    const out = JSON.stringify(norm(v));
-    /* JSON.stringify(undefined) returns UNDEFINED, and several of these mutate-and-return-nothing. */
-    return out === undefined ? 'U:' + String(v) : out;
-  } catch (e) {
-    return 'UNSER:' + String(e && e.message).slice(0, 40);
-  }
-}
+/* The digest of probe-realm.mjs: each member of a long list and of a typed array is in its hash, and
+   null, NaN and 0 stay apart (#26962 B2, #26969 condition 3). */
+import { digest as s } from '../probe-realm.mjs';
 const call = (fn, args) => {
   if (typeof fn !== 'function') return 'ABSENT';
   try {

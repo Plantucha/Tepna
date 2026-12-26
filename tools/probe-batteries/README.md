@@ -38,6 +38,25 @@ baseline and refuses a family that produced one answer for everything — that i
 where reading the undefined `PPGDSP.loadOwnExport` made every case throw identically and the run
 reported 0 of 22 distinguishable. Variety in the baseline is the evidence the subject ran.
 
+## The realm and the digest are shared: `tools/probe-realm.mjs`
+
+- **The realm has a seeded `Math.random` and a fixed clock.** `openRealm(battery)` builds it from
+  `realmGlobals()`, and `runFamily(ctx, fam, subj)` starts the seed again before each family. Do not
+  call `fam.probe` directly from a tool. A battery whose source reads the host random or the host
+  clock does not repeat its own answers; then each mutant looks different and no equivalent one can
+  be found. Measured on 2026-12-26: in the old realm 39 of the 53 GlucoDex families did not repeat,
+  and in the seeded realm 0 of the 220 families of the 8 batteries do not repeat.
+- **`node tools/probe-realm.mjs --repeat [<src.js> …]`** runs each family two times on the unchanged
+  source, one time in a shared realm and one time in a fresh one. Exit 1 names each family that does
+  not repeat. Run it after you write or change a battery. `probe-equivalence.mjs` does the same check
+  for each family before its controls, and excludes a family that does not repeat as `not-repeatable`.
+- **`digest(v)` is the one digest.** `import { digest as s } from '../probe-realm.mjs'`. A list or a
+  typed array of more than 40 members is given as its length, head, tail and a SHA-256 of ALL its
+  members. `null`, `NaN`, `undefined` and `0` stay apart. The batteries of GlucoDex, ECGDex, PulseDex
+  and CPAPDex use it. The batteries of OxyDex and MotionDex still give the head and tail of a long
+  list only, and HRVDex and PPGDex give each member with their own function; move them when their
+  ledger entries are run again.
+
 ## Writing one: seven failures to expect, all of them recorded
 
 1. **Reading the wrong global.** `parsePPG`/`lombScargle` hang off `PPGDSP`; `loadOwnExport` hangs off
