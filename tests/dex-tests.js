@@ -2772,7 +2772,9 @@
           for (var j = rsrc.indexOf('{', k); j < rsrc.length; j++) {
             if (rsrc[j] === '{') d++;
             else if (rsrc[j] === '}' && --d === 0) {
-              fn = new Function(rsrc.slice(k, j + 1) + '\nreturn _hrvRefusalWhy;')();
+              fn = new Function('_hrvEsc', rsrc.slice(k, j + 1) + '\nreturn _hrvRefusalWhy;')(function (x) {
+                return String(x).replace(/</g, '&lt;');
+              });
               break;
             }
           }
@@ -159038,7 +159040,7 @@
         /* A4 added `tableCount` to the list, so the leg counts the LIST rather than a literal:
            a new verdict surface must be cleared, and the count follows the declaration. */
         T.eq('A2 · an empty scope clears every verdict surface the list names', res.cleared, env.HrvClearedIds.length);
-        T.eq('A2 · and the list names seven of them, with the heatmap (board #19106)', env.HrvClearedIds.length, 7);
+        T.eq('A2 · and the list names nine of them, with the heatmap (board #19106) and the two count lines (HR-A)', env.HrvClearedIds.length, 9);
         T.eq('A2 · it destroys every live chart', res.destroyed, 2);
         T.eq('A2 · and empties the registry it destroyed', Object.keys(reg).length, 0);
         T.eq('A2 · both charts got the destroy call', killed.join(','), 'ch_a,ch_b');
@@ -201021,8 +201023,8 @@
             4
           );
           var ckSrc = String((env.sources || {})['hrvdex-render.js'] || '');
-          T.eq('#24321 · the four pattern charts take the chart rows', ckSrc.split('const rows = hrvChartRows(getFilteredRows()).rows;').length - 1, 4);
-          T.eq('#24321 · and only the page draw reads the full scope', ckSrc.split('const rows = getFilteredRows();').length - 1, 1);
+          T.eq('#24321 · the four pattern charts take the chart rows', ckSrc.split('const rows = hrvChartRows(hrvPageRows()).rows;').length - 1, 4);
+          T.eq('#24321 · and only the page draw reads the full scope', ckSrc.split('const rows = hrvPageRows();').length - 1, 1);
           T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('renderCardiovascularResearch(plot.rows);') > 0);
           ck = kindLoad(['spot', 'overnight', 'overnight', 'overnight'], 'allnight');
           T.eq('#24321 · window medians win when they have more rows', ck.sdnn, [42, 43, 44]);
@@ -201107,6 +201109,178 @@
           })[0];
           var aucAxis = aucCard && aucCard.options && aucCard.options.scales && aucCard.options.scales.y2;
           T.eq('the day count has a fixed axis from 0 to 7', aucAxis ? aucAxis.min + ' to ' + aucAxis.max : 'no axis', '0 to 7');
+
+          /* HR-A to HR-F (board #27486, ruling #27493): six surfaces of the page. */
+          var hrDays = function (n) {
+            return Array.from({ length: n }, function (_, i) {
+              return { d: '2026-06-0' + (i + 1), t: '07:00:00' };
+            });
+          };
+          // HR-A — an empty scope leaves no chart and no count line.
+          S7.doc.getElementById('ch_camq').getContext = function () {
+            return {};
+          };
+          s7load(hrDays(3));
+          S7.run('rerender()');
+          var hrCv = S7.doc.getElementById('ch_camq');
+          var hrKilled = 0;
+          T.ok(
+            'HR-A · CONTROL · a scope with rows draws the CAMQ chart and both count lines',
+            !!hrCv._chart && !!S7.doc.getElementById('hileCounts').textContent && !!S7.doc.getElementById('camqCounts').textContent,
+            JSON.stringify([!!hrCv._chart, S7.doc.getElementById('hileCounts').textContent, S7.doc.getElementById('camqCounts').textContent])
+          );
+          hrCv._chart = {
+            destroy: function () {
+              hrKilled++;
+            }
+          };
+          ['camqCounts', 'hileCounts'].forEach(function (id) {
+            S7.doc.getElementById(id).innerHTML = 'old';
+          });
+          var hrGone = S7.run('charts = {}; hrvPaintEmptyScope().destroyed');
+          T.eq('HR-A · an empty scope destroys the CAMQ chart, counts it, and lets it go', [hrKilled, hrGone, hrCv._chart], [1, 1, null]);
+          T.eq('HR-A · …and clears both count lines', [s7html('camqCounts'), s7html('hileCounts')], ['', '']);
+          T.eq('HR-A · a second clear finds no chart to destroy', [S7.run('hrvPaintEmptyScope().destroyed'), hrKilled], [0, 1]);
+
+          // HR-B — an empty day keeps the limit only between two morning rows. n = all-night, m = morning.
+          var hrBand = function (kinds) {
+            S7.sb.__hb = kinds.map(function (k) {
+              return { _date: new Date(Date.UTC(2026, 5, k[1], 7)), d_all_night: k[0] === 'n', d_lfhf: 1 };
+            });
+            return JSON.stringify(S7.run('hrvLimitLine("d_lfhf", "lo", "Lower opt", hrvDayAxis(__hb), "green", hrvMorningBand).data'));
+          };
+          T.eq(
+            'HR-B · no limit on the empty days between two all-night rows',
+            hrBand([
+              ['n', 1],
+              ['n', 4],
+              ['n', 5]
+            ]),
+            '[null,null,null,null,null]'
+          );
+          T.eq(
+            'HR-B · none between a morning row and an all-night row, in each order',
+            [
+              hrBand([
+                ['m', 1],
+                ['n', 3]
+              ]),
+              hrBand([
+                ['n', 1],
+                ['m', 3]
+              ])
+            ],
+            ['[0.4,null,null]', '[null,null,0.4]']
+          );
+          T.eq(
+            'HR-B · CONTROL · the line crosses an empty day between two morning rows',
+            hrBand([
+              ['m', 1],
+              ['m', 3]
+            ]),
+            '[0.4,0.4,0.4]'
+          );
+
+          // HR-C — one view of a row on each surface. The last row is a blank vendor row.
+          var hrBlank = function (o) {
+            // Through the parser, so the derived fields follow the zeros too.
+            var v = Object.assign({ st: 0, en: 0, hrv: 0, sd: 55, rm: 40 }, o);
+            var line = (d, st, en, hv, sd, rm) => ['2026-06-0' + d, '07:00:00', st, en, hv, 60, 1000, sd, rm, 2000, 500, 700, 800].join(',');
+            S7.sb.__csv =
+              'Date,Time,Stress(HRV),Energy(HRV),HRV Score,Measurement HR,Mean RR,SDNN,rMSSD,Total power,HF,LF,VLF\n' +
+              [1, 2, 3].map((d) => line(d, 40, 60, 50, 55, 40)).join('\n') +
+              '\n' +
+              line(4, v.st, v.en, v.hrv, v.sd, v.rm) +
+              '\n';
+            S7.run('HRVDex._bare.parseCSV(__csv, { replace: true }); HRVDex.windowDays = 999; allRows = HRVDex.allRows;');
+            drawn.length = 0;
+            var hr = S7.sb.HRVDex.allRows;
+            S7.run('rerender()');
+            return {
+              stored: hr[3]._energy,
+              alert: /Low Energy/.test(s7html('alertPanel')),
+              rmssd: s7series('rMSSD (ms)')[0].data[3],
+              energy: s7series('Energy (Welltory)')[0].data[3],
+              hist: S7.run('hrvPageRows().filter((r) => r._rmssd != null).length'),
+              text: s7html('alertPanel'),
+              table: S7.run(
+                "(() => { const cells = document.getElementById('tableBody').innerHTML.split('</tr>')[0].split('<td>').slice(1); const cols = cells.length - TABLE_COLS.length; return TABLE_COLS.map((c, i) => [c.key, cells[i + cols].replace(/<[^>]+>/g, '')]).filter((x) => ['_rmssd', '_sdnn', '_hrv', '_stress', '_energy'].includes(x[0]) && x[1].indexOf('—') !== 0).map((x) => x.join(' ')); })()"
+              )
+            };
+          };
+          var hrB = hrBlank({ rm: 0, sd: 0 });
+          T.eq('HR-C · a blank vendor row raises no energy alert and draws no 0', [hrB.alert, Number.isFinite(hrB.rmssd), Number.isFinite(hrB.energy), hrB.hist], [false, false, false, 3], hrB.text);
+          T.eq('HR-C · …and the table gives no value to a field that the vendor left blank', hrB.table, []);
+          T.eq('HR-C · the stored row keeps the bytes of the vendor', hrB.stored, 0);
+          var hrR = hrBlank({});
+          T.eq('HR-C · CONTROL · a score of 0 beside real dispersions stays a reading', [hrR.alert, hrR.rmssd, hrR.energy], [true, 40, 0]);
+
+          // HR-D — the chart counts days, not readings.
+          var hrH = function (list) {
+            S7.sb.__hh = list.map(function (x) {
+              return { _date: new Date(Date.UTC(2026, 5, x[0], x[1])), d_hile: x[2] };
+            });
+            return S7.run('hileCountsText(hileByMonth(__hh))').replace(/^[^:]*: /, '');
+          };
+          T.eq(
+            'HR-D · two high readings of one day are one day',
+            hrH([
+              [1, 6, 1],
+              [1, 7, 1],
+              [2, 7, 0],
+              [3, 7, 0]
+            ]),
+            '1 of 3 days with scores'
+          );
+          T.eq(
+            'HR-D · one high reading makes the day high, in each order',
+            [
+              hrH([
+                [1, 6, 1],
+                [1, 7, 0]
+              ]),
+              hrH([
+                [1, 6, 0],
+                [1, 7, 1]
+              ])
+            ],
+            ['1 of 1 days with scores', '1 of 1 days with scores']
+          );
+          T.eq(
+            'HR-D · a reading with no score takes nothing from its day',
+            hrH([
+              [1, 6, 0],
+              [1, 7, NaN],
+              [2, 7, NaN]
+            ]),
+            '0 of 1 days with scores'
+          );
+
+          // HR-E — a stored reason is text at each of its three places.
+          var hrX = '<img src=x>';
+          S7.sb.__hx = hrX;
+          T.eq(
+            'HR-E · no surface prints a stored reason as markup',
+            ['hrvHeroTier(null, __hx).tier', 'hrvHeroNote(null, __hx)', '_hrvRefusalWhy({ [__hx]: 1 })'].map(function (x) {
+              var t = S7.run(x);
+              return t.indexOf('<img') < 0 && t.indexOf('&lt;img') >= 0;
+            }),
+            [true, true, true]
+          );
+          T.ok('HR-E · CONTROL · a known reason reads as before', S7.run('hrvHeroTier(null, "clock-seam").tier').indexOf('(clock-seam)') > 0);
+
+          // HR-F — a logarithm and a value in ms do not share an axis.
+          s7load(hrDays(3));
+          S7.run('rerender()');
+          var hrLn = drawn.filter(function (c) {
+            return c.data.datasets.some(function (d) {
+              return d.label === 'ln(rMSSD) 7d mean';
+            });
+          })[0];
+          T.eq('HR-F · the 7-day mean of ln(rMSSD) has the second axis, and the raw rMSSD has the first', hrLn && [hrLn.data.datasets.map((d) => d.yAxisID || 'y'), !!hrLn.options.scales.y2], [
+            ['y', 'y2'],
+            true
+          ]);
 
           /* Bodovat, board #25469: no source gives a limit for the ANS Load, so no surface grades it. */
           s7load([
