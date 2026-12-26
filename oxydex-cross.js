@@ -276,15 +276,21 @@
     const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
+      slopeBasis = null,
       r2date = null;
     if (haveT) {
       const days = pts.map((p) => (p.t - pts[0].t) / 86400000);
       const od = ols(days, vals, w);
       slopePerDay = r2(od.slope);
       r2date = r2(od.r2);
-    } else {
+      if (od.slope != null) slopeBasis = 'day';
+    }
+    /* The basis names the fit that gave a value. Stamps that are all equal have no spread, so the day fit
+       is null while every stamp is present: the basis read `day` beside two null rates. */
+    if (slopeBasis == null) {
       /* DEEP-AUDIT-II §9.4 — an INDEX slope is not a PER-DAY slope, and must not be shipped under the
-         per-day name. This branch runs when even ONE item lacks a date, and it used to assign
+         per-day name. This branch runs when even ONE item lacks a date or the day fit has no
+         value, and it used to assign
          `byIdx.slope` — change per RECORDING — straight to `slopePerDay`, which every consumer renders
          with a `/d` suffix. A 12-recording series spanning 90 days then reported its per-recording
          change as a daily one: ~7.5x overstated, and always in the alarming direction, since the same
@@ -295,6 +301,7 @@
          honest name, and `slopeBasis` tells the consumer which it is holding. */
       slopePerDay = null;
       slopePerRecording = byIdx.slope != null ? r2(byIdx.slope) : null;
+      if (byIdx.slope != null) slopeBasis = 'recording';
     }
     const mk = mannKendall(vals);
     // personal baseline = mean±SD of all-but-latest; z of latest
@@ -384,7 +391,7 @@
       slope: byIdx.slope != null ? r3(byIdx.slope) : null,
       slopePerDay,
       slopePerRecording,
-      slopeBasis: haveT ? 'day' : 'recording',
+      slopeBasis,
       r2: byIdx.r2 != null ? r2(byIdx.r2) : null,
       r2date,
       tau: mk.tau,
@@ -548,7 +555,9 @@
     /* §∅ — a non-finite share is unmeasured too. `-Infinity` passed the null test and went through
        `Math.max` as a measured 5 % night (residue 2026-12-01-the-oxydex-night-weight-passes-a-non-
        finite-coverage-through). The global `isFinite` keeps a numeric string weighing as before. */
-    return c != null && isFinite(c) ? Math.max(0.05, c / 100) : null;
+    /* A share has an upper limit of 1. Only `CrossNightEnvelope.build` set it, so on the fallback arm
+       and on the robust-baseline card a night stated at 900 % weighed as nine full nights. */
+    return c != null && isFinite(c) ? Math.max(0.05, Math.min(1, c / 100)) : null;
   }
   /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
      non-finite value out and publishes `n` over the survivors alone, so a 20-night fold with 6
@@ -585,7 +594,7 @@
       }
       row.droppedItems = dropped;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
@@ -643,7 +652,14 @@
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
     out.nights = nightsChrono.map(function (n) {
-      return { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n), odi4: n.odi4 ? n.odi4.rate : null, meanSpo2: n.stats ? n.stats.meanSpo2 : null, nsi: n.comp ? n.comp.nsi : null };
+      /* A fallback row carries EVERY metric of `OXY_DEFS`, under the metric id. It carried three of the
+         seven. A metric with no finite value is null, so the key stays in the JSON. */
+      var row = { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n) };
+      for (var id in OXY_DEFS) {
+        var v = OXY_DEFS[id].get(n);
+        row[id] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
     });
     return _oxyDroppedCensus(out, nightsChrono);
   }
