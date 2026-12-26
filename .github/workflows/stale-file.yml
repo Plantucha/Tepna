@@ -111,6 +111,29 @@ jobs:
 
           overlap="$(comm -12 "$T/mine-g.txt" "$T/theirs-g.txt")"
 
+          # THE SAME CONTENT IS NOT A STALE EDIT (board #26949). A Mergify batch keeps its base after
+          # the PRs before it merge. The batch then holds the new text of the base branch, and the two
+          # lists above still name the file. Measured 2026-12-26: 6 of 49 queue batches failed here, and
+          # in the 5 that were compared each named file had one content on the two sides. A file leaves
+          # the overlap only when its object at the head IS its object on the base branch. A merge
+          # cannot change such a file, so this is safe for each PR, and no branch name is exempt.
+          # A file that one side deleted has no object there, and a git that fails gives none. Each
+          # of these keeps the file in the overlap, so each one stays a red.
+          # `rev:path` reads the tree only. This checkout has no file content, and it needs none.
+          # A name with a line end reads as `?` above, has no object, and thus stays a red.
+          still=""
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if a="$(git rev-parse -q --verify "$head:$f" 2>/dev/null)" &&
+              b="$(git rev-parse -q --verify "origin/$BASE_REF:$f" 2>/dev/null)" &&
+              [ -n "$a" ] && [ "$a" = "$b" ]; then
+              echo "= $f moved on $BASE_REF, and the head holds the same content (${a:0:10}). Not a stale edit."
+            else
+              still="$still$f"$'\n'
+            fi
+          done <<< "$overlap"
+          overlap="${still%$'\n'}"
+
           if [ -z "$overlap" ]; then
             echo "✓ no guarded file in this PR has moved on $BASE_REF since the branch point"
             echo "  (PR touches $(wc -l < "$T/mine-g.txt") guarded file(s); $(wc -l < "$T/theirs-g.txt") moved on $BASE_REF)"
