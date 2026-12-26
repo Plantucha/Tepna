@@ -8,7 +8,7 @@ fix(tools): the effort study leaves a gap out of its figures, and counts each ap
 `tools/effort-event-window.mjs` holds the last value through a gap in the chest motion. The filter
 then gives almost no effort there. An event could hold up to 20 % of such bins, and its median read
 them as a still chest. Each bin within 2 s of a gap now leaves the event and the level of the night.
-The tool refuses a stretch with under half of its bins left, and names the gap.
+The tool refuses a stretch with under half of its bins left, with a reason of its own.
 
 - An apnea that the clock companion does not cover is a refused row now. The old tool dropped it with no count.
 - The output counts each event file that nobody can read.

@@ -50,6 +50,10 @@
  * arms pool, and only that line compares them. A night whose coarse fit is at chance has no de-drift arm:
  * its ppm is search noise.
  *
+ * A FIT CAN CLEAR CHANCE AND STILL HAVE A WRONG SLOPE. The search reaches 3 s to each side, so a high drift
+ * leaves it during the night. The engine refuses such a fit. The tool keeps the slope and prints the reason
+ * of the engine beside it, with the reach. Each pooled cell gives the count of its refused fits.
+ *
  * EXIT 0 at least one night was pooled · 2 nothing was, or an argument is refused.
  *
  * USAGE
@@ -60,7 +64,8 @@
 import { rayleighP } from './circular-stats.mjs';
 import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
@@ -133,6 +138,28 @@ export function poolCell(cells) {
 export function coarsePpm(armCells) {
   const c = armCells && armCells[COARSE_S];
   return c && c.clears && c.ppm != null ? c.ppm : null;
+}
+
+/* The three arms of one night. `run(beats, label)` measures one arm, and each de-drift arm starts from the
+   coarse fit of the arm before it. */
+export function armsOf(run, beats) {
+  const t0 = beats[0];
+  const raw = run(beats, 'raw');
+  const coarse = coarsePpm(raw);
+  const once = coarse != null ? dedrift(beats, coarse, t0) : null;
+  const de1 = once && run(once, 'de1');
+  const second = coarsePpm(de1);
+  const de2 = second != null ? run(dedrift(once, second, t0), 'de2') : null;
+  return { raw, de1, de2, coarse };
+}
+
+/* PURE. The coarse drift of a night as text, with the reason of the engine when it refuses that fit. */
+export function coarseText(raw) {
+  const ppm = coarsePpm(raw);
+  if (ppm == null) return 'coarse fit at chance or absent, so no de-drift arm';
+  const c = raw[COARSE_S];
+  const reach = c.maxPpm != null ? `; the search reaches ${c.maxPpm.toFixed(0)} ppm` : '';
+  return `coarse ${ppm.toFixed(1).padStart(7)} ppm${c.refusedWhy ? `   the engine refuses this fit: ${c.refusedWhy}${reach}` : ''}`;
 }
 
 /* PURE. One arm beside `raw`, over the nights that both of them pool at this block. */
@@ -234,6 +261,52 @@ function selftest() {
   ok(coarsePpm({ 300: { ppm: 60, clears: true } }) === 60 && coarsePpm({ 300: { ppm: -27.6, clears: false } }) === null, 'a coarse drift at chance is not removed');
   ok(coarsePpm({ 300: null }) === null && coarsePpm(null) === null, '...and an absent coarse fit gives none');
   ok(rayleighP(12, 1.0000000000000002) !== null, 'a perfect lock with a rounding excess keeps its p');
+  const fake = (clears) => (_, label) => ({ 300: { ppm: 50, clears: clears[label] } });
+  const beats = [0, 1e6];
+  ok(armsOf(fake({ raw: false }), beats).de1 === null, 'a raw fit at chance starts no de-drift arm');
+  const stop = armsOf(fake({ raw: true, de1: false }), beats);
+  ok(stop.de1 && stop.de2 === null, '...and a first de-drift fit at chance starts no second arm');
+  const seen = [];
+  armsOf((b) => (seen.push(b[1]), { 300: { ppm: 100, clears: true } }), beats);
+  ok(String(seen.map(Math.round)) === '1000000,999900,999800', 'each arm removes the drift that the arm before it found');
+
+  /* THE COMMAND over three made-up nights: a low drift, two unrelated trains, and a drift out of the search. */
+  const root = mkdtempSync(join(tmpdir(), 'block-precision-'));
+  try {
+    let seed = 11;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647 - 0.5;
+    };
+    const train = () => {
+      const a = [5];
+      while (a.length < 20000) a.push(a[a.length - 1] + 0.95 + 0.12 * rnd() + 0.05 * Math.sin(a.length / 7));
+      return a;
+    };
+    const night = (name, ppm) => {
+      const a = train(),
+        b = ppm == null ? train() : a.map((x) => x + 0.25 + x * ppm * 1e-6 + 0.01 * rnd());
+      mkdirSync(join(root, name));
+      const put = (node, key, tSec) => writeFileSync(join(root, name, node + '.json'), JSON.stringify({ recording: { startEpochMs: 1767308400000 }, timeseries: { [key]: { tSec } } }));
+      put('ECGDex', 'rr', a);
+      put('PpgDex', 'ppi', b);
+    };
+    night('low', 60);
+    night('none', null);
+    night('far', 350);
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', root, '--blocks', '300'], { encoding: 'utf8' });
+    const block = (name) => run.stdout.split(new RegExp(`^${name}  `, 'm'))[1].split(/\n\S/)[0] + '\n';
+    ok(run.status === 0 && /^coarse +60\.\d ppm\n/.test(block('low')) && /dedrift2/.test(block('low')), 'a night with a low drift has its three arms and no refusal');
+    ok(/^coarse fit at chance or absent, so no de-drift arm\n/.test(block('none')) && !/dedrift/.test(block('none')), 'two unrelated trains have no de-drift arm');
+    ok(/the engine refuses this fit: .+; the search reaches \d+ ppm/.test(block('far')), 'a drift out of the search prints the reason of the engine and the reach');
+    ok(/1 night\(s\) have no de1/.test(run.stdout), '...and the night with no de-drift arm is counted');
+    const [, raw] = run.stdout.split(/^ {2}raw\n/m);
+    ok(/the engine refuses the fit of 1 of these night/.test(raw.split(/^ {2}de1\n/m)[0]), '...and the pooled cell counts the refused fit');
+    const [rawMs, de1Ms] = (/raw pools too: raw ([\d.]+) ms, de1 ([\d.]+) ms/.exec(run.stdout) || []).slice(1).map(Number);
+    ok(rawMs !== undefined && rawMs !== de1Ms, 'the line of the shared nights compares two arms');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
   const gone = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', join(ROOT, 'no-such-folder')], { encoding: 'utf8' });
   ok(gone.status === 2 && /cannot be read/.test(gone.stderr), 'a folder that is not there is refused with exit 2');
   ok(
@@ -341,6 +414,8 @@ function arm(A, Bt, label) {
           robust: robustSigma(lr.res.slice().sort((a, b) => a - b)),
           sd: sd(lr.res),
           ppm: r.driftPpm,
+          refusedWhy: r.confident ? null : r.reason || 'it gives no reason',
+          maxPpm: r.maxDriftPpm != null ? r.maxDriftPpm : null,
           conc: r.wrappedConcentration != null ? r.wrappedConcentration : null,
           /* THE NULL THE CONCENTRATION LACKED (INTERDISCIPLINARY-LITERATURE §13h.1): concentration IS
              the mean resultant length, and the Rayleigh test says whether THIS value over THIS many
@@ -372,17 +447,7 @@ for (const n of nights) {
   }
   const A = ecg.beats;
   const Bt = ppg.beats;
-  const t0 = Bt[0];
-
-  const raw = arm(A, Bt, `${n} raw`);
-  // coarse ppm from the shipped default block length, then remove it and re-run
-  const coarse = coarsePpm(raw);
-  const de1 = coarse != null ? arm(A, dedrift(Bt, coarse, t0), `${n} de1`) : null;
-  let de2 = null;
-  const second = coarsePpm(de1);
-  if (second != null) {
-    de2 = arm(A, dedrift(dedrift(Bt, coarse, t0), second, t0), `${n} de2`);
-  }
+  const { raw, de1, de2, coarse } = armsOf((beats, label) => arm(A, beats, `${n} ${label}`), Bt);
   rows.push({ n, raw, de1, de2, coarse });
 
   const g = (o, b) => (o && o[b] ? o[b].robust : null);
@@ -391,7 +456,7 @@ for (const n of nights) {
     const bad = BLOCKS.filter((b) => o[b] && !o[b].clears);
     return bad.length ? `   at chance, not pooled: ${bad.join(', ')} s` : '';
   };
-  console.log(`${n}  coarse ${coarse == null ? 'at chance or absent, so no de-drift arm;' : coarse.toFixed(1).padStart(7)} ppm`);
+  console.log(`${n}  ${coarseText(raw)}`);
   console.log(`     raw     ${BLOCKS.map((b) => f(g(raw, b))).join(' ')}   ms robust scatter${atChance(raw)}`);
   if (de1) console.log(`     dedrift ${BLOCKS.map((b) => f(g(de1, b))).join(' ')}${atChance(de1)}`);
   if (de2) console.log(`     dedrift2${BLOCKS.map((b) => f(g(de2, b))).join(' ')}${atChance(de2)}`);
@@ -429,10 +494,12 @@ const summarise = (armName) => {
     if (cell.pooled) {
       pooledCells++;
       const c = cell.list.map((x) => x.conc).filter((x) => x != null);
+      const no = cell.list.filter((x) => x.refusedWhy).length;
       const ps = cell.list.map((x) => x.rayleighP).filter((x) => x != null);
       console.log(
         `    ${at} s   robust ${show(cell.pooled)}   ${cell.blocks.min}–${cell.blocks.max} blocks per night   concentration ${c.length ? median(c).toFixed(2) : 'n/a'}` +
-          (ps.length ? `   Rayleigh p<0.01 on ${ps.filter((x) => x < 0.01).length}/${ps.length}` : '')
+          (ps.length ? `   Rayleigh p<0.01 on ${ps.filter((x) => x < 0.01).length}/${ps.length}` : '') +
+          (no ? `   the engine refuses the fit of ${no} of these night(s)` : '')
       );
     } else console.log(`    ${at} s   no figure: none of ${cell.fitted.nights} fitted night(s) clears chance`);
     console.log(`           every fitted night ${show(cell.fitted)}; ${cell.fitted.nights} of ${cell.offered} fitted`);

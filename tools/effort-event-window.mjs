@@ -241,14 +241,17 @@ export function nightRows(events, efforts, id) {
       let g = 0;
       for (let q = i; q < j; q++) g += r.gap[q];
       const kept = [...r.e.subarray(i, j)].filter((_, k) => !out.get(r)[i + k]);
-      return g > (j - i) * MAX_GAP_SHARE || kept.length < (j - i) * MIN_KEPT_SHARE ? null : median(kept);
+      if (g > (j - i) * MAX_GAP_SHARE) return { why: 'a gap in the chest motion' };
+      return kept.length < (j - i) * MIN_KEPT_SHARE ? { why: 'under half of the stretch is clear of a gap' } : { level: median(kept) };
     };
     const event = at(-D, -(1 - SHARE) * D),
       after = at(0, SHARE * D),
       near = at(-D - 35, -D - 5);
-    if (event === null || after === null || near === null || level === null) return { ...head, refused: 'a gap in the chest motion' };
-    if (!(near > 0) || !(level > 0)) return { ...head, refused: 'the chest motion never changes' };
-    return { ...head, event: event / level, after: after / level, eventNear: event / near, afterNear: after / near };
+    const short = [event, after, near].find((x) => x.why);
+    if (short) return { ...head, refused: short.why };
+    if (level === null) return { ...head, refused: 'under half of the stretch is clear of a gap' };
+    if (!(near.level > 0) || !(level > 0)) return { ...head, refused: 'the chest motion never changes' };
+    return { ...head, event: event.level / level, after: after.level / level, eventNear: event.level / near.level, afterNear: after.level / near.level };
   });
 }
 
@@ -535,7 +538,7 @@ function selftest() {
   ok(Math.abs(nightRows([b0], [effortOf({ t0: T0, x: broken })], 0)[0].event - 1) < 0.1, 'gaps in the rest of the night do not lower its level');
   const spread = { ...breath.efforts[0], gap: new Uint8Array(breath.efforts[0].n) };
   for (const s of [153, 158, 163, 168]) spread.gap[s * HZ] = 1;
-  ok(nightRows([b0], [spread], 0)[0].refused === 'a gap in the chest motion', 'small gaps that leave under half of the bins refuse the event');
+  ok(nightRows([b0], [spread], 0)[0].refused === 'under half of the stretch is clear of a gap', 'small gaps that leave under half of the bins refuse the event');
   ok(String(nearGap(Uint8Array.from({ length: 30 }, (_, i) => +(i === 15)))) === String(Array.from({ length: 30 }, (_, i) => +(i >= 5 && i <= 25))), 'the margin is 2 s on each side');
   const flat = effortOf({ t0: T0, x: [5, 5, 5].map((v) => new Array(450 * HZ).fill(v)) });
   ok(why(e0, [flat]) === 'the chest motion never changes', 'a chest record that never moves has its own reason');
