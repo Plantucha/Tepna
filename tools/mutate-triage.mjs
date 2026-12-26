@@ -38,6 +38,19 @@
  * beside the file, and `--revert` restores from it. A mutated source left on disk is how a "green"
  * run becomes a lie, so the backup is not optional and the tool says loudly what is dirty.
  *
+ * FIVE SUCCESS TEXTS THAT WERE NOT TRUE (board #26790, ruling #26799), and what holds each one now:
+ *   · `--apply` wrote the `after` field, which the generator cuts at 100 characters. A longer line did
+ *     not parse, each gate failed, and that read as a kill. It writes `mutated`, the full line, and
+ *     refuses a record that has none.
+ *   · a second `--apply --force` put the first mutant in the backup. `--apply` refuses while a backup
+ *     of that file is there, with `--force` also. The way out is `--revert`.
+ *   · `--revert` wrote an old backup over a later edit. `--apply` writes the hash of the mutated file
+ *     beside the backup (`.mutate-triage-backup.sha256`), and `--revert` keeps a source with another
+ *     hash and names it. `--revert --force` restores it after a comparison by a person.
+ *   · `--report` dropped a line that did not parse. It counts those lines and prints the count.
+ *   · `--report` printed "No survivors" for a run of error records. That text now needs one measured
+ *     file or more and no record that was not read. If not, exit 2: it could not look.
+ *
  * USAGE
  *   node tools/mutate-triage.mjs --file clock.js --list
  *   node tools/mutate-triage.mjs --file clock.js --apply clock.js:38:4
@@ -56,6 +69,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
@@ -63,10 +77,9 @@ import { dropCallerGitEnv } from './git-env.mjs';
 import { measuredDenominator } from './mutate.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
-/* Every read keeps its own reach, so this starts at the tool's own checkout. The two branches that
-   WRITE reassign it to the agreed write tree, or `writeRootOrDie` refuses for both of them. */
+/* Every read keeps its own reach, so it starts at the tool's own checkout. The two branches that
+   WRITE take the agreed write tree from `writeRootOrDie`, or it refuses for both of them. */
 const SELF_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-let ROOT = SELF_ROOT;
 const BACKUP_SUFFIX = '.mutate-triage-backup';
 
 /* ── enclosing-function attribution ─────────────────────────────────────────────────────────────
@@ -111,8 +124,8 @@ export function groupSurvivors(survivors, srcText) {
 }
 
 /* Mutants for one file, from the ONE generator — never re-derived here. */
-export function enumerate(file) {
-  const out = execFileSync('node', [join(ROOT, 'tools/mutate.mjs'), '--file', file, '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+export function enumerate(file, root = SELF_ROOT) {
+  const out = execFileSync('node', [join(root, 'tools/mutate.mjs'), '--file', file, '--dry-run', '--json'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const j = JSON.parse(out.slice(out.indexOf('{')));
   const f = (j.files || []).find((x) => x.file === file) || (j.files || [])[0];
   if (!f || f.error) throw new Error('enumerate: ' + file + ' → ' + (f ? f.error : 'no result'));
@@ -158,22 +171,257 @@ export function pendingBackups(root, { run = execFileSync } = {}) {
     .sort();
 }
 
+/* The hash of the mutated file, written beside the backup at `--apply`. `--revert` compares the source
+   with it. A source with another hash holds a later edit, and the backup would write over that edit. */
+const HASH_SUFFIX = BACKUP_SUFFIX + '.sha256';
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
 /* Restore each one whose source is in this tree. A backup with no source beside it belongs to another
-   branch, so it stays and the caller hears about it. */
-export function revertAll(root, deps) {
+   branch, so it stays and the caller hears about it. A source that is not the file `--apply` wrote
+   stays too, with its backup: `changed` names it and says why. `force` restores it. Bytes in, bytes
+   out: the backup is read and written as a buffer. */
+export function revertAll(root, deps = {}) {
   const reverted = [];
   const orphaned = [];
+  const changed = [];
   for (const f of pendingBackups(root, deps)) {
     const b = join(root, f + BACKUP_SUFFIX);
+    const h = join(root, f + HASH_SUFFIX);
     if (!existsSync(join(root, f))) {
       orphaned.push(f);
       continue;
     }
-    writeFileSync(join(root, f), readFileSync(b, 'utf8'));
+    if (!deps.force) {
+      const want = existsSync(h) ? readFileSync(h, 'utf8').trim() : null;
+      if (want === null) {
+        changed.push({ file: f, why: 'no-hash' });
+        continue;
+      }
+      if (want !== sha256(readFileSync(join(root, f)))) {
+        changed.push({ file: f, why: 'edited' });
+        continue;
+      }
+    }
+    writeFileSync(join(root, f), readFileSync(b));
     rmSync(b, { force: true });
+    rmSync(h, { force: true });
     reverted.push(f);
   }
-  return { reverted, orphaned };
+  return { reverted, orphaned, changed };
+}
+
+/* ── --apply ────────────────────────────────────────────────────────────────────────────────────
+   Returns `{ code, out, err }` and exits nothing, so a test runs it in a scratch repository. */
+export function applyMutant({ root, file, id, force = false, mutants }) {
+  const abs = join(root, file);
+  if (!existsSync(abs)) return { code: 2, out: [], err: ['no such file: ' + file] };
+  /* A backup that is there holds the ORIGINAL of an earlier apply. A second apply would write the
+     first mutant over it, and `--revert` would then restore a mutant. `--force` does not open this. */
+  if (existsSync(abs + BACKUP_SUFFIX)) {
+    return {
+      code: 2,
+      out: [],
+      err: [`refusing: ${file}${BACKUP_SUFFIX} is there, so a mutant is applied to ${file} now.\nA second apply would put that mutant in the backup. Run --revert first. --force does not change this.`]
+    };
+  }
+  const state = dirtyState(file, root);
+  if (state.startsWith('unknown') && !force) {
+    return {
+      code: 2,
+      out: [],
+      err: [`refusing: git cannot say whether ${file} has uncommitted changes (${state}).\nA mutant written over real edits is unrecoverable from the backup. Fix git first, or pass --force.`]
+    };
+  }
+  if (state === 'dirty' && !force) {
+    return {
+      code: 2,
+      out: [],
+      err: [`refusing: ${file} already has uncommitted changes.\nA mutant written over real edits is unrecoverable from the backup. Commit or stash first, or pass --force.`]
+    };
+  }
+  const mu = mutants(file).find((m) => m.id === id);
+  if (!mu) return { code: 2, out: [], err: ['no mutant with id ' + id + ' in ' + file + ' — run --list'] };
+  /* `mutated` is the FULL line the sweep tested, with its indentation and its line end. `after` is a
+     display field that the generator cuts at 100 characters (`mutate.mjs`, `mutantsFor`): a line built
+     from it does not parse, each gate fails, and the reader concludes that the suite kills the mutant.
+     So a record with no `mutated` is refused, and `after` is never the fallback. */
+  if (typeof mu.mutated !== 'string') {
+    return {
+      code: 2,
+      out: [],
+      err: [`refusing: mutant ${id} has no \`mutated\` line, so the full line the sweep tested is not known.\nThe \`after\` field is cut at 100 characters and is never written to a file.`]
+    };
+  }
+  const orig = readFileSync(abs);
+  const lines = orig.toString('utf8').split('\n');
+  const idx = mu.line - 1;
+  const was = lines[idx];
+  lines[idx] = mu.mutated;
+  const next = Buffer.from(lines.join('\n'), 'utf8');
+  writeFileSync(abs + BACKUP_SUFFIX, orig);
+  writeFileSync(abs + HASH_SUFFIX, sha256(next) + '\n');
+  writeFileSync(abs, next);
+  return {
+    code: 0,
+    out: [
+      `applied ${mu.id}   [${mu.op}]  ${file}:${mu.line}`,
+      `  -  ${was.trim()}`,
+      `  +  ${lines[idx].trim()}`,
+      `\nbackup: ${file}${BACKUP_SUFFIX}`,
+      'run a scoped gate, then:  node tools/mutate-triage.mjs --revert'
+    ],
+    err: []
+  };
+}
+
+/* ── --report: the reader ───────────────────────────────────────────────────────────────────────
+   `mutate.mjs --json` emits NDJSON — ONE OBJECT PER FILE, not a wrapper with a `files` array. The
+   first version of this reader assumed the wrapper shape and reported "no survivors" on a run
+   carrying 34 of them: a triage tool that silently finds nothing is worse than one that errors,
+   because "nothing to triage" reads like good news. Accept both shapes.
+
+   Three counts go with the records, because each one is a file the report did NOT measure:
+     `unparsed`       a line that starts as an object and does not parse (a sweep stopped mid-write);
+     `errorRecords`   a record that holds `error`;
+     `noSurvivorsKey` a record with no `survivors` list (a dry run has none).
+   `measured` is the rest. "No survivors" is true only when `measured` > 0 and the three are 0. */
+export function readRun(raw) {
+  const files = [];
+  let unparsed = 0;
+  for (const line of String(raw).split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    let o;
+    try {
+      o = JSON.parse(t);
+    } catch {
+      unparsed++;
+      continue;
+    }
+    if (Array.isArray(o.files)) files.push(...o.files);
+    else if (Array.isArray(o.results)) files.push(...o.results);
+    else if (o.file) files.push(o);
+  }
+  const errorRecords = files.filter((f) => f.error).length;
+  const noSurvivorsKey = files.filter((f) => !f.error && !Array.isArray(f.survivors)).length;
+  return { files, unparsed, errorRecords, noSurvivorsKey, measured: files.length - errorRecords - noSurvivorsKey };
+}
+
+export function reportRun(raw, { root, json = false, name = 'that file' } = {}) {
+  const run = readRun(raw);
+  const { files, unparsed, errorRecords, noSurvivorsKey, measured } = run;
+  if (!files.length && !unparsed) return { code: 2, out: [], err: ['--report: no per-file records found in ' + name + ' — expected NDJSON from `mutate.mjs --json`'] };
+  const rows = [];
+  for (const f of files) {
+    const surv = !f.error && Array.isArray(f.survivors) ? f.survivors : [];
+    if (!surv.length) continue;
+    const abs = join(root, f.file);
+    const src = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
+    const { of, excluded, pct } = killRate(f);
+    rows.push({ file: f.file, killed: f.killed, tested: f.tested, measured: of, excluded, killPct: pct, line: rateLine(f.file, f), groups: groupSurvivors(surv, src) });
+  }
+  const err = [];
+  if (unparsed) err.push(`⚠ ${unparsed} line(s) of ${name} did not parse, so the file(s) on them are not in this report. A sweep that stopped in the middle of a write leaves such a line.`);
+  if (errorRecords) err.push(`⚠ ${errorRecords} record(s) hold an error and were not measured.`);
+  if (noSurvivorsKey) err.push(`⚠ ${noSurvivorsKey} record(s) have no \`survivors\` list and were not measured. A dry run writes such records.`);
+  const unread = unparsed + errorRecords + noSurvivorsKey;
+  /* With no survivor to show, the report is a verdict on the run. It is "clean" only when one file or
+     more was measured and nothing was left unread. If not, it could not look: exit 2. */
+  const blind = !rows.length && (unread > 0 || measured === 0);
+  if (json) return { code: blind ? 2 : 0, out: [JSON.stringify({ files: rows, measuredFiles: measured, unparsedLines: unparsed, errorRecords, noSurvivorsKey }, null, 2)], err };
+  if (blind) return { code: 2, out: [], err: [...err, `--report: no survivor is listed, and that is not a clean run: ${measured} file(s) measured, ${unread} line(s) or record(s) not read.`] };
+  if (!rows.length) return { code: 0, out: [`No survivors in that run — nothing to triage (${measured} file(s) measured).`], err };
+  const out = ['\nSURVIVOR TRIAGE — where the suite cannot see a change, grouped by function\n'];
+  for (const r of rows) {
+    out.push(r.line);
+    for (const g of r.groups) {
+      out.push(`   ${String(g.n).padStart(3)} survivor(s)  ${g.fn}  (from L${g.firstLine})`);
+      out.push(`        ops: ${g.ops.map(([o, c]) => o + '×' + c).join(', ')}`);
+      for (const it of g.items.slice(0, 2)) out.push(`        L${it.line}  ${String(it.before).slice(0, 88)}`);
+      if (g.items.length > 2) out.push(`        …${g.items.length - 2} more`);
+    }
+    const top = r.groups[0];
+    if (top) {
+      const all = r.groups.reduce((a, g) => a + g.n, 0);
+      out.push(`\n   → start with ${top.fn}: ${top.n} of ${all} survivors (${((top.n / all) * 100).toFixed(0)}%) live there.`);
+    }
+    out.push('');
+  }
+  return { code: 0, out, err };
+}
+
+/* ── the command line, as a function ────────────────────────────────────────────────────────────
+   `main` returns the exit code and prints through `log` / `warn`. `root` and `mutants` are for the
+   selftest only: it runs the same branches in a scratch repository, where the real generator cannot
+   reach (`mutate.mjs` reads its own checkout). The CLI entry passes neither. */
+export function main(argv, deps = {}) {
+  const log = deps.log || ((s) => console.log(s));
+  const warn = deps.warn || ((s) => console.error(s));
+  const opt = (k, d) => {
+    const i = argv.indexOf(k);
+    return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
+  };
+  const has = (k) => argv.includes(k);
+  const FILE = opt('--file', null);
+  const JSON_OUT = has('--json');
+  const show = (r) => {
+    for (const s of r.out) log(s);
+    for (const s of r.err) warn(s);
+    return r.code;
+  };
+
+  if (has('--selftest')) return selftest();
+
+  if (has('--revert')) {
+    const root = deps.root || writeRootOrDie(import.meta.url);
+    const { reverted, orphaned, changed } = revertAll(root, { force: has('--force') });
+    for (const f of reverted) log('  reverted ' + f);
+    for (const f of orphaned) warn('  ⛔ kept ' + f + BACKUP_SUFFIX + ': its source file is not in this tree. Check out the branch that has it, then revert again.');
+    for (const c of changed) {
+      if (c.why === 'edited')
+        warn(
+          `  ⛔ kept ${c.file}${BACKUP_SUFFIX}: ${c.file} is not the file that --apply wrote, so it holds a later edit. The backup would write over that edit. Compare the two, then pass --force to restore the backup.`
+        );
+      else
+        warn(`  ⛔ kept ${c.file}${BACKUP_SUFFIX}: no hash file is beside it, so nothing says that ${c.file} is still the applied mutant. Compare the two, then pass --force to restore the backup.`);
+    }
+    if (reverted.length) log(reverted.length + ' file(s) restored from backup.');
+    else if (!orphaned.length && !changed.length) log('nothing to revert (no ' + BACKUP_SUFFIX + ' found).');
+    return orphaned.length || changed.length ? 2 : 0;
+  }
+
+  if (has('--report')) {
+    const runPath = opt('--report', null);
+    if (!runPath || !existsSync(runPath)) {
+      warn('usage: --report <mutate.mjs --json output>');
+      return 2;
+    }
+    return show(reportRun(readFileSync(runPath, 'utf8'), { root: deps.root || SELF_ROOT, json: JSON_OUT, name: runPath }));
+  }
+
+  if (!FILE) {
+    warn('usage: --file <f> --list | --file <f> --apply <id> | --revert | --report <run.json>');
+    return 2;
+  }
+
+  if (has('--apply')) {
+    const root = deps.root || writeRootOrDie(import.meta.url);
+    return show(applyMutant({ root, file: FILE, id: opt('--apply', null), force: has('--force'), mutants: deps.mutants || ((f) => enumerate(f, root)) }));
+  }
+
+  // default: --list
+  const ms = (deps.mutants || enumerate)(FILE);
+  if (JSON_OUT) {
+    log(JSON.stringify({ file: FILE, generated: ms.length, mutants: ms }, null, 2));
+    return 0;
+  }
+  log(`\n${FILE} — ${ms.length} mutant(s), none tested (enumeration only)\n`);
+  const root = deps.root || SELF_ROOT;
+  const src = existsSync(join(root, FILE)) ? readFileSync(join(root, FILE), 'utf8') : '';
+  const lines = src.split('\n');
+  for (const m of ms) log(`  ${m.id.padEnd(24)} [${m.op.padEnd(14)}] ${enclosingFn(lines, m.line).padEnd(22)} ${m.before.slice(0, 60)}`);
+  log(`\napply one:  node tools/mutate-triage.mjs --file ${FILE} --apply <id>`);
+  return 0;
 }
 
 function selftest() {
@@ -218,6 +466,7 @@ function selftest() {
     for (const f of ['tracked.js', 'sub/left the index.js']) {
       writeFileSync(join(T, f), 'mutant');
       writeFileSync(join(T, f + BACKUP_SUFFIX), 'original');
+      writeFileSync(join(T, f + HASH_SUFFIX), sha256(Buffer.from('mutant')) + '\n');
     }
     writeFileSync(join(T, 'gone.js' + BACKUP_SUFFIX), 'original');
     git('add', '.gitignore', 'tracked.js');
@@ -225,7 +474,121 @@ function selftest() {
     ck('a backup beside an untracked source is restored', got.reverted, ['sub/left the index.js', 'tracked.js']);
     ck('...with the original bytes', readFileSync(join(T, 'sub/left the index.js'), 'utf8'), 'original');
     ck('a backup with no source is named and kept', [got.orphaned, existsSync(join(T, 'gone.js' + BACKUP_SUFFIX)), existsSync(join(T, 'gone.js'))], [['gone.js'], true, false]);
-    ck('a second revert finds only that one', revertAll(T), { reverted: [], orphaned: ['gone.js'] });
+    ck('a second revert finds only that one', revertAll(T), { reverted: [], orphaned: ['gone.js'], changed: [] });
+    ck('...and the hash file leaves with its backup', existsSync(join(T, 'tracked.js' + HASH_SUFFIX)), false);
+
+    /* THE COMMAND LEGS (board #26790, Tern #26799). Each one runs `main` with an argument list in this
+       scratch repository. The generator is injected in the shape `mutate.mjs --dry-run --json` gives:
+       `after` cut at 100 characters, `mutated` the full line. The last leg holds that shape against
+       the real generator. */
+    rmSync(join(T, 'gone.js' + BACKUP_SUFFIX)); // the orphan of the legs above would make each revert below exit 2
+    const LONG = '  const flag = alphaValue > betaValue ? gammaValue + deltaValue + alphaValue + betaValue + gammaValue + deltaValue + alphaValue : betaValue;';
+    const longSrc = 'function pick(alphaValue, betaValue, gammaValue, deltaValue) {\n' + LONG + '\n  return flag;\n}\n';
+    const crlfSrc = 'function f(a) {\r\n  return a > 0 ? a : 0;\r\n}\r\nmodule.exports = { f };\r\n';
+    writeFileSync(join(T, 'long.js'), longSrc);
+    writeFileSync(join(T, 'crlf.js'), crlfSrc);
+    git('add', 'long.js', 'crlf.js');
+    git('commit', '-q', '-m', 'made-up sources');
+    const gen = (file) =>
+      readFileSync(join(T, file), 'utf8')
+        .split('\n')
+        .map((L, i) => ({ L, line: i + 1 }))
+        .filter((x) => x.L.includes(' > '))
+        .map((x, i) => {
+          const mutated = x.L.replace(' > ', ' >= ');
+          return { id: file + ':' + x.line + ':' + i, line: x.line, op: 'cmp > → >=', before: x.L.trim().slice(0, 100), after: mutated.trim().slice(0, 100), mutated };
+        });
+    const run = (argv, mutants = gen) => {
+      const out = [];
+      const err = [];
+      const code = main(argv, { root: T, mutants, log: (s) => out.push(s), warn: (s) => err.push(s) });
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    };
+    const read = (f) => readFileSync(join(T, f), 'utf8');
+
+    // MT-1: the full line, not the 100 characters of `after`.
+    ck('the made-up line is longer than the cut', [LONG.trim().length > 100, gen('long.js')[0].after.length], [true, 100]);
+    ck(
+      '--apply with no `mutated` refuses and writes nothing',
+      [run(['--file', 'long.js', '--apply', 'long.js:2:0'], (f) => gen(f).map(({ mutated, ...m }) => m)).code, read('long.js') === longSrc, existsSync(join(T, 'long.js' + BACKUP_SUFFIX))],
+      [2, true, false]
+    );
+    const a1 = run(['--file', 'long.js', '--apply', 'long.js:2:0']);
+    ck('--apply writes the full mutated line', [a1.code, read('long.js').split('\n')[1]], [0, LONG.replace(' > ', ' >= ')]);
+    ck(
+      '...and each other line keeps its bytes',
+      read('long.js')
+        .split('\n')
+        .filter((_, i) => i !== 1),
+      longSrc.split('\n').filter((_, i) => i !== 1)
+    );
+    // The CR leg: `mutated` is not trimmed, so the line end stays.
+    const a2 = run(['--file', 'crlf.js', '--apply', 'crlf.js:2:0']);
+    ck(
+      'a CRLF file keeps the CR on the mutated line',
+      [
+        a2.code,
+        read('crlf.js')
+          .split('\n')
+          .filter((l) => l.endsWith('\r')).length,
+        read('crlf.js').includes(' >= ')
+      ],
+      [0, 4, true]
+    );
+
+    // MT-2: no second apply over a backup, with --force also.
+    const a3 = run(['--file', 'long.js', '--apply', 'long.js:2:0', '--force']);
+    ck('a second --apply --force refuses while the backup is there', [a3.code, /Run --revert first/.test(a3.err)], [2, true]);
+    ck('...and the backup is still the committed file', read('long.js' + BACKUP_SUFFIX), longSrc);
+
+    // MT-3: revert restores the applied mutant, and refuses a source with a later edit.
+    const r1 = run(['--revert']);
+    ck('--revert restores both files to their bytes', [r1.code, read('long.js') === longSrc, read('crlf.js') === crlfSrc, existsSync(join(T, 'long.js' + HASH_SUFFIX))], [0, true, true, false]);
+    run(['--file', 'long.js', '--apply', 'long.js:2:0']);
+    const edited = longSrc + '// a later edit\n';
+    writeFileSync(join(T, 'long.js'), edited);
+    const r2 = run(['--revert']);
+    ck(
+      '--revert refuses a source with a later edit and names it',
+      [r2.code, read('long.js') === edited, existsSync(join(T, 'long.js' + BACKUP_SUFFIX)), /kept long\.js\.mutate-triage-backup: long\.js is not the file/.test(r2.err), /restored/.test(r2.out)],
+      [2, true, true, true, false]
+    );
+    rmSync(join(T, 'long.js' + HASH_SUFFIX));
+    const r3 = run(['--revert']);
+    ck(
+      '...and a backup with no hash file is kept too, for its own reason',
+      [r3.code, read('long.js') === edited, /no hash file is beside it/.test(r3.err), /later edit/.test(r3.err)],
+      [2, true, true, false]
+    );
+    ck('--revert --force restores the backup', [run(['--revert', '--force']).code, read('long.js') === longSrc], [0, true]);
+
+    // MT-4 and MT-5: the report counts what it did not read.
+    const full = JSON.stringify({ file: 'long.js', killed: 1, tested: 2, invalid: 0, survivors: [{ line: 2, op: 'cmp > → >=', before: LONG.trim().slice(0, 100), after: 'x' }] });
+    const report = (text, ...more) => {
+      writeFileSync(join(T, 'run.ndjson'), text);
+      return run(['--report', join(T, 'run.ndjson'), ...more]);
+    };
+    const p1 = report(full + '\n' + '{"file":"other.js","killed":0,"tested":9,"survivors":[{"line":1,"op":"c');
+    ck('a cut record is counted and named, and the full one is reported', [p1.code, /1 line\(s\) of .* did not parse/.test(p1.err), /1 survivor\(s\) {2}pick/.test(p1.out)], [0, true, true]);
+    ck('...in the JSON form too', JSON.parse(report(full + '\n{"file":"other.js","surv', '--json').out).unparsedLines, 1);
+    const p2 = report('{"file":"a.js","error":"not found"}\n');
+    ck('a run of error records only is not a clean run', [p2.code, /No survivors/.test(p2.out + p2.err), /1 record\(s\) hold an error/.test(p2.err)], [2, false, true]);
+    const p3 = report(JSON.stringify({ dryRun: true, files: [{ file: 'a.js', generated: 3, mutants: [] }] }) + '\n');
+    ck('a record with no survivors list is not a clean run', [p3.code, /No survivors/.test(p3.out + p3.err), /1 record\(s\) have no `survivors` list/.test(p3.err)], [2, false, true]);
+    const clean = JSON.stringify({ file: 'a.js', killed: 4, tested: 4, invalid: 0, survivors: [] });
+    ck('a clean file beside an error record is not a clean run', report(clean + '\n{"file":"b.js","error":"x"}\n').code, 2);
+    ck('a cut line alone is not a clean run', [report('{"file":"a.js","surv').code, report(clean + '\n{"file":"b.js","surv').code], [2, 2]);
+    const p4 = report(clean + '\n');
+    ck('CONTROL: one measured file with no survivor is a clean run', [p4.code, p4.out, p4.err], [0, 'No survivors in that run — nothing to triage (1 file(s) measured).', '']);
+    ck('CONTROL: a file with no record is still refused', report('not a record\n').code, 2);
+
+    // The fixture above against the real generator: each of its mutants has the full line.
+    const real = enumerate('tools/mutate-recover.mjs');
+    ck(
+      'the real generator gives `mutated` for each mutant',
+      [real.length > 0, real.filter((m) => typeof m.mutated !== 'string').length, real.filter((m) => m.mutated.trim().slice(0, 100) !== m.after).length],
+      [true, 0, 0]
+    );
   } finally {
     rmSync(T, { recursive: true, force: true });
   }
@@ -234,149 +597,4 @@ function selftest() {
 }
 
 const IS_CLI = isCliEntry(import.meta.url);
-if (IS_CLI) {
-  const argv = process.argv.slice(2);
-  const opt = (k, d) => {
-    const i = argv.indexOf(k);
-    return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
-  };
-  const has = (k) => argv.includes(k);
-  const FILE = opt('--file', null);
-  const JSON_OUT = has('--json');
-
-  if (has('--selftest')) process.exit(selftest());
-
-  if (has('--revert')) {
-    ROOT = writeRootOrDie(import.meta.url);
-    const { reverted, orphaned } = revertAll(ROOT);
-    for (const f of reverted) console.log('  reverted ' + f);
-    for (const f of orphaned) console.error('  ⛔ kept ' + f + BACKUP_SUFFIX + ': its source file is not in this tree. Check out the branch that has it, then revert again.');
-    if (reverted.length) console.log(reverted.length + ' file(s) restored from backup.');
-    else if (!orphaned.length) console.log('nothing to revert (no ' + BACKUP_SUFFIX + ' found).');
-    process.exit(orphaned.length ? 2 : 0);
-  }
-
-  if (has('--report')) {
-    const runPath = opt('--report', null);
-    if (!runPath || !existsSync(runPath)) {
-      console.error('usage: --report <mutate.mjs --json output>');
-      process.exit(2);
-    }
-    /* `mutate.mjs --json` emits NDJSON — ONE OBJECT PER FILE, not a wrapper with a `files` array.
-       The first version of this reader assumed the wrapper shape and reported "no survivors" on a run
-       carrying 34 of them: a triage tool that silently finds nothing is worse than one that errors,
-       because "nothing to triage" reads like good news. Accept both shapes, and refuse loudly if
-       neither parses. */
-    const raw = readFileSync(runPath, 'utf8');
-    const files = [];
-    for (const line of raw.split('\n')) {
-      const t = line.trim();
-      if (!t.startsWith('{')) continue;
-      let o;
-      try {
-        o = JSON.parse(t);
-      } catch {
-        continue;
-      }
-      if (Array.isArray(o.files)) files.push(...o.files);
-      else if (Array.isArray(o.results)) files.push(...o.results);
-      else if (o.file) files.push(o);
-    }
-    if (!files.length) {
-      console.error('--report: no per-file records found in ' + runPath + ' — expected NDJSON from `mutate.mjs --json`');
-      process.exit(2);
-    }
-    const rows = [];
-    for (const f of files) {
-      const surv = f.survivors || [];
-      if (!surv.length) continue;
-      const abs = join(ROOT, f.file);
-      const src = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
-      const { of, excluded, pct } = killRate(f);
-      rows.push({ file: f.file, killed: f.killed, tested: f.tested, measured: of, excluded, killPct: pct, line: rateLine(f.file, f), groups: groupSurvivors(surv, src) });
-    }
-    if (JSON_OUT) {
-      console.log(JSON.stringify({ files: rows }, null, 2));
-      process.exit(0);
-    }
-    if (!rows.length) {
-      console.log('No survivors in that run — nothing to triage.');
-      process.exit(0);
-    }
-    console.log('\nSURVIVOR TRIAGE — where the suite cannot see a change, grouped by function\n');
-    for (const r of rows) {
-      console.log(r.line);
-      for (const g of r.groups) {
-        console.log(`   ${String(g.n).padStart(3)} survivor(s)  ${g.fn}  (from L${g.firstLine})`);
-        console.log(`        ops: ${g.ops.map(([o, c]) => o + '×' + c).join(', ')}`);
-        for (const it of g.items.slice(0, 2)) console.log(`        L${it.line}  ${it.before.slice(0, 88)}`);
-        if (g.items.length > 2) console.log(`        …${g.items.length - 2} more`);
-      }
-      const top = r.groups[0];
-      if (top) {
-        const share = ((top.n / r.groups.reduce((a, g) => a + g.n, 0)) * 100).toFixed(0);
-        console.log(`\n   → start with ${top.fn}: ${top.n} of ${r.groups.reduce((a, g) => a + g.n, 0)} survivors (${share}%) live there.`);
-      }
-      console.log('');
-    }
-    process.exit(0);
-  }
-
-  if (!FILE) {
-    console.error('usage: --file <f> --list | --file <f> --apply <id> | --revert | --report <run.json>');
-    process.exit(2);
-  }
-
-  if (has('--apply')) {
-    const id = opt('--apply', null);
-    ROOT = writeRootOrDie(import.meta.url);
-    const abs = join(ROOT, FILE);
-    if (!existsSync(abs)) {
-      console.error('no such file: ' + FILE);
-      process.exit(2);
-    }
-    const state = dirtyState(FILE, ROOT);
-    if (state.startsWith('unknown') && !has('--force')) {
-      console.error(`refusing: git cannot say whether ${FILE} has uncommitted changes (${state}).\nA mutant written over real edits is unrecoverable from the backup. Fix git first, or pass --force.`);
-      process.exit(2);
-    }
-    if (state === 'dirty' && !has('--force')) {
-      console.error(`refusing: ${FILE} already has uncommitted changes.\nA mutant written over real edits is unrecoverable from the backup. Commit or stash first, or pass --force.`);
-      process.exit(2);
-    }
-    const mu = enumerate(FILE).find((m) => m.id === id);
-    if (!mu) {
-      console.error('no mutant with id ' + id + ' in ' + FILE + ' — run --list');
-      process.exit(2);
-    }
-    const src = readFileSync(abs, 'utf8');
-    const lines = src.split('\n');
-    const idx = mu.line - 1;
-    const orig = lines[idx];
-    /* `before`/`after` are TRIMMED by the generator, so splice on the trimmed body and keep the
-       original indentation — writing the trimmed form would reindent the line and show up as noise
-       in the diff (and in `biome ci`). */
-    const lead = orig.slice(0, orig.length - orig.trimStart().length);
-    lines[idx] = lead + mu.after;
-    writeFileSync(abs + BACKUP_SUFFIX, src);
-    writeFileSync(abs, lines.join('\n'));
-    console.log(`applied ${mu.id}   [${mu.op}]  ${FILE}:${mu.line}`);
-    console.log(`  -  ${orig.trim()}`);
-    console.log(`  +  ${lines[idx].trim()}`);
-    console.log(`\nbackup: ${FILE}${BACKUP_SUFFIX}`);
-    console.log('run a scoped gate, then:  node tools/mutate-triage.mjs --revert');
-    process.exit(0);
-  }
-
-  // default: --list
-  const ms = enumerate(FILE);
-  if (JSON_OUT) {
-    console.log(JSON.stringify({ file: FILE, generated: ms.length, mutants: ms }, null, 2));
-    process.exit(0);
-  }
-  console.log(`\n${FILE} — ${ms.length} mutant(s), none tested (enumeration only)\n`);
-  const src = existsSync(join(ROOT, FILE)) ? readFileSync(join(ROOT, FILE), 'utf8') : '';
-  const lines = src.split('\n');
-  for (const m of ms) console.log(`  ${m.id.padEnd(24)} [${m.op.padEnd(14)}] ${enclosingFn(lines, m.line).padEnd(22)} ${m.before.slice(0, 60)}`);
-  console.log(`\napply one:  node tools/mutate-triage.mjs --file ${FILE} --apply <id>`);
-}
+if (IS_CLI) process.exit(main(process.argv.slice(2)));
