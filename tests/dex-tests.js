@@ -42209,7 +42209,11 @@
             var off = rel * (s.ppm / 1e6) + (s.at != null && rel >= s.at * MIN ? s.by : 0) + jitter;
             var dev = rel - off;
             if (s.resetAt != null && rel >= s.resetAt * MIN) dev -= s.resetAt * MIN;
-            out.push(iso(T0 + rel) + ';' + s.meas + ';' + Math.round((dev + 1e6) * 1e6));
+            // `hostBy` moves the HOST stamp from `hostAt` on
+            var moved = s.hostAt != null && rel >= s.hostAt * MIN ? s.hostBy : 0;
+            if (s.late && rel >= s.late[0] * MIN) moved += s.late[1];
+            if (s.backAt != null && rel >= s.backAt * MIN) dev -= s.backBy;
+            out.push(iso(T0 + rel + moved) + ';' + s.meas + ';' + Math.round((dev + 1e8) * 1e6));
           }
         });
         return out.join('\n') + '\n';
@@ -42310,6 +42314,182 @@
         '1/2,2/2'
       );
       T.eq('… and no step is claimed at the cut', C.analyse(re, []).steps.length, 0);
+
+      // ── F1 to F4 (board #26893, #26896) ──
+      function two(min, h, v) {
+        var mk = function (meas, ppm, x) {
+          var o = { meas: meas, ppm: ppm, min: min };
+          for (var k in x || {}) o[k] = x[k];
+          return o;
+        };
+        return C.analyse(dev(H10, [mk('ECG', -20, h), mk('ACC', -20, h)]).concat(dev(VER, [mk('PPG', 30, v), mk('ACC', 30, v)])), []);
+      }
+      function said(r) {
+        return r.steps
+          .map(function (x) {
+            return x.name + ' ' + x.kind + ' ' + Math.round(x.ms / 100) / 10;
+          })
+          .join(', ');
+      }
+      [30, 300, 1200, 3600, -3600].forEach(function (sec) {
+        [90, 151.5].forEach(function (at) {
+          var h = { hostAt: at, hostBy: sec * 1000 };
+          var q = two(240, h, h);
+          T.eq('F1/F2 · a host step of ' + sec + ' s at minute ' + at + ' is the host’s, once for each device', said(q), 'H10 host ' + sec + ', Verity host ' + sec);
+          T.ok(
+            '… no stream leaves the page, and no silence is claimed',
+            q.streams.every(function (x) {
+              return !x.reason;
+            }) &&
+              q.steps.every(function (x) {
+                return x.gapMs < 5000;
+              }),
+            JSON.stringify(q.steps)
+          );
+          T.ok('… and the pair of the two devices does not carry it', q.pairs[0].rangeMs < 1000, JSON.stringify(q.pairs[0]));
+        });
+      });
+      C.render(doc, two(240, { hostAt: 90, hostBy: 3600000 }, { hostAt: 90, hostBy: 3600000 }));
+      T.ok('F1 · a host step is not in the shift between two devices', !/a step is in it/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      C.render(doc, two(240, { at: 90, by: 900 }, {}));
+      T.ok('CONTROL · a step of one device is', /a step is in it/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      T.eq('F1 · a device clock that steps forward one hour is one step of that device', said(two(240, { at: 90, by: -3600000 }, {})), 'H10 device -3600');
+      var six = C.analyse(dev(H10, [st('ECG', 60000)]).concat(dev(VER, [st('PPG', 30)])), []);
+      T.ok('F1 · a column with a true rate of 6 % stays out', /implausible host\/device rate/.test(six.streams[0].reason) && six.steps.length === 0, String(six.streams[0].reason));
+      var six2 = C.analyse(dev(H10, [st('ECG', 60000, { hostAt: 90, hostBy: 3600000 })]), []);
+      T.ok('F1 · … also when the host stepped in that night', !!six2.streams[0].reason && six2.steps.length === 0, String(six2.streams[0].reason));
+      var drawnStep = ['Phone timestamp;meas;last_sensor_ns'];
+      for (var dq = 0; dq < 7200; dq++) drawnStep.push(iso(T0 + dq * 1000 + (dq >= 3600 ? 3600000 : 0) + ((dq * 37) % 11)) + ';PPG_FRAME;' + dq * 1e9);
+      var ringStep = C.analyse(C.streamsOf(C.classify(RING), C.parseArrival(drawnStep.join('\n'))), []);
+      T.ok(
+        'F1 · a drawn column stays out when the host steps',
+        !!ringStep.streams[0].reason && ringStep.streams[0].deviceDrawn === true && ringStep.steps.length === 0,
+        JSON.stringify([ringStep.streams[0].reason, ringStep.streams[0].deviceDrawn])
+      );
+      [10, 40, 90, 150].forEach(function (sec) {
+        var h = { at: 90, by: 500, holeAt: 90, hole: sec * 1000 };
+        T.eq('F2 · a true silence of ' + sec + ' s is still a new connection', said(two(180, h, {})), 'H10 reconnect 0.5');
+      });
+      var inHole = two(180, { at: 95, by: 900, holeAt: 90, hole: 720000 }, { at: 95, by: 900 });
+      T.eq('F2 · a step inside a hole of one device is one step with the other device', said(inHole), 'Verity host 0.9, H10 host 0.9');
+      var held = C.minuteBins({ host: [0, 1000, 31000, 32000], dev: [0, 1000, 2000, 3000] });
+      T.eq('F2 · the host moved 30 s and the device 1 s, so no packet stopped', held[0].gapMs, 1000);
+      // the two streams select the two ends of one hole
+      var ends = [90, 102].map(function (m, i) {
+        return {
+          dev: 'h10',
+          name: 'H10',
+          meas: i ? 'ACC' : 'ECG',
+          reason: null,
+          examined: true,
+          t0Ms: T0,
+          t1Ms: T0 + 180 * MIN,
+          steps: [{ tMs: T0 + m * MIN, fromMs: T0 + 90 * MIN, toMs: T0 + 102 * MIN, ms: 900, gapMs: 720000 }]
+        };
+      });
+      T.eq('F2 · two streams at the two ends of one hole are one step', said({ steps: C.judgeSteps(ends) }), 'H10 reconnect 0.9');
+
+      [3000, 3600000].forEach(function (by) {
+        var x = { backAt: 90, backBy: by };
+        var q = two(180, x, {});
+        T.eq(
+          'F3 · a counter that ran back ' + by + ' ms cuts both streams, in one line',
+          JSON.stringify([q.steps.length, q.cuts.length, q.cuts[0].name, q.cuts[0].meas.length, Math.abs(q.cuts[0].ms - by) < 50]),
+          '[0,1,"H10",2,true]'
+        );
+        C.render(doc, q);
+        T.ok(
+          'F3 · … the page says that it ran back, by how much, and that it cut',
+          /ran back/.test(els.steps.innerHTML) && els.steps.innerHTML.indexOf(by > 1e5 ? '3600.0 s' : '3.0 s') > 0 && /cut the stream/.test(els.steps.innerHTML),
+          els.steps.innerHTML
+        );
+        T.ok('F3 · … and the tile names it', /1 place where a device counter ran back/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+      });
+
+      [8, 12, 19, 20].forEach(function (min) {
+        var h = { hostAt: Math.floor(min / 2), hostBy: 500 };
+        var q = two(min, h, h);
+        C.render(doc, q);
+        if (min >= C.SEARCH_MIN_BINS) {
+          T.eq('F4 · 0.5 s in ' + min + ' minutes is found', said(q), 'H10 host 0.5, Verity host 0.5');
+          return;
+        }
+        T.eq('F4 · ' + min + ' minutes are not examined, with the reason', JSON.stringify([q.examined, q.steps.length, q.streams[0].unexamined]), '[0,0,"under-20-minutes"]');
+        T.ok('F4 · … the tile gives no 0', els.tiles.innerHTML.indexOf('<div class="ca-v">0</div>') < 0 && /4 of 4 streams not examined/.test(els.tiles.innerHTML), els.tiles.innerHTML);
+        T.ok('F4 · … and the card names the limit', /needs 20 minutes/.test(els.steps.innerHTML) && !/No examined stream moved/.test(els.steps.innerHTML), els.steps.innerHTML);
+      });
+      T.eq('F4 · a step of one hour in 12 minutes is found', said(two(12, { hostAt: 6, hostBy: 3600000 }, { hostAt: 6, hostBy: 3600000 })), 'H10 host 3600, Verity host 3600');
+
+      // ── board #26906 · one device cannot name whose clock moved, and a move near an end is named ──
+      function kinds(r) {
+        return r.steps
+          .map(function (x) {
+            return x.name + ' ' + x.kind;
+          })
+          .join(', ');
+      }
+      [500, 30000, 3600000].forEach(function (by) {
+        var h = { hostAt: 90, hostBy: by };
+        var one = C.analyse(dev(H10, [st('ECG', -20, h), st('ACC', -20, h)]), []);
+        T.eq('W · one device alone, a move of ' + by + ' ms: the host is not excluded', kinds(one), 'H10 host-or-device');
+        C.render(doc, one);
+        T.ok('W · … and the page says so', /The host clock or this device/.test(els.steps.innerHTML) && !/its clock stepped or its link/.test(els.steps.innerHTML), els.steps.innerHTML);
+        var gone = C.analyse(dev(H10, [st('ECG', -20, h), st('ACC', -20, h)]).concat(dev(VER, [st('PPG', 30, { min: 70 }), st('ACC', 30, { min: 70 })])), []);
+        T.eq('W · a second device that stopped before the move of ' + by + ' ms is no witness', kinds(gone), 'H10 host-or-device');
+        var solo = { at: 90, by: -by };
+        T.eq('CONTROL · a second device that covers the move of ' + by + ' ms and holds still is a witness', kinds(two(180, solo, {})), 'H10 device');
+        var lone = C.analyse(dev(H10, [st('ECG', -20, h)]), []);
+        C.render(doc, lone);
+        T.ok('W · one stream alone names the host too', kinds(lone) === 'H10 single-stream' && /The host clock, the clock of this device or its link/.test(els.steps.innerHTML), els.steps.innerHTML);
+      });
+      var silent = { hostAt: 90, hostBy: 900, holeAt: 90, hole: 20000 };
+      C.render(doc, C.analyse(dev(H10, [st('ECG', -20, silent), st('ACC', -20, silent)]), []));
+      T.ok('W · a move in a silence of one device names the host too', /A new connection, or a step of the host clock/.test(els.steps.innerHTML), els.steps.innerHTML);
+
+      [3600000, -3600000].forEach(function (by) {
+        [
+          ['30 s from the end', 239.5],
+          ['30 s from the start', 0.5]
+        ].forEach(function (w) {
+          var h = { hostAt: w[1], hostBy: by };
+          var q = two(240, h, h);
+          var name = 'E · ' + by / 1000 + ' s, ' + w[0];
+          T.eq(
+            name + ': each stream names the move and its time',
+            JSON.stringify(
+              q.streams.map(function (x) {
+                return [x.reason, x.open && x.open.why, x.open && Math.abs(x.open.ms - by) < 100, x.open && Math.abs(x.open.tMs - (T0 + w[1] * MIN + by)) < 3000];
+              })
+            ),
+            JSON.stringify(
+              [0, 1, 2, 3].map(function () {
+                return ['step-not-confirmed', 'end', true, true];
+              })
+            )
+          );
+          C.render(doc, q);
+          T.ok(
+            name + ': the page gives the amount, and claims no absent clock',
+            els.streams.innerHTML.indexOf((by > 0 ? '+' : '−') + '3600.0 s') > 0 &&
+              /too near an end/.test(els.streams.innerHTML) &&
+              !/host\+device|Not a clock/.test(els.streams.innerHTML) &&
+              /cannot confirm the step/.test(els.tiles.innerHTML),
+            els.tiles.innerHTML + els.streams.innerHTML
+          );
+        });
+      });
+      var twice = dev(H10, [st('ECG', -20, { min: 240, hostAt: 90, hostBy: 3600000, late: [239.5, 3600000] })]);
+      T.eq(
+        'E · a confirmed step does not hide a second move near the end',
+        JSON.stringify([twice[0].steps.length, twice[0].reason, twice[0].open && twice[0].open.why]),
+        '[1,"step-not-confirmed","end"]'
+      );
+      var six3 = C.analyse(dev(H10, [st('ECG', 60000, { hostAt: 179.5, hostBy: 3600000 })]), []);
+      T.ok(
+        'CONTROL · a true rate of 6 % keeps its own reason, also with a move near the end',
+        /implausible host\/device rate/.test(six3.streams[0].reason) && six3.streams[0].open === null,
+        String(six3.streams[0].reason)
+      );
 
       // ── §∅ · what is not a clock, and what was not measured ──
       var drawn = ['Phone timestamp;meas;last_sensor_ns'];
