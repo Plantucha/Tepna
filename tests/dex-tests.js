@@ -100482,6 +100482,26 @@
         });
       });
       byKey._hr = 'hrRest';
+      /* Row 2026-12-26-six-hrvdex-bands-have-no-registry-entry. These keys are another form of a metric
+         that has an entry, so each one takes the direction of that entry and needs none of its own. */
+      var formOf = {
+        _hrv: 'hrvScore', // the vendor score under its column name
+        d_vo2_hrv: 'vo2', // the estimate itself
+        d_vo2_delta: 'vo2', // the estimate less the value that the reader entered
+        d_vo2_mod_pct: 'vo2', // the estimate as a percentage above its base
+        d_hrv_momentum_dir: 'momentum', // the tested sign of the slope
+        d_pnn50_slope: 'pnn50' // the 7-day slope of pNN50
+      };
+      T.eq(
+        'each key of the list has a band, a metric, and no entry of its own',
+        Object.keys(formOf).filter(function (k) {
+          return !bands[k] || !R[formOf[k]] || byKey[k];
+        }),
+        []
+      );
+      Object.keys(formOf).forEach(function (k) {
+        byKey[k] = formOf[k];
+      });
       var read = 0,
         wrong = [],
         noEntry = [];
@@ -100493,9 +100513,10 @@
           return;
         }
         read++;
-        if (R[id].goodDirection !== bands[k].dir) wrong.push(id + ' registry ' + R[id].goodDirection + ', band ' + bands[k].dir);
+        if (R[id].goodDirection !== bands[k].dir) wrong.push(k + ' as ' + id + ' registry ' + R[id].goodDirection + ', band ' + bands[k].dir);
       });
       T.ok('the test reads most of the bands', read >= 20, read + ' read; no entry: ' + noEntry.join(' '));
+      T.eq('each band with a direction has a metric to compare it with', noEntry, []);
       T.eq('no metric has a registry direction that its band contradicts', wrong, []);
       T.eq('the DFA proxy falls when SD1/SD2 rises, so the two directions differ', [R.dfaAlpha1.goodDirection, R.sd1sd2.goodDirection], ['down', 'up']);
     });
