@@ -5585,10 +5585,24 @@
      ln(M / alpha) times the variance that stays without it, and M counts the independent frequencies.
      The search goes to 0.4 Hz, or to the mean Nyquist when that is higher: a wave above HF must be found,
      or its leakage reads as HF. Returns the power of each band after its noise part, its share of the
-     variance about the trend, and the reason that a band has no value. `null` when the series has no variance or span. */
+     variance about the trend, and the reason that a band has no value. `null` when the series has no variance
+     or span, or when `pavAxisReason` refuses its time axis. */
+  /* The search goes to half the median beat rate, so its cost grows without a limit as the median step goes
+     to 0. The step must thus increase, and its median must be an interval that a heart can have: 300 ms is
+     the lower limit that `correctRR` uses. */
+  const PAV_MIN_STEP_SEC = 0.3;
+  function pavAxisReason(t) {
+    const steps = [];
+    for (let i = 1; i < t.length; i++) {
+      const d = t[i] - t[i - 1];
+      if (!(d > 0) || !Number.isFinite(d)) return 'time-axis-not-increasing';
+      steps.push(d);
+    }
+    return steps.length && median(steps) < PAV_MIN_STEP_SEC ? 'beat-step-under-300-ms' : null;
+  }
   function pavWaves(t, y) {
     const N = y.length;
-    if (N < 3) return null;
+    if (N < 3 || pavAxisReason(t)) return null;
     const span = t[N - 1] - t[0];
     if (!(span > 0)) return null;
     const steps = [];
@@ -5773,6 +5787,7 @@
       if (seams.some((s) => s >= w0 && s < w1)) why = 'clock-seam';
       else if (gaps.some((g) => g[0] < w1 && g[1] > w0)) why = 'time-gap';
       else if (n < PAV_MIN_BEATS) why = 'underpowered';
+      else why = pavAxisReason(wt);
       let sp = null;
       if (!why) {
         const y = new Array(n);
@@ -6533,12 +6548,16 @@
        Coverage stays OPTIONAL and LAST, so the twin in the other node and the parity gate keep their
        contract. An uncovered CANDIDATE needs no test of its own, because a structural 0 never reaches
        a positive threshold. A coverage array of the wrong length reads as UNKNOWN coverage, and the
-       null diagnostics below say so. */
+       null diagnostics below say so.
+       A cell that is not a finite number is not known either. One NaN made the threshold NaN, and each
+       cell then passed it, one onset for each 30 s. Such a cell stays out of the statistics and refuses
+       a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
+    const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
     let m = 0;
     let nStat = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       m += grid[i];
       nStat++;
     }
@@ -6549,7 +6568,7 @@
        threshold that ignores it is not robust, it is blind. */
     let v = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       const d = grid[i] - m;
       v += d * d;
     }
@@ -6559,15 +6578,15 @@
     let last = -Infinity;
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
-      if (grid[c] < thr) continue;
+      if (!(grid[c] >= thr) || !Number.isFinite(grid[c])) continue;
       let isMax = true;
       let windowKnown = true;
       for (let k = c - localBins; k <= c + localBins; k++) {
-        if (k >= 0 && k < n && grid[k] > grid[c]) {
+        if (k >= 0 && k < n && known(k) && grid[k] > grid[c]) {
           isMax = false;
           break;
         }
-        if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
+        if (k >= 0 && k < n && !known(k)) windowKnown = false;
       }
       if (!isMax) continue;
       /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
@@ -6584,7 +6603,7 @@
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
-    /** @type {any} */ (out)._refusedUncovered = cov ? nRefused : null;
+    /** @type {any} */ (out)._refusedUncovered = cov || nRefused ? nRefused : null;
     /** @type {any} */ (out)._coveredCells = cov ? nStat : null;
     return out;
   }
@@ -6765,7 +6784,7 @@
     let gyroBias = 0;
     if (gyroRows && gyroRows.length > 5) {
       const rawGy = gyroRows.map((r) => Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z));
-      const sortedGy = Array.from(rawGy).sort((a, b) => a - b);
+      const sortedGy = rawGy.filter(Number.isFinite).sort((a, b) => a - b);
       const p10 = sortedGy[Math.floor(sortedGy.length * 0.1)];
       gyroBias = Math.min(isFinite(p10) && p10 > 0 ? p10 : 0, GY_FULL / 4);
       gyroMag = gyroRows.map((r, i) => ({ s: relSecOf(r, _gyroBaseMs), v: rawGy[i] - gyroBias }));
@@ -6783,15 +6802,15 @@
        reproduced here. Coverage is tracked separately so absence can be reported AS absence. */
     const covCell = new Uint8Array(nG);
     for (const a of accMag) {
-      if (a.s == null) continue;
+      if (a.s == null || !Number.isFinite(a.v)) continue;
       const g = Math.floor(a.s / dt);
       if (g >= 0 && g < nG) {
         accCell[g] = Math.max(accCell[g], a.v);
-        covCell[g] = 1;
+        covCell[g] = 1; // ∅ only a finite value reaches a cell, so a NaN gives no cover
       }
     }
     for (const a of gyroMag) {
-      if (a.s == null) continue;
+      if (a.s == null || !Number.isFinite(a.v)) continue;
       const g = Math.floor(a.s / dt);
       if (g >= 0 && g < nG) {
         gyCell[g] = Math.max(gyCell[g], a.v);

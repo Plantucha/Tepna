@@ -7595,12 +7595,16 @@
        Coverage stays OPTIONAL and LAST, so the twin in the other node and the parity gate keep their
        contract. An uncovered CANDIDATE needs no test of its own, because a structural 0 never reaches
        a positive threshold. A coverage array of the wrong length reads as UNKNOWN coverage, and the
-       null diagnostics below say so. */
+       null diagnostics below say so.
+       A cell that is not a finite number is not known either. One NaN made the threshold NaN, and each
+       cell then passed it, one onset for each 30 s. Such a cell stays out of the statistics and refuses
+       a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
+    const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
     let m = 0;
     let nStat = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       m += grid[i];
       nStat++;
     }
@@ -7611,7 +7615,7 @@
        threshold that ignores it is not robust, it is blind. */
     let v = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       const d = grid[i] - m;
       v += d * d;
     }
@@ -7621,15 +7625,15 @@
     let last = -Infinity;
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
-      if (grid[c] < thr) continue;
+      if (!(grid[c] >= thr) || !Number.isFinite(grid[c])) continue;
       let isMax = true;
       let windowKnown = true;
       for (let k = c - localBins; k <= c + localBins; k++) {
-        if (k >= 0 && k < n && grid[k] > grid[c]) {
+        if (k >= 0 && k < n && known(k) && grid[k] > grid[c]) {
           isMax = false;
           break;
         }
-        if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
+        if (k >= 0 && k < n && !known(k)) windowKnown = false;
       }
       if (!isMax) continue;
       /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
@@ -7646,7 +7650,7 @@
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
-    /** @type {any} */ (out)._refusedUncovered = cov ? nRefused : null;
+    /** @type {any} */ (out)._refusedUncovered = cov || nRefused ? nRefused : null;
     /** @type {any} */ (out)._coveredCells = cov ? nStat : null;
     return out;
   }

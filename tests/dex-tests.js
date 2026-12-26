@@ -206672,6 +206672,86 @@
       T.eq('lombScargle control · a short span keeps its reason', P.lombScargle(tt.slice(0, 9), nn.slice(0, 9)).bandReason, 'span-below-band-resolution');
     });
 
+    group('PpgDex · a time step of 0 and a grid cell that is not a number', 'ppgdex-dsp · ecgdex-dsp · absence-is-null · ppgv · movement-onset-parity', function (T) {
+      var P = env.PPGDSP,
+        E = env.ECGDSP;
+      // 1 · the amplitude waves. The doubled record did not return before the repair, so it is short here.
+      var pav = function (step, twice, n) {
+        var t = [],
+          a = [];
+        for (var i = 0; i < n; i++) {
+          var s = step * i;
+          for (var q = 0; q < (twice ? 2 : 1); q++) {
+            t.push(s);
+            a.push(1000 + 100 * Math.sin(2 * Math.PI * 0.1 * s) + 60 * Math.sin(2 * Math.PI * 0.27 * s));
+          }
+        }
+        return P.pulseAmpVariability(
+          t,
+          a,
+          t.map(function () {
+            return true;
+          }),
+          { t0Sec: 0, t1Sec: 420 }
+        );
+      };
+      var clean = pav(0.8, false, 525),
+        dbl = pav(0.8, true, 525),
+        fast = pav(0.2, false, 2100);
+      T.ok('ANTI-VACUITY · the clean record has valid windows', clean.nWindowsValid > 0, JSON.stringify(clean.refusals));
+      T.eq('each beat time given twice refuses each window by name', JSON.stringify([dbl.nWindowsValid, dbl.refusals]), JSON.stringify([0, { 'time-axis-not-increasing': dbl.nWindows }]));
+      T.eq('a median step under 300 ms refuses by name', JSON.stringify(fast.refusals), JSON.stringify({ 'beat-step-under-300-ms': fast.nWindows }));
+      T.eq('pavWaves refuses the same axis for a direct caller', P.pavWaves([0, 1, 1, 2, 3], [1, 2, 1, 2, 1]), null);
+
+      // 2 · the onsets, in both nodes.
+      var dt = 0.25,
+        n = 2400,
+        grid = new Float64Array(n);
+      [200, 600, 1000, 1400, 1800].forEach(function (c) {
+        grid[c] = 5;
+      });
+      var ones = new Uint8Array(n).fill(1);
+      [
+        ['PpgDex', P.movementOnsets],
+        ['ECGDex', E.movementOnsets]
+      ].forEach(function (row) {
+        var f = row[1],
+          id = row[0];
+        var base = f(grid, dt, {});
+        var far = Float64Array.from(grid);
+        far[2100] = NaN;
+        T.eq(id + ' · a NaN far from each movement changes no onset', JSON.stringify(f(far, dt, {})), JSON.stringify(base));
+        T.eq(id + ' · …and it leaves the cell count', f(far, dt, { covered: ones })._coveredCells, n - 1);
+        var near = Float64Array.from(grid);
+        near[1003] = NaN;
+        var r = f(near, dt, {});
+        T.eq(id + ' · a NaN beside a movement refuses that one', JSON.stringify(Array.from(r)), JSON.stringify([50, 150, 350, 450]));
+        T.eq(id + ' · …and the refusal has its count, with no coverage array too', r._refusedUncovered, 1);
+        var peak = Float64Array.from(grid);
+        peak[1000] = Infinity;
+        T.eq(id + ' · an infinite cell is no onset', JSON.stringify(Array.from(f(peak, dt, {}))), JSON.stringify([50, 150, 350, 450]));
+        T.eq(id + ' · a grid of only NaN has no onset', f(new Float64Array(n).fill(NaN), dt, {}).length, 0);
+      });
+
+      // 3 · the motion grid: a NaN gives no cover.
+      var rows = function (badAt, z) {
+        var out = [];
+        for (var i = 0; i < 400; i++) out.push({ tMs: null, relNs: i * 2e7, x: i === badAt ? NaN : (i * 7) % 5, y: 0, z: z });
+        return out;
+      };
+      var cover = function (acc, gyro) {
+        var m = P.analyzeMotion(acc, gyro, null, 8),
+          k = 0;
+        for (var s = 0.1; s < 8; s += 0.25) if (m.motionCoveredAtSec(s)) k++;
+        return [k, m.motionCoveredAtSec(4.1), Number.isFinite(m.meanMotionIndex)];
+      };
+      T.eq('the clean accelerometer covers each cell', JSON.stringify(cover(rows(-1, 1000), null)), '[32,true,true]');
+      var c1 = cover(rows(200, 1000), null);
+      T.ok('one NaN row takes the cover of the cells that it reaches, and the mean stays a number', c1[0] < 32 && c1[0] >= 24 && c1[1] === false && c1[2], JSON.stringify(c1));
+      var c2 = cover(null, rows(200, 3));
+      T.ok('one NaN gyro row leaves the mean a number', c2[2] && c2[0] >= 31, JSON.stringify(c2));
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
