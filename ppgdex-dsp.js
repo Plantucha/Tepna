@@ -968,6 +968,10 @@
      choosing 10 000 is honest and is paid in the open: the sub-threshold replays stay INSIDE their
      segments, those segments are then not flat, and they report UNKNOWN for rate instead of a ppm. */
   const PPG_OFFSET_STEP_BOUND_MS = 10000;
+  /* A host stamp that jumps by one hour on one row is a change of the zone, not an hour of silence
+     (Tern #26806). The tolerance covers the delivery jitter of the two rows. */
+  const PPG_ZONE_JUMP_MS = 3600000;
+  const PPG_ZONE_JUMP_TOL_MS = 5000;
   /* A segment must span at least this to support a RATE. ECGDex's number, for ECGDex's reason — it
      gates its own `fs` correction at 2400 s — rather than a second one invented here. */
   const PPG_RATE_MIN_SPAN_S = 2400;
@@ -1101,8 +1105,10 @@
        · no jump, more than one, or a rest that is over the bound → every row between the two anchors.
      ∅ An unplaced row gets no guess here. The caller marks it absent.
 
-     `hostBackMs` is not 0 when the HOST ran back at that row by more than the bound, as at the end of
-     summer time. The device counter did not step there, so the step is not the device's. */
+     `hostJumpMs` is the part of the step that belongs to the HOST clock alone, so no sample moves by it:
+       · the host ran back at that row by more than the bound. Elapsed time cannot do that.
+       · the host jumped forward by one hour, within `PPG_ZONE_JUMP_TOL_MS`: the start of summer time.
+     Another forward jump is 0 here. A silence in which the counter stood still looks the same. */
   function ppgOffsetStepRow(raws, from, devMsAt, t0Ms, boundMs) {
     const end = from + raws.length - 1;
     const jumps = [];
@@ -1119,14 +1125,16 @@
     }
     const j = jumps.length === 1 ? jumps[0] : null;
     if (!j || !first || !prev || Math.abs(prev.off - first.off - (j.at.off - j.before.off)) > boundMs)
-      return { row: end, lo: from + 1, hi: end, reason: 'offset-step-on-no-single-row', hostBackMs: 0 };
-    const back = j.at.hostMs - j.before.hostMs;
+      return { row: end, lo: from + 1, hi: end, reason: 'offset-step-on-no-single-row', hostJumpMs: 0 };
+    const hostDelta = j.at.hostMs - j.before.hostMs;
+    const offDelta = j.at.off - j.before.off;
+    const zoneForward = hostDelta > boundMs && Math.abs(offDelta - PPG_ZONE_JUMP_MS) <= PPG_ZONE_JUMP_TOL_MS;
     return {
       row: j.at.row,
       lo: j.before.row + 1,
       hi: j.at.row,
       reason: j.at.row > j.before.row + 1 ? 'offset-step-row-unread' : null,
-      hostBackMs: back < -boundMs ? j.at.off - j.before.off : 0
+      hostJumpMs: hostDelta < -boundMs || zoneForward ? offDelta : 0
     };
   }
 
@@ -2372,10 +2380,11 @@
        with the file.
 
        A HOST THAT RAN BACK IS NOT A DEVICE STEP. Its jump comes off every later base, so the samples
-       go on in elapsed time as the device counted it. A host that jumps FORWARD does move the samples:
-       a silence in which the counter stood still looks the same, and there the host is right. So after
-       a backward host step this node and a node that follows the host differ by that step. ECGDex
-       follows a host step of -30 s, and it stays on elapsed time at a host step of one hour. */
+       go on in elapsed time as the device counted it. A jump of one hour forward goes the
+       same way: it is the start of summer time. Any other host jump FORWARD does move the samples: a
+       silence in which the counter stood still looks the same, and there the host is right. So after a
+       backward host step this node and a node that follows the host differ by that step. ECGDex follows
+       a host step of -30 s, and it stays on elapsed time at a host step of one hour, as this node does. */
     const segPlan = multiSeg
       ? offSegs.segments.map(function (s, k) {
           const ax = segAxes && segAxes[k] && segAxes[k].ok ? segAxes[k] : null;
@@ -2386,10 +2395,10 @@
       : null;
     if (segPlan) {
       const base0 = segPlan[0].baseMs;
-      let hostBack = 0;
+      let hostJump = 0;
       for (const s of segPlan) {
-        if (s.step) hostBack += s.step.hostBackMs;
-        s.baseMs -= base0 + hostBack;
+        if (s.step) hostJump += s.step.hostJumpMs;
+        s.baseMs -= base0 + hostJump;
       }
     }
     const hostAx =

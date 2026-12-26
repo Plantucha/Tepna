@@ -144859,6 +144859,27 @@
         }
       );
       T.ok('a host step forward moves the samples with the host', stall.worst < 0.1 && stall.back === 0, JSON.stringify(stall));
+      /* Summer time starts: the host jumps one hour forward and no hour went by (Tern #26806). Another
+         size is a silence in which the counter stood still, and there the host is right. */
+      [
+        ['+1 h', 3600, 0],
+        ['+1 h and 4 s', 3604, 0],
+        ['-1 h', -3600, 0],
+        ['+30 s', 30, 30],
+        ['+3590 s', 3590, 3590],
+        ['+3610 s', 3610, 3610]
+      ].forEach(function (c) {
+        var hj = rec({
+          host: function (i) {
+            return i >= half ? c[1] * 1000 : 0;
+          }
+        });
+        var hv = look(hj, function (i) {
+          return i >= half ? c[2] : 0;
+        });
+        T.eq('host jump ' + c[0] + ': anti-vacuity, two segments', hj.offsetSegments.length, 2);
+        T.ok('host jump ' + c[0] + ': the samples move by ' + c[2] + ' s', hv.worst < 0.1 && hv.back === 0 && hv.absent === 0, JSON.stringify(hv));
+      });
 
       /* The mask reaches the beats: by the foot, and by the peak. */
       var mask = new Uint8Array(200);
