@@ -35,17 +35,20 @@ export function ringSpans(exp) {
   return { spans: spans.map(([a, b]) => [t0 + a * step, t0 + (b + 1) * step]), holesKnown: true };
 }
 
-/* Which clock the stamps of a CPAP night are on. CPAPDex moves them to the clock of the capture box only
-   on the two measured rungs. On every other answer they can be on the clock of the device, and that
-   clock has been tens of minutes wrong (CROSS-DEVICE-CLOCK-SKEW-2026-07-29). */
+/* CPAPDex DECLARES the clock of a night and moves no stamp (`CpapDsp.compute`: "a consumer that wants the
+   host axis adds `shiftMs`"). So the events of every night are on the clock of the device, which has been
+   tens of minutes wrong (CROSS-DEVICE-CLOCK-SKEW-2026-07-29). A night is usable when a measured rung
+   gives one finite shift for all its sessions, and `cpapShift` is what this tool adds to each stamp. */
 const MEASURED_RUNGS = ['measured-disciplined', 'measured-host-relative'];
 export function clockRefusal(cpap) {
   const al = cpap && cpap.recording && cpap.recording.clockAlignment;
   if (!al) return 'the export states no clock';
   if (al.mixed === true) return 'its sessions are on more than one clock';
-  if (MEASURED_RUNGS.includes(al.rung)) return null;
+  if (MEASURED_RUNGS.includes(al.rung)) return Number.isFinite(al.shiftMs) ? null : 'its measured clock gives no shift';
   return `no measured clock (${al.reason || al.rung || 'no reason given'})`;
 }
+
+export const cpapShift = (cpap) => (clockRefusal(cpap) ? 0 : cpap.recording.clockAlignment.shiftMs);
 
 const overlapMs = (a, b) => a.reduce((sum, x) => sum + b.reduce((t, y) => t + Math.max(0, Math.min(x[1], y[1]) - Math.max(x[0], y[0])), 0), 0);
 
@@ -69,7 +72,7 @@ export function pairNights(rings, cpaps) {
     const env = [[o.spans[0][0], o.spans[o.spans.length - 1][1]]];
     let best = null;
     for (const c of placed) {
-      const t0 = c.recording.startEpochMs;
+      const t0 = c.recording.startEpochMs + cpapShift(c);
       const ov = overlapMs(env, [[t0, t0 + c.recording.therapyHours * 3600000]]);
       if (ov > MIN_OVERLAP_MS && (!best || ov > best.ov)) best = { c, ov };
     }
@@ -118,13 +121,15 @@ export function classOf(ev) {
 export function classifyEvents(nights) {
   const classes = { central: [], obstructive: [], unclassified: [], hypopnea: [] };
   let unplaced = 0; // events with no stamp: CPAPDex could not place them, so no window can hold them
-  for (const n of nights)
+  for (const n of nights) {
+    const shift = cpapShift(n.cpap);
     for (const ev of n.cpap.ganglior_events || []) {
       const k = classOf(ev);
       if (!k) continue;
       if (!Number.isFinite(ev.tMs)) unplaced++;
-      else classes[k].push({ tMs: ev.tMs, durSec: ev.meta ? ev.meta.durSec : null, _d: n.desats, _cov: n.spans });
+      else classes[k].push({ tMs: ev.tMs + shift, durSec: ev.meta ? ev.meta.durSec : null, _d: n.desats, _cov: n.spans });
     }
+  }
   return { classes, unplaced };
 }
 

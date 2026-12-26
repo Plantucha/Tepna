@@ -41,12 +41,13 @@ same(ringSpans(S(run(40, null))), { spans: [], holesKnown: true }, 'a series wit
 same(ringSpans({ recording: { startEpochMs: T0, durationMin: 60 } }), { spans: [[T0, T0 + 3600e3]], holesKnown: false }, 'no series: one span, and its holes are unknown');
 same(ringSpans({ recording: {} }), { spans: [], holesKnown: false }, 'no start: no span');
 
-const OK = { rung: 'measured-host-relative', mixed: false };
+const OK = { rung: 'measured-host-relative', shiftMs: 0 };
 const night = (al, extra = {}) => ({ recording: { startEpochMs: T0, therapyHours: 8, clockAlignment: al, ...extra }, ganglior_events: [] });
 same(clockRefusal(night(OK)), null, 'the host-relative rung is a measured clock');
-same(clockRefusal(night({ rung: 'measured-disciplined' })), null, 'the disciplined rung is a measured clock');
+same(clockRefusal(night({ rung: 'measured-disciplined', shiftMs: -5 })), null, 'the disciplined rung is a measured clock');
 same(clockRefusal(night({ rung: 'none', reason: 'no-companion' })), 'no measured clock (no-companion)', 'rung none gives its reason');
 same(clockRefusal(night({ rung: 'measured-disciplined', mixed: true })), 'its sessions are on more than one clock', 'a mixed night is refused');
+same(clockRefusal(night({ rung: 'measured-disciplined', shiftMs: null })), 'its measured clock gives no shift', 'a measured rung with no shift is refused');
 same(clockRefusal(night(null)), 'the export states no clock', 'an export with no clock field is refused');
 
 const H = 3600e3;
@@ -71,6 +72,9 @@ const ring = (file, a, b) => ({ file, spans: [[T0 + a * H, T0 + b * H]], holesKn
     'each file that is not used has one reason'
   );
   same(bad.nights, [], 'a night with no ring file is not scored');
+  const late = ring('late.csv', 7, 9.5);
+  same(pairNights([late], [night({ rung: 'measured-disciplined', shiftMs: 1.4 * H })]).nights.length, 1, 'the ring file joins the night on the shifted start');
+  same(pairNights([late], [night(OK)]).nights.length, 0, '…and without the shift the two have 1 h in common, which is not enough');
   same([bad.cpapUnplaced, pairNights([A], [night(OK, { therapyHours: null }), night(OK)]).cpapUnplaced], [0, 1], 'a CPAP night with no therapy time is counted');
 }
 
@@ -105,12 +109,15 @@ const csv = (from, to, { dips = true, hole = null, timeOnly = false } = {}) => {
   }
   return out.join('\n') + '\n';
 };
-const cpap = ({ cls = 'central', dur = 20, al = OK } = {}) => ({
+/* The device clock is 39 min fast on every night here, as CPAPDex exports it: the stamps stay on that clock and
+   the alignment states the shift. */
+const FAST = 39 * 60000;
+const cpap = ({ cls = 'central', dur = 20, al = { rung: 'measured-disciplined', shiftMs: -FAST } } = {}) => ({
   exports: [
     {
-      recording: { startEpochMs: T0, therapyHours: 8.5, clockAlignment: al },
+      recording: { startEpochMs: T0 + FAST, therapyHours: 8.5, clockAlignment: al },
       metrics: {},
-      ganglior_events: AP.map((a) => ({ tMs: T0 + a * 1000, impulse: 'apnea', node: 'CPAPDex', meta: { class: cls, durSec: dur } }))
+      ganglior_events: AP.map((a) => ({ tMs: T0 + FAST + a * 1000, impulse: 'apnea', node: 'CPAPDex', meta: { class: cls, durSec: dur } }))
     }
   ]
 });
@@ -152,7 +159,7 @@ const R = {
 fs.rmSync(dir, { recursive: true, force: true });
 if (process.argv.includes('--show')) for (const [k, r] of Object.entries(R)) console.log(`── ${k} rc=${r.rc}\n${r.out}${r.err}`);
 
-same([R.control.rc, ...cell(R.control, 'central')], [0, 44, 11], 'control: 44 events, each with its desaturation');
+same([R.control.rc, ...cell(R.control, 'central')], [0, 44, 11], 'a device clock 39 min fast: the shift puts each event on its desaturation');
 same([R.noClock.rc, cell(R.noClock, 'central')[0]], [2, 0], 'a night with no measured clock is not scored, and the run refuses');
 has(R.noClock, `CPAP night: no measured clock (no-companion), by name: ${F}`, 'the file of that night is named with the clock as the reason');
 /* the ring stops after 4 h: what it did not see is excluded, with or without a desaturation */

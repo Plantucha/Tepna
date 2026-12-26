@@ -4,7 +4,7 @@ type: fixed
 brief: none
 ---
 
-`tools/cpap-oxy-couple.mjs` scores a CPAP night only when its stamps are on a measured clock. Before, it scored each night, and a wrong device clock hides a real coupling. Each night that it does not score has a count and a reason.
+`tools/cpap-oxy-couple.mjs` moves the CPAP stamps by the measured shift of the night. A night with no measured shift is not in the score. Before, the tool compared the clock of the device with the clock of the ring, and a wrong device clock hides a real coupling. Each night that it does not score has a count and a reason.
 
 The tool now scores a CPAP event one time. Before, a night with two ring files counted each event again for each file. On every night it excludes an event in a hole of the ring recording or after its end. Before, a hole counted as observed, and a night with no desaturation excluded nothing.
 

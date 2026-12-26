@@ -16,9 +16,9 @@
  *
  * Both nodes emit floating wall-clock tMs (the Clock Contract). That gives them one
  * UNIT and not one clock: the clock of the CPAP device has been tens of minutes wrong
- * (CROSS-DEVICE-CLOCK-SKEW-2026-07-29). So this tool scores only a night whose stamps
- * CPAPDex moved to a measured clock (`recording.clockAlignment`), and it counts every
- * other night with the reason.
+ * (CROSS-DEVICE-CLOCK-SKEW-2026-07-29). CPAPDex states the measured shift of a night in
+ * `recording.clockAlignment` and moves no stamp. So this tool adds that shift to each CPAP
+ * stamp, it scores only a night that has one, and it counts every other night with the reason.
  *
  * CONSUMER of the shared `event-coupling.js` primitive (was its prototype; the
  * local copy is deleted, so this tool cannot drift from the gated module).
