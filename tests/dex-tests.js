@@ -159978,6 +159978,10 @@
               false,
               true
             ]);
+            T.eq('D17 §MX · a refused activity block has no count, also with a usable gap file', _mxSays(_mxGap({ hasData: false, reason: 'unit-unknown' }, { usable: true, reason: null })), [
+              false,
+              true
+            ]);
             T.eq('D17 §MX · a count above 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 2 }, null)), [true, false]);
             T.eq('D17 §MX · a stored count of 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 0 }, null)), [true, false]);
             T.eq('D17 §MX · a usable gap file that blanked nothing has a count, and it is a minimum', _mxSays(_mxGap({}, { usable: true, reason: null })), [true, false]);

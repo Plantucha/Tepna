@@ -429,7 +429,7 @@
     if (typeof act.blankedEpochs === 'number' && act.blankedEpochs > 0)
       out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.');
     // The engine writes no `blankedEpochs` key when a usable gap file blanked nothing, so the file state gives the 0.
-    var hasBlankCount = typeof act.blankedEpochs === 'number' || !!(summary.runsSidecar && summary.runsSidecar.usable);
+    var hasBlankCount = typeof act.blankedEpochs === 'number' || (act.hasData !== false && !!(summary.runsSidecar && summary.runsSidecar.usable));
     if (act.unreadableGapRows > 0)
       out += mxNote(
         '📄 Unreadable gap rows · ' + act.unreadableGapRows,
