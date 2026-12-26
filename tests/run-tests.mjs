@@ -110,6 +110,7 @@ import * as claimSource from '../tools/claim-source.mjs';
 import * as verifiedByCore from '../tools/verified-by-core.mjs';
 import { CHECKS as DOCS_CONSTANTS_CHECKS } from '../tools/docs-constants.mjs';
 import * as probeEquivalence from '../tools/probe-equivalence.mjs';
+import * as adoptionDelta from '../tools/mutation-adoption-delta.mjs';
 import { elementBlocks, stripElement, stripTags } from '../tools/strip-markup.mjs';
 /* The node-lane dissent core, imported so the suite can hold the BROWSER lane's labelling
    (`consensus-dissent.js`) equal to it. Two lanes name the same five abstentions or the suite reds —
@@ -4720,6 +4721,7 @@ async function main() {
       return HOOK_TEXTS;
     },
     jsLex,
+    adoptionDelta, // MAD-6: the module is importable now, so a group can call its pure functions
     probeEquivalence, // Tern batch 19 unit B — `stripNonCode` and `batteryIsDegenerate` had no group that executes them
     stripElement, // the same file's element remover; only its sibling `elementBlocks` was driven before
     // §F1.5 — the TCH golden's input builder, shared with tools/regen-integrator-goldens.mjs
