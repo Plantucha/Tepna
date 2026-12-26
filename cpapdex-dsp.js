@@ -4751,17 +4751,33 @@
     return false;
   }
 
-  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. It moves a night
-     off `null` only on the exact reason it owns: an annotation-derived number stands, and a night
-     that was never scored keeps its own absence. The source says a zero came from the witness and
-     not from a count, because the two are different measurements. */
-  function resolveDeviceRera(night, witnessed) {
+  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. An
+     annotation-derived number stands, and a night that was never scored keeps its own absence.
+     The witness proves that the card scores RERA at all. It says nothing about ONE night, so the
+     zero also needs the `RIN` of that night to be 0. Before, a night with `RIN` 2.0 and no
+     annotation published 0 beside its own device value.
+       · `RIN` 0            → 0, source `device-witnessed-zero`
+       · `RIN` above 0      → null, `device-rera-above-zero`: the device counted events that the
+                              annotations on the mask do not hold. `RIN` itself is not published
+                              as `reraIndex`, because its denominator is the device's own.
+       · no `RIN` that day  → null, `device-rera-absent`
+     A later summary can answer again, because a second drop can bring a newer card file. A summary
+     with no `RIN` for the night takes no earlier answer away. */
+  var RERA_DEVICE_REASONS = ['rera-capability-unwitnessed', 'device-rera-absent', 'device-rera-above-zero'];
+  function resolveDeviceRera(night, witnessed, rin) {
     var m = night && night.metrics;
-    if (!m || m.reraIndex != null || m.reraIndexReason !== 'rera-capability-unwitnessed' || !witnessed) return false;
-    m.reraIndex = 0;
-    m.reraIndexReason = null;
-    m.reraIndexSource = 'device-witnessed-zero';
-    return true;
+    if (!m || !witnessed) return false;
+    var owned = m.reraIndex == null ? RERA_DEVICE_REASONS.indexOf(m.reraIndexReason) >= 0 : m.reraIndexSource === 'device-witnessed-zero';
+    if (!owned) return false;
+    if (rin == null || !isFinite(rin) || rin < 0) {
+      if (m.reraIndexReason === 'rera-capability-unwitnessed') m.reraIndexReason = 'device-rera-absent';
+      return false;
+    }
+    var zero = rin === 0;
+    m.reraIndex = zero ? 0 : null;
+    m.reraIndexReason = zero ? null : 'device-rera-above-zero';
+    m.reraIndexSource = zero ? 'device-witnessed-zero' : null;
+    return zero;
   }
 
   function attachStrSummary(nights, summary) {
@@ -4774,12 +4790,12 @@
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
       // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
       var rec = byDay[nightKey(t0)];
+      resolveDeviceRera(night, reraWitness, rec ? rec.deviceRera : null);
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
       night.deviceRera = rec.deviceRera;
       night.deviceReraWitnessed = reraWitness;
-      resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
       night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.

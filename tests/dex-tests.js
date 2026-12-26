@@ -90514,13 +90514,40 @@
             metrics: { reraIndex: null, reraIndexReason: reason, reraIndexSource: null }
           };
         };
+        /* The witness is the record, and the zero is the night's own: day 0 of this fixture reads
+           `RIN` 2.5, so it publishes no zero. `withRin` sets that one day and keeps a second day
+           above 0 as the witness. */
+        var withRin = function (rin) {
+          return [
+            { dateMs: s[0].dateMs, deviceRera: rin },
+            { dateMs: s[0].dateMs - 5 * 86400000, deviceRera: 1 }
+          ];
+        };
+        var reraOf = function (n) {
+          return [n.metrics.reraIndex, n.metrics.reraIndexReason, n.metrics.reraIndexSource];
+        };
         var nRW = mkRera('rera-capability-unwitnessed');
-        C.attachStrSummary([nRW], s);
-        T.ok(
-          'a scored night with no RERA annotation publishes the device-witnessed zero',
-          nRW.metrics.reraIndex === 0 && nRW.metrics.reraIndexSource === 'device-witnessed-zero' && nRW.metrics.reraIndexReason === null && nRW.deviceReraWitnessed === true,
-          JSON.stringify([nRW.metrics.reraIndex, nRW.metrics.reraIndexSource, nRW.metrics.reraIndexReason, nRW.deviceReraWitnessed])
-        );
+        C.attachStrSummary([nRW], withRin(0));
+        T.eq('RIN 0 on the night, witnessed elsewhere ⇒ the device-witnessed zero', reraOf(nRW), [0, null, 'device-witnessed-zero']);
+        T.eq('…and the witness flag is set', nRW.deviceReraWitnessed, true);
+        var nRP = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRP], s);
+        T.eq('RIN 2.5 on the night ⇒ no zero, and a reason that says the device counted some', reraOf(nRP), [null, 'device-rera-above-zero', null]);
+        T.eq('…and the device value stays in its own field', nRP.deviceRera, 2.5);
+        [null, NaN, -1].forEach(function (bad) {
+          var nRN = mkRera('rera-capability-unwitnessed');
+          C.attachStrSummary([nRN], withRin(bad));
+          T.eq('RIN ' + bad + ' on the night ⇒ null, device-rera-absent', reraOf(nRN), [null, 'device-rera-absent', null]);
+        });
+        var nRD = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRD], withRin(0).slice(1));
+        T.eq('no day record for the night ⇒ null, device-rera-absent', reraOf(nRD), [null, 'device-rera-absent', null]);
+        C.attachStrSummary([nRD], withRin(0));
+        T.eq('a later summary that holds the day answers', reraOf(nRD), [0, null, 'device-witnessed-zero']);
+        C.attachStrSummary([nRD], withRin(null));
+        T.eq('a summary with no RIN for the night takes no answer away', reraOf(nRD), [0, null, 'device-witnessed-zero']);
+        C.attachStrSummary([nRD], withRin(1.5));
+        T.eq('a newer RIN above 0 removes the zero', reraOf(nRD), [null, 'device-rera-above-zero', null]);
         var zeroDays = s.map(function (r) {
           return { dateMs: r.dateMs, deviceRera: 0, sessions: r.sessions };
         });
