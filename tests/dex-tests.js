@@ -172256,6 +172256,63 @@
       T.ok('falling edge ⇒ null', h(Float64Array.from([90, 40, 0]), 0, 2) === null);
       T.ok('peak before foot ⇒ null', h(ramp, 8, 3) === null);
       T.ok('a fractional foot on a FALLING edge still refuses', h(Float64Array.from([90, 40, 0]), 0.5, 2) === null);
+      T.ok('an absent sample before the crossing ⇒ null, never NaN', h(Float64Array.from([0, NaN, 100, 100]), 0, 3) === null, String(h(Float64Array.from([0, NaN, 100, 100]), 0, 3)));
+      T.ok('an absent sample AFTER the crossing changes nothing', h(Float64Array.from([0, 100, NaN, 100]), 0, 3) === 0.5, String(h(Float64Array.from([0, 100, NaN, 100]), 0, 3)));
+
+      /* THE EDGE CHANNEL (board #27297). One channel carries the pulse and the reference pick names a
+         slow tone. The feet come from the voter, so the crossing must be read on the voter too. */
+      var PS = env.PatStrict;
+      if (!PS || typeof PS.ppgFootTimes !== 'function') {
+        T.skip('PatStrict not in env (browser lane — .mjs tool)');
+        return;
+      }
+      PS.loadDsps();
+      var FS = 55,
+        N = FS * 150,
+        T0 = Date.UTC(2026, 0, 2, 1, 0, 0);
+      var seed = 1;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648 - 0.5;
+      };
+      var pulse = function (amp, noise) {
+        var x = new Float64Array(N);
+        for (var b = 1; b < N / FS - 1; b += 0.96) {
+          for (var i = 0; i < N; i++) {
+            var d = i / FS - b;
+            if (d < -0.6 || d > 0.9) continue;
+            x[i] += amp * (Math.exp((-d * d) / (d < 0 ? 0.0162 : 0.0356)) + 0.3 * Math.exp(-((d - 0.32) * (d - 0.32)) / 0.0098));
+          }
+        }
+        for (var j = 0; j < N; j++) x[j] += noise * rnd();
+        return x;
+      };
+      var tone = new Float64Array(N);
+      for (var q = 0; q < N; q++) tone[q] = 4000 * Math.sin((2 * Math.PI * 0.45 * q) / FS) + 20 * rnd();
+      var file = function (chs) {
+        var s = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n';
+        for (var i = 0; i < N; i++) {
+          s += new Date(T0 + (i * 1000) / FS).toISOString().slice(0, 23) + ';' + (8e17 + Math.round((i * 1e9) / FS)) + ';';
+          for (var c = 0; c < 3; c++) s += Math.round(300000 + chs[c][i]) + ';';
+          s += '1000\n';
+        }
+        return s;
+      };
+      var lone = PS.ppgFootTimes(file([tone, pulse(1500, 300), new Float64Array(N)]));
+      T.eq('the plant holds: the pick names the tone, and one channel votes', JSON.stringify([lone.refpick.idx, lone.nVoters, lone.singleChannel]), '[0,1,true]');
+      T.eq('the record says that the reference did not vote, and names the edge channel', JSON.stringify([lone.refVoted, lone.edgeIdx]), '[false,1]');
+      T.ok('the plant yields a beat train', lone.n > 100, String(lone.n));
+      T.eq('no foot of the voter loses its half point', lone.nHalfUnusable, 0);
+      T.eq('…nor its CFD point', lone.nCfdUnusable, 0);
+      var late = 0;
+      for (var k = 0; k < lone.n; k++) if (!(lone.halfTimes[k] > lone.cfdTimes[k] && lone.cfdTimes[k] > lone.times[k] && lone.halfTimes[k] - lone.times[k] < 200)) late++;
+      T.eq('each beat reads foot < CFD < half, inside one rising edge', late, 0);
+      var three = PS.ppgFootTimes(file([pulse(3000, 200), pulse(1500, 300), pulse(1400, 300)]));
+      T.eq(
+        'control: with three voters the edge stays on the reference',
+        JSON.stringify([three.refVoted, three.nVoters, three.singleChannel, three.edgeIdx === three.refpick.idx]),
+        '[true,3,false,true]'
+      );
     });
 
     group('PAT ECG counter axis — a whole-file fs is not the H10 sample clock (2026-09-26)', 'pat · ecg-axis · counter', function (T) {

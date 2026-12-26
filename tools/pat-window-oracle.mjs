@@ -1434,7 +1434,7 @@ export function pickPair(dir, files) {
 
    ADDITIVE: every field the row already carried keeps its name and its value, and `run` supplies
    the knobs rather than this function restating a default. */
-export function jsonRow(label, isSession, res, v, run, coh) {
+export function jsonRow(label, isSession, res, v, run, coh, leg) {
   const r = run || {};
   const c = coh || {};
   return {
@@ -1445,6 +1445,9 @@ export function jsonRow(label, isSession, res, v, run, coh) {
     halfWidth: r.halfWidth ?? null,
     fiducial: r.fiducial ?? null,
     refine: r.refine ?? null,
+    /* The optical leg's reference: `false` says that it placed no plausible cadence, `null` unread. */
+    refVoted: leg?.refVoted ?? null,
+    nVoters: leg?.nVoters ?? null,
     mode: res.mode ?? null,
     modeB: res.modeB ?? null,
     modeBInPhys: res.modeBInPhys ?? null,
@@ -1598,6 +1601,7 @@ async function main() {
   const adm = { bothIn: 0, aInBOut: 0, aOutBIn: 0, bothOut: 0, bModeAbsent: 0 };
   const ADM_KEY = { 'both-in': 'bothIn', 'A-in-B-out': 'aInBOut', 'A-out-B-in': 'aOutBIn', 'both-out': 'bothOut' };
   const admFlipped = [];
+  const refVote = { scored: 0, notVoted: 0 };
   for (const u of units) {
     const n = u.label;
     const dir = u.dir;
@@ -1650,7 +1654,7 @@ async function main() {
        back off the result so the two agree by construction rather than by a recomputation that the
        next fix here would desynchronise (the lesson `oracleNight` records above its own split). */
     const coh = coherenceCensus(Array.from(E.times), fTimes, { mid: res.mid });
-    if (JSON_OUT) jsonRows.push(jsonRow(n, SESSIONS, res, v, RUN, coh));
+    if (JSON_OUT) jsonRows.push(jsonRow(n, SESSIONS, res, v, RUN, coh, P));
     /* maxStepMs beside every piecewise row (frozen condition c): a mid-file step smears across one
        anchor gap under piecewise and can itself move a half-mode — discovered here, not post-hoc. */
     const axisNote = AXIS === 'piecewise' ? `  [maxStep ${E.maxStepMs == null ? 'n/a' : E.maxStepMs.toFixed(0) + ' ms'}]` : '';
@@ -1658,6 +1662,11 @@ async function main() {
       `${n}  ${res.mode.toFixed(0).padStart(5)}  ${String(res.narrowN).padStart(5)}  ${String(res.nLagsB ?? '—').padStart(6)}  ${String(res.nBSharedFoot ?? '—').padStart(6)}  ${res.narrowSd.toFixed(1).padStart(8)}  ${res.fullSd.toFixed(1).padStart(8)}  ${res.nullSd.toFixed(1).padStart(8)}   ${v.label}${axisNote}`
     );
     console.log('    ' + cohLine(coh));
+    refVote.scored++;
+    if (P.refVoted === false) {
+      refVote.notVoted++;
+      console.log(`    reference channel ${P.refpick.idx} placed no plausible cadence (${P.nVoters} channel(s) voted)`);
+    }
   }
   /* THE POPULATION THIS RUN COVERED, printed beside the tally it qualifies. `status` labels MOVEMENT
      of the night population under the run, never coverage; the rule line names what the rule refused.
@@ -1681,6 +1690,7 @@ async function main() {
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
   console.log('\nTALLY:', JSON.stringify(tally));
+  console.log(`REFERENCE VOTE: ${refVote.notVoted} of ${refVote.scored} scored ${SESSIONS ? 'session' : 'night'}(s) read a reference that did not vote`);
   console.log('HALVES-ADMISSIBILITY:', JSON.stringify(adm));
   for (const line of admFlipped) console.log('  half-dependent: ' + line);
   /* One object beside the prose — the reader above is a human, this one is a machine. */

@@ -491,10 +491,13 @@ function ppgFootTimes(text, runsText, opts) {
   const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs);
   const polarity = dissentStampOf(polaritySigns, flipped, vote.maj);
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
-     shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is the
-     SHIPPED one: `analyze` scores pulse-band SNR through `pickChannel`, then lets
-     `harmonicOutlierRefIdx` move the pick onto a coherent majority (`ppgdex-dsp.js`, the `sel` site
-     and `refIdxUsed`). The core holds no copy of either function, so this site injects both. A
+     shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is
+     `GUARDED_RULE`: pulse-band SNR through `pickChannel`, then `harmonicOutlierRefIdx` moves the pick
+     onto a coherent majority. It is NOT the shipped rule. Since #6915 `analyze` also applies
+     `voterRefIdx`, which leaves a channel that placed no plausible cadence (`SHIPPED_RULE` in
+     `consensus-refpick-dissent.mjs`). Each published PAT figure was measured under the guarded rule,
+     so this site keeps it, and `refVoted` below says when the two rules part. The core holds no copy
+     of either function, so this site injects both. A
      peak-count argmax named a different channel on 37 of 54 Verity nights - row
      2026-11-03-three-pick-rules-disagree-on-the-consensus-reference-on-thirty-seven-nights.
      `pickChannel` scores the RAW channels and pulse-band SNR is sign-invariant, so a pick taken
@@ -509,6 +512,15 @@ function ppgFootTimes(text, runsText, opts) {
   });
   const refIdx = refpick.idx;
   let cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
+  /* THE EDGE IS READ ON THE CHANNEL THAT GAVE THE FEET (board #27297). With fewer than two voters
+     `consensusBeats` returns the beats of the one voter, and the reference can be another channel. An
+     amplitude crossing read there belongs to a waveform those feet never came from. `voterRefIdx`
+     names the same voter, so no second copy of the rule stands here. With two or more voters the
+     feet are cut on the reference itself, so the edge stays there. */
+  const refVote = PPGDSP.voterRefIdx(refIdx, per, rec.fs);
+  const refVoted = refVote.reason === null;
+  const { nVoters, singleChannel } = cons;
+  const edgeIdx = singleChannel ? refVote.idx : refIdx;
   const gapDrop = dropGapFeet(cons, hold ? rec.gap : null, PPGDSP.gapBeats);
   cons = dropGapFeet(gapDrop.cons, rec.stepAbsent, PPGDSP.stepAbsentBeats).cons;
   /* §∅ A FOOT EVERY CHANNEL WAS PINNED THROUGH IS NOT A BEAT — #4069, ported 2026-11-01.
@@ -589,7 +601,7 @@ function ppgFootTimes(text, runsText, opts) {
      says how far a foot-tuned acceptance window would have to move, and a compacted array silently
      pairs beat i's half with beat j's foot, manufacturing an offset out of the dropped beats. A
      consumer filters NaN; it cannot recover a correspondence that was thrown away here. */
-  const refBp = per[refIdx].bp;
+  const refBp = per[edgeIdx].bp;
   const half = new Float64Array(cons.feet.length);
   /* `cfdTimes` — the SAME crossing at f = CFD_FRAC (PPG-FOOT-PLACEMENT §3's constant-fraction
      discriminator), under the same index-parallel/NaN contract as `halfTimes`. ADDITIVE: `times`
@@ -624,6 +636,10 @@ function ppgFootTimes(text, runsText, opts) {
     polarity,
     polaritySigns,
     refpick,
+    refVoted,
+    nVoters,
+    singleChannel,
+    edgeIdx,
     halfTimes: half,
     nHalfUnusable: nUnusable,
     cfdTimes: cfd,

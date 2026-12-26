@@ -131,6 +131,9 @@ export function compareNight(night, dir, nSur) {
     seamsPartial: seams.partial,
     seamBadRows: seams.nBad,
     nHalfUnusable: ppg.nHalfUnusable,
+    /* `false`: the reference channel placed no plausible cadence, so the foot train can be wrong. */
+    refVoted: ppg.refVoted,
+    nVoters: ppg.nVoters,
     medHalfMinusFootMs: +medOff.toFixed(1),
     base: armStats(R, aBase.times, nSur),
     halfFixed: armStats(R, aHalf.times, nSur),
@@ -224,7 +227,7 @@ if (IS_CLI) {
     console.error(
       r.skipped
         ? `  ${n}  SKIP  ${r.skipped}`
-        : `  ${n}  base ${r.base.matchRate.toFixed(3)}${r.base.beatsNull ? '*' : ' '}  halfFixed ${r.halfFixed.matchRate.toFixed(3)}${r.halfFixed.beatsNull ? '*' : ' '}  halfCentred ${r.halfCentred.matchRate.toFixed(3)}${r.halfCentred.beatsNull ? '*' : ' '}  Δ(half−foot) ${r.medHalfMinusFootMs} ms`
+        : `  ${n}  base ${r.base.matchRate.toFixed(3)}${r.base.beatsNull ? '*' : ' '}  halfFixed ${r.halfFixed.matchRate.toFixed(3)}${r.halfFixed.beatsNull ? '*' : ' '}  halfCentred ${r.halfCentred.matchRate.toFixed(3)}${r.halfCentred.beatsNull ? '*' : ' '}  Δ(half−foot) ${r.medHalfMinusFootMs} ms${r.refVoted === false ? '  reference did not vote' : ''}`
     );
   }
   const used = rows.filter((r) => !r.skipped);
@@ -261,6 +264,7 @@ if (IS_CLI) {
         population,
         skipped: rows.filter((r) => r.skipped).length,
         of: rows.length,
+        refNotVoted: used.filter((r) => r.refVoted === false).length,
         seamListUnread: used.filter((r) => r.seamsUnknown.length).length,
         seamListPartial: used.filter((r) => r.seamsPartial?.length).length,
         seamBadRows: badRowTotal(rows.map((r) => r.seamBadRows)),

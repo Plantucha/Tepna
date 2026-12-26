@@ -65,6 +65,7 @@ export function fractionAmplitudeIndex(bp, footI, peakI, frac) {
   for (let i = Math.ceil(footI); i <= peakI; i++) {
     if (i <= footI) continue;
     const v = bp[i];
+    if (!Number.isFinite(v)) return null; // §∅ an absent sample before the crossing hides where it falls
     if (v >= thr) {
       if (v === prevV) return i;
       return prevI + ((thr - prevV) / (v - prevV)) * (i - prevI); // linear, sub-sample
@@ -156,9 +157,10 @@ function selftest() {
   console.log('\n### refusals — an unusable edge must yield null, never a guess');
   ok('flat edge (hi == lo) ⇒ null', halfAmplitudeIndex(Float64Array.from([5, 5, 5]), 0, 2) === null);
   ok('falling edge ⇒ null', halfAmplitudeIndex(Float64Array.from([90, 40, 0]), 0, 2) === null);
+  ok('an absent sample before the crossing ⇒ null, never NaN', halfAmplitudeIndex(Float64Array.from([0, Number.NaN, 100, 100]), 0, 3) === null);
   ok('peak before foot ⇒ null', halfAmplitudeIndex(ramp, 8, 3) === null);
 
-  console.log('\n### the half point LEADS the foot, and by less than one beat');
+  console.log('\n### the half point is LATER than the foot, and by less than one beat');
   const fs = 55;
   const bp = new Float64Array(fs * 10);
   const peaks = [];
