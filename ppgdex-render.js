@@ -830,7 +830,7 @@ window.evBadge = evBadge;
     let none = 0;
     for (const e of list) {
       if (!e.position || e.position === 'unknown') none++;
-      else count.set(e.position, (count.get(e.position) || 0) + 1);
+      else count.set(e.position, count.has(e.position) ? count.get(e.position) + 1 : 1);
     }
     const share = (n) => Math.round((n / list.length) * 100);
     const out = [...count].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, pct: share(n), determined: true }));
