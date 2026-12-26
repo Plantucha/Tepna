@@ -123051,10 +123051,13 @@
           JSON.stringify([late.vals.length, late.nCellUnread, late.removedBefore]),
           JSON.stringify([N - 2, 2, [4, 20]])
         );
-        var typed = noLabel(function (i, blank) {
-          return ['N', blank ? '' : rr(i), '2026-01-10 ' + clock(i)];
+        // `RR` is also a name of a column, and a row that starts with it is still data
+        ['N', 'RR'].forEach(function (word) {
+          var typed = noLabel(function (i, blank) {
+            return [word, blank ? '' : rr(i), '2026-01-10 ' + clock(i)];
+          });
+          T.eq('… also when the first cell is the word ' + word + ' · ' + sep, JSON.stringify([typed.vals.length, typed.nCellUnread, typed.removedBefore]), JSON.stringify([N - 2, 2, [4, 20]]));
         });
-        T.eq('… also when the first cell is a word · ' + sep, JSON.stringify([typed.vals.length, typed.nCellUnread, typed.removedBefore]), JSON.stringify([N - 2, 2, [4, 20]]));
         var beside = noLabel(function (i, blank) {
           return [rr(i), blank ? '' : 75, '2026-01-10 ' + clock(i)];
         });
@@ -123063,6 +123066,44 @@
           return ['"2026-01-10T' + clock(i) + '.000Z"', blank ? '' : rr(i)];
         });
         T.eq('… and an ISO stamp in quotes is a cell of data · ' + sep, JSON.stringify([iso.vals.length, iso.nCellUnread]), JSON.stringify([N - 2, 2]));
+        /* A LABEL ROW CAN HOLD A CELL OF DIGITS ONLY (Avocet #28331). The words beside it name a column, so
+           it stays the label row. Without that, HR or an accelerometer axis was read as the beats. */
+        var labelled = function (label, cells) {
+          return P.parseRRInput(
+            file(label.join(sep), function (i) {
+              return ['2026-01-10 ' + clock(i)].concat(cells(i)).join(sep);
+            })
+          );
+        };
+        var hrFirst = function (i) {
+          return [620 + (i % 3), rr(i)];
+        };
+        T.eq('a date alone in the label row: the interval column is read, not HR · ' + sep, labelled(['2026-01-10', 'HR', 'RR(ms)'], hrFirst).vals.slice(0, 3).join(), '800,801,802');
+        T.eq(
+          '… and a number alone in its last cell · ' + sep,
+          labelled(['Timestamp', 'HR', 'RR(ms)', '1'], function (i) {
+            return hrFirst(i).concat(1);
+          })
+            .vals.slice(0, 3)
+            .join(),
+          '800,801,802'
+        );
+        ['PP-interval [ms]', 'IBI'].forEach(function (name) {
+          var blocked = labelled(['2026-01-10', name, 'blocker'], function (i) {
+            return [rr(i), i % 4 === 3 ? 1 : 0];
+          });
+          T.eq('… the blocked beats stay out · ' + name + ' · ' + sep, JSON.stringify([blocked.vals.length, blocked.nCellUnread]), JSON.stringify([N - N / 4, 0]));
+        });
+        T.eq(
+          '… and an axis in mg gives no beat · ' + sep,
+          labelled(['2026-01-10', 'X [mg]', 'Z [mg]'], function (i) {
+            return [10, 973 + (i % 3)];
+          }).vals.length,
+          0
+        );
+        var t0 = Date.now();
+        var wide = P.parseRRInput(file(['1' + ' '.repeat(600) + 'x', 'RR(ms)'].join(sep), stampRow(sep)));
+        T.ok('a label cell with 600 spaces costs no time (about 6 s before) · ' + sep, wide.vals.length === N && Date.now() - t0 < 2000);
       });
       var cut = P.parseRRInput(
         file('Timestamp,RR(ms)', function (i) {

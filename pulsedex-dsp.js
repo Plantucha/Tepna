@@ -1447,6 +1447,12 @@
     }
     return -1;
   }
+  /* Does the row name a column that this parser knows: an interval, a blocker or a foreign unit? The second
+     cell must hold a letter, because a blank cell there is what a data row with a lost interval looks like. */
+  function _pdNamesColumn(parts) {
+    if (!/[a-z]/i.test(parts[1] || '')) return false;
+    return _pdIntervalColFromHeader(parts) >= 0 || _pdBlockerColFromHeader(parts) >= 0 || parts.some((c) => _PD_FOREIGN_UNIT.test(c));
+  }
   const PD_RR_MIN_MS = 250,
     PD_RR_MAX_MS = 3000;
   function _pdIntervalColByRange(rows, headerLine) {
@@ -2281,7 +2287,8 @@
   const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
   /* A cell of a data row: digits, or a stamp, and nothing else. A label can hold digits beside its words
      (`Time 2026-01-10`, `10 s mean HR`), so the whole cell must be data. */
-  const _PD_DATA_CELL = /^\s*"?\s*[-+]?\d[\d\s.,:/+-]*(T\d[\d.,:+-]*)?\s*(Z|[AP]\.?M\.?)?\s*"?\s*$/i;
+  // Only one part of the pattern can take each space, so a long run of spaces costs no time.
+  const _PD_DATA_CELL = /^\s*(?:"\s*)?[-+]?\d[\d\s.,:/+-]*(?:T\d[\d.,:+-]*\s*)?(?:(?:Z|[AP]\.?M\.?)\s*)?(?:"\s*)?$/i;
   function _pdSplitSemi(l) {
     return l.split(/[;\t]/);
   }
@@ -2382,8 +2389,9 @@
       const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
-        // a row with one cell of data is no label row, so a blank cell in it does not make it one
-        if (p.length >= 2 && !p.some((c) => _PD_DATA_CELL.test(c)) && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
+        /* A row with one cell of data is no label row, so a blank cell in it does not make it one. The
+           exception is a row that names a column (`2026-01-10;HR;RR(ms)`): its words decide. */
+        if (p.length >= 2 && (!p.some((c) => _PD_DATA_CELL.test(c)) || _pdNamesColumn(p)) && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
           headerLine = p;
           break;
         }
