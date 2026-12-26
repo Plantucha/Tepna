@@ -258,9 +258,10 @@ def test_the_static_derivation_and_the_manifest_agree():
 # ---------------------------------------- the tripwire over the measured set
 
 # Every file in this suite that reaches ABOVE capture-host, i.e. builds a path to the repo root. Each
-# one is a reason the manifest exists; a fifth means the trace is out of date and must be re-run.
+# one is a reason the manifest exists; a new one means the trace is out of date and must be re-run.
 # `parents[1]` is capture-host itself and is not a root anchor.
 ROOT_ANCHORS = {
+    "test_gate_limits_order.py",
     "test_verdict.py",
     "test_webmon_nights.py",
     "test_worn_precedence.py",
