@@ -96525,6 +96525,36 @@
       var none = run([], 3600);
       T.eq('CONTROL · a screen that ran and found no surge counts 0, and asserts no share', [none.surges, none.matched, none.corroborationAsserted, none.corroboratedPct], [0, 0, false, null]);
     });
+      // The time is the whole text, or it follows a year-first date. The seconds are the place of the time a search finds.
+      [
+        ['window 01:00 to 02:30', 10800],
+        ['22:05-23:40', 300],
+        ['11:05 PM', 47100],
+        ['at 23:00', 3600],
+        ['23:00 approx', 3600],
+        ['11/01/2026 01:05:00', 11100],
+        ['23:00:00Z', 3600],
+        ['2026-02-30 01:05:00', 11100],
+        ['2026-13-01T01:05:00', 11100],
+        ['2026-01/11 01:05:00', 11100]
+      ].forEach(function (c) {
+        var bad = run([c[0]], c[1]);
+        T.eq('text · ' + c[0] + ' is no time, and the surge is counted as untimed', [bad.surges, bad.matched, bad.surgesUntimed], [null, null, 1]);
+      });
+      [
+        [' 23:00:00 ', 3600],
+        ['23:00:00.750', 3600],
+        ['2026-01-11 01:05:00', 11100],
+        ['2026-01-11T01:05:00+02:00', 11100],
+        ['2026/01/11 01:05', 11100],
+        ['2026-01-11T01:05:00.250Z', 11100],
+        ['2026-01-10T24:00:00', 7200]
+      ].forEach(function (c) {
+        var good = run([c[0]], c[1]);
+        T.eq('CONTROL · text · ' + c[0] + ' lands on its own time', [good.matched, 'surgesUntimed' in good], [1, false]);
+      });
+      var otherDay = run(['2026-01-13 01:05:00'], 11100);
+      T.eq('a stated date stands, so a surge of another night does not move onto this one', [otherDay.matched === 1, 'surgesUntimed' in otherDay], [false, false]);
 
     group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
       var CN = env.CpapCoimport;

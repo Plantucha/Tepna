@@ -50,18 +50,30 @@
   // the 12 h clock.js settled on as `CK_ROLL_SLACK_MS` (DEEP-AUDIT-III §1.2). A local constant, because
   // this bundle does not inline clock.js and `DexClock` is undefined here.
   var CI_ROLL_SLACK_MS = 43200000; // 12 h
+  /* THE WHOLE TEXT IS THE TIME. A search for the first time in any text read `window 01:00 to 02:30`
+     as a surge at 01:00, and `11:05 PM` as five past eleven in the morning. The text is a clock time,
+     or a year-first date and a clock time, and any other text has no time. */
+  var CI_TIME_TEXT = /^(?:(\d{4})([-/])(\d{2})\2(\d{2})(?:T|\s+))?(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(\s*(?:Z|[+-]\d{2}:?\d{2}))?$/;
   function _hmsToMs(startMs, t, prevMs) {
     if (startMs == null || !t) return null;
-    var m = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/.exec(String(t));
+    var m = CI_TIME_TEXT.exec(String(t).trim());
     if (!m) return null;
-    var hh = +m[1],
-      mm = +m[2],
-      ss = +(m[3] || 0); // absence-ok: a time of HH:MM names the start of its minute
+    if (m[9] && !m[1]) return null; // a zone with no date is no form of the contract
+    var hh = +m[5],
+      mm = +m[6],
+      ss = +(m[7] || 0), // absence-ok: a time of HH:MM names the start of its minute
+      frac = m[8] ? +(m[8] + '00').slice(0, 3) : 0; // absence-ok: a time with no fraction names the start of its second
     // Clock Contract §2.7 — `Date.UTC` rolls 25:00 or 23:75 onto a later time that nobody wrote. The one
     // legal overflow is 24:00:00, the next midnight, as in `clock.js`; so this is no bare `hh > 23` test.
     if (hh > 24 || mm > 59 || ss > 59 || (hh === 24 && (mm || ss))) return null;
+    if (m[1]) {
+      // The text states its own date, so nothing is rolled. The components stand as written (§2.2).
+      var day = new Date(Date.UTC(+m[1], +m[3] - 1, +m[4]));
+      if (day.getUTCMonth() !== +m[3] - 1 || day.getUTCDate() !== +m[4]) return null; // no such calendar day
+      return day.getTime() + ((hh * 60 + mm) * 60 + ss) * 1000 + frac;
+    }
     var d = new Date(startMs);
-    var ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh, mm, ss);
+    var ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh, mm, ss, frac);
     // DEEP-AUDIT-II §6.4 — anchor to the RECORDING START before chaining. Event `t` is a wall-clock
     // time with no date (the export contract), so an overnight study starting 22:00 with a first
     // surge at 01:05 built 01:05 on the START date — 20.9 h EARLY — and every later surge inherited
