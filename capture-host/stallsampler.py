@@ -284,7 +284,8 @@ class StallSampler:
         self.rows_dropped = 0
         #: Rows per night file, and the episodes past the cap of a night that no closing row holds yet.
         self._filed: _collections.Counter[str] = _collections.Counter()
-        self._dropped: _collections.Counter[str] = _collections.Counter()
+        #: A row with no night reads 0: nothing is dropped where no cap holds.
+        self._dropped: _collections.Counter[str | None] = _collections.Counter()
         #: The denominators the shutdown line needs (API sweep, 2026-12-14, the stall census): every
         #: episode OPENED, and every row the sink kept only in the journal because no night was
         #: capturing. The sink says so by returning False; any other return reads as filed.
@@ -420,7 +421,7 @@ class StallSampler:
             #: The key of the loop thread in `stacks`, or null when the caller named no loop thread.
             "loop_thread": None if self.loop_ident is None else str(self.loop_ident),
             "capped": night is not None and self._filed[night] >= self.max_rows,
-            "dropped_before": 0 if night is None else self._dropped[night],
+            "dropped_before": self._dropped[night],
             #: `True` on the closing row only. Its `dropped_before` is the episodes past the cap that no
             #: row holds, counted since the closing row before it. A capped file with no closing row did
             #: not end cleanly, so a reader cannot know how many episodes it lost.

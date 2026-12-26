@@ -384,6 +384,9 @@ def test_a_FAILING_SAMPLE_counts_ONE_stall_ONCE_however_long_it_lasts(monkeypatc
     s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
     assert (s.episodes, s.errors, len(rows)) == (1, 1, 1)
     assert rows[0]["samples"] == 20 and rows[0]["lag_ms"] == 2500.0
+    now, hb, sleep, stop = _driver(_stalls([600]))
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert (s.episodes, s.errors, len(rows)) == (2, 2, 2), "the count ADDS"
 
 
 def test_the_threshold_is_the_BRIEFS_figure_and_is_not_the_stall_COUNTERS_figure():
@@ -1220,6 +1223,20 @@ def test_a_night_nobody_can_NAME_is_an_error_and_the_JOURNAL_takes_the_row():
     s, rows = _watch(_stalls([600]), nights)
     assert _seen(rows) == [(None, 600.0, False, False, 0)]
     assert (s.errors, s.rows_unfiled) == (1, 1)
+    s, rows = _watch(_stalls([600, 610]), nights)
+    assert (len(rows), s.errors, s.rows_unfiled) == (2, 2, 2), "the count ADDS"
+
+
+def test_the_FIRST_look_waits_for_nothing_on_a_clock_that_has_just_started():
+    """The monotonic clock starts near 0 at a boot, so a first look with a due time of its own comes late."""
+    asked = []
+
+    def nights(t):
+        asked.append(round(t, 2))
+        return "A"
+
+    _watch(_stalls([150, 160], start=0.0, step=0.5), nights, max_rows=1, threshold_ms=100)
+    assert asked == [0.25, 0.76, 0.76], "two rows ask, and the drop asks for the look at once"
 
 
 # ── The walk reads frames and no source file (Tern #23630, S2) ───────────────────────────────────
