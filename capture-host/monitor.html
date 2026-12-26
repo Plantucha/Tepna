@@ -4443,7 +4443,11 @@ async function pullStored(btn){
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'pulling… (live SpO₂ paused)';
   try{
     const r = await api('/api/pull',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({which:'latest'})});
-    if(r.ok && r.new_files && r.new_files.length){
+    // A pass that lost a session still answers `ok` with the files that landed, so the reason comes first.
+    const lost = (r.ok && r.incomplete && r.incomplete.length) ? r.incomplete : null;
+    if(lost){
+      btn.textContent = `⚠ ${(r.new_files||[]).length} file(s), not complete — ${lost[0]}${lost.length>1?(' · +'+(lost.length-1)+' more'):''}`;
+    } else if(r.ok && r.new_files && r.new_files.length){
       const s = (r.sessions&&r.sessions[0])||{};
       // `unreadable` is NOT the same as "no metadata": the sidecar is where bytes-vs-declared_size
       // lives, so a sidecar we cannot read is exactly when a silent ✓ is most misleading.
