@@ -714,12 +714,19 @@
     var clusters = [];
     for (var i = 0; i < stamps.length; i++) {
       var s = stamps[i],
-        hit = null;
+        hit = null,
+        hitD = Infinity;
+      /* THE NEAREST SET, NOT THE FIRST (EDF-1, board #26739). ResMed opens the EVE/CSL pair some
+         seconds before the waveforms. Two pairs inside one minute make two sets, and the first match
+         then gave the waveforms of the second session to the first set. The second set kept the scored
+         events with no waveform, so the night published an AHI of 0. The strict `<` keeps the EARLIER
+         set at an equal distance. */
       for (var j = 0; j < clusters.length; j++) {
-        var c = clusters[j];
-        if (Math.abs(c.sec - s.sec) <= 60 && !c.byType[s.type]) {
+        var c = clusters[j],
+          d = Math.abs(c.sec - s.sec);
+        if (d <= 60 && !c.byType[s.type] && d < hitD) {
           hit = c;
-          break;
+          hitD = d;
         }
       }
       if (hit) hit.byType[s.type] = s;

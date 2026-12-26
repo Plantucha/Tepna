@@ -7,7 +7,8 @@
    • groupEdfFiles  — cluster a dropped AirSense file-set into sessions by the
                       filename timestamp prefix (YYYYMMDD_HHMMSS), assigning each
                       file to BRP/PLD/SA2/EVE/CSL by its suffix.
-   • analyzeSet     — decode → buildSessionFromEdf per cluster → buildNight.
+   • keepFiles      — decode each dropped EDF one time and keep it, across drops.
+   • buildNights    — every kept file → sessions → nights (noon to noon) → sidecars.
    • renderInto     — paint KPIs/cards + hydrate charts + wire export.
    • export         — CpapFusion.cpapBuildExport(night) → ganglior.node-export.json
    100% local: drag-drop reads ArrayBuffers in-browser; the demo button fetches
@@ -60,7 +61,6 @@ import { CpapRender } from './cpapdex-render.js';
   }
 
   var FILE_TYPES = ['BRP', 'PLD', 'SA2', 'EVE', 'CSL'];
-  var NIGHT_GAP_MS = 12 * 60 * 60 * 1000; // clusters >12 h apart belong to DIFFERENT nights
   /* THE SCRUB DEFAULT IS ON since 2026-11-09 — see the same block in `oxydex-app.js`. It sits at module
      scope, not inside `wireScrub`, because a page with no export bar still reaches `cpapBuildExport` and
      would otherwise ship the AirSense filename. `wireScrub` reads it back for the checkbox. */
@@ -109,7 +109,7 @@ import { CpapRender } from './cpapdex-render.js';
     var parsed = entries
       .map(function (e) {
         var p = parseEdfName(e.name);
-        return { name: e.name, buf: e.buf, prefixMs: p.prefixMs, type: p.type };
+        return { name: e.name, buf: e.buf, edf: e.edf, prefixMs: p.prefixMs, type: p.type };
       })
       .filter(function (e) {
         return e.type;
@@ -163,7 +163,12 @@ import { CpapRender } from './cpapdex-render.js';
     var dup = CLOCK_COMPANIONS.some(function (x) {
       return x.night === c.night && x.offsetSec === c.offsetSec && x.windowDeviceEpochS[0] === c.windowDeviceEpochS[0];
     });
-    if (!dup) CLOCK_COMPANIONS.push(c);
+    if (dup) return;
+    CLOCK_COMPANIONS.push(c);
+    // the order of the drops decides nothing: the companions stand in the order of their windows
+    CLOCK_COMPANIONS.sort(function (a, b) {
+      return a.windowDeviceEpochS[0] - b.windowDeviceEpochS[0] || a.windowDeviceEpochS[1] - b.windowDeviceEpochS[1];
+    });
   }
   /* The night header's clock line. It names the rung on every night, aligned or not (§3: the page
      always names its source). The badge is on the offset, the number it qualifies. */
@@ -269,8 +274,12 @@ import { CpapRender } from './cpapdex-render.js';
     var ex = $('exportBtn');
     if (ex) {
       ex.style.display = 'inline-flex';
-      ex.textContent = LOADED_NIGHTS.length >= 3 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON';
+      ex.textContent = LOADED_NIGHTS.length >= 3 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON' + latestOnlyNote(D);
     }
+    var _bj = $('btnJSON');
+    if (_bj) _bj.title = LOADED_NIGHTS.length >= 3 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night' + latestOnlyNote(D);
+    var _bc = $('btnCSV');
+    if (_bc) _bc.style.display = '';
     var up = $('uploadCard');
     if (up) up.style.display = 'none';
     var rv = $('resultsView');
@@ -279,6 +288,12 @@ import { CpapRender } from './cpapdex-render.js';
     if (eb) eb.classList.add('show');
     var addBtn = $('addNightsBtn');
     if (addBtn) addBtn.style.display = 'inline-flex';
+  }
+
+  /* With two nights loaded the JSON holds one of them, so the button names which one. */
+  function latestOnlyNote(D) {
+    if (LOADED_NIGHTS.length !== 2 || !CURRENT) return '';
+    return ' (' + (_cpFin(CURRENT.t0Ms) ? D.fmtDate(CURRENT.t0Ms) : 'undated night') + ' only)';
   }
 
   /* SELF-INGEST: paint the review-mode clinical view from a reloaded CPAPDex export (window._cpapReview).
@@ -326,68 +341,171 @@ import { CpapRender } from './cpapdex-render.js';
       ex.style.display = 'inline-flex';
       ex.textContent = '\u2913 Re-export (derived)';
     }
+    // The CSV holds the nights of the EDF files, and none of them is on the page in review mode.
+    var _bc = $('btnCSV');
+    if (_bc) _bc.style.display = 'none';
+  }
+
+  /* ── ONE STORE OF DECODED FILES, ONE BUILD ─────────────────────────────────────────────────────
+     Each drop used to make its own nights, and a merge added them to the list. So the second session
+     of a night made a second night, a file set that came in two drops lost its second part, and a
+     sidecar reached only the nights of its own drop. The page now keeps the decoded files, and each
+     drop builds every night again from all of them. The same files thus give the same nights, in one
+     drop or in several, and in each order. */
+  var EDF_FILES = {}; // base name → { name, edf, records, modifiedMs }
+  var ACQ_EVIDENCE = {}; // session_id → acquisition-evidence envelope
+  var SESSION_CACHE = []; // [{ files: [decoded, …], session }] of the last build
+  function clearLoaded() {
+    EDF_FILES = {};
+    ACQ_EVIDENCE = {};
+    CLOCK_COMPANIONS = [];
+    SESSION_CACHE = [];
+    LOADED_NIGHTS = [];
+    CURRENT = null;
+  }
+  /* Two files with one name are two copies of one recording. The copy with more data records is the
+     more complete one. Two copies of one length differ only in when they were written, so the newer
+     one stays. Returns 'added' | 'replaced' | 'kept' (the page has an equal or a better copy). */
+  function keepFile(store, f) {
+    var old = store[f.name];
+    if (old) {
+      var more = (f.records || 0) - (old.records || 0); // absence-ok: a file that states no record count holds none
+      var newer = _cpFin(f.modifiedMs) && _cpFin(old.modifiedMs) ? f.modifiedMs - old.modifiedMs : 0;
+      if (more < 0 || (more === 0 && newer <= 0)) return 'kept';
+    }
+    store[f.name] = f;
+    return old ? 'replaced' : 'added';
+  }
+  /* Decode the EDF files of one drop into the store. The result names each file with its fate. A file
+     that does not decode is not kept, so an earlier good copy of it stays. */
+  function keepFiles(entries) {
+    var out = { added: [], replaced: [], kept: [], failed: [], unknown: [] };
+    entries.forEach(function (e) {
+      var base = e.name.replace(/^.*[\\/]/, '');
+      if (!parseEdfName(base).type && !/^STR\.edf$/i.test(base)) {
+        out.unknown.push(base);
+        return;
+      }
+      var edf;
+      try {
+        edf = global.CpapEdf.readEDF(e.buf);
+      } catch (err) {
+        out.failed.push(base + ' (' + (err && err.message ? err.message : String(err)) + ')');
+        return;
+      }
+      out[keepFile(EDF_FILES, { name: base, edf: edf, records: edf.recordsRead, modifiedMs: e.modifiedMs })].push(base);
+    });
+    return out;
+  }
+  /* What the page did with the files that it did not simply add, or ''. */
+  function keepNote(k) {
+    var parts = [],
+      list = function (a) {
+        return a.slice(0, 5).join(', ') + (a.length > 5 ? ' and ' + (a.length - 5) + ' more' : '');
+      };
+    if (k.replaced.length) parts.push('replaced by a more complete or newer copy: ' + list(k.replaced));
+    if (k.kept.length) parts.push(k.kept.length + ' file' + (k.kept.length === 1 ? '' : 's') + ' already loaded');
+    if (k.failed.length) parts.push('could not decode ' + list(k.failed));
+    if (k.unknown.length) parts.push('not an AirSense session file: ' + list(k.unknown));
+    return parts.join(' \u00b7 ');
   }
 
   function handleEntries(entries) {
-    setStatus('Decoding ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + '…', 'busy');
+    setStatus('Decoding ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + '\u2026', 'busy');
     try {
-      var res = analyzeSet(entries);
-      mergeNights(res.nights);
+      var kept = keepFiles(entries),
+        note = keepNote(kept);
+      var res;
+      try {
+        res = buildNights();
+      } catch (err) {
+        throw new Error((err.message || String(err)) + (note ? ' \u00b7 ' + note : ''));
+      }
+      LOADED_NIGHTS = res.nights;
       renderResults();
-      setStatus(res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '');
+      var lead = res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
+      if (res.strError) note += (note ? ' \u00b7 ' : '') + 'could not read the daily summary in STR.edf (' + res.strError + ')';
+      var lost = res.eventOnlyUnplaced;
+      if (lost && lost.sets > 0) note += (note ? ' \u00b7 ' : '') + lost.events + ' scored event' + (lost.events === 1 ? '' : 's') + ' in no night: an event file with no therapy file for its night';
+      setStatus(lead + (lead && note ? ' \u00b7 ' : '') + note, kept.failed.length || res.strError ? 'error' : '');
     } catch (err) {
       setStatus(err.message || String(err), 'error');
       console.error(err);
     }
   }
+  /* A drop with only sidecars changes what the nights carry, so it builds them again too. */
+  function rebuildLoaded() {
+    if (Object.keys(EDF_FILES).length) LOADED_NIGHTS = buildNights().nights;
+  }
 
-  /* decode every file in the clusters → sessions, then group sessions into NIGHTS
-   (a >12 h gap between consecutive sessions starts a new night). Returns nights[]. */
-  function analyzeSet(entries) {
+  /* one cluster of decoded files → its session, or null */
+  function buildSession(set, fname) {
+    var sess = CpapDsp.buildSessionFromEdf(set, { fname: fname });
+    if (!sess) return null;
+    // Retain the raw 25 Hz BRP flow for the live-vs-SD comparator — APP-LAYER ONLY (not exported,
+    // no fixture/gate impact). One flow array per session on the loaded nights; used only when the
+    // user opts in to a live comparison. `recording` is the EDF recording_id (device identity).
+    var _bf = set.BRP && set.BRP.signals && set.BRP.signals['Flow.40ms'];
+    if (_bf && _bf.data && _bf.data.length && set.BRP.clock) {
+      sess._brpRaw = { values: _bf.data, fs: _bf.fs, t0Ms: set.BRP.clock.t0Ms, recording: set.BRP.recording };
+      // v1.1 — the DELIVERED-PRESSURE channel, retained beside flow. A real BRP.edf carries both
+      // (`_BRP_SPECS` = Flow.40ms + Press.40ms, verbatim from the AirSense 11 format), on the SD
+      // side AND on the EdfSink live side, so this needs no capture-host work: the channel was
+      // always there and the comparator was simply only ever handed flow.
+      var _bp = set.BRP.signals['Press.40ms'];
+      if (_bp && _bp.data && _bp.data.length) sess._brpRawPress = { values: _bp.data, fs: _bp.fs, t0Ms: set.BRP.clock.t0Ms, recording: set.BRP.recording };
+    }
+    return sess;
+  }
+
+  /* every kept file → sessions → nights, with each sidecar attached. This is the one place that builds
+     a night, so no drop can leave a night without its clock companion or its evidence. */
+  function buildNights() {
     if (!global.CpapEdf || !CpapDsp) throw new Error('modules not loaded');
-    var clusters = groupEdfFiles(entries);
-    if (!clusters.length) throw new Error('no recognizable AirSense EDF files (expected *_BRP/PLD/SA2/EVE/CSL.edf)');
-    var sessions = [];
-    var badClock = [];
-    clusters.forEach(function (c) {
-      var set = {};
-      FILE_TYPES.forEach(function (t) {
-        if (c.files[t]) {
-          try {
-            set[t] = global.CpapEdf.readEDF(c.files[t].buf);
-            /* A header stamp that is no calendar moment is the reason to state. The message named a
-               missing pressure channel for a set that held both. */
-            if (set[t] && !set[t].clock) badClock.push(c.files[t].name + ' ("' + set[t].startDate + ' ' + set[t].startTime + '")');
-          } catch (err) {
-            set[t] = null;
-            console.warn('readEDF failed for', c.files[t].name, err);
-          }
-        }
+    var files = Object.keys(EDF_FILES)
+      .sort()
+      .map(function (n) {
+        return EDF_FILES[n];
       });
+    var clusters = groupEdfFiles(files);
+    if (!clusters.length) throw new Error('no recognizable AirSense EDF files (expected *_BRP/PLD/SA2/EVE/CSL.edf)');
+    var sessions = [],
+      allSets = [],
+      badClock = [],
+      cache = [];
+    clusters.forEach(function (c) {
+      var set = {},
+        used = [];
+      FILE_TYPES.forEach(function (t) {
+        if (!c.files[t]) return;
+        set[t] = c.files[t].edf;
+        used.push(set[t]);
+        /* A header stamp that is no calendar moment is the reason to state. The message named a
+           missing pressure channel for a set that held both. */
+        if (!set[t].clock) badClock.push(c.files[t].name + ' ("' + set[t].startDate + ' ' + set[t].startTime + '")');
+      });
+      allSets.push(set);
+      // the same decoded files give the same session, so a drop that adds one night decodes no other again
+      var hit = SESSION_CACHE.filter(function (h) {
+        return (
+          h.files.length === used.length &&
+          h.files.every(function (f, i) {
+            return f === used[i];
+          })
+        );
+      })[0];
+      if (!hit) hit = { files: used, session: buildSession(set, (c.files.PLD || c.files.BRP || {}).name || null) };
+      cache.push(hit);
+      var sess = hit.session;
+      if (!sess) return;
       /* CPAP-CLOCK-CONSUMER §4 — DECLARE, never shift (board #9704). The session keeps the device axis
          (INV3/INV4); the alignment rides beside it. The therapy record is the one buildSessionFromEdf
          reads its clock from, so its start is the session's device start. */
       var _ther = set.PLD || set.BRP || set.SA2;
-      var _al = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
-      var sess = CpapDsp.buildSessionFromEdf(set, { fname: (c.files.PLD || c.files.BRP || {}).name || null });
-      if (sess) {
-        sess.clockAlignment = _al;
-        // Retain the raw 25 Hz BRP flow for the live-vs-SD comparator — APP-LAYER ONLY (not exported,
-        // no fixture/gate impact). One flow array per session on the loaded nights; used only when the
-        // user opts in to a live comparison. `recording` is the EDF recording_id (device identity).
-        var _bf = set.BRP && set.BRP.signals && set.BRP.signals['Flow.40ms'];
-        if (_bf && _bf.data && _bf.data.length && set.BRP.clock) {
-          sess._brpRaw = { values: _bf.data, fs: _bf.fs, t0Ms: set.BRP.clock.t0Ms, recording: set.BRP.recording };
-          // v1.1 — the DELIVERED-PRESSURE channel, retained beside flow. A real BRP.edf carries both
-          // (`_BRP_SPECS` = Flow.40ms + Press.40ms, verbatim from the AirSense 11 format), on the SD
-          // side AND on the EdfSink live side, so this needs no capture-host work: the channel was
-          // always there and the comparator was simply only ever handed flow.
-          var _bp = set.BRP.signals['Press.40ms'];
-          if (_bp && _bp.data && _bp.data.length) sess._brpRawPress = { values: _bp.data, fs: _bp.fs, t0Ms: set.BRP.clock.t0Ms, recording: set.BRP.recording };
-        }
-        sessions.push(sess);
-      }
+      sess.clockAlignment = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
+      sessions.push(sess);
     });
+    SESSION_CACHE = cache;
     if (!sessions.length)
       throw new Error(
         badClock.length
@@ -395,64 +513,49 @@ import { CpapRender } from './cpapdex-render.js';
           : 'no therapy session could be built (missing PLD/BRP pressure channel?)'
       );
     sessions.sort(_cpByStamp('t0Ms'));
-    // split sessions into nights on a >12 h gap
-    var groups = [],
-      cur = null;
-    sessions.forEach(function (s) {
-      // a session with no wall span (`endMs: null`) ends where it starts, as cpapdex-coimport.js reads it
-      var end = s.endMs != null ? s.endMs : s.t0Ms;
-      /* §∅ board decision #8297. `null - cur._lastEnd` is a large NEGATIVE number, so the gap test was
-         false and an undated session joined the group before it. Until the sort above moved to
-         absence-last it sorted FIRST and opened a group by accident; now it would merge into the last
-         dated night. A session with no stamp belongs to no dated night, so it always starts a new one. */
-      var _undated = !(typeof s.t0Ms === 'number' && isFinite(s.t0Ms));
-      if (!cur || _undated || s.t0Ms - cur._lastEnd > NIGHT_GAP_MS) {
-        cur = { ss: [], _lastEnd: end };
-        groups.push(cur);
-      }
-      cur.ss.push(s);
-      cur._lastEnd = Math.max(cur._lastEnd, end);
-    });
-    var nights = groups.map(function (g) {
-      var nn = CpapDsp.buildNight(g.ss);
+    var nights = CpapDsp.groupByNight(sessions).map(function (g) {
+      var nn = CpapDsp.buildNight(g);
       nn.clockAlignment = CpapDsp.nightClockAlignment(nn.sessions); // before the STR rule reads it
       return nn;
     });
+    // a set with events and no therapy file builds no session; `lost` counts the sets that no night can take
+    var lost = CpapDsp.attachEventOnlySets(nights, allSets);
     // STR.edf daily summary (CPAPDEX-STR-SUMMARY-INGEST): the device's own declared mode + RERA + CSR +
     // prescription. It carries no timestamp prefix and no FILE_TYPES suffix, so it never clustered into
     // a session above — parse it separately here and attach to matching nights (inferred mode untouched).
-    if (typeof CpapDsp.parseStrSummary === 'function') {
-      var strEntry = entries.filter(function (e) {
-        return /(^|[\\/])STR\.edf$/i.test(e.name);
-      })[0];
-      if (strEntry) {
-        try {
-          var strSummary = CpapDsp.parseStrSummary(global.CpapEdf.readEDF(strEntry.buf));
-          if (strSummary.length) CpapDsp.attachStrSummary(nights, strSummary);
-          // Phase C: pair any acquisition-evidence sidecars to the nights they describe (by day).
-          if (global._cpapAcqEvidence) CpapDsp.attachAcqEvidence(nights, global._cpapAcqEvidence);
-          // Link 4: apply the envelope's MEASURED clock offset to STR's device-time session
-          // boundaries — ADDITIVELY. Runs AFTER attachAcqEvidence, which is what supplies the offset.
-          CpapDsp.applyStrClockOffset(nights);
-        } catch (errStr) {
-          console.warn('STR.edf summary parse failed', errStr);
-        }
+    var strFile = files.filter(function (f) {
+      return /^STR\.edf$/i.test(f.name);
+    })[0];
+    var strError = null;
+    if (strFile)
+      try {
+        CpapDsp.attachStrSummary(nights, CpapDsp.parseStrSummary(strFile.edf));
+      } catch (errStr) {
+        strError = errStr && errStr.message ? errStr.message : String(errStr); // the nights stand without it
       }
-    }
-    return { nights: nights, clusters: clusters, sessions: sessions };
+    // Phase C: pair any acquisition-evidence sidecars to the nights they describe (by the night key).
+    CpapDsp.attachAcqEvidence(nights, ACQ_EVIDENCE);
+    // Link 4: apply the envelope's MEASURED clock offset to the session boundaries — ADDITIVELY. Runs
+    // AFTER attachAcqEvidence, which is what supplies the offset.
+    CpapDsp.applyStrClockOffset(nights);
+    nights.sort(_cpByStamp('t0Ms'));
+    return { nights: nights, clusters: clusters, sessions: sessions, strError: strError, eventOnlyUnplaced: lost };
   }
 
-  /* merge freshly-parsed nights into the accumulator (append flow; dedupe by t0Ms
-   within 30 s so re-dropping the same set doesn't double-count). */
-  function mergeNights(fresh) {
-    fresh.forEach(function (nn) {
-      var dup = LOADED_NIGHTS.some(function (ex) {
-        return ex.t0Ms != null && nn.t0Ms != null && Math.abs(ex.t0Ms - nn.t0Ms) < 30000;
-      });
-      if (!dup) LOADED_NIGHTS.push(nn);
+  /* The session that shares the most time with the live record, or the first one when none shares any
+     (the comparator then refuses the pair by its own overlap test). */
+  function longestOverlap(sessions, fromMs, toMs) {
+    var best = null,
+      bestMs = 0;
+    sessions.forEach(function (x) {
+      var r = x._brpRaw,
+        ms = Math.min(toMs, r.t0Ms + (r.values.length / r.fs) * 1000) - Math.max(fromMs, r.t0Ms);
+      if (ms > bestMs) {
+        bestMs = ms;
+        best = x;
+      }
     });
-    LOADED_NIGHTS.sort(_cpByStamp('t0Ms'));
-    return LOADED_NIGHTS;
+    return best || sessions[0];
   }
 
   /* read a FileList → route .edf (AirSense set) and .json (peer node-exports) */
@@ -472,13 +575,10 @@ import { CpapRender } from './cpapdex-render.js';
         '<div class="card"><div class="card-h">Live vs SD comparator</div><div class="qc-note">Add one BLE-captured BRP <code>.edf</code> to compare against the loaded SD night.</div></div>';
       return;
     }
-    var sd =
-      CURRENT &&
-      CURRENT.sessions &&
-      CURRENT.sessions.filter(function (x) {
-        return x && x._brpRaw;
-      })[0];
-    if (!sd) {
+    var withFlow = ((CURRENT && CURRENT.sessions) || []).filter(function (x) {
+      return x && x._brpRaw;
+    });
+    if (!withFlow.length) {
       chost.innerHTML =
         '<div class="card"><div class="card-h">Live vs SD comparator</div><div class="qc-note">Load a device SD night (with a BRP flow channel) first — that is the reference the live capture is compared against.</div></div>';
       return;
@@ -507,6 +607,8 @@ import { CpapRender } from './cpapdex-render.js';
           '<div class="card"><div class="card-h">Live vs SD comparator</div><div class="qc-note" style="color:var(--red)">the live file has no Flow.40ms channel — is it a BRP.edf?</div></div>';
         return;
       }
+      var liveT0 = live.clock ? live.clock.t0Ms : null;
+      var sd = liveT0 == null ? withFlow[0] : longestOverlap(withFlow, liveT0, liveT0 + (lf.data.length / lf.fs) * 1000);
       // v1.1 MULTI-CHANNEL. The set-building lives in CPAPCross.buildCompareSets (pure + gate-backed)
       // rather than here, so the WIRING is testable: an app closure that silently stopped handing over
       // the pressure channel would otherwise be invisible — every comparator test would stay green
@@ -565,9 +667,13 @@ import { CpapRender } from './cpapdex-render.js';
       }
     }
     function finish() {
-      if (entries.length)
+      if (entries.length) {
         handleEntries(entries); // EDF wins → normal (non-review) dashboard
-      else if (reviewPending) {
+        /* The other files of the drop have their own answer. A clock file that the page refused was
+           not named when the same drop carried an EDF file. */
+        var _st = $('status');
+        if (peerMsgs.length && _st) setStatus((_st.textContent ? _st.textContent + ' \u00b7 ' : '') + 'also read: ' + peerMsgs.join(' + '), /\berror\b/.test(_st.className || '') ? 'error' : '');
+      } else if (reviewPending) {
         // SELF-INGEST: CPAPDex own export → review-mode clinical view
         window._cpapReview = reviewPending;
         renderReview();
@@ -578,6 +684,7 @@ import { CpapRender } from './cpapdex-render.js';
           setStatus('Loaded ' + peerMsgs.join(' + ') + '. Now drop the AirSense .edf set to pair it.', 'busy');
           return;
         }
+        rebuildLoaded();
         renderResults();
         setStatus('Paired ' + peerMsgs.join(' + ') + ' to ' + LOADED_NIGHTS.length + ' night' + (LOADED_NIGHTS.length === 1 ? '' : 's') + '.');
       } else if (!unread.length) setStatus('Nothing in this drop could be loaded.', 'error');
@@ -591,7 +698,7 @@ import { CpapRender } from './cpapdex-render.js';
     edfs.forEach(function (f) {
       var rd = new FileReader();
       rd.onload = function () {
-        entries.push({ name: f.name, buf: rd.result });
+        entries.push({ name: f.name, buf: rd.result, modifiedMs: f.lastModified });
         done();
       };
       rd.onerror = function () {
@@ -660,8 +767,7 @@ import { CpapRender } from './cpapdex-render.js';
         // which would otherwise report a perfectly good sidecar as "unrecognized".
         if (parsed && parsed.acquisition_evidence && parsed.acquisition_evidence.session_id) {
           var _ev = parsed.acquisition_evidence;
-          global._cpapAcqEvidence = global._cpapAcqEvidence || {};
-          global._cpapAcqEvidence[_ev.session_id] = _ev;
+          ACQ_EVIDENCE[_ev.session_id] = _ev;
           peerMsgs.push('acquisition evidence');
           done();
           return;
@@ -1012,8 +1118,9 @@ import { CpapRender } from './cpapdex-render.js';
 
   /* CSV export: one flat row per loaded night (longitudinal summary, chrono order).
    Dates via CpapDsp.fmt* (Clock Contract); every cell via csvCell so an un-computed
-   metric is blank, never a fabricated 0. Oximetry columns come from the night's first
-   SpO₂-bearing session and stay blank on nights with no oximeter connected. */
+   metric is blank, never a fabricated 0. Oximetry columns come from the one session of the night
+   that carries SpO₂. They stay blank with no such session, and also with two or more of them,
+   because one session is not the night. The last column names the reason. */
   /* ∅ CTH-1 (Tern batch 248 F1) — `night.therapyHours` SUMS the sessions' wall spans, so the
      mask-off time inside a session is in it. The header printed it as "h therapy" and the CSV
      wrote it under "Therapy h": a night that recorded 2.0 h with the mask on for 1.0 h read as
@@ -1065,15 +1172,23 @@ import { CpapRender } from './cpapdex-render.js';
       'ODI (/hr)',
       'T90 (%)',
       'SpO2 Nadir (%)',
-      'SpO2 Mean (%)'
+      'SpO2 Mean (%)',
+      'SpO2 absent reason'
     ];
     var rows = [head];
     (nights || []).forEach(function (n) {
       var nm = n.metrics || {};
-      var s0 = (n.sessions || []).filter(function (s) {
+      var withOxi = (n.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
-      })[0];
-      var o = (s0 && s0.oximetry) || {};
+      });
+      var o = withOxi.length === 1 ? withOxi[0].oximetry : {};
+      var oWhy = [];
+      if (withOxi.length > 1) oWhy.push('more-than-one-session-with-oximetry');
+      else if (!withOxi.length)
+        (n.sessions || []).forEach(function (s) {
+          var w = (s.oximetry && s.oximetry.reason) || 'no-oximetry-lane';
+          if (oWhy.indexOf(w) < 0) oWhy.push(w);
+        });
       var on = nightMaskOn(n);
       rows.push([
         fmtDate ? fmtDate(n.t0Ms) : '',
@@ -1091,13 +1206,15 @@ import { CpapRender } from './cpapdex-render.js';
         o.odi,
         o.t90Pct,
         o.spo2Nadir,
-        o.spo2Mean
+        o.spo2Mean,
+        oWhy.join('; ') || null
       ]);
     });
     return rows;
   }
   /* CTH-1 END */
   function exportCSV() {
+    if (window._cpapReview) return; // the loaded export is on the page, not these nights
     var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
     if (!nights.length) return;
     var D = CpapDsp;
@@ -1197,8 +1314,7 @@ import { CpapRender } from './cpapdex-render.js';
     var again = $('newSetBtn');
     if (again)
       again.addEventListener('click', function () {
-        LOADED_NIGHTS = [];
-        CURRENT = null;
+        clearLoaded();
         if (global.CpapCoimport) global.CpapCoimport.reset();
         window._cpapReview = null;
         try {
@@ -1248,8 +1364,11 @@ import { CpapRender } from './cpapdex-render.js';
     nightHoursLine: nightHoursLine,
     summaryCsvRows: summaryCsvRows,
     groupEdfFiles: groupEdfFiles,
-    analyzeSet: analyzeSet,
-    mergeNights: mergeNights,
+    keepFile: keepFile,
+    keepFiles: keepFiles,
+    buildNights: buildNights,
+    longestOverlap: longestOverlap,
+    clearLoaded: clearLoaded,
     renderResults: renderResults,
     renderReview: renderReview,
     handleFileList: handleFileList,

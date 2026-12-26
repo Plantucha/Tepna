@@ -767,7 +767,7 @@
       "quality": {
         "sqi": 1,
         "sqiSessions": 1,
-        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only",
+        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only, weighted by their mask-on leak samples",
         "lowUsage": true,
         "truncatedSessions": 0
       },
@@ -1197,7 +1197,7 @@
       "quality": {
         "sqi": 1,
         "sqiSessions": 1,
-        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only",
+        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only, weighted by their mask-on leak samples",
         "lowUsage": true,
         "truncatedSessions": 0
       },
@@ -1627,7 +1627,7 @@
       "quality": {
         "sqi": 1,
         "sqiSessions": 1,
-        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only",
+        "sqiBasis": "leak-quality (1 − largeLeakFraction) — R7 separate from conf; mean over ASSESSED sessions only, weighted by their mask-on leak samples",
         "lowUsage": true,
         "truncatedSessions": 0
       },

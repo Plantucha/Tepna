@@ -3111,7 +3111,8 @@ function _o2AcqPanel(ev) {
   h += '<div class="acq-panel">';
   h += _chip('Validation', _v, _cls(_v, 'VALID', 'INVALID'));
   h += _chip('Completeness', _c, _cls(_c, 'COMPLETE', 'PARTIAL'));
-  h += _chip('Clock', ev.clock_status || UNK, ev.clock_status && ev.clock_status !== UNK ? 'good' : 'neutral');
+  // CRR-5 — only a clock that the device AND the host confirm earns the green chip.
+  h += _chip('Clock', ev.clock_status || UNK, ev.clock_status === 'device+host' ? 'good' : 'neutral');
   if (ev.sample_count != null) {
     var _exp = ev.expected_sample_count;
     h += _chip('Samples', ev.sample_count + (_exp != null && _exp !== UNK ? ' / ' + _exp + ' expected' : ' (expected ' + UNK + ')'), 'neutral');

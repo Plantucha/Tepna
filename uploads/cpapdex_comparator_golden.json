@@ -4,6 +4,8 @@
   "alignmentOffsetSec": 159,
   "clockOffsetSec": 159,
   "appliedLagSec": 0,
+  "appliedLagScore": 0.9999971926153938,
+  "lagSearchSec": 5,
   "scale": {
     "a": 0.9979073316098777,
     "b": -2.863065883672057e-7,
@@ -11,9 +13,9 @@
   },
   "scaleFarFromUnity": false,
   "blandAltman": {
-    "bias": 9.74895531342278e-8,
-    "loLoA": -0.002276592264319335,
-    "hiLoA": 0.0022767872434256036
+    "bias": -9.74895531342278e-8,
+    "loLoA": -0.0022767872434256036,
+    "hiLoA": 0.002276592264319335
   },
   "divergence": {
     "excursionFrac": 0,
