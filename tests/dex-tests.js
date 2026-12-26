@@ -1311,7 +1311,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
       );
 
       var els = {};
@@ -1990,6 +1990,89 @@
         var nScoped = realHypoQtcRead([], 500, 450, 470, 'M', { reason: null }).hypoQtcNote;
         T.ok('a scoped read says WHICH night held no low', nScoped.indexOf('on the ECG night') >= 0, 'note=' + JSON.stringify(nScoped));
         T.ok('…while an unscoped read still says the period', realHypoQtcRead([], 500, 450, 470, 'M').hypoQtcNote.indexOf('this period') >= 0);
+      }
+      /* 10 · THE DAWN CHART (glucodex-app.js `dawnChart`). The floor was fixed at 0, so a fall from the
+         nadir window to the morning window drew outside the picture and turned the axis over. The real
+         `lineChart` draws these legs; the stub of this harness draws nothing. */
+      var RU = env.GLUUI;
+      if (!(RU && RU.lineChart && RU.disp && typeof RU.disp.axis === 'function' && cap.dawnChart)) {
+        T.skip('the dawn chart is drawn by the real lineChart', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+      } else {
+        var keepUI = { lineChart: box.GLUUI.lineChart, COLORS: box.GLUUI.COLORS, axis: box.GluDisp.axis };
+        box.GLUUI.lineChart = RU.lineChart;
+        box.GLUUI.COLORS = RU.COLORS;
+        box.GluDisp.axis = RU.disp.axis;
+        var wasUnit = RU.disp.unit;
+        try {
+          RU.disp.set('mgdl');
+          var dDays = function (ds) {
+            return ds.map(function (d) {
+              return { delta: d };
+            });
+          };
+          var dPts = function (ds) {
+            return ds.map(function (d, i) {
+              return { x: i, y: d };
+            });
+          };
+          var dLabels = function (svg) {
+            return (svg.match(/text-anchor="end"[^>]*>[^<]+</g) || []).map(function (m) {
+              return m.replace(/^.*>/, '').replace('<', '');
+            });
+          };
+          var dYs = function (svg) {
+            var d = / d="(M[^"]*)" fill="none"/.exec(svg);
+            return d
+              ? d[1].split(' ').filter(function (_t, i) {
+                  return i % 2 === 1;
+                })
+              : null;
+          };
+          var dZero = function (svg) {
+            return (svg.match(/<line [^>]*\/>/g) || []).filter(function (l) {
+              return l.indexOf('stroke="' + RU.COLORS.dim + '"') >= 0;
+            });
+          };
+          /* the gradient id is random for each call; it is the one part that two equal pictures do not share */
+          var dNorm = function (svg) {
+            return svg.replace(/(id="|url\(#)g[a-z0-9]+/g, '$1G');
+          };
+          var xf = function (x) {
+            return 'd' + (x + 1);
+          };
+          var oldOpts = { W: 680, H: 130, ymn: 0, med: 20, yfmt: RU.disp.axis, xfmt: xf };
+          var rise = [12, 34, 25];
+          T.eq('a chart with no negative value is the picture it always was, byte for byte', dNorm(cap.dawnChart(dDays(rise), true)), dNorm(RU.lineChart(dPts(rise), RU.COLORS.amber, oldOpts)));
+          T.eq('…and so is a chart of equal zeros', dNorm(cap.dawnChart(dDays([0, 0, 0]), false)), dNorm(RU.lineChart(dPts([0, 0, 0]), RU.COLORS.teal, oldOpts)));
+          T.eq('…and neither holds a zero line', [dZero(cap.dawnChart(dDays(rise), true)).length, dZero(cap.dawnChart(dDays([0, 0, 0]), false)).length], [0, 0]);
+          var fall = cap.dawnChart(dDays([-25, -25, -25, -25]), false);
+          T.eq('four days of a fall of 25 give an axis from -25 up to 0', dLabels(fall), ['0', '-25']);
+          T.eq('…with the line on the floor of the plot, inside the picture', dYs(fall), ['106.0', '106.0', '106.0', '106.0']);
+          var zf = dZero(fall);
+          T.eq('…and one zero line at the top of the plot', [zf.length, zf[0] && / y1="([^"]*)"/.exec(zf[0])[1], zf[0] && / y2="([^"]*)"/.exec(zf[0])[1]], [1, '14.0', '14.0']);
+          T.ok('…which is solid, so it is not read as the dashed 20 mg/dL line', zf[0] && zf[0].indexOf('dasharray') < 0 && zf[0].indexOf('opacity') < 0, JSON.stringify(zf));
+          var mix = cap.dawnChart(dDays([-25, 30, -10]), true);
+          T.eq('a mixed series spans its smallest and its largest value', dLabels(mix), ['30', '-25']);
+          var my = (dYs(mix) || []).map(Number);
+          T.ok(
+            '…and every point is inside the plot',
+            my.length === 3 &&
+              my.every(function (y) {
+                return y >= 14 && y <= 106;
+              }),
+            JSON.stringify(my)
+          );
+          var mz = dZero(mix);
+          var mzY = mz[0] ? Number(/ y1="([^"]*)"/.exec(mz[0])[1]) : NaN;
+          T.ok('…with the zero line between the fall and the rise', mz.length === 1 && mzY > my[1] && mzY < my[0] && mzY < my[2], 'zero=' + mzY + ' ys=' + JSON.stringify(my));
+          T.eq('…and the dashed 20 mg/dL line stays', (mix.match(/stroke-dasharray="4 4"/g) || []).length, 1);
+          T.eq('a day with no difference is a hole and moves no end of the axis', dLabels(cap.dawnChart(dDays([-5, null, 10]), false)), ['10', '-5']);
+        } finally {
+          RU.disp.set(wasUnit);
+          box.GLUUI.lineChart = keepUI.lineChart;
+          box.GLUUI.COLORS = keepUI.COLORS;
+          box.GluDisp.axis = keepUI.axis;
+        }
       }
     });
 
