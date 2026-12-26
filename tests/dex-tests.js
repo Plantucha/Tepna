@@ -30679,12 +30679,25 @@
       /* Row 2026-12-26 · the whole number started at 1 ms², so 1.5 became 2 and 1.4 became 1. */
       T.eq('a band from 1 to 100 ms² keeps three figures', JSON.stringify([1, 1.4, 1.5, 12.64, 99.44].map(P.ppgBandMs2)), JSON.stringify([1, 1.4, 1.5, 12.6, 99.4]));
       T.eq('… and from 100 ms² it is a whole number, with no step at the limit', JSON.stringify([99.96, 100, 100.4, 1234.5].map(P.ppgBandMs2)), JSON.stringify([100, 100, 100, 1235]));
-      /* The total is the exact sum of the bands, so it can carry floating-point dust. The cell of the page drops it. */
-      var cellM = /\['Total power', (.*), 'ms²', ''\]/.exec((env.sources || {})['ppgdex-app.js'] || '');
-      T.ok('ANTI-VACUITY · the Total power cell was cut from ppgdex-app.js', !!cellM, 'the anchor stopped matching');
-      var cell = cellM ? new Function('fq', 'return ' + cellM[1] + ';') : function () {};
-      T.eq('the Total power cell shows no floating-point dust', cell({ totalPower: 0.1 + 0.2 + 40.3 }), 40.6);
-      T.eq('… and an absent total stays absent', JSON.stringify([cell({ totalPower: null }), cell({})]), '[null,null]');
+      /* Three bands with decimals can add up to 0.6000000000000001. Such a sum must occur in the walk, or the leg shows nothing. */
+      var dusty = 0,
+        clean12 = 0;
+      for (var amp = 1; amp <= 12; amp++) {
+        var wT = [],
+          wN = [];
+        for (var wi = 0, wAcc = 0; wi < 300; wi++) {
+          var wv = 900 + amp * Math.sin(2 * Math.PI * 0.25 * wAcc) + 0.7 * amp * Math.sin(2 * Math.PI * 0.1 * wAcc) + 0.4 * amp * Math.sin(2 * Math.PI * 0.02 * wAcc);
+          wT.push(wAcc);
+          wN.push(wv);
+          wAcc += wv / 1000;
+        }
+        var wF = P.lombScargle(wT, wN),
+          wSum = wF.vlf + wF.lf + wF.hf;
+        if (wSum !== Number(wSum.toPrecision(12))) dusty++;
+        if (wF.totalPower === Number(wSum.toPrecision(12))) clean12++;
+      }
+      T.ok('ANTI-VACUITY · a plain sum of the three bands carries floating-point dust', dusty > 0, String(dusty));
+      T.eq('the total power is that sum with no dust, at each of 12 amplitudes', clean12, 12);
       /* Tern #28471 · the bands of an epoch and their medians print one decimal, which gave 0.034 ms² as 0. */
       T.eq(
         'an epoch band below 10 ms² keeps three figures, and one from 10 ms² keeps one decimal',
@@ -30706,7 +30719,10 @@
         JSON.stringify(P.ppgRobustBands([bandRow(1, 2, 3), bandRow(1, 2, 3), bandRow(1, 2, null)])),
         '{"vlf":1,"lf":2,"hf":null,"tp":null}'
       );
-      T.eq('the epoch CSV of the page reads the same rule for its two bands', ((env.sources || {})['ppgdex-app.js'] || '').split(/DSP\.ppgEpochBandMs2\(e\.[lh]f\)/).length - 1, 2);
+      T.ok(
+        'the epoch CSV of the page prints LF and then HF, each by that rule',
+        /DSP\.ppgEpochBandMs2\(e\.lf\),\s*DSP\.ppgEpochBandMs2\(e\.hf\),\s*_round\(e\.lfhf/.test((env.sources || {})['ppgdex-app.js'] || '')
+      );
       T.eq('an EXACT 0 stays 0 — the variance floor sets the three bands to zero deliberately', P.ppgBandMs2(0), 0);
       T.eq('∅ a non-finite input refuses', JSON.stringify([P.ppgBandMs2(NaN), P.ppgBandMs2(Infinity), P.ppgBandMs2(null)]), JSON.stringify([null, null, null]));
       var dsT = [],
