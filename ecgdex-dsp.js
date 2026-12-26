@@ -2142,8 +2142,9 @@
   /* ∅ EQ-2 (Kestrel #12623) — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. `Math.round` published a
      0.498 ms² HF band as 0, and the reader then held a 0 band beside the finite `lfhf` that the same
      power produced. A 0 band also reads as the refusal `lombScargle` publishes under 12 intervals,
-     which is a different fact. The rule is PulseDex's `_pdBandMs2` (RX-1): three significant figures below
-     100 ms², and a whole ms² from there. The limit was 1 ms² once, and a band of 1.5 ms² then moved by
+     which is a different fact. The rule has the form of PulseDex's `_pdBandMs2` (RX-1). Here it keeps
+     three significant figures below 100 ms², and a whole ms² from there. The limit was 1 ms² once, and
+     a band of 1.5 ms² then moved by
      a third (row 2026-12-26-ecgdex-and-ppgdex-round-a-small-band-power-to-a-whole-number). Every
      caller keeps `tp` as the plain sum of the three published bands, so the Task-Force identity
      holds under a strict comparison.
