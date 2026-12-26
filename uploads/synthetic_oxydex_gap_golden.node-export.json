@@ -401,8 +401,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "d931cd5841d3",
-        "computeHash": "369c7c74471a"
+        "manifestHash": "73fa361af52b",
+        "computeHash": "07e925ef9702"
       },
       "evidence": {
         "envelopeRef": null,
@@ -430,8 +430,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "d931cd5841d3",
-        "computeHash": "369c7c74471a"
+        "manifestHash": "73fa361af52b",
+        "computeHash": "07e925ef9702"
       },
       "evidence": {
         "envelopeRef": null,
@@ -459,8 +459,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "d931cd5841d3",
-        "computeHash": "369c7c74471a"
+        "manifestHash": "73fa361af52b",
+        "computeHash": "07e925ef9702"
       },
       "evidence": {
         "envelopeRef": null,
@@ -488,8 +488,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "d931cd5841d3",
-        "computeHash": "369c7c74471a"
+        "manifestHash": "73fa361af52b",
+        "computeHash": "07e925ef9702"
       },
       "evidence": {
         "envelopeRef": null,
@@ -947,8 +947,7 @@
     "lcsp": {
       "lcspSec": 2699,
       "lcspMin": 45,
-      "lcspStartMin": 44,
-      "lcspLabel": "Moderate"
+      "lcspStartMin": 44
     },
     "poincare": {
       "sd1": 0.14,
@@ -1284,7 +1283,7 @@
     },
     "mos": {
       "mos": 2,
-      "mosLabel": "one or both at the lower limit"
+      "mosLabel": "one or both at or over the lower limit"
     },
     "ahiEst": {
       "ahiODI4": 2.2,
