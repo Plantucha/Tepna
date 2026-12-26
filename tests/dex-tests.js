@@ -11739,6 +11739,12 @@
       var up = U.lombScargle(constant(807.6923, 300));
       T.eq('PulseDex · the global peak is null, never 0.003 Hz in VLF', [up.peakHz, up.peakBand, up.peakBelowHF, up.respBelowHF].join(','), ',,false,false');
       T.ok('PulseDex · and the absent breath rate names its reason', /no spectral peak/.test(String(up.respRateReason)), String(up.respRateReason));
+      /* ∅ A series with a mean interval of 0 has no Nyquist of its own, so the calibration grid stops
+         at the HF edge and the VHF band is not whole. With `>= 0` the Nyquist is 1/0, the grid runs to
+         2 Hz and `vhf` is published as 0. The ledger excused that bound until 2026-12-26 (board #27088). */
+      var ue = U.lombScargle([]);
+      T.eq('PulseDex · an empty series has no VHF band, never 0', String(ue.vhf), 'null');
+      T.ok('PulseDex · …and the reason names the 0.400 Hz Nyquist of the fallback', /series Nyquist \(0\.400 Hz\)/.test(String(ue.vhfReason)), String(ue.vhfReason));
       T.ok('ECGDex · and the absent breath rate names its reason', /no spectral peak/.test(String(NODES[0].ls(constant(807.6923, 300)).respRateReason)), '');
       var pp = P.lombScargle(times(constant(807.6923, 300)), constant(807.6923, 300));
       T.eq('PpgDex · the two normalised shares are null, never 80 and 20 of nothing', [pp.lfnu, pp.hfnu, pp.respRateMethod].map(String).join(','), 'null,null,null');
@@ -87904,6 +87910,11 @@
         var out;
         out = G.detectClampSaturation([1, 2, 3]);
         T.eq('G.detectClampSaturation([1,2,3]) → "null"', JSON.stringify(out.floor), 'null');
+        /* No record at all is zero readings. The detector answers "unjudged" with the count and
+           reads no member: a loop that takes one pass over an absent list throws on its first read.
+           The ledger excused that loop bound by its text until 2026-12-26 (board #27088). */
+        out = G.detectClampSaturation(null);
+        T.eq('G.detectClampSaturation(null) is unjudged over 0 readings, and reads no member', [out.detected, out.reason, out.n].map(String).join(','), 'null,too-few-readings,0');
         out = G.coreMetrics('');
         T.eq('G.coreMetrics("") → "null" (zero readings carry no spread — §∅)', JSON.stringify(out.cv), 'null');
         /* GL-2 (A5) — this leg pinned `cv` 0 % over three zero cells, which is the best possible
@@ -120523,6 +120534,25 @@
       T.eq('only the one well-formed span is summed, so the null edge and the reversed row add nothing', bCov.blankMs, 2000);
       T.eq('the run count is every row handed over, the unusable ones included', bFlat.runs, BAD_SPANS.length);
       T.ok('ANTI-VACUITY · that share is above zero too, so a sum of 0 fails this leg as well', bFlat.value > 0);
+      /* 5a3 · A RESULT WITH NO DURATION HAS NO SPAN. `buildNodeExport` is public and takes a result a
+         caller built, so the table can meet a result with no `durSec`. The span is then null and the
+         two motion shares are absent. With `||` in the guard, `isFinite(null)` is true and the span
+         is published as 0 ms. The ledger excused that guard until 2026-12-26 (board #27088). */
+      var resNoDur = E.computeResult(
+        (function () {
+          var recN = E.parseECG(eq.input);
+          recN.deviceACC = accParsed.acc;
+          recN.accFs = accParsed.accFs;
+          return recN;
+        })(),
+        { rich: true }
+      );
+      resNoDur.durSec = null;
+      var tNoDur = E.buildNodeExport(resNoDur, { rich: true }).signalQuality || { channels: {} };
+      var nCov = (tNoDur.channels && tNoDur.channels.acc && tNoDur.channels.acc.coverage) || {};
+      T.eq('CONTROL · the blank runs are still summed on that result', nCov.blankMs, 3000);
+      T.eq('∅ a result with no duration publishes no motion span, never 0 ms', String(nCov.spanMs), 'null');
+      T.eq('∅ …and no covered share', String(nCov.value), 'null');
       var accAbs = tableOf(function (rec2) {
         rec2.deviceACC = accNoSc.acc;
         rec2.accFs = accNoSc.accFs;
