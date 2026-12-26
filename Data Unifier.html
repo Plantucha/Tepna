@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d7d2b9518e8e" data-compute-hash="14e99516e8c3"><head>
+<html lang="en" data-manifest-hash="655425034096" data-compute-hash="693acb0cf6dc"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-F4TzjtVAZhGprAXQmxSDDbUyNi6rn/VW9v9ETL8o2jg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JRnyVLOUbcmPZ7sLrwFVbx1+TjWBuy0tOUmWQEN0jH8=' 'sha256-JySgB+VsCptl8+xkhXacdGaUm8PEKazb/KnyPykhh9k=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-WYGw38tqzYRbwv5T8FzIXc4HsSP4Fy/TotWDxKn4tyU=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sGWyq2v334wmCCwFC+JD6m7oJ8u2r9CwbKgjjpalaps=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-579FX1a8W8ZN3tdmhMfXebBg6hb1UGwtJLifFUBIJbY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-H/oqjMH5ujw3AdaVMwoDQKLYi4z467hi8CNPiEeuoYk=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-Rwa38H8hSAISe68EvLbi2qtJB+P0bhTkoDaEHnZTZ9w=' 'sha256-TZzFFlq0dbzRjyihKZFalFSbzhH8bUrfZyaoh+E66Qw=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YzMXgXcp19AVVsmFC08y+e0RVv7juGRCHA8ZB0XAOqU=' 'sha256-Z0Tr91qItGVotxaA0Uv3rL6vrhbH3WzMb0mBU1wXSEw=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j5g6gIbAcu/WJ/zb6ZZpaKelk301+7HHa6L5NzB79Y4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sGWyq2v334wmCCwFC+JD6m7oJ8u2r9CwbKgjjpalaps=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI=' 'sha256-xNmlHSBAlcqNqOAsMgCCZ9fQn5pbrm9QhK6yAh1xIgs=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -2044,10 +2044,10 @@
   // boundary, and recompute a unit-safe Stress Index. Returns a small audit.
   function applyBaevskyGuard(rows) {
     var Q = root.DexUnits;
-    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, refused: 0, msNormalized: 0, total: rows.length };
+    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, settled: 0, refused: 0, msNormalized: 0, total: rows.length };
     if (!(Q && Q.guardBaevsky)) return audit; // degrade gracefully if quantity.js isn't loaded
     rows.forEach(function (r) {
-      var g = Q.guardBaevsky(r._mode, r._mxdmn);
+      var g = Q.guardBaevsky(r._mode, r._mxdmn, r._meanRR);
       var si = Q.baevskySI(r._amo50, g.modeS, g.mxdmnS);
       r._baevsky = { modeS: g.modeS, mxdmnS: g.mxdmnS, si: si, assumedMs: g.assumedMs, flagged: g.flagged };
       /* A refused row has no index: the unit of its MxDMn is not settled. The refusal and its reason
@@ -2056,8 +2056,13 @@
         r._baevsky.refused = g.refused;
         r._baevsky.reason = g.reason;
       }
-      if (g.assumedMs) audit.msNormalized++;
-      if (g.refused) audit.refused++;
+      if (g.assumedMs && si != null) audit.msNormalized++; // the warning is about the index, so the row must have one
+      // With no Mode there is no index to refuse, so that row is not counted (as `_siRefused` in hrvdex-dsp.js).
+      if (g.refused) {
+        if (r._mode != null) audit.refused++;
+      } else if (g.settledBy === 'mode') {
+        if (si != null) audit.settled++; // a settled unit is not a value outside its range
+      }
       // The warning says that an index is surfaced. An absent Mode or MxDMn gives none, so it is not counted.
       else if (g.flagged && si != null) audit.flagged++;
     });
@@ -2115,7 +2120,10 @@
       if (ba.applied) {
         if (ba.msNormalized) prov.warnings.push('Baevsky guard: ' + ba.msNormalized + '/' + ba.total + ' row(s) had ms-scale Mode/MxDMn normalized to seconds before the Stress Index.');
         if (ba.refused)
-          prov.warnings.push('Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with Mode in milliseconds — the unit of MxDMn is not settled, so no Stress Index.');
+          prov.warnings.push(
+            'Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 and no Mode or Mean RR that settles its unit — the unit of MxDMn is not settled, so no Stress Index.'
+          );
+        if (ba.settled) prov.warnings.push('Baevsky guard: ' + ba.settled + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3, read as seconds because Mode is in seconds.');
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
@@ -2425,6 +2433,11 @@
          parsed and then thrown away, which is the shape #4413 paid for one node over: a sidecar wired
          into one road and absent from the other. Present only when a sidecar parsed, so a drop without
          one builds a byte-identical frame. */
+      /* THE PARSED RECORD ITSELF CROSSES THE BOUNDARY (Tern #25259). `PpgDex.compute()` uses it when
+         `samples.ch` is still the channel list of this record, so no key of the parse is lost on
+         this road. It is not enumerable: the record holds functions, and a structured copy of the
+         frame must not fail on it. A copy thus loses the record, and `compute()` then says so. */
+      Object.defineProperty(frame, 'parsedRec', { value: rec, enumerable: false, writable: true, configurable: true });
       if (rec.seamsSidecar) {
         frame.seamsSidecar = rec.seamsSidecar;
         frame.recordedSeams = rec.recordedSeams;
@@ -2634,6 +2647,11 @@
          parsed and then thrown away, which is the shape #4413 paid for one node over: a sidecar wired
          into one road and absent from the other. Present only when a sidecar parsed, so a drop without
          one builds a byte-identical frame. */
+      /* THE PARSED RECORD ITSELF CROSSES THE BOUNDARY (Tern #25259). `PpgDex.compute()` uses it when
+         `samples.ch` is still the channel list of this record, so no key of the parse is lost on
+         this road. It is not enumerable: the record holds functions, and a structured copy of the
+         frame must not fail on it. A copy thus loses the record, and `compute()` then says so. */
+      Object.defineProperty(frame, 'parsedRec', { value: rec, enumerable: false, writable: true, configurable: true });
       if (rec.seamsSidecar) {
         frame.seamsSidecar = rec.seamsSidecar;
         frame.recordedSeams = rec.recordedSeams;
@@ -4440,11 +4458,12 @@
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+       guardBaevsky(mode, mxdmn, meanRR?) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
                                      mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged,
-                                     refused, reason }
+                                     refused, settledBy, reason }
      `flagged` = the post-conversion value is outside a plausible RR range
-     ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
+     ([0.05, 3.0] s), or the unit of MxDMn came from `settledBy` → surface
+     (never silently use), per the epistemic creed. `reason` says which. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
   var RR_MIN_S = 0.05,
     RR_MAX_S = 3.0;
@@ -4492,27 +4511,54 @@
      From DISP_MS_THRESHOLD up to below this limit, an MxDMn is a possible value in either unit: 1.2
      is a max-min of 1.2 s or of 1.2 ms. The dispersion guard alone read it as milliseconds, so Mode
      0.8 with MxDMn 0.7 (AMo50 40) gave an SI of 35,714 for 35.7, and MxDMn 1.2 gave 20,833 with no
-     flag. Mode is an RR magnitude, and its unit is never in doubt. A seconds Mode reads the MxDMn as
+     flag. Mode is an RR magnitude, and the unit of a plausible one is never in doubt. A seconds Mode reads the MxDMn as
      seconds, with the flag. A milliseconds Mode cannot settle it, because a known file form sends
      Mode in ms and MxDMn in s (Kestrel #20346, Ibis #20342): the guard gives no MxDMn and a named
-     refusal. The limit 3 is Tern's (#20370 part 3). With no Mode the old reading stays; that case
-     is the row 2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode. */
+     refusal. The limit 3 is Tern's (#20370 part 3).
+     2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode — WITH NO MODE, MEAN RR SETTLES IT. There is no
+     index then, but MxDMn / Mean RR still needs the unit, and Mean RR is an RR interval too. The same
+     rule applies. A plausible Mode comes first. A Mode outside the plausible RR range (0, 5 or 5000)
+     settles nothing, so its row takes the path of Mean RR (QB-1, Tern #26398). With no plausible Mode
+     and no plausible Mean RR, the band gives no MxDMn and a named refusal. */
   var BAEVSKY_MXDMN_UNSETTLED_BELOW = 3;
-  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-ms-mode';
+  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-';
 
-  function guardBaevsky(mode, mxdmn) {
+  function guardBaevsky(mode, mxdmn, meanRR) {
     /* Mode IS an RR magnitude (the most-frequent RR interval) — the RR guard is right for it.
        MxDMn is a dispersion (max−min of RR) — the RR guard misread every real MxDMn < 10 ms as
        seconds (d_csi 1000× high, verdict inverted with NO flag; d_si 1000× low). Each operand gets
        the guard for the quantity it actually is. */
     var m = asSecondsRR(mode),
       x = asSecondsDispersion(mxdmn),
-      refused = null;
-    if (m.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
-      if (m.assumedMs) {
+      rr = asSecondsRR(meanRR),
+      byMode = !m.flagged,
+      witness = byMode ? m : rr,
+      witnessName = byMode ? 'mode' : 'mean-rr',
+      modeImplausible = m.valueS != null && m.flagged,
+      refused = null,
+      settledBy = null,
+      why = null;
+    if (x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
+      if (witness.flagged || witness.assumedMs) {
         x = { valueS: null, assumedMs: false, flagged: true };
-        refused = BAEVSKY_MXDMN_UNSETTLED;
-      } else x = { valueS: mxdmn, assumedMs: false, flagged: true };
+        if (!witness.flagged) {
+          refused = 'ms-' + witnessName;
+          why = 'the ' + (byMode ? 'Mode' : 'Mean RR') + ' of its row is in milliseconds';
+        } else if (modeImplausible) {
+          refused = 'implausible-mode';
+          why = 'the Mode of its row is not plausible, and no plausible Mean RR stands beside it';
+        } else if (rr.valueS != null) {
+          refused = 'implausible-mean-rr';
+          why = 'its row has no Mode, and the Mean RR is not plausible';
+        } else {
+          refused = 'absent-mode-and-mean-rr';
+          why = 'its row has no Mode and no Mean RR';
+        }
+        refused = BAEVSKY_MXDMN_UNSETTLED + refused;
+      } else {
+        x = { valueS: mxdmn, assumedMs: false, flagged: true };
+        settledBy = witnessName;
+      }
     }
     return {
       modeS: m.valueS,
@@ -4528,11 +4574,15 @@
       modeFlagged: m.flagged,
       mxdmnFlagged: x.flagged,
       refused: refused,
+      settledBy: settledBy, // 'mode' or 'mean-rr' when that interval gave MxDMn its unit, else null
+      /* QB-2 — a unit that an interval settled is not a value outside its range, so each has its own text. */
       reason: refused
-        ? 'Baevsky MxDMn between 0.5 and 3 with Mode in milliseconds — its unit is not settled, so no index'
-        : m.flagged || x.flagged
-          ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
-          : null
+        ? 'Baevsky MxDMn between 0.5 and 3, and ' + why + ' — its unit is not settled, so no index'
+        : settledBy && !modeImplausible
+          ? 'Baevsky MxDMn between 0.5 and 3 is in seconds, because the ' + (byMode ? 'Mode' : 'Mean RR') + ' of its row is in seconds'
+          : m.flagged || x.flagged
+            ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
+            : null
     };
   }
 
@@ -19907,12 +19957,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         out.malformed = true;
         continue;
       }
-      var first = +c[3];
-      var n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample. The start is a whole number, 0 or more. The count
+         is a whole number, 1 or more. A row that states anything else is malformed. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      var first = +c[3];
+      var n = +c[4];
       var ch = (c[1] || '').trim();
       var row = { stream: ch, value: +c[2], first: first, n: n };
       out.rows.push(row);
@@ -24465,7 +24518,7 @@ __exports.OxyDex = window.OxyDex;
       // threshold). A ms-unit vendor export silently mis-scaled d_si by up to 10⁶× here before
       // (divides by BOTH Mode·MxDMn) — SIGNAL-ADAPTER-AND-FRONTIER §6/§8 #1, -III §1. Falls back
       // to the original unguarded math ONLY if quantity.js isn't loaded (DexUnits is canonical).
-      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn) : null;
+      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn, r._meanRR) : null;
       if (_baev) {
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
@@ -24479,7 +24532,10 @@ __exports.OxyDex = window.OxyDex;
         if (_baev.modeAssumedMs) r._siMsMode = true;
         if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // A refusal names itself; written only when it fires, so every other night keeps its bytes.
-        if (_baev.refused) r._siRefused = _baev.refused;
+        // With no Mode there is no index to refuse: the MxDMn ratio is what goes.
+        if (_baev.refused && r._mode != null) r._siRefused = _baev.refused;
+        else if (_baev.refused) r._ratioRefused = _baev.refused;
+        if (_baev.settledBy) r._mxdmnSettledBy = _baev.settledBy; // which interval gave MxDMn its unit
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr
@@ -27592,6 +27648,7 @@ __exports.HRVDex = window.HRVDex;
        · read, no row, basis known  → { seams: 0, examined: m, reason: null }      — a MEASURED zero
        · read, rows placed          → { seams: n, examined: m, placed: p, reason: null }
        · read, rows off the axis    → { seams: n, placed: p, reason: 'seams-unplaced-on-axis' }
+       · no mark of a sidecar       → { seams: null, reason: 'seam-sidecar-unreadable' } — see below
      `seams` counts the DECIDABLE rows, placed or not, because the file recorded them either way;
      `placed` is what reached the refusal, and the two differing is itself the finding.
 
@@ -27609,9 +27666,38 @@ __exports.HRVDex = window.HRVDex;
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
+  /* SM-1 (Tern #26544) — A SIDECAR THAT NOBODY COULD READ IS NOT A MEASURED ZERO. The text `junk`,
+     an HTML page and a cut first line all parse to an object with no row, and the last arm of the
+     state function then published `seams: 0` about a file that said nothing. The rule has FOUR
+     marks, and all four must be absent: no parameter line, no column header, no final line and no
+     data row. `sawHeader` alone is not the rule, because an old file can have rows and no header.
+     The stream, the bound and the examined count are read too: the parser fills them only from one
+     of the four marks, but the frame road can hand over an object that an older build made, with
+     those keys and without `params`. Such an object keeps the reading it has today.
+     A sidecar with a header and no row keeps its measured 0. */
+  function _pdSeamSidecarUnreadable(sc) {
+    return (
+      !sc.params &&
+      !sc.stream &&
+      !sc.sawHeader &&
+      !(sc.sessions && sc.sessions.length) &&
+      sc.seamsReported == null &&
+      sc.examined == null &&
+      sc.boundMs == null &&
+      !sc.dataRows &&
+      !(sc.rows && sc.rows.length)
+    );
+  }
   function _pdSeamState(src, placed, unplaced) {
     const sc = src && src._seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'no-seam-sidecar' };
+    /* Before the basis arm: that arm would name `seam-basis-no-device-clock`, which is a statement
+       about a stream this file never named. A borrowed reason is the same fault as a borrowed zero. */
+    if (_pdSeamSidecarUnreadable(sc)) {
+      /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
+         file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
+      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'seam-sidecar-unreadable' };
+    }
     if (sc.placedNone) {
       return {
         seams: null,
@@ -29943,7 +30029,7 @@ __exports.HRVDex = window.HRVDex;
            ruling exists to forbid. `seams: null` with `seamsReason: 'no-seam-sidecar'` is the honest
            shape of a night nobody recorded seams for. The vocabulary is pre-stated and closed —
            `no-seam-sidecar`, `seam-rows-unplaced`, `seams-unplaced-on-axis`,
-           `seam-basis-no-device-clock`, or `null` beside a measured count — and the same keys ECGDex,
+           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, or `null` beside a measured count — and the same keys ECGDex,
            PpgDex and MotionDex publish, plus this node's `seamsFlatRows` (see `_pdSeamState`). */
         validity: {
           seams: _vSeam.seams,
@@ -35451,12 +35537,16 @@ __exports.GlucoDex = window.GlucoDex;
         out.malformed = true;
         continue;
       }
-      const first = +c[3];
-      const n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample, under rule `sidecar`, and it blanked live signal.
+         The start is a whole number, 0 or more. The count is a whole number, 1 or more. A row that
+         states anything else is malformed: a damaged sidecar blanks less, it never invents a run. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      const first = +c[3];
+      const n = +c[4];
       const ch = (c[1] || '').trim();
       const row = { stream: ch, value: +c[2], first: first, n: n };
       out.rows.push(row);
@@ -36177,7 +36267,7 @@ __exports.GlucoDex = window.GlucoDex;
   /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
   function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
-    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
     const stamps = [];
@@ -36187,7 +36277,23 @@ __exports.GlucoDex = window.GlucoDex;
         out.unplaced++;
         continue;
       }
+      /* A SEAM FROM BEFORE THE RECORD IS NOT A SEAM OF THE RECORD (Tern #25055, D18). The walk below
+         puts each stamp on the first sample at or after it, so a stamp from 2 h before the file
+         landed on sample 0 and refused a good record. Such a stamp is unplaced and has its own
+         count. A stamp equal to the first sample is placed and gives no index: no sample is before
+         it, so the record is one stretch. `startMs` is the first sample of the WHOLE record; an
+         edge object of an older build has none and keeps its former reading. */
+      const startMs = edgeMs ? (isFinite(edgeMs.startMs) ? edgeMs.startMs : null) : t0Ms + relSec[0] * 1000;
+      if (startMs != null && tMs < startMs) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
+        out.placed++;
+        continue;
+      }
+      if (!edgeMs && tMs === startMs) {
         out.placed++;
         continue;
       }
@@ -36218,6 +36324,7 @@ __exports.GlucoDex = window.GlucoDex;
        · read, no row at all      → { seams: 0, examined: m, reason: null }       — a MEASURED zero
        · read, rows off the axis  → { seams: n, placed: p, reason: 'seams-unplaced-on-axis' }
        · foreign stream declared  → { seams: null, sidecarStream: s, reason: 'seam-foreign-stream' }
+       · no mark of a sidecar     → { seams: null, reason: 'seam-sidecar-unreadable' } — see below
      `seams` counts every row this reader kept, placed or not, because the FILE recorded them either
      way; `placed` is what reached the refusal, and the two differing is itself the finding. */
   /* `deviceAxis` carries the sidecar header's own `device_axis=` token through every state above,
@@ -36229,9 +36336,36 @@ __exports.GlucoDex = window.GlucoDex;
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
-  function _ppgSeamState(rec, placed, unplaced) {
+  /* SM-1 (Tern #26544) — A SIDECAR THAT NOBODY COULD READ IS NOT A MEASURED ZERO. The text `junk`,
+     an HTML page and a cut first line all parse to an object with no row, and the last arm of the
+     state function then published `seams: 0` about a file that said nothing. The rule has FOUR
+     marks, and all four must be absent: no parameter line, no column header, no final line and no
+     data row. `sawHeader` alone is not the rule, because an old file can have rows and no header.
+     The stream, the bound and the examined count are read too: the parser fills them only from one
+     of the four marks, but the frame road can hand over an object that an older build made, with
+     those keys and without `params`. Such an object keeps the reading it has today.
+     A sidecar with a header and no row keeps its measured 0. */
+  function _ppgSeamSidecarUnreadable(sc) {
+    return (
+      !sc.params &&
+      !sc.stream &&
+      !sc.sawHeader &&
+      !(sc.sessions && sc.sessions.length) &&
+      sc.seamsReported == null &&
+      sc.examined == null &&
+      sc.boundMs == null &&
+      !sc.dataRows &&
+      !(sc.rows && sc.rows.length)
+    );
+  }
+  function _ppgSeamState(rec, placed, unplaced, beforeStart) {
     const sc = rec && rec.seamsSidecar;
     if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: (rec && rec.seamsSidecarErr) || 'no-seam-sidecar' };
+    if (_ppgSeamSidecarUnreadable(sc)) {
+      /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
+         file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
+      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, reason: 'seam-sidecar-unreadable' };
+    }
     if (sc.placedNone) {
       return {
         seams: null,
@@ -36271,6 +36405,9 @@ __exports.GlucoDex = window.GlucoDex;
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      /* Of the unplaced rows, those whose stamp is before the first sample of the record (D18). They
+         are seams of an earlier stretch of the stream. Null when the caller did not count them. */
+      unplacedBeforeStart: beforeStart != null ? beforeStart : null,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       /* A ROW THAT REACHED NO SAMPLE IS NOT A SEAM THAT REFUSED ANYTHING, and `reason: null` beside a
          non-zero `seams` would read as "the refusal ran". Named rather than left to `placed`, because
@@ -36341,14 +36478,23 @@ __exports.GlucoDex = window.GlucoDex;
     const n = hostMs.length;
     const endI = [];
     let step = null;
-    for (let i = 1; i < n; i++) {
-      const d = hostMs[i] - hostMs[i - 1];
-      if (step !== null && Math.abs(d - step) >= RAW_SPLIT_MS) {
-        endI.push(i - 1);
-        step = null;
-      } else step = d;
+    /* A row with no stamp (NaN) ends no reply and starts none (D19): the step is read between
+       stamped rows, for each row between them. With every row stamped this is the former loop. */
+    let last = -1;
+    for (let i = 0; i < n; i++) {
+      if (!isFinite(hostMs[i])) continue;
+      if (last >= 0) {
+        /* The WHOLE difference is compared, not the step for each row (Tern #25122). A division
+           first halves an edge of 3 to 6 ms behind one unstamped row, and two replies become one. */
+        const d = hostMs[i] - hostMs[last];
+        if (step !== null && Math.abs(d - (i - last) * step) >= RAW_SPLIT_MS) {
+          endI.push(last);
+          step = null;
+        } else step = d / (i - last);
+      }
+      last = i;
     }
-    if (n) endI.push(n - 1);
+    if (last >= 0) endI.push(last);
     const m = endI.length;
     if (m < RAW_MIN_REPLIES) return { ok: false, reason: m + ' replies, below the ' + RAW_MIN_REPLIES + ' a running median needs' };
     /* The rate is the rows over the time of the replies whose spacing is near the median spacing: the
@@ -36430,6 +36576,7 @@ __exports.GlucoDex = window.GlucoDex;
       ch2 = [],
       amb = [];
     const nsArr = []; // BigInt deltas avoided — store as Number of (ns - ns0)/1 via BigInt math
+    let rawHostNoStamp = 0; // rows of `rawHostMs` whose host stamp did not parse (D19)
     const rawHostMs = []; // one host stamp per row, kept for the ring's raw file alone (`ringRawAxis`)
     let rawSec = '',
       rawSecMs = NaN;
@@ -36473,6 +36620,7 @@ __exports.GlucoDex = window.GlucoDex;
     /* The headerless layout, locked ONCE by the vote above. `tailVoted` records that the ballot already
        ran, so a file whose head holds no resolvable row does not re-run it per row. */
     let tailCols = /** @type {any} */ (null);
+    let lastKeptLi = -1; // line index of the last row that the main loop kept, for `_ppgLastTs`
     let tailLock = null,
       tailVoted = false,
       tailVoteRows = 0,
@@ -36605,6 +36753,7 @@ __exports.GlucoDex = window.GlucoDex;
         drop.ambient++;
         continue;
       }
+      lastKeptLi = li;
       ch0.push(v0);
       if (pc.chIdx.length >= 2) ch1.push(v1);
       if (pc.chIdx.length === 3) ch2.push(v2);
@@ -36623,8 +36772,23 @@ __exports.GlucoDex = window.GlucoDex;
           rawSec = sec;
           rawSecMs = at ? at.tMs : NaN;
         }
-        const frac = p[0].length === 19 ? 0 : p[0].charCodeAt(19) === 46 ? Number('0' + p[0].slice(19)) * 1000 : NaN;
-        if ((cell === '' || cell === '0') && isFinite(rawSecMs + frac)) rawHostMs.push(rawSecMs + frac);
+        /* THE ZONE LEAVES BEFORE THE FRACTION IS READ (Tern #25275, Plover #25270). With a zone the
+           text after second 19 is `.123+02:00`, and `Number` gave NaN, so the file kept no row stamp.
+           The rate then came from the two end stamps, and that road looks for no gap: a recording
+           with a hole of 310 s went out at half its rate. The stamp is floating wall-clock time, so
+           the zone adds nothing to it here. */
+        const tail = p[0].length === 19 ? '' : p[0].slice(19).replace(/(?:Z|[+-]\d\d:?\d\d)$/, '');
+        const frac = tail === '' ? 0 : tail.charCodeAt(0) === 46 ? Number('0' + tail) * 1000 : NaN;
+        /* ONE UNREADABLE STAMP DOES NOT END THE COLLECTION (Tern #25055, D19). The row keeps its
+           place with no stamp, and the count is published. Before, the list stopped at that row, so
+           the file lost the gap check of the host-span arm and the low-rate refusal of the ring. */
+        if (cell === '' || cell === '0') {
+          if (isFinite(rawSecMs + frac)) rawHostMs.push(rawSecMs + frac);
+          else {
+            rawHostMs.push(Number.NaN);
+            rawHostNoStamp++;
+          }
+        }
       }
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
@@ -36871,16 +37035,27 @@ __exports.GlucoDex = window.GlucoDex;
        are the values the main loop RESOLVED, so a single-column finger file is filtered on its own
        layout rather than the Verity's. §P1 removed the per-row parseTimestamp because it was ~half of
        parsePPG's cost; this keeps that win — one backward scan, ≤40 rows on a real file. */
+    /* THE SCAN STARTS AT THE LAST ROW THAT THE MAIN LOOP KEPT, AND APPLIES EACH COLUMN TEST OF THAT
+       LOOP (Tern #25259, L2). It tested the field count and channel 0 only, so a last row that the
+       loop dropped for a bad companion column gave the end stamp. Made-up input: 60 s of rows, then
+       one row 600 s later with `junk` in channel 1. `endEpochMs` was 660 s after `t0Ms`. */
     let _lastTsMemo;
     const _ppgLastTs = () => {
       if (_lastTsMemo !== undefined) return _lastTsMemo;
       let t = null;
-      for (let li = lines.length - 1; li >= 0 && !t; li--) {
+      const lc = pcols || tailCols;
+      for (let li = lastKeptLi; li >= 0 && !t; li--) {
         const line = lines[li].trim();
         if (!line) continue;
         const p = line.split(';');
         if (p.length < minFields) continue;
         if (!isFinite(parseFloat(p[ch0Col]))) continue;
+        if (lc) {
+          let bad = false;
+          for (let k = 1; k < lc.chIdx.length; k++) if (!isFinite(parseFloat(p[lc.chIdx[k]]))) bad = true;
+          if (lc.amb >= 0 && !isFinite(parseFloat(p[lc.amb]))) bad = true;
+          if (bad) continue;
+        }
         t = parseTimestamp(p[0]);
       }
       _lastTsMemo = t;
@@ -36923,7 +37098,7 @@ __exports.GlucoDex = window.GlucoDex;
         for (let i = 0; i < deltas.length; i++) if (deltas[i] === md) same++;
         quantizedShare = same / deltas.length;
       }
-    } else if (rawHostMs.length === n && n > 1) {
+    } else if (rawHostMs.length === n && n - rawHostNoStamp > 1) {
       /* ── F2 · A DEAD COUNTER SENT THE RATE TO THE HOST SPAN, AND THE AXIS WAS DRAWN OVER A HOLE ──
          Every device delta is zero here, so that column is not a clock and the host stamps are the
          only timing this file carries. The arm below spanned the FIRST and LAST stamp and published
@@ -36939,20 +37114,33 @@ __exports.GlucoDex = window.GlucoDex;
          outweighs the rest of the span REFUSES, because the rows are then two stretches.
          The stamps are `rawHostMs`, collected in the row loop for exactly the rows this parse
          accepted, so the arm costs one pass and no second read of the file. */
-      const spanMs = rawHostMs[n - 1] - rawHostMs[0];
+      /* THE CHECK RUNS OVER THE STAMPED ROWS (Tern #25055, D19). `stamped` holds their row numbers.
+         Between two stamped rows the rows with no stamp take the median step for each row, so a
+         run of unstamped rows is not read as a hole and a real hole between them is. With every
+         row stamped each figure below is the former one. */
+      const stamped = [];
+      for (let i = 0; i < n; i++) if (isFinite(rawHostMs[i])) stamped.push(i);
+      const i0 = stamped[0],
+        iL = stamped[stamped.length - 1];
+      const spanMs = rawHostMs[iL] - rawHostMs[i0];
       if (spanMs > 0) {
-        const cand = ((n - 1) * 1000) / spanMs;
+        const cand = ((iL - i0) * 1000) / spanMs;
+        const steps = [];
+        for (let q = 1; q < stamped.length; q++) steps.push((rawHostMs[stamped[q]] - rawHostMs[stamped[q - 1]]) / (stamped[q] - stamped[q - 1]));
+        const medStep = rawHostNoStamp > 0 ? median(steps) : 0;
         let drawMaxMs = 0,
           drawAtRow = 0,
           maxGapMs = 0,
           gapAtRow = 0;
-        for (let i = 1; i < n; i++) {
-          const dev = Math.abs(rawHostMs[i] - rawHostMs[0] - (i * spanMs) / (n - 1));
+        for (let q = 1; q < stamped.length; q++) {
+          const i = stamped[q],
+            pv = stamped[q - 1];
+          const dev = Math.abs(rawHostMs[i] - rawHostMs[i0] - ((i - i0) * spanMs) / (iL - i0));
           if (dev > drawMaxMs) {
             drawMaxMs = dev;
             drawAtRow = i;
           }
-          const gap = rawHostMs[i] - rawHostMs[i - 1];
+          const gap = rawHostMs[i] - rawHostMs[pv] - (i - pv - 1) * medStep;
           if (gap > maxGapMs) {
             maxGapMs = gap;
             gapAtRow = i;
@@ -37110,7 +37298,9 @@ __exports.GlucoDex = window.GlucoDex;
     };
     const hostAx =
       axisAnchors.length < CK_AXIS_MIN_ANCHORS
-        ? { ok: false, reason: `post-resync segment carries ${axisAnchors.length} anchor(s), below the ${CK_AXIS_MIN_ANCHORS} an axis needs` }
+        ? /* The reason names a resync only where the parse dropped anchors at one (Tern #25259, L1).
+             A short clean record has no resync, so the text names the record. */
+          { ok: false, reason: `${preResyncAnchorsDropped > 0 ? 'post-resync segment' : 'the record'} carries ${axisAnchors.length} anchor(s), below the ${CK_AXIS_MIN_ANCHORS} an axis needs` }
         : typeof DexClock !== 'undefined' && DexClock.hostAxis
           ? DexClock.hostAxis(axisAnchors, {})
           : { ok: false, reason: 'no clock spine in this bundle' };
@@ -37555,6 +37745,9 @@ __exports.GlucoDex = window.GlucoDex;
          and F3), `counterBadRows` a cell whose arithmetic failed. */
       counterAbsentRows: nsAbsentRows,
       counterBadRows: nsBadRows,
+      /* Rows whose host stamp did not parse, of the rows that had to give one (D19). Null where the
+         stamps were not collected: a file with a live counter needs none, so nobody counted. */
+      hostStampAbsentRows: rawHostMs.length === n ? rawHostNoStamp : null,
       // API sweep F012 — rows placed on the device axis from their counted neighbours, not read.
       relSecFilledRows,
       // WHICH ESTIMATOR PRODUCED `fs`, and the host-span arm's own measurement where it ran.
@@ -39537,7 +39730,12 @@ __exports.GlucoDex = window.GlucoDex;
         runBad = 0;
       }
       let bad = false;
-      if (v < 300 || v > 2000) bad = true;
+      /* ∅ A value that is not a finite number is no interval (Tern #24935 D1). `NaN < 300` and
+         `NaN > 2000` are both false, and so is the ectopy test, so it passed as a kept beat and went
+         into the reference: the next real jump then compared against `NaN` and was kept too. It is
+         dropped with flag 1, and it never reaches `accepted`. */
+      if (!Number.isFinite(v)) bad = true;
+      else if (v < 300 || v > 2000) bad = true;
       else if (Math.abs(v - ref) / ref > PPI_ECTOPY_THR) bad = true; // >30% off the local median
       if (bad && prevKept && inR(v)) {
         const c = centredMed(i),
@@ -40923,7 +41121,7 @@ __exports.GlucoDex = window.GlucoDex;
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, comparable: false });
+    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, noDuration: 0, comparable: false });
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
@@ -40936,7 +41134,14 @@ __exports.GlucoDex = window.GlucoDex;
       const c = line.split(';');
       if (c.length < 8) continue;
       const st = parseTimestamp((c[0] || '').trim());
-      const dur = +c[5];
+      /* ∅ An empty duration field is absent (Tern #24935 D8). `+''` is 0, so the row gave a span of
+         0 ms and counted as an emitted run. The row adds no span; `noDuration` counts it. */
+      const durRaw = (c[5] || '').trim();
+      if (!durRaw) {
+        out.noDuration++;
+        continue;
+      }
+      const dur = +durRaw;
       if (!st || !isFinite(dur) || dur < 0) continue;
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;
@@ -40970,6 +41175,7 @@ __exports.GlucoDex = window.GlucoDex;
       prevRelNs = NaN;
     const resyncs = [];
     let nNonFinite = 0;
+    let nShort = 0;
     for (const line of lines) {
       const t = line.trim();
       if (!t) continue;
@@ -40978,14 +41184,24 @@ __exports.GlucoDex = window.GlucoDex;
         if (cols) continue;
       }
       const p = t.split(';');
-      if (p.length < 5) continue;
+      /* ∅ A dropped row has a count (Tern #24935 D7). A short row and a row with a bad `x` left
+         with no count, so `_nonFiniteDropped: 0` said "all rows kept" for a file that lost rows. A
+         header line is no data row: a second header in a joined file gets no count. */
+      const isHeaderLine = /timestamp/i.test(t);
+      if (p.length < 5) {
+        if (!isHeaderLine) nShort++;
+        continue;
+      }
       const c = cols || tailCols;
       if (!c) {
         nUnmapped++;
         continue;
       }
       const x = parseFloat(p[c.x]);
-      if (!isFinite(x)) continue;
+      if (!isFinite(x)) {
+        if (!isHeaderLine) nNonFinite++;
+        continue;
+      }
       const y = parseFloat(p[c.y]),
         z = parseFloat(p[c.z]);
       /* §∅ — DROP AND COUNT, NEVER CLAMP, AND NEVER PUSH A NaN. `x` was finite-checked
@@ -41048,6 +41264,8 @@ __exports.GlucoDex = window.GlucoDex;
     /* Unconditional, like `_nonFiniteDropped`: a reader must tell "every row had a column map" from
        "nobody counted". A row counted here reached the parser with no usable column map at all. */
     /** @type {any} */ (out)._unmappedDropped = nUnmapped;
+    /* Unconditional also: a data row with fewer than 5 fields, which is a row the write cut short. */
+    /** @type {any} */ (out)._shortDropped = nShort;
     const _accRuns = parseAccRunsTimed(opts && opts.runsText);
     /* §∅ — A SIDECAR THAT FOUND NO RUN IS A MEASUREMENT, AND ITS ABSENCE IS NOT. Spans alone
        cannot carry that difference, so `_runsSidecar` rides beside them and is present exactly when a
@@ -41252,6 +41470,8 @@ __exports.GlucoDex = window.GlucoDex;
       _gyroHz = _nativeHz(gyroRows, _gyroBaseMs),
       _magHz = _nativeHz(magRows, _magBaseMs);
     let accMag = [];
+    /** @type {number|null} */
+    let nAccUnplaced = null;
     if (accRows && accRows.length > 5) {
       // gravity baseline via slow moving average — sized off the NATIVE rate (see _nativeHz above);
       // count/durSec under-states it under packet loss, which shortens this window in real time.
@@ -41276,12 +41496,22 @@ __exports.GlucoDex = window.GlucoDex;
          took. A sample inside a span from the box's `_ACCRUNS.txt` therefore reaches no cell: the cell
          stays uncovered unless the gyro measured it, and `motionCoveredAtSec` says so. */
       const _blank = Array.isArray(/** @type {any} */ (accRows)._blankSpans) ? /** @type {any} */ (accRows)._blankSpans : [];
+      /* ∅ A ROW WITH NO HOST STAMP HAS NO PLACE AGAINST A SPAN (Tern #24935 D10). The spans are on
+         the host clock. A row with no host stamp answered "not in a span", so a held sample in a
+         blanking run gave cover. When the record has a blanking run, such a row gives no cover and
+         `nAccUnplacedByBlanking` counts it. Without a blanking run the row stays valid, and the
+         count is null because no row was held against a span. */
+      let _unplaced = 0;
       const _inBlank = (tMs) => {
-        if (tMs == null) return false;
+        if (tMs == null) {
+          _unplaced++;
+          return true;
+        }
         for (const sp of _blank) if (tMs >= sp.t0Ms && tMs < sp.t1Ms) return true;
         return false;
       };
       accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
+      if (_blank.length) nAccUnplaced = _unplaced;
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
        ACC is de-gravitated above — `‖a − movavg(a, ~1s)‖`, each axis against its own baseline — because a raw accelerometer
@@ -41601,6 +41831,7 @@ __exports.GlucoDex = window.GlucoDex;
            §3a note below the epoch export already called a bug. This leg quotes no removed line,
            because a suite check reads the source for it. The refusal names itself instead. */
         if (!g || g.n * gStride < need * GRAV_MIN_COVER) return { position: 'unknown', conf: null, heading: null, magInterf: null, reason: 'low-gravity-coverage' };
+        if (!(Math.hypot(g.x, g.y, g.z) > 0)) return { position: 'unknown', conf: null, heading: null, magInterf: null, reason: 'no-gravity-vector' };
         let base = _normPositionPPG(_posturePPG(g.x, g.y, g.z));
         const heading = magState.has ? headingAtSec(s0, s1) : null;
         const magInterf = magState.has ? magInterfAtSec(s0, s1) : null; // ∅ no magnetometer is not a clean field
@@ -41646,6 +41877,7 @@ __exports.GlucoDex = window.GlucoDex;
          samples" under an em-dash rate. `accFs` already refuses the same absence (suite group
          `PPGDex F19`), so the rate and the count now agree. */
       nAcc: accRows ? accRows.length : null,
+      nAccUnplacedByBlanking: nAccUnplaced,
       nGyro: gyroRows ? gyroRows.length : null,
       hasMag: magState.has,
       nMag: magRows ? magRows.length : null,
@@ -41658,7 +41890,11 @@ __exports.GlucoDex = window.GlucoDex;
   // axis (supine/prone ≈ flat, upright ≈ vertical). Left/right fold into 'lateral'. Mirrors
   // ECGDex's _posture/_normPosition (duplicated locally — these nodes don't share modules).
   function _posturePPG(gx, gy, gz) {
-    const g = Math.hypot(gx, gy, gz) || 1,
+    /* ∅ — A VECTOR OF SIZE 0 HAS NO DIRECTION (Tern `v348`, D12). With `|| 1` both tests below
+       failed and the last line gave 'lateral' for a filled buffer. An accelerometer at rest reads
+       about 1000 mg, so a size of 0 is not a body position. */
+    if (!(Math.hypot(gx, gy, gz) > 0)) return 'unknown';
+    const g = Math.hypot(gx, gy, gz),
       _ux = gx / g,
       uy = gy / g,
       uz = gz / g;
@@ -41794,7 +42030,10 @@ __exports.GlucoDex = window.GlucoDex;
          physiological band the sibling parsers apply (`ecgdex-dsp parseDeviceHR` at 20–260) and
          becomes null rather than entering as a rate. Fixing the columns must not import the defect
          the column audit was about. */
-      const _hrRaw = cols && cols.hr >= 0 ? at(cols.hr) : parseFloat(p[p.length - 1]);
+      /* WITH NO HEADER THE RATE IS FIELD 6 OF THE FIXED 7-FIELD FORM, NOT THE LAST FIELD (Tern `v348`,
+         D13). The last field of a short row is another quantity: an error estimate of 45 ms read as
+         45 bpm, inside the band below. A shorter row gives a null rate. */
+      const _hrRaw = cols && cols.hr >= 0 ? at(cols.hr) : p.length >= 7 ? parseFloat(p[6]) : Number.NaN;
       const hr = isFinite(_hrRaw) && _hrRaw >= 20 && _hrRaw <= 260 ? _hrRaw : null;
       out.push({
         tMs: ts ? ts.tMs : null,
@@ -42071,9 +42310,14 @@ __exports.GlucoDex = window.GlucoDex;
       nDev = deviceSec ? deviceSec.length : 0;
     if (!nSelf || !nDev) return { ok: false, reason: 'no-series', nSelf, nDevice: nDev };
     const dev = Array.prototype.slice.call(deviceSec).sort((a, b) => a - b);
-    const lagMs = [],
-      atSec = [],
-      pairIdx = [],
+    /* TWO PASSES (Tern #25230, D14). The first pass gives each foot its nearest free marker, and it
+       serves only for the median lag. With one pass, the first foot in the tolerance took the marker:
+       a false foot 80 ms before the true one added its lead to the latency (272 ms for a lag of
+       192 ms), and the true foot counted as unmatched. The second pass gives each marker to the free
+       foot whose lag is nearest to that median, inside the same tolerance.
+       THE LIMIT: the rule cannot repair a record with false feet on more than half of its beats.
+       The first median is then the lag of the false feet, and the second pass follows it. */
+    const firstLagMs = [],
       usedDev = new Uint8Array(dev.length);
     for (let k = 0; k < nSelf; k++) {
       const t = selfSec[k];
@@ -42094,11 +42338,49 @@ __exports.GlucoDex = window.GlucoDex;
       // in our own train pairs two feet to one marker and the lag spread reads as detector jitter.
       if (best < tol && !usedDev[bi]) {
         usedDev[bi] = 1;
-        lagMs.push((dev[bi] - t) * 1000); // POSITIVE = the device detected LATER, which is the expectation
-        atSec.push(t);
-        // Both indices, so the interval view can require a pair to be CONSECUTIVE in both trains.
-        pairIdx.push([k, bi]);
+        firstLagMs.push((dev[bi] - t) * 1000);
       }
+    }
+    if (firstLagMs.length < BEAT_ALIGN_MIN_PAIRS) {
+      return { ok: false, reason: 'under-min-pairs', nSelf, nDevice: nDev, matched: firstLagMs.length, minPairs: BEAT_ALIGN_MIN_PAIRS };
+    }
+    const firstMedMs = _medianOf(firstLagMs);
+    // The feet in time order, so that the second pass reads a window of them for each marker.
+    const order = [];
+    for (let k = 0; k < nSelf; k++) order.push(k);
+    order.sort((a, b) => selfSec[a] - selfSec[b]);
+    const usedSelf = new Uint8Array(nSelf),
+      pairs = [];
+    let from = 0;
+    for (const [bi, d] of dev.entries()) {
+      while (from < nSelf && selfSec[order[from]] <= d - tol) from++;
+      let pick = -1,
+        pickOff = Infinity;
+      for (let q = from; q < nSelf; q++) {
+        const k = order[q];
+        const t = selfSec[k];
+        if (t >= d + tol) break;
+        if (usedSelf[k]) continue;
+        const off = Math.abs((d - t) * 1000 - firstMedMs);
+        if (off < pickOff) {
+          pickOff = off;
+          pick = k;
+        }
+      }
+      if (pick >= 0) {
+        usedSelf[pick] = 1;
+        pairs.push([pick, bi]);
+      }
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const lagMs = [],
+      atSec = [],
+      pairIdx = [];
+    for (const [k, bi] of pairs) {
+      lagMs.push((dev[bi] - selfSec[k]) * 1000); // POSITIVE = the device detected LATER, which is the expectation
+      atSec.push(selfSec[k]);
+      // Both indices, so the interval view can require a pair to be CONSECUTIVE in both trains.
+      pairIdx.push([k, bi]);
     }
     const matched = lagMs.length;
     if (matched < BEAT_ALIGN_MIN_PAIRS) {
@@ -42216,27 +42498,61 @@ __exports.GlucoDex = window.GlucoDex;
   function detectorStability(selfSec, fwSec, maxPairSec) {
     if (!selfSec || !fwSec || selfSec.length < ALLAN_MIN_PAIRS || fwSec.length < 3) return null;
     const tol = maxPairSec || 0.3;
-    const ph = [],
-      bt = [];
+    /* ONE MARKER PAIRS WITH ONE FOOT (Tern `v349`, D14). The search below had no such guard, so a
+       false foot inside the tolerance took the marker of its true neighbour a second time: 660 feet
+       paired with 600 markers, the share read 100 %, and the curve read the false feet as detector
+       noise. Which foot keeps a marker that two feet reach? Not the first: a false foot can come
+       before the true one. Not the nearest to the marker: the marker comes after its foot by the
+       latency of the device, so a false foot after the true one is nearer. The foot whose lag is
+       nearest to the median lag of the record keeps it. That median is read over the markers that
+       only one foot reaches. With no such marker the nearest foot keeps it. The markers are sorted
+       first, as `alignDeviceBeats` does: the search needs that order. */
+    const fw = Array.prototype.slice.call(fwSec).sort((a, b) => a - b);
+    const footMark = new Int32Array(selfSec.length).fill(-1),
+      reach = new Int32Array(fw.length);
     for (let k = 0; k < selfSec.length; k++) {
       const t = selfSec[k];
       let lo = 0,
-        hi = fwSec.length - 1;
+        hi = fw.length - 1;
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
-        if (fwSec[mid] < t) lo = mid + 1;
+        if (fw[mid] < t) lo = mid + 1;
         else hi = mid;
       }
       let bi = lo,
-        best = Math.abs(fwSec[lo] - t);
-      if (lo > 0 && Math.abs(fwSec[lo - 1] - t) < best) {
+        best = Math.abs(fw[lo] - t);
+      if (lo > 0 && Math.abs(fw[lo - 1] - t) < best) {
         bi = lo - 1;
-        best = Math.abs(fwSec[lo - 1] - t);
+        best = Math.abs(fw[lo - 1] - t);
       }
       if (best < tol) {
-        ph.push((t - fwSec[bi]) * 1000);
-        bt.push(t);
+        footMark[k] = bi;
+        reach[bi]++;
       }
+    }
+    const lone = [];
+    for (let k = 0; k < selfSec.length; k++) if (footMark[k] >= 0 && reach[footMark[k]] === 1) lone.push(selfSec[k] - fw[footMark[k]]);
+    const midLag = lone.length ? median(lone) : 0;
+    const claimFoot = new Int32Array(fw.length).fill(-1),
+      claimDist = new Float64Array(fw.length);
+    for (let k = 0; k < selfSec.length; k++) {
+      const m = footMark[k];
+      if (m < 0) continue;
+      const d = Math.abs(selfSec[k] - fw[m] - midLag);
+      if (claimFoot[m] < 0 || d < claimDist[m]) {
+        claimFoot[m] = k;
+        claimDist[m] = d;
+      }
+    }
+    const pairs = [];
+    for (let m = 0; m < fw.length; m++) if (claimFoot[m] >= 0) pairs.push([claimFoot[m], m]);
+    pairs.sort((a, b) => a[0] - b[0]);
+    const ph = [],
+      bt = [];
+    for (let q = 0; q < pairs.length; q++) {
+      const t = selfSec[pairs[q][0]];
+      ph.push((t - fw[pairs[q][1]]) * 1000);
+      bt.push(t);
     }
     if (ph.length < ALLAN_MIN_PAIRS) return null;
     const tau0 = (bt[bt.length - 1] - bt[0]) / (bt.length - 1);
@@ -42822,7 +43138,8 @@ __exports.GlucoDex = window.GlucoDex;
         : rec.spans,
       clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
       _preChannels: undefined,
-      settleEdgeMs: rec.t0Ms != null ? { fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
+      settleEdgeMs:
+        rec.t0Ms != null ? { startMs: rec.t0Ms + rec.relSec[0] * 1000, fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
       settle: plan,
       settleWhole: rec
     });
@@ -42886,7 +43203,7 @@ __exports.GlucoDex = window.GlucoDex;
     const perChannel = keepIdx.map((c) => perChannelAll[c]);
     /* ── CONSENSUS POLARITY (PPGDEX-ALGORITHM-DEEP-DIVE §6.2 / E-5) ────────────────────────────────
        `orient` decides each channel's polarity ALONE, from the sign of its derivative-skewness with a
-       hard threshold at zero. Three co-located photodiodes on one device share a polarity convention,
+       hard threshold at zero. The three LED pairs of one device feed one photodiode and share a polarity convention,
        so a channel whose skew sits near zero can flip against two confident siblings on noise.
 
        When that happens the consequence is silent and total: the inverted channel's "systolic peaks"
@@ -43079,6 +43396,10 @@ __exports.GlucoDex = window.GlucoDex;
     // timing would rest on held values. Drop it. This is the same discipline the 3-LED path applies
     // to a 1-of-3 beat: dropped, never median-filled, never interpolated.
     let nGapBeats = 0;
+    /* What the three removals below took, of how many (Tern #25230). A record whose every beat left
+       the list here is not a record with an empty detection, and `noBeatCause` must say so. */
+    const nBeatsBeforeRemoval = cons.peaks.length;
+    let nBeatsRemoved = 0;
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
@@ -43087,6 +43408,7 @@ __exports.GlucoDex = window.GlucoDex;
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
+      nBeatsRemoved = bad.size;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -43224,7 +43546,7 @@ __exports.GlucoDex = window.GlucoDex;
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
     const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
-    const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced);
+    const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced, _rsPlaced.beforeStart);
     const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
        the gap and the pulse-less drops above, on the reference band-passed waveform. NOT the window
@@ -43722,13 +44044,22 @@ __exports.GlucoDex = window.GlucoDex;
        voter test had already declared unreadable, which is a different defect with a different fix.
        The CAUSE is the phrase; each refusal below appends its own consequence, so the detector case
        reproduces the sentence every consumer already reads and only the two new states differ. */
+    /* A FOURTH STATE (Tern #25230). The detector placed beats, and the gap test or the flat test of
+       the reference channel then removed each one. The cause names each test with its count. The
+       counts can overlap, because one beat can fail two tests. */
+    const _removalParts = [];
+    if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
+    if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
+    if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
-      : cons.nVoters === 0
-        ? 'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
-        : cons.nDropped > 0
-          ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
-          : 'no beats were detected';
+      : nBeatsBeforeRemoval > 0 && nBeatsRemoved >= nBeatsBeforeRemoval
+        ? 'every detected beat left the list — ' + nBeatsBeforeRemoval + ' detected, ' + _removalParts.join(', ')
+        : cons.nVoters === 0
+          ? 'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
+          : cons.nDropped > 0
+            ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
+            : 'no beats were detected';
     const meanSQIReason = _sqiScored.length
       ? null
       : sqi.length
@@ -44104,7 +44435,8 @@ __exports.GlucoDex = window.GlucoDex;
         ' ms. Two causes give this order: detector errors that alternate short and long intervals, or fast breathing at a slow heart rate. This test cannot tell which one → the whole-record short-term HRV is not certain; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? cleanBeatPct == null
-          ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
+          ? (noBeatCause || 'no beats were detected') +
+            ' — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
           : /* API sweep F020 — beats exist; the envelope share is what is missing. */
             analyzablePctReason + ', so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
         : /* PG-4 · C7 · NAME THE EMPTY POPULATION BEFORE THE REPAIR ARM. `correctionRate` divides the
@@ -44543,6 +44875,9 @@ __exports.GlucoDex = window.GlucoDex;
          refusal can name the seam(s). */
       clockSeam: _clockSeam,
       clockResyncs: (rec.settleWhole || rec).clockResyncs || null,
+      /* ∅ Why the count above is unknown, where the record came from a frame with no parsed record.
+         The key is present only there, so no other result moves. */
+      ...((rec.settleWhole || rec).clockScanReason ? { clockResyncsReason: (rec.settleWhole || rec).clockScanReason } : null),
       /* THE SEAM CHANNEL'S OWN STATE, carried whether or not a sidecar arrived — the export publishes
          it unconditionally, because an export silent about the channel reads as a night with no seams
          (owner ruling 2026-11-05). `recordedSeamSamples` are the sample indices the box's rows landed
@@ -45056,6 +45391,7 @@ __exports.GlucoDex = window.GlucoDex;
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
+    ringRawAxis, // exported for its own legs (Tern #25122)
     placeRecordedPpgSeams,
     attachPpgSeams,
     /* ADDITIVE EXPORT (API sweep F014/F015) — the event builder, so the SQI population and the
@@ -45333,6 +45669,11 @@ __exports.GlucoDex = window.GlucoDex;
               state: 'absent',
               reason: h.absentWhy('_PPGSEAMS.txt', 'the seam count is unknown rather than zero')
             };
+      if (ss.reason === 'seam-sidecar-unreadable')
+        return {
+          state: 'not-read',
+          reason: 'the reader ran and could not read the file (no parameter line, no column header, no final line and no data row), so the seam count is unknown rather than zero: ' + ss.reason
+        };
       if (ss.reason) return { state: 'not-read', reason: 'the reader ran and placed no row: ' + ss.reason };
       return { state: 'read', reason: null };
     },
@@ -45789,8 +46130,12 @@ __exports.GlucoDex = window.GlucoDex;
           hostAxis: r.hostAxis,
           timingSource: r.timingSource,
           drawn: r.axisDrawn,
-          resyncs: r.clockResyncs || [],
-          seams: r.clockResyncs || [],
+          /* ∅ A result with `clockResyncsReason` did not scan, so both counts are null and the
+             reason travels. The shared builder has no reason field for `resyncs`, and it names
+             'device-only' for a result with no axis. Both limits are in the unit report. */
+          resyncs: r.clockResyncsReason ? null : r.clockResyncs || [],
+          seams: r.clockResyncsReason ? null : r.clockResyncs || [],
+          seamsReason: r.clockResyncsReason || undefined,
           /* The rate, from the node that owns it. `fsRateApplied` is this node's own flag
              rather than `hostAxis.rateApplied`, because the refusal branch of that projection
              never carried the field and a missing key would read as "nobody said". */
@@ -46861,35 +47206,67 @@ __exports.GlucoDex = window.GlucoDex;
         relSec = new Float64Array(n);
         for (var i = 0; i < n; i++) relSec[i] = i / fs;
       }
-      rec = {
-        ch: s.ch,
-        amb: s.amb || null,
-        relSec: relSec,
-        n: n,
-        fs: fs,
-        t0Ms: input.t0Ms != null ? input.t0Ms : s.t0Ms != null ? s.t0Ms : null,
-        offsetMin: input.offsetMin != null ? input.offsetMin : null,
-        durSec: s.durSec != null ? s.durSec : n > 1 ? (n - 1) / fs : 0,
-        /* §1.4 — derive site here too, by the SAME rule as the text path. Omitting it let the export's
-           `rec.site || 'wrist'` fallback stamp every frame-routed recording 'wrist'. A declared site
-           (`s.site`) wins if an adapter ever carries one; otherwise it is the layout fact, and
-           `siteSource` stays 'device-default' so a grader can still tell a default from a declaration. */
-        site: s.site || deriveSiteFromLayout(s.ch, n, s.dual),
-        siteSource: s.siteSource || 'device-default',
-        acc: input.acc || null,
-        gyro: input.gyro || null,
-        magn: input.magn || null,
-        devicePPI: input.devicePPI || null,
-        markers: input.markers || null,
-        /* THE SEAM SIDECAR, carried across the frame boundary by `polar-sense-ppg` / `o2ring-ppg`
-           (SEAM-SIDECAR-CONSUMPTION §4). This branch rebuilds the rec from the frame, so a key the
-           adapter carried and this rebuild omitted would be a sidecar read and then discarded. `null`
-           when the drop carried none, which `_ppgSeamState` reads as 'no-seam-sidecar' — UNKNOWN,
-           never a clean night. */
-        seamsSidecar: input.seamsSidecar || null,
-        recordedSeams: input.recordedSeams || null,
-        recordedSeamsReason: input.recordedSeamsReason || null
-      };
+      /* ── THE PARSED RECORD CROSSES THE FRAME BOUNDARY WHOLE (Tern #25259, Swift #25232) ───────────
+         The two adapters ran `parsePPG`, and this arm then built the record again from a fixed key
+         list. Each key outside the list was lost: `clockResyncs`, `hostAxis`, `spans`, `gap`,
+         `endEpochMs`, the rate fields and the row counts. Made-up input: 300 s at 55 Hz with a
+         counter step of -100 s. The text road refused the measurement with `clock-seam`. The frame
+         road gave a measurement block, 0 resyncs and `device-only`.
+         The adapter now sends the record beside `samples` (`parsedRec`), and this arm uses it.
+         A second key list was the cause, so a longer list is not the repair.
+         THE RECORD WINS ONLY WHILE IT STILL DESCRIBES THE FRAME: the channel list and the time axis
+         are the same objects, and the rate and the start are the same values. A step that replaces
+         one of them makes the record a description of other samples, and the key list below runs.
+         The fields that the orchestrator adds to the frame still reach the result. */
+      var pr = input.parsedRec;
+      var prSame = !!pr && pr.ch === s.ch && (s.relSec == null || pr.relSec === s.relSec) && (input.fs == null || pr.fs === input.fs) && (input.t0Ms == null || pr.t0Ms === input.t0Ms);
+      if (prSame) {
+        rec = Object.assign({}, pr);
+        if (input.acc) rec.acc = input.acc;
+        if (input.gyro) rec.gyro = input.gyro;
+        if (input.magn) rec.magn = input.magn;
+        if (input.devicePPI) rec.devicePPI = input.devicePPI;
+        if (input.markers) rec.markers = input.markers;
+        if (s.site) {
+          rec.site = s.site;
+          rec.siteSource = s.siteSource || 'declared';
+        }
+      } else {
+        rec = {
+          ch: s.ch,
+          amb: s.amb || null,
+          relSec: relSec,
+          n: n,
+          fs: fs,
+          t0Ms: input.t0Ms != null ? input.t0Ms : s.t0Ms != null ? s.t0Ms : null,
+          offsetMin: input.offsetMin != null ? input.offsetMin : null,
+          durSec: s.durSec != null ? s.durSec : n > 1 ? (n - 1) / fs : 0,
+          /* §1.4 — derive site here too, by the SAME rule as the text path. Omitting it let the export's
+             `rec.site || 'wrist'` fallback stamp every frame-routed recording 'wrist'. A declared site
+             (`s.site`) wins if an adapter ever carries one; otherwise it is the layout fact, and
+             `siteSource` stays 'device-default' so a grader can still tell a default from a declaration. */
+          site: s.site || deriveSiteFromLayout(s.ch, n, s.dual),
+          /* A site that the frame gives is a declared site (Tern #25259, L3). The line gave
+             'device-default' for it, which is the word for a site read from the optical layout. */
+          siteSource: s.siteSource || (s.site ? 'declared' : 'device-default'),
+          acc: input.acc || null,
+          gyro: input.gyro || null,
+          magn: input.magn || null,
+          devicePPI: input.devicePPI || null,
+          markers: input.markers || null,
+          /* THE SEAM SIDECAR, carried across the frame boundary by `polar-sense-ppg` / `o2ring-ppg`
+             (SEAM-SIDECAR-CONSUMPTION §4). This branch rebuilds the rec from the frame, so a key the
+             adapter carried and this rebuild omitted would be a sidecar read and then discarded. `null`
+             when the drop carried none, which `_ppgSeamState` reads as 'no-seam-sidecar' — UNKNOWN,
+             never a clean night. */
+          seamsSidecar: input.seamsSidecar || null,
+          recordedSeams: input.recordedSeams || null,
+          recordedSeamsReason: input.recordedSeamsReason || null,
+          /* ∅ THIS RECORD COMES FROM A KEY LIST, SO IT DOES NOT CARRY THE COUNTER-STEP SCAN. The count
+             of resyncs is unknown here, and the timing block must not publish 0 for it. */
+          clockScanReason: 'this frame carries no parsed record, so the counter-step scan of the parse did not reach this result'
+        };
+      }
     } else if (input && Array.isArray(input.ch)) {
       rec = input; // already a parsed rec (app / test path)
     } else {
@@ -47160,7 +47537,8 @@ __exports.GlucoDex = window.GlucoDex;
             note: 'NOT a measurement of this person.'
           };
         })(),
-        ansReadinessScore: r.hrvScore,
+        /* `ansReadinessScore` REMOVED 2026-12-23 (owner ruling, board #19919): a linear map of rMSSD with
+           no external source. The key is absent, not null, so no reader takes a default from it. */
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); null for node-export back-compat. */,
         restingHR: r.rhrEff,
         vo2maxEst: r.vo2adj,
@@ -47184,6 +47562,7 @@ __exports.GlucoDex = window.GlucoDex;
             augmentationIndexPct: m.augmentationIndexPct,
             reflectionIndex: m.reflectionIndex,
             pulseWidthMs: m.pulseWidthMs,
+            pulseWidthReason: m.pulseWidthReason != null ? m.pulseWidthReason : null,
             notchTimeMs: m.notchTimeMs,
             sdppgBA: m.sdppgBA,
             sdppgAGI: m.sdppgAGI,
@@ -47202,6 +47581,7 @@ __exports.GlucoDex = window.GlucoDex;
                   nEligible: m.medianBeat.nEligible != null ? m.medianBeat.nEligible : null,
                   nAbsentSkipped: m.medianBeat.nAbsentSkipped != null ? m.medianBeat.nAbsentSkipped : null,
                   nFlatSkipped: m.medianBeat.nFlatSkipped != null ? m.medianBeat.nFlatSkipped : null,
+                  nLowQualitySkipped: m.medianBeat.nLowQualitySkipped != null ? m.medianBeat.nLowQualitySkipped : null,
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
                 }
               : null,
@@ -56272,6 +56652,7 @@ __exports.PpgDex = window.PpgDex;
     poincareGeo,
     prsaCapacity,
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
+    parseEcgRuns, // exported for its own legs: the row rule of the runs sidecar (Tern #25055, D17)
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
     ecgDriftProfile: _ecgDriftProfile, // §3d drift strip — exported so the step, spike and no-reference arms are gateable without a 900 s text fixture
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
@@ -57321,12 +57702,15 @@ __exports.PpgDex = window.PpgDex;
         continue;
       }
       out.dataRows++;
-      var first = +c[3];
-      var n = +c[4];
-      if (!isFinite(first) || !isFinite(n) || n <= 0) {
+      /* ∅ — AN EMPTY FIELD IS NOT SAMPLE 0 (Tern #25055, D17). `+''` is 0, so a row with no start
+         field became a run from the first sample. The start is a whole number, 0 or more. The count
+         is a whole number, 1 or more. A row that states anything else is malformed. */
+      if (!/^\s*\d+\s*$/.test(c[3]) || !/^\s*\d+\s*$/.test(c[4]) || !(+c[4] >= 1)) {
         out.malformed = true;
         continue;
       }
+      var first = +c[3];
+      var n = +c[4];
       /* 🔴 COLUMN 1 IS THE CHANNEL, WHATEVER THE HEADER CALLS IT. The writer's header names the
          field `stream` and `_RunSidecar.emit_run` passes its per-channel key through it: the box
          writes `ecg [uV]` for the H10's single lead and `channel 0` for an optical channel, and the
@@ -66658,18 +67042,19 @@ __exports.MotionDex = window.MotionDex;
        event the device scored, so an event the mask was off for raised a rate over a window it sat
        outside. The EDF sibling `buildSessionFromEdf` has partitioned on the mask-on runs since
        Tern batch 191 S3, so one node answered one question two ways. The partition body, the two
-       counts and the `events-outside-mask-on` token below are the sibling's, so the two roads keep
-       one spelling of the rule.
+       counts below are the sibling's, so the two roads keep one spelling of the rule.
 
        An event outside the runs stays in `events` and `nEvents`: it is an observation, and it
        leaves only the denominator it does not belong to. A set that lies ENTIRELY outside the runs
-       refuses, because `0.00` over it reads as a quiet night. The three keys are unconditional,
-       unlike the reason keys below them, because a consumer that moves between the two roads must
-       read one shape — and the goldens of this road are regenerated in the same change. */
+       keeps its index of 0, because the minutes on the mask had a scorer and it found no event there
+       (board #26395, which replaces batch 191 S3). The counts beside it carry the events that the
+       index does not hold, split into AHI events and RERA. The keys are unconditional, unlike the
+       reason keys below them, because a consumer that moves between the two roads must read one
+       shape. */
     var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
-    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms);
+    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms, fs);
     var eventsOnMask = evePart.known ? evePart.inside : d.events;
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
+    var offSplit = _cpOffMaskSplit(evePart);
     return {
       // ── Usage & Adherence ──
       usageHours: uh,
@@ -66699,18 +67084,20 @@ __exports.MotionDex = window.MotionDex;
             pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
           }),
       // ── Residual Events ──
-      residualAHI: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
-      centralIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['CA'], uh),
-      obstructiveIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA'], uh),
-      hypopneaIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['H'], uh),
+      residualAHI: _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
+      centralIndex: _eventRate(eventsOnMask, ['CA'], uh),
+      obstructiveIndex: _eventRate(eventsOnMask, ['OA'], uh),
+      hypopneaIndex: _eventRate(eventsOnMask, ['H'], uh),
       /* ∅ 256 F1 — the two counts the partition dropped, in the sibling's spelling. Both read
          `null` when the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: evePart.known ? evePart.outside.length : null,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: evePart.known ? evePart.unplaced.length : null,
       /* ∅ 256 F1 — the reason beside the four nulls above. This road carries no lane-presence
-         fact, so it cannot claim `no-eve-lane`; the two absences it can state are the unmeasured
-         denominator and a scored set that sits entirely outside the mask-on runs. */
-      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+         fact, so it cannot claim `no-eve-lane`; the one absence it can state is the unmeasured
+         denominator. */
+      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : null,
       // ── Leak Dynamics ──
       medianLeak: num(_p(d.leakMaskOn, 50)),
       p95Leak: num(_p(d.leakMaskOn, 95)),
@@ -66837,10 +67224,14 @@ __exports.MotionDex = window.MotionDex;
      the bare runs therefore lost one period per run: on the 0.25 Hz PLD lane that is four seconds a
      run, and a 2 h session read 98.56 % where its own denominator says 98.61. Each run is extended
      by one period here, so the clip set and the denominator describe exactly the same cells. */
+  /* The end of a run in CELLS. One body for the PB clip and the event partition, so an event in the
+     last cell of a run is on the mask in the numerator, as that cell is in the denominator. */
+  function _cpRunEndMs(span, fs) {
+    return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var cellMs = fs > 0 && isFinite(fs) ? 1000 / fs : 0,
-      iv = intervals || [],
+    var iv = intervals || [],
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -66850,14 +67241,14 @@ __exports.MotionDex = window.MotionDex;
       tot += (b - a) / 1000;
       for (var j = 0; j < spans.length; j++) {
         var lo = Math.max(a, spans[j].a),
-          hi = Math.min(b, spans[j].b + cellMs);
+          hi = Math.min(b, _cpRunEndMs(spans[j], fs));
         if (hi > lo) on += (hi - lo) / 1000;
       }
     }
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
-  function _cpEventsInSpans(events, spans, t0Ms) {
+  function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
     var inside = [],
@@ -66872,7 +67263,7 @@ __exports.MotionDex = window.MotionDex;
       }
       var hit = false;
       for (var j = 0; j < spans.length; j++) {
-        if (tMs >= spans[j].a && tMs <= spans[j].b) {
+        if (tMs >= spans[j].a && tMs < _cpRunEndMs(spans[j], fs)) {
           hit = true;
           break;
         }
@@ -66880,6 +67271,19 @@ __exports.MotionDex = window.MotionDex;
       (hit ? inside : outside).push(e);
     }
     return { inside: inside, outside: outside, unplaced: unplaced, known: true };
+  }
+
+  /* The events off the mask, split: an apnea or hypopnea that the AHI does not hold, and a RERA,
+     which no AHI holds. One word for both reads a RERA as a lost apnea. */
+  function _cpOffMaskSplit(part) {
+    if (!part || !part.known) return { ahi: null, rera: null };
+    var ahi = 0,
+      rera = 0;
+    part.outside.forEach(function (e) {
+      if (e.type === 'RE') rera++;
+      else if (e.type === 'OA' || e.type === 'CA' || e.type === 'H' || e.type === 'UA') ahi++;
+    });
+    return { ahi: ahi, rera: rera };
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -67115,10 +67519,9 @@ __exports.MotionDex = window.MotionDex;
     });
   }
   function complianceWindow(nights, nowMs) {
-    var DAY = 86400000;
     nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
-      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+      return n ? nightKey(n.t0Ms) : null;
     };
     var lastD = null,
       firstD = null;
@@ -67220,15 +67623,16 @@ __exports.MotionDex = window.MotionDex;
       .map(function (x) {
         return x.n;
       });
-    /* ∅ THE X AXIS IS THE CALENDAR NIGHT OF `t0Ms`, never the position in the list, and the KPI says
-     hours per night. Two nights on one calendar day share an x, which OLS carries. A night with no
+    /* ∅ THE X AXIS IS `nightKey(t0Ms)`, never the position in the list and never the midnight day. A
+     mask put on at 00:20 belongs to the evening before, so the midnight day moved that night by one
+     and changed the slope. Two records of one night share an x, which OLS carries. A night with no
      stamp or no usage datum leaves the fit, and `usageTrend7dNights` publishes how many stayed.
      `usageTrend7dSpanDays` names the calendar span those nights cover, because a slope per night
      over 7 nights four days apart is not the claim a reader takes from "7d". */
     var win = chrono.slice(-7);
     var winUsage = win.map(usageH);
     var winDays = win.map(function (n) {
-      return n && n.t0Ms != null && isFinite(n.t0Ms) ? Math.floor(n.t0Ms / 86400000) : null;
+      return n ? nightKey(n.t0Ms) : null;
     });
     var fitDays = [];
     for (var wi = 0; wi < win.length; wi++) {
@@ -67236,7 +67640,7 @@ __exports.MotionDex = window.MotionDex;
     }
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
-    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-night';
     /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
        Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
        every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the
@@ -67957,11 +68361,15 @@ __exports.MotionDex = window.MotionDex;
       return { breathCount: null, breathRate: null, ieRatio: null, breathMaskOnSec: null, breathRateReason: 'mask-on lane carries no sample rate' };
     }
     var mOn = wantsMask ? opts.maskOn : null;
-    var mRatio = mOn ? opts.maskFs / fs : 0;
+    /* The seconds under the rate are the seconds this loop READS: a flow sample over a mask-on cell.
+       The count came from the flow lane and the seconds from the pressure lane alone, so a flow lane
+       of half the night gave half the rate. A flow sample past the last pressure cell has no mask
+       state, so it is not on the mask; the last state stood for all of them before. */
+    var nRead = 0;
     for (var i = 0; i < n; i++) {
       if (mOn) {
-        var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
-        if (!mOn[mi]) {
+        var mi = Math.floor((i * opts.maskFs) / fs);
+        if (mi >= mOn.length || !mOn[mi]) {
           lastSign = 0;
           prevOnset = -1; // a cut breath has no measured length
           continue;
@@ -67980,6 +68388,7 @@ __exports.MotionDex = window.MotionDex;
         prevOnset = -1;
         continue;
       }
+      nRead++;
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
@@ -68006,19 +68415,18 @@ __exports.MotionDex = window.MotionDex;
        thing that can red the old form, and that is what pins it.
        The numerator is gated too: breaths "detected" while the mask is off are noise crossings, and
        counting them against a smaller denominator would over-correct rather than correct. */
-    var onSec = null;
-    if (opts && opts.maskOn && opts.maskOn.length && opts.maskFs > 0) {
-      var onN = 0;
-      for (var q = 0; q < opts.maskOn.length; q++) if (opts.maskOn[q]) onN++;
-      onSec = onN / opts.maskFs;
-    }
+    var onSec = mOn ? +(nRead / fs).toFixed(3) : null;
+    var maskEverOn = false;
+    if (mOn) for (var q = 0; q < mOn.length && !maskEverOn; q++) maskEverOn = !!mOn[q];
     var breathRate = onSec != null && onSec > 0 ? +(breaths / (onSec / 60)).toFixed(1) : null;
     var breathRateReason =
       onSec == null
         ? 'no mask-on window (no pressure channel) — a breaths/min needs a measured denominator, not the recording length'
         : onSec > 0
           ? null
-          : 'mask never on — no measured time to divide by';
+          : maskEverOn
+            ? 'no flow sample while the mask was on — no measured time to divide by'
+            : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
@@ -68412,7 +68820,7 @@ __exports.MotionDex = window.MotionDex;
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
-    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms);
+    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms, fs);
     /* Tern batch 191 S3 — the INDEX reads the events the mask was on for, and the EXPORT keeps
        every event the device scored. An event outside the mask-on runs is still an observation: it
        leaves the denominator it does not belong to, and it stays in `events` and `nEvents`. The two
@@ -68453,13 +68861,12 @@ __exports.MotionDex = window.MotionDex;
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
     var eveObserved = !!(set.EVE && set.EVE.annotations);
-    /* ∅ Tern batch 191 S3 — a scored set whose every event sits outside the mask-on runs is not a
-       clean night. `eventsOnMask` is the inside bucket, so without this the four indices below
-       would divide 0 by a real `idxHours` and publish a measured-looking `0.00` for a device that
-       kept scoring after the mask came off. The arm needs a KNOWN set of runs and at least one
-       event outside it; an unplaced event decides nothing. */
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
-    var eveIndexable = eveObserved && idxHours > 0 && !eventsAllOffMaskOn;
+    /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
+       minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
+       the index keeps it. The count of the events off the mask stands beside the value on every
+       surface, because a 0 alone reads as a quiet night. */
+    var offSplit = _cpOffMaskSplit(evePart);
+    var eveIndexable = eveObserved && idxHours > 0;
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -68613,13 +69020,14 @@ __exports.MotionDex = window.MotionDex;
          night from a night whose events all fell outside the mask-on runs. Both read `null` when
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: nEventsUnplaced,
       nAnnotationsUnknown: unknownAnn.n,
       annotationsUnknownTexts: unknownAnn.texts,
-      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
-         unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
-         THREE different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
+         an unmeasured denominator are two different absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -68806,6 +69214,8 @@ __exports.MotionDex = window.MotionDex;
          in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
          time, so it is a measured figure and it is null whenever either side is absent. */
       maskOnSpans: maskOnSpans,
+      // a run ends AT its last sample, and that sample stands for one cell of this length
+      maskOnCellMs: maskOnSpans ? 1000 / fs : null,
       maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
@@ -68853,6 +69263,8 @@ __exports.MotionDex = window.MotionDex;
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAhiOffMaskOn: offSplit.ahi,
+        nReraOffMaskOn: offSplit.rera,
         nAnnotationsUnknown: unknownAnn.n,
         annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
@@ -69278,6 +69690,9 @@ __exports.MotionDex = window.MotionDex;
       annKnown = 0,
       annTexts = [];
     var offMaskEvents = 0,
+      offMaskAhi = 0,
+      offMaskRera = 0,
+      offMaskSplit = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
@@ -69322,6 +69737,11 @@ __exports.MotionDex = window.MotionDex;
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
+        if (p.nAhiOffMaskOn != null && p.nReraOffMaskOn != null) {
+          offMaskAhi += p.nAhiOffMaskOn;
+          offMaskRera += p.nReraOffMaskOn;
+          offMaskSplit++;
+        }
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
@@ -69411,11 +69831,9 @@ __exports.MotionDex = window.MotionDex;
     // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
     var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
-    /* ∅ Tern batch 191 S3, the night twin of the session arm. Every event this night scored fell
-       outside the mask-on runs, so the pooled count is 0 over real hours and `0.00` would read as a
-       clean night. The arm needs a session that could place its events and a count it dropped. */
-    var nightAllOffMaskOn = !!(offMaskKnown && nA === 0 && offMaskEvents > 0);
-    var nightIndexable = eveHours > 0 && !nightAllOffMaskOn;
+    /* Board #26395 — the night twin of the session arm: the events off the mask are a count beside
+       the four indices, and they remove no index. */
+    var nightIndexable = eveHours > 0;
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
       // maskOnLatency is a NIGHT-onset fact: how long until therapy started. Sessions are
@@ -69437,12 +69855,15 @@ __exports.MotionDex = window.MotionDex;
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      // a session that cannot split its count leaves the split of the night unknown
+      nAhiOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskAhi : null,
+      nReraOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskRera : null,
       nAnnotationsUnknown: annKnown ? annUnknown : null,
       annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nightAllOffMaskOn ? 'events-outside-mask-on' : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
@@ -70871,17 +71292,33 @@ __exports.MotionDex = window.MotionDex;
     return false;
   }
 
-  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. It moves a night
-     off `null` only on the exact reason it owns: an annotation-derived number stands, and a night
-     that was never scored keeps its own absence. The source says a zero came from the witness and
-     not from a count, because the two are different measurements. */
-  function resolveDeviceRera(night, witnessed) {
+  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. An
+     annotation-derived number stands, and a night that was never scored keeps its own absence.
+     The witness proves that the card scores RERA at all. It says nothing about ONE night, so the
+     zero also needs the `RIN` of that night to be 0. Before, a night with `RIN` 2.0 and no
+     annotation published 0 beside its own device value.
+       · `RIN` 0            → 0, source `device-witnessed-zero`
+       · `RIN` above 0      → null, `device-rera-above-zero`: the device counted events that the
+                              annotations on the mask do not hold. `RIN` itself is not published
+                              as `reraIndex`, because its denominator is the device's own.
+       · no `RIN` that day  → null, `device-rera-absent`
+     A later summary can answer again, because a second drop can bring a newer card file. A summary
+     with no `RIN` for the night takes no earlier answer away. */
+  var RERA_DEVICE_REASONS = ['rera-capability-unwitnessed', 'device-rera-absent', 'device-rera-above-zero'];
+  function resolveDeviceRera(night, witnessed, rin) {
     var m = night && night.metrics;
-    if (!m || m.reraIndex != null || m.reraIndexReason !== 'rera-capability-unwitnessed' || !witnessed) return false;
-    m.reraIndex = 0;
-    m.reraIndexReason = null;
-    m.reraIndexSource = 'device-witnessed-zero';
-    return true;
+    if (!m || !witnessed) return false;
+    var owned = m.reraIndex == null ? RERA_DEVICE_REASONS.indexOf(m.reraIndexReason) >= 0 : m.reraIndexSource === 'device-witnessed-zero';
+    if (!owned) return false;
+    if (rin == null || !isFinite(rin) || rin < 0) {
+      if (m.reraIndexReason === 'rera-capability-unwitnessed') m.reraIndexReason = 'device-rera-absent';
+      return false;
+    }
+    var zero = rin === 0;
+    m.reraIndex = zero ? 0 : null;
+    m.reraIndexReason = zero ? null : 'device-rera-above-zero';
+    m.reraIndexSource = zero ? 'device-witnessed-zero' : null;
+    return zero;
   }
 
   function attachStrSummary(nights, summary) {
@@ -70894,12 +71331,12 @@ __exports.MotionDex = window.MotionDex;
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
       // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
       var rec = byDay[nightKey(t0)];
+      resolveDeviceRera(night, reraWitness, rec ? rec.deviceRera : null);
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
       night.deviceRera = rec.deviceRera;
       night.deviceReraWitnessed = reraWitness;
-      resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
       night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
@@ -71290,7 +71727,7 @@ __exports.CPAPDex = window.CPAPDex;
       });
       var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
       concordance = v.verdict;
-      concordanceNote = v.note;
+      concordanceNote = v.note + (offMaskText(nm) ? ' — ' + offMaskText(nm) : '');
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -71673,6 +72110,21 @@ __exports.CPAPDex = window.CPAPDex;
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
+  /* Board #26395 — the events off the mask, in words, for each place that prints the AHI. An index
+     of 0 keeps its value when the device scored events off the mask, so the count stands beside it. A
+     RERA is never in the AHI, so it has its own count. An older export carries the total alone. */
+  function offMaskText(nm) {
+    var tot = nm && nm.nEventsOffMaskOn;
+    if (tot == null || !isFinite(tot) || !(tot > 0)) return '';
+    var a = nm.nAhiOffMaskOn,
+      r = nm.nReraOffMaskOn;
+    if (a == null || r == null || a + r !== tot) return tot + ' scored event' + (tot === 1 ? '' : 's') + ' off the mask, not in the index';
+    var parts = [];
+    if (a > 0) parts.push(a + ' apnea or hypopnea event' + (a === 1 ? '' : 's'));
+    if (r > 0) parts.push(r + ' RERA');
+    return parts.join(' and ') + ' off the mask, not in the index';
+  }
+
   /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
   function _band(id, val) {
     var R = global.CpapRegistry,
@@ -71691,6 +72143,12 @@ __exports.CPAPDex = window.CPAPDex;
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
     if (typeof v === 'number') return dec != null ? (+v).toFixed(dec) : String(v);
     return String(v);
+  }
+  /* The sentence of a reason token has one body, in cpapdex-render.js, which loads after this file. So
+     it is read at the call. A page that carries no render module gets the token. */
+  function _reasonText(token) {
+    var R = global.CpapRender;
+    return R && R.reasonText ? R.reasonText(token) : String(token);
   }
   function cpapFullMetricsTable(night) {
     if (!night) return '';
@@ -71717,7 +72175,7 @@ __exports.CPAPDex = window.CPAPDex;
        `night.therapyHours`, which sums the sessions' WALL spans, so it published the recording
        ENVELOPE under a mask-on label. Mask-on time never exceeds that envelope, so an off-mask night
        read ok against the ≥ 4 h CMS adherence grade that only mask-on hours can earn. The row now
-       draws and grades the resolver's figure, and it states the envelope beside the value in every
+       draws and grades the resolver's figure, and the row below it states the envelope in every
        case. When no mask-on figure exists the value refuses, and the note carries the DSP's own
        reason token rather than a borrowed one. `cpapdex-render.js` ships this shape on the live KPI,
        and the `durSec` comment above states the same distinction. */
@@ -71728,9 +72186,10 @@ __exports.CPAPDex = window.CPAPDex;
       'hr',
       _bandRange('usageHours'),
       _band('usageHours', usageH),
-      (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
-        (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
+      usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')
     );
+    // The envelope is a second number, so it has its own row and its own badge (Tern #27232).
+    r('recordedHours', 'Recorded Hours', _fmt(night.therapyHours, 2), 'hr', '—', '', 'Sum of the session spans, not mask-on time');
 
     sec('Residual Events (device-scored EVE — top tier)');
     /* Shrike 2059 A4 · the rate divides by the span the event lane scored, not by therapy time. The
@@ -71748,12 +72207,12 @@ __exports.CPAPDex = window.CPAPDex;
       '/hr',
       _bandRange('residualAHI'),
       _band('residualAHI', nm.residualAHI),
-      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan + (offMaskText(nm) ? ' · ' + offMaskText(nm) : '')
     );
     r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
     r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
     r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', nm.reraIndex == null && nm.reraIndexReason ? _reasonText(nm.reraIndexReason) : 'Respiratory-effort arousals / hr');
     r(
       'periodicBreathingPct',
       'Periodic Breathing',
@@ -71994,6 +72453,7 @@ __exports.CPAPDex = window.CPAPDex;
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
     ahiOdiVerdict: ahiOdiVerdict,
+    offMaskText: offMaskText,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,

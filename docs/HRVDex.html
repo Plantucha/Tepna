@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="72e61b18491b" data-compute-hash="dcefab068a71">
+<html lang="en" data-manifest-hash="80a10b4caa91" data-compute-hash="797649f91a2e">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GND1FaRts0Jy/CNKwqnpDj64F6iyscxQRWAUuPkZzI4=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p3Y28aqjMTAgiaLfWH7nmqznq0jAJm9UVjpwSszjzHE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-579FX1a8W8ZN3tdmhMfXebBg6hb1UGwtJLifFUBIJbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GND1FaRts0Jy/CNKwqnpDj64F6iyscxQRWAUuPkZzI4=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JeZZdCfHmhUVt2YqUQe0KYutCIr6VcqdT+ukumQuqMo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v4.0.0</title>
@@ -10393,11 +10393,12 @@ body.light .topbar::after{ opacity:.25; }
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+       guardBaevsky(mode, mxdmn, meanRR?) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
                                      mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged,
-                                     refused, reason }
+                                     refused, settledBy, reason }
      `flagged` = the post-conversion value is outside a plausible RR range
-     ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
+     ([0.05, 3.0] s), or the unit of MxDMn came from `settledBy` → surface
+     (never silently use), per the epistemic creed. `reason` says which. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
   var RR_MIN_S = 0.05,
     RR_MAX_S = 3.0;
@@ -10445,27 +10446,54 @@ body.light .topbar::after{ opacity:.25; }
      From DISP_MS_THRESHOLD up to below this limit, an MxDMn is a possible value in either unit: 1.2
      is a max-min of 1.2 s or of 1.2 ms. The dispersion guard alone read it as milliseconds, so Mode
      0.8 with MxDMn 0.7 (AMo50 40) gave an SI of 35,714 for 35.7, and MxDMn 1.2 gave 20,833 with no
-     flag. Mode is an RR magnitude, and its unit is never in doubt. A seconds Mode reads the MxDMn as
+     flag. Mode is an RR magnitude, and the unit of a plausible one is never in doubt. A seconds Mode reads the MxDMn as
      seconds, with the flag. A milliseconds Mode cannot settle it, because a known file form sends
      Mode in ms and MxDMn in s (Kestrel #20346, Ibis #20342): the guard gives no MxDMn and a named
-     refusal. The limit 3 is Tern's (#20370 part 3). With no Mode the old reading stays; that case
-     is the row 2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode. */
+     refusal. The limit 3 is Tern's (#20370 part 3).
+     2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode — WITH NO MODE, MEAN RR SETTLES IT. There is no
+     index then, but MxDMn / Mean RR still needs the unit, and Mean RR is an RR interval too. The same
+     rule applies. A plausible Mode comes first. A Mode outside the plausible RR range (0, 5 or 5000)
+     settles nothing, so its row takes the path of Mean RR (QB-1, Tern #26398). With no plausible Mode
+     and no plausible Mean RR, the band gives no MxDMn and a named refusal. */
   var BAEVSKY_MXDMN_UNSETTLED_BELOW = 3;
-  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-ms-mode';
+  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-';
 
-  function guardBaevsky(mode, mxdmn) {
+  function guardBaevsky(mode, mxdmn, meanRR) {
     /* Mode IS an RR magnitude (the most-frequent RR interval) — the RR guard is right for it.
        MxDMn is a dispersion (max−min of RR) — the RR guard misread every real MxDMn < 10 ms as
        seconds (d_csi 1000× high, verdict inverted with NO flag; d_si 1000× low). Each operand gets
        the guard for the quantity it actually is. */
     var m = asSecondsRR(mode),
       x = asSecondsDispersion(mxdmn),
-      refused = null;
-    if (m.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
-      if (m.assumedMs) {
+      rr = asSecondsRR(meanRR),
+      byMode = !m.flagged,
+      witness = byMode ? m : rr,
+      witnessName = byMode ? 'mode' : 'mean-rr',
+      modeImplausible = m.valueS != null && m.flagged,
+      refused = null,
+      settledBy = null,
+      why = null;
+    if (x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
+      if (witness.flagged || witness.assumedMs) {
         x = { valueS: null, assumedMs: false, flagged: true };
-        refused = BAEVSKY_MXDMN_UNSETTLED;
-      } else x = { valueS: mxdmn, assumedMs: false, flagged: true };
+        if (!witness.flagged) {
+          refused = 'ms-' + witnessName;
+          why = 'the ' + (byMode ? 'Mode' : 'Mean RR') + ' of its row is in milliseconds';
+        } else if (modeImplausible) {
+          refused = 'implausible-mode';
+          why = 'the Mode of its row is not plausible, and no plausible Mean RR stands beside it';
+        } else if (rr.valueS != null) {
+          refused = 'implausible-mean-rr';
+          why = 'its row has no Mode, and the Mean RR is not plausible';
+        } else {
+          refused = 'absent-mode-and-mean-rr';
+          why = 'its row has no Mode and no Mean RR';
+        }
+        refused = BAEVSKY_MXDMN_UNSETTLED + refused;
+      } else {
+        x = { valueS: mxdmn, assumedMs: false, flagged: true };
+        settledBy = witnessName;
+      }
     }
     return {
       modeS: m.valueS,
@@ -10481,11 +10509,15 @@ body.light .topbar::after{ opacity:.25; }
       modeFlagged: m.flagged,
       mxdmnFlagged: x.flagged,
       refused: refused,
+      settledBy: settledBy, // 'mode' or 'mean-rr' when that interval gave MxDMn its unit, else null
+      /* QB-2 — a unit that an interval settled is not a value outside its range, so each has its own text. */
       reason: refused
-        ? 'Baevsky MxDMn between 0.5 and 3 with Mode in milliseconds — its unit is not settled, so no index'
-        : m.flagged || x.flagged
-          ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
-          : null
+        ? 'Baevsky MxDMn between 0.5 and 3, and ' + why + ' — its unit is not settled, so no index'
+        : settledBy && !modeImplausible
+          ? 'Baevsky MxDMn between 0.5 and 3 is in seconds, because the ' + (byMode ? 'Mode' : 'Mean RR') + ' of its row is in seconds'
+          : m.flagged || x.flagged
+            ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
+            : null
     };
   }
 
@@ -14275,7 +14307,7 @@ body.light .topbar::after{ opacity:.25; }
       // threshold). A ms-unit vendor export silently mis-scaled d_si by up to 10⁶× here before
       // (divides by BOTH Mode·MxDMn) — SIGNAL-ADAPTER-AND-FRONTIER §6/§8 #1, -III §1. Falls back
       // to the original unguarded math ONLY if quantity.js isn't loaded (DexUnits is canonical).
-      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn) : null;
+      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn, r._meanRR) : null;
       if (_baev) {
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
@@ -14289,7 +14321,10 @@ body.light .topbar::after{ opacity:.25; }
         if (_baev.modeAssumedMs) r._siMsMode = true;
         if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // A refusal names itself; written only when it fires, so every other night keeps its bytes.
-        if (_baev.refused) r._siRefused = _baev.refused;
+        // With no Mode there is no index to refuse: the MxDMn ratio is what goes.
+        if (_baev.refused && r._mode != null) r._siRefused = _baev.refused;
+        else if (_baev.refused) r._ratioRefused = _baev.refused;
+        if (_baev.settledBy) r._mxdmnSettledBy = _baev.settledBy; // which interval gave MxDMn its unit
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr
@@ -16719,20 +16754,36 @@ function renderAlerts(rows) {
       icon: '⚠️',
       msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
     });
+  /* A row whose MxDMn unit is not settled has no index and no ratio. The other alerts read the newest row, so
+     these two count each refused row of the loaded log (Tern #20400). */
+  const siLog = allRows.length ? allRows : rows;
+  const refusedLine = (key, badge, what, why) => {
+    const n = siLog.filter((x) => x[key]).length;
+    if (!n) return;
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
+    });
+  };
+  refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'No Mode or Mean RR settles the unit, so the Stress Index and the MxDMn ratio stay empty.');
+  refusedLine('_ratioRefused', null, 'No MxDMn ratio', 'The row has no Mode, and no Mean RR in seconds settles the unit.');
   // Baevsky unit guard (DexUnits.guardBaevsky) — surface ms-vs-s normalization instead of silently scaling (-III §1)
-  if (r.d_si_flagged && Number.isFinite(r.d_si))
+  /* QB-2 (Tern #26398): a unit that Mode or Mean RR settled is not a value outside its range, so it has its own
+     line. A plausible Mode that settled the unit leaves no value outside the range. */
+  if (r._mxdmnSettledBy)
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of the row is in seconds, so MxDMn is too.`
+    });
+  if (r.d_si_flagged && r._mxdmnSettledBy !== 'mode' && Number.isFinite(r.d_si))
     alerts.push({
       type: 'yellow',
       icon: '📐',
       msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
-  else if (r._siRefused)
-    alerts.push({
-      type: 'yellow',
-      icon: '📐',
-      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index and the MxDMn ratio stay empty.`
-    });
-  else if (r.d_si_ms) {
+  else if (r.d_si_ms && !r._siRefused) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
        both operands, so a file that sent Mode in milliseconds and MxDMn in seconds reported a
        conversion of two. A record written before the two flags shipped carries neither, and the
@@ -16741,7 +16792,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
     });
   }
   /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
