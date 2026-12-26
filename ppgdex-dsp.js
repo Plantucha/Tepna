@@ -6060,10 +6060,13 @@
     out.lfhf = r2(median(valid.map((w) => w.lfhf)));
     return out;
   }
+  /* A band below 100 ms² keeps three significant figures, as in PulseDex and ECGDex. The limit was 1 ms²
+     once, and a band of 1.5 ms² then moved by a third
+     (row 2026-12-26-ecgdex-and-ppgdex-round-a-small-band-power-to-a-whole-number). */
   function ppgBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
     if (v === 0) return 0;
-    return Math.abs(v) >= 1 ? Math.round(v) : Number(v.toPrecision(3));
+    return Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3));
   }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;

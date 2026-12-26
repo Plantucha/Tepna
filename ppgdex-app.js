@@ -1395,7 +1395,8 @@ import { PPGUI } from './ppgdex-render.js';
       ['LF/HF', fq.lfhf, '', 'sympatho-vagal'],
       ['LF n.u.', fq.lfnu, 'n.u.', ''],
       ['HF n.u.', fq.hfnu, 'n.u.', ''],
-      ['Total power', fq.totalPower, 'ms²', '']
+      // the total is the exact sum of three bands, so it can carry floating-point dust; seven figures drop it
+      ['Total power', fq.totalPower == null ? null : +fq.totalPower.toPrecision(7), 'ms²', '']
     ]);
     /* PPGV — the three dimensionless figures, each badged through `sec`, and the caution in the row
        beneath them (brief §4, condition 7). A record with no valid window prints its reason. */

@@ -30662,7 +30662,15 @@
       T.eq('🔴 a 0.498 ms² band keeps three significant figures', P.ppgBandMs2(0.498), 0.498);
       T.eq('CONTROL · the retired rounding published that band as 0, which reads as absence', Math.round(0.498), 0);
       T.eq('a band three orders below the integer keeps three figures too', P.ppgBandMs2(0.000123456), 0.000123);
-      T.eq('at or above 1 ms² the published integer holds the value', P.ppgBandMs2(12.6), 13);
+      /* Row 2026-12-26 · the whole number started at 1 ms², so 1.5 became 2 and 1.4 became 1. */
+      T.eq('a band from 1 to 100 ms² keeps three figures', JSON.stringify([1, 1.4, 1.5, 12.64, 99.44].map(P.ppgBandMs2)), JSON.stringify([1, 1.4, 1.5, 12.6, 99.4]));
+      T.eq('… and from 100 ms² it is a whole number, with no step at the limit', JSON.stringify([99.96, 100, 100.4, 1234.5].map(P.ppgBandMs2)), JSON.stringify([100, 100, 100, 1235]));
+      /* The total is the exact sum of the bands, so it can carry floating-point dust. The cell of the page drops it. */
+      var cellM = /\['Total power', (.*), 'ms²', ''\]/.exec((env.sources || {})['ppgdex-app.js'] || '');
+      T.ok('ANTI-VACUITY · the Total power cell was cut from ppgdex-app.js', !!cellM, 'the anchor stopped matching');
+      var cell = cellM ? new Function('fq', 'return ' + cellM[1] + ';') : function () {};
+      T.eq('the Total power cell shows no floating-point dust', cell({ totalPower: 0.1 + 0.2 + 40.3 }), 40.6);
+      T.eq('… and an absent total stays absent', JSON.stringify([cell({ totalPower: null }), cell({})]), '[null,null]');
       T.eq('an EXACT 0 stays 0 — the variance floor sets the three bands to zero deliberately', P.ppgBandMs2(0), 0);
       T.eq('∅ a non-finite input refuses', JSON.stringify([P.ppgBandMs2(NaN), P.ppgBandMs2(Infinity), P.ppgBandMs2(null)]), JSON.stringify([null, null, null]));
       var dsT = [],
