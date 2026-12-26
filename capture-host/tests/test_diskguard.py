@@ -596,3 +596,17 @@ def test_a_recording_night_stays_active_after_a_step_ahead_and_an_old_night_stay
 def test_the_clock_of_the_process_gives_the_wall_clock():
     before = time.time()
     assert before <= diskguard._CLOCK.now(600) <= time.time()
+
+
+def test_a_step_that_another_thread_sees_during_the_question_does_not_break_the_answer():
+    """Worker threads ask the one clock of the process. Here the append comes exactly in the walk of the steps."""
+    clock = diskguard.SteppedClock(wall=lambda: 1000.0, mono=lambda: 100.0)
+
+    class Seen(float):
+        def __rsub__(self, mono):
+            clock._left.append((100.0, 800.0))  # the step of the other thread
+            return mono - float(self)
+
+    clock._left.append((Seen(90.0), 850.0))
+    clock._left.append((95.0, 840.0))
+    assert clock.now(60.0) == 940.0

@@ -138,7 +138,8 @@ class SteppedClock:
         if abs(offset - self._offset) > CLOCK_STEP_S:
             self._left.append((mono, self._offset))
         self._offset = offset
-        return min([wall, *(mono + old for seen, old in self._left if mono - seen < settle_sec)])
+        # A copy, because worker threads ask this clock too, and one can append while another one reads.
+        return min([wall, *(mono + old for seen, old in list(self._left) if mono - seen < settle_sec)])
 
 
 #: One for the process, made at import, so it also sees a step before the first question.

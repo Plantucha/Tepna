@@ -27,6 +27,7 @@ DAY_START_H, DAY_END_H = 10, 18
 #: A status file older than this proves nothing about its hciN numbers. `read_status` also refuses a file
 #: that is older than the start of the box, because a start can give the radios other numbers.
 STATUS_MAX_AGE_S = 2700.0
+FUTURE_SLACK_S = 5.0  # the daemon can write the file between the read of the clock and the look at the file
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,8 @@ def read_status(path: str, now_s: float) -> dict:
             status = json.load(f)
     except (OSError, ValueError) as e:
         raise ValueError(f"cannot read the status file {path}: {type(e).__name__}") from e
+    if age < -FUTURE_SLACK_S:
+        raise ValueError("the status file has a time in the future, so its age is not known")
     if age > STATUS_MAX_AGE_S:
         raise ValueError(f"the status file is {age / 60:.0f} min old, so its radio numbers can be wrong")
     if age > up_s():

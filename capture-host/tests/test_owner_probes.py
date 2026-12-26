@@ -710,6 +710,21 @@ def test_the_up_time_is_the_boot_clock_of_the_kernel():
     assert before <= UP_S() <= time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
+def test_the_up_time_counts_the_time_in_a_suspend(monkeypatch):
+    """`CLOCK_MONOTONIC` stops in a suspend. The two clocks agree on a box that never slept, so the id is held."""
+    monkeypatch.setattr(box.time, "clock_gettime", lambda clock: {time.CLOCK_BOOTTIME: 900.0}.get(clock, 300.0))
+    assert UP_S() == 900.0
+
+
+def test_a_status_file_from_the_future_is_not_read(status_file):
+    """A box that starts with a clock behind sees such a file: its age is negative and passes each upper limit."""
+    os.utime(status_file, (1_000_000, 1_000_000))
+    assert box.read_status(status_file, 999_995)["devices"], "a write during the read is not the future"
+    with pytest.raises(ValueError) as e:
+        box.read_status(status_file, 999_994.5)
+    assert str(e.value) == "the status file has a time in the future, so its age is not known"
+
+
 @pytest.mark.parametrize("second, micro", [(30, 0), (0, 500_000), (0, 1), (1, 0)])
 def test_a_probe_must_end_at_18_00_to_the_microsecond(monkeypatch, second, micro):
     monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: False)
