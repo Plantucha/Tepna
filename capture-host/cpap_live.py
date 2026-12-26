@@ -18,7 +18,11 @@
 
 from __future__ import annotations
 
+import math
+
 __all__ = [
+    "finite_number",
+    "poll_reached",
     "DETECTOR_STALE_MULTIPLE",
     "stale_after_s",
     "detector_age_s",
@@ -48,6 +52,38 @@ __all__ = [
     "boot_start_state",
 ]
 
+
+def finite_number(v) -> float:
+    """`v` as a finite float, or ValueError / TypeError. Pure.
+
+    EVERY COMPARISON WITH `nan` IS FALSE, so a `nan` stamp walks through each guard written as "refuse
+    when smaller": a harvest was due with no debounce, and the bound of a wait was never reached. An
+    infinite value is the mirror case, and `True` is a word that `float` reads as 1. None of them is a
+    time, so all of them leave by the door that a word already leaves by."""
+    if isinstance(v, bool):
+        raise ValueError("a bool is not a number of seconds")
+    try:
+        x = float(v)
+    except OverflowError as e:
+        raise ValueError("too large for a float") from e
+    if not math.isfinite(x):
+        raise ValueError("not a finite number")
+    return x
+
+
+def poll_reached(cell):
+    """True, False, or None from the `reachable` cell of a SESSIONDETECT row. Pure.
+
+    The writer puts `str(bool)` there, and an empty cell when it did not know. None is that third
+    answer: the row states neither that the machine answered nor that it did not. The four readers of
+    this column each tested for the two false words alone, so an empty cell read as a poll that reached
+    the machine. ONE predicate, so they cannot disagree about one row."""
+    word = str(cell).strip().lower()
+    if word in ("true", "1"):
+        return True
+    return False if word in ("false", "0") else None
+
+
 # ── how old is too old ─────────────────────────────────────────────────────────────────────────
 # DERIVED, not chosen by feel. The shadow detector's promise is one reading every
 # `as11_detector.poll_interval_sec` (default 30 s, capture.py). Three consecutive missed polls is the
@@ -64,7 +100,7 @@ DETECTOR_STALE_MULTIPLE = 3
 def stale_after_s(poll_interval_s: float, multiple: int = DETECTOR_STALE_MULTIPLE) -> float:
     """Seconds after which a detector reading stops being evidence about NOW. Pure."""
     try:
-        p = float(poll_interval_s)
+        p = finite_number(poll_interval_s)
     except (TypeError, ValueError):
         p = 30.0
     if not (p > 0):
@@ -84,7 +120,7 @@ def detector_age_s(now_ms, detector_host_ms):
     if detector_host_ms is None or now_ms is None:
         return None
     try:
-        age = (float(now_ms) - float(detector_host_ms)) / 1000.0
+        age = (finite_number(now_ms) - finite_number(detector_host_ms)) / 1000.0
     except (TypeError, ValueError):
         return None
     return age if age >= 0 else None
@@ -180,7 +216,7 @@ def end_edge_mono(ended_at_ms, now_ms, now_mono):
     would pull the card on a night that never ended, and an absent edge is visible (ABSENCE IS NULL).
     """
     try:
-        age_s = (float(now_ms) - float(ended_at_ms)) / 1000.0
+        age_s = (finite_number(now_ms) - finite_number(ended_at_ms)) / 1000.0
     except (TypeError, ValueError):
         return None
     if age_s < 0:
@@ -214,7 +250,7 @@ def harvest_due(watch: EndWatch, now_ms, debounce_s: float = 600.0):
     if watch.fired_for == watch.ended_at_ms:
         return False, "already harvested for this therapy end"
     try:
-        held = (float(now_ms) - float(watch.ended_at_ms)) / 1000.0
+        held = (finite_number(now_ms) - finite_number(watch.ended_at_ms)) / 1000.0
     except (TypeError, ValueError):
         return False, "unusable timestamps"
     if held < float(debounce_s):
@@ -253,13 +289,13 @@ def harvest_after_spool(spool, ended_at_ms, now_ms, bound_s: float = HARVEST_AFT
       · a stamp will not parse → ready, because an order nobody can decide must not starve the card;
       · otherwise → wait, and the caller asks again on its next tick."""
     try:
-        held = (float(now_ms) - float(ended_at_ms)) / 1000.0
+        held = (finite_number(now_ms) - finite_number(ended_at_ms)) / 1000.0
     except (TypeError, ValueError):
         return True, "unusable timestamps; the chain cannot order the two pulls", None
     done_ms = (spool or {}).get("done_ms")
     if done_ms is not None:
         try:
-            after = (float(done_ms) - float(ended_at_ms)) / 1000.0
+            after = (finite_number(done_ms) - float(ended_at_ms)) / 1000.0
         except (TypeError, ValueError):
             after = None
         if after is not None and after >= 0:
@@ -324,12 +360,12 @@ def journal_rows(text):
         if len(parts) < 9:
             continue
         try:
-            ms = float(parts[0])
+            ms = finite_number(parts[0])
         except ValueError:
             continue  # a journal row with no parseable timestamp cannot be placed in the session
             # it belongs to — and guessing one would fabricate therapy time
-        if parts[7].strip().lower() in ("false", "0"):
-            continue  # the poll never reached the machine: it witnessed no state at all
+        if poll_reached(parts[7]) is not True:
+            continue  # the poll never reached the machine, or does not say so: it witnessed no state
         if not parts[8].strip():
             # Reached, and the state did not come back as a word this box knows. That is the same
             # absence as the row above: read as a state, it would end a therapy that still runs.
@@ -377,15 +413,15 @@ def boot_state(end_ms, ended, fired_for, now_ms, max_age_s: float = CATCH_UP_MAX
     if not ended or end_ms is None:
         return fresh, "no observed therapy end in the journal"
     try:
-        age = (float(now_ms) - float(end_ms)) / 1000.0
+        age = (finite_number(now_ms) - finite_number(end_ms)) / 1000.0
     except (TypeError, ValueError):
         return fresh, "unusable timestamps"
     marker_note = ""
     try:
-        marker = None if fired_for is None else float(fired_for)
+        marker = None if fired_for is None else finite_number(fired_for)
     except (TypeError, ValueError):
-        # ∅ AN UNREADABLE MARKER IS NOT A HARVESTED ONE. Only `float(fired_for)` can raise here,
-        # because `float(end_ms)` already succeeded for `age`. `_cpap_boot_watch` reads
+        # ∅ AN UNREADABLE MARKER IS NOT A HARVESTED ONE. Only the read of `fired_for` can raise here,
+        # because the read of `end_ms` already succeeded for `age`. `_cpap_boot_watch` reads
         # `therapy_end_ms` out of the JSON job store, so the value can be anything, and nothing can
         # order a value that is not a number. So the catch-up RUNS and the line says why it could not
         # consult the marker. That direction is the lesson `cpap_job.py` records from 2026-08: the boot
@@ -394,6 +430,11 @@ def boot_state(end_ms, ended, fired_for, now_ms, max_age_s: float = CATCH_UP_MAX
         # costs one card walk; a declined one can cost a night.
         marker = None
         marker_note = f" (the harvested-end marker {fired_for!r} is not a number, so nothing could order it)"
+    if marker is not None and marker > float(now_ms):
+        # A harvest covers the ends BEFORE it, and no harvest has run later than now. Such a marker came
+        # off another clock, and read as "covered by it" it declined every catch-up until that date.
+        marker = None
+        marker_note = f" (the harvested-end marker {fired_for!r} lies in the future, so it covers nothing)"
     # AT OR BEFORE, never EQUAL. The journal's observed end and the live detector's can disagree, and
     # the live one runs ahead: a harvest driven by the live edge stamps `fired_for` from the LIVE end,
     # while the next boot reads `last_therapy_end` out of `SESSIONDETECT.csv` and can get an EARLIER
@@ -555,13 +596,14 @@ def autostart_due(
     if watch.awaiting_sighting:
         return False, "the session comes from the journal; waiting for one live Therapy sighting"
     try:
-        held = (float(now_ms) - float(watch.began_at_ms)) / 1000.0
+        held = (finite_number(now_ms) - finite_number(watch.began_at_ms)) / 1000.0
     except (TypeError, ValueError):
         return False, "unusable timestamps"
     if watch.next_try_ms is not None:
         try:
-            if float(now_ms) < float(watch.next_try_ms):
-                wait = (float(watch.next_try_ms) - float(now_ms)) / 1000.0
+            next_try_ms = finite_number(watch.next_try_ms)
+            if float(now_ms) < next_try_ms:
+                wait = (next_try_ms - float(now_ms)) / 1000.0
                 return False, f"backing off after {watch.attempts} failed start(s); {wait:.0f}s to go"
         except (TypeError, ValueError):
             return False, "unusable timestamps"
@@ -589,7 +631,7 @@ def false_start_verdict(
     if manual:
         return False, "operator-stopped — a manual stop is intent, never a false start"
     try:
-        lived = (float(ended_ms) - float(started_ms)) / 1000.0
+        lived = (finite_number(ended_ms) - finite_number(started_ms)) / 1000.0
         window = float(retain_s) + float(hold_s)
     except (TypeError, ValueError):
         return False, "unusable timestamps — retaining (a discard cannot be undone)"
@@ -705,7 +747,7 @@ def boot_start_state(rows, fired_for, manual_stop_for, now_ms, max_age_s: float 
     therapy_rows = next((n for n, row in enumerate(reversed(rows)) if row[1] != "Therapy"), len(rows))
     began = rows[-therapy_rows][0]
     try:
-        age = (float(now_ms) - float(rows[-1][0])) / 1000.0
+        age = (finite_number(now_ms) - finite_number(rows[-1][0])) / 1000.0
     except (TypeError, ValueError):
         return StartWatch(None, fired_for, manual_stop_for), "unusable timestamps"
     if age < 0:

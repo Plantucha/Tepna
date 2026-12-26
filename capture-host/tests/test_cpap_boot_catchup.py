@@ -108,15 +108,71 @@ def test_an_outage_mid_journal_does_not_split_one_therapy_run():
     assert L.last_therapy_end(rows) == (None, False)
 
 
-def test_a_blank_reachable_cell_is_KEPT_so_the_two_readers_cannot_disagree():
-    """The predicate is explicit `false`/`0`, which is `cpap_stream_watch.therapy_minutes`'s. A row
-    whose `reachable` cell is EMPTY — the supervisor's rendering of `None` — is kept by both readers.
-    One reader guessing stricter than the other would make the therapy sum and the end detector
-    disagree about which rows the file holds, which is worse than either rule alone."""
-    blank = f"{T0};i;i;;;i;f;;Therapy;0;0;"
-    assert L.journal_rows(HDR + "\n" + blank + "\n") == [(float(T0), "Therapy")]
-    zero = f"{T0};i;i;;;i;f;0;Therapy;0;0;"
-    assert L.journal_rows(HDR + "\n" + zero + "\n") == [], "`0` is the other falsy rendering"
+def test_only_a_row_that_STATES_a_reached_poll_is_kept_and_both_readers_agree():
+    """Until 2026-12-25 this test pinned the opposite: a row with an EMPTY `reachable` cell was kept,
+    because `therapy_minutes` kept it and one stricter reader would disagree with the other about the
+    rows of one file. That reason is met by ONE shared predicate, `poll_reached`, so the rule itself can
+    be the honest one: a cell that states no answer witnessed no state (row
+    `2026-12-25-cpap-live-lets-a-stamp-that-is-not-finite-pass-its-comparisons`)."""
+    import cpap_stream_watch as W
+
+    def text(cell):
+        return "\n".join([HDR] + [f"{T0 + i * 30_000};i;i;;;i;f;{cell};Therapy;0;0;" for i in range(3)])
+
+    for cell in ("True", "true", " TRUE ", "1"):
+        assert L.journal_rows(text(cell)) == [(float(T0 + i * 30_000), "Therapy") for i in range(3)], cell
+        assert W.therapy_minutes(text(cell)) == 1.0, cell
+        assert W.unreachable_reason(text(cell)) is None, cell
+    for cell in ("False", "false", "0"):
+        assert L.journal_rows(text(cell)) == [], cell
+        assert W.therapy_minutes(text(cell)) is None, cell
+        assert W.unreachable_reason(text(cell))["n"] == 3, cell
+    # Neither answer: no state is read from the row, and it is not counted as a FAILED poll with a class.
+    for cell in ("", "no", "None", "yes"):
+        assert L.journal_rows(text(cell)) == [], cell
+        assert W.therapy_minutes(text(cell)) is None, cell
+        assert W.unreachable_reason(text(cell)) is None, cell
+
+
+def test_a_journal_row_whose_stamp_is_not_a_TIME_is_skipped_like_a_torn_one():
+    import cpap_stream_watch as W
+
+    good = [f"{T0 + i * 30_000};i;i;;;i;f;True;Therapy;0;0;" for i in range(3)]
+    for stamp in ("nan", "inf", "-inf"):
+        bad = f"{stamp};i;i;;;i;f;True;Therapy;0;0;"
+        text = "\n".join([HDR, good[0], bad, *good[1:]])
+        assert L.journal_rows(text) == [(float(T0 + i * 30_000), "Therapy") for i in range(3)], stamp
+        assert W.therapy_minutes(text) == 1.0, stamp
+        assert W.unreachable_reason(f"{stamp};;;;unreachable;X;;False;;;;") is None, stamp
+
+
+def test_a_marker_that_is_NOT_FINITE_does_not_cover_every_end():
+    """`inf` compared as later than each end, so the catch-up declined on every boot."""
+    for junk in (float("inf"), float("-inf"), float("nan"), "inf", True, 10**400):
+        w, why = L.boot_state(float(T0), True, junk, T0 + 700_000)
+        assert w.seen_therapy is True and w.ended_at_ms == float(T0), junk
+        assert "is not a number, so nothing could order it" in why, junk
+        assert w.fired_for is junk
+
+
+def test_a_marker_in_the_FUTURE_covers_nothing_and_the_reason_says_so():
+    now = T0 + 700_000
+    w, why = L.boot_state(float(T0), True, now + 1, now)
+    assert w.seen_therapy is True and w.ended_at_ms == float(T0) and w.fired_for == now + 1
+    assert why.startswith("catching up a therapy end from 12 min ago")
+    assert f"the harvested-end marker {now + 1!r} lies in the future, so it covers nothing" in why
+    # A marker stamped exactly now is a real harvest and still covers the end before it.
+    w, why = L.boot_state(float(T0), True, now, now)
+    assert w.seen_therapy is False and "covered by it" in why
+
+
+def test_an_end_or_a_now_that_is_not_finite_seeds_nothing():
+    for end, now in ((float("nan"), T0), (float("inf"), T0), (T0, float("nan")), (T0, float("inf"))):
+        w, why = L.boot_state(end, True, None, now)
+        assert w.seen_therapy is False and why == "unusable timestamps", (end, now)
+    for last, now in ((float(T0), float("nan")), (float("nan"), T0)):
+        w, why = L.boot_start_state([(last, "Therapy")], None, None, now)
+        assert w.began_at_ms is None and why == "unusable timestamps", (last, now)
 
 
 def test_boot_start_state_recovers_a_session_the_detector_LOST_SIGHT_of():

@@ -6,6 +6,8 @@ Both answers come from the shadow detector's `fg_state`, and both have the same 
 None (not False) whenever the detector cannot see the machine — which is the COMMON case, since the
 poll defers for the whole of a live stream."""
 
+import pytest
+
 import cpap_live as L
 
 MIN = 60_000
@@ -304,3 +306,79 @@ def test_an_unusable_stamp_publishes_nothing():
     assert L.end_edge_mono(None, 1_700_000_000_000, 7.5) is None
     assert L.end_edge_mono("never", 1_700_000_000_000, 7.5) is None
     assert L.end_edge_mono(1_700_000_000_000, None, 7.5) is None
+
+
+# ── a value that is a float and not a time (row 2026-12-25-cpap-live-lets-a-stamp-…) ─────────────
+
+NOT_A_TIME = (float("nan"), float("inf"), float("-inf"), "nan", True, False, 10**400, "word", None)
+
+
+def test_finite_number_reads_a_number_and_refuses_each_value_that_is_not_one():
+    assert L.finite_number("1787000000000") == 1787000000000.0
+    assert L.finite_number(0) == 0.0 and L.finite_number(-1.5) == -1.5
+    for v in NOT_A_TIME:
+        with pytest.raises((TypeError, ValueError)):
+            L.finite_number(v)
+    for v, why in (
+        (True, "a bool is not a number of seconds"),
+        (10**400, "too large for a float"),
+        (float("nan"), "not a finite number"),
+    ):
+        with pytest.raises(ValueError, match=f"^{why}$"):
+            L.finite_number(v)
+
+
+def test_poll_reached_knows_two_answers_and_says_None_for_every_other_cell():
+    assert [L.poll_reached(c) for c in ("True", " true ", "1", 1, True)] == [True] * 5
+    assert [L.poll_reached(c) for c in ("False", " FALSE ", "0", 0, False)] == [False] * 5
+    assert [L.poll_reached(c) for c in ("", " ", "no", "yes", "None", None, "10")] == [None] * 7
+
+
+def test_a_poll_interval_that_is_not_a_time_falls_back_to_30_s_so_a_reading_can_become_stale():
+    for v in NOT_A_TIME:
+        assert L.stale_after_s(v) == 90.0, v
+
+
+def test_an_age_from_a_stamp_that_is_not_a_time_is_unknown():
+    for v in NOT_A_TIME:
+        assert L.detector_age_s(v, 1_000) is None, v
+        assert L.detector_age_s(5_000, v) is None, v
+        assert L.end_edge_mono(v, 5_000, 10.0) is None, v
+        assert L.end_edge_mono(1_000, v, 10.0) is None, v
+
+
+def test_a_harvest_is_never_due_on_a_stamp_that_is_not_a_time():
+    """The fault: `nan < debounce` is false, so the card was walked with no wait at all."""
+    for v in NOT_A_TIME:
+        assert L.harvest_due(L.EndWatch(True, 1_000, None), v, 600.0) == (False, "unusable timestamps"), v
+        if v is not None:  # None is the ordinary "no end yet", with its own reason
+            assert L.harvest_due(L.EndWatch(True, v, None), 10**7, 600.0) == (False, "unusable timestamps"), v
+
+
+def test_the_card_does_not_wait_for_ever_on_a_stamp_that_is_not_a_time():
+    """The fault: `nan >= bound` is false, so the bound that protects the card was never reached."""
+    for v in NOT_A_TIME:
+        for end, now in ((v, 5_000), (1_000, v)):
+            ready, why, row = L.harvest_after_spool(None, end, now)
+            assert ready is True and why.startswith("unusable timestamps") and row is None, v
+        # A finished pull with such a stamp answers nothing, and the bound still decides.
+        spool = {"done_ms": v, "row": {"n": 1}}
+        assert L.harvest_after_spool(spool, 1_000, 2_000)[0] is False, v
+        ready, why, row = L.harvest_after_spool(spool, 1_000, 1_000 + 1_800_000)
+        assert ready is True and why.startswith("spool_incomplete_at_harvest") and row is None, v
+
+
+def test_an_auto_start_and_its_verdict_refuse_a_stamp_that_is_not_a_time():
+    for v in NOT_A_TIME:
+        w = L.StartWatch(1_000, None, None, 0, None)
+        assert L.autostart_due(w, v) == (False, "unusable timestamps"), v
+        if v is not None:  # None has its own meaning in both fields: no session, no back-off
+            assert L.autostart_due(L.StartWatch(v, None, None, 0, None), 5_000)[1] == "unusable timestamps", v
+            assert L.autostart_due(L.StartWatch(1_000, None, None, 1, v), 5_000)[1] == "unusable timestamps", v
+        for a, b in ((v, 5_000), (1_000, v)):
+            discard, why = L.false_start_verdict(a, b, manual=False)
+            assert discard is False and why.startswith("unusable timestamps"), v
+    # The ordinary back-off still counts down to its stamp, and ends on it.
+    w = L.StartWatch(1_000, None, None, 1, 65_000)
+    assert L.autostart_due(w, 5_000) == (False, "backing off after 1 failed start(s); 60s to go")
+    assert L.autostart_due(w, 65_000)[0] is True

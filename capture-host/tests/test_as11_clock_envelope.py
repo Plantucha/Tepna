@@ -6,6 +6,7 @@ beside the capture holding the answer, and a reconciliation joining a device-sta
 host-stamped night read the AS11's ~21 fast minutes as a real gap."""
 
 import random
+import types
 
 import acq_evidence as ae
 import as11_clock as A
@@ -227,7 +228,7 @@ def test_the_controller_FORWARDS_a_provider_when_it_has_one():
 
     async def _drive():
         c = CS.LiveStreamController(
-            object(),
+            types.SimpleNamespace(unregister=lambda _key: None),  # a stream that ends drops its cards
             connect,
             lambda: {"masterPairKey": "aa" * 32, "clientId": "cid"},
             dict,
