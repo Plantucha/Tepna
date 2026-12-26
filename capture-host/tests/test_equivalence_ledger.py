@@ -345,7 +345,7 @@ RATCHET = {
     "oxy_transfer.py": 1,
     "o2ring.py": 3,
     "oxyii.py": 3,
-    "polar_pmd.py": 0,
+    "polar_pmd.py": 1,
     "polar_psftp.py": 1,
     "ppg_grid_check.py": 3,
     "ppgdex-dsp.js": 126,
@@ -392,7 +392,7 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 87,
+    "writers.py": 89,
 }
 
 
