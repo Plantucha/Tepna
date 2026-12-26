@@ -5185,12 +5185,25 @@ function tlForStream(key){
 // must not converge with "cannot be measured" or a dead sensor hides behind the same words.
 // `coverage_unmeasured` annotates a percentage that only some of the stream's files could contribute
 // to — §∅ owner ruling 2026-09-17: reduced coverage annotates, a missing basis refuses.
+//
+// A SPAN IS NOT A CAPTURE (Tern TL-1, 2026-12-26). `coverage_pct` is the part of the session between the
+// first and the last row of the files. An hour with 40 empty minutes inside it read "100.0% captured". So
+// the line says "spans", and the share of the expected rows stands beside it (timeline.row_share).
+function rowShareText(st){
+  if(st.row_share_reason === 'no-rows' || st.row_share_reason === undefined) return '';
+  if(st.row_share_reason === 'event-stream') return ' · one row per beat, no row share';
+  if(st.row_share_reason) return ' · row share not measurable';
+  const hz = st.row_rate_hz, set = st.row_rate_expected_hz;
+  const off = set && Math.abs(hz-set) > 0.10*set;   // the tolerance of nightqc._RATE_MISMATCH_TOL
+  return ' · '+st.row_share_pct.toFixed(1)+'% of rows'
+    + (st.row_rate_basis === 'expected' ? ' (rate assumed)' : off ? ' at '+Math.round(hz)+' Hz, expected '+Math.round(set) : '');
+}
 function coverageText(st){
   const p = st.coverage_pct, un = st.coverage_unmeasured|0;
   if(p === null || p === undefined)
-    return st.coverage_reason === 'no-duration-basis'
-      ? 'no rate to measure against' : 'coverage not measurable';
-  return p.toFixed(1)+'% captured'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '');
+    return (st.coverage_reason === 'no-duration-basis'
+      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st));
+  return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st);
 }
 
 function drawTimelines(){
