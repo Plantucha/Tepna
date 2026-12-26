@@ -101,9 +101,12 @@ export function runFamily(ctx, fam, subj) {
 
 const hashOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 24);
 
-/** One number of a digest. The rounding hides the last bits, so a mutant that only changes the order of a
- *  sum stays equal. From 1 up it keeps six decimals: a stamp in ms has 13 digits, and it must keep each one.
- *  Below 1 it keeps nine significant digits. Six decimals there gave one answer for 3e-7 and 4e-7. */
+/** One number of a digest. From 1 up it keeps six decimals: a stamp in ms has 13 digits, and it must keep
+ *  each one. Below 1 it keeps nine significant digits. Six decimals there gave one answer for 3e-7 and 4e-7.
+ *  LIMIT: the rounding hides the last bits of a result that is not near zero, such as 0.1 + 0.2. It does not
+ *  hide them when a sum cancels: (0.1 + 0.2) - 0.3 and 0.1 + (0.2 - 0.3) differ. A mutant that changes only
+ *  the order of such a sum can thus read as different. That is the safe side, because no entry comes from it.
+ *  When two answers differ only near zero, look at the two values. */
 export function numberKey(x) {
   if (!Number.isFinite(x)) return 'N:' + String(x);
   if (Math.abs(x) < 1) return Number(x.toPrecision(9));
@@ -252,7 +255,7 @@ async function repeatMain(files) {
   return blind ? 2 : bad ? 1 : 0;
 }
 
-function selftest() {
+async function selftest() {
   let pass = 0;
   let fail = 0;
   const ok = (name, cond, detail) => {
@@ -304,6 +307,8 @@ function selftest() {
   ok('digest · 3e-7 is not 0, and 3e-7 is not -3e-7', digest(3e-7) !== digest(0) && digest(3e-7) !== digest(-3e-7));
   ok('digest · nine significant digits below 1: the ninth is read, the tenth is not', digest(0.000123456781) !== digest(0.000123456782) && digest(0.0001234567811) === digest(0.0001234567812));
   ok('digest · the last bits of a sum do not matter, below 1 and above', digest(0.1 + 0.2) === digest(0.3) && digest(1.1 + 2.2) === digest(3.3));
+  ok('digest · LIMIT: a sum that cancels keeps its last bits, so the order of the sum shows', digest(0.1 + 0.2 - 0.3) !== digest(0.1 + (0.2 - 0.3)));
+  ok('digest · the edge is 1: the seventh decimal is read below it, and not above it', digest(0.5000001) !== digest(0.5000002) && digest(1.0000001) === digest(1.0000002));
   ok('digest · from 1 up six decimals are read', digest(1.000001) !== digest(1.000002) && digest(-1.000001) !== digest(-1.000002));
   ok('digest · two stamps that are 1 ms apart differ, also below zero', digest(1767225600000) !== digest(1767225600001) && digest(-1767225600000) !== digest(-1767225600001));
   ok('digest · the largest number is not null', digest([Number.MAX_VALUE]) !== digest([null]), digest([Number.MAX_VALUE]));
@@ -484,6 +489,13 @@ function selftest() {
     })()
   );
 
+  /* OxyDex and MotionDex keep an own function for a long list. Each must use `numberKey`, so each is asked here. */
+  for (const name of ['oxydex-dsp', 'motiondex-dsp']) {
+    const own = (await import(pathToFileURL(join(ROOT, 'tools/probe-batteries', name + '.mjs')).href)).s;
+    ok('battery ' + name + ' · its own function tells 3e-7 from 4e-7', own(3e-7) !== own(4e-7) && own([3e-7]) !== own([4e-7]), own([3e-7, 4e-7]));
+    ok('battery ' + name + ' · its own function still rounds from 1 up', own(1.0000001) === own(1.0000002) && own(1.000001) !== own(1.000002));
+  }
+
   console.log(`probe-realm selftest: ${pass} passed, ${fail} failed`);
   return fail ? 1 : 0;
 }
@@ -491,8 +503,16 @@ function selftest() {
 if (IS_MAIN) {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--repeat'], positional: true }, { tool: 'probe-realm' });
-  if (argv.includes('--selftest')) process.exit(selftest());
-  if (argv.includes('--repeat')) {
+  if (argv.includes('--selftest')) {
+    // No top-level await here, for the reason that stands at `--repeat` below.
+    selftest().then(
+      (code) => process.exit(code),
+      (e) => {
+        console.error(e);
+        process.exit(1);
+      }
+    );
+  } else if (argv.includes('--repeat')) {
     const named = argv.filter((a) => !a.startsWith('--'));
     /* NOT a top-level await: a battery imports `digest` from this module, and a module that waits at
        its top level for an import of its own importer never settles (node exits 13). */

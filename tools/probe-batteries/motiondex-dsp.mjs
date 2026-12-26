@@ -79,7 +79,7 @@ export function subject(ctx) {
   return M && typeof M.parseSensorXYZ === 'function' ? M : null;
 }
 
-function s(v) {
+export function s(v) {
   const seen = new WeakSet();
   const norm = (x) => {
     if (typeof x === 'number') return numberKey(x);

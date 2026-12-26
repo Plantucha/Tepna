@@ -141,7 +141,7 @@ export function subject(ctx) {
    Numbers go through the shared `numberKey` of `probe-realm.mjs`, so a last-bit difference is not
    read as a behaviour change, non-finite numbers kept as themselves (an Infinity IS the difference
    several of these mutants produce), and a throw kept as its message. */
-function s(v) {
+export function s(v) {
   const seen = new WeakSet();
   const norm = (x) => {
     if (typeof x === 'number') return numberKey(x);

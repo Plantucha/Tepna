@@ -58,6 +58,8 @@ reported 0 of 22 distinguishable. Variety in the baseline is the evidence the su
   ledger entries are run again.
 - **`numberKey(x)` is the one rounding.** `digest` uses it, and so do the own functions of OxyDex and
   MotionDex. From 1 up it keeps six decimals, and below 1 it keeps nine significant digits.
+  A sum that cancels keeps its last bits. So a mutant that changes only the order of such a sum can read
+  as different. When two answers differ only near zero, look at the two values.
 
 ## Writing one: seven failures to expect, all of them recorded
 
