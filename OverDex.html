@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9d901e42dbf8" data-compute-hash="04aad657541c"><head>
+<html lang="en" data-manifest-hash="bae45bf1f74b" data-compute-hash="2d34bf23cd57"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W3It7fpKVTdAYzRZ0a4KO1CEEgxrRrllZrroj/PWBHc=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDQYjY+WaGkJADt7+tXW1ayOGjfOubEHhatupdn0dsc=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xgUZt9Ed7Dq1TqAMQGzHTsE++bDTGwfpNc+aQjlyx+8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-10YNxI+OV7xiGEpzvMpZ/pDBv0MssY9k62Hk/zqR7Jw=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6OzAyQlbhyMzJD9IvBlGQ8QWWIrgrkPXSzYF6QmFA9E=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-EBFvLZ9DvbR+Kcy5G9235VXXR/veSnzey+jrmZCM0BY=' 'sha256-F4TzjtVAZhGprAXQmxSDDbUyNi6rn/VW9v9ETL8o2jg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H1W8589b9DvJjZWfFBx+NGKIET0XO44EgAxuytQ4nsQ=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KToEC/ebFXO95q+l1/cIxM1EGGKD0D1Cr4LCrs0hwDw=' 'sha256-KYcOpKp0qotU4VGnrhHQ0XMb42kb0x9Q0O4ptaIM7XI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDQYjY+WaGkJADt7+tXW1ayOGjfOubEHhatupdn0dsc=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vdqG0wdU0ptEMnF4u/ppgEAet18M50ezWl1J7FmV8fM=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -4105,12 +4105,20 @@
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -4269,7 +4277,7 @@
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -4650,7 +4658,9 @@
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -4778,7 +4788,12 @@
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -4791,7 +4806,7 @@
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -4845,7 +4860,7 @@
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,
@@ -20478,7 +20493,7 @@ window.IntegratorDSP = {
    * @typedef {{ok: boolean, reason: (string|null), tsMs: number[], vals: (number|null)[],
    *   durSec: (number|null)[], offsetMin: (number|null)[], t0Ms: (number|null),
    *   rowsRead: number, duplicates: number, noStamp: number, malformed: number,
-   *   samplesAbsent: number, offsetsSeen: (number|null)[]}} BlockParse
+   *   samplesAbsent: number, samplesLost: number, rowsUncounted: number, offsetsSeen: (number|null)[]}} BlockParse
    */
   /**
    * Parse a whole `start,duration,value` export file into one flat per-sample series.
@@ -20503,6 +20518,8 @@ window.IntegratorDSP = {
       noStamp: 0,
       malformed: 0,
       samplesAbsent: 0,
+      samplesLost: 0,
+      rowsUncounted: 0,
       offsetsSeen: []
     });
     /* The one parser (CLAUDE.md §🔒.2). No fallback: without it a stamp would have to be
@@ -20527,6 +20544,7 @@ window.IntegratorDSP = {
       var f = splitRecord(line);
       if (f.length < 3) {
         res.malformed++;
+        res.rowsUncounted++;
         continue;
       }
       var key = f[0] + '\u0000' + f[1] + '\u0000' + f[2];
@@ -20539,6 +20557,9 @@ window.IntegratorDSP = {
         val = numArray(f[2]);
       if (!dur || !val || dur.length !== val.length || !dur.length) {
         res.malformed++;
+        // two arrays of different length pair no value with a duration, so the whole row is lost
+        if (dur && val) res.samplesLost += Math.max(dur.length, val.length);
+        else res.rowsUncounted++; // a cell that is no list has no sample count, and that is not 0
         continue;
       }
       var st = CK.parseTimestamp(String(f[0]).trim());
@@ -20561,6 +20582,7 @@ window.IntegratorDSP = {
            block rather than advance by a guessed step — the rest of the file is unaffected. */
         if (d === null) {
           res.malformed++;
+          res.samplesLost += dur.length - j - 1;
           break;
         }
         t += d * 1000;
@@ -20623,6 +20645,31 @@ window.IntegratorDSP = {
     parseBlocks: parseBlocks,
     CODE_STAGE: CODE_STAGE,
     CODE_WAKE_SLEEP: CODE_WAKE_SLEEP,
+    /**
+     * The one sentence for rows that were not read whole, or null when each row was. The count
+     * stayed in `rowsDropped` alone, and a user read a short night as the whole night.
+     * @param {BlockParse} b
+     * @returns {string|null}
+     */
+    lossNote: function (b) {
+      if (!b.malformed) return null;
+      var rows = function (n) {
+        return n + ' malformed row' + (n === 1 ? '' : 's');
+      };
+      var counted = b.malformed - b.rowsUncounted,
+        out = [];
+      if (counted)
+        out.push(
+          rows(counted) +
+            ' (a missing duration, or lists of different length) not read whole; ' +
+            b.samplesLost +
+            ' sample' +
+            (b.samplesLost === 1 ? ' in them could not be placed in time and is' : 's in them could not be placed in time and are') +
+            ' left out'
+        );
+      if (b.rowsUncounted) out.push(rows(b.rowsUncounted) + ' with no list to read; the number of samples in ' + (b.rowsUncounted === 1 ? 'it' : 'them') + ' is not known');
+      return out.join('; ');
+    },
     /**
      * One vendor code → a canonical stage name under the named stage set, or null.
      * @param {number|null} code
@@ -20720,6 +20767,12 @@ window.IntegratorDSP = {
       if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
       if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = samples.some(function (s) {
+        return s.stage !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'sleepstage',
         {
@@ -20728,16 +20781,17 @@ window.IntegratorDSP = {
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped stage sample'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no sample holds a stage (' + samples.length + ' stamped, all absent)' : 'no stamped stage sample'
         },
         prov
       );
       // The frame SAYS which vocabulary it carries; a consumer never assumes the richer one.
       frame.stageSet = STAGE_SET;
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.unknownCodes = unknownCodes;
       frame.offsetsSeen = b.offsetsSeen;
       frame.provenance.derived = true;
@@ -20837,6 +20891,12 @@ window.IntegratorDSP = {
       if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
       if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + HR_MIN + '–' + HR_MAX + ' bpm, counted and kept as the vendor wrote them');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = b.vals.some(function (v) {
+        return v !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'hr',
         {
@@ -20845,17 +20905,18 @@ window.IntegratorDSP = {
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped heart-rate sample'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no heart-rate sample holds a value (' + samples.length + ' stamped, all absent)' : 'no stamped heart-rate sample'
         },
         prov
       );
       /* `toSignalFrame` copies only the canonical fields, so the ingest census rides beside them
          (the shape `libre-cgm.js` established with `censored` / `rowsDropped`). Every member is a
          count this parse actually took, so a 0 here means "looked, found none". */
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.outOfRange = outOfRange;
       frame.offsetsSeen = b.offsetsSeen;
       frame.provenance.derived = true;
@@ -20953,6 +21014,12 @@ window.IntegratorDSP = {
       if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
       if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = samples.some(function (s) {
+        return s.stage !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'sleepstage',
         {
@@ -20961,15 +21028,16 @@ window.IntegratorDSP = {
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped stage sample'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no sample holds a stage (' + samples.length + ' stamped, all absent)' : 'no stamped stage sample'
         },
         prov
       );
       frame.stageSet = STAGE_SET;
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.unknownCodes = unknownCodes;
       frame.collapsedToSleep = collapsed;
       frame.offsetsSeen = b.offsetsSeen;
@@ -21065,6 +21133,12 @@ window.IntegratorDSP = {
       if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
       if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + SPO2_MIN + '–' + SPO2_MAX + ' %, counted and kept as the vendor wrote them');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = b.vals.some(function (v) {
+        return v !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'spo2',
         {
@@ -21073,14 +21147,15 @@ window.IntegratorDSP = {
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped SpO2 spot read'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no SpO2 spot read holds a value (' + samples.length + ' stamped, all absent)' : 'no stamped SpO2 spot read'
         },
         prov
       );
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.outOfRange = outOfRange;
       frame.offsetsSeen = b.offsetsSeen;
       frame.spotReads = true;
@@ -48104,7 +48179,9 @@ __exports.PulseDex = window.PulseDex;
                   nocturnalHyposUnstamped: f.morph.nHyposUnstamped,
                   hypoScope: f.morph.hypoScopeReason == null ? f.morph.hypoScopeBasis : f.morph.hypoScopeReason,
                   qtcGlucoseTrend: f.morph.qtcTrend ? { nEpochs: f.morph.qtcTrend.n, pearsonR: f.morph.qtcTrend.r, qtcRangeMs: f.morph.qtcTrend.qtcRange, note: f.morph.qtcTrend.note } : null,
-                  tWaveAlternans: f.morph.twa ? { uv: f.morph.twa.uv, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note } : null,
+                  tWaveAlternans: f.morph.twa
+                    ? { uv: f.morph.twa.uv, controlUv: f.morph.twa.controlUv != null ? f.morph.twa.controlUv : null, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note }
+                    : null,
                   trendAvailable: !!f.morph.trendAvailable,
                   twaAvailable: !!f.morph.twaAvailable,
                   consumerNote: 'GlucoDex consumes morphology.qtcTrend[] / timeseries.epochs[].qtc / morphology.twa when ECGDex exports them; falls back to summary QTc otherwise.',
@@ -69889,9 +69966,11 @@ __exports.PpgDex = window.PpgDex;
                   uv: r.morph.twa.uv,
                   abnormal: r.morph.twa.abnormal,
                   nBeats: r.morph.twa.nBeats,
+                  // only on a refusal, so an export with a figure keeps its bytes
+                  ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
                   thresholdUv: 47,
-                  note: 'MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. The 47 µV flag has no noise floor here.'
                 }
               : null,
             afScreen: {
