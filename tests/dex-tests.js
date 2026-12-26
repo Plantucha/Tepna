@@ -62178,6 +62178,27 @@
       var xD = D.buildNodeExport(rD);
       T.eq('the export states the placement and the gap', JSON.stringify(xD.quality.recordTime), JSON.stringify({ placed: 'onsets', reason: null, gapCount: 1, gapSec: 637 }));
 
+      /* The start of a continuous file has a fraction too (row
+         2026-12-24-a-continuous-edf-loses-the-start-fraction-in-eegdex). */
+      var startOf = function (form, first) {
+        var f = D.ingestEDF(
+          buildDEdf({
+            records: 120,
+            reserved: form,
+            onsetOf: function (r) {
+              return r === 0 ? first : r + (Number(first) || 0);
+            }
+          })
+        );
+        return [new Date(f.t0Ms).toISOString().slice(11, 23), f.recordTime.reason, f.samples.length].join(' ');
+      };
+      T.eq('CONTROL · an EDF+D file starts at the onset of its first record', startOf('EDF+D', '0.75'), '22:30:00.750  12000');
+      T.eq('an EDF+C file starts at the onset of its first record too', startOf('EDF+C', '0.75'), '22:30:00.750  12000');
+      T.eq('CONTROL · an EDF+C file with the onset 0 keeps the header stamp', startOf('EDF+C', '0'), '22:30:00.000  12000');
+      T.eq('an onset of 0.999 s is a fraction', startOf('EDF+C', '0.999'), '22:30:00.999  12000');
+      T.eq('an onset of 1 s contradicts the header stamp, so it is named and not used', startOf('EDF+C', '1'), '22:30:00.000 start-onset-out-of-range 12000');
+      T.eq('an onset that is no number moves nothing', startOf('EDF+C', 'x'), '22:30:00.000  12000');
+      T.eq('CONTROL · a plain EDF file has no onset to read', startOf('', '0.75'), '22:30:00.000  12000');
       /* 2 · CONTROL. The same bytes under EDF+C keep the records end to end, as the standard says. */
       T.eq('CONTROL · EDF+C keeps its records end to end', JSON.stringify([fC.recordTime.continuity, fC.recordTime.placed, fC.samples.length]), JSON.stringify(['C', 'end-to-end', 12000]));
       T.ok('CONTROL · an EDF+C export carries no recordTime key', !('recordTime' in D.buildNodeExport(D.compute(fC, opt)).quality));
