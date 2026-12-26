@@ -576,6 +576,14 @@ def test_the_owner_of_the_call_is_compared_where_the_text_names_it(call, test, w
     assert _hit(call, test) == want
 
 
+def test_two_calls_whose_fakes_have_another_owner_are_two():
+    """Each survivor counts one time, also when two fakes of another module take the same name."""
+    fakes = "asyncio.sleep = lambda s: 0\nasyncio.sleep = lambda s: 1"
+    recs = [{"module": "m.py", "function": f, "key": "-time.sleep(1) | +time.sleep(2)"} for f in ("f", "g")]
+    r = M.attribute(recs, {"m.py": {"t.py": fakes}})
+    assert (r["attributable"], r["owner_other"]) == (0, 2)
+
+
 def test_the_owner_is_read_for_a_removed_argument_too():
     test = {"m.py": {"t.py": "asyncio.run = lambda s, debug: 0"}}
     for key in (

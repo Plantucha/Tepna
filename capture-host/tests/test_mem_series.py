@@ -166,6 +166,7 @@ def test_a_line_that_is_not_a_mem_line_is_skipped():
 def test_PLANT_a_restart_opens_a_new_segment_and_no_point_crosses_it():
     lines = [_line(10, "01:00:00", 900), _line(10, "01:01:00", 950), "noise", _line(20, "01:02:00", 100)]
     s = mem_series.series(lines)
+    assert s["schema"] == "tepna.mem-series/1"
     assert [(g["pid"], len(g["points"])) for g in s["segments"]] == [(10, 2), (20, 1)]
     assert s["segments"][1]["points"][0]["rss_kb"] == 100
     assert s["shapes"]["gc_collections"] == "cumulative-per-pid" and s["shapes"]["rss_kb"] == "level"

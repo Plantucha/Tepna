@@ -102,7 +102,7 @@ def test_place_puts_all_segments_on_the_zone_of_the_first_point():
     """A restart inside the repeated hour: the second process must stand AFTER the first in the picture."""
     segs = [{"points": [_pt(130, 120)]}, {"points": [_pt(100, 60)]}]
     assert journal_line.place(segs) == {"name": "instant", "key": "axisMs", "offsetMin": 120}
-    assert [s["points"][0]["axisMs"] // 60000 for s in segs] == [130, 160]
+    assert [s["points"][0]["axisMs"] for s in segs] == [130 * 60000, 160 * 60000]
 
 
 def test_place_is_the_civil_time_when_the_zone_does_not_change():

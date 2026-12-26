@@ -90,9 +90,9 @@ def _callee_name(f: ast.expr) -> str | None:
     return None
 
 
-def _owner_name(e: ast.expr | None) -> str | None:
+def _owner_name(e: ast.expr) -> str | None:
     """The last name of an owner expression: `asyncio` and `M.asyncio` both give `asyncio`."""
-    return _callee_name(e) if e is not None else None
+    return _callee_name(e)
 
 
 def _call_owner(f: ast.expr) -> str | None:
@@ -377,20 +377,20 @@ def attribute(survivors: list[dict], tests_by_module: dict[str, dict[str, str]])
         arg, call_owner = found
         n_call += 1
         hits = []
-        sure, others = False, 0
+        sure, other = False, False
         for path in tests_by_module[mod] if mod in tests_by_module else ():
             for f in fakes_cache[path]:
                 if f["name"] != arg["callee"]:
                     continue
                 same = owner_match(call_owner, f["owner"])
                 if same is False:
-                    others += 1
+                    other = True
                     continue
                 sure = sure or same is True
                 hits.append(
                     {"test": path, "line": f["line"], "shape": f["shape"], "unused": f["unused"], "owner": f["owner"]}
                 )
-        if others and not hits:
+        if other and not hits:
             n_other += 1
         if hits:
             n_named += sure
