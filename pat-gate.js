@@ -413,11 +413,11 @@
      the reason goes beside the figures, so it never reads as a stream with no seam. */
   function seamsOf(rec) {
     var sc = rec && rec.seamsSidecar;
-    if (sc && sc.streamKnown === false) return { ms: null, reason: 'seam-foreign-stream', unplaced: sc.rejected || 0 };
-    if (!rec || !Array.isArray(rec.recordedSeams)) return { ms: null, reason: (rec && rec.recordedSeamsReason) || 'no-seam-sidecar', unplaced: (sc && sc.rejected) || 0 };
+    if (sc && sc.streamKnown === false) return { ms: null, reason: 'seam-foreign-stream', unplaced: sc.rejected ?? null };
+    if (!rec || !Array.isArray(rec.recordedSeams)) return { ms: null, reason: (rec && rec.recordedSeamsReason) || 'no-seam-sidecar', unplaced: sc ? (sc.rejected ?? null) : null };
     /* A sidecar that nobody could read has an empty list too, and an empty list says "no seam". It is unreadable
        when it has no parameter line, no column header, no final line and no row (Tern #26544). */
-    if (sc && !rec.recordedSeams.length && !sc.params && !sc.sawHeader && !(sc.sessions && sc.sessions.length) && !sc.rejected) return { ms: null, reason: 'seam-sidecar-unreadable', unplaced: 0 };
+    if (sc && !rec.recordedSeams.length && !sc.params && !sc.sawHeader && !(sc.sessions && sc.sessions.length) && !sc.rejected) return { ms: null, reason: 'seam-sidecar-unreadable', unplaced: null };
     var bad = 0,
       ms = [];
     rec.recordedSeams.forEach(function (r) {
@@ -426,7 +426,7 @@
     });
     /* The capture writes a row only for a step above the limit that its parameter line names, so a count of 0
        is no statement about a smaller step (Tern #26603). A file that names no limit gives `null`. */
-    return { ms: ms, reason: null, unplaced: ((sc && sc.rejected) || 0) + bad, boundMs: sc && sc.boundMs > 0 ? sc.boundMs : null };
+    return { ms: ms, reason: null, unplaced: sc && sc.rejected != null ? sc.rejected + bad : bad > 0 ? bad : null, boundMs: sc && sc.boundMs > 0 ? sc.boundMs : null };
   }
   /* The seams of a pair, or of all the corners of a hat: one seam in ANY stream refuses the window.
      `streams`: `{ name: seamsOf(…) }`. `ms` is null when no stream could be read. */
@@ -821,7 +821,7 @@
         parts.push(x.name + ' not judged (too few minutes of arrivals)');
         return;
       }
-      n = (n || 0) + L.moved;
+      n = n == null ? L.moved : n + L.moved;
       if (L.moved) limited = true;
       if (L.moveLimitMs > baseMs) {
         limited = true;
