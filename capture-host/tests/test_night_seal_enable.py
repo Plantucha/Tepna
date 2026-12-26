@@ -198,6 +198,51 @@ def test_main_refusal_leaves_the_file(tmp_path, capsys):
     assert "REFUSED" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+def test_main_refuses_a_file_that_is_not_utf_8(tmp_path, capsys, flags):
+    p = tmp_path / "config.yaml"
+    old = b"seal:\n  enabled: false\n# caf\xe9\n"
+    p.write_bytes(old)
+    assert sc.main([str(p), *flags]) == 3
+    out = capsys.readouterr().out
+    assert "REFUSED" in out and f"byte 0xe9 at offset {old.index(0xE9)}." in out
+    assert p.read_bytes() == old
+    assert [x.name for x in tmp_path.iterdir()] == ["config.yaml"]
+
+
+@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+def test_main_refuses_a_symbolic_link_and_names_its_target(tmp_path, capsys, flags):
+    target = tmp_path / "real.yaml"
+    target.write_text("seal:\n  enabled: false\n")
+    link = tmp_path / "config.yaml"
+    link.symlink_to("real.yaml")
+    assert sc.main([str(link), *flags]) == 3
+    out = capsys.readouterr().out
+    assert "REFUSED" in out and str(target.resolve()) in out
+    assert link.is_symlink() and os.readlink(link) == "real.yaml"
+    assert target.read_text() == "seal:\n  enabled: false\n"
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["config.yaml", "real.yaml"]
+
+
+def test_main_on_a_link_to_an_enabled_file_has_nothing_to_refuse(tmp_path, capsys):
+    target = tmp_path / "real.yaml"
+    target.write_text("seal:\n  enabled: true\n  research_consent: null\n")
+    link = tmp_path / "config.yaml"
+    link.symlink_to(target)
+    assert sc.main([str(link)]) == 0
+    assert "nothing to write" in capsys.readouterr().out
+    assert link.is_symlink()
+
+
+def test_main_writes_through_a_linked_folder(tmp_path):
+    (tmp_path / "real").mkdir()
+    p = tmp_path / "real" / "config.yaml"
+    p.write_text("seal:\n  enabled: false\n")
+    (tmp_path / "linked").symlink_to("real")
+    assert sc.main([str(tmp_path / "linked" / "config.yaml")], _now=_now) == 0
+    assert yaml.safe_load(p.read_text())["seal"]["enabled"] is True
+
+
 def test_main_write_failure_is_reported_and_leaves_no_temp(tmp_path, monkeypatch, capsys):
     p = tmp_path / "config.yaml"
     p.write_text("seal:\n  enabled: false\n")

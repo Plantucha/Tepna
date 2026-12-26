@@ -20,7 +20,12 @@ is absent, this module writes the literal `null`, which means NOT ASKED. It neve
     python seal_config.py <config.yaml> --dry-run  # print what would change, write nothing
 
 Exit 0 = written or already on · 2 = usage · 3 = refused (the file is not a block mapping we can edit
-and prove) · 4 = an I/O error (the original is untouched).
+and prove, it is not UTF-8, or it is a symbolic link and a write is due) · 4 = an I/O error (the
+original is untouched).
+
+A LINK IS REFUSED, NOT FOLLOWED. `os.replace` puts a plain file in the place of the link, and the
+target keeps the old text. The deploy runs as root, so it does not write where a link points either.
+The refusal names the target, and the owner can give that path.
 """
 
 from __future__ import annotations
@@ -172,6 +177,11 @@ def main(argv: list[str] | None = None, _now=datetime.datetime.now) -> int:
     except OSError as e:
         print(f"  ✗ cannot read {path}: {e}")
         return 4
+    except UnicodeDecodeError as e:
+        print(
+            f"  ✗ REFUSED — the file is not UTF-8: byte 0x{e.object[e.start]:02x} at offset {e.start}. {path} is untouched."
+        )
+        return 3
     try:
         new, changes = enable_seal(text)
     except SealConfigError as e:
@@ -182,6 +192,11 @@ def main(argv: list[str] | None = None, _now=datetime.datetime.now) -> int:
     if not changes:
         print(f"  ✓ {path}: seal.enabled is already true · research_consent: {shown} — nothing to write")
         return 0
+    if os.path.islink(path):
+        print(
+            f"  ✗ REFUSED — {path} is a symbolic link to {os.path.realpath(path)}; give that path. Both are untouched."
+        )
+        return 3
     for c in changes:
         print(f"  · {c}")
     if dry:
