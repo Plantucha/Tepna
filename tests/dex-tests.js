@@ -139393,7 +139393,10 @@
     group('wt-done — an unread PR, a later commit, a run by path, a lock: each keeps its tree, and the list agrees with the run', 'tools · wt-done · refusals', function (T) {
       var W = env.wtDone;
       if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !W || typeof W.laterCommitsLanded !== 'function') {
-        T.skip('needs Node child_process and tools/wt-done.mjs — not available in the browser lane', 'the group drives the real tool and git against a made-up repository, and the browser lane has no child_process');
+        T.skip(
+          'needs Node child_process and tools/wt-done.mjs — not available in the browser lane',
+          'the group drives the real tool and git against a made-up repository, and the browser lane has no child_process'
+        );
         return;
       }
       var fs = env.nodeFs,
