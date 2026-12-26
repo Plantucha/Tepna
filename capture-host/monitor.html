@@ -3025,7 +3025,11 @@ function renderRadioDistress(rd, adapterV, switches){
                   : `Radio ok · ${names.length} link${names.length === 1 ? '' : 's'}`;
   // The NUMBERS, not just the verdict: a band without the observation it judged is unreadable.
   const sw = switches || [];
+  // One sensor that is off outranks each healthy link, so the card states the share of the healthy ones.
+  const okN = names.filter(n => (rd[n] || {}).state === 'ok').length;
+  const share = st !== 'ok' && names.length > 1 ? ` · ${okN} of ${names.length} links ok` : '';
   det.textContent = (av && av.state === 'distressed' ? av.detail : worst.v.detail || '')
+                  + share
                   + (sw.length ? ` · ${sw.length} radio switch${sw.length === 1 ? '' : 'es'} this run` : '');
   det.title = names.map(n => `${n}: ${(rd[n] || {}).detail || '—'}`)
     .concat(av ? [`adapter: ${av.detail || '—'}`] : [])
