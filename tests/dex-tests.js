@@ -66529,6 +66529,34 @@
             [whyNo({}, 'o2'), whyNo(null, 'o2'), whyNo(cr, 'forehead')],
             ['no σ̂, and no reason recorded', 'no σ̂, and no reason recorded', 'no σ̂, and no reason recorded']
           );
+          /* EACH REASON OF THE SOLVER HAS WORDS (RESIDUE 2026-12-26). The solver gives its reason to every corner
+             of a refused hat. The codes come from its source, so a new one with no words reds this leg. */
+          var hatSrc = String(env.AnalysisStats.nCornerHat);
+          var codes = (hatSrc.match(/fail\('[a-z-]+'(?! \+)/g) || []).map(function (s) {
+            return s.slice(6, -1);
+          });
+          T.eq('the solver has these five fixed reasons', codes.slice().sort().join(), 'duplicate-corner-name,fewer-than-three-corners,pair-variance-absent,pair-variance-negative,singular-design');
+          var say = function (code) {
+            return whyNo({ cornerReason: { h10: code } }, 'h10');
+          };
+          T.eq(
+            'each reason of the solver prints words, not its code',
+            codes
+              .filter(function (c) {
+                return say(c) === c || /-/.test(say(c));
+              })
+              .join(),
+            ''
+          );
+          T.eq('…and no two of them print the same words', new Set(codes.map(say)).size, codes.length);
+          var negHat = env.AnalysisStats.nCornerHat({ 'a|b': -1, 'a|c': 2, 'b|c': 2 }, ['a', 'b', 'c'], { windows: 100 });
+          T.ok(
+            'a pair variance below 0 does not read as a corner that solved negative',
+            /pair/.test(say(negHat.reason)) && say(negHat.reason) !== say('negative-variance'),
+            negHat.reason + ' → ' + say(negHat.reason)
+          );
+          var few = env.AnalysisStats.nCornerHat({}, ['a', 'b', 'c'], { windows: 3 });
+          T.ok('the count of windows in the default reason has words too', say(few.reason) !== few.reason, few.reason);
         }
         T.eq('🔴 the page writes "negative variance" for a corner in one place, the word list', (nsrc.match(/'negative variance[^']*'/g) || []).length, 1);
         T.ok(

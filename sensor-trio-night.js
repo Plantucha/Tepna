@@ -1077,7 +1077,9 @@
   }
   /* §∅ · THE WORDS FOR A CORNER WITH NO σ̂. The worker names the reason beside each null corner, and the
      page prints that reason. It never guesses one: "negative variance" stood here for each null corner,
-     also for a corner whose variance nobody measured. PURE, so the suite runs it. */
+     also for a corner whose variance nobody measured. PURE, so the suite runs it.
+     A PAIR variance below 0 gets no literature note: `neg` stays null there. The note is about a corner that
+     solves negative from good pairs, and a pair below 0 is a fault of the input. */
   function whyNoSigma(o, k) {
     const r = o && o.cornerReason ? o.cornerReason[k] : null;
     if (!r) return 'no σ̂, and no reason recorded';
@@ -1088,7 +1090,11 @@
       'no-shared-seconds': 'fewer than two shared seconds',
       'no-weighted-pairs': 'no second with a weight',
       'fewer-than-12-windows': 'fewer than 12 shared seconds',
-      'pair-variance-absent': 'a pair of corners has no variance'
+      'pair-variance-absent': 'a pair of corners has no variance',
+      'pair-variance-negative': 'a pair of corners has a variance below zero, so the solver refused',
+      'singular-design': 'the pairs of corners do not fix one answer',
+      'duplicate-corner-name': 'two corners have the same name',
+      'fewer-than-three-corners': 'fewer than three corners'
     };
     return Object.prototype.hasOwnProperty.call(words, r) ? words[r] : String(r);
   }
