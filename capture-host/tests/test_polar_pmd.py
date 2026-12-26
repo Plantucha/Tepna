@@ -976,17 +976,12 @@ def test_ppi_error_field_reads_its_HIGH_byte():
     assert s[0].values == (hr, pp_ms, pp_err, flags)  # exact tuple — kills >>8 (=2) and <<9 (=1400)
 
 
-def test_delta_ecg_frame_decodes_ONE_channel():
-    """`_decode_delta_ex(payload, channels=1, ...)` — ECG is single-channel. Decoding it as 2 would
-    halve the sample count and pair adjacent samples into one, which no test observed."""
-    fs, last_ns = 130, 10_000_000_000
-    # reference sample + a delta block of 3 deltas at 4 bits each, 1 channel
-    ref = (1234).to_bytes(3, "little", signed=True)
-    payload = ref + bytes([4, 3]) + bytes([0x21, 0x03])
-    meas, s = pmd.decode_frame(_pmd_header(pmd.ECG, last_ns, 0x80) + payload, _dt.datetime(2026, 7, 16), fs=fs)
-    assert meas == pmd.ECG
-    assert all(len(x.values) == 1 for x in s)  # ONE value per sample — kills channels=2
-    assert s[0].values[0] == 1234  # the reference sample survives as-is
+def test_a_compressed_ECG_frame_is_refused_because_no_strap_sends_one():
+    """The vendor SDK throws on each compressed ECG frame. A reader for one would be a guess about its shape."""
+    payload = (1234).to_bytes(3, "little", signed=True) + bytes([4, 3]) + bytes([0x21, 0x03])
+    with pytest.raises(pmd.FrameTypeRefused) as e:
+        pmd.decode_frame(_pmd_header(pmd.ECG, 10_000_000_000, 0x80) + payload, _dt.datetime(2026, 7, 16), fs=130)
+    assert (e.value.meas, e.value.frame_type) == (pmd.ECG, 0x80)
 
 
 def test_single_sample_frame_still_uses_the_device_clock():
@@ -1294,25 +1289,22 @@ def test_start_for_reply_falls_back_when_the_answered_menu_builds_nothing(monkey
 # ── THE DISPATCH SPACE — which (measurement, frame type) pairs `decode_frame` reads at all ──────────
 #: WHAT THE TYPE DISPATCH ACCEPTS TODAY, as a literal. Every other pair raises the dispatch's own
 #: "not decoded (see SDK)" refusal, which is the honest outcome: a frame type nobody has seen costs a
-#: named refusal and never a plausible-looking number out of the wrong reader. The asymmetry in this
-#: table is the point. GYRO and MAG accept exactly ONE compressed sub-type, because the file's own
-#: comment records that their type-1 compressed frames carry a different shape (GYRO 3 x float32,
-#: MAG 4 x int16) that decodes to plausible wrong numbers. ECG, PPG and ACC accept all 128 compressed
-#: sub-types, so the same class of frame would reach the one delta reader we have. No capture has
-#: shown a sub-type other than 0 for those three, and the probe that would see one (`PMD_FRAME_PROBE`
-#: in `capture.py`) stays inert unless an operator sets it — so this test pins the space rather than
-#: narrowing it, and a narrowing waits on a frame census.
+#: named refusal and never a plausible-looking number out of the wrong reader.
+#:
+#: ONE COMPRESSED TYPE AT MOST FOR EACH STREAM. A second type of the same stream has a different shape:
+#: GYRO 1 is 3 x float32, MAG 1 is 4 x int16, PPG has five shapes, and ACC 0 is in G where ACC 1 is in
+#: milli-G. ECG, PPG and ACC once accepted all 128 compressed types. The frame census of one night (board
+#: #15333) shows ECG 0x00, PPG 0x80, ACC 0x01 and ACC 0x81, so the narrowing refuses none of its frames.
 #:
 #: PPI READS FRAME TYPE 0 ONLY. Its branch once tested `base == 0` with no `delta` guard, and `base`
 #: masks the high bit off, so frame type 0x80 reached the 6-byte per-beat reader. The frame census of
 #: the night of 2026-12-12 read type 0 on all 400 PPI frames, so the narrowing refuses no beat on that
 #: box. The vendor SDK refuses the same frame: `PpiData.parseDataFromDataFrame` tests
 #: `frame.isCompressedFrame` first and throws "PPI compressed frame type ... is not supported".
-_PMD_DELTA_TYPES = frozenset(range(0x80, 0x100))
 _PMD_DISPATCH_ACCEPTS = {
-    pmd.ECG: frozenset({0x00}) | _PMD_DELTA_TYPES,
-    pmd.PPG: frozenset({0x00}) | _PMD_DELTA_TYPES,
-    pmd.ACC: frozenset({0x01}) | _PMD_DELTA_TYPES,
+    pmd.ECG: frozenset({0x00}),
+    pmd.PPG: frozenset({0x00, 0x80}),
+    pmd.ACC: frozenset({0x01, 0x81}),
     pmd.PPI: frozenset({0x00}),  # type 0 only: see the PPI note above
     pmd.GYRO: frozenset({0x00, 0x80}),
     pmd.MAG: frozenset({0x00, 0x80}),
@@ -1345,7 +1337,7 @@ def test_the_FRAME_TYPE_DISPATCH_SPACE_is_pinned_so_a_new_sub_type_cannot_slip_i
                 accepted.setdefault(meas, set()).add(frame_type)
     assert {m: frozenset(t) for m, t in accepted.items()} == _PMD_DISPATCH_ACCEPTS
     # THE COUNTS, so a reader sees the asymmetry without re-deriving it from the table above.
-    assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.ECG, pmd.PPG, pmd.ACC)] == [129, 129, 129]
+    assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.ECG, pmd.PPG, pmd.ACC)] == [1, 2, 2]
     assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.GYRO, pmd.MAG)] == [2, 2]
     assert len(_PMD_DISPATCH_ACCEPTS[pmd.PPI]) == 1  # 0x00 alone: a compressed PPI frame refuses
     # 58 of the 64 measurement values decode nothing at all, which is the refusal this test protects.
@@ -1450,12 +1442,61 @@ def test_a_PPI_frame_with_a_zero_stamp_carries_no_sample_time():
     assert meas == pmd.PPI and len(s) == 1
     assert s[0].sensor_ns is None and s[0].t_ms is None, "an absent device time is None, never 0"
     assert s[0].values == (60, 1000, 5, 0x02) and s[0].phone == arr, "the beat itself is kept"
-    # Positive control: a NON-zero PPI stamp is the frame's own stamp and still passes through, and a
-    # zero stamp on a stream that is not in the set is left to its own readers (capture's `_ns_col`).
+    # Positive control: a NON-zero PPI stamp is the frame's own stamp and still passes through.
     _m, s2 = pmd.decode_frame(_pmd_header(pmd.PPI, 7_000_000_000, 0x00) + payload, arr)
     assert (s2[0].sensor_ns, s2[0].t_ms) == (7_000_000_000, 7_000.0)
-    _m, s3 = pmd.decode_frame(_pmd_header(pmd.ECG, 0, 0x00) + bytes(3), arr, fs=130)
-    assert (s3[0].sensor_ns, s3[0].t_ms) == (0, 0.0)
+
+
+_FRAME_OF = {  # stream -> (frame type, bytes of one uncompressed sample)
+    pmd.ECG: (0x00, 3),
+    pmd.PPG: (0x00, 12),
+    pmd.ACC: (0x01, 6),
+    pmd.GYRO: (0x00, 6),
+    pmd.MAG: (0x00, 6),
+}
+
+
+@pytest.mark.parametrize("meas", sorted(_FRAME_OF))
+def test_a_zero_stamp_keeps_the_samples_and_their_host_time_and_gives_no_device_time(meas):
+    """Back-timing from 0 gave negative device stamps: -7.7 ms, -15.4 ms and so on for ECG."""
+    kind, size = _FRAME_OF[meas]
+    arr = _dt.datetime(2026, 7, 16, 3, 0, 0)
+    _m, s = pmd.decode_frame(_pmd_header(meas, 0, kind) + bytes(3 * size), arr, fs=100, prev_last_ns=5_000_000_000)
+    assert [(x.sensor_ns, x.t_ms) for x in s] == [(None, None)] * 3
+    assert [arr - x.phone for x in s] == [_dt.timedelta(milliseconds=m) for m in (20, 10, 0)], "nominal steps"
+
+
+@pytest.mark.parametrize("meas", sorted(_FRAME_OF))
+def test_an_uncompressed_frame_that_ends_inside_a_sample_is_refused_whole(meas):
+    """The stamp belongs to the cut sample. The samples before it moved one step late."""
+    kind, size = _FRAME_OF[meas]
+    arr = _dt.datetime(2026, 7, 16, 3, 0, 0)
+    head = _pmd_header(meas, 5_000_000_000, kind)
+    for extra in (1, size - 1):
+        with pytest.raises(
+            ValueError, match=rf"^PMD meas={meas} frame ends inside a sample \({2 * size + extra} bytes, {size} "
+        ):
+            pmd.decode_frame(head + bytes(2 * size + extra), arr, fs=100)
+    assert len(pmd.decode_frame(head + bytes(2 * size), arr, fs=100)[1]) == 2, "whole samples still decode"
+    assert pmd.decode_frame(head, arr, fs=100)[1] == [], "no payload is no sample, and no error"
+
+
+def test_the_refused_frame_record_counts_per_stream_and_keeps_the_other_streams():
+    ppg, acc = pmd.FrameTypeRefused(pmd.PPG, 0x8A), pmd.FrameTypeRefused(pmd.ACC, 0x80)
+    one = pmd.refused_step(None, ppg)
+    assert one == {"ppg": {"type": "0x8a", "frames": 1}}
+    three = pmd.refused_step(pmd.refused_step(one, acc), ppg)
+    assert three == {"ppg": {"type": "0x8a", "frames": 2}, "acc": {"type": "0x80", "frames": 1}}
+    assert one == {"ppg": {"type": "0x8a", "frames": 1}}, "the record given in is not changed"
+    assert pmd.refused_step({}, pmd.FrameTypeRefused(9, 1)) == {"meas 9": {"type": "0x01", "frames": 1}}
+
+
+def test_a_settings_reply_with_the_more_flag_set_is_a_part_of_the_menu():
+    whole = bytes.fromhex("f00102000000013200")
+    assert pmd.settings_menu_is_part(whole) is False
+    assert pmd.settings_menu_is_part(whole[:4] + b"\x01" + whole[5:]) is True
+    assert pmd.settings_menu_is_part(b"") is False, "no reply is unread, which is another state"
+    assert pmd.settings_menu_is_part(bytes.fromhex("f001020501")) is False, "an error reply holds no menu"
 
 
 # ── decode_frame's back-timing step: each line has an observable effect ─────────────────────────────
