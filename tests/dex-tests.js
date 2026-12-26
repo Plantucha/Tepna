@@ -1279,6 +1279,40 @@
       var rail = ramp(60);
       for (var q = 0; q < 40; q++) rail.push(55);
       T.eq('CONTROL · a hard rail is still found', G.detectClampSaturation(rail).detected, true);
+      /* The edges of the two vendor bands, 53 to 57 and 195 to 205 (Tern #27721). `ends` puts `at[0]` readings on `lo`
+         and `at[1]` on `hi`, with 5 in each of the two bins inside. So 20 is a soft rail (4 times) and counts only in a band. */
+      var ends = function (lo, hi, at) {
+        var v = [];
+        var put = function (x, n) {
+          for (var k = 0; k < n; k++) v.push(x);
+        };
+        put(lo, at[0]);
+        put(hi, at[1]);
+        [1, 2].forEach(function (d) {
+          put(lo + d, 5);
+          put(hi - d, 5);
+        });
+        for (var m = lo + 3; m <= hi - 3; m++) put(m, 1);
+        var r = G.detectClampSaturation(v);
+        return [r.floor.saturated, r.ceiling.saturated, r.vendor].join(' ');
+      };
+      [
+        [52, 300, [20, 5], 'false false '],
+        [53, 300, [20, 5], 'true false lingo-like'],
+        [57, 300, [20, 5], 'true false lingo-like'],
+        [58, 300, [20, 5], 'false false '],
+        [80, 194, [5, 20], 'false false '],
+        [80, 195, [5, 20], 'false true lingo-like'],
+        [80, 205, [5, 20], 'false true lingo-like'],
+        [80, 206, [5, 20], 'false false '],
+        [55, 200, [20, 20], 'true true lingo'],
+        [55, 200, [5, 5], 'false false '],
+        [55, 200, [5, 20], 'false true lingo-like'],
+        [80, 300, [50, 5], 'true false '],
+        [80, 300, [49, 5], 'false false ']
+      ].forEach(function (c) {
+        T.eq('rail · ' + c[0] + ' to ' + c[1] + ' mg/dL with ' + c[2].join(' and ') + ' readings at the two ends', ends(c[0], c[1], c[2]), c[3]);
+      });
 
       var t0 = Date.UTC(2026, 4, 3, 0, 0, 0);
       var clampOf = function (vals) {
