@@ -93393,6 +93393,10 @@
       T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
       var LONG = GOOD.replace(';30000;', ';60000;');
       T.eq('MX-3 · one bad row beside a good one: the count and a 1', [gx(RULE + LONG + BAD).blankedEpochs > 0, gx(RULE + LONG + BAD).unreadableGapRows], [true, 1]);
+      // Each gap blanks the epoch that it touches, so a good gap blanks none only outside the recording.
+      var AFTER = GOOD.replace(new Date(t0S + 30000).toISOString().replace('Z', ''), new Date(t0S + 300000).toISOString().replace('Z', ''));
+      var few = gx(RULE + AFTER + BAD);
+      T.eq('MX-3 · a good gap after the end of the recording, and one bad row: a measured 0, no reason, and a 1', [few.blankedEpochs, few.blankedEpochsReason, few.unreadableGapRows], [0, null, 1]);
       T.eq('MX-3 · a clean gap file: the same count and a 0', [gx(RULE + LONG).blankedEpochs, gx(RULE + LONG).unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 0]);
       var refused = gx(RULE + LONG + BAD, bareText);
       T.eq('MX-3 · a refused activity block examined no epoch: null and its own reason, and not a 0', [refused.blankedEpochs, refused.blankedEpochsReason], [null, 'unit-unknown']);
@@ -159964,6 +159968,19 @@
               return _mxProv({ position: { hasData: true }, activity: { hasData: true, immobileFrac: 0.4, unreadableGapRows: n }, clockResyncs: 0 });
             };
             T.ok('D17 §MX · gap rows that name no span give their count, also with no blanked epoch', _mxBad(3).indexOf('Unreadable gap rows · 3') >= 0, _mxBad(3).slice(0, 300));
+            var _mxGap = function (act, side) {
+              return _mxProv({ position: { hasData: true }, activity: Object.assign({ hasData: true, immobileFrac: 0.4, unreadableGapRows: 3 }, act), runsSidecar: side, clockResyncs: 0 });
+            };
+            var _mxSays = function (html) {
+              return [html.indexOf('is a minimum') >= 0, html.indexOf('no count of blanked epochs') >= 0];
+            };
+            T.eq('D17 §MX · no readable gap row: the note says that the page has no count', _mxSays(_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' })), [
+              false,
+              true
+            ]);
+            T.eq('D17 §MX · a count above 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 2 }, null)), [true, false]);
+            T.eq('D17 §MX · a stored count of 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 0 }, null)), [true, false]);
+            T.eq('D17 §MX · a usable gap file that blanked nothing has a count, and it is a minimum', _mxSays(_mxGap({}, { usable: true, reason: null })), [true, false]);
             T.ok('D17 §MX · a count of 0 unreadable gap rows draws no note', _mxBad(0).indexOf('Unreadable gap rows') < 0, _mxBad(0).slice(0, 300));
             T.ok('D17 §MX · a device-clock step annotates with its count', _mxSeam.indexOf('Device-clock steps · 1') >= 0, _mxSeam.slice(0, 600));
             T.ok('D17 §MX · a recorded seam count annotates with its placement', /Recorded seams · 2/.test(_mxSeam) && /2 of them land on this axis/.test(_mxSeam), _mxSeam.slice(0, 600));
