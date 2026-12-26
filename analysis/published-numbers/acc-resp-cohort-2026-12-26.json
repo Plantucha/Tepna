@@ -11,7 +11,7 @@
     "committed": false,
     "files": 50,
     "digest": null,
-    "note": "the staged ACC + CPAP corpus is gitignored (real recordings); the cohort manifest beside this record lists every staged file and every night verdict"
+    "note": "the staged ACC + CPAP corpus is gitignored (real recordings); papers/figures/cohort-manifest.json is from the run of 2026-09-22; it lists the same 50 file names, but its night verdicts are not those of this run"
   },
   "publishedIn": "papers/acc-respiratory-rate.html (cohort description re-cut, correction block)",
   "claims": {
@@ -32,7 +32,7 @@
     "perNightMaeMedian": 0.71
   },
   "result": {
-    "note": "pooled over the scored nights; the per-night table stays off the repo (owner ruling 2026-09-24). This record is not the exact output of the tool: the verdictMix lines that held the clock offset or the unplaced time of one night are folded into lines with a count and no value. Nothing else changed. SHA-256 of the output of the tool, kept on the rig: 8bb2448aaf42fc3cb5547596fb552bd82a54e28ef2e257f4fa515112870b4290",
+    "note": "pooled over the scored nights; the per-night table stays off the repo (owner ruling 2026-09-24). This record is not the exact output of the tool: the verdictMix lines that held the clock offset or the unplaced time of one night are folded into lines with a count and no value. The inputs note is corrected too. Nothing else changed. SHA-256 of the output of the tool, kept on the rig: 8bb2448aaf42fc3cb5547596fb552bd82a54e28ef2e257f4fa515112870b4290",
     "scoredPooled": {
       "nights": 31,
       "within2Median": 95.6,
@@ -40,9 +40,8 @@
     },
     "verdictMix": {
       "drift-consistent · pooled: confident offset": 10,
-      "drift-consistent · pooled: ambiguous": 8,
-      "drift-consistent · pooled: not confident": 12,
-      "drift-consistent · pooled: ambiguous · grid partly covered on the sensor counter": 1
+      "drift-consistent · pooled: ambiguous": 9,
+      "drift-consistent · pooled: not confident": 12
     },
     "nightSetDigest": {
       "digest": "022a3aaa6923",
