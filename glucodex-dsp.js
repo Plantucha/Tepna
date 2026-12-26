@@ -3860,7 +3860,7 @@
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
-        // present only when the day order is an assumption (`_ckAssumedOrder`), so its absence says nothing was assumed
+        // present only when `parseCSV` assumed the day order (`_ckAssumedOrder`). Absent = none assumed, or the producer never looked.
         ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
@@ -4458,7 +4458,7 @@
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
-        // present only when the day order is an assumption (`_ckAssumedOrder`), so its absence says nothing was assumed
+        // present only when `parseCSV` assumed the day order (`_ckAssumedOrder`). Absent = none assumed, or the producer never looked.
         ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
