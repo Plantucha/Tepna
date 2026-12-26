@@ -105642,6 +105642,14 @@
       T.ok('polar-sense-ppg A3 · an unreadable ACCRUNS text warns', /ACCRUNS companion present[^|]*unreadable/.test(warn(accJunk)), warn(accJunk));
       T.ok('polar-sense-ppg A3 · …and the ACC rows still reach the frame', !!(accJunk.acc && accJunk.acc.length), 'acc ' + (accJunk.acc && accJunk.acc.length));
       var accPar = SA.runAdapter(pol, text(false, true), { companions: { acc: accL.join('\n'), accruns: '# stream=ACC rule=run-length min_run=5\n' } });
+      [
+        [pol, false, 'polar-sense-ppg'],
+        [ring, true, 'o2ring-ppg']
+      ].forEach(function (row) {
+        var hdr = '# stream=PPG rule=stuck min_run=5\nstart_sample;end_sample;value;first_phone;last_phone\n';
+        var allBad = SA.runAdapter(row[0], text(row[1], true), { companions: { runs: hdr + 'x;y;z\n' } });
+        T.ok(row[2] + ' A3 · a RUNS text whose data rows are all bad warns too', /RUNS companion present, and it gave no usable data/.test(warn(allBad)), warn(allBad));
+      });
       T.ok('polar-sense-ppg A3 control · an ACCRUNS text with its parameter line does not warn', !/ACCRUNS/.test(warn(accPar)), warn(accPar));
     });
 

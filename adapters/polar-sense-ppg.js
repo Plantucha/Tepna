@@ -86,11 +86,14 @@
          a sidecar with a header and no row, which is a real answer of zero. The test reads the parsed
          object of the DSP parser by reference; this adapter parses no sidecar text of its own. */
       var unreadable = function (sc) {
-        if (!sc || typeof sc !== 'object' || sc.err) return false;
+        if (!sc || typeof sc !== 'object') return false;
+        /* The DSP parser names these two states itself: text that is no runs file, and a file in which
+           every data row is bad. Any other `err` (an empty file) has its own warning. */
+        if (sc.err) return sc.err === 'sidecar-unreadable' || sc.err === 'runs-rows-unplaced';
         var rows = sc.rows || sc.spans || [];
         return sc.params == null && sc.minRun == null && !sc.sawHeader && rows.length === 0 && sc.runsDetected == null && sc.seamsReported == null && sc.examined == null;
       };
-      var UNREADABLE = ' companion present, and it gave no usable data (unreadable: no parameter line, no header, no final line and no row)';
+      var UNREADABLE = ' companion present, and it gave no usable data (unreadable: no parameter line, header, final line or data row that can be read)';
       var rec;
       try {
         // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar, when the drop paired one
