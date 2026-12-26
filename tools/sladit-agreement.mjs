@@ -435,7 +435,7 @@ export function readTable(t) {
 export function daysOfPerson(periods) {
   const holders = new Map();
   const split = periods.map((p) => ({ period: p.period, days: splitDays(p.rows) }));
-  for (const p of split) for (const day of p.days.keys()) holders.set(day, (holders.get(day) || 0) + 1);
+  for (const p of split) for (const day of p.days.keys()) holders.set(day, (holders.get(day) || 0) + 1); // absence-ok: tally, an absent key counted nothing yet
   const days = [];
   const refused = [];
   for (const p of split) for (const [day, rows] of p.days) (holders.get(day) > 1 ? refused : days).push({ period: p.period, day, rows });
@@ -702,7 +702,7 @@ export function cardVerdict(card, records, ctx) {
   const c = ctx || {};
   const excluded = {};
   const ex = (why) => {
-    excluded[why] = (excluded[why] || 0) + 1;
+    excluded[why] = (excluded[why] || 0) + 1; // absence-ok: tally, an absent key counted nothing yet
   };
   const people = { eligible: new Set(), checked: new Set(), outside: {} };
   const worst = [];
@@ -743,7 +743,7 @@ export function cardVerdict(card, records, ctx) {
     people.checked.add(rec.person);
     if (insideMargin(card, a, b)) inside++;
     else {
-      people.outside[rec.person] = (people.outside[rec.person] || 0) + 1;
+      people.outside[rec.person] = (people.outside[rec.person] || 0) + 1; // absence-ok: tally, an absent key counted nothing yet
       worst.push({ record: rec.id, gd: a, ref: +b.toFixed(4), d: +(a - b).toFixed(4) });
     }
   }
@@ -869,8 +869,8 @@ export function studyVerdict(p) {
   const cards = p.cards || [];
   const pairsChecked = cards.reduce((s, c) => s + (c.result ? c.result.days.checked : 0), 0);
   const pairsInside = cards.reduce((s, c) => s + (c.result ? c.result.days.inside : 0), 0);
-  const eligible = p.eligibleDays || 0;
-  const read = p.refDead || p.stop ? 0 : p.readDays || 0;
+  const eligible = p.eligibleDays || 0; // absence-ok: day count, an absent key is a run with no such day
+  const read = p.refDead || p.stop ? 0 : p.readDays || 0; // absence-ok: day count, an absent key is a run with no such day
   const none = read === 0;
   return checkedOrThrow(
     V.make({
@@ -1979,7 +1979,7 @@ function run(o) {
       counts.peopleRefused.push({ person: s.person, reason: src.reason });
       continue;
     }
-    for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v;
+    for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v; // absence-ok: tally, an absent key counted nothing yet
     /* the file of one person, for MODD: its record is the person (pre-statement §5) */
     const pText = recordFileText(src.unit, src.rows);
     const pg = gdRecord(pText);
@@ -2117,7 +2117,7 @@ export function runShanghai(o) {
     highLimit: SHANGHAI.highLimit
   };
   const refuse = (why) => {
-    counts.tablesRefused[why] = (counts.tablesRefused[why] || 0) + 1;
+    counts.tablesRefused[why] = (counts.tablesRefused[why] || 0) + 1; // absence-ok: tally, an absent key counted nothing yet
   };
   /* Two tables with one person and one period: the tool refuses the two of them (Tern, board #26108).
      A rule that keeps the first lets the order of the names in the zip decide what the study reads. */
@@ -2147,7 +2147,7 @@ export function runShanghai(o) {
     if (!byPerson.has(idn.person)) byPerson.set(idn.person, new Map());
     byPerson.get(idn.person).set(idn.period, src);
     counts.tablesRead++;
-    for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v;
+    for (const [k, v] of Object.entries(src.skipped)) counts.rowsNotRead[k] = (counts.rowsNotRead[k] || 0) + v; // absence-ok: tally, an absent key counted nothing yet
   }
   const nRefused = counts.tables - counts.tablesRead;
   const stop = nRefused * 2 > counts.tables ? `the tool refused ${nRefused} of ${counts.tables} tables, which is more than half: no card gets a status` : null;
@@ -2159,7 +2159,7 @@ export function runShanghai(o) {
   for (const person of stop ? [] : [...byPerson.keys()].sort()) {
     const P = byPerson.get(person);
     counts.people++;
-    counts.periodsPerPerson[P.size] = (counts.periodsPerPerson[P.size] || 0) + 1;
+    counts.periodsPerPerson[P.size] = (counts.periodsPerPerson[P.size] || 0) + 1; // absence-ok: tally, an absent key counted nothing yet
     const list = [...P.keys()].sort().map((period) => ({ period, unit: P.get(period).unit, rows: P.get(period).rows }));
     for (const p of list) {
       /* the table of one period, for ADRR and MODD: a description only (pre-statement §5) */
