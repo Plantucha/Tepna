@@ -35,7 +35,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -119,7 +119,7 @@ const { HRVDex } = realm();
 /* Welltory summary CSV → compute({ text }) → the node-export (the equiv gate's pick is identity),
    or null when the input is absent (gitignored recording). */
 const fromCSV = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return HRVDex.compute({ text: fs.readFileSync(p, 'utf8') });
 };

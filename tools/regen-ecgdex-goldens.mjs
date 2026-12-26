@@ -36,7 +36,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 import { makeStageNight } from '../ecgdex-stager.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,7 +137,7 @@ const CODE = await bundleCode();
 /* Polar H10 *_ECG.txt → compute({ text }) → the node-export (the equiv gate's pick is identity),
    or null when the input is absent (gitignored recording). */
 const fromECG = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return ECGDex.compute({ text: fs.readFileSync(p, 'utf8') }, { code: CODE });
 };
@@ -145,7 +145,7 @@ const fromECG = (file) => {
 /* The RICH export — `compute(input, { rich: true })`. Only `signal-orchestrate.emitEcgNodeExport`
    passes that flag in production, and it is the shape the INTEGRATOR consumes. */
 const fromECGRich = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return ECGDex.compute({ text: fs.readFileSync(p, 'utf8') }, { rich: true, code: CODE });
 };
@@ -157,7 +157,7 @@ const fromECGRich = (file) => {
    suite leg, and two copies of a magic string drift. `kernel` and `provenance` are null, because
    both are app-realm globals and a fixture that stamped them would pin the build, not the payload. */
 const fromSummary = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   const r = ECGDex.computeResult({ text: fs.readFileSync(p, 'utf8') }, { code: CODE });
   const generated = r && r.t0Ms != null ? new Date(r.t0Ms).toISOString() : null;
