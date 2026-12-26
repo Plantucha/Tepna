@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**435 tools** · 434 with a purpose line · **1 without**
+**436 tools** · 435 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -306,6 +306,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`probe-coverage.mjs`](../tools/probe-coverage.mjs) | A BATTERY CAN ONLY CLASSIFY SURVIVORS INSIDE ITS FAMILIES' FUNCTIONS — AND NOTHING SAID SO. |
 | [`probe-equivalence.mjs`](../tools/probe-equivalence.mjs) | IS A SURVIVING MUTANT A TEST GAP, OR IS IT UNKILLABLE? — the general form. |
 | [`probe-reach.mjs`](../tools/probe-reach.mjs) | WHICH FUNCTIONS DOES A BATTERY ACTUALLY EXECUTE? — the other half of `probe-coverage`. |
+| [`probe-realm.mjs`](../tools/probe-realm.mjs) | the ONE realm and the ONE digest of the probe batteries. Two faults, measured on the GlucoDex battery (board #26962 and #26969): |
 | [`proc-mem-core.mjs`](../tools/proc-mem-core.mjs) | what a process HOLDS, read from `/proc/<pid>/status`, for any pid. |
 | [`pulse-agreement.mjs`](../tools/pulse-agreement.mjs) | the O2Ring's 1 Hz VENDOR pulse vs an HR derived from its own finger PPG. |
 | [`pulse-template-toa.mjs`](../tools/pulse-template-toa.mjs) | FOURIER-DOMAIN TEMPLATE TIME-OF-ARRIVAL for the PPG pulse — CROSS-DOMAIN-METHODS §2. |
