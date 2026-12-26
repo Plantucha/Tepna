@@ -36,6 +36,7 @@
       "CX-3 CPAPDex compare card — a wide search refuses a flow pair whose offset is outside the fine search :: CpapRender.comparatorPanel wired",
       "CPAPDex cards — a second number carries its own badge, and an untimed surge is stated :: CpapRender, CpapCoimport and CpapRegistry wired",
       "CPAPDex display — bars, adherence, clock chip, timeline and spark line (CRR-1 to CRR-6, CRR-8) :: CpapRender wired",
+      "CPAPDex — the breath rate and the events read the mask-on cells (board #26395) :: CpapRender.ventCard wired",
       "Build-first checkout — each job that runs it can read the base of the change :: env.nodeFs + env.repoRoot provided to the runner",
       "GATE B file hash — the code identity inside a fixture is masked, and nothing else is :: the fixture hash probe is wired",
       "PFN-1 — four profile surfaces state their population, and no null enters a pool :: hrvDaySpan + hrvSpanPhrase wired",
