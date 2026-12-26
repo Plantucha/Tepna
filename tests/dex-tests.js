@@ -224395,6 +224395,48 @@
       );
     });
 
+    /* Two functions took beat times that are not finite or not in order. Made-up beats only. */
+    group('PATAlign · coupleRtoFoot and patDipEvents refuse beat times they cannot pair, with the reason', 'pat-align · dip-detector · §∅', function (T) {
+      var P = env.PATAlign;
+      if (!P || typeof P.patDipEvents !== 'function') {
+        T.skip('PATAlign not in env');
+        return;
+      }
+      var R = [],
+        F = [];
+      for (var i = 0; i < 600; i++) {
+        R.push(i * 1000 + (i % 7) * 9);
+        F.push(R[i] + 400 + (i % 5));
+      }
+      function put(a, k, v) {
+        var b = a.slice();
+        b[k] = v;
+        return b;
+      }
+      T.eq('coupling · the clean record has a match rate of 1', P.coupleRtoFoot(R, F, {}).matchRate, 1);
+      var old = P.coupleRtoFoot(R, put(F, 599, F[5]), {});
+      T.ok(
+        'coupling · an old foot at the end refuses and names the order and the index',
+        old.ok === false && /pulse-foot times are not in time order: 1 inversion.*index 599/.test(old.reason),
+        JSON.stringify(old.reason)
+      );
+      T.ok('coupling · no pair count stands beside the refusal', old.pairs === null && old.nR === 600 && !('matchRate' in old));
+      T.ok('coupling · a first foot that is not finite refuses', /pulse-foot times are not finite: 1 of 600, the first at index 0/.test(P.coupleRtoFoot(R, put(F, 0, NaN), {}).reason || ''));
+      T.ok('coupling · an R-peak out of order refuses and names the R-peak', /^R-peak times are not in time order/.test(P.coupleRtoFoot(put(R, 300, R[10]), F, {}).reason || ''));
+      T.ok('coupling · an absent R-peak refuses', /^R-peak times are not finite/.test(P.coupleRtoFoot(put(R, 300, null), F, {}).reason || ''));
+      T.ok('coupling · two equal feet are in order', P.coupleRtoFoot(R, put(F, 300, F[299]), {}).ok === true);
+
+      T.ok('dips · the clean record is read', P.patDipEvents(R, F, {}).ok === true);
+      var nan = P.patDipEvents(R, put(F, 300, NaN), {});
+      T.ok(
+        'dips · one foot that is not finite refuses with its own reason, not as noise',
+        nan.ok === false && /pulse-foot times are not finite: 1 of 600, the first at index 300/.test(nan.reason),
+        JSON.stringify(nan.reason)
+      );
+      T.ok('dips · an R-peak that is not finite refuses', /^R-peak times are not finite/.test(P.patDipEvents(put(R, 300, Infinity), F, {}).reason || ''));
+      T.ok('dips · feet out of order are put in order, as before', P.patDipEvents(R, put(put(F, 300, F[301]), 301, F[300]), {}).ok === true);
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
