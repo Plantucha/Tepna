@@ -6369,14 +6369,6 @@
   ],
   "pull_session.py": [
     {
-      "brief": "#3855 survivor batch pull-once-part-3-of-6: mutation (diff-scoped) survivors in _pull_once",
-      "class": "no-distinguishing-input",
-      "function": "_pull_once",
-      "key": "- await send(oxyii.file_start_frame(ts, 0)) | + await send(oxyii.file_start_frame(ts, ))",
-      "probe": "Compared oxyii.file_start_frame(ts) with oxyii.file_start_frame(ts, 0) byte for byte over 1000 stamps (5 fixed boundary stamps plus 995 random digit strings of length 8-14, seed 1): 0 of 1000 differed. Applied the mutant by hand, once to the first-START line and once to the re-serve START line of _pull_once: tests/test_pull_session.py, tests/test_pull_resume_path.py, tests/test_pull_once_contract.py and tests/test_pull_once_survivors_p3.py stay green both times (104 passed). mutmut 3.8.0 over _pull_once with that selection reports both mutants (x__pull_once__mutmut_335 and _459) surviving. Run empirically 2026-10-22.",
-      "why": "The signature is `file_start_frame(ts14, offset=0, seq=0, *, ftype=None)`. Removing the explicit `0` makes `offset` take its default, which is the same 0, so the call builds the same frame and the same bytes reach the ring. No input to `_pull_once` can reach a difference: the mutation changes how the argument is spelled, not its value. The same text appears twice in `_pull_once` (the first START at offset 0 and the re-serve START after an unanswered resume), and the argument holds for both. If the default of `offset` ever changes, the explicit 0 starts to matter and this entry must be deleted."
-    },
-    {
       "brief": "#3855 survivor batch pull-once-r2-of-6: mutation (diff-scoped) survivors in _pull_once",
       "class": "no-distinguishing-input",
       "function": "_pull_once",
