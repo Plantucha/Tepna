@@ -597,13 +597,18 @@
     if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
     var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
     var tm = (it.recording && it.recording.timing) || null;
-    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
-    if (src == null) return { source: null, refused: null, reason: null };
-    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    /* The source, the verdict and the reason come from ONE object: the first that names a source. A
+       refusal of an axis that names no source says nothing about the source of another object. A source
+       that is not a string names nothing, so it is passed over. */
+    var own = [ha, tm, it].find(function (o) {
+      return o && typeof o.timingSource === 'string' && o.timingSource !== '';
+    });
+    if (!own) return { source: null, refused: null, reason: null };
+    var okFlag = own.ok != null ? own.ok === true : null;
     return {
-      source: src,
+      source: own.timingSource,
       refused: okFlag == null ? null : okFlag !== true,
-      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+      reason: okFlag === false ? own.reason || 'the host axis refused and named no reason' : null
     };
   }
   /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
