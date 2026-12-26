@@ -820,7 +820,13 @@ window.evBadge = evBadge;
       B = m.B;
     const vline = (i, col, lbl, dash) =>
       `<line x1="${sx(i).toFixed(1)}" y1="${P.t}" x2="${sx(i).toFixed(1)}" y2="${H - P.b}" stroke="${col}" stroke-width="1" ${dash ? 'stroke-dasharray="3 3"' : ''} opacity=".6"/><text x="${sx(i).toFixed(1)}" y="${P.t - 5}" fill="${col}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${lbl}</text>`;
-    const dot = (i, col) => `<circle cx="${sx(i).toFixed(1)}" cy="${sy(beat[Math.round(i)] || B).toFixed(1)}" r="2.6" fill="${col}"/>`;
+    /* ∅ — A SAMPLE OF 0 IS A SAMPLE. The dot sits on the baseline only when the beat holds no sample
+       at the mark. `|| B` read a peak of exactly 0 as absent and moved its dot to the baseline. */
+    const at = (i) => {
+      const v = beat[Math.round(i)];
+      return v == null ? B : v;
+    };
+    const dot = (i, col) => `<circle cx="${sx(i).toFixed(1)}" cy="${sy(at(i)).toFixed(1)}" r="2.6" fill="${col}"/>`;
     // interval span bars under the trace
     const span = (i0, i1, col, lbl, yoff) => {
       const y = H - P.b + yoff;
@@ -833,7 +839,7 @@ window.evBadge = evBadge;
     ${vline(m.Qon, C.blue, 'Q')}
     ${vline(m.Joff, C.blue, 'J')}
     ${del.qt != null ? vline(m.Tend, C.amber, 'Tend', true) : ''}
-    ${dot(m.R, C.teal)}${dot(m.Tpk, C.amber)}
+    ${dot(m.R, C.teal)}${del.tPresent ? dot(m.Tpk, C.amber) : ''}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
     ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
     ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + 'ms' + (del.qrsSaturated ? ' (saturated)' : ''), 26)}

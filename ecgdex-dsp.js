@@ -3195,17 +3195,37 @@
     }
     return ph;
   }
+  /* THE HEIGHT OF EACH BEAT, READ WITH THE SIGN OF THE LEAD → one number per index, or null outside the samples.
+     Breathing moves the height of the R peak. With the electrodes the other way round the R peak points down, and the
+     highest sample near the beat is then the baseline, which breathing does not move. The sign comes from all the beats
+     together: the lead is inverted when the typical beat reaches farther below its own local median than above it. The
+     refined index of an inverted beat sits on a side lobe of the band-pass filter, so the lowest sample needs a wider
+     search. An upright lead keeps the highest of five samples. */
+  const EC_BEAT_AROUND_SEC = 0.2; // each side of the beat, for its local median
+  const EC_BEAT_DOWN_SEC = 0.06; // each side of the index, for the lowest sample of an inverted beat
+  function beatHeights(int16, idx, fs) {
+    const N = int16.length,
+      around = Math.round(EC_BEAT_AROUND_SEC * fs),
+      down = Math.max(2, Math.round(EC_BEAT_DOWN_SEC * fs)),
+      mid = (list) => Array.from(list).sort((a, b) => a - b)[list.length >> 1];
+    const near = (c, w) => int16.slice(Math.max(0, c - w), Math.min(N, c + w + 1));
+    const at = Array.from(idx, (v) => (Number.isFinite(v) && v >= 0 && Math.round(v) < N ? Math.round(v) : null));
+    const lean = [];
+    for (const c of at) {
+      if (c === null) continue;
+      const m = mid(near(c, around)),
+        own = near(c, down);
+      lean.push(Math.max(...own) - m - (m - Math.min(...own)));
+    }
+    const inverted = lean.length > 0 && mid(lean) < 0;
+    return at.map((c) => (c === null ? null : inverted ? -Math.min(...near(c, down)) : Math.max(...near(c, 2))));
+  }
   function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs) {
     const n = nn.length;
     if (n < 60 || !refIdx || refIdx.length < n) return null;
-    // 1) EDR — R-peak amplitude per beat (local max of raw signal at the refined peak)
-    const amp = new Float64Array(n);
-    for (let k = 0; k < n; k++) {
-      const c = Math.round(refIdx[k]);
-      let hi = -Infinity;
-      for (let j = Math.max(0, c - 2); j <= Math.min(int16.length - 1, c + 2); j++) if (int16[j] > hi) hi = int16[j];
-      amp[k] = isFinite(hi) ? hi : 0;
-    }
+    // 1) EDR — the height of each beat, read with the sign of the lead
+    const amp = beatHeights(int16, Array.from(refIdx).slice(0, n), fs);
+    if (amp.indexOf(null) >= 0) return null; // a beat outside the samples has no height
     const edr = _detrendMov(amp, 40); // remove posture/drift → respiration modulation
     const hrAbs = new Float64Array(n);
     for (let k = 0; k < n; k++) hrAbs[k] = 60000 / nn[k];
@@ -8811,6 +8831,7 @@
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    beatHeights,
     cardiorespCoupling,
     dfaAlpha1,
     dfaAlpha2,
