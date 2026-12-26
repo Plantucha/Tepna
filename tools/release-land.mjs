@@ -23,6 +23,7 @@
  *     node tools/release-land.mjs --status      # what step the running/last release is on
  *     node tools/release-land.mjs --dry-run     # plan only: version, branch, worktree; writes nothing
  *     node tools/release-land.mjs --resume      # continue the last run from its first unfinished step
+ *     node tools/release-land.mjs --restamp     # main moved below the stamp: retire the stale tree, start at `plan`
  *     (`release.mjs` sends this tool a `--foreground` token and NOTHING here reads it. This tool is
  *      always attached; the detaching is the launcher's. A refusal spec added here must still declare
  *      the token, or the launcher's own invocation becomes the first thing it refuses.)
@@ -86,6 +87,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { classify as classifyPath, generatedSet } from './rebase-safe.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -126,6 +128,10 @@ export function gateFailure(cmd, r) {
    plan and its base are re-read: main has moved since, and the changesets that moved with it belong in
    this cut. From the stamp on, every finished step stays finished. */
 export const resumeDone = (done) => (done.includes('stamp') ? done : []);
+
+/* Does a resume read main before its first step? Only between the commit and the merge: before the
+   commit the steps `gate` and `commit` read it, and after the merge the release is on main. */
+export const resumeGuards = (done) => done.includes('commit') && !done.includes('merge');
 
 /* ── transient API failures ─────────────────────────────────────────────────────────────────────
    Measured 2026-11-12: one transient GitHub error at the `pr` step killed the v2.32.0 chain AFTER
@@ -720,6 +726,178 @@ function attachAssets(st, tag, sha, version) {
   log(st, `assets: uploaded ${upload.length} to ${tag} (${missing.join(', ')})`);
 }
 
+/* ── main moved below a stamped run ───────────────────────────────────────────────────────────────
+   The stamp reads main ONCE: the bundles, the ledgers and the changelog of a release hold the bytes of
+   the base commit. The second run of v5.0.0 failed after main moved below it (board #26623 §2.2), and
+   the tool said nothing before the queue did. So the tool reads main again before the gate, before the
+   commit and at each resume after the stamp, and it stops when the stamp is stale (Tern, #26628 §2):
+
+     shared      a path that main changed and that the release tree changed also;
+     input       a path that main changed and that a build reads: a file that a bundle inlines, a
+                 `*.src.html`, a root runtime file, a codegen manifest, or a builder tool with its imports.
+
+   A changeset that main ADDED stops nothing. It goes into the next release, and the log prints its name.
+   A path outside the three sets (a capture-host file, a brief) stops nothing. */
+
+/* The tools that write a release tree. The import closure of these is a build input also. */
+export const BUILD_TOOL_ENTRIES = ['tools/build.mjs', 'tools/build-docs.mjs', 'tools/build-analysis.mjs', 'tools/release.mjs'];
+
+/* The files that `release.mjs` and the `timings` step write by name. The builders' outputs come from
+   `rebase-safe.mjs` (`generatedSet`), so this list holds only what no builder owns. */
+export const RELEASE_WRITES = ['suite.manifest.json', 'CITATION.cff', 'RELEASE-MANIFEST.json', 'CHANGELOG.md', 'README.md', 'tests/group-timings.json'];
+
+const isChangeset = (p) => /^changes\/[^/]+\.md$/.test(p);
+
+/* `git grep -o 'data-inline-src="…"'` text → the repo files that some bundle inlines. A value that names no
+   file (`inline:style:0`, `__file-local-workers`, a template token) is not a path, so it leaves. */
+export function inlinedSources(grepText) {
+  const out = new Set();
+  for (const m of String(grepText || '').matchAll(/data-inline-src="([^"]+)"/g)) {
+    const v = m[1].replace(/^\.\//, '');
+    if (!v || /^inline:|^__|[\${}\s]/.test(v) || v.startsWith('/') || v.split('/').includes('..')) continue;
+    out.add(v);
+  }
+  return [...out].sort();
+}
+
+/* The files that the entries load by a relative specifier, followed to the end. `read(path)` gives
+   the text or null, so the selftest drives it with no disk. A file that is absent stays in the set:
+   main may be the side that added it. */
+/* `release.mjs` imports one text helper from this file. This file builds nothing, so the closure
+   does not enter it: a change to the landing tool is not a change to a bundle. */
+export const BUILD_TOOL_SKIP = ['tools/release-land.mjs'];
+
+export function importClosure(entries, read, skip = BUILD_TOOL_SKIP) {
+  const seen = new Set();
+  const todo = [...entries];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f) || skip.includes(f)) continue;
+    seen.add(f);
+    const text = read(f);
+    if (text == null) continue;
+    const dir = f.includes('/') ? f.split('/').slice(0, -1) : [];
+    for (const m of String(text).matchAll(
+      /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*(?:join\s*\(\s*(?:ROOT|__dirname)\s*,\s*)?)['"]((?:\.{1,2}\/)?[\w./-]+\.(?:mjs|cjs|js|json))['"]/g
+    )) {
+      const spec = m[1];
+      /* `require(join(ROOT, 'manifest-gate.js'))` names a root file; a bare name elsewhere is a package. */
+      const rooted = /join\s*\(\s*ROOT/.test(m[0]);
+      /* `require(join(__dirname, 'build-core.js'))` names a file beside the tool. */
+      const beside = /join\s*\(\s*__dirname/.test(m[0]);
+      if (!rooted && !beside && !spec.startsWith('.')) continue;
+      const parts = rooted ? [] : [...dir];
+      for (const seg of spec.split('/')) {
+        if (seg === '.' || seg === '') continue;
+        if (seg === '..') parts.pop();
+        else parts.push(seg);
+      }
+      todo.push(parts.join('/'));
+    }
+  }
+  return [...seen].sort();
+}
+
+/* `git diff --name-status --no-renames` text → [{ status, path }]. */
+export function parseNameStatus(text) {
+  return String(text || '')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.indexOf('\t');
+      return { status: l.slice(0, i).trim(), path: l.slice(i + 1).replace(/^"(.*)"$/, '$1') };
+    });
+}
+
+export function isBuildInput(path, inlined, tools) {
+  if (inlined.includes(path) || tools.includes(path)) return true;
+  if (/\.src\.html$/.test(path) || /^codegen\//.test(path)) return true;
+  return !path.includes('/') && /\.(js|mjs|cjs|css|json|html)$/.test(path);
+}
+
+/* THE DECISION, pure. `changed` is what main changed since the base, `release` is what the release
+   tree changed since the base. */
+export function mainMoved({ changed, release, inlined, tools }) {
+  const rel = new Set(release || []);
+  const out = { shared: [], inputs: [], changesets: [], other: 0, stop: false };
+  for (const c of changed || []) {
+    if (rel.has(c.path)) out.shared.push(c.path);
+    else if (c.status === 'A' && isChangeset(c.path)) out.changesets.push(c.path);
+    else if (isBuildInput(c.path, inlined || [], tools || [])) out.inputs.push(c.path);
+    else out.other++;
+  }
+  out.stop = out.shared.length + out.inputs.length > 0;
+  return out;
+}
+
+export function mainMovedText(m, base, head) {
+  const part = (name, ls) =>
+    ls.length
+      ? '\n  ' +
+        name +
+        ' (' +
+        ls.length +
+        '):\n' +
+        ls
+          .slice(0, 40)
+          .map((p) => '    ' + p)
+          .join('\n') +
+        (ls.length > 40 ? '\n    … ' + (ls.length - 40) + ' more' : '')
+      : '';
+  return (
+    'main-moved: origin/main went ' +
+    String(base).slice(0, 10) +
+    ' → ' +
+    String(head).slice(0, 10) +
+    ' below this stamped run, and the stamp is stale.' +
+    part('shared with the release tree', m.shared) +
+    part('build inputs', m.inputs) +
+    '\n  next: close the release PR if one is open, then: node tools/release-land.mjs --restamp'
+  );
+}
+
+/* WHY `--restamp` MAY NOT RUN, pure. The first reason that holds is the answer; null lets it run.
+   An answer that could not be read (`pr` or `tag` null) refuses: absent is not "none". */
+export function restampRefusal(f) {
+  const no = (reason, why) => ({ reason, why });
+  if (!f || !f.state) return no('no-run', 'no release-land run with a worktree is recorded on this machine');
+  if (f.merged) return no('merged', 'the release PR of this run is merged; continue with --resume');
+  if (f.pr == null) return no('pr-unreadable', 'the PR state of ' + f.branch + ' could not be read');
+  if (f.pr === 'OPEN') return no('pr-open', f.branch + ' has an open PR; close it first (this tool uses no force push)');
+  if (f.pr === 'MERGED') return no('pr-merged', f.branch + ' has a merged PR; continue with --resume');
+  if (f.tag == null) return no('tag-unreadable', 'the tag v' + f.to + ' could not be read on origin');
+  if (f.tag) return no('tag-exists', 'the tag v' + f.to + ' exists; this version is released');
+  if (!f.worktree) return null;
+  if (!f.branchOk) return no('not-my-worktree', f.path + ' is not on ' + f.branch);
+  if (f.untracked.length) return no('untracked', 'the worktree holds ' + f.untracked.length + ' untracked path(s): ' + f.untracked.slice(0, 8).join(' '));
+  if (f.foreign.length)
+    return no(
+      'foreign-commit',
+      'the branch holds ' +
+        f.foreign.length +
+        ' commit(s) that this run did not make: ' +
+        f.foreign
+          .slice(0, 4)
+          .map((c) => c.slice(0, 10))
+          .join(' ')
+    );
+  if (f.strange.length) return no('foreign-file', 'the worktree changed ' + f.strange.length + ' path(s) that a release cannot produce: ' + f.strange.slice(0, 8).join(' '));
+  return null;
+}
+
+/* Can the release write this path? A deleted changeset, a named write, or a builder's output. `gen`
+   null (the builder list is unreadable) answers false for a builder's output: fail closed. */
+export function releaseProduces(path, gen) {
+  return isChangeset(path) || RELEASE_WRITES.includes(path) || classifyPath(path, gen) === 'generated';
+}
+
+/* A refusal that carries its reason beside its text, so the state and a caller read a name. */
+function refusal(reason, text) {
+  const e = new Error(text);
+  e.reason = reason;
+  return e;
+}
+
 const RUN = {
   plan(st) {
     const r = sh('node', ['tools/release.mjs', '--dry-run', '--skip-gates'], { cwd: ROOT });
@@ -747,7 +925,10 @@ const RUN = {
     }
     const nm = join(st.worktree, 'node_modules');
     if (!existsSync(nm) && existsSync(join(ROOT, 'node_modules'))) symlinkSync(join(ROOT, 'node_modules'), nm);
-    log(st, `worktree ready: ${st.worktree} [${st.branch}]`);
+    /* The commit that the stamp will read. `guardMain` measures main against it; a tree that was not
+       advanced keeps the base that it has. */
+    st.base = must('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: st.worktree }).trim();
+    log(st, `worktree ready: ${st.worktree} [${st.branch}] base ${st.base.slice(0, 10)}`);
   },
   stamp(st) {
     must('node', ['tools/build.mjs', '--all'], { cwd: st.worktree });
@@ -802,6 +983,7 @@ const RUN = {
     log(st, r.refreshed ? 'group timings refreshed' : `group timings kept: ${r.why}`);
   },
   gate(st) {
+    guardMain(st);
     const logFile = join(STATE_DIR, `v${st.to}-check.log`);
     const r = sh('node', ['tools/run-check.mjs'], { cwd: st.worktree });
     writeFileSync(logFile, r.out + r.err);
@@ -818,6 +1000,7 @@ const RUN = {
     log(st, `changelog section clean (${section.split('\n').length} lines) → ${st.notesFile}`);
   },
   commit(st) {
+    guardMain(st);
     const cls = classifyStatus(must('git', ['status', '--porcelain'], { cwd: st.worktree }));
     if (cls.untracked.length || cls.other.length) {
       throw new Error(
@@ -984,6 +1167,100 @@ function denylist() {
 
 /* ── driver ───────────────────────────────────────────────────────────────────────────────────── */
 
+/* ── the guard and the restamp (impure halves) ────────────────────────────────────────────────── */
+
+function baseOf(st) {
+  return st.base || must('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: st.worktree }).trim();
+}
+
+/* Read main again and stop when the stamp is stale. `mainMoved` decides; this half only reads. */
+function guardMain(st) {
+  must('git', ['fetch', '-q', 'origin', 'main'], { cwd: ROOT });
+  const base = baseOf(st);
+  const head = must('git', ['rev-parse', 'origin/main'], { cwd: ROOT }).trim();
+  if (head === base) return log(st, 'main did not move since the base ' + base.slice(0, 10));
+  const changed = parseNameStatus(must('git', ['diff', '--name-status', '--no-renames', base, head], { cwd: ROOT }));
+  const release = must('git', ['diff', '--name-only', '--no-renames', base], { cwd: st.worktree }).split('\n').filter(Boolean);
+  /* exit 1 = no bundle carries the attribute; the list is then empty, and the other sets still hold. */
+  const inlined = inlinedSources(sh('git', ['grep', '-h', '-o', '-E', 'data-inline-src="[^"]+"', '--', '*.html'], { cwd: st.worktree }).out);
+  const tools = importClosure(BUILD_TOOL_ENTRIES, (f) => (existsSync(join(st.worktree, f)) ? readFileSync(join(st.worktree, f), 'utf8') : null));
+  const m = mainMoved({ changed, release, inlined, tools });
+  if (m.changesets.length) log(st, 'main added ' + m.changesets.length + ' changeset(s); they go into the next release: ' + m.changesets.join(' '));
+  if (m.stop) throw refusal('main-moved', mainMovedText(m, base, head));
+  log(st, 'main moved ' + base.slice(0, 10) + ' → ' + head.slice(0, 10) + ' (' + changed.length + ' path(s)); none is shared and none is a build input');
+}
+
+/* The state of the PRs that have this head: OPEN before MERGED before CLOSED, NONE for no PR, null
+   when the read failed. */
+function prStateOf(branch) {
+  const r = sh('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state'], { cwd: ROOT });
+  if (r.code !== 0) return null;
+  let rows;
+  try {
+    rows = JSON.parse(r.out);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(rows)) return null;
+  const has = (s) => rows.some((x) => x && x.state === s);
+  return has('OPEN') ? 'OPEN' : has('MERGED') ? 'MERGED' : rows.length ? 'CLOSED' : 'NONE';
+}
+
+function restampFacts(st) {
+  if (!st || !st.worktree || !st.branch || !st.to) return { state: false };
+  const f = { state: true, to: st.to, branch: st.branch, path: st.worktree, merged: (st.done || []).includes('merge'), untracked: [], foreign: [], strange: [] };
+  f.pr = prStateOf(st.branch);
+  const remote = sh('git', ['ls-remote', '--tags', 'origin', 'refs/tags/v' + st.to], { cwd: ROOT });
+  const local = sh('git', ['tag', '-l', 'v' + st.to], { cwd: ROOT });
+  f.tag = remote.code !== 0 || local.code !== 0 ? null : Boolean(remote.out.trim() || local.out.trim());
+  f.worktree = existsSync(st.worktree);
+  if (!f.worktree) return f;
+  f.branchOk = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: st.worktree }).out.trim() === st.branch;
+  if (!f.branchOk) return f;
+  const cls = classifyStatus(must('git', ['status', '--porcelain'], { cwd: st.worktree }));
+  f.untracked = cls.untracked;
+  const base = baseOf(st);
+  f.foreign = must('git', ['log', '--format=%H', base + '..HEAD'], { cwd: st.worktree })
+    .split('\n')
+    .filter((c) => c && c !== st.commit);
+  const gen = generatedSet();
+  const touched = new Set(cls.add.concat(cls.del, must('git', ['diff', '--name-only', '--no-renames', base], { cwd: st.worktree }).split('\n').filter(Boolean)));
+  f.strange = [...touched].filter((p) => !releaseProduces(p, gen)).concat(cls.other);
+  return f;
+}
+
+/* `--restamp`: retire the stale tree of the recorded run and start a new run at `plan`. The new run has a
+   new suffix, so it has a new branch name, and nothing is pushed over an old head. The removal forces
+   only after `restampRefusal` showed that each changed path is one that the release writes again. */
+function restamp(argv) {
+  const ptr = loadState(LATEST);
+  const old = ptr && loadState(ptr.file);
+  let facts;
+  try {
+    facts = restampFacts(old);
+  } catch (e) {
+    console.error('RESTAMP REFUSED (unreadable): ' + String(e.message || e).split('\n')[0]);
+    return 1;
+  }
+  const no = restampRefusal(facts);
+  if (no) {
+    console.error('RESTAMP REFUSED (' + no.reason + '): ' + no.why);
+    return 1;
+  }
+  const st = newState(argv);
+  if (!argv.includes('--session') && old.session) st.session = old.session;
+  try {
+    if (facts.worktree) must('git', ['worktree', 'remove', '--force', old.worktree], { cwd: ROOT });
+    if (sh('git', ['rev-parse', '--verify', '-q', 'refs/heads/' + old.branch], { cwd: ROOT }).code === 0) must('git', ['branch', '-D', old.branch], { cwd: ROOT });
+  } catch (e) {
+    console.error('RESTAMP FAILED: ' + String(e.message || e));
+    return 1;
+  }
+  st.log.push('[' + nowIso().slice(11, 19) + '] restamp: retired ' + old.worktree + ' [' + old.branch + '] of v' + old.to + (old.failed ? ' (stopped at ' + old.failed.step + ')' : ''));
+  console.log(st.log[0]);
+  return run(st);
+}
+
 function newState(argv) {
   const opt = (k, d) => {
     const i = argv.indexOf(k);
@@ -1011,6 +1288,7 @@ function run(st) {
       RUN[step](st);
     } catch (e) {
       st.failed = { step, why: String(e.message || e), at: nowIso() };
+      if (e && e.reason) st.failed.reason = e.reason;
       log(st, `✗ FAILED at ${step}: ${st.failed.why.split('\n')[0]}`);
       if (st.file) saveState(st);
       console.error(st.failed.why);
@@ -1061,7 +1339,7 @@ function status() {
    (Osprey, board #4749). `--foreground` and `--skip-gates` are read by nothing here; release.mjs
    forwards them (`launchFull`, `delegateToLand`), so they pass rather than refuse a launch. */
 const ARGV_SPEC = {
-  boolean: ['--status', '--dry-run', '--resume', '--selftest', '--foreground', '--skip-gates'],
+  boolean: ['--status', '--dry-run', '--resume', '--restamp', '--selftest', '--foreground', '--skip-gates'],
   valued: ['--attach', '--session', '--timeout-min', '--grace-min', '--interval-s']
 };
 
@@ -1098,6 +1376,7 @@ function main(argv) {
     console.log(`  state: ${st.file}\n  session trailer: ${st.session}\n  nothing written`);
     return 0;
   }
+  if (argv.includes('--restamp')) return restamp(argv);
   let st;
   if (argv.includes('--resume')) {
     const ptr = loadState(LATEST);
@@ -1109,6 +1388,20 @@ function main(argv) {
     st.failed = null;
     st.done = resumeDone(st.done);
     st.log.push(`[${nowIso().slice(11, 19)}] resume from ${remaining(st.done)[0] || 'nothing'}`);
+    /* A resume after the commit meets no step that reads main, so the read is here. `gate` and `commit`
+       read main themselves. A merged release is past the question: main moved BECAUSE it merged. */
+    if (resumeGuards(st.done)) {
+      try {
+        if (!st.done.includes('pr') || prStateOf(st.branch) === 'OPEN') guardMain(st);
+      } catch (e) {
+        st.failed = { step: remaining(st.done)[0], why: String(e.message || e), at: nowIso() };
+        if (e && e.reason) st.failed.reason = e.reason;
+        saveState(st);
+        console.error(st.failed.why);
+        console.log(`RELEASE-LAND FAILED at ${st.failed.step} on resume`);
+        return 1;
+      }
+    }
   } else {
     st = newState(argv);
   }
@@ -1401,6 +1694,83 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     const same = drive([0, 0, 0], 'old');
     ok(!same.refreshed && /did not move/.test(same.why), 'a table that did not move is not a refresh');
     ok(STEPS.indexOf('timings') > STEPS.indexOf('docs') && STEPS.indexOf('timings') < STEPS.indexOf('gate'), 'the refresh runs after the builds and before the gate that reads the share');
+  }
+  // main moved below a stamped run (Tern #26628 §2): one leg for each case
+  {
+    const inl = inlinedSources(
+      'A.html:data-inline-src="oxydex-dsp.js"\ndata-inline-src="inline:style:0"\ndata-inline-src="__file-local-workers"\ndata-inline-src="${name}"\ndata-inline-src="./models/m.json"\ndata-inline-src="../x.js"'
+    );
+    ok(inl.join(' ') === 'models/m.json oxydex-dsp.js', 'only a value that names a repo file is an inlined source: ' + inl.join(' '));
+    const fs = {
+      'tools/build.mjs': "import { a } from './argv-guard.mjs';\nconst B = require(join(__dirname, 'build-core.js'));\nimport fsx from 'node:fs';",
+      'tools/argv-guard.mjs': "import './deep/x.mjs';",
+      'tools/release.mjs': "const L = require(join(ROOT, 'provenance-ledger.js'));\nconst m = await import('./release-land.mjs');"
+    };
+    const tools = importClosure(['tools/build.mjs', 'tools/release.mjs'], (f) => (f in fs ? fs[f] : null));
+    ok(
+      tools.join(' ') === 'provenance-ledger.js tools/argv-guard.mjs tools/build-core.js tools/build.mjs tools/deep/x.mjs tools/release.mjs',
+      'the closure follows relative imports and ROOT and __dirname joins, and enters no package and not this file: ' + tools.join(' ')
+    );
+    const release = ['OxyDex.html', 'CHANGELOG.md', 'changes/old.md', 'suite.manifest.json'];
+    const mm = (changed) => mainMoved({ changed: parseNameStatus(changed), release, inlined: inl, tools });
+    const shared = mm('M\tCHANGELOG.md\nM\tcapture-host/capture.py');
+    ok(shared.stop && shared.shared.join() === 'CHANGELOG.md' && !shared.inputs.length && shared.other === 1, 'a shared file stops the run');
+    const input = mm('M\toxydex-dsp.js');
+    ok(input.stop && input.inputs.join() === 'oxydex-dsp.js' && !input.shared.length, 'a build input alone stops the run');
+    ok(
+      mm('M\ttools/deep/x.mjs').stop && mm('A\tNew.src.html').stop && mm('M\tclock.js').stop && mm('M\tcodegen/manifests/a.json').stop,
+      'a builder import, a src page, a root runtime file and a codegen manifest are build inputs'
+    );
+    const cs = mm('A\tchanges/new-one.md');
+    ok(!cs.stop && cs.changesets.join() === 'changes/new-one.md', 'a new changeset alone stops nothing, and its name is kept');
+    ok(mm('M\tchanges/old.md').stop && mm('D\tchanges/old.md').shared.length === 1, 'a changeset that the release folded and main changed is a shared file');
+    const none = mm('M\tcapture-host/capture.py\nM\tbriefs/X-BRIEF.md\nM\ttools/board.mjs');
+    ok(!none.stop && none.other === 3, 'a path outside the release tree and the build stops nothing');
+    const text = mainMovedText(mm('M\tCHANGELOG.md\nM\toxydex-dsp.js'), 'a'.repeat(40), 'b'.repeat(40));
+    ok(
+      /^main-moved: /.test(text) && /shared with the release tree \(1\):\n {4}CHANGELOG\.md/.test(text) && /build inputs \(1\):\n {4}oxydex-dsp\.js/.test(text) && /--restamp/.test(text),
+      'the refusal names its reason, both lists and the next command'
+    );
+    ok(
+      resumeGuards(['plan', 'worktree', 'stamp', 'commit']) && !resumeGuards(['plan', 'worktree', 'stamp']) && !resumeGuards(STEPS.slice(0, STEPS.indexOf('merge') + 1)),
+      'a resume reads main only between the commit and the merge'
+    );
+    // --restamp: one leg for each refusal, and the pass
+    const base = {
+      state: true,
+      to: '5.0.0',
+      branch: 'claude/release-5.0.0-abc',
+      path: '/wt',
+      merged: false,
+      pr: 'CLOSED',
+      tag: false,
+      worktree: true,
+      branchOk: true,
+      untracked: [],
+      foreign: [],
+      strange: []
+    };
+    const why = (over) => (restampRefusal({ ...base, ...over }) || { reason: null }).reason;
+    ok(why({}) === null && why({ pr: 'NONE' }) === null && why({ worktree: false, branchOk: false }) === null, 'a closed or absent PR, no tag and a clean release tree let the restamp run');
+    ok(restampRefusal(null).reason === 'no-run' && why({ state: false }) === 'no-run', 'no recorded run refuses');
+    ok(why({ pr: 'OPEN' }) === 'pr-open' && /close it first/.test(restampRefusal({ ...base, pr: 'OPEN' }).why), 'an open PR refuses, and the text says to close it');
+    ok(why({ pr: 'MERGED' }) === 'pr-merged' && why({ merged: true }) === 'merged', 'a merged PR refuses');
+    ok(why({ pr: null }) === 'pr-unreadable' && why({ tag: null }) === 'tag-unreadable', 'a PR or a tag that could not be read refuses');
+    ok(why({ tag: true }) === 'tag-exists', 'an existing tag refuses');
+    ok(why({ branchOk: false }) === 'not-my-worktree', 'a worktree on another branch refuses');
+    ok(why({ untracked: ['x.txt'] }) === 'untracked', 'an untracked path refuses');
+    ok(why({ foreign: ['c'.repeat(40)] }) === 'foreign-commit', 'a commit that the run did not make refuses');
+    ok(why({ strange: ['oxydex-dsp.js'] }) === 'foreign-file', 'a changed path that a release cannot produce refuses');
+    const gen = new Set(['OxyDex.html']);
+    ok(
+      releaseProduces('OxyDex.html', gen) && releaseProduces('changes/a.md', gen) && releaseProduces('CHANGELOG.md', null) && releaseProduces('provenance/OxyDex.json', gen),
+      'a bundle, a changeset, a named write and a ledger are release paths'
+    );
+    ok(
+      !releaseProduces('oxydex-dsp.js', gen) && !releaseProduces('OxyDex.html', null) && !releaseProduces('changes/sub/a.md', gen),
+      'a source file is not, and an unreadable builder list names no bundle'
+    );
+    ok(ARGV_SPEC.boolean.includes('--restamp'), 'the flag --restamp is one that the guard accepts');
   }
   // every step has a runner, in order
   ok(
