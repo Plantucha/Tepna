@@ -29,7 +29,8 @@
  * because the card keeps summer time and the recorder does not. A night that states no offset or no host
  * zone is left out with that reason.
  *
- *   node tools/effort-event-window.mjs --captures <dir> [--out <record.json>]
+ *   node tools/effort-event-window.mjs --captures <dir> [--before <YYYY-MM-DD>] [--min-nights <n>] [--min-companions <n>] [--out <record.json>]
+ *   node tools/effort-event-window.mjs --captures <dir> [--before <YYYY-MM-DD>] --count
  *   node tools/effort-event-window.mjs --selftest
  *   node tools/effort-event-window.mjs --verdict-sample
  *
@@ -37,15 +38,24 @@
  * almost zero, and it is low beside the gap too. Each bin within 2 s of a gap leaves the event and the
  * level of the night. A stretch with under half of its bins left is refused.
  *
+ * `--before` offers only the night folders with an earlier date. `--count` prints how many are offered and
+ * opens none of them. With `--min-nights`, a run over fewer folders stops before it opens the first one.
+ *
+ * `--min-companions` does the same for the offered nights whose card folder holds a clock companion.
+ * With `--before`, a file whose name states a start at 12:00 of that day or later is not opened.
+ *
+ * An absolute `--out` names a private record outside the checkout. The tool creates it before the first
+ * night, for its owner only (mode 600), and replaces no file.
+ *
  * EXIT 0 the study ran to its end, and a FAIL is such a run · 2 NOT_RUN, or an argument is refused.
  *
  * The output and the record carry pooled figures and no night name.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
@@ -361,7 +371,7 @@ export function judge(p, { evidence = [TOOL], at = null } = {}) {
 }
 
 /** The committed record. Its `claims` are what the paper cites. */
-export function recordOf(verdict, population) {
+export function recordOf(verdict, population, scope = null) {
   const { classes: k, auc: a, nights } = verdict.result;
   const pct = (x) => round(x * 100, 0);
   return {
@@ -369,10 +379,11 @@ export function recordOf(verdict, population) {
     producer: TOOL,
     producerCommit: verdict.producedBy.commit,
     producerCommitNote: PRODUCER_COMMIT_NOTE,
-    invocation: 'node tools/effort-event-window.mjs --captures <the capture archive, which this record does not publish> --out <this file>',
+    invocation: 'node tools/effort-event-window.mjs --captures <the capture archive, which this record does not publish>' + (scope ? ' --before ' + scope.before : '') + ' --out <this file>',
     generated: verdict.at.slice(0, 10),
     inputs: {
       nightsInTheArchive: population.population.eligible,
+      ...(scope ? { nightsOffered: scope.offered, nightsBefore: scope.before } : {}),
       committed: false,
       note: 'the CPAP card, its clock companions and the H10 motion files are real overnight recordings, never committed; this record publishes pooled figures and names no night (owner ruling 2026-09-24)'
     },
@@ -438,13 +449,20 @@ export function hostEvents(raw, recordings) {
   return { events };
 }
 
-function cardEvents(dir) {
+function cardEvents(dir, admits) {
   const path = join(dir, 'Tepna_CPAPCLOCK.json');
   if (!existsSync(path)) return { refused: 'no clock companion' };
   const eve = readdirSync(dir)
-    .filter((x) => /_EVE\.edf$/.test(x))
+    .filter((x) => /_EVE\.edf$/.test(x) && admits(x))
     .map((f) => readEve(join(dir, f)));
-  return { ...hostEvents(JSON.parse(readFileSync(path, 'utf8')), eve), unread: eve.filter((r) => r.unread).length };
+  const text = readFileSync(path, 'utf8');
+  let companion;
+  try {
+    companion = JSON.parse(text);
+  } catch {
+    return { refused: 'the clock companion is not JSON' };
+  }
+  return { ...hostEvents(companion, eve), unread: eve.filter((r) => r.unread).length };
 }
 
 const readEve = (path) => {
@@ -602,6 +620,9 @@ function selftest() {
   ok(sp.length === 1 && sp[0][0] === T0 && sp[0][1] === T0 + 1500, 'the sidecar names a blanked stretch');
   const rec = recordOf(judge(both), { population: { eligible: 12 }, result: null });
   ok(rec.claims.centralApneas === 50 && rec.claims.centralEvent === both.classes.central.event.value && rec.inputs.nightsInTheArchive === 12, 'the record repeats the verdict');
+  const cut = recordOf(judge(both), { population: { eligible: 12 }, result: null }, { before: '2026-01-05', offered: 4 });
+  ok(cut.inputs.nightsOffered === 4 && cut.inputs.nightsBefore === '2026-01-05' && / --before 2026-01-05 /.test(cut.invocation), 'the record names the limit of its nights');
+  ok(!('nightsOffered' in rec.inputs) && !/--before/.test(rec.invocation), 'a record with no limit names none');
   ok(verdictSample().status === 'PASS', 'the sample passes on its planted nights');
 
   /* THE COMMAND: a run that measured nothing exits 2, and it tells which event file nobody could read. */
@@ -616,6 +637,70 @@ function selftest() {
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', dir], { encoding: 'utf8' });
     ok(run.status === 2 && /"status":"NOT_RUN"/.test(run.stdout), 'a run with no event exits 2');
     ok(/1 event file\(s\) could not be read/.test(run.stdout), 'an event file that nobody can read is counted');
+
+    /* THE ONE RUN ON REAL NIGHTS. Three nights: a good one, one whose companion is no JSON, and one whose
+       motion file is a folder, so no reader can read it. The good night has one central apnea and 110 min of motion. */
+    const arch = join(dir, 'archive'),
+      at0 = Date.UTC(2026, 10, 20, 23);
+    const night = (day, companion) => {
+      const c = join(arch, 'cpap', 'DATALOG', day.replaceAll('-', ''));
+      mkdirSync(c, { recursive: true });
+      mkdirSync(join(arch, day));
+      writeFileSync(join(c, 'Tepna_CPAPCLOCK.json'), companion);
+      return c;
+    };
+    const eve = () => {
+      const f = (v, n) => String(v).padEnd(n);
+      const head = f(0, 8) + f('X', 80) + f('Startdate 20-NOV-2026 X X X', 80) + '20.11.26' + '23.00.00' + f(512, 8) + f('EDF+C', 44) + f(1, 8) + f(1, 8) + f(1, 4);
+      const sig = f('EDF Annotations', 16) + f('', 80) + f('', 8) + f(-1, 8) + f(1, 8) + f(-32768, 8) + f(32767, 8) + f('', 80) + f(60, 8) + f('', 32);
+      return Buffer.from((head + sig + '+0\x14\x14\0+1200\x1530\x14Central Apnea\x14\0').padEnd(632, '\0'), 'latin1');
+    };
+    const motion = () => {
+      const lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (let t = at0 - 3600000; t < at0 + 3000000; t += 200) lines.push(new Date(t).toISOString().slice(0, 23) + ';1;' + Math.round(100 * Math.sin(t / 640)) + ';20;30');
+      return lines.join('\n') + '\n';
+    };
+    const good = night('2026-11-20', JSON.stringify(note({})));
+    writeFileSync(join(good, '20261120_230000_EVE.edf'), eve());
+    writeFileSync(join(good, '20261121_120000_EVE.edf'), 'no EDF'); // a later start in an earlier folder
+    writeFileSync(join(arch, '2026-11-20', 'H10_20261120220000_ACC.txt'), motion());
+    night('2026-11-19', 'no JSON');
+    writeFileSync(join(arch, '2026-11-19', 'H10_ACC.txt'), '');
+    writeFileSync(join(night('2026-11-18', JSON.stringify(note({}))), '20261120_230000_EVE.edf'), eve());
+    mkdirSync(join(arch, '2026-11-18', 'H10_ACC.txt'));
+    night('2026-11-21', JSON.stringify(note({})));
+    mkdirSync(join(arch, '2026-11-17'));
+
+    const go = (...more) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--captures', arch, ...more], { encoding: 'utf8' });
+    const limit = ['--before', '2026-11-21'];
+    const kept = join(dir, 'private.json');
+    const full = go(...limit, '--min-nights', '4', '--min-companions', '3', '--out', kept);
+    ok(full.status === 0 && /"status":"UNDERPOWERED"/.test(full.stdout) && /"checked":1,"eligible":1/.test(full.stdout), 'two bad nights do not stop the run, and the good night stays in');
+    ok(/1 night\(s\) left out: the clock companion is not JSON/.test(full.stdout), 'a companion that is not JSON has its own reason');
+    ok(/1 night\(s\) left out: a file of the night could not be read/.test(full.stdout), 'a read error has its own reason');
+    ok(/4 of 5 night folder\(s\) offered, each one before 2026-11-21/.test(full.stdout), 'the folder of the limit day is not offered');
+    ok(/1 file\(s\) not opened/.test(full.stdout) && !/could not be read, so no event/.test(full.stdout), 'a file that starts after the limit is not opened');
+    ok(/2 event file|1 event file/.test(go().stdout), 'CONTROL: with no limit, that file is opened');
+    const rec1 = existsSync(kept) ? readFileSync(kept, 'utf8') : '';
+    ok(rec1 !== '' && JSON.parse(rec1).inputs.nightsOffered === 4 && (statSync(kept).mode & 0o777) === 0o600, 'an absolute path gets the record, for its owner only');
+    ok(!existsSync(join(ROOT, kept)), '...and nothing lands below the checkout');
+
+    const stopped = (r, why) => r.status === 2 && why.test(r.stderr) && !/tepna\.verdict/.test(r.stdout) && !/left out/.test(r.stdout);
+    ok(stopped(go(...limit, '--out', kept), /EEXIST/) && readFileSync(kept, 'utf8') === rec1, 'a record that exists stays, and no night opens');
+    ok(stopped(go('--out', join(dir, 'absent', 'r.json')), /ENOENT/), 'a folder that is absent stops the run before a night');
+    ok(stopped(go('--out', join('absent-folder', 'r.json')), /ENOENT/), '...also below the checkout');
+    ok(stopped(go('--min-nights', '6'), /needs 6 night folders, so it opened none/), 'a run over too few folders opens none');
+    ok(stopped(go(...limit, '--min-companions', '4'), /needs 4 nights with a clock companion/), 'a run over too few companions opens none');
+    const empty = join(dir, 'empty.json');
+    ok(go('--before', '2026-11-20', '--out', empty).status === 2 && !existsSync(empty), 'a run with no result leaves no empty record');
+    const count = go(...limit, '--count');
+    ok(count.status === 0 && /4 of 5 night folder/.test(count.stdout) && /3 of them have a clock companion/.test(count.stdout) && !/tepna\.verdict/.test(count.stdout), 'a count opens no night');
+    ok(
+      [['--before', '2026-1-5'], ['--before', '2026-02-30'], ['--before'], ['--min-nights', '0'], ['--min-companions', 'ten']].every((a) => go(...a).status === 2),
+      'a limit that is no day or no number is refused'
+    );
+    const noon = Date.UTC(2026, 10, 21, 12);
+    ok(nameStart('H10_X_20261121120000_ACC.txt') === noon && nameStart('20261121_120000_EVE.edf') === noon && nameStart('H10_ACC.txt') === null, 'a file name gives its start in both forms');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -628,38 +713,45 @@ function selftest() {
   console.log(`all ${passed} selftests passed`);
 }
 
-function main(argv) {
-  refuseUnknownArgvOrExit(argv, { valued: ['--captures', '--out'], boolean: ['--selftest', '--verdict-sample'] }, { tool: 'effort-event-window' });
-  if (argv.includes('--selftest')) return selftest();
-  if (argv.includes('--verdict-sample')) return console.log(JSON.stringify(verdictSample()));
-  const opt = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null);
-  const root = opt('--captures');
-  if (!root || !existsSync(join(root, 'cpap', 'DATALOG'))) {
-    console.error('✗ effort-event-window: --captures must name a folder that holds the nights and cpap/DATALOG');
-    process.exit(2);
-  }
-  const before = snapshotNights(root),
-    rows = [],
-    why = {};
+/** The night folders of the archive that a run may open. A folder name starts with its date. */
+export function offeredNights(nights, before) {
+  return before === null ? nights : nights.filter((n) => n.slice(0, 10) < before);
+}
+
+/** A real day as `YYYY-MM-DD`, because a text such as `2026-1-5` sorts wrong against a folder name. */
+export function isDay(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text));
+  if (!m) return false;
+  return new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCMonth() === m[2] - 1; // a day too large rolls into the next month
+}
+
+const cardOf = (root, night) => join(root, 'cpap', 'DATALOG', night.replaceAll('-', ''));
+
+/** The start that a file name states, as wall-clock ms, or null. */
+export function nameStart(name) {
+  const m = /(?<!\d)(20\d{2})(\d{2})(\d{2})_?(\d{2})(\d{2})(\d{2})(?!\d)/.exec(name);
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+
+/** Opens a private record for its owner only, before a night is read. It throws on a file that exists. */
+export function openRecord(path) {
+  const fd = openSync(path, 'wx', 0o600);
+  chmodSync(path, 0o600);
+  return fd;
+}
+
+/** One night: `{ rows, unread }`, or `{ refused, unread }`. No bad file of one night ends the study. */
+export function readNight(root, night, admits = () => true) {
   let unread = 0;
-  const leave = (k) => {
-    why[k] = Object.hasOwn(why, k) ? why[k] + 1 : 1;
-  };
-  for (const night of before.nights) {
+  try {
     const dir = join(root, night),
-      card = join(root, 'cpap', 'DATALOG', night.replaceAll('-', ''));
-    const names = readdirSync(dir).sort(),
+      card = cardOf(root, night);
+    const names = readdirSync(dir).sort().filter(admits),
       acc = names.filter((f) => /H10.*_ACC\.txt$/.test(f));
-    if (!acc.length) {
-      leave('no chest motion file');
-      continue;
-    }
-    const got = existsSync(card) ? cardEvents(card) : { refused: 'no card folder' };
-    if (got.unread) unread += got.unread;
-    if (got.refused) {
-      leave(got.refused);
-      continue;
-    }
+    if (!acc.length) return { refused: 'no chest motion file', unread };
+    const got = existsSync(card) ? cardEvents(card, admits) : { refused: 'no card folder' };
+    unread = got.unread || 0; // absence-ok: a card that was refused opened no event file
+    if (got.refused) return { refused: got.refused, unread };
     const spans = names.filter((f) => /H10.*_ACCRUNS\.txt$/.test(f)).flatMap((f) => blankedSpans(readFileSync(join(dir, f), 'utf8')));
     for (const e of got.events) e.blanked = spans.some(([a, b]) => a < e.tMs + e.durSec * 1000 && b > e.tMs - (e.durSec + 35) * 1000);
     const efforts = got.events.some((e) => !e.refused)
@@ -668,18 +760,90 @@ function main(argv) {
           .filter((r) => r && r.x[0].length > 600 * HZ)
           .map(effortOf)
       : [];
-    rows.push(...nightRows(got.events, efforts, night));
+    return { rows: nightRows(got.events, efforts, night), unread };
+  } catch (e) {
+    return { refused: e && e.syscall ? 'a file of the night could not be read' : 'the analysis of the night stopped with an error', unread };
+  }
+}
+
+function main(argv) {
+  refuseUnknownArgvOrExit(
+    argv,
+    { valued: ['--captures', '--out', '--before', '--min-nights', '--min-companions'], boolean: ['--selftest', '--verdict-sample', '--count'] },
+    { tool: 'effort-event-window' }
+  );
+  if (argv.includes('--selftest')) return selftest();
+  if (argv.includes('--verdict-sample')) return console.log(JSON.stringify(verdictSample()));
+  const opt = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null);
+  const root = opt('--captures');
+  if (!root || !existsSync(join(root, 'cpap', 'DATALOG'))) {
+    console.error('✗ effort-event-window: --captures must name a folder that holds the nights and cpap/DATALOG');
+    process.exit(2);
+  }
+  const day = opt('--before'),
+    least = opt('--min-nights'),
+    leastCards = opt('--min-companions'),
+    whole = (k, v) => !argv.includes(k) || /^[1-9]\d*$/.test(String(v));
+  if ((argv.includes('--before') && !isDay(day)) || !whole('--min-nights', least) || !whole('--min-companions', leastCards)) {
+    console.error('✗ effort-event-window: --before takes a day as YYYY-MM-DD, and each minimum takes a whole number above zero');
+    process.exit(2);
+  }
+  const before = snapshotNights(root),
+    offered = offeredNights(before.nights, day),
+    rows = [],
+    why = {};
+  console.log(`  ${offered.length} of ${before.nights.length} night folder(s) offered${day === null ? '' : ', each one before ' + day}`);
+  const cards = offered.filter((n) => existsSync(join(cardOf(root, n), 'Tepna_CPAPCLOCK.json'))).length;
+  console.log(`  ${cards} of them have a clock companion on the card`);
+  if (argv.includes('--count')) return;
+  if (least !== null && offered.length < Number(least)) {
+    console.error(`✗ effort-event-window: the run needs ${least} night folders, so it opened none`);
+    process.exit(2);
+  }
+  if (leastCards !== null && cards < Number(leastCards)) {
+    console.error(`✗ effort-event-window: the run needs ${leastCards} nights with a clock companion, so it opened none`);
+    process.exit(2);
+  }
+  realm(); // a fault of the readers themselves stops the run here, and not inside a night
+  const out = opt('--out'),
+    path = out === null ? null : resolve(writeRootOrDie(import.meta.url), out);
+  let record = null;
+  try {
+    if (path !== null && isAbsolute(out)) record = openRecord(path);
+    else if (path !== null) accessSync(dirname(path), constants.W_OK);
+  } catch (e) {
+    console.error(`✗ effort-event-window: --out cannot take the record (${e.code}), so the run opened no night`);
+    process.exit(2);
+  }
+  let unread = 0;
+  const later = new Set(),
+    noon = day === null ? null : Date.parse(day + 'T12:00:00Z');
+  const admits = (name) => {
+    const t = noon === null ? null : nameStart(name);
+    if (t === null || t < noon) return true;
+    later.add(name);
+    return false;
+  };
+  for (const night of offered) {
+    const got = readNight(root, night, admits);
+    unread += got.unread;
+    if (got.refused) why[got.refused] = Object.hasOwn(why, got.refused) ? why[got.refused] + 1 : 1;
+    else rows.push(...got.rows);
   }
   const population = populationVerdict(before, snapshotNights(root), { tool: TOOL, evidence: [TOOL] }),
     verdict = judge(pool(rows), { evidence: [TOOL, 'cpapdex-edf.js', 'tools/event-stamp-side.mjs'] });
   for (const [k, n] of Object.entries(why)) console.log(`  ${n} night(s) left out: ${k}`);
+  if (day !== null) console.log(`  ${later.size} file(s) not opened: the name states a start at 12:00 of ${day} or later`);
   if (unread) console.log(`  ${unread} event file(s) could not be read, so no event of them is in the population`);
   printVerdict(verdict);
   console.log(ruleLine(population));
-  const out = opt('--out');
-  if (out && verdict.result) {
-    writeFileSync(join(writeRootOrDie(import.meta.url), out), JSON.stringify(recordOf(verdict, population), null, 2) + '\n');
+  if (path !== null && verdict.result) {
+    writeFileSync(record === null ? path : record, JSON.stringify(recordOf(verdict, population, day === null ? null : { before: day, offered: offered.length }), null, 2) + '\n');
     console.log('record written: ' + out);
+  }
+  if (record !== null) {
+    closeSync(record);
+    if (!verdict.result) rmSync(path); // an empty record says nothing
   }
   if (verdict.status === 'NOT_RUN') process.exitCode = 2;
 }
