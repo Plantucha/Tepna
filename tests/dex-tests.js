@@ -53804,7 +53804,7 @@
          Returns counts + lists; the caller asserts. */
       function scanGuideCards(html, R, REG, decode) {
         var cards = String(html).split('<div class="mc"').slice(1),
-          out = { matched: 0, exempt: 0, mism: [], unresolved: [], badDeclared: [], unregistered: [], staleUnregistered: [] };
+          out = { matched: 0, exempt: 0, mism: [], unresolved: [], badDeclared: [], unregistered: [], staleUnregistered: [], paired: {} };
         cards.forEach(function (c) {
           var open = c.slice(0, c.indexOf('>') + 1),
             nm = c.match(/class="ma">([^<]+)</),
@@ -53847,11 +53847,32 @@
           }
           out.matched++;
           ids.forEach(function (id) {
+            out.paired[id] = true;
             if (REG[id].evidence !== gm[1]) out.mism.push(label + ' doc=' + gm[1] + ' reg[' + id + ']=' + REG[id].evidence);
           });
         });
         return out;
       }
+
+      /* The other direction: the graded registry entries that no card of the guide names. A reader
+         cannot look such a value up. This is a REPORT, not a limit: some entries grade a value that
+         is only in an export. A dormant entry has no card by rule, so it stands apart. */
+      function entriesWithNoCard(scan, REG) {
+        var out = { entries: 0, paired: 0, dormant: [], live: [] };
+        Object.keys(REG).forEach(function (id) {
+          if (!REG[id] || !REG[id].evidence) return;
+          out.entries++;
+          if (Object.prototype.hasOwnProperty.call(scan.paired, id)) out.paired++;
+          else if (REG[id].dormant) out.dormant.push(id);
+          else out.live.push(id);
+        });
+        return out;
+      }
+      T.eq(
+        'the report puts a dormant entry on its own list and skips one with no grade',
+        entriesWithNoCard({ paired: { carded: 1 } }, { carded: { evidence: 'measured' }, parked: { evidence: 'emerging', dormant: true }, bare: { evidence: 'measured' }, ungraded: {} }),
+        { entries: 3, paired: 1, dormant: ['parked'], live: ['bare'] }
+      );
 
       T.ok('engine exposes BADGE_CSS', !!engineCss, engineCss ? '' : 'MetricRegistry.BADGE_CSS missing');
       T.ok('dex-badges.css provided', mirrorCss != null);
@@ -53940,6 +53961,27 @@
           // and a declaration the registry has since learned reds (drop it; the list shrinks).
           T.eq(node.doc + ' unregistered-metric cards ≡ the declared registration debt (§2.5)', scan.unregistered.slice().sort(), (node.unregistered || []).slice().sort());
           T.ok(node.doc + ' no card declares unregistered a label the registry resolves', scan.staleUnregistered.length === 0, scan.staleUnregistered.slice(0, 6).join(' · '));
+          // The entries with no card, by name. Each graded entry is in one of three parts.
+          var noCard = entriesWithNoCard(scan, REG);
+          T.ok(
+            node.doc + ' report: ' + noCard.live.length + ' of ' + noCard.entries + ' graded registry entries have no card',
+            noCard.paired >= 5 && noCard.paired === Object.keys(scan.paired).length,
+            noCard.paired + ' paired, ' + noCard.dormant.length + ' dormant, no card: ' + (noCard.live.join(' ') || 'none')
+          );
+          // Control: over a page with no card, no entry is paired. One card pairs its own entry only.
+          var bare = entriesWithNoCard(scanGuideCards('', R, REG, dec), REG),
+            oneId = noCard.live[0] || Object.keys(REG)[0],
+            one = entriesWithNoCard(
+              scanGuideCards(
+                '<div class="mc" data-id="' + oneId + '"><div class="mh"><div class="mi"><span class="ma">Zzz One</span></div></div><span class="ev-corner ev-measured"></span></div>',
+                R,
+                REG,
+                dec
+              ),
+              REG
+            );
+          T.eq(node.doc + ' report control: a page with no card pairs no entry', [bare.paired, bare.live.length + bare.dormant.length], [0, noCard.entries]);
+          T.eq(node.doc + ' report control: one card takes its own entry off the list', [one.paired, one.live.indexOf(oneId), one.live.length], [1, -1, bare.live.length - 1]);
           // Control: the scan must SEE an unresolvable graded card (a scan that examines
           // nothing reports 0 unresolved too). Plant one and require it to be counted.
           var planted = scanGuideCards(
@@ -132937,7 +132979,11 @@
          the fabricated authority the ledger exists to prevent. So the source cell takes a brief, a repo
          PATH, or a `#PR`. Non-brief sources cannot back-reference, so the gate substitutes the analogous
          existence check: the path must be in the tree. Every row still names an origin that resolves. */
-      function residueVerdict(rows, briefs, fsPaths) {
+      /* A REMOVED FILE STAYS THE ORIGIN OF ITS ROWS. A source cell is never edited, so the PR that deletes
+         the file names it here, with its own number. The list is a named set and not a rule such as "a
+         closed row may name an absent path": an invented path must still red. Two legs below hold it. */
+      var REMOVED_SOURCES = { 'capture-host/ble_visibility.py': '#9097' };
+      function residueVerdict(rows, briefs, fsPaths, removed) {
         var v = { dupId: [], badSrc: [], badPromo: [], noBackRef: [] },
           seenId = {},
           pathSet = null;
@@ -132953,7 +132999,7 @@
           if (r.srcKind === 'pr') {
             /* a PR number is well-formed by construction and not resolvable offline (no network in any lane) */
           } else if (r.srcKind === 'path') {
-            if (pathSet && !pathSet[r.source]) v.badSrc.push(r.id + ' → ' + r.source + ' (no such path in the tree)');
+            if (pathSet && !pathSet[r.source] && !(removed && Object.hasOwn(removed, r.source))) v.badSrc.push(r.id + ' → ' + r.source + ' (no such path in the tree)');
           } else if (!briefs[r.source]) v.badSrc.push(r.id + ' → ' + r.source);
           else if (residueField(briefs[r.source]).indexOf(r.id) < 0) v.noBackRef.push(r.id + ' ← ' + r.source.replace(/-BRIEF\.md$/, '') + ' (Status line lacks **Residue:** ' + r.id + ')');
           if (r.promoted && (!briefs[r.promoted] || r.promoted === r.source)) v.badPromo.push(r.id + ' → ' + r.promoted);
@@ -132965,7 +133011,7 @@
          guards and CI gates live. `fsPathsAll` is the walk that admits dot-entries; the `|| fsPaths`
          fallback keeps a runner that has not been updated working rather than silently resolving
          nothing (a null pathSet SKIPS the check, which would be this defect wearing a green tick). */
-      var RV = residueVerdict(RR.rows, DL.briefs, DL.fsPathsAll || DL.fsPaths || null),
+      var RV = residueVerdict(RR.rows, DL.briefs, DL.fsPathsAll || DL.fsPaths || null, REMOVED_SOURCES),
         dupId = RV.dupId,
         badSrc = RV.badSrc,
         badPromo = RV.badPromo,
@@ -132976,6 +133022,16 @@
         badSrc.length === 0,
         badSrc.length ? badSrc.slice(0, 8).join('; ') : RR.rows.length + ' source(s) resolved'
       );
+      var removedBack = Object.keys(REMOVED_SOURCES).filter(function (p) {
+          return (DL.fsPathsAll || DL.fsPaths || []).indexOf(p) >= 0;
+        }),
+        removedIdle = Object.keys(REMOVED_SOURCES).filter(function (p) {
+          return !RR.rows.some(function (r) {
+            return r.source === p;
+          });
+        });
+      T.eq('check8d · no path of REMOVED_SOURCES is in the tree', removedBack.join(', '), '');
+      T.eq('check8d · each path of REMOVED_SOURCES is the source of a row', removedIdle.join(', '), '');
       T.ok('check8e · a promoted row (→ `brief`) points at a real brief other than its source', badPromo.length === 0, badPromo.length ? badPromo.join('; ') : 'ok');
       T.ok(
         'check8f · every row’s source brief points BACK (**Residue:** R<n> on its Status line)',
@@ -133122,6 +133178,15 @@
       T.ok(
         'self-test · check8d FIRES on a repo-path source absent from the tree, and NOT on one present',
         residueVerdict(plantSrc.rows, {}, ['capture-host/tools/find_unwired.py']).badSrc.length === 0 && residueVerdict(plantSrc.rows, {}, ['some/other/file.py']).badSrc.length === 1
+      );
+      T.eq(
+        'self-test · check8d ACCEPTS an absent source that the removed set names, and no other one',
+        [{ 'capture-host/tools/find_unwired.py': '#1' }, { 'some/other/file.py': '#1' }, {}]
+          .map(function (removed) {
+            return residueVerdict(plantSrc.rows, {}, ['a.py'], removed).badSrc.length;
+          })
+          .join(','),
+        '0,1,1'
       );
       T.ok('self-test · check8f does NOT demand a back-reference from a non-brief source', residueVerdict(plantSrc.rows, {}, ['capture-host/tools/find_unwired.py']).noBackRef.length === 0);
       /* ── check8b's cell counter now honours the backslash escape ────────────────────────────
