@@ -1279,6 +1279,53 @@
       var rail = ramp(60);
       for (var q = 0; q < 40; q++) rail.push(55);
       T.eq('CONTROL · a hard rail is still found', G.detectClampSaturation(rail).detected, true);
+      /* The edges of the two vendor bands, 53 to 57 and 195 to 205 (Tern #27721). `ends` puts `at[0]` readings on `lo`
+         and `at[1]` on `hi`, with 5 in each of the two bins inside. So 20 is a soft rail (4 times) and counts only in a band. */
+      var ends = function (lo, hi, at) {
+        var v = [];
+        var put = function (x, n) {
+          for (var k = 0; k < n; k++) v.push(x);
+        };
+        put(lo, at[0]);
+        put(hi, at[1]);
+        [1, 2].forEach(function (d) {
+          put(lo + d, 5);
+          put(hi - d, 5);
+        });
+        for (var m = lo + 3; m <= hi - 3; m++) put(m, 1);
+        var r = G.detectClampSaturation(v);
+        return [r.floor.saturated, r.ceiling.saturated, r.vendor].join(' ');
+      };
+      [
+        [52, 300, [20, 5], 'false false '],
+        [53, 300, [20, 5], 'true false lingo-like'],
+        [57, 300, [20, 5], 'true false lingo-like'],
+        [58, 300, [20, 5], 'false false '],
+        [80, 194, [5, 20], 'false false '],
+        [80, 195, [5, 20], 'false true lingo-like'],
+        [80, 205, [5, 20], 'false true lingo-like'],
+        [80, 206, [5, 20], 'false false '],
+        [55, 200, [20, 20], 'true true lingo'],
+        [55, 200, [5, 5], 'false false '],
+        [55, 200, [5, 20], 'false true lingo-like'],
+        [80, 300, [50, 5], 'true false '],
+        [80, 300, [49, 5], 'false false ']
+      ].forEach(function (c) {
+        T.eq('rail · ' + c[0] + ' to ' + c[1] + ' mg/dL with ' + c[2].join(' and ') + ' readings at the two ends', ends(c[0], c[1], c[2]), c[3]);
+      });
+      // The three limits of the pile-up at their exact value, on a floor of 55 mg/dL (Tern #27732): `near` holds the readings beside it.
+      var pile = function (at, near, total) {
+        var v = near.slice();
+        for (var k = 0; k < at; k++) v.push(55);
+        while (v.length < total - 1) v.push(100 + (v.length % 50));
+        return G.detectClampSaturation(v.concat(300)).floor.saturated;
+      };
+      T.eq('pile-up · 3 readings on the end are enough', pile(3, [], 100), true);
+      T.eq('pile-up · 2 readings on the end are not', pile(2, [], 100), false);
+      T.eq('pile-up · a share of exactly 0.3 % is enough', pile(3, [], 1000), true);
+      T.eq('pile-up · a share of 0.27 % is not', pile(3, [], 1100), false);
+      T.eq('pile-up · exactly 2.5 times the bins beside it is enough', pile(5, [56, 56, 57, 57], 100), true);
+      T.eq('pile-up · a reading 0.5 mg/dL inside the end is not on the end', pile(2, [55.5, 55.5, 55.5, 55.5, 55.5], 100), false);
 
       var t0 = Date.UTC(2026, 4, 3, 0, 0, 0);
       var clampOf = function (vals) {
