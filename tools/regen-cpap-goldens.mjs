@@ -27,7 +27,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // ESM-MIGRATION: cpapdex-dsp.js is a dual-mode ES module — shed its top-level export/import via the
@@ -128,7 +128,7 @@ const KINDS = ['BRP', 'PLD', 'SA2', 'EVE', 'CSL'];
 function readSet(stamps) {
   const set = {};
   for (const [type, file] of Object.entries(stamps)) {
-    const p = path.join(CORPUS, file);
+    const p = recipeInputPath(REPO, file);
     if (!fs.existsSync(p)) return null;
     set[type] = CpapEdf.readEDF(ab(p));
   }
@@ -271,7 +271,7 @@ const FIXTURES = [
     },
     build: () => {
       const readOne = (f) => {
-        const fp = path.join(CORPUS, f);
+        const fp = recipeInputPath(REPO, f);
         if (!fs.existsSync(fp)) return null;
         return CpapEdf.readEDF(ab(fp));
       };

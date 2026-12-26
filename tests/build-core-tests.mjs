@@ -26,8 +26,8 @@ import { createRequire } from 'node:module';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { committedUploadPath, corpusPath, trackedUploadPath } from '../tools/regen-goldens-core.mjs';
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { committedUploadPath, corpusPath, makeRerecord, recipeInputPath, trackedUploadPath } from '../tools/regen-goldens-core.mjs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
@@ -557,6 +557,59 @@ async function main() {
         trackedUploadPath(join(tmp, 'no-such-tree'), 'uploads/gone') === join(tmp, 'decoy', 'gone'),
         'trackedUploadPath: a folder NO tree holds is named in the corpus, so the caller can refuse it by path'
       );
+      /* THE REGEN RECIPES (board #27179, R1 and R2). Two folders hold different copies of one made-up
+         input. The build and the ledger must read the same copy, and it is the copy of this checkout. */
+      {
+        const tree = join(tmp, 'tree');
+        const up = join(tree, 'uploads');
+        const ledger = join(tree, 'provenance', 'T.json');
+        const sha = (b) => ManifestGate.fixtureSha16(new Uint8Array(b));
+        mkdirSync(join(tree, 'provenance'), { recursive: true });
+        writeFileSync(join(up, 'in.csv'), 'NEW rows');
+        writeFileSync(join(tmp, 'decoy', 'in.csv'), 'OLD rows');
+        writeFileSync(join(tmp, 'decoy', 'raw.csv'), 'RECORDING');
+        writeFileSync(join(up, 'out.json'), '{}');
+        ok(readFileSync(recipeInputPath(tree, 'in.csv'), 'utf8') === 'NEW rows', 'recipeInputPath: a recipe builds from the copy of THIS checkout');
+        ok(readFileSync(recipeInputPath(tree, 'raw.csv'), 'utf8') === 'RECORDING', 'recipeInputPath: a recording that only the corpus holds is still found');
+        ok(!existsSync(recipeInputPath(tree, 'none.csv')), 'recipeInputPath: a file no tree holds stays absent for the recipe');
+        const write = (inputHashes, more) =>
+          writeFileSync(ledger, JSON.stringify({ manifestHash: 'm', fixtures: { 'out.json': { manifestHash: 'm', inputs: ['in.csv'], inputHashes, outputHash: '', ...more } } }));
+        const rerecord = makeRerecord({ repo: tree, node: 'T', bundle: 'T.html', fixturesDir: up, corpusDir: join(tmp, 'decoy'), ManifestGate });
+        write({ 'in.csv': await sha(Buffer.from('OLD rows')) });
+        ok((await rerecord.inputDrift('out.json')).drift.join() === 'in.csv', 'regen --check: a ledger with the hash of the OLD input is a difference');
+        ok(JSON.parse(readFileSync(ledger, 'utf8')).fixtures['out.json'].outputHash === '', 'regen --check: the comparison writes nothing');
+        await rerecord('out.json');
+        ok(
+          JSON.parse(readFileSync(ledger, 'utf8')).fixtures['out.json'].inputHashes['in.csv'] === (await sha(readFileSync(recipeInputPath(tree, 'in.csv')))),
+          'regen: the ledger holds the hash of the file the recipe built from'
+        );
+        const same = await rerecord.inputDrift('out.json');
+        ok(same.drift.length === 0 && same.why === null, 'CONTROL regen --check: after the write the ledger and the input agree');
+        write({}, { inputs: [] });
+        ok(!!(await rerecord.inputDrift('out.json')).why, 'regen --check: a record with no input says that nothing was compared');
+        ok(!!(await rerecord.inputDrift('no-such.json')).why, 'regen --check: a fixture with no record says that nothing was compared');
+      }
+      /* Each recipe on disk, by its text: a helper that one recipe does not call leaves it on the old tree. */
+      {
+        const recipes = readdirSync(join(ROOT, 'tools')).filter((f) => /^regen-[a-z0-9]+-goldens\.mjs$/.test(f));
+        const old = recipes.filter((f) => /path\.join\(CORPUS\b/.test(readFileSync(join(ROOT, 'tools', f), 'utf8')));
+        const uses = recipes.filter((f) => /= recipeInputPath\(REPO, /.test(readFileSync(join(ROOT, 'tools', f), 'utf8')));
+        ok(old.length === 0, 'no regen recipe reads an input from the corpus first', old.join(', '));
+        ok(uses.length === 8, 'eight regen recipes find their inputs with recipeInputPath', uses.join(', '));
+      }
+      /* And one recipe as a run. The decoy holds another copy of the made-up gap wear, 1.3 times as high. */
+      if (existsSync(join(ROOT, 'uploads', 'synthetic_glucodex_lingo_gap.csv'))) {
+        const src = readFileSync(join(ROOT, 'uploads', 'synthetic_glucodex_lingo_gap.csv'), 'utf8');
+        const high = src.replace(/,(\d+(?:\.\d+)?)(?=\r?$)/gm, (_, v) => ',' + Math.round(v * 1.3));
+        ok(high !== src, 'the decoy of the gap wear holds other values, so the leg below can fail');
+        writeFileSync(join(tmp, 'decoy', 'synthetic_glucodex_lingo_gap.csv'), high);
+        const run = spawnSync(process.execPath, [join(ROOT, 'tools', 'regen-glucodex-goldens.mjs'), '--check'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: process.env });
+        ok(
+          /= synthetic_glucodex_gap_golden\.node-export\.json/.test(run.stdout) && /^check: 0 fixture\(s\) moved/m.test(run.stdout),
+          'regen-glucodex --check judges the wear of THIS checkout, not of the corpus override',
+          `exit ${run.status} ${String(run.stdout).slice(-300)}`
+        );
+      }
       /* THE CALL SITES. A correct helper that a gate does not call leaves the gate on the other tree
          (row 2026-12-19-a-worktree-gate-judges-the-folds-of-the-primary), so each gate runs here
          against a decoy that holds no fold. Where this checkout has the folds, they must read them. */

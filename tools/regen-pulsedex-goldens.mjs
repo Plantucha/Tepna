@@ -27,7 +27,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -111,7 +111,7 @@ const { PulseDex, PulseCross } = realm();
 
 /* RR text → parsed frame → compute(), or null when the input is absent (gitignored recording) */
 const fromRR = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   const fr = PulseDex.parseRRInput(fs.readFileSync(p, 'utf8'));
   if (!fr) return null;
@@ -125,10 +125,9 @@ const fromRR = (file) => {
 const summaryFromRR = (files) => {
   const recs = [];
   for (const file of files) {
-    const p = path.join(CORPUS, file);
-    const q = fs.existsSync(p) ? p : path.join(UP, file);
-    if (!fs.existsSync(q)) return null;
-    const fr = PulseDex.parseRRInput(fs.readFileSync(q, 'utf8'));
+    const p = recipeInputPath(REPO, file);
+    if (!fs.existsSync(p)) return null;
+    const fr = PulseDex.parseRRInput(fs.readFileSync(p, 'utf8'));
     if (!fr) return null;
     const r = PulseDex.computeResult({ intervals: fr.vals, tsMs: fr.tsMs, t0Ms: fr.t0Ms, offsetMin: fr.offsetMin });
     if (!r) return null;
