@@ -146728,6 +146728,334 @@
       T.eq('the document states it was scrubbed', scr.schema.scrubbed, true);
     });
 
+    /* ════ PG-1 (Tern #26770) · A CLOCK STEP BETWEEN TWO OFFSET SEGMENTS KEEPS ITS SIZE ════
+       `hostAxis` answers relative to its own first anchor, so one axis per segment lost the step
+       between two segments, and each sample after it sat wrong by the whole step. RED on main. */
+    group('PpgDex · a clock step between two offset segments keeps its size, and time does not run back', 'ppgdex-dsp · clock-seam · offset-segments · absence · plant', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && P.parsePPG && P.ppgOffsetStepRow && P.stepAbsentBeats)) {
+        T.ok('env.PPGDSP carries the step reader', false, 'not wired');
+        return;
+      }
+      var F = 55,
+        N = 33000; // 10 min, 67 anchors
+      var T0 = Date.UTC(2020, 0, 1, 23);
+      /* dev(i) and host(i) are the ms added to each column; jit is the jitter of the host stamps. */
+      function rec(o) {
+        o = o || {};
+        var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+          seed = 7,
+          last = -1;
+        for (var i = 0; i < N; i++) {
+          var ms = (i * 1000) / F;
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          var h = Math.max(last, ms + (i && o.jit ? (o.jit * seed) / 0x7fffffff : 0));
+          last = h;
+          var pl = Math.round(300000 + 3000 * Math.sin((2 * Math.PI * ms) / 900));
+          L.push(
+            (o.bad && o.bad(i) ? 'x' : new Date(T0 + Math.round(h + (o.host ? o.host(i) : 0))).toISOString().slice(0, 23)) +
+              ';' +
+              (6e17 + Math.round((ms * (o.rate || 1) + (o.dev ? o.dev(i) : 0)) * 1e6)) +
+              ';' +
+              pl +
+              ';' +
+              (pl + 90) +
+              ';' +
+              (pl - 90) +
+              ';100'
+          );
+        }
+        return P.parsePPG(L.join('\n'), {});
+      }
+      /* worst error of a sample that claims a time · count of steps back or of no advance */
+      function look(r, exp) {
+        var worst = 0,
+          back = 0,
+          absent = 0;
+        for (var i = 0; i < r.n; i++) {
+          if (r.stepAbsent && r.stepAbsent[i]) absent++;
+          else worst = Math.max(worst, Math.abs(r.relSec[i] - i / F - (exp ? exp(i) : 0)));
+          if (i && !(r.relSec[i] > r.relSec[i - 1])) back++;
+        }
+        return { worst: worst, back: back, absent: absent };
+      }
+      function steps(list) {
+        return function (i) {
+          return list.reduce(function (a, s) {
+            return a + (i >= Math.floor(N * s[0]) ? s[1] * 1000 : 0);
+          }, 0);
+        };
+      }
+      var cases = [
+        ['one of 30 s', [[0.5, 30]]],
+        ['one of -30 s', [[0.5, -30]]],
+        [
+          'two of 30 s',
+          [
+            [0.33, 30],
+            [0.66, 30]
+          ]
+        ],
+        [
+          '30 s, then -30 s',
+          [
+            [0.33, 30],
+            [0.66, -30]
+          ]
+        ],
+        [
+          'three of -20 s',
+          [
+            [0.25, -20],
+            [0.5, -20],
+            [0.75, -20]
+          ]
+        ],
+        ['one of 30 s at 100 ppm', [[0.5, 30]], 1.0001]
+      ];
+      cases.forEach(function (c) {
+        var r = rec({ dev: steps(c[1]), rate: c[2] }),
+          v = look(r);
+        T.eq(c[0] + ': anti-vacuity, the record is segmented', (r.offsetSegments || []).length, c[1].length + 1);
+        T.ok(c[0] + ': each sample sits at its host time', v.worst < 0.1, 'worst ' + v.worst.toFixed(3) + ' s');
+        T.eq(c[0] + ': time never runs back', v.back, 0);
+        T.eq(c[0] + ': one row shows the step, so no sample is absent', v.absent, 0);
+        T.ok(c[0] + ': and no mask is published', !('stepAbsent' in r));
+      });
+      var one = rec({ dev: steps([[0.5, 30]]) }).offsetSegments;
+      T.ok('the segment publishes the offset that its samples carry', one[0].offsetAppliedMs === 0 && Math.abs(one[1].offsetAppliedMs + 30000) < 50, JSON.stringify(one.map((s) => s.offsetAppliedMs)));
+
+      /* One segment: the former path, so no new key and no other number. */
+      var clean = rec({ jit: 300 });
+      T.ok('a record of one segment publishes no segment and no mask', clean.offsetSegments === undefined && !('stepAbsent' in clean));
+      T.eq('…and no sample of it is placed by the fill', clean.relSecFilledRows, 0);
+
+      /* A replay spreads over many rows: no single row shows the step. */
+      var half = N / 2;
+      var spread = rec({
+        jit: 300,
+        dev: function (i) {
+          return Math.max(0, Math.min(1, (i - half) / 300)) * 30000;
+        }
+      });
+      var sv = look(spread);
+      T.eq('spread: the reason is named', spread.offsetSegments[1].absentReason, 'offset-step-on-no-single-row');
+      T.ok('spread: the rows between the two anchors are absent', sv.absent >= 300 && sv.absent <= 520 && sv.absent === spread.offsetSegments[1].absentRows, String(sv.absent));
+      T.ok(
+        'spread: every row of the spread is one of them',
+        spread.stepAbsent.slice(half + 1, half + 299).every((x) => x === 1)
+      );
+      T.ok('spread: the other samples sit at their host time', sv.worst < 0.4, String(sv.worst));
+      T.eq('spread: the order of the samples holds', sv.back, 0);
+
+      var two = rec({
+        dev: function (i) {
+          return (i >= half + 50 ? 15000 : 0) + (i >= half + 250 ? 15000 : 0);
+        }
+      });
+      T.eq('two steps between two anchors: no single row, so absent', two.offsetSegments[1].absentReason, 'offset-step-on-no-single-row');
+      T.ok('…and the samples outside are right', look(two).worst < 0.1);
+
+      var rest = rec({
+        dev: function (i) {
+          return (i >= half + 50 ? 12000 : 0) + Math.max(0, Math.min(1, (i - half - 60) / 300)) * 18000;
+        }
+      });
+      T.eq('one jump that leaves a rest over the bound explains nothing', rest.offsetSegments[1].absentReason, 'offset-step-on-no-single-row');
+
+      var pair = rec({
+        dev: function (i) {
+          return (i >= half + 50 ? 25000 : 0) - (i >= half + 250 ? 11000 : 0) + Math.max(0, Math.min(1, (i - half) / 400)) * 2000;
+        }
+      });
+      T.eq('two jumps with a small rest are still two', pair.offsetSegments[1].absentReason, 'offset-step-on-no-single-row');
+
+      /* A resync drops the anchors before it, so it drops their steps too: here the step after the
+         resync has the anchor number of the step before it. */
+      var rs = rec({
+        dev: function (i) {
+          return (i >= 6600 ? 30000 : 0) - (i >= 16500 ? 90000 : 0) + (i >= 23700 ? 30000 : 0);
+        }
+      });
+      var rsEnd = 0;
+      for (var ri = 16500; ri < N; ri++) rsEnd = Math.max(rsEnd, Math.abs(rs.relSec[ri] - ri / F));
+      T.eq('anti-vacuity · the resync was read', (rs.clockResyncs || []).length, 1);
+      T.ok('after a resync each sample sits at its host time', rsEnd < 0.1, String(rsEnd));
+
+      /* The ring's one column carries the beat markers: one on an absent row has no time. */
+      var fin = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+      for (var fi = 0; fi < 12000; fi++) {
+        var fm = fi * 8;
+        fin.push(
+          new Date(T0 + fm).toISOString().slice(0, 23) +
+            ';' +
+            (6e17 + Math.round((fm + Math.max(0, Math.min(1, (fi - 6000) / 300)) * 30000) * 1e6)) +
+            ';' +
+            (fi % 125 === 60 ? 156 : Math.round(90 + 30 * Math.sin((2 * Math.PI * fi) / 125)))
+        );
+      }
+      var fr = P.parsePPG(fin.join('\n'), {});
+      var markRows = [],
+        onAbsent = 0;
+      for (var mi = 0; mi < fr.n; mi++)
+        if (mi % 125 === 60) {
+          markRows.push(mi);
+          if (fr.stepAbsent && fr.stepAbsent[mi]) onAbsent++;
+        }
+      T.ok('anti-vacuity · markers stand on absent rows', onAbsent >= 3, String(onAbsent));
+      T.eq('a beat marker on an absent row is not published', fr.beatMarkerSec.length, markRows.length - onAbsent);
+
+      var unread = rec({
+        dev: steps([[0.5, 30]]),
+        bad: function (i) {
+          return i >= half - 20 && i < half + 20;
+        }
+      });
+      T.eq('a step under unread stamps: only those rows are absent', look(unread).absent, 40);
+      T.eq('…with their own reason', unread.offsetSegments[1].absentReason, 'offset-step-row-unread');
+
+      /* A segment of one anchor has no axis. It keeps the offset of its own anchor. */
+      var short = rec({
+        dev: function (i) {
+          return (i >= half - 100 ? 30000 : 0) + (i >= half + 300 ? 30000 : 0);
+        }
+      });
+      T.eq('anti-vacuity · the middle segment has one anchor', short.offsetSegments[1].anchors, 1);
+      T.ok('a segment whose axis refuses keeps its own offset', look(short).worst < 0.1, String(look(short).worst));
+
+      /* Jitter puts the first rows of a new segment before the last row of the old one. */
+      var lap = null;
+      for (var j = 0; j < 12 && !lap; j++) {
+        var q = rec({
+          jit: 200 + 150 * j,
+          dev: function (i) {
+            return (i >= half - 100 ? 30000 : 0) + (i >= half + 300 ? -30000 : 0) - (i >= half + 900 ? 30000 : 0);
+          }
+        });
+        T.eq('jitter ' + (200 + 150 * j) + ' ms: time does not run back at a step', look(q).back, 0);
+        if (q.offsetSegments.some((s) => s.absentReason === 'offset-step-overlap')) lap = q;
+      }
+      T.ok('anti-vacuity · one of them had an overlap, and it is named', !!lap);
+
+      /* The end of summer time: the HOST runs back one hour and the device counter does not step. */
+      var dst = rec({
+        host: function (i) {
+          return i >= half ? -3600000 : 0;
+        }
+      });
+      T.eq('a host that ran back cuts the axis', dst.offsetSegments.length, 2);
+      T.ok('…and the samples go on in elapsed time', look(dst).worst < 0.1 && look(dst).back === 0 && look(dst).absent === 0, JSON.stringify(look(dst)));
+
+      /* A host that stalls while the counter goes on is real time, as before. */
+      var stall = look(
+        rec({
+          host: function (i) {
+            return i >= half ? 20000 : 0;
+          }
+        }),
+        function (i) {
+          return i >= half ? 20 : 0;
+        }
+      );
+      T.ok('a host step forward moves the samples with the host', stall.worst < 0.1 && stall.back === 0, JSON.stringify(stall));
+      /* Summer time starts: the host jumps one hour forward and no hour went by (Tern #26806). Another
+         size is a silence in which the counter stood still, and there the host is right. */
+      [
+        ['+1 h', 3600, 0],
+        ['+1 h and 4 s', 3604, 0],
+        ['-1 h', -3600, 0],
+        ['+30 s', 30, 30],
+        ['+3590 s', 3590, 3590],
+        ['+3610 s', 3610, 3610]
+      ].forEach(function (c) {
+        var hj = rec({
+          host: function (i) {
+            return i >= half ? c[1] * 1000 : 0;
+          }
+        });
+        var hv = look(hj, function (i) {
+          return i >= half ? c[2] : 0;
+        });
+        T.eq('host jump ' + c[0] + ': anti-vacuity, two segments', hj.offsetSegments.length, 2);
+        T.ok('host jump ' + c[0] + ': the samples move by ' + c[2] + ' s', hv.worst < 0.1 && hv.back === 0 && hv.absent === 0, JSON.stringify(hv));
+      });
+
+      /* The mask reaches the beats: by the foot, and by the peak. */
+      var mask = new Uint8Array(200);
+      mask[100] = 1;
+      T.eq('a beat whose foot is on an absent row', Array.from(P.stepAbsentBeats([20, 110, 180], [10, 100, 170], mask)).join(), '1');
+      T.eq('a beat whose peak is on an absent row', Array.from(P.stepAbsentBeats([20, 100, 180], [10, 70, 170], mask)).join(), '1');
+      T.eq('no beat elsewhere', P.stepAbsentBeats([20, 180], [10, 170], mask).size, 0);
+      var an = P.analyze(spread, function () {});
+      T.ok('the analysis drops the beats of the absent rows and counts them', an.nStepBeats > 0, String(an.nStepBeats));
+      var sn = 7200,
+        sr = { n: sn, fs: 1, t0Ms: T0, durSec: sn - 1, site: 'wrist', ch: [new Float32Array(sn)], relSec: Float64Array.from({ length: sn }, (_, i) => i), stepAbsent: new Uint8Array(sn) };
+      sr.stepAbsent[3600] = 1;
+      var settled = P.settleRecord(sr);
+      T.ok('anti-vacuity · the edge cut ran', settled.n < sn, JSON.stringify(settled.settle));
+      T.eq('the edge cut moves the mask with the samples', settled.relSec[settled.stepAbsent.indexOf(1)], 3600);
+      var whole = P.analyze(Object.assign({}, clean, { stepAbsent: new Uint8Array(clean.n).fill(1) }), function () {});
+      T.ok('a record with no timed row says so', JSON.stringify(whole, (k, v) => (v && v.BYTES_PER_ELEMENT ? undefined : v)).indexOf('at a clock step where no row carries a time') > 0);
+      T.eq('…and gives no interval', (whole.rr || []).length, 0);
+      T.ok('…and a record with no absent row has no such key', !('nStepBeats' in P.analyze(clean, function () {})));
+      var ex = P.buildNodeExport(an);
+      T.eq('the export names the absent rows of the segment', ex.recording.offsetSegments[1].absentReason, 'offset-step-on-no-single-row');
+
+      /* The two night workers build their own beats, so each asks the mask too. The shipped worker
+         text runs here, with a parse that marks some rows of a clean record. */
+      [
+        ['pat-feasibility-worker.js', 'ppgFootTimes'],
+        ['sensor-trio-worker.js', 'ppgHrMapReal']
+      ].forEach(function (w) {
+        var src = env.sources && env.sources[w[0]];
+        T.ok(w[0] + ' is readable in this lane', !!src);
+        if (!src) return;
+        var nMark = 0,
+          intervals = null,
+          nBad = null;
+        var P2 = Object.assign({}, P, {
+          stepAbsentBeats: function (pk, ft, m) {
+            var b = P.stepAbsentBeats(pk, ft, m);
+            nBad = b.size;
+            return b;
+          },
+          parsePPG: function () {
+            var r = Object.assign({}, clean);
+            if (nMark) {
+              r.stepAbsent = new Uint8Array(r.n);
+              r.stepAbsent.fill(1, half, half + nMark);
+            }
+            return r;
+          },
+          correctRR: function (rr, tt) {
+            intervals = rr.length;
+            return P.correctRR(rr, tt);
+          }
+        });
+        var shim = { postMessage: function () {} };
+        shim.self = shim;
+        var fn = new Function('ECGDSP', 'PPGDSP', 'PATGate', 'ConsensusDissent', 'self', 'importScripts', 'XMLHttpRequest', src.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn ' + w[1] + ';')(
+          env.ECGDSP,
+          P2,
+          env.PATGate,
+          env.ConsensusDissent,
+          shim,
+          function () {},
+          function () {}
+        );
+        var count = function (mark) {
+          nMark = mark;
+          intervals = null;
+          var out = fn('x');
+          return w[1] === 'ppgFootTimes' ? out.n : intervals;
+        };
+        var all = count(0),
+          cut = count(275); // 5 s, so 5 or 6 beats
+        T.ok(w[0] + ': anti-vacuity, the clean record gives beats', all > 100, String(all) + ' ' + (shim.__ppgErr || ''));
+        T.ok(w[0] + ': the beats of the absent rows leave', nBad >= 5 && all - cut === nBad + (w[1] === 'ppgFootTimes' ? 0 : 1), all + ' > ' + cut + ' for ' + nBad);
+      });
+    });
+
     /* ════ EXPORT-SCRUB-ALLOWLIST · THE PER-SEGMENT OFFSET DETAIL SURVIVES ════
        Row `2026-11-12-the-allow-list-drops-the-ppg-offset-segmentation`: #4070 published
        `recording.offsetSegments` so a reader could tell a night corrected per segment from a night

@@ -476,9 +476,15 @@ function ppgFootTimes(text, runsText, opts) {
      ∅ `gapFeetDropped` is `null` when no mask exists or the raw leg ran (nobody looked), and a
      MEASURED count (0 included) when the drop ran. */
   var _gapFeetDropped = null;
-  if (_hold && rec.gap) {
-    var _bad = PPGDSP.gapBeats(cons.peaks, cons.feet, rec.gap);
-    _gapFeetDropped = _bad.size;
+  /* A foot at a clock step whose rows carry no time has no arrival time (PG-1). It leaves here on each
+     leg, the raw one too: the hold concerns the values, and this is the clock. */
+  if ((_hold && rec.gap) || rec.stepAbsent) {
+    var _bad = _hold && rec.gap ? PPGDSP.gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
+    if (_hold && rec.gap) _gapFeetDropped = _bad.size;
+    if (rec.stepAbsent)
+      PPGDSP.stepAbsentBeats(cons.peaks, cons.feet, rec.stepAbsent).forEach(function (k) {
+        _bad.add(k);
+      });
     if (_bad.size) {
       var _keep = [];
       for (var _k = 0; _k < cons.feet.length; _k++) if (!_bad.has(_k)) _keep.push(_k);

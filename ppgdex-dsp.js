@@ -968,6 +968,10 @@
      choosing 10 000 is honest and is paid in the open: the sub-threshold replays stay INSIDE their
      segments, those segments are then not flat, and they report UNKNOWN for rate instead of a ppm. */
   const PPG_OFFSET_STEP_BOUND_MS = 10000;
+  /* A host stamp that jumps by one hour on one row is a change of the zone, not an hour of silence
+     (Tern #26806). The tolerance covers the delivery jitter of the two rows. */
+  const PPG_ZONE_JUMP_MS = 3600000;
+  const PPG_ZONE_JUMP_TOL_MS = 5000;
   /* A segment must span at least this to support a RATE. ECGDex's number, for ECGDex's reason — it
      gates its own `fs` correction at 2400 s — rather than a second one invented here. */
   const PPG_RATE_MIN_SPAN_S = 2400;
@@ -999,8 +1003,9 @@
      lower bound cuts a shoulder off as its own segment, which measured as two 8-anchor slivers with
      within-segment slopes of 12 057 and 15 060 ppm.
 
-     WHAT IS PUBLISHED, AND WHAT IS REFUSED. The flat offset is the CORRECTION and it applies to every
-     segment: removing a step is right whether or not a rate can be measured across what remains. The
+     WHAT IS PUBLISHED, AND WHAT IS REFUSED. `flatOffsetMs` describes the segment. `parsePPG` corrects
+     with the segment's own `hostAxis` plus its own offset, and with this flat offset alone where that
+     axis refused: removing a step is right whether or not a rate can be measured across what remains. The
      per-segment `ppm` is a DIAGNOSTIC and is published only when the segment can carry one —
      `PPG_RATE_MIN_SPAN_S` of span, three anchors, and a residual about the flat offset within
      `PPG_FLAT_RESIDUAL_K` times the segment's own jitter. Otherwise `ppm` is `null` and `rate` is
@@ -1083,6 +1088,54 @@
       });
     }
     return { ok: true, segments: segments, boundMs: bound, anchors: a.length, series: series };
+  }
+
+  /* ── THE ROW OF AN OFFSET STEP (PG-1) ───────────────────────────────────────────────────────────
+     Two anchors stand `PPG_AXIS_EVERY` rows apart, so they say THAT the offset stepped and not where.
+     Each row between them carries both stamps. This reads those rows and answers the one row on which
+     host minus device jumps by more than the bound.
+
+     `raws` are the host stamps as text, for the rows `from`, `from + 1`, … up to the row of the second
+     anchor. `devMsAt(row)` is the device time of a row. The parse of the stamps is paid only here, at
+     a step, so the hot loop keeps its one parse in `PPG_AXIS_EVERY` rows.
+
+     Rows `lo` to `hi - 1` belong to no segment, and `row` is the first row of the new segment.
+       · one jump that explains the step   → `lo` is the row after the last row read before the jump.
+         A row between them had no readable stamp, so no one knows its side: `reason` names that.
+       · no jump, more than one, or a rest that is over the bound → every row between the two anchors.
+     ∅ An unplaced row gets no guess here. The caller marks it absent.
+
+     `hostJumpMs` is the part of the step that belongs to the HOST clock alone, so no sample moves by it:
+       · the host ran back at that row by more than the bound. Elapsed time cannot do that.
+       · the host jumped forward by one hour, within `PPG_ZONE_JUMP_TOL_MS`: the start of summer time.
+     Another forward jump is 0 here. A silence in which the counter stood still looks the same. */
+  function ppgOffsetStepRow(raws, from, devMsAt, t0Ms, boundMs) {
+    const end = from + raws.length - 1;
+    const jumps = [];
+    let first = null,
+      prev = null;
+    for (let k = 0; k < raws.length; k++) {
+      const devMs = devMsAt(from + k);
+      const at = isFinite(devMs) ? parseTimestamp(raws[k]) : null;
+      if (!at) continue;
+      const cur = { row: from + k, hostMs: at.tMs - t0Ms, off: at.tMs - t0Ms - devMs };
+      if (prev && Math.abs(cur.off - prev.off) > boundMs) jumps.push({ before: prev, at: cur });
+      if (!first) first = cur;
+      prev = cur;
+    }
+    const j = jumps.length === 1 ? jumps[0] : null;
+    if (!j || !first || !prev || Math.abs(prev.off - first.off - (j.at.off - j.before.off)) > boundMs)
+      return { row: end, lo: from + 1, hi: end, reason: 'offset-step-on-no-single-row', hostJumpMs: 0 };
+    const hostDelta = j.at.hostMs - j.before.hostMs;
+    const offDelta = j.at.off - j.before.off;
+    const zoneForward = hostDelta > boundMs && Math.abs(offDelta - PPG_ZONE_JUMP_MS) <= PPG_ZONE_JUMP_TOL_MS;
+    return {
+      row: j.at.row,
+      lo: j.before.row + 1,
+      hi: j.at.row,
+      reason: j.at.row > j.before.row + 1 ? 'offset-step-row-unread' : null,
+      hostJumpMs: hostDelta < -boundMs || zoneForward ? offDelta : 0
+    };
   }
 
   /* opts.timebase (O2RING-ADAPTIVE-TIMEBASE Stage 2):
@@ -1601,6 +1654,11 @@
       nsBadRows = 0;
     const NS_ABSENT = {}; // a pre-allocated throw target, so an absent counter costs no stack
     const axisAnchors = []; // { devMs, hostMs } — host-disciplined axis, see PPG_AXIS_EVERY
+    /* The host stamps of the rows since the last anchor, as text, and the row of the first of them.
+       `axisSteps` holds the row of each offset step, keyed by the anchor that comes after it. */
+    let axisRaws = [],
+      axisRawsFrom = 0,
+      axisSteps = [];
     let axisAnchorsAbsent = 0; // HA-1: stride rows whose host or device stamp was absent
     let ns0 = null,
       t0Ms = null,
@@ -1895,6 +1953,8 @@
                  doing this work all along. */
               preResyncAnchorsDropped += axisAnchors.length;
               axisAnchors.length = 0;
+              axisSteps = [];
+              axisRaws = [];
               resyncs.push({
                 idx: nsArr.length,
                 deviceStepMs: Math.round(devDeltaMs),
@@ -1931,10 +1991,24 @@
       // it on 1 row in PPG_AXIS_EVERY (0.2 %), so that finding stands. Without these anchors the
       // exported axis is the DEVICE crystal alone: −0.34 s/night on a Verity and −18.49 s on an
       // O2Ring, whose error is non-linear and therefore not removable by any single rate.
+      if (axisAnchors.length) axisRaws.push(p[0]); // text only, parsed at a step alone
       if (t0Ms !== null && (nsArr.length === 1 || nsArr.length % PPG_AXIS_EVERY === 0)) {
         const at = parseTimestamp(p[0]);
-        if (at && isFinite(relNs)) axisAnchors.push({ devMs: relNs / 1e6, hostMs: at.tMs - t0Ms });
-        else axisAnchorsAbsent++;
+        if (at && isFinite(relNs)) {
+          const last = axisAnchors.length ? axisAnchors[axisAnchors.length - 1] : null;
+          const next = { devMs: relNs / 1e6, hostMs: at.tMs - t0Ms };
+          // the same test, on the same two anchors, as the cut in `ppgOffsetSegments`
+          if (last && Math.abs(next.hostMs - next.devMs - (last.hostMs - last.devMs)) > PPG_OFFSET_STEP_BOUND_MS)
+            axisSteps.push(
+              Object.assign(
+                { anchor: axisAnchors.length },
+                ppgOffsetStepRow(axisRaws, axisRawsFrom, (r) => nsArr[r] / 1e6, t0Ms, PPG_OFFSET_STEP_BOUND_MS)
+              )
+            );
+          axisAnchors.push(next);
+          axisRaws = [p[0]];
+          axisRawsFrom = nsArr.length - 1;
+        } else axisAnchorsAbsent++;
       }
     }
     const n = ch0.length;
@@ -2291,17 +2365,42 @@
             return DexClock.hostAxis(axisAnchors.slice(s.lo, s.hi), {});
           })
         : null;
-    /* The correction at a device time: the axis of the segment that HOLDS it. A segment whose own
-       axis refused (too few anchors after the split) contributes NO correction rather than borrowing
-       a neighbour's — a borrowed correction is a measurement of a different clock (§7). */
-    const segCorrectionAt = function (devMs) {
-      if (!segAxes) return 0;
-      const S = offSegs.segments;
-      for (let i = 0; i < S.length; i++) {
-        if (devMs >= S[i].fromDevMs && devMs <= S[i].toDevMs) return segAxes[i] && segAxes[i].ok ? segAxes[i].correctionAt(devMs) : 0;
+    /* ── EACH SEGMENT KEEPS ITS OWN OFFSET, AND A ROW FINDS ITS SEGMENT BY ITS ROW NUMBER (PG-1) ──
+       `hostAxis` answers relative to the FIRST anchor of the list it gets, so one axis per segment
+       alone loses the step between two segments. Every sample after a step of 30 s then sat 30 s
+       wrong to the end of the file, and two steps added up. `baseMs` puts the step back: the median,
+       over the segment's own anchors, of what the offset holds beyond the axis correction. All bases
+       are relative to the first segment, whose base is 0, so its samples keep their former times.
+
+       A segment whose own axis refused has no slope. It keeps its flat offset, measured on its own
+       anchors, and borrows nothing from a neighbour (§7).
+
+       THE ROW, NOT THE DEVICE TIME: after a negative step one device time occurs two times. A segment
+       starts at the row `ppgOffsetStepRow` found. The first one starts at row 0 and the last one ends
+       with the file.
+
+       A HOST THAT RAN BACK IS NOT A DEVICE STEP. Its jump comes off every later base, so the samples
+       go on in elapsed time as the device counted it. A jump of one hour forward goes the
+       same way: it is the start of summer time. Any other host jump FORWARD does move the samples: a
+       silence in which the counter stood still looks the same, and there the host is right. So after a
+       backward host step this node and a node that follows the host differ by that step. ECGDex follows
+       a host step of -30 s, and it stays on elapsed time at a host step of one hour, as this node does. */
+    const segPlan = multiSeg
+      ? offSegs.segments.map(function (s, k) {
+          const ax = segAxes && segAxes[k] && segAxes[k].ok ? segAxes[k] : null;
+          const base = ax ? _ppgMedian(axisAnchors.slice(s.lo, s.hi).map((x) => x.hostMs - x.devMs - ax.correctionAt(x.devMs))) : s.flatOffsetMs;
+          const step = k ? axisSteps.find((x) => x.anchor === s.lo) : null;
+          return { ax, baseMs: base, step, fromRow: step ? step.row : 0, absentRows: 0, absentReason: /** @type {string|null} */ (null) };
+        })
+      : null;
+    if (segPlan) {
+      const base0 = segPlan[0].baseMs;
+      let hostJump = 0;
+      for (const s of segPlan) {
+        if (s.step) hostJump += s.step.hostJumpMs;
+        s.baseMs -= base0 + hostJump;
       }
-      return 0;
-    };
+    }
     const hostAx =
       axisAnchors.length < CK_AXIS_MIN_ANCHORS
         ? /* The reason names a resync only where the parse dropped anchors at one (Tern #25259, L1).
@@ -2392,8 +2491,10 @@
        readable device counter there is no point to pin through, so the samples keep the raw device
        axis and `startCorrectionReason` says which test refused. A 0 baseline here would be the
        absolute form again, wearing a corrected name. */
-    const corrAt = function (devMs) {
-      return multiSeg ? segCorrectionAt(devMs) : hostAx.ok ? hostAx.correctionAt(devMs) : 0;
+    /* `k` is the segment of the row. The start row is in the first one. */
+    const corrAt = function (devMs, k) {
+      if (segPlan) return segPlan[k].baseMs + (segPlan[k].ax ? segPlan[k].ax.correctionAt(devMs) : 0);
+      return hostAx.ok ? hostAx.correctionAt(devMs) : 0;
     };
     const corrApplies = multiSeg || hostAx.ok;
     let startCorrectionMs = null,
@@ -2401,7 +2502,7 @@
     if (!corrApplies) startCorrectionReason = hostAx.ok ? null : hostAx.reason || 'no host-disciplined axis';
     else if (t0DevMs == null) startCorrectionReason = 'the row that supplied t0Ms carried no readable device counter, so the axis has no point of zero divergence to pin through';
     else {
-      const c0 = corrAt(t0DevMs);
+      const c0 = corrAt(t0DevMs, 0);
       if (!isFinite(c0)) startCorrectionReason = 'the host axis answered a non-finite correction at the start row';
       else startCorrectionMs = c0;
     }
@@ -2410,9 +2511,15 @@
     const startCorrApplied = startCorrectionMs != null;
     let relSec = new Float64Array(n);
     let relSecFilledRows = 0;
+    /* ∅ THE ROWS WHOSE TIME NOBODY KNOWS, one flag per sample (PG-1). Null when there is none, so a
+       record without a step allocates nothing. `relSec` still holds an ordered number there, because
+       each reader of it needs one. The flag is what says that the number is a place and not a time. */
+    let stepAbsent = /** @type {Uint8Array|null} */ (null);
     if (rawAx && rawAx.ok) relSec = rawAx.relSec;
     else if (deltas.length > 20) {
+      let seg = 0;
       for (let i = 0; i < n; i++) {
+        while (segPlan && seg + 1 < segPlan.length && i >= segPlan[seg + 1].fromRow) seg++;
         if (!isFinite(nsArr[i])) {
           relSec[i] = NaN; // filled below from its device-timed neighbours (API sweep F012)
           continue;
@@ -2428,7 +2535,27 @@
         /* A REFUSED BASELINE DROPS THE CORRECTION, it does not apply it whole. An absolute
            correction over an unknown origin is the defect this block removes, so the honest
            degradation is the uncorrected device axis with `startCorrectionReason` beside it. */
-        relSec[i] = startCorrApplied ? (devMs + corrAt(devMs) - startCorrectionMs) / 1000 : devMs / 1000;
+        relSec[i] = startCorrApplied ? (devMs + corrAt(devMs, seg) - startCorrectionMs) / 1000 : devMs / 1000;
+      }
+      /* THE TWO KINDS OF ABSENT ROW AT A STEP. The first is a row that `ppgOffsetStepRow` could not
+         give to a segment. The second is a row of the new segment whose time is not after the last
+         row of the old one: the offsets carry the jitter of the host stamps, and time does not run
+         back. Both lose their time here, and the fill below gives them an ordered place. */
+      if (segPlan && startCorrApplied) {
+        const mark = (s, i, reason) => {
+          if (!stepAbsent) stepAbsent = new Uint8Array(n);
+          stepAbsent[i] = 1;
+          relSec[i] = NaN;
+          s.absentRows++;
+          if (!s.absentReason) s.absentReason = reason;
+        };
+        for (const s of segPlan) {
+          if (!s.step) continue;
+          for (let i = s.step.lo; i < s.step.hi; i++) mark(s, i, s.step.reason);
+          let last = s.step.lo - 1;
+          while (last >= 0 && !Number.isFinite(relSec[last])) last--;
+          for (let i = s.fromRow; last >= 0 && i < n && !(relSec[i] > relSec[last]); i++) mark(s, i, 'offset-step-overlap');
+        }
       }
       /* API sweep F012 — a row with no readable counter took `i / fs`, an index-grid second, while its
          neighbours sat on accumulated device seconds. After a drop the device axis runs ahead of the
@@ -2707,10 +2834,17 @@
                     ? null
                     : (_ax && _ax.reason) || 'the per-segment axis refused',
                 rate: s.rate,
-                rateReason: s.rateReason
+                rateReason: s.rateReason,
+                /* What the axis did with this segment (PG-1): the offset its samples carry relative
+                   to the first segment, and the rows at its start whose time is absent, with why. */
+                offsetAppliedMs: segPlan && startCorrApplied ? segPlan[i].baseMs : null,
+                absentRows: segPlan ? segPlan[i].absentRows : null,
+                absentReason: segPlan ? segPlan[i].absentReason : null
               };
             })
           : undefined,
+      // PRESENT ONLY WHEN IT HAPPENED, as `clockResyncs`: one flag per sample whose time is absent.
+      ...(stepAbsent ? { stepAbsent } : {}),
       t0Ms: t0Ms != null ? t0Ms : null,
       offsetMin: firstTs ? firstTs.offsetMin : null,
       /* NODE-EXPORT-DURATION-SEMANTICS §3 — the CLOCK position of the last sample, READ from the file,
@@ -2872,7 +3006,14 @@
          the same rows `sentinelRejected` tallies. Seconds rather than row indices deliberately: the
          crystal path rebuilds `relSec` underneath, so an index would not survive the rebuild, and a
          consumer wants an instant anyway. Null for the wrist layout (no O2Ring, no markers). */
-      beatMarkerSec: sent && sent.beats.length ? Float64Array.from(sent.beats, (i) => relSec[i]) : null,
+      // a marker on a row whose time is absent has no time to publish (PG-1)
+      beatMarkerSec:
+        sent && sent.beats.length
+          ? Float64Array.from(
+              sent.beats.filter((i) => !(stepAbsent && stepAbsent[i])),
+              (i) => relSec[i]
+            )
+          : null,
       /* What the host discipline actually did, so a consumer can SEE it rather than infer it.
          `maxStepMs` is the one to read: a large value is a real clock STEP smeared across one anchor
          gap, not a rate — the 2026-07-26 corpus carries a 1.90 s O2Ring step and a 3.22 s H10 one. */
@@ -4401,6 +4542,14 @@
           break;
         }
     }
+    return bad;
+  }
+  /* The same question for `rec.stepAbsent` (PG-1). A gap spoils the foot alone, because the foot is
+     read from the values. An absent time spoils each point that takes a time from `relSec`, so the
+     peak is asked too. */
+  function stepAbsentBeats(peaks, feet, mask) {
+    const bad = gapBeats(peaks, feet, mask);
+    for (const k of gapBeats(peaks, null, mask)) bad.add(k);
     return bad;
   }
 
@@ -8124,6 +8273,7 @@
       amb: cut(rec.amb),
       relSec: cut(rec.relSec),
       gap: cut(rec.gap),
+      ...(rec.stepAbsent ? { stepAbsent: cut(rec.stepAbsent) } : {}),
       n: b - a,
       durSec: (b - a - 1) / rec.fs,
       spans: Array.isArray(rec.spans)
@@ -8409,9 +8559,17 @@
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
-    if (rec.gap || refFlatBeats > 0 || refSettleBeats > 0) {
+    /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
+       own count, and `bridged` keeps the interval over it out of the clean mask. */
+    let nStepBeats = 0;
+    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
+      if (rec.stepAbsent) {
+        const st = stepAbsentBeats(cons.peaks, cons.feet, rec.stepAbsent);
+        nStepBeats = st.size;
+        for (const k of st) bad.add(k);
+      }
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
       nBeatsRemoved = bad.size;
@@ -9055,6 +9213,7 @@
        counts can overlap, because one beat can fail two tests. */
     const _removalParts = [];
     if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
+    if (nStepBeats > 0) _removalParts.push(nStepBeats + ' at a clock step where no row carries a time (step test)');
     if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
     if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
@@ -9937,6 +10096,7 @@
       sentinelKept: rec.sentinelKept != null ? rec.sentinelKept : null,
       // Beats dropped because their foot→peak span touched a gap (never filled, never interpolated).
       nGapBeats,
+      ...(nStepBeats > 0 ? { nStepBeats } : {}),
       // Intervals excluded because they STRADDLE a time discontinuity — real time the capture lost, so
       // the foot-to-foot difference may span absent beats (O2RING-PPG-GAP §2). Surfaced rather than
       // silently dropped: a night with many of these had a lossy link, and the reader should know.
@@ -10437,6 +10597,8 @@
     intervalsSpanningTimeGap,
     hrvShapeViolates,
     gapBeats,
+    stepAbsentBeats,
+    ppgOffsetStepRow,
     pickChannel,
     harmonicOutlierRefIdx,
     voterRefIdx,
@@ -11353,7 +11515,10 @@
           axisAnchors: s.axisAnchors == null ? null : s.axisAnchors,
           axisPpmReason: s.axisPpmReason == null ? null : s.axisPpmReason,
           rate: s.rate,
-          rateReason: s.rateReason == null ? null : s.rateReason
+          rateReason: s.rateReason == null ? null : s.rateReason,
+          offsetAppliedMs: s.offsetAppliedMs == null ? null : s.offsetAppliedMs,
+          absentRows: s.absentRows == null ? null : s.absentRows,
+          absentReason: s.absentReason == null ? null : s.absentReason
         };
       });
     /* SELF vs FIRMWARE — ON THE INTEGRATOR-FACING SURFACE. This is a DEFECT FIX, not a new feature:
