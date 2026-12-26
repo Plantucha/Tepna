@@ -1227,16 +1227,33 @@ def test_a_night_nobody_can_NAME_is_an_error_and_the_JOURNAL_takes_the_row():
 
 def test_the_walk_reads_NO_SOURCE_FILE(monkeypatch):
     """On a stall that waits for the disk, a source read waits for the same disk. `linecache` is the door
-    each traceback helper uses."""
+    each traceback helper uses.
+
+    The frame has a file name that no other code has, and the door counts that name only. A tool that
+    runs the tests can use `linecache` for its own frames, and a door that raises stops that tool."""
     import linecache
 
-    def boom(*_a, **_k):
-        raise AssertionError("the walk opened a source file")
+    name = "/made-up/walked_frame.py"
+    space: dict = {}
+    exec(compile("def held():\n    yield __import__('sys')._getframe()\n", name, "exec"), space)
+    held = space["held"]()
+    frame = next(held)
+    asked = []
 
-    for name in ("checkcache", "getline", "getlines", "lazycache", "updatecache"):
-        monkeypatch.setattr(linecache, name, boom)
-    mine = ss.thread_stacks()[str(threading.get_ident())]
-    assert mine["frames"][1].startswith("test_the_walk_reads_NO_SOURCE_FILE (test_stallsampler.py:"), mine
+    def door(real):
+        def opened(*a, **k):
+            asked.extend(x for x in (*a, *k.values()) if x == name)
+            return real(*a, **k)
+
+        return opened
+
+    for helper in ("checkcache", "getline", "getlines", "lazycache", "updatecache"):
+        monkeypatch.setattr(linecache, helper, door(getattr(linecache, helper)))
+    monkeypatch.setattr(ss._sys, "_current_frames", lambda: {7: frame})
+    assert ss.thread_stacks() == {"7": {"thread": None, "frames": ["held (walked_frame.py:2)"]}}
+    assert asked == []
+    linecache.getline(name, 1)
+    assert asked, "the door sees a read of that name"
 
 
 def test_the_LOOP_thread_is_walked_FIRST_wherever_it_stands_in_the_frame_table(monkeypatch):

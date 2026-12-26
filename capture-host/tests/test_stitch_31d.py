@@ -1583,6 +1583,23 @@ def test_a_read_error_in_the_HEADER_is_the_source(tmp_path):
         stitch_31d._read_header(Bad())
 
 
+def test_a_read_error_in_the_ROWS_is_the_source():
+    def bad():
+        yield "row 1\n"
+        raise OSError(5, "Input/output error")
+
+    rows = stitch_31d._rows(bad())
+    assert next(rows) == "row 1\n"
+    with pytest.raises(stitch_31d._LostFile, match="^unreadable$"):
+        next(rows)
+
+
+@pytest.mark.parametrize("head", ["device;event", "event;skew_sec", ""])
+def test_a_clock_file_that_does_not_name_both_columns_gives_no_note(tmp_path, head):
+    night = _make_night(str(tmp_path), "2026-10-16", "PASS", {"CLOCKSYNC.csv": head + "\nH10;0.5\n"})
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {}
+
+
 # ── read 20, S1 (board #23574, ruling #23579): a skew is a note, with its event ─────────────────────
 def _clock_night(tmp_path, *rows):
     head = "Phone timestamp;device;address;event;skew_sec;detail\n"
