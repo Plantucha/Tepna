@@ -19,10 +19,13 @@ HEAD = "Phone timestamp;x\n"
 DEV = {"name": "H10", "vendor": "Polar", "model": "H10", "device_id": "TEST0001", "address": "AA:BB:CC:DD:EE:01"}
 
 
-@pytest.fixture(autouse=True)
-def _fresh_memo():
+@pytest.fixture(autouse=True, params=["_each_row", "_between"])
+def reader(request, monkeypatch):
+    """Each test runs with both readers: the pass of a small file and the bisection of a large one."""
+    if request.param == "_between":
+        monkeypatch.setattr(row_holes, "_PASS_MAX", 0)
     row_holes._memo.clear()
-    yield
+    yield request.param
     row_holes._memo.clear()
 
 
@@ -74,6 +77,71 @@ def test_the_bisection_finds_what_a_pass_over_each_row_finds(tmp_path):
         want = [(a, b) for a, b in zip(secs, secs[1:]) if b - a > cut]
         got, why = row_holes.file_holes(p)
         assert why is None and got == [pytest.approx(pair, abs=1e-5) for pair in want], (n, len(want))
+
+
+def _full_pass(secs, cut):
+    pairs = list(zip(secs, secs[1:]))
+    return None if any(b < a - 60 for a, b in pairs) else [(a, b) for a, b in pairs if b - a > cut]
+
+
+def test_a_file_that_grows_gives_what_a_full_pass_gives(tmp_path):
+    """Rows of many lengths, many holes, and a second read after each growth (H-2)."""
+    rng = random.Random(27693)
+    holes = 0
+    for n in range(300):
+        t, secs, lines = 0.0, [], []
+        for _ in range(rng.randrange(2, 120)):
+            secs.append(round(t, 3))
+            stamp = (T0 + dt.timedelta(seconds=secs[-1])).isoformat(timespec="milliseconds")
+            lines.append(stamp + ";" + "1" * rng.randrange(1, 60) + "\n")
+            t += 1.0 if rng.random() > 0.2 else rng.uniform(3, 60)
+        p = tmp_path / f"g{n}.txt"
+        for upto in (rng.randrange(1, len(secs) + 1), len(secs)):
+            p.write_text(HEAD + "".join(lines[:upto]))
+            want = _full_pass(secs[:upto], nights_index._cadence_gap(str(p)))
+            got, why = row_holes.file_holes(str(p))
+            assert why is None and got == [pytest.approx(pair, abs=1e-5) for pair in want], (n, upto)
+        holes += len(want)
+    assert holes > 1000
+
+
+@pytest.mark.parametrize("pad", range(4))
+def test_a_row_that_starts_at_the_middle_byte_is_seen(tmp_path, pad):
+    """Three rows with a hole after each. The middle row is one byte longer than the first when `pad` is 1, so
+    it starts at the byte that halves the block."""
+    a, b, c = _rows([0, 100, 200]).splitlines(keepends=True)
+    p = tmp_path / "a.txt"
+    p.write_text(HEAD + a + b[:-1] + "1" * pad + "\n" + c)
+    assert row_holes.file_holes(str(p)) == ([(0.0, 100.0), (100.0, 200.0)], None)
+
+
+@pytest.mark.parametrize("back", [61, 70, 90, 300])
+def test_a_small_step_back_in_a_slow_stream_refuses(tmp_path, monkeypatch, back):
+    """At 1 Hz the normal time of the rows around the step hides it from a block of 16 KB (Tern H-1)."""
+    monkeypatch.undo()
+    for at in range(3000, 3600, 50):
+        p = _file(tmp_path, [*range(at), *range(at - 1 - back, 7000)], f"{at}.txt")
+        assert row_holes.file_holes(p) == (None, "clock-seam"), at
+
+
+def test_a_hole_is_a_pair_of_neighbour_rows_also_inside_an_overlap(tmp_path, monkeypatch):
+    """The pass compares each row with the row before it, as the Nights page does, and not with the latest."""
+    monkeypatch.undo()
+    p = _file(tmp_path, [*range(100), *range(70, 76), *range(95, 200)])
+    assert row_holes.file_holes(p) == ([(75.0, 95.0)], None)
+
+
+def test_the_size_of_a_file_chooses_its_reader(tmp_path, monkeypatch):
+    p = _file(tmp_path, range(100))
+    size = os.path.getsize(p)
+    used = []
+    for name in ("_each_row", "_between"):
+        monkeypatch.setattr(row_holes, name, lambda *a, name=name: used.append(name) or [])
+    for most in (size, size - 1):
+        row_holes._memo.clear()
+        monkeypatch.setattr(row_holes, "_PASS_MAX", most)
+        row_holes.file_holes(p)
+    assert used == ["_each_row", "_between"]
 
 
 def test_lines_with_no_stamp_and_a_row_with_no_end_are_not_rows(tmp_path):
@@ -148,19 +216,19 @@ def test_a_seam_whose_two_ends_agree_is_still_seen(tmp_path):
 
 
 # ── the memory of a file ──────────────────────────────────────────────────────────────────────
-def test_a_file_that_did_not_change_is_not_read_again(tmp_path, monkeypatch):
+def test_a_file_that_did_not_change_is_not_read_again(tmp_path, monkeypatch, reader):
     p = _file(tmp_path, _span((0, 600), (1200, 1800)))
     want = row_holes.file_holes(p)
-    monkeypatch.setattr(row_holes, "_between", lambda *a: pytest.fail("read again"))
+    monkeypatch.setattr(row_holes, reader, lambda *a: pytest.fail("read again"))
     assert row_holes.file_holes(p) == want == ([(599.0, 1200.0)], None)
 
 
-def test_a_file_that_grows_is_continued_from_its_last_row(tmp_path, monkeypatch):
+def test_a_file_that_grows_is_continued_from_its_last_row(tmp_path, monkeypatch, reader):
     p = _file(tmp_path, _span((0, 600), (1200, 1800)))
     row_holes.file_holes(p)
     froms = []
-    real = row_holes._between
-    monkeypatch.setattr(row_holes, "_between", lambda fh, a, b, cut: froms.append(a[1]) or real(fh, a, b, cut))
+    real = getattr(row_holes, reader)
+    monkeypatch.setattr(row_holes, reader, lambda fh, a, b, cut: froms.append(a[1]) or real(fh, a, b, cut))
     with open(p, "a") as fh:
         fh.write(_rows(_span((2000, 2100))))
     assert row_holes.file_holes(p) == ([(599.0, 1200.0), (1799.0, 2000.0)], None)

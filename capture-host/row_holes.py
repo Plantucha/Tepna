@@ -5,13 +5,16 @@
 A bar on the capture timeline is the span of a file, and a span says nothing about the time inside it: a file
 of one hour with no row for 40 minutes painted 40 minutes of `captured`. The stamps of the rows know better.
 
-THE READ IS A BISECTION AND NOT A PASS. The rows of one file are in time order, so a block whose two end rows
+A SMALL FILE IS READ ROW BY ROW, AND A LARGE ONE BY BISECTION. The rows of one file are in time order, so a block whose two end rows
 lie within the cut holds no hole, and nothing inside it needs a read. A night of 130 Hz has millions of rows,
 and the monitor asks for this in the daemon's own process. A FILE THAT GROWS IS CONTINUED from the last row of
 the read before, so a stream that is still recording costs its new bytes only.
 
-WHAT A BLOCK CAN HIDE. A clock that goes back and a hole of the same length can cancel. So a block above
-`_BLOCK` bytes is split whatever its two stamps say, and only a pair inside one such block stays unseen.
+WHAT A BLOCK CAN HIDE. A clock that goes back cancels against a hole of the same length, and also against
+the normal time of the rows around it. So a block above `_BLOCK` bytes is split whatever its two stamps say.
+A block of a fast stream holds a few seconds, so there only a hole beside the step can hide it. A block of a
+stream at 1 Hz holds minutes, and it hid each step of 70 s (Tern H-1, #27693). `_PASS_MAX` takes such a file
+out of the bisection. Above that size a stream slower than about 10 rows a second can still hide one.
 
 A clock that goes FORWARD reads as a hole: the host column alone cannot tell the two apart (#27555, NI-2)."""
 
@@ -29,6 +32,8 @@ import nights_index
 SEAM_BACK_S = 60.0
 #: A block of more bytes than this is split even when its two end stamps lie within the cut.
 _BLOCK = 16384
+#: A file up to this size is read row by row, at about 0.06 s for 1 MB. A night at 1 Hz is about 1 MB.
+_PASS_MAX = 4 << 20
 #: How far the first and the last stamped row are looked for, from each end of the file.
 _EDGE = 65536
 #: One entry per file. A night holds a few hundred files, so the oldest entries belong to older nights.
@@ -100,6 +105,25 @@ def _last_row(fh: BinaryIO, size: int) -> tuple[int, float] | None:
     return None
 
 
+def _each_row(
+    fh: BinaryIO, first: tuple[int, float], last: tuple[int, float], cut: float
+) -> list[tuple[float, float]] | None:
+    """What `_between` gives, from a pass over each row. No step back can hide from it."""
+    out: list[tuple[float, float]] = []
+    fh.seek(first[0])
+    at = first[1]
+    for line in [*fh.read(last[0] - first[0]).splitlines(keepends=True), fh.readline()]:
+        t = _stamp(line)
+        if t is None:
+            continue
+        if t < at - SEAM_BACK_S:
+            return None
+        if t - at > cut:
+            out.append((at, t))
+        at = t
+    return out
+
+
 def _between(
     fh: BinaryIO, first: tuple[int, float], last: tuple[int, float], cut: float
 ) -> list[tuple[float, float]] | None:
@@ -151,7 +175,7 @@ def file_holes(path: str) -> tuple[list[tuple[float, float]] | None, str | None]
                 fh.seek(was.last_at)
                 if was.first_t == first[1] and _stamp(fh.readline()) == was.last_t:
                     origin, known = (was.last_at, was.last_t), was.holes
-            new = _between(fh, origin, last, cut)
+            new = (_each_row if st.st_size <= _PASS_MAX else _between)(fh, origin, last, cut)
     except OSError:
         return None, "unreadable"
     if new is None:
