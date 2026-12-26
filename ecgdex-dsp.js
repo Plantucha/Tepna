@@ -9445,7 +9445,8 @@
            `correctionAt`, for the same reason: past the last anchor there is no measurement, and
            continuing a rate there fabricates one. */
     var devAnchorIdx = null,
-      devAnchorMs = null;
+      devAnchorMs = null,
+      nonMonotone = false;
     if (nsUsable && scan.firstNsMs != null) {
       var _dIdx = [],
         _dMs = [];
@@ -9476,7 +9477,7 @@
          the first 60 s of a 92-minute file and the apnea path stopped being reached at all.
          Fail closed: no abscissa, and `analyze`/`tMsAt` fall back to the index axis + dead-time fold,
          which is exactly right for a file whose counter cannot be trusted. */
-      var nonMonotone = false;
+      nonMonotone = false;
       for (var ca = 0; ca < _cand.length; ca++) {
         var dv = _cand[ca].ns - scan.firstNsMs;
         if (_dIdx.length && !(dv > _dMs[_dMs.length - 1] && _cand[ca].idx > _dIdx[_dIdx.length - 1])) {
@@ -9578,6 +9579,21 @@
     // refusal arm below for the derivation (§7's 287 ms worst wander; 138.4 ms worst measured here).
     var ECG_AXIS_MAX_STEP_MS = 1000;
     var ecgHostAx = typeof DexClock !== 'undefined' && DexClock.hostAxis ? DexClock.hostAxis(ecgAxisAnchors, {}) : { ok: false };
+    /* A REFUSED COUNTER REFUSES THE HOST AXIS TOO. The abscissa above refused this counter, so a sample
+       gets its time from its index, and that time holds no counter step. `hostAxis` sorts its anchors by
+       device time, so it can still accept them. Its correction then moved samples by the size of the
+       step (250 s in the planted file), and its `ppm` reached `fs`, the drift profile and the export.
+       The whole result is a refusal with its own reason. The two tallies stay: they count what the
+       spine saw in these anchors. */
+    if (nonMonotone) {
+      ecgHostAx = {
+        ok: false,
+        counterRefused: true,
+        reason: 'device-counter-not-monotone: the device counter went back or stood still, so it cannot be compared with the host clock and the time comes from the sample index',
+        nDeviceRepeats: ecgHostAx.nDeviceRepeats,
+        nDeviceContradictions: ecgHostAx.nDeviceContradictions
+      };
+    }
     /* Span from the anchors themselves — they are pushed in row order, so first→last IS the baseline
        the rate was divided by. Computed here rather than added to `DexClock.hostAxis` on purpose:
        clock.js is inlined into every bundle, so a field only ECGDex reads would re-stamp all eight
@@ -11656,7 +11672,10 @@
   function _ecgDriftProfile(anchors, ax, t0Ms, stepBoundMs, epochSec) {
     var epochMs = epochSec * 1000;
     var pts = [];
-    for (var i = 0; i < (anchors ? anchors.length : 0); i++) {
+    /* A counter that went back gives no residual. Sorted by device time, its two stretches interleave,
+       and each change of stretch then reads as a spike of the size of the step. */
+    var counterRefused = !!(ax && ax.counterRefused);
+    for (var i = 0; i < (anchors && !counterRefused ? anchors.length : 0); i++) {
       var d = anchors[i] ? Number(anchors[i].devMs) : NaN,
         h = anchors[i] ? Number(anchors[i].hostMs) : NaN;
       if (isFinite(d) && isFinite(h)) pts.push({ d: d, r: h - d });
@@ -11785,7 +11804,7 @@
          many gaps were actually read. An empty ARRAY beside `stepsExamined: 312` is the honest
          "none found"; an empty array beside nothing examined would be a claim. */
       steps: n >= 2 ? steps : null,
-      stepsReason: n >= 2 ? null : 'fewer than two host anchors, so no adjacent gap exists to examine for a step',
+      stepsReason: n >= 2 ? null : counterRefused ? ax.reason : 'fewer than two host anchors, so no adjacent gap exists to examine for a step',
       stepsExamined: n >= 2 ? n - 1 : 0,
       stepBoundMs: stepBoundMs,
       stepBasis: 'pre-stated by this node’s fs gate from measured host-stamp wander, never fitted to this recording'

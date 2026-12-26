@@ -214391,6 +214391,102 @@
       T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), [0]);
     });
 
+    group('ECGDex §7 — a counter that runs back gives no host correction', 'ecgdex-dsp · clock · host-axis · worker-lane', function (T) {
+      var D = env.ECGDSP;
+      var FS = 130,
+        T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
+      /* A made-up file. `ev` holds [true second, host step in s, device step in s], where the device step
+         'zero' restarts the counter at 0. `holes` holds [true second, length in s]: rows that the file
+         lost. `truth` is the true second of each row that stays. */
+      var make = function (len, ev, holes) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
+          truth = [];
+        for (var i = 0; i < len * FS; i++) {
+          var s = i / FS,
+            h = s,
+            dv = 1000 + s;
+          var lost = (holes || []).some(function (x) {
+            return s >= x[0] && s < x[0] + x[1];
+          });
+          if (lost) continue;
+          ev.forEach(function (e) {
+            if (s < e[0]) return;
+            h += e[1];
+            dv = e[2] === 'zero' ? s - e[0] : dv + e[2];
+          });
+          truth.push(s);
+          var v = Math.round(1000 * Math.exp(-Math.pow((((s * 0.93) % 1) - 0.5) / 0.02, 2)));
+          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round(dv * 1e6) + '000;' + ((dv - 1000) * 1000).toFixed(3) + ';' + v);
+        }
+        return { text: L.join('\n') + '\n', truth: truth };
+      };
+      var worst = function (r, truth) {
+        var m = 0;
+        for (var i = 0; i < truth.length; i += 13) m = Math.max(m, Math.abs((r.tMsAt(i) - T0) / 1e3 - truth[i]));
+        return m;
+      };
+      /* The road of the app: the worker runs the TEXT of the scan in a realm of its own, and the main
+         thread resolves the raw result. */
+      var standalone = new Function('return (' + D.ecgTimingScan.toString() + ')')();
+      var lane = function (text) {
+        var scan = standalone(),
+          n = 0;
+        text.split('\n').forEach(function (line, i) {
+          if (!line) return;
+          if (i === 0) scan.header(line.split(';'));
+          else scan.row(line.split(';'), ++n);
+        });
+        return D.ecgTimingResolve(scan.done());
+      };
+      var refuses = function (name, len, ev, holes) {
+        var f = make(len, ev, holes),
+          r = D.parseECG(f.text),
+          w = lane(f.text),
+          ha = r.hostAxis,
+          dp = r.driftProfile;
+        T.approx(name + ': each sample keeps its true time', worst(r, f.truth), 0, 0.05);
+        T.approx(name + ': and in the worker path', worst(w, f.truth), 0, 0.05);
+        T.eq(name + ': the host axis refuses', JSON.stringify([ha.ok, ha.applied, r.tMsCorrected]), '[false,false,false]');
+        T.ok(name + ': the reason names the counter', /^device-counter-not-monotone/.test(ha.reason), String(ha.reason));
+        T.eq(name + ': no ppm and no step size leaves the parser', JSON.stringify([ha.ppm, ha.spanPpm, ha.maxStepMs]), '[null,null,null]');
+        T.approx(name + ': fs stays on the rate of the samples', r.fs, FS, 1e-3);
+        T.eq(name + ': the drift profile holds no rate, no window and no step', JSON.stringify([dp.night, dp.windows, dp.steps, dp.stepsExamined]), '[null,[],null,0]');
+        T.ok(name + ': and it gives the same reason', dp.stepsReason === ha.reason && dp.nightReason.indexOf(ha.reason) > 0, String(dp.stepsReason));
+        T.eq(name + ': the worker path publishes the same block', JSON.stringify(w.hostAxis), JSON.stringify(ha));
+        return r;
+      };
+      refuses('a whole jump of 250 s, 420 s', 420, [[240, 0, -250]]);
+      refuses('a jump of 250.0037 s, 420 s', 420, [[240, 0, -250.0037]]);
+      refuses('a whole jump of 250 s, 600 s', 600, [[240, 0, -250]]);
+      refuses('a jump of 250.0037 s, 600 s', 600, [[240, 0, -250.0037]]);
+      refuses('a reset to 0 with a short part after it', 420, [[400, 0, 'zero']]);
+      refuses('a step back of 5 s', 420, [[240, 0, -5]]);
+      refuses('a host step, then a jump', 600, [
+        [120, -90, 0],
+        [240, 0, -245]
+      ]);
+      // The index time needs the dead time of a dropout, one time.
+      [
+        ['a dropout before the jump', 100],
+        ['a dropout after the jump', 300]
+      ].forEach(function (d) {
+        var r = refuses(d[0], 420, [[240, 0, -250.0037]], [[d[1], 30]]);
+        T.eq(d[0] + ': the file has one gap', r.gaps.length, 1);
+      });
+      // Controls. A counter that runs forward keeps its host axis, with a dropout and without one.
+      [[], [[100, 30]]].forEach(function (holes) {
+        var f = make(420, [], holes),
+          r = D.parseECG(f.text);
+        T.eq('control, ' + holes.length + ' dropout(s): the host axis is accepted', r.hostAxis.ok, true);
+        T.approx('control, ' + holes.length + ' dropout(s): each sample keeps its true time', worst(r, f.truth), 0, 0.05);
+        T.ok(
+          'control, ' + holes.length + ' dropout(s): the drift profile examined its steps',
+          r.driftProfile.stepsExamined > 50 && r.driftProfile.steps.length === 0,
+          String(r.driftProfile.stepsExamined)
+        );
+      });
+    });
+
     group('ECGDex ∅ — a seam row lands at its place on the axis that the parser made', 'ecgdex-dsp · seam-sidecar · clock-contract', function (T) {
       var D = env.ECGDSP;
       var FS = 130,
