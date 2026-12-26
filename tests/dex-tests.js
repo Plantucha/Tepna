@@ -96536,7 +96536,9 @@
         ['23:00:00Z', 3600],
         ['2026-02-30 01:05:00', 11100],
         ['2026-13-01T01:05:00', 11100],
-        ['2026-01/11 01:05:00', 11100]
+        ['2026-01/11 01:05:00', 11100],
+        ['2026-01-10T24:00:00.5', 7200],
+        ['0026-01-11 01:05', 11100]
       ].forEach(function (c) {
         var bad = run([c[0]], c[1]);
         T.eq('text · ' + c[0] + ' is no time, and the surge is counted as untimed', [bad.surges, bad.matched, bad.surgesUntimed], [null, null, 1]);

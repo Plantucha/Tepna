@@ -65,11 +65,11 @@
       frac = m[8] ? +(m[8] + '00').slice(0, 3) : 0; // absence-ok: a time with no fraction names the start of its second
     // Clock Contract §2.7 — `Date.UTC` rolls 25:00 or 23:75 onto a later time that nobody wrote. The one
     // legal overflow is 24:00:00, the next midnight, as in `clock.js`; so this is no bare `hh > 23` test.
-    if (hh > 24 || mm > 59 || ss > 59 || (hh === 24 && (mm || ss))) return null;
+    if (hh > 24 || mm > 59 || ss > 59 || (hh === 24 && (mm || ss || frac))) return null;
     if (m[1]) {
       // The text states its own date, so nothing is rolled. The components stand as written (§2.2).
       var day = new Date(Date.UTC(+m[1], +m[3] - 1, +m[4]));
-      if (day.getUTCMonth() !== +m[3] - 1 || day.getUTCDate() !== +m[4]) return null; // no such calendar day
+      if (day.getUTCFullYear() !== +m[1] || day.getUTCMonth() !== +m[3] - 1 || day.getUTCDate() !== +m[4]) return null; // no such calendar day
       return day.getTime() + ((hh * 60 + mm) * 60 + ss) * 1000 + frac;
     }
     var d = new Date(startMs);
