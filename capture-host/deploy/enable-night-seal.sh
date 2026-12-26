@@ -154,8 +154,15 @@ if [ "$CHANGED" = 0 ] && [ "$FORCE_RESTART" = 0 ]; then
   esac
 fi
 T0=$(date '+%Y-%m-%d %H:%M:%S')
+# The deadman timer of `tepna-restart.sh stop` goes only AFTER the restart is good. When the restart fails,
+# that timer is the one thing that starts the daemon again. A timer that fires in between starts a unit
+# that is already starting, and that has no effect.
+systemctl restart "$UNIT" || {
+  echo "  ✗ restart failed — read: journalctl -u tepna-capture -n 50"
+  echo "    A pending automatic start (tepna-capture-deadman.timer) was left as it was."
+  exit 4
+}
 systemctl stop tepna-capture-deadman.timer 2>/dev/null || true
-systemctl restart "$UNIT" || { echo "  ✗ restart failed — read: journalctl -u tepna-capture -n 50"; exit 4; }
 echo "  ✓ restarted at $T0 · $(systemctl is-active "$UNIT" 2>&1)"
 
 say "6/6  the daemon's own answer (up to ${WAIT} s)"
