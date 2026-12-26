@@ -65194,7 +65194,11 @@
          `veritySourceNote` helper. Surfaced on purpose. */
       /* sensor-trio-worker.js 46 -> 47 on 2026-12-23: the payload gains `cornerReason`, why each null corner
          of `sigma` is null. The night page reads it in its `whyNoSigma` helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 47, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 47 -> 51 on 2026-12-25: the `cell` answer gains `medFrom`, `medN`, `medThin` and
+         `medNone`, how many windows stand behind each median and which trials had few or none. The power page
+         reads all four where it adds the answers of the workers (`sensor-trio-power-analysis.js`), outside a
+         handler body. Without them its pooled counts were not numbers. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
