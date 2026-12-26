@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="251ff2abcd35" data-compute-hash="484bf7ce0479"><head>
+<html lang="en" data-manifest-hash="83bf576360e5" data-compute-hash="0f5416069a3c"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-579FX1a8W8ZN3tdmhMfXebBg6hb1UGwtJLifFUBIJbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-H/oqjMH5ujw3AdaVMwoDQKLYi4z467hi8CNPiEeuoYk=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-Rwa38H8hSAISe68EvLbi2qtJB+P0bhTkoDaEHnZTZ9w=' 'sha256-TZzFFlq0dbzRjyihKZFalFSbzhH8bUrfZyaoh+E66Qw=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YzMXgXcp19AVVsmFC08y+e0RVv7juGRCHA8ZB0XAOqU=' 'sha256-Z0Tr91qItGVotxaA0Uv3rL6vrhbH3WzMb0mBU1wXSEw=' 'sha256-ZDQYjY+WaGkJADt7+tXW1ayOGjfOubEHhatupdn0dsc=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j5g6gIbAcu/WJ/zb6ZZpaKelk301+7HHa6L5NzB79Y4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI=' 'sha256-xNmlHSBAlcqNqOAsMgCCZ9fQn5pbrm9QhK6yAh1xIgs=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0/Gyl/Uq6IZV6kCHdkexHK1pKovqe3R76wArzjIHwmU=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-579FX1a8W8ZN3tdmhMfXebBg6hb1UGwtJLifFUBIJbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLBH4t/oGi2RiP6DDD02GrsaSNZRXLcYl1R+i60L4Pg=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-H/oqjMH5ujw3AdaVMwoDQKLYi4z467hi8CNPiEeuoYk=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LGx0UQ7nlhijZcx44NkZRPBAfcyFlewt4nppAcZwLG4=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-Rwa38H8hSAISe68EvLbi2qtJB+P0bhTkoDaEHnZTZ9w=' 'sha256-TZzFFlq0dbzRjyihKZFalFSbzhH8bUrfZyaoh+E66Qw=' 'sha256-TdpbvnLqZu000BO/3SCXi3kOtE2yj6ecJ7x1iYzF6Mk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ULIHi7lBIP97znHDNpSL6Ayb6X7pjRjWibEekd34Dy4=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YzMXgXcp19AVVsmFC08y+e0RVv7juGRCHA8ZB0XAOqU=' 'sha256-Z0Tr91qItGVotxaA0Uv3rL6vrhbH3WzMb0mBU1wXSEw=' 'sha256-ZDQYjY+WaGkJADt7+tXW1ayOGjfOubEHhatupdn0dsc=' 'sha256-b0zcL0tThvqkxHRn5Y6HCjqGzV/Ufo12iQqM5UF0n8I=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fJzyz5zRJWdull02jAGygJZxnzZ/OFXhzuU4yT5Pq30=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j5g6gIbAcu/WJ/zb6ZZpaKelk301+7HHa6L5NzB79Y4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -26553,7 +26553,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     const _withheld = oxyWithheldSpans(_whole);
     if (_withheld.length) night_obj.hrWithheld = _withheld;
     // Asleep/Awake per 30-s epoch — see computeSleepWake. Additive; null under 1 h or without stamps.
-    night_obj.sleepWake = computeSleepWake(rows, t0Ms);
+    /* ∅ WAKE NEEDS MOTION, SO A NIGHT WITH NO USABLE MOTION COLUMN HAD NO WAKE TEST. Every epoch with a
+       pulse then read Asleep: a made-up 7 h night gave 420 min asleep and 0 awake with the column
+       absent, and 0 asleep with a stuck column (Plover #25019, Tern #25055). The night refuses with the
+       fault named, the same two names `stats` carries. Conditional, so a healthy night's export is
+       unchanged. */
+    if (_motionUnusable) {
+      night_obj.sleepWake = null;
+      night_obj.sleepWakeReason = _motionAbsent ? 'motion-column-absent' : 'motion-column-stuck';
+    } else night_obj.sleepWake = computeSleepWake(rows, t0Ms);
     /* MEASUREMENT-PROVENANCE-ROADMAP §3 — the END of the measured window, from the last stamped row
        (`stats.durationMin` is rounded to 0.1 min and would put the window edge up to 6 s off the
        signal). Internal to the night object; the export reaches it only through the measurement block. */
@@ -31232,8 +31240,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      > night median + 12 bpm with movement within one epoch. Before the first 10-min run of sleep and
      after the last, the epoch is Wake. Over the same 42 nights the median asleep share is 95.5 %
      (min 80.9 %): like any motion-led detector it reads quiet, still wake as asleep, so it over-counts
-     sleep. Epochs are binned on tMs; an epoch with no pulse AND no motion reading is null (a gap),
-     and an unread motion value is unknown, never still (§∅). */
+     sleep. Epochs are binned on tMs; an epoch with no motion reading is null (a gap), with or without
+     a pulse, because each arm of the Wake rule reads motion. An unread motion value is unknown, never
+     still (§∅). */
   function computeSleepWake(rows, t0Ms) {
     if (!rows || !rows.length || t0Ms == null) return null;
     var EP = 30000,
@@ -31287,7 +31296,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var hrMed = hs[hs.length >> 1],
       st = new Array(nE);
     for (e = 0; e < nE; e++) {
-      if (hr[e] == null && mv[e] == null) {
+      /* ∅ An epoch with a pulse and no motion value is null, not Asleep. Both arms of the Wake rule
+         read motion (`k5`, and `near` for the surge), so such an epoch had no test (Tern #25055). */
+      if (mv[e] == null) {
         st[e] = null;
         continue;
       }
@@ -31302,6 +31313,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       var he = hr[e];
       st[e] = k5 >= 3 || (he != null && he > hrMed + 12 && near) ? 'Wake' : 'Asleep';
     }
+    /* ∅ No epoch had a motion reading, so no epoch had a test: no strip, never 0 asleep and 0 awake. */
+    if (
+      !st.some(function (x) {
+        return x != null;
+      })
+    )
+      return null;
     // first and last 10-min (20-epoch) run of sleep: outside them the epoch is Wake
     var on = -1,
       off = -1,
@@ -32611,6 +32629,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
           sleepWake: (obj.newMetrics || {}).sleepWake || null,
+          ...((obj.newMetrics || {}).sleepWakeReason ? { sleepWakeReason: obj.newMetrics.sleepWakeReason } : {}),
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
             if (!v) return null;
@@ -33349,6 +33368,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         stageProxy: n.stageProxy || null,
         // INTEGRATOR-COMPARATORS A4 — asleep or awake over the night, as runs. A null run is a gap.
         sleepWake: n.sleepWake || null,
+        ...(n.sleepWakeReason ? { sleepWakeReason: n.sleepWakeReason } : {}),
         vo2est: n.vo2est || null,
         bpProj: n.bpProj || null,
         karv: n.karv || null

@@ -367,11 +367,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; Average sensor glucose &#x2014; direct reading"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SD</span><span class="mf">Standard Deviation</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Absolute glucose variability. Read alongside CV (consensus prefers CV because SD scales with the mean).</p><div class="fb"><div class="fl">Formula</div><div class="ft">SD = &#x221A;( &#x3A3;(glucose &#x2212; mean)&#xB2; / (N&#x2212;1) )</div></div><div class="no-norm-note">No fixed target &#x2014; interpret via CV (&lt;36% stable). Lower is better at a given mean.</div>
+  <p class="md">Absolute glucose variability. Read alongside CV (consensus prefers CV because SD scales with the mean).</p><div class="fb"><div class="fl">Formula</div><div class="ft">SD = &#x221A;( &#x3A3;(glucose &#x2212; mean)&#xB2; / (N&#x2212;1) )</div></div><div class="nt-wrap"><table class="nt"><tr><th>SD</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;50&#x202F;mg/dL</td><td class="nr">Lower variability</td></tr><tr class="wn"><td>50&#x2013;65&#x202F;mg/dL</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;65&#x202F;mg/dL</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. The consensus gives no goal for SD: read it with CV (&lt;36% stable).</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Standard deviation of glucose &#x2014; direct statistic"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">MAG</span><span class="mf">Mean Absolute Glucose Change</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Average absolute rate of change per hour &#x2014; how briskly glucose moves between samples.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAG = &#x3A3;|glucose[t] &#x2212; glucose[t&#x2212;1]| / total hours</div></div><p class="md">A file with a step under 5&#x202F;min is read as 5-min means first. At 1&#x202F;min the sum measures the rounding of the file.</p><div class="no-norm-note">Relative measure &#x2014; compare across your own recordings; lower indicates steadier glucose.</div>
+  <p class="md">Average absolute rate of change per hour &#x2014; how briskly glucose moves between samples.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAG = &#x3A3;|glucose[t] &#x2212; glucose[t&#x2212;1]| / total hours</div></div><p class="md">A file with a step under 5&#x202F;min is read as 5-min means first. At 1&#x202F;min the sum measures the rounding of the file.</p><div class="nt-wrap"><table class="nt"><tr><th>MAG</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;30&#x202F;mg/dL/h</td><td class="nr">Lower variability</td></tr><tr class="wn"><td>30&#x2013;55&#x202F;mg/dL/h</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;55&#x202F;mg/dL/h</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. Compare across your own recordings; lower indicates steadier glucose.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Mean absolute glucose rate of change &#x2014; direct"></span></div>
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">% Sensor active</span><span class="mf">Coverage</span></div><span class="mt tc">Core</span></div>
@@ -379,7 +379,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; Fraction of period with sensor data &#x2014; direct coverage"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Active duration</span><span class="mf">Recording Span</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Total days of active sensor wear in the analysis. Some indices (ADRR, MODD) require at least two days; the consensus AGP window is 14 days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">duration = last sample time &#x2212; first sample time</div></div><div class="nt-wrap"><table class="nt"><tr><th>Days</th><th>Adequacy</th></tr><tr class="ok"><td>&#x2265;&#x202F;14</td><td class="nr">Full consensus window</td></tr><tr class="wn"><td>3&#x2013;14</td><td class="nr">Partial window</td></tr><tr class="cr"><td>&lt;&#x202F;3</td><td class="nr">Too short for inter-day indices</td></tr></table></div>
+  <p class="md">Total days of active sensor wear in the analysis. Some indices (ADRR, MODD) require at least two days; the consensus AGP window is 14 days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">duration = minutes with sensor data / 1440 &#xB7; long gaps and suppressed warm-up do not count</div></div><div class="nt-wrap"><table class="nt"><tr><th>Days</th><th>Adequacy</th></tr><tr class="ok"><td>&#x2265;&#x202F;14</td><td class="nr">Full consensus window</td></tr><tr class="wn"><td>3&#x2013;14</td><td class="nr">Partial window</td></tr><tr class="cr"><td>&lt;&#x202F;3</td><td class="nr">Too short for inter-day indices</td></tr></table></div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Total active recording span &#x2014; direct"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Compression flagged</span><span class="mf">Positional Artifact</span></div><span class="mt tr">Research</span></div>
@@ -395,7 +395,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; Count of nocturnal &lt;70 mg/dL episodes &#x2014; direct detection"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Excursions</span><span class="mf">Excursion Count</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Number of fast, sustained glucose rises that the slope detector finds. MAGE does not use this count.</p><div class="fb"><div class="fl">Formula</div><div class="ft">count of rises &#x2265; 45 mg/dL at &#x2265; 1 mg/dL per min</div></div><div class="no-norm-note">Relative &#x2014; compare across recordings; lower indicates fewer large swings.</div>
+  <p class="md">Number of fast, sustained glucose rises that the slope detector finds. MAGE does not use this count.</p><div class="fb"><div class="fl">Formula</div><div class="ft">count of rises &#x2265; 45 mg/dL at &#x2265; 1 mg/dL per min that start under 160 mg/dL</div></div><div class="no-norm-note">Relative &#x2014; compare across recordings; lower indicates fewer large swings.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Slope-detected excursion count &#x2014; direct"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -468,11 +468,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-validated" title="Validated &#x2014; Glycemia Risk Index = 3.0&#xB7;VLow + 2.4&#xB7;Low + 1.6&#xB7;VHigh + 0.8&#xB7;High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">MAGE</span><span class="mf">Mean Amplitude of Glycemic Excursions</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Average size of glucose swings exceeding one SD &#x2014; the classic variability index, sensitive to large meal/treatment excursions.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAGE = mean amplitude of excursions &gt; 1 SD &#xB7; a turn counts only after a reversal &gt; 1 SD</div></div><div class="no-norm-note">Relative &#x2014; lower is steadier; commonly &lt;&#x202F;60 mg/dL indicates low variability.</div>
+  <p class="md">Average size of glucose swings exceeding one SD &#x2014; the classic variability index, sensitive to large meal/treatment excursions.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MAGE = mean amplitude of excursions &gt; 1 SD &#xB7; a turn counts only after a reversal &gt; 1 SD</div></div><div class="nt-wrap"><table class="nt"><tr><th>MAGE</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;60&#x202F;mg/dL</td><td class="nr">Lower variability</td></tr><tr class="wn"><td>60&#x2013;100&#x202F;mg/dL</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;100&#x202F;mg/dL</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. Lower is steadier.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Mean amplitude of glycemic excursions (Service 1970)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">MODD</span><span class="mf">Mean of Daily Differences</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Average absolute difference between glucose at the same clock time on consecutive days &#x2014; day-to-day reproducibility. The app publishes the value from five pairs of readings and shows the pair count. It gives a grade from 2 days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MODD = mean |glucose(t,day) &#x2212; glucose(t,day&#x2212;1)|</div></div><div class="no-norm-note">Relative &#x2014; lower means more reproducible daily patterns.</div>
+  <p class="md">Average absolute difference between glucose at the same clock time on consecutive days &#x2014; day-to-day reproducibility. The app publishes the value from five pairs of readings and shows the pair count. It gives a grade from 2 days.</p><div class="fb"><div class="fl">Formula</div><div class="ft">MODD = mean |glucose(t,day) &#x2212; glucose(t,day&#x2212;1)|</div></div><div class="nt-wrap"><table class="nt"><tr><th>MODD</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;40&#x202F;mg/dL</td><td class="nr">Lower variability</td></tr><tr class="wn"><td>40&#x2013;60&#x202F;mg/dL</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;60&#x202F;mg/dL</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. Lower means more reproducible daily patterns.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Mean of daily differences &#x2014; inter-day variability"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">CONGA</span><span class="mf">Continuous Overlapping Net Glycemic Action</span></div><span class="mt tr">Research</span></div>
@@ -484,7 +484,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-validated" title="Validated &#x2014; 0.001&#xB7;(mean+SD)&#xB2; &#x2014; combined level + variability (W&#xF3;jcicki 1995)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">GRADE</span><span class="mf">Glycaemic Risk Assessment</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A risk score weighting each reading by its log-scaled deviation from euglycemia &#x2014; penalises both highs and lows.</p><div class="fb"><div class="fl">Formula</div><div class="ft">GRADE = mean of min(50, 425&#xB7;[log&#x2081;&#x2080;(log&#x2081;&#x2080;(glucose/18.018)) + 0.16]&#xB2;)</div></div><div class="no-norm-note">Relative &#x2014; lower is better; a GRADE breakdown attributes risk to hypo vs hyper.</div>
+  <p class="md">A risk score weighting each reading by its log-scaled deviation from euglycemia &#x2014; penalises both highs and lows.</p><div class="fb"><div class="fl">Formula</div><div class="ft">GRADE = mean of min(50, 425&#xB7;[log&#x2081;&#x2080;(log&#x2081;&#x2080;(glucose/18.018)) + 0.16]&#xB2;)</div></div><div class="nt-wrap"><table class="nt"><tr><th>GRADE</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;5</td><td class="nr">Lower risk</td></tr><tr class="wn"><td>5&#x2013;10</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;10</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. A GRADE breakdown attributes risk to hypo vs hyper.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Glycaemic Risk Assessment Diabetes Equation (Hill 2007)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">ADRR</span><span class="mf">Average Daily Risk Range</span></div><span class="mt tr">Research</span></div>
@@ -507,7 +507,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">GVP</span><span class="mf">Glucose Variability Percentage</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Variability as the extra path-length the glucose trace travels versus a flat line &#x2014; a geometric variability measure that captures both amplitude and frequency.</p><div class="fb"><div class="fl">Formula</div><div class="ft">GVP = ( trace path length / flat-line length &#x2212; 1 ) &#xD7; 100</div></div><p class="md">A file with a step under 5&#x202F;min is read as 5-min means first, as for MAG.</p><div class="no-norm-note">Relative &#x2014; lower means a flatter, steadier trace; less standardized than CV.</div>
+  <p class="md">Variability as the extra path-length the glucose trace travels versus a flat line &#x2014; a geometric variability measure that captures both amplitude and frequency.</p><div class="fb"><div class="fl">Formula</div><div class="ft">GVP = ( trace path length / flat-line length &#x2212; 1 ) &#xD7; 100</div></div><p class="md">A file with a step under 5&#x202F;min is read as 5-min means first, as for MAG.</p><div class="nt-wrap"><table class="nt"><tr><th>GVP</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;20&#x202F;%</td><td class="nr">Lower variability</td></tr><tr class="wn"><td>20&#x2013;35&#x202F;%</td><td class="nr">Raised</td></tr><tr class="cr"><td>&#x2265;&#x202F;35&#x202F;%</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">These limits are internal to this app. They are not a treatment goal. Lower means a flatter, steadier trace; less standardized than CV.</div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; Glucose variability percentage &#x2014; trace path-length"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Dawn rise</span><span class="mf">Dawn Phenomenon</span></div><span class="mt ta">Advanced</span></div>
@@ -523,7 +523,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">QTc (ECGDex)</span><span class="mf">Rate-Corrected QT (Fusion)</span></div><span class="mt tr">Research</span></div>
-  <p class="md">The rate-corrected QT interval imported from ECGDex when available &#x2014; paired with nocturnal hypoglycemia to flag the hypo&#x2194;QTc pattern below.</p><div class="fb"><div class="fl">Formula</div><div class="ft">QTc = QT / &#x221A;RR (Bazett) &#x2014; computed by ECGDex</div></div><div class="nt-wrap"><table class="nt"><tr><th>QTc (ms)</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;450</td><td class="nr">Normal</td></tr><tr class="wn"><td>450&#x2013;480</td><td class="nr">Borderline</td></tr><tr class="cr"><td>&gt;&#x202F;480</td><td class="nr">Prolonged</td></tr></table></div>
+  <p class="md">The rate-corrected QT interval imported from ECGDex when available &#x2014; paired with nocturnal hypoglycemia to flag the hypo&#x2194;QTc pattern below.</p><div class="fb"><div class="fl">Formula</div><div class="ft">QTc = QT / &#x221A;RR (Bazett) &#x2014; computed by ECGDex</div></div><div class="nt-wrap"><table class="nt"><tr><th>QTc, male (ms)</th><th>QTc, female (ms)</th><th>Read</th></tr><tr class="ok"><td>&#x2264;&#x202F;450</td><td>&#x2264;&#x202F;460</td><td class="nr">Within range</td></tr><tr class="wn"><td>&gt;&#x202F;450 to 470</td><td>&gt;&#x202F;460 to 480</td><td class="nr">Borderline</td></tr><tr class="cr"><td>&gt;&#x202F;470</td><td>&gt;&#x202F;480</td><td class="nr">Prolonged</td></tr></table></div><div class="no-norm-note">With no stated sex, the app uses the male limits.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Rate-corrected QT from ECGDex &#x2014; cross-node fusion value"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Stability Score</span><span class="mf">Glycemic Stability Composite</span></div><span class="mt ta">Advanced</span></div>
@@ -539,7 +539,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; CV + MAGE + dawn composite &#x2014; fusion input"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Hypo&#x27F7;QTc risk</span><span class="mf">Nocturnal Hypo &#x00D7; QTc</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A directional composite flagging the coincidence of nocturnal hypoglycemia and prolonged QTc &#x2014; the &#x201C;dead-in-bed&#x201D; risk pattern. A screening signal, not a diagnosis.</p><div class="fb"><div class="fl">Method</div><div class="ft">nocturnal-hypo count &#xD7; QTc-prolongation overlap</div></div><div class="no-norm-note">Internal fusion screen &#x2014; no external source; corroborate clinically.</div>
+  <p class="md">A directional composite flagging the coincidence of nocturnal hypoglycemia and prolonged QTc &#x2014; the &#x201C;dead-in-bed&#x201D; risk pattern. A screening signal, not a diagnosis.</p><div class="fb"><div class="fl">Method</div><div class="ft">a word, not a number: elevated (a nocturnal hypo and a QTc above the borderline limit) &#xB7; qtc-only &#xB7; hypo-only &#xB7; clear &#xB7; none (not assessed)</div></div><div class="no-norm-note">Internal fusion screen &#x2014; no external source; corroborate clinically.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Nocturnal hypo + prolonged QTc &#x2014; dead-in-bed pattern composite"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">GMI vs Lab</span><span class="mf">GMI&#x2212;Lab A1c Delta</span></div><span class="mt ta">Advanced</span></div>
@@ -604,7 +604,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">TIR / TITR / TBR / TAR / CV targets</td><td><span style="color:var(--teal)">&#x25CF; Consensus</span></td><td>International CGM consensus; Battelino 2019 / 2023</td></tr>
     <tr><td class="fmt-m">GMI · Estimated A1c</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Bergenstal 2018; Nathan/ADAG 2008</td></tr>
     <tr><td class="fmt-m">Mean / SD / MAG / coverage</td><td><span style="color:var(--teal)">&#x25CF; Direct measurement</span></td><td>Raw sensor statistics</td></tr>
-    <tr><td class="fmt-m">MAGE · MODD · CONGA · J-index</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Service 1970; McDonnell 2005; W&#xF3;jcicki 1995</td></tr>
+    <tr><td class="fmt-m">MAGE · MODD · CONGA · J-index</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Service 1970; Molnar 1972; McDonnell 2005; W&#xF3;jcicki 1995</td></tr>
     <tr><td class="fmt-m">GRADE · ADRR · LBGI · HBGI · GRI</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Hill 2007; Kovatchev 2006; Klonoff 2023</td></tr>
     <tr><td class="fmt-m">GVP · Dawn phenomenon</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Published but less standardized / device-dependent</td></tr>
     <tr><td class="fmt-m">QTc (fusion)</td><td><span style="color:var(--orange)">&#x25CB; Experimental here</span></td><td>Bazett rate correction, computed by ECGDex</td></tr>
@@ -665,6 +665,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">GMI = 3.31 + 0.02392&#xB7;mean</td><td class="nr">Bergenstal 2018</td><td>Index</td></tr>
     <tr><td class="fmt-m">eA1c = (mean+46.7)/28.7</td><td class="nr">Nathan / ADAG 2008</td><td>Index</td></tr>
     <tr><td class="fmt-m">MAGE</td><td class="nr">Service 1970</td><td>Variability</td></tr>
+    <tr><td class="fmt-m">MODD</td><td class="nr">Molnar 1972</td><td>Variability</td></tr>
     <tr><td class="fmt-m">CONGA</td><td class="nr">McDonnell 2005</td><td>Variability</td></tr>
     <tr><td class="fmt-m">J-index = 0.001&#xB7;(mean+SD)&#xB2;</td><td class="nr">W&#xF3;jcicki 1995</td><td>Variability</td></tr>
     <tr><td class="fmt-m">GRADE</td><td class="nr">Hill 2007</td><td>Risk</td></tr>
@@ -686,6 +687,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">TIR/TBR/TAR/CV targets</td><td>Battelino T et al.</td><td>2019</td><td><em>Diabetes Care.</em> 42(8):1593&#x2013;1603</td></tr>
     <tr><td class="fmt-m">TITR 70&#x2013;140</td><td>Battelino T et al.</td><td>2023</td><td><em>Lancet Diabetes Endocrinol.</em> 11(1):42&#x2013;57</td></tr>
     <tr><td class="fmt-m">MAGE</td><td>Service FJ et al.</td><td>1970</td><td><em>Diabetes.</em> 19(9):644&#x2013;55</td></tr>
+    <tr><td class="fmt-m">MODD</td><td>Molnar GD et al.</td><td>1972</td><td><em>Diabetologia.</em> 8(5):342&#x2013;8</td></tr>
     <tr><td class="fmt-m">CONGA</td><td>McDonnell CM et al.</td><td>2005</td><td><em>Diabetes Technol Ther.</em> 7(2):253&#x2013;63</td></tr>
     <tr><td class="fmt-m">J-index = 0.001&#xB7;(mean+SD)&#xB2;</td><td>W&#xF3;jcicki JM</td><td>1995</td><td><em>Horm Metab Res.</em> 27(1):41&#x2013;2</td></tr>
     <tr><td class="fmt-m">GRADE</td><td>Hill NR et al.</td><td>2007</td><td><em>Diabet Med.</em> 24(7):753&#x2013;8</td></tr>
@@ -724,7 +726,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <ul style="margin:0;padding-left:18px;color:var(--text3);font-size:12.5px;line-height:1.7">
       <li>Stability / Autonomic / Hypo&#x2194;QTc are internal composites</li>
       <li>Fusion values depend on ECGDex being present and time-aligned</li>
-      <li>Variability bands (GVP, MAGE) are relative, not universal cut-points</li>
+      <li>The limits for SD, MAG, MAGE, MODD, GVP and GRADE are internal to this app, not universal cut-points</li>
       
     </ul>
   </div>
@@ -752,6 +754,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">GMI</td><td class="nr">Bergenstal RM, Beck RW, Close KL, et al. <em>Glucose Management Indicator (GMI): a new term for estimating A1C from CGM.</em> Diabetes Care. 2018;41(11):2275&#x2013;2280. doi: <a href="https://doi.org/10.2337/dc18-1581" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.2337/dc18-1581</a></td><td>Index</td></tr>
     <tr><td class="fmt-m">Estimated A1c (ADAG)</td><td class="nr">Nathan DM, Kuenen J, Borg R, et al. <em>Translating the A1C assay into estimated average glucose values.</em> Diabetes Care. 2008;31(8):1473&#x2013;8. doi: <a href="https://doi.org/10.2337/dc08-0545" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.2337/dc08-0545</a></td><td>Index</td></tr>
     <tr><td class="fmt-m">MAGE</td><td class="nr">Service FJ, Molnar GD, Rosevear JW, et al. <em>Mean amplitude of glycemic excursions, a measure of diabetic instability.</em> Diabetes. 1970;19(9):644&#x2013;55. doi: <a href="https://doi.org/10.2337/diab.19.9.644" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.2337/diab.19.9.644</a></td><td>Variability</td></tr>
+    <tr><td class="fmt-m">MODD</td><td class="nr">Molnar GD, Taylor WF, Ho MM. <em>Day-to-day variation of continuously monitored glycaemia: a further measure of diabetic instability.</em> Diabetologia. 1972;8(5):342&#x2013;8. doi: <a href="https://doi.org/10.1007/BF01218495" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/BF01218495</a></td><td>Variability</td></tr>
     <tr><td class="fmt-m">CONGA</td><td class="nr">McDonnell CM, Donath SM, Vidmar SI, et al. <em>A novel approach to continuous glucose analysis utilizing glycemic variation.</em> Diabetes Technol Ther. 2005;7(2):253&#x2013;63. doi: <a href="https://doi.org/10.1089/dia.2005.7.253" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1089/dia.2005.7.253</a></td><td>Variability</td></tr>
     <tr><td class="fmt-m">J-index</td><td class="nr">W&#xF3;jcicki JM. <em>&#x201C;J&#x201D;-index. A new proposition of the assessment of current glucose control in diabetic patients.</em> Horm Metab Res. 1995;27(1):41&#x2013;2. doi: <a href="https://doi.org/10.1055/s-2007-979906" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1055/s-2007-979906</a></td><td>Variability</td></tr>
     <tr><td class="fmt-m">GRADE</td><td class="nr">Hill NR, Hindmarsh PC, Stevens RJ, et al. <em>A method for assessing quality of control from glucose profiles.</em> Diabet Med. 2007;24(7):753&#x2013;8. doi: <a href="https://doi.org/10.1111/j.1464-5491.2007.02119.x" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1111/j.1464-5491.2007.02119.x</a></td><td>Risk</td></tr>
@@ -766,7 +769,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 </div>
 
 <div class="rs" id="abbr">
-<div class="sh"><div class="si comp">&#x1F520;</div><div><div class="st">Abbreviation Index</div><div class="sd">Every acronym used in this guide &#x2014; searchable, jump to its section</div></div></div>
+<div class="sh"><div class="si comp">&#x1F520;</div><div><div class="st">Abbreviation Index</div><div class="sd">The acronyms of the glucose metrics in this guide &#x2014; searchable, jump to their section</div></div></div>
 <div class="abbr-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
   <input type="text" class="abbr-search-inp" id="abbrSearch" placeholder="Search abbreviations&#x2026;" autocomplete="off" spellcheck="false">
   <span class="abbr-count-label" id="abbrCountLabel">terms</span></div>
@@ -811,14 +814,14 @@ var abbrs=[
   ["MODD","Mean Of Daily Differences"],["CONGA","Continuous Overlapping Net Glycemic Action"],
   ["GRADE","Glycaemic Risk Assessment Diabetes Equation"],["ADRR","Average Daily Risk Range"],
   ["LBGI","Low Blood-Glucose Index"],["HBGI","High Blood-Glucose Index"],["GVP","Glucose Variability Percentage"],
-  ["AGP","Ambulatory Glucose Profile"],["MARD","Mean Absolute Relative Difference (sensor accuracy)"],
+  ["AGP","Ambulatory Glucose Profile"],["GRI","Glycemia Risk Index"],["ADAG","A1c-Derived Average Glucose (study)"],["MARD","Mean Absolute Relative Difference (sensor accuracy)"],
   ["QTc","Rate-corrected QT interval (from ECGDex)"]
 ];
 var abbrSectionMap={
   "CGM":"signal","TIR":"core","TITR":"core","TBR":"ranges","TAR":"ranges","GMI":"core","eA1c":"core","HbA1c":"core",
   "eAG":"fusion","CV":"core","SD":"signal","MAG":"signal","MAGE":"variability","MODD":"variability","CONGA":"variability",
   "GRADE":"variability","ADRR":"variability","LBGI":"variability","HBGI":"variability","GVP":"emerging",
-  "AGP":"signal","MARD":"limitations","QTc":"fusion"
+  "AGP":"signal","GRI":"variability","ADAG":"core","MARD":"limitations","QTc":"fusion"
 };
 
 /* ── alpha tabs ── */
