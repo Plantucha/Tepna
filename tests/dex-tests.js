@@ -64143,7 +64143,7 @@
           'performance',
           'navigator',
           wsrc.replace(/\basync function/g, 'function').replace(/\bawait /g, '') +
-            '\n; return { clockStep: clockStep, clockStepText: clockStepText, seamFileCount: seamFileCount, stepMove: _stepMove, stepLag: _stepLag, runRealNight: runRealNight };'
+            '\n; return { clockStep: clockStep, clockStepText: clockStepText, seamFileCount: seamFileCount, stepMove: _stepMove, stepLag: _stepLag, stepSeries: _stepSeries, runRealNight: runRealNight };'
         )(
           self,
           function () {},
@@ -64281,19 +64281,19 @@
       /* ── one breath is not a clock step (Tern #26698) ── */
       /* Beats and not a smooth curve: a breath of about 5 s, larger than the rest of the heart rate, puts a second
          peak one breath away. The one-look check called each of these five nights a step of about 5 s. */
-      function breathNight(sd0, rsa, slow, step) {
+      function breathNight(sd0, br, rsa, slow, step) {
         seed = sd0;
         var maps = [new Map(), new Map(), new Map()],
           last = [0, 0, 0],
           x = 0,
           ph = 0,
           t = 0,
-          per = 5;
+          per = br;
         while (t < H) {
           var rr = 60 / (50 + x + 4 * Math.sin(t / 4000) + rsa * Math.sin(ph));
           t += rr;
           ph += (2 * Math.PI * rr) / per;
-          per = Math.max(2, per + ((5 - per) * rr) / 30 + 0.6 * Math.sqrt(rr / 30) * g());
+          per = Math.max(2, per + ((br - per) * rr) / 30 + 0.12 * br * Math.sqrt(rr / 30) * g());
           x += (-x * rr) / 60 + slow * Math.sqrt(rr / 30) * g();
           for (var q = 0; q < 3; q++) {
             var at = t + [0, 0.25, 0.3][q] + [0.003, 0.012, 0.02][q] * g();
@@ -64304,7 +64304,7 @@
         return { h10: maps[0], verity: maps[1], o2: maps[2] };
       }
       var breath = [3, 5, 9, 11, 17].map(function (n) {
-        return W.clockStep(breathNight(n * 1009, 2, 0.3, 0), TRIO);
+        return W.clockStep(breathNight(n * 1009, 5, 2, 0.3, 0), TRIO);
       });
       T.eq(
         'five flat nights with a 5 s breath and no step: none is a step',
@@ -64326,7 +64326,32 @@
           })
           .join(' ')
       );
-      var breathStep = W.clockStep(breathNight(1009, 3, 0.7, 5), TRIO);
+      T.eq(
+        'two nights with a breath of 6.5 s, which a second look over 5 s calls a step',
+        [13, 14].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 6.5, 4, 0.5, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      T.eq(
+        'two nights with a breath of 5.5 s, which a second look with one mean calls a step',
+        [13, 28].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 5.5, 2, 0.2, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      var wave = new Map();
+      for (var w = 0; w < 1200; w++) wave.set(w, 60 + 4 * Math.sin((2 * Math.PI * w) / 5.5));
+      var leftOf = function (twice) {
+        return Math.max.apply(
+          null,
+          Array.from(W.stepSeries(wave, 0, 1200, 4, twice))
+            .slice(100, 1100)
+            .map(Math.abs)
+        );
+      };
+      T.ok('the second mean takes out a breath of 5.5 s that one mean lets through', leftOf(false) > 0.5 && leftOf(true) < 0.25, leftOf(false) + ' then ' + leftOf(true) + ' of 4 bpm');
+      var breathStep = W.clockStep(breathNight(1009, 5, 3, 0.7, 5), TRIO);
       T.eq('the same breath over a normal heart rate: a real 5 s step stays a step', [breathStep.state, breathStep.moved, breathStep.doubtS], ['step', 'h10', null]);
       T.ok('  ... of 5 s', Math.abs(breathStep.moveS - 5) < 0.7, 'moveS ' + breathStep.moveS);
 

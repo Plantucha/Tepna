@@ -1795,7 +1795,7 @@ var STEP_BLOCK_S = 300,
   STEP_LAG_S = 75,
   STEP_TREND_S = 30,
   STEP_MEAN_S = 2,
-  STEP_AGAIN_MEAN_S = 7,
+  STEP_AGAIN_MEAN_S = 4,
   STEP_AGAIN_ERR_S = 1,
   STEP_AGAIN_CLOSE_S = 1.5,
   STEP_AGREE_S = 1,
@@ -1826,18 +1826,25 @@ function _stepMove(ab, ac, bc) {
 /* One second per cell from `t0`: the mean of the seconds within `meanS`, less the mean of the seconds within
    STEP_TREND_S. NaN = fewer than half of those seconds have a value. The maps hold one value per BEAT, so the
    breathing rhythm is in them. It repeats every few seconds and gives a peak at every breath, and without the
-   short mean no made-up night could be read. The mean also spans the seconds that hold no beat. */
-function _stepSeries(map, t0, n, meanS) {
+   short mean no made-up night could be read. The mean also spans the seconds that hold no beat.
+   `twice` applies the short mean again: one mean of 15 s left 8 false steps in 40 nights with a ring
+   that gives a mean over 8 s. */
+function _stepSeries(map, t0, n, meanS, twice) {
   var S = new Float64Array(n + 1),
     C = new Float64Array(n + 1),
     r = new Float64Array(n).fill(NaN),
-    i,
-    v;
-  for (i = 0; i < n; i++) {
-    v = map.get(t0 + i);
-    S[i + 1] = S[i] + (v == null ? 0 : v);
-    C[i + 1] = C[i] + (v == null ? 0 : 1);
-  }
+    i;
+  var sumsOf = function (at) {
+    for (var q = 0; q < n; q++) {
+      var v = at(q),
+        absent = v == null || Number.isNaN(v);
+      S[q + 1] = S[q] + (absent ? 0 : v);
+      C[q + 1] = C[q] + (absent ? 0 : 1);
+    }
+  };
+  sumsOf(function (q) {
+    return map.get(t0 + q);
+  });
   var meanOver = function (at, side) {
     var a = Math.max(0, at - side),
       b = Math.min(n, at + side + 1),
@@ -1845,6 +1852,13 @@ function _stepSeries(map, t0, n, meanS) {
     return m > side ? (S[b] - S[a]) / m : NaN;
   };
   for (i = 0; i < n; i++) r[i] = meanOver(i, meanS) - meanOver(i, STEP_TREND_S);
+  if (twice) {
+    var once = r.slice();
+    sumsOf(function (q) {
+      return once[q];
+    });
+    for (i = 0; i < n; i++) r[i] = meanOver(i, meanS);
+  }
   return r;
 }
 /* correlation of `a` in one block with `b` moved by each lag; null when too few lags have their seconds */
@@ -1930,11 +1944,11 @@ function _stepLag(curves, errS) {
   return Math.sqrt((ss * (m - 1)) / m) <= errS ? p.lag : null;
 }
 /* One look at the lags of the night: `side([i, j, k], from, to)` gives the lags ab, ac, bc over the blocks
-   from..to-1, or null when they are not known well enough. `o`: `meanS` the short mean on each side of a second,
+   from..to-1, or null when they are not known well enough. `o`: `meanS` the short mean on each side of a second, `twice` that mean two times,
    `errS` the largest error of a lag, `closeS` how well the three must add up. */
 function _stepLook(maps, names, t0, nb, o) {
   var ser = names.map(function (nm) {
-      return _stepSeries(maps[nm], t0, nb * STEP_BLOCK_S, o.meanS);
+      return _stepSeries(maps[nm], t0, nb * STEP_BLOCK_S, o.meanS, o.twice);
     }),
     curves = {},
     memo = {};
@@ -1961,8 +1975,8 @@ function _stepLook(maps, names, t0, nb, o) {
    about the lags and not a cause.
    A MOVE NEEDS A SECOND LOOK AT THE SAME BORDER. When the breathing is larger than the rest of the heart rate,
    the peak of two pairs can sit one breath away on one side. Those lags still add up and still hold when a
-   block goes out, so 29 of 40 made-up flat nights with no step were refused (Tern #26698). A mean over 15 s
-   takes the breath out, and each pair must then move by the same time within STEP_AGREE_S. That look only has
+   block goes out, so 29 of 40 made-up flat nights with no step were refused (Tern #26698). A mean over 9 s, two
+   times, takes the breath out, and each pair must then move by the same time within STEP_AGREE_S. That look only has
    to tell a breath from a step, so its own limits are wider. When it confirms no move, the night is `unread`
    and `doubtS` has the largest move of the first look. */
 function clockStep(maps, names) {
@@ -1988,7 +2002,7 @@ function clockStep(maps, names) {
     seen = names.map(function () {
       return 0;
     }),
-    first = _stepLook(maps, names, t0, nb, { meanS: STEP_MEAN_S, errS: STEP_ERR_S, closeS: STEP_CLOSE_S }),
+    first = _stepLook(maps, names, t0, nb, { meanS: STEP_MEAN_S, twice: false, errS: STEP_ERR_S, closeS: STEP_CLOSE_S }),
     second = null;
   /* the moves ab, ac, bc at one border, or null when a side is not read */
   var movesAt = function (look, T, cut) {
@@ -2011,7 +2025,7 @@ function clockStep(maps, names) {
           if (move.s < STEP_LIMIT_S) continue;
           if (move.s > out.doubtS) out.doubtS = move.s;
           if (move.s <= out.moveS) continue;
-          second = second || _stepLook(maps, names, t0, nb, { meanS: STEP_AGAIN_MEAN_S, errS: STEP_AGAIN_ERR_S, closeS: STEP_AGAIN_CLOSE_S });
+          second = second || _stepLook(maps, names, t0, nb, { meanS: STEP_AGAIN_MEAN_S, twice: true, errS: STEP_AGAIN_ERR_S, closeS: STEP_AGAIN_CLOSE_S });
           var again = movesAt(second, [i, j, k], cut);
           if (
             !again ||
