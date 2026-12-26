@@ -188,7 +188,7 @@
     var best = r.ambiguous ? res.picked : r.best;
     var routeLine = best
       ? '<span class="vendor">' +
-        esc(best.vendor) +
+        esc(best.vendor || 'maker not stated') +
         '</span> <span class="muted">·</span> ' +
         '<span class="sig">' +
         esc(best.signalType) +
@@ -202,7 +202,7 @@
           r.candidates
             .slice(0, 4)
             .map(function (c) {
-              return esc(c.vendor) + ' (' + c.confidence.toFixed(2) + ')';
+              return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
             })
             .join(' vs ') +
           (res.skipped ? ' — set aside' : ' — pick the adapter') +
@@ -293,7 +293,17 @@
         .slice(0, 4)
         .map(function (c, ci) {
           return (
-            '<option value="' + ci + '"' + (res.picked && res.picked.id === c.id ? ' selected' : '') + '>' + esc(c.vendor) + ' / ' + esc(c.signalType) + ' (' + c.confidence.toFixed(2) + ')</option>'
+            '<option value="' +
+            ci +
+            '"' +
+            (res.picked && res.picked.id === c.id ? ' selected' : '') +
+            '>' +
+            esc(c.vendor || 'maker not stated') +
+            ' / ' +
+            esc(c.signalType) +
+            ' (' +
+            c.confidence.toFixed(2) +
+            ')</option>'
           );
         })
         .join('') +

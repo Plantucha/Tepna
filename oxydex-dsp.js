@@ -11780,6 +11780,12 @@
          the zeros. `_pulseOrNull` is the SAME band `parseCSV` reads, so the two roads now agree. */
       out.push({ tMs: r.tMs, t: new Date(r.tMs), spo2: r.spo2, hr: _pulseOrNull(r.hr), motion: r.motion == null ? null : r.motion, pi: r.pi == null ? null : r.pi });
     }
+    /* THE PARSER'S OWN FACTS RIDE THE ARRAY, and this copy lost them: a file with half its rows out of
+       range reached the export as `rowsDropped: null`, which says that nobody counted. Copied as they
+       stand. A row that the loop above skips is no parser drop, so it is not added to the count. */
+    ['columnSource', 'rowsDropped', 'stampShape'].forEach(function (k) {
+      if (arr[k] !== undefined) /** @type {any} */ (out)[k] = arr[k];
+    });
     return out;
   }
   function _oxyRowsFromInput(input) {
@@ -12040,13 +12046,19 @@
   }
 
   /* Why a night is not built, by name (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason).
-     `oxyComputeNight` answers null for both refusals, so its caller cannot tell an empty file from a
-     coarse one. This names the reason: `no-rows`, or `cadence-too-coarse` with the words of
-     `oxyCadenceRefusal` as `detail`. Null when the night is built. */
+     `oxyComputeNight` answers null for each refusal, so its caller cannot tell an empty file from a
+     coarse one. This names the reason: `no-rows`, `cadence-too-coarse` with the words of
+     `oxyCadenceRefusal` as `detail`, or `multiple-sessions`. Null when the night is built. */
   function _oxyRowsRefusal(rows) {
     if (!rows || rows.length < 1) return { reason: 'no-rows', detail: 'the input holds no SpO2 row' };
     var coarse = oxyCadenceRefusal(rows);
-    return coarse ? { reason: 'cadence-too-coarse', detail: coarse } : null;
+    if (coarse) return { reason: 'cadence-too-coarse', detail: coarse };
+    /* `compute` answers ONE night. The app cuts a file of more than one session with this same splitter
+       before it analyses it; this road did not, so two nights became one night with one ODI. */
+    var sessions = _o2SplitSessions(rows).length;
+    return sessions > 1
+      ? { reason: 'multiple-sessions', detail: 'the file holds ' + sessions + ' recording sessions, and this page reads one night from a file; open the file in OxyDex, which reads each session' }
+      : null;
   }
   function oxyComputeRefusal(input) {
     return _oxyRowsRefusal(_oxyRowsFromInput(input));

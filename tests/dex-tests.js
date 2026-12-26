@@ -5048,6 +5048,159 @@
       T.eq('a node that names no refusal gives null', SO.exportRefusal({ usable: true, signalType: 'ecg' }, host), null);
     });
 
+    /* ══ The SpO2 adapter and the headless night (Lark #27158, rulings Tern #27169 and #27172) ══════
+       Made-up files through the real adapter, the real OxyDex and the real orchestrator. */
+    group(
+      'OxyDex SpO2 adapter — two sessions refuse by name, the drop count reaches the export, more headers route, and no maker is invented (Tern #27169, #27172)',
+      'oxydex-spo2 · signal-adapters · signal-orchestrate · §∅ · absence · known-answer',
+      function (T) {
+        var OX = env.OxyDex,
+          SA = env.SignalAdapters,
+          SO = env.SignalOrchestrate,
+          SF = env.SignalFrame;
+        if (!OX || typeof OX.computeRefusal !== 'function' || !SA || !SO || !SF || typeof OX.parseCSV !== 'function') {
+          T.skip('OxyDex, the adapters and the orchestrator readable', 'not loaded in this lane');
+          return;
+        }
+        var host = { OxyDex: OX },
+          oxy = SA.byId('oxydex-spo2'),
+          HEAD = 'Time,Oxygen Level,Pulse Rate,Motion',
+          T0 = Date.UTC(2026, 0, 2, 22, 0, 0),
+          z = function (v) {
+            return (v < 10 ? '0' : '') + v;
+          };
+        // one hour at 1 Hz from `at`; `sp` can replace a reading
+        var rows = function (at, sp) {
+          var L = [];
+          for (var t = 0; t < 3600; t++) {
+            var d = new Date(at + t * 1000);
+            var v = sp ? sp(t) : 95 + (t % 3);
+            L.push(z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) + ':' + z(d.getUTCSeconds()) + ' ' + z(d.getUTCDate()) + '/01/2026,' + v + ',' + (60 + (t % 5)) + ',0');
+          }
+          return L;
+        };
+        var frame = function (name, lines) {
+          return SA.runAdapter(oxy, lines.join('\n'), { files: name == null ? null : [name], parseCSV: OX.parseCSV });
+        };
+        var RING = 'O2Ring_20260102220000.csv';
+
+        // A1 — two sessions
+        var one = frame(RING, [HEAD].concat(rows(T0))),
+          two = frame(RING, [HEAD].concat(rows(T0), rows(T0 + 86400000)));
+        T.ok('PRECONDITION · both frames are usable and valid', one.usable && two.usable && SF.validateFrame(one).ok && SF.validateFrame(two).ok);
+        T.eq('PRECONDITION · the app cuts the second file in two', OX.splitSessions(two.samples).length, 2);
+        T.eq('A1 · two nights give no export', SO.emitNodeExport(two, host), null);
+        var why = SO.exportRefusal(two, host) || {};
+        T.eq('A1 · the refusal has a reason of its own', why.reason, 'multiple-sessions');
+        T.ok('A1 · the text counts the sessions and names the app to open', /holds 2 recording sessions/.test(why.detail) && /open the file in OxyDex/.test(why.detail), why.detail);
+        T.eq('A1 · compute({refusal:true}) gives the same reason', (OX.compute(two, { refusal: true }) || {}).reason, 'multiple-sessions');
+        var back = rows(T0).concat(rows(T0 - 86400000));
+        T.eq('A1 · a clock that steps back one day refuses too', (OX.computeRefusal(frame(RING, [HEAD].concat(back))) || {}).reason, 'multiple-sessions');
+        T.eq('CONTROL · one session has no refusal and gives a night', [SO.exportRefusal(one, host), !!SO.emitNodeExport(one, host)], [null, true]);
+        T.eq('CONTROL · a hole of 11 h is one night', OX.computeRefusal(frame(RING, [HEAD].concat(rows(T0), rows(T0 + 12 * 3600000)))), null);
+
+        // A2 — the parser's count
+        var bad = frame(
+          RING,
+          [HEAD].concat(
+            rows(T0, function (t) {
+              return t % 2 ? 300 : 96;
+            })
+          )
+        );
+        var nightOf = function (f) {
+          return OX.computeNight(f, RING) || {};
+        };
+        T.eq('A2 · 1800 readings out of range stay counted in the night', (nightOf(bad).rowsDropped || {}).outOfRange, 1800);
+        var ex = SO.emitNodeExport(bad, host);
+        T.ok('A2 · the export carries the count', JSON.stringify(ex).indexOf('"outOfRange":1800') > 0);
+        T.eq('A2 · a clean file counts 0, and an array with no parser counts nothing', [(nightOf(one).rowsDropped || {}).total, nightOf({ rows: Array.from(one.samples) }).rowsDropped], [0, null]);
+        var holed = one.samples.slice();
+        holed.rowsDropped = { total: 0 };
+        holed.columnSource = 'header';
+        holed.stampShape = 'dated';
+        holed[5] = null;
+        T.eq(
+          'A2 · the copy keeps the three facts, and a row it skips is no parser drop',
+          (function (k) {
+            return [k.length, k.columnSource, k.stampShape, k.rowsDropped.total];
+          })(OX._bare._oxyEnsureRows(holed)),
+          [holed.length - 1, 'header', 'dated', 0]
+        );
+
+        // A4 — headers
+        var score = function (h) {
+          return oxy.detect({ name: 'night.csv' }, h + '\n');
+        };
+        [
+          ['Timestamp,SpO2,Pulse', 0.8],
+          ['time,spo2_pct,pulse_bpm', 0.8],
+          ['DateTime,SpO2,HR', 0.8],
+          ['Date,SpO2_percent,PR_bpm', 0.8],
+          [HEAD, 0.8],
+          ['Timestamp,SpO2', 0],
+          ['Timestamp,Pulse', 0],
+          ['Timestamp,SpO2,HRV', 0],
+          ['Timestamp,SpO2,Pressure', 0],
+          ['Timestamp\nSpO2\nPulse', 0]
+        ].forEach(function (c) {
+          T.eq('A4 · detect ' + JSON.stringify(c[0]), score(c[0]), c[1]);
+        });
+        ['Timestamp,SpO2,Pulse', 'time,spo2_pct,pulse_bpm', 'DateTime,SpO2,HR'].forEach(function (h) {
+          var body = rows(T0).map(function (l) {
+            return l.split(',').slice(0, 3).join(',');
+          });
+          var r = SA.route({ name: 'night.csv' }, [h].concat(body.slice(0, 20)).join('\n'));
+          T.eq('A4 · one adapter claims ' + h, [r.best && r.best.id, r.candidates.length, r.ambiguous], ['oxydex-spo2', 1, false]);
+          T.eq('A4 · and the parser reads each row', frame('night.csv', [h].concat(body)).samples.length, 3600);
+        });
+
+        // A5 — the maker
+        var maker = function (f) {
+          return [f.provenance.vendor, f.provenance.device];
+        };
+        var WELLUE = ['Wellue / Viatom', 'O2Ring / O2Ring S / Checkme O2'],
+          NONE = [null, null],
+          lines = [HEAD].concat(rows(T0));
+        T.eq('A5 · a ring token in the name keeps the maker and the device', maker(frame(RING, lines)), WELLUE);
+        T.eq('A5 · a different name states no maker', maker(frame('Masimo_night.csv', lines)), NONE);
+        T.eq('A5 · a file with no name states no maker', maker(frame(null, lines)), NONE);
+        T.eq('A5 · a file with no usable row follows the same rule', [maker(frame(RING, ['x'])), maker(frame('night.csv', ['x']))], [WELLUE, NONE]);
+        var g = globalThis,
+          had = g.parseCSV;
+        g.parseCSV = undefined;
+        var np = [RING, 'night.csv'].map(function (name) {
+          return SA.runAdapter(oxy, 'x', { files: [name] });
+        });
+        g.parseCSV = had;
+        T.ok(
+          'PRECONDITION · with no parser in scope the adapter says so',
+          np.every(function (f) {
+            return /no parseCSV in scope/.test(f.reason);
+          })
+        );
+        T.eq('A5 · a frame with no parser in scope follows the same rule', np.map(maker), [WELLUE, NONE]);
+        T.ok('A5 · validateFrame accepts the null', SF.validateFrame(frame('night.csv', lines)).ok);
+        var ing = SO.emitNodeExport(frame('night.csv', lines), host).schema.ingest;
+        T.eq('A5 · the export names the adapter and no maker', [ing.adapter, ing.vendor, ing.device], ['oxydex-spo2', null, null]);
+        var v = function (name) {
+          return SA.route({ name: name }, HEAD + '\n').best.vendor;
+        };
+        T.eq('A5 · the route says the same as the frame', [v(RING), v('night.csv')], [WELLUE[0], null]);
+        ['data-unifier-app.js', 'overdex-app.js'].forEach(function (f) {
+          var src = (env.sources || {})[f] || '';
+          if (src.length < 1000) {
+            T.skip(f + ' readable', 'env.sources missing in this lane');
+            return;
+          }
+          T.eq('A5 · ' + f + ' prints no vendor of a file without its absent text', src.match(/esc\((?:best|c|it)\.vendor\)/g), null);
+          T.ok('A5 · ' + f + ' has the absent text', src.indexOf("'maker not stated'") > 0);
+        });
+        var od = (env.sources || {})['overdex-app.js'] || '';
+        if (od.length > 1000) T.ok('A1 · OverDex asks the node for its reason', od.indexOf('ORCH.exportRefusal(frame)') > 0 && od.indexOf('why.detail || why.reason') > 0);
+      }
+    );
+
     /* ══ DU-1 — Tern batch 88 L1, L2, L3 and batch 157 S4 (Kestrel #12347) ══════════════════════
        The Data Unifier card is the only reader of a routed frame that a person sees before the
        export, and four of its rows stated a fact the frame does not carry. */
