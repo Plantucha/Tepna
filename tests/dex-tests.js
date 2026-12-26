@@ -139369,7 +139369,7 @@
         T.eq('the browser stamp names the majority and both dissenters', CD.stampOf(v4.signs, v4.maj, 2).shape + ':' + CD.stampOf(v4.signs, v4.maj, 2).dissenters.join(), 'majority:2,3');
         var core4 = env.coreDissent.dissentOf(v4.signs, v4.maj);
         T.eq('...and the node core gives the same', core4.shape + ':' + core4.dissenters.join(), 'majority:2,3');
-      } else T.skip('the two dissent lanes are not both here', 'env.coreDissent');
+      } else T.skip('the two dissent lanes are not both here', 'env.coreDissent unavailable in this lane');
 
       // Through analyze, on made-up signals: one pulse, a slow tone and a flat channel.
       var n = fs * 300,
