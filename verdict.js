@@ -47,6 +47,11 @@
   /* A producer can add a field that explains (`axis`, `bands`, `census`), and such a field can hold a word of
      the enum: `lastGood: "PASS"` is history. A field whose NAME states a result cannot, because a reader who
      opens it reads a SECOND STATUS. These are the names, in lower case; the key is compared in any case. */
+  /* THE LIMIT OF THIS CHECK. It reads these names at the top level only, and only a text that is a status word.
+     So an object can still hold a second status that nothing sees: below the top level (`result.verdict`), under
+     another name (`final`), in another word (`failed`), or with a zero-width character in the word. Do not add
+     names for such a shape, because the list can never be complete. `status` is the only field that decides, and
+     a consumer reads no other field. */
   var RESULT_NAMES = ['verdict', 'outcome', 'state', 'result_status', 'overall'];
 
   function _isObj(v) {

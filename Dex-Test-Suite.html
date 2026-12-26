@@ -467,10 +467,9 @@ async function main(){
   // nothing loaded first. Executed here and in the Node lane, because the parity group RUNS all 357
   // columns over the committed night — a lane that only read the text would skip it and report a pass.
   { const _cf = await fetchText('ecgdex-stage-features.js'); if(_cf) (0, eval)(esmClassicify(_cf)); }
-  // The engine of a stage-formula model file. It needs nothing loaded first and attaches only
-  // window.DexStageFormula. Executed here and in the Node lane, because the parity group evaluates
-  // the shipped ECG coefficients, and because the EEG evaluator below delegates its prepare,
-  // pfeat55 and softmax to this file — it resolves window.DexStageFormula at call time and refuses
+  // The generic parts of a stage-formula model. It needs nothing loaded first and attaches only
+  // window.DexStageFormula. Executed here and in the Node lane, because the EEG module below
+  // delegates its prepare, pfeat55 and softmax to this file — it resolves window.DexStageFormula at call time and refuses
   // by name in a realm without it.
   { const _sf = await fetchText('stage-formula.js'); if(_sf) (0, eval)(esmClassicify(_sf)); }
   // EEGDex's stage-formula evaluator: the same shape, and it holds no copy of the three generic

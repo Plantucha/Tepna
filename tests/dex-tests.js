@@ -59087,6 +59087,30 @@
         E.runPrepared({ schema: 'tepna.stage-formula/1' }, fx.inputs.slice(0, 4));
       }, /not tepna\.stage-net\/1/);
       T.ok('the net evaluator refuses a formula file by name', rKind === null, String(rKind));
+      /* RESIDUE 2026-12-25-the-stage-formula-engine-scores-a-night-from-a-bad-model-file. The two
+         functions that scored a night from an unchecked model file left the engine. `prepare` stays,
+         and a night with no epoch is a named refusal in both shapes. */
+      if (env.DexStageFormula) {
+        var DSF = env.DexStageFormula;
+        T.eq('…and the shared engine scores no model file: it has no evaluate', typeof DSF.evaluate, 'undefined');
+        T.eq('…and it has no stages', typeof DSF.stages, 'undefined');
+        var noEpoch = function (F) {
+          try {
+            DSF.prepare(F, [{ prefix: 'a.', first: 0, count: 2 }]);
+            return 'no refusal';
+          } catch (err) {
+            return err.message;
+          }
+        };
+        T.eq('a packed night with no epoch is a named refusal, not a TypeError', noEpoch({ X: new Float32Array(0), k: 2 }), 'the night holds no epoch');
+        T.eq('…and so is an empty list of epochs', noEpoch([]), 'the night holds no epoch');
+        T.eq('…and so is an absent night', noEpoch(null), 'the night holds no epoch');
+        T.eq(
+          'control: a packed night of one epoch prepares 2 inputs, the missing share and one flag',
+          DSF.prepare({ X: new Float32Array([1, NaN]), k: 2 }, [{ prefix: 'a.', first: 0, count: 2 }]).m,
+          4
+        );
+      }
       /* THE OTHER EVALUATOR LEFT THE NODE (unit KL-4b). `EEGSTAGE` keeps the prepared input and the
          refusal rule, which the net calls, and it evaluates no model. */
       if (env.EEGSTAGE) {
