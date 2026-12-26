@@ -59,7 +59,11 @@ export const RIG_BIRDS = Object.freeze(NOTE_BIRDS.filter((b) => !OFF_RIG_BIRDS.i
 
 /** The branch suffix that names a session. `rok` is measured (#7112, trailer `Fleet-Session: Rook`);
  *  `lrk`, `kit`, `ibs`, `swf` and `egr` come from the roster and have no branch on main yet.
- *  `ptr` is Petrel's suffix (Fable, launched 2026-12-05 for the KL units, board #12986). */
+ *  `ptr` is Petrel's suffix (Fable, launched 2026-12-05 for the KL units, board #12986).
+ *  `hro`, `ptl`, `dip`, `jay` and `fnc` are measured on the 400 newest PRs of 2026-12-26 (37, 12, 14, 9
+ *  and 3 branches, each with the one trailer Heron, Petrel, Dipper, Jay and Finch; board #27013).
+ *  A BIRD MAY OWN TWO SUFFIXES (`hrn` and `hro`, `ptr` and `ptl`), so a count of open PRs goes by BIRD:
+ *  `suffixesOf` gives every suffix of one bird. A junior session keeps one suffix. */
 export const SUFFIX_BIRDS = Object.freeze({
   kes: 'kestrel',
   hrn: 'heron',
@@ -80,8 +84,24 @@ export const SUFFIX_BIRDS = Object.freeze({
   egr: 'egret',
   ptr: 'petrel',
   grb: 'grebe',
-  avc: 'avocet'
+  avc: 'avocet',
+  hro: 'heron',
+  ptl: 'petrel',
+  dip: 'dipper',
+  jay: 'jay',
+  fnc: 'finch'
 });
+
+/** The bird of one branch suffix, or `null` when the roster does not hold it. Never a guess. */
+export function birdOfSuffix(suffix) {
+  const s = String(suffix ?? '');
+  return Object.hasOwn(SUFFIX_BIRDS, s) ? SUFFIX_BIRDS[s] : null;
+}
+
+/** Every suffix of one bird, in roster order. An unknown bird has none. */
+export function suffixesOf(bird) {
+  return Object.keys(SUFFIX_BIRDS).filter((s) => SUFFIX_BIRDS[s] === bird);
+}
 
 /** The junior suffixes: one open PR each, drafts included. A bird joins here in the commit that names it. */
 export const JUNIOR_SUFFIXES = Object.freeze(['mgs', 'cr1', 'osn', 'swf', 'egr']);
@@ -109,7 +129,26 @@ export function selftest() {
     'every suffix maps to a note bird',
     Object.values(SUFFIX_BIRDS).every((b) => NOTE_BIRDS.includes(b))
   );
-  ok('no bird owns two suffixes', !dup(Object.values(SUFFIX_BIRDS)));
+  /* It read "no bird owns two suffixes" until 2026-12-26. Heron and Petrel each have two on merged PRs,
+     so the rule that stays is the one the junior cap needs: one suffix for each junior session. */
+  ok(
+    'a junior session owns one suffix',
+    JUNIOR_SUFFIXES.every((s) => suffixesOf(SUFFIX_BIRDS[s]).length === 1)
+  );
+  ok('heron and petrel own two suffixes each', suffixesOf('heron').join() === 'hrn,hro' && suffixesOf('petrel').join() === 'ptr,ptl');
+  ok(
+    'the five measured suffixes of 2026-12-26 name their birds',
+    birdOfSuffix('hro') === 'heron' && birdOfSuffix('ptl') === 'petrel' && birdOfSuffix('dip') === 'dipper' && birdOfSuffix('jay') === 'jay' && birdOfSuffix('fnc') === 'finch'
+  );
+  ok(
+    'none of the five is junior',
+    ['hro', 'ptl', 'dip', 'jay', 'fnc'].every((s) => !JUNIOR_SUFFIXES.includes(s))
+  );
+  ok(
+    'an unknown suffix, no suffix and a property name of Object give null',
+    birdOfSuffix('zzz') === null && birdOfSuffix(null) === null && birdOfSuffix('') === null && birdOfSuffix('constructor') === null
+  );
+  ok('an unknown bird has no suffix', suffixesOf('nobody').length === 0);
   ok(
     'every suffix is three lower-case characters',
     Object.keys(SUFFIX_BIRDS).every((s) => /^[a-z0-9]{3}$/.test(s))
