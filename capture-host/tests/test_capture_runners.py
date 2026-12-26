@@ -960,6 +960,7 @@ class FakePolarClient:
         settings_silent=False,
         settings_unread=False,
         settings_cut=False,
+        settings_part=False,
     ):
         self.cbs = {}  # uuid -> notify callback
         self._connected = True
@@ -980,6 +981,7 @@ class FakePolarClient:
         # a device that ANSWERED and declared no menu. A device that always answers its menu cannot
         # reach the branch that reports an empty one, which is how that branch shipped reporting it as
         # a device refusal.
+        self.settings_part = settings_part
         self.settings_silent = settings_silent
         # `settings_unread`: answer GET_SETTINGS with NOTHING, the state the box reaches when the
         # control-point read times out. `parse_settings_response` returns `{}` for this AND for the
@@ -1069,7 +1071,8 @@ class FakePolarClient:
             # A cut menu declares one more value than it delivers, and the declared count is what the
             # device says it holds; the body stops short of it.
             declared = len(rates) + 1 if self.settings_cut else len(rates)
-            resp = bytes([0xF0, 0x01, meas, 0x00, 0x00, 0x00, declared]) + b"".join(
+            # The fifth byte is the `more` flag: another frame of the menu follows this one.
+            resp = bytes([0xF0, 0x01, meas, 0x00, int(self.settings_part), 0x00, declared]) + b"".join(
                 r.to_bytes(2, "little") for r in rates
             )
         elif op == 0x02:  # START

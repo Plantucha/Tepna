@@ -10,6 +10,7 @@ captures tree, the audit directory and the unit directory move under tmp, and `s
 """
 
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -672,3 +673,19 @@ def test_a_post_night_LINK_HEARTBEAT_no_longer_blocks_the_switch(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert yaml.safe_load(cfg.read_text())["seal"]["enabled"] is True
     assert calls.read_text().count("systemctl restart tepna-capture.service") == 1
+
+
+@pytest.mark.parametrize(
+    "name, ignored",
+    [(".config.ab12.yaml.seal", True), (".config.ab12.yaml.tmp", True), ("config.example.yaml", False)],
+)
+def test_git_ignores_the_temporary_file_of_a_config_write(tmp_path, name, ignored):
+    """A kill between the write and the rename leaves it: a copy of each password, and a dirty checkout."""
+    # A new repository with our rules: the mutation gate runs the tests in `mutants/`, a folder that git ignores.
+    rules = next(
+        p for p in (os.path.join(HERE, ".gitignore"), os.path.join(HERE, "..", ".gitignore")) if os.path.exists(p)
+    )
+    shutil.copy(rules, tmp_path / ".gitignore")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    r = subprocess.run(["git", "-C", str(tmp_path), "check-ignore", "-q", name], check=False)
+    assert r.returncode == (0 if ignored else 1)
