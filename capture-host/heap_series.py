@@ -262,6 +262,7 @@ def read_heap_series(path: str, now: _dt.datetime | None = None, read=None) -> d
     out = series(doc)
     # A run that halted before its first row has no point, and it still ran: its stop record is then
     # the newest stamp in the file. `ageFrom` names the source, because a stop is not a snapshot.
+    source: str | None
     if out["points"]:
         last, source = out["points"][-1]["tMs"], "rows"
     else:
