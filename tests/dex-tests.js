@@ -123935,6 +123935,59 @@
         T.ok(row[0] + ': the `crossNight` engine body names no census key', eng >= 0 && body.indexOf('droppedItems') < 0 && body.indexOf('orderBasis') < 0);
       });
     });
+    group('∅ PpgDex timing census — the source, the verdict and the reason come from one object', 'ppgdex-cross · crossnight · timing · absence', function (T) {
+      var MC = env.PPGCross;
+      if (!(MC && MC.timingCensus)) {
+        T.ok('the timing census is in this lane', false, 'PPGCross.timingCensus missing');
+        return;
+      }
+      var one = function (axis, timing, top) {
+        var it = { recording: { startEpochMs: Date.UTC(2026, 5, 10) }, ppg: {} };
+        if (axis) it.recording.hostAxis = axis;
+        if (timing) it.recording.timing = timing;
+        if (top !== undefined) it.timingSource = top;
+        var c = MC.timingCensus([it]);
+        return [c.bySource, c.unknownSource, c.axisRefused, c.refusedReasons, c.basis];
+      };
+      var QUAL = 'host-stamps-axis-qualified',
+        UNQUAL = 'host-stamps-axis-unqualified',
+        UNREAD = 'host-stamps-verdict-partly-unread';
+      T.eq('a refusal of an axis with no source does not count against the source of the timing record', one({ ok: false, reason: 'rate-spread' }, { timingSource: 'host', ok: true }), [
+        { host: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('the axis keeps its own verdict when it names a source', one({ ok: false, reason: 'rate-spread', timingSource: 'device' }, { timingSource: 'host', ok: true }), [
+        { device: 1 },
+        0,
+        1,
+        ['rate-spread'],
+        UNQUAL
+      ]);
+      T.eq('an axis that names a source and no verdict takes none from the timing record', one({ timingSource: 'device' }, { timingSource: 'host', ok: false, reason: 'other' }), [
+        { device: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('a refused timing record gives its own reason', one({ ok: true, reason: 'axis-text' }, { timingSource: 'host', ok: false, reason: 'timing-text' }), [
+        { host: 1 },
+        0,
+        1,
+        ['timing-text'],
+        UNQUAL
+      ]);
+      T.eq('a refusal with no reason says so', one(null, { timingSource: 'host', ok: false })[3], ['the host axis refused and named no reason']);
+      [true, 7, {}, ''].forEach(function (bad) {
+        T.eq('a source of ' + JSON.stringify(bad) + ' names nothing, so the item is unread', one({ timingSource: bad, ok: true }), [{}, 1, 0, [], UNREAD]);
+      });
+      T.eq('…and the next object that names a source is read', one({ timingSource: true, ok: false }, { timingSource: 'host', ok: true }), [{ host: 1 }, 0, 0, [], QUAL]);
+      T.eq('control: a source on the item itself is still read', one(null, null, 'none'), [{ none: 1 }, 0, 0, [], UNQUAL]);
+    });
+
     /* PPX-1 (Shrike reports 311 and 319) · four surfaces of PpgDex and MotionDex that published a
        figure and named neither its population nor its instrument. The two reports asked for more than
        this unit ships, and the PR body carries the two refutations with their line numbers. These
