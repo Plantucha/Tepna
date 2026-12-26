@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**434 tools** · 433 with a purpose line · **1 without**
+**435 tools** · 434 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -372,6 +372,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`sidecar-census.mjs`](../tools/sidecar-census.mjs) | WHO WRITES EACH CAPTURE-HOST SIDECAR, WHO READS IT, AND WHAT EACH READER DOES WHEN IT IS ABSENT. |
 | [`sigma-corpus-headless.mjs`](../tools/sigma-corpus-headless.mjs) | run `sigma-no-reference-analysis.html` over the canonical corpus without a human dropping a folder, and report the POPULATION it reaches. |
 | [`sigma-night-bootstrap.mjs`](../tools/sigma-night-bootstrap.mjs) | HOW FAR TO TRUST A POOLED THREE-CORNERED-HAT SIGMA: an interval that resamples NIGHTS. |
+| [`sladit-agreement.mjs`](../tools/sladit-agreement.mjs) | study "Sladit": GlucoDex against iglu, card by card, on one open CGM set. |
 | [`spindle-round2-score.mjs`](../tools/spindle-round2-score.mjs) | DO THE EVENTS OF THE DETECTOR A7 IN EEGDex AGREE WITH AN EXPERT, IN N2, ON A PREFRONTAL HEADBAND? |
 | [`stage-lab-core.mjs`](../tools/stage-lab-core.mjs) | PURE ESM, NO node: IMPORTS — so a browser app can import the same model code it was trained with. |
 | [`stage-lab.mjs`](../tools/stage-lab.mjs) | Brief: briefs/STAGE-LAB-2026-09-27-BRIEF.md (bands and plants are PRE-STATED there, before any run). |
