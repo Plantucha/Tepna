@@ -13,3 +13,5 @@ fix(integrator): the event coupling names what it cannot tell
 - With no shifted copy at all, the result is underpowered, and the largest possible lift is absent.
 - The header of the module names one more limit: two independent series that come in groups pass the limit in
   more than 5 % of the runs.
+- The header also says that the last run on real nights used clocks that were not aligned. The question if event
+  classes couple is thus open.
