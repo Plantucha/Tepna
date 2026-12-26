@@ -134244,7 +134244,8 @@
         'every band belongs to a metric with two ordered limits',
         ids.length >= 17 &&
           ids.every(function (id) {
-            return R.BANDS[id].good < R.BANDS[id].warn;
+            /* a band with one limit has no `warn` (TBR <54) */
+            return R.BANDS[id].warn == null ? id === 'tbr2' : R.BANDS[id].good < R.BANDS[id].warn;
           }),
         ids.join(' ')
       );
@@ -134266,12 +134267,57 @@
       );
       T.eq('an unknown id has no band', R.bandOf('no-such-metric', 5), 'neutral');
 
+      /* A LIMIT ON THE GOOD SIDE (board #26931, ruling #26969). `bandOf` had no low limit, so a mean of
+         40 mg/dL read ok, and so did the GMI and the eA1c that come from it. */
+      T.eq(
+        'a mean below 70 is not ok: 40, 69 and 70',
+        [40, 69, 70].map(function (v) {
+          return R.bandOf('mean', v);
+        }),
+        ['bad', 'bad', 'ok']
+      );
+      T.eq(
+        'GMI and eA1c take the band of the mean there: 40, 69 and 70',
+        [40, 69, 70].map(function (m) {
+          return [R.bandOf('gmi', +(3.31 + 0.02392 * m).toFixed(1), m), R.bandOf('ea1c', +((m + 46.7) / 28.7).toFixed(1), m)].join(' ');
+        }),
+        ['bad bad', 'bad bad', 'ok ok']
+      );
+      T.eq('…and with no mean beside them they keep their own band', [R.bandOf('gmi', 4.3), R.bandOf('gmi', 4.3, null), R.bandOf('gmi', 6.2, 120)], ['ok', 'ok', 'warn']);
+      T.eq('a metric with no low limit keeps its band at 0', R.bandOf('modd', 0), 'ok');
+      /* the goal for time below 70 is on the SUM of the two parts */
+      T.eq('3.9 % at 54–69 plus 3 % below 54 is not ok on a goal of 4 %, and bad on a goal of 1 %', [R.belowBand(3.9, 3, 4), R.belowBand(3.9, 3, 1)], ['warn', 'bad']);
+      T.eq('…the sum decides, not the part: 3.9 plus 0 is ok, 3.9 plus 0.2 is not', [R.belowBand(3.9, 0, 4), R.belowBand(3.9, 0.2, 4)], ['ok', 'warn']);
+      T.eq(
+        'an absent part or an absent goal gives no band',
+        [
+          [null, 3, 4],
+          [3.9, null, 4],
+          [3.9, undefined, 4],
+          [3.9, NaN, 4],
+          [3.9, 3, null]
+        ].map(function (a) {
+          return R.belowBand(a[0], a[1], a[2]);
+        }),
+        ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
+      );
+      /* the goal for time above 180 is on the sum too (ruling #26996 part 4) */
+      T.eq('24 % at 181–250 plus 4 % above 250 is not ok, and 24 plus 0.9 is', [R.aboveBand(24, 4), R.aboveBand(24, 0.9), R.aboveBand(24, 16)], ['warn', 'ok', 'bad']);
+      T.eq('an absent part of the time above gives no band', [R.aboveBand(null, 4), R.aboveBand(24, undefined), R.aboveBand(24, NaN)], ['neutral', 'neutral', 'neutral']);
+      T.eq('TBR <54 has one limit, and a null there is neutral', [R.bandOf('tbr2', 0.9), R.bandOf('tbr2', 1), R.bandOf('tbr2', null)], ['ok', 'bad', 'neutral']);
+      T.eq('the σ(lnRMSSD) slope has the grade of ECGDex', R.REGISTRY.lnrmssdSlope.evidence, 'experimental');
+
       var app = (env.sources || {})['glucodex-app.js'] || '';
       if (!app) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         /* a ladder written beside the table is how one value got two colours */
         var ladder = /r\.(mean|gmi|ea1c|sd|cv|mage|modd|gvp|jIndex|lbgi|hbgi|adrr|magRate|conga[124]|grade\.score|tir\.tbr1) < [\d.]+ \? '(ok|warn)'/g;
         T.eq('no surface keeps its own ladder for a metric of the table', app.match(ladder) || [], []);
+        T.eq('the Time Below card and the row TBR 54–69 read one rule', (app.match(/GlucoRegistry\.belowBand\(r\.tir\.tbr1, r\.tir\.tbr2, r\.hypoGoalInForce\)/g) || []).length, 2);
+        T.eq('the Time Above card and the row TAR 181–250 read one rule', (app.match(/GlucoRegistry\.aboveBand\(r\.tir\.tar1, r\.tir\.tar2\)/g) || []).length, 2);
+        T.ok('…and the row keeps no ladder of its own', app.indexOf("r.tir.tar1 < 25 ? 'ok'") < 0);
+        T.ok('no row grades TBR <54 beside the table: a null was ok there', app.indexOf("r.tir.tbr2 < 1 ? 'ok'") < 0 && app.indexOf("bandOf('tbr2', r.tir.tbr2)") > 0);
+        T.eq('GMI and eA1c get the mean on each surface', (app.match(/bandOf\('(gmi|ea1c)', r\.(gmi|ea1c), r\.mean\)/g) || []).length, 4);
         T.ok('…and the scan can see one', ladder.test("r.cv < 45 ? 'warn' : 'bad'"));
         T.ok('the sensor bias states its direction in words on both surfaces', (app.match(/biasText\(r\.calib\.bias\)/g) || []).length === 2);
       }
@@ -168552,6 +168598,86 @@
               T.ok('GlucoDex.compute(adapter frame) threw: ' + e.message, false);
             }
             if (afe) T.ok('adapter cgm frame → GlucoDex.compute → schema-valid GlucoDex export', !!(afe.schema && afe.schema.node === 'GlucoDex' && Array.isArray(afe.ganglior_events)));
+            /* THE TWO ROADS GIVE ONE EXPORT (board #26943, #26957). The adapter carried two of the
+               fields that `parseCSV` gives beside the samples, so the adapter road lost the clock
+               seams, the declared sensor change and the source unit. Made-up input only. */
+            /* the export states when it was built, in more than one block: those stamps are not part of the comparison */
+            var noStamps = function (ex) {
+              return JSON.stringify(ex).replace(/"generated":"[^"]*"/g, '"generated":"-"');
+            };
+            var twoRoad = function (o) {
+              var rows2 = ['Timestamp,Event Type,Glucose' + (o.mmol ? ' Value (mmol/L)' : '')];
+              var inst = Date.UTC(2031, 9, 25);
+              for (var q = 0; q < 576; q++) {
+                var offMin = o.seam && q >= 220 ? 60 : 120;
+                var dd = new Date(inst + q * 300000 + offMin * 60000);
+                var st =
+                  dd.getUTCFullYear() +
+                  '-' +
+                  gp(dd.getUTCMonth() + 1) +
+                  '-' +
+                  gp(dd.getUTCDate()) +
+                  'T' +
+                  gp(dd.getUTCHours()) +
+                  ':' +
+                  gp(dd.getUTCMinutes()) +
+                  ':00' +
+                  (o.seam ? '+0' + offMin / 60 + ':00' : '');
+                var mg = o.change ? (q < 300 ? 110 + (q % 9) : q < 318 ? 60 : 120 + (q % 5)) : 100 + ((q * 7) % 90);
+                rows2.push(st + ',EGV,' + (o.mmol ? (mg / 18.016).toFixed(1) : mg));
+                if (o.change && q === 300) rows2.push(st + ',Sensor Change,');
+              }
+              var txt = rows2.join('\n');
+              var fr = SA.runAdapter(cgmAd, txt, {});
+              return {
+                text: txt,
+                frame: fr,
+                app: noStamps(GD.compute(txt)),
+                adapter: fr && fr.usable ? noStamps(GD.compute(fr)) : 'no usable frame'
+              };
+            };
+            var firstDiff = function (x, y) {
+              var at = 0;
+              while (at < x.length && x[at] === y[at]) at++;
+              return 'first difference at ' + at + ': app …' + x.slice(Math.max(0, at - 60), at + 40) + '… adapter …' + y.slice(Math.max(0, at - 60), at + 40) + '…';
+            };
+            var roads = { plain: twoRoad({}), seam: twoRoad({ seam: true }), mmol: twoRoad({ mmol: true }), change: twoRoad({ change: true }) };
+            Object.keys(roads).forEach(function (nm) {
+              T.ok('the adapter road and the app road give one export: ' + nm, roads[nm].app === roads[nm].adapter && roads[nm].app.length > 500, firstDiff(roads[nm].app, roads[nm].adapter));
+            });
+            /* each case must be the case it names, or the equality above compares four plain files */
+            var seamExp = JSON.parse(roads.seam.adapter),
+              plainParsed = GLU.parseCSV(roads.plain.text);
+            T.ok(
+              '…the seam file has a seam on the adapter road',
+              Array.isArray(seamExp.recording.clockSeams) && seamExp.recording.clockSeams.length === 1,
+              JSON.stringify(seamExp.recording.clockSeams)
+            );
+            T.eq('…the mmol/L file keeps its source unit on the frame', roads.mmol.frame.unit, 'mmol/L');
+            T.eq('…the change file states one sensor change on the frame', (roads.change.frame.declaredChanges || []).length, 1);
+            T.ok('…and that change moves the export', noStamps(GD.compute(Object.assign({}, roads.change.frame, { declaredChanges: undefined }))) !== roads.change.adapter);
+            /* the next new field of `parseCSV` must not disappear on the way to the frame */
+            var carried = { tMs: 'tsMs', vMgdl: 'samples' };
+            T.eq(
+              'each field of parseCSV reaches the frame',
+              Object.keys(plainParsed).filter(function (key) {
+                var on = carried[key] || key;
+                return !(on in roads.plain.frame) || (!carried[key] && JSON.stringify(roads.plain.frame[on]) !== JSON.stringify(plainParsed[key]));
+              }),
+              []
+            );
+            T.ok('…and the field list is long enough to mean something', Object.keys(plainParsed).length >= 11, Object.keys(plainParsed).join(' '));
+            /* ∅ "not examined" is not "none found": a frame with no seam list gives null, the plain file gives [] */
+            var bare = SF.toSignalFrame(
+              'cgm',
+              { samples: roads.plain.frame.samples, tsMs: roads.plain.frame.tsMs, t0Ms: roads.plain.frame.t0Ms, usable: true },
+              { adapter: 'hand-built', vendor: 'synthetic' }
+            );
+            T.eq(
+              'a frame with no clockSeams exports null, and the examined plain file exports []',
+              [GD.compute(bare).recording.clockSeams, JSON.parse(roads.plain.adapter).recording.clockSeams],
+              [null, []]
+            );
           }
         }
 

@@ -10,16 +10,18 @@
    glucodex-app.js KPI grid + full metrics table.
 
    Evidence (brief §3):
-     measured     : raw glucose statistics + coverage/quality — Mean glucose, SD, MAG,
-                    % sensor active, active duration, compression, data confidence,
-                    nocturnal-hypo & excursion counts, whole-record hypo / hyper
-                    episode counts, area below 70 / above 180
+     measured     : the rows of the signal-quality table, raw glucose statistics and counts —
+                    Mean glucose, SD, MAG, % sensor active, active duration, compression,
+                    nocturnal-hypo & excursion counts, the meal-response figures, the AGP median
+                    and spread, whole-record hypo / hyper episode counts, area below 70 /
+                    above 180, warm-up, session spread and drift
      validated    : CGM consensus metrics + risk indices — GMI, eA1c, CV, TIR/TITR/TBR/TAR,
-                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, GRI, QTc (ECGDex)
-     emerging     : less standardized — GVP, dawn phenomenon, σ(lnRMSSD) slope
-     experimental : GlucoDex/fusion composites — stability score, autonomic
-                    risk, glycemic variability, hypo⟷QTc risk, lab-A1c comparisons
-     heuristic    : (none — Metabolic Age REMOVED 2026-06-21, external-review WP-A)
+                    time below / above, MAGE, MODD, CONGA, GRI, J-index, GRADE, ADRR, LBGI, HBGI
+     emerging     : less standardized — GMI of a short wear, GVP, dawn phenomenon
+     experimental : fusion values and composites — QTc and the σ(lnRMSSD) slope (each has the
+                    grade of ECGDex), stability score, autonomic risk, glycemic variability,
+                    hypo⟷QTc risk, GMI vs lab, diet correlation, sensor bias
+     heuristic    : data confidence (Metabolic Age REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE glucodex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -334,7 +336,14 @@
     /* ── EMERGING — less standardized / device-dependent ───────────────────── */
     gvp: { label: 'GVP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Glucose variability percentage — trace path-length' },
     dawn: { label: 'Dawn rise', unit: 'mg/dL', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Dawn phenomenon — nadir(03–06h)→pre-breakfast rise' },
-    lnrmssdSlope: { label: 'bσ(lnRMSSD) slope', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal' },
+    lnrmssdSlope: {
+      label: 'bσ(lnRMSSD) slope',
+      unit: '/h',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal; the grade is the ECGDex grade'
+    },
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
     stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
@@ -352,7 +361,7 @@
     },
     sensorBias: { label: 'Sensor bias vs lab A1c', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sensor mean vs lab-implied eAG — calibration check' }
 
-    /* ── HEURISTIC — population projection ─────────────────────────────────── */
+    /* ── HEURISTIC — `dataConf` is the one entry of this grade; it sits with the quality rows above ── */
     /* Metabolic Age REMOVED 2026-06-21 (external-review WP-A): a mean+CV+TIR
      composite dressed as a personal age — the metabolic clone of ANS Age. The
      validated CGM consensus metrics (TIR, GMI, CV%) carry the glycemic story. */
@@ -544,15 +553,18 @@
      are upper limits: below `good` is ok, below `warn` is warn, else bad. The KPI card, the results table
      and the day-part strip all read it, and the guide prints the same limits.
      J-index 30 and 40 are the good and poor limits of Wójcicki 1995; LBGI 2.5 and 5 close the low and
-     the moderate band of Kovatchev. TBR 4, TAR 25 and CV 36 are the consensus goals; each other limit
-     is internal to this app. */
+     the moderate band of Kovatchev. TAR 25 and CV 36 are the consensus goals; each other limit
+     is internal to this app.
+     `low` is a limit on the good side: a mean below 70 mg/dL is a mean in hypoglycemia, so it is not
+     ok. GMI and eA1c are functions of the mean, so `lowFrom` gives them the band of the mean there.
+     A band with no `warn` has one limit (TBR <54: the consensus goal of 1 %). */
   var GLU_BANDS = {
-    mean: { good: 140, warn: 160 },
-    gmi: { good: 6, warn: 6.5 },
-    ea1c: { good: 6, warn: 6.5 },
+    mean: { low: 70, good: 140, warn: 160 },
+    gmi: { good: 6, warn: 6.5, lowFrom: 'mean' },
+    ea1c: { good: 6, warn: 6.5, lowFrom: 'mean' },
     sd: { good: 50, warn: 65 },
     cv: { good: 36, warn: 42 },
-    tbr1: { good: 4, warn: 5 },
+    tbr2: { good: 1 },
     timeAbove: { good: 25, warn: 40 },
     mage: { good: 60, warn: 100 },
     modd: { good: 40, warn: 60 },
@@ -567,10 +579,33 @@
   };
 
   /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
-  function bandOf(id, v) {
+  function num(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  /* `of` is the value that a `lowFrom` band reads its low limit on: the mean, for GMI and eA1c. */
+  function bandOf(id, v, of) {
     var b = GLU_BANDS[id];
-    if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
-    return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
+    if (!b || !num(v)) return 'neutral';
+    if (num(b.low) && v < b.low) return 'bad';
+    if (b.lowFrom && num(of) && num(GLU_BANDS[b.lowFrom].low) && of < GLU_BANDS[b.lowFrom].low) return 'bad';
+    return v < b.good ? 'ok' : b.warn != null && v < b.warn ? 'warn' : 'bad';
+  }
+
+  /* ALL TIME BELOW 70. The consensus goal is for the sum of the two parts (54–69 and <54), and it
+     depends on the stated therapy (`hypoGoalInForce`). The Time Below card and the table row
+     "TBR 54–69" both read this, so the row cannot be ok while the sum is above the goal.
+     ∅ an absent part or an absent goal gives no band: the sum of one part is not the sum. */
+  function belowBand(tbr1, tbr2, goal) {
+    if (!num(tbr1) || !num(tbr2) || !num(goal)) return 'neutral';
+    var sum = +(tbr1 + tbr2).toFixed(1);
+    return sum <= goal ? 'ok' : sum <= goal * 2 ? 'warn' : 'bad';
+  }
+
+  /* ALL TIME ABOVE 180. The goal of 25 % is for the sum of the two parts (181–250 and >250). The
+     Time Above card and the table row "TAR 181–250" both read this. ∅ an absent part gives no band. */
+  function aboveBand(tar1, tar2) {
+    if (!num(tar1) || !num(tar2)) return 'neutral';
+    return bandOf('timeAbove', tar1 + tar2);
   }
 
   global.GLU_REGISTRY = GLU_REGISTRY;
@@ -579,6 +614,8 @@
     ALIAS: GLU_LABEL_ALIAS,
     BANDS: GLU_BANDS,
     bandOf: bandOf,
+    belowBand: belowBand,
+    aboveBand: aboveBand,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
     depthForLabel: depthForLabel
