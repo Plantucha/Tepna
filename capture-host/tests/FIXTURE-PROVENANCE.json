@@ -799,12 +799,6 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
-    "test_pull_names_each_loss.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "made-up ring sessions built in the test",
-      "sha256": null
-    },
     "test_qc_child.py": {
       "class": "authored",
       "kind": "constructed-stamps",
