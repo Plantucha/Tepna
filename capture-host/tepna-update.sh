@@ -1025,6 +1025,19 @@ fi
 # `--no-prune`: it packs, and it deletes no object that nothing refers to. That can be the only copy of work
 # somebody did on the box, and a deletion on the box is the owner's.
 # A clean-up that fails is a WARNING and never a failed run: the deploy above is complete.
+# A clean-up can also end WELL and change nothing: `--no-prune` leaves the loose objects that nothing refers
+# to, and git counts them again at each run. So after a good exit this asks git's own question once more, the
+# way git asks it: is the number of objects in the one folder it samples above `gc.auto` / 256?
+store_still_over_limit() {
+  local limit sampled
+  limit="$(git -C "$REPO_DIR" config --type=int --get gc.auto 2>/dev/null)" || limit=6700
+  [ "$limit" -gt 0 ] || return 1
+  sampled="$(find "$REPO_DIR/.git/objects/17" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+  [ "$sampled" -gt $(((limit + 255) / 256)) ]
+}
+_gc_wait_from() {
+  printf '%s\n' "$1" > "$GC_MARK" 2>/dev/null || warn "could not record the failed clean-up at $GC_MARK"
+}
 store_clean_up() {
   local seen now before_n after_n rc=0
   now="$(date +%s)"
@@ -1037,13 +1050,18 @@ store_clean_up() {
   before_n="$(git -C "$REPO_DIR" count-objects 2>/dev/null)"
   timeout -k 10 "$GC_LIMIT_S" nice -n 19 git -C "$REPO_DIR" -c gc.autoDetach=false gc --auto --no-prune -q </dev/null || rc=$?
   if [ "$rc" != 0 ]; then
-    printf '%s\n' "$now" > "$GC_MARK" 2>/dev/null || warn "could not record the failed clean-up at $GC_MARK"
+    _gc_wait_from "$now"
     warn "git did not finish its clean-up of $REPO_DIR (exit ${rc}, 124 = stopped after ${GC_LIMIT_S}s) — the next try is in $((GC_WAIT_S / 3600))h"
     return 0
   fi
-  rm -f "$GC_MARK" 2>/dev/null
   after_n="$(git -C "$REPO_DIR" count-objects 2>/dev/null)"
   [ "$before_n" = "$after_n" ] || say "git cleaned its store — loose before: ${before_n}; after: ${after_n}"
+  if store_still_over_limit; then
+    _gc_wait_from "$now"
+    warn "git cleaned its store and ${after_n} stay loose, because nothing refers to them — only a \`git prune\` removes them, and that is the owner's decision. The next clean-up is in $((GC_WAIT_S / 3600))h"
+    return 0
+  fi
+  rm -f "$GC_MARK" 2>/dev/null
 }
 if [ "$MODE" = auto ] && [ "$FULL_RUN" = 1 ] && [ "$restart_owed" = 0 ]; then store_clean_up; fi
 

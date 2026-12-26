@@ -851,12 +851,14 @@ def test_the_updater_never_moves_a_ref_or_discards_a_tree():
     assert verbs, "the scan found no git invocations — it has stopped working"
     # `diff` is read-only: it is how the content gate asks whether the daemon's code moved (§5b).
     # `count-objects` is read-only. `gc` packs the store, and may drop nothing (step 6).
-    assert verbs <= {"status", "rev-parse", "fetch", "merge", "diff", "count-objects", "gc"}, (
+    assert verbs <= {"status", "rev-parse", "fetch", "merge", "diff", "count-objects", "gc", "config"}, (
         f"unattended git verbs are {sorted(verbs)} — reset/clean/stash/checkout/push/update-ref would "
         f"destroy work whose only copy is on the box, at 3 a.m. (CLAUDE.md §2, §2b)"
     )
     assert "--ff-only" in code
     assert re.findall(r"\bgc .*", code) and all("--no-prune" in g for g in re.findall(r"\bgc --auto.*", code))
+    # `config` may only read.
+    assert all(" --get " in g for g in re.findall(r"\bgit\s+-C\s+\S+\s+config .*", code))
     assert "--prune=" not in code and "pruneExpire" not in code
 
 
@@ -2278,8 +2280,45 @@ def test_the_clean_up_DELETES_no_object_that_nothing_refers_to(box):
     lost = _git(box["repo"], "hash-object", "-w", str(box["status"])).stdout.strip()
     old = time.time() - 21 * 86400
     os.utime(box["repo"] / ".git" / "objects" / lost[:2] / lost[2:], (old, old))
-    assert "cleaned" in _run(box).stdout
+    r = _run(box)
+    assert "cleaned" in r.stdout
     assert _git(box["repo"], "cat-file", "-e", lost).returncode == 0
+    # One such object is below git's limit, so it is no reason to wait a week.
+    assert "stay loose" not in r.stderr and not _gc_mark(box).exists()
+
+
+def _orphans(box, k):
+    """`k` loose objects that nothing refers to, in the folder that git samples."""
+    for text in _in_folder_17(k):
+        subprocess.run(
+            ["git", "-C", str(box["repo"]), "hash-object", "-w", "--stdin"], input=text, text=True, check=True
+        )
+
+
+@pytest.mark.parametrize(
+    "auto,k,waits", [("1", 2, True), ("256", 2, True), ("257", 2, False), (None, 27, False), (None, 28, True)]
+)
+def test_a_store_of_objects_that_NOTHING_refers_to_waits_a_week_and_says_so_once(box, auto, k, waits):
+    """`--no-prune` keeps them, so git wants the same clean-up at each hourly run, with no end. The limit is
+    git's own: `gc.auto` / 256, rounded up, and 6700 when nobody set it."""
+    if auto:
+        _git(box["repo"], "config", "gc.auto", auto)
+    _orphans(box, k)
+    before = _loose(box)
+    r = _run(box)
+    assert r.returncode == 0 and before >= k and not box["fails"].exists()
+    assert _gc_mark(box).exists() == waits
+    assert ("stay loose, because nothing refers to them" in r.stderr) == waits
+    if waits:
+        assert f"{_loose(box)} objects" in r.stderr and "The next clean-up is in 168h" in r.stderr
+    assert _loose(box) >= k
+    assert "stay loose" not in _run(box).stderr
+
+
+def test_a_store_with_the_clean_up_turned_OFF_is_never_over_the_limit(box):
+    _git(box["repo"], "config", "gc.auto", "0")
+    _orphans(box, 3)
+    assert "stay loose" not in _run(box).stderr and not _gc_mark(box).exists()
 
 
 def test_neither_the_fetch_nor_the_merge_starts_a_DETACHED_clean_up(box, tmp_path):
