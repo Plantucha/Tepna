@@ -376,7 +376,6 @@ RATCHET = {
     "solid_night.py": 2,
     "solid_night_inputs.py": 34,
     "stallsampler.py": 2,
-    "storage_targets.py": 2,
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,
