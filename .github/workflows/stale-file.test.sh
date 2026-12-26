@@ -109,6 +109,47 @@ for n in 'briefs/É-BRIEF.md' 'briefs/a "q"-BRIEF.md' $'briefs/a\tb-BRIEF.md' $'
   ck "G · after a rebase it is not a red" "$(step "$(git rev-parse HEAD)")" 0
 done
 
+# H · the head holds the text of main (board #26949). A Mergify batch keeps its old base after the
+# PRs before it merge, so the two lists name the file, and its content is the same on the two sides.
+# The first commit of the branch is its own. Without it the same edit on the same parent is the SAME
+# commit as the one of main, the branch then stands on main, and the case tests nothing.
+batch() { # a branch from the old base that holds the edit of main, and one more change
+  start; git switch -qc pr; git commit -q --allow-empty -m "the batch starts"
+  edit briefs/X-BRIEF.md "their answer"; edit "$1" "my edit"
+  PR=$(git rev-parse HEAD); git switch -q main; edit briefs/X-BRIEF.md "their answer"
+}
+batch app.js
+ck "H · the branch does not stand on main" "$(git merge-base --is-ancestor main "$PR"; echo $?)" 1
+ck "H · the same content at the head and on main is not a red" "$(step "$PR")" 0
+ck "H · the run prints the file that left the overlap" "$(grep -c '^= briefs/X-BRIEF.md moved on main, and the head holds the same content' "$D/out")" 1
+rm -rf "$D/work"
+CUT=1; ck "H · the same in a clone with no file contents and no remote" "$(step "$PR" --filter=blob:none)" 0
+CUT=
+# The same branch name as a Mergify batch gives no exemption: the content decides.
+batch briefs/X-BRIEF.md; git branch -qm pr mergify/merge-queue/made-up-0000
+ck "H · different content is a red, also on a branch with the name of a batch" "$(step "$PR")" 1
+ck "H · and no file left the overlap" "$(grep -c '^= ' "$D/out")" 0
+# Two guarded files: one has the same content, and one does not.
+start; git switch -qc pr; git commit -q --allow-empty -m "the batch starts"
+edit DOCS-INDEX.md "their row"; edit briefs/X-BRIEF.md "my edit"; PR=$(git rev-parse HEAD)
+git switch -q main; edit DOCS-INDEX.md "their row"; edit briefs/X-BRIEF.md "their answer"
+ck "H · one same file and one different file is a red" "$(step "$PR")" 1
+ck "H · the red names the different file only" "$(grep -c '▸ ' "$D/out") $(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" "1 1"
+ck "H · and the same file left the overlap" "$(grep -c '^= DOCS-INDEX.md moved on main' "$D/out")" 1
+# A deletion on each side.
+start; git switch -qc pr; edit briefs/X-BRIEF.md "my edit"; PR=$(git rev-parse HEAD)
+git switch -q main; git rm -q briefs/X-BRIEF.md; git commit -qm "main deleted it"
+ck "H · a file that main deleted is a red" "$(step "$PR")" 1
+start; git switch -qc pr; git rm -q briefs/X-BRIEF.md; git commit -qm "the head deleted it"; PR=$(git rev-parse HEAD)
+git switch -q main; edit briefs/X-BRIEF.md "their answer"
+ck "H · a file that the head deleted is a red" "$(step "$PR")" 1
+# A git that cannot read the object: the file stays in the overlap.
+batch app.js; rm -rf "$D/work"; git clone -q --no-local "file://$D/hub" "$D/work" 2>/dev/null
+fake_git rev-parse 128
+(cd "$D/work" && PATH="$D:$PATH" BASE_REF=main PR_HEAD="$PR" bash -e "$D/step.sh") > "$D/out" 2>&1
+ck "H · a git that cannot read the object is a red" "$?" 1
+ck "H · and the red names the file" "$(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" 1
+
 # F · git fails: a red, never "0 guarded files".
 rm -rf "$D/work"; git clone -q --no-local "file://$D/hub" "$D/work" 2>/dev/null
 for verb in fetch diff; do
