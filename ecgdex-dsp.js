@@ -9266,6 +9266,11 @@
        duration nothing measured must stay visible as unmeasured (§2.6), never fabricated. */
     // ECG_RESYNC_BOUND_MS is hoisted to module scope — the `_ACC` companion judges a seam by the same bound.
     var ECG_GAP_CEIL_MS = 86400000;
+    /* The shortest hole that a step back can keep. The recorder computes the host stamp of a row back from
+       the arrival of its packet, so two rows at the edge of a packet can be 0.5 s apart with no hole. A
+       strap can start its counter again at each such edge, and the false holes then add up.
+       LIMIT: a real hole under 1 s at a step back stays lost, and the samples after it are early by it. */
+    var ECG_BACK_HOLE_MIN_MS = 1000;
     var ECG_HOST_JITTER_MS = 300; // the host stamps go back by 287 ms at most with no step of the clock
     /* THE RECORDING'S ANCHOR — Clock Contract §4: `t0Ms` is the tMs of the FIRST VALID sample, i.e.
        the first stamp that PARSES. A malformed leading row invalidates that ROW, not the night, so
@@ -9341,14 +9346,15 @@
            LIMIT: in one row the host clock can go forward 200 s while the counter goes back. This reads a
            hole of 200 s, because the file cannot tell the two apart. PpgDex does the same. */
         var step = msStep || 0;
-        var hole = pdc != null && step > 0 && pdc > step * 2.5;
+        var hole = pdc != null && pdc > ECG_BACK_HOLE_MIN_MS;
         // ONE BAD ROW: the next row goes on from the row before. No gap, and no sample moves.
         var past = c.nextRawMs != null ? c.nextRawMs - c.prevRawMs : 0;
         if (past > 0 && past <= step * 5 && (past >= step * 1.5 || !hole)) {
           badRowIdx = c.idx;
           continue;
         }
-        // ROWS OUT OF ORDER move the two clocks back together, and that is no step of the counter.
+        /* ROWS OUT OF ORDER move the two clocks back together, and that is no step of the counter.
+           LIMIT: a hole in such a row is lost. The file holds nothing that shows its size. */
         if (rsPd != null && rsPd < -ECG_HOST_JITTER_MS && Math.abs(rsPd - c.d) <= ECG_HOST_JITTER_MS) continue;
         var goesOn = hole && pdc != null ? pdc : step;
         relOffsetMs -= c.d - goesOn;

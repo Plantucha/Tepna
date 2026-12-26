@@ -214543,6 +214543,47 @@
         T.approx('one bad row, ' + dip + ' s low: no sample moves', worst(r, f.truth), 0, 0.05);
         T.approx('one bad row, ' + dip + ' s low: and none in the worker path', worst(w, f.truth), 0, 0.05);
       });
+      /* STAMPS OF PACKETS. The host stamp comes from the arrival of a packet of 73 rows, so the step at its
+         edge is not a sample interval: one stamp for the whole packet, or an offset of its own. The counter
+         starts again at such an edge, one time or many times, and no row is lost. */
+      var packets = function (resets, offsetMs, back, hole) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
+          truth = [],
+          dv = 1000,
+          every = Math.floor(720 / (resets + 1));
+        for (var i = 0; i < 720 * 73; i++) {
+          var k = Math.floor(i / 73),
+            s = i / FS + (hole && k >= every ? hole : 0);
+          if (i) dv += 1 / FS;
+          if (i % 73 === 0 && k % every === 0 && k > 0 && k / every <= resets) dv += (hole || 0) - back;
+          truth.push(s);
+          var h = offsetMs === null ? ((k + 1) * 73) / FS + s - i / FS : s + (k % 2 ? offsetMs : -offsetMs) / 1000;
+          if (offsetMs === null && k === 0) h = 0;
+          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round(dv * 1e6) + '000;' + ((dv - 1000) * 1000).toFixed(3) + ';' + (i % 97));
+        }
+        return { text: L.join('\n') + '\n', truth: truth };
+      };
+      [
+        ['one stamp for each packet, 1 reset', 1, null],
+        ['one stamp for each packet, 89 resets', 89, null],
+        ['an offset of 0.14 s for each packet, 1 reset', 1, 140],
+        ['an offset of 0.14 s for each packet, 89 resets', 89, 140]
+      ].forEach(function (c) {
+        [0.5, 20, 70].forEach(function (back) {
+          var f = packets(c[1], c[2], back),
+            r = D.parseECG(f.text),
+            w = lane(f.text),
+            n = c[0] + ' of ' + back + ' s';
+          T.eq(n + ': no gap', JSON.stringify(gapsOf(r)), '[]');
+          T.eq(n + ': each reset is a seam', r.clockResyncs.length, c[1]);
+          T.approx(n + ': the length of the record stays', (r.tMsAt(f.truth.length - 1) - r.tMsAt(0)) / 1e3, f.truth[f.truth.length - 1], 0.3);
+          T.approx(n + ': and in the worker path', (w.tMsAt(f.truth.length - 1) - w.tMsAt(0)) / 1e3, f.truth[f.truth.length - 1], 0.3);
+        });
+      });
+      var ph = packets(1, 140, 20, 5),
+        pr = D.parseECG(ph.text);
+      T.eq('packet stamps, a real hole of 5 s at the reset: one gap', JSON.stringify(gapsOf(pr)), '["26280:5"]');
+      T.approx('and its length is right to the offset of the packets', worst(pr, ph.truth), 0, 0.6);
       /* A FILE WITH NO `[ms]` COLUMN. Its third column is the ECG value, and a fall of the signal is not a
          counter that runs back. The ns counter gives the steps, so a real hole is still one gap. */
       [[], HOLE].forEach(function (holes) {
