@@ -624,7 +624,9 @@
      The counter can also be the one that moved. Then the host did not run back, the counter went ahead of
      it in one interval, and the offset falls below every level of the ten minutes before. The last
      condition is for a link that held its packets and lost some of them: there the offset only comes back
-     from the delay, and the time is real. Each packet interval is looked at once. */
+     from the delay, and the time is real. Each packet interval is looked at once.
+     LIMIT: a link that holds its packets for longer than ten minutes and then loses the last of them reads
+     short by about that loss. */
   var MOVED_BACK_MS = 600000;
   function recordedMs(seg, s) {
     if (s.deviceDrawn === true || (s.reason && s.reason !== 'step-not-confirmed')) return s.t1Ms - s.t0Ms;

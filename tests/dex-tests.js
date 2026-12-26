@@ -43203,6 +43203,7 @@
       T.eq('a counter 1 h ahead at 150 min, after a host step of +1 h at 120 min', hoursOf({ counter: jumps(150), hostAt: 120, hostBy: H }), '4.00 of 5.00');
       T.eq('a link that holds 5 minutes of packets keeps the time', hoursOf({ held: [90, 95] }), '4.00 of 4.00');
       T.eq('a link that holds packets and loses some of them keeps the time', hoursOf({ held: [90, 95, 5] }), '4.00 of 4.00');
+      T.eq('a counter 1 h ahead while the link holds packets keeps at most the hold', hoursOf({ held: [90, 95, 0], counter: jumps(93) }), '4.03 of 4.00');
       // the page: the column of a refused stream
       var refusedRow = function (more) {
         C.render(doc, C.analyse(dev(H10, [st('ECG', 0, Object.assign({ min: 240 }, more))]), []));
