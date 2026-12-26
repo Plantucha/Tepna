@@ -105,9 +105,9 @@ const VERDICT_SAMPLE = flag('--verdict-sample');
 /* ── THE TABLE MUST BELONG TO THE CLICK (Shrike 731 S1, S2) ─────────────────────────────────────────
    The page resumes a recent checkpoint at load (`window.__trioTryResume`). A resumed run sets `#trials`
    to the checkpoint's own count, completes from the stored accumulators, and always runs on the CPU
-   pool (`GPU_OK = !resumeCk && …`), while `__trioLane()` still answers from the device this tool
-   acquired. So a resumed table would publish another run's trial count, with a wall time that measured
-   only the wait, under a `webgpu` basis. A fresh Playwright context starts with no stored checkpoint, so
+   pool (`GPU_OK = !resumeCk && …`). `__trioLane()` names the lane of the finished run, so it gives
+   `cpu-pool` there; before a run ends it answers from the device this tool acquired. A resumed table
+   would publish another run's trial count, with a wall time that measured only the wait. A fresh Playwright context starts with no stored checkpoint, so
    the door needs a stored one to open. The run does not rely on that: it deletes the store before the
    page loads, refuses a result that exists before the click, and refuses a table whose trial count is
    not the one the page's own clamp gives for the requested value on this lane. */
