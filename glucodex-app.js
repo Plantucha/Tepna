@@ -1509,12 +1509,16 @@ import './glucodex-profile.js';
       }
     }
 
-    // ── producer-side handshake value for ECGDex's reserved.glucoseCorrelation slot ──
+    // ── the producer-side values of this night ──
     // The old `(nightCV || r.cv)` silently substituted the DAYTIME CV when there was no nocturnal coverage,
     // and still surfaced (and emitted) the number as a NOCTURNAL risk. With no night data the risk is
     // UNKNOWN — null — and the nocturnal_glucose_risk event is not emitted at all (DEEP-AUDIT §5 residue).
     const nocturnalGlucoseRisk = nightCV == null ? null : +(0.5 * glyVar + 0.5 * clamp(nightCV / 50, 0, 1)).toFixed(3);
-    const glucoseAutonomicCorrelation = autoRisk != null ? +((concordance === 'concordant-elevated' ? 0.6 : concordance === 'discordant' ? -0.2 : 0.2) + (autoRisk - 0.5) * 0.4).toFixed(2) : null;
+    /* §∅ (Tern #27493 S6) — this field held one of three constants, picked by the concordance word, plus a
+       term from the autonomic risk, on a −1..1 scale. One ECG night has no correlation. The word stays in
+       `concordance` and in the event; the number is absent, and the reason says why. */
+    const glucoseAutonomicCorrelation = null;
+    const glucoseAutonomicCorrelationReason = 'one-ecg-night';
 
     // ── Ganglior events emitted back onto the bus ──
     // The 0.1 is credit for a slope the PRODUCER measured. A recomputed slope does not earn it, and neither does no slope at all.
@@ -1573,6 +1577,7 @@ import './glucodex-profile.js';
       nightCV,
       nocturnalGlucoseRisk,
       glucoseAutonomicCorrelation,
+      glucoseAutonomicCorrelationReason,
       ecgStartMs,
       morph,
       inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedCoupling: coupling != null, usedMorphology: morph != null, nEpochs: epochs.length },
@@ -1667,11 +1672,11 @@ import './glucodex-profile.js';
     }
     <div class="gang-summary">
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk}</div>
-      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> ${f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation}</div>
-      <div class="gang-pill">producer-side · feeds ECGDex reserved slot</div>
+      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
+      <div class="gang-pill">producer-side</div>
     </div>
     <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
-    <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus, the exact values a future Integrator drops into ECGDex's reserved <code>glucoseCorrelation</code> slot. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
+    <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus. The second event carries the concordance word and no correlation, because one ECG night has none. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }
 
@@ -1902,8 +1907,8 @@ import './glucodex-profile.js';
                   ]
                 ]
               : []),
-            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side · for ECGDex reserved slot'],
-            ['→ glucose_autonomic_correlation', f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation, '−1..1', '—', 'neutral', 'Producer-side handshake value']
+            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side value'],
+            ['→ glucose_autonomic_correlation', '—', '−1..1', '—', 'neutral', 'One ECG night gives no correlation · the event carries the concordance word']
           ]
         : [])
     ];

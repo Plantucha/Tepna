@@ -1979,6 +1979,26 @@
       T.eq('an ECG export with no start yields none either', fNoStart.nightOverlap, null);
       T.eq('…and names its own reason', fNoStart.alignReason, 'ecg-start-absent');
 
+      /* S6 · ONE NIGHT HAS NO CORRELATION. The field held one of three constants plus a term of the
+         autonomic risk. It is null for each concordance word, with a reason; the event keeps the word. */
+      var lowJson = ecgJson(CGM0, { durSec: 3600 }),
+        highJson = ecgJson(CGM0, { durSec: 3600 });
+      lowJson.hrvStability = { sigma_lnRMSSD_slope: -5 };
+      highJson.hrvStability = { sigma_lnRMSSD_slope: 5 };
+      var words = [lowJson, highJson, ecgJson(CGM0, { durSec: 3600 })].map(function (j) {
+        var fw = cap.computeFusion(fusionFixture(), j);
+        var evw = fw.events.filter(function (x) {
+          return x.impulse === 'glucose_autonomic_correlation';
+        })[0];
+        T.eq('no correlation from one ECG night: ' + fw.concordance, JSON.stringify([fw.glucoseAutonomicCorrelation, fw.glucoseAutonomicCorrelationReason]), '[null,"one-ecg-night"]');
+        T.eq('…and the event carries the word: ' + fw.concordance, evw && evw.meta.concordance, fw.concordance);
+        return fw.concordance;
+      });
+      T.eq('CONTROL · the three inputs give three words', new Set(words).size, 3);
+      var dspText = (env.sources || {})['glucodex-dsp.js'] || '';
+      if (!dspText) T.skip('glucodex-dsp.js readable for the export field', 'env.sources entry missing in this lane');
+      else T.ok('the export carries the reason beside the null', dspText.indexOf('glucoseAutonomicCorrelationReason: f.glucoseAutonomicCorrelationReason') > 0);
+
       /* 10f · F2 · THE SCOPE. One episode is on the ECG night and one is 34 hours away. */
       var hs = cap.ecgNightHypos(fusionFixture().nocturnalHypo, Date.UTC(2026, 5, 10, 1, 0, 0), Date.UTC(2026, 5, 10, 6, 0, 0));
       T.eq('only the episodes on the ECG night survive the scope', JSON.stringify([hs.nInEcgNight, hs.nOutsideEcgNight, hs.nUnstamped, hs.reason]), JSON.stringify([1, 1, 0, null]));
@@ -145398,6 +145418,25 @@
       var farM = G.analyze({ tMs: tMs, vMgdl: vMgdl, unit: 'mg/dL', t0Ms: tMs[0], source: 'synthetic' }, null, { mealMarkers: [{ label: 'Dinner', category: 'large', minOfDay: 1200 }] });
       var ef = ((farM && farM.excursions) || [])[0] || {};
       T.eq('a marker outside the ±window does not annotate', ef.annotated, false);
+
+      /* S1 · THE CLOCK IS A CIRCLE. The match subtracted two minutes of the day, so a meal at 23:30 and a
+         rise at 00:10 read as -1400 min apart. Two days, one step; the onset is the last cell at the base. */
+      var stepAt = function (onsetMin, minOfDay) {
+        var ts = [],
+          vs = [];
+        for (var j = 0; j < 576; j++) {
+          ts.push(t0 + j * 5 * 60000);
+          vs.push(j * 5 > onsetMin && j * 5 <= onsetMin + 60 ? 200 : 100);
+        }
+        var r = G.analyze({ tMs: ts, vMgdl: vs, unit: 'mg/dL', t0Ms: ts[0], source: 'synthetic' }, null, { mealMarkers: [{ label: 'Snack', category: 'light', minOfDay: minOfDay }] });
+        return ((r && r.excursions) || []).map(function (x) {
+          return [(x.startMs - t0) / 60000, x.meal];
+        });
+      };
+      T.eq('a 23:30 meal owns the rise at 00:10 of the next day', JSON.stringify(stepAt(1450, 1410)), '[[1450,"Snack"]]');
+      T.eq('a 00:05 meal owns the rise at 23:50 before it', JSON.stringify(stepAt(1430, 5)), '[[1430,"Snack"]]');
+      T.eq('the window holds across midnight: 80 min after the meal is no match', JSON.stringify(stepAt(1450, 1370)), '[[1450,null]]');
+      T.eq('…and 25 min before the meal is no match', JSON.stringify(stepAt(1430, 15)), '[[1430,null]]');
     });
 
     /* ════ GlucoDex excursions — the onset is the step, not the earliest qualifying trough ═══════

@@ -2293,6 +2293,9 @@
         bd = 1e9;
       for (const m of meals) {
         let diff = mod - m.minOfDay;
+        // the clock is a circle: a 23:30 meal and a 00:10 rise are 40 min apart, not -1400
+        if (diff > 720) diff -= 1440;
+        else if (diff < -720) diff += 1440;
         if (diff < -20 || diff > 75) continue;
         if (Math.abs(diff) < bd) {
           bd = Math.abs(diff);
@@ -3811,7 +3814,8 @@
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
               glucoseAutonomicCorrelation: f.glucoseAutonomicCorrelation,
-              note: 'GlucoDex feeds these back to the bus — a future Integrator drops glucoseAutonomicCorrelation into ECGDex reserved.glucoseCorrelation (the §5 handshake).'
+              glucoseAutonomicCorrelationReason: f.glucoseAutonomicCorrelationReason,
+              note: 'GlucoDex states a risk and a concordance word for one ECG night. A correlation needs several nights, so that field is null and its reason stands beside it.'
             },
             refs: { dynamicHRVglucose: 'Li & Kiyono 2026 Sensors 26(4):1118 [CC BY 4.0]' }
           }
