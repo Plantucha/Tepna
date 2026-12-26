@@ -907,7 +907,9 @@
     }
     return res;
   }
+  let ranLane = null; // the lane that made the figures on the page
   function assembleResult(dyn, rest, rhoS, real) {
+    ranLane = 'cpu-pool'; // `run` names the GPU lane after this call
     Object.assign(RESULT, {
       cfg: { ...CFG },
       nGrid: N_GRID,
@@ -1246,6 +1248,7 @@
       console.warn('real arm:', e.message);
     }
     assembleResult(dyn, rest, rhoS, real);
+    if (GPU_OK) ranLane = 'webgpu';
     RESULT.duration = durSweep;
     RESULT.shortRun = short;
     RESULT.rhoReason = rhoReason;
@@ -1329,7 +1332,9 @@
   window.__trioResult = function () {
     return RESULT && RESULT.dynamic ? RESULT : null;
   };
+  // The lane of the finished run. The device can go away after it, so `ready` answers only before a run.
   window.__trioLane = function () {
+    if (ranLane) return ranLane;
     return typeof TrioGPU !== 'undefined' && TrioGPU.ready ? 'webgpu' : 'cpu-pool';
   };
 

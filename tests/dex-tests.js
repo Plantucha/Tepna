@@ -44833,6 +44833,188 @@
       T.ok('🔴 ...says "stopped early" in an idle status, and reaches the export', /setStatus\( 'idle', 'stopped early · '/.test(flat) && /RESULT\.shortRun = short;/.test(flat));
       T.ok('CONTROL · the old lane, which put a failed job back with no limit, is gone', flat.indexOf('jobs.push(j); continue;') < 0);
     });
+    group('sensor-trio-gpu · a window that did not run, or a lost device, ends the run with its reason (Avocet #26950)', 'sensor-trio · gpu-honest', function (T) {
+      var src = (env.sources || {})['sensor-trio-gpu.js'] || '';
+      var page = (env.sources || {})['sensor-trio-power-analysis.js'] || '';
+      if (!src || !page) {
+        T.skip('the GPU file and its page are readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      /* The fake GPU answers at once, so the module runs with its `await`s taken out. `fill(run, f)`
+         writes the buffer of dispatch `run`; the smoke test of `init` is one dispatch. */
+      var sync = src.replace(/\basync function /g, 'function ').replace(/\bawait /g, '');
+      T.ok('the module runs without a promise in the test', !/\b(async|await) [a-z_]/i.test(sync.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+      function load(fill) {
+        var st = { runs: 0, asked: 0, destroyed: 0, lose: [], grant: true };
+        var device = function () {
+          return {
+            lost: {
+              then: function (f) {
+                st.lose.push(f);
+              }
+            },
+            destroy: function () {
+              st.destroyed++;
+            },
+            addEventListener: function () {},
+            createShaderModule: function () {
+              return {};
+            },
+            pushErrorScope: function () {},
+            popErrorScope: function () {
+              return null;
+            },
+            createComputePipeline: function () {
+              return {
+                getBindGroupLayout: function () {
+                  return {};
+                }
+              };
+            },
+            createBindGroup: function () {
+              return {};
+            },
+            queue: {
+              writeBuffer: function () {},
+              submit: function () {
+                st.runs++;
+              }
+            },
+            createBuffer: function (d) {
+              return {
+                destroy: function () {},
+                unmap: function () {},
+                mapAsync: function () {},
+                getMappedRange: function () {
+                  var f = new Float32Array(d.size / 4).fill(1.2);
+                  fill(st.runs, f);
+                  return f.buffer;
+                }
+              };
+            },
+            createCommandEncoder: function () {
+              return {
+                beginComputePass: function () {
+                  return { setPipeline: function () {}, setBindGroup: function () {}, dispatchWorkgroups: function () {}, end: function () {} };
+                },
+                copyBufferToBuffer: function () {},
+                finish: function () {}
+              };
+            }
+          };
+        };
+        var win = {};
+        var nav = {
+          gpu: {
+            requestAdapter: function () {
+              st.asked++;
+              return st.grant ? { info: {}, requestDevice: device } : null;
+            }
+          }
+        };
+        new Function('window', 'navigator', 'GPUBufferUsage', 'GPUMapMode', 'console', sync)(win, nav, {}, {}, { warn: function () {} });
+        st.G = win.TrioGPU;
+        return st;
+      }
+      function cell(st) {
+        try {
+          return st.G.runCell('resting', 0, 5, 0, 100, 0.9, 600, 2, null);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+      function rho(st) {
+        try {
+          return st.G.runRho(0, 0, 0, 100, 0.9, 600);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+
+      // a good run: one trial has a negative corner in each of its windows, one trial has one
+      var good = load(function (run, f) {
+        if (run !== 2) return;
+        for (var w = 0; w < 5; w++) f[w * 3] = -1;
+        f[5 * 3 + 1] = -1;
+      });
+      T.eq('good · init takes the GPU', good.G.init(), true);
+      var c = cell(good);
+      T.eq('good · the negative windows', JSON.stringify(c.negCount), JSON.stringify({ o2: 5, h10: 1, verity: 0 }));
+      T.eq('good · all windows are counted', JSON.stringify(c.negTot), JSON.stringify({ o2: 500, h10: 500, verity: 500 }));
+      T.eq(
+        'good · the empty and the thin trials',
+        JSON.stringify([c.medNone, c.medThin]),
+        JSON.stringify([
+          { o2: 1, h10: 0, verity: 0 },
+          { o2: 0, h10: 1, verity: 0 }
+        ])
+      );
+      T.eq('good · the ρ leg', JSON.stringify(rho(good)), JSON.stringify({ neg: 0, count: 100 }));
+      T.eq('good · the lane stays ready', JSON.stringify([good.G.ready, good.G.why, good.G.init(), good.asked]), JSON.stringify([true, 'ok', true, 1]));
+
+      // a buffer that the shader did not write
+      var zeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      zeros.G.init();
+      T.eq('🔴 zeros · the cell throws with the count', cell(zeros), 'THROWS 500 of 500 windows did not run on the GPU');
+      T.eq(
+        '🔴 zeros · the lane is not ready, and the reason stays',
+        JSON.stringify([zeros.G.ready, zeros.G.why]),
+        JSON.stringify([false, 'the last GPU run failed: 500 of 500 windows did not run on the GPU'])
+      );
+      T.eq('zeros · the old device is released', zeros.destroyed, 1);
+      T.eq('zeros · a call before a new init throws the reason', rho(zeros).indexOf('THROWS WebGPU is not ready: the last GPU run failed'), 0);
+      T.eq('🔴 zeros · the next run asks for a device again', JSON.stringify([zeros.G.init(), zeros.asked, zeros.G.why]), JSON.stringify([true, 2, 'ok']));
+
+      var rhoZeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      rhoZeros.G.init();
+      T.eq('🔴 zeros · the ρ leg throws too', rho(rhoZeros), 'THROWS 100 of 100 windows did not run on the GPU');
+
+      // one bad value in a good buffer, in each corner and of each kind
+      [0, NaN, Infinity].forEach(function (bad) {
+        [0, 1, 2].forEach(function (k) {
+          var one = load(function (run, f) {
+            if (run === 2) f[77 * 3 + k] = bad;
+          });
+          one.G.init();
+          T.eq('🔴 one window with ' + bad + ' in corner ' + k, cell(one), 'THROWS 1 of 500 windows did not run on the GPU');
+        });
+      });
+
+      // a lost device, and no adapter at the next run
+      var lost = load(function (run) {
+        if (run === 2) throw new Error('mapping aborted');
+      });
+      lost.G.init();
+      T.eq('lost in a run · the run throws', cell(lost), 'THROWS mapping aborted');
+      lost.grant = false;
+      T.eq('🔴 lost · the next init fails, so the page takes the CPU pool', JSON.stringify([lost.G.init(), lost.G.ready, lost.G.why]), JSON.stringify([false, false, 'no WebGPU adapter granted']));
+
+      var idle = load(function () {});
+      idle.G.init();
+      idle.lose[0]({ message: 'driver reset' });
+      T.eq('🔴 lost between two runs · the notice is enough', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([false, 'device lost: driver reset']));
+      T.eq('lost · a new device comes', idle.G.init(), true);
+      idle.lose[0]({ message: 'late notice' });
+      T.eq('a late notice of the old device does not stop the new one', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([true, 'ok']));
+
+      var smoke = load(function (run, f) {
+        if (run === 1) f.fill(0);
+      });
+      T.eq('zeros in the start test · no GPU lane', JSON.stringify([smoke.G.init(), smoke.G.why]), JSON.stringify([false, 'smoke test threw: 256 of 256 windows did not run on the GPU']));
+
+      // the page: the lane is chosen one time in a run, and the figures keep the name of their lane
+      var flat = page.replace(/\s+/g, ' ');
+      T.eq('🔴 a run chooses its lane one time', flat.split('await TrioGPU.init()').length - 1, 1);
+      var lane = new Function('TrioGPU', 'ranLane', 'window', page.slice(page.indexOf('  window.__trioLane = '), page.indexOf('  window.__trioRunSync = ')) + '\nreturn window.__trioLane();');
+      T.eq('🔴 a device lost after the run does not rename its lane', lane({ ready: false }, 'webgpu', {}), 'webgpu');
+      T.eq('before a run the device answers', JSON.stringify([lane({ ready: true }, null, {}), lane({ ready: false }, null, {})]), JSON.stringify(['webgpu', 'cpu-pool']));
+      T.ok('the GPU lane is named after the result is built', /assembleResult\(dyn, rest, rhoS, real\); if \(GPU_OK\) ranLane = 'webgpu';/.test(flat));
+    });
+
     group('sensor-trio pages · the worker sends its full answer, a companion is kept, and a resume mixes no two sweeps (Avocet #26088)', 'sensor-trio · power-repairs', function (T) {
       var S = env.sources || {},
         src = S['sensor-trio-power-analysis.js'],

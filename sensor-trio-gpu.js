@@ -189,6 +189,19 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
     _initTried = false,
     _why = 'not initialised';
 
+  /* A device that failed gives no second answer. `ready` goes false, `why` keeps the reason, and the
+     next run may ask for a new device. A late notice from an older device changes nothing. */
+  function _drop(dev, reason) {
+    if (!_dev || _dev !== dev) return;
+    _dev = null;
+    _pipe = null;
+    _initTried = false;
+    _why = reason;
+    try {
+      dev.destroy?.();
+    } catch (_) {}
+  }
+
   async function init() {
     if (_initTried) return !!_dev;
     _initTried = true;
@@ -237,6 +250,7 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
       }
 
       _dev = dev;
+      dev.lost?.then((info) => _drop(dev, 'device lost: ' + ((info && (info.message || info.reason)) || 'no reason given')));
 
       // Smoke test: the shader must actually RECOVER the planted sigma on a small resting
       // cell. This is what turns "a pipeline was created" into "the GPU is producing real
@@ -262,6 +276,8 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
         return false;
       }
 
+      if (_dev !== dev) return false; // lost after the smoke test; `why` has the reason
+
       const i = adapter.info || {};
       _why = 'ok' + (i.vendor ? ' (' + i.vendor + (i.architecture ? '/' + i.architecture : '') + ')' : '');
       return true;
@@ -275,6 +291,27 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
 
   // one dispatch → Float32Array of 3 sigmas per window (-1 = non-positive variance)
   async function _dispatch(nWin, opts) {
+    const dev = _dev;
+    if (!dev) throw new Error('WebGPU is not ready: ' + _why);
+    try {
+      const sig = await _runWindows(nWin, opts);
+      /* §∅ — the shader writes a positive sigma or -1, and never 0. A 0 or a value that is not finite
+         is a window that did not run, and the callers would count it as a negative variance. */
+      let dead = 0;
+      for (let b = 0; b < sig.length; b += 3) {
+        if (!_ran(sig[b]) || !_ran(sig[b + 1]) || !_ran(sig[b + 2])) dead++;
+      }
+      if (dead) throw new Error(`${dead} of ${nWin} windows did not run on the GPU`);
+      return sig;
+    } catch (e) {
+      _drop(dev, 'the last GPU run failed: ' + ((e && e.message) || e));
+      throw e;
+    }
+  }
+
+  const _ran = (v) => v !== 0 && Number.isFinite(v);
+
+  async function _runWindows(nWin, opts) {
     const { regime, rho, N, t0, winSec, ar1, stream } = opts;
     const dyn = regime === 'dynamic';
     const b = Math.sqrt(1 - ar1 * ar1);
