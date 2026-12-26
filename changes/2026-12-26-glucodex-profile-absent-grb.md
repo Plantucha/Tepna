@@ -10,3 +10,6 @@ bias against the lab A1c. The score, the two lab checks and the data confidence 
 reason or the tier text names the absent metric. The hero prints a dash and does not throw. The block
 of refused days counts its list, states a different stored count, says when a day has no reason, and
 prints a key that is no calendar day as it is.
+
+The range tiles and the CV tile print a dash for an absent share. Time Below printed `0%` and Time Above
+printed `0.0%`, because two absent parts gave the sum 0.

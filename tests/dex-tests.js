@@ -1726,6 +1726,57 @@
       T.ok('a withheld summary value is a blank cell, not the token `null`', sum.indexOf('null') < 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
       T.ok('…and the row is still there with its unit', sum.indexOf('Mean glucose,,mg/dL') >= 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
 
+      /* 3b · THE RANGE TILES. A record with no analysed cell carries `null` in each share, and
+         `null + null` is 0, so the tile printed `0%` below range and graded the absence. */
+      var tileOf = function (label) {
+        var cut = String(els.kpiGrid.innerHTML).split(label)[1] || '';
+        return cut.slice(0, 260).replace(/<[^>]*>/g, ' ');
+      };
+      var rK = fixture();
+      rK.tir = { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null };
+      rK.titr = null;
+      rK.cv = null;
+      box.__fixture = rK;
+      cap.runPipeline({});
+      var kpiHtml = els.kpiGrid.innerHTML;
+      ['Time in Range', 'Tight Range', 'Time Below', 'Time Above'].forEach(function (l) {
+        T.ok('an absent share prints a dash in the tile ' + l, tileOf(l).indexOf('\u2014') >= 0 && !/\b0(\.0)?%/.test(tileOf(l)), JSON.stringify(tileOf(l)));
+      });
+      T.ok('…and no tile prints the token `null`', kpiHtml.indexOf('null%') < 0, 'null% on the page');
+      box.__fixture = fixture();
+      cap.runPipeline({});
+      T.ok('CONTROL · measured shares print their sums', /2\.6%/.test(tileOf('Time Below')) && /19\.0%/.test(tileOf('Time Above')), JSON.stringify([tileOf('Time Below'), tileOf('Time Above')]));
+
+      /* 3c · THE LAB A1c SHIFT. With no mean there is no bias, so the trace is not analysed again. */
+      var realAnalyze = box.GLUDSP.analyze,
+        realProfile = box.GLUProfile;
+      var shifts = function (mean) {
+        var seen = [];
+        var f = fixture();
+        f.mean = mean;
+        box.GLUDSP.analyze = function (_p, _g, o) {
+          seen.push(o && o.biasOffset != null ? o.biasOffset : 'none');
+          return f;
+        };
+        box.GLUProfile = {
+          getProfile: function () {
+            return { calib: true, a1c: 7 };
+          },
+          render: function () {}
+        };
+        try {
+          cap.runPipeline({});
+        } finally {
+          box.GLUDSP.analyze = realAnalyze;
+          box.GLUProfile = realProfile;
+        }
+        return seen.join();
+      };
+      T.eq('an absent mean asks for no shift of the trace', shifts(null), 'none');
+      T.eq('CONTROL · a measured mean asks for the shift to the lab value', shifts(132), 'none,22');
+      box.__fixture = fixture();
+      cap.runPipeline({});
+
       /* 4 · THE QUALITY CARD (glucodex-app.js:696). A MEASURED 0 active minutes is not a refusal: the
          sub-line must describe the span, not claim the rate was never measured. */
       var rQ = fixture();
@@ -93851,7 +93902,7 @@
         var day = function (k) {
           return /font-weight:600">([^<]*)</.exec(UI.refusedDays({ count: 1, days: [{ day: k, n: 1, reason: 'no-tir' }] }, 1))[1];
         };
-        T.eq('a key that is no calendar day prints as it is', [day('2026-13-45'), day('2026-2-30')].join(' '), '2026-13-45 2026-2-30');
+        T.eq('a key that is no calendar day prints as it is', [day('2026-13-45'), day('2026-2-30'), day('2026-13-5')].join(' '), '2026-13-45 2026-2-30 2026-13-5');
         T.ok('CONTROL · a real key prints as a date', day('2026-2-28') !== '2026-2-28' && /28/.test(day('2026-2-28')), day('2026-2-28'));
       }
 

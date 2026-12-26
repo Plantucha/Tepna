@@ -533,7 +533,7 @@ import './glucodex-profile.js';
       `<span>window <b>${fmt(t0)} – ${fmt(t1)}</b></span><span>span ${spanH < 24 ? spanH.toFixed(1) + ' h' : (spanH / 24).toFixed(1) + ' d'}</span><span>${((N * cad) / 1440).toFixed(1)} d total</span>`;
   }
 
-  const sevTIR = (v) => (v >= 70 ? 'ok' : v >= 50 ? 'warn' : 'bad');
+  const sevTIR = (v) => (v == null ? 'neutral' : v >= 70 ? 'ok' : v >= 50 ? 'warn' : 'bad');
 
   function renderContext(r) {
     const tierColor = { partial: 'warn', 'multi-day': 'ok', agp: 'ok' }[r.tier] || 'neutral';
@@ -596,7 +596,10 @@ import './glucodex-profile.js';
   }
 
   function renderKPI(r) {
-    const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
+    // ∅ `null + null` is 0, so an absent part gives no sum: the tile prints a dash, never `0%`
+    const partSum = (a, b) => (a == null || b == null ? null : a + b);
+    const below = partSum(r.tir.tbr1, r.tir.tbr2),
+      above = partSum(r.tir.tar1, r.tir.tar2);
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
       {
@@ -629,11 +632,11 @@ import './glucodex-profile.js';
       });
     const items = personalized.concat([
       { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: bandOf('mean', r.mean) },
-      { l: 'Time in Range', v: r.tir.tir + '%', sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
-      { l: 'Tight Range', v: r.titr + '%', sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad' },
+      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
+      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
       {
         l: 'Time Below',
-        v: hypo + '%',
+        v: UI.pctText(below == null ? null : +below.toFixed(1)),
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
         sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
@@ -641,11 +644,11 @@ import './glucodex-profile.js';
       },
       {
         l: 'Time Above',
-        v: (r.tir.tar1 + r.tir.tar2).toFixed(1) + '%',
+        v: above == null ? '—' : above.toFixed(1) + '%',
         sub: window.GluDisp.cmp('>', 180) + ' · goal <25',
         s: window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2)
       },
-      { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: bandOf('cv', r.cv) },
+      { l: 'CV', v: UI.pctText(r.cv), sub: '<36 stable', s: bandOf('cv', r.cv) },
       { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: bandOf('sd', r.sd) },
       {
         l: 'MAGE',
@@ -1743,7 +1746,7 @@ import './glucodex-profile.js';
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
-      ['TITR 70–140', r.titr, '%', '—', r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad', 'Time in tight range (2023 consensus)'],
+      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range (2023 consensus)'],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
         'TBR 54–69',
