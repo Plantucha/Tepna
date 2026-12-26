@@ -88,6 +88,10 @@ export function survivorsOf(sweep, file) {
   if (!sweep || typeof sweep !== 'object') return { why: 'the sweep is not an object' };
   let rec = sweep;
   if (!Array.isArray(sweep.survivors) && Array.isArray(sweep.files)) {
+    if (!file && sweep.files.length > 1) {
+      const names = sweep.files.map((f) => (f && f.file) || '(no name)');
+      return { why: `the sweep holds ${names.length} files, so pass --file with one of: ${names.join(', ')}` };
+    }
     rec = file ? sweep.files.find((f) => f && f.file === file) : sweep.files[0];
     if (!rec && sweep.files.length === 1 && sweep.files[0] && !sweep.files[0].file) rec = sweep.files[0];
     if (!rec) return { why: `the sweep holds no record of ${file || 'any file'}` };
@@ -122,6 +126,18 @@ export function resolveRanges(src, names) {
   return { ranges, unresolved };
 }
 
+/* What the report says when no survivor is invisible. A survivor with no line is in neither count, so
+   with one of those the coverage is not known to be complete. */
+export function closing(c, noLine) {
+  if (!c.total) return 'the sweep lists no survivor with a line, so this run says nothing about the battery.';
+  if (noLine) return `every survivor with a line is inside some family. ${noLine} survivor(s) have no line, so the coverage is not known to be complete.`;
+  return 'every survivor is inside some family — coverage is complete for this sweep.';
+}
+
+/* A survivor outside every range is not proven to be at the top level: a method has no declaration this
+   file reads, and an ambiguous name has no single range. */
+export const NO_PLACE = '(in no function this report can place)';
+
 /* Attribute the invisible survivors to their INNERMOST enclosing function, so the report names what
    to write a family for rather than just counting the hole. */
 export function attribute(src, mutants, fnNames) {
@@ -129,19 +145,23 @@ export function attribute(src, mutants, fnNames) {
   const out = new Map();
   for (const m of mutants) {
     const inside = ranges.filter((r) => m.line >= r.start && m.line <= r.end).sort((a, b) => a.end - a.start - (b.end - b.start));
-    const k = inside.length ? inside[0].fn : '(top level)';
+    const k = inside.length ? inside[0].fn : NO_PLACE;
     out.set(k, (out.get(k) || 0) + 1);
   }
   return [...out.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-/* Every `function NAME(` in the file — the candidate set to attribute against. Deliberately naive and
-   deliberately OVER-inclusive: a name that is not a real function simply never matches a range. */
+/* Every name with a declaration that `functionRange` reads: `function NAME(` and `const NAME = ` before
+   an arrow or a function. Deliberately naive and OVER-inclusive: a name that is not a real function
+   simply never matches a range. */
 export function declaredFunctions(src) {
   const names = [];
+  const decl = /(?:^|[^\w$.])(?:function\s+([\w$]+)\s*\(|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|\(|[\w$]+\s*=>))/g;
   for (const line of String(src || '').split('\n')) {
-    const m = line.match(/(?:^|[^\w$.])function\s+(\w+)\s*\(/);
-    if (m && !names.includes(m[1])) names.push(m[1]);
+    for (const m of line.matchAll(decl)) {
+      const name = m[1] || m[2];
+      if (!names.includes(name)) names.push(name);
+    }
   }
   return names;
 }
@@ -201,7 +221,20 @@ if (IS_MAIN && has('--selftest')) {
       ),
     JSON.stringify(att2)
   );
-  ok('a line in no function is attributed to (top level)', attribute(SRC, S(99), declaredFunctions(SRC))[0][0] === '(top level)');
+  ok('a line in no function is not given to one', attribute(SRC, S(99), declaredFunctions(SRC))[0][0] === NO_PLACE);
+  const ARROWS = ['const f = (a) => {', '  const y = a;', '  return y;', '};', 'let g = async function (a) {', '  return a;', '};', 'const h = a => a + 1;'].join('\n');
+  ok(
+    'a survivor in an arrow or a function expression gets its name',
+    JSON.stringify(attribute(ARROWS, S(2, 6, 8), declaredFunctions(ARROWS)).sort()) === '[["f",1],["g",1],["h",1]]',
+    JSON.stringify(attribute(ARROWS, S(2, 6, 8), declaredFunctions(ARROWS)))
+  );
+  const TWICE = 'function d() {\n  return 1;\n}\nfunction d() {\n  return 2;\n}';
+  ok('a survivor in an ambiguous function is not called top level', attribute(TWICE, S(2), declaredFunctions(TWICE))[0][0] === NO_PLACE && !/top level/.test(NO_PLACE));
+
+  const full = coverage(S(5), [{ fn: 'a', start: 1, end: 10 }]);
+  ok('coverage is not complete while a survivor has no line', !/is complete/.test(closing(full, 1)) && /1 survivor\(s\) have no line/.test(closing(full, 1)), closing(full, 1));
+  ok('CONTROL: with a line on each survivor it is complete', /is complete/.test(closing(full, 0)));
+  ok('no survivor with a line ⇒ nothing about the battery', /says nothing/.test(closing(coverage([], []), 2)));
 
   /* The sweep reader: a list that is absent and a list that is empty are two facts. */
   ok('no survivor list ⇒ a reason, never an empty list', /no survivor list/.test(survivorsOf({ file: 'x.js' }).why || ''), JSON.stringify(survivorsOf({ file: 'x.js' })));
@@ -221,6 +254,8 @@ if (IS_MAIN && has('--selftest')) {
       }
     ]
   };
+  ok('several files and no --file ⇒ a refusal that names them', /holds 2 files.*a\.js, b\.js/.test(survivorsOf(multi, '').why || ''), JSON.stringify(survivorsOf(multi, '')));
+  ok('CONTROL: one file needs no --file', survivorsOf({ files: [multi.files[1]] }, '').file === 'b.js');
   ok('--file picks its own record, and only its survivors', JSON.stringify(survivorsOf(multi, 'b.js').survivors.map((m) => m.line)) === '[2]', JSON.stringify(survivorsOf(multi, 'b.js')));
   ok('…and a file the sweep does not hold is refused', /no record of c\.js/.test(survivorsOf(multi, 'c.js').why || ''));
   const nl = survivorsOf({ survivors: [{ line: 5 }, { op: 'x' }] });
@@ -278,10 +313,10 @@ if (IS_MAIN && !has('--selftest')) {
     const rows = attribute(src, c.invisibleMutants, declaredFunctions(src));
     for (const [fn, n] of rows.slice(0, 20)) console.log(`    ${String(n).padStart(4)}  ${fn}`);
     if (rows.length > 20) console.log(`    … ${rows.length - 20} more function(s) of ${rows.length}`);
-  } else if (!c.total) {
-    console.log('  the sweep lists no survivor with a line, so this run says nothing about the battery.');
+    const twice = resolveRanges(src, declaredFunctions(src)).unresolved.filter((u) => u.why === 'ambiguous');
+    if (twice.length && rows.some(([fn]) => fn === NO_PLACE)) console.log(`  ⚠ declared more than once, so not placed: ${twice.map((u) => u.fn).join(', ')}`);
   } else {
-    console.log('  every survivor is inside some family — coverage is complete for this sweep.');
+    console.log('  ' + closing(c, read.noLine));
   }
   /* Non-zero exit when a MAJORITY is invisible: that is not a report, it is a defect in the battery,
      and it should be able to fail something. */
