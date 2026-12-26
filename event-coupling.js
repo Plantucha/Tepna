@@ -15,9 +15,15 @@
  * Two frequent event streams co-occur BY CONSTRUCTION. A raw co-occurrence rate is therefore not
  * evidence of anything: on the real corpus the dominant class's raw co-occurrence looks like a
  * finding and is not one. That lesson stands — but note that §M1's *positive* result (a rare class
- * at ×3.3–10) was itself an ARTIFACT of a broken null and is RETRACTED. Fully corrected (wrapping
- * null + coverage + power), NO event class couples above chance. A chance baseline only protects
- * you if the baseline is right; three separate defects below each fooled it in turn.
+ * at ×3.3–10) was itself an ARTIFACT of a broken null and is RETRACTED. A chance baseline only
+ * protects you if the baseline is right; three separate defects below each fooled it in turn.
+ *
+ * ── What the last run on real nights can say: NOT that nothing couples ───────────────────────────
+ * The run of 2026-07-12 used the corrected test (wrapping null + coverage + power), and it found no
+ * event class above chance. THE CLOCKS OF THAT RUN WERE NOT ALIGNED.
+ * `CROSS-DEVICE-CLOCK-SKEW-2026-07-29` later found a large offset between the CPAP and the other
+ * devices, and such an offset hides a true link. No result on aligned stamps is on record
+ * (2026-12-26), so the question is open. `tools/cpap-oxy-couple.mjs` applies the measured shift.
  *
  * ── The null: CIRCULAR time-shift surrogates ────────────────────────────────────────────
  * Displace every A event by ±5–15 min and re-measure. This preserves both streams' marginal
