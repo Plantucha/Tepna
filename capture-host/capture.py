@@ -620,7 +620,8 @@ _OXYII_RESTARTS: dict[str, list[float]] = {}  # addr -> monotonic times of recen
 _OXYII_STORMS: dict[str, list[float]] = {}  # addr -> monotonic times of declared storms
 _OXYII_HOLD_UNTIL: dict[str, float] = {}  # addr -> monotonic deadline of the current hold
 _OXYII_RESTART_TOTAL: dict[str, int] = {}  # addr -> restarts seen this process (never pruned)
-_PROC_START_MONO = _time.monotonic()  # the epoch _OXYII_RESTART_TOTAL counts from
+# The epoch _OXYII_RESTART_TOTAL counts from, and the start of each retry rate window (_RETRY_SINCE).
+_PROC_START_MONO = _time.monotonic()
 
 
 def oxyii_restart_storm(
@@ -3301,7 +3302,10 @@ _RETRY_JITTER = 0.10
 _RECONNECT_BUDGET_PER_HOUR = 20.0  # VIGIL-OVERNIGHT-FINDINGS P2.1 — a requirement, not a preference
 _RETRY_RATE_WINDOW_S = 3600.0  # the budget is stated per hour, so the window that judges it is an hour
 _RETRY_STAMPS: "dict[str, list[float]]" = {}  # device -> monotonic stamps of ERROR backoffs, pruned
-_RETRY_SINCE: dict[str, float] = {}  # device -> monotonic ts of its first error backoff (see below)
+# device -> the monotonic start of its rate window. The value is `_PROC_START_MONO`, the moment from
+# which each error backoff got a stamp. The KEY is written at the first error backoff of the device,
+# so a device with no backoff has no entry and stays out of the report.
+_RETRY_SINCE: dict[str, float] = {}
 _RETRY_ALERTED: dict[str, float] = {}  # device -> monotonic ts of the last budget warning
 
 
@@ -3315,8 +3319,10 @@ def retry_rate_per_hour(
     attempts and an unknown rate — extrapolating a partial window would alert on every daemon start,
     which is the fastest way to teach an operator to ignore this warning. A rate nobody has observed for
     a full hour is NOT MEASURED, and §∅ says an unmeasured value is null rather than a plausible number.
-    `observing_since` is the device's FIRST error backoff, which is a lower bound on when watching
-    began: it can only make this function say "not yet", never make it alert early."""
+    `observing_since` is the start of the PROCESS (`_PROC_START_MONO`): each error backoff from that
+    moment has a stamp, so the window is covered one window after the start. It was the first error
+    backoff of the device before. A device that was quiet for ten hours then had no rate and no warning
+    for the first hour of its first storm, which is the hour that the warning is for."""
     if now - observing_since < window_sec:
         return None
     cut = now - window_sec
@@ -3367,7 +3373,7 @@ def retry_rate_report(
     is the figure an operator wants after a bad night ends.
 
     `since` is the authority for which devices appear, not `stamps`: the two are written in one block
-    at the single backoff site, and this one is the lower bound on when watching began — the quantity
+    at the single backoff site, and this one holds the moment that watching began — the quantity
     the rate needs. Reading the union instead would add a branch no caller can reach."""
     out = {}
     for dev, observing_since in sorted(since.items()):
@@ -3419,7 +3425,9 @@ async def _retry_sleep(name: str, delay: float, why: str, attempt: int) -> float
         _st = _RETRY_STAMPS.setdefault(name, [])
         _st.append(_mono)
         _st[:] = [t for t in _st if t > _mono - _RETRY_RATE_WINDOW_S]
-        _over = retry_budget_alert(_st, _mono, _RETRY_SINCE.setdefault(name, _mono), _RETRY_ALERTED.get(name))
+        _over = retry_budget_alert(
+            _st, _mono, _RETRY_SINCE.setdefault(name, _PROC_START_MONO), _RETRY_ALERTED.get(name)
+        )
         if _over is not None:
             _RETRY_ALERTED[name] = _mono
             log.warning(
