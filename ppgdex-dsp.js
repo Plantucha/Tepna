@@ -1346,6 +1346,34 @@
     return out;
   }
 
+  /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relSec` follows the device counter through a backward
+     step, and it follows the host through a forward step when both sides hold enough anchors. `row` holds both steps
+     of its interval. When the device step is sane and the host step is not, the host clock was set, and
+     the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
+     amount, summed in file order; the position is the stamp less the shift.
+     A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
+     the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
+     from the start of the stream, agrees. A row with a step missing keeps its stamp.
+     At a device step the parser puts the axis back on the host, so the shift ends there. */
+  function _ppgSeamPos(row, shift, startMs, t0Ms, relSec, N) {
+    const pos = row.tMs - shift,
+      dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
+    if (dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS) return { pos: row.tMs, shift: 0 };
+    const step = pd - dev,
+      moved = pos - step;
+    if (Math.abs(step) <= PPG_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
+    if (step > 0) {
+      // a forward host step that the axis took leaves a hole as long as the step before this stamp
+      let k = 0;
+      while (k < N && t0Ms + relSec[k] * 1000 < pos) k++;
+      if (k > 0 && k < N && (relSec[k] - relSec[k - 1]) * 1000 > step / 2) return { pos: pos, shift: shift };
+    }
+    if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= PPG_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
+    return { pos: moved, shift: shift + step };
+  }
+
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN SAMPLE AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording: `t0Ms` + `relSec[i]` is the one
      axis a seam does not break (the host anchored it), and a seam lands on the FIRST SAMPLE AT OR
@@ -1370,8 +1398,9 @@
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
     const stamps = [];
+    let shift = 0;
     for (let i = 0; i < recordedSeams.length; i++) {
-      const tMs = recordedSeams[i] && recordedSeams[i].tMs;
+      let tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
         continue;
@@ -1383,6 +1412,9 @@
          it, so the record is one stretch. `startMs` is the first sample of the WHOLE record; an
          edge object of an older build has none and keeps its former reading. */
       const startMs = edgeMs ? (isFinite(edgeMs.startMs) ? edgeMs.startMs : null) : t0Ms + relSec[0] * 1000;
+      const at = _ppgSeamPos(recordedSeams[i], shift, startMs, t0Ms, relSec, N);
+      tMs = at.pos;
+      shift = at.shift;
       if (startMs != null && tMs < startMs) {
         out.unplaced++;
         out.beforeStart++;
