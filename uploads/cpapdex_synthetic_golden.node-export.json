@@ -93,6 +93,8 @@
     "eveObservedSessions": 1,
     "nEventsOffMaskOn": 0,
     "nEventsOffMaskOnSessions": 1,
+    "nAhiOffMaskOn": 0,
+    "nReraOffMaskOn": 0,
     "nAnnotationsUnknown": 0,
     "annotationsUnknownTexts": [],
     "residualAHIReason": null,

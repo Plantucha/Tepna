@@ -703,7 +703,8 @@
         // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
         var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
         concordance = v.verdict;
-        concNote = v.note + ' (borrowed oximetry)';
+        var offMask = global.CpapFusion.offMaskText(night.metrics);
+        concNote = v.note + ' (borrowed oximetry)' + (offMask ? ' — ' + offMask : '');
       } else if (oxi.valuesReason)
         /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
            night the borrowed record actually covers, so a reader can tell "nothing shared" from a

@@ -5378,14 +5378,14 @@
           '["OA","H"]'
         );
 
-        /* every event off the runs is a DISCONTINUITY between what the scorer read and what the mask
-         covered, so the four indices refuse and name it. `0.00` here would read as a clean night. */
+        /* Board #26395 replaces batch 191 S3 here: the minutes on the mask had a scorer, and it found
+         no event there, so 0 is a measurement. The event off the mask is a count beside it. */
         var evAllOff = mk({}, [outside]);
-        T.eq('S3 · a set whose every event falls off the runs publishes no AHI', JSON.stringify(evAllOff.metrics.residualAHI), 'null');
-        T.eq('S3 · …nor any of the other three indices', JSON.stringify([evAllOff.metrics.obstructiveIndex, evAllOff.metrics.centralIndex, evAllOff.metrics.hypopneaIndex]), '[null,null,null]');
-        T.eq('S3 · …and names that fact rather than the absent lane or the absent hours', evAllOff.metrics.residualAHIReason, 'events-outside-mask-on');
+        T.eq('CD-3 · a set whose every event falls off the runs keeps the measured 0', evAllOff.metrics.residualAHI, 0);
+        T.eq('CD-3 · …and so do the other three indices', [evAllOff.metrics.obstructiveIndex, evAllOff.metrics.centralIndex, evAllOff.metrics.hypopneaIndex], [0, 0, 0]);
+        T.eq('CD-3 · …with no reason, because no index is absent', evAllOff.metrics.residualAHIReason, null);
         T.eq('S3 · the off-run count states how many were scored', evAllOff.metrics.nEventsOffMaskOn, 1);
-        T.eq('S3 · and the refused index still records the event it refused', evAllOff.nEvents, 1);
+        T.eq('CD-3 · and the session still records the event that the index does not hold', evAllOff.nEvents, 1);
 
         /* an event with no stamp of any kind decides nothing: it is neither inside nor outside, and
          it never withholds an index the inside events earned. */
@@ -5401,8 +5401,8 @@
         T.eq('S3 · the night hypopnea index reads 0, as the session does', nmMixed.hypopneaIndex, 0);
         T.eq('S3 · the night carries the pooled off-run count and its population', JSON.stringify([nmMixed.nEventsOffMaskOn, nmMixed.nEventsOffMaskOnSessions]), '[1,1]');
         var nmAllOff = C.nightMetrics([evAllOff]);
-        T.eq('S3 · a night whose every event fell off the runs refuses its AHI', JSON.stringify(nmAllOff.residualAHI), 'null');
-        T.eq('S3 · …with the same token the session wrote', nmAllOff.residualAHIReason, 'events-outside-mask-on');
+        T.eq('CD-3 · a night whose every event fell off the runs keeps the measured 0', [nmAllOff.residualAHI, nmAllOff.nEventsOffMaskOn], [0, 1]);
+        T.eq('CD-3 · …and gives no reason, as the session does', nmAllOff.residualAHIReason, null);
 
         /* a session that measured EXACTLY 0 mask-on hours adds neither side. Its one apnea divided by
          the OTHER session's hours would double this night's AHI — the same inflation an unscored
@@ -5464,9 +5464,11 @@
             return m ? m[1] : 'NONE';
           };
           T.eq(
-            'S3 · the AHI tile explains the off-run refusal in words, not as a bare token',
-            kpiSub(CR.renderKPIs({ metrics: { residualAHI: null, residualAHIReason: 'events-outside-mask-on', usageHours: 0.111 }, therapyHours: 6, t0Ms: T0, sessions: [] })),
-            'every scored event falls outside the mask-on runs, so no event sits over the measured hours (events-outside-mask-on)'
+            'CD-3 · the AHI tile states the events off the mask beside the measured 0',
+            kpiSub(
+              CR.renderKPIs({ metrics: { residualAHI: 0, eveObservedHours: 5, usageHours: 5, nEventsOffMaskOn: 1, nAhiOffMaskOn: 1, nReraOffMaskOn: 0 }, therapyHours: 6, t0Ms: T0, sessions: [] })
+            ),
+            'device-scored over 5.00 h the event lane scored \u00b7 1 apnea or hypopnea event off the mask, not in the index'
           );
           T.eq(
             'S3 · a token the dictionary does not hold still prints verbatim, never a borrowed story',
@@ -91206,13 +91208,40 @@
             metrics: { reraIndex: null, reraIndexReason: reason, reraIndexSource: null }
           };
         };
+        /* The witness is the record, and the zero is the night's own: day 0 of this fixture reads
+           `RIN` 2.5, so it publishes no zero. `withRin` sets that one day and keeps a second day
+           above 0 as the witness. */
+        var withRin = function (rin) {
+          return [
+            { dateMs: s[0].dateMs, deviceRera: rin },
+            { dateMs: s[0].dateMs - 5 * 86400000, deviceRera: 1 }
+          ];
+        };
+        var reraOf = function (n) {
+          return [n.metrics.reraIndex, n.metrics.reraIndexReason, n.metrics.reraIndexSource];
+        };
         var nRW = mkRera('rera-capability-unwitnessed');
-        C.attachStrSummary([nRW], s);
-        T.ok(
-          'a scored night with no RERA annotation publishes the device-witnessed zero',
-          nRW.metrics.reraIndex === 0 && nRW.metrics.reraIndexSource === 'device-witnessed-zero' && nRW.metrics.reraIndexReason === null && nRW.deviceReraWitnessed === true,
-          JSON.stringify([nRW.metrics.reraIndex, nRW.metrics.reraIndexSource, nRW.metrics.reraIndexReason, nRW.deviceReraWitnessed])
-        );
+        C.attachStrSummary([nRW], withRin(0));
+        T.eq('RIN 0 on the night, witnessed elsewhere ⇒ the device-witnessed zero', reraOf(nRW), [0, null, 'device-witnessed-zero']);
+        T.eq('…and the witness flag is set', nRW.deviceReraWitnessed, true);
+        var nRP = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRP], s);
+        T.eq('RIN 2.5 on the night ⇒ no zero, and a reason that says the device counted some', reraOf(nRP), [null, 'device-rera-above-zero', null]);
+        T.eq('…and the device value stays in its own field', nRP.deviceRera, 2.5);
+        [null, NaN, -1].forEach(function (bad) {
+          var nRN = mkRera('rera-capability-unwitnessed');
+          C.attachStrSummary([nRN], withRin(bad));
+          T.eq('RIN ' + bad + ' on the night ⇒ null, device-rera-absent', reraOf(nRN), [null, 'device-rera-absent', null]);
+        });
+        var nRD = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRD], withRin(0).slice(1));
+        T.eq('no day record for the night ⇒ null, device-rera-absent', reraOf(nRD), [null, 'device-rera-absent', null]);
+        C.attachStrSummary([nRD], withRin(0));
+        T.eq('a later summary that holds the day answers', reraOf(nRD), [0, null, 'device-witnessed-zero']);
+        C.attachStrSummary([nRD], withRin(null));
+        T.eq('a summary with no RIN for the night takes no answer away', reraOf(nRD), [0, null, 'device-witnessed-zero']);
+        C.attachStrSummary([nRD], withRin(1.5));
+        T.eq('a newer RIN above 0 removes the zero', reraOf(nRD), [null, 'device-rera-above-zero', null]);
         var zeroDays = s.map(function (r) {
           return { dateMs: r.dateMs, deviceRera: 0, sessions: r.sessions };
         });
@@ -92103,8 +92132,49 @@
       T.eq('CONTROL · a fitted run carries no refusal reason', D.buildLongitudinal(adjacentRun).usageTrend7dReason, null);
       /* ∅ Two nights on ONE calendar day give one x, so the fit has no slope to publish. */
       var sameDay = D.buildLongitudinal([risingAt(0, 4), { t0Ms: T0 + 3600000, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 5 }, sessions: [{}] }]);
-      T.eq('∅ two nights on one calendar day publish no slope', sameDay.usageTrend7d, null);
-      T.eq('∅ and the refusal names the calendar day', sameDay.usageTrend7dReason, 'one-calendar-day');
+      T.eq('∅ two records of one night publish no slope', sameDay.usageTrend7d, null);
+      T.eq('∅ and the refusal names the calendar night', sameDay.usageTrend7dReason, 'one-calendar-night');
+      /* 1d · "New" CLEARS THE STATUS LINE. The page has no exported handler, so this leg cuts the handler
+         out of the source and runs it over a stub page. */
+      var appSrc = (env.sources || {})['cpapdex-app.js'] || '';
+      var from = appSrc.indexOf("again.addEventListener('click', function () {");
+      var to = appSrc.indexOf('\n      });', from);
+      if (from < 0 || to < 0) T.ok('"New" handler found in cpapdex-app.js', false, 'the slice found no handler');
+      else {
+        var said = ['Loaded 3 nights'];
+        var cleared = 0;
+        var body = appSrc.slice(appSrc.indexOf('{', from) + 1, to);
+        new Function('clearLoaded', 'global', 'window', 'document', '$', 'input', 'setStatus', body)(
+          function () {
+            cleared++;
+          },
+          {},
+          {},
+          { body: { classList: { remove: function () {} } } },
+          function () {
+            return null;
+          },
+          null,
+          function (m) {
+            said.push(m || '');
+          }
+        );
+        T.eq('CONTROL · "New" clears the loaded nights once', cleared, 1);
+        T.eq('"New" leaves no status message of the nights it removed', said[said.length - 1], '');
+      }
+      /* 1c · THE AXIS IS THE NIGHT, NOT THE MIDNIGHT DAY (board #26395, CD-4). T0 is 22:00. A mask put
+         on at 00:20 belongs to the evening before. */
+      var lateRun = adjacentRun.map(function (n, i) {
+        return i % 2 ? Object.assign({}, n, { t0Ms: n.t0Ms + 140 * 60000 }) : n;
+      });
+      var late = D.buildLongitudinal(lateRun);
+      T.eq('CD-4 · a mask put on at 00:20 every second night keeps the slope and the span', [late.usageTrend7d, late.usageTrend7dSpanDays], [0.1, 7]);
+      var lastLate = D.buildLongitudinal([risingAt(0, 4), risingAt(1 + 140 / 1440, 5)]);
+      T.eq('CD-4 · a late last night is the next night, so 1 h more is 1 h per night over 2 nights', [lastLate.usageTrend7d, lastLate.usageTrend7dSpanDays], [1, 2]);
+      var twoNightsOneDay = D.buildLongitudinal([risingAt(-1 + 130 / 1440, 5), risingAt(110 / 1440, 6)]);
+      T.eq('CD-4 · 00:10 and 23:50 of one date are two nights, and they have a slope', [twoNightsOneDay.usageTrend7d, twoNightsOneDay.usageTrend7dReason], [1, null]);
+      var oneNightTwoDays = D.buildLongitudinal([risingAt(110 / 1440, 5), risingAt(140 / 1440, 6)]);
+      T.eq('CD-4 · 23:50 and 00:20 are one night on two dates, and they have none', [oneNightTwoDays.usageTrend7d, oneNightTwoDays.usageTrend7dReason], [null, 'one-calendar-night']);
       /* ∅ A night with no stamp carries no calendar position, so it never borrows a neighbour's. */
       var noStamp = D.buildLongitudinal([{ t0Ms: null, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 4 }, sessions: [{}] }, risingAt(1, 5)]);
       T.eq('∅ a night with no stamp leaves the fit', noStamp.usageTrend7dNights, 1);
@@ -92175,9 +92245,9 @@
         /* The usage-trend tile states the nights the slope fitted and the calendar span they cover,
            because a slope per night over nights four days apart is not the claim "7d" makes. */
         var spacedHist = CR.renderHistory([risingAt(0, 4), risingAt(4, 4.4), risingAt(8, 4.8)]);
-        T.ok('the usage-trend tile names its fitted nights and calendar span', /3 nights over 9 calendar days/.test(spacedHist), 'the tile stated the slope with no span');
+        T.ok('the usage-trend tile names its fitted nights and calendar span', /3 nights over 9 calendar nights/.test(spacedHist), 'the tile stated the slope with no span');
         var sameDayHist = CR.renderHistory([risingAt(0, 4), { t0Ms: T0 + 3600000, therapyHours: 7.5, nSessions: 1, metrics: { residualAHI: 3, largeLeakPct: 2, usageHours: 5 }, sessions: [{}] }]);
-        T.ok('∅ and it prints the refusal reason rather than a slope', /one-calendar-day/.test(sameDayHist));
+        T.ok('∅ and it prints the refusal reason rather than a slope', /one-calendar-night/.test(sameDayHist));
       } else {
         T.skip('CpapRender.renderHistory', 'cpapdex-render.js not co-loaded in this runner');
       }
@@ -92207,10 +92277,26 @@
         var tabOff = F.cpapFullMetricsTable(offMask(T0));
         var tabWorn = F.cpapFullMetricsTable(worn(T0));
         T.ok('the deep table draws the 2.5 h the mask was ON', /class="fmt-v">2\.50</.test(tabOff), 'it drew the 7.5 h envelope');
-        T.eq('no cell in that table reads 7.50 as the usage VALUE', (tabOff.match(/class="fmt-v">7\.50</g) || []).length, 0);
+        T.ok('the usage row does not read 7.50 as its VALUE', !/Usage Hours<\/td><td class="fmt-v">7\.50</.test(tabOff));
         T.ok('the 4 h CMS grade follows the mask-on figure', /2\.50<\/td><td>hr<\/td><td>≥4<\/td><td><span class="pill pill-yellow">/.test(tabOff), 'the envelope graded it OK');
         T.ok('CONTROL · the worn night draws 6.50 h and keeps its OK', /6\.50<\/td><td>hr<\/td><td>≥4<\/td><td><span class="pill pill-green">/.test(tabWorn));
-        T.ok('both tables still state the envelope, under a recording label', /7\.50 h recorded/.test(tabOff) && /7\.50 h recorded/.test(tabWorn));
+        /* Tern #27232 — the envelope is a second number, so it has its own row and its own badge. */
+        var recRow = function (v) {
+          return env.CpapRegistry.evBadge('recordedHours') + 'Recorded Hours</td><td class="fmt-v">' + v + '</td><td>hr</td>';
+        };
+        T.eq(
+          'both tables state the envelope one time, in its own row with its own badge',
+          [tabOff, tabWorn].map(function (h) {
+            return [h.split(recRow('7.50')).length - 1, /h recorded/.test(h)];
+          }),
+          [
+            [1, false],
+            [1, false]
+          ]
+        );
+        var noRec = offMask(T0);
+        noRec.therapyHours = null;
+        T.ok('∅ no recorded hours draws a dash in that row', F.cpapFullMetricsTable(noRec).indexOf(recRow('—')) > 0);
         /* ∅ A night whose mask-on time went unmeasured refuses the value and names the DSP's own
            reason token. The envelope stays in the note, where it is labelled as a recording. */
         var tabBlank = F.cpapFullMetricsTable(blankNight(T0));
@@ -92218,7 +92304,7 @@
            one, so a bare dash test passes whatever this row draws. */
         T.ok('∅ a night that measured no mask-on time refuses the value', /class="fmt-v">—<\/td><td>hr<\/td><td>≥4</.test(tabBlank), 'the usage row drew a figure');
         T.ok('∅ …and the note carries the reason the DSP recorded', /mask-on unmeasured · no-pressure-channel/.test(tabBlank), 'a borrowed reason is not this one');
-        T.eq('∅ nothing promotes the envelope into that empty cell', (tabBlank.match(/class="fmt-v">7\.50</g) || []).length, 0);
+        T.eq('∅ the envelope stands in its own row and in no other cell', (tabBlank.match(/class="fmt-v">7\.50</g) || []).length, 1);
       } else {
         T.skip('CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
       }
@@ -92295,7 +92381,7 @@
       }
 
       /* Fusion's two call sites, pinned by shape. The envelope keeps exactly one formatter, and it
-         sits under its own `h recorded` label — a bare envelope value would break the equality. */
+         sits in the `recordedHours` row — a bare envelope value would break the equality. */
       var _fus = _srcs['cpapdex-fusion.js'] || '';
       if (!_fus) {
         T.skip('env.sources["cpapdex-fusion.js"]', 'source text not exposed in this runner');
@@ -92304,8 +92390,8 @@
         T.eq('fusion · …and grades the same figure', (_fus.match(/_band\('usageHours', usageH\)/g) || []).length, 1);
         T.eq('fusion · the low-usage flag thresholds the resolver', (_fus.match(/lowUsage: usageH == null \? null : usageH < 2/g) || []).length, 1);
         T.eq(
-          'fusion · every envelope formatter sits under its own recorded label',
-          (_fus.match(/_fmt\(night\.therapyHours, 2\) \+ ' h recorded'/g) || []).length,
+          'fusion · every envelope formatter sits in the recordedHours row',
+          (_fus.match(/r\('recordedHours', 'Recorded Hours', _fmt\(night\.therapyHours, 2\)/g) || []).length,
           (_fus.match(/_fmt\(night\.therapyHours, 2\)/g) || []).length
         );
       }
@@ -92578,17 +92664,26 @@
       });
       T.eq('the CSV head names the span, the mask-on hours and the reason', JSON.stringify(rows[0].slice(0, 5)), '["Date","Recorded h","Mask-on h","Mask-on h absent reason","Sessions"]');
       T.eq('no CSV column is named therapy', therapyHeads.length, 0);
-      T.eq('each row is as wide as the head', JSON.stringify(widths), JSON.stringify([17, 17, 17, 17]));
+      T.eq('each row is as wide as the head', JSON.stringify(widths), JSON.stringify([19, 19, 19, 19]));
       T.eq('a worn night writes both figures and no reason', JSON.stringify(rows[1].slice(1, 5)), '[2,1,null,1]');
       T.eq('an unmeasured night writes the span, an empty mask-on cell and the reason', JSON.stringify(rows[2].slice(1, 5)), '[6.5,null,"no-pressure-channel",2]');
       T.eq('a measured 0 h writes 0', JSON.stringify(rows[3].slice(1, 5)), '[3,0,null,1]');
       T.eq('the later columns keep their order', JSON.stringify([rows[0][5], rows[1][5]]), '["Residual AHI (/hr)",3.2]');
+      var offRow = api.rows([{ t0Ms: null, nSessions: 1, metrics: { residualAHI: 0, nAhiOffMaskOn: 2, nReraOffMaskOn: 1 }, sessions: [] }], null);
+      T.eq(
+        'the two counts off the mask stand beside the AHI, each under its own name',
+        [offRow[0].slice(5, 8), offRow[1].slice(5, 8)],
+        [
+          ['Residual AHI (/hr)', 'AHI events off the mask', 'RERA off the mask'],
+          [0, 2, 1]
+        ]
+      );
       T.eq('an empty night list writes the head alone', api.rows([], null).length, 1);
       /* One row is one night, so an oximetry cell needs one session to describe. */
       var oxs = function (n) {
         var ss = [];
         for (var q = 0; q < n; q++) ss.push({ oximetry: { available: true, odi: 5 + q, t90Pct: 1, spo2Nadir: 88, spo2Mean: 95 } });
-        return api.rows([{ t0Ms: null, nSessions: n + 1, metrics: {}, sessions: ss.concat([{ oximetry: { available: false, reason: 'low-coverage' } }]) }], null)[1].slice(12);
+        return api.rows([{ t0Ms: null, nSessions: n + 1, metrics: {}, sessions: ss.concat([{ oximetry: { available: false, reason: 'low-coverage' } }]) }], null)[1].slice(14);
       };
       T.eq('one session with oximetry fills the cells, and no reason stands', JSON.stringify(oxs(1)), '[5,1,88,95,null]');
       T.eq('two sessions with oximetry leave the cells empty, with the reason', JSON.stringify(oxs(2)), '[null,null,null,null,"more-than-one-session-with-oximetry"]');
@@ -111045,6 +111140,214 @@
        nulled the fallback case too would discard a real measurement, and one that let the BRP MASK
        pressure stand in for PLD's SET pressure would relabel a different quantity (4.57 vs 6.71 cmH₂O
        on that night). ════ */
+    /* ════ Board #26395 — the numerator and the denominator of a night read the same seconds.
+       Made-up signals only: a flow that breathes once each 4 s, so 15 breaths a minute is the known
+       answer, and a pressure lane at 0.5 Hz, so one cell is 2 s. ════ */
+    group('CPAPDex — the breath rate and the events read the mask-on cells (board #26395)', 'cpapdex-dsp · mask-on-denominator · known-answer', function (T) {
+      var D = env.CpapDsp || env.CPAPDSP;
+      T.ok('CpapDsp exposed', !!(D && typeof D.buildSessionFromEdf === 'function'), 'CPAPDex not co-loaded in this runner');
+      if (!D) return;
+      var T0 = Date.UTC(2026, 0, 10, 22, 0, 0),
+        H = 3600;
+      var lane = function (fs, sec, f, dim) {
+        var a = new Float32Array(Math.round(sec * fs));
+        for (var i = 0; i < a.length; i++) a[i] = f(i / fs);
+        return { fs: fs, data: a, dim: dim };
+      };
+      var mk = function (o) {
+        var t0 = o.t0 == null ? T0 : o.t0,
+          maskSec = o.maskSec == null ? o.sec : o.maskSec,
+          flowSec = o.flowSec == null ? o.sec : o.flowSec;
+        var file = function (sec, signals) {
+          return { clock: { t0Ms: t0 }, recDurSec: 60, recordsRead: sec / 60, numRecords: sec / 60, signals: signals };
+        };
+        var press = function (t) {
+          return t < maskSec ? 10 : 0;
+        };
+        var flow = function (t) {
+          return o.flowGap && t >= o.flowGap[0] && t < o.flowGap[1] ? NaN : Math.sin((2 * Math.PI * t) / 4);
+        };
+        return D.buildSessionFromEdf({
+          PLD: file(o.sec, { 'Press.2s': lane(0.5, o.sec, press, 'cmH2O') }),
+          BRP: file(flowSec, { 'Flow.40ms': lane(5, flowSec, flow, 'L/s') }),
+          EVE: {
+            annotations: (o.ev || []).map(function (e) {
+              return { class: e[0], onsetSec: e[1], durSec: 12, tMs: t0 + e[1] * 1000, text: e[0] };
+            })
+          }
+        });
+      };
+      var rate = function (s) {
+        return [s.metrics.breathRate, s.metrics.breathMaskOnSec];
+      };
+      T.eq('CD-2 · CONTROL · both lanes cover the 2 h', rate(mk({ sec: 2 * H })), [15, 7200]);
+      T.eq('CD-2 · a flow lane of 1 h beside a 2 h pressure lane keeps the rate, over 1 h', rate(mk({ sec: 2 * H, flowSec: H })), [15, 3600]);
+      T.eq('CD-2 · a flow lane past the end of the pressure lane adds no breath and no second', rate(mk({ sec: H, flowSec: 2 * H })), [15, 3600]);
+      var gap = mk({ sec: H, flowGap: [600, 1200] });
+      T.ok('CD-2 · a flow gap of 10 min leaves both sides', Math.abs(gap.metrics.breathMaskOnSec - 3000) <= 60 && Math.abs(gap.metrics.breathRate - 15) <= 0.3, JSON.stringify(rate(gap)));
+      var apart = D.detectBreaths(
+        lane(
+          5,
+          600,
+          function (t) {
+            return Math.sin((2 * Math.PI * t) / 4);
+          },
+          'L/s'
+        ),
+        1200,
+        {
+          maskOn: Uint8Array.from({ length: 600 }, function (_, i) {
+            return i >= 300 ? 1 : 0;
+          }),
+          maskFs: 0.5
+        }
+      );
+      T.eq('CD-2 · a mask that came on after the flow ended gives no rate', [apart.breathRate, apart.breathMaskOnSec], [null, 0]);
+      T.ok('CD-2 · …and the reason does not say that the mask was never on', /^no flow sample while the mask was on/.test(apart.breathRateReason), apart.breathRateReason);
+      var nHalf = D.buildNight([mk({ sec: 2 * H, flowSec: H }), mk({ t0: T0 + 3 * H * 1000, sec: H })]);
+      T.eq('CD-2 · the night adds the same seconds', [nHalf.metrics.breathRate, nHalf.metrics.breathMaskOnSec, nHalf.metrics.usageHours], [15, 7200, 3]);
+
+      var last = mk({ sec: 2 * H, maskSec: H, ev: [['Hypopnea', H - 1]] });
+      T.eq('CD-6 · an event in the last mask-on cell is on the mask', [last.metrics.residualAHI, last.metrics.nEventsOffMaskOn], [1, 0]);
+      var after = mk({
+        sec: 2 * H,
+        maskSec: H,
+        ev: [
+          ['Hypopnea', H / 2],
+          ['Hypopnea', H]
+        ]
+      });
+      T.eq('CD-6 · an event at the first second after that cell is off it', [after.metrics.residualAHI, after.metrics.nEventsOffMaskOn], [1, 1]);
+      T.eq('CD-6 · the session states the cell length beside its runs', last.maskOnCellMs, 2000);
+      var csv = D.computeMetrics(
+        D.prepare({
+          t0Ms: T0,
+          fs: 0.5,
+          pressure: Float32Array.from({ length: 3600 }, function (_, i) {
+            return i < 1800 ? 8 : 0;
+          }),
+          events: [
+            { type: 'H', timeSec: H - 1 },
+            { type: 'H', timeSec: H }
+          ]
+        })
+      );
+      T.eq('CD-6 · the CSV road reads the same cells', [csv.residualAHI, csv.nEventsOffMaskOn], [1, 1]);
+
+      /* CD-3 — the four cases of the ruling. An event off the mask removes no index, and its count
+         splits a RERA from an apnea or hypopnea. */
+      var idx = function (m) {
+        return [m.residualAHI, m.residualAHIReason, m.nEventsOffMaskOn, m.nAhiOffMaskOn, m.nReraOffMaskOn];
+      };
+      var clean = mk({ sec: 7 * H }),
+        short = function (cls) {
+          return mk({ t0: T0 + 8 * H * 1000, sec: 600, maskSec: 480, ev: [[cls, 540]] });
+        };
+      T.eq('CD-3 · CONTROL · a clean night', idx(D.buildNight([clean]).metrics), [0, null, 0, 0, 0]);
+      var offH = D.buildNight([clean, short('Hypopnea')]),
+        offR = D.buildNight([clean, short('RERA')]);
+      T.eq('CD-3 · one hypopnea off the mask in a short session leaves the night at 0', idx(offH.metrics), [0, null, 1, 1, 0]);
+      T.eq('CD-3 · one RERA off the mask is not an apnea', idx(offR.metrics), [0, null, 1, 0, 1]);
+      T.eq('CD-3 · the session and the night agree', idx(offH.sessions[1].metrics), [0, null, 1, 1, 0]);
+      var both = D.buildNight([
+        mk({
+          sec: 2 * H,
+          maskSec: H,
+          ev: [
+            ['Hypopnea', 100],
+            ['Obstructive Apnea', 1.5 * H],
+            ['Central Apnea', 1.6 * H],
+            ['RERA', 1.7 * H]
+          ]
+        })
+      ]);
+      T.eq('CD-3 · an event on the mask counts, and the three off it split 2 and 1', idx(both.metrics), [1, null, 3, 2, 1]);
+      var part = D.nightMetrics([both.sessions[0], { ...both.sessions[0], _pool: { ...both.sessions[0]._pool, nAhiOffMaskOn: null } }]);
+      if (both.sessions[0]._pool)
+        T.eq('CD-3 · a session that cannot split its count leaves the split of the night unknown', [part.nEventsOffMaskOn, part.nAhiOffMaskOn, part.nReraOffMaskOn], [6, null, null]);
+      T.eq('CD-3 · the CSV road splits the same way', [csv.nAhiOffMaskOn, csv.nReraOffMaskOn], [1, 0]);
+
+      var F = env.CpapFusion;
+      T.eq(
+        'CD-3 · the words: none, one, both, and an older export that holds the total alone',
+        [{ nEventsOffMaskOn: 0, nAhiOffMaskOn: 0, nReraOffMaskOn: 0 }, {}, offH.metrics, offR.metrics, both.metrics, { nEventsOffMaskOn: 2 }].map(F.offMaskText),
+        [
+          '',
+          '',
+          '1 apnea or hypopnea event off the mask, not in the index',
+          '1 RERA off the mask, not in the index',
+          '2 apnea or hypopnea events and 1 RERA off the mask, not in the index',
+          '2 scored events off the mask, not in the index'
+        ]
+      );
+      var has = function (h) {
+        return (String(h).match(/1 apnea or hypopnea event off the mask, not in the index/g) || []).length;
+      };
+      T.eq('CD-3 · the full metric table states the count at the AHI', has(JSON.stringify(F.cpapFullMetricsTable(offH))), 1);
+
+      /* The two AHI ↔ ODI sentences print the AHI also: the oximeter of the night, and a borrowed one. */
+      var withOxi = { ...offH, sessions: [{ ...offH.sessions[0], oximetry: { available: true, desatCount: 63, analyzedHours: 7 } }] };
+      T.eq('CD-3 · the AHI ↔ ODI sentence of the night states the count', has(F.cpapCrossMetrics(withOxi).concordanceNote), 1);
+      var CN = env.CpapCoimport;
+      if (!CN) T.skip('CpapCoimport wired', 'the module is not loaded in this runner');
+      else {
+        CN.reset();
+        CN.ingest([{ date: '2026-01-10', t0Ms: T0, stats: { startTs: T0, durationMin: 420, meanSpo2: 95, minSpo2: 88, t90pct: 1 }, odi3: { rate: 9 } }], 'oxy.json');
+        var cn = CN.crossNode(offH);
+        T.eq('CD-3 · the sentence of the borrowed oximetry states it also', [cn && cn.concordance != null, has(cn && cn.concordanceNote)], [true, 1]);
+        CN.reset();
+      }
+
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.ventCard !== 'function') T.skip('CpapRender.ventCard wired', 'Node-lane only; the browser lane runs render in iframe rigs');
+      else {
+        T.eq('CD-3 · the AHI tile states the count', has(CR.renderKPIs(offH)), 1);
+        T.eq('CD-3 · the hero states it in its note', has(CR.heroCard ? CR.heroCard(offH) : /readiness-note">([^<]*)</.exec(CR.renderNight(offH))[1]), 1);
+        T.eq('CD-3 · the history row states it', has(CR.renderHistory([offH, D.buildNight([mk({ t0: T0 - 86400000, sec: 6 * H })])])), 1);
+        T.eq(
+          'CD-3 · a clean night states nothing on each of the three',
+          [CR.renderKPIs(D.buildNight([clean])), CR.renderNight(D.buildNight([clean]))].map(function (h) {
+            return /off the mask, not in the index/.test(h);
+          }),
+          [false, false]
+        );
+        var sum = CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0 }, metrics: offH.metrics }] });
+        T.eq('CD-3 · the review summary states it at the finding and at the tile', has(sum), 2);
+        T.ok('CD-2 · the tile states the minutes when the flow covers fewer', /over 120 of 180 min mask-on/.test(CR.ventCard(nHalf)));
+        /* Tern #27216 — a dash with no cause, and a number under the badge of a different metric. */
+        var evCard = function (reason, v) {
+          var n = D.buildNight([clean]);
+          n.metrics.reraIndex = v;
+          n.metrics.reraIndexReason = reason;
+          return CR.residualCard(n);
+        };
+        [
+          ['rera-capability-unwitnessed', 'no daily summary shows that this device scores RERA'],
+          ['device-rera-absent', 'the daily summary holds no RERA value for this night'],
+          ['device-rera-above-zero', 'the daily summary counts RERA events that the event file does not hold']
+        ].forEach(function (p) {
+          var h = evCard(p[0], null);
+          T.ok('the RERA tile gives a sentence for ' + p[0], h.indexOf(p[1]) > 0 && h.indexOf('(' + p[0] + ')') > 0);
+          var n = D.buildNight([clean]);
+          n.metrics.reraIndex = null;
+          n.metrics.reraIndexReason = p[0];
+          T.ok('the RERA row of the full table gives the same sentence for ' + p[0], F.cpapFullMetricsTable(n).indexOf(CR.reasonText(p[0])) > 0 && CR.reasonText(p[0]).indexOf(p[1]) >= 0);
+        });
+        T.ok('a RERA index of 0 states no refusal', !/RERA value for this night|scores RERA/.test(evCard(null, 0)));
+        var MR = env.MetricRegistry,
+          recBadge = env.CpapRegistry && env.CpapRegistry.evBadge ? env.CpapRegistry.evBadge('recordedHours') : '';
+        T.ok('the recordedHours badge resolves', recBadge.length > 0 && !!MR);
+        T.eq('the live usage tile puts the recordedHours badge before the recorded hours', CR.renderKPIs(offH).split(recBadge + offH.therapyHours.toFixed(1) + ' h recorded').length - 1, 1);
+        var noUse = D.buildNight([clean]);
+        noUse.metrics.usageReason = 'no-pressure-channel';
+        T.eq('…and so does the tile that refuses the usage', CR.renderKPIs(noUse).split(recBadge + noUse.therapyHours.toFixed(1) + ' h recorded').length - 1, 1);
+        noUse.therapyHours = null;
+        T.ok('no recorded hours, no badge and no dash in the note', !/h recorded/.test(CR.renderKPIs(noUse)));
+        T.eq('CD-6 · the hour bars and the index drop the same events', [CR.ahiByHourBuckets(D.buildNight([last])).offMask, CR.ahiByHourBuckets(D.buildNight([after])).offMask], [0, 1]);
+        T.ok('CD-2 · a full cover states nothing', !/min mask-on/.test(CR.ventCard(D.buildNight([mk({ sec: 2 * H })]))));
+      }
+    });
+
     /* ════ CQ-2 — EVERY SHARE AND EVERY INDEX ON THIS NODE DIVIDES BY THE MASK-ON TIME ════
        Tern batches 200 and 214 found four sites where a CPAPDex figure was measured over a window
        the therapy did not cover, or over a window it covered twice:
@@ -111109,9 +111412,9 @@
           ]
         })
       );
-      T.eq('F1 · a set that lies ENTIRELY outside the runs is no 0.00 — it is an absence', csvAllOff.residualAHI, null);
-      T.eq('F1 · …and names it in the EDF road’s own word', csvAllOff.residualAHIReason, 'events-outside-mask-on');
-      T.eq('F1 · …and the three siblings refuse with it', [csvAllOff.obstructiveIndex, csvAllOff.centralIndex, csvAllOff.hypopneaIndex].join(','), ',,');
+      T.eq('F1 · a set that lies ENTIRELY outside the runs keeps the measured 0 (board #26395)', csvAllOff.residualAHI, 0);
+      T.eq('F1 · …and gives no reason, as the EDF road does', csvAllOff.residualAHIReason, null);
+      T.eq('F1 · …and the three siblings keep theirs', [csvAllOff.obstructiveIndex, csvAllOff.centralIndex, csvAllOff.hypopneaIndex], [0, 0, 0]);
       T.eq('F1 · …while both counts still state what the partition met', [csvAllOff.nEventsOffMaskOn, csvAllOff.nEventsUnplaced], [2, 0]);
       var csvUnplaced = D.computeMetrics(D.prepare({ t0Ms: T0, fs: FS, pressure: halfOn(), events: [{ type: 'OA', timeSec: 100 }, { type: 'CA' }] }));
       T.eq('F1 · an event with no place is not an event outside the runs', [csvUnplaced.nEventsOffMaskOn, csvUnplaced.nEventsUnplaced], [0, 1]);
@@ -154751,10 +155054,7 @@
       );
       T.eq('a dead respiratory-rate channel is flagged', status({ respRateMedian: 0 }, 'Resp Rate'), 'red');
       if (CR) {
-        T.ok(
-          'events outside the mask-on runs give that reason in the hero',
-          /No residual AHI: every scored event falls outside/.test(CR.renderNight(night({ residualAHI: null, residualAHIReason: 'events-outside-mask-on' })))
-        );
+        T.ok('an absent index gives its own reason in the hero', /No residual AHI: no-such-token\./.test(CR.renderNight(night({ residualAHI: null, residualAHIReason: 'no-such-token' }))));
       }
 
       var build = function (texts) {

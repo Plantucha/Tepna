@@ -538,18 +538,19 @@
        event the device scored, so an event the mask was off for raised a rate over a window it sat
        outside. The EDF sibling `buildSessionFromEdf` has partitioned on the mask-on runs since
        Tern batch 191 S3, so one node answered one question two ways. The partition body, the two
-       counts and the `events-outside-mask-on` token below are the sibling's, so the two roads keep
-       one spelling of the rule.
+       counts below are the sibling's, so the two roads keep one spelling of the rule.
 
        An event outside the runs stays in `events` and `nEvents`: it is an observation, and it
        leaves only the denominator it does not belong to. A set that lies ENTIRELY outside the runs
-       refuses, because `0.00` over it reads as a quiet night. The three keys are unconditional,
-       unlike the reason keys below them, because a consumer that moves between the two roads must
-       read one shape — and the goldens of this road are regenerated in the same change. */
+       keeps its index of 0, because the minutes on the mask had a scorer and it found no event there
+       (board #26395, which replaces batch 191 S3). The counts beside it carry the events that the
+       index does not hold, split into AHI events and RERA. The keys are unconditional, unlike the
+       reason keys below them, because a consumer that moves between the two roads must read one
+       shape. */
     var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
-    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms);
+    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms, fs);
     var eventsOnMask = evePart.known ? evePart.inside : d.events;
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
+    var offSplit = _cpOffMaskSplit(evePart);
     return {
       // ── Usage & Adherence ──
       usageHours: uh,
@@ -579,18 +580,20 @@
             pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
           }),
       // ── Residual Events ──
-      residualAHI: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
-      centralIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['CA'], uh),
-      obstructiveIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA'], uh),
-      hypopneaIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['H'], uh),
+      residualAHI: _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
+      centralIndex: _eventRate(eventsOnMask, ['CA'], uh),
+      obstructiveIndex: _eventRate(eventsOnMask, ['OA'], uh),
+      hypopneaIndex: _eventRate(eventsOnMask, ['H'], uh),
       /* ∅ 256 F1 — the two counts the partition dropped, in the sibling's spelling. Both read
          `null` when the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: evePart.known ? evePart.outside.length : null,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: evePart.known ? evePart.unplaced.length : null,
       /* ∅ 256 F1 — the reason beside the four nulls above. This road carries no lane-presence
-         fact, so it cannot claim `no-eve-lane`; the two absences it can state are the unmeasured
-         denominator and a scored set that sits entirely outside the mask-on runs. */
-      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+         fact, so it cannot claim `no-eve-lane`; the one absence it can state is the unmeasured
+         denominator. */
+      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : null,
       // ── Leak Dynamics ──
       medianLeak: num(_p(d.leakMaskOn, 50)),
       p95Leak: num(_p(d.leakMaskOn, 95)),
@@ -717,10 +720,14 @@
      the bare runs therefore lost one period per run: on the 0.25 Hz PLD lane that is four seconds a
      run, and a 2 h session read 98.56 % where its own denominator says 98.61. Each run is extended
      by one period here, so the clip set and the denominator describe exactly the same cells. */
+  /* The end of a run in CELLS. One body for the PB clip and the event partition, so an event in the
+     last cell of a run is on the mask in the numerator, as that cell is in the denominator. */
+  function _cpRunEndMs(span, fs) {
+    return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var cellMs = fs > 0 && isFinite(fs) ? 1000 / fs : 0,
-      iv = intervals || [],
+    var iv = intervals || [],
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -730,14 +737,14 @@
       tot += (b - a) / 1000;
       for (var j = 0; j < spans.length; j++) {
         var lo = Math.max(a, spans[j].a),
-          hi = Math.min(b, spans[j].b + cellMs);
+          hi = Math.min(b, _cpRunEndMs(spans[j], fs));
         if (hi > lo) on += (hi - lo) / 1000;
       }
     }
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
-  function _cpEventsInSpans(events, spans, t0Ms) {
+  function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
     var inside = [],
@@ -752,7 +759,7 @@
       }
       var hit = false;
       for (var j = 0; j < spans.length; j++) {
-        if (tMs >= spans[j].a && tMs <= spans[j].b) {
+        if (tMs >= spans[j].a && tMs < _cpRunEndMs(spans[j], fs)) {
           hit = true;
           break;
         }
@@ -760,6 +767,19 @@
       (hit ? inside : outside).push(e);
     }
     return { inside: inside, outside: outside, unplaced: unplaced, known: true };
+  }
+
+  /* The events off the mask, split: an apnea or hypopnea that the AHI does not hold, and a RERA,
+     which no AHI holds. One word for both reads a RERA as a lost apnea. */
+  function _cpOffMaskSplit(part) {
+    if (!part || !part.known) return { ahi: null, rera: null };
+    var ahi = 0,
+      rera = 0;
+    part.outside.forEach(function (e) {
+      if (e.type === 'RE') rera++;
+      else if (e.type === 'OA' || e.type === 'CA' || e.type === 'H' || e.type === 'UA') ahi++;
+    });
+    return { ahi: ahi, rera: rera };
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -995,10 +1015,9 @@
     });
   }
   function complianceWindow(nights, nowMs) {
-    var DAY = 86400000;
     nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
-      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+      return n ? nightKey(n.t0Ms) : null;
     };
     var lastD = null,
       firstD = null;
@@ -1100,15 +1119,16 @@
       .map(function (x) {
         return x.n;
       });
-    /* ∅ THE X AXIS IS THE CALENDAR NIGHT OF `t0Ms`, never the position in the list, and the KPI says
-     hours per night. Two nights on one calendar day share an x, which OLS carries. A night with no
+    /* ∅ THE X AXIS IS `nightKey(t0Ms)`, never the position in the list and never the midnight day. A
+     mask put on at 00:20 belongs to the evening before, so the midnight day moved that night by one
+     and changed the slope. Two records of one night share an x, which OLS carries. A night with no
      stamp or no usage datum leaves the fit, and `usageTrend7dNights` publishes how many stayed.
      `usageTrend7dSpanDays` names the calendar span those nights cover, because a slope per night
      over 7 nights four days apart is not the claim a reader takes from "7d". */
     var win = chrono.slice(-7);
     var winUsage = win.map(usageH);
     var winDays = win.map(function (n) {
-      return n && n.t0Ms != null && isFinite(n.t0Ms) ? Math.floor(n.t0Ms / 86400000) : null;
+      return n ? nightKey(n.t0Ms) : null;
     });
     var fitDays = [];
     for (var wi = 0; wi < win.length; wi++) {
@@ -1116,7 +1136,7 @@
     }
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
-    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-night';
     /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
        Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
        every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the
@@ -1837,11 +1857,15 @@
       return { breathCount: null, breathRate: null, ieRatio: null, breathMaskOnSec: null, breathRateReason: 'mask-on lane carries no sample rate' };
     }
     var mOn = wantsMask ? opts.maskOn : null;
-    var mRatio = mOn ? opts.maskFs / fs : 0;
+    /* The seconds under the rate are the seconds this loop READS: a flow sample over a mask-on cell.
+       The count came from the flow lane and the seconds from the pressure lane alone, so a flow lane
+       of half the night gave half the rate. A flow sample past the last pressure cell has no mask
+       state, so it is not on the mask; the last state stood for all of them before. */
+    var nRead = 0;
     for (var i = 0; i < n; i++) {
       if (mOn) {
-        var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
-        if (!mOn[mi]) {
+        var mi = Math.floor((i * opts.maskFs) / fs);
+        if (mi >= mOn.length || !mOn[mi]) {
           lastSign = 0;
           prevOnset = -1; // a cut breath has no measured length
           continue;
@@ -1860,6 +1884,7 @@
         prevOnset = -1;
         continue;
       }
+      nRead++;
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
@@ -1886,19 +1911,18 @@
        thing that can red the old form, and that is what pins it.
        The numerator is gated too: breaths "detected" while the mask is off are noise crossings, and
        counting them against a smaller denominator would over-correct rather than correct. */
-    var onSec = null;
-    if (opts && opts.maskOn && opts.maskOn.length && opts.maskFs > 0) {
-      var onN = 0;
-      for (var q = 0; q < opts.maskOn.length; q++) if (opts.maskOn[q]) onN++;
-      onSec = onN / opts.maskFs;
-    }
+    var onSec = mOn ? +(nRead / fs).toFixed(3) : null;
+    var maskEverOn = false;
+    if (mOn) for (var q = 0; q < mOn.length && !maskEverOn; q++) maskEverOn = !!mOn[q];
     var breathRate = onSec != null && onSec > 0 ? +(breaths / (onSec / 60)).toFixed(1) : null;
     var breathRateReason =
       onSec == null
         ? 'no mask-on window (no pressure channel) — a breaths/min needs a measured denominator, not the recording length'
         : onSec > 0
           ? null
-          : 'mask never on — no measured time to divide by';
+          : maskEverOn
+            ? 'no flow sample while the mask was on — no measured time to divide by'
+            : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
@@ -2292,7 +2316,7 @@
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
-    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms);
+    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms, fs);
     /* Tern batch 191 S3 — the INDEX reads the events the mask was on for, and the EXPORT keeps
        every event the device scored. An event outside the mask-on runs is still an observation: it
        leaves the denominator it does not belong to, and it stays in `events` and `nEvents`. The two
@@ -2333,13 +2357,12 @@
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
     var eveObserved = !!(set.EVE && set.EVE.annotations);
-    /* ∅ Tern batch 191 S3 — a scored set whose every event sits outside the mask-on runs is not a
-       clean night. `eventsOnMask` is the inside bucket, so without this the four indices below
-       would divide 0 by a real `idxHours` and publish a measured-looking `0.00` for a device that
-       kept scoring after the mask came off. The arm needs a KNOWN set of runs and at least one
-       event outside it; an unplaced event decides nothing. */
-    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
-    var eveIndexable = eveObserved && idxHours > 0 && !eventsAllOffMaskOn;
+    /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
+       minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
+       the index keeps it. The count of the events off the mask stands beside the value on every
+       surface, because a 0 alone reads as a quiet night. */
+    var offSplit = _cpOffMaskSplit(evePart);
+    var eveIndexable = eveObserved && idxHours > 0;
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -2493,13 +2516,14 @@
          night from a night whose events all fell outside the mask-on runs. Both read `null` when
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
+      nAhiOffMaskOn: offSplit.ahi,
+      nReraOffMaskOn: offSplit.rera,
       nEventsUnplaced: nEventsUnplaced,
       nAnnotationsUnknown: unknownAnn.n,
       annotationsUnknownTexts: unknownAnn.texts,
-      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
-         unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
-         THREE different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
+         an unmeasured denominator are two different absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -2686,6 +2710,8 @@
          in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
          time, so it is a measured figure and it is null whenever either side is absent. */
       maskOnSpans: maskOnSpans,
+      // a run ends AT its last sample, and that sample stands for one cell of this length
+      maskOnCellMs: maskOnSpans ? 1000 / fs : null,
       maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
@@ -2733,6 +2759,8 @@
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAhiOffMaskOn: offSplit.ahi,
+        nReraOffMaskOn: offSplit.rera,
         nAnnotationsUnknown: unknownAnn.n,
         annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
@@ -3158,6 +3186,9 @@
       annKnown = 0,
       annTexts = [];
     var offMaskEvents = 0,
+      offMaskAhi = 0,
+      offMaskRera = 0,
+      offMaskSplit = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
@@ -3202,6 +3233,11 @@
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
+        if (p.nAhiOffMaskOn != null && p.nReraOffMaskOn != null) {
+          offMaskAhi += p.nAhiOffMaskOn;
+          offMaskRera += p.nReraOffMaskOn;
+          offMaskSplit++;
+        }
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
@@ -3291,11 +3327,9 @@
     // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
     var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
-    /* ∅ Tern batch 191 S3, the night twin of the session arm. Every event this night scored fell
-       outside the mask-on runs, so the pooled count is 0 over real hours and `0.00` would read as a
-       clean night. The arm needs a session that could place its events and a count it dropped. */
-    var nightAllOffMaskOn = !!(offMaskKnown && nA === 0 && offMaskEvents > 0);
-    var nightIndexable = eveHours > 0 && !nightAllOffMaskOn;
+    /* Board #26395 — the night twin of the session arm: the events off the mask are a count beside
+       the four indices, and they remove no index. */
+    var nightIndexable = eveHours > 0;
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
       // maskOnLatency is a NIGHT-onset fact: how long until therapy started. Sessions are
@@ -3317,12 +3351,15 @@
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      // a session that cannot split its count leaves the split of the night unknown
+      nAhiOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskAhi : null,
+      nReraOffMaskOn: offMaskKnown && offMaskSplit === offMaskKnown ? offMaskRera : null,
       nAnnotationsUnknown: annKnown ? annUnknown : null,
       annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nightAllOffMaskOn ? 'events-outside-mask-on' : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
@@ -4751,17 +4788,33 @@
     return false;
   }
 
-  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. It moves a night
-     off `null` only on the exact reason it owns: an annotation-derived number stands, and a night
-     that was never scored keeps its own absence. The source says a zero came from the witness and
-     not from a count, because the two are different measurements. */
-  function resolveDeviceRera(night, witnessed) {
+  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. An
+     annotation-derived number stands, and a night that was never scored keeps its own absence.
+     The witness proves that the card scores RERA at all. It says nothing about ONE night, so the
+     zero also needs the `RIN` of that night to be 0. Before, a night with `RIN` 2.0 and no
+     annotation published 0 beside its own device value.
+       · `RIN` 0            → 0, source `device-witnessed-zero`
+       · `RIN` above 0      → null, `device-rera-above-zero`: the device counted events that the
+                              annotations on the mask do not hold. `RIN` itself is not published
+                              as `reraIndex`, because its denominator is the device's own.
+       · no `RIN` that day  → null, `device-rera-absent`
+     A later summary can answer again, because a second drop can bring a newer card file. A summary
+     with no `RIN` for the night takes no earlier answer away. */
+  var RERA_DEVICE_REASONS = ['rera-capability-unwitnessed', 'device-rera-absent', 'device-rera-above-zero'];
+  function resolveDeviceRera(night, witnessed, rin) {
     var m = night && night.metrics;
-    if (!m || m.reraIndex != null || m.reraIndexReason !== 'rera-capability-unwitnessed' || !witnessed) return false;
-    m.reraIndex = 0;
-    m.reraIndexReason = null;
-    m.reraIndexSource = 'device-witnessed-zero';
-    return true;
+    if (!m || !witnessed) return false;
+    var owned = m.reraIndex == null ? RERA_DEVICE_REASONS.indexOf(m.reraIndexReason) >= 0 : m.reraIndexSource === 'device-witnessed-zero';
+    if (!owned) return false;
+    if (rin == null || !isFinite(rin) || rin < 0) {
+      if (m.reraIndexReason === 'rera-capability-unwitnessed') m.reraIndexReason = 'device-rera-absent';
+      return false;
+    }
+    var zero = rin === 0;
+    m.reraIndex = zero ? 0 : null;
+    m.reraIndexReason = zero ? null : 'device-rera-above-zero';
+    m.reraIndexSource = zero ? 'device-witnessed-zero' : null;
+    return zero;
   }
 
   function attachStrSummary(nights, summary) {
@@ -4774,12 +4827,12 @@
       var t0 = night && (night.t0Ms != null ? night.t0Ms : night.stats && night.stats.t0Ms);
       // the STR `Date` is the date of the evening, which is what the night key gives (never the day before)
       var rec = byDay[nightKey(t0)];
+      resolveDeviceRera(night, reraWitness, rec ? rec.deviceRera : null);
       if (!rec) continue;
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
       night.deviceRera = rec.deviceRera;
       night.deviceReraWitnessed = reraWitness;
-      resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
       night.deviceCsrMin = rec.deviceCsrMin;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
