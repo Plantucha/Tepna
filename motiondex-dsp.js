@@ -519,6 +519,27 @@
     return rows;
   }
 
+  /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relNs` follows the device counter through it.
+     `row` holds both steps of its interval. When the device step is sane and the host step is not, the host clock was set, and
+     the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
+     amount, summed in file order; the position is the stamp less the shift.
+     A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
+     the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
+     from the start of the stream, agrees. A row with a step missing keeps its stamp.
+     At a device step the parser puts the axis back on the host, so the shift ends there. */
+  function _accSeamPos(row, shift, startMs) {
+    var pos = row.tMs - shift,
+      dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
+    if (dev < -MOTION_RESYNC_BOUND_MS || dev - Math.max(0, pd) > MOTION_RESYNC_BOUND_MS) return { pos: row.tMs, shift: 0 };
+    var step = pd - dev,
+      moved = pos - step;
+    if (Math.abs(step) <= MOTION_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
+    if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= MOTION_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
+    return { pos: moved, shift: shift + step };
+  }
+
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN SAMPLE AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording. A seam lands on the FIRST ROW AT
      OR AFTER its host stamp, the rule `placeRecordedSeams` (ECGDex) and `placeRecordedPpgSeams`
@@ -545,6 +566,7 @@
     for (var f = 0; f < N && startSec == null; f++) startSec = relSecOf(rows[f], t0Ms, baseMs);
     var startMs = startSec == null ? null : t0Ms + startSec * 1000;
     var stamps = [];
+    var shift = 0;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
@@ -556,6 +578,9 @@
          file landed on row 0 and refused a good immobile fraction. Such a stamp is unplaced and has
          its own count. A stamp equal to the first row is placed and gives no index: no row is before
          it, so the record is one stretch. */
+      var at = _accSeamPos(recordedSeams[i], shift, startMs);
+      tMs = at.pos;
+      shift = at.shift;
       if (startMs != null && tMs < startMs) {
         out.unplaced++;
         out.beforeStart++;

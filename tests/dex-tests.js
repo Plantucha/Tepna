@@ -131329,6 +131329,49 @@
     /* Tern ruling #19565 — a strap that is off writes rows near 0 g. They hold no dynamic-g, so each epoch
        of them read as immobile. An epoch with more than 20 % of its rows under 0.05 g leaves the covered
        set, and the edge of the off span makes no movement in the epoch beside it. */
+    group('MotionDex ∅ — a seam row of a host clock step lands on the device axis', 'motiondex-dsp · seam-sidecar · clock-contract', function (T) {
+      var M = env.MOTIONDSP;
+      if (!(M && M.placeRecordedAccSeams)) {
+        T.eq('MOTIONDSP.placeRecordedAccSeams is there', 'absent', 'present');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      /* One seam row: the axis second where it lies, the host shift before it, its device step and its
+         host step in seconds. The stamp is what a box writes: the host clock after the step. */
+      var row = function (sec, before, dev, host) {
+        return { tMs: T0 + (sec + before + host - dev) * 1000, deviceStepMs: dev * 1000, phoneDeltaMs: host * 1000, atRelMs: sec * 1000 };
+      };
+      var back = row(600, 0, 0, -300),
+        fwd = row(600, 0, 0, 300),
+        far = row(600, 0, 0, -900);
+      var rows = [];
+      for (var i = 0; i < 1500; i++) rows.push({ relNs: i * 1e9, tMs: null });
+      rows[0].tMs = T0;
+      var out = function (r) {
+        return M.placeRecordedAccSeams(r, rows, T0, T0);
+      };
+      var at = function (r) {
+        return out(r).seamIdx;
+      };
+      T.eq('a backward host step lands where the device counter holds it, not on the earlier row with that stamp', at([back]), [600]);
+      T.eq('…without the two steps the row keeps the first place at or after its stamp', at([{ tMs: back.tMs }]), [300]);
+      T.eq('…a row after the step loses the same shift', at([back, row(900, -300, 0, -100)]), [600, 900]);
+      T.eq('…a host step at the bound of 60 s is no step', at([row(600, 0, 0, -60)]), [540]);
+      T.eq('a step to a time before the record is in the record when at_rel_ms agrees', at([far]), [600]);
+      T.eq('a forward host step does not land late', at([fwd]), [600]);
+      var early = out([Object.assign({}, far, { atRelMs: 9e6 })]);
+      T.eq('…and when at_rel_ms names another stretch the row is before the start', [early.seamIdx, early.beforeStart], [[], 1]);
+      T.eq('a device step puts the axis back on the host, and ends the shift', at([back, { tMs: T0 + 700e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 700]);
+      T.eq('…a counter that jumped back is a device step too', at([{ tMs: T0 + 700e3, deviceStepMs: -100e3, phoneDeltaMs: 1000, atRelMs: 0 }]), [700]);
+      T.eq('a move to a time before the record is no move', at([row(-200, 0, 0, 300)]), [100]);
+      T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), []);
+      T.eq(
+        '…and a later row has no shift',
+        at([back, { tMs: T0 + 700e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }, { tMs: T0 + 900e3, deviceStepMs: 0, phoneDeltaMs: 0, atRelMs: 1e9 }]),
+        [600, 700, 900]
+      );
+    });
+
     group('MotionDex sensor off — an epoch of near-zero rows is refused, never immobile', 'motiondex-dsp · absence · sensor-off', function (T) {
       var M = env.MOTIONDSP || env.MotionDSP;
       if (!(M && typeof M.actigraphy === 'function' && typeof M.compute === 'function' && typeof M.buildNodeExport === 'function')) {
