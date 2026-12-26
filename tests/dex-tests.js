@@ -77335,6 +77335,63 @@
             JSON.stringify(r6s)
           );
 
+          /* HAT-8 · residue 2026-12-26-the-pairwise-hat-says-no-triple-exists-when-one-does. Each planted σ
+             has an exact answer that the first start of the solver does not reach. */
+          var plant8 = function (w, r, k) {
+            var q = { ab: r[0], ac: r[1], bc: r[2] },
+              v = function (i, j, rho) {
+                return (w[i] * w[i] + w[j] * w[j] - 2 * rho * w[i] * w[j]) * k;
+              };
+            return { v: [v(0, 1, r[0]), v(0, 2, r[1]), v(1, 2, r[2])], rho: q };
+          };
+          var solve8 = function (p) {
+            return S.tchSigmasPairwiseFromVars(p.v[0], p.v[1], p.v[2], p.rho);
+          };
+          [
+            [
+              [2.21, 1.266, 2.995],
+              [0.227, -0.033, 0.151]
+            ],
+            [
+              [1.5, 4, 2],
+              [0.35, -0.1, -0.05]
+            ],
+            [
+              [3, 4, 4],
+              [-0.03, 0.76, 0.22]
+            ]
+          ].forEach(function (c) {
+            [1, 1e-5].forEach(function (k) {
+              var o8 = solve8(plant8(c[0], c[1], k)),
+                u8 = Math.sqrt(k);
+              T.ok(
+                '🔴 HAT-8 · planted σ ' + c[0].join('/') + ' comes back, with the variances times ' + k,
+                o8.ok === true && near(o8.a / u8, c[0][0], 1e-6) && near(o8.b / u8, c[0][1], 1e-6) && near(o8.c / u8, c[0][2], 1e-6),
+                JSON.stringify([o8.ok, o8.a, o8.b, o8.c, o8.reason])
+              );
+            });
+          });
+          var amb8 = solve8(plant8([2.3, 3.9, 3.4], [0.1, 0.6, 0.1], 1));
+          T.eq('HAT-8 · an answer from a later start is refused when a second root exists', JSON.stringify([amb8.ok, (amb8.roots || []).length]), '[false,2]');
+          var none8 = S.tchSigmasPairwiseFromVars(1, 1, 100, { bc: 0.2 });
+          T.eq('HAT-8 · variances that no σ makes are refused after all the starts', JSON.stringify([none8.ok, none8.code, none8.starts]), '[false,"no-triple-found",18]');
+          T.ok(
+            'HAT-8 · that refusal says what the solver found, and not that no triple exists',
+            /the solver found no σ triple/.test(none8.reason) && !/admits no/.test(none8.reason) && none8.a === undefined,
+            none8.reason
+          );
+          /* The critical ρ. The first start fails at ρbc 0.16, and the same σ goes on to a higher ρ. */
+          var p8 = plant8([2.2, 1.3, 3], [0.23, -0.03, 0.15], 1),
+            crit8 = S.tchRhoCrit(p8.v[0], p8.v[1], p8.v[2], p8.rho),
+            on8 = S.tchSigmasPairwiseFromVars(p8.v[0], p8.v[1], p8.v[2], { ab: 0.23, ac: -0.03, bc: 0.17, _noCrit: true });
+          T.ok('HAT-8 · CONTROL · the hat still solves at ρbc 0.17', on8.ok === true && near(on8.a, 2.2, 0.1) && near(on8.b, 1.3, 0.1), JSON.stringify(on8));
+          T.ok(
+            '🔴 HAT-8 · so the critical ρbc is above 0.17, and a failed start is no limit',
+            !!(crit8.pairs.bc && (!crit8.pairs.bc.up || crit8.pairs.bc.up.at > 0.17)),
+            JSON.stringify(crit8.pairs.bc)
+          );
+          T.ok('HAT-8 · the nearest limit is then ρac, at 0.0687', crit8.nearest.pair === 'ac' && near(crit8.nearest.at, 0.0687, 1e-3), JSON.stringify(crit8.nearest));
+
           // HAT-7 · the pairwise hat takes the same rule (review of Swift, board #20008 F2).
           var pwClean = S.tchSigmasPairwise(fH, fV, fO),
             pwNull = S.tchSigmasPairwise(fNull, fV, fO),
