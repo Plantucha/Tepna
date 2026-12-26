@@ -6,7 +6,7 @@ nodes: [OxyDex]
 
 OxyDex names why a cross-night value is absent, and small faults leave.
 
-- Export: a night with an absent ODI-4, mean SpO₂, T90, NSI, sleep efficiency, mean HR or PB index has a new `absentReasons` key. It gives a reason for each one. A night with all seven values has no such key.
+- Export: a night can lack its ODI-4, mean SpO₂, T90, NSI, sleep efficiency, mean HR or PB index. It then has a new `absentReasons` key. It gives a reason for each one. A night with all seven values has no such key.
 - The cross-night block counts these reasons in `refused.byReason` and `droppedItems.byReason`. An older export gives a reason only for a motion fault.
 - An ECG export whose start time or length is a text gives no ECG window. OxyDex joined the two texts, and the window then ended far in the future.
 - A sleep stage with no recorded desaturation depth has an empty bar.
@@ -15,4 +15,4 @@ OxyDex names why a cross-night value is absent, and small faults leave.
 - The Cheyne-Stokes count states how many of its four indicators OxyDex could read (`csRead`). With none, the count is null. It was 0.
 - The export always has the ring clock axis. A refused axis has no rate, and `ppmReason` names the cause.
 - An empty value field in the blanking file of the ring gives null. It gave 0.
-- The one-line summary in OverDex and in the Data Unifier names the night that it shows, for an export of more nights. An absent lowest SpO₂ has no percent sign.
+- For an export of more nights, the one-line summary names the night that it shows. OverDex and the Data Unifier print this line. An absent lowest SpO₂ has no percent sign.
