@@ -847,6 +847,17 @@ function repairLegs(ok) {
   ok('SA-7 · the rate divides by the samples and not by the hole', odi4(half, 1).events === 5 && odi4(half, 1).perHour === 5, JSON.stringify(odi4(half, 1)));
   // SA-3 · the sign that the comment states
   const tr = madeUpTrace(8 * H, 'dips', rng(7));
+  // A clock error through the whole of agreeNight: the pairs must stand at the lag that the sweep found.
+  for (const late of [137, -137]) {
+    const ring = tr.map((x) => x - 2);
+    const shifted = late > 0 ? new Array(late).fill(null).concat(ring) : ring.slice(-late);
+    const ag = agreeNight(tr, shifted, 1, 300);
+    ok(
+      `SA-3 · a clock error of ${late} s gives the planted bias of 2 % and narrow limits`,
+      ag.why === null && ag.al.lag === late && Math.abs(ag.ba.bias - 2) < 0.01 && ag.ba.hiLoA - ag.ba.loLoA < 0.1,
+      ag.ba ? `lag ${ag.al.lag}, bias ${ag.ba.bias.toFixed(2)}, limits ${ag.ba.loLoA.toFixed(2)} … ${ag.ba.hiLoA.toFixed(2)}` : String(ag.why)
+    );
+  }
   ok('SA-3 · b that stands 60 s late gives +60', alignByTrace(tr, new Array(60).fill(null).concat(tr), 1, 120).lag === 60);
   // SA-5
   for (const shape of NULL_SHAPES) {
