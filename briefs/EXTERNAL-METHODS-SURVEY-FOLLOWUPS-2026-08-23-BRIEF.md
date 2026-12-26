@@ -53,6 +53,14 @@ alignments is fitting the threshold to this corpus. The band should be set from 
 
 ### MEASURED 2026-08-23 — the band was NOT met. σ4 stays. This is not a lever.
 
+> **Note, 2026-12-26: the corroboration figures in this section hold the old ratio.** They divide anchors by chest
+> peaks. An accepted anchor closes the next 3 s, so a shared movement counted one time, but a movement
+> that is not shared counted one time for each peak. An exact copy with more than one peak in each
+> movement thus gave less than 1. `tools/acc-shared-movement.mjs` now divides confirmed movements by
+> measured movements. This sweep was not run again, so there is no new figure here. Section 6 has the one
+> run with the new share. The band of 0.20 was
+> stated on the old ratio and does not apply to the new share.
+
 `tools/acc-shared-movement.mjs --sigmas 3,4,5,6,8,10,12`, 37 of 39 nights (the corpus gained a night
 mid-run; 2026-08-23 has no parseable H10 ACC yet). One parse per night, envelopes reused across every
 step, so each night's seven rows differ **only** in `anchorSigma`.
@@ -260,3 +268,73 @@ recovery figure there carries its denominator and its acceptance rule.
       nights"**: beating a circular-shift null says a relationship exists, not that the level is
       locked, plausible or stable, and under that brief's own criterion the box tree still scores
       0 of 13.
+
+---
+
+## 6 · The decision rule for one new run on movements — written 2026-12-26, before the run
+
+**Question.** Does the arm confirm chest movements more often than chance, and does it confirm most of
+them? The answer to §3 of the survey brief stands on the old ratio, so this run tests it again.
+
+**Run.** `tools/acc-shared-movement.mjs` with its defaults (sigma 4, 28 moves of the arm), one time. No
+sweep. The input folder is `/srv/data/tepna-corpus/smoketest-captures`, and the run takes its night
+folders before 2026-11-15. It leaves out a file whose name has a date of 2026-11-15 or later, and it
+prints the count of such files and of the selected nights. The tool is the file at commit `6c0566c1e0`,
+SHA-256 `75956a692d62c25982b3cae2e6d23b1b4f4bd8a6c88ff2b3313c1f6495f9f5d1`. The run
+refuses each other version.
+
+**One night.**
+
+| State | Condition |
+|---|---|
+| not usable | no pair of recordings, no false share, a median false share of 1, or fewer than 20 measured movements |
+| above chance | the share is larger than each false share of that night |
+| at chance | each other usable night |
+
+With no shared movement, the true share is the largest of 29 values in about 1 night of 29. Moves near
+each other are not fully independent, so 1/29 is an approximation.
+
+**The corrected share.** The raw share also holds the agreement by chance. The corrected share of a night
+is `(share − median false share) / (1 − median false share)`. It is 0 at chance and 1 when the arm confirms
+each movement.
+
+**All nights.** `n` = usable nights. `k` = nights above chance.
+
+| Result | Condition | What it means for §3 |
+|---|---|---|
+| UNDERPOWERED | `n` is less than 10 | no answer; the old answer stays with its note |
+| MOST SHARED | `k` is half of `n` or more, and the median corrected share is 0.5 or more | the §3 answer is withdrawn, and the method question is open again |
+| SOME SHARED | not MOST SHARED, and `P(X >= k)` is 0.01 or less for `X ~ Binomial(n, 1/29)` | the arm confirms real movements, but not most of them on most nights; the §3 answer stays |
+| NOT ABOVE CHANCE | each other case | the run finds no shared movement; this does not prove that there is none |
+
+The limit of 0.5 is a choice: a method that aligns on movements needs most of them on the two devices.
+It is not fitted to a result, because no night was run with the new share. The rule does not change
+after the run. The report gives the result name, `n`, `k` and the count of each night state.
+
+### Result of the one run — 2026-12-26
+
+**`SOME SHARED`.** The §3 answer stays: the arm confirms real movements, but not most of them on most nights.
+
+| Night state | Nights |
+|---|---|
+| above chance (`k`) | 76 |
+| at chance | 7 |
+| usable (`n`) | 83 |
+| not usable | 39 |
+| all nights before 2026-11-15 | 122 |
+
+Not usable: 11 nights have no pair of bounded ACC recordings, 13 have no false share, and 15 have fewer
+than 20 measured movements. No night stopped with an error. No file was left out for a late date.
+
+`k` is more than half of `n`. The result is not MOST SHARED only because the median corrected share is less
+than 0.5.
+
+**Limits.**
+
+- It is one run on one subject, and nobody repeated it.
+- The rule was in this brief before the run.
+- The result covers the 83 usable nights and says nothing about the other 39.
+- The values of single nights are not in this repository.
+
+The 76 nights above chance are exactly the usable nights that the tool aligns, and the 7 nights at chance are
+the usable nights that it refuses. Both answers come from the same movements, so this is no second proof.
