@@ -7,4 +7,4 @@ type: fixed
 
 The parser now counts each step back of the host stamps of more than 1 s. The seam reader takes the place of a seam from the axis that the parser made, so the two cannot disagree.
 
-**Limits:** host steps back of 1 s or less are not counted, and their sum stays in the axis. When the two clocks step back together in one row, the parser reads rows out of order, and a seam in that row can land late.
+**Limits:** host steps back of 1 s or less are not counted, and their sum stays in the axis. When the two clocks step back together in one row, the parser reads rows out of order. A seam in that row can then land late.
