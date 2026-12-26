@@ -800,6 +800,9 @@ assumed. Two things a reader must carry away before costing this brief:
       mention of its common-mode blindness. One caller reads it, at `:1031`. The shape to copy is
       `integrator-tch.js:22` through `:31`, which states the caveat and tells the consumer to surface
       it. This is a one-site edit in the analysis lane, not this brief's lane.
+      **Re-read 2026-12-26 (Plover): still open.** The function has no caveat on main, and its lines
+      moved, so find it by name. `sensor-trio-worker.js` carries a mirror, `_consensusTrustF`. The
+      caveat goes to both sites.
 
 ### How to count this checklist
 
