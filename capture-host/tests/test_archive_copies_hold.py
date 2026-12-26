@@ -10,6 +10,7 @@ import shutil
 import pytest
 
 import capture
+import diskguard
 import nightarchive
 import storage_targets
 
@@ -211,7 +212,8 @@ def test_an_empty_folder_on_the_SAME_file_system_gets_no_old_night(box):
     """What an unmounted disk leaves behind. The real `_may_refill` answers here."""
     cap, dest = box
     _put(cap, N1, {"a.txt": "x"})
-    nightarchive.write_marker(os.path.join(cap, N1), nightarchive.mount_target(dest))
+    n1 = os.path.join(cap, N1)
+    nightarchive.write_marker(n1, nightarchive.mount_target(dest), nightarchive._signatures(n1, nightarchive._MARKER))
     _put(cap, N2, {"a.txt": "x"})
     assert nightarchive.pending_nights(cap, set(), dest=dest) == [N2]
 
@@ -308,7 +310,7 @@ def test_one_night_that_fails_does_not_stop_the_later_nights_and_the_trees(box, 
     assert st["failed"] == {N1: BAD["detail"], N2: unsure["detail"], "stored": BAD["detail"]}
     assert st["last"] == N3
     assert [os.path.exists(os.path.join(cap, n, MARK)) for n in (N1, N2, N3)] == [False, False, True]
-    assert _read(cap, N3, MARK) == storage_targets.target_name(_target())
+    assert _read(cap, N3, MARK).splitlines()[0] == storage_targets.target_name(_target())
     _push(monkeypatch, {})
     assert _transfer(cap)["failed"] == {}, "a round that goes well clears the names"
 
@@ -322,7 +324,8 @@ def test_the_transfer_sends_the_old_nights_to_a_NEW_target_and_not_to_the_one_of
     _transfer(cap)
     assert sent == [N2], "the box holds 60 empty markers, and none of those nights goes again"
     here = storage_targets.target_name(_target())
-    assert [_read(cap, n, MARK) for n in (N1, N2)] == [here, here]
+    assert _read(cap, N1, MARK) == here, "nobody read that night for this copy, so its marker has no digest"
+    assert _read(cap, N2, MARK).splitlines()[0] == here and len(_read(cap, N2, MARK).splitlines()) == 2
 
 
 def test_a_failed_LINK_still_ends_the_round(box, monkeypatch):
@@ -453,3 +456,74 @@ def test_the_mounted_form_names_its_disk_in_an_old_marker(box, monkeypatch):
     _one_poll(box, monkeypatch)
     assert _read(cap, N1, MARK) == f"mount:{dest}"
     assert not os.path.exists(os.path.join(dest, N1)), "the same file system gets no old night"
+
+
+# ── the box clock goes ahead, a copy is made, and the clock goes back (Tern, board #28412) ───────────
+
+
+def _mark(cap, way, monkeypatch):
+    """Copy N1 to a folder on the same disk or by a push, with a clock that is 3 h ahead."""
+    if way == "folder":
+        nightarchive.archive_night(cap, N1, os.path.join(os.path.dirname(cap), "backup"))
+    else:
+        _push(monkeypatch, {})
+        _transfer(cap)
+    os.utime(os.path.join(cap, N1, MARK), (T0 + 10_800, T0 + 10_800))
+
+
+@pytest.mark.parametrize("way", ["folder", "push"])
+@pytest.mark.parametrize("name", ["a.txt", "evening.txt"])  # the night grows, or a quiet day and a new session
+def test_a_night_that_grows_after_the_clock_went_back_is_offered_again(box, monkeypatch, way, name):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    _mark(cap, way, monkeypatch)
+    assert nightarchive.pending_nights(cap, set()) == []
+    _put(cap, N1, {name: "x" * 5000}, at=T0 + 60)  # older than the marker
+    assert nightarchive.pending_nights(cap, set()) == [N1]
+
+
+def test_a_file_that_keeps_its_size_or_goes_away_makes_the_night_go_again(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x", "b.txt": "y"}, at=T0)
+    _mark(cap, "folder", monkeypatch)
+    _put(cap, N1, {"a.txt": "z"}, at=T0 + 60)
+    assert nightarchive.pending_nights(cap, set()) == [N1]
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    assert nightarchive.pending_nights(cap, set()) == []
+    os.unlink(os.path.join(cap, N1, "b.txt"))
+    assert nightarchive.pending_nights(cap, set()) == [N1]
+
+
+def test_a_file_with_a_time_after_the_marker_does_not_make_an_unchanged_night_go_each_time(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0 + 20_000)
+    _mark(cap, "folder", monkeypatch)
+    assert nightarchive.pending_nights(cap, set()) == []
+
+
+def test_a_file_that_nobody_can_stat_counts_as_grown_although_the_digest_is_the_same(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    night = os.path.join(cap, N1)
+    nightarchive.write_marker(night, "mount:/b", {"a.txt": None})
+    monkeypatch.setattr(nightarchive, "_signatures", lambda *_a: {"a.txt": None})
+    assert nightarchive.pending_nights(cap, set()) == [N1]
+
+
+def test_a_new_marker_still_names_its_target(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"a.txt": "x"}, at=T0)
+    nightarchive.write_marker(os.path.join(cap, N1), "rsync://a", {"a.txt": (1, int(T0 * 1e9))})
+    assert nightarchive.pending_nights(cap, set(), target="rsync://a") == []
+    assert nightarchive.pending_nights(cap, set(), target="rsync://b") == [N1]
+
+
+def test_a_step_ahead_does_not_release_a_night_that_records_to_the_copy(box, monkeypatch):
+    cap, _ = box
+    _put(cap, N1, {"Polar_H10_1_ECG.txt": "x"}, at=T0)
+    step = [0.0]
+    clock = diskguard.SteppedClock(lambda: T0 + 60 + step[0], lambda: 5.0)
+    monkeypatch.setattr(diskguard, "_CLOCK", clock)
+    assert nightarchive.copy_blocked_nights(cap, 1800) == {N1}
+    step[0] = 10_800.0
+    assert nightarchive.copy_blocked_nights(cap, 1800) == {N1}

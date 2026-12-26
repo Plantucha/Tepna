@@ -12660,12 +12660,12 @@ async def _archive_transfer(
             if res.get("link_failure"):
                 return  # not about this night (`_LINK_FAILURE_RCS`): the next one gets the same answer
             continue
-        # The same question as `archive_night`: does the night still read as it did BEFORE the push? A file
-        # that is written after the check and before the marker is older than the marker, so nothing else sees it.
+        # The same question as `archive_night`: does the night still read as it did BEFORE the push? The marker
+        # holds `before`, so a file that is written after this check makes the night go again.
         try:
             held_still = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER) == before
             if held_still:
-                nightarchive.write_marker(src, where)
+                nightarchive.write_marker(src, where, before)
         except OSError as e:
             failed[night] = nightarchive._why(e)
             log.warning("archive: %s went out, but its marker did not go down (%s)", night, failed[night])
