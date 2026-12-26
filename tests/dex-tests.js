@@ -3827,6 +3827,7 @@
             'skewPairLines',
             'skewRefusedLines',
             'rateSearchLines',
+            'untestedClockLines',
             'clockAlignmentLines',
             'readbackLine',
             'heldByReadbackLine',
@@ -108363,8 +108364,10 @@
               T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
             }
             var _rsSrc = pair[1] ? _liftFn(pair[1], 'rateSearchLines') : null,
-              _rsFn = _rsSrc ? new Function('return (' + _rsSrc + ');')() : null;
-            T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function');
+              _rsFn = _rsSrc ? new Function('return (' + _rsSrc + ');')() : null,
+              _utSrc = pair[1] ? _liftFn(pair[1], 'untestedClockLines') : null,
+              _utFn = _utSrc ? new Function('return (' + _utSrc + ');')() : null;
+            T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function' && typeof _utFn === 'function');
             if (typeof _rsFn === 'function') {
               var _sl = _rsFn({
                 rateSearch: {
@@ -108389,7 +108392,7 @@
               var _cpap = function (cs, nodes, aligned) {
                 var base = { findings: [], refused: [], rateSearch: { findings: [], pairs: [{ nodes: ['ECGDex', 'OxyDex'] }] } };
                 for (var _k in cs || {}) base[_k] = cs[_k];
-                return _rsFn(
+                return _utFn(
                   base,
                   (nodes || ['ECGDex', 'OxyDex', 'CPAPDex']).map(function (n) {
                     return { node: n };
@@ -108433,9 +108436,9 @@
               T.eq('clock search · ' + pair[0] + ' · a clock that was measured for another node does not hide the line', _cpap(null, null, { applied: [{ node: 'OxyDex' }] }).length, 1);
               T.ok(
                 'clock search · ' + pair[0] + ' · the page gives the nodes and the measured clocks to the function',
-                /rateSearchLines\(_?cs, (FUSION|fusion)\.nodes, (FUSION|fusion)\.clockAlignment/.test(pair[1])
+                /untestedClockLines\(_?cs, (FUSION|fusion)\.nodes, (FUSION|fusion)\.clockAlignment/.test(pair[1])
               );
-              T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length, 0);
+              T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length + _utFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
             var _pooled = {
