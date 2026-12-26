@@ -1,10 +1,10 @@
 {
   "bundle": "MotionDex.html",
-  "manifestHash": "f47f61dbdaa2",
+  "manifestHash": "95256881aa35",
   "fixtures": {
     "synthetic_motiondex_golden.node-export.json": {
       "bundle": "MotionDex.html",
-      "manifestHash": "f47f61dbdaa2",
+      "manifestHash": "95256881aa35",
       "added": "2026-07-18",
       "inputs": [
         "synthetic_motiondex_acc.txt"
@@ -17,7 +17,7 @@
     },
     "synthetic_motiondex_series.export.json": {
       "bundle": "MotionDex.html",
-      "manifestHash": "f47f61dbdaa2",
+      "manifestHash": "95256881aa35",
       "added": "2026-11-25",
       "note": "The two-session series export (motionBuildSeriesExport + MotionCross.crossNightBlock) over the two committed synthetic ACC nights, each item scrubbed exactly as motiondex-app.js buildEnv scrubs it. Night 2 was minted by genSyntheticACC({ seed: 7, brpm: 11 }) with both stamp columns shifted one day forward, so the pair spans two evenings.",
       "inputs": [
@@ -32,7 +32,7 @@
     },
     "synthetic_motiondex_rich_golden.node-export.json": {
       "bundle": "MotionDex.html",
-      "manifestHash": "f47f61dbdaa2",
+      "manifestHash": "95256881aa35",
       "added": "2026-12-19",
       "note": "SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH MotionDex session. It pins signalQuality: four columns of ten cells and the 25-row sidecar ledger. Shares its input with synthetic_motiondex_golden.node-export.json, so the pair isolates what opts.rich adds.",
       "inputs": [

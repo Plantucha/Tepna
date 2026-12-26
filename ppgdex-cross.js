@@ -293,15 +293,21 @@
     const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
+      slopeBasis = null,
       r2date = null;
     if (haveT) {
       const days = pts.map((p) => (p.t - pts[0].t) / 86400000);
       const od = ols(days, vals, w);
       slopePerDay = r2(od.slope);
       r2date = r2(od.r2);
-    } else {
+      if (od.slope != null) slopeBasis = 'day';
+    }
+    /* The basis names the fit that gave a value. Stamps that are all equal have no spread, so the day fit
+       is null while every stamp is present: the basis read `day` beside two null rates. */
+    if (slopeBasis == null) {
       /* DEEP-AUDIT-II §9.4 — an INDEX slope is not a PER-DAY slope, and must not be shipped under the
-         per-day name. This branch runs when even ONE item lacks a date, and it used to assign
+         per-day name. This branch runs when even ONE item lacks a date or the day fit has no
+         value, and it used to assign
          `byIdx.slope` — change per RECORDING — straight to `slopePerDay`, which every consumer renders
          with a `/d` suffix. A 12-recording series spanning 90 days then reported its per-recording
          change as a daily one: ~7.5x overstated, and always in the alarming direction, since the same
@@ -312,6 +318,7 @@
          honest name, and `slopeBasis` tells the consumer which it is holding. */
       slopePerDay = null;
       slopePerRecording = byIdx.slope != null ? r2(byIdx.slope) : null;
+      if (byIdx.slope != null) slopeBasis = 'recording';
     }
     const mk = mannKendall(vals);
     // personal baseline = mean±SD of all-but-latest; z of latest
@@ -405,7 +412,7 @@
       slope: byIdx.slope != null ? r3(byIdx.slope) : null,
       slopePerDay,
       slopePerRecording,
-      slopeBasis: haveT ? 'day' : 'recording',
+      slopeBasis,
       r2: byIdx.r2 != null ? r2(byIdx.r2) : null,
       r2date,
       tau: mk.tau,
@@ -558,7 +565,7 @@
       }
       row.droppedItems = dropped;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
@@ -666,7 +673,8 @@
       return _ppgTimingCensus(_ppgDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
-    const sorted = [...list].sort(_byStamp('t0Ms'));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort(_byStamp('t0Ms'));
     /* §∅ — The fallback arm cannot answer `null`: `crossNight` reads `p.w != null ? p.w : 1`, so a
        null weight becomes a FULL recording one layer down. So an absence keeps the floor COEFFICIENT
        and travels on a flag beside the number, in the envelope's own vocabulary. */
@@ -681,7 +689,9 @@
     /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
        A metric with no finite value on the row is `null`, so the key stays in the JSON. */
     out.nights = sorted.map((s, i) => {
-      const row = { t0Ms: s.t0Ms, ...(covAbsent[i] ? { weightAbsent: true } : {}), date: _fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct };
+      // JSON drops an `undefined`, so an absent stamp and an absent share are null and keep their keys.
+      const t0 = typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+      const row = { t0Ms: t0, ...(covAbsent[i] ? { weightAbsent: true } : {}), date: _fmtDateUTC(t0), analyzablePct: covAbsent[i] ? null : s.analyzablePct };
       for (const k in PPG_DEFS) {
         const v = PPG_DEFS[k].get(s);
         row[k] = typeof v === 'number' && isFinite(v) ? v : null;

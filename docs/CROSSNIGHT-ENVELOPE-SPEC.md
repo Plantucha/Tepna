@@ -172,9 +172,11 @@ It is self-describing and never depends on its surrounding wrapper.
   No path reaches it, because `crossNight` drops each value that is not a finite number before
   the call, in all eight engines.
 - **An undated order has no trend** (Tern batch 81 C1, 2026-12-03). When `trend.slopeBasis` is not
-  `"day"`, at least one point carries no stamp, so the engine read the points in sort order. That
-  order is not a measured sequence. `trend.label` is then `insufficient` with
-  `trend.labelReason: "undated-item"`, and `change` is `null`. `labelReason` is additive and
+  `"day"`, the engine read the points in sort order. That order is not a measured sequence.
+  `trend.label` is then `insufficient`, and `change` is `null`. `trend.labelReason` is
+  `"undated-item"` when at least one point has no stamp. It is `"no-day-rate"` when every point has
+  a stamp and the engine gave no rate per day, for example because all stamps are equal (2026-12-26).
+  `slopeBasis` names the fit that gave a value, so it is then `"recording"`. `labelReason` is additive and
   optional, so §4 holds the shape at v1.0.
 - **`refused`** (optional, additive) is present when the metric definition carries a
   `reason(item)` getter, or when at least one item holds no value. It counts the items whose value is
