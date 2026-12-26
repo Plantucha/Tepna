@@ -23,9 +23,10 @@
  * finds none rather than a convenient one.
  *
  * The frame's `signalType` is `spo2`, which OxyDex DOES own, so a host CAN route it to
- * a node. `fs: null` is the whole guard against a night metric over spot reads, and it
- * is a weaker guard than a separate signal type would be. This adapter therefore says
- * so twice: in `provenance.derivedNote` and in the warning it always pushes.
+ * a node. `fs: null` is NOT a guard, because OxyDex does not read it. The guard is
+ * `spotReads: true`: `emitSpO2NodeExport` (`signal-orchestrate.js`) refuses a frame that
+ * carries it and names the reason. The adapter also says so in `provenance.derivedNote`
+ * and in the warning it always pushes.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (root) {
   'use strict';
