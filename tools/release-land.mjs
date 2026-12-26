@@ -1322,7 +1322,7 @@ function status() {
     return 4;
   }
   const rem = remaining(st.done);
-  console.log(`v${st.to}  started ${st.started}  updated ${st.updated}`);
+  console.log(`${st.to ? 'v' + st.to : 'no version yet'}  started ${st.started}  updated ${st.updated}`);
   console.log(`done:      ${st.done.join(' ') || '-'}`);
   console.log(`current:   ${st.current || '-'}`);
   console.log(`remaining: ${rem.join(' ') || '-'}`);
