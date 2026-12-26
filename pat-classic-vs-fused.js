@@ -398,6 +398,7 @@
         thin: uE / fsy.ecg.windows < 0.5 || uP / fsy.ppg.windows < 0.5,
         sub: 'usable: H10 ' + uE + '/' + fsy.ecg.windows + ' · Verity ' + uP + '/' + fsy.ppg.windows
       };
+      if (fsy.ecg.thin || fsy.ppg.thin) anc.sub += ' · too few packets: H10 ' + (fsy.ecg.thin || 'none') + ' · Verity ' + (fsy.ppg.thin || 'none');
       if (anc.thin) anc.sub += ' · under half of one device’s windows anchor the floor';
     }
     return (
