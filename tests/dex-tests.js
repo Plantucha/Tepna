@@ -148090,6 +148090,14 @@
          no-null-key discipline ECGDex applies on its own side. */
       var noBasis = blockOf({ ap: { cvhrIndex: null, cvhrEvents: null }, latencies: [], stageAgg: {}, t: {} });
       T.ok('a CVHR refusal carries no cvhrHours key at all, not a null one', !('cvhrHours' in noBasis.ecgApnea), 'ecgApnea = ' + JSON.stringify(noBasis.ecgApnea));
+      /* OF-1 (Tern #26476) · the page refuses a text in a CVHR field, so the export must refuse it too. */
+      var screenOf = function (ap) {
+        return JSON.stringify(blockOf({ ap: ap, latencies: [], stageAgg: {}, t: {} }).ecgApnea);
+      };
+      T.eq('OF-1 · a text in each CVHR field exports null, and no cvhrHours key', screenOf({ cvhrIndex: '7', cvhrEvents: '6', cvhrHours: '7.5' }), '{"cvhrIndex":null,"cvhrEvents":null}');
+      T.eq('OF-1 · …and so does a negative number', screenOf({ cvhrIndex: -3, cvhrEvents: -6, cvhrHours: -1 }), '{"cvhrIndex":null,"cvhrEvents":null}');
+      T.eq('OF-1 · a field that the ECG file does not have stays absent, not null', screenOf({ cvhrEvents: 6 }), '{"cvhrEvents":6}');
+      T.eq('OF-1 · CONTROL · a measured 0 is kept in all three', screenOf({ cvhrIndex: 0, cvhrEvents: 0, cvhrHours: 0 }), '{"cvhrIndex":0,"cvhrEvents":0,"cvhrHours":0}');
       var markOf = function (v) {
         return blockOf({ ap: { cvhrIndex: 3, cvhrEvents: 6, cvhrEventsOnCorrected: v }, latencies: [], stageAgg: {}, t: {} }).ecgApnea;
       };

@@ -16,3 +16,4 @@ The ECG cross-confirmation of OxyDex gives no count when one of its two lists is
 - The sentence "ECG apnea read" is removed, because ECGDex retired `riskCategory`. The story says CVHR, not CVHR/AHI.
 - A value of the ECG file that is not a number is absent on the page and in the computation: rMSSD, SDNN, mean HR, the three PLV values, the resting floor and the two breathing-rate values.
 - The story below the tiles gives the same coverage reason as the tile. It said "desats here look non-apneic" for a night whose desaturations the ECG did not cover. It also does not say so when some ECG surges have no readable time.
+- Export: `ecgApnea.cvhrIndex` and `ecgApnea.cvhrEvents` are null when the ECG file has a text or a negative value there. The page already refused such a value. A field that the ECG file does not have stays absent.

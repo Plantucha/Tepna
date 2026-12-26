@@ -1416,8 +1416,12 @@ function _cvhrMarkText(ap) {
    hours. `cvhrHours` is attached only where ECGDex attached it — a refusal carries no basis, and a
    null key invites someone to fill it. */
 function _ecgApneaScreen(ap) {
-  var out = { cvhrIndex: ap.cvhrIndex, cvhrEvents: ap.cvhrEvents };
-  if (ap.cvhrHours != null) out.cvhrHours = ap.cvhrHours;
+  /* OF-1 (Tern #26476): each field passes the number test of the page. A field the file does not have stays
+     absent; one that is present and not a number of 0 or more is null, and `cvhrHours` is then left out. */
+  var out = {};
+  if (ap.cvhrIndex !== undefined) out.cvhrIndex = _cvhrNum(ap, 'cvhrIndex');
+  if (ap.cvhrEvents !== undefined) out.cvhrEvents = _cvhrNum(ap, 'cvhrEvents');
+  if (_cvhrNum(ap, 'cvhrHours') !== null) out.cvhrHours = ap.cvhrHours;
   /* The count of events that rest mainly on corrected beats travels with the index, only where ECGDex
      stated it. */
   if (_cvhrNum(ap, 'cvhrEventsOnCorrected') !== null) out.cvhrEventsOnCorrected = ap.cvhrEventsOnCorrected;
