@@ -110,6 +110,13 @@ FAIL_MARK="${TEPNA_FAIL_MARK:-/srv/tepna/.tepna-update-fails}"
 # so a failed send retries on the next run. Derived from FAIL_MARK, so a test that isolates one
 # isolates both.
 ALERT_MARK="${TEPNA_UPDATE_ALERT_MARK:-$FAIL_MARK.alerted}"
+# GIT'S CLEAN-UP (step 6). The limit fits in the 600 s of tepna-update.service after a fetch that stalls for
+# 300 s. One full clean-up of a copy of this repository took 41 s on 4 cores of the rig (2026-12-26).
+GC_LIMIT_S="${TEPNA_GC_LIMIT_S:-180}"
+# After a clean-up that did not end well, wait this long. A stopped one leaves its half-written pack in the
+# store, so a try each hour would fill the disk with them.
+GC_WAIT_S="${TEPNA_GC_WAIT_S:-604800}"
+GC_MARK="$FAIL_MARK.gc-failed"
 # Why the last `--pending-only` tick held, so the reason is one line for each state and not one each 2 min.
 PENDING_HOLD_MARK="$FAIL_MARK.pending-hold"
 ALERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -659,7 +666,10 @@ on="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null)"
 
 # --- 2 · fast-forward only ---------------------------------------------------------------------
 before="$(git -C "$REPO_DIR" rev-parse HEAD)"
-git -C "$REPO_DIR" fetch -q origin "$BRANCH" || die "fetch failed"
+# `maintenance.auto=false` on both git calls that move the checkout: each one starts git's clean-up as a
+# DETACHED process, and systemd kills what is left in the control group when this script ends. A store of
+# 12,009 loose objects stayed at 12,009 after two runs (2026-12-26, board #26681). Step 6 does it instead.
+git -C "$REPO_DIR" -c maintenance.auto=false fetch -q origin "$BRANCH" || die "fetch failed"
 # Git cleans its store after a fetch, and a lock that a dead clean-up left makes it skip that with no
 # message. On the box one lock from August let loose objects grow to 10.9 GiB by December. This names the
 # lock and removes nothing: a deletion on the box is the owner's.
@@ -675,7 +685,7 @@ if [ "$before" != "$target" ] && fold_running; then
   held_for_fold=1
 else
   # --ff-only, never merge or reset: this must be incapable of inventing a tree that exists nowhere else.
-  git -C "$REPO_DIR" merge -q --ff-only "origin/$BRANCH" || die "not a fast-forward — $REPO_DIR has diverged from origin/$BRANCH"
+  git -C "$REPO_DIR" -c maintenance.auto=false merge -q --ff-only "origin/$BRANCH" || die "not a fast-forward — $REPO_DIR has diverged from origin/$BRANCH"
 fi
 after="$(git -C "$REPO_DIR" rev-parse HEAD)"
 
@@ -1007,6 +1017,35 @@ else
       ;;
   esac
 fi
+
+# --- 6 · git's own clean-up, in the foreground and only into an idle box -------------------------
+# Last, so it delays no deploy, and never on a tick that owes or took a restart: the daemon has just come
+# up, or a night holds the box. Both interlocks of step 5 must be open, and any doubt means not now.
+# `gc --auto` decides whether there is work, and returns at once when there is none.
+# `--no-prune`: it packs, and it deletes no object that nothing refers to. That can be the only copy of work
+# somebody did on the box, and a deletion on the box is the owner's.
+# A clean-up that fails is a WARNING and never a failed run: the deploy above is complete.
+store_clean_up() {
+  local seen now before_n after_n rc=0
+  now="$(date +%s)"
+  seen="$(cat "$GC_MARK" 2>/dev/null)"
+  case "$seen" in '' | *[!0-9]*) seen=0 ;; esac
+  # A stamp from the future (a clock that stepped back) is no reason to wait.
+  if [ "$seen" -le "$now" ] && [ $((now - seen)) -lt "$GC_WAIT_S" ]; then return 0; fi
+  [ "$(recording_state)" = idle ] || return 0
+  case "$(ble_quiet_state)" in quiet | quiet:*) ;; *) return 0 ;; esac
+  before_n="$(git -C "$REPO_DIR" count-objects 2>/dev/null)"
+  timeout -k 10 "$GC_LIMIT_S" nice -n 19 git -C "$REPO_DIR" -c gc.autoDetach=false gc --auto --no-prune -q </dev/null || rc=$?
+  if [ "$rc" != 0 ]; then
+    printf '%s\n' "$now" > "$GC_MARK" 2>/dev/null || warn "could not record the failed clean-up at $GC_MARK"
+    warn "git did not finish its clean-up of $REPO_DIR (exit ${rc}, 124 = stopped after ${GC_LIMIT_S}s) — the next try is in $((GC_WAIT_S / 3600))h"
+    return 0
+  fi
+  rm -f "$GC_MARK" 2>/dev/null
+  after_n="$(git -C "$REPO_DIR" count-objects 2>/dev/null)"
+  [ "$before_n" = "$after_n" ] || say "git cleaned its store — loose before: ${before_n}; after: ${after_n}"
+}
+if [ "$MODE" = auto ] && [ "$FULL_RUN" = 1 ] && [ "$restart_owed" = 0 ]; then store_clean_up; fi
 
 # A nonzero exit puts the unit in `failed`, which is the whole point: it is the one thing that makes
 # root-level drift VISIBLE on a box nobody logs into. Silent success is the failure class this replaces.
