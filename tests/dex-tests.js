@@ -112829,18 +112829,74 @@
       T.approx('a complete stream at 50 Hz with a mean delay of 8 ms reads 99 %, and not 61', late(50, 8).value, 98.6, 0.5);
       /* A STALL. The rows of `n` instants from row `at` on arrive together at the end, 1 ms apart. From row
          4000 on, `lost` rows are absent, so a true loss stays in the share. */
-      var stalled = function (at, n, lost) {
+      var stalled = function (at, n, lost, gone, apart) {
         var out = [];
         for (var i = 0; i < 6000; i++) {
-          if (i >= 4000 && i < 4000 + lost) continue;
-          var ms = i >= at && i < at + n ? (at + n) * 40 - (at + n - i) : i * 40;
+          if ((i >= 4000 && i < 4000 + lost) || (i >= at && i < at + (gone || 0))) continue;
+          var ms = i >= at && i < at + n ? (at + n) * 40 - (at + n - i) * (apart || 1) : i * 40;
           out.push({ relNs: NaN, tMs: T0 + ms, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
         }
         return cellOf(out);
       };
       T.approx('a complete stream with 200 late rows after a stall reads 100 %', stalled(532, 200, 0).value, 100, 0.3);
       T.approx('…also when the late rows lie across three blocks', stalled(700, 700, 0).value, 100, 0.3);
+      T.approx('…also when the late rows come 8 ms apart, with a true loss of 600 rows', stalled(700, 700, 600, 0, 8).value, 90, 0.5);
       T.approx('…and a loss of 600 rows beside the stall still reads 90 %', stalled(700, 700, 600).value, 90, 0.5);
+      /* A STALL THAT ALSO LOST ROWS (Petrel #28064). Its rows do not fill its own time, and the share fell
+         to 46 %. The gap of a stall can also be the last step of the block before it (row 768 = 3 x 256). */
+      T.approx('a stall whose gap lies in the block before reads 100 %', stalled(768, 200, 0).value, 100, 0.3);
+      T.eq(
+        'a change from 25 to 208 Hz beside a hole stays a change of the rate',
+        pct(
+          cell([
+            [25, 720],
+            [0, 180],
+            [208, 300]
+          ])
+        ),
+        79.3
+      );
+      T.approx('a stall of 700 rows that lost 70 of them reads 99 %, and not 46', stalled(700, 700, 0, 70).value, 98.8, 0.3);
+      T.approx('…and a stall of 1,500 rows that lost 100 reads 98 %, and not 28', stalled(700, 1500, 0, 100).value, 98.3, 0.3);
+      var lateThenHole = function (n) {
+        var s = 11,
+          at = -1,
+          out = [];
+        var next = function () {
+          s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+          return (s + 0.5) / 0x7fffffff;
+        };
+        for (var i = 0; i < 12000; i++) {
+          var ms = i * 40 + (i >= 5220 + n ? 60000 : 0);
+          if (i >= 5120 && i < 5120 + n) {
+            if (next() < 0.05) continue;
+            ms -= Math.log(next()) * 20;
+          }
+          at = Math.max(at + 0.001, ms);
+          out.push({ relNs: NaN, tMs: T0 + at, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out).value - (100 * out.length) / 13500;
+      };
+      [256, 512, 768].forEach(function (n) {
+        T.approx(n + ' late rows in order with a loss of 5 %, and then a hole of 60 s, read the true share', lateThenHole(n), 0, 0.5);
+      });
+      /* An uneven stretch of 768 rows at 25 Hz, `back` even rows, a hole of 180 s, and then 50 Hz. */
+      var unevenThenFaster = function (back) {
+        var s = 7,
+          slow = 5888 + back,
+          out = [];
+        for (var i = 0; i < slow + 12000; i++) {
+          var ms = i < slow ? i * 40 : slow * 40 + 180000 + (i - slow) * 20;
+          if (i >= 5120 && i < 5888) {
+            s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+            ms += ((s + 0.5) / 0x7fffffff - 0.5) * 24;
+          }
+          out.push({ relNs: NaN, tMs: T0 + ms, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('an uneven stretch inside the slow part hides no hole before the fast part: 73 %, and not 54', unevenThenFaster(768).value, 73.4, 0.3);
+      T.eq('LIMIT · an uneven stretch at the change of the rate keeps the one median step', unevenThenFaster(0).stepRangeSec, undefined);
 
       var hole = cell([
         [25, 720],

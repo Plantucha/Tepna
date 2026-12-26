@@ -3973,16 +3973,22 @@
        that holds a change of the rate is the exception: it mixes two steps, and the block on each side is even.
      · A STALL IS NO FASTER RATE. After a radio stall the late rows can arrive together, 1 ms apart. Blocks with
        a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
-       time at it, within 2 %.
+       time at it, within 2 %. A stall can lose rows too (Petrel #28064), and its gap can lie in the block
+       before. So a block takes that step also when its own step is under a tenth of it. A change from 25 to
+       208 Hz is a ratio of 8.3, so it stays a change of the rate.
+     · UNEVEN BLOCKS BETWEEN TWO EVEN BLOCKS OF ONE STEP hold no change of the rate. They take that step.
      LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
-     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. */
+     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. A hole can
+     fill the time that a faster part then misses at the slow rate. It reads as a stall, and the share keeps
+     the one median: 25 Hz, a hole of 360 s, then 50 Hz for 360 s reads 50 % and not 71 %. */
   var MD_SQ_BLOCK = 256,
     MD_SQ_ONE_RATE = 1.1,
     MD_SQ_PASSES = 30,
     MD_SQ_EVEN_STEP = 0.2,
     MD_SQ_EVEN_SEC = 0.001,
     MD_SQ_EVEN_SHARE = 0.9,
-    MD_SQ_STALL_FILL = 0.02;
+    MD_SQ_STALL_FILL = 0.02,
+    MD_SQ_STALL_STEP = 0.1;
   function _mdExpectedByBlock(steps, stepSec) {
     var nB = Math.floor(steps.length / MD_SQ_BLOCK);
     if (nB < 2) return null;
@@ -4020,12 +4026,23 @@
         to = end === nB ? steps.length : end * MD_SQ_BLOCK,
         time = 0;
       for (var m = from; m < to; m++) time += steps[m];
-      if (Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from))
-        for (var f = b; f < end; f++) {
+      var full = Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from);
+      for (var f = b; f < end; f++)
+        if (full || level[f] < MD_SQ_STALL_STEP * beside) {
           level[f] = beside;
           isEven[f] = true;
         }
       b = end;
+    }
+    for (b = 1; b < nB; b++) {
+      if (isEven[b] || !isEven[b - 1]) continue;
+      var next = b;
+      while (next < nB && !isEven[next]) next++;
+      if (next < nB && Math.max(level[b - 1], level[next]) <= MD_SQ_ONE_RATE * Math.min(level[b - 1], level[next]))
+        for (; b < next; b++) {
+          level[b] = level[b - 1];
+          isEven[b] = true;
+        }
     }
     for (b = 0; b < nB; b++) {
       if (level[b] < lo) lo = level[b];
