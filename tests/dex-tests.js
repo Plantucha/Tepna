@@ -66532,7 +66532,7 @@
           /* EACH REASON OF THE SOLVER HAS WORDS (RESIDUE 2026-12-26). The solver gives its reason to every corner
              of a refused hat. The codes come from its source, so a new one with no words reds this leg. */
           var hatSrc = String(env.AnalysisStats.nCornerHat);
-          var codes = (hatSrc.match(/fail\('[a-z-]+'(?! \+)/g) || []).map(function (s) {
+          var codes = (hatSrc.match(/fail\('[^']+'(?! \+)/g) || []).map(function (s) {
             return s.slice(6, -1);
           });
           T.eq('the solver has these five fixed reasons', codes.slice().sort().join(), 'duplicate-corner-name,fewer-than-three-corners,pair-variance-absent,pair-variance-negative,singular-design');
@@ -66549,6 +66549,85 @@
             ''
           );
           T.eq('…and no two of them print the same words', new Set(codes.map(say)).size, codes.length);
+          /* The words belong to THEIR code (Heron, board #28095): two that change places are still words. */
+          T.eq('…and each code has its own words', ['pair-variance-absent', 'pair-variance-negative', 'singular-design', 'duplicate-corner-name', 'fewer-than-three-corners'].map(say), [
+            'a pair of corners has no variance',
+            'a pair of corners has a variance below zero, so the solver refused',
+            'the pairs of corners do not fix one answer',
+            'two corners have the same name',
+            'fewer than three corners'
+          ]);
+          /* A refused hat judged no corner, so `neg` is null and the page shows no literature note. RUN, not read. */
+          var liftW = function (name) {
+            return (wsrc.match(new RegExp('\\nfunction ' + name + '\\([\\s\\S]*?\\n\\}')) || [''])[0];
+          };
+          var hatN = new Function('self', ['_finiteRowsN', 'variance', 'cornerPairVars', 'cornerWhy', 'hatN'].map(liftW).join('\n') + '\nvar CLASSIC_SET = "h10,verity,o2";\nreturn hatN;')(env);
+          var four = ['h10', 'verity', 'o2', 'forehead'];
+          var rows = function (n) {
+            return four.map(function (_, c) {
+              return Array.from({ length: n }, function (_x, i) {
+                return 60 + Math.sin(i * (c + 1.3)) * (c + 1);
+              });
+            });
+          };
+          var refused = hatN(rows(5), four);
+          T.eq('🔴 a refused hat sets no negative flag', [refused.hat.ok, refused.neg, say(refused.cornerReason.h10)], [false, null, 'fewer than 12 shared seconds']);
+          T.eq('CONTROL · a solved hat does', [hatN(rows(200), four).hat.ok, typeof hatN(rows(200), four).neg], [true, 'boolean']);
+          /* THE MATRIX PANEL PRINTS THE SAME WORDS (Tern, board #28099). The real renderer runs over a real hat. */
+          var i0 = nsrc.indexOf('  function renderFourCorner('),
+            pSrc = nsrc.slice(i0, nsrc.indexOf('\n  }\n', i0) + 5);
+          var draw = function (nhat) {
+            var html = '';
+            var dev = {};
+            four.forEach(function (k) {
+              dev[k] = { name: k.toUpperCase(), kind: 'x', col: '#000' };
+            });
+            new Function('$', 'DEV', 'evb', 'esc', 'cornersOf', 'whyNoSigma', 'setFourHTML', 'window', 'self', 'document', pSrc + '\nreturn renderFourCorner;')(
+              function (id) {
+                return id === 'tsFourCharts' ? null : { id: id };
+              },
+              dev,
+              function () {
+                return '';
+              },
+              function (x) {
+                return String(x).replace(/</g, '&lt;');
+              },
+              function () {
+                return four;
+              },
+              whyNo,
+              function (_h, parts) {
+                html = parts.join('');
+              },
+              {},
+              {},
+              {}
+            )({ nhat: nhat });
+            return html;
+          };
+          var solve = function (pv) {
+            return Object.assign(env.AnalysisStats.nCornerHat(pv, four, { windows: 100, unit: 'bpm^2' }), { seconds: 100 });
+          };
+          var no = draw({ ok: false, reason: 'singular-design', seconds: 5 });
+          T.ok('🔴 a full refusal prints the code and its words', no.indexOf('<code>singular-design</code> — the pairs of corners do not fix one answer.') > 0, no);
+          var plain = draw({ ok: false, reason: 'no <solver> here' });
+          T.ok('…and a reason that is already words prints one time, escaped', plain.indexOf('<code>no &lt;solver> here</code>. ∅') > 0, plain);
+          /* h10 is the good corner; its pairs are too small for the variance of the others, so it solves below 0 */
+          var bad = solve({ 'h10|verity': 1, 'h10|o2': 1, 'h10|forehead': 1, 'verity|o2': 6, 'verity|forehead': 6, 'o2|forehead': 6 });
+          var shown = draw(bad);
+          var cut = shown.indexOf('sub-hats') > 0 ? shown.lastIndexOf('<th>triple</th>') : -1;
+          T.eq('CONTROL · the hat solves, and one corner is below 0', [bad.ok, bad.cornerReason.h10, bad.subHats.length], [true, 'negative-variance', 4]);
+          T.ok('🔴 the corner table prints the words', shown.slice(0, cut).indexOf('<td>negative variance</td>') > 0, 'no words beside the null corner');
+          T.eq('🔴 the three sub-hats that hold this corner print the words too', (shown.slice(cut).match(/<td>negative variance<\/td>/g) || []).length, 3);
+          T.ok('…and no code of the solver is in the solved panel', shown.indexOf('negative-variance') < 0, 'a code is on the page');
+          var gated = Object.assign({}, bad, {
+            subHats: [{ names: ['h10', 'verity', 'o2'], variance: { h10: -2, verity: 1, o2: null }, sigma: { h10: null, verity: 1, o2: null }, cornerReason: { h10: 'nulled: lead <fault' } }]
+          });
+          var gs = draw(gated);
+          gs = gs.slice(gs.lastIndexOf('<th>triple</th>'));
+          T.ok('a sub-hat prints a reason that the worker gave, before its variance', gs.indexOf('<td>nulled: lead &lt;fault</td>') > 0 && gs.indexOf('negative variance') < 0, gs.slice(0, 400));
+          T.eq('…and a null with no reason and no variance reads not solved', (gs.match(/<td>not solved<\/td>/g) || []).length, 1);
           var negHat = env.AnalysisStats.nCornerHat({ 'a|b': -1, 'a|c': 2, 'b|c': 2 }, ['a', 'b', 'c'], { windows: 100 });
           T.ok(
             'a pair variance below 0 does not read as a corner that solved negative',
