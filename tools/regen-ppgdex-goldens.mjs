@@ -30,7 +30,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -122,7 +122,7 @@ const CODE = await bundleCode();
 /* Polar Verity *_PPG.txt → compute({ text }) → the node-export (the equiv gate's pick is identity),
    or null when the input is absent (gitignored recording). */
 const fromPPG = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return PpgDex.compute({ text: fs.readFileSync(p, 'utf8') }, { code: CODE });
 };
@@ -130,7 +130,7 @@ const fromPPG = (file) => {
 /* The RICH export — `compute(input, { rich: true })`. Only `signal-orchestrate.emitPpgNodeExport`
    passes that flag in production, and it is the shape the INTEGRATOR consumes. */
 const fromPPGRich = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return PpgDex.compute({ text: fs.readFileSync(p, 'utf8') }, { rich: true, code: CODE });
 };
@@ -143,7 +143,7 @@ const fromPPGRich = (file) => {
    `generated` is pinned to the recording's own start, and kernel/provenance are null, so the fixture
    holds the PAYLOAD and never the build. */
 const fromSummary = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   const r = PpgDex.computeResult({ text: fs.readFileSync(p, 'utf8') });
   const generated = r && r.t0Ms != null ? new Date(r.t0Ms).toISOString() : null;

@@ -49,14 +49,16 @@
  *
  *   --coverage-only   skip the agreement pass (no ring dir needed)
  *   --max-lag <min>   alignment search half-width, default 90
+ *   --null-pairs      print the best r between unrelated made-up traces, the source of MIN_R
  *   --verdict-sample  print one tepna.verdict/1 population object, alone
  * ════════════════════════════════════════════════════════════════════════ */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
-import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
+import { gitCommitOf, nightKeyOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
 const argv = process.argv.slice(2);
 /* Refuse a token nobody reads BEFORE anything is read. Measured on THIS tool (argv survey,
@@ -67,13 +69,17 @@ const argv = process.argv.slice(2);
    arguments, so an import of anything in this file judged flags it never passed (residue
    `2026-10-20-four-argv-adopters-refuse-at-module-scope-and-export`). The guard runs for the CLI only. */
 const IS_CLI = isCliEntry(import.meta.url);
-if (IS_CLI) refuseUnknownArgvOrExit(argv, { valued: ['--cpap', '--max-lag', '--night', '--ring'], boolean: ['--coverage-only', '--selftest', '--verdict-sample'] }, { tool: 'cpap-sa2-agreement' });
+if (IS_CLI)
+  refuseUnknownArgvOrExit(
+    argv,
+    { valued: ['--cpap', '--max-lag', '--night', '--ring'], boolean: ['--coverage-only', '--null-pairs', '--selftest', '--verdict-sample'] },
+    { tool: 'cpap-sa2-agreement' }
+  );
 const flag = (n) => argv.includes(n);
 const opt = (n, d) => {
   const i = argv.indexOf(n);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const MAX_LAG_MIN = parseFloat(opt('--max-lag', '90'));
 
 /* ── statistics ────────────────────────────────────────────────────────── */
 
@@ -129,42 +135,51 @@ function blandAltman(a, b) {
 }
 
 /**
- * ODI-4 on a 1 Hz trace: a ≥4 % fall from a rolling baseline, recovering.
- * Deliberately simple and IDENTICAL for both sensors — the point is to compare
- * the two counts under one rule, not to reproduce OxyDex's clinical detector
- * (which would import its whole desaturation model and make any disagreement
- * unattributable).
+ * ODI-4 on a 1 Hz trace: a ≥4 % fall from a rolling baseline that RECOVERS to
+ * within 1 % of it. Deliberately simple and IDENTICAL for both sensors — the
+ * point is to compare the two counts under one rule, not to reproduce OxyDex's
+ * clinical detector (which would import its whole desaturation model and make
+ * any disagreement unattributable).
+ *
+ * The baseline is the 90th percentile of the last 2 min, not the maximum: one
+ * high sample was the maximum, and no later sample came back to it, so it hid
+ * each later dip of the night. A fall with no recovery in ODI_MAX_SEC is a new
+ * level and no event, and the baseline starts again from it. A hole stays `null`
+ * in the trace. The rate divides by the samples, not by the length of the array.
  */
+const ODI_BASE_SEC = 120;
+const ODI_MIN_BASE = 10; // samples; with fewer, the 90th percentile is near the maximum again
+const ODI_MAX_SEC = 180; // a choice of this tool, not a clinical limit
+const isNum = (x) => x != null && isFinite(x);
 function odi4(v, hz) {
   const H = hz || 1;
-  const BASE = Math.round(120 * H); // 2-min rolling baseline
-  let events = 0;
-  let i = 0;
+  const BASE = Math.round(ODI_BASE_SEC * H);
+  const MAXLEN = Math.round(ODI_MAX_SEC * H);
   const n = v.length;
-  while (i < n) {
-    if (v[i] == null || !isFinite(v[i])) {
-      i++;
-      continue;
-    }
-    const lo = Math.max(0, i - BASE);
-    let base = -Infinity;
-    for (let k = lo; k < i; k++) if (v[k] != null && isFinite(v[k]) && v[k] > base) base = v[k];
-    if (!isFinite(base)) {
-      i++;
-      continue;
-    }
-    if (base - v[i] >= 4) {
+  let events = 0;
+  let from = 0;
+  for (let i = 0; i < n; i++) {
+    if (!isNum(v[i])) continue;
+    const win = [];
+    for (let k = Math.max(from, i - BASE); k < i; k++) if (isNum(v[k])) win.push(v[k]);
+    if (win.length < ODI_MIN_BASE) continue;
+    if (!win.some((x) => x - v[i] >= 4)) continue; // no sample is 4 above, so no percentile is; saves the sort
+    win.sort((x, y) => x - y);
+    const base = win[Math.floor(0.9 * (win.length - 1))];
+    if (base - v[i] < 4) continue;
+    let end = -1;
+    for (let j = i + 1; j < n && j <= i + MAXLEN; j++)
+      if (isNum(v[j]) && v[j] >= base - 1) {
+        end = j;
+        break;
+      }
+    if (end < 0) from = i;
+    else {
       events++;
-      // advance past the nadir and the recovery so one dip counts once
-      let j = i;
-      while (j + 1 < n && (v[j + 1] == null || !isFinite(v[j + 1]) || v[j + 1] <= v[j])) j++;
-      while (j + 1 < n && (v[j + 1] == null || !isFinite(v[j + 1]) || v[j + 1] < base - 1)) j++;
-      i = j + 1;
-      continue;
+      i = end;
     }
-    i++;
   }
-  const hours = n / H / 3600;
+  const hours = v.reduce((t, x) => t + (isNum(x) ? 1 : 0), 0) / H / 3600;
   return { events, perHour: hours > 0 ? events / hours : NaN };
 }
 
@@ -213,18 +228,37 @@ function realSpo2OrNull(v) {
   return out;
 }
 
+/** What a night holds when it has no real saturation. A file with no sample and a file of values
+ *  outside 50–100 % are not the "no sensor" fill. `null` when the night has a real value. */
+function emptyKind(sessions) {
+  const sum = (k) => sessions.reduce((t, x) => t + x.cls[k], 0);
+  if (sum('real') > 0) return null;
+  if (sum('n') === 0) return 'no-sample';
+  return sum('other') > 0 ? 'out-of-range' : 'all-fill';
+}
+
+/** The session with the most REAL samples stands for the night, or `null`. File length is not data.
+ *  Sessions are never stitched: that would fabricate samples across the mask-off gap. */
+function sessionFor(sessions) {
+  return sessions.reduce((best, x) => (x.cls.real > (best ? best.cls.real : 0) ? x : best), null);
+}
+
 /**
  * One night's agreement: null the SA2 fill, align, pair, Bland–Altman.
  * `why` names the step that produced nothing, so the caller counts each drop.
+ * `ga`/`gb` are the paired traces with their holes kept as `null`, for ODI-4.
  */
 function agreeNight(sa2Raw, ringShifted, hz, maxLagSec) {
   const sa2 = realSpo2OrNull(sa2Raw);
   const al = alignByTrace(sa2, ringShifted, hz, maxLagSec);
   if (!al) return { why: 'no-align' };
-  const [pa, pb] = pairAt(sa2, ringShifted, hz, al.lag);
+  if (al.r < MIN_R) return { why: 'weak-match', al };
+  const [ga, gb] = pairGrid(sa2, ringShifted, hz, al.lag);
+  const pa = ga.filter(isNum);
+  const pb = gb.filter(isNum);
   const ba = blandAltman(pa, pb);
   if (!ba) return { why: 'no-pairs', al };
-  return { why: null, al, pa, pb, ba };
+  return { why: null, al, ga, gb, pa, pb, ba };
 }
 
 function nadirT90(v) {
@@ -241,44 +275,136 @@ function nadirT90(v) {
 }
 
 /**
- * Clock alignment by lag sweep on the SpO₂ traces themselves. Correlation IS
- * the right tool here — see the header. Returns the lag (seconds, positive =
- * `b` must shift later to match `a`) maximising correlation over the overlap.
+ * THE LOWEST r AND THE LEAST OVERLAP THAT COUNT AS A MATCH.
+ *
+ * The sweep always has a best lag, also for two traces that have nothing in
+ * common, and the bias of such a pair is near 0. So a false match reads as good
+ * agreement. `--null-pairs` measures how high the best r of UNRELATED made-up
+ * pairs goes: three shapes (slow wander, fast wander, wander with dips), SA2
+ * lengths of 2, 4 and 6 h against an 8 h ring trace, a sweep of ±90 min.
+ *
+ *   200 pairs in each of the 9 cells, 1,800 in all, lag step 5 s. Highest r 0.852.
+ *   By shape: slow 0.85, fast 0.72, dips 0.50. Measured 2026-12-26.
+ *
+ * With 1 h of overlap one pair of 1,800 reached 0.902, and with 10 min the best r
+ * went to 0.99, so a shorter overlap gets no answer.
+ * The price: a true pair with much sensor noise can fall below the limit. It
+ * then gets the named refusal `weak-match`, and no number.
  */
-function alignByTrace(a, b, hz, maxLagSec) {
+const MIN_PAIRS_SEC = 7200;
+const MIN_R = 0.9;
+
+/**
+ * Clock alignment by lag sweep on the SpO₂ traces themselves. Correlation IS
+ * the right tool here — see the header. Returns the lag in seconds that gives
+ * the highest correlation over the overlap: `a[i]` pairs with `b[i + lag]`. A
+ * positive lag means that the content of `b` stands LATER, so `b` must shift
+ * earlier to match `a`. `lagStep` is for the made-up pairs only.
+ */
+function alignByTrace(a, b, hz, maxLagSec, lagStep = 1, minPairsSec = MIN_PAIRS_SEC) {
   const step = Math.max(1, Math.round(hz)); // 1 s resolution
   let best = { lag: 0, r: -Infinity };
-  for (let lag = -maxLagSec; lag <= maxLagSec; lag += 1) {
+  const A = Float64Array.from(a, (x) => (isNum(x) ? x : NaN));
+  const B = Float64Array.from(b, (x) => (isNum(x) ? x : NaN));
+  for (let lag = -maxLagSec; lag <= maxLagSec; lag += lagStep) {
     const shift = Math.round(lag * hz);
-    const xs = [];
-    const ys = [];
-    for (let i = 0; i < a.length; i += step) {
+    let n = 0;
+    let sa = 0;
+    let sb = 0;
+    let saa = 0;
+    let sbb = 0;
+    let sab = 0;
+    for (let i = 0; i < A.length; i += step) {
       const j = i + shift;
-      if (j < 0 || j >= b.length) continue;
-      if (a[i] == null || b[j] == null || !isFinite(a[i]) || !isFinite(b[j])) continue;
-      xs.push(a[i]);
-      ys.push(b[j]);
+      if (j < 0 || j >= B.length) continue;
+      const x = A[i] - 95; // a shift of the origin keeps the sums small; r does not change
+      const y = B[j] - 95;
+      if (Number.isNaN(x) || Number.isNaN(y)) continue;
+      n++;
+      sa += x;
+      sb += y;
+      saa += x * x;
+      sbb += y * y;
+      sab += x * y;
     }
-    if (xs.length < 600) continue; // need ≥10 min of overlap to mean anything
-    const r = pearson(xs, ys);
-    if (isFinite(r) && r > best.r) best = { lag, r, n: xs.length };
+    if (n < minPairsSec) continue;
+    const va = saa - (sa * sa) / n;
+    const vb = sbb - (sb * sb) / n;
+    const r = va > 1e-9 && vb > 1e-9 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : NaN;
+    if (isFinite(r) && r > best.r) best = { lag, r, n };
   }
   return best.r === -Infinity ? null : best;
 }
 
-/** Pair two traces at a known lag, on the shared grid. */
-function pairAt(a, b, hz, lagSec) {
+/** Two traces at a known lag, on the grid of `a`. A second that lacks one side is `null` in both. */
+function pairGrid(a, b, hz, lagSec) {
   const shift = Math.round(lagSec * hz);
-  const xs = [];
-  const ys = [];
+  const xs = new Array(a.length).fill(null);
+  const ys = new Array(a.length).fill(null);
   for (let i = 0; i < a.length; i++) {
     const j = i + shift;
-    if (j < 0 || j >= b.length) continue;
-    if (a[i] == null || b[j] == null || !isFinite(a[i]) || !isFinite(b[j])) continue;
-    xs.push(a[i]);
-    ys.push(b[j]);
+    if (j < 0 || j >= b.length || !isNum(a[i]) || !isNum(b[j])) continue;
+    xs[i] = a[i];
+    ys[i] = b[j];
   }
   return [xs, ys];
+}
+
+/** The paired samples alone, for the statistics that have no time axis. */
+function pairAt(a, b, hz, lagSec) {
+  return pairGrid(a, b, hz, lagSec).map((g) => g.filter(isNum));
+}
+
+/* ── made-up unrelated pairs ───────────────────────────────────────────── */
+
+function rng(seed) {
+  let st = seed | 0;
+  return () => {
+    st = (st + 0x6d2b79f5) | 0;
+    let t = Math.imul(st ^ (st >>> 15), 1 | st);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const NULL_SHAPES = ['slow', 'fast', 'dips'];
+function madeUpTrace(n, shape, rnd) {
+  const tau = shape === 'slow' ? 1 / 3000 : 1 / 500;
+  const gain = shape === 'slow' ? 0.1 : 0.3;
+  const v = [];
+  for (let i = 0, x = 95; i < n; i++) {
+    x += (rnd() - 0.5) * gain + (95 - x) * tau;
+    v.push(x);
+  }
+  if (shape === 'dips')
+    for (let c = 60; c < n - 40; c += 60 + Math.floor(rnd() * 600)) {
+      const depth = 3 + rnd() * 6;
+      const w = 15 + Math.floor(rnd() * 15);
+      for (let k = 0; k < w; k++) v[c + k] -= depth * Math.sin((Math.PI * k) / w);
+    }
+  return v.map((x) => Math.round(Math.min(100, x)));
+}
+/** The best r of `count` unrelated pairs, in rising order. */
+function nullPairs(count, hours, shape, seed, { lagStep = 5, minPairsSec = MIN_PAIRS_SEC } = {}) {
+  const rnd = rng(seed);
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const al = alignByTrace(madeUpTrace(Math.round(hours * 3600), shape, rnd), madeUpTrace(8 * 3600, shape, rnd), 1, 5400, lagStep, minPairsSec);
+    out.push(al ? al.r : NaN);
+  }
+  return out.sort((x, y) => x - y);
+}
+function printNullPairs() {
+  const N = 200;
+  let top = -1;
+  let seed = 101;
+  for (const shape of NULL_SHAPES)
+    for (const hours of [2, 4, 6]) {
+      const r = nullPairs(N, hours, shape, seed++);
+      top = Math.max(top, r[N - 1]);
+      console.log(`${shape.padEnd(5)} ${String(hours).padStart(4)} h  ${N} pairs  median ${r[N >> 1].toFixed(2)}  p95 ${r[Math.floor(0.95 * N)].toFixed(2)}  max ${r[N - 1].toFixed(2)}`);
+    }
+  console.log(`highest r over ${N * 9} unrelated pairs: ${top.toFixed(3)} · MIN_R ${MIN_R}`);
+  return top < MIN_R ? 0 : 1;
 }
 
 /* ── EDF realm ─────────────────────────────────────────────────────────── */
@@ -406,28 +532,31 @@ function verdictSample() {
   return populationVerdict(snap, snap, { tool: POP_TOOL, at, evidence: POP_EV });
 }
 
-/** Sessions grouped by night. A single SA2 file is NEVER "the night" (§1). */
-function sa2Nights(seen, CpapEdf) {
+/** Sessions grouped by night. A single SA2 file is NEVER "the night" (§1). The night runs noon to
+ *  noon by `nightKeyOf`, the rule that names the ring's fold directories, so a mask-off gap over
+ *  midnight stays in one night. */
+function sa2Nights(seen, CpapEdf, read = abuf) {
   const nights = new Map();
   for (const [name, p] of seen) {
     const m = name.match(SA2_STAMP);
     if (!m) continue;
     let ed;
     try {
-      ed = CpapEdf.readEDF(abuf(p));
+      ed = CpapEdf.readEDF(read(p));
     } catch {
       continue;
     }
     const spo2 = ed.signals && (ed.signals['SpO2.1s'] || ed.signals['SpO2']);
     if (!spo2) continue;
-    const key = `${m[1]}-${m[2]}-${m[3]}`;
+    const t0Ms = ed.clock ? ed.clock.t0Ms : null;
+    const key = nightKeyOf(t0Ms != null ? t0Ms : Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
     const durSec = (ed.recordsRead || ed.numRecords || 0) * (ed.recDurSec || 0);
     if (!nights.has(key)) nights.set(key, []);
     const cls = classifySpo2(spo2.data);
     nights.get(key).push({
       file: name,
       cls,
-      t0Ms: ed.clock ? ed.clock.t0Ms : null,
+      t0Ms,
       hz: spo2.fs,
       durSec,
       values: Array.from(spo2.data),
@@ -610,7 +739,7 @@ function selftest() {
   /* ── ∅ the −1 fill never pairs (Shrike 443 A1) ───────────────────────
      The first 30 min are the fill; the rest reads the ring + 1.8 %. A raw pass
      paired −1 against ~96 and dragged the bias far negative. */
-  const NR = 5400;
+  const NR = 10800;
   const ringT = Array.from({ length: NR }, (_, i) => (i % 300 < 30 ? 90 : 96));
   const sa2T = ringT.map((x, i) => (i < 1800 ? -1 : x + 1.8));
   const mapped = realSpo2OrNull([-1, 0, 49, 50, 96, 100, 101, NaN, null]);
@@ -645,6 +774,8 @@ function selftest() {
   ok('the offset is null when either start has no stamp', stampOffsetSec(1780000000000, null) === null && stampOffsetSec(null, 1780000000000) === null);
   ok('…and two equal stamps give a real offset of 0', stampOffsetSec(1780000000000, 1780000000000) === 0 && stampOffsetSec(1780000060000, 1780000000000) === 60);
 
+  repairLegs(ok);
+
   // ── guardrail: nothing here averages the two sources
   ok('no fused/averaged SpO₂ is produced (MULTI-SENSOR-DERIVATIONS §2.2)', typeof globalThis.fuseSpo2 === 'undefined');
 
@@ -652,21 +783,207 @@ function selftest() {
   return fail === 0;
 }
 
+/** Made-up EDF: one SpO2 channel at 1 Hz, in 60 s records. The name carries the start stamp. */
+function writeSa2(dir, name, vals) {
+  const f = (x, n) => String(x).padEnd(n).slice(0, n);
+  const m = name.match(SA2_STAMP);
+  const nr = Math.floor(vals.length / 60);
+  const head =
+    f(0, 8) +
+    f('made up', 160) +
+    `${m[3]}.${m[2]}.${m[1].slice(2)}` +
+    `${m[4]}.${m[5]}.${m[6]}` +
+    f(512, 8) +
+    f('', 44) +
+    f(nr, 8) +
+    f(60, 8) +
+    f(1, 4) +
+    f('SpO2.1s', 16) +
+    f('', 80) +
+    f('%', 8) +
+    f(-100, 8) +
+    f(200, 8) +
+    f(-1000, 8) +
+    f(2000, 8) +
+    f('', 80) +
+    f(60, 8) +
+    f('', 32);
+  const data = Buffer.alloc(nr * 120);
+  for (let i = 0; i < nr * 60; i++) data.writeInt16LE(Math.round(vals[i] * 10), i * 2);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), Buffer.concat([Buffer.from(head, 'latin1'), data]));
+}
+
+/** SA-1 to SA-9 (board #27306). The last block runs the whole command on made-up files. */
+function repairLegs(ok) {
+  const H = 3600;
+  const dips = (n, count) => {
+    const v = new Array(n).fill(95);
+    for (let d = 0; d < count; d++) v.fill(89, Math.floor(((d + 0.5) * n) / count) - 10, Math.floor(((d + 0.5) * n) / count) + 10);
+    return v;
+  };
+  // SA-1
+  ok('SA-1 · 40 dips give 40 events', odi4(dips(8 * H, 40), 1).events === 40, String(odi4(dips(8 * H, 40), 1).events));
+  const five = dips(1500, 5);
+  const counts = [96, 99, 100].flatMap((hi) => five.map((_, i) => odi4(five.with(i, hi), 1).events));
+  ok(
+    'SA-1 · one high sample at any second changes the count by 1 at most',
+    counts.length === 4500 && Math.min(...counts) >= 4 && Math.max(...counts) <= 6,
+    `${Math.min(...counts)} … ${Math.max(...counts)} of 5`
+  );
+  const spikes = new Array(H).fill(95).map((x, i) => (i % 60 === 0 ? 99 : x));
+  ok('SA-1 · high samples over a flat trace are no dips', odi4(spikes, 1).events === 0, String(odi4(spikes, 1).events));
+  ok('SA-1 · a step down with no recovery is no event', odi4(new Array(2 * H).fill(97).fill(92, H), 1).events === 0);
+  ok('SA-1 · …and the dips after it still count', odi4(new Array(H).fill(99).concat(five), 1).events === 5, String(odi4(new Array(H).fill(99).concat(five), 1).events));
+  // SA-7
+  const hole = new Array(4 * H)
+    .fill(97)
+    .fill(null, H, 2 * H)
+    .fill(92, 2 * H);
+  const [hg] = pairGrid(hole, hole, 1, 0);
+  ok('SA-7 · the paired grid keeps its holes', hg.length === 4 * H && hg.filter((x) => x == null).length === H);
+  ok('SA-7 · a change of level over a hole is no event', odi4(hg, 1).events === 0);
+  const half = dips(2 * H, 10).fill(null, 0, H);
+  ok('SA-7 · the rate divides by the samples and not by the hole', odi4(half, 1).events === 5 && odi4(half, 1).perHour === 5, JSON.stringify(odi4(half, 1)));
+  // SA-3 · the sign that the comment states
+  const tr = madeUpTrace(8 * H, 'dips', rng(7));
+  // A clock error through the whole of agreeNight: the pairs must stand at the lag that the sweep found.
+  for (const late of [137, -137]) {
+    const ring = tr.map((x) => x - 2);
+    const shifted = late > 0 ? new Array(late).fill(null).concat(ring) : ring.slice(-late);
+    const ag = agreeNight(tr, shifted, 1, 300);
+    ok(
+      `SA-3 · a clock error of ${late} s gives the planted bias of 2 % and narrow limits`,
+      ag.why === null && ag.al.lag === late && Math.abs(ag.ba.bias - 2) < 0.01 && ag.ba.hiLoA - ag.ba.loLoA < 0.1,
+      ag.ba ? `lag ${ag.al.lag}, bias ${ag.ba.bias.toFixed(2)}, limits ${ag.ba.loLoA.toFixed(2)} … ${ag.ba.hiLoA.toFixed(2)}` : String(ag.why)
+    );
+  }
+  ok('SA-3 · b that stands 60 s late gives +60', alignByTrace(tr, new Array(60).fill(null).concat(tr), 1, 120).lag === 60);
+  // SA-5
+  for (const shape of NULL_SHAPES) {
+    const r = nullPairs(100, 2, shape, 90 + shape.length, { lagStep: 60 });
+    ok(
+      `SA-5 · 100 unrelated pairs (${shape}) all stay below MIN_R`,
+      r.every((x) => x < MIN_R),
+      `highest ${r[99].toFixed(2)}`
+    );
+  }
+  ok('SA-5 · 10 min of overlap is no match, whatever r says', alignByTrace(tr.slice(0, 720), tr, 1, 60) === null);
+  const un = agreeNight(madeUpTrace(3 * H, 'fast', rng(1)), madeUpTrace(3 * H, 'fast', rng(2)), 1, 600);
+  ok('SA-5 · an unrelated pair is refused by name and gives no bias', un.why === 'weak-match' && un.ba === undefined, `r ${un.al && un.al.r.toFixed(2)}`);
+  // SA-8
+  const kind = (...v) => emptyKind(v.map((x) => ({ cls: classifySpo2(x) })));
+  ok(
+    'SA-8 · fill, no sample and out of range are three answers',
+    JSON.stringify([kind([-1, -1]), kind([]), kind([30, 30]), kind([-1, 30]), kind([], [96])]) === JSON.stringify(['all-fill', 'no-sample', 'out-of-range', 'out-of-range', null])
+  );
+
+  // The command itself
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa2-selftest-'));
+  const cli = (args) => {
+    const out = [];
+    const keep = [console.log, console.error];
+    console.log = console.error = (...a) => out.push(a.join(' '));
+    try {
+      const code = run({ cpapDir: null, ringDir: null, only: null, maxLag: null, coverageOnly: false, ...args });
+      return { code, out: out.join('\n') };
+    } catch (e) {
+      return { code: 'threw', out: String(e) };
+    } finally {
+      [console.log, console.error] = keep;
+    }
+  };
+  const ringOut = (night, t0, values) => {
+    fs.mkdirSync(path.join(tmp, 'ring', night), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'ring', night, `OxyDex_${night}.node-export.json`), JSON.stringify({ recording: { startEpochMs: t0 }, timeseries: { spo2: { hz: 1, values } } }));
+  };
+  try {
+    const d = (n) => path.join(tmp, n);
+    const ringDir = d('ring');
+    // The ring starts at 22:00. The mask goes on at 22:30, comes off over midnight, and goes on at 00:30.
+    ringOut('2030-01-01', Date.UTC(2030, 0, 1, 22), tr);
+    writeSa2(d('mid'), '20300101_223000_SA2.edf', tr.slice(1800, 1800 + H));
+    writeSa2(d('mid'), '20300102_003000_SA2.edf', tr.slice(9000, 9000 + 3 * H));
+    const mid = cli({ cpapDir: d('mid'), ringDir, maxLag: '5' });
+    const row = (mid.out.split('\n').find((l) => l.startsWith('2030-01-01 ')) || '').trim().split(/\s+/);
+    ok('SA-2 · a gap over midnight stays in one night, under the key of the ring', /distinct nights +: 1\n/.test(mid.out) && row[1] === '4.00', row.slice(0, 4).join(' '));
+    ok('SA-3 · two clocks that agree print a clock error of 0, and the start in its own column', row[4] === '0' && row[5] === '9000', row.slice(4, 6).join(' '));
+    ok('SA-5 · the row prints r and n', row[6] === '1.000' && row[7] === String(3 * H), row.slice(6, 8).join(' '));
+    ok('SA-9 · one night has no SD, and no NaN', /1 night\(s\) compared/.test(mid.out) && /no SD, one night/.test(mid.out) && !/NaN/.test(mid.out));
+    // A 4 h file with 130 min of values, and a full file of 2.5 h.
+    ringOut('2030-02-01', Date.UTC(2030, 1, 1, 20), tr);
+    writeSa2(d('long'), '20300201_200000_SA2.edf', tr.slice(0, 2.5 * H));
+    writeSa2(
+      d('long'),
+      '20300201_230000_SA2.edf',
+      tr.slice(3 * H, 7 * H).map((x, i) => (i < 7800 ? x : -1))
+    );
+    const long = cli({ cpapDir: d('long'), ringDir, maxLag: '5' });
+    const lrow = (long.out.split('\n').find((l) => l.startsWith('2030-02-01 ')) || '').trim().split(/\s+/);
+    ok('SA-4 · the file with the most real samples stands for the night, and its hours are printed', lrow[1] === '6.50' && lrow[2] === '2.50' && lrow[7] === '9000', lrow.slice(0, 8).join(' '));
+    // 40 dips in 8 h. The sensor goes off inside dip 11 and comes back one hour later, between two dips.
+    const forty = dips(8 * H, 40);
+    ringOut('2030-02-10', Date.UTC(2030, 1, 10, 22), forty);
+    writeSa2(
+      d('hole'),
+      '20300210_220000_SA2.edf',
+      forty.map((x, i) => (i >= 7560 && i < 11200 ? -1 : x))
+    );
+    const hrow = (
+      cli({ cpapDir: d('hole'), ringDir, maxLag: '5' })
+        .out.split('\n')
+        .find((l) => l.startsWith('2030-02-10 ')) || ''
+    )
+      .trim()
+      .split(/\s+/);
+    const odi = hrow.find((c) => /^[\d.]+\/[\d.]+$/.test(c));
+    // dips 1–10 and 17–40 stand whole; dip 11 has no end, and 12–16 are in the hole
+    const want = (34 / ((8 * H - 3640) / H)).toFixed(1);
+    ok('SA-7 · the command counts no dip over a gap', odi === `${want}/${want}`, `${odi}, expected ${want}`);
+    // Two bad files.
+    fs.mkdirSync(d('junk'));
+    for (const n of ['20300301_220000_SA2.edf', '20300302_220000_SA2.edf']) fs.writeFileSync(path.join(d('junk'), n), 'not an EDF');
+    const junk = cli({ cpapDir: d('junk') });
+    ok(
+      'SA-6 · a tree with no readable file is refused, and each file is named',
+      junk.code === 2 && /20300301_220000_SA2\.edf, 20300302_220000_SA2\.edf/.test(junk.out) && /POPULATION /.test(junk.out),
+      `exit ${junk.code}`
+    );
+    // Three kinds of a night with no real value.
+    writeSa2(d('kinds'), '20300401_220000_SA2.edf', new Array(H).fill(-1));
+    writeSa2(d('kinds'), '20300402_220000_SA2.edf', []);
+    writeSa2(d('kinds'), '20300403_220000_SA2.edf', new Array(H).fill(30));
+    const kinds = cli({ cpapDir: d('kinds') }).out;
+    ok(
+      'SA-8 · the coverage table gives each kind its count',
+      /ENTIRELY the -1 "no sensor" fill : 1 of 3/.test(kinds) && /hold no sample +: 1 of 3/.test(kinds) && /none of them 50–100 % +: 1 of 3/.test(kinds)
+    );
+    const gone = cli({ cpapDir: d('mid'), ringDir, only: '2031-01-01' });
+    ok('SA-9 · a night that is not there is named as that', gone.code === 2 && /--night 2031-01-01: the tree holds no SA2 file/.test(gone.out) && !/no night was compared/.test(gone.out));
+    const bad = cli({ cpapDir: d('mid'), ringDir, maxLag: 'abc' });
+    ok('SA-9 · a --max-lag that is no number is refused before the sweep', bad.code === 2 && /got "abc"\. No sweep ran/.test(bad.out) && !/agreement vs the ring/.test(bad.out));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 /* ── real corpus ───────────────────────────────────────────────────────── */
 
-function run() {
-  const cpapDir = opt('--cpap', null);
-  const ringDir = opt('--ring', null);
-  const only = opt('--night', null);
+function run({ cpapDir, ringDir, only, maxLag, coverageOnly }) {
   if (!cpapDir || !fs.existsSync(cpapDir)) {
     console.error('cpap-sa2-agreement: --cpap <dir> is required (or --selftest)');
-    process.exit(2);
+    return 2;
+  }
+  const maxLagMin = maxLag == null ? 90 : Number(maxLag);
+  if (!(isFinite(maxLagMin) && maxLagMin >= 0) || String(maxLag).trim() === '') {
+    console.error(`cpap-sa2-agreement: --max-lag needs a number of minutes of 0 or more, and got "${maxLag}". No sweep ran.`);
+    return 2;
   }
   const snapBefore = snapshotEntries(cpapDir, { list: listSa2Files, unit: 'files' });
   if (!snapBefore.ok) {
     console.error(`refused: ${snapBefore.reason} — ${cpapDir}`);
     console.log('POPULATION ' + JSON.stringify(populationVerdict(snapBefore, snapBefore, { tool: POP_TOOL, evidence: POP_EV })));
-    process.exit(2);
+    return 2;
   }
   const commitOf = gitCommitOf();
   const { CpapEdf } = realm(REPO);
@@ -677,7 +994,7 @@ function run() {
      the characterised set comparable in ONE unit. `notCovered` reads `row[key]`, so bare names
      would cover nothing. */
   const characterised = [...nights.values()].flat();
-  const publishPopulation = () => {
+  const publishPopulation = (show = 8) => {
     const snapAfter = snapshotEntries(cpapDir, { list: listSa2Files, unit: 'files' });
     const population = populationVerdict(snapBefore, snapAfter, {
       commit: commitOf.commit,
@@ -693,7 +1010,7 @@ function run() {
       console.log(`  ${sa2Unreadable.length} subtree(s) under ${cpapDir} could not be read, so the SA2 files they hold were never offered: ${sa2Unreadable.slice(0, 3).join(' · ')}`);
     }
     if (unread.length) {
-      console.log(`  ${unread.length} offered file(s) no night characterised, by name: ${unread.slice(0, 8).join(', ')}${unread.length > 8 ? ', …' : ''}`);
+      console.log(`  ${unread.length} offered file(s) no night characterised, by name: ${unread.slice(0, show).join(', ')}${unread.length > show ? ', …' : ''}`);
     }
     if (unread.length !== snapBefore.n - characterised.length) {
       throw new Error(`population arithmetic: ${snapBefore.n} offered − ${characterised.length} characterised ≠ ${unread.length} named`);
@@ -704,6 +1021,12 @@ function run() {
   /* An enumeration that ran and offered nothing cannot be described by the coverage table below —
      its quantiles would read off an empty array. The absence is reported where it is found (§∅). */
   if (snapBefore.n === 0) return exitCodeFor(publishPopulation(), 0);
+  /* Files were offered and no night came from them. The table has nothing to print, so the names of
+     the files are the answer. */
+  if (!nights.size) {
+    console.log(`refused: no SA2 file under ${cpapDir} could be read as a night.`);
+    return exitCodeFor(publishPopulation(Infinity), 0);
+  }
 
   const hours = [...nights.entries()].map(([k, v]) => [k, v.reduce((t, x) => t + x.durSec, 0) / 3600]);
   const sorted = hours.map((h) => h[1]).sort((a, b) => a - b);
@@ -727,20 +1050,22 @@ function run() {
 
   /* File hours vs DATA hours. These are the same number only if the oximeter
      accessory was actually attached — see classifySpo2. */
-  let allSentinel = 0;
+  const empty = { 'all-fill': 0, 'no-sample': 0, 'out-of-range': 0 };
   let anyReal = 0;
   const realHours = [];
   for (const [k, v] of nights) {
-    const real = v.reduce((t, x) => t + x.cls.real, 0);
-    if (real === 0) allSentinel++;
+    const kind = emptyKind(v);
+    if (kind) empty[kind]++;
     else {
       anyReal++;
-      realHours.push([k, real / 3600]);
+      realHours.push([k, v.reduce((t, x) => t + x.cls.real, 0) / 3600]);
     }
   }
   const dataH = realHours.reduce((t, x) => t + x[1], 0);
   console.log(`\n  ── and now the same files, measured as DATA rather than duration ──`);
-  console.log(`  nights whose SpO2 is ENTIRELY the -1 "no sensor" fill : ${allSentinel} of ${nights.size}`);
+  console.log(`  nights whose SpO2 is ENTIRELY the -1 "no sensor" fill : ${empty['all-fill']} of ${nights.size}`);
+  console.log(`  nights whose files hold no sample                     : ${empty['no-sample']} of ${nights.size}`);
+  console.log(`  nights with values, and none of them 50–100 %         : ${empty['out-of-range']} of ${nights.size}`);
   console.log(`  nights carrying ANY real saturation                   : ${anyReal}`);
   console.log(`  total REAL SpO2 across the whole corpus               : ${dataH.toFixed(2)} h`);
   if (realHours.length) {
@@ -749,18 +1074,26 @@ function run() {
   }
   if (!anyReal) console.log(`  → there is nothing here to cross-validate against.`);
 
-  if (flag('--coverage-only') || !ringDir) {
+  if (coverageOnly || !ringDir) {
     if (!ringDir) console.log('\n  (no --ring given — coverage only)');
     /* Coverage mode scores the files it characterised — that is the whole product of this pass. */
     return exitCodeFor(publishPopulation(), characterised.length);
   }
 
   console.log(`\n── agreement vs the ring, per night ────────────────────────────`);
-  console.log('night         SA2 h  ring h   lag(s)   n      bias    LoA              |Δ|≤1  ODI4 SA2/ring   nadir SA2/ring');
+  /* SA2 h = every file of the night · used h = the real samples of the ONE file compared · clock(s) =
+     the lag of the sweep, positive when the CPAP clock is slow against the ring · start(s) = where the
+     file starts on the ring's timeline, which is mostly the later mask-on and no clock error. */
+  console.log('night         SA2 h  used h  ring h  clock(s)  start(s)     r       n      bias    LoA              |Δ|≤1  ODI4 SA2/ring   nadir SA2/ring');
+  if (only && !nights.has(only)) {
+    console.log(`  --night ${only}: the tree holds no SA2 file for this night. A night runs from noon to noon.`);
+    return exitCodeFor(publishPopulation(), 0);
+  }
   const biases = [];
   const odiPairs = [];
   let compared = 0;
-  let skippedSentinel = 0;
+  const skippedEmpty = { 'all-fill': 0, 'no-sample': 0, 'out-of-range': 0 };
+  const weak = [];
   let skippedNoRing = 0;
   let skippedNoAlign = 0;
   let skippedNoPairs = 0;
@@ -772,14 +1105,11 @@ function run() {
       skippedNoRing++;
       continue;
     }
-    // The longest session stands for the night in the agreement pass: stitching
-    // sessions across a mask-off gap would fabricate samples across the hole.
-    const withData = sess.filter((x) => x.cls.real > 0);
-    if (!withData.length) {
-      skippedSentinel++;
+    const s0 = sessionFor(sess);
+    if (!s0) {
+      skippedEmpty[emptyKind(sess)]++;
       continue; // counted and reported below — never a silent drop
     }
-    const s0 = withData.slice().sort((a, b) => b.durSec - a.durSec)[0];
     const sa2Hours = sess.reduce((t, x) => t + x.durSec, 0) / 3600;
     const hz = 1;
     // put both on a common index origin using their own stamps, then let the
@@ -791,28 +1121,35 @@ function run() {
       continue;
     }
     const ringShifted = offsetSec >= 0 ? ring.values.slice(offsetSec) : new Array(-offsetSec).fill(null).concat(ring.values);
-    const ag = agreeNight(s0.values, ringShifted, hz, MAX_LAG_MIN * 60);
+    const ag = agreeNight(s0.values, ringShifted, hz, maxLagMin * 60);
     if (ag.why === 'no-align') {
       skippedNoAlign++;
+      continue;
+    }
+    if (ag.why === 'weak-match') {
+      weak.push(`${night} (best r ${ag.al.r.toFixed(2)}, n ${ag.al.n})`);
       continue;
     }
     if (ag.why === 'no-pairs') {
       skippedNoPairs++;
       continue;
     }
-    const { al, pa, pb, ba } = ag;
+    const { al, ga, gb, pa, pb, ba } = ag;
     compared++;
     biases.push(ba.bias);
-    const oa = odi4(pa, hz);
-    const ob = odi4(pb, hz);
+    const oa = odi4(ga, hz);
+    const ob = odi4(gb, hz);
     odiPairs.push([oa.perHour, ob.perHour]);
     const na = nadirT90(pa);
     const nb = nadirT90(pb);
     console.log(
       night.padEnd(12),
       sa2Hours.toFixed(2).padStart(6),
+      (s0.cls.real / 3600).toFixed(2).padStart(7),
       (ring.values.length / 3600).toFixed(2).padStart(7),
-      String(al.lag + offsetSec).padStart(8),
+      String(al.lag).padStart(9),
+      String(al.lag + offsetSec).padStart(9),
+      al.r.toFixed(3).padStart(7),
       String(ba.n).padStart(6),
       ba.bias.toFixed(2).padStart(8),
       `  ${ba.loLoA.toFixed(1)}…${ba.hiLoA.toFixed(1)}`.padEnd(16),
@@ -821,23 +1158,26 @@ function run() {
       `${na.nadir}/${nb.nadir}`
     );
   }
-  if (skippedSentinel) console.log(`\n  ${skippedSentinel} night(s) skipped: SA2 present but its SpO2 is entirely the -1 "no sensor" fill.`);
+  if (skippedEmpty['all-fill']) console.log(`\n  ${skippedEmpty['all-fill']} night(s) skipped: SA2 present but its SpO2 is entirely the -1 "no sensor" fill.`);
+  if (skippedEmpty['no-sample']) console.log(`  ${skippedEmpty['no-sample']} night(s) skipped: the SA2 files hold no sample.`);
+  if (skippedEmpty['out-of-range']) console.log(`  ${skippedEmpty['out-of-range']} night(s) skipped: the SA2 files hold values, and none of them is 50–100 %.`);
   if (skippedNoRing) console.log(`  ${skippedNoRing} night(s) skipped: no ring timeseries.spo2 for the night.`);
-  if (skippedNoAlign) console.log(`  ${skippedNoAlign} night(s) skipped: the lag sweep found no lag with 600 or more paired real samples.`);
+  if (skippedNoAlign) console.log(`  ${skippedNoAlign} night(s) skipped: the lag sweep found no lag with ${MIN_PAIRS_SEC} or more paired real samples and a trace that changes.`);
+  if (weak.length) console.log(`  ${weak.length} night(s) refused, weak-match: the best r is below ${MIN_R}, as it is for unrelated traces: ${weak.join(', ')}.`);
   if (skippedNoPairs) console.log(`  ${skippedNoPairs} night(s) skipped: the aligned pairs gave no Bland–Altman result.`);
   if (noStamp.length) console.log(`  ${noStamp.length} night(s) skipped, no stamp on a start: ${noStamp.join(', ')}.`);
   if (!compared) {
-    console.log('  (no night had BOTH real SA2 saturations and a ring timeseries.spo2)');
+    console.log('  (no night was compared — the lines above give each cause)');
     /* §∅: a pass asked for an agreement and produced none. It refuses rather than exiting 0 over
        nothing — the `--night` filter is a NAMED removal and reads the same way. */
     return exitCodeFor(publishPopulation(), 0);
   }
   const mb = mean(biases);
-  const sb2 = sd(biases);
+  const spread = (a) => (a.length > 1 ? `SD ${sd(a).toFixed(2)}` : 'no SD, one night');
   console.log(`\n  ${compared} night(s) compared.`);
-  console.log(`  Per-night bias (SA2 − ring): mean ${mb.toFixed(2)} %  SD ${sb2.toFixed(2)}  range ${Math.min(...biases).toFixed(2)} … ${Math.max(...biases).toFixed(2)}`);
+  console.log(`  Per-night bias (SA2 − ring): mean ${mb.toFixed(2)} %  ${spread(biases)}  range ${Math.min(...biases).toFixed(2)} … ${Math.max(...biases).toFixed(2)}`);
   const dOdi = odiPairs.map(([a, b]) => a - b);
-  console.log(`  ODI-4 /h difference (SA2 − ring): mean ${mean(dOdi).toFixed(2)}  SD ${sd(dOdi).toFixed(2)}`);
+  console.log(`  ODI-4 /h difference (SA2 − ring): mean ${mean(dOdi).toFixed(2)}  ${spread(dOdi)}`);
   console.log(`\n  Neither sensor is ground truth (§6). This is a report of disagreement,`);
   console.log(`  not a correction: no detector is tuned toward the other, and the two`);
   console.log(`  SpO2 sources are never averaged.`);
@@ -849,4 +1189,5 @@ if (flag('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample()));
   process.exit(0);
 } else if (flag('--selftest')) process.exit(selftest() ? 0 : 1);
-else process.exit(run());
+else if (flag('--null-pairs')) process.exit(printNullPairs());
+else process.exit(run({ cpapDir: opt('--cpap', null), ringDir: opt('--ring', null), only: opt('--night', null), maxLag: opt('--max-lag', null), coverageOnly: flag('--coverage-only') }));

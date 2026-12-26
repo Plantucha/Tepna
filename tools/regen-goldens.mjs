@@ -187,6 +187,23 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   T('drift under --check outranks the hole', fleet({ check: true, drift: 1, unexamined: 1 }) === 1);
   T('CONTROL: a write that moved a golden, with no hole, exits 0', fleet({ drift: 3 }) === 0);
   T('a line buried in other output parses', parseRegenSummary(`  = a fixture\n${LINE}, 4 NOT REACHED\ndone`).absent === 4);
+  T('a ledger difference parses beside the other clauses', parseRegenSummary(`${LINE}, 1 with an input hash that is not the ledger's, 2 build threw`).ledgerMoved === 1);
+  T('and it hides no other clause', parseRegenSummary(`${LINE}, 1 with an input hash that is not the ledger's, 2 build threw`).threw === 2);
+  T('a check that finds only a ledger difference exits 1', call({ check: true, moved: 0, minted: 0, unchanged: 3, ledgerMoved: 1 }).code === 1);
+  T('CONTROL: the same check with no ledger difference exits 0', call({ check: true, moved: 0, minted: 0, unchanged: 3, ledgerMoved: 0 }).code === 0);
+  /* THE DIFF STOPS AT ITS LIMIT, so a count above the limit is a floor. */
+  {
+    const { diff, movedCount, DIFF_LIMIT } = await import('./regen-goldens-core.mjs');
+    const wide = (n, v) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['k' + i, v]));
+    const count = (n) => {
+      const d = [];
+      diff(wide(n, 1), wide(n, 0), '', d);
+      return movedCount(d.length);
+    };
+    T('500 moved fields read as more than the limit, never as 31', count(500) === `more than ${DIFF_LIMIT}`);
+    T('CONTROL: a count at the limit is exact', count(DIFF_LIMIT) === String(DIFF_LIMIT));
+    T('CONTROL: 3 moved fields read as 3', count(3) === '3');
+  }
   T('no summary line returns null', parseRegenSummary('nothing here') === null);
   T('empty output returns null', parseRegenSummary('') === null);
   T('absent output returns null', parseRegenSummary(null) === null);
@@ -225,7 +242,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   const { fileURLToPath } = await import('node:url');
   const HERE = path.dirname(fileURLToPath(import.meta.url));
   const passthru = process.argv.slice(2).filter((a) => a !== '--all' && a !== '--node' && !NODES[a]);
-  const tot = { moved: 0, minted: 0, skipped: 0, absent: 0, threw: 0 };
+  const tot = { moved: 0, minted: 0, skipped: 0, absent: 0, threw: 0, ledgerMoved: 0 };
   const failed = [];
   const perNode = [];
   /* A node that could not look (core exit 2, CLAUDE.md §4c) is a REPORTED run with a HOLE in it, not a
@@ -255,6 +272,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     tot.skipped += one.skipped;
     tot.absent += one.absent;
     tot.threw += one.threw;
+    tot.ledgerMoved += one.ledgerMoved;
   }
   const CHECK = process.argv.includes('--check');
   console.log('\n' + '\u2500'.repeat(78));
@@ -267,11 +285,12 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     if (n.moved || n.minted || n.absent) console.log(`   ${n.node.padEnd(11)} ${n.moved} moved, ${n.minted} minted, ${n.absent} NOT REACHED`);
   }
   if (tot.absent) console.log(`   \u26a0 ${tot.absent} fixture(s) NOT REACHED — an input was absent, so this run did NOT cover them. Point DEX_UPLOADS at the corpus.`);
+  if (tot.ledgerMoved) console.log(`   \u26a0 ${tot.ledgerMoved} fixture(s) have an input hash that is not the ledger's.`);
   if (tot.threw) console.log(`   \u26a0 ${tot.threw} fixture(s) threw during the rebuild — the comparison never ran for them.`);
   if (failed.length) console.log(`   \u2717 ${failed.length} node(s) did not report: ${failed.join(', ')}`);
   if (unexamined.length) console.log(`   \u23f1 UNEXAMINED \u2014 ${unexamined.length} node(s) reached no comparison: ${unexamined.join(', ')}; ` + 'this run cannot report their fixtures current');
   /* Drift (1) outranks a hole (2): a moved output is the actionable finding, and a caller that treats
      any non-zero as "look at this" loses nothing. A node that failed to report is not a pass, in either
      mode. Exit 2 means this run COULD NOT LOOK at part of the set — never that the set is clean. */
-  process.exit(fleetExitCode({ failed: failed.length, unexamined: unexamined.length, check: CHECK, drift: tot.moved + tot.minted }));
+  process.exit(fleetExitCode({ failed: failed.length, unexamined: unexamined.length, check: CHECK, drift: tot.moved + tot.minted + tot.ledgerMoved }));
 }
