@@ -507,12 +507,13 @@ def test_a_control_timeout_yields_none_rather_than_hanging(monkeypatch):
 
 
 def test_stale_replies_are_dropped_before_the_next_command(monkeypatch):
-    c = _FakeClient([_ack(0x00)])
+    c = _FakeClient([_ack(0x00, op=0x05)])
     ctl = probe._Control(c)
     _run(ctl.start())
     ctl.q.put_nowait(b"\xff\xff")  # a leftover from a previous command
     got = _run(ctl.send(b"\x05"))
-    assert got == _ack(0x00), "a stale reply was returned as this command's answer"
+    assert got == _ack(0x00, op=0x05), "a stale reply was returned as this command's answer"
+    assert ctl.report == {"other_replies": ["ffff"]}, "and what was left out is named"
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -970,3 +971,112 @@ def test_U36_3_main_prints_the_report_and_exits_1_after_a_link_drop(monkeypatch,
     monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.02)
     assert probe.main(["--address", "AA:BB", "--force-record", "--seconds", "0"]) == 1
     assert json.loads(capsys.readouterr().out)["start_ack"] == "ok"
+
+
+# ── Wren, board #27544 B2 and B3: whose reply is it, and does it say anything ────────────────────────
+
+_ERROR_STATUS = bytes.fromhex("f0050001")  # ERROR_INVALID_OP_CODE, as `parse_status_response` records it
+
+
+class _LateClient(_FakeClient):
+    """Like `_FakeClient`, but one entry of the script can hold several frames, in order of arrival."""
+
+    async def write_gatt_char(self, char, data, response=False):
+        self.writes.append(bytes(data))
+        for frame in self.replies.pop(0) if self.replies else ():
+            self._cb(0, bytearray(frame))
+
+
+def _script(during=None, pre_stop=None):
+    none, stop = _status(acc=pmd.NO_MEASUREMENT), _ack(0x00, op=0x03)
+    return [
+        [none],
+        [stop] if pre_stop is None else pre_stop,
+        [b"\xf0\x01\x02\x00\x00"],
+        [_ack(0x00)],
+        [_status(acc=pmd.OFFLINE_ACTIVE)] if during is None else during,
+        [stop],
+        [none],
+    ]
+
+
+def _forced_run(monkeypatch, script):
+    c = _LateClient(script)
+    _install(monkeypatch, c)
+    return c, _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=0))
+
+
+def test_B2_PLANT_an_error_reply_to_the_status_is_not_a_device_saying_no(monkeypatch):
+    _, out = _forced_run(monkeypatch, _script(during=[_ERROR_STATUS]))
+    assert out["recording_confirmed_by_device"] is None
+    assert out["status_during"] == {"error": "the status reply names no measurement: f0050001"}
+    assert out["verdict"] == (
+        "start was answered 'ok' but the status query got no measurement state, so whether it is recording "
+        "was NOT established"
+    )
+
+
+def test_B2_an_empty_status_reply_is_named_as_empty():
+    assert probe._status_of(b"") == {"error": "the status reply names no measurement: empty"}
+
+
+def test_B3_control_a_clean_run_leaves_no_reply_out(monkeypatch):
+    _, out = _forced_run(monkeypatch, _script())
+    assert out["recording_confirmed_by_device"] is True and "other_replies" not in out
+
+
+@pytest.mark.parametrize("late", [_status(acc=pmd.NO_MEASUREMENT), _ack(0x00, op=0x05, meas=0)])
+def test_B3_PLANT_a_late_status_reply_does_not_prove_the_STOP(monkeypatch, late):
+    c, out = _forced_run(monkeypatch, _script(pre_stop=[late]))
+    assert out["pre_stop_ack"] == "no_response"
+    assert out["error"] == "the STOP before the START got no answer, so no START was sent"
+    assert not [w for w in c.writes if w[0] == 0x02], "a START went out with no proof of the STOP"
+    assert out["other_replies"] == [late.hex()]
+
+
+def test_B3_the_true_reply_behind_a_late_one_is_still_read(monkeypatch):
+    late = _status(acc=pmd.NO_MEASUREMENT)
+    _, out = _forced_run(monkeypatch, _script(pre_stop=[late, _ack(0x00, op=0x03)]))
+    assert out["pre_stop_ack"] == "ok" and out["recording_confirmed_by_device"] is True
+    assert out["other_replies"] == [late.hex()]
+
+
+def test_B3_a_reply_left_out_on_a_new_link_is_named_in_that_try(monkeypatch):
+    late = _ack(0x00, op=0x01)
+    script = _script()
+    script[6:] = [[], [late, _ack(0x00, op=0x03)], [_status(acc=pmd.NO_MEASUREMENT)]]
+    _, out = _forced_run(monkeypatch, script)
+    assert out["stop_on_new_link"] == [
+        {"other_replies": [late.hex()], "stop_ack": "ok", "status_after": {"acc": "none"}}
+    ]
+    assert out["recording_at_end"] is False and "other_replies" not in out
+
+
+def test_B3_a_marker_with_no_opcode_answers_nothing():
+    assert probe._answers(pmd.status_cmd(), b"\xf0") is False
+    assert probe._answers(pmd.status_cmd(), b"") is True  # a bare reply that names no measurement
+    assert probe._answers(pmd.stop_cmd(pmd.ACC), b"\x00") is False
+
+
+def test_B3_frames_that_answer_nothing_do_not_extend_the_budget(monkeypatch):
+    """Other frames keep coming. The command still ends on its ONE budget, not on one per frame."""
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.2)
+
+    async def go():
+        ctl = probe._Control(_FakeClient([]))
+        loop = asyncio.get_running_loop()
+
+        async def chatter():
+            for _ in range(40):
+                ctl.q.put_nowait(_ack(0x00, op=0x01))
+                await asyncio.sleep(0.05)
+
+        task = loop.create_task(chatter())
+        t0 = loop.time()
+        got = await ctl.send(pmd.status_cmd())
+        took = loop.time() - t0
+        task.cancel()
+        return got, took
+
+    got, took = _run(go())
+    assert got is None and took < 1.0, f"the wait took {took:.2f} s of a budget of 0.2 s"

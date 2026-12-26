@@ -65,8 +65,11 @@ def offline_supported(fw: tuple[int, ...] | None, minimum: tuple[int, ...] = OFF
     return tuple(fw[: len(minimum)]) >= minimum
 
 
-def summarize_fs(entries) -> dict:
+def summarize_fs(entries, truncated_dirs=()) -> dict:
     """Roll a flat [(path, size, is_dir)] enumeration into the capacity picture.
+
+    `truncated_dirs` are the folders whose list arrived cut short (`PolarPsFtp.truncated_dirs`). What was
+    cut off is in no row of `entries`, so only this list can say that the totals are a lower bound.
 
     `sessions` counts RECORDING directories (/U/0/<date>/<E|R>/<time>/), the unit both device limits are
     expressed against. System/bond/profile paths are reported separately rather than dropped: a total
@@ -77,6 +80,7 @@ def summarize_fs(entries) -> dict:
     # raised, were folded in as 0 bytes. They are counted instead, and the totals cover the sized
     # entries only — reduced coverage, annotated, never a number standing in for one nobody read.
     unsized = 0
+    entries = list(entries)
     for path, size, is_dir in entries:
         if is_dir:
             continue
@@ -99,6 +103,8 @@ def summarize_fs(entries) -> dict:
         "system_bytes": sys_bytes,
         "total_bytes": rec_bytes + sys_bytes,
         "unsized_entries": unsized,
+        "entries_listed": len(entries),
+        "truncated_dirs": list(truncated_dirs),
     }
 
 
@@ -113,11 +119,18 @@ def clock_offset_sec(device, host):
 def verdict(fw_ok, fs: dict) -> dict:
     """The blockers, as data rather than prose, so the brief can be filled in from a JSON dump."""
     stale = fs["n_sessions"] > 0  # summarize_fs always writes it; a dict without it is no flash reading
-    # Zero sessions over a walk that could not size every entry is incomplete coverage: unknown, not clear.
-    unsized = 0 if stale else fs.get("unsized_entries") or 0
+    # Zero sessions over a walk that did not see everything is incomplete coverage: unknown, not clear.
+    unseen = []
+    if not stale:
+        if unsized := fs.get("unsized_entries"):
+            unseen.append(f"the flash walk could not size {unsized} entries")
+        if cut := fs.get("truncated_dirs"):
+            unseen.append(f"the list of {', '.join(cut)} arrived cut short")
+        if fs.get("entries_listed") == 0:
+            unseen.append("the root listed no entry, which an empty reply gives too")
     return {
         "offline_recording_supported": fw_ok,
-        "flash_is_clear": None if unsized else not stale,
+        "flash_is_clear": None if unseen else not stale,
         "blockers": ([] if fw_ok is not False else ["firmware below the 2.1.0 offline-recording floor"])
         + (
             [
@@ -128,7 +141,7 @@ def verdict(fw_ok, fs: dict) -> dict:
             else []
         )
         + ([] if fw_ok is not None else ["firmware could not be read — capability UNKNOWN, not absent"])
-        + ([f"the flash walk could not size {unsized} entries — flash state UNKNOWN, not clear"] if unsized else []),
+        + [f"{why} — flash state UNKNOWN, not clear" for why in unseen],
     }
 
 
@@ -158,7 +171,8 @@ async def probe(address: str, adapter: str | None = None, *, _fs=None, _client=N
         out["host_time_utc"] = host.isoformat()
         out["host_utc_offset_sec"] = time.localtime(now.timestamp()).tm_gmtoff
         out["clock_offset_sec"] = clock_offset_sec(dev_time, host)
-        out["filesystem"] = summarize_fs([e async for e in fs.walk("/")])
+        entries = [e async for e in fs.walk("/")]
+        out["filesystem"] = summarize_fs(entries, fs.truncated_dirs)  # read after the walk, which fills it
 
     async with _client() as cli:
         try:
