@@ -371,7 +371,7 @@ def _minus(span: tuple[float, float], holes: list[tuple[float, float]]) -> list[
 
 
 def written_intervals(
-    files: list[dict], device_id, tag: str | tuple[str, ...], fs: float, offset_sec: float | None = 0.0
+    files: list[dict], device_id, tag: str | tuple[str, ...], fs: float, offset_sec: float | None
 ) -> tuple[list[tuple[float, float]], int, dict[str, int]]:
     """`(intervals, files_read, unread)`: the bars of `stream_intervals` WITHOUT the holes inside each file.
 
@@ -813,9 +813,7 @@ def build(
             iv = bars.get((i, s), [])  # empty where no session was judged: nothing recorded, no bar
             # THE STRIP READS THE ROWS AND THE PERCENTAGE READS THE SPAN. A hole inside a file is a part of
             # the span, so it stays in `coverage_pct`, whose card says "spans" (Tern TL-1, #27555).
-            written, holes_read, holes_unread = (
-                written_intervals(data, ids, nightqc.stream_file_tags(s), fs, _offset) if iv else ([], 0, {})
-            )
+            written, holes_read, holes_unread = written_intervals(data, ids, nightqc.stream_file_tags(s), fs, _offset)
             st = apply_link_states(
                 name_gaps(bucket_stream(written, t0, t1, buckets), bucket_stream(iv, t0, t1, buckets)), conn, wedged
             )

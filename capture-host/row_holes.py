@@ -61,17 +61,18 @@ def _stamp(line: bytes) -> float | None:
     is still being written can hold half a stamp."""
     if not line.endswith(b"\n"):
         return None
-    got = nights_index.parse_host_stamp(line.decode("ascii", "replace"))
+    got = nights_index.parse_host_stamp(line.decode(errors="replace"))
     return None if got is None else calendar.timegm(got.timetuple()) + got.microsecond / 1e6
 
 
-def _row_after(fh: BinaryIO, at: int, limit: int) -> tuple[int, float] | None:
-    """The first stamped row that starts after byte `at` and before byte `limit`: `(its byte, its second)`."""
-    fh.seek(at)
-    pos = at + len(fh.readline())
+def _row_from(fh: BinaryIO, at: int, limit: int) -> tuple[int, float] | None:
+    """The first stamped row that starts at byte `at` or later, and before byte `limit`: `(its byte, its second)`.
+    `at` is 1 or more: the read starts one byte before it, so a row that starts at `at` itself is seen."""
+    fh.seek(at - 1)
+    pos = at - 1 + len(fh.readline())
     for line in fh:  # the file bounds the loop, so a wrong position can end it late and never keep it open
         if pos >= limit:
-            break
+            return None
         t = _stamp(line)
         if t is not None:
             return pos, t
@@ -143,15 +144,15 @@ def _split(
         return False
     if b[1] - a[1] <= cut and b[0] - a[0] <= _BLOCK:
         return True
-    if limit - a[0] <= 1:  # no row starts between the two, so they are neighbours
+    mid = (a[0] + limit) // 2
+    if mid == a[0]:  # no byte is left where a row between the two can start, so they are neighbours
         if b[1] - a[1] > cut:
             out.append((a[1], b[1]))
         return True
-    mid = (a[0] + limit - 1) // 2
-    row = _row_after(fh, mid, limit)
+    row = _row_from(fh, mid, limit)
     if row is None:
-        return _split(fh, a, b, mid + 1, cut, out)
-    return _split(fh, a, row, mid + 1, cut, out) and _split(fh, row, b, limit, cut, out)
+        return _split(fh, a, b, mid, cut, out)
+    return _split(fh, a, row, mid, cut, out) and _split(fh, row, b, limit, cut, out)
 
 
 def file_holes(path: str) -> tuple[list[tuple[float, float]] | None, str | None]:

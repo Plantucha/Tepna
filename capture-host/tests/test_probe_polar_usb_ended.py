@@ -256,3 +256,11 @@ def test_a_failed_write_keeps_the_header_and_no_real_reply_has_none(monkeypatch)
         _install(monkeypatch, dev)
         r = probe.fetch("/dev/hidraw0", "/U/0/")
         assert "error" in r and r["first_header"] is None and r["last_header"] is None
+
+
+def test_a_device_node_with_no_permission_names_the_udev_rule(monkeypatch):
+    def _refuse(path, flags):
+        raise PermissionError(13, "made up")
+
+    monkeypatch.setattr(probe.os, "open", _refuse)
+    assert probe.fetch("/dev/none", "/") == {"ok": False, "error": "permission denied — install the udev rule"}

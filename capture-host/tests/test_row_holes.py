@@ -159,7 +159,53 @@ def test_a_long_text_with_no_stamp_between_two_neighbours_is_no_hole(tmp_path):
 
 def test_a_file_that_got_shorter_during_the_read_ends_the_search():
     fh = io.BytesIO(b"x\ny\n")
-    assert row_holes._row_after(fh, 0, 1000) is None
+    assert row_holes._row_from(fh, 1, 1000) is None
+
+
+A, B, C = (r.encode() for r in _rows([0, 1, 100]).splitlines(keepends=True))
+S0 = T0.replace(tzinfo=dt.timezone.utc).timestamp()
+
+
+def test_a_row_counts_from_its_own_first_byte_and_only_before_the_limit():
+    fh = io.BytesIO(b"x\nno\nno\n" + A)
+    assert row_holes._row_from(fh, 1, 9) == (8, S0)
+    assert row_holes._row_from(fh, 8, 9) == (8, S0), "a row that starts at the asked byte is seen"
+    assert row_holes._row_from(fh, 1, 8) is None, "a row that starts at the limit belongs to the other half"
+    two = io.BytesIO(A + B)
+    assert row_holes._row_from(two, len(A) + 1, 1000) is None, "a row that starts one byte earlier is not"
+
+
+def test_a_stamp_keeps_its_microseconds_and_reads_beside_a_byte_that_is_no_text():
+    assert row_holes._stamp(b"2026-11-06T22:00:00.999999;\xff\n") == S0 + 0.999999
+
+
+def test_the_first_row_is_looked_for_from_byte_zero_and_no_further_than_the_edge(monkeypatch):
+    fh = io.BytesIO(A + B)
+    fh.read()
+    assert row_holes._first_row(fh) == (0, S0)
+    assert row_holes._first_row(io.BytesIO(b"no\nno\n" + A)) == (6, S0)
+    monkeypatch.setattr(row_holes, "_EDGE", 6)
+    assert row_holes._first_row(io.BytesIO(b"no\nno\n" + A)) is None
+
+
+def test_the_last_row_is_the_last_one_inside_the_stated_size(monkeypatch):
+    assert row_holes._last_row(io.BytesIO(A), len(A)) == (0, S0), "a file of one row, from byte zero"
+    two = len(A) + len(B)
+    assert row_holes._last_row(io.BytesIO(A + B + C), two) == (len(A), S0 + 1)
+    monkeypatch.setattr(row_holes, "_EDGE", len(B) + 5)
+    assert row_holes._last_row(io.BytesIO(A + B + C), two) == (len(A), S0 + 1), "the tail starts inside row A"
+
+
+def test_the_pass_stops_at_the_last_row_that_it_was_given():
+    """A row that lands during the read belongs to the next read."""
+    assert row_holes._each_row(io.BytesIO(A + B + C), (0, S0), (len(A), S0 + 1), 5) == []
+
+
+def test_a_block_within_the_cut_and_the_size_is_not_opened():
+    """Equal to the two limits is within them. With no file, a further read is an error."""
+    out: list = []
+    a, b = (5, S0), (5 + row_holes._BLOCK, S0 + 5)
+    assert row_holes._split(None, a, b, b[0], 5.0, out) is True and out == []  # type: ignore[arg-type]
 
 
 def test_the_csv_layout_of_the_ring_reads_too(tmp_path):
@@ -271,6 +317,9 @@ def test_the_memory_has_a_bound_and_drops_the_oldest_file(tmp_path, monkeypatch)
     for p in ps:
         row_holes.file_holes(p)
     assert list(row_holes._memo) == ps[1:]
+    _file(tmp_path, range(9), "2.txt")
+    row_holes.file_holes(ps[2])
+    assert list(row_holes._memo) == ps[1:], "a file that is read again takes the place of its own entry"
 
 
 # ── the strip ─────────────────────────────────────────────────────────────────────────────────
@@ -281,6 +330,7 @@ def test_a_span_without_its_holes():
     assert timeline._minus((10.0, 20.0), [(18.0, 25.0)]) == [(10.0, 18.0)], "a hole past the end is cut there"
     assert timeline._minus((10.0, 20.0), [(18.0, 25.0), (30.0, 31.0)]) == [(10.0, 18.0)]
     assert timeline._minus((10.0, 20.0), [(22.0, 25.0)]) == [(10.0, 20.0)], "a hole after the end takes nothing"
+    assert timeline._minus((10.0, 20.0), [(15.0, 20.0)]) == [(10.0, 15.0)], "no bar of zero length at the end"
 
 
 def test_a_gap_has_its_own_name_and_the_radio_can_replace_it():
@@ -292,6 +342,13 @@ def test_a_gap_has_its_own_name_and_the_radio_can_replace_it():
         "gap",
         "wedged",
     ]
+    with pytest.raises(ValueError, match="zip"):
+        timeline.name_gaps(["idle", "idle"], ["captured"])
+
+
+def test_a_bucket_that_the_link_lists_do_not_reach_keeps_its_name():
+    assert timeline.apply_link_states(["idle", "gap"], [0], []) == ["nosignal", "gap"]
+    assert timeline.apply_link_states(["gap", "idle"], [], [True]) == ["wedged", "idle"]
 
 
 def _night(tmp_path, seconds, stamp="20261106220000", day="2026-11-06", tag="ECG", t0=T0):
@@ -365,6 +422,17 @@ def test_two_unread_files_count_two_and_a_file_with_no_extent_counts_nowhere(tmp
     iv, read, unread = timeline.written_intervals(files, "TEST0001", "ECG", 0, 100.0)
     assert read == 0 and unread == {"unreadable": 2}
     assert iv == timeline.stream_intervals(files, "TEST0001", "ECG", 0, 100.0) and len(iv) == 2
+
+
+def test_each_file_that_was_read_counts_one_also_after_a_file_with_no_extent(tmp_path):
+    files = [{"file": "Polar_H10_TEST0001_20261106210000_ECG.txt", "stream": "ECG", "rows": 5, "path": "/none"}]
+    for i, stamp in enumerate(("20261106220000", "20261106230000", "20261107000000")):
+        t0 = T0 + dt.timedelta(hours=i)
+        p = tmp_path / f"Polar_H10_TEST0001_{stamp}_ECG.txt"
+        p.write_text(HEAD + _rows(range(60), t0))
+        files.append({"file": p.name, "stream": "ECG", "rows": 60, "path": str(p), "span_sec": 59.0})
+    iv, read, unread = timeline.written_intervals(files, "TEST0001", "ECG", 0, None)
+    assert read == 3 and unread == {} and [b - a for a, b in iv] == [59.0] * 3
 
 
 def test_the_hole_of_a_night_pooled_from_two_folders_is_found(tmp_path):

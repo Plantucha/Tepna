@@ -1512,6 +1512,11 @@ def _first_ns(n, fs, prev_last_ns, last_ns=_STEP_LAST):
     return s[0].sensor_ns
 
 
+def test_the_stamp_of_a_frame_has_no_sign():
+    # The device sends 64 bits without a sign. A signed read turns the upper half of the range negative.
+    assert _first_ns(1, 130, None, last_ns=(1 << 63) + 5) == (1 << 63) + 5
+
+
 def test_an_estimate_of_exactly_the_largest_ratio_is_taken():
     # 100 Hz: nominal 1e7 ns, so 1.02 x nominal is exactly 10 200 000.0 — the inclusive edge.
     assert _first_ns(2, 100, _STEP_LAST - 20_400_000) == _STEP_LAST - 10_200_000
