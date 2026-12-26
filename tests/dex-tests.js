@@ -77389,8 +77389,8 @@
               );
             else T.eq('HAT-8 · planted σ ' + c.w.join('/') + ' has two roots and is refused (cut: ' + c.cut + ')', JSON.stringify([got.ok, (got.roots || []).length]), '[false,2]');
           });
-          var limits8 = function (w, r) {
-            var q = plant8(w, r, 1),
+          var limits8 = function (w, r, k8) {
+            var q = plant8(w, r, k8 || 1),
               p = S.tchRhoCrit(q.v[0], q.v[1], q.v[2], q.rho).pairs;
             return ['ab', 'ac', 'bc']
               .map(function (k) {
@@ -77411,8 +77411,20 @@
             /ac down 0\.018/.test(limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])),
             limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])
           );
-          /* Three cuts have no leg, because no input of either reader reaches them: the near start in the
-             wrong unit (250 triples), the first weak root taken, and the weak root lost (9,000 triples each). */
+          /* These two rows need variances times 0.01: at a mean variance near 1 the unit of the near start
+             changes nothing. */
+          T.ok(
+            'HAT-8 · the pair bc has no upper limit (cut: the near start in the wrong unit)',
+            /(^|; )bc down [\d.]+$/.test(limits8([1.71, 4.11, 0.93], [0.22, 0.3, 0.14], 0.01)),
+            limits8([1.71, 4.11, 0.93], [0.22, 0.3, 0.14], 0.01)
+          );
+          T.ok(
+            'HAT-8 · the pair ab has its lower limit at 0.148 (cut: the near start is never updated)',
+            /ab down 0\.148/.test(limits8([4.47, 0.91, 1.73], [0.28, 0.4, -0.13], 0.01)),
+            limits8([4.47, 0.91, 1.73], [0.28, 0.4, -0.13], 0.01)
+          );
+          /* Two cuts have no leg, because no input that we tried reaches them: the first weak root taken, and
+             the weak root lost (9,000 triples each). */
           var none8 = S.tchSigmasPairwiseFromVars(1, 1, 100, { bc: 0.2 });
           T.eq('HAT-8 · variances that no σ makes are refused after all the starts', JSON.stringify([none8.ok, none8.code, none8.starts]), '[false,"no-triple-found",18]');
           T.ok(
