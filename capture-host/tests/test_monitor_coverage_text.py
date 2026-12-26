@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _srcscan import split_segment, until_anchor  # noqa: E402
 from test_monitor_device_cards import _extract  # noqa: E402
 
 CASES: dict[str, dict[str, Any]] = {
@@ -47,6 +48,7 @@ _ROWS: dict[str, Any] = {
 CASES |= {
     "hole": {**_ROWS, "row_share_pct": 33.3, "row_rate_hz": 129.9},
     "other_rate": {**_ROWS, "row_share_pct": 100.0, "row_rate_hz": 12.9},
+    "marker_rows": {**_ROWS, "row_share_pct": 100.6, "row_rate_hz": 125, "row_rate_basis": "expected"},
     "edge_of_the_tolerance": {**_ROWS, "row_share_pct": 100.0, "row_rate_hz": 143.0},
     "assumed": {**_ROWS, "row_share_pct": 33.3, "row_rate_hz": 130, "row_rate_basis": "expected"},
     "no_expected_rate": {**_ROWS, "row_share_pct": 98.0, "row_rate_hz": 50.0, "row_rate_expected_hz": None},
@@ -55,6 +57,9 @@ CASES |= {
     "short": {**_ROWS, "row_share_pct": None, "row_share_reason": "span-too-short", "row_rate_hz": 130},
     "no_rows": {**CASES["real_zero"], "row_share_pct": None, "row_share_reason": "no-rows", "row_rate_hz": 130},
     "no_offset": {**_ROWS, "coverage_pct": None, "row_share_pct": 33.3, "row_rate_hz": 130.0},
+    "holes_read": {**_ROWS, "row_share_pct": 98.0, "row_rate_hz": 130.0, "hole_sec": 9, "holes_unread": {}},
+    "holes_unread": {**_ROWS, "row_share_pct": 98.0, "row_rate_hz": 130.0, "holes_unread": {"clock-seam": 1}},
+    "holes_unread_no_offset": {**CASES["no_basis"], "holes_unread": {"clock-seam": 2, "unreadable": 1}},
     "nothing": {**CASES["no_basis"], "row_share_pct": None, "row_share_reason": "no-rate", "row_rate_hz": None},
 }
 
@@ -64,7 +69,15 @@ def _render():
     if node is None:
         pytest.skip("node is not installed — the browser-lane extraction cannot run here")
     prog = (
-        "const CASES = " + json.dumps(CASES) + ";\n" + _extract("rowShareText") + "\n" + _extract("coverageText") + "\n"
+        "const CASES = "
+        + json.dumps(CASES)
+        + ";\n"
+        + _extract("rowShareText")
+        + "\n"
+        + _extract("holesText")
+        + "\n"
+        + _extract("coverageText")
+        + "\n"
         "const out = {};\n"
         # Each case is evaluated on its OWN, so a case that THROWS is recorded rather than killing
         # the program and failing every assertion in this file alike. Without this, restoring the
@@ -132,6 +145,7 @@ def test_the_row_share_names_the_rate_it_does_not_share_with_the_configuration()
     assert got["other_rate"] == "spans 100.0% · 100.0% of rows at 13 Hz, expected 130", got
     assert got["edge_of_the_tolerance"] == "spans 100.0% · 100.0% of rows", got
     assert got["assumed"] == "spans 100.0% · 33.3% of rows (rate assumed)", got
+    assert got["marker_rows"] == "spans 100.0% · 100.6% of rows (more rows than the rate gives) (rate assumed)", got
     assert got["no_expected_rate"] == "spans 100.0% · 98.0% of rows", got
 
 
@@ -141,3 +155,20 @@ def test_a_row_share_that_is_absent_says_so_and_a_stream_with_no_rows_adds_nothi
     assert got["short"] == "spans 100.0% · row share not measurable", got
     assert got["no_rows"] == "spans 0.0%", got
     assert got["nothing"] == "no rate to measure against", got
+
+
+def test_a_strip_that_could_not_read_the_holes_says_so():
+    """Such a file keeps its whole bar, and a whole bar would say that no hole is there (Tern TL-1 step 2)."""
+    got = _render()
+    assert got["holes_read"] == "spans 100.0% · 98.0% of rows", got
+    assert got["holes_unread"] == "spans 100.0% · 98.0% of rows · holes unknown (clock-seam)", got
+    assert got["holes_unread_no_offset"] == "no rate to measure against · holes unknown (clock-seam, unreadable)", got
+
+
+def test_the_strip_has_a_colour_and_a_height_for_each_state():
+    """An unknown state is drawn as `idle`, and "not recording" is the wrong answer for a hole."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "monitor.html"), encoding="utf-8").read()
+    table = until_anchor(split_segment(page, "const TL_STATE = {", 1, where="monitor.html"), "};", where="TL_STATE")
+    rows = [line.split(":", 1) for line in table.strip().splitlines()]
+    assert [k.strip() for k, _ in rows] == ["captured", "degraded", "nosignal", "wedged", "gap", "idle"]
+    assert len({v.split("c:'")[1][:7] for _, v in rows}) == 6

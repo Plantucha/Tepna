@@ -13,6 +13,8 @@
 #                     row count gives its duration at the stream's rate, so a file covers
 #                     [start, start + rows/fs] with no need to read a single row of content. That is a
 #                     per-STREAM fact: the Verity's MAG can stall while its PPG keeps flowing.
+#                     The time INSIDE that span is a second question, and `row_holes` answers it from the
+#                     stamps of the rows: a file of one hour can hold no row for 40 minutes.
 #   LINK sidecar   -> WHAT WAS THE RADIO DOING? connected/rssi sampled ~every 34 s. That is a per-DEVICE
 #                     fact — every stream on one sensor shares one link — so the signal trace is drawn
 #                     per device and repeated on each of its stream cards.
@@ -26,6 +28,7 @@
 #   nosignal  this device was disconnected while others kept going — out of range, off, or on charge
 #   wedged    the ADAPTER was down, so EVERY device stopped at once. A different fault with a
 #             different fix, and the only one that is the box's own doing.
+#   gap       the file was open and NO ROW CAME, and neither the link nor the adapter explains it.
 #   idle      nothing was recording yet (before the first session) or it had ended. NOT a loss.
 #
 # `idle` vs `nosignal` is the distinction that matters most: a night that started at 22:30 has four
@@ -38,6 +41,7 @@ import datetime as _dt
 import os
 
 import nightqc
+import row_holes
 import writers
 
 import logging
@@ -352,16 +356,64 @@ def bucket_link(
     return conn, rssi
 
 
+def _minus(span: tuple[float, float], holes: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """What is left of one span without its holes. The holes are in time order, and one that runs past the
+    end of the span is cut there."""
+    out = []
+    at, end = span
+    for a, b in holes:
+        if at < min(a, end):
+            out.append((at, min(a, end)))
+        at = max(at, b)
+    if at < end:
+        out.append((at, end))
+    return out
+
+
+def written_intervals(
+    files: list[dict], device_id, tag: str | tuple[str, ...], fs: float, offset_sec: float | None = 0.0
+) -> tuple[list[tuple[float, float]], int, dict[str, int]]:
+    """`(intervals, files_read, unread)`: the bars of `stream_intervals` WITHOUT the holes inside each file.
+
+    A hole is measured from the first row of its file and laid from the start of the bar, so the two keep one
+    axis also where the bar starts at the filename stamp. The holes of one file are removed from that file
+    alone: a second file that covers the same minutes did write them.
+
+    A file whose rows state no holes keeps its whole bar, and `unread` counts it under its reason (§∅)."""
+    out: list[tuple[float, float]] = []
+    read = 0
+    unread: dict[str, int] = {}
+    for f, t0, _src in _files_of(files, device_id, tag):
+        dur = _extent_sec(f, fs)
+        if not dur:
+            continue
+        holes, why = row_holes.file_holes(f["path"])
+        if holes is None:
+            unread[str(why)] = unread.get(str(why), 0) + 1
+            holes = []
+        else:
+            read += 1
+        t0 += offset_sec or 0.0
+        out += _minus((t0, t0 + dur), [(t0 + a, t0 + b) for a, b in holes])
+    return sorted(out), read, unread
+
+
+def name_gaps(written: list[str], spanned: list[str]) -> list[str]:
+    """`gap` where no row came although a file spans the bucket. `idle` says that nothing was recording, and
+    a hole inside a file is not that."""
+    return ["gap" if w == "idle" and s != "idle" else w for w, s in zip(written, spanned, strict=True)]
+
+
 def apply_link_states(states: list[str], conn: list[int | None], wedged: list[bool]) -> list[str]:
     """Layer the radio's story onto the stream's.
 
-    Only ever REPLACES `idle` — a bucket that genuinely wrote data stays `captured`/`degraded` whatever
-    the link sampler thought, because bytes on disk outrank a 34 s poll. An idle bucket becomes
+    Only ever REPLACES `idle` and `gap` — a bucket that genuinely wrote data stays `captured`/`degraded` whatever
+    the link sampler thought, because bytes on disk outrank a 34 s poll. Such a bucket becomes
     `nosignal` when this device was disconnected, or `wedged` when the adapter itself was down, and
-    stays `idle` when nothing was recording at all."""
+    keeps its name when the radio explains nothing."""
     out = list(states)
     for i, s in enumerate(states):
-        if s != "idle":
+        if s not in ("idle", "gap"):
             continue
         if i < len(wedged) and wedged[i]:
             out[i] = "wedged"
@@ -561,6 +613,16 @@ def wedge_buckets(link: dict[str, list[tuple[float, int, float | None]]], t0: fl
     return out
 
 
+def _data_files(folder: str) -> list[dict]:
+    """The capture files of one folder without the sidecars, each with its `path`: a pooled night holds the
+    files of two folders, and a name alone does not say which."""
+    return [
+        dict(f, path=os.path.join(folder, f["file"]))
+        for f in nightqc.scan_night(folder)
+        if not nightqc.is_sidecar(f["stream"])
+    ]
+
+
 def build(
     night_dir: str, devices: list[dict], buckets: int = DEFAULT_BUCKETS, writer_offset: dict | None = None
 ) -> dict:
@@ -574,8 +636,7 @@ def build(
     `coverage_pct` is measured against the stream's OWN expected rate — nightqc._expected_hz, which
     prefers the device's configured rate over a model nominal. Grading against the nominal is what
     reported a complete night as `acc 24%` on 2026-07-25."""
-    files = nightqc.scan_night(night_dir)
-    data = [f for f in files if not nightqc.is_sidecar(f["stream"])]
+    data = _data_files(night_dir)
     # THE NIGHT CROSSES MIDNIGHT; THE FOLDER DOES NOT. night_dir() rolls by SESSION START date, so a
     # night that began at 22:26 leaves its first hours in yesterday's folder. Reading one directory
     # showed only the post-midnight half — every device's line appeared to start in the middle of the
@@ -633,7 +694,7 @@ def build(
             and nightqc.prev_probe_window(earliest, midnight, no_night_here=_no_night_here)
         ):
             if prev and os.path.isdir(prev):
-                prev_data = [f for f in nightqc.scan_night(prev) if not nightqc.is_sidecar(f["stream"])]
+                prev_data = _data_files(prev)
                 _prev_ids = {id(f) for f in prev_data}
                 _probe_seams = sorted(
                     {t for d in (prev, night_dir) for t in nightqc.daemon_starts(d, offset_sec=_offset)["stamps"]}
@@ -657,7 +718,7 @@ def build(
                 )
         if _pool and prev and os.path.isdir(prev):
             if prev_data is None:
-                prev_data = [f for f in nightqc.scan_night(prev) if not nightqc.is_sidecar(f["stream"])]
+                prev_data = _data_files(prev)
             data = prev_data + data
             dirs.insert(0, prev)
     link = read_link_samples(dirs)
@@ -750,7 +811,14 @@ def build(
             fs = nightqc._expected_hz(d, s) or 0
             ids = writers.device_ids(d)
             iv = bars.get((i, s), [])  # empty where no session was judged: nothing recorded, no bar
-            st = apply_link_states(bucket_stream(iv, t0, t1, buckets), conn, wedged)
+            # THE STRIP READS THE ROWS AND THE PERCENTAGE READS THE SPAN. A hole inside a file is a part of
+            # the span, so it stays in `coverage_pct`, whose card says "spans" (Tern TL-1, #27555).
+            written, holes_read, holes_unread = (
+                written_intervals(data, ids, nightqc.stream_file_tags(s), fs, _offset) if iv else ([], 0, {})
+            )
+            st = apply_link_states(
+                name_gaps(bucket_stream(written, t0, t1, buckets), bucket_stream(iv, t0, t1, buckets)), conn, wedged
+            )
             covered = covered_seconds(iv)
             # ∅ — A PERCENTAGE OF NOTHING IS NOT ZERO PERCENT. `_expected_hz` returns None for a stream
             # with no reference rate, documenting that there is "no coverage claim" for it, and the ring's
@@ -784,6 +852,10 @@ def build(
                 # How many files with rows carry no duration this could be measured from. 0 for every
                 # stream with a rate or a device clock, so a reader sees the qualifier only when it bites.
                 "coverage_unmeasured": unmeasured,
+                # THE TIME INSIDE THE BARS WITH NO ROW, and the files that could not say. None where no file
+                # was read: the strip then shows spans only.
+                "hole_sec": round(covered - covered_seconds(written)) if holes_read else None,
+                "holes_unread": holes_unread,
                 # THE ROWS INSIDE THE BARS, beside the span of the bars. `coverage_pct` is the part of the
                 # session that the files span, and a hole inside a file does not lower it.
                 **share,

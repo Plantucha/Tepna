@@ -841,6 +841,12 @@
       "source": "\"Transcribed from a real capture (Polar_H10_02849638_20260610_211534_PPI.txt, first data row)\"",
       "sha256": null
     },
+    "test_row_holes.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and rows built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_scan_coexistence.py": {
       "class": "authored",
       "kind": "constructed-stamps",
