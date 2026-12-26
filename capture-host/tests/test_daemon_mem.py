@@ -604,6 +604,44 @@ def test_a_refused_reset_keeps_the_figure_and_names_what_it_now_means(tmp_path):
     assert why == "VmHWM reset refused (IsADirectoryError): the figure is the peak since process start"
 
 
+@pytest.mark.parametrize("kind", ["refused, IsADirectoryError", "not honoured"])
+def test_the_line_after_a_failed_reset_still_holds_the_old_peak_and_says_so(tmp_path, kind):
+    """A made-up kernel fails one reset and does the next ones. The read comes before the reset, so the second
+    figure is still the old peak. Only the third one is the peak of its own line."""
+    clear = tmp_path / "clear_refs"
+    clear.write_text("")
+    high, low = "VmHWM:\t 900000 kB\nVmRSS:\t 100000 kB\n", "VmHWM:\t 100000 kB\nVmRSS:\t 100000 kB\n"
+    status = _status_file(tmp_path, high)
+    hwm, why = capture.hwm_since_last_kb(status, str(tmp_path if kind.startswith("refused") else clear))
+    assert hwm == 900000 and why.endswith("the figure is the peak since process start")
+
+    # This reset works. A read of the status file gives the old peak until the write, and the new one after it.
+    reads = iter([high, low])
+    real = capture.proc_rss_kb
+
+    def _read(path, keys):
+        _status_file(tmp_path, next(reads))
+        return real(path, keys=keys)
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(capture, "proc_rss_kb", _read)
+        second = capture.hwm_since_last_kb(status, str(clear))
+    assert second == (
+        900000,
+        f"VmHWM reset failed on the line before ({kind}): the figure is not the peak of this line alone",
+    )
+    assert capture.hwm_since_last_kb(status, str(clear)) == (100000, None)
+
+
+def test_a_failed_reset_of_one_process_says_nothing_about_another(tmp_path):
+    clear = tmp_path / "clear_refs"
+    clear.write_text("")
+    (tmp_path / "other").mkdir()
+    body = "VmHWM:\t 4096 kB\nVmRSS:\t 4096 kB\n"
+    assert capture.hwm_since_last_kb(_status_file(tmp_path, body), str(tmp_path))[1] is not None
+    assert capture.hwm_since_last_kb(_status_file(tmp_path / "other", body), str(clear)) == (4096, None)
+
+
 def test_an_unreadable_peak_is_None_not_zero(tmp_path):
     clear = tmp_path / "clear_refs"
     assert capture.hwm_since_last_kb(str(tmp_path / "absent"), str(clear)) == (None, None)

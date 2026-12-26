@@ -90,6 +90,22 @@ def _refusal(tmp_path, kind):
     return capture.hwm_since_last_kb(str(status), clear_path)
 
 
+def test_the_line_after_a_refused_reset_gives_no_window_peak_either(tmp_path):
+    """Its own reset works, but its figure was read before that reset, so it is the old peak."""
+    _refusal(tmp_path, "refused")
+    status, clear = tmp_path / "status", tmp_path / "clear_refs"
+    status.write_text("VmHWM:\t 1000 kB\nVmRSS:\t 1000 kB\n")
+    rows = [
+        mem_series.parse_mem_line(
+            HEAD + capture.mem_log_line(_snap(), *capture.hwm_since_last_kb(str(status), str(clear)))
+        )
+        for _line in range(2)
+    ]
+    assert rows[0]["hwm_kb"] is None
+    assert rows[0]["hwm_reason"].startswith("VmHWM reset failed on the line before (refused, FileNotFoundError)")
+    assert rows[1]["hwm_kb"] == 1000 and rows[1]["hwm_reason"] is None
+
+
 @pytest.mark.parametrize("kind", ["refused", "not honoured"])
 def test_PLANT_a_reset_the_kernel_did_not_do_gives_no_window_peak_and_the_writers_reason(tmp_path, kind):
     """The writer keeps the figure and says it is the peak since process start. Under the key of a
