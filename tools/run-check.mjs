@@ -296,7 +296,9 @@ export function declaringTests(dir = join(ROOT, 'tests')) {
    the caller is wired up. */
 export function defaultExec(step, { toStderr = false } = {}) {
   /* Under --json stdout carries ONE object and nothing else, so the children write to stderr. */
-  const r = spawnSync('npm', ['run', step], { cwd: ROOT, stdio: toStderr ? [0, 2, 2] : 'inherit', encoding: 'utf8' });
+  /* `run-step.mjs` runs `npm run <step>` in a group of its own and stops that group when this process ends. A
+     handler here would not run: `spawnSync` blocks the event loop for as long as the step takes. */
+  const r = spawnSync(process.execPath, [join(HERE, 'run-step.mjs'), String(process.pid), step], { cwd: ROOT, stdio: toStderr ? [0, 2, 2] : 'inherit', encoding: 'utf8' });
   return { code: r.status == null ? 1 : r.status };
 }
 
@@ -851,7 +853,7 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('…and names a reason, because every non-PASS owes one', /cwd-not-a-checkout/.test(vRef.reason || ''), String(vRef.reason));
   const SELF_TEXT = readFileSync(fileURLToPath(import.meta.url), 'utf8');
   ok("ANTI-VACUITY · the CLI resolves the run's tree through judgeRoot", /ROOT = judgeRoot\(import\.meta\.url\)/.test(SELF_TEXT));
-  ok('CONTROL · the children still take that root as their cwd, so the resolution reaches them', /spawnSync\('npm', \['run', step\], \{ cwd: ROOT/.test(SELF_TEXT));
+  ok('CONTROL · the children still take that root as their cwd, so the resolution reaches them', /'run-step\.mjs'\), String\(process\.pid\), step\], \{ cwd: ROOT/.test(SELF_TEXT));
   ok('CONTROL · the default root is still DERIVED, never read from the cwd', /^let ROOT = join\(HERE, '\.\.'\);$/m.test(SELF_TEXT));
 
   /* ── the diff-scoped steps (residue 2026-11-22-nine-check-steps-read-a-range-a-dirty-tree-has-not-written) ── */
