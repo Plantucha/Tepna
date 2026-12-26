@@ -37,6 +37,10 @@
   var REG = root.SignalAdapters;
   if (!REG || typeof REG.registerAdapter !== 'function') return;
 
+  /* The fields of the `parseCSV` result that `toSignalFrame` does not carry. The frame branch of
+     `GlucoDex.compute` reads each one. A new field of `parseCSV` goes into this list and into that
+     branch; the test "each field of parseCSV reaches the frame" fails until it does. */
+  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'nStatedOffsets'];
   var VENDOR = 'Abbott / Dexcom';
   var DEVICE = 'FreeStyle Libre / LibreLinkUp / Dexcom';
 
@@ -109,9 +113,9 @@
           samples: samples,
           tsMs: parsed.tMs, // frameFields: tsMs required
           t0Ms: parsed.t0Ms,
-          unit: parsed.unit, // 'mg/dL' (always normalised internally) or 'mmol/L' source
-          usable: samples.length >= 10,
-          reason: samples.length >= 10 ? null : 'only ' + samples.length + ' usable glucose reading' + (samples.length === 1 ? '' : 's') + ' (need ≥10)'
+          /* `parseCSV` refuses a record of fewer than 10 readings, and that refusal returned above. */
+          usable: true,
+          reason: null
         },
         {
           adapter: 'libre-cgm',
@@ -121,10 +125,11 @@
           warnings: []
         }
       );
-      /* `toSignalFrame` copies only the canonical fields, so these two ride on the frame it returns.
-         A Low/High reading has a stamp and no value, so it can never be a member of samples[]. */
-      frame.censored = parsed.censored;
-      frame.rowsDropped = parsed.rowsDropped;
+      /* `toSignalFrame` copies only the canonical fields, so each other field of the `parseCSV` result
+         rides on the frame it returns. `unit` is the SOURCE unit: `compute` picks its cut table by it.
+         A Low/High reading has a stamp and no value, so it can never be a member of samples[].
+         A field that `parseCSV` did not give stays absent here: "not examined" is not "none found". */
+      for (var k = 0; k < BESIDE.length; k++) if (parsed[BESIDE[k]] !== undefined) frame[BESIDE[k]] = parsed[BESIDE[k]];
       return frame;
     }
   });
