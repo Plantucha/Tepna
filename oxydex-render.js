@@ -1148,8 +1148,9 @@ function oxyOdi4DeltaCard(nights) {
   });
   if (s.length < 2 || s[0].x === s[s.length - 1].x) return '';
   var a = s[0],
-    b = s[s.length - 1];
-  return metric('ODI-4 Δ (first→last)', oxySignedNum(+(b.y - a.y).toFixed(1)), '/hr change · ' + a.date + ' → ' + b.date, '');
+    b = s[s.length - 1],
+    odi4Delta = +(b.y - a.y).toFixed(1); // the registry id of this card
+  return metric('ODI-4 Δ (first→last)', oxySignedNum(odi4Delta), '/hr change · ' + a.date + ' → ' + b.date, '');
 }
 
 /* The stability overview of the Multi-Night Summary: Best, Worst, the fit and the trend line.
