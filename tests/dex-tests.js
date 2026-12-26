@@ -168538,6 +168538,86 @@
               T.ok('GlucoDex.compute(adapter frame) threw: ' + e.message, false);
             }
             if (afe) T.ok('adapter cgm frame → GlucoDex.compute → schema-valid GlucoDex export', !!(afe.schema && afe.schema.node === 'GlucoDex' && Array.isArray(afe.ganglior_events)));
+            /* THE TWO ROADS GIVE ONE EXPORT (board #26943, #26957). The adapter carried two of the
+               fields that `parseCSV` gives beside the samples, so the adapter road lost the clock
+               seams, the declared sensor change and the source unit. Made-up input only. */
+            /* the export states when it was built, in more than one block: those stamps are not part of the comparison */
+            var noStamps = function (ex) {
+              return JSON.stringify(ex).replace(/"generated":"[^"]*"/g, '"generated":"-"');
+            };
+            var twoRoad = function (o) {
+              var rows2 = ['Timestamp,Event Type,Glucose' + (o.mmol ? ' Value (mmol/L)' : '')];
+              var inst = Date.UTC(2031, 9, 25);
+              for (var q = 0; q < 576; q++) {
+                var offMin = o.seam && q >= 220 ? 60 : 120;
+                var dd = new Date(inst + q * 300000 + offMin * 60000);
+                var st =
+                  dd.getUTCFullYear() +
+                  '-' +
+                  gp(dd.getUTCMonth() + 1) +
+                  '-' +
+                  gp(dd.getUTCDate()) +
+                  'T' +
+                  gp(dd.getUTCHours()) +
+                  ':' +
+                  gp(dd.getUTCMinutes()) +
+                  ':00' +
+                  (o.seam ? '+0' + offMin / 60 + ':00' : '');
+                var mg = o.change ? (q < 300 ? 110 + (q % 9) : q < 318 ? 60 : 120 + (q % 5)) : 100 + ((q * 7) % 90);
+                rows2.push(st + ',EGV,' + (o.mmol ? (mg / 18.016).toFixed(1) : mg));
+                if (o.change && q === 300) rows2.push(st + ',Sensor Change,');
+              }
+              var txt = rows2.join('\n');
+              var fr = SA.runAdapter(cgmAd, txt, {});
+              return {
+                text: txt,
+                frame: fr,
+                app: noStamps(GD.compute(txt)),
+                adapter: fr && fr.usable ? noStamps(GD.compute(fr)) : 'no usable frame'
+              };
+            };
+            var firstDiff = function (x, y) {
+              var at = 0;
+              while (at < x.length && x[at] === y[at]) at++;
+              return 'first difference at ' + at + ': app …' + x.slice(Math.max(0, at - 60), at + 40) + '… adapter …' + y.slice(Math.max(0, at - 60), at + 40) + '…';
+            };
+            var roads = { plain: twoRoad({}), seam: twoRoad({ seam: true }), mmol: twoRoad({ mmol: true }), change: twoRoad({ change: true }) };
+            Object.keys(roads).forEach(function (nm) {
+              T.ok('the adapter road and the app road give one export: ' + nm, roads[nm].app === roads[nm].adapter && roads[nm].app.length > 500, firstDiff(roads[nm].app, roads[nm].adapter));
+            });
+            /* each case must be the case it names, or the equality above compares four plain files */
+            var seamExp = JSON.parse(roads.seam.adapter),
+              plainParsed = GLU.parseCSV(roads.plain.text);
+            T.ok(
+              '…the seam file has a seam on the adapter road',
+              Array.isArray(seamExp.recording.clockSeams) && seamExp.recording.clockSeams.length === 1,
+              JSON.stringify(seamExp.recording.clockSeams)
+            );
+            T.eq('…the mmol/L file keeps its source unit on the frame', roads.mmol.frame.unit, 'mmol/L');
+            T.eq('…the change file states one sensor change on the frame', (roads.change.frame.declaredChanges || []).length, 1);
+            T.ok('…and that change moves the export', noStamps(GD.compute(Object.assign({}, roads.change.frame, { declaredChanges: undefined }))) !== roads.change.adapter);
+            /* the next new field of `parseCSV` must not disappear on the way to the frame */
+            var carried = { tMs: 'tsMs', vMgdl: 'samples' };
+            T.eq(
+              'each field of parseCSV reaches the frame',
+              Object.keys(plainParsed).filter(function (key) {
+                var on = carried[key] || key;
+                return !(on in roads.plain.frame) || (!carried[key] && JSON.stringify(roads.plain.frame[on]) !== JSON.stringify(plainParsed[key]));
+              }),
+              []
+            );
+            T.ok('…and the field list is long enough to mean something', Object.keys(plainParsed).length >= 11, Object.keys(plainParsed).join(' '));
+            /* ∅ "not examined" is not "none found": a frame with no seam list gives null, the plain file gives [] */
+            var bare = SF.toSignalFrame(
+              'cgm',
+              { samples: roads.plain.frame.samples, tsMs: roads.plain.frame.tsMs, t0Ms: roads.plain.frame.t0Ms, usable: true },
+              { adapter: 'hand-built', vendor: 'synthetic' }
+            );
+            T.eq(
+              'a frame with no clockSeams exports null, and the examined plain file exports []',
+              [GD.compute(bare).recording.clockSeams, JSON.parse(roads.plain.adapter).recording.clockSeams],
+              [null, []]
+            );
           }
         }
 
