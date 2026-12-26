@@ -449,11 +449,11 @@
         '"></span>' +
         s +
         ' ' +
-        (counts[s] == null ? '—' : counts[s]) +
+        esc(counts[s] == null ? '—' : counts[s]) +
         '</span>';
     }
     var nul = summary && summary.quality ? summary.quality.nUnscorable : null;
-    legend += '<span class="eg-lg">' + (nul == null ? '' : evBadge('Hypnogram')) + '<span class="eg-dot eg-ep-nul"></span>unscored ' + (nul == null ? '—' : nul) + '</span>';
+    legend += '<span class="eg-lg">' + (nul == null ? '' : evBadge('Hypnogram')) + '<span class="eg-dot eg-ep-nul"></span>unscored ' + esc(nul == null ? '—' : nul) + '</span>';
     /* ── THE GENERATOR'S OWN PLAN, UNDER THE SCORED SERIES (demo path only) ───────────────────
        `truth` reaches this function from the DEMO, never from `compute`, so a recording cannot grow
        a truth strip and the simulator cannot lose one. The two strips sit on the same epoch grid AND
@@ -538,8 +538,10 @@
       k;
     for (i = 0; i < BAND_ORDER.length; i++) {
       k = BAND_ORDER[i];
-      if (rel[k] == null) continue;
-      bar += '<span class="eg-seg eg-seg-' + k + '" style="width:' + rel[k] + '%" title="' + esc(BAND_LABEL[k] + ' ' + num(rel[k], 1) + ' % · ' + BAND_EDGE[k]) + '"></span>';
+      /* A re-loaded export can hold any JSON value here. A width is a finite share from 0 to 100, and no other
+         value draws a segment. */
+      if (typeof rel[k] !== 'number' || !(rel[k] >= 0 && rel[k] <= 100)) continue;
+      bar += '<span class="eg-seg eg-seg-' + k + '" style="width:' + esc(rel[k]) + '%" title="' + esc(BAND_LABEL[k] + ' ' + num(rel[k], 1) + ' % · ' + BAND_EDGE[k]) + '"></span>';
     }
     for (i = 0; i < BAND_ORDER.length; i++) {
       k = BAND_ORDER[i];
@@ -557,11 +559,11 @@
       '<div class="eg-bar">' +
       bar +
       '</div><p class="chart-note">Each width is that band’s own median share of (0, 45] Hz power, over ' +
-      (pop.shareEpochs == null ? '—' : pop.shareEpochs) +
+      esc(pop.shareEpochs == null ? '—' : pop.shareEpochs) +
       ' of ' +
-      (pop.epochs == null ? '—' : pop.epochs) +
+      esc(pop.epochs == null ? '—' : pop.epochs) +
       ' epochs. ' +
-      noBandNote +
+      esc(noBandNote) +
       'The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
       num(b.relSum, 1) +
       ' %, not 100 %. The unfilled part of the bar is the share that no band claims.</p>' +
