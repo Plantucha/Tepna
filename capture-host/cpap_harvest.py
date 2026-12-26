@@ -943,6 +943,10 @@ def wifi_up(
     have survived. `None` is a box with no default route, and the route is read after the association
     all the same: the card interface must not hold it, and that read must succeed.
 
+    A `guard_dev` that IS the card interface refuses before any association also. The box uses that
+    interface as its uplink, so the comparison after the join would compare it with itself and pass,
+    and the teardown would then take the only link of the box down (CW1, Tern #27060).
+
     `iface` defaults to the box's first `wl*` rather than a literal (§E5); pass `cpap.wifi_iface` to
     override. It FAILS FAST with a reason naming the interface, because the previous behaviour was to
     fail deep inside `ip link` and be reported as a `wifi_profile` problem — a setting the wpa branch
@@ -950,6 +954,9 @@ def wifi_up(
     iface = iface or default_wifi_iface()
     if guard_dev is ROUTE_UNREAD:
         log.error("cpap: the default route could not be read before associating — not associating")
+        return False
+    if guard_dev == iface:
+        log.error("cpap: this box uses the card interface %r as its uplink — not associating", iface)
         return False
     if backend() == "nmcli":
         harden_profile(profile)
@@ -989,6 +996,25 @@ def wifi_down(profile: str, timeout: float = 30.0, iface: str | None = None, roo
     if backend() == "nmcli":
         return _nmcli(["connection", "down", profile], timeout)
     return _wpa_down(iface or default_wifi_iface())
+
+
+def wifi_release(profile: str, timeout: float = 30.0, iface: str | None = None, root: str | None = None) -> bool:
+    """The teardown at the start and at the end of the CPAP task: `wifi_down`, but never on the uplink.
+
+    Those two calls do not know who made the association. An interface that holds the default route is
+    the link of the box and not a card that a killed run left, so it stays as it is. So does an
+    interface whose role could not be read (CW3, Tern #27060). True when the teardown ran and passed.
+
+    This check is NOT in `wifi_down`: the guard in `wifi_up` must take down a card that took the route."""
+    iface = iface or default_wifi_iface()
+    route = default_route_dev()
+    if route is ROUTE_UNREAD:
+        log.warning("cpap: the default route could not be read — leaving %r as it is", iface)
+        return False
+    if route == iface:
+        log.info("cpap: this box uses %r as its uplink — leaving it as it is", iface)
+        return False
+    return wifi_down(profile, timeout, iface, root)
 
 
 def _nmcli(args: list[str], timeout: float) -> bool:

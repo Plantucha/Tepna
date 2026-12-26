@@ -14018,7 +14018,9 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     # Release any association left over from a run that died mid-transfer (SIGKILL, OOM, power cut).
     # `keep_running` restarts this task on any escaping exception, so without this the box could sit
     # associated to a routeless card indefinitely with nothing to explain why Wi-Fi looked occupied.
-    await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
+    # `wifi_release` and not `wifi_down`: on a box with Wi-Fi as its uplink there is no card to release
+    # here, and a bare teardown took the box off the network at each start of the daemon.
+    await asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root)
     try:
         await _cpap_loop(
             at_hour,
@@ -14056,14 +14058,14 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
         # WHAT RELEASES IT IS THE SUBMISSION, NOT THE SHIELD. `to_thread` hands the call to the executor
         # before its first suspension, and a submitted job runs whatever happens to the task awaiting it.
         # Measured 2026-10-26 (`2026-10-26-the-shielded-cpap-teardown-has-no-reader`): with a cancellation
-        # already delivered at `finally` entry, `wifi_down` runs once with the shield and once without it,
+        # already delivered at `finally` entry, the teardown runs once with the shield and once without it,
         # while the same probe over a coroutine awaitable runs it once shielded and NEVER bare. So the
-        # shield is inert for this call shape, and correct for the shape a refactor of `wifi_down` into a
+        # shield is inert for this call shape, and correct for the shape a refactor of the teardown into a
         # coroutine would create — keep it, and never copy it onto a bare await in the belief that the
         # await is what carries the guarantee. `suppress(Exception)` leaves the `CancelledError` alone
         # either way, because a `BaseException` is outside its reach.
         with contextlib.suppress(Exception):
-            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root))
+            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root))
 
 
 _CPAP_FIRED_MARKER = "cpap-therapy-end-fired.json"

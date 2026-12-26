@@ -1319,6 +1319,7 @@ def test_the_three_limits_of_the_config_reach_the_loop(tmp_path, monkeypatch):
     real = capture._cpap_loop
     monkeypatch.setattr(capture, "_cpap_loop", _loop)
     monkeypatch.setattr(cpap_harvest, "wifi_down", lambda *a, **k: (True, ""))  # no command to this host
+    monkeypatch.setattr(cpap_harvest, "default_route_dev", lambda: None)  # and no route probe
     cfg = {"enabled": True, "max_run_sec": 60, "timeout_sec": "7.5", "retries": 2}
     _run(capture.cpap_poller({"cpap": cfg}, str(tmp_path)))
     assert seen == {"max_run": 60.0, "timeout": 7.5, "retries": 2}
