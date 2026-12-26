@@ -142,8 +142,8 @@ def test_a_journal_armed_night_says_the_button_cannot_withdraw_it():
             "error": None,
         }
     )
-    assert "the daemon armed the heap probe" in got["text"]
-    assert "the button is off, and the armed probe still declares it" in got["text"]
+    assert "the journal shows the heap probe" in got["text"]
+    assert "the button is off, and the journal still declares it" in got["text"]
     assert "2026-10-13T18:36:15" in got["text"]
     assert got["label"] == "Mark probe night"
 
