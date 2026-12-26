@@ -3441,6 +3441,9 @@
         swaDecayPctPerPeriod: swa.decayPctPerPeriod == null ? null : swa.decayPctPerPeriod,
         swaReason: swa.reason || null,
         swaPeriods: swa.periods || [],
+        /* The stretches behind the percentage: how many the night holds, how many gave a median and how
+           many were excluded. A compatible ADDITION: an older export has no such key. */
+        swaPopulation: swa.population || null,
         bands: summary.bands || null
       },
       quality: {
@@ -3551,7 +3554,14 @@
         reason: eegKeep(sl.spindleReason),
         population: eegKeep(sl.spindlePopulation)
       },
-      swa: { decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod), reason: eegKeep(sl.swaReason), periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [] },
+      swa: {
+        decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod),
+        reason: eegKeep(sl.swaReason),
+        periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [],
+        /* An older export holds the measured stretches and not their population. The number of measured
+           stretches is the length of that list. Nobody wrote how many were excluded, so that stays null. */
+        population: sl.swaPopulation || (Array.isArray(sl.swaPeriods) ? { stretches: null, measured: sl.swaPeriods.length, excluded: null } : null)
+      },
       bands: eegKeep(sl.bands),
       quality: {
         analyzablePct: eegKeep(q.analyzablePct),

@@ -461,6 +461,37 @@
     return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
   }
 
+  /* A STAGE NAME THAT THE STRIP CANNOT DRAW. An export of this node from before 2026-11-26 holds `W`, `N1`,
+     `N2` and `N3`. Its epochs are scored, but no colour and no legend entry fits them, so they looked
+     unscored. The card names the stored names and maps none of them: `light` here is not N1 and not N2. */
+  function otherStagesNote(hyp) {
+    var n = 0,
+      names = [],
+      i,
+      st;
+    for (i = 0; i < hyp.length; i++) {
+      st = hyp[i] ? hyp[i].stage : null;
+      if (st == null || STAGE_ORDER.indexOf(st) >= 0) continue;
+      n++;
+      if (names.indexOf(String(st)) < 0) names.push(String(st));
+    }
+    if (!n) return '';
+    names.sort();
+    return (
+      '<p class="chart-note">' +
+      esc(
+        n +
+          ' of ' +
+          hyp.length +
+          ' epochs have a stage name that this page does not draw: ' +
+          names.slice(0, 8).join(', ') +
+          (names.length > 8 ? ' and ' + (names.length - 8) + ' more' : '') +
+          '. These epochs are scored, and their columns are hatched. An EEGDex export from before 2026-11-26 can hold W, N1, N2 and N3. The page does not map these names to its four classes.'
+      ) +
+      '</p>'
+    );
+  }
+
   function hypnoHtml(summary, truth) {
     var hyp = (summary && summary.hypnogram) || [];
     if (!hyp.length) return '<p class="eg-empty">No epochs to draw.</p>';
@@ -544,7 +575,9 @@
       eps +
       '</div><div class="eg-legend">' +
       legend +
-      '</div><p class="chart-note">' +
+      '</div>' +
+      otherStagesNote(hyp) +
+      '<p class="chart-note">' +
       esc(
         'A hatched column is an epoch with no class, and its hover carries the reason. ' +
           (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
