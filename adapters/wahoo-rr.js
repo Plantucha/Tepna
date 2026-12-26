@@ -70,13 +70,14 @@
         );
       // TICKR RR logged via HRV apps commonly stamps MDY; resolve via preferDMY:false (file-level lock still wins).
       var raw = parseRR(text, { preferDMY: false });
-      var order = REG.dayOrderWarning(parseRR, text, raw); // RA-2
+      var order = REG.dayOrderWarning(parseRR, text, raw), // RA-2
+        noStamp = REG.absentStampWarning(raw);
       return root.SignalFrame.toSignalFrame('rr', raw, {
         adapter: 'wahoo-rr',
         vendor: VENDOR,
         device: DEVICE,
         files: ctx.files || null,
-        warnings: order ? [order] : []
+        warnings: [order, noStamp].filter(Boolean)
       });
     }
   });

@@ -165,6 +165,18 @@
     return null;
   }
 
+  /* The parser counts the beats whose stamp it cannot read (#28148). The frame said nothing, so a file
+     with no readable clock looked like a file that never had one. `null` is a parser that saw no
+     stamp column, and that gives no warning. */
+  /** @param {any} raw the result of `parseRRInput` @returns {string|null} */
+  function absentStampWarning(raw) {
+    var n = raw && raw.nStampAbsent,
+      all = raw && Array.isArray(raw.vals) ? raw.vals.length : 0;
+    if (typeof n !== 'number' || !(n > 0)) return null;
+    var line = typeof raw.stampAbsentLine === 'number' ? ' (the first is on line ' + raw.stampAbsentLine + ')' : '';
+    return n + ' of ' + all + ' intervals have no readable time stamp' + line + (n >= all ? '; the start time of the recording is not known' : '');
+  }
+
   function runAdapter(adapter, text, ctx) {
     if (!adapter || typeof adapter.parse !== 'function') return null;
     return adapter.parse(text, ctx || {});
@@ -182,6 +194,7 @@
     runAdapter: runAdapter,
     isForeignToRR: isForeignToRR,
     dayOrderWarning: dayOrderWarning,
+    absentStampWarning: absentStampWarning,
     list: list,
     byId: byId,
     bySignal: bySignal,

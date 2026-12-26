@@ -2277,7 +2277,8 @@
      beside a separator, or when a label row and the rows below it have the same number of cells.
      `;` and tab come first, so a comma inside a `;` cell stays a decimal comma.
      `split` is null for a file with no table. `why` then names columns that nobody can identify. */
-  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  // A slash date counts too: beside a clock column it was not seen, and the night lost its start time.
+  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
   function _pdSplitSemi(l) {
     return l.split(/[;\t]/);
   }
@@ -2378,7 +2379,8 @@
       const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
-        if (p.length >= 2 && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
+        // a row that starts with a stamp is data, so a blank interval in it does not make it the label row
+        if (p.length >= 2 && !_PD_STAMP.test(p[0] || '') && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
           headerLine = p;
           break;
         }
@@ -2434,7 +2436,17 @@
 
       for (const [ri, parts] of rows.entries()) {
         if (parts === headerLine) continue;
-        if (parts.length < 2) continue;
+        if (parts.length < 2) {
+          /* A BLANK LAST CELL LEAVES ONE CELL. `2026-01-10 22:00:03,` lost its beat here with no count,
+             and RMSSD joined the beats on each side. A comment, or a line with no separator and no
+             stamp, is not a row of the table. */
+          const l = nonEmpty[ri];
+          if (!/^\uFEFF?\s*#/.test(l) && (/[;,\t]/.test(l) || _PD_STAMP.test(l))) {
+            nCellUnread++;
+            if (vals.length) dropPending = true;
+          }
+          continue;
+        }
         /* A row too short to hold the interval column has no interval cell. It counts as unread;
            its last field (often the stamp) is never read in its place. After a refused column pick
            `intervalCol` is -1, so no row gives a value. */

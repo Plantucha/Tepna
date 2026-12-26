@@ -80,13 +80,14 @@
         );
       // Coospo firmware tends to stamp MDY; let the shared parser resolve via preferDMY:false.
       var raw = parseRR(text, { preferDMY: false });
-      var order = REG.dayOrderWarning(parseRR, text, raw); // RA-2
+      var order = REG.dayOrderWarning(parseRR, text, raw), // RA-2
+        noStamp = REG.absentStampWarning(raw);
       return root.SignalFrame.toSignalFrame('rr', raw, {
         adapter: 'coospo-rr',
         vendor: VENDOR,
         device: DEVICE,
         files: ctx.files || null,
-        warnings: order ? [order] : []
+        warnings: [order, noStamp].filter(Boolean)
       });
     }
   });

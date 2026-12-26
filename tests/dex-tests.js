@@ -114396,6 +114396,20 @@
           T.ok(id + ' · 06/06 and then 06/07 does not', GUESS.test(warn(text((c, i) => (i < 200 ? '06/06/2026 23:' : '06/07/2026 00:') + c)).join()));
           T.eq(id + ' · an ISO stamp needs no order', warn(text((c) => '2026-06-03T22:' + c)).length, 0);
         });
+        // #28148 fault 3 — the frame says how many beats have no readable stamp, for each RR adapter
+        ['coospo-rr', 'wahoo-rr', 'polar-rr'].forEach(function (id) {
+          var frame = (t) => SA.runAdapter(SA.byId(id), t, { files: ['x_RR.csv'], parseRRInput: PR });
+          var late = frame(text((c) => '06/13/2026 10:' + c + ' PM'));
+          T.eq(
+            id + ' · no stamp reads: the count, the line and the unknown start',
+            late.provenance.warnings.join(),
+            '400 of 400 intervals have no readable time stamp (the first is on line 2); the start time of the recording is not known'
+          );
+          T.eq(id + ' · … and the start stays null', late.t0Ms, null);
+          var one = frame(text((c, i) => (i === 7 ? 'no stamp' : '2026-06-13T22:' + c)));
+          T.eq(id + ' · one stamp does not read: the start is known', one.provenance.warnings.join(), '1 of 400 intervals have no readable time stamp (the first is on line 9)');
+          T.eq(id + ' · CONTROL · a plain list of intervals has no stamp column, so no warning', frame(Array(400).fill(1000).join('\n')).provenance.warnings.length, 0);
+        });
         var RRH = 'Phone timestamp;RR-interval [ms]\n';
         [
           ['coospo-rr', 'COOSPO_808S_20260603'],
@@ -122982,6 +122996,46 @@
         ),
         read
       );
+      /* A BLANK INTERVAL (#28148, ruled #28169). The comma row lost its empty last cell and left the loop
+         before the count, so the beats on each side became neighbors. */
+      var blankRow = function (sep, mid) {
+        return function (i) {
+          return '2026-01-10 ' + clock(i) + sep + (mid ? '75' + sep : '') + (i % 5 === 3 ? '' : rr(i));
+        };
+      };
+      var gaps = function (r) {
+        return JSON.stringify([r.vals.length, r.nCellUnread, r.removedBefore.length, r.removedBefore.slice(0, 3)]);
+      };
+      var lost = JSON.stringify([N - N / 5, N / 5, N / 5, [3, 7, 11]]);
+      T.eq('a blank interval in two columns is counted, and its place is kept', gaps(P.parseRRInput(file('Timestamp,RR(ms)', blankRow(',')))), lost);
+      T.eq('… and in three columns', gaps(P.parseRRInput(file('Timestamp,HR,RR(ms)', blankRow(',', true)))), lost);
+      T.eq('… and with no label row', gaps(P.parseRRInput(file('', blankRow(',')))), lost);
+      T.eq('CONTROL · the semicolon twin counts the same', gaps(P.parseRRInput(file('Timestamp;RR(ms)', blankRow(';')))), lost);
+      T.eq('… and with no label row a blank cell does not make a label row', gaps(P.parseRRInput(file('', blankRow(';')))), lost);
+      var rmssdOf = function (sep) {
+        return env.PulseDex.compute(P.parseRRInput(file('Timestamp' + sep + 'RR(ms)', blankRow(sep)))).hrv.time.rmssd;
+      };
+      T.ok('the comma file and the semicolon file give one RMSSD', rmssdOf(',') > 0 && rmssdOf(',') === rmssdOf(';'), [rmssdOf(','), rmssdOf(';')].join());
+      T.eq(
+        'CONTROL · a comment and a closing line are not rows with a blank interval',
+        P.parseRRInput(file('Timestamp,RR(ms)', stampRow(',')) + '\n# stopped at 22:10,\nEnd of the file').nCellUnread,
+        0
+      );
+      // A US DATE IN ITS OWN COLUMN — the clock column was the stamp, and the night lost its start time.
+      [',', ';'].forEach(function (sep) {
+        var split = function (date) {
+          var r = P.parseRRInput(
+            file(['Date', 'Time', 'RR(ms)'].join(sep), function (i) {
+              return [date, clock(i), rr(i)].join(sep);
+            }),
+            { preferDMY: false }
+          );
+          return JSON.stringify([r.vals.length, r.t0Ms, r.nStampAbsent]);
+        };
+        var whole = JSON.stringify([N, T0, 0]);
+        T.eq('a slash date beside a clock column is one stamp · ' + sep, split('01/10/2026'), whole);
+        T.eq('… and with the year first · ' + sep, split('2026/01/10'), whole);
+      });
       T.eq(
         'a comma at the end of each row opens no column',
         short(

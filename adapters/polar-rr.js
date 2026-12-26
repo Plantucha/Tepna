@@ -75,6 +75,8 @@
          `comp.ppiseams` read above and the `seamsText` argument. */
       var warnings = /** @type {string[]} */ ([]);
       if (seamsText === '') warnings.push('SEAMS companion present, and it gave no usable data');
+      var noStamp = REG.absentStampWarning(raw);
+      if (noStamp) warnings.push(noStamp);
       var frame = root.SignalFrame.toSignalFrame('rr', raw, {
         adapter: 'polar-rr',
         vendor: VENDOR,
