@@ -57,7 +57,8 @@ alignments is fitting the threshold to this corpus. The band should be set from 
 > peaks. An accepted anchor closes the next 3 s, so a shared movement counted one time, but a movement
 > that is not shared counted one time for each peak. An exact copy with more than one peak in each
 > movement thus gave less than 1. `tools/acc-shared-movement.mjs` now divides confirmed movements by
-> measured movements. No night was run again, so there is no new figure here. The band of 0.20 was
+> measured movements. This sweep was not run again, so there is no new figure here. Section 6 has the one
+> run with the new share. The band of 0.20 was
 > stated on the old ratio and does not apply to the new share.
 
 `tools/acc-shared-movement.mjs --sigmas 3,4,5,6,8,10,12`, 37 of 39 nights (the corpus gained a night
@@ -309,3 +310,31 @@ each movement.
 The limit of 0.5 is a choice: a method that aligns on movements needs most of them on the two devices.
 It is not fitted to a result, because no night was run with the new share. The rule does not change
 after the run. The report gives the result name, `n`, `k` and the count of each night state.
+
+### Result of the one run — 2026-12-26
+
+**`SOME SHARED`.** The §3 answer stays: the arm confirms real movements, but not most of them on most nights.
+
+| Night state | Nights |
+|---|---|
+| above chance (`k`) | 76 |
+| at chance | 7 |
+| usable (`n`) | 83 |
+| not usable | 39 |
+| all nights before 2026-11-15 | 122 |
+
+Not usable: 11 nights have no pair of bounded ACC recordings, 13 have no false share, and 15 have fewer
+than 20 measured movements. No night stopped with an error. No file was left out for a late date.
+
+`k` is more than half of `n`. The result is not MOST SHARED only because the median corrected share is less
+than 0.5.
+
+**Limits.**
+
+- It is one run on one subject, and nobody repeated it.
+- The rule was in this brief before the run.
+- The result covers the 83 usable nights and says nothing about the other 39.
+- The values of single nights are not in this repository.
+
+The 76 nights above chance are exactly the usable nights that the tool aligns, and the 7 nights at chance are
+the usable nights that it refuses. Both answers come from the same movements, so this is no second proof.

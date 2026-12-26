@@ -160,8 +160,9 @@ case it does not transfer at all. **That is the question to answer first**, befo
 > peaks. An accepted anchor closes the next 3 s, so a shared movement counted one time, but a movement
 > that is not shared counted one time for each peak. An exact copy with more than one peak in each
 > movement thus gave less than 1. `tools/acc-shared-movement.mjs` now divides confirmed movements by
-> measured movements. No night was run again, so there is no new figure here, and the answer to §3 rests on
-> the old ratio until the owner allows a new run.
+> measured movements. The figures here were not computed again. One run with the new
+> share, on 2026-12-26, gave `SOME SHARED`, so the answer to §3 stays. See section 6 of
+> `EXTERNAL-METHODS-SURVEY-FOLLOWUPS-2026-08-23-BRIEF.md`.
 
 `tools/acc-shared-movement.mjs`, 38 nights, **36 measured** (2 have no parseable H10 ACC). It runs
 only the alignment leg, and reports the two halves `alignByAnchors` already separates:
