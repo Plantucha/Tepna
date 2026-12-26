@@ -30,9 +30,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const IS_MAIN = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const IS_MAIN = isCliEntry(import.meta.url);
 
 /** The instant each realm reads as "now": 2026-01-15 12:00:00, a made-up value. */
 export const FIXED_NOW_MS = Date.UTC(2026, 0, 15, 12, 0, 0);
@@ -472,6 +473,7 @@ function selftest() {
 
 if (IS_MAIN) {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--repeat'], positional: true }, { tool: 'probe-realm' });
   if (argv.includes('--selftest')) process.exit(selftest());
   if (argv.includes('--repeat')) {
     const named = argv.filter((a) => !a.startsWith('--'));
