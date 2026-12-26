@@ -75,6 +75,7 @@ def _box(tmp_path, *, daemon=True, up="1", keys=(FPR,), health="ok", fails=""):
     old = cap / "H10_ECG.txt"
     old.write_text("x\n")
     os.utime(old, (1_700_000_000, 1_700_000_000))
+    (tmp_path / "config.yaml").write_text("root: /srv/tepna\n")
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
@@ -82,6 +83,7 @@ def _box(tmp_path, *, daemon=True, up="1", keys=(FPR,), health="ok", fails=""):
         "TEPNA_METRICS_APP": HERE,
         "TEPNA_METRICS_PY": sys.executable,
         "TEPNA_METRICS_CAPTURES": str(tmp_path / "captures"),
+        "TEPNA_METRICS_CONFIG": str(tmp_path / "config.yaml"),
         "TEPNA_METRICS_WAIT": "2",
     }
     return env
@@ -271,6 +273,7 @@ def _box_again(tmp_path, fails):
         "TEPNA_METRICS_APP": HERE,
         "TEPNA_METRICS_PY": sys.executable,
         "TEPNA_METRICS_CAPTURES": str(tmp_path / "captures"),
+        "TEPNA_METRICS_CONFIG": str(tmp_path / "config.yaml"),
     }
 
 
@@ -290,7 +293,7 @@ def test_a_removal_during_a_recording_changes_nothing(tmp_path):
     assert _files(tmp_path) == PROM_FILES | GRAF_FILES and _changes(tmp_path) == []
 
 
-@pytest.mark.parametrize("seam", ["TEPNA_METRICS_PY", "TEPNA_METRICS_CAPTURES"])
+@pytest.mark.parametrize("seam", ["TEPNA_METRICS_PY", "TEPNA_METRICS_CAPTURES", "TEPNA_METRICS_CONFIG"])
 def test_a_removal_whose_guard_cannot_look_is_refused_by_name(tmp_path, seam):
     env = _box(tmp_path)
     env[seam] = str(tmp_path / "nowhere")

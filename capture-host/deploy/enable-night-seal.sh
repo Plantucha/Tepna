@@ -89,10 +89,11 @@ say "2/6  the recording guard — no DEVICE-CAPTURE file changed in the last ${G
 # reads the one definition of device data the night's QC and the retention pass share: a name parses
 # as a capture name and no sidecar tag claims it. LINK, CLOCK, RADIOCLOCK and the bare CLOCKSYNC.csv
 # all fail that test (board 14430). It asks that of the NIGHT folders alone, which is the same reach
-# `nightqc` has: the trees the box pulls into (`cpap/`, `cpap-ble/`, `stored/`, `cpap-spool/`) hold
+# `nightqc` has: the trees the box pulls into (`cpap/`, `stored/`, `cpap-spool/`) hold
 # copies whose source still holds the data, and one of them refused the 10:05 run over the record of a
-# COMMITTED round (board 14462). An unreadable tree exits non-zero rather than reading as quiet.
-"$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
+# COMMITTED round (board 14462). The config names the folders of the live CPAP stream, and the guard
+# asks there for a file in progress (board 27169). An unreadable tree exits non-zero rather than reading as quiet.
+"$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN" "$CONFIG"; rc=$?
 if [ "$rc" != 0 ]; then
   if [ "$rc" = 4 ]; then
     echo "    A restart now would cost that recording. Nothing was changed. Run it again after the night closes."

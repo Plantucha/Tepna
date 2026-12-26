@@ -30,7 +30,7 @@
 # 5 = a recording is in progress, or the guard could not tell (nothing changed) · 7 = unconfirmed.
 #
 # Test seams (tests/test_enable_metrics.py): TEPNA_METRICS_ETC, TEPNA_METRICS_APP, TEPNA_METRICS_PY,
-# TEPNA_METRICS_CAPTURES, TEPNA_METRICS_WAIT. TEPNA_METRICS_ETC also stands in for root.
+# TEPNA_METRICS_CAPTURES, TEPNA_METRICS_CONFIG, TEPNA_METRICS_WAIT. TEPNA_METRICS_ETC also stands in for root.
 set -uo pipefail
 
 DRY=0
@@ -50,9 +50,10 @@ ETC="${TEPNA_METRICS_ETC:-/etc}"
 APP="${TEPNA_METRICS_APP:-/opt/tepna/capture-host}"
 PY="${TEPNA_METRICS_PY:-$APP/.venv/bin/python}"
 CAPTURES="${TEPNA_METRICS_CAPTURES:-/srv/tepna/captures}"
+CONFIG="${TEPNA_METRICS_CONFIG:-$APP/config.yaml}"
 WAIT="${TEPNA_METRICS_WAIT:-60}"
 GUARD_MIN=15
-GUARD_NEEDS=("$PY" "$APP/deploy/seal_guard.py" "$CAPTURES")
+GUARD_NEEDS=("$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$CONFIG")
 SRC="$APP/deploy/metrics"
 DAEMON=http://127.0.0.1:8760/metrics
 PROM=http://127.0.0.1:9090
@@ -80,7 +81,7 @@ die() { echo "  ✗ $*"; [ -z "$LEFT" ] || echo "  $LEFT"; exit 4; }
 present() { if [ -e "$1" ]; then echo "  ✓ $1"; else echo "  ✗ ABSENT: $1"; return 1; fi; }
 guard() {
   local rc
-  "$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
+  "$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN" "$CONFIG"; rc=$?
   [ "$rc" = 0 ] && return
   echo "    Not proven quiet (exit $rc), so nothing was changed. Run it again after the night closes."
   exit 5

@@ -35,17 +35,26 @@ a round COMMITS. So the record of a finished transfer blocked the switch for the
 A PULLED TREE HOLDS A COPY, and the source still holds the data. `nightarchive`'s own header says it
 of `stored/` and `cpap/`: they exist BECAUSE the live link is lossy, and the box reads them from
 device flash and from the card. An interrupted pull costs a retry. A live BLE stream has no source to
-re-read, so only a night folder can lose samples to a restart, and `diskguard.list_nights` is the one
+re-read. The wearables write theirs into a night folder, and `diskguard.list_nights` is the one
 definition of one.
+
+THE LIVE CPAP STREAM IS THE SECOND QUESTION (2026-12-26, board 27169). The daemon writes it outside the
+night folders, into the two sinks of `cpap.ble_stream`: `edf_dir` and `raw_record_dir`. The first is
+`cpap-ble/` in the example config, which this text called a pulled tree. So with only that stream on,
+the guard answered quiet and the restart cut it. The callers pass the config, and it names both folders.
+`EdfSink` rewrites an `.edf.part` while the stream runs and renames it on close, so only a new
+`.edf.part` counts below `edf_dir`. The raw record is one `.jsonl` for each session, directly in its
+folder. A folder that the config does not name is not asked about. A named one that does not exist yet
+is quiet, because the sink makes it on the first write. One that refuses the read exits 3.
 
 ONE DELIBERATE DIFFERENCE FROM `nightqc.newest_data_mtime`, and it refuses rather than permits: an
 unreadable tree exits 3, never 0. The old guard sent its errors to /dev/null and read the empty
 result as a quiet box, so a permission fault on the captures tree armed the restart.
 
-    python seal_guard.py <captures_dir> <within_min>
+    python seal_guard.py <captures_dir> <within_min> <config.yaml>
 
 Exit 0 = settled, a restart costs no recording · 4 = a recording is in progress · 2 = usage ·
-3 = the tree cannot be read, or holds no night folder, so the answer is unknown.
+3 = the tree or the config cannot be read, or the tree holds no night folder, so the answer is unknown.
 
 A QUIET ANSWER NAMES WHAT IT READ (Shrike report 852). A root with no night folder exits 3: a guard over zero
 nights examined nothing, and a wrong path reads exactly like that. A night folder or a file that
@@ -63,6 +72,9 @@ import os
 import stat
 import sys
 import time
+from typing import NoReturn
+
+import yaml
 
 # REALPATH, not abspath: a deploy tree may reach this module through a symlink, and the modules it
 # imports sit beside the REAL file.
@@ -78,6 +90,76 @@ class TreeUnreadable(Exception):
 
 class NoNightRead(TreeUnreadable):
     """The captures root lists, but holds no night folder: the guard read nothing it could judge."""
+
+
+class ConfigUnreadable(Exception):
+    """The config does not say where the live CPAP stream goes, so nobody can look there."""
+
+
+def live_cpap_sinks(config_path: str) -> list[tuple[str, str]]:
+    """(folder, suffix of a file in progress) for each CPAP sink the config names. [] when it names none.
+
+    The folder rule is that of `capture.resolve_cpap_dir` and `capture._cpap_box_root`. This module does
+    not import the daemon, so a test holds the two together."""
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        raise ConfigUnreadable(f"{config_path}: {e}") from e
+    if not isinstance(cfg, dict):
+        raise ConfigUnreadable(f"{config_path}: the file is not a mapping")
+    cpap = cfg.get("cpap") or {}
+    stream = (cpap.get("ble_stream") or {}) if isinstance(cpap, dict) else None
+    if not isinstance(stream, dict):
+        raise ConfigUnreadable(f"{config_path}: cpap.ble_stream is not a mapping")
+    root = cfg.get("root") or os.path.dirname(config_path)
+    sinks = []
+    for key, suffix in (("edf_dir", ".edf.part"), ("raw_record_dir", ".jsonl")):
+        folder = stream.get(key)
+        if not folder:
+            continue
+        if not isinstance(folder, str) or not isinstance(root, str):
+            raise ConfigUnreadable(f"{config_path}: the path of cpap.ble_stream.{key} is not text")
+        sinks.append((os.path.join(root, folder), suffix))  # an absolute `folder` wins the join
+    return sinks
+
+
+def newest_cpap_write(
+    sinks: list[tuple[str, str]], within_sec: float, _now=time.time, seen: list[str] | None = None
+) -> tuple[str, float] | None:
+    """The first live CPAP file written inside `within_sec`, with its age, or None if none is.
+
+    Raises `TreeUnreadable` when a folder or a file refuses to answer. `seen`, when given, receives one
+    line for each folder."""
+    now = _now()
+    seen = [] if seen is None else seen
+
+    def refuse(e: OSError) -> NoReturn:
+        raise TreeUnreadable(str(e)) from e
+
+    for folder, suffix in sinks:
+        try:
+            os.stat(folder)
+        except FileNotFoundError:
+            seen.append(f"{folder} (not there yet)")
+            continue
+        except OSError as e:
+            refuse(e)
+        for d, subdirs, names in os.walk(folder, onerror=refuse):
+            if suffix == ".jsonl":
+                subdirs.clear()  # the raw record lies directly in its folder
+            for f in names:
+                if not f.endswith(suffix):
+                    continue
+                p = os.path.join(d, f)
+                try:
+                    age = now - os.stat(p).st_mtime
+                except OSError as e:
+                    refuse(e)
+                if age < within_sec:
+                    return p, age
+        seen.append(folder)
+    return None
 
 
 def is_recording_name(fname: str) -> bool:
@@ -147,8 +229,8 @@ def newest_recording(
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(f"usage: python {os.path.basename(__file__)} <captures_dir> <within_min>")
+    if len(argv) != 3:
+        print(f"usage: python {os.path.basename(__file__)} <captures_dir> <within_min> <config.yaml>")
         return 2
     try:
         within_min = float(argv[1])
@@ -159,8 +241,15 @@ def main(argv: list[str]) -> int:
         print(f"  ✗ the window must be more than 0 minutes, not {argv[1]!r}")
         return 2
     seen: dict = {}
+    cpap_seen: list[str] = []
     try:
+        sinks = live_cpap_sinks(argv[2])
         hit = newest_recording(argv[0], within_min * 60.0, seen=seen)
+        hit = hit or newest_cpap_write(sinks, within_min * 60.0, seen=cpap_seen)
+    except ConfigUnreadable as e:
+        print(f"  ✗ THE CONFIG CANNOT BE READ — {e}")
+        print("    It names the folders of the live CPAP stream, so this guard refuses.")
+        return 3
     except NoNightRead as e:
         print(f"  ✗ NO NIGHT FOLDER WAS READ — {e}")
         print("    A guard over zero nights examined nothing, so it refuses. Check the captures path.")
@@ -177,6 +266,7 @@ def main(argv: list[str]) -> int:
         f"  ✓ no DEVICE-CAPTURE file changed in the last {within_min:g} min"
         f" — read {seen['nights']} night folder(s) and {seen['files']} recording file(s)"
     )
+    print(f"    Live CPAP stream: {', '.join(cpap_seen) or 'the config names no folder for it'}")
     print("    The box's own LINK, CLOCK and stall sidecars never count here.")
     return 0
 

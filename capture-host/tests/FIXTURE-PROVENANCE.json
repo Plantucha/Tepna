@@ -859,6 +859,12 @@
       "source": "OpenTimestamps proof bytes built in the test (the format magic, a sha256 of a test string, synthetic calendar addresses and block heights); no provenance claim in the file",
       "sha256": null
     },
+    "test_seal_guard_cpap.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "file names, stamps and stream rows built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_seal_poller.py": {
       "class": "authored",
       "kind": "constructed-stamps",
