@@ -190,3 +190,49 @@ def test_awaiting_an_unset_event_binds_a_loop_that_must_not_outlive_this_test_SE
     _capture._STOP.clear()
     _await_the_stop_unset()  # must not raise
     assert _capture._STOP.is_set(), "and the wait really completed — the timer fired and it returned"
+
+
+def test_a_pinned_radio_does_not_reach_the_next_test():
+    """`ADAPTER` is `None` after each test, whichever file set it (board #27865).
+
+    A child pytest, for the reason given at the tripwire plant above: it runs the SHIPPED fixture. The first
+    probe reads `ADAPTER` after every fixture of its test is torn down, so the reset AFTER a test carries that
+    assertion alone. The second probe sets it outside any test, so the reset BEFORE a test carries that one."""
+    probe = os.path.join(_TESTS, f"_adapter_probe_{os.getpid()}")
+    os.makedirs(probe, exist_ok=True)
+    try:
+        with open(os.path.join(probe, "conftest.py"), "w") as f:
+            f.write(
+                textwrap.dedent("""
+                import capture
+
+                def pytest_runtest_logfinish(nodeid):
+                    print("AFTER", nodeid.split("::")[-1], capture.ADAPTER)
+                    if nodeid.endswith("test_pins"):
+                        capture.ADAPTER = "BETWEEN"
+            """)
+            )
+        with open(os.path.join(probe, "test_pin.py"), "w") as f:
+            f.write(
+                textwrap.dedent("""
+                import capture
+
+                def test_pins():
+                    capture.ADAPTER = "PIN"
+
+                def test_reads():
+                    assert capture.ADAPTER is None
+            """)
+            )
+        r = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider", os.path.join(probe, "test_pin.py")],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            cwd=os.path.dirname(_TESTS),
+        )
+        out = r.stdout + r.stderr
+        assert "AFTER test_pins None" in out, f"a test left its radio pinned:\n{out}"
+        assert r.returncode == 0, f"a test started with a pinned radio:\n{out}"
+    finally:
+        shutil.rmtree(probe, ignore_errors=True)
