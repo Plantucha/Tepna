@@ -512,6 +512,9 @@ def test_the_spool_ledger_of_a_committed_round_leaves_the_night_settled(tmp_path
 def test_every_tree_the_box_pulls_into_sits_outside_the_question(tmp_path):
     """A pulled tree holds a copy, and the source still holds the data. An interrupted pull retries.
 
+    `cpap-ble/` also takes the live stream, and test_seal_guard_cpap.py holds that half. A `.bin` there
+    is no live file.
+
     Counted on the box: `cpap/` 2313 files, `stored/` 183, `cpap-ble/` 158. Each name below parses
     with a tag no sidecar list claims, so the walk read all 2654 as live recordings."""
     for sub, name in (
@@ -640,28 +643,31 @@ def test_the_counts_name_each_night_folder_and_recording_file_read(tmp_path):
 
 
 def test_main_names_every_verdict_and_keeps_4_for_the_recording(tmp_path, capsys):
+    cfg = str(tmp_path / "config.yaml")
+    (tmp_path / "config.yaml").write_text("root: /srv/tepna\n")
+    assert sg.main([str(tmp_path), "15"]) == 2, "a caller that forgets the config gets no quiet answer"
     assert sg.main([]) == 2 and "usage:" in capsys.readouterr().out
-    assert sg.main([str(tmp_path), "soon"]) == 2
+    assert sg.main([str(tmp_path), "soon", cfg]) == 2
     assert "number of minutes" in capsys.readouterr().out
     for bad in ("-5", "0", "nan"):  # every age compares False against these: a pass over everything
-        assert sg.main([str(tmp_path), bad]) == 2, bad
+        assert sg.main([str(tmp_path), bad, cfg]) == 2, bad
         assert "more than 0 minutes" in capsys.readouterr().out
-    assert sg.main([str(tmp_path), "15"]) == 3
+    assert sg.main([str(tmp_path), "15", cfg]) == 3
     assert "NO NIGHT FOLDER WAS READ" in capsys.readouterr().out
 
     night = tmp_path / "2026-12-09"
     night.mkdir()
     (night / "Tepna_20261209051321_LINK.csv").write_text("connected=0\n")
-    assert sg.main([str(tmp_path), "15"]) == 0
+    assert sg.main([str(tmp_path), "15", cfg]) == 0
     out = capsys.readouterr().out
     assert "no DEVICE-CAPTURE file changed in the last 15 min" in out and "LINK" in out
     assert "read 1 night folder(s) and 0 recording file(s)" in out
 
     (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
-    assert sg.main([str(tmp_path), "15"]) == 4, "4, never 1: an uncaught exception already owns 1"
+    assert sg.main([str(tmp_path), "15", cfg]) == 4, "4, never 1: an uncaught exception already owns 1"
     assert "RECORDING IN PROGRESS" in capsys.readouterr().out
 
-    assert sg.main([str(tmp_path / "nowhere"), "15"]) == 3
+    assert sg.main([str(tmp_path / "nowhere"), "15", cfg]) == 3
     assert "CANNOT BE READ" in capsys.readouterr().out
 
 

@@ -32,7 +32,7 @@ OLD_UPLINK_CONF=/srv/tepna/run/tepna-uplink.conf
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 say "0/4  the recording guard"
-sudo -u "$USER_" "$SRC/.venv/bin/python" "$SRC/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
+sudo -u "$USER_" "$SRC/.venv/bin/python" "$SRC/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN" "$SRC/config.yaml"; rc=$?
 if [ "$rc" != 0 ]; then
   if [ "$FORCE" = 1 ]; then
     echo "  ⚠ the guard gave exit $rc, and --during-recording goes on. The restart below ends each open recording."

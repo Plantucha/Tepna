@@ -87,7 +87,7 @@ def test_the_clock_installer_asks_the_guard_as_the_service_user_before_it_change
     r = _clock(box)
     assert r.returncode == 0, r.stdout + r.stderr
     calls = box.calls
-    guard = f"sudo -u vigil {box.src}/.venv/bin/python {box.src}/deploy/seal_guard.py /srv/tepna/captures 15"
+    guard = f"sudo -u vigil {box.src}/.venv/bin/python {box.src}/deploy/seal_guard.py /srv/tepna/captures 15 {box.src}/config.yaml"
     assert calls.index(guard) < calls.index(box.changed()[0])
     assert calls.count("systemctl restart tepna-capture") == 1
     assert calls.index("systemctl daemon-reload") < calls.index("systemctl restart tepna-capture")
