@@ -193,29 +193,10 @@ export function sessionSetsForDay(dir) {
     .map(stampOf)
     .filter(Boolean)
     .sort((a, b) => a.sec - b.sec);
-  const clusters = [];
-  for (const s of stamps) {
-    /* NEAREST eligible cluster, not the FIRST. `find` took whichever cluster came earlier in the
-       array, so when two sessions open inside the same minute the waveforms landed on the wrong
-       one: 2026-04-21 has CSL/EVE at 20:56:15 and 20:56:28, and BRP/PLD/SA2 at 20:56:33 — 18 s
-       from the first, 5 s from the second. They joined the first, leaving the session that
-       actually held that night's `CSR Start`/`CSR End` pair with no waveform, hence no duration to
-       report a percentage against: the device scored 20 min of periodic breathing and this harness
-       reported none. Invisible until §1 made PB measurable at all — while every night read 0, no
-       grouping error could show. */
-    let best = null,
-      bestD = Infinity;
-    for (const c of clusters) {
-      const d = Math.abs(c.sec - s.sec);
-      if (d <= 60 && !c.byType[s.type] && d < bestD) {
-        best = c;
-        bestD = d;
-      }
-    }
-    if (best) best.byType[s.type] = s;
-    else clusters.push({ sec: s.sec, byType: { [s.type]: s } });
-  }
-  return clusters;
+  /* ONE RULE, ONE PLACE. The nearest-set rule stood here alone from 2026-07-29, and the app and the
+     adapter kept the first-match rule of the shared reader (EDF-1, board #26739). The rule now lives
+     in `CpapEdf.groupSessionSets`, and this harness calls it over the names the stamp owner accepted. */
+  return ctx.CpapEdf.groupSessionSets(stamps.map((s) => s.file));
 }
 
 /* ── run ──────────────────────────────────────────────────────────────────── */

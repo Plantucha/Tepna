@@ -1627,7 +1627,7 @@ function cpapCoimportGroup(){
   add(g, 'detects OxyDex array export', CN.detectNodeExport([{ stats:{}, t0Ms:t0 }], 'x.json') === 'OxyDex');
   add(g, 'detects ECGDex by schema.node', CN.detectNodeExport({ schema:{ node:'ECGDex' } }, 'x.json') === 'ECGDex');
   // ingest OxyDex aligned to the night
-  const ro = CN.ingest([{ date:'2026-06-12', t0Ms:t0, stats:{ startTs:t0, durationMin:360, meanSpo2:93, minSpo2:88, t90pct:2.0 }, odi4:{ rate:6.0 } }], 'oxy.json');
+  const ro = CN.ingest([{ date:'2026-06-12', t0Ms:t0, stats:{ startTs:t0, durationMin:360, meanSpo2:93, minSpo2:88, t90pct:2.0 }, odi3:{ rate:6.0 }, odi4:{ rate:4.0 } }], 'oxy.json');
   add(g, 'ingests OxyDex night', ro && ro.node === 'OxyDex' && ro.count === 1, JSON.stringify(ro));
   // ingest ECGDex with a surge 8 s after the OA apnea
   const re = CN.ingest({ schema:{ node:'ECGDex' }, recording:{ startEpochMs:t0, durationMin:360 },
@@ -1638,7 +1638,8 @@ function cpapCoimportGroup(){
   add(g, 'ingests ECGDex export', re && re.node === 'ECGDex' && re.count === 1, JSON.stringify(re));
   // pairing by overlap
   const oxy = CN.oxyForNight(night), ecg = CN.ecgForNight(night);
-  add(g, 'pairs OxyDex by temporal overlap', !!oxy && oxy.odi === 6.0);
+  // the two rates differ, so this row also shows that the borrowed ODI is ODI-3 and not ODI-4
+  add(g, 'pairs OxyDex by temporal overlap', !!oxy && oxy.odi === 6.0 && oxy.odi4 === 4.0, oxy && (oxy.odi + ' / ' + oxy.odi4));
   add(g, 'pairs ECGDex by temporal overlap', !!ecg && ecg.surges.length === 1);
   // borrowed oximetry
   const bo = CN.borrowedOximetry(night);

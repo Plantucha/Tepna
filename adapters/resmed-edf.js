@@ -199,16 +199,37 @@
 
       // Canonical cpap payload (signal-spec.js): the 25 Hz BRP `Flow` waveform. The decoded sets
       // ride as the `edfSets` sidecar — CPAPDex.compute({edfSets}) rebuilds the night from them.
+      /* THE FIRST SET WITH A READABLE FLOW, NOT SETS[0] (EDF-2, board #26739). A night can open with an
+         EVE/CSL pair that has no waveform. The frame then refused, and said that no set had a BRP Flow,
+         while a later set had one. `t0Ms` comes from the same set as the samples. When no set has a
+         readable Flow, the first set with an unreadable one gives the reason. */
       var fl = null,
-        t0 = null;
-      var first = sets[0];
-      if (CD && typeof CD.chan === 'function' && first && first.BRP) {
-        try {
-          fl = CD.chan(first.BRP, 'Flow');
-        } catch (e2) {
-          prov.warnings.push('Flow channel: ' + ((e2 && e2.message) || e2));
+        t0 = null,
+        first = null;
+      var readable = function (ch) {
+        return !!(ch && ch.data && ch.data.length && ch.calibrated !== false && typeof ch.fs === 'number' && isFinite(ch.fs) && ch.fs > 0);
+      };
+      if (CD && typeof CD.chan === 'function') {
+        for (var q = 0; q < sets.length; q++) {
+          if (!sets[q] || !sets[q].BRP) continue;
+          var ch = null;
+          try {
+            ch = CD.chan(sets[q].BRP, 'Flow');
+          } catch (e2) {
+            prov.warnings.push('Flow channel: ' + ((e2 && e2.message) || e2));
+          }
+          if (readable(ch)) {
+            fl = ch;
+            first = sets[q];
+            break;
+          }
+          if (!fl && ch && ch.data && ch.data.length) {
+            fl = ch;
+            first = sets[q];
+          }
         }
       }
+      if (!first) first = sets[0];
       if (first) {
         t0 = (first.PLD && first.PLD.clock && first.PLD.clock.t0Ms) != null ? first.PLD.clock.t0Ms : (first.BRP && first.BRP.clock && first.BRP.clock.t0Ms) != null ? first.BRP.clock.t0Ms : null;
       }
