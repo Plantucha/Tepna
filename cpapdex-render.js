@@ -578,7 +578,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
         if (
           Array.isArray(s.maskOnSpans) &&
           !s.maskOnSpans.some(function (r) {
-            return r && tMs >= r.a && tMs <= r.b;
+            // the last sample of a run stands for one cell, as `_cpRunEndMs` counts it
+            return r && tMs >= r.a && (s.maskOnCellMs > 0 ? tMs < r.b + s.maskOnCellMs : tMs <= r.b);
           })
         )
           offMask++;
@@ -894,12 +895,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return seen.length ? seen.join(' · ') : null;
   }
 
+  /* The rate covers the minutes that the flow lane and the mask share. When they are fewer than the
+     mask-on minutes, the tile states both. A full cover stays silent. */
+  function _cpBreathSpan(m) {
+    if (m.breathMaskOnSec == null || !isFinite(m.breathMaskOnSec) || m.usageHours == null || !isFinite(m.usageHours)) return null;
+    var got = Math.round(m.breathMaskOnSec / 60),
+      of = Math.round(m.usageHours * 60);
+    return got < of ? 'over ' + got + ' of ' + of + ' min mask-on' : null;
+  }
+
   function ventCard(night) {
     var m = night.metrics || {};
     /* The lane reasons are prose in the detector's own words, and the pooled tokens
        (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
        as written, so one call states both. */
-    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : null;
+    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : _cpBreathSpan(m);
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no

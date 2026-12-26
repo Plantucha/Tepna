@@ -110376,6 +110376,109 @@
        nulled the fallback case too would discard a real measurement, and one that let the BRP MASK
        pressure stand in for PLD's SET pressure would relabel a different quantity (4.57 vs 6.71 cmH₂O
        on that night). ════ */
+    /* ════ Board #26395 — the numerator and the denominator of a night read the same seconds.
+       Made-up signals only: a flow that breathes once each 4 s, so 15 breaths a minute is the known
+       answer, and a pressure lane at 0.5 Hz, so one cell is 2 s. ════ */
+    group('CPAPDex — the breath rate and the events read the mask-on cells (board #26395)', 'cpapdex-dsp · mask-on-denominator · known-answer', function (T) {
+      var D = env.CpapDsp || env.CPAPDSP;
+      T.ok('CpapDsp exposed', !!(D && typeof D.buildSessionFromEdf === 'function'), 'CPAPDex not co-loaded in this runner');
+      if (!D) return;
+      var T0 = Date.UTC(2026, 0, 10, 22, 0, 0),
+        H = 3600;
+      var lane = function (fs, sec, f, dim) {
+        var a = new Float32Array(Math.round(sec * fs));
+        for (var i = 0; i < a.length; i++) a[i] = f(i / fs);
+        return { fs: fs, data: a, dim: dim };
+      };
+      var mk = function (o) {
+        var t0 = o.t0 == null ? T0 : o.t0,
+          maskSec = o.maskSec == null ? o.sec : o.maskSec,
+          flowSec = o.flowSec == null ? o.sec : o.flowSec;
+        var file = function (sec, signals) {
+          return { clock: { t0Ms: t0 }, recDurSec: 60, recordsRead: sec / 60, numRecords: sec / 60, signals: signals };
+        };
+        var press = function (t) {
+          return t < maskSec ? 10 : 0;
+        };
+        var flow = function (t) {
+          return o.flowGap && t >= o.flowGap[0] && t < o.flowGap[1] ? NaN : Math.sin((2 * Math.PI * t) / 4);
+        };
+        return D.buildSessionFromEdf({
+          PLD: file(o.sec, { 'Press.2s': lane(0.5, o.sec, press, 'cmH2O') }),
+          BRP: file(flowSec, { 'Flow.40ms': lane(5, flowSec, flow, 'L/s') }),
+          EVE: {
+            annotations: (o.ev || []).map(function (e) {
+              return { class: e[0], onsetSec: e[1], durSec: 12, tMs: t0 + e[1] * 1000, text: e[0] };
+            })
+          }
+        });
+      };
+      var rate = function (s) {
+        return [s.metrics.breathRate, s.metrics.breathMaskOnSec];
+      };
+      T.eq('CD-2 · CONTROL · both lanes cover the 2 h', rate(mk({ sec: 2 * H })), [15, 7200]);
+      T.eq('CD-2 · a flow lane of 1 h beside a 2 h pressure lane keeps the rate, over 1 h', rate(mk({ sec: 2 * H, flowSec: H })), [15, 3600]);
+      T.eq('CD-2 · a flow lane past the end of the pressure lane adds no breath and no second', rate(mk({ sec: H, flowSec: 2 * H })), [15, 3600]);
+      var gap = mk({ sec: H, flowGap: [600, 1200] });
+      T.ok('CD-2 · a flow gap of 10 min leaves both sides', Math.abs(gap.metrics.breathMaskOnSec - 3000) <= 60 && Math.abs(gap.metrics.breathRate - 15) <= 0.3, JSON.stringify(rate(gap)));
+      var apart = D.detectBreaths(
+        lane(
+          5,
+          600,
+          function (t) {
+            return Math.sin((2 * Math.PI * t) / 4);
+          },
+          'L/s'
+        ),
+        1200,
+        {
+          maskOn: Uint8Array.from({ length: 600 }, function (_, i) {
+            return i >= 300 ? 1 : 0;
+          }),
+          maskFs: 0.5
+        }
+      );
+      T.eq('CD-2 · a mask that came on after the flow ended gives no rate', [apart.breathRate, apart.breathMaskOnSec], [null, 0]);
+      T.ok('CD-2 · …and the reason does not say that the mask was never on', /^no flow sample while the mask was on/.test(apart.breathRateReason), apart.breathRateReason);
+      var nHalf = D.buildNight([mk({ sec: 2 * H, flowSec: H }), mk({ t0: T0 + 3 * H * 1000, sec: H })]);
+      T.eq('CD-2 · the night adds the same seconds', [nHalf.metrics.breathRate, nHalf.metrics.breathMaskOnSec, nHalf.metrics.usageHours], [15, 7200, 3]);
+
+      var last = mk({ sec: 2 * H, maskSec: H, ev: [['Hypopnea', H - 1]] });
+      T.eq('CD-6 · an event in the last mask-on cell is on the mask', [last.metrics.residualAHI, last.metrics.nEventsOffMaskOn], [1, 0]);
+      var after = mk({
+        sec: 2 * H,
+        maskSec: H,
+        ev: [
+          ['Hypopnea', H / 2],
+          ['Hypopnea', H]
+        ]
+      });
+      T.eq('CD-6 · an event at the first second after that cell is off it', [after.metrics.residualAHI, after.metrics.nEventsOffMaskOn], [1, 1]);
+      T.eq('CD-6 · the session states the cell length beside its runs', last.maskOnCellMs, 2000);
+      var csv = D.computeMetrics(
+        D.prepare({
+          t0Ms: T0,
+          fs: 0.5,
+          pressure: Float32Array.from({ length: 3600 }, function (_, i) {
+            return i < 1800 ? 8 : 0;
+          }),
+          events: [
+            { type: 'H', timeSec: H - 1 },
+            { type: 'H', timeSec: H }
+          ]
+        })
+      );
+      T.eq('CD-6 · the CSV road reads the same cells', [csv.residualAHI, csv.nEventsOffMaskOn], [1, 1]);
+
+      var CR = env.CpapRender;
+      if (!CR || typeof CR.ventCard !== 'function') T.skip('CpapRender.ventCard wired', 'Node-lane only; the browser lane runs render in iframe rigs');
+      else {
+        T.ok('CD-2 · the tile states the minutes when the flow covers fewer', /over 120 of 180 min mask-on/.test(CR.ventCard(nHalf)));
+        T.eq('CD-6 · the hour bars and the index drop the same events', [CR.ahiByHourBuckets(D.buildNight([last])).offMask, CR.ahiByHourBuckets(D.buildNight([after])).offMask], [0, 1]);
+        T.ok('CD-2 · a full cover states nothing', !/min mask-on/.test(CR.ventCard(D.buildNight([mk({ sec: 2 * H })]))));
+      }
+    });
+
     /* ════ CQ-2 — EVERY SHARE AND EVERY INDEX ON THIS NODE DIVIDES BY THE MASK-ON TIME ════
        Tern batches 200 and 214 found four sites where a CPAPDex figure was measured over a window
        the therapy did not cover, or over a window it covered twice:

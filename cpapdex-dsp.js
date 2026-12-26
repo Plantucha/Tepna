@@ -547,7 +547,7 @@
        unlike the reason keys below them, because a consumer that moves between the two roads must
        read one shape — and the goldens of this road are regenerated in the same change. */
     var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
-    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms);
+    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms, fs);
     var eventsOnMask = evePart.known ? evePart.inside : d.events;
     var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
     return {
@@ -717,10 +717,14 @@
      the bare runs therefore lost one period per run: on the 0.25 Hz PLD lane that is four seconds a
      run, and a 2 h session read 98.56 % where its own denominator says 98.61. Each run is extended
      by one period here, so the clip set and the denominator describe exactly the same cells. */
+  /* The end of a run in CELLS. One body for the PB clip and the event partition, so an event in the
+     last cell of a run is on the mask in the numerator, as that cell is in the denominator. */
+  function _cpRunEndMs(span, fs) {
+    return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var cellMs = fs > 0 && isFinite(fs) ? 1000 / fs : 0,
-      iv = intervals || [],
+    var iv = intervals || [],
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -730,14 +734,14 @@
       tot += (b - a) / 1000;
       for (var j = 0; j < spans.length; j++) {
         var lo = Math.max(a, spans[j].a),
-          hi = Math.min(b, spans[j].b + cellMs);
+          hi = Math.min(b, _cpRunEndMs(spans[j], fs));
         if (hi > lo) on += (hi - lo) / 1000;
       }
     }
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
-  function _cpEventsInSpans(events, spans, t0Ms) {
+  function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
     var inside = [],
@@ -752,7 +756,7 @@
       }
       var hit = false;
       for (var j = 0; j < spans.length; j++) {
-        if (tMs >= spans[j].a && tMs <= spans[j].b) {
+        if (tMs >= spans[j].a && tMs < _cpRunEndMs(spans[j], fs)) {
           hit = true;
           break;
         }
@@ -1837,11 +1841,15 @@
       return { breathCount: null, breathRate: null, ieRatio: null, breathMaskOnSec: null, breathRateReason: 'mask-on lane carries no sample rate' };
     }
     var mOn = wantsMask ? opts.maskOn : null;
-    var mRatio = mOn ? opts.maskFs / fs : 0;
+    /* The seconds under the rate are the seconds this loop READS: a flow sample over a mask-on cell.
+       The count came from the flow lane and the seconds from the pressure lane alone, so a flow lane
+       of half the night gave half the rate. A flow sample past the last pressure cell has no mask
+       state, so it is not on the mask; the last state stood for all of them before. */
+    var nRead = 0;
     for (var i = 0; i < n; i++) {
       if (mOn) {
-        var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
-        if (!mOn[mi]) {
+        var mi = Math.floor((i * opts.maskFs) / fs);
+        if (mi >= mOn.length || !mOn[mi]) {
           lastSign = 0;
           prevOnset = -1; // a cut breath has no measured length
           continue;
@@ -1860,6 +1868,7 @@
         prevOnset = -1;
         continue;
       }
+      nRead++;
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
@@ -1886,19 +1895,18 @@
        thing that can red the old form, and that is what pins it.
        The numerator is gated too: breaths "detected" while the mask is off are noise crossings, and
        counting them against a smaller denominator would over-correct rather than correct. */
-    var onSec = null;
-    if (opts && opts.maskOn && opts.maskOn.length && opts.maskFs > 0) {
-      var onN = 0;
-      for (var q = 0; q < opts.maskOn.length; q++) if (opts.maskOn[q]) onN++;
-      onSec = onN / opts.maskFs;
-    }
+    var onSec = mOn ? +(nRead / fs).toFixed(3) : null;
+    var maskEverOn = false;
+    if (mOn) for (var q = 0; q < mOn.length && !maskEverOn; q++) maskEverOn = !!mOn[q];
     var breathRate = onSec != null && onSec > 0 ? +(breaths / (onSec / 60)).toFixed(1) : null;
     var breathRateReason =
       onSec == null
         ? 'no mask-on window (no pressure channel) — a breaths/min needs a measured denominator, not the recording length'
         : onSec > 0
           ? null
-          : 'mask never on — no measured time to divide by';
+          : maskEverOn
+            ? 'no flow sample while the mask was on — no measured time to divide by'
+            : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
@@ -2292,7 +2300,7 @@
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
-    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms);
+    var evePart = _cpEventsInSpans(eveAll, maskOnSpans, t0Ms, fs);
     /* Tern batch 191 S3 — the INDEX reads the events the mask was on for, and the EXPORT keeps
        every event the device scored. An event outside the mask-on runs is still an observation: it
        leaves the denominator it does not belong to, and it stays in `events` and `nEvents`. The two
@@ -2686,6 +2694,8 @@
          in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
          time, so it is a measured figure and it is null whenever either side is absent. */
       maskOnSpans: maskOnSpans,
+      // a run ends AT its last sample, and that sample stands for one cell of this length
+      maskOnCellMs: maskOnSpans ? 1000 / fs : null,
       maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
