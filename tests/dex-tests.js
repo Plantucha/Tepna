@@ -124334,6 +124334,28 @@
       T.eq('∅ no merges read is null, never false', drain([]), null);
       T.eq('∅ a row with no merger is null too', drain([{ mergedBy: null }]), null);
       T.eq('∅ a probe that threw hands over null, never a boolean', drain(null), null);
+      /* A MERGE HAS AN AGE. The probe read five logins and no date, so a stopped bot read live for ever. */
+      var LIM = env.qdDrainEvidenceH;
+      var by = function (login, hours) {
+        return { mergedBy: { login: login }, mergedAt: new Date(NOW - hours * 3600000).toISOString() };
+      };
+      T.eq('a bot merge at the age limit is evidence, one hour past it is not', [drain([by('app/mergify', LIM)], NOW), drain([by('app/mergify', LIM + 1)], NOW)], [true, null]);
+      T.eq('a recent human merge beside an old bot merge is not known', drain([by('Plantucha', 1), by('app/mergify', LIM + 1)], NOW), null);
+      T.eq('recent human merges alone mean a person merges here', drain([by('Plantucha', 1)], NOW), false);
+      T.eq('old human merges alone are not known', drain([by('Plantucha', LIM + 1)], NOW), null);
+      T.eq('∅ a bot merge with no date is not known', drain([{ mergedBy: { login: 'app/mergify' } }], NOW), null);
+      /* The idle time is on the line, and an unread stamp is not a time of 0. */
+      T.ok('a serialising PR prints its idle time', /idle 90m/.test(wrap({}, { botOwnsDrain: true }).why) && /idle 90m/.test(wrap({ mergeState: 'CLEAN' }, { botOwnsDrain: true }).why));
+      T.ok('∅ an unread stamp prints as not known', /idle time not known/.test(wrap({ updatedAtMs: NaN }, { botOwnsDrain: true }).why));
+      /* BLOCKED is GitHub's refusal. It gets a class of its own where the PR would read healthy. */
+      var B = { mergeState: 'BLOCKED' };
+      T.eq('a green BLOCKED PR under a live bot is blocked, not serialising', wrap(B, { botOwnsDrain: true }).k, 'blocked');
+      T.eq('an armed one is blocked, not ready', wrap({ mergeState: 'BLOCKED', autoMerge: true }, { botOwnsDrain: false }).k, 'blocked');
+      T.eq('with no bot an unarmed one stays attention, and says BLOCKED', [wrap(B, { botOwnsDrain: false }).k, /BLOCKED/.test(wrap(B, { botOwnsDrain: false }).why)], ['stuck-unarmed', true]);
+      var inSets = 0;
+      var sets = att([wrap(B, { botOwnsDrain: true })]);
+      for (var name in sets) inSets += sets[name].length;
+      T.eq('blocked is in NO attention set', inSets, 0);
       /* THE DECLARATION IS A CONFIG LINE, and a commented line declares nothing. */
       T.ok('the repo config declares an unarmed queue', cfg('[merge]\nrequire_automerge_label = false\n'));
       T.ok('a commented declaration is not one', !cfg('# require_automerge_label = false\n'));
@@ -124409,6 +124431,33 @@
       T.eq('--report exits 2 when the queued-run pool did not read', rx(none, 0, { pool: true, runs: 0 }), 2);
       T.eq('--report exits 2 when the check runs of one head did not read', rx(none, 0, { pool: false, runs: 1 }), 2);
       T.eq('CONTROL: both read, so --report exits 0', rx(none, 0, { pool: false, runs: 0 }), 0);
+      /* A DRAFT is skipped whatever its checks say, so an unread one must not make `pick` wait. */
+      var draft = all([{ number: 3, readable: false, isDraft: true }], function () {
+        return { k: 'skip', why: 'draft' };
+      });
+      T.eq('an unreadable DRAFT is judged as a draft, not as unknown', draft[0].k, 'skip');
+      /* `gh pr checks` on a head with no checks: exit 1, one sentence, no JSON. */
+      var rc = env.qdReadChecks;
+      var throwing = function (stderr, stdout) {
+        return function () {
+          var e = new Error('Command failed');
+          e.stderr = stderr;
+          e.stdout = stdout || '';
+          throw e;
+        };
+      };
+      T.eq('"no checks reported" is a read of an empty list', rc(1, throwing("no checks reported on the 'claude/x' branch\n")), { checks: [], readable: true });
+      T.eq('a network error stays unreadable', rc(1, throwing('dial tcp: i/o timeout\n')).readable, false);
+      T.eq('an error that only quotes the sentence stays unreadable', rc(1, throwing("HTTP 502: no checks reported on the 'x' branch\n")).readable, false);
+      T.eq('a failing check is read from the JSON', rc(1, throwing('', '[{"name":"test","bucket":"fail"}]')), { checks: [{ name: 'test', bucket: 'fail' }], readable: true });
+      T.eq('a cut payload is unreadable', rc(1, throwing('', '[{"name":"te')).readable, false);
+      /* An unreported context counts for the exit only after AWAITING_MIN. */
+      var A = env.qdAwaitingMin;
+      var aw = function (idleMin) {
+        return att([{ k: 'awaiting', why: '', idleMin: idleMin, pr: { number: 4 } }]);
+      };
+      T.eq('--report exits 1 on an awaiting PR at the age limit', rx(aw(A), 0), 1);
+      T.eq('…0 below it, and 0 when its age did not read', [rx(aw(A - 1), 0), rx(aw(null), 0)], [0, 0]);
       T.eq('attention still outranks the unread PR', rx({ stuck: [1], failing: [], cancelled: [], wedged: [], dirty: [], unexpanded: [] }, 1), 1);
     });
 
@@ -124687,6 +124736,14 @@
       T.ok('…and names the conflicted path', /briefs\/RESIDUE\.md/.test(real.why));
       T.eq('no probe keeps the old class and remedy', [unprobed.k, unprobed.why], ['dirty', 'merge conflict — needs a human rebase']);
       T.eq('a malformed probe is not a clean merge', dv({ exit: 0.5 }).k, 'dirty');
+      /* 🔴 THE USUAL CONFLICTED PR HAS NO CHECK RESULT, because GitHub builds no merge ref for it. The
+         pending and absent tests ran first, so this PR classified `awaiting` and no report named it. */
+      var bare = wrap({ number: 16, mergeProbe: null, checks: [] });
+      var midCi = wrap({ number: 17, mergeProbe: null, checks: [{ name: 'test', bucket: 'pending' }] });
+      var jobless = wrap({ number: 18, mergeProbe: null, checks: [], headRuns: [{ runId: '5', status: 'queued', jobs: 0, createdAtMs: NOW - 60 * 60000 }] });
+      T.eq('a conflicted PR with no, pending or unclaimable checks is dirty', [bare.k, midCi.k, jobless.k], ['dirty', 'dirty', 'dirty']);
+      T.eq('…and is in the attention set', att([bare, midCi, jobless]).dirty.length, 3);
+      T.eq('a cancelled check keeps its place above the conflict', wrap({ checks: [{ name: 'test', bucket: 'cancel' }] }).k, 'cancelled');
       T.eq('a red beats a DIRTY probe', wrap({ number: 15, mergeProbe: pmt(CLEAN_OUT, 0), checks: [{ name: 'test', bucket: 'fail' }] }).k, 'failing');
       var a = att([display, real, unprobed, green]);
       T.eq(
@@ -125619,6 +125676,30 @@
         T.eq('a BEHIND armed unclaimable PR is a candidate — a new head is the remedy', pk([mk(behind)]).action, 'update');
         T.eq('a CURRENT one is not: this tool cannot push a commit', pk([mk(PR({ autoMerge: true }))]).action, 'none');
       }
+      /* THE POOL IS READ WHOLE OR NOT AT ALL. One page of 100 cut off the oldest runs. */
+      var rq = env.qdReadQueuedPages;
+      var pager = function (total, asked) {
+        return function (page) {
+          asked.push(page);
+          var rows = [];
+          for (var i = (page - 1) * 100; i < Math.min(total, page * 100); i++) rows.push({ id: i + 1 });
+          return { total_count: total, workflow_runs: rows };
+        };
+      };
+      var asked = [];
+      T.eq('140 queued runs come back as 140, over two pages', [rq(pager(140, asked)).length, asked], [140, [1, 2]]);
+      asked = [];
+      T.eq('a pool of one page costs one call', [rq(pager(3, asked)).length, asked], [3, [1]]);
+      T.eq('an empty pool is read, not unread', rq(pager(0, [])), []);
+      T.eq('a pool past the last page is null, never a part', rq(pager(1500, [])), null);
+      T.eq(
+        'a page that did not read makes the whole pool null',
+        rq(function (page) {
+          if (page === 2) throw new Error('502');
+          return pager(140, [])(page);
+        }),
+        null
+      );
     });
     group('Queue-doctor — the red ledger writes a line once per change, and a clear is named', 'tools · queue-doctor-ledger', function (T) {
       var rl = env.qdRedLedger;
@@ -125650,7 +125731,9 @@
       var r2 = rl(r1.ledger, [fail(3477, ['mutation (diff-scoped)']), fail(3481, ['mutation (diff-scoped)'])], t2, REQ);
       T.eq('an unchanged red appends NOTHING (the wallpaper test)', r2.lines.length, 0);
       T.eq('…and keeps its firstSeen', r2.ledger.red[1].firstSeen, t1);
-      var r3 = rl(r2.ledger, [fail(3477, ['test'])], t3, REQ);
+      var moved = fail(3477, ['test']);
+      moved.pr.checks.push({ name: 'mutation (diff-scoped)', bucket: 'pass' }); // the old red check PASSED
+      var r3 = rl(r2.ledger, [moved], t3, REQ);
       T.eq('a cleared PR and a PR whose failing check changed give one line each', r3.lines.length, 2);
       T.ok(/RED   #3477  test /.test(r3.lines[0]), 'the changed check is a new RED');
       T.eq('the cleared PR is named', r3.lines[1], t3 + '  CLEAR #3481');
@@ -125676,7 +125759,184 @@
         REQ
       );
       T.eq('an advisory red check is not listed beside the required one', adv.ledger.red[0].checks, ['test']);
+      /* 🔴 CLEAR IS A CLAIM. Each snapshot below used to write `CLEAR #1`, and the red that came back
+         was then a new event with a new `firstSeen`. In the live log of 2026-12-26 four PRs show a CLEAR
+         between two RED lines of one run id. */
+      var one = rl(null, [fail(1, ['test'])], t1, REQ).ledger;
+      var openPr = function (checks, readable) {
+        return { number: 1, title: 'pr 1', readable: readable !== false, checks: checks };
+      };
+      var held = function (label, open) {
+        var h = rl(one, [], t2, REQ, open);
+        T.eq(label + ': no line', h.lines, []);
+        T.eq(label + ': the row stays with its firstSeen', [h.ledger.red.length, (h.ledger.red[0] || {}).firstSeen], [1, t1]);
+        var back = rl(h.ledger, [fail(1, ['test'])], t3, REQ, { prs: [openPr([{ name: 'test', bucket: 'fail' }])] });
+        T.eq(label + ': the same red is not a new event', back.lines, []);
+      };
+      held('an unreadable PR', { prs: [openPr([], false)] });
+      held('a re-run in flight', { prs: [openPr([{ name: 'test', bucket: 'pending' }])] });
+      held('a new head whose check did not report yet', { prs: [openPr([])] });
+      held('a cancelled re-run', { prs: [openPr([{ name: 'test', bucket: 'cancel' }])] });
+      var others = function (n) {
+        var list = [];
+        for (var i = 0; i < n; i++) list.push({ number: 100 + i, title: 'other', readable: true, checks: [] });
+        return { prs: list };
+      };
+      var CAP = env.qdListCap;
+      T.eq('a PR missing from a list at the cap keeps its row, because the list may be cut', [rl(one, [], t2, REQ, others(CAP)).lines, rl(one, [], t2, REQ, others(CAP)).ledger.red], [[], one.red]);
+      var clears = function (open) {
+        return rl(one, [], t2, REQ, open).lines;
+      };
+      T.eq('a pass of the failed check clears', clears({ prs: [openPr([{ name: 'test', bucket: 'pass' }])] }), [t2 + '  CLEAR #1']);
+      T.eq('a skipped check clears, as GitHub accepts it', clears({ prs: [openPr([{ name: 'test', bucket: 'skipping' }])] }), [t2 + '  CLEAR #1']);
+      T.eq('a PR that is absent from the whole open list clears', clears(others(CAP - 1)), [t2 + '  CLEAR #1']);
+      T.eq('a check that is no longer required clears', rl(one, [], t2, ['other'], { prs: [openPr([])] }).lines, [t2 + '  CLEAR #1']);
+      /* Two red checks: one passes, then a new one fails while the other is still open. */
+      var two = rl(null, [fail(1, ['test', 'mutation (diff-scoped)'])], t1, REQ).ledger;
+      var less = rl(
+        two,
+        [
+          {
+            k: 'failing',
+            pr: openPr([
+              { name: 'test', bucket: 'fail' },
+              { name: 'mutation (diff-scoped)', bucket: 'pass' }
+            ])
+          }
+        ],
+        t2,
+        REQ
+      );
+      T.eq('one of two red checks passes: no line, same firstSeen, one check left', [less.lines.length, less.ledger.red[0].firstSeen, less.ledger.red[0].checks], [0, t1, ['test']]);
+      var more = rl(
+        one,
+        [
+          {
+            k: 'failing',
+            pr: openPr([
+              { name: 'test', bucket: 'pending' },
+              { name: 'mutation (diff-scoped)', bucket: 'fail' }
+            ])
+          }
+        ],
+        t2,
+        REQ
+      );
+      T.eq(
+        'a second check turns red while the first re-runs: one line, and firstSeen stays',
+        [more.lines.length, more.ledger.red[0].firstSeen, more.ledger.red[0].checks],
+        [1, t1, ['mutation (diff-scoped)', 'test']]
+      );
       T.eq('the ledger carries its schema', r1.ledger.schema, 'tepna.red-ledger/1');
+    });
+
+    /* ── queue-doctor AS A PROGRAM. The default run ACTS, and an argument nobody read selected it:
+       `--help`, `--dryrun` and `--selftest` each reached `gh pr update-branch`. `--dry-run` and
+       `--report` promised to change nothing and wrote the red log. Both live in `main()`, so this runs
+       the tool with a made-up `gh` on PATH and its own state directory. */
+    group('Queue-doctor — the run itself refuses an unknown argument, and only the acting run writes the red log', 'tools · queue-doctor-run', function (T) {
+      var fs = env.nodeFs,
+        os = env.nodeOs,
+        path = env.nodePath,
+        spawn = env.nodeSpawnSync;
+      if (!fs || !os || !path || typeof spawn !== 'function' || !env.qdRoot) {
+        T.skip('queue-doctor runs as a program in this lane', 'browser lane cannot start a process');
+        return;
+      }
+      var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qd-run-'));
+      try {
+        var MIN = 60000;
+        var ago = function (m) {
+          return new Date(Date.now() - m * MIN).toISOString();
+        };
+        fs.writeFileSync(
+          path.join(dir, 'gh'),
+          '#!' +
+            process.execPath +
+            '\n' +
+            [
+              "const fs = require('fs'), a = process.argv.slice(2), d = __dirname;",
+              "fs.appendFileSync(d + '/calls', a.join(' ') + '\\n');",
+              "const s = JSON.parse(fs.readFileSync(d + '/state.json', 'utf8'));",
+              'const o = (x, c) => { process.stdout.write(JSON.stringify(x)); process.exitCode = c || 0; };',
+              "if (a[0] === 'repo') o({ nameWithOwner: 'o/r' });",
+              "else if (a[1] === 'list') o(a.includes('merged') ? s.merged : s.prs);",
+              "else if (a[1] === 'checks') { const c = s.checks[a[2]]; if (c) o(c, c.some((k) => k.bucket === 'fail') ? 1 : 0); else { process.stderr.write(\"no checks reported on the 'x' branch\\n\"); process.exitCode = 1; } }",
+              "else if (a[1] === 'update-branch') process.exitCode = 0;",
+              "else if (/rules/.test(a[1])) o([{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'test' }] } }]);",
+              'else if (/check-runs/.test(a[1])) o({ total_count: 0, check_runs: [] });',
+              'else if (/status=queued/.test(a[1])) o({ total_count: 0, workflow_runs: [] });',
+              'else process.exitCode = 9;'
+            ].join('\n')
+        );
+        fs.chmodSync(path.join(dir, 'gh'), 0o755);
+        var pr = function (n, o) {
+          var b = {
+            number: n,
+            state: 'OPEN',
+            isDraft: false,
+            mergeStateStatus: 'CLEAN',
+            autoMergeRequest: null,
+            updatedAt: ago(600),
+            title: 'made up ' + n,
+            headRefOid: '0'.repeat(39) + n,
+            baseRefName: 'main'
+          };
+          for (var k in o) b[k] = o[k];
+          return b;
+        };
+        var log = path.join(dir, 'st', 'red-prs.log');
+        var run = function (args, state) {
+          state.merged = state.merged || [{ mergedBy: { login: 'app/mergify' }, mergedAt: ago(30) }];
+          fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state));
+          fs.writeFileSync(path.join(dir, 'calls'), '');
+          var e = {};
+          for (var k in process.env) e[k] = process.env[k];
+          e.PATH = dir + path.delimiter + e.PATH;
+          e.TEPNA_STATE_DIR = path.join(dir, 'st');
+          var r = spawn(process.execPath, [path.join(env.qdRoot, 'tools/queue-doctor.mjs')].concat(args), { cwd: dir, env: e, encoding: 'utf8', timeout: 25000 });
+          return { exit: r.status, out: String(r.stdout) + String(r.stderr), calls: fs.readFileSync(path.join(dir, 'calls'), 'utf8') };
+        };
+        var OK = [{ name: 'test', bucket: 'pass' }],
+          RED = [{ name: 'test', bucket: 'fail' }];
+        var stuck = pr(2, { mergeStateStatus: 'BEHIND', autoMergeRequest: {} });
+        var control = run([], { prs: [stuck], checks: { 2: OK } });
+        T.ok('CONTROL: the default run updates the stuck PR', /pr update-branch 2/.test(control.calls), control.out);
+        ['--help', '--dryrun', '--selftest', 'report'].forEach(function (f) {
+          var r = run([f], { prs: [stuck], checks: { 2: OK } });
+          T.eq(f + ' is refused with exit 2 before the first call of gh', [r.exit, r.calls], [2, '']);
+        });
+        var beside = run([], { prs: [pr(1, { isDraft: true }), stuck], checks: { 2: OK } });
+        T.ok('a draft with no checks does not stop the update of another PR', /pr update-branch 2/.test(beside.calls), beside.out);
+
+        fs.rmSync(path.join(dir, 'st'), { recursive: true, force: true }); // the acting runs above wrote it
+        var redState = { prs: [pr(1)], checks: { 1: RED } };
+        var dry = run(['--dry-run'], redState),
+          rep = run(['--report'], redState);
+        T.ok('--dry-run and --report still name the red PR', /RED   #1/.test(dry.out) && /RED   #1/.test(rep.out), dry.out);
+        T.eq('…and neither writes the red log', fs.existsSync(path.join(dir, 'st')), false);
+        var act = run([], redState);
+        T.ok('the acting run writes it', fs.existsSync(log) && /RED   #1/.test(fs.readFileSync(log, 'utf8')), act.out);
+        T.ok('the printed line starts at RED, with no part of the stamp', /NEW this run: RED   #1/.test(act.out), act.out);
+
+        run([], { prs: [pr(1)], checks: { 1: [{ name: 'test', bucket: 'pending' }] } });
+        T.ok('a re-run in flight writes no CLEAR to the log', !/CLEAR/.test(fs.readFileSync(log, 'utf8')), fs.readFileSync(log, 'utf8'));
+        run([], { prs: [pr(1)], checks: { 1: OK } });
+        T.ok('…and the pass of that check writes one', /CLEAR #1/.test(fs.readFileSync(log, 'utf8')));
+
+        var conflicted = run(['--report'], { prs: [pr(1, { mergeStateStatus: 'DIRTY' })], checks: {} });
+        T.ok('a conflicted PR with no checks at all is named and exits 1', conflicted.exit === 1 && /DIRTY: 1 PR/.test(conflicted.out), conflicted.out);
+        var young = run(['--report'], { prs: [pr(1, { updatedAt: ago(5) })], checks: { 1: [] } });
+        T.ok('a young unreported check is named and exits 0', young.exit === 0 && /AWAITING: 1 PR/.test(young.out) && /idle 5m/.test(young.out), young.out);
+        var old = run(['--report'], { prs: [pr(1)], checks: { 1: [] } });
+        T.ok('an old one is named and exits 1', old.exit === 1 && /AWAITING: 1 PR/.test(old.out), old.out);
+        var blocked = run(['--report'], { prs: [pr(1, { mergeStateStatus: 'BLOCKED' })], checks: { 1: OK } });
+        T.ok('a green BLOCKED PR has its own line and exits 0', blocked.exit === 0 && /BLOCKED: 1 green PR/.test(blocked.out), blocked.out);
+        var stale = run(['--report'], { prs: [pr(1)], checks: { 1: OK }, merged: [{ mergedBy: { login: 'app/mergify' }, mergedAt: ago(60 * 24 * 10) }] });
+        T.ok('a bot whose newest merge is 10 days old is NOT KNOWN, not live', /merge bot is NOT KNOWN/.test(stale.out) && !/SERIALISING/.test(stale.out), stale.out);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     /* ── land-pr: the PR-landing state machine (LAND-PR, 2026-08-09) ───────────────────────────

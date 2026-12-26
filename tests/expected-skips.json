@@ -137,6 +137,7 @@
       "Queue-doctor — a run that cannot start is not a queue position :: queue-doctor unclaimable-run core is wired into this lane",
       "Queue-doctor — green-and-stuck is a state, and one update per run is the only non-wasteful order :: queue-doctor core is wired into this lane",
       "Queue-doctor — one required context holding two runs is a wedge the rollup hides :: queue-doctor wedge rung is wired into this lane",
+      "Queue-doctor — the run itself refuses an unknown argument, and only the acting run writes the red log :: queue-doctor runs as a program in this lane",
       "Queue-doctor — the red ledger writes a line once per change, and a clear is named :: queue-doctor red ledger is wired into this lane",
       "RESIDUE js-mutation-timeout — the mutate step caps itself below the job and the report names a timeout (not `cancelled`) :: fs available",
       "RESIDUE load-bearing-sources — wired sources are readable text in BOTH lanes :: env.sourceVisibility provided to the runner",

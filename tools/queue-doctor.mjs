@@ -35,17 +35,19 @@
  * 2026-08-16, and the earlier claim that this was a cost tradeoff was wrong).
  *
  *   node tools/queue-doctor.mjs              # report, then update at most one PR
- *   node tools/queue-doctor.mjs --dry-run    # report only, change nothing
- *   node tools/queue-doctor.mjs --report     # report only, exit 1 if anything is stuck (for a timer)
+ *   node tools/queue-doctor.mjs --dry-run    # report only, change nothing — the red log included
+ *   node tools/queue-doctor.mjs --report     # report only, change nothing, exit 1 if a PR needs attention
  *
- * Exit: 0 acted or nothing to do · 1 --report found stuck, RED, CANCELLED or DIRTY PRs · 2 REFUSED (could not read state).
+ * Exit: 0 acted or nothing to do · 1 --report found a PR that needs attention (see `attention()`) ·
+ * 2 REFUSED: the state did not read, or an argument is not one of the two above. The default run ACTS,
+ * so an unknown argument must refuse and never fall through to it.
  */
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { requiredChecks } from './required-contexts.mjs';
 
 /* Minutes a PR must have been BEHIND-and-green before the doctor touches it. Not noise tolerance —
@@ -62,6 +64,22 @@ export const IDLE_MIN = 20;
    doctor was serialising behind either merged (and this PR should have been picked up next) or did
    not (so the wait was never going to pay). Either way the premise has failed. */
 export const STARVED_MIN = 30;
+
+/* Minutes a required context may stay unreported before the PR counts for the `--report` exit.
+
+   PRE-STATED FROM THE CI CYCLE, like the bound above: four worst-case cycles of ~15 min. It is longer
+   than STARVED_MIN because an aggregator job reports only after the jobs it needs, so an absent
+   context is the normal state of a young head. The report NAMES such a PR at every age. */
+export const AWAITING_MIN = 60;
+
+/* Hours after which the newest merge by a bot stops being evidence that the bot drains the queue.
+   This repo merges many PRs a day, so a full day with no merge by the bot is not its normal state.
+   Past the bound the answer is "not known", never "a human merges here". */
+export const DRAIN_EVIDENCE_H = 24;
+
+/* The `gh pr list` page. A list this long may be cut, so a PR that is absent from it is not proof
+   that the PR is closed. */
+export const LIST_CAP = 100;
 
 /* Minutes a workflow run may sit `queued` holding ZERO jobs before this tool calls it unclaimable.
 
@@ -254,6 +272,11 @@ export function poolPend(runs, nowMs) {
   return { queued: queued.length, pend: queued.filter((r) => !deadIds.has(String(r.runId))).length, unexpanded: dead };
 }
 
+/* Minutes since the PR last moved, or null when its stamp did not read. An unread stamp is not a PR
+   that moved just now. */
+const idleMinOf = (pr, nowMs) => (Number.isFinite(pr.updatedAtMs) ? (nowMs - pr.updatedAtMs) / 60000 : null);
+const idleText = (min) => (min == null ? 'idle time not known' : `idle ${min.toFixed(0)}m`);
+
 /** Classify ONE pr snapshot. `required` is the ruleset's required contexts; `null` means unreadable. */
 export function classify(pr, required, nowMs, opts = {}) {
   if (pr.state !== 'OPEN') return { k: 'gone', why: `state=${pr.state}` };
@@ -278,6 +301,14 @@ export function classify(pr, required, nowMs, opts = {}) {
      cancellation is a queue question. */
   const cancelled = names.filter((c) => c.bucket === 'cancel' && req.has(c.name)).map((c) => c.name);
   if (cancelled.length) return { k: 'cancelled', why: `required check(s) cancelled: ${cancelled.join(', ')} — terminal, so nothing re-runs them (\`gh run rerun <run-id>\`)` };
+  /* 🔴 A CONFLICT IS THE CAUSE, AND AN UNREPORTED CHECK IS ITS SYMPTOM. GitHub cannot build the merge
+     ref of a conflicted PR, so it starts none of the `pull_request` workflows on a new head. This
+     test used to sit below the pending and absent tests, so the usual conflicted PR classified
+     `awaiting`, the report named no PR and `--report` exited 0. It ranks above the jobless run too:
+     the push that resolves the conflict is also the new head that such a run needs. It stays below
+     `failing` and `cancelled`, which are verdicts of their own. */
+  if (pr.mergeState === 'DIRTY') return dirtyVerdict(pr.mergeProbe);
+
   /* A REQUIRED CONTEXT THAT NEVER REPORTED is not pending and not passing — it is absent, and absent
      reads identically to satisfied if you only count buckets. Same hole that let land-pr merge past
      four unreported contexts; stated here rather than inherited, because this tool counts too. */
@@ -306,7 +337,7 @@ export function classify(pr, required, nowMs, opts = {}) {
     return {
       k: 'unexpanded',
       why: `${dead.length} run(s) on this head sit queued holding ZERO jobs (${named}) — unclaimable, so the remedy is a NEW HEAD (one empty commit), never a wait · ${held}`,
-      idleMin: pr.updatedAtMs ? (nowMs - pr.updatedAtMs) / 60000 : 0,
+      idleMin: idleMinOf(pr, nowMs),
       behind: pr.mergeState === 'BEHIND',
       armed: !!pr.autoMerge,
       unexpanded: dead
@@ -329,16 +360,15 @@ export function classify(pr, required, nowMs, opts = {}) {
      An update is the actual remedy — it pushes a new head, which is what makes checks report. So an
      awaiting PR no longer blocks, and if it is BEHIND and armed it becomes a candidate. */
   if (absent.length) {
-    const idleMinA = pr.updatedAtMs ? (nowMs - pr.updatedAtMs) / 60000 : 0;
+    const idleMinA = idleMinOf(pr, nowMs);
     return {
       k: 'awaiting',
-      why: `awaiting: ${absent.join(', ')} — never reported, so waiting cannot fix it`,
+      why: `awaiting: ${absent.join(', ')} — never reported, so waiting cannot fix it, ${idleText(idleMinA)}`,
       idleMin: idleMinA,
       behind: pr.mergeState === 'BEHIND',
       armed: !!pr.autoMerge
     };
   }
-  if (pr.mergeState === 'DIRTY') return dirtyVerdict(pr.mergeProbe);
 
   /* The hidden wedge, above every green flavour because arming or updating cannot clear it. It sits
      BELOW `failing`, `cancelled` and the pending rungs by construction: each of those reads the
@@ -355,7 +385,7 @@ export function classify(pr, required, nowMs, opts = {}) {
   }
 
   /* Green. Everything below is a flavour of STUCK — the state with no name. */
-  const idleMin = pr.updatedAtMs ? (nowMs - pr.updatedAtMs) / 60000 : 0;
+  const idleMin = idleMinOf(pr, nowMs);
   if (pr.mergeState === 'BEHIND') {
     /* 🔴 UNARMED IS THE NORMAL STATE OF EVERY PR IN KODIAK'S QUEUE, so "arm auto-merge" names neither
        a defect nor a remedy. `.kodiak.toml` sets `require_automerge_label = false`, and Kodiak updates
@@ -369,11 +399,15 @@ export function classify(pr, required, nowMs, opts = {}) {
        here: only an explicit `true` reclassifies, so an unread probe keeps the pre-bot verdict. */
     if (!pr.autoMerge) {
       if (opts.botOwnsDrain === true) {
-        return { k: 'serialising', why: "green + BEHIND + unarmed — the merge bot updates the front of its serial queue in turn, so unarmed is that queue's normal state", idleMin };
+        return {
+          k: 'serialising',
+          why: `green + BEHIND + unarmed — the merge bot updates the front of its serial queue in turn, so unarmed is that queue's normal state, ${idleText(idleMin)}`,
+          idleMin
+        };
       }
       return { k: 'stuck-unarmed', why: 'green + BEHIND but auto-merge NOT armed — updating cannot land it', idleMin };
     }
-    return { k: 'stuck-behind', why: `green + BEHIND + armed, idle ${idleMin.toFixed(0)}m`, idleMin };
+    return { k: 'stuck-behind', why: `green + BEHIND + armed, ${idleText(idleMin)}`, idleMin };
   }
   if (pr.mergeState === 'UNKNOWN') return { k: 'computing', why: 'GitHub still computing mergeability' };
   /* 🔴 THE SAME GUARD BELONGS HERE. Until 2026-11-23 this rung carried no flag, so a green CURRENT
@@ -382,11 +416,19 @@ export function classify(pr, required, nowMs, opts = {}) {
      person; three merged at 10:56:52–10:57:00Z with `mergedBy=app/mergify` and no human action, and
      the fourth merged at 11:05:37Z. Arming one of them is worse than a no-op, because GitHub's own
      auto-merge bypasses the speculative-merge checks the queue runs on its own branch. */
+  /* BLOCKED IS GITHUB'S OWN REFUSAL, and it does not say why. The required checks passed, so the cause
+     is something this tool does not read. It gets a line of its own and stays OUT of `attention()`:
+     the state is also a normal one between two merges. Only the PRs that would read `ready` or
+     `serialising` come here; the unarmed PR of a repo with no merge bot keeps its verdict. */
+  const blocked = pr.mergeState === 'BLOCKED';
+  if (blocked && (pr.autoMerge || opts.botOwnsDrain === true)) {
+    return { k: 'blocked', why: `required checks are green, but GitHub reports BLOCKED and names no cause — read the PR page, ${idleText(idleMin)}`, idleMin };
+  }
   if (!pr.autoMerge) {
     if (opts.botOwnsDrain === true) {
-      return { k: 'serialising', why: "green and mergeable but unarmed — a merge bot drains this repo, and unarmed is that queue's normal state", idleMin };
+      return { k: 'serialising', why: `green and mergeable but unarmed — a merge bot drains this repo, and unarmed is that queue's normal state, ${idleText(idleMin)}`, idleMin };
     }
-    return { k: 'stuck-unarmed', why: 'green and mergeable but auto-merge NOT armed', idleMin };
+    return { k: 'stuck-unarmed', why: `green ${blocked ? 'but GitHub reports BLOCKED, and' : 'and mergeable but'} auto-merge NOT armed`, idleMin };
   }
   return { k: 'ready', why: 'green and current — auto-merge should take it' };
 }
@@ -401,7 +443,10 @@ export function classify(pr, required, nowMs, opts = {}) {
  * and no update clears it, only a re-run of the duplicate.
  * `unexpanded` is a PR whose head carries a run that cannot start: it reads pending or awaiting in
  * every view, and the only remedy is a new head.
- * `--report` is clean only when ALL SIX are empty.
+ * `awaiting` is a PR whose required context never reported for AWAITING_MIN. A younger one is printed
+ * and is not in the set, because a new head reports in its own time.
+ * `--report` is clean only when ALL SEVEN are empty.
+ * `blocked` is in NONE of them: the report prints it as information, because GitHub names no cause.
  * `serialising` is deliberately in NONE of them: a green BEHIND unarmed PR inside Kodiak's queue is
  * the queue working, so naming it as attention is how this tool told four sessions to arm a mechanism
  * that adds nothing. The report still PRINTS it, under its own heading, as information.
@@ -413,7 +458,8 @@ export function attention(classified) {
     cancelled: classified.filter((c) => c.k === 'cancelled'),
     wedged: classified.filter((c) => c.k === 'wedged'),
     dirty: classified.filter((c) => c.k === 'dirty' || c.k === 'dirty-display'),
-    unexpanded: classified.filter((c) => c.k === 'unexpanded')
+    unexpanded: classified.filter((c) => c.k === 'unexpanded'),
+    awaiting: classified.filter((c) => c.k === 'awaiting' && c.idleMin != null && c.idleMin >= AWAITING_MIN)
   };
 }
 
@@ -438,15 +484,25 @@ export const BOT_MERGER = /^app\/|\[bot\]$|kodiak|mergify/i;
  * config file stops being evidence the moment a second implementation exists; the merger does not.
  * One bot login among the recent merges is enough, because `tools/land-pr.mjs` lands a PR under a
  * person's own account, so a human login beside a bot's does not mean the bot stopped draining.
- * @param {Array<{mergedBy?: {login?: string}}>} rows  newest merges first
+ * A MERGE HAS AN AGE. With `nowMs`, only a merge inside DRAIN_EVIDENCE_H is evidence, so a bot that
+ * stopped reads `null` and no longer reads live for ever. An old bot merge beside a recent human one
+ * is `null` too: the bot may have stopped, and a person may be merging because it did.
+ * @param {Array<{mergedBy?: {login?: string}, mergedAt?: string}>} rows
+ * @param {number|null} [nowMs]  omit it to judge the logins alone
  * @returns {boolean|null}
  */
-export function drainOwnerFrom(rows) {
-  if (!Array.isArray(rows)) return null;
-  const logins = rows.map((r) => (r && r.mergedBy && typeof r.mergedBy.login === 'string' ? r.mergedBy.login : '')).filter((s) => s !== '');
-  if (logins.length === 0) return null;
-  return logins.some((l) => BOT_MERGER.test(l));
+export function drainOwnerFrom(rows, nowMs = null) {
+  const named = mergersOf(rows);
+  if (named.length === 0) return null;
+  const bots = named.filter((r) => BOT_MERGER.test(r.mergedBy.login));
+  if (nowMs == null) return bots.length > 0;
+  const recent = (r) => nowMs - Date.parse(r.mergedAt) <= DRAIN_EVIDENCE_H * 3600000; // an unread stamp is NaN, so not recent
+  if (bots.some(recent)) return true;
+  return bots.length === 0 && named.some(recent) ? false : null;
 }
+
+/* The merges that name who merged them. */
+const mergersOf = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && r.mergedBy && typeof r.mergedBy.login === 'string' && r.mergedBy.login !== '');
 
 export function kodiakConfigSaysUnarmed(tomlText) {
   if (typeof tomlText !== 'string') return false;
@@ -463,24 +519,49 @@ export function kodiakConfigSaysUnarmed(tomlText) {
  * a FILE. Pure: the previous ledger, this run's failing set, the stamp and the required contexts give
  * the next ledger and the fresh lines. A run with no change appends nothing, so a `tail -F` on the log
  * wakes exactly once per change.
+ *
+ * 🔴 CLEAR IS A CLAIM, AND IT NEEDS EVIDENCE. The ledger used to clear every PR that was not failing in
+ * this run, so an unread PR, a re-run in flight and a new head each wrote CLEAR, and the same red came
+ * back as a new event with a new `firstSeen`. A row now leaves only when each check that failed has
+ * passed (or was skipped, which GitHub accepts), when that check is no longer required, or when the PR
+ * is not in a list of the open PRs that is shorter than LIST_CAP. An unread PR carries no checks, so
+ * its row stays by the same rule. A RED line needs a check that was not red before, and
+ * `firstSeen` restarts only when none of the old red checks is still open.
+ * @param {{prs?: Array}} [open]  the open PRs of this run, as the snapshot lists them
  */
-export function redLedger(prev, failing, atIso, required) {
+export function redLedger(prev, failing, atIso, required, { prs = [] } = {}) {
   const before = new Map((prev && Array.isArray(prev.red) ? prev.red : []).map((r) => [r.number, r]));
   const req = Array.isArray(required) ? new Set(required) : null;
-  const red = failing.map((c) => {
-    const fails = (c.pr.checks || []).filter((k) => k.bucket === 'fail' && (!req || req.has(k.name)));
-    const checks = fails.map((k) => k.name).sort();
-    const link = fails.map((k) => k.link).find(Boolean) || null;
-    const old = before.get(c.pr.number);
-    const same = old && old.checks.join(',') === checks.join(',');
-    return { number: c.pr.number, title: String(c.pr.title || '').slice(0, 52), checks, link, firstSeen: same ? old.firstSeen : atIso };
-  });
+  /* The red checks of a row that have not been answered yet on this snapshot. */
+  const unresolved = (row, checks) =>
+    row.checks.filter((name) => {
+      if (req && !req.has(name)) return false;
+      const now = checks.filter((k) => k.name === name);
+      return !now.length || !now.every((k) => k.bucket === 'pass' || k.bucket === 'skipping');
+    });
   const lines = [];
-  for (const r of red) {
-    if (r.firstSeen === atIso) lines.push(`${atIso}  RED   #${r.number}  ${r.checks.join(',')}  ${r.title}${r.link ? `  ${r.link}` : ''}`);
-  }
+  const red = failing.map((c) => {
+    const all = c.pr.checks || [];
+    const fails = all.filter((k) => k.bucket === 'fail' && (!req || req.has(k.name)));
+    const old = before.get(c.pr.number);
+    const open = old ? unresolved(old, all) : [];
+    const checks = [...new Set([...fails.map((k) => k.name), ...open])].sort();
+    const link = fails.map((k) => k.link).find(Boolean) || null;
+    const title = String(c.pr.title || '').slice(0, 52);
+    const fresh = fails.some((k) => !old || !old.checks.includes(k.name));
+    if (fresh) lines.push(`${atIso}  RED   #${c.pr.number}  ${checks.join(',')}  ${title}${link ? `  ${link}` : ''}`);
+    return { number: c.pr.number, title, checks, link, firstSeen: open.length ? old.firstSeen : atIso };
+  });
   const now = new Set(red.map((r) => r.number));
-  for (const n of before.keys()) if (!now.has(n)) lines.push(`${atIso}  CLEAR #${n}`);
+  const byNumber = new Map(prs.map((p) => [p.number, p]));
+  for (const [n, row] of before) {
+    if (now.has(n)) continue;
+    const pr = byNumber.get(n);
+    const gone = prs.length >= LIST_CAP ? row.checks : []; // a cut list proves nothing about a PR it lacks
+    const checks = pr ? unresolved(row, pr.checks || []) : gone;
+    if (checks.length) red.push({ ...row, checks });
+    else lines.push(`${atIso}  CLEAR #${n}`);
+  }
   return { ledger: { schema: 'tepna.red-ledger/1', at: atIso, red }, lines };
 }
 
@@ -488,11 +569,12 @@ export function redLedger(prev, failing, atIso, required) {
  * Choose AT MOST ONE pr to update.
  * Returns { action:'update', pr } · { action:'wait', why } · { action:'none', why }.
  */
-/** PURE — every PR gets a class, and an unreadable one gets `unknown`. Shrike 427: the old filter
+/** PURE — every PR gets a class, and an unreadable one gets `unknown`. A DRAFT is judged first: it is
+ *  skipped whatever its checks say, so an unread draft must not stop the update of another PR. Shrike 427: the old filter
  *  dropped an unreadable PR before `pick`, so its own fail-closed rung (`unknown` ⇒ wait) never saw it,
  *  and the "N open" line counted the readable PRs only. */
 export function classifyAll(prs, classifyOne) {
-  return prs.map((p) => (p.readable ? { pr: p, ...classifyOne(p) } : { pr: p, k: 'unknown', why: 'checks unreadable — refusing to classify' }));
+  return prs.map((p) => (p.readable || p.isDraft ? { pr: p, ...classifyOne(p) } : { pr: p, k: 'unknown', why: 'checks unreadable — refusing to classify' }));
 }
 
 /** PURE — the `--report` exit. 1 when a PR needs attention; 2 when none does but at least one PR was
@@ -500,7 +582,7 @@ export function classifyAll(prs, classifyOne) {
  *  the text already reports as "examined nothing": the queued-run pool, and the check runs of a head.
  *  Either one leaves a rung that never ran, so the exit is 2 as well. Shrike 1665. */
 export function reportExit(att, unknownCount, unread = {}) {
-  if (att.stuck.length || att.failing.length || att.cancelled.length || att.wedged.length || att.dirty.length || att.unexpanded.length) return 1;
+  if (Object.values(att).some((set) => set.length)) return 1;
   return unknownCount || unread.pool || unread.runs ? 2 : 0;
 }
 
@@ -585,14 +667,15 @@ const git = (a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 8 * 102
  * ∅: a probe that did not read returns `null`, never `false`.
  * @returns {boolean|null}
  */
-function botOwnsDrain() {
-  let byMerger = null;
+function botOwnsDrain(nowMs) {
   try {
-    byMerger = drainOwnerFrom(JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', '5', '--json', 'mergedBy'])));
+    /* Twenty rows and not five: `gh` orders them by creation, so an old PR that merged today is not
+       at the top. Once a merger read, an old date is the answer and the config is not asked. */
+    const rows = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', '20', '--json', 'mergedBy,mergedAt']));
+    if (mergersOf(rows).length) return drainOwnerFrom(rows, nowMs);
   } catch {
-    byMerger = null;
+    /* fall through to the weaker signal */
   }
-  if (byMerger !== null) return byMerger;
   try {
     const cfg = readFileSync(join(git(['rev-parse', '--show-toplevel']).trim(), '.kodiak.toml'), 'utf8');
     return kodiakConfigSaysUnarmed(cfg) ? true : null;
@@ -658,22 +741,39 @@ function headCheckRuns(repo, sha) {
   }
 }
 
+/**
+ * Every queued run, over as many pages as `total_count` asks for, or null when the pool did not read
+ * WHOLE. GitHub lists the newest runs first, so the runs that a single page cut off were the oldest
+ * ones, which are the runs this rung exists to find. The page limit is GitHub's own bound of 1000
+ * results for a filtered list.
+ * @param {(page: number) => {total_count?: number, workflow_runs?: Array<{id: number}>}} fetchPage
+ */
+export function readQueuedPages(fetchPage) {
+  const byId = new Map();
+  try {
+    for (let page = 1; page <= 10; page++) {
+      const j = fetchPage(page);
+      if (!Array.isArray(j.workflow_runs)) return null;
+      for (const r of j.workflow_runs) byId.set(r.id, r);
+      if (typeof j.total_count !== 'number' || byId.size >= j.total_count) return [...byId.values()];
+      if (!j.workflow_runs.length) return null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /* THE QUEUED POOL, repo-wide, with a job count on every run old enough for the count to mean
-   anything. One list call covers the repo, because the pool is a property of the repo and not of a
+   anything. One list covers the repo, because the pool is a property of the repo and not of a
    PR — a jobless run OUTLIVES the PR whose push created it, and two of the ones measured on
    2026-11-11 belong to branches merged in August. The job probe is bounded to the suspects: a
-   healthy queue therefore costs exactly one API call, and only a run past UNEXPANDED_MIN costs a
+   healthy queue of up to 100 runs therefore costs exactly one API call, and only a run past UNEXPANDED_MIN costs a
    second. Returns null when the pool could not be read — an unread pool must read as "not
    examined", never as "nothing unclaimable". */
 function queuedRuns(repo, nowMs) {
   if (!repo) return null;
-  let arr;
-  try {
-    const j = JSON.parse(gh(['api', `repos/${repo}/actions/runs?status=queued&per_page=100`]));
-    arr = Array.isArray(j.workflow_runs) ? j.workflow_runs : null;
-  } catch {
-    return null;
-  }
+  const arr = readQueuedPages((page) => JSON.parse(gh(['api', `repos/${repo}/actions/runs?status=queued&per_page=100&page=${page}`])));
   if (!arr) return null;
   const out = arr.map((r) => ({
     runId: String(r.id),
@@ -696,8 +796,31 @@ function queuedRuns(repo, nowMs) {
   return out;
 }
 
+/**
+ * The checks of one PR, as `{ checks, readable }`. `gh pr checks` exits non-zero when a check FAILS,
+ * which is a verdict with its JSON, and when the network dies, which is not. A head with NO checks is
+ * a third case: `gh` exits 1 with one fixed sentence and no JSON. That is a read of an empty list, so
+ * the PR is classified. Every other error stays unreadable.
+ */
+export function readChecks(number, run = gh) {
+  try {
+    return { checks: JSON.parse(run(['pr', 'checks', String(number), '--json', 'name,bucket,link'])), readable: true };
+  } catch (e) {
+    if (/^no checks reported on the '.*' branch\s*$/.test(String(e.stderr || ''))) return { checks: [], readable: true };
+    const m = String(e.stdout || '');
+    if (m.trim().startsWith('[')) {
+      try {
+        return { checks: JSON.parse(m), readable: true };
+      } catch {
+        /* a cut payload: unreadable */
+      }
+    }
+    return { checks: [], readable: false };
+  }
+}
+
 function snapshotAll() {
-  const prs = JSON.parse(gh(['pr', 'list', '--limit', '100', '--json', 'number,state,isDraft,mergeStateStatus,autoMergeRequest,updatedAt,title,headRefOid,baseRefName']));
+  const prs = JSON.parse(gh(['pr', 'list', '--limit', String(LIST_CAP), '--json', 'number,state,isDraft,mergeStateStatus,autoMergeRequest,updatedAt,title,headRefOid,baseRefName']));
   let repo = null;
   try {
     repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
@@ -712,23 +835,7 @@ function snapshotAll() {
     byHead.get(r.headSha).push(r);
   }
   const snaps = prs.map((p) => {
-    let checks = [];
-    let readable = true;
-    try {
-      checks = JSON.parse(gh(['pr', 'checks', String(p.number), '--json', 'name,bucket,link']));
-    } catch (e) {
-      /* `gh pr checks` exits non-zero when a check is FAILING — a verdict, not an error. But a throw
-         also covers the network dying, and those must not produce the same snapshot. Distinguish by
-         whether any JSON came back at all. */
-      const m = String(e.stdout || '');
-      if (m.trim().startsWith('[')) {
-        try {
-          checks = JSON.parse(m);
-        } catch {
-          readable = false;
-        }
-      } else readable = false;
-    }
+    const { checks, readable } = readChecks(p.number);
     const cr = p.state === 'OPEN' && !p.isDraft ? headCheckRuns(repo, p.headRefOid) : { runs: [], botSays: null };
     return {
       number: p.number,
@@ -751,13 +858,14 @@ function snapshotAll() {
 }
 
 /* WHERE THE WAKE LIVES. `red-prs.json` is the current set for a reader (the board); `red-prs.log`
-   gains a line only when a PR turns red or clears, so a watcher on it wakes once per change. The
+   gains a line only when a PR turns red or clears, so a watcher on it wakes once per change. Only the
+   run that ACTS writes them: `--dry-run` and `--report` promise to change nothing. The
    directory follows the timer's user, never the checkout: the timer runs from a copy. */
 export function redLedgerDir() {
   return process.env.TEPNA_STATE_DIR || join(homedir(), '.local/state/tepna/queue-doctor');
 }
 
-function writeRedLedger(failing, required, now) {
+function writeRedLedger(failing, required, now, prs, write) {
   const dir = redLedgerDir();
   let prev = null;
   try {
@@ -765,7 +873,8 @@ function writeRedLedger(failing, required, now) {
   } catch {
     prev = null;
   }
-  const { ledger, lines } = redLedger(prev, failing, new Date(now).toISOString(), required);
+  const { ledger, lines } = redLedger(prev, failing, new Date(now).toISOString(), required, { prs });
+  if (!write) return lines;
   try {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'red-prs.json'), `${JSON.stringify(ledger, null, 1)}\n`);
@@ -778,6 +887,7 @@ function writeRedLedger(failing, required, now) {
 
 function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, { boolean: ['--dry-run', '--report'] }, { tool: 'queue-doctor' });
   const DRY = argv.includes('--dry-run');
   const REPORT = argv.includes('--report');
 
@@ -797,12 +907,13 @@ function main() {
     console.error(`queue-doctor: REFUSING — could not list PRs: ${String(e.message).split('\n')[0]}`);
     process.exit(2);
   }
-  const unreadable = prs.filter((p) => !p.readable);
+  const unreadable = prs.filter((p) => !p.readable && !p.isDraft);
   const now = Date.now();
-  const botDrains = botOwnsDrain();
+  const botDrains = botOwnsDrain(now);
   const classified = classifyAll(prs, (p) => classify(p, required, now, { botOwnsDrain: botDrains }));
 
-  const { stuck, failing, cancelled, wedged, dirty, unexpanded } = attention(classified);
+  const att = attention(classified);
+  const { stuck, failing, cancelled, wedged, dirty, unexpanded } = att;
   const stamp = new Date(now).toISOString().slice(11, 19);
 
   /* SAY THE THING NO VIEW SAYS. This line is the whole point of the tool: a PR that is green, armed
@@ -820,6 +931,17 @@ function main() {
   if (serialising.length) {
     console.log(`${stamp}  ↻ SERIALISING: ${serialising.length} PR(s) green + unarmed while the merge bot drains its queue — information, not attention`);
     for (const c of serialising) console.log(`    #${c.pr.number}  ${c.why}  — ${c.pr.title.slice(0, 52)}`);
+  }
+  const blocked = classified.filter((c) => c.k === 'blocked');
+  if (blocked.length) {
+    console.log(`${stamp}  ⊟ BLOCKED: ${blocked.length} green PR(s) that GitHub will not merge now — information, not attention`);
+    for (const c of blocked) console.log(`    #${c.pr.number}  ${c.why}  — ${c.pr.title.slice(0, 52)}`);
+  }
+  /* AN UNREPORTED CONTEXT IS NAMED AT EVERY AGE; only an old one counts for the exit. */
+  const awaiting = classified.filter((c) => c.k === 'awaiting');
+  if (awaiting.length) {
+    console.log(`${stamp}  … AWAITING: ${awaiting.length} PR(s) with a required check that never reported — ${att.awaiting.length} of them for ${AWAITING_MIN} min or more`);
+    for (const c of awaiting) console.log(`    #${c.pr.number}  ${c.why}  — ${c.pr.title.slice(0, 52)}`);
   }
   /* A RED PR IS NOT AN IDLE QUEUE. classify() says so (`failing`); the report must too. */
   if (failing.length) {
@@ -877,8 +999,9 @@ function main() {
       if (pq) console.log(`    → the ${pq} past the queue limit expanded and were never claimed, so no push reaches them: \`gh run cancel <id>\` is the only remedy, and the ids are above`);
     }
   }
-  const fresh = writeRedLedger(failing, required, now);
-  for (const l of fresh) console.log(`    ${l.includes('  RED ') ? 'NEW this run' : 'cleared'}: ${l.slice(22)}`);
+  const fresh = writeRedLedger(failing, required, now, prs, !DRY && !REPORT);
+  /* The stamp is 24 characters and two spaces follow it. */
+  for (const l of fresh) console.log(`    ${l.includes('  RED ') ? 'NEW this run' : 'cleared'}: ${l.slice(26)}`);
   for (const p of unreadable) console.log(`    #${p.number}  checks unreadable — NOT counted either way`);
   /* ABSTENTION IS VISIBLE. A head whose check runs did not come back whole cannot be examined for a
      hidden duplicate, and silence there would read as "no wedge". */
@@ -893,18 +1016,18 @@ function main() {
        for; with the probe unread, the tool says it could not look rather than picking one. */
     if (botDrains === true) {
       console.log(
-        `    → ${unarmed.length} green and unarmed while a merge bot is LIVE: the bot merges unarmed PRs, so arming adds nothing — read its queue instead (\`gh pr list --state merged --limit 5 --json mergedBy\`).`
+        `    → ${unarmed.length} green and unarmed while a merge bot is LIVE: the bot merges unarmed PRs, so arming adds nothing — read its queue instead (\`gh pr list --state merged --limit 20 --json mergedBy,mergedAt\`).`
       );
     } else if (botDrains === null) {
       console.log(
-        `    → ${unarmed.length} unarmed, and the merge-bot probe did NOT read: if a merge bot is installed, arming adds nothing (CLAUDE.md §5) — probe it with \`gh pr list --state merged --limit 5 --json mergedBy\`.`
+        `    → ${unarmed.length} unarmed, and the merge bot is NOT KNOWN (the probe did not read, or its newest merge is older than ${DRAIN_EVIDENCE_H} h): if a merge bot is installed, arming adds nothing (CLAUDE.md §5) — probe it with \`gh pr list --state merged --limit 20 --json mergedBy,mergedAt\`.`
       );
     } else {
       console.log(`    → ${unarmed.length} need a human: arm auto-merge (\`gh pr merge <N> --auto --squash\`); updating cannot land them.`);
     }
   }
 
-  if (REPORT) process.exit(reportExit({ stuck, failing, cancelled, wedged, dirty, unexpanded }, unreadable.length, { pool: pool == null, runs: prs.filter(runsUnread).length }));
+  if (REPORT) process.exit(reportExit(att, unreadable.length, { pool: pool == null, runs: prs.filter(runsUnread).length }));
 
   const d = pick(classified);
   if (d.action !== 'update') {
