@@ -62,7 +62,8 @@ export const RIG_BIRDS = Object.freeze(NOTE_BIRDS.filter((b) => !OFF_RIG_BIRDS.i
  *  `ptr` is Petrel's suffix (Fable, launched 2026-12-05 for the KL units, board #12986).
  *  `hro`, `ptl`, `dip`, `jay` and `fnc` are measured on the 400 newest PRs of 2026-12-26 (37, 12, 14, 9
  *  and 3 branches, each with the one trailer Heron, Petrel, Dipper, Jay and Finch; board #27013).
- *  A BIRD MAY OWN TWO SUFFIXES (`hrn` and `hro`, `ptr` and `ptl`), so a count of open PRs goes by BIRD:
+ *  `kst` is measured on the 1000 newest PRs of 2026-12-26 (6 branches; `kes` has none there; board #27572).
+ *  A BIRD MAY OWN TWO SUFFIXES (`kes` and `kst`, `hrn` and `hro`, `ptr` and `ptl`), so a count of open PRs goes by BIRD:
  *  `suffixesOf` gives every suffix of one bird. A junior session keeps one suffix. */
 export const SUFFIX_BIRDS = Object.freeze({
   kes: 'kestrel',
@@ -89,7 +90,8 @@ export const SUFFIX_BIRDS = Object.freeze({
   ptl: 'petrel',
   dip: 'dipper',
   jay: 'jay',
-  fnc: 'finch'
+  fnc: 'finch',
+  kst: 'kestrel'
 });
 
 /** The bird of one branch suffix, or `null` when the roster does not hold it. Never a guess. */
@@ -135,7 +137,7 @@ export function selftest() {
     'a junior session owns one suffix',
     JUNIOR_SUFFIXES.every((s) => suffixesOf(SUFFIX_BIRDS[s]).length === 1)
   );
-  ok('heron and petrel own two suffixes each', suffixesOf('heron').join() === 'hrn,hro' && suffixesOf('petrel').join() === 'ptr,ptl');
+  ok('kestrel, heron and petrel own two suffixes each', suffixesOf('kestrel').join() === 'kes,kst' && suffixesOf('heron').join() === 'hrn,hro' && suffixesOf('petrel').join() === 'ptr,ptl');
   ok(
     'the five measured suffixes of 2026-12-26 name their birds',
     birdOfSuffix('hro') === 'heron' && birdOfSuffix('ptl') === 'petrel' && birdOfSuffix('dip') === 'dipper' && birdOfSuffix('jay') === 'jay' && birdOfSuffix('fnc') === 'finch'
@@ -163,7 +165,7 @@ export function selftest() {
   );
   ok(
     'no named adult bird is junior',
-    ['kes', 'hrn', 'osp', 'mgp', 'crn', 'plv', 'trn', 'wrn', 'rok'].every((s) => !JUNIOR_SUFFIXES.includes(s))
+    ['kes', 'kst', 'hrn', 'osp', 'mgp', 'crn', 'plv', 'trn', 'wrn', 'rok'].every((s) => !JUNIOR_SUFFIXES.includes(s))
   );
   ok('petrel is an adult bird with suffix ptr', BIRDS.includes('petrel') && SUFFIX_BIRDS.ptr === 'petrel' && !JUNIOR_SUFFIXES.includes('ptr'));
   /* Board #19543 item 7: `pr-open --as grebe` was refused, and `avocet`, `jay` and `dipper` were absent

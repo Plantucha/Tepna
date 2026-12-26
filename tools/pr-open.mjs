@@ -237,7 +237,7 @@ export function selftest() {
   ok(otherPrs([{ number: 1, headRefName: 'claude/a-fix' }], 'claude/thing-fix').length === 0, 'a last word that is no suffix of the roster counts nothing');
   ok(parseArgs([...A, '--relay']).relay === true && parseArgs(A).relay === false, '--relay parses, and it is off without the flag');
   const R = (as, branch, relay = false) => suffixRefusal({ as, relay }, branch);
-  ok(R('kestrel', 'claude/x-kes') === null && R('heron', 'claude/x-hro') === null, 'CONTROL: a bird on a branch with its own suffix passes');
+  ok(R('kestrel', 'claude/x-kes') === null && R('kestrel', 'claude/x-kst') === null && R('heron', 'claude/x-hro') === null, 'CONTROL: a bird on a branch with its own suffix passes');
   ok(/`fix`.*SUFFIX_BIRDS.*fleet-names.*\bkes\b/.test(R('kestrel', 'claude/thing-fix') || ''), 'an unknown suffix refuses, and the text names the list and its suffixes');
   ok(/no suffix that `SUFFIX_BIRDS`/.test(R('kestrel', 'claude/x-DIP') || '') && /no suffix that/.test(R('kestrel', 'claude/longword') || ''), 'no suffix refuses, and an upper-case one is no suffix');
   ok(/`dip` is dipper, and --as is kestrel/.test(R('kestrel', 'claude/x-dip') || ''), '--as must be the bird of the suffix');
