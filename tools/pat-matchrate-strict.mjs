@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
-import { dissentStampOf, refpickOf, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, refpickOf } from './consensus-dissent-core.mjs';
 import { CFD_FRAC, fractionAmplitudeIndex, halfAmplitudeIndex } from './pat-fiducial.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { snapshotNights, populationVerdict, notANight, coverageIdentity } from './corpus-scope-core.mjs';
@@ -341,7 +341,7 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha 3918d1e1739b
+   @port-sha ba2c30d2cb47
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -480,8 +480,8 @@ function ppgFootTimes(text, runsText, opts) {
      first means the channels agreed. The signs are read BEFORE the pass — after it the dissenter
      carries the majority sign and every stream reads unanimous (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = signsOf(per);
-  const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn));
+  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
+  const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs);
   const polarity = dissentStampOf(polaritySigns, flipped);
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is the

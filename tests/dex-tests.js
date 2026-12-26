@@ -139214,6 +139214,78 @@
       }
     });
 
+    group('PpgDex consensus polarity: only a channel that passes the voter test has a vote', 'ppgdex-dsp · consensus · regression', function (T) {
+      var D = env.PPGDSP;
+      T.ok('PPGDSP.polarityVote is exported', !!(D && typeof D.polarityVote === 'function'));
+      if (!D || typeof D.polarityVote !== 'function') return;
+      var fs = 55;
+      // Peaks at one steady rate. 66 bpm passes the voter test, 18 bpm and "no peak" do not.
+      function ch(sign, bpm) {
+        var pk = [];
+        if (bpm) for (var k = 0; k < 20; k++) pk.push(Math.round((k * 60 * fs) / bpm));
+        return { sign: sign, peaks: pk };
+      }
+      function pass(set, rate) {
+        var calls = [];
+        var v = D.polarityVote(set, rate);
+        var n = D.applyConsensusPolarity(
+          set,
+          function (i, sgn) {
+            calls.push(i + ':' + sgn);
+            return { sign: sgn, peaks: [] };
+          },
+          rate
+        );
+        return JSON.stringify(v.signs) + ' maj ' + v.maj + ' n ' + n + ' ' + calls.join();
+      }
+      T.eq('two channels with no pulse do not outvote the one with a pulse', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs), '[1,null,null] maj 0 n 0 ');
+      T.eq('CONTROL · without a rate no cadence can be judged, and each channel votes', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)]), '[1,-1,-1] maj -1 n 1 0:-1');
+      T.eq('CONTROL · three voters, 2-1: the dissenter is detected again', pass([ch(1, 66), ch(-1, 66), ch(1, 66)], fs), '[1,-1,1] maj 1 n 1 1:1');
+      T.eq('two voters agree, and a channel that fails the test disagrees: it is detected again', pass([ch(-1, 66), ch(1, 18), ch(-1, 66)], fs), '[-1,1,-1] maj -1 n 1 1:-1');
+      T.eq('two voters agree, and the third channel agrees with no vote: nothing moves', pass([ch(1, 66), ch(1, 18), ch(1, 66)], fs), '[1,null,1] maj 0 n 0 ');
+      T.eq('two voters disagree, and a channel with no pulse does not decide', pass([ch(1, 66), ch(-1, 66), ch(-1, 18)], fs), '[1,-1,null] maj 0 n 0 ');
+      T.eq('no channel passes the test: nothing moves', pass([ch(1, 18), ch(-1, 18), ch(-1, 0)], fs), '[null,null,null] maj 0 n 0 ');
+      T.eq('an absent channel and an absent set give no vote', pass([null, ch(1, 66)], fs) + '|' + JSON.stringify(D.polarityVote(null, fs)), '[null,1] maj 0 n 0 |{"signs":[],"maj":0}');
+
+      var CD = env.ConsensusDissent;
+      if (CD && typeof CD.stampOf === 'function') {
+        var v1 = D.polarityVote([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs);
+        T.eq('the stamp of one voter reads "alone", and not a majority', CD.stampOf(v1.signs, v1.maj, 0).shape, 'alone');
+      } else T.skip('consensus-dissent.js is not in this lane', 'env.ConsensusDissent');
+
+      // Through analyze, on made-up signals: one pulse, a slow tone and a flat channel.
+      var n = fs * 300,
+        rel = new Float64Array(n),
+        flat = new Float32Array(n).fill(50000),
+        tone = new Float32Array(n);
+      for (var q = 0; q < n; q++) {
+        rel[q] = q / fs;
+        tone[q] = 50000 + 1000 * Math.sin((2 * Math.PI * 0.3 * q) / fs);
+      }
+      function pulse(gain) {
+        var a = new Float32Array(n);
+        for (var i = 0; i < n; i++) {
+          var ph = ((i / fs) * 1.1) % 1;
+          a[i] = 50000 + gain * (ph < 0.18 ? ph / 0.18 : Math.exp(-(ph - 0.18) / 0.28));
+        }
+        return a;
+      }
+      function feet(chs, signs) {
+        var r = { ch: chs, fs: fs, n: n, durSec: 300, relSec: rel, t0Ms: Date.UTC(2026, 0, 1), site: 'forehead', int16: new Int16Array(n), acc: null, gyro: null };
+        r._preChannels = chs.map(function (c, i) {
+          return D.detectChannel(c, fs, signs[i]);
+        });
+        return D.analyze(r, null);
+      }
+      var good = pulse(1000);
+      var ref = feet([good, tone, flat], [1, 1, 1]);
+      var bad = feet([good, tone, flat], [1, -1, -1]);
+      T.ok('analyze finds the beats of the made-up pulse', ref && ref.footSamp && ref.footSamp.length > 300, ref && ref.footSamp && ref.footSamp.length);
+      T.eq('two channels with no pulse do not move the feet', JSON.stringify(Array.from(bad.footSamp)), JSON.stringify(Array.from(ref.footSamp)));
+      var three = feet([good, pulse(900), pulse(1100)], [1, -1, 1]);
+      T.eq('CONTROL · analyze still corrects a pulse channel that two others outvote', three.channelStability && three.channelStability.polarityFlipped, 1);
+    });
+
     /* ════ THE TWO LANES MUST NAME THE SAME ABSTENTION ════
        `applyConsensusPolarity` returns a count, and a 0 from it is FIVE different facts: a unanimous
        set, a 1-1 tie, channels carrying no sign, and a single channel. Only the first means the
@@ -139299,13 +139371,14 @@
       if (!wsrc) {
         T.skip('pat-feasibility-worker.js source unavailable — wiring check skipped');
       } else {
-        var iSigns = wsrc.indexOf('ConsensusDissent.signsOf(per)');
-        var iPass = wsrc.search(/applyConsensusPolarity\(per,\s*function/);
+        var iSigns = wsrc.indexOf('PPGDSP.polarityVote(per, rec.fs)');
+        var iPass = wsrc.search(/applyConsensusPolarity\(\s*per,\s*function/);
         var iStamp = wsrc.indexOf('ConsensusDissent.stampOf(polSigns');
-        T.ok('the worker reads the signs through ConsensusDissent.signsOf', iSigns > 0);
+        T.ok('the worker reads the signs through PPGDSP.polarityVote, with the rate', iSigns > 0);
         T.ok('the worker still CALLS the pass (deleting the call must not pass)', iPass > 0);
         T.ok('the signs are read BEFORE the pass runs', iSigns > 0 && iPass > 0 && iSigns < iPass);
         T.ok('...and the stamp is built after it, from those pre-pass signs', iStamp > iPass);
+        T.ok('the pass gets the rate, so a channel with no pulse has no vote', /return PPGDSP\.detectChannel\([^;]*;\s*\},\s*rec\.fs\s*\);/.test(wsrc));
         T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(/.test(wsrc));
         T.ok('the stamp reaches the payload the page reads', /polarity: ppg\.polarity/.test(wsrc));
       }
@@ -139327,14 +139400,15 @@
       if (!tsrc) {
         T.skip('sensor-trio-worker.js source unavailable — trio wiring check skipped');
       } else {
-        var tSigns = tsrc.indexOf('ConsensusDissent.signsOf(perCh)');
-        var tPass = tsrc.search(/applyConsensusPolarity\(perCh,\s*function/);
+        var tSigns = tsrc.indexOf('PPGDSP.polarityVote(perCh, rec.fs)');
+        var tPass = tsrc.search(/applyConsensusPolarity\(\s*perCh,\s*function/);
         var tStamp = tsrc.indexOf('ConsensusDissent.stampOf(polSigns');
-        T.ok('the trio worker reads the signs through ConsensusDissent.signsOf', tSigns > 0);
+        T.ok('the trio worker reads the signs through PPGDSP.polarityVote, with the rate', tSigns > 0);
         T.ok('it still CALLS the pass (deleting the call must not pass)', tPass > 0);
         T.ok('the signs are read BEFORE the pass runs', tSigns > 0 && tPass > 0 && tSigns < tPass);
         T.ok('...and the stamp is built after it, from those pre-pass signs', tStamp > tPass);
-        T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(perCh/.test(tsrc));
+        T.ok('the pass gets the rate, so a channel with no pulse has no vote', /return PPGDSP\.detectChannel\([^;]*;\s*\},\s*rec\.fs\s*\);/.test(tsrc));
+        T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(\s*perCh/.test(tsrc));
         /* The dep the labelling needs. A worker whose module never loads reports "not read" on the
            surface, which is honest; a worker that never lists it reports that on EVERY night. */
         T.ok("the dep list carries 'consensus-dissent.js'", /'ecgdex-dsp\.js', 'consensus-dissent\.js'/.test(tsrc));

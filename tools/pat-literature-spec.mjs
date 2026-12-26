@@ -69,7 +69,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine } from './consensus-dissent-core.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -417,7 +417,7 @@ function ecgRpeakTimes(text, runsText) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha 3918d1e1739b
+   @port-sha ba2c30d2cb47
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -521,10 +521,10 @@ function ppgFootTimes(text, runsText, opts) {
      after it the dissenter carries the majority sign and every stream reads unanimous. The spec holds
      its residuals against the literature, so a reader has to see which streams the shipped pass
      corrected first (row 2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = signsOf(per);
+  const polaritySigns = PPGDSP.polarityVote(per, rec.fs).signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs)
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

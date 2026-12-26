@@ -568,7 +568,7 @@ export function measureNight(P, file) {
      signs are unanimous by construction and the dissenter is gone. */
   const per = keepIdx.map((c) => P.detectChannel(rec.ch[c], rec.fs));
   const sel = P.pickChannel(rec);
-  const { maj, dissenters, shape } = dissentOf(signsOf(per));
+  const { maj, dissenters, shape } = dissentOf(P.polarityVote(per, rec.fs).signs);
   const peaks = per.map((pc) => (pc && pc.peaks ? pc.peaks.length : -1));
   const snrs = keepIdx.map((c) => (sel.scores && sel.scores[c] ? sel.scores[c].snr : null));
   const picks = picksOf(peaks, snrs);

@@ -72,7 +72,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dissentStampLine, dissentStampOf, dissentTallyLine, refpickOf, refpickStampLine, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampLine, dissentStampOf, dissentTallyLine, refpickOf, refpickStampLine, refpickTallyLine } from './consensus-dissent-core.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
@@ -381,8 +381,8 @@ async function main() {
     /* ∅ THE RETURN IS THE ONLY RECORD THAT THIS STREAM MOVED. The signs are read BEFORE the pass,
        because after it the dissenter carries the majority sign and every record reads unanimous —
        row 2026-11-04-pat-figures-were-published-under-the-overruled-polarity. */
-    const signsBefore = signsOf(per);
-    const corrected = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn));
+    const signsBefore = PPGDSP.polarityVote(per, rec.fs).signs;
+    const corrected = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs);
     const pol = dissentStampOf(signsBefore, corrected);
     /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
        shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

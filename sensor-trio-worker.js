@@ -1418,11 +1418,16 @@ function ppgHrMapReal(text, onPhase, runsText, opts) {
        the precise misreading the POL_TEXT table on the page is written to prevent. So the stamp below
        stays null under a stated sign, and the sign travels as its own field for the page to say out
        loud. */
-    var polSigns = ConsensusDissent.signsOf(perCh);
-    var polMaj = PPGDSP.consensusSign(polSigns);
-    var polCorrected = PPGDSP.applyConsensusPolarity(perCh, function (i, sgn) {
-      return PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn);
-    });
+    var polVote = PPGDSP.polarityVote(perCh, rec.fs);
+    var polSigns = polVote.signs;
+    var polMaj = polVote.maj;
+    var polCorrected = PPGDSP.applyConsensusPolarity(
+      perCh,
+      function (i, sgn) {
+        return PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn);
+      },
+      rec.fs
+    );
     /* The labelling is PROVENANCE, not the measurement, so its absence nulls the stamp and never the
        corner: `stampLine(null)` reads "consensus polarity: not read" on the surface. The asymmetry
        with `pat-feasibility-worker.js`, which calls the same module unguarded, is this function's own

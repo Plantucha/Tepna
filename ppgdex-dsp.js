@@ -3686,21 +3686,42 @@
      record/gap plumbing and lets a test assert that EXACTLY the dissenters are re-detected, with the
      majority sign, and that a unanimous set is touched not at all.
      → the number of channels replaced (0 whenever there is no strict majority to adopt). */
-  function applyConsensusPolarity(perChannel, redetect) {
+  function applyConsensusPolarity(perChannel, redetect, fs) {
     if (!perChannel || !perChannel.length) return 0;
-    const signs = perChannel.map((pc) => (pc ? pc.sign : null));
-    const maj = consensusSign(signs);
+    const maj = polarityVote(perChannel, fs).maj;
     if (maj === 0) return 0;
     let changed = 0;
     for (let i = 0; i < perChannel.length; i++) {
-      if (signs[i] !== maj) {
+      const sign = perChannel[i] ? perChannel[i].sign : null;
+      if (sign !== maj) {
         perChannel[i] = redetect(i, maj);
         changed++;
       }
     }
     return changed;
   }
-
+  /* WHO VOTES ON THE POLARITY. Only a channel that passes the voter test of the beat consensus
+     (`_consVoterOk`). A channel with no pulse still gets a sign from `orient`, and that sign says
+     nothing. Two such channels were a strict majority against one good channel, and the pass then
+     inverted the only channel that carried the pulse.
+       · fewer than two voters with a sign, or a tie between them: `maj` is 0, and nothing moves;
+       · a strict majority of the voters: `maj` is its sign when any channel disagrees, voter or not.
+         A channel that was detected upside down can fail the voter test for that reason, so the
+         re-detection must still reach it.
+     `signs` is what a dissent stamp reads. A channel with no vote is `null` there, unless the pass
+     re-detects it. Read it BEFORE the pass.
+     Without `fs` no cadence can be judged, and each channel votes. */
+  function polarityVote(perChannel, fs) {
+    const all = Array.from(perChannel || [], (pc) => (pc && pc.sign != null ? pc.sign : null));
+    if (!(fs > 0)) return { signs: all, maj: consensusSign(all) };
+    const votes = all.map((sign, i) => (sign != null && _consVoterOk(perChannel[i].peaks, fs) ? sign : null));
+    const neg = votes.filter((v) => v === -1).length;
+    const pos = votes.filter((v) => v === 1).length;
+    if (neg + pos < 2 || neg === pos) return { signs: votes, maj: 0 };
+    const sign = neg > pos ? -1 : 1;
+    const signs = votes.map((v, i) => (v == null && all[i] === -sign ? all[i] : v));
+    return { signs, maj: signs.includes(-sign) ? sign : 0 };
+  }
   function consensusSign(signs) {
     if (!signs || signs.length < 2) return 0;
     let neg = 0,
@@ -8488,7 +8509,7 @@
        post-consensus unanimity check is therefore vacuous; this count is not. It travels into the
        detector-agreement result below, where it is the one field that can hint at the failure that
        tool is structurally blind to. */
-    const polarityFlipped = applyConsensusPolarity(perChannel, (i, sgn) => detectChannel(chIn[keepIdx[i]], rec.fs, sgn));
+    const polarityFlipped = applyConsensusPolarity(perChannel, (i, sgn) => detectChannel(chIn[keepIdx[i]], rec.fs, sgn), rec.fs);
     // remap the reference channel onto the deduped set; if the best-SNR channel was itself a
     // duplicate, its first occurrence carries the identical waveform, so the reference is preserved.
     const refIdx = Math.max(
@@ -10724,6 +10745,7 @@
     orientByRise,
     riseFraction,
     applyConsensusPolarity,
+    polarityVote,
     distinctChannelIdx,
     intervalsSpanningTimeGap,
     hrvShapeViolates,

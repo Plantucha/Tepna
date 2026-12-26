@@ -67,7 +67,7 @@ import { dirname, join, relative } from 'node:path';
 import { EPOCH_MS, MAX_LAG_MS, median, quantile, hrEnvelope, envelopeLagMs, refineLagByMatch, matchBeats, refinePeaks, ppiJitterMs } from './ppi-match.mjs';
 import { coverageIdentity, dedupeByIdentity, gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine } from './consensus-dissent-core.mjs';
 import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
@@ -786,8 +786,8 @@ for (const f of ppgs) {
      every tie as agreement (row 2026-11-05-two-consensus-legs-record-a-count-with-no-shape). The
      signs are read BEFORE the pass: after it the dissenter carries the majority sign and every
      stream reads unanimous. */
-  const polaritySigns = signsOf(perChannel);
-  const polarityCorrected = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn));
+  const polaritySigns = P.polarityVote(perChannel, rec0.fs).signs;
+  const polarityCorrected = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn), rec0.fs);
   const polarity = dissentStampOf(polaritySigns, polarityCorrected);
   const sel = P.pickChannel(rec0);
   /* 🔴 CHANNEL 0 IS NOT "THE BEST CHANNEL" (Shrike report 473, extra). `pickChannel` reports
