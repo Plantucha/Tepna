@@ -185,7 +185,7 @@ CI.
       **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
       fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
 - [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
-      `integrator-app.js:486` and the "Demo-inputs" gate follow.
+      `bindSamples` in `integrator-app.js` and the "Demo-inputs" gate follow.
 - [x] The study tools read one resolver that can point at the NAS snapshot.
       **DONE 2026-12-22 (Heron).** The resolver is `tools/trio-dir.mjs`, because `tools/corpus-reads.mjs`
       is a scan of the tools and gives no path. `TEPNA_TRIO_DIR` names the snapshot folder. Without it,
