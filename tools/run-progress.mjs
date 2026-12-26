@@ -22,9 +22,9 @@
  * which is merely slow; the alternative is a results file mixing two codebases and describing
  * neither.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
 
 /* Remaining work is ROUNDS, not items: with `jobs` workers, `left` items take ceil(left/jobs)
@@ -98,11 +98,32 @@ export function fingerprint(parts) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
 }
 
+/* The tests that give the verdicts: a hash over the name and the bytes of each file under `tests/`.
+   The whole folder, not one group. A helper or a fixture can move a verdict too, and a refusal that
+   was not necessary costs only time. No folder ⇒ a throw, never a constant that two trees share. */
+export function suiteHash(root) {
+  const h = createHash('sha256');
+  const walk = (rel) => {
+    const entries = readdirSync(join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of entries) {
+      const p = rel + '/' + e.name;
+      if (e.isDirectory()) walk(p);
+      else if (e.isFile()) {
+        const bytes = readFileSync(join(root, p));
+        h.update(p + '\0' + bytes.length + '\0').update(bytes);
+      }
+    }
+  };
+  walk('tests');
+  return h.digest('hex').slice(0, 16);
+}
+
 /* ── RESUME LEDGER ────────────────────────────────────────────────────────────────────────────
    Append-only JSONL. Line 1 is a header carrying the fingerprint; every later line is one completed
    item. Append-only is the point: a crash mid-write can only ever damage the LAST line, and `load`
    discards a trailing partial line rather than failing — so a killed run stays resumable, which a
-   rewrite-the-whole-file design cannot promise. */
+   rewrite-the-whole-file design cannot promise. `begin` ends that partial line, because the next
+   record would otherwise go onto it and be lost with it. */
 export class ResumeLedger {
   constructor(path, fp) {
     this.path = path;
@@ -145,6 +166,8 @@ export class ResumeLedger {
     mkdirSync(dirname(this.path), { recursive: true });
     if (!existsSync(this.path) || this.done.size === 0) {
       writeFileSync(this.path, JSON.stringify({ _header: true, fp: this.fp }) + '\n');
+    } else if (!readFileSync(this.path, 'utf8').endsWith('\n')) {
+      appendFileSync(this.path, '\n');
     }
     return this;
   }
@@ -176,7 +199,7 @@ export class ResumeLedger {
 // ── selftest ────────────────────────────────────────────────────────────────────────────────────
 const IS_MAIN = isCliEntry(import.meta.url);
 if (IS_MAIN && process.argv.includes('--selftest')) {
-  const { mkdtempSync, rmSync, writeFileSync: wf, readFileSync: rf } = await import('node:fs');
+  const { mkdirSync: md, mkdtempSync, rmSync, writeFileSync: wf, readFileSync: rf } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
   let pass = 0;
@@ -231,6 +254,39 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   wf(p, rf(p, 'utf8') + '{"key":"s3","verdi');
   const d = new ResumeLedger(p, 'FP1').load();
   ok('a TORN final line is discarded, earlier records survive', d.size === 2 && !d.has('s3'), String(d.size));
+
+  const d2 = new ResumeLedger(p, 'FP1').load().begin();
+  d2.record('s3', { verdict: 'KILLED' });
+  d2.record('s4', { verdict: 'KILLED' });
+  const d3 = new ResumeLedger(p, 'FP1').load();
+  ok('the first record after a torn line survives the next load', [...d3.done.keys()].join() === 's1,s2,s3,s4', [...d3.done.keys()].join());
+  const whole = rf(p, 'utf8');
+  new ResumeLedger(p, 'FP1').load().begin();
+  ok('CONTROL: a file that ends with a line end does not change', rf(p, 'utf8') === whole);
+
+  /* The suite hash: each kind of change to the tests moves it, and nothing outside `tests/` does. */
+  md(join(dir, 'root', 'tests', 'sub'), { recursive: true });
+  const t = (rel, text) => wf(join(dir, 'root', rel), text);
+  t('tests/a.js', 'one');
+  t('tests/sub/f.json', '{}');
+  const h0 = suiteHash(join(dir, 'root'));
+  t('src.js', 'x');
+  ok('CONTROL: a file outside tests/ does not move the suite hash', suiteHash(join(dir, 'root')) === h0);
+  t('tests/a.js', 'two');
+  const h1 = suiteHash(join(dir, 'root'));
+  ok('a changed test moves the suite hash', h1 !== h0);
+  t('tests/sub/f.json', '[]');
+  const h2 = suiteHash(join(dir, 'root'));
+  ok('a changed fixture in a subfolder moves it', h2 !== h1);
+  t('tests/b.js', '');
+  ok('a new empty test file moves it', suiteHash(join(dir, 'root')) !== h2);
+  let threw = false;
+  try {
+    suiteHash(join(dir, 'root', 'tests'));
+  } catch {
+    threw = true;
+  }
+  ok('a root with no tests/ throws, it does not give a hash', threw);
 
   const e = new ResumeLedger(join(dir, 'absent.jsonl'), 'FP1').load();
   ok('an absent ledger is empty and NOT stale — a first run is not a refusal', e.size === 0 && e.stale === false);

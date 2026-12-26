@@ -25,6 +25,15 @@ node tools/xerj-load.mjs                                          # the first fi
 node tools/doc-search.mjs --hybrid "a question"                   # the one-line check
 ```
 
+**On the rig the index is on `/srv/data`, not in the home folder** (owner, 2026-12-25). The drop-in
+`tools/systemd/tepna-hybrid-index.service.d/20-data-dir.conf` sets the folder and the CPU weight. For
+the same setup, do this before the `daemon-reload` above:
+
+```sh
+mkdir -p /srv/data/tepna-hybrid-index ~/.config/systemd/user/tepna-hybrid-index.service.d
+cp tools/systemd/tepna-hybrid-index.service.d/20-data-dir.conf ~/.config/systemd/user/tepna-hybrid-index.service.d/
+```
+
 ### The board lane — new board posts in search within minutes (owner, 2026-10-31)
 
 ```sh
@@ -103,7 +112,7 @@ restart and returned the right passages — the **vectors** persisted, not merel
   Reloading INTO one index is what the loader did until 2026-10-11, and the engine's vector graph never
   reclaims an overwrite: one index grew to 9.7 GB on disk and the server to 11.3 GB RSS.
 * searches take seconds, or the loader reports the engine's memory breaker → `du -sh
-  ~/.local/share/tepna/hybrid-index/*` — a `tepna-hybrid` directory (a real index wearing the alias's
+  ~/.local/share/tepna/hybrid-index/*` (on the rig `/srv/data/tepna-hybrid-index/*`) — a `tepna-hybrid` directory (a real index wearing the alias's
   name) is the pre-2026-10-11 shape; one run of the loader replaces it.
 * searches take seconds, and the engine logs no `slow search_inner` WARN → the engine never saw the
   cost. Read that count first: `journalctl --user -u tepna-hybrid-index --since -1h | grep -c 'slow
