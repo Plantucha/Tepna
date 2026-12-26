@@ -108385,6 +108385,43 @@
                   /10 min\. The fusion/.test(_sl[1]),
                 _sl.join(' | ')
               );
+              /* RESIDUE 2026-12-26-the-clock-shift-search-reads-no-breathing-rate. */
+              var _cpap = function (cs, nodes, aligned) {
+                var base = { findings: [], refused: [], rateSearch: { findings: [], pairs: [{ nodes: ['ECGDex', 'OxyDex'] }] } };
+                for (var _k in cs || {}) base[_k] = cs[_k];
+                return _rsFn(
+                  base,
+                  (nodes || ['ECGDex', 'OxyDex', 'CPAPDex']).map(function (n) {
+                    return { node: n };
+                  }),
+                  aligned || null
+                );
+              };
+              T.ok(
+                'clock search · ' + pair[0] + ' · a CPAP that no heart rate could test gets one line',
+                _cpap().length === 1 && /clock of CPAPDex/.test(_cpap()[0]) && /reads no breathing rate/.test(_cpap()[0]),
+                _cpap().join(' | ')
+              );
+              T.eq(
+                'clock search · ' + pair[0] + ' · no such line without a CPAP, for a CPAP alone, or when a line or a measurement covers its clock',
+                [
+                  _cpap(null, ['ECGDex', 'OxyDex']),
+                  _cpap(null, ['CPAPDex']),
+                  _cpap({ rateSearch: { findings: [], pairs: [{ nodes: ['CPAPDex', 'ECGDex'] }] } }),
+                  _cpap({ findings: [{ node: 'CPAPDex' }] }),
+                  _cpap({ refused: [{ node: 'CPAPDex' }] }),
+                  _cpap(null, null, { applied: [{ node: 'CPAPDex' }] }),
+                  _cpap({ rateSearch: null })
+                ].map(function (x) {
+                  return x.length;
+                }),
+                [0, 0, 0, 0, 0, 0, 0]
+              );
+              T.eq('clock search · ' + pair[0] + ' · a clock that was measured for another node does not hide the line', _cpap(null, null, { applied: [{ node: 'OxyDex' }] }).length, 1);
+              T.ok(
+                'clock search · ' + pair[0] + ' · the page gives the nodes and the measured clocks to the function',
+                /rateSearchLines\(_?cs, (FUSION|fusion)\.nodes, (FUSION|fusion)\.clockAlignment/.test(pair[1])
+              );
               T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
