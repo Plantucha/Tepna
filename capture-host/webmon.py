@@ -2298,7 +2298,7 @@ def make_app(
             return web.json_response({"error": "the journal could not be read", "segments": None}, status=503)
         # Row 2026-09-25-heap-growth-is-json-retention-not-a-buffer-leak. The two quantities the stall
         # was argued over — the journal's RssAnon and the probe's traced bytes — travel in ONE response
-        # on ONE axis, because a drawer holding two responses still owes the join. The probe block
+        # and each names its `axis`, because a drawer holding two responses still owes the join. The probe block
         # carries its own state and age, so an absent or stale probe can never read as tonight.
         root = cfg.get("root", "/srv/tepna")
         out["probe"] = await asyncio.to_thread(_heap.read_heap_series, _heap.probe_path(root))
