@@ -2261,6 +2261,18 @@
    },
    "note": "emits one tepna.verdict/1 for each family of OxyDex event indices on each primary set (gate `oxydex-event-study-<family>-<set>`): the count of pre-stated gates that the shipped hypoxic burden, periodic-breathing index, Cheyne-Stokes score and clustering index miss against the event scoring of a sleep laboratory. The method is in the pre-statement of the study; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
   },
+  "tools/oxydex-psga-read.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oxydex-psga-read.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Gate B1 of one pre-stated read of the OxyDex stage network on PSG-Audio: over label shifts of 20 epochs to each side, the pulse of wake must stand above the pulse of sleep most near a shift of zero, over all epochs and in each half of the nights. PASS when no condition is missed, FAIL when one is, UNDERPOWERED below 100 nights, and UNKNOWN when the folder holds another count of records than the text says. The network read runs only after PASS and has no pass line. The sample reads made-up nights. The tool opens no record until the stamped text names its bytes."
+  },
   "tools/oxydex-solo-nights-read.mjs": {
    "bin": "decides",
    "status": "adopted",

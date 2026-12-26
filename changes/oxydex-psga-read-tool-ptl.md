@@ -1,0 +1,14 @@
+---
+bump: patch
+type: added
+nodes: [oxydex]
+brief: KLIMBAT-STAGERS-2026-12-05-BRIEF.md
+---
+
+**A new tool checks if scored sleep stages sit where the pulse is. After that it reads the OxyDex stage network once.**
+
+- `tools/oxydex-psga-read.mjs` moves the labels from 20 epochs early to 20 epochs late. Near a shift of zero, the pulse must differ most between wake and sleep.
+- The network runs only after that gate passes.
+- `--measure` tells how many late nights the gate can miss, on made-up nights.
+- The tool opens no record until a stamped text names the bytes of the deciding files.
+- This change holds the tool only. It holds no result.
