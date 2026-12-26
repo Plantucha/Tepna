@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b169a70257a6" data-compute-hash="538e8de09e41">
+<html lang="en" data-manifest-hash="8e201b667b5d" data-compute-hash="aaea2ae7332b">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-1pDrellByiwJys4V527OEjK+fUc3A3cF8iXqvSTrI94=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WCA0n6dMqUrO5Jr6Rdm6efk1pVj88Ze0oGdxzVaL+Fs=' 'sha256-YorIjUctaYSLHkxFOjGdPNcet2DWIjESlky4+pnUW78=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-m5nvZ6yxT8xzBZEcG97ptgLBqBct5w8owbk13pfVttk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xGt/Kw8IrBIW6emMKAv8xBgk321gAuzZ4shDkSIxt0g=' 'sha256-z0+JxQ/cPxHjkrLQInFTQi3AEhER1XB2r5jq3DlONbA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-1pDrellByiwJys4V527OEjK+fUc3A3cF8iXqvSTrI94=' 'sha256-3LRH+qIk6wb/eA+j9zVqqlC6X4NydyDht7FJGpOYIjk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WCA0n6dMqUrO5Jr6Rdm6efk1pVj88Ze0oGdxzVaL+Fs=' 'sha256-YorIjUctaYSLHkxFOjGdPNcet2DWIjESlky4+pnUW78=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-tEjI7PyEGqbdejIUbV6P94VxiGsyoNXDVO/Snmd/Yqo=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xGt/Kw8IrBIW6emMKAv8xBgk321gAuzZ4shDkSIxt0g=' 'sha256-z0+JxQ/cPxHjkrLQInFTQi3AEhER1XB2r5jq3DlONbA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v4.0.0</title>
@@ -11210,12 +11210,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     /* The before-and-after pair of §6: a fact a sidecar changes shows both sides, and an absent side
      shows its own reason. Box 7's vendor case is exactly this — every AFTER side null. */
-    function _sqBeforeAfter(cell, book, site) {
+    /* ∅ A SIDE CAN BE A CENSUS. The epoch population publishes each side as
+     `{analysed, refused, byReason}`, and the number of that fact is `analysed`. A reader of plain
+     numbers printed both sides as absent, and called the pair a defect, on each record where a
+     sidecar removed a window (ruling #25314, Q2). */
+    function _sqSide(v) {
+      return v && typeof v === 'object' ? v.analysed : v;
+    }
+
+    function _sqBeforeAfter(cell, book, site, kind) {
       var hasB = Object.prototype.hasOwnProperty.call(cell, 'before'),
         hasA = Object.prototype.hasOwnProperty.call(cell, 'after');
       if (!hasB && !hasA) return '';
-      var b = _sqNum(cell.before),
-        a = _sqNum(cell.after);
+      var b = _sqNum(_sqSide(cell.before), kind),
+        a = _sqNum(_sqSide(cell.after), kind);
       /* ONE LINE PER SIDE. The single run `before — (long reason) → after — (long reason)` put two
        nested parentheticals between the reader and the arrow, and the arrow is the only part that
        carries meaning. A labelled row per side reads as a pair and keeps each reason beside its own
@@ -11374,7 +11382,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
         if (n != null) body += _sqQualifier(cell);
-        body += _sqBeforeAfter(cell, book, site);
+        body += _sqBeforeAfter(cell, book, site, row.kind);
         if (n == null && (hoisted || []).indexOf(cell.reason || _SQ_NO_REASON) < 0) body += _sqWhy(cell.reason);
       }
       if (body && notes) notes.push('<div class="sq-note-row"><span class="sq-note-k">' + row.label + ' \u00b7 ' + chanLabel + '</span>' + body + '</div>');
@@ -11755,7 +11763,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      the caller decides WHICH reason text to hand in from whether the panel will print one at all. */
     function _sqFinite(pts) {
       return pts.filter(function (p) {
-        return isFinite(p.y);
+        /* ∅ `Number.isFinite`, because the global `isFinite(null)` is TRUE. With it, a profile of absent
+           windows counted as a drawn line, and the panel printed neither a line nor its reason. */
+        return Number.isFinite(p.y);
       }).length;
     }
 
@@ -11883,7 +11893,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        §🔒.7 forbids a quoted `ppm` without its anchor count and its span, so the label carries both,
        and §7 forbids a rate that travels without the size of its own uncertainty. §∅: each absence
        states the node's own reason rather than printing nothing. */
-      var winWhy = refName ? 'no window of this recording holds the three anchors a rate needs' : noRef;
+      /* ONE VALUE IS A DIFFERENT CAUSE FROM NO VALUE. A recording shorter than two windows can hold
+       hundreds of anchors, so the text of the anchor floor is false there. */
+      var winWhy = function (pts) {
+        if (!refName) return noRef;
+        return _sqFinite(pts) === 1 ? 'only one window of this recording holds a value, and a line needs two' : 'no window of this recording holds the three anchors a rate needs';
+      };
       var nightObj = dp.night && typeof dp.night === 'object' ? dp.night : null;
       var nightPpm = nightObj && nightObj.ppm != null && isFinite(nightObj.ppm) ? nightObj.ppm : null;
       var nightUnc = nightObj && nightObj.ppmUncertainty != null && isFinite(nightObj.ppmUncertainty) ? nightObj.ppmUncertainty : null;
@@ -11896,7 +11911,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         divDrawn = _sqFinite(divPts) >= 2,
         rateDrawn = _sqFinite(ratePts) >= 2,
         allanDrawn = _sqFinite(allanPts) >= 2;
-      var whyDiv = divDrawn ? winWhy : book('Host divergence', null, winWhy);
+      var whyDiv = divDrawn ? null : book('Host divergence', null, winWhy(divPts));
       var nightTxt;
       if (nightPpm == null) {
         var nightWhy = nightObj ? 'the host axis published none for this recording' : dp.nightReason || null;
@@ -11950,7 +11965,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
               return y.toFixed(1) + ' ppm';
             }
           },
-          rateDrawn ? winWhy : book('Per-window rate', null, winWhy)
+          rateDrawn ? null : book('Per-window rate', null, winWhy(ratePts))
         ) +
         _sqPanel(
           SQ_DRIFT_SERIES.allan,
@@ -29965,6 +29980,16 @@ const { PPGUI } = __require('ppgdex-render.js');
   let edfSources = {};
   let activeKey = null;
   let SCOPE = null;
+  /* THE NEWEST DROP KEEPS THE VIEW, whichever read ends last (the `SEQ` pattern of `eegdex-app.js`).
+     `SEQ` counts each drop and each Clear all. `VIEW_SEQ` is the count of the act that owns the view,
+     and `CLEAR_SEQ` is the count of the last Clear all. This page holds many sessions, so an older
+     drop that ends late still adds its sessions to the list, and it leaves the view alone. After a
+     Clear all it adds nothing. `keptSeq` holds the count of the drop that wrote each session, so an
+     older copy of one night never replaces the newer copy. */
+  let SEQ = 0,
+    VIEW_SEQ = 0,
+    CLEAR_SEQ = 0;
+  const keptSeq = {};
 
   // ── filename classification + timestamp ───────────────────────────────────
   // §2/§3 (ECG-INGEST-FOLLOWUPS): classification now delegates to the shared, gate-backed DexIngest.ppgKind
@@ -30084,6 +30109,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
     if (!files.length) return;
+    const seq = ++SEQ;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
@@ -30095,12 +30121,14 @@ const { PPGUI } = __require('ppgdex-render.js');
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await readMuseOptics(f);
+          if (seq < CLEAR_SEQ) return;
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
+        if (seq < CLEAR_SEQ) return;
         if (!parsed.length && museRefused.length) {
           showErr('No PPG in ' + museRefused.join(', ') + '.');
           showRefusal(museRefused);
@@ -30110,7 +30138,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         // SELF-INGEST: a PpgDex OWN ganglior.node-export among the drop → review mode (a faithful VIEW of the
         // stored hrv/quality summary, no recompute). Foreign JSON falls through to the normal classify/skip path.
         try {
-          if (typeof ppgClearReview === 'function') ppgClearReview();
+          if (seq >= VIEW_SEQ && typeof ppgClearReview === 'function') ppgClearReview();
         } catch (_pc) {}
         for (const _p of parsed) {
           if (!/\.json$/i.test(_p.name || '') && (_p.text || '').replace(/^\uFEFF/, '').trimStart()[0] !== '{') continue;
@@ -30121,6 +30149,8 @@ const { PPGUI } = __require('ppgdex-render.js');
           if (_j && _j.schema && _j.schema.name === 'ganglior.node-export' && ((_j.schema.node || '') + '').trim() === 'PpgDex') {
             const _res = window.PpgDex && typeof window.PpgDex.loadOwnExport === 'function' ? window.PpgDex.loadOwnExport(_j) : null;
             if (_res && _res.ok) {
+              if (seq < VIEW_SEQ) return;
+              VIEW_SEQ = seq;
               if (typeof ppgRenderReview === 'function') ppgRenderReview(_res);
               if (typeof showOK === 'function') showOK('Loaded PpgDex export \u2014 review mode (not recomputed).');
               progress(0, '');
@@ -30194,6 +30224,7 @@ const { PPGUI } = __require('ppgdex-render.js');
               ringRawRefusal = ringRawRefusalOf(pf.name, e);
               progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + twin.name + '…');
               pf = await readPlain(twin);
+              if (seq < CLEAR_SEQ) return;
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
               skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
@@ -30260,6 +30291,7 @@ const { PPGUI } = __require('ppgdex-render.js');
             // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
             // reuses rec._preChannels for the consensus merge + HRV on the main thread.
             rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
+            if (seq < CLEAR_SEQ) return;
             r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
@@ -30270,6 +30302,8 @@ const { PPGUI } = __require('ppgdex-render.js');
             continue;
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
+          if (keptSeq[key] > seq && allSessions[key]) continue;
+          keptSeq[key] = seq;
           allSessions[key] = r;
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
@@ -30279,7 +30313,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         }
         /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
         if (refused.length || museRefused.length) showRefusal(refused.concat(museRefused));
-        else if (added) clearRefusal();
+        else if (added && seq >= VIEW_SEQ) clearRefusal();
         if (added) {
           /* Show the LONGEST session of this drop, not the last one parsed. A night handed over with
              its next-morning fragment parsed the 3-min fragment last, so the overnight recording sat
@@ -30296,11 +30330,15 @@ const { PPGUI } = __require('ppgdex-render.js');
             const bd = allSessions[best] && allSessions[best].durSec;
             if (Number.isFinite(d) && !(Number.isFinite(bd) && bd >= d)) best = k;
           }
-          activeKey = best;
-          renderSession(allSessions[activeKey]);
-          try {
-            localStorage.setItem('ppgdex_active', activeKey);
-          } catch {}
+          const late = seq < VIEW_SEQ;
+          if (!late) {
+            VIEW_SEQ = seq;
+            activeKey = best;
+            renderSession(allSessions[activeKey]);
+            try {
+              localStorage.setItem('ppgdex_active', activeKey);
+            } catch {}
+          } else if (activeKey && allSessions[activeKey]) renderSession(allSessions[activeKey]); // the list grew, the view stays
           let msg = 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
           if (skipped.length) {
             const dups = skipped.filter((s) => s.kind === 'duplicate').length,
@@ -30313,6 +30351,7 @@ const { PPGUI } = __require('ppgdex-render.js');
           if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
           if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
+          if (late) msg += ' The view stays on the newer drop.';
           showOK(msg);
         }
         setTimeout(() => {
@@ -30321,6 +30360,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         }, 700);
       })
       .catch((e) => {
+        if (seq < CLEAR_SEQ) return;
         showErr(e.message || String(e));
         showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
@@ -31867,6 +31907,7 @@ const { PPGUI } = __require('ppgdex-render.js');
 
   function clearAll() {
     clearRefusal();
+    CLEAR_SEQ = VIEW_SEQ = ++SEQ;
     allSessions = {};
     edfSources = {};
     activeKey = null;

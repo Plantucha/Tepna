@@ -29,10 +29,13 @@ session can put a private row in a public pull request.
 | Modrat | 4 | Do the OxyDex event indices agree with laboratory scoring? | evidence study | 40 |
 | Bodovat | 7 | Which composite scores stay, and at which grade? | a ruling of the owner for each score | 10 |
 | Vrtet | 6 | Does the motion stage vote agree with laboratory stages, and is the body position right? | evidence study | 35 |
-| Tepat | 5, part 1 | How exact is the beat timing from PPG against ECG? | model line | 60 |
+| Tikat | 5, part 1 | How exact is the beat timing from PPG against ECG? | model line | 60 |
 | Drimat | 5, part 2 | Can the PPG beats give the sleep stages? | model line | 130 |
 | Prist | not in the chart | Do the EEGDex spindle counts agree with the expert marks of an open set? | evidence study | 30 |
 | no new name | 2, round 2 | Does the median of the epoch rates repair the PpgDex breathing rate? | evidence study, second round | 15 |
+
+Tikat (named Tepat until 2026-12-25): the owner changed the name, because the old name is too close to
+the brand name Tepna. The study does not change.
 
 The effort column is an estimate of the coordinator. It is not a measurement. The scale puts the
 stage refit Klimbat at 100. On that scale study 1 (Chrupat) was 15, Lapat was 50 and Busit was 70.
@@ -64,8 +67,8 @@ stage refit Klimbat at 100. On that scale study 1 (Chrupat) was 15, Lapat was 50
 | Modrat | Jay | Plover repairs the dip-slope fault of OxyDex first | 2026-12-22 |
 | Bodovat | Lark writes one sheet for each score; the owner rules | one pull request for each node | after round 2 of study 2 |
 | Vrtet | Rook | Rook | 2026-12-22, with the licence and sensor-site check |
-| Tepat | Swift | Swift | after its open PpgDex pull requests |
-| Drimat | Osprey | Osprey | after Tepat has a result |
+| Tikat | Swift | Swift | after its open PpgDex pull requests |
+| Drimat | Osprey | Osprey | after Tikat has a result |
 | Prist | Rook | Rook; Ibis repaired the channel rule (#8654) | read 2026-12-24: FAIL, see `pre-statements/2026-12-24-spindle-count-study.result.md` |
 | Study 2, round 2 | Lark | none; the estimator is a function of the tool | 2026-12-22 |
 
@@ -97,8 +100,8 @@ A variant of a closed idea is a new idea with new lines.
    The pre-statement took posture out of the study, so **no study has tested the body position**.
 4. Bodovat: round 2 of the sheets is done, 2026-12-25 (Energy, Focus, Coherence, ANS Load, Stress AUC).
    The owner has four choices open. Energy and Focus leave PulseDex, unless the owner reverses that.
-5. Tepat: pre-statement, stamp, development, one read.
-6. Drimat: starts after Tepat has a result.
+5. Tikat: pre-statement, stamp, development, one read.
+6. Drimat: starts after Tikat has a result.
 7. Prist: done 2026-12-24. One read, status FAIL: L1, L3 and L5 do not pass. No third run.
 
 ## Acceptance

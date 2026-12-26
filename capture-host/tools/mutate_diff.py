@@ -126,6 +126,9 @@ from mutation_diff import (  # noqa: E402
     zero_population_verdict,
     result_inconsistency,
     GATE_BUDGET_SEC,
+    GATE_STEP_SEC,
+    gate_limit_note,
+    gate_rests,
     budget_refusal,
     cached_stats_sec,
     installed_generator,
@@ -729,10 +732,30 @@ def main(argv=None) -> int:
         # left" at the moment the first mutant would have started — 20 % of a bound meant to cover
         # mutation was spent before a mutant existed, and the share grows with a slower runner. The
         # elapsed time is still REPORTED, so the run's total is visible; it is just not deducted twice.
+        # THE CLEAN RUN HAS A CAP ALSO: the rest of the STEP limit, which counts the clean runs
+        # (Tern, board #26628). With no rest, or with a clean run that the cap cut, the module is
+        # refused with the limit named. `continue`, as for each refusal here: a later module gets the
+        # same named refusal, and the report below lists each of them.
         _pre_t0 = time.monotonic()
-        _clean = mut.clean_run_seconds(_tests) if _tests else (0.0, False)
+        _step_rest = gate_rests(_pre_t0 - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)[1]
+        _cut = bool(_tests) and _step_rest <= 0
+        _clean = (0.0, False)
+        if _tests and not _cut:
+            try:
+                _clean = mut.clean_run_seconds(_tests, cap_sec=max(1.0, _step_rest))
+            except subprocess.TimeoutExpired:
+                _cut = True
         _prework_sec += time.monotonic() - _pre_t0
-        _left = GATE_BUDGET_SEC - (time.monotonic() - _gate_t0 - _prework_sec)
+        if _cut:
+            _why_cut = (
+                f"{module}: the clean run did not finish inside the step limit — {len(globs)} "
+                f"function(s) selected, none mutated; not attempted, not a verdict — "
+                + gate_limit_note(time.monotonic() - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)
+            )
+            _refused_budget.append(_why_cut)
+            print(f"  ⊘ {_why_cut}", flush=True)
+            continue
+        _left = min(gate_rests(time.monotonic() - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC))
         # ── THE BASELINE DECIDES WHETHER THIS MODULE CAN BE MEASURED AT ALL ──────────────────────
         # `clean_run_seconds` returns `(seconds, passed)` and this path read only the seconds. A red
         # baseline makes mutmut call every mutant killed — the covering tests fail without one too —
@@ -768,12 +791,13 @@ def main(argv=None) -> int:
         # A slow function hides nothing here. mutmut prints each mutant id, so a hang is attributable, and a
         # run that the cap cuts still reports each function that it finished (`cut_run_finished`).
         _t0 = time.monotonic()
-        _left = int(GATE_BUDGET_SEC - (_t0 - _gate_t0 - _prework_sec))
+        _left = int(min(gate_rests(_t0 - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)))
         if _left <= 0:
             for g in globs:
                 _refused_budget.append(
-                    f"{g}: the {GATE_BUDGET_SEC}s gate budget was exhausted before this "
-                    f"function could be mutated — not attempted, not a verdict"
+                    f"{g}: the gate budget was exhausted before this function could be mutated — "
+                    f"not attempted, not a verdict — "
+                    + gate_limit_note(_t0 - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)
                 )
                 print(f"    ⊘ {_refused_budget[-1]}", flush=True)
             continue
@@ -805,7 +829,7 @@ def main(argv=None) -> int:
         _slow = tuple(g for g in globs if _tmo_of[g])
         _tmo = [m for g in _slow for m in _tmo_of[g]]
         if _tmo and not r.get("timed_out"):
-            _left2 = int(GATE_BUDGET_SEC - (time.monotonic() - _gate_t0 - _prework_sec))
+            _left2 = int(min(gate_rests(time.monotonic() - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)))
             if _left2 <= 0:
                 print(
                     f"    ⊘ {len(_tmo)} mutant(s) hit the {mut.TIMEOUT_MULTIPLIER}x bound and the "
@@ -1952,16 +1976,14 @@ def main(argv=None) -> int:
         verdict["refused_budget"] = _refused_budget
         if a.json:
             Path(a.json).write_text(json.dumps(verdict, indent=2), encoding="utf-8")
+        _limit_note = gate_limit_note(time.monotonic() - _gate_t0, _prework_sec, GATE_BUDGET_SEC, GATE_STEP_SEC)
         print(
             f"\nmutate-diff: REFUSING — {len(_refused_budget)} module(s)/function(s) were NOT mutated "
-            f"inside the {GATE_BUDGET_SEC}s gate budget:"
+            f"inside the gate limits ({GATE_BUDGET_SEC}s of mutation, {GATE_STEP_SEC}s for the step):"
         )
         for w in _refused_budget:
             print(f"  ⊘ {w}")
-        print(
-            f"  Elapsed: {time.monotonic() - _gate_t0:.0f}s of the {GATE_BUDGET_SEC}s budget; "
-            f"{_counts['decided']} mutant(s) decided."
-        )
+        print(f"  The {_limit_note}; {_counts['decided']} mutant(s) decided.")
         print(
             "  A refusal is a verdict with a reason; the run that used to die here with exit 143 was not.\n"
             "  Nothing above about the functions that DID run is withdrawn — only the refused ones are\n"
@@ -1979,6 +2001,7 @@ def main(argv=None) -> int:
         _bstatus, _breason = budget_exhaustion_verdict(
             len(_refused_budget), _counts["decided"], time.monotonic() - _gate_t0
         )
+        _breason = f"{_breason} — {_limit_note}"  # the verdict object names the limit also
         # ── THE DECLARED EXCLUSION (owner ruling 2026-10-03) ─────────────────────────────────────
         # The refusal above is correct and, for `capture.py`, permanent: mutmut generates the whole
         # module's population whatever the glob, so no narrowing of the diff reaches it. Where that
