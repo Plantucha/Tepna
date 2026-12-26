@@ -51,6 +51,7 @@ _FS = [
     ("/SYSLOG.BPB", 1500, False),
     ("/U/0/20260716/E/170114/", 0, True),  # directories must not be counted twice
 ]
+_NO_SESSION = [("/SYS/BT/0/BOND.BPB", 90, False), ("/U/", 0, True)]
 
 
 def test_summarize_counts_recording_sessions_not_files():
@@ -68,7 +69,7 @@ def test_summarize_separates_recording_bytes_from_system_bytes():
     assert got["total_bytes"] == 21890
 
 
-def test_summarize_is_empty_on_clear_flash():
+def test_summarize_of_no_entries_says_that_nothing_was_listed():
     got = probe.summarize_fs([])
     assert got == {
         "sessions": [],
@@ -77,6 +78,8 @@ def test_summarize_is_empty_on_clear_flash():
         "system_bytes": 0,
         "total_bytes": 0,
         "unsized_entries": 0,
+        "entries_listed": 0,
+        "truncated_dirs": [],
     }
 
 
@@ -118,7 +121,7 @@ def test_an_unreadable_device_clock_is_none_never_zero():
 
 
 def test_a_clear_supported_device_has_no_blockers():
-    v = probe.verdict(True, probe.summarize_fs([]))
+    v = probe.verdict(True, probe.summarize_fs(_NO_SESSION))
     assert v["offline_recording_supported"] is True
     assert v["flash_is_clear"] is True
     assert v["blockers"] == []
@@ -137,7 +140,7 @@ def test_old_firmware_and_a_stale_session_are_reported_as_two_separate_blockers(
 
 
 def test_unknown_firmware_is_its_own_blocker_and_says_UNKNOWN_not_absent():
-    v = probe.verdict(None, probe.summarize_fs([]))
+    v = probe.verdict(None, probe.summarize_fs(_NO_SESSION))
     assert v["offline_recording_supported"] is None
     assert v["blockers"] == ["firmware could not be read — capability UNKNOWN, not absent"]
 
@@ -148,6 +151,7 @@ def test_unknown_firmware_is_its_own_blocker_and_says_UNKNOWN_not_absent():
 class _FakeFs:
     def __init__(self, when=_dt.datetime(2026, 8, 1, 23, 0, 3), entries=()):
         self._when, self._entries = when, entries
+        self.truncated_dirs: list[str] = []  # as `PolarPsFtp`: the walk fills it
 
     async def __aenter__(self):
         return self
@@ -419,3 +423,83 @@ def test_the_zone_offset_is_the_one_of_the_same_moment_as_the_host_time(monkeypa
 def test_a_firmware_string_with_a_byte_that_is_not_text_is_still_shown():
     out = _run(probe.probe("AA:BB", None, _fs=_FakeFs, _client=lambda: _FakeClient(fw=b"3.0.16\xff")))
     assert out["firmware"] == "3.0.16\ufffd" and "firmware_error" not in out
+
+
+# ── Wren, board #27544 B1: a list that arrived short is not a clear flash ────────────────────────────
+
+
+def _dir_record(name, size=0):
+    n = name.encode()
+    body = bytes([0x0A, len(n)]) + n + bytes([0x10, size])
+    return bytes([0x0A, len(body)]) + body
+
+
+def _tree():
+    day = "/U/0/20990101/"
+    return {
+        "/": _dir_record("U/"),
+        "/U/": _dir_record("0/"),
+        "/U/0/": _dir_record("A.BPB", 9) + _dir_record("20990101/"),
+        day: _dir_record("E/"),
+        day + "E/": _dir_record("010101/"),
+        day + "E/010101/": _dir_record("S.BPB", 100),
+    }
+
+
+def _probe_over(tree):
+    """The REAL `PolarPsFtp.walk` over made-up directory replies: the fake is the transfer alone."""
+    import polar_psftp
+
+    class _Fs(polar_psftp.PolarPsFtp):
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get_local_time(self):
+            return None
+
+        async def get(self, path, *a, **k):
+            return tree[path]
+
+    return _run(probe.probe("AA:BB", None, _fs=lambda: _Fs("AA:BB"), _client=_FakeClient))
+
+
+def test_B1_control_a_whole_walk_sees_the_session():
+    out = _probe_over(_tree())
+    assert out["filesystem"]["sessions"] == ["/U/0/20990101/E/010101"]
+    assert out["filesystem"]["truncated_dirs"] == [] and out["filesystem"]["entries_listed"] == 7
+    assert out["verdict"]["flash_is_clear"] is False
+
+
+def test_B1_PLANT_a_cut_list_that_hides_the_session_is_UNKNOWN_not_clear():
+    tree = _tree()
+    tree["/U/0/"] = tree["/U/0/"][:-4]
+    out = _probe_over(tree)
+    assert out["filesystem"]["n_sessions"] == 0, "the plant must hide the session, or it proves nothing"
+    assert out["filesystem"]["truncated_dirs"] == ["/U/0/"]
+    assert out["verdict"]["flash_is_clear"] is None
+    assert out["verdict"]["blockers"] == ["the list of /U/0/ arrived cut short — flash state UNKNOWN, not clear"]
+
+
+def test_B1_PLANT_an_empty_root_is_UNKNOWN_not_clear():
+    out = _probe_over({"/": b""})
+    assert out["verdict"]["flash_is_clear"] is None
+    assert out["verdict"]["blockers"] == [
+        "the root listed no entry, which an empty reply gives too — flash state UNKNOWN, not clear"
+    ]
+
+
+def test_B1_a_session_that_was_seen_still_blocks_beside_a_cut_list():
+    v = probe.verdict(True, probe.summarize_fs(_FS, ["/U/", "/SYS/"]))
+    assert v["flash_is_clear"] is False and len(v["blockers"]) == 1
+
+
+def test_B1_each_gap_of_the_walk_is_its_own_blocker():
+    v = probe.verdict(True, probe.summarize_fs([("/SYS/X", -1, False)], ["/U/", "/SYS/"]))
+    assert v["flash_is_clear"] is None
+    assert v["blockers"] == [
+        "the flash walk could not size 1 entries — flash state UNKNOWN, not clear",
+        "the list of /U/, /SYS/ arrived cut short — flash state UNKNOWN, not clear",
+    ]
