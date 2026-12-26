@@ -417,6 +417,10 @@
        from the first annotation lane of each record. A record whose onset does not parse holds
        `null`, never its index times the record duration. `null` for every other form. */
     var recordOnsets = continuity === 'D' ? [] : null;
+    /* THE ONSET OF THE FIRST RECORD, for each EDF+ form. The header stamp holds whole seconds, so this is
+       where a file states the fraction of its start. `null` when no onset is there to read. */
+    var startOnsetSec = null,
+      startLaneRead = false;
 
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
@@ -425,6 +429,10 @@
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
           if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
+          if (edfPlus && r === 0 && !startLaneRead) {
+            startLaneRead = true;
+            startOnsetSec = talRecordOnset(annBytes);
+          }
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -478,6 +486,7 @@
       partialTail: partialTail,
       continuity: continuity,
       recordOnsets: recordOnsets,
+      startOnsetSec: startOnsetSec,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,
