@@ -103,9 +103,14 @@ export function merge(fresh, old) {
   return fresh;
 }
 
-/* physiological diff (volatile excluded) — what actually MOVED */
+/* physiological diff (volatile excluded) — what actually MOVED. The list stops one entry after
+   DIFF_LIMIT, so a longer list is a floor and `movedCount` says so. */
+export const DIFF_LIMIT = 30;
+export function movedCount(n) {
+  return n > DIFF_LIMIT ? `more than ${DIFF_LIMIT}` : String(n);
+}
 export function diff(a, b, p, out) {
-  if (out.length > 30) return;
+  if (out.length > DIFF_LIMIT) return;
   if (a === b) return;
   const ta = typeof a,
     tb = typeof b;
@@ -207,6 +212,18 @@ export function trackedUploadPath(repo, rel) {
   return committedUploadPath(repo, rel) ?? corpusPath(repo, rel);
 }
 
+/* ── THE INPUT OF A RECIPE ─────────────────────────────────────────────────────────────────────
+   Each `regen-*-goldens.mjs` builds from the file that this names, and `makeRerecord` hashes the same
+   file. The copy of THIS checkout wins, and a recording that only the corpus holds is still found.
+   Before (board #27179, R1) the recipes read the corpus first. In a worktree that is the primary
+   checkout, so a branch that changed a committed input built from the OLD rows, printed "content
+   unchanged", and recorded the hash of the NEW input beside the old output.
+   ⚠ `DEX_UPLOADS` does not hide a local copy: it says where to look for a file this checkout does not
+   hold. Returns a path in the corpus when no tree holds the file, so the recipe finds it absent. ── */
+export function recipeInputPath(repo, file) {
+  return trackedUploadPath(repo, path.join('uploads', file));
+}
+
 /* ── THE CHECKOUT YOU ARE STANDING IN IS NOT THE CHECKOUT THE CORPUS IS IN
    (FIXTURE-CORPUS-REACHABILITY-2026-08-09 §1/§2). CLAUDE.md §👥.1 mandates a worktree for any DSP
    change; CLAUDE.md §🔏 mandates a `verify-fixtures` re-run for that same change. Those two mandates
@@ -272,21 +289,26 @@ export function makeRerecord({ repo, node, bundle, fixturesDir, corpusDir, Manif
   const fragPath = path.join(repo, 'provenance', node + '.json');
   // The OUTPUT is a tracked artifact of this checkout; the INPUTS may live in a redirected corpus.
   const sha16Out = (file) => ManifestGate.fixtureSha16(new Uint8Array(fs.readFileSync(path.join(fixturesDir, file))));
-  /* An input may be a COMMITTED artifact of this checkout rather than a redirected recording — a
-     synthetic ECG node-export paired with a synthetic night, for one. The corpus is still asked
-     first, so no existing input hash moves; only a file the corpus does not hold falls back here. */
-  /* THE CHECKOUT'S OWN COPY WINS. In a worktree the corpus is the `uploads/` of the primary checkout,
-     and a committed input is in both places. When the branch regenerates that input, the two copies
-     differ. The gate hashes the copy of this checkout, and this function hashed the copy of the
-     primary checkout. So the ledger kept the old hash and GATE B read input-drift with no way to
-     repair it from the worktree (found in KL-4c-2). A raw recording is in the corpus only, so its
-     hash does not move. In the primary checkout the two directories are the same directory. */
-  const inPath = (file) => {
-    const here = path.join(fixturesDir, file);
-    return fs.existsSync(here) ? here : path.join(corpusDir, file);
-  };
+  /* THE BUILD AND THE HASH READ ONE FILE. The recipes find an input with `recipeInputPath` too, so the
+     ledger cannot join the hash of one copy to the output of another copy (board #27179, R1). */
+  const inPath = (file) => recipeInputPath(repo, file);
   const sha16In = (file) => ManifestGate.fixtureSha16(new Uint8Array(fs.readFileSync(inPath(file))));
-  return async function rerecord(fixtureName, fixture) {
+  /* `--check` READS THE LEDGER TOO (board #27179, R2). An input can change and leave the output equal,
+     and a write run would then change the record. Returns the inputs whose hash is not the recorded
+     one, or `why` when there was nothing to compare: that is a report of no look, not of equality. */
+  async function inputDrift(fixtureName) {
+    const rec = (JSON.parse(fs.readFileSync(fragPath, 'utf8')).fixtures || {})[fixtureName];
+    if (!rec) return { drift: [], why: 'the ledger has no record of this fixture' };
+    if (rec.historical) return { drift: [], why: 'the record is historical' };
+    const inputs = rec.inputs || [];
+    if (!inputs.length) return { drift: [], why: 'the record lists no input' };
+    const was = rec.inputHashes || {};
+    const drift = [];
+    for (const f of inputs) if ((await sha16In(f)) !== was[f]) drift.push(f);
+    for (const f of Object.keys(was)) if (!inputs.includes(f)) drift.push(f);
+    return { drift, why: null };
+  }
+  async function rerecord(fixtureName, fixture) {
     const frag = JSON.parse(fs.readFileSync(fragPath, 'utf8'));
     frag.fixtures = frag.fixtures || {};
     let rec = frag.fixtures[fixtureName];
@@ -329,7 +351,8 @@ export function makeRerecord({ repo, node, bundle, fixturesDir, corpusDir, Manif
     console.log(
       `      ↻ ledger re-recorded — outputHash ${wasOut}${wasOut === outputHash ? ' (unchanged)' : ' → ' + outputHash}${inputsSame ? '' : ' · inputHashes updated'}${mhSame ? '' : ` · manifestHash ${wasMh} → ${mhNow}`}`
     );
-  };
+  }
+  return Object.assign(rerecord, { inputDrift });
 }
 
 /* ∅ AN EXIT CODE THAT NEVER LEARNED THE ABSENCE (row
@@ -370,7 +393,8 @@ export function parseRegenSummary(out) {
     minted: +m[2],
     skipped: +m[3],
     absent: clause('NOT REACHED'),
-    threw: clause('build threw')
+    threw: clause('build threw'),
+    ledgerMoved: clause('with an input hash')
   };
 }
 
@@ -382,7 +406,7 @@ export function fleetExitCode({ failed, unexamined, check, drift }) {
   return unexamined ? 2 : 0;
 }
 
-export function regenExitCode({ check, moved, minted, unchanged, absent, threw, skipped }) {
+export function regenExitCode({ check, moved, minted, unchanged, absent, threw, skipped, ledgerMoved = 0 }) {
   /* A COUNT THAT IS NOT A NUMBER WAS NOT MEASURED, and §∅ forbids reading that as a zero — a zero here
      is the difference between "nothing drifted" and "nobody counted". An ABSENT field is zero, because
      a caller that passes no `threw` key ran a loop that cannot throw; a field that arrived holding
@@ -400,7 +424,8 @@ export function regenExitCode({ check, moved, minted, unchanged, absent, threw, 
     un = _n(unchanged, 'unchanged'),
     ab = _n(absent, 'absent'),
     th = _n(threw, 'threw'),
-    sk = _n(skipped, 'skipped');
+    sk = _n(skipped, 'skipped'),
+    lm = _n(ledgerMoved, 'ledgerMoved');
   if (bad.length)
     return {
       code: 2,
@@ -423,7 +448,7 @@ export function regenExitCode({ check, moved, minted, unchanged, absent, threw, 
     };
   }
   const examined = un + mv + mn;
-  if (mv || mn) return { code: 1, note: null };
+  if (mv || mn || lm) return { code: 1, note: null };
   const unreached = ab + th + sk;
   if (examined === 0 || ab || th) {
     const why = [];
@@ -481,6 +506,14 @@ export async function runRegen({ fixtures, fixturesDir, corpusDir, check, rereco
      resumed regeneration would leave that set half-updated — some files from this code, some from
      whatever ran before. That is exactly the mixed-provenance state the resume fingerprint exists
      to prevent, and these runs are minutes rather than hours, so the trade is not worth taking. */
+  let ledgerMoved = 0;
+  const checkLedger = async (name) => {
+    const { drift, why } = await rerecord.inputDrift(name);
+    if (why) console.log(`      ∘ ledger input hashes NOT compared — ${why}`);
+    if (!drift.length) return;
+    ledgerMoved++;
+    console.log(`  ! ${name} — the ledger holds another input hash for ${drift.join(', ')}`);
+  };
   const regenT0 = Date.now();
   let regenDone = 0;
   for (const F of fixtures) {
@@ -509,7 +542,7 @@ export async function runRegen({ fixtures, fixturesDir, corpusDir, check, rereco
       // §3.2 — "does not exist" and "is not at this path" license opposite next actions. Say which.
       console.log(
         `  ⊘ ${F.name} — INPUT ABSENT${F.real ? ' (real recording, gitignored' + (absentInputHint ? ' — ' + absentInputHint : '') + ')' : ''}` +
-          `\n      looked in ${corpusDir}${process.env.DEX_UPLOADS ? ' (from DEX_UPLOADS)' : ' — set DEX_UPLOADS=<corpus> if yours is elsewhere'}`
+          `\n      looked in ${fixturesDir}, then in ${corpusDir}${process.env.DEX_UPLOADS ? ' (from DEX_UPLOADS)' : ' — set DEX_UPLOADS=<corpus> if yours is elsewhere'}`
       );
       absent++;
       continue;
@@ -541,23 +574,26 @@ export async function runRegen({ fixtures, fixturesDir, corpusDir, check, rereco
       // past it, leaving GATE B reading a stale inputHash and failing with `input-drift`.
       // Hit for real on 2026-07-20: flipping the MotionDex twin's Z sign AND the classifier cancels
       // exactly, so the golden held while its input changed. rerecord() no-ops when already true.
-      if (!check) await rerecord(F.name, F);
+      if (check) await checkLedger(F.name);
+      else await rerecord(F.name, F);
       continue;
     }
     const out = merge(fresh, old);
     if (!check) fs.writeFileSync(p, JSON.stringify(out, null, 2) + '\n');
     moved++;
-    console.log(`  ${check ? '!' : '✓'} ${F.name} — ${d.length} field(s) moved`);
+    console.log(`  ${check ? '!' : '✓'} ${F.name} — ${movedCount(d.length)} field(s) moved`);
     for (const line of d.slice(0, 8)) console.log(`      ${line}`);
-    if (d.length > 8) console.log(`      … +${d.length - 8} more`);
-    if (!check) await rerecord(F.name, F);
+    if (d.length > 8) console.log(d.length > DIFF_LIMIT ? '      … and more' : `      … +${d.length - 8} more`);
+    if (check) await checkLedger(F.name);
+    else await rerecord(F.name, F);
   }
   console.log(
     `\n${check ? 'check' : 'regen'}: ${moved} fixture(s) moved, ${minted} minted, ${skipped} skipped` +
+      (ledgerMoved ? `, ${ledgerMoved} with an input hash that is not the ledger's` : '') +
       (threw ? `, ${threw} build threw` : '') +
       (absent ? `, ${absent} NOT REACHED (input absent — this run did not cover them)` : '')
   );
-  const verdict = regenExitCode({ check, moved, minted, unchanged, absent, threw, skipped });
+  const verdict = regenExitCode({ check, moved, minted, unchanged, absent, threw, skipped, ledgerMoved });
   if (verdict.note) console.log(verdict.note);
   if (verdict.code) process.exitCode = verdict.code;
 }

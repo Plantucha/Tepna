@@ -14,9 +14,12 @@
  *
  * It drives the SAME seam the equivalence gate drives — GlucoDex.compute({text: CSV}) — in a vm realm
  * co-loaded like GlucoDex.src.html:
- *   GlucoDex_2026-06-27_equiv     real Abbott Lingo CSV              [real recording, gitignored]
- *   synthetic_glucodex_golden     committed synthetic Lingo          [committed — runs in CI]
- *   synthetic_glucodex_gap_golden committed 14 h-gap adversarial twin [committed — pins GAP_LONG in CI]
+ *   GlucoDex_2026-06-27_equiv             real Abbott Lingo CSV     [real recording, gitignored]
+ *   synthetic_glucodex_golden             committed synthetic Lingo [committed — runs in CI]
+ *   synthetic_glucodex_gap_golden         14 h-gap adversarial twin [committed — pins GAP_LONG in CI]
+ *   synthetic_glucodex_rich_golden        the rich export of the gap twin       [committed]
+ *   synthetic_glucodex_summary            the document of the JSON button       [committed]
+ *   synthetic_glucodex_clarity_low_golden Dexcom Clarity layout with Low cells  [committed]
  *
  *   node tools/regen-glucodex-goldens.mjs           # regenerate + re-record + report what moved
  *   node tools/regen-glucodex-goldens.mjs --check   # report only, write nothing (CI-safe)
@@ -26,7 +29,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -95,7 +98,8 @@ function realm() {
   sb.globalThis = sb;
   const ctx = vm.createContext(sb);
   ctx.__DEX_NAMESPACED__ = true;
-  // crossnight-envelope.js + glucodex-cross.js BEFORE the DSP, in the order GlucoDex.src.html loads them:
+  // crossnight-envelope.js + glucodex-cross.js BEFORE the DSP, as in GlucoDex.src.html. The order among the files
+  // before the DSP is not the order of the page, and no effect of that is known:
   // glucoBuildNodeExport reads global.GluCross at call time, so a realm without them emits crossNight: null
   // and the equivalence gate — which DOES carry them — would then red against this fixture.
   for (const f of [
@@ -117,7 +121,7 @@ const { GlucoDex } = realm();
 
 /* compute({text}) off a committed input, or null when the input is absent (gitignored recording) */
 const fromCsv = (file, opts) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   return GlucoDex.compute({ text: fs.readFileSync(p, 'utf8') }, opts);
 };
@@ -127,14 +131,14 @@ const fromCsv = (file, opts) => {
    `kernel` and `provenance` are app-realm stamps and stay null here, as every other GlucoDex
    fixture already records them. */
 const fromSummary = (file) => {
-  const p = path.join(CORPUS, file);
+  const p = recipeInputPath(REPO, file);
   if (!fs.existsSync(p)) return null;
   const r = GlucoDex.computeResult({ text: fs.readFileSync(p, 'utf8') });
   const generated = r && r.t0Ms != null ? new Date(r.t0Ms).toISOString() : null;
   return GlucoDex.buildSummaryExport(r, { kernel: null, provenance: null, generated: generated });
 };
 
-/* ── the two fixtures (the pair `tests/run-tests.mjs` wires as equiv.glucodex / .glucodex_synth) ── */
+/* ── the six fixtures; `tests/run-tests.mjs` wires the first two as equiv.glucodex / .glucodex_synth ── */
 const FIXTURES = [
   {
     name: 'GlucoDex_2026-06-27_equiv.node-export.json',
@@ -172,11 +176,6 @@ const FIXTURES = [
       note: 'SIGNAL-QUALITY-TABLE-2026-11-14 §7 — the first committed RICH GlucoDex wear. It pins signalQuality: one column of ten cells and an empty sidecar ledger with its reason. Shares its input with synthetic_glucodex_gap_golden.node-export.json, so the pair isolates what opts.rich adds.'
     }
   },
-  // The COLUMN-PICK adversarial twin (DEEP-AUDIT-VI F6) — Dexcom Clarity layout: a serial Index
-  // counter whose values live inside locateColumns' band, plus the "Low" cells Clarity writes for
-  // below-range readings. One Low cell used to flip the glucose pick to the Index column, computing
-  // every headline metric on ROW NUMBERS. Neither Lingo twin can express this (no counter column,
-  // no Low sentinel); this one pins the fixed pick in CI with no corpus.
   // The SUMMARY-EXPORT twin — the ⬇ JSON button's own document, which no other fixture reaches.
   {
     name: 'synthetic_glucodex_summary.export.json',
@@ -187,6 +186,11 @@ const FIXTURES = [
       note: "ADDED 2026-11-25 (row 2026-11-24-four-nodes-summary-export-payload-has-no-known-answer). The \u2b07 JSON button's payload was built inline in glucodex-app.js exportJSON, so NO committed fixture pinned it and no node runner could reach it: every GlucoDex fixture drove GlucoDex.compute, which returns the glucoBuildNodeExport document instead. The two documents share a node and share almost no fields. The payload now lives in glucodex-dsp.js glucoBuildSummaryExport, and this fixture pins it on the committed synthetic Lingo CSV. It SEPARATES THE TWO CODES: the summary document carries schema.units, the thresholds/weights/formulas blocks and timeseries.cells, none of which appear in a node-export; a road that answered with the node-export instead would differ on its first key. Generated by re-running the real modules via tools/regen-glucodex-goldens.mjs, never hand-edited."
     }
   },
+  // The COLUMN-PICK adversarial twin (DEEP-AUDIT-VI F6) — Dexcom Clarity layout: a serial Index
+  // counter whose values live inside locateColumns' band, plus the "Low" cells Clarity writes for
+  // below-range readings. One Low cell used to flip the glucose pick to the Index column, computing
+  // every headline metric on ROW NUMBERS. Neither Lingo twin can express this (no counter column,
+  // no Low sentinel); this one pins the fixed pick in CI with no corpus.
   {
     name: 'synthetic_glucodex_clarity_low_golden.node-export.json',
     build: () => fromCsv('synthetic_glucodex_clarity_low.csv'),
