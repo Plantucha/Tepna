@@ -100294,6 +100294,307 @@
       });
     });
 
+    /* Row 2026-12-26-cpapdex-reads-a-flow-of-the-opposite-sign-with-no-warning. Made-up breaths only.
+       The shapes are not the ones the limits were chosen on. */
+    group('CPAPDex flow sign — a flow that looks upside down gives no I:E ratio', 'cpapdex-dsp · cpapdex-render · cpapdex-fusion · flow sign · absence', function (T) {
+      var D = env.CpapDsp,
+        R = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!D || typeof D.detectBreaths !== 'function' || !D.CP_SIGN) {
+        T.skip('CpapDsp.detectBreaths reachable', 'cpapdex-dsp.js not co-loaded into env');
+        return;
+      }
+      var FS = 25;
+      // o: per, ti (s), up(u), down(s after the hold, length), hold, noise, off, seed, fs, sec
+      function flow(o) {
+        var fs = o.fs || FS,
+          seed = o.seed || 11,
+          rnd = function () {
+            seed = (seed * 48271) % 2147483647;
+            return seed / 2147483647;
+          },
+          out = [],
+          n = Math.round((o.sec || 400) * fs);
+        while (out.length < n) {
+          var k = 0.92 + 0.16 * rnd(),
+            per = o.per * k,
+            ti = o.ti * k,
+            hold = o.hold || 0,
+            len = Math.round(per * fs);
+          for (var i = 0; i < len && out.length < n; i++) {
+            var t = i / fs,
+              y = t < ti ? o.up(t / ti) : t < ti + hold ? 0 : -o.down(t - ti - hold, per - ti - hold);
+            out.push(y + (o.off || 0) + (o.noise || 0) * (rnd() + rnd() + rnd() - 1.5));
+          }
+        }
+        return Float64Array.from(out);
+      }
+      function read(data, fs, mask) {
+        return D.detectBreaths({ data: data, fs: fs || FS }, null, mask || { maskOn: new Uint8Array(Math.ceil(data.length / (fs || FS) / 2)).fill(1), maskFs: 0.5 });
+      }
+      var turn = function (f) {
+        return f.map(function (x) {
+          return -x;
+        });
+      };
+      var bump = function (u) {
+          return 30 * Math.pow(4 * u * (1 - u), 0.7);
+        },
+        flat = function (u) {
+          return 22 * Math.min(1, u / 0.1, (1 - u) / 0.1);
+        },
+        sag = function (s) {
+          return (38 * Math.min(1, s / 0.2)) / (1 + Math.pow(s / 0.55, 3));
+        },
+        round = function (s, len) {
+          return s < 0.5 * len ? 30 * Math.sin((2 * Math.PI * s) / len) : 0;
+        },
+        whole = function (s, len) {
+          return 30 * Math.sin((Math.PI * s) / len);
+        };
+      var clear = {
+        'a plain breath': { per: 4.2, ti: 1.5, up: bump, down: sag, noise: 0.5 },
+        'a fast breath': { per: 3, ti: 1.1, up: bump, down: sag, noise: 0.5 },
+        'a slow breath': { per: 7, ti: 2.1, up: bump, down: sag, noise: 0.5 },
+        'an inspiration longer than the expiration lobe': { per: 5, ti: 2.8, up: bump, down: sag, noise: 0.5 },
+        'a leak offset': { per: 4.2, ti: 1.5, up: bump, down: sag, noise: 0.5, off: 27 }
+      };
+      Object.keys(clear).forEach(function (k) {
+        [3, 71, 905].forEach(function (sd) {
+          var o = Object.assign({}, clear[k], { seed: sd }),
+            f = flow(o),
+            good = read(f),
+            bad = read(turn(f));
+          T.eq('S1 · ' + k + ', seed ' + sd + ', reads `expected` with no reason', [good.flowSign, good.flowSignReason].join(), 'expected,');
+          T.ok('S1 · …and keeps its count, rate and ratio', good.breathCount > 30 && good.breathRate > 0 && good.ieRatio > 0, JSON.stringify(good));
+          T.eq(
+            'S1 · …and the same flow turned over reads `opposite` and gives no ratio',
+            JSON.stringify([bad.flowSign, bad.flowSignReason, bad.ieRatio]),
+            JSON.stringify(['opposite', 'flow-sign-opposite', null])
+          );
+          T.ok('S1 · …and keeps its count, rate and seconds', bad.breathCount > 30 && bad.breathRate > 0 && bad.breathMaskOnSec > 0 && bad.breathRateReason === undefined, JSON.stringify(bad));
+        });
+      });
+
+      var base = clear['a plain breath'];
+      var ask = [
+        [
+          'a sine',
+          {
+            per: 4,
+            ti: 2,
+            up: function (u) {
+              return 30 * Math.sin(Math.PI * u);
+            },
+            down: whole
+          },
+          'flow-sign-no-pause'
+        ],
+        [
+          'a round expiration before the pause',
+          {
+            per: 5,
+            ti: 1.25,
+            up: function (u) {
+              return 30 * Math.sin(Math.PI * u);
+            },
+            down: round
+          },
+          'flow-sign-lobes-alike'
+        ],
+        ['a hold after a round inspiration', { per: 6, ti: 1.4, hold: 2.4, up: bump, down: sag }, 'flow-sign-tests-disagree'],
+        ['28 breaths', Object.assign({}, base, { sec: 118 }), 'flow-sign-few-breaths'],
+        ['a flow at 5 Hz', Object.assign({}, base, { fs: 5 }), 'flow-sign-slow-samples']
+      ];
+      ask.forEach(function (a) {
+        var f = flow(a[1]);
+        [f, turn(f)].forEach(function (g, i) {
+          var r = read(g, a[1].fs);
+          T.eq('S2 · ' + a[0] + (i ? ', turned over,' : '') + ' reads `unknown` and says why', [r.flowSign, r.flowSignReason].join(), 'unknown,' + a[2]);
+          T.ok('S2 · …and its figures stay', r.breathCount > 0 && r.breathRate > 0 && r.breathRateReason === undefined, JSON.stringify(r));
+        });
+      });
+      // Half the breaths of one sign and half of the other: a cable moved in the night.
+      var half = flow(Object.assign({}, base, { sec: 300 })),
+        both = Float64Array.from(Array.from(half).concat(Array.from(turn(half)))),
+        rb = read(both);
+      T.eq('S2 · two signs in one lane read `unknown`', [rb.flowSign, rb.flowSignReason].join(), 'unknown,flow-sign-mixed-pauses');
+      // A flow limit rests at the top of the inspiration. That plateau is no pause.
+      var lim = flow({ per: 4, ti: 2.4, up: flat, down: sag, noise: 0.3 });
+      T.ok('S2 · a flow limit is never read as `opposite`', read(lim).flowSign !== 'opposite', JSON.stringify(read(lim)));
+      T.ok('S2 · …and turned over it is never read as `expected`', read(turn(lim)).flowSign !== 'expected', JSON.stringify(read(turn(lim))));
+
+      /* KNOWN WRONG ANSWERS (Tern #28771). The sign is correct here and the check says `opposite`: the
+         flow of a pressure-support breath ends before the machine cycles, and the expiration is round.
+         These legs state the limit. A better check may move them. */
+      var support = function (tt) {
+          return function (u) {
+            var t = u * 1.6;
+            return 36 * Math.min(1, t / 0.15) * Math.exp(-Math.max(0, t - 0.15) / tt);
+          };
+        },
+        even = function (part) {
+          return function (s, len) {
+            return 30 * Math.sin(Math.PI * Math.min(1, s / (part * len)));
+          };
+        };
+      [
+        ['pressure support that decays in 0.25 s, round expiration to the end', { per: 3.4, ti: 1.6, up: support(0.25), down: even(1), noise: 0.6 }],
+        ['pressure support that decays in 0.35 s, round expiration for 0.8 of the time', { per: 4, ti: 1.6, up: support(0.35), down: even(0.8), noise: 0.6 }]
+      ].forEach(function (c) {
+        var r = read(flow(c[1])),
+          q = read(turn(flow(c[1])));
+        T.eq('S2 · KNOWN WRONG ANSWER · ' + c[0] + ' reads `opposite` with a correct sign', [r.flowSign, r.ieRatio, r.breathCount > 30].join(), 'opposite,,true');
+        T.ok('S2 · KNOWN WRONG ANSWER · …and turned over it is not found', q.flowSign !== 'opposite', JSON.stringify(q));
+      });
+
+      // Each limit has a lane just below it (Tern #28778).
+      var join = function (list) {
+          return Float64Array.from(
+            list.reduce(function (all, f) {
+              return all.concat(Array.from(f));
+            }, [])
+          );
+        },
+        sine = ask[0][1],
+        some = read(join([flow(Object.assign({}, base, { sec: 160 })), flow(Object.assign({}, sine, { sec: 240 }))])),
+        most = read(join([flow(Object.assign({}, base, { sec: 320 })), turn(flow(Object.assign({}, base, { sec: 80 })))])),
+        // Expiration is a triangle with its peak at 0.44 of its time, so the two lobes differ by 0.06.
+        near = read(
+          flow({
+            per: 5,
+            ti: 1.5,
+            up: function (u) {
+              return 30 * Math.sin(Math.PI * u);
+            },
+            down: function (s, len) {
+              var u = s / (0.5 * len);
+              return u < 0.44 ? (30 * u) / 0.44 : u < 1 ? (30 * (1 - u)) / 0.56 : 0;
+            },
+            noise: 0.3
+          })
+        );
+      T.eq('S2 · a pause in 4 breaths of 10 is under the limit', [some.flowSign, some.flowSignReason].join(), 'unknown,flow-sign-no-pause');
+      T.eq('S2 · 8 pauses of 10 that agree are under the limit', [most.flowSign, most.flowSignReason].join(), 'unknown,flow-sign-mixed-pauses');
+      T.eq('S2 · two lobes that differ by 0.06 are under the limit', [near.flowSign, near.flowSignReason].join(), 'unknown,flow-sign-lobes-alike');
+      /* Each second breath loses 0.8 s just after its start, so an empty stretch is beside each whole
+         breath. A hold of 0.2 s just above zero sets the level of rest, and it is too short to count as a pause. */
+      var holes = new Float64Array(400 * FS);
+      for (var hi = 0; hi < holes.length; hi++) {
+        var ht = (hi / FS) % 10,
+          hb = ht % 5;
+        holes[hi] = ht >= 5.08 && ht < 5.88 ? NaN : hb < 2.4 ? 30 * Math.sin((Math.PI * hb) / 2.4) : hb < 2.6 ? 6 : -30 * Math.sin((Math.PI * (hb - 2.6)) / 2.4);
+      }
+      var rh = read(holes);
+      T.eq('S3 · an empty stretch after a breath is no pause', [rh.flowSign, rh.flowSignReason].join(), 'unknown,flow-sign-no-pause');
+
+      var gaps = flow(base);
+      for (var g = 2000; g < 2100; g++) gaps[g] = NaN;
+      T.eq('S3 · a dropout does not move the answer', read(gaps).flowSign + ',' + read(turn(gaps)).flowSign, 'expected,opposite');
+      var keep = Float64Array.from(turn(flow(base))),
+        copy = keep.slice();
+      read(keep);
+      T.eq(
+        'S3 · the detector does not write to the flow',
+        keep.every(function (x, i) {
+          return x === copy[i];
+        }),
+        true
+      );
+
+      // The night: an `opposite` session leaves the ratio, stays in the rate, and the count says so.
+      function pool(sign, reason, count, ie) {
+        var p = {
+          pressureMaskOn: [8],
+          epapMaskOn: [],
+          leakMaskOn: [],
+          rrMaskOn: [],
+          tvMaskOn: [],
+          mvMaskOn: [],
+          snMaskOn: [],
+          flMaskOn: [],
+          nApnea: 0,
+          nOA: 0,
+          nCA: 0,
+          nH: 0,
+          nRE: 0,
+          pbSec: 0,
+          pbObserved: false,
+          eveObserved: true,
+          maskOnLatency: 1,
+          usageHours: 2,
+          durSec: 7200,
+          breathCount: count,
+          breathMaskOnSec: 7200,
+          ieRatio: ie,
+          flowSign: sign,
+          flowSignReason: reason
+        };
+        return { _pool: p };
+      }
+      var OK = pool('expected', null, 1800, 0.5),
+        OP = pool('opposite', 'flow-sign-opposite', 1500, null),
+        UN = pool('unknown', 'flow-sign-no-pause', 1800, 0.5),
+        N1 = D.nightMetrics([OK, OP]),
+        N2 = D.nightMetrics([OP, OP]),
+        N3 = D.nightMetrics([OK, UN]),
+        N0 = D.nightMetrics([OK, OK]);
+      T.eq(
+        'S4 · one `opposite` session of two is counted, and only the other gives the ratio',
+        JSON.stringify([N1.flowSignSessions, N1.breathCount, N1.breathRate, N1.ieRatio]),
+        JSON.stringify([{ expected: 1, opposite: 1, unknown: 0 }, 3300, 13.8, 0.5])
+      );
+      T.eq(
+        'S4 · a night of only `opposite` sessions gives a rate and no ratio',
+        JSON.stringify([N2.breathCount, N2.breathRate, N2.ieRatio, N2.breathRateReason]),
+        JSON.stringify([3000, 12.5, null, null])
+      );
+      T.eq('S4 · an `opposite` session puts no reason in the list for `unknown`', JSON.stringify(N1.flowSignUnknownReasons), '[]');
+      T.eq('S4 · an `unknown` session names its reason', JSON.stringify(N3.flowSignUnknownReasons), '["flow-sign-no-pause"]');
+
+      var F = env.CpapFusion;
+      if (F && typeof F.cpapFullMetricsTable === 'function') {
+        var table = function (n) {
+          return F.cpapFullMetricsTable({ t0Ms: Date.UTC(2026, 0, 10, 22, 0), nSessions: 2, metrics: n, sessions: [{ t0Ms: Date.UTC(2026, 0, 10, 22, 0), metrics: {} }] });
+        };
+        T.eq('S4 · the rate row of the table names the `opposite` sessions', table(N1).split('device RR; in 1 of 2 sessions the flow looks upside down').length - 1, 1);
+        T.eq('S4 · …and so does the I:E row', table(N1).split('time ratio; no ratio from 1 of 2 sessions, the flow looks upside down').length - 1, 1);
+        T.ok('S4 · CONTROL · a night without one adds no text', !/upside down/.test(table(N3)), '');
+      } else T.skip('CpapFusion.cpapFullMetricsTable reachable', 'cpapdex-fusion.js not co-loaded into env');
+
+      if (!R || typeof R.ventCard !== 'function') {
+        T.skip('CpapRender.ventCard reachable', 'cpapdex-render.js not co-loaded into env');
+        return;
+      }
+      var card = function (m) {
+        return R.ventCard({ metrics: m, sessions: [] });
+      };
+      var both2 = 'the flow looks upside down, or the machine gives short breaths with an even expiration';
+      T.eq('S5 · an `opposite` night names both causes on both tiles', card(N2).split(both2).length - 1, 2);
+      T.eq('S5 · …the ratio says that nothing was turned over', card(N2).split('No ratio from 2 of 2 sessions: ' + both2 + '. CPAPDex did not turn the flow over').length - 1, 1);
+      T.eq('S5 · …and the rate says what an upside-down flow does to it', card(N1).split('In 1 of 2 sessions ' + both2 + '. If it is upside down, this rate can be too high').length - 1, 1);
+      T.ok('S5 · an `unknown` session puts no note on the page', !/upside down|direction of the flow/.test(card(N3)), card(N3));
+      T.ok('S5 · CONTROL · a night of `expected` sessions says nothing', !/upside down|direction of the flow/.test(card(N0)), card(N0));
+      T.ok('S5 · CONTROL · an export from before the check says nothing', !/upside down|direction of the flow/.test(card({ breathRate: 15, ieRatio: 0.5 })), '');
+
+      // The key is in each session of an export, so a session without it comes from an older export.
+      function session(f) {
+        var press = new Float32Array(100).fill(8),
+          clock = { t0Ms: Date.UTC(2026, 0, 10, 22, 0) },
+          set = { PLD: { clock: clock, recordsRead: 10, recDurSec: 40, numRecords: 10, truncated: false, signals: { Press: { data: press, fs: 0.25, _spr: 10, _w: 100 } } } };
+        if (f) set.BRP = { clock: clock, recordsRead: 10, recDurSec: 40, numRecords: 10, signals: { Flow: { data: Float32Array.from(f), fs: FS, _spr: 1000, _w: f.length } } };
+        return D.buildSessionFromEdf(set, {}).metrics;
+      }
+      var plain = flow(base);
+      [
+        ['a plain flow', session(plain), ['expected', null]],
+        ['a flow turned over', session(turn(plain)), ['opposite', 'flow-sign-opposite']],
+        ['a sine', session(flow(ask[0][1])), ['unknown', 'flow-sign-no-pause']],
+        ['no flow channel', session(null), [null, 'no flow channel']]
+      ].forEach(function (c) {
+        T.eq('S6 · ' + c[0] + ' states its sign and reason in the session', JSON.stringify([c[1].flowSign, c[1].flowSignReason]), JSON.stringify(c[2]));
+      });
+    });
+
     /* Tern #25970, CI-1 to CI-3: what CPAPDex takes from an OxyDex or an ECGDex export. */
     group('CPAPDex co-import — one ODI, one overlap limit and a chance level', 'cpapdex-coimport · cpapdex-fusion · cpapdex-render · concordance · chance-level · absence', function (T) {
       var CN = env.CpapCoimport,

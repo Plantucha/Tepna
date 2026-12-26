@@ -543,7 +543,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; Flow-derived breath rate, compared with the device rate only"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">I:E Ratio</span><span class="mf">Inspiratory:Expiratory Time Ratio</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Ratio of inspiratory to expiratory flow time per breath. Shifts can reflect airway resistance or expiratory effort; method-dependent.</p><div class="fb"><div class="fl">Formula</div><div class="ft">I:E = inspiratory flow time / expiratory flow time</div></div><div class="no-norm-note">Typical ~1:2 at rest; relative, method-dependent.</div>
+  <p class="md">Ratio of inspiratory to expiratory flow time per breath. Shifts can reflect airway resistance or expiratory effort; method-dependent.</p><p class="md">CPAPDex checks the direction of the flow from the shape of the breaths. When the flow looks upside down, or the machine gives short breaths with an even expiration, it gives no ratio. It does not turn the flow over. The check needs a clear pause and a slow end of expiration, so on many nights it cannot tell. The ratio then stays, and the export says <code>unknown</code> with the reason in <code>flowSignReason</code>.</p><div class="fb"><div class="fl">Formula</div><div class="ft">I:E = inspiratory flow time / expiratory flow time</div></div><div class="no-norm-note">Typical ~1:2 at rest; relative, method-dependent.</div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; Inspiratory/expiratory flow-time ratio, method-dependent"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
