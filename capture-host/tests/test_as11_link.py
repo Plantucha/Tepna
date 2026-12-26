@@ -281,15 +281,50 @@ def test_a_CORRUPT_FRAME_DOES_NOT_WEDGE_THE_STREAM():
         assert r[2] == b"", "the remainder must exclude everything skipped, so the caller can trim"
 
 
-def test_a_payload_failure_skips_THE_WHOLE_FRAME_not_four_bytes():
-    """The header verified, so `length` is trustworthy and the frame boundary is KNOWN. Rescanning from
-    +4 would hunt a sync word inside payload bytes — and a payload that happens to contain the sync
-    word would then be re-parsed as a frame. One report, not several."""
+def test_a_payload_failure_is_ONE_report_when_its_payload_holds_sync_words():
+    """The search goes on inside the bad frame, and each sync word there is no frame: its header does not
+    verify. The frame is one fault on the link, so it is one report, not several."""
     good = L.fig_frame(L.VCID_PLAIN_TX, struct.pack("<I", L.FIG_SYNC) * 3)
     seen = []
     r = L.fig_unframe(_corrupt(good, len(good) - 1) + good, on_bad_crc=seen.append)
     assert seen == ["payload"], f"expected one report, got {seen}"
     assert r is not None and r[1] == struct.pack("<I", L.FIG_SYNC) * 3
+
+
+@pytest.mark.parametrize("lost", [1, 4, 20, 60])
+def test_a_frame_that_lost_bytes_does_not_take_the_next_good_frame_with_it(lost):
+    """The length in the header is what the machine sent. When `lost` bytes did not arrive, the next frame
+    starts inside that length, and a skip of the stated length removed it too."""
+    one, two, three = (L.fig_frame(L.VCID_PLAIN_TX, bytes([i]) * 64) for i in (1, 2, 3))
+    cut = one[: L.FIG_HEADER_LEN + 2] + one[L.FIG_HEADER_LEN + 2 + lost :]
+    seen = []
+    got, rest = [], cut + two + three
+    for _ in range(2):
+        _vcid, payload, rest = L.fig_unframe(rest, on_bad_crc=seen.append)
+        got.append(payload[:1])
+    assert (got, rest, seen) == ([b"\x02", b"\x03"], b"", ["payload"])
+
+
+def test_a_bad_frame_after_a_reported_one_is_reported_too():
+    """The quiet range ends with the stated length of the first bad frame."""
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    seen = []
+    r = L.fig_unframe(
+        _corrupt(good, len(good) - 1) + _corrupt(good, 5) + _corrupt(good, len(good) - 1) + good, on_bad_crc=seen.append
+    )
+    assert (r[1], seen) == (b"hello", ["payload", "header", "payload"])
+
+
+def test_a_bad_frame_inside_the_length_of_a_cut_one_does_not_shorten_the_quiet_range():
+    """The first frame lost 40 bytes, so its length reaches past the second one, which is bad and short. The
+    sync word behind the second one still lies in the first length, so it is no new report."""
+    first = L.fig_frame(L.VCID_PLAIN_TX, b"a" * 200)[: L.FIG_HEADER_LEN + 100]
+    second = _corrupt(L.fig_frame(L.VCID_PLAIN_TX, b"bb"), L.FIG_HEADER_LEN)
+    junk = struct.pack("<I", L.FIG_SYNC) + b"\0" * 78
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    seen = []
+    r = L.fig_unframe(first + second + junk + good, on_bad_crc=seen.append)
+    assert (r[1], seen) == (b"hello", ["payload"])
 
 
 def test_the_callback_is_OPTIONAL_and_verification_still_happens_without_it():
