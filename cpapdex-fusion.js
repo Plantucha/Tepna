@@ -678,7 +678,6 @@
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
-  /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
   /* Board #26395 — the events off the mask, in words, for each place that prints the AHI. An index
      of 0 keeps its value when the device scored events off the mask, so the count stands beside it. A
      RERA is never in the AHI, so it has its own count. An older export carries the total alone. */
@@ -694,6 +693,7 @@
     return parts.join(' and ') + ' off the mask, not in the index';
   }
 
+  /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
   function _band(id, val) {
     var R = global.CpapRegistry,
       b = R && R.bandOf ? R.bandOf(id, val) : 'neutral';

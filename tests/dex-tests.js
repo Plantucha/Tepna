@@ -110602,6 +110602,31 @@
         var sum = CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0 }, metrics: offH.metrics }] });
         T.eq('CD-3 · the review summary states it at the finding and at the tile', has(sum), 2);
         T.ok('CD-2 · the tile states the minutes when the flow covers fewer', /over 120 of 180 min mask-on/.test(CR.ventCard(nHalf)));
+        /* Tern #27216 — a dash with no cause, and a number under the badge of a different metric. */
+        var evCard = function (reason, v) {
+          var n = D.buildNight([clean]);
+          n.metrics.reraIndex = v;
+          n.metrics.reraIndexReason = reason;
+          return CR.residualCard(n);
+        };
+        [
+          ['rera-capability-unwitnessed', 'no daily summary shows that this device scores RERA'],
+          ['device-rera-absent', 'the daily summary holds no RERA value for this night'],
+          ['device-rera-above-zero', 'the daily summary counts RERA events that the event file does not hold']
+        ].forEach(function (p) {
+          var h = evCard(p[0], null);
+          T.ok('the RERA tile gives a sentence for ' + p[0], h.indexOf(p[1]) > 0 && h.indexOf('(' + p[0] + ')') > 0);
+        });
+        T.ok('a RERA index of 0 states no refusal', !/RERA value for this night|scores RERA/.test(evCard(null, 0)));
+        var MR = env.MetricRegistry,
+          recBadge = env.CpapRegistry && env.CpapRegistry.evBadge ? env.CpapRegistry.evBadge('recordedHours') : '';
+        T.ok('the recordedHours badge resolves', recBadge.length > 0 && !!MR);
+        T.eq('the live usage tile puts the recordedHours badge before the recorded hours', CR.renderKPIs(offH).split(recBadge + offH.therapyHours.toFixed(1) + ' h recorded').length - 1, 1);
+        var noUse = D.buildNight([clean]);
+        noUse.metrics.usageReason = 'no-pressure-channel';
+        T.eq('…and so does the tile that refuses the usage', CR.renderKPIs(noUse).split(recBadge + noUse.therapyHours.toFixed(1) + ' h recorded').length - 1, 1);
+        noUse.therapyHours = null;
+        T.ok('no recorded hours, no badge and no dash in the note', !/h recorded/.test(CR.renderKPIs(noUse)));
         T.eq('CD-6 · the hour bars and the index drop the same events', [CR.ahiByHourBuckets(D.buildNight([last])).offMask, CR.ahiByHourBuckets(D.buildNight([after])).offMask], [0, 1]);
         T.ok('CD-2 · a full cover states nothing', !/min mask-on/.test(CR.ventCard(D.buildNight([mk({ sec: 2 * H })]))));
       }

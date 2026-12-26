@@ -88,7 +88,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
   var KPI_CLS = { ok: 'good', warn: 'warn', bad: 'bad', neutral: 'neutral' };
 
   /* ── tiles ──────────────────────────────────────────────────────────────── */
-  function kpiTile(id, valHtml, statusSev, sub) {
+  /* `sub` is escaped, so a badge cannot go inside it. A second number there takes its own id: `tailId`
+     places that badge, and `tail` is the escaped text that follows it. The review page does the same. */
+  function kpiTile(id, valHtml, statusSev, sub, tailId, tail) {
     return (
       '<div class="kpi ' +
       (KPI_CLS[statusSev] || 'neutral') +
@@ -104,7 +106,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '<div class="kpi-label">' +
       esc(lbl(id)) +
       '</div>' +
-      (sub ? '<div class="kpi-sub">' + esc(sub) + '</div>' : '') +
+      (sub || tail ? '<div class="kpi-sub">' + esc(sub || '') + (tail ? evBadge(tailId) + esc(tail) : '') + '</div>' : '') +
       '</div>'
     );
   }
@@ -185,6 +187,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
        night that carried no lane. The absence of a lane, a set of runs this reader cannot place, a
        denominator that was never measured and a mask that was never on are four different facts. */
     'no-eve-lane': 'the recording carries no event channel, so no event was scored',
+    /* The three refusals of the RERA index. No RERA mark is not a zero: the device must show that it
+       scores RERA, and its own daily value for the night must be 0. */
+    'rera-capability-unwitnessed': 'no RERA was marked, and no daily summary shows that this device scores RERA',
+    'device-rera-absent': 'no RERA was marked, and the daily summary holds no RERA value for this night',
+    'device-rera-above-zero': 'the daily summary counts RERA events that the event file does not hold for the time on the mask',
     'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
     'csl-clock-absent-session-start-used': 'the Cheyne-Stokes file states no start time, so its spans are placed as if it started with the therapy file',
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
@@ -358,9 +365,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
           night.nSessions +
           ' session' +
           (night.nSessions === 1 ? '' : 's') +
-          ' unmeasured \u00b7 ' +
-          fnum(night.therapyHours, 1) +
-          ' h recorded'
+          ' unmeasured' +
+          (night.therapyHours != null ? ' \u00b7 ' : ''),
+        'recordedHours',
+        night.therapyHours != null ? fnum(night.therapyHours, 1) + ' h recorded' : ''
       );
     /* The measured arm draws the POOLED MASK-ON figure and grades the 4 h adherence line on it.
        `night.therapyHours` sums the sessions' WALL spans, so it answered this label with the
@@ -370,7 +378,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
         'usageHours',
         fband('usageHours', nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
         bandOf('usageHours', nm.usageHours),
-        night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' + fnum(night.therapyHours, 1) + ' h recorded' : '')
+        night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' : ''),
+        'recordedHours',
+        night.therapyHours != null ? fnum(night.therapyHours, 1) + ' h recorded' : ''
       );
     out += kpiTile('medianPressure', fnum(nm.medianPressure, 1) + '<span class="kpi-u">cmH₂O</span>', 'neutral', (s0.mode || '—') + ' · p95 ' + fnum(nm.p95Pressure, 1));
     /* ∅ The KPI carries the same gap as the card below it (Tern batch 130 F2): the pooled figure
@@ -806,7 +816,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       metricTile('obstructiveIndex', fband('obstructiveIndex', nm.obstructiveIndex, 2), bandOf('obstructiveIndex', nm.obstructiveIndex)) +
       metricTile('centralIndex', fband('centralIndex', nm.centralIndex, 2), bandOf('centralIndex', nm.centralIndex)) +
       metricTile('hypopneaIndex', fband('hypopneaIndex', nm.hypopneaIndex, 2), bandOf('hypopneaIndex', nm.hypopneaIndex)) +
-      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral') +
+      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral', nm.reraIndex == null ? _cpReason(nm.reraIndexReason) || null : null) +
       metricTile(
         'periodicBreathingPct',
         fband('periodicBreathingPct', nm.periodicBreathingPct, 2),
