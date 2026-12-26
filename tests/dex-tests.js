@@ -78172,6 +78172,170 @@
       }
     });
 
+    /* HF-1 (Tern #26885, #26891) · the frame road of `ECGDex.compute` built the record again from a key
+       list, so the gaps, the counter and the blanking spans of the parse did not reach the result. The
+       REAL adapter makes each frame here. Made-up input only: 30 min at 130 Hz from 22:00:00, and the
+       settle floor opens the first window at 22:02:20. */
+    group('ECGDex frame road carries the parsed record of the adapter', 'ecgdex-dsp · polar-h10-ecg · frame-record · blanking-run · absence · ∅', function (T) {
+      var E = env.ECGDSP,
+        SA = env.SignalAdapters,
+        K = env.DexKernel;
+      if (!E || !SA || !K || typeof E.computeResult !== 'function' || typeof SA.byId !== 'function') {
+        T.ok('ECGDSP, SignalAdapters and DexKernel available', false, 'not loaded');
+        return;
+      }
+      var ad = SA.byId('polar-h10-ecg'),
+        FS = 130,
+        DUR = 1800,
+        T0 = Date.UTC(2026, 0, 2, 22, 0, 0);
+      var seed = 7;
+      var rnd = function () {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      var y = new Float64Array(DUR * FS);
+      for (var z = 0; z < y.length; z++) y[z] = 24 * (rnd() - 0.5);
+      for (var bt = 0.5; bt < DUR - 1; bt += 1 + 0.06 * (rnd() - 0.5))
+        [
+          [0, 0.011, 1000],
+          [-0.028, 0.009, -120],
+          [0.26, 0.045, 220]
+        ].forEach(function (w) {
+          for (var i = Math.max(0, Math.floor((bt + w[0] - 4 * w[1]) * FS)); i < Math.min(y.length, (bt + w[0] + 4 * w[1]) * FS); i++) {
+            var u = (i / FS - bt - w[0]) / w[1];
+            y[i] += w[2] * Math.exp((-u * u) / 2);
+          }
+        });
+      var iso = function (ms) {
+        return new Date(ms).toISOString().slice(0, 23);
+      };
+      /* o.holes [[from, to]] seconds with no row · o.blank [from, seconds] a held value · o.noCounter */
+      var file = function (o) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
+          k = 0,
+          first = null,
+          nb = 0;
+        for (var i = 0; i < y.length; i++) {
+          var s = i / FS;
+          if (
+            (o.holes || []).some(function (h) {
+              return s >= h[0] && s < h[1];
+            })
+          )
+            continue;
+          var v = Math.round(y[i]);
+          if (o.blank && s >= o.blank[0] && s < o.blank[0] + o.blank[1]) {
+            if (first === null) first = k;
+            nb++;
+            v = 300;
+          }
+          L.push(iso(T0 + s * 1000) + ';' + (o.noCounter ? '' : String(800000000 + Math.floor(s)) + String(Math.round((s % 1) * 1e9)).padStart(9, '0')) + ';' + (s * 1000).toFixed(3) + ';' + v);
+          k++;
+        }
+        var runs = o.blank
+          ? [
+              '# stream=ecg rule=stuck min_run=30 merge_gap_max=4 total_runs=1 examined=' + k,
+              'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule',
+              iso(T0 + o.blank[0] * 1000) + ';ecg;300;' + first + ';' + nb + ';' + o.blank[1] * 1000 + ';1;stuck'
+            ].join('\n')
+          : null;
+        return { text: L.join('\n') + '\n', runs: runs };
+      };
+      var look = function (r) {
+        var x = E.buildNodeExport(r, { kernel: K, rich: true });
+        return {
+          x: x,
+          r: r,
+          opens: r.epochs
+            .map(function (e) {
+              return iso(E.epochMs ? E.epochMs(r, e) : T0 + e.startSec * 1000).slice(14, 19);
+            })
+            .join(' '),
+          refused: r.epochsRefused
+            .map(function (e) {
+              return iso(T0 + Math.round(e.tMin * 60) * 1000).slice(14, 19) + ' ' + e.reason; // `tMin` holds four decimals
+            })
+            .join(', ')
+        };
+      };
+      var both = function (o) {
+        var f = file(o);
+        var frame = ad.parse(f.text, { files: ['H10_ECG.txt'], companions: f.runs ? { runs: f.runs } : null });
+        return { frame: frame, a: look(E.computeResult(f.text, { kernel: K, runsText: f.runs })), b: look(E.computeResult(frame, { kernel: K })) };
+      };
+      var same = function (name, p) {
+        T.eq(name + ' · the two roads open the same windows', p.b.opens, p.a.opens);
+        T.eq(name + ' · …refuse the same windows for the same reasons', p.b.refused, p.a.refused);
+        T.eq(name + ' · …and publish the same coverage segments', JSON.stringify(p.b.x.recording.coverage || null), JSON.stringify(p.a.x.recording.coverage || null));
+        T.eq(name + ' · …the same end stamp, RMSSD and SDNN', [p.b.r.endEpochMs, p.b.r.rmssd, p.b.r.sdnn], [p.a.r.endEpochMs, p.a.r.rmssd, p.a.r.sdnn]);
+        T.eq(name + ' · …and the same timing block', JSON.stringify(p.b.x.recording.timing), JSON.stringify(p.a.x.recording.timing));
+      };
+
+      var clean = both({});
+      same('no hole', clean);
+      T.eq('no hole · five windows from 02:20', clean.b.opens, '02:20 07:20 12:20 17:20 22:20');
+      T.ok('no hole · a file with a host stamp column is not told that it has none', !/no host stamp column/.test(JSON.stringify(clean.b.x)));
+      T.ok('the record is not an enumerable key of the frame', Object.keys(clean.frame).indexOf('parsedRec') < 0 && !!clean.frame.parsedRec);
+      T.ok('the record is a copy, so the result does not write on the parse', clean.frame.parsedRec.source === 'file' && clean.b.r !== clean.frame.parsedRec);
+
+      var two = both({
+        holes: [
+          [300, 420],
+          [900, 1200]
+        ]
+      });
+      same('two holes', two);
+      T.eq('two holes · the last window stands at its own clock time', two.b.opens.slice(-5), '22:20');
+      T.eq('two holes · three segments', two.b.x.recording.coverage && two.b.x.recording.coverage.segments.length, 3);
+
+      /* The blanked minute is at 20:00, so the window that opens at 17:20 is the one to refuse. The
+         sample index alone puts the minute 5 min early. */
+      var hb = both({ holes: [[600, 900]], blank: [1200, 60] });
+      same('a hole and then a blanked minute', hb);
+      T.ok('a hole and then a blanked minute · the blanked window refuses', /17:20 blanking-run/.test(hb.b.refused), hb.b.refused);
+      T.ok('…and the window before it does not', hb.b.refused.split('blanking-run').length === 2 && !/12:20 blanking-run/.test(hb.b.refused), hb.b.refused);
+      var hbi = both({ holes: [[600, 900]], blank: [1200, 60], noCounter: true });
+      T.ok('…also on the index axis, for a file with a blank counter', /17:20 blanking-run/.test(hbi.a.refused) && !/12:20 blanking-run/.test(hbi.a.refused), hbi.a.refused);
+
+      /* The blank ends where a hole opens, and the hole ends inside the window that opens at 17:20.
+         The blank is over before that window, so the window keeps its figures. */
+      var bh = both({ blank: [900, 60], holes: [[960, 1080]] });
+      T.eq('a blank that ends at a hole refuses its own window only', bh.a.refused, '12:20 blanking-run');
+      var bhi = both({ blank: [900, 60], holes: [[960, 1080]], noCounter: true });
+      T.eq('…also on the index axis', bhi.a.refused, '12:20 blanking-run');
+
+      /* THE IDENTITY CHECK. A later step gives the frame other samples, and the record of the old ones
+         stays on it. The record must not win. */
+      var swapped = Object.assign({}, two.frame, { samples: clean.frame.samples });
+      Object.defineProperty(swapped, 'parsedRec', { value: two.frame.parsedRec, enumerable: false });
+      var sw = look(E.computeResult(swapped, { kernel: K }));
+      T.eq('replaced samples · the analysis reads the samples of the frame', sw.r.int16.length, clean.frame.samples.length);
+      T.ok('…and no coverage from the old record', !sw.x.recording.coverage);
+
+      /* A frame with no record: null with a reason, never an empty list or a zero. */
+      var bare = look(E.computeResult(Object.assign({}, two.frame), { kernel: K }));
+      T.eq('a frame without its record · blanking is null', bare.x.recording.validity.blankingSpans, null);
+      T.ok('…with a reason that names the missing record', /without its parsed record/.test(String(bare.x.recording.validity.blankingSpansReason)));
+      T.eq('…the resync count is null', bare.x.recording.timing.resyncs, null);
+      T.ok('CONTROL · a frame with its record gives no such reason', !/without its parsed record/.test(JSON.stringify(two.b.x)));
+
+      /* The keys that a later step adds to the frame still reach the result. */
+      var added = clean.frame;
+      added.deviceRR = [{ tMs: T0 + 1000, rr: 1000 }];
+      added.deviceHR = [{ tMs: T0 + 1000, hr: 60 }];
+      var ra = E.computeResult(added, { kernel: K });
+      T.ok('an added deviceRR reaches the result', !!ra.deviceRR && ra.deviceRR.length === 1);
+      T.ok('an added deviceHR reaches the result', !!ra.deviceHR && ra.deviceHR.length === 1);
+
+      /* A sample that is not a number becomes 0 in a 16-bit array, and 0 is a legal sample. */
+      var holed = Float32Array.from(clean.frame.samples);
+      for (var q = 600 * FS; q < 660 * FS; q++) holed[q] = NaN;
+      holed[1100 * FS] = Infinity;
+      var nf = look(E.computeResult({ samples: holed, fs: FS, t0Ms: T0 }, { kernel: K }));
+      T.eq('samples that are not finite refuse their windows by their own name', nf.refused, '07:20 non-finite-samples, 17:20 non-finite-samples');
+      T.eq('CONTROL · the same frame with finite samples refuses none', look(E.computeResult({ samples: Float32Array.from(clean.frame.samples), fs: FS, t0Ms: T0 }, { kernel: K })).refused, '');
+    });
+
     group('ECGDex parseECG reshape carries every field the timing resolver publishes', 'ecgdex-dsp · timing-reshape · export-boundary', function (T) {
       /* `parseECG` does not return `ecgTimingResolve`'s object — it copies a FIXED LIST of keys out of
          it. A field added to the resolver is therefore INERT until it is named again in that literal,

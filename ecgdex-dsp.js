@@ -2859,7 +2859,8 @@
          window after it. Precedence is deliberate and NAMES THE REAL STATE (§∅): a seam is the harder
          discontinuity, a blanking run the next, and `too-few-beats` must never be borrowed to report
          either — a borrowed reason that happens to fire is the defect that ruling exists to prevent. */
-      const blankHere = _blanks.some((b) => b.t0 < w1 && w0 < b.t1);
+      const blankHit = _blanks.find((b) => b.t0 < w1 && w0 < b.t1);
+      const blankHere = blankHit !== undefined;
       /* Rounded ONCE, to the three decimals the row publishes, and the refusal reads that number:
          a sum of equal 0.3 values divides to 0.29999999999999993, so the raw mean would convict a
          window whose printed quality sits at the floor. */
@@ -2876,7 +2877,7 @@
            window the detector DID enter. A seam or a blanking run still wins the name, because each is
            the harder statement about the same window. */
         if (refusedOut) {
-          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+          const reason = seamHere ? 'clock-seam' : blankHit ? blankHit.reason || 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
           const row = { tMin: +(w0 / 60).toFixed(4), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
@@ -5005,20 +5006,40 @@
     const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
     const _blankGaps =
       beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
-    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
-    function _foldToBeatSec(sample) {
+    /** @param {number} sample @param {number} upTo the last sample whose gaps count @returns {number} second on the folded beat axis `tt` */
+    function _foldToBeatSec(sample, upTo) {
       let dead = 0;
       for (const g of _blankGaps) {
-        if (g.idx > sample) break;
+        if (g.idx > upTo) break;
         dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
       }
       return _axisBaseSec + sample / fs + dead;
+    }
+    /* ∅ THE COUNTER AXIS HAS ITS OWN ROAD. `tt` is then `devMsAt / 1000`, which spans a dropout by
+       itself, and `sample / fs` does not: with a 10 min hole before a blanked minute, the window
+       10 min EARLIER refused and the blanked one kept its figures. A span ends one step after its
+       last sample on both axes, so a hole that opens where the span ends stays out of it. The next
+       sample's own stamp is that end where it stands closer, so a span that ends on a window edge
+       does not reach the next window by a rounding. */
+    /** @param {{first:number, n:number}} b @returns {{t0:number, t1:number}} the span on the axis of `tt` */
+    function _spanToBeatSec(b) {
+      const end = b.first + b.n;
+      if (beatAxis === 'device-counter' && _devMsAt) {
+        const d0 = _devMsAt(b.first),
+          d1 = _devMsAt(end - 1),
+          d2 = end < int16.length ? _devMsAt(end) : null;
+        if (d0 != null && d1 != null && isFinite(d0) && isFinite(d1)) {
+          const step = d1 + _blankFoldStepMs;
+          return { t0: d0 / 1000, t1: (d2 != null && d2 < step ? d2 : step) / 1000 };
+        }
+      }
+      return { t0: _foldToBeatSec(b.first, b.first), t1: _foldToBeatSec(end, end - 1) };
     }
     const _blankSec = [];
     if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
       for (const b of rec.blankingSpans) {
         if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
-        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
+        _blankSec.push(Object.assign(_spanToBeatSec(b), b.reason ? { reason: b.reason } : null));
       }
     }
     const _rrOnly = _dropIv.some((v) => v) ? nn.filter((_, i) => !_dropIv[i]) : nn;
@@ -10269,6 +10290,20 @@
     return rec;
   }
 
+  /* ∅ A 16-BIT ARRAY STORES 0 FOR A SAMPLE THAT IS NOT A NUMBER, and 0 is a legal sample. The runs are
+     read before the change to 16 bits, and each one is a blanked span with its own reason. */
+  /** @param {ArrayLike<number>} s @returns {{first:number, n:number, reason:string}[]} */
+  function _nonFiniteRuns(s) {
+    const runs = [];
+    let open = null;
+    for (let i = 0; i < s.length; i++) {
+      if (Number.isFinite(s[i])) open = null;
+      else if (open) open.n++;
+      else runs.push((open = { first: i, n: 1, reason: 'non-finite-samples' }));
+    }
+    return runs;
+  }
+
   function parseECGText(text, opts) {
     // Whole-text entry point — UNCHANGED contract, kept for the browser and every existing caller.
     // It delegates so there is exactly ONE parse body: a second copy would drift, and the two would
@@ -12943,8 +12978,10 @@
       // ran ECGDex.parseECG — do NOT re-parse). Int16 is what analyze's SQI/rail checks expect, so coerce.
       var s = input.samples,
         N = s.length,
-        int16 = s instanceof Int16Array ? s : new Int16Array(N);
+        int16 = s instanceof Int16Array ? s : new Int16Array(N),
+        absentRuns = [];
       if (!(s instanceof Int16Array)) {
+        absentRuns = _nonFiniteRuns(s);
         for (var i = 0; i < N; i++) {
           var vv = Math.round(s[i]);
           int16[i] = vv > 32767 ? 32767 : vv < -32768 ? -32768 : vv;
@@ -12957,27 +12994,43 @@
       /* A frame that carries its parser's own label keeps it (Tern batch 162 F2): the H10 adapter
          passes `assumed` for a file with blank counters, and the rate stays the same 130. */
       var fsSource = input.fs != null ? (input.fsSource != null ? input.fsSource : 'caller') : 'assumed';
-      rec = {
-        int16: int16,
-        fs: fs,
-        fsSource: fsSource,
-        gaps: input.gaps || [],
-        t0Ms: input.t0Ms != null ? input.t0Ms : null,
-        offsetMin: input.offsetMin != null ? input.offsetMin : null,
-        source: _sourceTag(opts.source) ? opts.source : 'signal-frame',
-        durSec: N / (fs || 130),
-        deviceRR: input.deviceRR || null,
-        deviceHR: input.deviceHR || null,
-        deviceACC: input.deviceACC || null,
-        accFs: input.accFs || null,
-        /* THE SEAM SIDECAR, carried across the frame boundary by `polar-h10-ecg` (SEAM-SIDECAR-CONSUMPTION
-           §4). This branch rebuilds the rec from the frame, so a key the adapter carried and this rebuild
-           omitted would be a sidecar read and then discarded. `null` when the drop carried none, which
-           `_ecgSeamState` reads as 'no-seam-sidecar' — UNKNOWN, never a clean night. */
-        seamsSidecar: input.seamsSidecar || null,
-        recordedSeams: input.recordedSeams || null,
-        recordedSeamsReason: input.recordedSeamsReason || null
-      };
+      /* ── THE PARSED RECORD CROSSES THE FRAME BOUNDARY WHOLE (HF-1; PpgDex has the same rule) ─────
+         The H10 adapter ran `parseECG`, and this branch then built the record again from a fixed key
+         list. Each key outside the list was lost: `gaps`, `devMsAt`, `tMsAt`, `hostAxis`,
+         `blankingSpans`, `endEpochMs`. Made-up input: 50 min with a 20 min hole. The text road gave 6
+         windows and the last one opened at 22:42:20. The frame road gave 5, the last one at 22:22:20.
+         The adapter now sends the record beside `samples` (`parsedRec`).
+         THE RECORD WINS ONLY WHILE IT STILL DESCRIBES THE FRAME: the sample array is the same object,
+         and the rate and the start are the same values. A step that replaces one of them makes the
+         record a description of other samples. */
+      var pr = input.parsedRec;
+      var prSame = !!pr && pr.int16 === s && (input.fs == null || pr.fs === input.fs) && (input.t0Ms == null || pr.t0Ms === input.t0Ms);
+      if (prSame) rec = Object.assign({}, pr);
+      else {
+        /* ∅ A frame with no parsed record cannot know its holes or its blanking, so both are null and
+           the reason goes on the export. An empty list would say that a scan ran and found none. */
+        rec = {
+          int16: int16,
+          fs: fs,
+          fsSource: fsSource,
+          gaps: input.gaps || null,
+          t0Ms: input.t0Ms != null ? input.t0Ms : null,
+          offsetMin: input.offsetMin != null ? input.offsetMin : null,
+          durSec: N / (fs || 130),
+          blankingSpans: null,
+          blankingSpansReason: 'signal frame without its parsed record: holes, clock steps and blanking were not read',
+          seamsSidecar: input.seamsSidecar || null,
+          recordedSeams: input.recordedSeams || null,
+          recordedSeamsReason: input.recordedSeamsReason || null
+        };
+      }
+      // what the adapter, the orchestrator or the caller adds to the frame, on both roads
+      rec.source = _sourceTag(opts.source) ? opts.source : 'signal-frame';
+      rec.deviceRR = input.deviceRR || null;
+      rec.deviceHR = input.deviceHR || null;
+      rec.deviceACC = input.deviceACC || null;
+      rec.accFs = input.accFs || null;
+      if (absentRuns.length) rec.blankingSpans = (rec.blankingSpans || []).concat(absentRuns);
     } else if (input && input.int16 != null && input.fs != null) {
       rec = input; // already a parsed rec (app / synthetic / test path)
     } else {

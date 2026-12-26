@@ -126,6 +126,13 @@
         prov
       );
 
+      /* THE PARSED RECORD ITSELF CROSSES THE BOUNDARY (HF-1, the rule of the PPG adapters).
+         `ECGDex.compute()` uses it while `samples` is still the sample array of this record, so no key
+         of the parse is lost on this road. It is not enumerable: the record holds functions, and a
+         structured copy of the frame must not fail on it. A copy thus loses the record, and
+         `compute()` then says so. */
+      Object.defineProperty(frame, 'parsedRec', { value: rec, enumerable: false, writable: true, configurable: true });
+
       /* …AND THE SEAM SIDECAR'S PARSE CROSSES THE FRAME BOUNDARY, because `ECGDex.compute()` REBUILDS
          the analyze-rec from `samples` and drops anything this adapter does not carry — the §2(b)
          companion idiom below, applied to validity. Without these keys the sidecar read above would be

@@ -403,7 +403,7 @@
     if (!spans.length) return false;
     return global.ECGDSP.intersectsRun(spans, i0, len);
   }
-  /** @param {any} opt @returns {{first:number,n:number}[]} the runs, in SAMPLES as the box wrote them */
+  /** @param {any} opt @returns {{first:number,n:number,reason?:string}[]} the runs, in SAMPLES as the box wrote them */
   function _blankSpans(opt) {
     if (!Array.isArray(opt)) return [];
     return opt.filter((b) => b && Number.isFinite(b.first) && b.n > 0);
@@ -563,8 +563,10 @@
            a QT the device never recorded. Dropping the window silently left a trend whose gap a
            reader took for a quiet hour. The reason is the one the epoch engine already publishes. */
         const _ws0 = Math.round(w0 * fs);
-        if (_runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-          _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+        const _wl = Math.round(w1 * fs) - _ws0;
+        const _hit = _blank.find((b) => _runHit([b], _ws0, _wl));
+        if (_hit) {
+          _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: _hit.reason || 'blanking-run' });
           continue;
         }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);

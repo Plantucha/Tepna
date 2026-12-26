@@ -2361,6 +2361,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-interval-on-either-side': 'the ECG gave no measured interval, and the firmware wrote none',
     'clock-seam': 'the clock of the recording jumps',
     'blanking-run': 'the ECG signal is blank',
+    'non-finite-samples': 'the ECG holds samples that are not numbers',
     'no-beats': 'the ECG holds no beat',
     'too-few-beats': 'the ECG holds too few beats',
     'low-sqi': 'the ECG quality is too low',
