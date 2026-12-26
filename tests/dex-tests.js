@@ -8929,9 +8929,11 @@
 
       var rndSrc = (env.sources || {})['cpapdex-render.js'];
       if (rndSrc) {
-        ['pressure-lane-no-finite-sample', 'pressure-out-of-range', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'too-few-pressure-samples'].forEach(function (tok) {
-          T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
-        });
+        ['pressure-lane-no-finite-sample', 'pressure-out-of-range', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'leak-mask-gap-unpaired', 'too-few-pressure-samples'].forEach(
+          function (tok) {
+            T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
+          }
+        );
         T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureRangeReason/.test(rndSrc), 'the tile drops the reason');
       } else {
         T.skip('the render legs', 'cpapdex-render.js source not in this lane');
@@ -95306,6 +95308,38 @@
         ].join(),
         '[null,"leak-mask-gap-unpaired"],[null,"leak-mask-gap-unpaired"],[[[100,50],[200,10]],null]'
       );
+      // Tern #27447 — the times decide, not the flag, and the share takes the same guard as the runs.
+      var C = { continuity: 'C' },
+        TOUCH = [0, 60, 120, 180];
+      var share = function (pldOn, brpOn) {
+        var set = { PLD: edf(pldOn, [lc], pldOn ? {} : C), BRP: edf(brpOn, [pc], brpOn ? {} : C) };
+        var m = D.buildSessionFromEdf(set).metrics;
+        return ran(set) + ' ' + JSON.stringify([m.largeLeakPct, m.medianLeak, m.p95Leak, m.maxLeak, m.leakReason]);
+      };
+      var kept = ' [25,8,30,30,null]',
+        lost = '[null,"leak-mask-gap-unpaired"] [null,null,null,null,"leak-mask-gap-unpaired"]';
+      T.eq('two files with no gap keep the runs and the share', share(null, null), '[[[100,50],[200,10]],null]' + kept);
+      T.eq(
+        'records that touch in an EDF+D file keep them too',
+        [share(TOUCH, null), share(null, TOUCH), share(TOUCH, TOUCH)].join(),
+        Array(3)
+          .fill('[[[100,50],[200,10]],null]' + kept)
+          .join()
+      );
+      T.eq('the same gap in the two files keeps the pairs', share(GAP, GAP), '[[[100,20],[3720,30],[3800,10]],null]' + kept);
+      T.eq('a gap in one file gives no share and no runs, with one reason', [share(GAP, null), share(null, GAP)].join(), [lost, lost].join());
+      T.eq(
+        'gaps at other records or of another length do not pair',
+        [share(GAP, [0, 3660, 3720, 3780]), share(GAP, [0, 60, 7320, 7380]), share(GAP, [0, 3720, 3780, 3840]), share([5, 65, 125, 185], null)].join(),
+        [lost, lost, lost, lost].join()
+      );
+      T.eq(
+        'record times that are not readable in the mask file, or in the two files, do not pair',
+        [share(null, [0, 60, null, 180]), share([0, 60, null, 180], [0, 60, null, 180])].join(),
+        [lost, lost].join()
+      );
+      var own = D.buildSessionFromEdf({ PLD: edf(GAP, [lc, pc]) }).metrics;
+      T.eq('a mask of the same file keeps the share across a gap', JSON.stringify([own.largeLeakPct, own.leakReason]), '[25,null]');
       var gapped = F.cpapEvents(night([D.buildSessionFromEdf({ PLD: edf(GAP, [lc, pc]) })])).filter((e) => e.impulse === 'large_leak');
       T.eq('the event stands at the true time of the longest run', gapped.map((e) => (e.tMs - T0) / 1000 + ' ' + e.meta.nRuns + ' ' + e.meta.longestSec).join(), '3720 3 30');
     });

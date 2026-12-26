@@ -313,6 +313,15 @@
     }
     return { parts: parts, reason: null };
   }
+  /* Do the parts of two lanes stand at the same times, to half a cell of the first lane? A lane that
+     `_laneParts` could not place has no part, so it agrees with none. */
+  function _samePlaces(a, aFs, b, bFs) {
+    if (a.reason || a.parts.length !== b.parts.length) return false;
+    return a.parts.every(function (q, i) {
+      var w = b.parts[i];
+      return !(Math.abs(q.sec - w.sec) > 0.5 / aFs) && !(Math.abs(q.at / aFs - w.at / bFs) > 0.5 / aFs);
+    });
+  }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
      the PLD cadence, because nightMetrics CONCATENATES `pressureMaskOn` across sessions and a
@@ -2325,11 +2334,18 @@
        keeps the FINITE cells only, so a lane with no finite cell reaches every reader as empty and
        takes its own reason. A lane with some finite cells keeps its values, and the covered share
        travels beside them. */
-    var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
     var leakPlaced = leakCh ? _laneParts(set.PLD, leakCh.fs, leakCh.data.length) : null;
-    /* A mask from the BRP file pairs with the leak by cell index, and a time gap in one of the two
-       files breaks that pairing. */
-    if (leakPlaced && pressureSource === 'BRP' && (set.PLD.continuity === 'D' || set.BRP.continuity === 'D')) leakPlaced = { parts: [], reason: 'leak-mask-gap-unpaired' };
+    /* ∅ Tern #27447 — A MASK FROM THE BRP FILE PAIRS WITH THE LEAK BY CELL INDEX, so the pairing holds
+       only while the parts of the two files stand at the same times. A gap in one file alone moves
+       each later cell onto the wrong mask cell, and the share, the percentiles and the runs then all
+       count the wrong cells. The test reads the parts, not the `EDF+D` flag: records that touch
+       have no gap, and the same gap in the two files keeps the pairs. */
+    var leakGap = leakPlaced && pressureSource === 'BRP' && !_samePlaces(leakPlaced, leakCh.fs, _laneParts(set.BRP, brpPress.fs, brpPress.data.length), brpPress.fs);
+    var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    if (leakGap) {
+      leakPlaced = { parts: [], reason: 'leak-mask-gap-unpaired' };
+      leakPair = { values: [], reason: leakPlaced.reason };
+    }
     var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs, leakPlaced);
     var leakMaskOnAll = leakPair.values;
     var leakMaskOn = leakMaskOnAll.filter(function (v) {

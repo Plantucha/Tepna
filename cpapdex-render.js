@@ -168,6 +168,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'pressure-out-of-range': 'the pressure lane holds values that no therapy reaches, so its scale is wrong and nothing was read from it',
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
+    'leak-mask-gap-unpaired': 'the leak and the mask come from two files with different time gaps, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
     /* The nine tokens the flow-limitation lane, the snore lane and the event partition can write
        (Tern batch 191 S2 and S3). A lane's absence, its emptiness, a lane of only non-finite cells
