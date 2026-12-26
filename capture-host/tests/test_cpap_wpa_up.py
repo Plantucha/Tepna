@@ -99,6 +99,27 @@ def test_an_inherited_supplicant_can_still_associate(wpa, caplog):
     assert "rc=1 on wlan0 (nl80211: deinit ifname=wlan0)" in line
 
 
+def test_a_refused_address_is_no_join_and_the_radio_is_released(wpa, caplog):
+    """The function gave True here, and the later message said that the card could not be read."""
+    wpa.reply = lambda argv: wpa.completed(
+        2 if "addr" in argv else 0, "wpa_state=COMPLETED\n", "first\nRTNETLINK answers: Operation not permitted\n"
+    )
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is False
+    assert [c.argv[3] for c in wpa.calls] == ["start", "status", "addr", "stop"]
+    assert wpa.calls[-1].argv[4] == "wlan0"
+    (line,) = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert "wlan0 got no address (rc=2, RTNETLINK answers: Operation not permitted)" in line
+
+
+@pytest.mark.parametrize("said", ["RTNETLINK answers: File exists", "Error: ipv4: Address already assigned."])
+def test_an_address_that_is_already_there_is_a_join(wpa, caplog, said):
+    """An inherited supplicant can hold the address of the run before it."""
+    wpa.reply = lambda argv: wpa.completed(2 if "addr" in argv else 0, "wpa_state=COMPLETED\n", said + "\n")
+    assert ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0) is True
+    assert [c.argv[3] for c in wpa.calls] == ["start", "status", "addr"]
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
 def test_a_start_that_said_nothing_is_reported_as_no_output(wpa, caplog):
     wpa.reply = lambda argv: wpa.completed(1 if "start" in argv else 0, "", "")
     ch._wpa_up("wlan0", "ez Share", KEY, ch.WPA_ADDR, 1.0)

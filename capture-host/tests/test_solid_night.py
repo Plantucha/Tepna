@@ -11,6 +11,7 @@ import os
 
 import pytest
 
+import probe_night
 import solid_night as sn
 import solid_night_inputs as si
 from tests.test_verdict import js_validate
@@ -1307,6 +1308,64 @@ def _probe_night(devices, probe, settled=True):
     v = sn.compose(night="2026-09-20", settled=settled, devices=devices, evidence=EV, commit=SHA, at=AT, probe=probe)
     js_validate(v)
     return v
+
+
+def _with_verdict(tmp_path, status, reason, marker=None, audit=None):
+    night = tmp_path / "2026-11-15"
+    night.mkdir(exist_ok=True)
+    pb = {"tool": sn.TOOL, "commit": "700811f5"}
+    v = {"status": status, "reason": reason, "at": AT, "producedBy": pb, "result": None}
+    (night / sn.VERDICT_NAME).write_text(json.dumps(v))
+    if marker is not None:
+        probe_night.write_marker(str(night), on=marker, at="2026-11-15T21:00:00")
+    if audit is not None:
+        (night / "LOSS-AUDIT.json").write_text(json.dumps({"devices": {}, **audit}))
+    return str(night)
+
+
+NO_WEAR = "every expected device is NOT_APPLICABLE"
+MARKED = "probe night: declared by monitor toggle at 2026-11-15T21:00:00"
+IN_BAND = [{"from": "2026-11-15T21:00:00", "to": "2026-11-15T22:00:00", "end": "finished"}]
+
+
+@pytest.mark.parametrize(
+    "status, reason, marker, audit, words",
+    [
+        ("FAIL", "1 gap", True, None, ("not declared", "declared")),
+        ("PASS", "clean", None, {"probe_spans": IN_BAND}, ("not declared", "declared")),
+        ("NOT_APPLICABLE", NO_WEAR, True, None, ("not declared", "declared")),
+        ("NOT_APPLICABLE", MARKED, False, None, ("declared", "not declared")),
+        ("NOT_APPLICABLE", MARKED, None, None, ("declared", "not declared")),
+        ("NOT_APPLICABLE", MARKED, True, None, None),
+        ("NOT_APPLICABLE", NO_WEAR, None, None, None),
+        ("FAIL", "1 gap", False, None, None),
+        ("FAIL", "1 gap", None, {"probe_spans": []}, None),
+        ("UNKNOWN", sn.NOT_SETTLED, True, None, None),  # composed before the declaration was asked
+    ],
+)
+def test_DECLARATION_MOVED_re_judges_when_a_mark_comes_and_when_it_is_taken_back(
+    tmp_path, status, reason, marker, audit, words
+):
+    night = _with_verdict(tmp_path, status, reason, marker, audit)
+    want = words and sn.DECLARATION_MOVED.format(old=words[0], new=words[1])
+    assert sn.declaration_moved(night) == want
+    assert sn.rejudge_why(night, "700811f5", [H10_CFG]) == want, "same commit, and no device map to compare"
+
+
+def test_DECLARATION_MOVED_stands_down_with_no_verdict_and_CONVERGES_after_the_new_one(tmp_path):
+    night = _with_verdict(tmp_path, "FAIL", "1 gap", marker=True)
+    probe = sn._inputs.probe_declaration(night)
+    v = _probe_night({"H10": {"bands": {"continuity": _fail("87 s unattributed")}}}, probe)
+    with open(os.path.join(night, sn.VERDICT_NAME), "w", encoding="utf-8") as fh:
+        json.dump(v, fh)
+    assert v["status"] == "NOT_APPLICABLE" and sn.declaration_moved(night) is None
+    os.remove(os.path.join(night, sn.VERDICT_NAME))
+    assert sn.declaration_moved(night) is None, "no verdict yet: the first-verdict path composes it"
+
+
+def test_a_declaration_with_no_reason_is_still_read_back_as_a_probe_night():
+    v = _probe_night({"H10": {"bands": {"continuity": OK}}}, {"on": True})
+    assert v["reason"].startswith(probe_night.REASON_PREFIX)
 
 
 def test_a_declared_probe_night_is_not_applicable_ahead_of_a_failing_band():
