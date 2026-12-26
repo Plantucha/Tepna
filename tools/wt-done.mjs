@@ -18,7 +18,10 @@
  *      may go too (the branch on origin is the copy; the branch itself is never deleted). OPEN stays.
  *   2. the tree is CLEAN — `git status --porcelain` empty. Dirty ⇒ REFUSE and say what is dirty;
  *      per CLAUDE.md §👥.2 those files may be someone's only copy.
- *   3. the tree is IDLE — no process has its cwd inside it and none holds a file open there.
+ *      A `gh` call that FAILED is a state of its own, UNREAD, and it refuses under every flag: an
+ *      unread PR can be an open one (WD-1 of board #27423).
+ *   3. the tree is IDLE — no process has its cwd inside it, none holds a file open there, and none
+ *      names a path inside it as an argument (a program that runs from the tree with its cwd outside).
  *      MERGED + CLEAN DOES NOT MEAN IDLE, and that gap was nearly paid for: on 2026-09-07 a sweep of
  *      ten merged, clean trees included one where a peer had said 40 minutes earlier that a ~16-minute
  *      gate was running. It had finished, so nothing was lost — but every guard the tool had read
@@ -99,7 +102,8 @@ export function fetchMainOnce(runner = run, cache = MAIN_FETCH) {
 }
 
 export function parseWorktrees(porcelain) {
-  /* `git worktree list --porcelain` → [{path, branch}] — branch null for detached/bare. */
+  /* `git worktree list --porcelain` → [{path, branch}] — branch null for detached/bare. A locked tree
+     also carries `locked`, the reason text ('' when the lock gives none). */
   const out = [];
   let cur = null;
   for (const line of porcelain.split('\n')) {
@@ -108,6 +112,8 @@ export function parseWorktrees(porcelain) {
       cur = { path: line.slice(9), branch: null };
     } else if (line.startsWith('branch ') && cur) {
       cur.branch = line.slice(7).replace(/^refs\/heads\//, '');
+    } else if (cur && (line === 'locked' || line.startsWith('locked '))) {
+      cur.locked = line.slice(7);
     }
   }
   if (cur) out.push(cur);
@@ -122,6 +128,13 @@ export function parseWorktrees(porcelain) {
    forever; wired as a GUARD the same defect inverts — it refuses on nothing — so the fail-safe
    direction depends entirely on which way the check is pointed, and neither direction is correct.
    `/proc/<pid>/cwd` and `/proc/<pid>/fd/*` are readlinks to real kernel state and cannot self-match.
+
+   THE ARGUMENTS ARE READ AS PATHS, WHICH IS NOT A GREP (WD-3 of board #27423). A program started as
+   `node <tree>/tools/x.mjs` from another folder has its cwd outside, and node closes each module file
+   after the load, so cwd and fd both read idle and the removal killed the run at its next import. Each
+   argument is one NUL-separated word that must BE a path at or below the tree, so a sibling with a
+   longer name does not match. The self-match cannot occur, because the invocation is skipped first.
+   A path inside a longer word (`bash -c "cd <tree> && …"`) is not seen here; its child has the cwd.
 
    Returns `{ ok:true, users:[{pid, cmd}] }`, or `{ ok:false, why }` when the scan could not be made —
    which is UNKNOWN, not idle. An absence of evidence spent as evidence of absence is the shape that
@@ -182,13 +195,14 @@ export function usersOfPath(dir, { procRoot = '/proc', self = process.pid } = {}
       const f = fields(statOf(pid));
       if (f && f[2] === ownPgid) continue; // same shell job (a pipeline sibling), not a tenant
     }
-    let hit = false;
+    let cwd = null;
     try {
-      hit = under(readlinkSync(`${procRoot}/${pid}/cwd`));
+      cwd = readlinkSync(`${procRoot}/${pid}/cwd`);
     } catch {
-      continue; // process exited mid-scan, or is another user's
+      /* process exited mid-scan, or is another user's: its command line can still be readable */
     }
-    if (!hit) {
+    let hit = (cwd !== null && under(cwd)) || argvPaths(pid, procRoot, cwd).some(under);
+    if (!hit && cwd !== null) {
       try {
         for (const fd of readdirSync(`${procRoot}/${pid}/fd`)) {
           let tgt;
@@ -209,6 +223,28 @@ export function usersOfPath(dir, { procRoot = '/proc', self = process.pid } = {}
     if (hit) users.push({ pid: Number(pid), cmd: cmdlineOf(pid, procRoot) });
   }
   return { ok: true, users };
+}
+
+/* Each argument of a process as an absolute path, and the part after `=` of a `--flag=<path>` too. A
+   relative argument counts from the cwd of THAT process; with no readable cwd only an absolute one is
+   a path. An unreadable command line names nothing. */
+function argvPaths(pid, procRoot, cwd) {
+  let raw;
+  try {
+    raw = readFileSync(`${procRoot}/${pid}/cmdline`, 'utf8');
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const arg of raw.split('\0')) {
+    const eq = arg.indexOf('=');
+    for (const word of eq < 0 ? [arg] : [arg, arg.slice(eq + 1)]) {
+      if (!word) continue;
+      if (path.isAbsolute(word)) out.push(path.resolve(word));
+      else if (cwd !== null) out.push(path.resolve(cwd, word));
+    }
+  }
+  return out;
 }
 
 function cmdlineOf(pid, procRoot = '/proc') {
@@ -326,11 +362,19 @@ export function declaredConsumers(dir, { unitDirs = UNIT_DIRS, home = os.homedir
   return { ok: true, units: units.sort(), scanned: src.scanned };
 }
 
-export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbsent, pushed, landless, landedElsewhere, declared, ignored }) {
+export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbsent, pushed, landless, landedElsewhere, declared, ignored, prWhy, locked }) {
   /* Pure decision core, so the refusals are testable without a repo. `inUse` is the result of
      `usersOfPath`: omitted entirely means the caller did not scan (older callers keep working);
      `{ok:false}` means the scan FAILED, which refuses — unknown is not idle. */
   if (isMain) return { ok: false, why: 'holds main/master — never remove the primary checkout' };
+  /* UNREAD IS NOT "NO PR" (WD-1 of board #27423). A `gh` outage read as a branch with no PR, and
+     `--pushed` then removed the tree of an OPEN PR. No proof below may stand in for the answer, so
+     this refuses before each of them: the empty tree, --pushed and --landed alike. */
+  if (prState === 'UNREAD')
+    return { ok: false, why: `cannot read the PR state from GitHub (${prWhy || 'no reason given'}) — an unread PR can be an open one, so no flag applies; run again when gh answers` };
+  /* `locked` is the reason text of `git worktree lock`, and '' is a lock with no reason. Git refuses
+     to remove a locked tree, so the list must not offer it. */
+  if (typeof locked === 'string') return { ok: false, why: `LOCKED${locked ? ` (${locked})` : ''} — someone keeps this tree on purpose; \`git worktree unlock\` is for the owner of the lock` };
   /* READ BEFORE THE TRANSIENT FACTS, because a declared consumer is the durable one: dirt washes out
      at the next commit and a process exits, while a unit claims the tree at every firing. `declared`
      omitted entirely means the caller did not scan, so older callers keep their verdict text. */
@@ -401,7 +445,9 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
     const head = prState === null ? 'no PR and nothing to land' : `PR ${String(prState).toLowerCase()} and nothing to land`;
     return {
       ok: true,
-      why: `${head} — 0 commits ahead of origin/main, tree clean, ${landless.remoteRef ? 'branch on origin' : 'no branch on origin'}` + (inUse ? ' + idle' : '')
+      why:
+        `${head} — 0 commits ahead of origin/main, tree clean, ${landless.remoteRef === null ? 'the branches of origin were not read' : landless.remoteRef ? 'branch on origin' : 'no branch on origin'}` +
+        (inUse ? ' + idle' : '')
     };
   }
   /* ── THE WORK IS ON MAIN UNDER ANOTHER NAME (--landed) ───────────────────────────────────────
@@ -425,11 +471,22 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
   if (prState === null) {
     /* NAME THE STATE THAT WAS MEASURED. "cannot prove the work landed" alone does not say what work, and
        the flag hint is only true for a branch that IS on origin. */
-    const st = landless && typeof landless.commitsAhead === 'number' ? ` (${landless.commitsAhead} commit(s) ahead of origin/main; branch ${landless.remoteRef ? 'is' : 'is not'} on origin)` : '';
+    const st =
+      landless && typeof landless.commitsAhead === 'number'
+        ? ` (${landless.commitsAhead} commit(s) ahead of origin/main; ${landless.remoteRef === null ? 'the branches of origin could not be read' : `branch ${landless.remoteRef ? 'is' : 'is not'} on origin`})`
+        : '';
     /* OFFER A FLAG ONLY TO A TREE IT CAN HELP — the 2026-09-28 lesson, applied to the second flag:
        `--landed` is useless for a branch with nothing of its own and is the only answer for one whose
        commits exist nowhere on origin under this name. */
-    const hint = landless && landless.remoteRef ? ' — a pushed, PR-less branch: --pushed' : landless && landless.commitsAhead > 0 ? ' — work landed under another branch name: --landed' : '';
+    /* An unread origin (`null`) offers no flag: which one can help is not known. */
+    const hint =
+      landless && landless.remoteRef === null
+        ? ''
+        : landless && landless.remoteRef
+          ? ' — a pushed, PR-less branch: --pushed'
+          : landless && landless.commitsAhead > 0
+            ? ' — work landed under another branch name: --landed'
+            : '';
     return { ok: false, why: `no PR found for branch — cannot prove the work landed${st}${hint}` };
   }
   if (prState !== 'MERGED') return { ok: false, why: `PR is ${prState}, not MERGED` };
@@ -445,7 +502,7 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
      identifier proof answers the same question with content. Omitted ⇒ older callers unchanged. */
   if (addedAbsent && !(landedElsewhere && landedElsewhere.ok === true)) {
     if (addedAbsent.ok === false && addedAbsent.paths && addedAbsent.paths.length)
-      return { ok: false, why: `${addedAbsent.why}; commit them, move them to a branch, or prove the content landed: --landed` };
+      return { ok: false, why: `${addedAbsent.why}; commit them, move them to a branch, or prove the content landed: --landed${landedElsewhere ? ` (tried: ${landedElsewhere.why})` : ''}` };
     if (addedAbsent.ok === false) return { ok: false, why: `cannot prove this branch's added paths landed: ${addedAbsent.why}` };
   }
   /* ── A DATE IS NOT THE CONTENT QUESTION (row 2026-10-12-wt-done-tests-the-date-not-the-content) ──
@@ -497,13 +554,30 @@ export function namesRelated(branch, prHead) {
   return longName.startsWith(shortName);
 }
 
-function prByNumber(num) {
+/* EVERY `gh` CALL GOES THROUGH HERE (WD-1 of board #27423). `gh` finds the repository from its cwd, so
+   a call from outside a checkout failed, and each caller read that failure as "no PR". The cwd is now
+   REPO_ROOT, and a failure is `UNREAD` with its reason. `null` keeps ONE meaning: GitHub answered, and
+   the answer holds no PR. `runner` is injectable, so an outage can be planted without a network. */
+function firstLine(e) {
+  return String((e && e.stderr) || (e && e.message) || e)
+    .trim()
+    .split('\n')[0];
+}
+const NO_PR = { state: null, mergedAt: null, headRefName: null };
+const unread = (why) => ({ state: 'UNREAD', mergedAt: null, headRefName: null, why });
+function ghJson(args, runner = run) {
   try {
-    const js = JSON.parse(run('gh', ['pr', 'view', String(num), '--json', 'state,mergedAt,headRefName']));
-    return { state: js.state ?? null, mergedAt: js.mergedAt || null, headRefName: js.headRefName ?? null };
-  } catch {
-    return { state: null, mergedAt: null, headRefName: null };
+    return { ok: true, js: JSON.parse(runner('gh', args, { cwd: REPO_ROOT })) };
+  } catch (e) {
+    return { ok: false, why: firstLine(e) };
   }
+}
+
+export function prByNumber(num, runner = run) {
+  const r = ghJson(['pr', 'view', String(num), '--json', 'state,mergedAt,headRefName'], runner);
+  if (!r.ok) return unread(r.why);
+  if (!r.js || !r.js.state) return unread('gh returned no state for that PR');
+  return { state: r.js.state, mergedAt: r.js.mergedAt || null, headRefName: r.js.headRefName ?? null };
 }
 
 /* A RELAY TREE'S TIP IS THE MERGED PR'S HEAD, under a branch name that never reached origin (or no
@@ -518,24 +592,47 @@ export function prMatchingTip(prs, tip) {
   return hit ? { state: 'MERGED', mergedAt: hit.mergedAt || null, number: hit.number, headRefName: hit.headRefName ?? null } : null;
 }
 
-function prForTip(wtPath) {
-  try {
-    const tip = run('git', ['-C', wtPath, 'rev-parse', 'HEAD']).trim();
-    const js = JSON.parse(run('gh', ['pr', 'list', '--search', tip, '--state', 'merged', '--json', 'number,state,mergedAt,headRefOid,headRefName', '--limit', '5']));
-    return prMatchingTip(js, tip);
-  } catch {
-    return null; // gh unavailable reads as "no proof", never as merged
-  }
+const PR_FIELDS = 'number,state,mergedAt,headRefOid,headRefName';
+/* The run asks GitHub for one tip. The search API allows 30 calls a minute, so the list cannot. */
+export function searchTip(tip, runner = run) {
+  const r = ghJson(['pr', 'list', '--search', tip, '--state', 'merged', '--json', PR_FIELDS, '--limit', '5'], runner);
+  if (!r.ok) return unread(r.why);
+  if (!Array.isArray(r.js)) return unread('gh returned no list of PRs');
+  return prMatchingTip(r.js, tip) || NO_PR;
+}
+/* The list reads ONE batch of the newest merged PRs and applies the same equality test. An older PR is
+   outside the batch, so the list can say `keep` where the run finds the PR; it cannot say the reverse. */
+export const LIST_PR_BATCH = 1000;
+export function tipFinder(runner = run) {
+  let batch = null;
+  return (tip) => {
+    if (!batch) {
+      const r = ghJson(['pr', 'list', '--state', 'merged', '--limit', String(LIST_PR_BATCH), '--json', PR_FIELDS], runner);
+      batch = !r.ok ? unread(r.why) : Array.isArray(r.js) ? { prs: r.js } : unread('gh returned no list of PRs');
+    }
+    return batch.prs ? prMatchingTip(batch.prs, tip) || NO_PR : batch;
+  };
 }
 
-function prFor(branch) {
-  if (!branch) return { state: null, mergedAt: null };
+export function prFor(branch, runner = run) {
+  if (!branch) return NO_PR;
+  const r = ghJson(['pr', 'list', '--head', branch, '--state', 'all', '--json', 'state,mergedAt', '--limit', '1'], runner);
+  if (!r.ok) return unread(r.why);
+  if (!Array.isArray(r.js)) return unread('gh returned no list of PRs');
+  return r.js.length ? { state: r.js[0].state, mergedAt: r.js[0].mergedAt || null, headRefName: branch } : NO_PR;
+}
+
+/* The PR of a tree: by the name of its branch, then by its tip. A failed read of either is UNREAD. */
+function prOfTree(w, byTip) {
+  const pr = prFor(w.branch);
+  if (pr.state !== null) return pr;
+  let tip;
   try {
-    const js = JSON.parse(run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'state,mergedAt', '--limit', '1']));
-    return js.length ? { state: js[0].state, mergedAt: js[0].mergedAt || null } : { state: null, mergedAt: null };
-  } catch {
-    return { state: null, mergedAt: null }; // gh unavailable / offline reads as "cannot prove" → refuse, never as "merged"
+    tip = run('git', ['-C', w.path, 'rev-parse', 'HEAD']).trim();
+  } catch (e) {
+    return unread(`the tip of the tree could not be read: ${firstLine(e)}`);
   }
+  return byTip(tip);
 }
 
 /* COMMITS DATED AFTER THE MERGE, which is the one signal that survived measurement. Two cheaper
@@ -635,6 +732,16 @@ export function addedAbsentFor(wtPath, base = 'refs/remotes/origin/main', { fetc
 /* --pushed proof: every local commit of the worktree's branch is contained in origin/<branch>, read
    from a FRESH fetch of that one branch (never from a stale remote-tracking ref). Detached ⇒ cannot
    prove; a fetch failure ⇒ cannot prove; the tip not an ancestor ⇒ commits exist only here. */
+export function onOrigin(branch, runner = run) {
+  try {
+    const ref = `refs/heads/${branch}`;
+    return runner('git', ['-C', REPO_ROOT, 'ls-remote', 'origin', ref])
+      .split('\n')
+      .some((l) => l.split('\t')[1] === ref);
+  } catch {
+    return null;
+  }
+}
 function pushedFor(wtPath, branch, { emptyOnly = false } = {}) {
   /* Strongest case first (Heron, 2026-09-26, wt-qcstall-hrn): a branch with NO commits of its own —
      HEAD contained in a freshly fetched origin/main — has nothing to land and nothing to prove; the
@@ -645,15 +752,10 @@ function pushedFor(wtPath, branch, { emptyOnly = false } = {}) {
      copy on origin, which is a judgement and stays opt-in behind --pushed. The caller reads `kind`; it
      is the reason the no-flag path can be a caller of this function rather than a twin of it.
      `remoteRef` and `commitsAhead` are published for the REFUSAL TEXT: a refusal that names the state
-     it measured is what was missing (see the header note on the flag's name). */
-  let remoteRef = false;
-  if (branch) {
-    try {
-      remoteRef = run('git', ['ls-remote', '--heads', 'origin', branch]).trim().length > 0;
-    } catch {
-      remoteRef = false;
-    }
-  }
+     it measured is what was missing (see the header note on the flag's name).
+     `remoteRef` is null when origin did not answer: that is not "not on origin". The read names the
+     repository with `-C` and the ref in full, because `ls-remote … x` also matches `other/x`. */
+  const remoteRef = branch ? onOrigin(branch) : false;
   /* MEASURE FIRST, DECIDE AFTER — and measure on EVERY path, because the refusal quotes these numbers.
      A first cut computed `commitsAhead` only inside the success branch, so the commonest refusal (a
      local branch with commits, never pushed) printed no state at all: exactly the uninformative message
@@ -676,7 +778,7 @@ function pushedFor(wtPath, branch, { emptyOnly = false } = {}) {
   try {
     run('git', ['-C', REPO_ROOT, 'fetch', '-q', 'origin', branch]); // shared refs; never a process in the tree
   } catch (e) {
-    return { ok: false, why: `fetch origin ${branch} failed (${String(e.message || e).split('\n')[0]}) — the branch is not on origin`, remoteRef, commitsAhead };
+    return { ok: false, why: `fetch origin ${branch} failed (${firstLine(e)}) — ${remoteRef === false ? 'the branch is not on origin' : 'origin did not give the branch'}`, remoteRef, commitsAhead };
   }
   try {
     run('git', ['-C', wtPath, 'merge-base', '--is-ancestor', 'HEAD', `refs/remotes/origin/${branch}`]);
@@ -825,7 +927,7 @@ function classifyPaths(paths) {
 }
 /* The impure half: the diff against the base, then one `git grep` per identifier over the base TREE
    (never the working tree, which is the thing being retired). */
-function landedElsewhereFor(wtPath, base = 'origin/main') {
+function landedElsewhereFor(wtPath, mergedAt = null, base = 'origin/main') {
   try {
     fetchMainOnce();
   } catch {
@@ -879,7 +981,44 @@ function landedElsewhereFor(wtPath, base = 'origin/main') {
     return { ok: false, why: `no merge base with ${base} (${String(e.message || e).split('\n')[0]}) — cannot tell a new name from an old one` };
   }
   if (!/^[0-9a-f]{40,64}$/.test(fork)) return { ok: false, why: `no merge base with ${base} — cannot tell a new name from an old one` };
-  return landedByIdentifiers(addedIdentifiers(diff), (id) => treeHolds(wtPath, 'refs/remotes/origin/main', id), { base, wasAtFork: (id) => treeHolds(wtPath, fork, id) });
+  const whole = landedByIdentifiers(addedIdentifiers(diff), (id) => treeHolds(wtPath, 'refs/remotes/origin/main', id), { base, wasAtFork: (id) => treeHolds(wtPath, fork, id) });
+  if (!whole.ok || !mergedAt) return whole;
+  const later = laterCommitsLanded(wtPath, mergedAt);
+  return later.ok ? { ...whole, why: `${whole.why}; ${later.why}` } : later;
+}
+/* THE NAMES OF THE PR DO NOT PROVE THE COMMITS AFTER IT (WD-2 of board #27423). The proof above reads
+   the whole branch, so the names that the merged PR brought to main also "proved" a commit made after
+   the merge and never pushed. This one reads ONLY the branch's own commits dated after the merge. Each
+   of them that changes a source file must add a name that its parent does not hold, or it refuses by
+   its sha; then all those names must be on the base. A commit that changes no file (a CI re-trigger)
+   or only generated files has no content to lose, so it needs no name.
+   `--since-as-filter` reads every commit: plain `--since` stops at the first older one it meets. */
+export function laterCommitsLanded(wtPath, mergedAt, { base = 'refs/remotes/origin/main', classify = classifyPaths, min = MIN_LANDED_IDS } = {}) {
+  const git = (...a) => run('git', ['-C', wtPath, ...a]);
+  const lines = (t) => t.split('\n').filter(Boolean);
+  try {
+    const shas = lines(git('rev-list', `--since-as-filter=${mergedAt}`, `${base}..HEAD`));
+    const names = new Set();
+    let read = 0;
+    for (const sha of shas) {
+      const short = sha.slice(0, 9);
+      const listing = git('show', '--format=', '--name-only', sha);
+      const paths = lines(listing);
+      if (!paths.length) continue;
+      const split = splitDiffPaths(listing, classify(paths));
+      if (!split || split.unknown.length) return { ok: false, why: `cannot tell source from generated in commit ${short}, dated after the merge` };
+      if (!split.source.length) continue;
+      read++;
+      const fresh = addedIdentifiers(git('show', '--format=', '-U0', sha, '--', ...split.source)).filter((id) => !treeHolds(wtPath, `${sha}^`, id));
+      if (!fresh.length) return { ok: false, why: `commit ${short}, dated after the merge, changes ${split.source.length} source file(s) and adds no new name — nothing proves that it landed` };
+      for (const id of fresh) names.add(id);
+    }
+    if (!read) return { ok: true, why: `${shas.length} later commit(s) of this branch, none with a source change` };
+    const v = landedByIdentifiers([...names].sort(), (id) => treeHolds(wtPath, base, id), { min });
+    return { ...v, why: `in the ${read} later commit(s) with a source change: ${v.why}` };
+  } catch (e) {
+    return { ok: false, why: `cannot read the commits dated after the merge (${firstLine(e)})` };
+  }
 }
 /* Is this text somewhere in the tree of that commit. `git grep` exits 1 for "no match", which is
    absent and not an error; each other exit code throws, so a search that could not run never reads
@@ -990,6 +1129,35 @@ export function treeStateWhy(ts) {
   return `git status could not read the tree (${ts.why}), so nothing was measured`;
 }
 
+/* THE FACTS AND THE VERDICT OF ONE TREE, FOR THE LIST AND FOR THE RUN (WD-5 of board #27423). The two
+   gathered their facts apart, and the list lacked the added-path scan, so it printed REMOVABLE for a
+   tree that the run refused. One function cannot disagree with itself. The flags are the only
+   difference, and a list passes none.
+   `land` is computed once for two roles: `landless` decides the empty case with no flag, `pushed`
+   carries the opt-in containment. `emptyOnly` whenever nobody reads the containment. The primary
+   checkout is refused first, and its ignored corpus is large, so nothing is scanned there. */
+function judgeTree(w, wts, ts, pr, { pushed = false, landed = false } = {}) {
+  const isMain = isMainWt(w, wts);
+  if (isMain || pr.state === 'UNREAD') return verdict({ prState: pr.state, prWhy: pr.why, dirtyCount: ts.dirty, isMain });
+  const merged = pr.state === 'MERGED';
+  const usePushed = pushed && !merged;
+  const land = pr.state === 'OPEN' ? undefined : pushedFor(w.path, w.branch, { emptyOnly: !usePushed });
+  return verdict({
+    prState: pr.state,
+    dirtyCount: ts.dirty,
+    isMain,
+    locked: w.locked,
+    ignored: ignoredFor(w.path),
+    inUse: usersOfPath(w.path),
+    declared: declaredConsumers(w.path),
+    unlanded: merged ? unlandedFor(w.path, pr.mergedAt) : undefined,
+    addedAbsent: merged ? addedAbsentFor(w.path) : undefined,
+    pushed: usePushed ? land : undefined,
+    landless: land,
+    landedElsewhere: landed ? landedElsewhereFor(w.path, merged ? pr.mergedAt : null) : undefined
+  });
+}
+
 function main(argv) {
   refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'wt-done' });
   let wts;
@@ -1008,34 +1176,16 @@ function main(argv) {
   }
   if (argv.includes('--list')) {
     console.log(`DENOMINATOR: ${wts.length} worktree(s) registered`);
+    const byTip = tipFinder();
     for (const w of wts) {
       const ts = treeState(w.path);
       if (ts.state !== 'present') {
         console.log(`keep       ${w.path}  [${w.branch ?? 'detached'}]  dirty=${ts.state} — ${treeStateWhy(ts)}`);
         continue;
       }
-      const dirty = ts.dirty;
-      const pr = prFor(w.branch);
-      const use = existsSync(w.path) ? usersOfPath(w.path) : { ok: true, users: [] };
-      const unl = existsSync(w.path) && pr.state === 'MERGED' ? unlandedFor(w.path, pr.mergedAt) : undefined;
-      /* THE DASHBOARD MUST DECIDE WHAT THE RUN DECIDES. Emptiness needs no flag, so a list that omits
-         the measurement prints `keep` for a tree the no-flag run removes — and a session reading that
-         goes and does it by hand, which is the failure the flag-naming note above already records once.
-         `emptyOnly` keeps it to one rev-list per tree; `contained` stays behind --pushed, which a list
-         never passes. */
-      const lnd = existsSync(w.path) && !isMainWt(w, wts) && pr.state !== 'OPEN' ? pushedFor(w.path, w.branch, { emptyOnly: true }) : undefined;
-      const main_ = isMainWt(w, wts);
-      const v = verdict({
-        prState: pr.state,
-        dirtyCount: dirty,
-        isMain: main_,
-        inUse: use,
-        unlanded: unl,
-        landless: lnd,
-        declared: declaredConsumers(w.path),
-        ignored: existsSync(w.path) && !main_ ? ignoredFor(w.path) : undefined
-      });
-      console.log(`${v.ok ? 'REMOVABLE ' : 'keep      '} ${w.path}  [${w.branch ?? 'detached'}]  pr=${pr.state ?? '-'} dirty=${dirty} — ${v.why}`);
+      const pr = prOfTree(w, byTip);
+      const v = judgeTree(w, wts, ts, pr);
+      console.log(`${v.ok ? 'REMOVABLE ' : 'keep      '} ${w.path}  [${w.branch ?? 'detached'}]  pr=${pr.state ?? '-'} dirty=${ts.dirty} — ${v.why}`);
     }
     return 0;
   }
@@ -1077,56 +1227,32 @@ function main(argv) {
     let pr;
     if (prArg) {
       const named = prByNumber(prArg);
-      if (!namesRelated(w.branch, named.headRefName)) {
+      if (named.state !== 'UNREAD' && !namesRelated(w.branch, named.headRefName)) {
         console.error(`✕ REFUSE ${t}: PR #${prArg} merged as '${named.headRefName ?? '(unknown)'}', which is not a rename of '${w.branch}' — supply the PR that carries THIS branch's work`);
         fail++;
         continue;
       }
-      console.log(`  proof: PR #${prArg} is ${named.state} as '${named.headRefName}' (this branch is a rename of it)`);
+      if (named.state !== 'UNREAD') console.log(`  proof: PR #${prArg} is ${named.state} as '${named.headRefName}' (this branch is a rename of it)`);
       pr = named;
     } else {
-      pr = prFor(w.branch);
-      if (pr.state === null) {
-        const byTip = prForTip(w.path);
-        if (byTip) {
-          console.log(`  proof: PR #${byTip.number} merged as '${byTip.headRefName}' with this tree's tip as its head`);
-          pr = byTip;
-        }
-      }
+      pr = prOfTree(w, searchTip);
+      if (pr.number) console.log(`  proof: PR #${pr.number} merged as '${pr.headRefName}' with this tree's tip as its head`);
     }
-    /* Computed ONCE for both roles below. A MERGED tree is measured too, and that is the repair: the
-       emptiness rung could never fire on the path that needed it, because the measurement was not taken
-       there at all. `emptyOnly` on that path, since `--pushed` applies to a PR-less or CLOSED-PR tree. */
-    const land = pr.state === 'OPEN' ? undefined : pushedFor(w.path, w.branch, { emptyOnly: pr.state === 'MERGED' });
-    const v = verdict({
-      prState: pr.state,
-      dirtyCount: ts.dirty,
-      /* The same scan as the list, so the two cannot disagree. The primary checkout is refused before
-         this is read, and its ignored corpus is large, so it is not scanned. */
-      ignored: isMainWt(w, wts) ? undefined : ignoredFor(w.path),
-      isMain: isMainWt(w, wts),
-      inUse: usersOfPath(w.path),
-      /* The same question the dashboard asks, from the same function, so the two cannot disagree. */
-      declared: declaredConsumers(w.path),
-      unlanded: pr.state === 'MERGED' ? unlandedFor(w.path, pr.mergedAt) : undefined,
-      /* MEASURED ON THE MERGED PATH, which is the whole repair: the date count reads 0 there and the
-         tool proceeded. One `diff --name-only` plus one `cat-file -e` per added path, so it costs a
-         fetch the MERGED path already pays for. */
-      addedAbsent: pr.state === 'MERGED' ? addedAbsentFor(w.path) : undefined,
-      /* ONE computation, two roles: `landless` decides the empty case with no flag, `pushed` carries the
-         opt-in containment case. Same function, so the two can never disagree about what it measured. */
-      pushed: pushedFlag ? land : undefined,
-      landless: land,
-      /* Computed only when asked and only where it can apply, because it costs a fetch plus one
-         `git grep` per identifier against the base tree. */
-      landedElsewhere: landedFlag ? landedElsewhereFor(w.path) : undefined
-    });
+    const v = judgeTree(w, wts, ts, pr, { pushed: pushedFlag, landed: landedFlag });
     if (!v.ok) {
       console.error(`✕ REFUSE ${t}: ${v.why}`);
       fail++;
       continue;
     }
-    run('git', ['-C', REPO_ROOT, 'worktree', 'remove', w.path]); // no --force, deliberately
+    /* Git can still refuse (a race, a lock set a moment ago). That is a refusal of ONE target: it is
+       printed as a sentence, and the next target is still examined. */
+    try {
+      run('git', ['-C', REPO_ROOT, 'worktree', 'remove', w.path]); // no --force, deliberately
+    } catch (e) {
+      console.error(`✕ REFUSE ${t}: git did not remove it: ${firstLine(e)}`);
+      fail++;
+      continue;
+    }
     console.log(`✓ removed ${t} (${v.why})`);
   }
   return fail ? 1 : 0;
