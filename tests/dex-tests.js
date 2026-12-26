@@ -69022,6 +69022,10 @@
             T.approx('pairwise · unit ' + u + ' · …its a', one.classic.a / u, Math.sqrt((13 - 2 * 0.42 * 6 + 20 - 25) / 2), 1e-6);
             T.approx('pairwise · unit ' + u + ' · …its b', one.classic.b / u, Math.sqrt((13 - 2 * 0.42 * 6 + 25 - 20) / 2), 1e-6);
             T.ok('pairwise · unit ' + u + ' · the residual is in the squared unit of the caller', one.residual < 1e-6 * u * u, one.residual);
+            // Main found this ρ at 0.2312 for 1e-5 and at −0.0223 for 1e5: the probe solves met the absolute limits.
+            var crit = one.rhoCrit.nearest;
+            T.eq('pairwise · unit ' + u + ' · the nearest critical ρ is on the same pair and side', crit.pair + ' ' + crit.dir, 'bc up');
+            T.approx('pairwise · unit ' + u + ' · …at the same value', crit.at, 0.14057, 1e-5);
           });
           // The refusal of three zeros named the residual of the solve before, not the zeros.
           var zero = S.tchSigmasPairwiseFromVars(0, 0, 0, { bc: 0.2 });
