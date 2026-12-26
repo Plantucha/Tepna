@@ -820,7 +820,13 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     them named: the other workflows in `.github/workflows/` (0.08 MB together), beside the two that were
     here. `tests/test_ci_workflow_pins.py` opens each workflow to hold the commit hash of each action and
     the read-only token. Only that file was traced on this day, and its reads were added to the manifest. The sums are now
-    24.29 MB static / 43.59 MB union, and the rest of the distance to 2026-12-26 is files that grew."""
+    24.29 MB static / 43.59 MB union, and the rest of the distance to 2026-12-26 is files that grew.
+
+    Counted again 2026-12-29: 39 static, 80 declared, 80 staged, 24.42 MB static / 44.67 MB union. THREE paths
+    arrive, all of them traced: `oxydex-dsp.js` (0.759 MB), `oxydex-fusion.js` (0.084 MB) and
+    `oxydex-profile.js` (0.035 MB). `tests/test_equivalence_ledger.py` reads each file that the JS ledger
+    names, and holds each `before` text to a line of it. The path is constructed from the ledger, so the
+    static instrument cannot see it."""
     from pathlib import Path
     import pytest
 
@@ -832,7 +838,7 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (39, 77, 77), counts
+    assert counts == (39, 80, 80), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged
