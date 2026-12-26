@@ -12,10 +12,11 @@
  * ⚠️ PRIMARY DEV MACHINE ONLY, like `tools/doc-search.mjs`. It reads local binaries and the network.
  * CI and fresh clones run `--selftest` only. Nothing may gate on a live run.
  *
- * READY means three things, all measured:
+ * READY means four things:
  *   1. the latest release differs from the installed one;
  *   2. the release is at least `soakDays` old (a release yanked in its first days never reaches us);
- *   3. it is not a pre-release, unless the source's channel IS pre-releases (xerj ships rc builds).
+ *   3. it is not a pre-release, unless the source's channel IS pre-releases (xerj ships rc builds);
+ *   4. `REFUSED` does not name that release. A session that finds a release unusable adds it there.
  * A source whose release date the registry does not give (an Ollama model tag) soaks from the day
  * this tool FIRST SAW the new digest, kept in the state file. An unknown age is never read as old.
  *
@@ -179,8 +180,27 @@ export function driftText(f) {
   ].join('\n');
 }
 
-/** The readiness rule above. `publishedMs` null → soak from `firstSeenMs`; both null → not ready. */
-export function readiness({ installed, latest, publishedMs, firstSeenMs, prerelease, allowPre, soakDays, nowMs }) {
+/** The releases the fleet refused, each with its reason, its date and the entry that decided it. One row
+ * refuses ONE version, so a newer release is a new offer. The list sits here and not in the state file:
+ * a refusal is a decision with a reason, and a state file that will not parse must not lose it. `version`
+ * is the bare version (`normVersion`), or the whole digest of a model. */
+export const REFUSED = [
+  {
+    source: 'xerj',
+    version: '1.0.0-rc.107',
+    date: '2026-12-14',
+    reason: 'it reads data format 3 at most, and the search index has format 4',
+    ref: 'board #15669'
+  }
+];
+
+/** The refusal of this exact release, or null. */
+export const refusalOf = (source, version, list = REFUSED) => list.find((x) => x.source === source && x.version === version) ?? null;
+
+/** The readiness rule above. `publishedMs` null → soak from `firstSeenMs`; both null → not ready.
+ * `refusal` is the row of `REFUSED` for this release. It comes after the two version checks, because a
+ * box that runs the release, or a newer one, has no offer to refuse. */
+export function readiness({ installed, latest, publishedMs, firstSeenMs, prerelease, allowPre, soakDays, nowMs, refusal = null }) {
   if (installed == null || latest == null) return { ready: false, why: 'unread' };
   if (installed === latest) return { ready: false, why: 'current' };
   // A registry's "latest" can trail the install (2026-11-06: `claude update` installed 2.1.319 while npm's
@@ -188,6 +208,7 @@ export function readiness({ installed, latest, publishedMs, firstSeenMs, prerele
   const order = compareVersions(installed, latest);
   if (order === 0) return { ready: false, why: 'current' };
   if (order === 1) return { ready: false, why: 'installed is newer' };
+  if (refusal) return { ready: false, refused: true, why: `refused ${refusal.date}: ${refusal.reason} (${refusal.ref})` };
   if (prerelease && !allowPre) return { ready: false, why: 'pre-release' };
   const since = publishedMs ?? firstSeenMs;
   if (since == null) return { ready: false, why: 'age unknown' };
@@ -210,6 +231,7 @@ export function promptText(row) {
     `2. Check the quiet condition: ${row.quiet}.`,
     ...row.steps.map((s, i) => `${i + 3}. ${s}`),
     `${row.steps.length + 3}. Post the result on thread 6, with the version before and after.`,
+    `${row.steps.length + 4}. If you refuse this release, add it to \`REFUSED\` in \`${TOOL}\` with the reason and the date. The watch then stops this offer.`,
     '',
     'Fleet-Session: update-watch'
   ];
@@ -427,6 +449,26 @@ function selftest() {
   ok(/^4\. Post the result/m.test(p), 'the steps number on from the two fixed checks');
   ok(SOURCES.find((s) => s.name === 'model bge-m3:latest').owner, 'an embedding-model change always goes to the owner');
 
+  /* THE REFUSED RELEASES (residue `2026-12-25-the-update-watch-cannot-record-a-refused-release`). */
+  const no = [{ source: 'x', version: '1.1.0', date: '2026-11-01', reason: 'it cannot read our data', ref: 'board #1' }];
+  const refusedRow = readiness({ ...base, refusal: refusalOf('x', '1.1.0', no) });
+  ok(!refusedRow.ready && refusedRow.refused === true, 'a refused release past its soak is not ready');
+  ok(refusedRow.why === 'refused 2026-11-01: it cannot read our data (board #1)', '…and the row says when, why and where');
+  ok(readiness({ ...base, latest: '1.1.1', refusal: refusalOf('x', '1.1.1', no) }).ready, 'a newer release than the refused one is a new offer');
+  ok(refusalOf('y', '1.1.0', no) === null, 'a refusal holds for its own source only');
+  ok(readiness({ ...base, installed: '1.1.0', refusal: no[0] }).why === 'current', 'a box that runs the refused release reads current');
+  ok(readiness({ ...base, installed: '1.2.0', refusal: no[0] }).why === 'installed is newer', 'a box past the refused release reads newer');
+  ok(refusalOf('xerj', '1.0.0-rc.107') !== null, 'the real list refuses the release that cannot read the search index');
+  ok(
+    REFUSED.every((x) => SOURCES.some((src) => src.name === x.source) && x.version && x.reason && x.ref && /^\d{4}-\d{2}-\d{2}$/.test(x.date)),
+    'every refusal names a source this tool reads, a version, a reason, an entry and a date'
+  );
+  ok(
+    REFUSED.every((x) => SOURCES.find((src) => src.name === x.source)?.latest.ollamaRegistry || normVersion(x.version) === x.version),
+    'every refused version has the form that the reader gives, so it can match'
+  );
+  ok(/^5\. If you refuse this release, add it to `REFUSED`/m.test(p), 'the prompt says where a refusal goes');
+
   /* the licence table's local-tool rows */
   const TBL = [
     `${LOCAL_TABLE_HEADING}`,
@@ -477,10 +519,14 @@ function selftest() {
   const rFailed = { name: 'c', ready: false, why: 'unread', unread: true, unreadKind: 'read failed', error: 'ENOENT' };
   const rAbsent = { name: 'd', ready: false, why: 'unread', unread: true, unreadKind: 'version absent' };
   const rReady = { name: 'e', ready: true, latest: DIG, why: '3 d old' };
+  const rRefused = { name: 'f', latest: '1.1.0', ...refusedRow };
   const stOk = { present: true, parsed: true, why: null };
   const stBroken = { present: true, parsed: false, why: 'Unexpected end of JSON input' };
   const V = (o) => watchVerdict({ rows: [rRead, rRead2], drift: [], posted: 0, postErrors: [], stateNote: stOk, notifyRefused: false, ...o });
   ok(V().status === 'PASS' && V().reason === null, 'every source read and no update ready reads PASS with no reason');
+  ok(V({ rows: [rRead, rRefused] }).status === 'PASS' && V({ rows: [rRead, rRefused] }).population.checked === 2, 'a refused release raises no alarm, and its source counts as read');
+  ok(V({ rows: [rRead, rRefused] }).result.refused[0] === `f@1.1.0: ${refusedRow.why}`, '…and the verdict still names it with the reason');
+  ok(V().result.refused.length === 0, 'CONTROL · no refused release gives an empty list');
   ok(V({ rows: [rRead, rFailed] }).status === 'SHORTFALL', 'one unread source among readable ones reads SHORTFALL, never PASS');
   ok(/1 of 2 source\(s\) went unread/.test(V({ rows: [rRead, rFailed] }).reason), '…and the reason counts the sources that went unread');
   ok(/c \(read failed\)/.test(V({ rows: [rRead, rFailed] }).reason), '…and it names the source and which kind of unread');
@@ -573,6 +619,8 @@ export function watchVerdict({ rows, drift, posted, postErrors, stateNote, notif
          12-character prefix were one string in this object, and a session reading the verdict could not
          name the version it had to install. The table keeps the short form for a human reader. */
           ready: ready.map((r) => `${r.name}@${r.latest}`),
+          /* A refused release is no update that waits, so it leaves the status alone. It stays visible here. */
+          refused: all.filter((r) => r.refused).map((r) => `${r.name}@${r.latest}: ${r.why}`),
           unread: unreadRows.map((r) => `${r.name}: ${r.unreadKind || 'unread'}`),
           readFailed: unreadRows.filter((r) => r.unreadKind === 'read failed').length,
           versionAbsent: unreadRows.filter((r) => r.unreadKind === 'version absent').length,
@@ -643,7 +691,8 @@ async function main() {
           prerelease: l.prerelease,
           allowPre: !!src.allowPre,
           soakDays: src.soakDays,
-          nowMs
+          nowMs,
+          refusal: refusalOf(src.name, l.version)
         })
       );
       /* TWO FACTS WORE ONE WORD (report 493.3). `readiness` answers `why: 'unread'` for a version it
