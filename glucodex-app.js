@@ -218,7 +218,7 @@ import './glucodex-profile.js';
   //  No recompute, no re-stamp; the full-resolution per-reading trace is greyed.
   // ════════════════════════════════════════════════════════════════════════
   /* The band of a metric is one row of the registry, so the card and the table cannot disagree. */
-  const bandOf = (id, v) => window.GlucoRegistry.bandOf(id, v);
+  const bandOf = (id, v, of) => window.GlucoRegistry.bandOf(id, v, of);
   /* MODD over less than 2 days compares minutes of overlap, not days. The value and its pair count stay;
      the grade waits for the 2 days. A record of no known length gets no grade. */
   const moddBand = (r) => (r.durDays != null && r.durDays >= 2 ? bandOf('modd', r.modd) : 'neutral');
@@ -603,9 +603,9 @@ import './glucodex-profile.js';
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
         sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
-        s: bandOf('gmi', r.gmi)
+        s: bandOf('gmi', r.gmi, r.mean)
       },
-      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c) }
+      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
     ];
     if (r.gmiCheck)
       personalized.push({ l: 'GMI vs Lab', v: (r.gmiCheck.delta > 0 ? '+' : '') + r.gmiCheck.delta + '%', sub: 'GMI ' + r.gmi + ' vs lab ' + r.gmiCheck.lab, s: r.gmiCheck.agree ? 'ok' : 'warn' });
@@ -631,7 +631,7 @@ import './glucodex-profile.js';
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
         sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
-        s: hypo <= r.hypoGoalInForce ? 'ok' : hypo <= r.hypoGoalInForce * 2 ? 'warn' : 'bad'
+        s: window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce)
       },
       {
         l: 'Time Above',
@@ -1698,15 +1698,23 @@ import './glucodex-profile.js';
       ['Data confidence', r.dataQualityConf, '×', '≥0.85', r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad', 'Scales stability-score interpretation'],
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
-      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 140), bandOf('mean', r.mean), 'Average sensor glucose'],
-      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c), '(mean+46.7)/28.7 ADAG — differs from GMI'],
+      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
       ['TITR 70–140', r.titr, '%', '—', r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad', 'Time in tight range (2023 consensus)'],
-      ['TBR 54–69', r.tir.tbr1, '%', '<4', bandOf('tbr1', r.tir.tbr1), 'Time below range (low)'],
-      ['TBR <54', r.tir.tbr2, '%', '<1', r.tir.tbr2 < 1 ? 'ok' : 'bad', 'Time below range (very low)'],
+      /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
+      [
+        'TBR 54–69',
+        r.tir.tbr1,
+        '%',
+        '<' + r.hypoGoalInForce + ' with ' + window.GluDisp.cmp('<', 54),
+        window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce),
+        'Time below range (low) · the goal is for all time below 70'
+      ],
+      ['TBR <54', r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)'],
       ['TAR 181–250', r.tir.tar1, '%', '<25', r.tir.tar1 < 25 ? 'ok' : 'warn', 'Time above range (high)'],
       ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],

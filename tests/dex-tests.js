@@ -134230,7 +134230,8 @@
         'every band belongs to a metric with two ordered limits',
         ids.length >= 17 &&
           ids.every(function (id) {
-            return R.BANDS[id].good < R.BANDS[id].warn;
+            /* a band with one limit has no `warn` (TBR <54) */
+            return R.BANDS[id].warn == null ? id === 'tbr2' : R.BANDS[id].good < R.BANDS[id].warn;
           }),
         ids.join(' ')
       );
@@ -134252,12 +134253,52 @@
       );
       T.eq('an unknown id has no band', R.bandOf('no-such-metric', 5), 'neutral');
 
+      /* A LIMIT ON THE GOOD SIDE (board #26931, ruling #26969). `bandOf` had no low limit, so a mean of
+         40 mg/dL read ok, and so did the GMI and the eA1c that come from it. */
+      T.eq(
+        'a mean below 70 is not ok: 40, 69 and 70',
+        [40, 69, 70].map(function (v) {
+          return R.bandOf('mean', v);
+        }),
+        ['bad', 'bad', 'ok']
+      );
+      T.eq(
+        'GMI and eA1c take the band of the mean there: 40, 69 and 70',
+        [40, 69, 70].map(function (m) {
+          return [R.bandOf('gmi', +(3.31 + 0.02392 * m).toFixed(1), m), R.bandOf('ea1c', +((m + 46.7) / 28.7).toFixed(1), m)].join(' ');
+        }),
+        ['bad bad', 'bad bad', 'ok ok']
+      );
+      T.eq('…and with no mean beside them they keep their own band', [R.bandOf('gmi', 4.3), R.bandOf('gmi', 4.3, null), R.bandOf('gmi', 6.2, 120)], ['ok', 'ok', 'warn']);
+      T.eq('a metric with no low limit keeps its band at 0', R.bandOf('modd', 0), 'ok');
+      /* the goal for time below 70 is on the SUM of the two parts */
+      T.eq('3.9 % at 54–69 plus 3 % below 54 is not ok on a goal of 4 %, and bad on a goal of 1 %', [R.belowBand(3.9, 3, 4), R.belowBand(3.9, 3, 1)], ['warn', 'bad']);
+      T.eq('…the sum decides, not the part: 3.9 plus 0 is ok, 3.9 plus 0.2 is not', [R.belowBand(3.9, 0, 4), R.belowBand(3.9, 0.2, 4)], ['ok', 'warn']);
+      T.eq(
+        'an absent part or an absent goal gives no band',
+        [
+          [null, 3, 4],
+          [3.9, null, 4],
+          [3.9, undefined, 4],
+          [3.9, NaN, 4],
+          [3.9, 3, null]
+        ].map(function (a) {
+          return R.belowBand(a[0], a[1], a[2]);
+        }),
+        ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
+      );
+      T.eq('TBR <54 has one limit, and a null there is neutral', [R.bandOf('tbr2', 0.9), R.bandOf('tbr2', 1), R.bandOf('tbr2', null)], ['ok', 'bad', 'neutral']);
+      T.eq('the σ(lnRMSSD) slope has the grade of ECGDex', R.REGISTRY.lnrmssdSlope.evidence, 'experimental');
+
       var app = (env.sources || {})['glucodex-app.js'] || '';
       if (!app) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         /* a ladder written beside the table is how one value got two colours */
         var ladder = /r\.(mean|gmi|ea1c|sd|cv|mage|modd|gvp|jIndex|lbgi|hbgi|adrr|magRate|conga[124]|grade\.score|tir\.tbr1) < [\d.]+ \? '(ok|warn)'/g;
         T.eq('no surface keeps its own ladder for a metric of the table', app.match(ladder) || [], []);
+        T.eq('the Time Below card and the row TBR 54–69 read one rule', (app.match(/GlucoRegistry\.belowBand\(r\.tir\.tbr1, r\.tir\.tbr2, r\.hypoGoalInForce\)/g) || []).length, 2);
+        T.ok('no row grades TBR <54 beside the table: a null was ok there', app.indexOf("r.tir.tbr2 < 1 ? 'ok'") < 0 && app.indexOf("bandOf('tbr2', r.tir.tbr2)") > 0);
+        T.eq('GMI and eA1c get the mean on each surface', (app.match(/bandOf\('(gmi|ea1c)', r\.(gmi|ea1c), r\.mean\)/g) || []).length, 4);
         T.ok('…and the scan can see one', ladder.test("r.cv < 45 ? 'warn' : 'bad'"));
         T.ok('the sensor bias states its direction in words on both surfaces', (app.match(/biasText\(r\.calib\.bias\)/g) || []).length === 2);
       }
