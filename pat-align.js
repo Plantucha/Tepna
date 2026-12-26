@@ -50,6 +50,24 @@
      nobody measured. A bin of genuine stillness is a LEGAL zero, so the absence travels as NaN
      instead — a value every reader below distinguishes. Spans are half-open `[t0Ms, t1Ms)`, the
      convention PpgDex's `analyzeMotion` already reads them under. */
+  /* The pairing needs beat times that are finite. `ordered` also asks for time order, for a walk with one
+     shared cursor. Returns the reason, or null. An equal pair of times is in order. */
+  function _timeFault(t, what, ordered) {
+    var bad = 0,
+      inv = 0,
+      firstBad = -1,
+      firstInv = -1;
+    for (var i = 0; i < t.length; i++) {
+      if (!Number.isFinite(t[i])) {
+        if (!bad++) firstBad = i;
+      } else if (i && t[i] < t[i - 1]) {
+        if (!inv++) firstInv = i;
+      }
+    }
+    if (bad) return what + ' times are not finite: ' + bad + ' of ' + t.length + ', the first at index ' + firstBad;
+    if (ordered && inv) return what + ' times are not in time order: ' + inv + ' inversion(s), the first at index ' + firstInv;
+    return null;
+  }
   function _mergeSpans(raw) {
     if (!raw || !raw.length) return [];
     var sp = [];
@@ -386,6 +404,10 @@
     var R = rTimes || [],
       F = fTimes || [],
       nf = F.length;
+    /* The walk below has one cursor, and the denominator reads the first and the last foot. One old foot at
+       the end gave a match rate above 1. A sort would hide the fault of the axis that made the times. */
+    var fault = _timeFault(R, 'R-peak', true) || _timeFault(F, 'pulse-foot', true);
+    if (fault) return { ok: false, reason: fault, pairs: null, nR: R.length };
     var pairs = [],
       j = 0;
     for (var i = 0; i < R.length; i++) {
@@ -544,6 +566,11 @@
        shadowing, same baseline, same hysteresis. A null that runs a different pipeline measures the
        difference between pipelines. */
     var F0 = fTimes || [];
+    /* A time that is not finite breaks the sort of `_nearestLags`, and every beat after it then pairs with a
+       wrong foot. It read as a noisy night. Feet out of order do NOT refuse here: the sort puts them right,
+       and a slipped foot can pass the next one (see `_nearestLags`). */
+    var fault = _timeFault(rTimes || [], 'R-peak', false) || _timeFault(F0, 'pulse-foot', false);
+    if (fault) return { ok: false, reason: fault, nPairs: null };
     if (opts.shiftFeetMs) {
       var srtF = F0.slice().sort(function (a, b) {
         return a - b;
