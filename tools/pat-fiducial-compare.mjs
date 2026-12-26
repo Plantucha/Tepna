@@ -41,7 +41,7 @@ import { join } from 'node:path';
 import { halfAmplitudeIndex } from './pat-fiducial.mjs';
 import { MIN_OVERLAP_MIN, alignFeet, bestPair, circShift, loadDsps, median, quantile, rawLags, strictMatchRate } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { pairSeams, seamsInside, sharedSpan } from './pat-seams.mjs';
+import { badRowTotal, pairSeams, seamsInside, sharedSpan } from './pat-seams.mjs';
 
 const argv = process.argv.slice(2);
 const av = (k, d) => {
@@ -94,10 +94,12 @@ export function compareNight(night, dir, nSur) {
     { path: pair.files.ecg, stream: 'ECG' },
     { path: pair.files.ppg, stream: 'PPG' }
   ]);
+  /* Each skip from here on has read the sidecars, so its row says what they held. */
+  const skip = (skipped) => ({ night, skipped, seamsUnknown: seams.unknown, seamBadRows: seams.nBad });
   const sh = sharedSpan(ecg.times, ppg.times);
-  if (!sh) return { night, skipped: 'the two beat trains share no stretch' };
+  if (!sh) return skip('the two beat trains share no stretch');
   const inside = seamsInside(seams, sh.lo, sh.hi);
-  if (inside && inside.length) return { night, skipped: `clock-seam: ${inside.length} recorded seam(s) inside the stretch both trains cover`, seamsUnknown: seams.unknown };
+  if (inside && inside.length) return skip(`clock-seam: ${inside.length} recorded seam(s) inside the stretch both trains cover`);
 
   /* Per-beat offset, on the INDEX-PARALLEL raw trains, before alignment. Alignment is a smooth
      function of time, so it shifts a foot and its own half by the same amount and cannot change
@@ -107,13 +109,13 @@ export function compareNight(night, dir, nSur) {
     const d = ppg.halfTimes[i] - ppg.times[i];
     if (Number.isFinite(d)) offs.push(d);
   }
-  if (!offs.length) return { night, skipped: 'no beat had a usable rising edge' };
+  if (!offs.length) return skip('no beat had a usable rising edge');
   const medOff = median(offs);
 
   const aBase = alignFeet(dir, ecg, ppg);
-  if (!aBase.ok) return { night, skipped: 'alignment: ' + aBase.reason };
+  if (!aBase.ok) return skip('alignment: ' + aBase.reason);
   const aHalf = alignFeet(dir, ecg, ppg, ppg.halfTimes);
-  if (!aHalf.ok) return { night, skipped: 'alignment(half): ' + aHalf.reason };
+  if (!aHalf.ok) return skip('alignment(half): ' + aHalf.reason);
   const centred = Float64Array.from([...aHalf.times].map((t) => t - medOff));
 
   /* Beats outside the shared stretch can match no foot, so they measured recording overlap. */
@@ -126,6 +128,7 @@ export function compareNight(night, dir, nSur) {
     nBeats: ppg.n,
     nOffsets: offs.length,
     seamsUnknown: seams.unknown,
+    seamBadRows: seams.nBad,
     nHalfUnusable: ppg.nHalfUnusable,
     medHalfMinusFootMs: +medOff.toFixed(1),
     base: armStats(R, aBase.times, nSur),
@@ -258,6 +261,7 @@ if (IS_CLI) {
         skipped: rows.filter((r) => r.skipped).length,
         of: rows.length,
         seamListUnread: used.filter((r) => r.seamsUnknown.length).length,
+        seamBadRows: badRowTotal(rows.map((r) => r.seamBadRows)),
         base: summary('base'),
         halfFixed: summary('halfFixed'),
         halfCentred: summary('halfCentred'),

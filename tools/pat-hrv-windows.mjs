@@ -37,7 +37,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { NIGHT_RE, notANight, populationVerdict, ruleLine, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
-import { artifactShare, clockSteps, stepsInside } from './pat-window-gates.mjs';
+import { artifactShare, clockSteps, stepsInside, unplacedLine } from './pat-window-gates.mjs';
 import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* The ECG axis arithmetic is single-sourced in `pat-matchrate-strict.mjs` for row
    2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock: this tool held a private `t0 + i/fs`,
@@ -376,7 +376,7 @@ console.log(
 );
 console.log(`  ${tailMin.toFixed(0)} min at the night ends made no whole window and were not scored`);
 if (seamsUnknown) console.log(`  ${seamsUnknown} night(s) hold a stream with no readable seam sidecar: recorded seams UNKNOWN there, parser resyncs still counted`);
-if (stepsUnplaced) console.log(`  ${stepsUnplaced} clock step(s) carry no time and gate no window`);
+console.log(`  ${unplacedLine(stepsUnplaced)}`);
 
 /* THE POPULATION, REPORTED SEPARATELY FROM THE WINDOW DISTRIBUTION. The corpus block above counts
    WINDOWS; this verdict says whether the night population moved under the run. The status labels

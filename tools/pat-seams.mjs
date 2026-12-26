@@ -24,7 +24,8 @@ const clockModule = require('../clock.js');
 const DexClock = clockModule.DexClock || clockModule.default || clockModule;
 
 /** The seam instants of one sidecar, floating wall-clock ms. `tMs: null` is UNKNOWN, with a reason.
- *  A row with no readable stamp counts in `nBad` and never becomes a time. PURE. */
+ *  A row with no readable stamp counts in `nBad` and never becomes a time. When no row has one, the
+ *  list is unknown too: a file of unreadable seams is not a clean clock. PURE. */
 export function seamTimes(text) {
   if (typeof text !== 'string') return { tMs: null, nBad: null, reason: 'no seam sidecar' };
   if (!text.trim()) return { tMs: null, nBad: null, reason: 'seam sidecar present and empty' };
@@ -39,27 +40,44 @@ export function seamTimes(text) {
     if (p && Number.isFinite(p.tMs)) tMs.push(p.tMs);
     else nBad++;
   }
+  /* The words of `parseEcgSeams` and `parsePpgSeams`, which refuse the same file. */
+  if (nBad && !tMs.length) return { tMs: null, nBad, reason: 'seam sidecar rows unplaced: unparsed host stamp' };
   return { tMs: tMs.sort((a, b) => a - b), nBad, reason: null };
 }
 
 /** Both legs of one pair. `legs` is [{ path, stream }]. The instants are the union over the legs that
- *  were read, and `unknown` names the others. */
+ *  were read, and `unknown` names the others. `nBad` counts the unreadable rows of every leg whose rows
+ *  were examined, so a leg can be unknown and still add to it. Null when no leg had rows to examine. */
 export function pairSeams(legs, opts = {}) {
   const unknown = [];
   const all = [];
   let nRead = 0;
-  let nBad = 0;
+  let nBad = null;
   for (const { path, stream } of legs) {
     const s = seamTimes(readSeamsSidecar(path, stream, { io: opts.io, tally: opts.tally }).seamsText);
+    if (s.nBad !== null) nBad = (nBad ?? 0) + s.nBad;
     if (s.tMs === null) {
       unknown.push(`${stream}: ${s.reason}`);
       continue;
     }
     nRead++;
-    nBad += s.nBad;
     all.push(...s.tMs);
   }
-  return { tMs: nRead ? all.sort((a, b) => a - b) : null, nRead, nBad: nRead ? nBad : null, unknown };
+  return { tMs: nRead ? all.sort((a, b) => a - b) : null, nRead, nBad, unknown };
+}
+
+/** The unreadable seam rows of a run. `counts` holds one `nBad` for each pair. Null when no pair had
+ *  rows to examine: that is not a count of zero. PURE. */
+export function badRowTotal(counts) {
+  const read = counts.filter((n) => Number.isFinite(n));
+  return read.length ? read.reduce((a, b) => a + b, 0) : null;
+}
+
+/** The line a text run prints, at zero also. PURE. */
+export function badRowLine(counts) {
+  const n = badRowTotal(counts);
+  if (n === null) return 'seam rows with no readable time: not counted, no pair had a seam sidecar with a column line';
+  return `seam rows with no readable time: ${n}, over ${counts.filter((c) => Number.isFinite(c)).length} pair(s) that had a seam sidecar with a column line`;
 }
 
 /** The recorded seams inside (lo, hi). Null when no leg was read. PURE. */
@@ -91,6 +109,8 @@ function selftest() {
   ok('a file with no column line is unknown', seamTimes('# stream=ppg\n').tMs === null);
   const bad = seamTimes(HEAD + 'garbage;1;2\n2026-09-27T06:26:57.632;1;8.0\n');
   ok('a row with no stamp is counted, not dropped', bad.nBad === 1 && bad.tMs.length === 1);
+  const allBad = seamTimes(HEAD + 'garbage;1;2\n# final stream=ppg seams=1 examined=10\n');
+  ok('a file whose rows are all unreadable is unknown, never an empty list', allBad.tMs === null && allBad.nBad === 1 && allBad.reason === 'seam sidecar rows unplaced: unparsed host stamp');
   const io = {
     readFileSync: (p) => {
       if (/ECGSEAMS/.test(p)) return HEAD + '2026-09-27T06:26:57.632;1;8.0\n';
@@ -105,6 +125,18 @@ function selftest() {
   ok('one read leg gives its seams and names the other leg', half.nRead === 1 && half.tMs[0] === T && half.unknown.length === 1 && /^PPG/.test(half.unknown[0]));
   const none = pairSeams([legs[1]], { io });
   ok('no read leg gives null, never an empty list', none.tMs === null && none.nBad === null);
+  const badLeg = (ecg) => ({ readFileSync: (p) => HEAD + (/ECGSEAMS/.test(p) ? ecg : '') });
+  const dead = pairSeams(legs, { io: badLeg('garbage;1;2\n') });
+  ok(
+    'a leg of unreadable rows goes in unknown, and its rows are counted',
+    dead.nRead === 1 && dead.nBad === 1 && dead.unknown.length === 1 && /^ECG: seam sidecar rows unplaced/.test(dead.unknown[0])
+  );
+  const mixed = pairSeams(legs, { io: badLeg('garbage;1;2\n2026-09-27T06:26:57.632;1;8.0\n') });
+  ok('a bad row beside a good row is counted and does not refuse the leg', mixed.nBad === 1 && mixed.tMs.length === 1 && !mixed.unknown.length);
+  ok('two clean legs count 0 bad rows', pairSeams(legs, { io: badLeg('') }).nBad === 0);
+  ok('the run total adds the pairs that were read', badRowTotal([2, null, 0, undefined, 1]) === 3 && badRowTotal([0]) === 0);
+  ok('a run with no read pair has no total', badRowTotal([null, undefined]) === null && badRowTotal([]) === null);
+  ok('the line prints a zero, and it does not print one for an unread run', /: 0, over 1 pair/.test(badRowLine([0])) && /not counted/.test(badRowLine([null])));
   ok('a seam inside the span is found', seamsInside(half, T - 1, T + 1).length === 1);
   ok('a seam outside the span is not', seamsInside(half, T + 1, T + 9).length === 0);
   ok('an unread pair cannot say that its span is clean', seamsInside(none, 0, 1) === null);
