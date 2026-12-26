@@ -11,6 +11,8 @@ remembered label the one input that must never be trusted.
 
 import datetime as dt
 
+import pytest
+
 import adapter_ab
 import timeline
 
@@ -173,7 +175,7 @@ def _profile(night, adapter, devices):
 
     `night_profile` reads one night, so it cannot produce a device that only one adapter heard.
     `compare` walks the union of both nights, and that union is where the absent side appears."""
-    return {"night": night, "adapter": adapter, "devices": devices}
+    return {"night": night, "adapter": [f"adapter={adapter} hci=hci0"], "devices": devices}
 
 
 def _cells(med, p10):
@@ -300,3 +302,72 @@ def test_every_field_of_a_profile_is_exact_for_four_devices_of_known_shape(tmp_p
         },
         "NONE": {**none, "samples": 0, "coverage_pct": None},
     }
+
+
+# ── the pairs that hold no answer ─────────────────────────────────────────────────────────────
+
+
+def _stamped(night, *stamps):
+    return {"night": night, "adapter": list(stamps) or None, "devices": {"H10": _cells(-70.0, -80.0)}}
+
+
+_A = _stamped("2026-07-25", "adapter=AA:01 hci=hci0")
+_B = _stamped("2026-07-26", "adapter=AA:02 hci=hci0")
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "why"),
+    [
+        (_A, _B, []),
+        (
+            _A,
+            _stamped("2026-07-26", "adapter=aa:01 hci=hci2"),
+            ["both nights name one radio (AA:01): their difference is not a difference of radios"],
+        ),
+        (
+            _stamped("2026-07-25", "adapter=AA:03 hci=hci1", "adapter=AA:01 hci=hci0"),
+            _B,
+            ["2026-07-25 names 2 radios (AA:01, AA:03): no row says which one heard it"],
+        ),
+        (
+            _A,
+            _stamped("2026-07-26", "adapter=AA:02 hci=hci0", "adapter=AA:04 hci=hci1"),
+            ["2026-07-26 names 2 radios (AA:02, AA:04): no row says which one heard it"],
+        ),
+        (_A, _stamped("2026-07-26"), ["2026-07-26 names no radio: no adapter address in its LINK files"]),
+        (
+            _stamped("2026-07-25", "adapter=default hci=hci0"),
+            _stamped("2026-07-26", "adapter=default hci=hci1"),
+            [
+                "2026-07-25 names no radio: no adapter address in its LINK files",
+                "2026-07-26 names no radio: no adapter address in its LINK files",
+            ],
+        ),
+        (
+            _stamped("2026-07-25", "adapter= hci=hci0"),
+            _B,
+            ["2026-07-25 names no radio: no adapter address in its LINK files"],
+        ),
+    ],
+)
+def test_a_pair_that_cannot_answer_which_radio_is_refused_by_its_reason(a, b, why):
+    assert adapter_ab.refusals(a, b) == why
+    got = adapter_ab.compare(a, b)
+    assert got["refused"] == why
+    assert (got["rows"] is None) == bool(why), "a refused pair has no rows, which is not an empty comparison"
+    txt = adapter_ab.render(got)
+    assert [ln for ln in txt.splitlines() if "NOT COMPARED" in ln] == [f"  NOT COMPARED — {w}." for w in why]
+    assert ("Δmed" in txt) != bool(why), "no table under a refusal"
+    assert (a["night"] in txt, b["night"] in txt) == (True, True)
+
+
+def test_one_radio_that_came_back_under_another_index_is_one_radio():
+    """The hci indices change places when a controller restarts. The address does not."""
+    a = _stamped("2026-07-25", "adapter=AA:01 hci=hci0", "adapter=AA:01 hci=hci2")
+    assert adapter_ab.refusals(a, _B) == []
+
+
+def test_the_report_states_the_limit_of_the_stamp():
+    txt = adapter_ab.render(adapter_ab.compare(_A, _B))
+    assert "The stamp names the radio of the box when each LINK file opened." in txt
+    assert "a change of adapter after that, is not in it." in txt

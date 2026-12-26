@@ -1388,7 +1388,9 @@ def test_an_unusable_path_reads_as_off_at_both_layers(bad):
     assert pmd.probe_knobs({"path": bad}, {"PMD_FRAME_PROBE": bad if isinstance(bad, str) else ""})[0] is None
 
 
-@pytest.mark.parametrize("bad", [None, True, False, 0, -4, "400", [400], 0.5])
+@pytest.mark.parametrize(
+    "bad", [None, True, False, 0, -4, "400", [400], 0.5, float("inf"), float("-inf"), float("nan")]
+)
 def test_a_cap_nobody_chose_takes_the_shipped_one(bad):
     """A typo must not cap a census at a number nobody picked, so a bad value falls through."""
     assert pmd.probe_knobs({"max_frames": bad}, {}) == (None, pmd.PROBE_FRAMES_DEFAULT)

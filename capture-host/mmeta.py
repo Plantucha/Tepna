@@ -352,15 +352,16 @@ def generated_count(work: Path, module: str, glob: str) -> int | None:
 
 
 def test_tree_hash(tests_dir: Path) -> str:
-    """A content hash of the whole test tree — every `*.py` under `tests_dir`, by relative path + bytes.
+    """A content hash of the whole test tree — every file under `tests_dir`, by relative path + bytes.
 
-    Changes iff a test is added, removed, or edited; blind to mtimes and `__pycache__`. This is the key
+    Changes iff a test or a fixture is added, removed, or edited: a test that reads a `.json` or a `.txt`
+    gives a new answer when that file changes. Blind to mtimes and `__pycache__`. This is the key
     §2 needs: mutmut's mutant source is a pure function of the module, but its exit codes are a function
     of the TESTS, and only this hash moves when the tests do.
     """
     digest = hashlib.sha256()
-    for path in sorted(Path(tests_dir).rglob("*.py")):
-        if "__pycache__" in path.parts:
+    for path in sorted(Path(tests_dir).rglob("*")):
+        if "__pycache__" in path.parts or not path.is_file():
             continue
         digest.update(path.relative_to(tests_dir).as_posix().encode("utf-8"))
         digest.update(b"\0")
@@ -416,14 +417,13 @@ def refresh_caches_if_tests_changed(work: Path, module: str, tests_dir: Path, st
             if isinstance(codes, dict):
                 data["exit_code_by_key"] = dict.fromkeys(codes, None)
                 meta.write_text(json.dumps(data), encoding="utf-8")
-        except (OSError, ValueError):
-            pass  # unreadable meta ⇒ nothing to invalidate; the stamp still advances
+        except ValueError:
+            pass  # not a meta that anything can read ⇒ nothing to invalidate; the stamp still advances
     # THE SELECTION. Unlinked, not rewritten: mutmut rebuilds it from a traced pass when it is absent,
     # and any partial edit here would be a guess about which associations are still true.
     stats = Path(work) / "mutants" / "mutmut-stats.json"
-    try:
-        stats.unlink()
-    except OSError:
-        pass  # already gone, or unreadable ⇒ mutmut collects afresh either way
+    # Only "already gone" is accepted. A file that stays keeps the old selection, so any other error stops
+    # the run here, before the stamp says that the caches match the tests.
+    stats.unlink(missing_ok=True)
     stamp.write_text(current, encoding="utf-8")
     return True

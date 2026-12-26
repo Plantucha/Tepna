@@ -78,18 +78,44 @@ def _dm_to_deg(raw, hemi, deg_digits):
     return -val if hemi in ("S", "W") else val
 
 
+def _is_gga(line: str) -> bool:
+    """Is this line framed as a `$xxGGA` sentence? The framing only, never the content."""
+    return bool(line) and line.startswith("$") and "GGA" in line[:7]
+
+
+def checksum_ok(line: str) -> bool:
+    """Does the sentence carry its own NMEA checksum, and does the text match it?
+
+    The checksum is the XOR of each character between `$` and `*`, as two hex digits. A sentence with NO
+    checksum is refused as well: nothing then shows that the text is the text the receiver sent.
+    """
+    body, _star, given = line.strip().removeprefix("$").partition("*")
+    want = 0
+    for ch in body:
+        want ^= ord(ch)
+    return given.upper() == f"{want:02X}"
+
+
+def refused_count(lines) -> int:
+    """How many GGA sentences of a batch the checksum refuses."""
+    return sum(1 for ln in lines if _is_gga(ln) and not checksum_ok(ln))
+
+
 def parse_gga(line: str) -> dict | None:
     """One `$xxGGA` sentence -> `{elevation_m, quality, sats, hdop, lat, lon}`, or None.
 
     PURE. Returns None for anything that is not a usable GGA: wrong sentence, short field list,
-    no-fix quality, or an absent altitude. A partially-parsed GGA is NOT returned with holes in it —
-    a caller that receives a dict may rely on `elevation_m` being a real measurement.
+    a checksum that is absent or does not match, no-fix quality, or an absent altitude. A partially-parsed
+    GGA is NOT returned with holes in it — a caller that receives a dict may rely on `elevation_m` being a
+    real measurement.
 
     ⚠️ The altitude reported by GGA is MSL (field 9), with the geoid separation in field 11. MSL is
     what the SpO2 literature means by elevation, so field 9 is the one taken. The ellipsoidal height
     (`msl + separation`) is ~32 m different here and is NOT what the norms are keyed to.
     """
-    if not line or "GGA" not in line[:7] or not line.startswith("$"):
+    # A serial line has no error correction, and one changed digit in field 9 is a plausible altitude.
+    # `best_fix` takes the lowest HDOP, so a corrupt sentence could also win over each good one.
+    if not _is_gga(line) or not checksum_ok(line):
         return None
     f = line.strip().split("*")[0].split(",")
     if len(f) < 12:
@@ -206,20 +232,56 @@ def read_nmea(port: str, baud: int, seconds: float, _serial=None) -> list:
     return lines
 
 
-def session_elevation(cfg, _reader=read_nmea) -> dict | None:
-    """Config -> the night's geo record, or None. THE ONLY ENTRY POINT capture.py needs.
+# The longest read that a config can ask for. The read blocks its thread, and an unbounded one never ends.
+MAX_READ_SEC = 60.0
 
-    Absent/disabled config short-circuits before any import or device access, so a host with no
-    receiver pays nothing and logs nothing.
+
+def _read_args(gcfg) -> tuple[str, int, float] | None:
+    """`(port, baud, read_sec)` from the `geo` section, or None after ONE warning that names the fault.
+
+    A hand-edited value that cannot be read costs the elevation and nothing else. `baud: auto` raised
+    ValueError and `geo: on` raised AttributeError, each out of the call that opens the clock file, so the
+    box wrote no clock file for that night and only a debug line said so.
     """
-    gcfg = (cfg or {}).get("geo") or {}
-    if not gcfg.get("enabled"):
+    if not isinstance(gcfg, dict):
+        log.warning("geo: the config section is %s, not a mapping — elevation absent", type(gcfg).__name__)
         return None
     port = gcfg.get("port")
     if not port:
         log.warning("geo: enabled but no port configured — elevation absent")
         return None
-    lines = _reader(port, int(gcfg.get("baud", 38400)), float(gcfg.get("read_sec", 5.0)))
+    raw_baud, raw_sec = gcfg.get("baud", 38400), gcfg.get("read_sec", 5.0)
+    baud, read_sec = _f(raw_baud), _f(raw_sec)
+    if baud is None or baud < 1 or read_sec is None or not 0 < read_sec <= MAX_READ_SEC:
+        log.warning(
+            "geo: baud %r or read_sec %r is not usable (read_sec is above 0 and at most %g) — elevation absent",
+            raw_baud,
+            raw_sec,
+            MAX_READ_SEC,
+        )
+        return None
+    return str(port), int(baud), read_sec
+
+
+def session_elevation(cfg, _reader=read_nmea) -> dict | None:
+    """Config -> the night's geo record, or None. THE ONLY ENTRY POINT capture.py needs.
+
+    Absent/disabled config short-circuits before any import or device access, so a host with no
+    receiver pays nothing and logs nothing.
+
+    IT BLOCKS for `read_sec`, so an event loop calls it through `asyncio.to_thread`.
+    """
+    gcfg = (cfg or {}).get("geo")
+    if not gcfg or (isinstance(gcfg, dict) and not gcfg.get("enabled")):
+        return None
+    args = _read_args(gcfg)
+    if args is None:
+        return None
+    port = args[0]
+    lines = _reader(*args)
+    refused = refused_count(lines)
+    if refused:
+        log.warning("geo: %d GGA sentence(s) on %s refused — the checksum is absent or does not match", refused, port)
     geo = session_geo(lines, bool(gcfg.get("record_position")))
     if geo is None:
         log.info("geo: no usable fix on %s — elevation absent for this session (not 0 m)", port)

@@ -8,6 +8,7 @@ import datetime as _d
 
 import pytest
 from oxy_lifecycle import (
+    HISTORY_KEEP,
     LEGAL_TRANSITIONS,
     REC_CATCH_UP_MAX_AGE_S,
     REC_LEGAL_TRANSITIONS,
@@ -325,6 +326,14 @@ def test_every_transition_CARRIES_the_device_and_session_and_HISTORY_keeps_the_o
     assert [t.device_id for t in ts] == ["O2R-01", "O2R-01"]
     assert [t.session_id for t in ts] == ["20260824T220000Z-abcdef"] * 2
     assert eng.history == ts, "the transitions themselves, not placeholders beside them"
+
+
+def test_the_history_of_the_recording_axis_has_the_same_limit():
+    eng, seen = _eng(), []
+    for _ in range(HISTORY_KEEP):
+        for duration in (0, 9, None):
+            seen += eng.observe_duration(duration)
+    assert len(seen) > HISTORY_KEEP and eng.history == seen[-HISTORY_KEEP:]
 
 
 def test_illegal_rec_transition_raises():
