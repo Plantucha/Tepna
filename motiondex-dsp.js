@@ -3956,17 +3956,21 @@
   /* THE EXPECTED COUNT WHEN THE SAMPLE RATE CHANGES IN THE FILE. One median step for the whole file
      expects too few rows in a faster part, and the excess hid a hole: 25 Hz, a hole of 3 minutes and
      50 Hz gave 33000 rows of 30001 expected, shown as 100 %. So each block of 256 steps has its own step.
-     · The step of a block is the mean of its SHORT steps: from half to 1.5 times its 10th percentile. A
-       block that lost most of its rows at random still holds single steps, so its loss does not read as a
-       slower rate. A mean also reads a stamp grid of whole ms, where a median jumps from 8 to 9.
+     · The step of a block starts at its 10th percentile. It then moves to the mean of the steps from half to
+       1.5 times itself, until it stays. A block that lost most of its rows at random still holds single
+       steps, so its loss does not read as a slower rate. Host stamps that are not even have short steps that
+       are no rate, and the moves take the answer from there to the middle of the single steps. A mean also
+       reads a stamp grid of whole ms, where a median jumps from 8 to 9.
      · Within 10 % over all blocks the rate is one rate: the answer is null and the caller keeps its median.
        The exception is a median of two steps or more, which a file has when it lost over half its rows.
-     · Else each step expects at least the one row that ends it. A step that is one step of its own block or
-       of a neighbour expects one. A longer one is a gap, and it expects half its rows at the rate before
-       it and half at the rate after it.
-     LIMIT: a part that lost each second row, with no single step left, looks the same as a slower rate. */
+     · Else a step that is one step of its own block or of a neighbour expects one row. A longer one is a gap,
+       and it expects half its rows at the rate before it and half at the rate after it. A step under half a
+       step expects none: the late stamp before it already expected two.
+     LIMITS: a part that lost each second row, with no single step left, looks the same as a slower rate.
+     Stamps that move by almost half a step each way read about 4 % too low on a complete stream. */
   var MD_SQ_BLOCK = 256,
-    MD_SQ_ONE_RATE = 1.1;
+    MD_SQ_ONE_RATE = 1.1,
+    MD_SQ_PASSES = 30;
   function _mdExpectedByBlock(steps, stepSec) {
     var nB = Math.floor(steps.length / MD_SQ_BLOCK);
     if (nB < 2) return null;
@@ -3976,17 +3980,21 @@
       b;
     for (b = 0; b < nB; b++) {
       var part = steps.slice(b * MD_SQ_BLOCK, b === nB - 1 ? steps.length : (b + 1) * MD_SQ_BLOCK).sort();
-      var short = part[Math.floor(part.length / 10)],
-        sum = 0,
-        k = 0;
-      for (var j = 0; j < part.length; j++)
-        if (part[j] >= 0.5 * short && part[j] <= 1.5 * short) {
-          sum += part[j];
-          k++;
-        }
-      level.push(sum / k);
-      if (sum / k < lo) lo = sum / k;
-      if (sum / k > hi) hi = sum / k;
+      var step = part[Math.floor(part.length / 10)];
+      for (var pass = 0; pass < MD_SQ_PASSES; pass++) {
+        var sum = 0,
+          k = 0;
+        for (var j = 0; j < part.length; j++)
+          if (part[j] >= 0.5 * step && part[j] <= 1.5 * step) {
+            sum += part[j];
+            k++;
+          }
+        if (sum / k === step) break;
+        step = sum / k;
+      }
+      level.push(step);
+      if (step < lo) lo = step;
+      if (step > hi) hi = step;
     }
     if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
     var expected = 1;
@@ -3995,7 +4003,8 @@
       var d = steps[i],
         before = level[Math.max(0, b - 1)],
         after = level[Math.min(nB - 1, b + 1)];
-      expected += d < 1.5 * Math.max(level[b], before, after) ? 1 : (d / before + d / after) / 2;
+      if (d >= 1.5 * Math.max(level[b], before, after)) expected += Math.round((d / before + d / after) / 2);
+      else if (d >= 0.5 * Math.min(level[b], before, after)) expected++;
     }
     return { expected: Math.round(expected), stepLoSec: lo, stepHiSec: hi };
   }

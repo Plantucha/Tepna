@@ -112737,9 +112737,12 @@
         });
         return rows;
       };
-      var cell = function (parts, keep) {
-        var q = MD.sqCensus([{ name: 'chestAcc', rows: stream(parts, keep) }], { activity: 'chestAcc', position: 'chestAcc' }, T0);
+      var cellOf = function (rows) {
+        var q = MD.sqCensus([{ name: 'chestAcc', rows: rows }], { activity: 'chestAcc', position: 'chestAcc' }, T0);
         return MD.signalQuality({ sqCensus: q }).channels.chestAcc.coverage;
+      };
+      var cell = function (parts, keep) {
+        return cellOf(stream(parts, keep));
       };
       var pct = function (c) {
         return c.value == null ? c.value : Math.round(c.value * 10) / 10;
@@ -112752,6 +112755,53 @@
           return i < (from || 0) || seed / 2147483648 >= share;
         };
       };
+
+      /* STAMPS THAT ARE NOT EVEN (Petrel #27912). A row with a host stamp only can arrive early or late. The
+         short steps then say nothing about the rate, and a complete stream may not read as a loss.
+         `part` is the largest shift as a share of one step, so no stamp runs backwards. */
+      var uneven = function (parts, part, keep) {
+        var s = 7,
+          rows = stream(parts, keep),
+          out = rows.map(function (r, i) {
+            s = (s + 0x6d2b79f5) | 0;
+            var h = Math.imul(s ^ (s >>> 15), 1 | s);
+            h = (h ^ (h >>> 14)) >>> 0;
+            var gap = i + 1 < rows.length ? rows[i + 1].relNs - r.relNs : 4e7,
+              step = Math.min(gap, 4e7) / 1e6;
+            return { relNs: NaN, tMs: r.tMs + (i ? part * step * ((2 * h) / 4294967296 - 1) : 0), x: r.x, y: r.y, z: r.z };
+          });
+        return cellOf(out);
+      };
+      [0.2, 0.3, 0.4].forEach(function (part) {
+        T.approx('a complete stream with uneven host stamps reads 100 %: shift ' + part, uneven([[25, 1200]], part).value, 100, 0.3);
+      });
+      T.eq('…and one rate keeps one step in the cell', uneven([[25, 1200]], 0.3).stepRangeSec, undefined);
+      T.approx(
+        'uneven stamps and a change of the rate with no loss read 100 %',
+        uneven(
+          [
+            [25, 600],
+            [50, 600]
+          ],
+          0.3
+        ).value,
+        100,
+        1
+      );
+      T.approx(
+        'uneven stamps do not hide a hole at a change of the rate',
+        uneven(
+          [
+            [25, 720],
+            [0, 180],
+            [50, 300]
+          ],
+          0.3
+        ).value,
+        83,
+        1
+      );
+      T.approx('uneven stamps do not hide a random loss of 60 %', uneven([[25, 1200]], 0.3, lose(0.6)).value, 40, 2);
 
       var hole = cell([
         [25, 720],
