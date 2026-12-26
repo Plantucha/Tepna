@@ -359,6 +359,31 @@ def test_a_quiet_box_is_switched_on_audited_restarted_once_and_confirmed(tmp_pat
     assert "seal: ARMED" in r.stdout and "research_consent stays null" in r.stdout
 
 
+def test_the_deadman_timer_goes_only_after_a_good_restart(tmp_path):
+    env, calls, _cfg = _box(tmp_path)
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    log = calls.read_text().splitlines()
+    disarm = "systemctl stop tepna-capture-deadman.timer"
+    assert log.count(disarm) == 1
+    assert log.index("systemctl restart tepna-capture.service") < log.index(disarm)
+
+
+def test_a_failed_restart_leaves_the_deadman_timer_armed(tmp_path):
+    env, calls, _cfg = _box(tmp_path)
+    _stub(
+        tmp_path / "bin",
+        "systemctl",
+        f'echo "systemctl $*" >> "{calls}"\ncase "$1" in restart) exit 1 ;; *) echo enabled ;; esac\n',
+    )
+    r = _enable(env)
+    assert r.returncode == 4
+    assert "restart failed" in r.stdout and "tepna-capture-deadman.timer) was left as it was" in r.stdout
+    log = calls.read_text().splitlines()
+    assert log.count("systemctl restart tepna-capture.service") == 1
+    assert not [c for c in log if "deadman" in c]
+
+
 def test_a_recording_in_progress_refuses_and_changes_nothing(tmp_path):
     env, calls, cfg = _box(tmp_path)
     (tmp_path / "captures" / "2026-11-29" / "H10_ECG.txt").write_text("fresh\n")

@@ -37,10 +37,6 @@ usage() { echo "usage: $0 {restart|status|radio|radioclock|reload|reboot|deploy|
 case "$1" in
   restart)
     # `restart`, never `start`: an operator asking for a restart on a stopped unit means "make it run".
-    # Cancel any pending deadman first — coming back early is the normal case, and leaving the timer
-    # armed would "start" an already-running unit later, which is harmless but makes the logs lie about
-    # why the daemon came up.
-    systemctl stop tepna-capture-deadman.timer 2>/dev/null || true
     systemctl restart "$UNIT" || exit 1
     # Report the outcome rather than assuming it. A restart that failed to come up must not look like
     # a success to whatever automated deploy called this.
@@ -48,6 +44,10 @@ case "$1" in
     state=$(systemctl is-active "$UNIT" 2>/dev/null)
     echo "$UNIT: $state"
     [ "$state" = active ] || exit 1
+    # Cancel a pending deadman only NOW. Coming back early is the normal case, and a timer that stays
+    # armed would "start" a running unit later, which is harmless but makes the logs lie about why the
+    # daemon came up. Cancelled before the check, a failed restart left a stopped daemon and no timer.
+    systemctl stop tepna-capture-deadman.timer 2>/dev/null || true
     ;;
   stop)
     # A STOPPED CAPTURE DAEMON IS A DARK NIGHT. This exists because a Polar holds exactly ONE BLE link,
