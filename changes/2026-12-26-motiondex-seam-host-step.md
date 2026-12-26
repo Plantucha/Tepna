@@ -7,4 +7,4 @@ type: fixed
 
 `placeRecordedAccSeams` now takes the host step off the stamp of that row and of each later row, up to the next device step. A stamp from before the record moves only when `at_rel_ms` agrees. A row with a step absent keeps its old place.
 
-**Limit:** when two host steps cancel, or a device step cancels an earlier host step, the seam is still in the wrong place. A host step of less than 60 s has no seam row. A later seam can then be up to 60 s from its place.
+**Limit:** when two host steps cancel, or a device step cancels an earlier host step, the seam is still in the wrong place.

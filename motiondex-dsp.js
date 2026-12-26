@@ -525,8 +525,7 @@
      Then the axis goes on from the row before, by the host gap, and a negative gap counts as 0. */
   function _seamBaseMs(curMs, prevMs, prevRelMs) {
     var gapMs = curMs - prevMs;
-    // the host can be behind the axis by less than the bound, and the axis must not go back to it
-    if (curMs < prevRelMs || prevMs - prevRelMs < -MOTION_RESYNC_BOUND_MS || gapMs < -MOTION_RESYNC_BOUND_MS) return prevRelMs + Math.max(0, gapMs);
+    if (prevMs - prevRelMs < -MOTION_RESYNC_BOUND_MS || gapMs < -MOTION_RESYNC_BOUND_MS) return prevRelMs + Math.max(0, gapMs);
     return curMs;
   }
 
