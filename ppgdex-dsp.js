@@ -2372,7 +2372,10 @@
        with the file.
 
        A HOST THAT RAN BACK IS NOT A DEVICE STEP. Its jump comes off every later base, so the samples
-       go on in elapsed time as the device counted it. */
+       go on in elapsed time as the device counted it. A host that jumps FORWARD does move the samples:
+       a silence in which the counter stood still looks the same, and there the host is right. So after
+       a backward host step this node and a node that follows the host differ by that step. ECGDex
+       follows a host step of -30 s, and it stays on elapsed time at a host step of one hour. */
     const segPlan = multiSeg
       ? offSegs.segments.map(function (s, k) {
           const ax = segAxes && segAxes[k] && segAxes[k].ok ? segAxes[k] : null;

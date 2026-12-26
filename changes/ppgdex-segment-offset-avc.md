@@ -7,8 +7,12 @@ brief: none
 PpgDex keeps the size of a clock step between two offset segments. The device counter of the ring or
 the ankle band can step against the host clock by more than 10 s inside one file. The parse gave each
 segment its own axis, but each axis starts at 0, so the step itself was lost. Every sample after a step
-of 30 s then sat 30 s wrong to the end of the file, and two steps added up. A step of 10 s or less, a
-step over 60 s, and a file without a step were not affected.
+of 30 s then sat 30 s wrong to the end of the file, and two steps added up. A file without a step was
+not affected.
+
+Two cases do not change. A step of 10 s or less makes no segment. A step over 60 s is a resync, and the
+parse handles it apart. But a smaller step before such a resync stays wrong: the samples between the two
+keep an error of the size of the smaller step.
 
 - Each segment now keeps the offset of its own anchors, relative to the first segment. A segment with
   too few anchors for an axis keeps its flat offset.
@@ -17,7 +21,8 @@ step over 60 s, and a file without a step were not affected.
 - When no single row shows the step, or time would run back, those rows have an absent time. The
   record marks them in `stepAbsent`, and the segment names the count and the reason. The analysis, the
   PAT worker and the trio worker drop the beats on such rows. The night merge keeps the marks.
-- A host clock that ran back, as at the end of summer time, does not move the samples.
+- A host clock that ran back, as at the end of summer time, does not move the samples. A host clock that
+  jumps forward moves them.
 - `recording.offsetSegments` has three new fields for each segment: `offsetAppliedMs`, `absentRows` and
   `absentReason`.
 
