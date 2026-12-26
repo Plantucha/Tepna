@@ -618,18 +618,27 @@
 
   /* How long a stream recorded. The host stamps cannot say it: a step of the host clock is in their
      difference, so 4 hours with a step of one hour read as 5 h or as 3 h. The device counter did not take
-     that step. A DRAWN device column is no clock, so the host span stands for it. At a confirmed step
-     where the device ran ahead and the host did not run back, the device counter can be the one that
-     moved, and the host's elapsed time is taken for that one interval. */
+     that step. A column that this page refuses as a clock cannot give a length, so the host span stands
+     for it. The one refusal that keeps the counter is a move that the levels did not confirm: the stream is
+     a clock on the two sides of it.
+     The counter can also be the one that moved. Then the host did not run back, the counter went ahead of
+     it in one interval, and the offset falls below every level of the ten minutes before. The last
+     condition is for a link that held its packets and lost some of them: there the offset only comes back
+     from the delay, and the time is real. Each packet interval is looked at once. */
+  var MOVED_BACK_MS = 600000;
   function recordedMs(seg, s) {
-    if (s.deviceDrawn === true) return s.t1Ms - s.t0Ms;
-    var ms = seg.dev[seg.dev.length - 1] - seg.dev[0];
-    s.steps.forEach(function (x) {
-      if (!(x.i0 > 0)) return;
-      var h = seg.host[x.i0] - seg.host[x.i0 - 1],
-        d = seg.dev[x.i0] - seg.dev[x.i0 - 1];
-      if (h >= 0 && d - h > JUMP_MS) ms -= d - h;
-    });
+    if (s.deviceDrawn === true || (s.reason && s.reason !== 'step-not-confirmed')) return s.t1Ms - s.t0Ms;
+    var host = seg.host,
+      dev = seg.dev,
+      ms = dev[dev.length - 1] - dev[0];
+    for (var i = 1; i < host.length; i++) {
+      var ahead = dev[i] - dev[i - 1] - (host[i] - host[i - 1]);
+      if (host[i] < host[i - 1] || ahead <= JUMP_MS) continue;
+      var level = Infinity;
+      for (var j = i - 1; j >= 0 && dev[i - 1] - dev[j] <= MOVED_BACK_MS; j--) level = Math.min(level, host[j] - dev[j]);
+      var fell = level - (host[i] - dev[i]);
+      if (fell > JUMP_MS) ms -= fell;
+    }
     return ms;
   }
 

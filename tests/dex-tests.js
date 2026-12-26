@@ -42980,6 +42980,12 @@
             var moved = s.hostAt != null && rel >= s.hostAt * MIN ? s.hostBy : 0;
             if (s.late && rel >= s.late[0] * MIN) moved += s.late[1];
             if (s.backAt != null && rel >= s.backAt * MIN) dev -= s.backBy;
+            if (s.counter) dev = s.counter(rel);
+            // the link holds the packets of [from, to) minutes and gives them at the end; `lost` of them never come
+            if (s.held && rel >= s.held[0] * MIN && rel < s.held[1] * MIN) {
+              if (s.held[2] && i % 10 >= 10 - s.held[2]) continue;
+              moved += s.held[1] * MIN - rel;
+            }
             out.push(iso(T0 + rel + moved) + ';' + s.meas + ';' + Math.round((dev + 1e8) * 1e6));
           }
         });
@@ -43149,6 +43155,75 @@
       T.eq('a device counter that jumps ahead adds no recorded time', hoursOf({ at: 90, by: -3600000 }), '4.00 of 4.00');
       T.eq('a silence of 10 minutes stays in the time, as before', hoursOf({ holeAt: 90, hole: 600000 }), '4.00 of 4.00');
       T.eq('a counter that starts again gives two parts, and they add up', hoursOf({ resetAt: 60, hostAt: 90, hostBy: 3600000 }), '1.00 of 1.00, 3.00 of 4.00');
+      // Wren, board #27902: made-up counters. Each stream recorded 4 h, and the host span says it.
+      var H = 3600000;
+      var jumps = function () {
+        var at = arguments;
+        return function (rel) {
+          var d = rel + (((rel / 2000) * 37) % 11);
+          for (var k = 0; k < at.length; k++) if (rel >= at[k] * MIN) d += H;
+          return d;
+        };
+      };
+      [
+        [
+          'always the same value',
+          function () {
+            return 5000;
+          }
+        ],
+        [
+          'in microseconds',
+          function (rel) {
+            return (rel + ((rel / 2000) % 7)) / 1000;
+          }
+        ],
+        [
+          '1.1 times too fast',
+          function (rel) {
+            return rel * 1.1 + ((rel / 2000) % 7);
+          }
+        ],
+        [
+          '2 times too fast',
+          function (rel) {
+            return rel * 2 + ((rel / 2000) % 7);
+          }
+        ],
+        ['1 h ahead one minute before the end', jumps(239)],
+        ['1 h ahead two times, one minute apart', jumps(100, 101)],
+        ['1 h ahead two times, two hours apart', jumps(60, 180)]
+      ].forEach(function (c) {
+        T.eq('a counter ' + c[0] + ' does not change the recorded time', hoursOf({ counter: c[1] }), '4.00 of 4.00');
+      });
+      [91, 93, 95, 97, 99, 105].forEach(function (m) {
+        T.eq('a counter 1 h ahead at 90 min is taken out once, with a host step of 1 s at ' + m + ' min', hoursOf({ counter: jumps(90), hostAt: m, hostBy: 1000 }), '4.00 of 4.00');
+      });
+      T.eq('a counter 1 h ahead at 90 min and a host step of +1 h at 120 min', hoursOf({ counter: jumps(90), hostAt: 120, hostBy: H }), '4.00 of 5.00');
+      T.eq('a counter 1 h ahead at 150 min, after a host step of +1 h at 120 min', hoursOf({ counter: jumps(150), hostAt: 120, hostBy: H }), '4.00 of 5.00');
+      T.eq('a link that holds 5 minutes of packets keeps the time', hoursOf({ held: [90, 95] }), '4.00 of 4.00');
+      T.eq('a link that holds packets and loses some of them keeps the time', hoursOf({ held: [90, 95, 5] }), '4.00 of 4.00');
+      // the page: the column of a refused stream
+      var refusedRow = function (more) {
+        C.render(doc, C.analyse(dev(H10, [st('ECG', 0, Object.assign({ min: 240 }, more))]), []));
+        return Object.keys(els)
+          .map(function (k) {
+            return els[k].innerHTML;
+          })
+          .join('')
+          .split('<tr')
+          .filter(function (x) {
+            return /too near an end of the stream/.test(x);
+          })
+          .map(function (x) {
+            return x
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+          })
+          .join(' / ');
+      };
+      T.eq('the column of a refused stream gives the recorded time, and not the host span', (/ECG [\d.]+ h/.exec(refusedRow({ hostAt: 239, hostBy: H })) || [''])[0], 'ECG 4.0 h');
       T.eq('a drawn column is no clock, so its host span stands', ringStep.streams[0].recordedMs, ringStep.streams[0].t1Ms - ringStep.streams[0].t0Ms);
       [10, 40, 90, 150].forEach(function (sec) {
         var h = { at: 90, by: 500, holeAt: 90, hole: sec * 1000 };
