@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "a8b1570805c4"
+      "oxydex-dsp.js": "105408dd236d"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1144,11 +1144,18 @@
       "old": "a5f8d4233b34",
       "new": "e1615bb9ff2d",
       "reason": "The seam state gives null with the reason seam-sidecar-unreadable for a sidecar that nobody could read. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-26",
+      "file": "oxydex-dsp.js",
+      "old": "a8b1570805c4",
+      "new": "105408dd236d",
+      "reason": "Asleep / Awake refuses a night with no usable motion column and gives a named reason, and an epoch with no motion value is unscored. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-26T06:08:16.872Z",
+  "measuredAt": "2026-12-26T10:02:50.873Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "c61002fa55"
+    "commit": "75d533333f"
   }
 }

@@ -45,7 +45,7 @@ function seriesToSignal(series, lo, hi) {
 
 /**
  * The stage-lab night contract from OxyDex's per-night series. `nEpochs` is the whole-epoch count;
- * a trailing partial epoch is dropped (the lab does the same). Motion is deliberately absent (header).
+ * a trailing partial epoch is dropped (the lab does the same), and `droppedSec` is its length. Motion is deliberately absent (header).
  */
 function nightFromSeries(spo2Series, hrSeries) {
   const len = Math.max(spo2Series ? spo2Series.length : 0, hrSeries ? hrSeries.length : 0);
@@ -59,7 +59,7 @@ function nightFromSeries(spo2Series, hrSeries) {
     signals.spo2 = { fs: 1, data: hs.data, covered: hs.covered, window: hs.window, avgS: hs.avgS };
   }
   if (hrSeries && hrSeries.length) signals.pulse = { fs: 1, data: seriesToSignal(hrSeries, 30, 200) };
-  return { nEpochs, signals };
+  return { nEpochs, droppedSec: len - nEpochs * EPOCH_S, signals };
 }
 
 /* `tensoriseByNames` and the parse of the model file live in `tools/seqnet-infer.mjs`, one copy for
@@ -180,6 +180,35 @@ function netMeanPosterior(parsed, feat) {
   return { mean, T, K };
 }
 
+/**
+ * How many seconds of one signal are measured inside each epoch: Int32Array [T], or null when the
+ * night carries no such signal. A feature column reads a window longer than the epoch, so an epoch
+ * inside a dropout holds finite columns and no second of its own; only this count shows that.
+ */
+function secondsPerEpoch(sig, T) {
+  if (!sig) return null;
+  const out = new Int32Array(T);
+  const end = Math.min(sig.data.length, T * EPOCH_S);
+  for (let i = 0; i < end; i++) if (Number.isFinite(sig.data[i])) out[Math.floor(i / EPOCH_S)]++;
+  return out;
+}
+/** One epoch's record of measured seconds, by ruled family; null for a family the night has no signal for. */
+function secondsAt(secs, t) {
+  const o = {};
+  for (const name of Object.keys(secs)) o[name] = secs[name] ? secs[name][t] : null;
+  return o;
+}
+/** Scored epochs that hold no measured second of their own, by ruled family. */
+function scoredWithoutSeconds(epochs) {
+  const o = {};
+  for (const e of epochs)
+    for (const name of Object.keys(e.secondsByBlock)) {
+      if (o[name] === undefined) o[name] = 0;
+      if (e.stage != null && !e.secondsByBlock[name]) o[name]++;
+    }
+  return o;
+}
+
 /** Is any cell of the columns that start with `prefix` measured anywhere in the night? */
 function blockMeasured(feat, prefix) {
   const T = feat.X.length / feat.k;
@@ -230,12 +259,17 @@ function netOpen(parsed, spo2Series, hrSeries) {
   });
   const blockInputs = {};
   for (const f of fams) blockInputs[f.name] = f.cols.length;
+  /* MEASURED SECONDS, OUT OF BAND (Tern #26883). The counts of the epoch rule are COLUMN counts. These
+     are seconds of the signal inside the epoch; they enter neither the tensor nor the rule. */
+  const secs = {};
+  for (const f of fams) secs[f.name] = secondsPerEpoch(night.signals[f.name], T);
   const base = {
     engine: 'net',
     id: parsed.id,
     classes: parsed.classes,
     nEpochs: T,
     epochSec: OXY_STAGE_EPOCH_S,
+    droppedSec: night.droppedSec,
     /* THE POPULATION OF THE RULE, beside the answers it rules. `presenceScope` names the reach of the
        presence flags the network reads: one flag per block for the WHOLE night. */
     ruledPrefix: OXY_STAGE_POLICY.epoch.prefix,
@@ -244,7 +278,7 @@ function netOpen(parsed, spo2Series, hrSeries) {
     presenceScope: 'night-global',
     limits: OXY_NET_LIMITS,
     members: parsed.members.length,
-    release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
+    release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() || null : null,
     licence: (parsed.source && parsed.source.licence) || null,
     storage: parsed.storage
   };
@@ -253,8 +287,16 @@ function netOpen(parsed, spo2Series, hrSeries) {
     if (!blockMeasured(feat, rule.prefix)) {
       /* A NIGHT RULE FIRES BEFORE THE EPOCH RULE RUNS, so no epoch of this answer holds a measured
          count. `nMeasured` travels as `null` rather than as a 0 that reads as a measurement. */
-      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason, nMeasured: null, nInputs: ruled.length, measuredByBlock: null }));
-      return { answer: { ...base, epochs, scored: 0, refused: T } };
+      const epochs = Array.from({ length: T }, (_, t) => ({
+        stage: null,
+        posterior: null,
+        reason: rule.reason,
+        nMeasured: null,
+        nInputs: ruled.length,
+        measuredByBlock: null,
+        secondsByBlock: secondsAt(secs, t)
+      }));
+      return { answer: { ...base, epochs, scored: 0, refused: T, scoredWithoutSeconds: scoredWithoutSeconds(epochs) } };
     }
   }
   /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch.
@@ -286,6 +328,7 @@ function netOpen(parsed, spo2Series, hrSeries) {
       nInputs: ruled.length,
       famNames: fams.map((f) => f.name),
       byBlock,
+      secs,
       sum: new Float64Array(T * parsed.classes.length),
       next: 0
     }
@@ -299,7 +342,7 @@ function netStep(job) {
   return job.next < job.parsed.members.length;
 }
 function netFinish(job) {
-  const { T, K, sum, refusedAt, measuredAt, nInputs, famNames, byBlock, parsed } = job;
+  const { T, K, sum, refusedAt, measuredAt, nInputs, famNames, byBlock, secs, parsed } = job;
   const n = parsed.members.length;
   const epochs = new Array(T);
   let scored = 0;
@@ -310,7 +353,7 @@ function netFinish(job) {
        alone, so no stage moves. */
     const mb = {};
     for (let b = 0; b < famNames.length; b++) mb[famNames[b]] = byBlock[b][t];
-    const pop = { nMeasured: measuredAt[t], nInputs: nInputs, measuredByBlock: mb };
+    const pop = { nMeasured: measuredAt[t], nInputs: nInputs, measuredByBlock: mb, secondsByBlock: secondsAt(secs, t) };
     if (refusedAt[t]) {
       epochs[t] = { stage: null, posterior: null, reason: OXY_STAGE_POLICY.epoch.reason, ...pop };
       continue;
@@ -324,7 +367,7 @@ function netFinish(job) {
     epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null, ...pop };
     scored++;
   }
-  return { ...job.base, epochs, scored, refused: T - scored };
+  return { ...job.base, epochs, scored, refused: T - scored, scoredWithoutSeconds: scoredWithoutSeconds(epochs) };
 }
 
 /**
