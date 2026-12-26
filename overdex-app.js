@@ -210,11 +210,21 @@
     var others = (nodes || []).some(function (n) {
       return n && n.node !== 'CPAPDex';
     });
-    var searched = ((found && found.pairs) || []).some(function (p) {
+    // A row with a reason is a pair that the search could not test, so it does not count as a search.
+    var tried = ((found && found.pairs) || []).filter(function (p) {
       return p.nodes.indexOf('CPAPDex') >= 0;
     });
+    var searched = tried.some(function (p) {
+      return !p.reason;
+    });
     if (found && named(nodes) && others && !searched && !named(aligned && aligned.applied) && !named(cs.findings) && !named(cs.refused))
-      lines.push('⏱ No heart rate could test the clock of CPAPDex, because the search reads no breathing rate. A clock error that the events do not show gives no warning here.');
+      lines.push(
+        '⏱ No heart rate could test the clock of CPAPDex. ' +
+          (tried.length
+            ? 'It has a heart rate, but the time that it shares with each other heart rate is too short, or a heart rate is flat.'
+            : 'The search compares the heart rates of two devices, and it reads no breathing rate.') +
+          ' A clock error that the events do not show gives no warning here.'
+      );
     return lines;
   }
 
