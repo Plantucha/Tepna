@@ -171,9 +171,9 @@
   }
 
   /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
-  function rateSearchLines(cs, nodes, aligned) {
+  function rateSearchLines(cs) {
     var found = cs && cs.rateSearch;
-    var lines = ((found && found.findings) || []).map(function (f) {
+    return ((found && found.findings) || []).map(function (f) {
       var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
       // A clock error belongs to a file, so the line names the file too.
       var files = (f.files || []).filter(Boolean);
@@ -200,8 +200,14 @@
             min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });
-    /* The search reads the heart rate only, so a CPAP without one gets no search. Silence would then read as a
-       good clock. The line stays away when the box measured the clock, or when another line tells of its shift. */
+  }
+
+  /* The search reads the heart rate only, so a CPAP without one gets no search. Silence would then read as a
+     good clock. The line stays away when the box measured the clock, or when another line tells of its shift.
+     It is a function of its own: the surface gate follows `cs` only into a helper with one parameter. */
+  function untestedClockLines(cs, nodes, aligned) {
+    var found = cs && cs.rateSearch;
+    var lines = [];
     var named = function (list) {
       return (list || []).some(function (x) {
         return x && x.node === 'CPAPDex';
@@ -1152,7 +1158,12 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs, fusion.nodes), rateSearchLines(_cs, fusion.nodes, fusion.clockAlignment), clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(
+      skewRefusedLines(_cs, fusion.nodes),
+      rateSearchLines(_cs),
+      untestedClockLines(_cs, fusion.nodes, fusion.clockAlignment),
+      clockAlignmentLines(fusion.clockAlignment || null)
+    );
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {
