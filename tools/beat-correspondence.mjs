@@ -639,7 +639,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha 2a7803bfd4cc
+   @port-sha 3918d1e1739b
+   RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
+   not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
+   held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
    RECONCILED 2026-12-22 against that source text. The worker refuses a recording whose rows are ALL
    device markers, because the hold then fills every row with 0. This copy refuses it too, with the
    same reason, and its raw leg still runs.
@@ -747,7 +750,7 @@ function ppgFootTimes(text, runsText, opts) {
   /* @polarity-decision applies
      The edit distance now compares a train the whole channel set voted on against the ECG’s. */
   const gapDrop = dropGapFeet(PPGDSP.consensusBeats(per, refIdx, rec.fs), hold ? rec.gap : null, PPGDSP.gapBeats);
-  const cons = gapDrop.cons;
+  const cons = dropGapFeet(gapDrop.cons, rec.stepAbsent, PPGDSP.stepAbsentBeats).cons;
   /* ∅ THE PINNED WALK. `rec.spans` is per optical channel and a consensus foot is the median
      position across the channels that agreed, so it belongs to no single channel. A cursor per
      channel answers "was this foot pinned here", and the hit count against the channel count is

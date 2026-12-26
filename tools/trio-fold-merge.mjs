@@ -338,12 +338,16 @@ export function mergePpg(recs, opts) {
   const ch = Array.from({ length: nch }, () => new Float32Array(n));
   const amb = new Float32Array(n);
   const relSec = new Float64Array(n);
+  /* ∅ The rows that `parsePPG` could not place at a clock step (PG-1). Without the mask the merged
+     record hands their filled times to the beat finder as measured ones. No key where no fragment has it. */
+  const stepAbsent = recs.some((r) => r.stepAbsent) ? new Uint8Array(n) : null;
   let idx = 0;
   for (const r of recs) {
     const off = (r.t0Ms - base.t0Ms) / 1000; // true offset — the gap shows up here
     for (let c = 0; c < nch; c++) ch[c].set(r.ch[c].subarray(0, r.n), idx);
     if (r.amb) amb.set(r.amb.subarray(0, r.n), idx);
     for (let i = 0; i < r.n; i++) relSec[idx + i] = off + r.relSec[i];
+    if (stepAbsent && r.stepAbsent) stepAbsent.set(r.stepAbsent.subarray(0, r.n), idx);
     idx += r.n;
   }
   const pinned = mergePinnedSpans(recs, nch);
@@ -352,6 +356,7 @@ export function mergePpg(recs, opts) {
     ch,
     amb,
     relSec,
+    ...(stepAbsent ? { stepAbsent } : {}),
     fs: base.fs,
     n,
     t0Ms: base.t0Ms,
