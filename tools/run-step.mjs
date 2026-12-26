@@ -28,7 +28,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const GRACE_MS = 3000; // from SIGTERM to SIGKILL
@@ -216,6 +216,7 @@ if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   if (argv.length === 1 && argv[0] === '--selftest') await selftest();
   else {
+    refuseUnknownArgvOrExit(argv, { positional: true }, { tool: 'tools/run-step.mjs', modes: USAGE });
     const o = parseStepArgv(argv);
     if (!o) {
       console.error(USAGE);
