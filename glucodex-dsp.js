@@ -4391,6 +4391,11 @@
         rowsDropped: input.rowsDropped || undefined,
         clockSeams: Array.isArray(input.clockSeams) ? input.clockSeams : undefined,
         duplicateStamps: input.duplicateStamps || undefined,
+        /* The frame branch read no declared sensor change, so a wear that the file states had no
+           warm-up on this road. The day-order reason and the count of stated offsets go with it. */
+        declaredChanges: Array.isArray(input.declaredChanges) ? input.declaredChanges : undefined,
+        dayOrderReason: input.dayOrderReason != null ? input.dayOrderReason : undefined,
+        nStatedOffsets: input.nStatedOffsets != null ? input.nStatedOffsets : undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };

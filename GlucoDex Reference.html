@@ -363,7 +363,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">Mean glucose</span><span class="mf">Average Sensor Glucose</span></div><span class="mt tc">Core</span></div>
-  <p class="md">The mean of all valid sensor readings &#x2014; the level around which everything else varies, and the input to GMI.</p><div class="fb"><div class="fl">Formula</div><div class="ft">mean = &#x3A3; glucose[t] / N</div></div><div class="nt-wrap"><table class="nt"><tr><th>Mean (mg/dL)</th><th>Approx. control</th></tr><tr class="ok"><td>&lt;&#x202F;140</td><td class="nr">Near-normal average</td></tr><tr class="wn"><td>140&#x2013;160</td><td class="nr">Elevated</td></tr><tr class="cr"><td>&#x2265;&#x202F;160</td><td class="nr">High &#x2014; review with clinician</td></tr></table></div>
+  <p class="md">The mean of all valid sensor readings &#x2014; the level around which everything else varies, and the input to GMI.</p><div class="fb"><div class="fl">Formula</div><div class="ft">mean = &#x3A3; glucose[t] / N</div></div><div class="nt-wrap"><table class="nt"><tr><th>Mean (mg/dL)</th><th>Approx. control</th></tr><tr class="ok"><td>&lt;&#x202F;140</td><td class="nr">Near-normal average</td></tr><tr class="wn"><td>140&#x2013;160</td><td class="nr">Elevated</td></tr><tr class="cr"><td>&#x2265;&#x202F;160</td><td class="nr">High &#x2014; review with clinician</td></tr><tr class="cr"><td>&lt;&#x202F;70</td><td class="nr">A mean in the low range &#x2014; review with clinician</td></tr></table></div><div class="no-norm-note">GMI and Est. HbA1c come from the mean. When the mean is below 70&#x202F;mg/dL, they take this band and do not read as good.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Average sensor glucose &#x2014; direct reading"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SD</span><span class="mf">Standard Deviation</span></div><span class="mt ta">Advanced</span></div>
@@ -441,7 +441,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">TBR 54&#x2013;69</span><span class="mf">Time Below Range (Low)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Time in 54&#x2013;69&#x202F;mg/dL &#x2014; level-1 hypoglycemia.</p><div class="fb"><div class="fl">Formula</div><div class="ft">time in 54&#x2013;69 mg/dL / valid time &#xD7; 100</div></div><div class="nt-wrap"><table class="nt"><tr><th>TBR 54&#x2013;69</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;4%</td><td class="nr">At target</td></tr><tr class="cr"><td>&#x2265;&#x202F;4%</td><td class="nr">Above target</td></tr></table></div>
+  <p class="md">Time in 54&#x2013;69&#x202F;mg/dL &#x2014; level-1 hypoglycemia.</p><div class="fb"><div class="fl">Formula</div><div class="ft">time in 54&#x2013;69 mg/dL / valid time &#xD7; 100</div></div><div class="nt-wrap"><table class="nt"><tr><th>TBR 54&#x2013;69 plus TBR &lt;54</th><th>Read</th></tr><tr class="ok"><td>up to the goal</td><td class="nr">At target</td></tr><tr class="wn"><td>up to 2 &#xD7; the goal</td><td class="nr">Above target</td></tr><tr class="cr"><td>above 2 &#xD7; the goal</td><td class="nr">High</td></tr></table></div><div class="no-norm-note">The consensus goal is for all time below 70&#x202F;mg/dL. This row takes the colour of the sum of the two parts, as the Time Below card does: 4% with insulin and 1% without insulin.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Time below range (low) &#x2014; consensus metric"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">TBR &lt;54</span><span class="mf">Time Below Range (Very Low)</span></div><span class="mt ta">Advanced</span></div>
@@ -449,7 +449,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-validated" title="Validated &#x2014; Time below range (very low) &#x2014; consensus metric"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">TAR 181&#x2013;250</span><span class="mf">Time Above Range (High)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Time in 181&#x2013;250&#x202F;mg/dL &#x2014; level-1 hyperglycemia.</p><div class="fb"><div class="fl">Formula</div><div class="ft">time in 181&#x2013;250 mg/dL / valid time &#xD7; 100</div></div><div class="no-norm-note">Read within the &lt;25% total Time-Above target; lower is better.</div>
+  <p class="md">Time in 181&#x2013;250&#x202F;mg/dL &#x2014; level-1 hyperglycemia.</p><div class="fb"><div class="fl">Formula</div><div class="ft">time in 181&#x2013;250 mg/dL / valid time &#xD7; 100</div></div><div class="no-norm-note">The goal of 25% is for all time above 180&#x202F;mg/dL. This row takes the colour of the sum of the two parts, as the Time Above card does; lower is better.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Time above range (high) &#x2014; consensus metric"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">TAR &gt;250</span><span class="mf">Time Above Range (Very High)</span></div><span class="mt ta">Advanced</span></div>
@@ -588,7 +588,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m"><span class="ev ev-validated" title="Validated"></span> GRI</td><td>&#x2014;</td><td>Glycemia Risk Index = 3.0&#xB7;VLow + 2.4&#xB7;Low + 1.6&#xB7;VHigh + 0.8&#xB7;High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)</td></tr>
     <tr><td class="fmt-m"><span class="ev ev-validated" title="Validated"></span> GRI hypo component</td><td>&#x2014;</td><td>VLow + 0.8&#xB7;Low (Klonoff et al. 2023, Equation 1)</td></tr>
     <tr><td class="fmt-m"><span class="ev ev-validated" title="Validated"></span> GRI hyper component</td><td>&#x2014;</td><td>VHigh + 0.5&#xB7;High (Klonoff et al. 2023, Equation 2)</td></tr>
-    <tr><td class="fmt-m"><span class="ev ev-emerging" title="Emerging"></span> b&#x3C3;(lnRMSSD) slope</td><td>/h</td><td>Overnight &#x3C3;(lnRMSSD) slope (Li/Kiyono) &#x2014; ECGDex headline signal</td></tr>
+    <tr><td class="fmt-m"><span class="ev ev-experimental" title="Experimental"></span> b&#x3C3;(lnRMSSD) slope</td><td>/h</td><td>Overnight &#x3C3;(lnRMSSD) slope (Li/Kiyono) &#x2014; ECGDex headline signal; the grade is the ECGDex grade</td></tr>
     <tr><td class="fmt-m"><span class="ev ev-experimental" title="Experimental"></span> Diet vs glucose r</td><td>r</td><td>Pearson r of a daily food-log total against a daily glucose figure &#x2014; small-n association, not a cause</td></tr>
   </tbody>
 </table></div>
@@ -647,7 +647,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">gmiShort</td><td>GMI (under 14 d) (%)</td><td>Emerging</td><td>Core</td><td>GMI = 3.31 + 0.02392&#xB7;mean over under 14 days of wear &#x2014; the suite length tier (tierOf) reads a robust GMI from 14 d</td></tr>
     <tr><td class="fmt-m">griHypo</td><td>GRI hypo component</td><td>Validated</td><td>Research</td><td>VLow + 0.8&#xB7;Low (Klonoff et al. 2023, Equation 1)</td></tr>
     <tr><td class="fmt-m">griHyper</td><td>GRI hyper component</td><td>Validated</td><td>Research</td><td>VHigh + 0.5&#xB7;High (Klonoff et al. 2023, Equation 2)</td></tr>
-    <tr><td class="fmt-m">lnrmssdSlope</td><td>b&#x3C3;(lnRMSSD) slope (/h)</td><td>Emerging</td><td>Research</td><td>Overnight &#x3C3;(lnRMSSD) slope (Li/Kiyono) &#x2014; ECGDex headline signal</td></tr>
+    <tr><td class="fmt-m">lnrmssdSlope</td><td>b&#x3C3;(lnRMSSD) slope (/h)</td><td>Experimental</td><td>Research</td><td>Overnight &#x3C3;(lnRMSSD) slope (Li/Kiyono) &#x2014; ECGDex headline signal; the grade is the ECGDex grade</td></tr>
     <tr><td class="fmt-m">dietCorr</td><td>Diet vs glucose r (r)</td><td>Experimental</td><td>Research</td><td>Pearson r of a daily food-log total against a daily glucose figure &#x2014; small-n association, not a cause</td></tr>
     </tbody>
   </table></div>
