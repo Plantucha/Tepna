@@ -119,9 +119,8 @@ def series(lines) -> dict:
         if not segments or segments[-1]["pid"] != pid:
             segments.append({"pid": pid, "points": []})
         segments[-1]["points"].append(row)
-    for seg in segments:
-        seg["points"].sort(key=lambda p: p["tMs"])
-    return {"schema": "tepna.mem-series/1", "shapes": SHAPES, "segments": segments}
+    axis = journal_line.place(segments)
+    return {"schema": "tepna.mem-series/1", "shapes": SHAPES, "axis": axis, "segments": segments}
 
 
 def read_mem_series(hours: float, now: _dt.datetime | None = None, run=None) -> dict | None:

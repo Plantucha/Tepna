@@ -1,6 +1,6 @@
 # tepna-capture — heap_series.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
-"""The heap probe's rows, read back as a SERIES on the same axis as the memory journal.
+"""The heap probe's rows, read back as a SERIES to set beside the memory journal.
 
 Row `2026-09-25-heap-growth-is-json-retention-not-a-buffer-leak`. The stall was blamed on `RssAnon`
 climbing 128 → 245 MB at ~21 MB/h, and the probe answers with `traced_bytes`, which is tracemalloc's
@@ -9,10 +9,11 @@ row — `heap_report_row` carries `rss_kb` beside `traced_bytes` — and until t
 `heap-probe.json` at all, so the two reached no common axis and neither figure was evidence about the
 other.
 
-THE AXIS IS `tMs`, floating wall-clock ms, the same unit `mem_series` publishes, so a reader can draw
-the probe's sparse points against the journal's dense ones without converting anything. The probe
-stamps each row with a naive local ISO, so `offsetMin` is `None` by Clock Contract §2 rule 3, and
-`journal_line` owns the encoding for both series.
+THE AXIS IS `tMs` ON THE CAPTURE CLOCK, floating wall-clock ms, and `axis` names it. On most nights it
+is the clock of the journal too, and a reader can draw the probe's sparse points against the journal's
+dense ones. In a session that crosses a change of the zone the two differ, because `capture._now()`
+absorbs the change and the journal does not. The probe stamps each row with a naive local ISO, so
+`offsetMin` is `None` by Clock Contract §2 rule 3, and `journal_line` owns the encoding for both series.
 
 §∅ — THE ABSENCES THIS MODULE REFUSES TO ROUND OFF:
   · an absent or unreadable probe file gives `points: None` and a named `reason`, never `[]`: an empty
@@ -62,6 +63,10 @@ SHAPES = {
 }
 
 SCHEMA = "tepna.heap-series/1"
+
+#: The probe stamps with `capture._now()`, the capture axis. That clock absorbs a change of the zone,
+#: so it can stand off the civil journal stamps in such a night, and no row says by how much.
+AXIS = {"name": "capture", "key": "tMs", "offsetMin": None}
 _HOUR_MS = 3600000.0
 
 
@@ -169,6 +174,7 @@ def series(doc) -> dict:
         return {
             "schema": SCHEMA,
             "shapes": SHAPES,
+            "axis": AXIS,
             "points": None,
             "rates": None,
             "rowsUnreadable": None,
@@ -183,6 +189,7 @@ def series(doc) -> dict:
     return {
         "schema": SCHEMA,
         "shapes": SHAPES,
+        "axis": AXIS,
         "points": points,
         "rates": rates(points),
         "rowsUnreadable": len(rows) - len(points),
@@ -211,6 +218,7 @@ def _no_series(file: dict) -> dict:
     return {
         "schema": SCHEMA,
         "shapes": SHAPES,
+        "axis": AXIS,
         "points": None,
         "rates": None,
         "rowsUnreadable": None,
