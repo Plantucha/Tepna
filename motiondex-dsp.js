@@ -519,6 +519,16 @@
     return rows;
   }
 
+  /* WHERE THE AXIS GOES ON AFTER A DEVICE STEP, in ms from the first stamp. The host gives the place, because
+     the counter before the step is another clock state. But a host clock that was set back before the step,
+     or in it, reads less than the axis already holds, and the axis would run back over its own samples.
+     Then the axis goes on from the row before, by the host gap, and a negative gap counts as 0. */
+  function _seamBaseMs(curMs, prevMs, prevRelMs) {
+    var gapMs = curMs - prevMs;
+    if (prevMs - prevRelMs < -MOTION_RESYNC_BOUND_MS || gapMs < -MOTION_RESYNC_BOUND_MS) return prevRelMs + Math.max(0, gapMs);
+    return curMs;
+  }
+
   /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relNs` follows the device counter through it.
      `row` holds both steps of its interval. When the device step is sane and the host step is not, the host clock was set, and
      the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
@@ -526,13 +536,18 @@
      A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
      the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
      from the start of the stream, agrees. A row with a step missing keeps its stamp.
-     At a device step the parser puts the axis back on the host, so the shift ends there. */
+     At a device step the parser puts the axis back on the host, so the shift ends there. After a backward
+     host step it does not: the axis goes on, and the shift stays (`_seamBaseMs`). */
   function _accSeamPos(row, shift, startMs) {
     var pos = row.tMs - shift,
       dev = row.deviceStepMs,
       pd = row.phoneDeltaMs;
     if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
-    if (dev < -MOTION_RESYNC_BOUND_MS || dev - Math.max(0, pd) > MOTION_RESYNC_BOUND_MS) return { pos: row.tMs, shift: 0 };
+    if (dev < -MOTION_RESYNC_BOUND_MS || dev - Math.max(0, pd) > MOTION_RESYNC_BOUND_MS) {
+      // the same test as `_seamBaseMs`: after a backward host step the axis did not go back to the host
+      var after = shift < -MOTION_RESYNC_BOUND_MS || pd < -MOTION_RESYNC_BOUND_MS ? shift + Math.min(0, pd) : 0;
+      return { pos: row.tMs - after, shift: after };
+    }
     var step = pd - dev,
       moved = pos - step;
     if (Math.abs(step) <= MOTION_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
@@ -1168,7 +1183,12 @@
                    PREVIOUS row's position: an unmeasured gap contributes nothing rather than a
                    fabricated duration (§2.6), which is exactly what F1 does on the ECG side — the
                    resync is recorded with `phoneDeltaMs: null` and NO gap entry. */
-                segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+                segBaseNs =
+                  firstRowTMs != null && ts && ts.tMs != null
+                    ? (prevRowTMs != null && isFinite(prevRelNs) ? _seamBaseMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6) : ts.tMs - firstRowTMs) * 1e6
+                    : isFinite(prevRelNs)
+                      ? prevRelNs
+                      : Number(b - ns0);
                 segNs0 = b;
                 resyncs.push({ idx: out.length, deviceStepMs: Math.round(devDeltaMs), phoneDeltaMs: phoneDeltaMs == null ? null : Math.round(phoneDeltaMs) });
               }

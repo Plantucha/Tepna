@@ -131329,6 +131329,117 @@
     /* Tern ruling #19565 — a strap that is off writes rows near 0 g. They hold no dynamic-g, so each epoch
        of them read as immobile. An epoch with more than 20 % of its rows under 0.05 g leaves the covered
        set, and the edge of the off span makes no movement in the epoch beside it. */
+    group('MotionDex ∅ — a seam row lands at its place on the axis that the parser made', 'motiondex-dsp · seam-sidecar · clock-contract', function (T) {
+      var D = env.MOTIONDSP;
+      var FS = 25,
+        T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
+      /* One event: [true second, host step in s, device step in s]. The text is a file that a box could
+         write, and `rows` holds the seam rows beside it. */
+      var text = function (ev) {
+        var L = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 420 * FS; i++) {
+          var s = i / FS,
+            h = s,
+            dv = s;
+          ev.forEach(function (e) {
+            if (s >= e[0]) {
+              h += e[1];
+              dv += e[2];
+            }
+          });
+          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round((1000 + dv) * 1e6) + '000;' + (i % 7) + ';' + (i % 5) + ';' + (1000 + (i % 3)));
+        }
+        return L.join('\n') + '\n';
+      };
+      var rows = function (ev) {
+        var h = 0,
+          dv = 0;
+        return ev.map(function (e) {
+          h += e[1];
+          dv += e[2];
+          return { tMs: T0 + (e[0] + h) * 1e3, deviceStepMs: 8 + e[2] * 1e3, phoneDeltaMs: 8 + e[1] * 1e3, atRelMs: (e[0] + dv) * 1e3 };
+        });
+      };
+      var at = function (ev) {
+        var q = D.parseSensorXYZ(text(ev)),
+          r = q.rows || q;
+        return D.placeRecordedAccSeams(rows(ev), r, T0, T0).seamIdx.map(function (x) {
+          return x / FS;
+        });
+      };
+      var lands = function (name, ev) {
+        var got = at(ev);
+        T.eq(name + ': each seam has a place', got.length, ev.length);
+        ev.forEach(function (e, i) {
+          T.approx(name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+      };
+      lands('a backward host step', [[180, -90, 0]]);
+      lands('a forward host step', [[180, 90, 0]]);
+      lands('a backward device step', [[180, 0, -90]]);
+      lands('a backward host step, then a device step', [
+        [120, -90, 0],
+        [240, 0, 100]
+      ]);
+      lands('a backward host step, then a counter that jumps back', [
+        [120, -90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a forward host step, then a device step', [
+        [120, 90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a device step, then a backward host step', [
+        [120, 0, -200],
+        [240, -90, 0]
+      ]);
+      lands('a row where the two clocks step back', [[240, -90, -200]]);
+      lands('a device step between two backward host steps', [
+        [100, -70, 0],
+        [200, 0, -100],
+        [300, -80, 0]
+      ]);
+      var axis = function (ev) {
+        var q = D.parseSensorXYZ(text(ev));
+        return (q.rows || q).map(function (r) {
+          return r.relNs / 1e9;
+        });
+      };
+      var back = function (a) {
+        for (var i = 1; i < a.length; i++) if (a[i] < a[i - 1] - 0.5) return i / FS;
+        return null;
+      };
+      T.eq(
+        'the axis does not run back at a device step after a backward host step',
+        back(
+          axis([
+            [60, -90, 0],
+            [240, 0, 100]
+          ])
+        ),
+        null
+      );
+      T.eq('…or at a row where the two clocks step back', back(axis([[240, -90, -200]])), null);
+      T.approx(
+        '…and the row after the step is one sample later',
+        axis([
+          [60, -90, 0],
+          [240, 0, 100]
+        ])[240 * FS],
+        240,
+        0.1
+      );
+      T.approx(
+        'a forward host step stays in the axis at the next device step',
+        axis([
+          [60, 90, 0],
+          [240, 0, 100]
+        ])[240 * FS],
+        330,
+        0.1
+      );
+    });
+
     group('MotionDex ∅ — a seam row of a host clock step lands on the device axis', 'motiondex-dsp · seam-sidecar · clock-contract', function (T) {
       var M = env.MOTIONDSP;
       if (!(M && M.placeRecordedAccSeams)) {
@@ -131361,14 +131472,14 @@
       T.eq('a forward host step does not land late', at([fwd]), [600]);
       var early = out([Object.assign({}, far, { atRelMs: 9e6 })]);
       T.eq('…and when at_rel_ms names another stretch the row is before the start', [early.seamIdx, early.beforeStart], [[], 1]);
-      T.eq('a device step puts the axis back on the host, and ends the shift', at([back, { tMs: T0 + 700e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 700]);
+      T.eq('a device step after a backward host step keeps the shift, because the axis goes on', at([back, { tMs: T0 + 400e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 700]);
       T.eq('…a counter that jumped back is a device step too', at([{ tMs: T0 + 700e3, deviceStepMs: -100e3, phoneDeltaMs: 1000, atRelMs: 0 }]), [700]);
       T.eq('a move to a time before the record is no move', at([row(-200, 0, 0, 300)]), [100]);
       T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), []);
       T.eq(
-        '…and a later row has no shift',
-        at([back, { tMs: T0 + 700e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }, { tMs: T0 + 900e3, deviceStepMs: 0, phoneDeltaMs: 0, atRelMs: 1e9 }]),
-        [600, 700, 900]
+        'after a forward host step the axis goes back to the host, and a later row has no shift',
+        at([fwd, { tMs: T0 + 950e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }, { tMs: T0 + 1100e3, deviceStepMs: 0, phoneDeltaMs: 0, atRelMs: 1e9 }]),
+        [600, 950, 1100]
       );
     });
 
