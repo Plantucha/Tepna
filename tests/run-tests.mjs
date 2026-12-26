@@ -3601,11 +3601,11 @@ async function main() {
        of its columns against the committed vector, and a module that only had its text read would
        leave that group skipping and report the skip as a pass. Sets env.EEGFEAT. */
     'eegdex-stage-features.js',
-    /* The engine of a stage-formula model file, listed HERE, before the EEG evaluator below, which
+    /* The generic parts of a stage-formula model, listed HERE, before the EEG evaluator below, which
        delegates its `prepare`, `pfeat55` and `softmax` to it. The evaluator resolves
        `DexStageFormula` at call time and refuses by name without it, so this order is for the
-       reader rather than for the loader. Executed, not only scanned: the parity group evaluates the
-       shipped ECG coefficients over the committed night. It needs nothing loaded first — it
+       reader rather than for the loader. Executed, not only scanned: the net's parity group runs
+       `prepare` through it. It needs nothing loaded first — it
        attaches only `DexStageFormula`. Sets env.DexStageFormula. */
     'stage-formula.js',
     /* EEGDex's stage-formula evaluator. Executed for the same reason: the parity group runs the
@@ -4045,7 +4045,7 @@ async function main() {
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
-    DexStageFormula: ctx.DexStageFormula, // the stage-formula engine — EXECUTED here, so the posterior parity group runs
+    DexStageFormula: ctx.DexStageFormula, // the shared stage-formula parts — EXECUTED here, so the net's parity group runs
     EEGSTAGE: ctx.EEGSTAGE, // EEGDex's stage-formula evaluator — EXECUTED here too, so its parity group runs
     EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
