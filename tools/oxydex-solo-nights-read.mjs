@@ -9,7 +9,7 @@
  * THE OXYDEX STAGE NETWORK ON NIGHTS SCORED ALONE — one pre-stated read of Challenge 2018.
  *
  *   node tools/oxydex-solo-nights-read.mjs --tables <dir> --batched <dir> --full <model file>
- *   node tools/oxydex-solo-nights-read.mjs --selftest
+ *   node tools/oxydex-solo-nights-read.mjs --selftest [--full <model file>]
  *   node tools/oxydex-solo-nights-read.mjs --verdict-sample
  *
  * Two arms on the same nights: the networks of the page on one night at a time, and the stored mean of
@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { BLOCKS_USED, netMeanPosterior, nightFromSeries, OXY_STAGE_POLICY, oxyNetStages, parseNet } from '../oxydex-stager.js';
 import { isCliEntry } from './argv-guard.mjs';
 import { verify } from './pre-statement-stamp.mjs';
+import { halfToNumber } from './seqnet-infer.mjs';
 import { nightFeatures } from './stage-lab-core.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -66,12 +67,13 @@ export function parseNpy(buf) {
   const shape = (/'shape':\s*\((\d+),\s*(\d+)\)/.exec(head) || []).slice(1).map(Number);
   if (!/'fortran_order':\s*False/.test(head)) throw new Error('npy order is not row-major');
   if (shape.length !== 2) throw new Error('npy is not two-dimensional');
-  const width = { '<f4': 4, '<f8': 8 }[descr];
-  if (!width) throw new Error('npy type is not <f4 or <f8');
+  const width = { '<f2': 2, '<f4': 4, '<f8': 8 }[descr];
+  if (!width) throw new Error('npy type is not <f2, <f4 or <f8');
   const n = shape[0] * shape[1];
   if (buf.length !== at + len + n * width) throw new Error('npy length does not match its shape');
   const data = new Float64Array(n);
-  for (let i = 0; i < n; i++) data[i] = width === 4 ? buf.readFloatLE(at + len + i * 4) : buf.readDoubleLE(at + len + i * 8);
+  const value = { 2: (o) => halfToNumber(buf.readUInt16LE(o)), 4: (o) => buf.readFloatLE(o), 8: (o) => buf.readDoubleLE(o) }[width];
+  for (let i = 0; i < n; i++) data[i] = value(at + len + i * width);
   return { rows: shape[0], cols: shape[1], data };
 }
 
@@ -369,14 +371,13 @@ export function verdictSample() {
 /* ── the lock ────────────────────────────────────────────────────────────────────────────── */
 
 /** Null when the text allows the read, else the reason. */
-export function lockRefusal(root = ROOT, check = verify) {
+export function lockRefusal(fullPath, root = ROOT, check = verify) {
   const p = join(root, PRE);
   if (!existsSync(p)) return `the pre-statement ${PRE} is absent`;
   const text = readFileSync(p, 'utf8');
-  for (const f of NAMED) {
-    const h = createHash('sha256')
-      .update(readFileSync(join(root, f)))
-      .digest('hex');
+  if (!existsSync(fullPath)) return 'the file that --full names is absent';
+  for (const [f, path] of [...NAMED.map((x) => [x, join(root, x)]), ['the file that --full names', fullPath]]) {
+    const h = createHash('sha256').update(readFileSync(path)).digest('hex');
     if (!text.includes(h)) return `the pre-statement does not name the present bytes of ${f}`;
   }
   const { verdict, rows } = check([p]);
@@ -398,7 +399,7 @@ function npyBytes(data, rows, cols, { descr = '<f4', fortran = 'False' } = {}) {
   return b;
 }
 
-function selftest() {
+function selftest(realFull) {
   let bad = 0;
   let n = 0;
   const ok = (name, cond) => {
@@ -456,6 +457,10 @@ function selftest() {
 
     /* readers */
     for (const descr of ['<f4', '<f8']) ok(`an npy of ${descr} reads back`, near(parseNpy(npyBytes([0.25, 0.5, 0.125, 0.125], 1, 4, { descr })).data[1], 0.5));
+    /* half values by their bit patterns: 0.25, 1, 0.333251953125, 0 and the smallest one, 2^-24 */
+    const halves = Buffer.concat([npyBytes([], 2, 4, { descr: '<f2' }), Buffer.from(Uint16Array.from([0x3400, 0x3c00, 0x3555, 0, 0x0001, 0x7e00, 0, 0]).buffer)]);
+    const hv = parseNpy(halves).data;
+    ok('an npy of <f2 reads back', hv[0] === 0.25 && hv[1] === 1 && hv[2] === 0.333251953125 && hv[3] === 0 && hv[4] === 2 ** -24 && Number.isNaN(hv[5]));
     ok(
       'a column-major npy is refused',
       throws(() => parseNpy(npyBytes([1, 2], 1, 2, { fortran: 'True' })), /row-major/)
@@ -580,6 +585,26 @@ function selftest() {
     ok('half precision that moves nothing counts zero', r0.agreement.changedByHalfPrecision === 0);
     ok('other full weights change classes, and the count says so', read({ ...clean, full: asF32(0.6), rule: good }).agreement.changedByHalfPrecision > 0);
 
+    if (realFull) {
+      const fullReal = JSON.parse(readFileSync(realFull, 'utf8'));
+      const real = read({ ...clean, full: fullReal, rule: good });
+      ok('the real full model file passes steps 1 to 4 on the made-up tables', real.nights === 3);
+      const parsedReal = parseNet(fullReal);
+      let moved = 0;
+      let seen = 0;
+      let widest = 0;
+      for (const i of Array(25).keys()) {
+        const f = { X: table(100 + i), k, names };
+        const a = netMeanPosterior(parsed, f).mean;
+        const b = netMeanPosterior(parsedReal, f).mean;
+        a.forEach((v, q) => (widest = Math.max(widest, Math.abs(v - b[q]))));
+        const [ca, cb] = [argmaxRows(a, T), argmaxRows(b, T)];
+        for (let t = 0; t < T; t++) if (ca[t] !== cb[t]) moved++;
+        seen += T;
+      }
+      console.log(`     half against full precision on made-up tables: ${moved} of ${seen} epochs change class, widest posterior step ${widest.toExponential(2)}`);
+    }
+
     /* the stops, each at its step */
     ok(
       'step 1 stops on a full model file in half precision',
@@ -648,16 +673,22 @@ function selftest() {
     const pass = () => ({ verdict: { status: 'PASS' }, rows: [] });
     const fail = () => ({ verdict: { status: 'FAIL', reason: null }, rows: [{ why: ['the stamp is for other bytes'] }] });
     const lock = mkdtempSync(join(root, 'lock-'));
-    ok('no pre-statement locks the read', /is absent/.test(lockRefusal(lock, pass)));
+    const fullFile = join(lock, 'full.json');
+    ok('no pre-statement locks the read', /is absent/.test(lockRefusal(fullFile, lock, pass)));
     const text = join(lock, PRE);
     for (const d of ['pre-statements', 'tools']) mkdirSync(join(lock, d));
     for (const f of NAMED) writeFileSync(join(lock, f), basename(f));
     const line = (f) => createHash('sha256').update(basename(f)).digest('hex');
+    writeFileSync(text, 'x');
+    ok('an absent full model file locks the read', /--full names is absent/.test(lockRefusal(fullFile, lock, pass)));
+    writeFileSync(fullFile, basename(fullFile));
     writeFileSync(text, NAMED.slice(1).map(line).join('\n'));
-    ok('a text that does not name this tool locks the read', /present bytes of tools\/oxydex-solo/.test(lockRefusal(lock, pass)));
+    ok('a text that does not name this tool locks the read', /present bytes of tools\/oxydex-solo/.test(lockRefusal(fullFile, lock, pass)));
     writeFileSync(text, NAMED.map(line).join('\n'));
-    ok('a stamp for other bytes locks the read', /other bytes/.test(lockRefusal(lock, fail)));
-    ok('a stamped text that names all files opens the read', lockRefusal(lock, pass) === null);
+    ok('a text that does not name the full model file locks the read', /bytes of the file that --full/.test(lockRefusal(fullFile, lock, pass)));
+    writeFileSync(text, [...NAMED, 'full.json'].map(line).join('\n'));
+    ok('a stamp for other bytes locks the read', /other bytes/.test(lockRefusal(fullFile, lock, fail)));
+    ok('a stamped text that names all files opens the read', lockRefusal(fullFile, lock, pass) === null);
 
     /* the verdict */
     const stamp = { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' };
@@ -693,7 +724,7 @@ function main(argv) {
     console.error(o.error);
     return 2;
   }
-  if (o.selftest) return selftest();
+  if (o.selftest) return selftest(o.full);
   if (o['verdict-sample']) {
     console.log(JSON.stringify(verdictSample()));
     return 0;
@@ -702,7 +733,7 @@ function main(argv) {
     console.error('usage: --tables <dir> --batched <dir> --full <model file>');
     return 2;
   }
-  const locked = lockRefusal();
+  const locked = lockRefusal(o.full);
   if (locked) {
     console.error(`REFUSED: ${locked}. The tool opened no table.`);
     return 2;

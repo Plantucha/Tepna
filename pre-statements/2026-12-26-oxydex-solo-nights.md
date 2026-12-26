@@ -47,10 +47,12 @@ The full line holds more networks than the page. So the first three rows do not 
 - The model file that the page carries: `oxy-klimbat-feature-net-v0.4.0-f16.json`.
 
 On 2026-12-26 the author counted these files by name. The author opened none of them.
+The lab script `ens46.py` wrote the stored means, as 32-bit floats. The file sizes agree with that
+type and with the epoch count of the tables, for all 994 nights.
 
 The tool also takes the same five networks in full precision. `tools/klimbat-seqnet-convert.mjs`
 makes that file from the release weights, and it checks each one against the release manifest. It
-serves one count in step 2 and no figure.
+serves one count in step 2 and no figure. The file exists since 2026-12-26, and section 11 names it.
 
 ## 5. The two arms
 
@@ -118,11 +120,12 @@ The tool opens no table while one of these files has other bytes.
 
 | file | SHA-256 |
 |---|---|
-| `tools/oxydex-solo-nights-read.mjs` | `c357810a72b8e2edbf733b317d0511a71bea5fa6248385e300b7854f14cd74fc` |
+| `tools/oxydex-solo-nights-read.mjs` | `5eaef931dd4da70279048729bba75c8a11b2750040abf7dc288ebaadd9b5bb94` |
 | `oxydex-stager.js` | `fe39944df4b08b2a28ce68e637af4d5a0341754a252688e38d49250164b3e16e` |
 | `tools/seqnet-infer.mjs` | `30ad476b1d4e0dd5f5e63edae3ae081956159b85d6531e6beec976f7f3444190` |
 | `tools/stage-lab-core.mjs` | `91339d2645c2224dedc516791e8eb8cb647a9cfc3480ee67073c26d6cce3bdff` |
 | `oxy-klimbat-feature-net-v0.4.0-f16.json` | `a1088b0b5c1af86b6a02e546bc9b73d7ac132aff22236b4842f114621900cb4f` |
+| `oxy-klimbat-feature-net-v0.4.0-f32.json`, full precision, not in the repository | `6144b7226623be8a606f682e330e49fa5d6550ee31dd5fb168b9425920b56df7` |
 
 ## 12. Before the GO
 
