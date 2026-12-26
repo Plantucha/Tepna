@@ -45,6 +45,11 @@
  * is pooled only when its correspondence clears that control by the engine's own rule. The figure over
  * every fitted night is printed on the next line, because the briefs quote that one.
  *
+ * THE ARMS POOL DIFFERENT NIGHTS. A night with a high drift is at chance in `raw`, and it clears chance
+ * once the drift is removed. So each de-drift arm also prints both figures over the nights that the two
+ * arms pool, and only that line compares them. A night whose coarse fit is at chance has no de-drift arm:
+ * its ppm is search noise.
+ *
  * EXIT 0 at least one night was pooled · 2 nothing was, or an argument is refused.
  *
  * USAGE
@@ -53,6 +58,7 @@
  *   node tools/integrator-block-precision.mjs --selftest
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { rayleighP } from './circular-stats.mjs';
+import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +127,18 @@ export function poolCell(cells) {
       : null;
   const ns = pooled.map((c) => c.n);
   return { offered: cells.length, fitted: stat(fitted), pooled: stat(pooled), blocks: ns.length ? { min: Math.min(...ns), max: Math.max(...ns) } : null, list: pooled };
+}
+
+/* PURE. The coarse drift to remove, or null when its fit is at chance and the ppm is search noise. */
+export function coarsePpm(armCells) {
+  const c = armCells && armCells[COARSE_S];
+  return c && c.clears && c.ppm != null ? c.ppm : null;
+}
+
+/* PURE. One arm beside `raw`, over the nights that both of them pool at this block. */
+export function sharedPool(rows, armName, b) {
+  const both = rows.filter((r) => [r.raw, r[armName]].every((o) => o && o[b] && o[b].clears && o[b].robust != null));
+  return both.length ? { nights: both.length, raw: median(both.map((r) => r.raw[b].robust)), arm: median(both.map((r) => r[armName][b].robust)) } : null;
 }
 
 /* Robust sigma from the IQR. 1.349 is the IQR of a unit normal, so this reads on the same scale as an
@@ -206,6 +224,18 @@ function selftest() {
   ok(cell.offered === 3 && cell.blocks.min === 40 && cell.blocks.max === 40, '…and the cell carries the nights offered and the blocks pooled');
   const none = poolCell([{ n: 47, robust: 2365, clears: false }]);
   ok(none.pooled === null && none.blocks === null && none.fitted.nights === 1, 'a cell with only chance nights has no pooled figure');
+  const night = (raw, de1) => ({ raw: { 1800: raw }, de1: de1 && { 1800: de1 } });
+  const c = (robust, clears = true) => ({ robust, clears });
+  const arms = [night(c(3), c(0)), night(c(4), c(0)), night(c(639, false), c(203)), night(c(656, false), c(767)), night(c(5), null)];
+  const sh = sharedPool(arms, 'de1', 1800);
+  ok(sh.nights === 2 && sh.raw === 3.5 && sh.arm === 0, 'the arms are compared over the nights that both pool');
+  ok(poolCell(arms.map((r) => r.de1 && r.de1[1800])).pooled.median > sh.raw, 'CONTROL: the own pool of the arm holds the nights that raw left out');
+  ok(sharedPool([night(c(639, false), c(203))], 'de1', 1800) === null, 'no shared night gives no comparison');
+  ok(coarsePpm({ 300: { ppm: 60, clears: true } }) === 60 && coarsePpm({ 300: { ppm: -27.6, clears: false } }) === null, 'a coarse drift at chance is not removed');
+  ok(coarsePpm({ 300: null }) === null && coarsePpm(null) === null, '...and an absent coarse fit gives none');
+  ok(rayleighP(12, 1.0000000000000002) !== null, 'a perfect lock with a rounding excess keeps its p');
+  const gone = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', join(ROOT, 'no-such-folder')], { encoding: 'utf8' });
+  ok(gone.status === 2 && /cannot be read/.test(gone.stderr), 'a folder that is not there is refused with exit 2');
   ok(
     String(positiveInts('300,600')) === '300,600' && [positiveInts('abc'), positiveInts('300,'), positiveInts('0'), positiveInts('-5')].every((v) => v === null),
     'a list of positive whole numbers is read, other text is refused'
@@ -249,7 +279,14 @@ if (!I || typeof I.fitClockDrift !== 'function') {
   process.exit(2);
 }
 
-const nights = readdirSync(DIR)
+let entries;
+try {
+  entries = readdirSync(DIR);
+} catch (e) {
+  console.error(`integrator-block-precision: --dir ${DIR} cannot be read (${e.code || e.name})`);
+  process.exit(2);
+}
+const nights = entries
   .filter((d) => {
     try {
       return statSync(join(DIR, d)).isDirectory();
@@ -339,11 +376,12 @@ for (const n of nights) {
 
   const raw = arm(A, Bt, `${n} raw`);
   // coarse ppm from the shipped default block length, then remove it and re-run
-  const coarse = raw[COARSE_S] && raw[COARSE_S].ppm != null ? raw[COARSE_S].ppm : null;
+  const coarse = coarsePpm(raw);
   const de1 = coarse != null ? arm(A, dedrift(Bt, coarse, t0), `${n} de1`) : null;
   let de2 = null;
-  if (de1 && de1[COARSE_S] && de1[COARSE_S].ppm != null) {
-    de2 = arm(A, dedrift(dedrift(Bt, coarse, t0), de1[COARSE_S].ppm, t0), `${n} de2`);
+  const second = coarsePpm(de1);
+  if (second != null) {
+    de2 = arm(A, dedrift(dedrift(Bt, coarse, t0), second, t0), `${n} de2`);
   }
   rows.push({ n, raw, de1, de2, coarse });
 
@@ -353,7 +391,7 @@ for (const n of nights) {
     const bad = BLOCKS.filter((b) => o[b] && !o[b].clears);
     return bad.length ? `   at chance, not pooled: ${bad.join(', ')} s` : '';
   };
-  console.log(`${n}  coarse ${coarse == null ? 'n/a' : coarse.toFixed(1).padStart(7)} ppm`);
+  console.log(`${n}  coarse ${coarse == null ? 'at chance or absent, so no de-drift arm;' : coarse.toFixed(1).padStart(7)} ppm`);
   console.log(`     raw     ${BLOCKS.map((b) => f(g(raw, b))).join(' ')}   ms robust scatter${atChance(raw)}`);
   if (de1) console.log(`     dedrift ${BLOCKS.map((b) => f(g(de1, b))).join(' ')}${atChance(de1)}`);
   if (de2) console.log(`     dedrift2${BLOCKS.map((b) => f(g(de2, b))).join(' ')}${atChance(de2)}`);
@@ -365,6 +403,13 @@ console.log(
 );
 for (const s of skipped) console.log(`  not read: ${s}`);
 if (threw.length) console.log(`  ${threw.length} fit(s) threw, first: ${threw[0]}`);
+for (const [name, from] of [
+  ['de1', () => true],
+  ['de2', (r) => r.de1]
+]) {
+  const none = rows.filter((r) => from(r) && !r[name]).length;
+  if (none) console.log(`  ${none} night(s) have no ${name}: the coarse fit before it is at chance or absent`);
+}
 if (!rows.length) {
   console.error('\nno night scored.');
   process.exit(2);
@@ -391,13 +436,22 @@ const summarise = (armName) => {
       );
     } else console.log(`    ${at} s   no figure: none of ${cell.fitted.nights} fitted night(s) clears chance`);
     console.log(`           every fitted night ${show(cell.fitted)}; ${cell.fitted.nights} of ${cell.offered} fitted`);
+    if (armName !== 'raw') {
+      const s = sharedPool(rows, armName, b);
+      console.log(
+        s
+          ? `           on the ${s.nights} night(s) that raw pools too: raw ${s.raw.toFixed(1)} ms, ${armName} ${s.arm.toFixed(1)} ms`
+          : '           no night is pooled in both raw and this arm, so nothing compares them'
+      );
+    }
   }
 };
 summarise('raw');
 summarise('de1');
 summarise('de2');
 console.log('\n  de1 = coarse ppm removed once before blocking · de2 = removed twice');
-console.log('  If dedrift does not beat raw at long blocks, within-block drift was NOT the limit and');
+console.log('  Compare the arms on the line of the shared nights only; their own pools hold different nights.');
+console.log('  If dedrift does not beat raw there at long blocks, within-block drift was NOT the limit and');
 console.log('  the residual is genuine per-block estimation noise — which would close the box with a');
 console.log('  negative rather than leave it open on an untried idea.');
 /* Nights were read and none of them measured an offset: that is not a completed run. */
