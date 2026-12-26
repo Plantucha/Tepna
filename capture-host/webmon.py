@@ -158,7 +158,11 @@ def written_night(captures: str) -> str:
         return ts is None or ts >= begin
 
     path = os.path.join(captures, folder)
-    if _nightqc.newest_data_mtime(path, keep=of_this_evening) == _nightqc.newest_data_mtime(path):
+    # ALL FILES FIRST, AND `>=`. Capture writes while this reads. A write between the two reads then makes
+    # the evening's time newer than the time of all files, and it keeps the right folder.
+    newest = _nightqc.newest_data_mtime(path)
+    evening = _nightqc.newest_data_mtime(path, keep=of_this_evening)
+    if newest is None or (evening is not None and evening >= newest):
         return folder
     return (_dt.date.fromisoformat(folder) - _dt.timedelta(days=1)).isoformat()
 

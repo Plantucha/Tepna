@@ -111,7 +111,8 @@ def write_marker(night_dir: str, *, on: bool, at: str, by: str = BY_MONITOR) -> 
             prev = None
             hist.append({"on": None, "at": None, "by": None, "unread": raw.decode("utf-8", "replace")[:UNREAD_KEEP]})
     if prev is not None:
-        hist = [h for h in (prev.get("history") or []) if isinstance(h, dict)]
+        kept = prev.get("history")
+        hist = [h for h in kept if isinstance(h, dict)] if isinstance(kept, list) else []
         hist.append({"on": prev.get("on") is True, "at": prev.get("at"), "by": prev.get("by")})
     obj = {"on": bool(on), "at": at, "by": str(by), "history": hist[-HISTORY_KEEP:]}
     tmp = path + ".tmp"

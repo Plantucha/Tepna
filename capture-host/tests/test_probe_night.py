@@ -88,6 +88,13 @@ def test_a_marker_whose_history_is_rubbish_is_not_carried_forward(tmp_path):
     assert got["history"] == [{"on": False}, {"on": True, "at": AT, "by": "monitor"}]
 
 
+@pytest.mark.parametrize("bad", [7, True, "text", {"on": True}])
+def test_a_history_that_is_not_a_list_does_not_stop_the_press(tmp_path, bad):
+    (tmp_path / pn.MARKER_NAME).write_text(json.dumps({"on": True, "at": AT, "by": "monitor", "history": bad}))
+    got = pn.write_marker(str(tmp_path), on=False, at="2026-10-13T20:00:00")
+    assert got["history"] == [{"on": True, "at": AT, "by": "monitor"}]
+
+
 @pytest.mark.parametrize("raw", [b'{"on": true, "at": "2026-10-13T18:3', b"[1, 2]", b"null", b"\xff\xfe", b""])
 def test_a_marker_that_does_not_parse_goes_into_the_history_as_text(tmp_path, raw):
     """The press after it wrote an empty history, so each earlier statement was lost and nothing said so."""

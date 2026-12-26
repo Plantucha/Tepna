@@ -14,6 +14,7 @@ import json
 import os
 
 import probe_night as pn
+import webmon
 from tests.test_webmon_api import _mk, _serve, stamp_dir_order
 
 AT = "2026-10-13T18:36:15"
@@ -138,6 +139,30 @@ def test_the_NEWEST_file_of_the_folder_decides_between_the_two_evenings(tmp_path
     assert _get(_mk(tmp_path)[0])[1]["night"] == "2026-10-12"
     _file(tmp_path, "2026-10-13", "20261013120000", 1_800_000_200)
     assert _get(_mk(tmp_path)[0])[1]["night"] == "2026-10-13"
+
+
+def test_a_WRITE_between_the_two_reads_keeps_the_night_that_is_being_written(tmp_path, monkeypatch):
+    """Capture appends while the page asks. With the evening read first, one write before the second read made
+    the folder's newest time newer, and the mark went to the evening before."""
+    d = _file(tmp_path, "2026-10-13", "20261013220000", 1_800_000_000)
+    real, reads = webmon._nightqc.newest_data_mtime, []
+
+    def read_then_write(night_dir, keep=None):
+        got = real(night_dir, keep=keep)
+        reads.append(got)
+        for f in d.iterdir():
+            os.utime(f, (1_800_000_000 + len(reads),) * 2)
+        return got
+
+    monkeypatch.setattr(webmon._nightqc, "newest_data_mtime", read_then_write)
+    monkeypatch.setattr(webmon, "newest_night", lambda captures: d.name)
+    assert webmon.written_night(str(d.parent)) == "2026-10-13"
+    assert reads == [1_800_000_000, 1_800_000_001], "the file moved between the two reads"
+
+
+def test_a_folder_whose_files_go_away_before_the_read_keeps_its_own_night(tmp_path, monkeypatch):
+    monkeypatch.setattr(webmon, "newest_night", lambda captures: "2026-10-13")
+    assert webmon.written_night(str(tmp_path)) == "2026-10-13"
 
 
 def test_a_session_after_midnight_with_no_folder_for_its_evening_marks_NOTHING(tmp_path):
