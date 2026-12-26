@@ -609,10 +609,14 @@
      ECGDex (`_lnSrc <= 0 ? null`) already guard their own, and PulseDex was the 1-of-3 outlier.
      Measured 2026-11-21 through `pdComputeResult` over 600 constant 1000 ms intervals: `rmssd` read 0,
      `lnrmssd` read −Infinity, and `JSON.stringify` printed `null` over it.
-     The null owes no new reason key. `rmssd: 0` sits beside it whenever the value was measured, and
-     `hrvReason` names the cause whenever the variability metrics refused, so every null `lnrmssd` is
-     already explained by a field this node publishes. */
+     A measured `rmssd` of 0 beside the null explains it, and so does `hrvReason`. On a long record
+     neither has to be there: `lnR` reads the MEDIAN of the windows and `rmssd` is the value of the whole
+     record. When most windows are constant the median is 0 and the whole-record value is not.
+     `lnRReason` names that case. */
   const lnR = (r) => (typeof r === 'number' && isFinite(r) && r > 0 ? Math.log(r) : null);
+  /* Why `lnrmssd` is null when no other field says it. `src` is the rMSSD that `lnR` read, and
+     `whole` is the published rMSSD. */
+  const lnRReason = (src, whole) => (src === 0 && whole > 0 ? 'median-rmssd-zero' : null);
   /* ∅ N1-35: a quotient with no denominator is not 0, it is no quotient — the line `lfhf` and
      `ansBalance` already draw. `nu` reports a band in normalized units, and `hf + lf === 0` says NO
      power was measured in either band, never 0 nu of it. Both are a published surface
@@ -1724,6 +1728,8 @@
       flatRows: 0,
       dataRows: 0,
       malformed: 0,
+      // of `malformed`, the data rows; the others are cut final lines
+      malformedRows: 0,
       rejected: 0,
       rejectedReasons: [],
       sawHeader: false,
@@ -1780,6 +1786,7 @@
       const c = line.split(';');
       if (c.length < 7) {
         out.malformed++;
+        out.malformedRows++;
         continue;
       }
       out.dataRows++;
@@ -1832,7 +1839,7 @@
     }
     /* ∅ — ROWS PRESENT AND NONE KEPT IS NOT A SEAM-FREE STREAM: an empty row list and an unusable
        one read identically downstream unless this flag carries the difference. */
-    out.placedNone = out.dataRows > 0 && out.rows.length === 0;
+    out.placedNone = out.dataRows + out.malformedRows > 0 && out.rows.length === 0;
     /* A sidecar that states the bound its rows came from can be compared with anything; one that does
        not is a row list at an unknown threshold. */
     out.comparable = out.boundMs != null;
@@ -1874,17 +1881,36 @@
        placeable, and the WRONG answer for one whose rows this reader could not keep. `null` is the
        absence, and the reason names what went unplaced. Only DECIDABLE rows travel: a flat-axis row
        is a dropout the box's rule could only call a seam, and it refuses nothing (see the header). */
-    obj._recordedSeams = sc.placedNone
-      ? null
-      : sc.rows.filter(function (r) {
-          return r.decidable;
-        });
+    obj._recordedSeams =
+      sc.placedNone || _pdSeamZeroDisagrees(sc)
+        ? null
+        : sc.rows.filter(function (r) {
+            return r.decidable;
+          });
     if (sc.placedNone) obj._recordedSeamsReason = 'seam sidecar rows unplaced: ' + (sc.rejectedReasons.join(', ') || 'malformed rows only');
+    else if (_pdSeamZeroDisagrees(sc)) obj._recordedSeamsReason = 'seam sidecar states ' + sc.seamsReported + ' seam(s) in its final line and holds no row';
     else if (sc.decidableRows === 0 && sc.flatRows > 0)
       obj._recordedSeamsReason = 'seam sidecar carries ' + sc.flatRows + ' row(s) on a flat device axis (|device_step_ms| ≤ ' + PD_SEAM_FLAT_DEV_MS + ' ms) — a host gap, not a clock step';
     return obj;
   }
 
+  /* A BACKWARD STEP OF THE HOST CLOCK IS SEARCHED FOR FIRST. After such a step the stamps repeat, so
+     "the first beat at or after" is a beat from before the step, and a good window is lost. The row
+     says it: `phone_delta_ms` is the signed host gap between the two arrivals. The step is the pair
+     of beats that holds both arrivals: the beat before it is not later than the earlier arrival, and
+     the beat on it is not earlier than the seam. 1 ms covers the rounding of the printed stamps. The
+     nearest such beat wins. Rows after it are searched from that beat on. A row with no match keeps
+     the rule of the first beat at or after. */
+  function _pdBackStep(row, tsMs, from) {
+    const d = row.phoneDeltaMs;
+    if (!(typeof d === 'number' && d < 0)) return -1;
+    let best = -1;
+    for (let b = Math.max(1, from); b < tsMs.length; b++) {
+      if (!(tsMs[b] < tsMs[b - 1]) || tsMs[b - 1] > row.tMs - d + 1 || tsMs[b] < row.tMs - 1) continue;
+      if (best < 0 || tsMs[b] < tsMs[best]) best = b;
+    }
+    return best;
+  }
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN BEAT AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording. A seam lands on the FIRST BEAT AT
      OR AFTER its host stamp — the rule `placeRecordedSeams` (ECGDex), `placeRecordedPpgSeams`
@@ -1904,17 +1930,49 @@
      stream, so a seam hours before this record starts is an ordinary row of it (D18).
 
      ONE MERGED PASS over the beats rather than a scan per seam — the sidecar's rows are already in
-     arrival order and the beats are sorted, so a shared cursor is linear in the longer of the two. */
+     arrival order and the beats rise between two backward steps, so a shared cursor is linear in the
+     longer of the two. A backward step starts a new group (`_pdBackStep`). */
   function placeRecordedPdSeams(recordedSeams, tsMs) {
     const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = Array.isArray(tsMs) ? tsMs.length : 0;
     const first = N > 0 ? tsMs.find((t) => isFinite(t)) : undefined;
-    const stamps = [];
+    let stamps = [];
+    let k = 0;
+    // `end` is the beat that closes the group: a row recorded before a step cannot land after it.
+    const flush = function (end) {
+      stamps.sort(function (x, y) {
+        return x - y;
+      });
+      for (let j = 0; j < stamps.length; j++) {
+        while (k < end && !(isFinite(tsMs[k]) && tsMs[k] >= stamps[j])) k++;
+        if (k >= N) {
+          out.unplaced += stamps.length - j;
+          break;
+        }
+        out.seamIdx.push(k);
+        out.placed++;
+      }
+      stamps = [];
+    };
+    let from = 0;
     for (let i = 0; i < recordedSeams.length; i++) {
       const tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (!(N > 0) || tMs == null || !isFinite(tMs)) {
         out.unplaced++;
+        continue;
+      }
+      const back = _pdBackStep(recordedSeams[i], tsMs, from);
+      if (back > 0) {
+        flush(back);
+        out.seamIdx.push(back);
+        out.placed++;
+        k = back;
+        from = back + 1;
+        continue;
+      }
+      if (from > 0) {
+        stamps.push(tMs);
         continue;
       }
       if (tMs < first) {
@@ -1928,27 +1986,25 @@
       }
       stamps.push(tMs);
     }
-    stamps.sort(function (x, y) {
-      return x - y;
-    });
-    let k = 0;
-    for (let j = 0; j < stamps.length; j++) {
-      while (k < N && !(isFinite(tsMs[k]) && tsMs[k] >= stamps[j])) k++;
-      if (k >= N) {
-        out.unplaced += stamps.length - j;
-        break;
-      }
-      out.seamIdx.push(k);
-      out.placed++;
-    }
+    flush(N);
     return out;
   }
 
+  /* A ZERO NEEDS A FILE THAT AGREES WITH IT. A final line that counts seams beside a file with no row
+     is a file that lost its rows, so the count is unknown. */
+  function _pdSeamZeroDisagrees(sc) {
+    return !!sc.basisKnown && sc.decidableRows === 0 && sc.flatRows === 0 && !sc.placedNone && sc.seamsReported > 0;
+  }
+  // Rows of the file that the reader did not keep. Null when the parse did not count them.
+  function _pdSeamRejected(sc) {
+    return sc.rejected == null || sc.malformedRows == null ? null : sc.rejected + sc.malformedRows;
+  }
   /* The seam channel's state for this node, in the vocabulary the owner's ruling fixes — the same key
      names and the same states ECGDex, PpgDex and MotionDex publish, so a reader of the folded corpus
      compares four nodes without a translation table:
        · no sidecar at all          → { seams: null, reason: 'no-seam-sidecar' }   — UNKNOWN, never 0
        · read, rows unusable        → { seams: null, placed: 0, reason: 'seam-rows-unplaced' }
+       · read, no row, but the file states a seam → { seams: null, reason: 'seam-count-disagrees' }
        · read, no decidable row     → { seams: null, reason: 'seam-basis-no-device-clock' }
        · read, no row, basis known  → { seams: 0, examined: m, reason: null }      — a MEASURED zero
        · read, rows placed          → { seams: n, examined: m, placed: p, reason: null }
@@ -2002,6 +2058,7 @@
         examined: null,
         placed: null,
         unplaced: null,
+        rejectedRows: null,
         unplacedBeforeStart: null,
         flatRows: null,
         boundMs: null,
@@ -2032,7 +2089,8 @@
         deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
-        unplaced: sc.dataRows,
+        unplaced: sc.dataRows + (sc.malformedRows || 0),
+        rejectedRows: _pdSeamRejected(sc),
         unplacedBeforeStart: null,
         flatRows: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
@@ -2043,18 +2101,20 @@
     /* A STREAM WITH NO SECOND CLOCK CANNOT REPORT A SEAM-FREE NIGHT. Both arms land here: rows that
        are all flat, and no row at all on a stream whose basis is degenerate. The only measured zero
        is a sidecar that named a stream carrying a device clock and still wrote nothing. */
-    if (sc.decidableRows === 0 && !(sc.flatRows === 0 && sc.basisKnown)) {
+    const disagrees = _pdSeamZeroDisagrees(sc);
+    if (disagrees || (sc.decidableRows === 0 && !(sc.flatRows === 0 && sc.basisKnown))) {
       return {
         seams: null,
         deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: 0,
+        rejectedRows: _pdSeamRejected(sc),
         unplacedBeforeStart: 0,
         flatRows: sc.flatRows,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: sc.stream || null,
-        reason: 'seam-basis-no-device-clock'
+        reason: disagrees ? 'seam-count-disagrees' : 'seam-basis-no-device-clock'
       };
     }
     return {
@@ -2063,6 +2123,7 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      rejectedRows: _pdSeamRejected(sc),
       /* Of the unplaced rows, those whose stamp is before the first beat of the record (D18). They are
          seams of an earlier stretch of the stream. Null when the caller did not count them. */
       unplacedBeforeStart: beforeStart != null ? beforeStart : null,
@@ -3943,6 +4004,7 @@
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
+    const lnrmReason = lnRReason(cRm, rm);
     // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
     const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
@@ -4138,6 +4200,7 @@
       vhf: _specRefuses ? null : (_pk.vhf ?? null),
       vhfReason: _specRefuses ? _specReason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
+      lnrmssdReason: lnrmReason,
       lfhf: lfhfv
     };
   }
@@ -4390,13 +4453,15 @@
            ruling exists to forbid. `seams: null` with `seamsReason: 'no-seam-sidecar'` is the honest
            shape of a night nobody recorded seams for. The vocabulary is pre-stated and closed —
            `no-seam-sidecar`, `sidecar-empty` (the file is there and holds nothing), `seam-rows-unplaced`, `seams-unplaced-on-axis`,
-           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, or `null` beside a measured count — and the same keys ECGDex,
+           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, `seam-count-disagrees` (the final line states a seam and no row holds one), or `null` beside a measured count — and the same keys ECGDex,
            PpgDex and MotionDex publish, plus this node's `seamsFlatRows` (see `_pdSeamState`). */
         validity: {
           seams: _vSeam.seams,
           seamsExamined: _vSeam.examined,
           seamsPlaced: _vSeam.placed,
           seamsUnplaced: _vSeam.unplaced,
+          // rows of the file that this reader did not keep, also beside a good row
+          seamsRejectedRows: _vSeam.rejectedRows ?? null,
           seamsFlatRows: _vSeam.flatRows,
           seamsBoundMs: _vSeam.boundMs,
           seamsStream: _vSeam.stream,
@@ -4413,6 +4478,8 @@
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
+          // Null when the value is there, or when `rmssd: 0` or the reason of the block explains it.
+          lnRMSSDReason: r.lnrmssdReason ?? null,
           /* PZ-1 (220 F3) — THE COUNTS TRAVEL INSIDE THE BLOCK. The Integrator and HRVDex read this
              block alone, so a count that sat only in `recording` never reached them. `pairs` is
              what `rmssd` and `pnn50` read; `pairsStraddling` is what they skipped (null when an
@@ -4667,6 +4734,7 @@
     sd1,
     sd2,
     lnR,
+    lnRReason,
     lfHf,
     nu,
     ansBalance,

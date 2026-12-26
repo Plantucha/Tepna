@@ -34,6 +34,7 @@ const {
   sd1,
   sd2,
   lnR,
+  lnRReason,
   nu,
   ansBalance,
   cohEst,
@@ -1160,6 +1161,7 @@ function calculate() {
      rounding: `null.toFixed` throws. The DSP road carries the same two lines. */
   const _lnRm = lnR(cRm);
   const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
+  const lnrmReason = lnRReason(cRm, rm);
   // 198 S2 — and the ratio with them.
   const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
   /* ∅ N1-35: `nu` answers null over a zero denominator, and `.toFixed` on null throws, so the
@@ -1384,6 +1386,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     sd1sd2: sd1v == null || sd2v == null || sd2v < PX_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
     ellArea: ell,
     lnrmssd: lnrm,
+    lnrmssdReason: lnrmReason,
     lfhf: lfhfv,
     hfnu,
     lfnu,

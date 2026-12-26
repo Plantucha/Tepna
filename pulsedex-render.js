@@ -549,7 +549,14 @@ function renderTable(r) {
        whole-record value, so on a long recording the two differ and the reader had no way to see
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
-    ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
+    [
+      'ln(rMSSD)',
+      r.lnrmssd,
+      '—',
+      '≥3.5',
+      r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad',
+      r.lnrmssdReason === 'median-rmssd-zero' ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0' : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')
+    ],
     [
       'Baevsky SI',
       r.si != null ? r.si : '—',

@@ -208028,6 +208028,107 @@
       T.eq('F035 · CONTROL · a written device step reads as written', [r2.deviceStepMs, r2.residualMs, r2.decidable], [240000, 0, true]);
     });
 
+    group('PulseDex ∅ — a null ln(rMSSD) has a reason, and the seam sidecar is placed and counted as written', 'pulsedex-dsp · absence · seam-sidecar', function (T) {
+      var P = env.PulseDex && env.PulseDex._bare;
+      if (!(P && P.pdComputeResult && P.pdBuildNodeExport && P.parsePdSeams && P.attachPdSeams && P.placeRecordedPdSeams && P.lnRReason)) {
+        T.eq('PulseDex._bare carries the seam and ln(rMSSD) functions', 'absent', 'present');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var expOf = function (r) {
+        return P.pdBuildNodeExport(r, { provenance: null, kernel: null });
+      };
+
+      /* 1 — a long record whose windows are mostly constant. */
+      var train = function (n, varied) {
+        var o = [];
+        for (var i = 0; i < n; i++) o.push(i < varied ? 1000 + (i % 2 ? 30 : -30) : 1000);
+        return o;
+      };
+      var zr = P.pdComputeResult({ vals: train(7200, 900), t0Ms: T0 });
+      T.ok('ANTI-VACUITY · the whole-record rMSSD is above 0 and no other reason is there', zr.rmssd > 0 && zr.hrvReason == null, JSON.stringify([zr.rmssd, zr.hrvReason]));
+      T.eq('a median rMSSD of 0 gives no logarithm, and names itself', [zr.lnrmssd, zr.lnrmssdReason], [null, 'median-rmssd-zero']);
+      var zt = expOf(zr).hrv.time;
+      T.eq('…and the export carries the reason beside the null', [zt.lnRMSSD, zt.lnRMSSDReason], [null, 'median-rmssd-zero']);
+      var vr = P.pdComputeResult({ vals: train(7200, 7200), t0Ms: T0 });
+      T.ok('CONTROL · a measured logarithm has no reason', vr.lnrmssd > 0 && vr.lnrmssdReason === null, JSON.stringify([vr.lnrmssd, vr.lnrmssdReason]));
+      T.eq('a whole-record 0 explains itself, and a refused value has the reason of its block', [P.lnRReason(0, 0), P.lnRReason(null, null), P.lnRReason(0, 5)], [null, null, 'median-rmssd-zero']);
+
+      /* 2 — the host clock steps back 600 s at beat 900. */
+      var axis = function (stepAt, stepMs) {
+        var a = [];
+        for (var i = 0; i < 1800; i++) a.push(T0 + i * 1000 + (i >= stepAt ? stepMs : 0));
+        return a;
+      };
+      var ax = axis(900, -600000);
+      var row = { tMs: ax[900], phoneDeltaMs: -599000 };
+      var at = function (rows, axs) {
+        return P.placeRecordedPdSeams(rows, axs).seamIdx;
+      };
+      T.eq('a backward step lands on the beat of the step, not on the first beat with that stamp', at([row], ax), [900]);
+      T.eq('…a row with no host gap keeps the first beat at or after', at([{ tMs: ax[900] }], ax), [300]);
+      T.eq('…a stamp between two beats finds the same step', at([{ tMs: ax[900] - 400, phoneDeltaMs: -599400 }], ax), [900]);
+      T.eq('…a row after the step is searched from the step on', at([row, { tMs: ax[1000] }], ax), [900, 1000]);
+      T.eq('…and a row before it keeps its own beat', at([{ tMs: ax[500] }, row], ax), [500, 900]);
+      T.eq('…a backward row with no step on the axis keeps the first beat at or after', at([{ tMs: T0 + 300000, phoneDeltaMs: -599000 }], axis(900, 0)), [300]);
+      var early = axis(900, -1200000),
+        eOut = P.placeRecordedPdSeams([{ tMs: early[900], phoneDeltaMs: -1199000 }], early);
+      T.eq('…a step to a time before the first beat is in the record', [eOut.seamIdx, eOut.beforeStart, eOut.unplaced], [[900], 0, 0]);
+      var two = [];
+      for (var q = 0; q < 1800; q++) two.push(T0 + q * 1000 - (q >= 600 ? 100000 : 0) - (q >= 1200 ? 300000 : 0));
+      T.eq(
+        '…two steps in one record each take their own beat',
+        at(
+          [
+            { tMs: two[600], phoneDeltaMs: -99000 },
+            { tMs: two[1200], phoneDeltaMs: -299000 }
+          ],
+          two
+        ),
+        [600, 1200]
+      );
+
+      T.eq('…a step on the axis that ends after the earlier arrival is another step', at([{ tMs: T0 + 300000, phoneDeltaMs: -599000 }], axis(1200, -800000)), [300]);
+      T.eq('…and so is a step that ends before the stamp', at([{ tMs: T0 + 300000, phoneDeltaMs: -599000 }], axis(800, -700000)), [300]);
+      T.eq('…a row recorded before the step does not land after it', at([{ tMs: T0 + 950000 }, row], ax), [900, 900]);
+      var stepped = function (a, da, b, db) {
+        var o = [];
+        for (var i = 0; i < 1800; i++) o.push(T0 + i * 1000 - (i >= a ? da : 0) - (i >= b ? db : 0));
+        return o;
+      };
+      var near = stepped(600, 100000, 1200, 800000);
+      T.eq('…of two steps that fit, the one nearest to the stamp is taken', at([{ tMs: near[1200], phoneDeltaMs: -799000 }], near), [1200]);
+      var twin = stepped(600, 100000, 700, 100000),
+        twinRow = { tMs: twin[600], phoneDeltaMs: -99000 };
+      T.eq('…and two equal steps take one beat each', at([twinRow, { tMs: twin[700], phoneDeltaMs: -99000 }], twin), [600, 700]);
+
+      /* 3 and 4 — the counts of the file. */
+      var HDR = '# capture-host seam sidecar · stream=rr rule=seam bound_ms=60000 basis=device-minus-host\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n';
+      var good = '2026-06-10 22:05:00;300;240000;1000;239000;0;300000\n';
+      var fin = function (n) {
+        return '# final stream=rr seams=' + n + ' examined=1800\n';
+      };
+      var valOf = function (text) {
+        var obj = { vals: train(1800, 1800), tsMs: axis(900, 0), t0Ms: T0 };
+        if (text != null) P.attachPdSeams(obj, text);
+        var r = P.pdComputeResult(obj);
+        return { v: expOf(r).recording.validity, refused: r.hrvReason, rows: obj._recordedSeams };
+      };
+      var read = function (o) {
+        return [o.v.seams, o.v.seamsRejectedRows, o.v.seamsReason];
+      };
+      T.eq('a good row beside a cut row and a row with a bad stamp counts the two', read(valOf(HDR + good + '2026-06-10 22:06:00;3\n' + 'bad;1;240000;1;1;0;1\n' + fin(3))), [1, 2, null]);
+      T.eq('CONTROL · a file with only good rows rejected none', read(valOf(HDR + good + fin(1))), [1, 0, null]);
+      T.eq('…a cut final line is not a row', read(valOf(HDR + good + '# final stream=rr\n')), [1, 0, null]);
+      T.eq('…and no sidecar is no count', read(valOf(null)), [null, null, 'no-seam-sidecar']);
+      var dis = valOf(HDR + fin(2));
+      T.eq('a final line that states 2 seams beside no row is not a zero', read(dis), [null, 0, 'seam-count-disagrees']);
+      T.eq('…and it refuses nothing', [dis.rows, dis.refused], [null, valOf(null).refused]);
+      T.eq('a file with cut rows only is not a zero', read(valOf(HDR + '2026-06-10 22:06:00;3\n' + fin(0))), [null, 1, 'seam-rows-unplaced']);
+      T.eq('CONTROL · a final line of 0 beside no row is a measured 0', read(valOf(HDR + fin(0))), [0, 0, null]);
+      T.eq('CONTROL · a file with no final line keeps its measured 0', read(valOf(HDR)), [0, 0, null]);
+    });
+
     group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {
       var D = env.ECGDSP;
       if (
