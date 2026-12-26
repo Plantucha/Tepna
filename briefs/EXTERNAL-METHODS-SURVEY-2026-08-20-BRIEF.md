@@ -155,6 +155,14 @@ case it does not transfer at all. **That is the question to answer first**, befo
 
 ### MEASURED 2026-08-23 — our pair shares very little, and it is NOT a coverage limit
 
+> **Note, 2026-12-26: the corroboration figures in this section and in the
+> §3 item of the list below hold the old ratio.** They divide anchors by chest
+> peaks. An accepted anchor closes the next 3 s, so a shared movement counted one time, but a movement
+> that is not shared counted one time for each peak. An exact copy with more than one peak in each
+> movement thus gave less than 1. `tools/acc-shared-movement.mjs` now divides confirmed movements by
+> measured movements. No night was run again, so there is no new figure here, and the answer to §3 rests on
+> the old ratio until the owner allows a new run.
+
 `tools/acc-shared-movement.mjs`, 38 nights, **36 measured** (2 have no parseable H10 ACC). It runs
 only the alignment leg, and reports the two halves `alignByAnchors` already separates:
 **candidates** (movements found in the CHEST envelope at all) and **anchors** (those the ARM

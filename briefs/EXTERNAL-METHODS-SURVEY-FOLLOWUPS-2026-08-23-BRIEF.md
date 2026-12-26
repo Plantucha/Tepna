@@ -53,6 +53,13 @@ alignments is fitting the threshold to this corpus. The band should be set from 
 
 ### MEASURED 2026-08-23 — the band was NOT met. σ4 stays. This is not a lever.
 
+> **Note, 2026-12-26: the corroboration figures in this section hold the old ratio.** They divide anchors by chest
+> peaks. An accepted anchor closes the next 3 s, so a shared movement counted one time, but a movement
+> that is not shared counted one time for each peak. An exact copy with more than one peak in each
+> movement thus gave less than 1. `tools/acc-shared-movement.mjs` now divides confirmed movements by
+> measured movements. No night was run again, so there is no new figure here. The band of 0.20 was
+> stated on the old ratio and does not apply to the new share.
+
 `tools/acc-shared-movement.mjs --sigmas 3,4,5,6,8,10,12`, 37 of 39 nights (the corpus gained a night
 mid-run; 2026-08-23 has no parseable H10 ACC yet). One parse per night, envelopes reused across every
 step, so each night's seven rows differ **only** in `anchorSigma`.
