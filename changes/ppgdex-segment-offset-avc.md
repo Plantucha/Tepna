@@ -21,8 +21,8 @@ keep an error of the size of the smaller step.
 - When no single row shows the step, or time would run back, those rows have an absent time. The
   record marks them in `stepAbsent`, and the segment names the count and the reason. The analysis, the
   PAT worker and the trio worker drop the beats on such rows. The night merge keeps the marks.
-- A host clock that ran back, as at the end of summer time, does not move the samples. A host clock that
-  jumps forward moves them.
+- A host clock that ran back, as at the end of summer time, does not move the samples. A jump of one
+  hour forward, the start of summer time, does not move them also. Another forward jump moves them.
 - `recording.offsetSegments` has three new fields for each segment: `offsetAppliedMs`, `absentRows` and
   `absentReason`.
 
