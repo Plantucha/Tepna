@@ -28,9 +28,12 @@
  *   3. `tools/commit-shape.mjs` over the same range: a blanket-add or a ref-move shape.
  *
  * It is a pre-flight, never a verdict about the PR: GitHub decides. `--pr` is the only step that
- * reads the network, and it reads one body.
+ * reads the network, and it reads one body and the branch name of that PR. The branch must be the
+ * local one. The commit is not compared: before a push the local commit is ahead of the PR.
  *
- * Exit 0 PASS · 1 a step failed · 2 it could not look (no body, bad range, no step examined).
+ * Exit 0 PASS · 1 a step failed · 2 it could not look (no body, bad range, a PR of another branch, no
+ * step examined, or `pr-compliance` itself could not look: it is the required gate, so the two other
+ * steps do not stand in for it).
  * ════════════════════════════════════════════════════════════════════════ */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -92,21 +95,33 @@ function git(args) {
   return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', timeout: 30000 }).trim();
 }
 
-export function stepCompliance(body, { baseSha, headSha, run = spawnSync } = {}) {
-  const r = run(process.execPath, [join(ROOT, 'tools', 'pr-compliance.mjs')], {
-    encoding: 'utf8',
-    timeout: 180000,
-    env: { ...process.env, PR_BODY: body, PR_BASE_SHA: baseSha, PR_HEAD_SHA: headSha }
-  });
+export function stepCompliance(body, { baseSha, headSha, headRef = null, run = spawnSync } = {}) {
+  /* `PR_HEAD_REF` goes with the range, as `tools/pr-open.mjs` passes it: check 10 reads the branch
+     name. An unread branch name is absent from the environment, never an empty text. */
+  const env = { ...process.env, PR_BODY: body, PR_BASE_SHA: baseSha, PR_HEAD_SHA: headSha };
+  if (headRef) env.PR_HEAD_REF = headRef;
+  else delete env.PR_HEAD_REF;
+  const r = run(process.execPath, [join(ROOT, 'tools', 'pr-compliance.mjs')], { encoding: 'utf8', timeout: 180000, env });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   if (r.error) return { name: STEPS[0], state: 'excluded', reason: `the gate would not start: ${r.error.message}`, failures: [], out };
-  /* ITS OWN LINES, never a guess from the exit code: the gate names each failed check, and a bird
-     fixes a named check. The code alone says "something", which costs the next read. */
-  const named = out
+  /* A SIGNAL IS NOT A FAILURE OF THE BODY (CLAUDE.md §4c): the watchdog stops a child under memory
+     pressure, and the status is then `null`. The step could not look, and it names the signal. */
+  if (r.signal) return { name: STEPS[0], state: 'excluded', reason: `a signal stopped the gate: ${r.signal}`, failures: [], out };
+  const lines = out
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => /^(✗|FAIL|- )/.test(l) && l.length > 2)
-    .map((l) => l.replace(/^(✗|FAIL:?|- )\s*/, ''));
+    .filter(Boolean);
+  /* EXIT 2 IS THE GATE'S OWN "IT COULD NOT LOOK": no check failed and one or more were blind. The
+     reason is the gate's line, cut at 300 characters. */
+  if (r.status === 2) {
+    const why = lines.find((l) => /UNEXAMINED|could not look/.test(l)) || lines[0] || 'the gate printed no reason';
+    return { name: STEPS[0], state: 'excluded', reason: `the gate exited 2, it could not look: ${why.replace(/^pr-compliance:\s*/, '').slice(0, 300)}`, failures: [], out };
+  }
+  /* ITS OWN LINES, never a guess from the exit code: the gate names each failed check, and a bird
+     fixes a named check. The code alone says "something", which costs the next read. THE MARK IS THE
+     ONE THE GATE PRINTS, U+2715. This filter read U+2717 until 2026-12-26, so no line of the real
+     gate had a name (board #26983 PF-1); a selftest leg now reads a line from the gate itself. */
+  const named = lines.filter((l) => /^(✕|✗|FAIL|- )/.test(l) && l.length > 2).map((l) => l.replace(/^(✕|✗|FAIL:?|- )\s*/, ''));
   if (r.status === 0) return { name: STEPS[0], state: 'ok', reason: null, failures: [], out };
   return {
     name: STEPS[0],
@@ -149,12 +164,48 @@ export function stepCommitShape(range, { run = spawnSync } = {}) {
 }
 
 /* ── CLI ─────────────────────────────────────────────────────────────────────────────────────────── */
+/**
+ * The body and the branch of one PR, out of the text `gh pr view --json body,headRefName` printed.
+ * An answer that is not that object, an empty body and an absent branch name each give a reason.
+ */
+export function prAnswer(n, text) {
+  let j = null;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    /* reported below: an unreadable answer is not an empty body */
+  }
+  if (!j || typeof j !== 'object') return { body: null, headRef: null, reason: `gh printed no object for PR #${n}` };
+  if (typeof j.body !== 'string' || !j.body.trim()) return { body: null, headRef: null, reason: `PR #${n} has an empty body` };
+  if (typeof j.headRefName !== 'string' || !j.headRefName) return { body: null, headRef: null, reason: `gh named no branch for PR #${n}` };
+  return { body: j.body, headRef: j.headRefName, reason: null };
+}
+
+/**
+ * Why the body of PR `n` may not be judged with the local range, or `null`. THE BRANCH NAME ONLY
+ * (board #27013): this tool runs before each push to an open PR, so the local commit is ahead of the
+ * head of the PR in normal use, and a comparison of the commit would refuse each correct run.
+ */
+export function prBranchRefusal(n, prRef, localRef) {
+  if (!localRef) return `the checkout is on no branch, so PR #${n} (branch ${prRef}) cannot be held against it`;
+  if (prRef !== localRef) return `PR #${n} is the branch ${prRef}, and the checkout is on ${localRef}: the body of one PR and the range of another is no pair`;
+  return null;
+}
+
 function bodyFromPr(n) {
-  const r = spawnSync('gh', ['pr', 'view', String(n), '--json', 'body', '--jq', '.body'], { encoding: 'utf8', timeout: 60000 });
-  if (r.error || r.status !== 0) return { body: null, reason: `gh would not read PR #${n}: ${(r.stderr || (r.error && r.error.message) || '').trim().slice(0, 160)}` };
-  const b = String(r.stdout || '');
-  if (!b.trim()) return { body: null, reason: `PR #${n} has an empty body` };
-  return { body: b, reason: null };
+  const r = spawnSync('gh', ['pr', 'view', String(n), '--json', 'body,headRefName'], { encoding: 'utf8', timeout: 60000 });
+  if (r.error || r.status !== 0) return { body: null, headRef: null, reason: `gh would not read PR #${n}: ${(r.stderr || (r.error && r.error.message) || '').trim().slice(0, 160)}` };
+  return prAnswer(n, String(r.stdout || ''));
+}
+
+/** The local branch name, or `null` on a detached head and when git names none. */
+function localBranch() {
+  try {
+    const b = git(['rev-parse', '--abbrev-ref', 'HEAD']);
+    return b && b !== 'HEAD' ? b : null;
+  } catch {
+    return null;
+  }
 }
 
 function verdictOf(d, { commit, commitReason, evidence }) {
@@ -206,6 +257,7 @@ function main() {
   const file = positionalArgs(argv, { valued: ['--base', '--pr'] })[0] || null;
 
   let body = null;
+  const headRef = localBranch();
   if (file) {
     if (!existsSync(file)) {
       process.stderr.write(`pr-preflight: no such body file: ${file}\n`);
@@ -216,6 +268,11 @@ function main() {
     const got = bodyFromPr(prNum);
     if (!got.body) {
       process.stderr.write(`pr-preflight: ${got.reason}\n`);
+      process.exit(2);
+    }
+    const other = prBranchRefusal(prNum, got.headRef, headRef);
+    if (other) {
+      process.stderr.write(`pr-preflight: ${other}\n`);
       process.exit(2);
     }
     body = got.body;
@@ -239,7 +296,7 @@ function main() {
     .split('\n')
     .filter((p) => p.endsWith('.md'));
   const glossary = readGlossary(ROOT);
-  const steps = [stepCompliance(body, { baseSha, headSha }), stepChangesets(changesets, (p) => readFileSync(join(ROOT, p), 'utf8'), glossary), stepCommitShape(`${baseSha}..${headSha}`)];
+  const steps = [stepCompliance(body, { baseSha, headSha, headRef }), stepChangesets(changesets, (p) => readFileSync(join(ROOT, p), 'utf8'), glossary), stepCommitShape(`${baseSha}..${headSha}`)];
   const d = decide(steps);
   const v = verdictOf(d, { ...commitOf(), evidence: [TOOL, 'tools/pr-compliance.mjs', 'tools/commit-shape.mjs', 'tools/ste-lint.mjs'] });
 
@@ -253,7 +310,18 @@ function main() {
     }
     process.stdout.write(`VERDICT (tepna.verdict/1): ${JSON.stringify(v)}\n`);
   }
-  process.exit(d.status === 'FAIL' ? 1 : d.status === 'NOT_RUN' ? 2 : 0);
+  process.exit(exitFor(d.status, steps));
+}
+
+/**
+ * The exit code. A failure is 1. NOT_RUN is 2. A run where `pr-compliance` could not look is 2 also,
+ * with no failure: that step is the required context of every PR. An exit 0 there would let a caller
+ * that reads the code push a body nothing judged. The other exclusions keep 0, as before.
+ */
+export function exitFor(status, steps) {
+  if (status === 'FAIL') return 1;
+  if (status === 'NOT_RUN') return 2;
+  return steps.some((s) => s.name === STEPS[0] && s.state === 'excluded') ? 2 : 0;
 }
 
 /* ── selftest ────────────────────────────────────────────────────────────────────────────────────── */
@@ -325,6 +393,59 @@ function selftest() {
       stepCompliance('b', { baseSha: 'a', headSha: 'b', run: fakeRun({ status: 1, stdout: '✗ body misses the Rule 0 line\nnoise' }) }).failures[0] === 'body misses the Rule 0 line'
   );
   ok('a pr-compliance that exits red with no named line still reports a failure', stepCompliance('b', { baseSha: 'a', headSha: 'b', run: fakeRun({ status: 7, stdout: '' }) }).failures.length === 1);
+  {
+    /* A LINE FROM THE GATE ITSELF, not a typed copy (board #27013): the real `pr-compliance` judges a
+       made-up body over an empty range, and each failure it prints must come back by name. A typed
+       mark agreed with this file and not with the gate for as long as both were typed here. */
+    const real = stepCompliance('A made-up body with no search line and no trailer.', { baseSha: 'HEAD', headSha: 'HEAD' });
+    ok(
+      'the real pr-compliance gives each failure its own name',
+      real.state === 'failed' && real.failures.length >= 2 && real.failures.every((f) => !/the gate exited/.test(f)) && real.failures.some((f) => /Rule 0/.test(f)),
+      `${real.state} ${JSON.stringify(real.failures).slice(0, 300)}`
+    );
+    const seen = [];
+    const spy = (_cmd, _args, opts) => (seen.push(opts.env), { status: 0, stdout: '' });
+    stepCompliance('b', { baseSha: 'a', headSha: 'b', headRef: 'claude/x-kes', run: spy });
+    stepCompliance('b', { baseSha: 'a', headSha: 'b', run: spy });
+    ok(
+      'the step passes the branch name as PR_HEAD_REF, and passes none when it has none',
+      seen[0].PR_HEAD_REF === 'claude/x-kes' && !('PR_HEAD_REF' in seen[1]),
+      JSON.stringify(seen.map((e) => e.PR_HEAD_REF))
+    );
+
+    const blind = stepCompliance('b', {
+      baseSha: 'a',
+      headSha: 'b',
+      run: fakeRun({ status: 2, stderr: 'pr-compliance: ⏱ UNEXAMINED — 1 check(s) could not look: check 3. exit 2 means the gate could not look.\n' })
+    });
+    ok(
+      'exit 2 of pr-compliance is an exclusion with the reason of the gate, never a failure',
+      blind.state === 'excluded' && blind.failures.length === 0 && /could not look: ⏱ UNEXAMINED — 1 check/.test(blind.reason),
+      JSON.stringify(blind)
+    );
+    ok('exit 2 with no text still names an exclusion', /printed no reason/.test(stepCompliance('b', { baseSha: 'a', headSha: 'b', run: fakeRun({ status: 2 }) }).reason));
+    const killed = stepCompliance('b', { baseSha: 'a', headSha: 'b', run: fakeRun({ status: null, signal: 'SIGKILL', stdout: '' }) });
+    ok('a signal is an exclusion that names the signal, never a failure', killed.state === 'excluded' && killed.failures.length === 0 && /SIGKILL/.test(killed.reason), JSON.stringify(killed));
+    ok('CONTROL · exit 1 with no signal stays a failure', stepCompliance('b', { baseSha: 'a', headSha: 'b', run: fakeRun({ status: 1, signal: null, stdout: '✕ body' }) }).state === 'failed');
+
+    const others = [S(STEPS[1], 'ok'), S(STEPS[2], 'ok')];
+    ok('a blind pr-compliance gives SHORTFALL and exit 2', decide([blind, ...others]).status === 'SHORTFALL' && exitFor('SHORTFALL', [blind, ...others]) === 2);
+    ok('CONTROL · another excluded step keeps exit 0', exitFor('SHORTFALL', [S(STEPS[0], 'ok'), S(STEPS[1], 'excluded', [], 'no changeset'), S(STEPS[2], 'ok')]) === 0);
+    ok(
+      'a failure is exit 1 with a blind step beside it, NOT_RUN is 2, PASS is 0',
+      exitFor('FAIL', [blind, ...others]) === 1 && exitFor('NOT_RUN', []) === 2 && exitFor('PASS', [S(STEPS[0], 'ok'), ...others]) === 0
+    );
+
+    ok('the branch of the PR and the local branch agree', prBranchRefusal(7, 'claude/x-kes', 'claude/x-kes') === null);
+    ok('a PR of another branch refuses, and the text names the two', /claude\/y-osp.*claude\/x-kes/.test(prBranchRefusal(7, 'claude/y-osp', 'claude/x-kes') || ''));
+    ok('a detached head refuses a PR body', /on no branch/.test(prBranchRefusal(7, 'claude/x-kes', null) || ''));
+    const ans = prAnswer(7, JSON.stringify({ body: 'B', headRefName: 'claude/x-kes' }));
+    ok('the answer of gh gives the body and the branch', ans.body === 'B' && ans.headRef === 'claude/x-kes' && ans.reason === null);
+    ok(
+      'no object, an empty body and an absent branch each give a reason and no body',
+      [prAnswer(7, 'oops'), prAnswer(7, 'null'), prAnswer(7, JSON.stringify({ body: ' ', headRefName: 'b' })), prAnswer(7, JSON.stringify({ body: 'B' }))].every((a) => a.body === null && a.reason)
+    );
+  }
   ok(
     'commit-shape NOT_RUN is excluded with its reason, FAIL is a failure, PASS is ok',
     stepCommitShape('a..b', { run: fakeRun({ status: 2, stdout: JSON.stringify({ status: 'NOT_RUN', reason: 'shallow clone' }) }) }).reason === 'shallow clone' &&

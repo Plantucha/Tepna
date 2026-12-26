@@ -33,6 +33,9 @@ import { dropCallerGitEnv } from './git-env.mjs';
  */
 export function mergeBaseOf(root, ref, head = 'HEAD') {
   if (!ref || ref.startsWith('-')) return null;
+  /* `head` gets the same test (board #26987 MB-1): `--octopus` in its place made git print the TIP of
+     the base with exit 0, the one answer this file forbids. `residue-cite-drift --ref` passes a typed value. */
+  if (!head || head.startsWith('-')) return null;
   const r = spawnSync('git', ['merge-base', head, ref], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) return null;
   return String(r.stdout || '').trim() || null;
@@ -122,6 +125,11 @@ export function selftest() {
     ok(mergeBaseOf(dir, 'HEAD') === at('HEAD'), 'a checkout that stands on the base reads itself');
     ok(mergeBaseOf(dir, unrelated) === null, 'two histories with no common commit give null, never the tip');
     ok(mergeBaseOf(dir, 'no-such-ref') === null && mergeBaseOf(dir, '--all') === null && mergeBaseOf(dir, '') === null, 'an unknown ref, a flag and no ref give null');
+    ok(
+      mergeBaseOf(dir, tip, '--octopus') === null && mergeBaseOf(dir, tip, '--independent') === null && mergeBaseOf(dir, tip, '--fork-point') === null && mergeBaseOf(dir, tip, '') === null,
+      'a flag in the place of the head gives null, never the tip'
+    );
+    ok(mergeBaseOf(dir, tip, 'HEAD') === at('HEAD^'), 'CONTROL: a named head still reads the branch point');
   });
   const before = process.env.GIT_DIR;
   process.env.GIT_DIR = '/no/such/repository';
