@@ -4444,40 +4444,6 @@
    "fn": "oximetryLane"
   },
   {
-   "line": 798,
-   "op": "cmp > → >=",
-   "before": "odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,",
-   "after": "odi: hours >= 0 ? +(real.length / hours).toFixed(2) : null,",
-   "class": "no-distinguishing-input",
-   "why": "In oximetryLane. Original and mutant produced byte-identical output on every input.",
-   "probe": "oximetryLane · coverage + the lane verdict: 75 inputs, 20 distinct baseline answers; 10/10 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 729,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "oximetryLane"
-  },
-  {
-   "line": 804,
-   "op": "cmp > → >=",
-   "before": "analyzedHours: hours > 0 ? +hours.toFixed(4) : null,",
-   "after": "analyzedHours: hours >= 0 ? +hours.toFixed(4) : null,",
-   "class": "no-distinguishing-input",
-   "why": "In oximetryLane. Original and mutant produced byte-identical output on every input.",
-   "probe": "oximetryLane · coverage + the lane verdict: 75 inputs, 20 distinct baseline answers; 10/10 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 735,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "oximetryLane"
-  },
-  {
    "line": 807,
    "op": "num → 0",
    "before": "t90Pct: vArr.length ? +((below90 / vArr.length) * 100).toFixed(2) : null,",
@@ -4590,23 +4556,6 @@
   }
  ],
  "pulsedex-dsp.js": [
-  {
-   "line": 514,
-   "op": "cmp > → >=",
-   "before": "const fNyq = _meanRRs > 0 ? 1 / (2 * _meanRRs) : fHi;",
-   "after": "const fNyq = _meanRRs >= 0 ? 1 / (2 * _meanRRs) : fHi;",
-   "class": "no-distinguishing-input",
-   "why": "In lombScargle. Original and mutant produced byte-identical output on every input.",
-   "probe": "lombScargle · the spectrum: 95 inputs, 19 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 501,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "lombScargle"
-  },
   {
    "line": 566,
    "op": "cmp < → <=",
@@ -5348,24 +5297,6 @@
    "probe": "detectClampSaturation · the rail detector (35 survivors): 28 inputs, 16 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js"
   },
   {
-   "line": 1415,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < n; i++) {",
-   "after": "for (let i = 0; i <= n; i++) {",
-   "class": "no-distinguishing-input",
-   "why": "In detectClampSaturation. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectClampSaturation · the rail detector (35 survivors): 28 inputs, 16 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-28",
-    "from": 1343,
-    "commit": "f35487ecc39c",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))",
-    "rule": "settle rule 2"
-   },
-   "fn": "detectClampSaturation"
-  },
-  {
    "line": 1418,
    "op": "cmp < → <=",
    "before": "if (v < lo) lo = v;",
@@ -5534,24 +5465,6 @@
     "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
    },
    "fn": "detectClampSaturation"
-  },
-  {
-   "line": 1461,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < n; i++) {",
-   "after": "for (let i = 0; i <= n; i++) {",
-   "class": "no-distinguishing-input",
-   "why": "In spikeAt, the per-bound test nested inside detectClampSaturation. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectClampSaturation · the rail detector (35 survivors): 28 inputs, 16 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-28",
-    "from": 1389,
-    "commit": "f35487ecc39c",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))",
-    "rule": "settle rule 2"
-   },
-   "fn": "spikeAt"
   },
   {
    "line": 1465,
@@ -6105,6 +6018,16 @@
     "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
    },
    "fn": "parseCSV"
+  },
+  {
+   "line": 2603,
+   "op": "cmp < → <=",
+   "before": "for (let i = 0; i < n; i++) {",
+   "after": "for (let i = 0; i <= n; i++) {",
+   "class": "equivalent",
+   "why": "In spikeAt. EQUIVALENT by proof over the whole input space. spikeAt is a closure of detectClampSaturation and runs only after that function counted 20 or more finite readings, so `vals` is a list and `n` is its length. The extra pass reads `vals[n]`, which is `undefined` for every array and typed array. `isFinite(undefined)` is false, so the body takes `continue` before it changes `at` or `innerBin`. The same text is on four more lines of this file (2555, 2690, 3079, 3088), and a reader that keys on the text only also matches those lines. Tests kill each of the four: `G.detectClampSaturation(null)` in the group `GlucoDex helper floor` kills line 2555.",
+   "probe": "Run of 2026-12-26 with `tools/mutate.mjs --only` over the five lines: 2690, 3079 and 3088 killed, 2555 and 2603 survived. Line 2555 then failed the new leg under a hand plant, and an inert comment on that line stayed green. The family `detectClampSaturation · the rail detector` of tools/probe-equivalence.mjs gives the same answers for the source and for the mutant of line 2603.",
+   "fn": "spikeAt"
   }
  ],
  "ecgdex-dsp.js": [
@@ -6142,16 +6065,6 @@
    "after": "if (typeof a === 'number' && typeof b === 'number' && isFinite(a) && isFinite(b) && b >= a) accBlank",
    "class": "equivalent",
    "why": "EQUIVALENT — widening `b > a` to `b >= a` admits only the zero-width span `b === a`, and the term it then adds is `b - a`, which is 0. The two guards ahead of it make both ends finite numbers, so the sum is unchanged exactly. The run count published beside the sum is the ROW count and not the summed count, so it does not move either.",
-   "brief": "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md — adjudicated by reading the source, not by a probe battery (`tools/probe-equivalence.mjs` carries no `ecgdex-dsp.js` family), 2026-11-15",
-   "fn": "ecgSignalQuality"
-  },
-  {
-   "line": 7274,
-   "op": "bool && → ||",
-   "before": "var accSpanMs = r.durSec != null && isFinite(r.durSec) ? r.durSec * 1000 : null;",
-   "after": "var accSpanMs = r.durSec != null || isFinite(r.durSec) ? r.durSec * 1000 : null;",
-   "class": "no-distinguishing-input",
-   "why": "NO DISTINGUISHING INPUT — `r` here is `analyze`'s RESULT and not the parsed record, and the duration it carries is built at :3007 from the ACTIVE data seconds. Every branch of that expression yields a finite number except the third fallback, which needs a record that produced no beats at all, and analyze throws at :2857 before it can return one. Writing a non-finite duration onto the parsed record therefore does not move the published span, which the §5g legs of `tests/dex-tests.js` measure. `null`, `Infinity` and `NaN` each separate the two arms, so the guard is reachable in principle: the mutant is excused by input and not by proof.",
    "brief": "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md — adjudicated by reading the source, not by a probe battery (`tools/probe-equivalence.mjs` carries no `ecgdex-dsp.js` family), 2026-11-15",
    "fn": "ecgSignalQuality"
   }
