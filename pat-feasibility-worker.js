@@ -1377,7 +1377,7 @@ function floorMoves(pk, rate) {
     count = {};
   pk.forEach(function (p) {
     var k = Math.floor((p[0] - pk[0][0]) / FLOOR_RATE_BIN_MS);
-    count[k] = (count[k] || 0) + 1;
+    count[k] = (count[k] || 0) + 1; // absence-ok: tally — a minute with no key had no packet yet
     if (!low[k] || p[1] < low[k][1]) low[k] = p;
   });
   var m = Object.keys(low)
