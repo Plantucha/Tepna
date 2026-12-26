@@ -5096,6 +5096,7 @@ const TL_STATE = {
   degraded: {c:'#eab308', h:0.62, t:'below rate — weak link'},
   nosignal: {c:'#f97316', h:0.38, t:'this device disconnected'},
   wedged:   {c:'#ef4444', h:1.00, t:'ADAPTER down — every device stopped'},
+  gap:      {c:'#a855f7', h:0.30, t:'file open, no rows came'},
   idle:     {c:'#334155', h:0.22, t:'not recording'},
 };
 
@@ -5195,15 +5196,22 @@ function rowShareText(st){
   if(st.row_share_reason) return ' · row share not measurable';
   const hz = st.row_rate_hz, set = st.row_rate_expected_hz;
   const off = set && Math.abs(hz-set) > 0.10*set;   // the tolerance of nightqc._RATE_MISMATCH_TOL
+  // The ring adds one row for each beat to its optical file, so its share can pass 100 (Tern TL-1, #27610).
   return ' · '+st.row_share_pct.toFixed(1)+'% of rows'
+    + (st.row_share_pct > 100 ? ' (more rows than the rate gives)' : '')
     + (st.row_rate_basis === 'expected' ? ' (rate assumed)' : off ? ' at '+Math.round(hz)+' Hz, expected '+Math.round(set) : '');
+}
+// A file whose rows state no holes keeps its whole bar on the strip, so the line says that nobody read them.
+function holesText(st){
+  const why = Object.keys(st.holes_unread || {});
+  return why.length ? ' · holes unknown ('+why.join(', ')+')' : '';
 }
 function coverageText(st){
   const p = st.coverage_pct, un = st.coverage_unmeasured|0;
   if(p === null || p === undefined)
     return (st.coverage_reason === 'no-duration-basis'
-      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st));
-  return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st);
+      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st)) + holesText(st);
+  return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st) + holesText(st);
 }
 
 function drawTimelines(){
