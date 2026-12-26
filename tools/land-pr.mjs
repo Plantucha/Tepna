@@ -242,12 +242,14 @@ export function mergeOutcome(state) {
 /* ── I/O ────────────────────────────────────────────────────────────────────────────────────── */
 const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 
-function snapshot(pr) {
-  const view = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'state,mergeStateStatus,isDraft']));
+/* `run` and `required` are arguments so that the selftest can give made-up replies. A field that
+   `decide()` reads must be in the query AND in the return value, and only a run of both shows it. */
+export function snapshot(pr, { run = gh, required = requiredContexts } = {}) {
+  const view = JSON.parse(run(['pr', 'view', String(pr), '--json', 'state,mergeStateStatus,isDraft']));
   let checks = [];
   let readable = true;
   try {
-    checks = JSON.parse(gh(['pr', 'checks', String(pr), '--json', 'name,bucket']));
+    checks = JSON.parse(run(['pr', 'checks', String(pr), '--json', 'name,bucket']));
   } catch {
     /* A throw here means that the check list could not be read: the network, the API or the JSON.
        With `--json`, `gh pr checks` exits 0 for a PR with failed or pending checks (measured
@@ -256,7 +258,7 @@ function snapshot(pr) {
     checks = [];
     readable = false;
   }
-  const rq = requiredContexts();
+  const rq = required();
   const req = rq.list;
   const reqSet = new Set(req);
   const buckets = {};
@@ -461,6 +463,19 @@ if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
   ok('decide: the merge state DRAFT waits', decide(S({ pass: 2 }, { mergeState: 'DRAFT' })).action === 'wait' && /draft/.test(decide(S({ pass: 2 }, { mergeState: 'DRAFT' })).why));
   ok('decide: a draft that GitHub calls CLEAN waits', decide(S({ pass: 2 }, { isDraft: true })).action === 'wait');
   ok('decide: isDraft false does not hold a green PR', decide(S({ pass: 2 }, { isDraft: false })).action === 'merge');
+  /* The made-up `gh` answers only the fields that the query names, as the real one does. */
+  const viewed = (view) =>
+    snapshot(1, {
+      run: (args) => {
+        if (args[1] === 'checks') return JSON.stringify([{ name: 'test', bucket: 'pass' }]);
+        return JSON.stringify(Object.fromEntries(args[args.indexOf('--json') + 1].split(',').map((k) => [k, view[k]])));
+      },
+      required: () => ({ list: ['test'], readable: true })
+    });
+  const cleanView = { state: 'OPEN', mergeStateStatus: 'CLEAN', isDraft: false };
+  const draftSnap = viewed({ ...cleanView, isDraft: true });
+  ok('snapshot: the draft flag of GitHub reaches decide, and the draft waits', draftSnap.isDraft === true && decide(draftSnap).action === 'wait');
+  ok('snapshot: CONTROL a PR that is not a draft merges from the same replies', decide(viewed(cleanView)).action === 'merge');
   const mixed = decide(S({ pass: 1, fail: 2 }, { reported: ['test', 'typecheck', 'mutation (diff-scoped)'], requiredFailed: 1, requiredPending: 0, failedNames: ['test', 'mutation (diff-scoped)'] }));
   ok('decide: the failure text names the required check alone as required', mixed.action === 'fail' && /^required check\(s\) failed: test( |$)/.test(mixed.why));
   ok('decide: the failure text gives the advisory check apart', /\(advisory, not blocking: mutation \(diff-scoped\)\)$/.test(mixed.why));
