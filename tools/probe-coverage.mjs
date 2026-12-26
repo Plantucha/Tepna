@@ -324,6 +324,15 @@ if (IS_MAIN && has('--selftest')) {
   const amb = resolveRanges('function d() { return 1; }\nfunction e() { return 2; }\nfunction d() { return 3; }', ['d', 'e', 'zz']);
   ok('an ambiguous name is set aside and the rest resolve', amb.ranges.length === 1 && amb.unresolved.map((u) => u.why).join() === 'ambiguous,no such function', JSON.stringify(amb));
 
+  /* Three lines that the report owes its reader, each from a made-up source. */
+  const prose = '/* function inNote() {} */\nconst s = "function inText() {}";\nfunction real() { return 1; }';
+  ok('a function that only a comment or a text names is not declared', [...declaredFunctions(prose)].join() === 'real', JSON.stringify([...declaredFunctions(prose)]));
+  const owed = reportOf({ file: 'x.js', src: prose, read: { survivors: [{ line: 3 }], noLine: 2 }, families: ['real', 'gone'] }).lines.join('\n');
+  ok('the report counts the survivors that name no line', /⊘ 2 survivor\(s\) name no line/.test(owed), owed);
+  ok('the report names a family with no range', /1 family fn\(s\) have no single range .*gone \(no such function\)/.test(owed), owed);
+  const none = reportOf({ file: 'x.js', src: prose, read: { survivors: [{ line: 3 }], noLine: 0 }, families: ['real'] }).lines.join('\n');
+  ok('CONTROL: neither line stands when nothing is missing', !/⊘|⚠/.test(none), none);
+
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }

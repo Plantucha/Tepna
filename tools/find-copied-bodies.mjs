@@ -22,8 +22,8 @@
  * edge case — it is the MATURE FORM. So the key is the normalised BODY, not the name.
  *
  * THE NORMALISATION, and each step was probed on a plant before this file existed:
- *   1. Function extents come from `biome search` — a real parse, so comments, strings and template
- *      literals cannot be mistaken for code. A hand-rolled scanner desynchronises; measured.
+ *   1. Function extents come from `acorn`, a real parse, so comments, strings and template literals
+ *      cannot be mistaken for code. A hand-rolled scanner desynchronises; measured.
  *   2. Identifiers are renamed POSITIONALLY, by first appearance. Probed against the case designed to
  *      break it — two functions identical but for parameter names AND a local shadowing a parameter:
  *      positional hashes them EQUAL (the copy is detected), by-name hashes them UNEQUAL (missed).
@@ -37,21 +37,14 @@
  * has since drifted by one line is STRICTLY WORSE than one still identical — the test is green while
  * asserting different behaviour from the shipped code — and an exact-match detector ranks it as clean.
  * Stated here because a limit a reader has to discover is a trap.
+ * COST. The extents came from `biome search` until 2026-12-26. That search took 303 s on
+ * `tests/dex-tests.js` alone in 2026-09, and it did not end in 15 minutes when the file had 13 MB. With
+ * `acorn` the run on the whole repository takes about 4 s and
+ * 750 MB. `dex-tests.js` is the most likely place for a
+ * test-local copy, so the tool never leaves it out.
  *
- * 🔴 RUNTIME: ~5 MINUTES, AND ONE FILE IS ALL OF IT. Measured, after two wrong guesses:
- *     biome search over the 112 shipped .js        8.4 s
- *     tests/dex-tests.js alone (53 942 lines)    303   s
- *     everything else                              ~3   s
- * Grit's cost is superlinear in FILE SIZE, not in corpus size, and one outlier dominates entirely.
- * I first blamed process spawning (batching to a single invocation changed nothing) and then my own
- * line-slicing (offset slicing changed nothing) — both guesses, neither measured. Instrumenting the
- * call took one command and settled it.
- * CONSEQUENCE: NOT GATEABLE as-is. And excluding the expensive file is not the fix — `dex-tests.js` is
- * the main suite and therefore the single most likely place for a test-local copy to hide, so dropping
- * it would remove exactly the coverage the tool exists for. Run it on demand; treat 5 minutes as the
- * price of scanning the file that matters.
- * 2026-12-26: `dex-tests.js` is now 13 MB, and a run on the whole repository did not end in 15 minutes.
- * All the other files together take about one minute.
+ * YIELD OF 2026-12-26, the first run that ends with `dex-tests.js` in it: 12,220 bodies, 50 copies and
+ * 24 look-alikes. Nobody has read these hits yet. The five below are of the older run without that file.
  *
  * 🔴 MEASURED YIELD ON THIS REPO, 2026-09-05: FIVE collisions, ZERO of them this tool's defect.
  * Recorded here so the next reader does not re-derive an evening — they will run it, see five hits,
@@ -83,27 +76,36 @@
  *
  * THE HASH READS NAMES AND KEYWORDS ONLY, so a body with another operator or number still matches. That
  * match is useful: it shows a copy that moved away from the shipped body. The report prints it under its
- * own heading, because it is not a copy.
+ * own heading, because it is not a copy. A copy has the same tokens after a rename of its LOCAL names. A
+ * name that comes from outside the function keeps its text, and so do a property and a label.
  *
  * Usage:
  *   node tools/find-copied-bodies.mjs             # report
  *   node tools/find-copied-bodies.mjs --selftest
  *
- * EXIT: 0 reported (a hit is a question, not a failure) · 2 could not look (`biome` gave no result).
+ * EXIT: 0 reported (a hit is a question, not a failure) · 2 could not look (no `acorn`, or a file does not parse).
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
-import { CLS_COMMENT, CLS_STRING, classify } from './js-lex.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BIOME = join(ROOT, 'node_modules', '.bin', 'biome');
+
+/** The parser, or `null` when the devDependency is absent: a lane that installs nothing has none. */
+export function jsParse(req = createRequire(import.meta.url)) {
+  try {
+    return req('acorn').parse;
+  } catch {
+    return null;
+  }
+}
+const PARSE = jsParse();
 
 /** Positional rename by first appearance, then hash. The function's own name is EXCLUDED by the
     caller so that a copy under another name collides. */
@@ -122,125 +124,163 @@ export function hashBody(tokens) {
   return createHash('sha256').update(normaliseTokens(tokens)).digest('hex').slice(0, 12);
 }
 
-/* 🔴 COUNT `diagnostics`, NEVER THE SUMMARY LINE. biome's human output says "Found 1 match" where the
-   JSON reports 2 — measured three times. A summary is a rendering, not a count. */
-/* ⚠️ ONE INVOCATION FOR THE WHOLE CORPUS, not one per file. Per-file spawning cost 5 m 31 s over 131
-   files — the search itself is microseconds; the process launch is everything. Batching took it to
-   seconds. Diagnostics carry their own path, so grouping after the fact loses nothing. */
-/* A run that gave no result is a REASON, never an empty list: no span and no search are two facts. */
-export function functionSpans(files, biome = BIOME) {
-  let out;
-  try {
-    out = execFileSync(biome, ['search', '`function $n($a) { $b }`', ...files, '--reporter=json'], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-  } catch (e) {
-    const said = String((e && e.stderr) || (e && e.message) || e)
-      .split('\n')
-      .find((l) => l.trim());
-    return { why: `biome search failed — ${String(said).trim().slice(0, 200)}` };
+const isNode = (v) => !!v && typeof v === 'object' && typeof v.type === 'string';
+
+/* Every node below `root`, `root` first. An explicit stack: a long chain of `+` is deeper than the call stack. */
+function* nodesOf(root) {
+  const todo = [[root, null]];
+  while (todo.length) {
+    const [node, parent] = todo.pop();
+    yield [node, parent];
+    for (const v of Object.values(node))
+      if (Array.isArray(v)) {
+        for (const x of v) if (isNode(x)) todo.push([x, node]);
+      } else if (isNode(v)) todo.push([v, node]);
   }
-  return parseSpans(out);
 }
 
-/** The spans of a `biome search --reporter=json` output by file, or the reason there are none. */
-export function parseSpans(out) {
-  const i = String(out).indexOf('{');
-  if (i < 0) return { why: 'biome search printed no JSON' };
-  let doc;
-  try {
-    doc = JSON.parse(out.slice(i));
-  } catch (e) {
-    return { why: `biome search printed JSON that does not parse — ${e.message}` };
+/** The plain and async functions of one file as `{ line, src, code }`, or `{ why }`. `src` is the text of
+    the function, and `code` is the same text with its comments blank, so prose is never a token. A method,
+    a generator and an arrow function are not in the list. */
+export function functionsIn(text, module = false, parse = PARSE) {
+  if (!parse) return { why: '`acorn` is not installed' };
+  const opts = { ecmaVersion: 'latest', locations: true, allowHashBang: true, allowReturnOutsideFunction: true };
+  let ast;
+  let comments;
+  let why;
+  /* A `.js` file can be a module too, so the other kind gets a try. The first reason is the one to give. */
+  for (const sourceType of module ? ['module', 'script'] : ['script', 'module']) {
+    comments = [];
+    try {
+      ast = parse(text, { ...opts, sourceType, onComment: (_b, _t, from, to) => comments.push([from, to]) });
+      break;
+    } catch (e) {
+      why = why || `it does not parse — ${e.message}`;
+    }
   }
-  if (!Array.isArray(doc.diagnostics)) return { why: 'biome search printed no list of matches' };
-  const byFile = new Map();
-  for (const d of doc.diagnostics) {
-    const raw = d.location?.path?.file || d.location?.path || '';
-    if (!d.location?.start || !d.location?.end) continue;
-    if (!byFile.has(raw)) byFile.set(raw, []);
-    byFile.get(raw).push(d.location);
+  if (!ast) return { why };
+  let code = '';
+  let at = 0;
+  for (const [from, to] of comments) {
+    code += text.slice(at, from) + text.slice(from, to).replace(/[^\n]/g, ' ');
+    at = to;
   }
-  return { byFile };
-}
-
-/** Slice a span, drop the function's own name, and tokenise the identifiers. Safe because the span
-    came from a parse — the risk was always in FINDING the extent, never in reading a known one. */
-/* ⚠️ SLICE THE RAW TEXT BY OFFSET — do NOT rebuild the body from a line array. The first version did
-   `lines.slice(...).join('\n')` per body, which is O(body length) allocation 4729 times over a 105k-line
-   corpus: the whole run took 5 m 6 s. `biome search` alone over the same corpus takes 8.4 s, so I was
-   one measurement away from reporting "Grit is too slow to gate" about my own string handling.
-   Precomputing line-start offsets once per file makes each body an O(1) slice. */
-export function lineOffsets(text) {
-  const offs = [0];
-  for (let i = 0; i < text.length; i++) if (text[i] === '\n') offs.push(i + 1);
-  return offs;
-}
-
-/* One lexer pass per FILE, before the slice: a comment is found from the start of the file. Comments go
-   blank with the offsets kept, so prose is never a token. */
-export function lexFile(text) {
-  const cls = classify(text);
-  const code = text.split('');
-  for (let i = 0; i < code.length; i++) if (cls[i] === CLS_COMMENT && code[i] !== '\n') code[i] = ' ';
-  return { code: code.join(''), cls, offs: lineOffsets(text) };
-}
-
-function span(lexed, loc) {
-  return [lexed.offs[loc.start.line - 1] + (loc.start.column - 1), lexed.offs[loc.end.line - 1] + (loc.end.column - 1)];
-}
-
-export function bodyTokens(lexed, loc) {
-  return tokenise(lexed.code.slice(...span(lexed, loc)));
+  code += text.slice(at);
+  const fns = [];
+  for (const [n, parent] of nodesOf(ast)) {
+    if ((n.type !== 'FunctionDeclaration' && n.type !== 'FunctionExpression') || n.generator) continue;
+    if (parent?.type === 'MethodDefinition' || (parent?.type === 'Property' && parent.value === n && (parent.method || parent.kind !== 'init'))) continue;
+    fns.push({ line: n.loc.start.line, src: text.slice(n.start, n.end), code: code.slice(n.start, n.end) });
+  }
+  return { fns: fns.sort((a, b) => a.line - b.line) };
 }
 
 const HEAD = /^\s*(async\s+)?function\b\s*(?:[A-Za-z_$][\w$]*)?/;
 const NAME = /(?<![\w$])[A-Za-z_$][\w$]*/g;
 
-/* The names of the language itself, such as `Math`, `parseInt` and `NaN`. Another one is another body. */
-const BUILTIN = new Set(runInNewContext('Object.getOwnPropertyNames(globalThis)'));
-/* A regex literal stands where a value starts: after an operator, an open bracket or `return`. */
-const REGEX = /((?<=(?:[=(,:[!&|?;{+*%<>~^-]|\breturn|\btypeof)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)/;
-const QUOTED = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/;
+const IS_FN = /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
 
-/** The body with each LOCAL name renamed by position and all else kept: operators, numbers, quoted text,
-    template text, regex literals, the names of the language, and the name of a property. Two bodies with
-    one hash and two of these are not copies. White space in code does not count. */
-export function exactBody(lexed, loc) {
-  const [a, b] = span(lexed, loc);
-  const m = new Map();
-  const names = (code) =>
-    code
-      .replace(NAME, (t, at, all) => {
-        const before = all.slice(Math.max(0, at - 60), at);
-        const property = /(?:^|[^.])\.\s*$/.test(before) || (/[{,]\s*$/.test(before) && /^\s*:/.test(all.slice(at + t.length, at + t.length + 20)));
-        if (property || KEYWORD.has(t) || BUILTIN.has(t)) return t;
-        if (!m.has(t)) m.set(t, `v${m.size}`);
-        return m.get(t);
-      })
-      .replace(/\s+/g, '');
-  const outside = (raw, rest) => (text) =>
-    text
-      .split(raw)
-      .map((part, k) => (k % 2 ? part : rest(part)))
-      .join('');
-  const code = outside(REGEX, names);
-  const inTemplate = outside(QUOTED, code);
-  const template = (text) => text.replace(/\$\{([^{}]*)\}/g, (_, expr) => '${' + inTemplate(expr) + '}');
-  const head = lexed.code.slice(a, b).match(HEAD);
-  let i = a + (head ? head[0].length : 0);
-  let out = head?.[1] ? 'async ' : '';
-  while (i < b) {
-    const text = lexed.cls[i] === CLS_STRING;
-    let j = i + 1;
-    while (j < b && (lexed.cls[j] === CLS_STRING) === text) j++;
-    const part = lexed.code.slice(i, j);
-    out += !text ? code(part) : part[0] === '`' ? template(part) : part;
-    i = j;
+/* The identifiers that a pattern declares. */
+function patternNames(p) {
+  if (!p) return [];
+  if (p.type === 'Identifier') return [p.name];
+  if (p.type === 'ObjectPattern') return p.properties.flatMap((q) => patternNames(q.type === 'RestElement' ? q.argument : q.value));
+  if (p.type === 'ArrayPattern') return p.elements.flatMap(patternNames);
+  if (p.type === 'AssignmentPattern') return patternNames(p.left);
+  return p.type === 'RestElement' ? patternNames(p.argument) : [];
+}
+
+/* The `var` names of a function body: they belong to the function, from any block in it. */
+function varNames(body) {
+  const out = [];
+  const todo = [body];
+  while (todo.length) {
+    const n = todo.pop();
+    if (n.type === 'VariableDeclaration' && n.kind === 'var') out.push(...n.declarations.flatMap((d) => patternNames(d.id)));
+    for (const v of Object.values(n)) for (const x of Array.isArray(v) ? v : [v]) if (isNode(x) && !IS_FN.test(x.type)) todo.push(x);
   }
   return out;
+}
+
+/* The names that a list of statements declares for its own block. */
+const blockNames = (list) =>
+  list.flatMap((s) =>
+    s.type === 'FunctionDeclaration' || s.type === 'ClassDeclaration' ? [s.id.name] : s.type === 'VariableDeclaration' && s.kind !== 'var' ? s.declarations.flatMap((d) => patternNames(d.id)) : []
+  );
+
+/** `start of an identifier → its declaration`, for each name that is declared inside `root`. A name that is
+    not in the map comes from outside: a helper, a constant of the file, a name of the language. */
+function localNames(root) {
+  const at = new Map();
+  const shorthand = new Set();
+  const visit = (n, scope) => {
+    if (n.type === 'Identifier') {
+      const s = scope.find((m) => m.has(n.name));
+      if (s) at.set(n.start, s.get(n.name));
+      return;
+    }
+    const open = (names) => [new Map(names.map((x) => [x, {}])), ...scope];
+    let inner = scope;
+    if (IS_FN.test(n.type)) {
+      /* The own name of an expression is known only inside it. The one of a declaration is in the block. */
+      if (n.id && (n === root || n.type === 'FunctionExpression')) inner = open([n.id.name]);
+      const own = [...n.params.flatMap(patternNames), ...varNames(n.body), ...(n.body.type === 'BlockStatement' ? blockNames(n.body.body) : [])];
+      inner = [new Map(own.map((x) => [x, {}])), ...inner];
+      if (n.id && n !== root && n.type === 'FunctionDeclaration') visit(n.id, scope);
+      else if (n.id) visit(n.id, inner.slice(1));
+      for (const p of n.params) visit(p, inner);
+      if (n.body.type === 'BlockStatement') for (const s of n.body.body) visit(s, inner);
+      else visit(n.body, inner);
+      return;
+    }
+    if (n.type === 'BlockStatement' || n.type === 'StaticBlock') inner = open(blockNames(n.body));
+    else if (n.type === 'SwitchStatement') inner = open(n.cases.flatMap((c) => blockNames(c.consequent)));
+    else if (n.type === 'ForStatement' && n.init) inner = open(blockNames([n.init]));
+    else if (n.type === 'ForInStatement' || n.type === 'ForOfStatement') inner = open(blockNames([n.left]));
+    else if (n.type === 'CatchClause') inner = open(patternNames(n.param));
+    else if (n.type === 'ClassExpression' && n.id) inner = open([n.id.name]);
+    for (const [k, v] of Object.entries(n)) {
+      /* A property name, a key and a label are not variables. */
+      if (!n.computed && ((n.type === 'MemberExpression' && k === 'property') || (/^(?:Property|MethodDefinition|PropertyDefinition)$/.test(n.type) && k === 'key'))) continue;
+      if (k === 'label' || n.type === 'MetaProperty') continue;
+      for (const x of Array.isArray(v) ? v : [v]) if (isNode(x)) visit(x, inner);
+    }
+    if (n.type === 'Property' && n.shorthand) shorthand.add(n.key.start);
+  };
+  visit(root, []);
+  return { at, shorthand };
+}
+
+/** The tokens of a function with each LOCAL name renamed by position and all else kept. Two bodies with one
+    hash and two of these are not copies. The own name of the function, white space and comments do not
+    count. `{ a }` reads as `{ a: a }`, because its key is a property and its value is a variable. */
+export function exactBody(src, parse = PARSE) {
+  const text = `(${src})`;
+  const opts = { ecmaVersion: 'latest', checkPrivateFields: false, allowSuperOutsideMethod: true };
+  let tokens;
+  const read = (sourceType) => {
+    tokens = [];
+    return parse(text, { ...opts, sourceType, onToken: (t) => tokens.push([t.start, t.end]) }).body[0].expression;
+  };
+  let fn;
+  try {
+    fn = read('script');
+  } catch {
+    fn = read('module'); // `import.meta` stands only in a module
+  }
+  const { at, shorthand } = localNames(fn);
+  const seen = new Map();
+  const out = [];
+  for (const [from, to] of tokens) {
+    if (from < fn.start || from >= fn.end || (fn.id && from === fn.id.start)) continue;
+    const raw = text.slice(from, to);
+    const local = at.get(from);
+    if (local && !seen.has(local)) seen.set(local, `v${seen.size}`);
+    if (shorthand.has(from)) out.push(raw, ':');
+    /* The number sign cannot start a name, so a local name never reads as a name from outside. */
+    out.push(local ? `#${seen.get(local)}` : raw);
+  }
+  return JSON.stringify(out);
 }
 
 /** The hits of one hash that cross from a test to the shipped code, as copies and as look-alikes. A test
@@ -326,11 +366,14 @@ function selfTest() {
   ok(!tokenise('function shippedFn(a){return a;}').includes('shippedFn'), '…so a copy under another NAME still collides');
   ok(normaliseTokens(['const', 'a']) !== normaliseTokens(['let', 'a']), 'keywords are NOT renamed — const and let must not collide in the same slot');
 
+  if (!PARSE) {
+    console.error('find-copied-bodies selftest: could not look — `acorn` is not installed');
+    return 2;
+  }
   const whole = (text) => {
-    const lexed = lexFile(text);
-    const lines = text.split('\n');
-    const loc = { start: { line: 1, column: 1 }, end: { line: lines.length, column: lines[lines.length - 1].length + 1 } };
-    return { h: hashBody(bodyTokens(lexed, loc)), exact: exactBody(lexed, loc) };
+    const { fns, why } = functionsIn(`(${text})`);
+    if (why) throw new Error(`${why}: ${text}`);
+    return { h: hashBody(tokenise(fns[0].code)), exact: exactBody(fns[0].src) };
   };
   const base = whole("function f(xs) { let n = 0; for (const x of xs) n += x; return n > 5 ? n : 'none'; }");
   const prose = whole("function g(ys) {\n  // the sum of the finite values\n  let k = 0; /* never null */\n  for (const y of ys) k += y;\n  return k > 5 ? k : 'none';\n}");
@@ -375,17 +418,92 @@ function selfTest() {
   ok(whole(all9('f', 'x')).exact === whole(all9('g', 'yy')).exact, 'CONTROL: other local names only, also in a template, after `...` and beside a regex, are a copy');
   ok(whole('function (a, b) { return a; }').h === whole('function f(a, b) { return a; }').h, 'a function with no name keeps its first parameter');
   ok(whole('async function f(a) { return a; }').h !== whole('function f(a) { return a; }').h, 'an async body and a plain body do not collide');
-  ok(/biome search failed/.test(functionSpans(['x.js'], join(ROOT, 'no-such-biome')).why || ''), 'a biome that does not start is a reason, not an empty list');
-  ok(!!parseSpans('no output').why && !!parseSpans('{"diagnostics":').why && !!parseSpans('{"error":1}').why, '…and so is an output with no list of matches');
-  ok(parseSpans('note\n{"diagnostics":[]}').byFile?.size === 0, 'CONTROL: a search with no match is a result');
-  /* The exit code, from the tool itself: a tree with no `biome` is a tree that nobody searched. */
+  /* Two different names from outside are two bodies. Inside, only the declaration counts. */
+  for (const [what, one, two] of [
+    ['outer function', 'return clamp(a);', 'return round1(a);'],
+    ['outer constant', 'return a > LIM_LO;', 'return a > LIM_HI;'],
+    ['short key', 'const mean = a; return { mean };', 'const median = a; return { median };'],
+    ['short key out of an object', 'const { mean } = a; return mean;', 'const { median } = a; return median;'],
+    ['short key with a default', 'const { mean = 1 } = a; return mean;', 'const { median = 1 } = a; return median;'],
+    ['method key', 'return { mean() { return a; } };', 'return { median() { return a; } };'],
+    ['regex after a block', 'if (a) { a(); } /abc/.test(a);', 'if (a) { a(); } /xyz/.test(a);'],
+    ['text of a template in a template', 'return `${a ? `low ${a}` : 1}`;', 'return `${a ? `high ${a}` : 1}`;'],
+    ['name that is local in an inner block only', '{ let q = 1; a(q); } return q;', '{ let r = 1; a(r); } return r;']
+  ]) {
+    ok(whole(`function g(a) { ${one} }`).exact !== whole(`function g(a) { ${two} }`).exact, `another ${what} is not a copy`);
+  }
+  for (const [what, one, two] of [
+    ['block, a loop and a catch', 'for (const x of a) { let y = x; try { y(); } catch (e) { a(e, y); } }', 'for (const p of a) { let q = p; try { q(); } catch (r) { a(r, q); } }'],
+    ['loop with a counter', 'for (let i = 0; i < a; i++) a(i);', 'for (let j = 0; j < a; j++) a(j);'],
+    ['`var` in a block', 'if (a) { var x = 1; } return x;', 'if (a) { var y = 1; } return y;'],
+    ['switch', 'switch (a) { case 1: let x = 2; return x; }', 'switch (a) { case 1: let y = 2; return y; }'],
+    ['inner function', 'function h(x) { return x ? h(x - 1) : a; } return h(1);', 'function k(y) { return y ? k(y - 1) : a; } return k(1);'],
+    ['arrow function with a pattern', 'return a.map(([x, ...y], { k: z = 1 }) => x + y + z);', 'return a.map(([p, ...q], { k: r = 1 }) => p + q + r);'],
+    ['class', 'class A { m(x) { return x; } } return new A();', 'class B { m(y) { return y; } } return new B();']
+  ]) {
+    ok(whole(`function g(a) { ${one} }`).exact === whole(`function g(a) { ${two} }`).exact, `CONTROL: another local name in a ${what} is a copy`);
+  }
+  ok(whole('function f(a) { return a ? f(a - 1) : 0; }').exact === whole('function g(a) { return a ? g(a - 1) : 0; }').exact, 'CONTROL: a function that calls itself is a copy under another name');
+  ok(whole('function f(a) { return a ? f(a - 1) : 0; }').exact !== whole('function g(a) { return a ? f(a - 1) : 0; }').exact, '…and one that calls the shipped function is not');
+  ok(whole('function (a) { return a; }').exact === whole('function f(a) { return a; }').exact, 'CONTROL: a copy with no name of its own is a copy');
+  ok(whole('function f(a) { a: for (;;) break a; }').exact === whole('function g(b) { a: for (;;) break a; }').exact, 'a label is not a variable, also when it has the text of one');
+  ok(whole('function f(a) { return a; }').exact !== whole('function f(a) { return v0; }').exact, 'an outer name that looks like a renamed one is not a local name');
+
+  const kinds = [
+    'function a1(x) {}',
+    'async function a2(x, y) {}',
+    'function* no3() {}',
+    'const o = { k: function () {}, no4() {}, get no5() { return 1; } }; class C { no6() {} }',
+    'const no7 = (x) => { return x; };',
+    '/* function no8() {} */ "function no9() {}";',
+    'const b = function () { return function inner() {}; };'
+  ].join('\n');
+  ok(
+    functionsIn(kinds)
+      .fns.map((f) => f.line)
+      .join() === '1,2,4,7,7',
+    `plain and async functions only (lines ${functionsIn(kinds)
+      .fns.map((f) => f.line)
+      .join()})`
+  );
+  ok(functionsIn('#!/usr/bin/env node\nimport x from "y";\nfunction f() {}', false).fns?.length === 1, 'a `.js` file that is a module still parses');
+  ok(functionsIn('with (a) { function f() {} }', true).fns?.length === 1, '…and so does a script under a module name');
+  ok(functionsIn('class C { #p = 1; m() { return function () { return this.#p; }; } }').fns.map((f) => exactBody(f.src)).length === 1, 'a function that reads a private field has tokens');
+  ok(exactBody('function f(a) { return a + import.meta.url; }') === exactBody('function g(b) { return b + import.meta.url; }'), 'a function that reads `import.meta` has tokens');
+  ok(/does not parse/.test(functionsIn('function (').why || ''), 'a file that does not parse is a reason, not an empty list');
+  ok(
+    jsParse(() => {
+      throw new Error('absent');
+    }) === null && /not installed/.test(functionsIn('', false, null).why),
+    '…and so is an absent parser'
+  );
+  const long = `function f(a) { return ${Array.from({ length: 2000 }, () => 'a').join(' + ')}; }`;
+  ok(functionsIn(long).fns.length === 1, 'a long chain of operators has its function');
+
+  /* The exit codes, from the tool itself, on a made-up tree. */
   const tree = mkdtempSync(join(tmpdir(), 'fcb-'));
-  mkdirSync(join(tree, 'tools'));
-  for (const f of ['find-copied-bodies.mjs', 'argv-guard.mjs', 'js-lex.mjs']) copyFileSync(join(ROOT, 'tools', f), join(tree, 'tools', f));
-  writeFileSync(join(tree, 'ship.js'), 'function f(a) { return a; }');
-  const run = spawnSync(process.execPath, [join(tree, 'tools', 'find-copied-bodies.mjs')], { encoding: 'utf8' });
-  rmSync(tree, { recursive: true, force: true });
-  ok(run.status === 2 && /could not look — biome search failed/.test(run.stderr) && run.stdout === '', `a run with no biome ends with exit 2 and the reason (got ${run.status})`);
+  try {
+    mkdirSync(join(tree, 'tools'));
+    mkdirSync(join(tree, 'tests'));
+    for (const f of ['find-copied-bodies.mjs', 'argv-guard.mjs']) copyFileSync(join(ROOT, 'tools', f), join(tree, 'tools', f));
+    const body = (n, x) => `function ${n}(${x}, lo, hi) { const w = ${x} < lo ? lo : ${x} > hi ? hi : ${x}; return w; }\n`;
+    writeFileSync(join(tree, 'ship.js'), body('clamp', 'x'));
+    writeFileSync(join(tree, 'tests', 't.mjs'), `export const k = 1;\n${body('mine', 'q')}`);
+    const run = () => spawnSync(process.execPath, [join(tree, 'tools', 'find-copied-bodies.mjs')], { encoding: 'utf8', env: { ...process.env, NODE_PATH: '' } });
+    const none = run();
+    ok(none.status === 2 && /could not look — .*`acorn` is not installed/.test(none.stderr) && none.stdout === '', `a run with no parser ends with exit 2 and the reason (got ${none.status})`);
+    symlinkSync(join(ROOT, 'node_modules'), join(tree, 'node_modules'));
+    const good = run();
+    ok(
+      good.status === 0 && /tests\/t\.mjs:2\n\s+≡ ship\.js:1/.test(good.stdout) && /1 cop\(ies\), 0 look-alike/.test(good.stdout),
+      `CONTROL: the copy of a made-up tree is a hit (got ${good.status})`
+    );
+    writeFileSync(join(tree, 'ship.js'), 'function (');
+    const bad = run();
+    ok(bad.status === 2 && /could not look — ship\.js: it does not parse/.test(bad.stderr) && bad.stdout === '', `a file that does not parse ends with exit 2 and its name (got ${bad.status})`);
+  } finally {
+    rmSync(tree, { recursive: true, force: true });
+  }
   console.log(fail ? `\nfind-copied-bodies selftest: ${fail} FAILED` : '\nfind-copied-bodies selftest: all passed');
   return fail ? 1 : 0;
 }
@@ -410,25 +528,23 @@ if (IS_MAIN) {
   const byHash = new Map();
   let bodies = 0;
   const all = [...shipped, ...testFiles];
-  const found = functionSpans(all.map((f) => join(ROOT, f)));
-  if (found.why) {
-    console.error(`find-copied-bodies: could not look — ${found.why}`);
-    process.exit(2);
-  }
-  const spansByFile = found.byFile;
   for (const rel of all) {
-    const text = readFileSync(join(ROOT, rel), 'utf8');
-    const lexed = lexFile(text);
-    const abs = join(ROOT, rel);
-    for (const loc of spansByFile.get(abs) || spansByFile.get(rel) || []) {
-      const toks = bodyTokens(lexed, loc);
+    const { fns, why } = functionsIn(readFileSync(join(ROOT, rel), 'utf8'), /\.mjs$/.test(rel));
+    if (why) {
+      console.error(`find-copied-bodies: could not look — ${rel}: ${why}`);
+      process.exit(2);
+    }
+    for (const f of fns) {
+      const toks = tokenise(f.code);
       if (toks.length < 12) continue; // a 3-line accessor collides with everything; not evidence
       bodies++;
       const h = hashBody(toks);
       if (!byHash.has(h)) byHash.set(h, []);
-      byHash.get(h).push({ rel, line: loc.start.line, exact: exactBody(lexed, loc) });
+      byHash.get(h).push({ rel, line: f.line, src: f.src });
     }
   }
+  /* Only a hash with a test body and a shipped body needs the second comparison. */
+  for (const hits of byHash.values()) if (new Set(hits.map((x) => x.rel.startsWith('tests/'))).size === 2) for (const x of hits) x.exact = exactBody(x.src);
 
   const { copies, alike } = crossingsOf(byHash);
   const at = (x) => `${x.rel}:${x.line}`;
