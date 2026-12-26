@@ -160506,6 +160506,55 @@
       );
     });
 
+    group('Withings blocks: a block that is exported again with more samples counts once', 'signal-adapters · withings · overlap', function (T) {
+      var W = env.WithingsBlocks,
+        SA = env.SignalAdapters;
+      if (!(W && typeof W.parseBlocks === 'function' && SA)) return T.ok('WithingsBlocks and SignalAdapters are in the realm', false, 'missing');
+      var row = function (stamp, dur, val) {
+        return stamp + ',"' + JSON.stringify(dur) + '","' + JSON.stringify(val) + '"';
+      };
+      var parse = function (rows) {
+        return W.parseBlocks(['start,duration,value'].concat(rows).join('\n') + '\n');
+      };
+      var said = function (b) {
+        return [b.overlapRows, b.overlapSamples, b.conflictRows, b.duplicates].join('|');
+      };
+      var S = '2026-03-28T23:00:00+01:00';
+      var short = row(S, [60, 60], [50, 51]),
+        long = row(S, [60, 60, 60], [50, 51, 52]),
+        other = row(S, [60, 60, 60], [50, 99, 52]);
+      [
+        [short, long],
+        [long, short]
+      ].forEach(function (rows, k) {
+        var b = parse(rows);
+        T.eq('order ' + k + ' · the longer copy stays alone', b.vals.join(), '50,51,52');
+        T.eq('order ' + k + ' · …and the shorter one is counted with its samples', said(b), '1|2|0|0');
+      });
+      T.eq('CONTROL · two exact copies stay a duplicate, not an overlap', said(parse([short, short])), '0|0|0|1');
+      var three = parse([short, long, row(S, [60, 60, 60, 60], [50, 51, 52, 53])]);
+      T.eq('three lengths of one block leave the longest', three.vals.join() + ' ' + said(three), '50,51,52,53 2|5|0|0');
+      var bad = parse([short, other]);
+      T.eq('copies that differ in a shared value both stay, and are counted', bad.vals.length + ' ' + said(bad), '5 0|0|1|0');
+      T.eq('…and copies that differ in a shared duration', said(parse([short, row(S, [60, 30, 60], [50, 51, 52])])), '0|0|1|0');
+      T.eq('an absent sample in a dropped copy is counted once', parse([row(S, [60, 60], [50, null]), row(S, [60, 60, 60], [50, null, 52])]).samplesAbsent, 1);
+      var zones = parse([short, row('2026-03-28T23:00:00+02:00', [60, 60, 60], [50, 51, 52])]);
+      T.eq('CONTROL · one wall time in two zones is two blocks', zones.vals.length + ' ' + said(zones), '5 0|0|0|0');
+      T.eq('CONTROL · a file with no overlap has no sentence', W.overlapNote(parse([long])), null);
+      T.eq('the sentence names the copies and the shared samples', W.overlapNote(parse([short, long])), 'dropped 1 shorter copy of a block that the file also holds at full length (2 shared samples)');
+      T.ok(
+        'the sentence of a conflict says that the minutes count twice',
+        /1 block starts at the time of another block and holds different samples.*count twice/.test(W.overlapNote(bad)),
+        W.overlapNote(bad)
+      );
+      ['withings-bed-sleep', 'withings-bed-hr', 'withings-watch-sleep', 'withings-watch-spo2'].forEach(function (id) {
+        var ad = SA.byId(id);
+        var fr = ad.parse(['start,duration,value', row(S, [60, 60], [1, 1]), row(S, [60, 60, 60], [1, 1, 1]), row(S, [60], [2])].join('\n') + '\n', {});
+        T.eq(id + ' · the frame carries both counts', fr.rowsDropped.overlapped + '|' + fr.rowsDropped.conflicting, '1|1');
+        T.ok(id + ' · …and one warning says so', /shorter copy of a block.*count twice/.test(JSON.stringify(fr)), JSON.stringify(fr).slice(0, 300));
+      });
+    });
+
     /* ════ WITHINGS HEALTH MATE ADAPTERS (WITHINGS-ADAPTERS, 2026-11-29) ════════════════════════
      Four adapters over one account export: the mat's stages and heart rate, and the watch's stages
      and SpO2 spot reads, all in the `start,duration,value` block grammar of `withings-blocks.js`.

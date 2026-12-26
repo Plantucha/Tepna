@@ -40,6 +40,13 @@
  * `raw_spo2_auto_spo2.csv` files hold none. So `parseBlocks` de-duplicates EXACT
  * rows always and reports the count; a drop of 0 means the file carried none, and
  * the two facts stay distinguishable.
+ *
+ * ONE BLOCK EXPORTED TWICE IS ONE BLOCK. A later export can hold the same block with more
+ * samples, and the exact-row rule does not see it. Blocks with one start instant and one UTC
+ * offset are compared sample by sample. When the shorter is the start of the longer, the longer
+ * stays and `overlapRows` counts the other. When a shared sample differs, no rule says which copy
+ * is right, so both stay and `conflictRows` counts the later one. Blocks that overlap from
+ * different starts are not compared.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (root) {
   'use strict';
@@ -99,10 +106,17 @@
     return isHeader(splitRecord(first));
   }
 
+  // Do two blocks from one start hold the same samples, as far as the shorter one goes?
+  function sharedSamplesAgree(a, b) {
+    var n = Math.min(a.dur.length, b.dur.length);
+    for (var i = 0; i < n; i++) if (a.dur[i] !== b.dur[i] || a.val[i] !== b.val[i]) return false;
+    return true;
+  }
+
   /**
    * @typedef {{ok: boolean, reason: (string|null), tsMs: number[], vals: (number|null)[],
    *   durSec: (number|null)[], offsetMin: (number|null)[], t0Ms: (number|null),
-   *   rowsRead: number, duplicates: number, noStamp: number, malformed: number,
+   *   rowsRead: number, duplicates: number, overlapRows: number, overlapSamples: number, conflictRows: number, noStamp: number, malformed: number,
    *   samplesAbsent: number, samplesLost: number, rowsUncounted: number, offsetsSeen: (number|null)[]}} BlockParse
    */
   /**
@@ -125,6 +139,9 @@
       t0Ms: null,
       rowsRead: 0,
       duplicates: 0,
+      overlapRows: 0,
+      overlapSamples: 0,
+      conflictRows: 0,
       noStamp: 0,
       malformed: 0,
       samplesAbsent: 0,
@@ -145,6 +162,10 @@
     }
     var seen = Object.create(null),
       offs = Object.create(null),
+      /** @type {{tMs: number, off: (number|null), dur: any[], val: any[]}[]} */
+      blocks = [],
+      /** @type {Object<string, number[]>} */
+      byStart = Object.create(null),
       i,
       j;
     for (i = 1; i < lines.length; i++) {
@@ -179,7 +200,30 @@
       }
       var off = st.offsetMin === undefined ? null : st.offsetMin;
       offs[String(off)] = off;
-      var t = st.tMs;
+      addBlock({ tMs: st.tMs, off: off, dur: dur, val: val });
+    }
+    /* Keep one copy of a block that the file holds at two lengths (see the head of this file). */
+    function addBlock(b) {
+      var key = b.tMs + '|' + b.off,
+        at = byStart[key];
+      if (!at) at = byStart[key] = [];
+      for (var k = 0; k < at.length; k++) {
+        var was = blocks[at[k]];
+        if (!sharedSamplesAgree(was, b)) continue;
+        res.overlapRows++;
+        res.overlapSamples += Math.min(was.dur.length, b.dur.length);
+        if (b.dur.length > was.dur.length) blocks[at[k]] = b;
+        return;
+      }
+      if (at.length) res.conflictRows++;
+      at.push(blocks.length);
+      blocks.push(b);
+    }
+    for (i = 0; i < blocks.length; i++) {
+      dur = blocks[i].dur;
+      val = blocks[i].val;
+      off = blocks[i].off;
+      var t = blocks[i].tMs;
       for (j = 0; j < dur.length; j++) {
         var d = typeof dur[j] === 'number' && isFinite(dur[j]) && dur[j] >= 0 ? dur[j] : null;
         var v = typeof val[j] === 'number' && isFinite(val[j]) ? val[j] : null;
@@ -279,6 +323,35 @@
         );
       if (b.rowsUncounted) out.push(rows(b.rowsUncounted) + ' with no list to read; the number of samples in ' + (b.rowsUncounted === 1 ? 'it' : 'them') + ' is not known');
       return out.join('; ');
+    },
+    /**
+     * The sentence for blocks that the file holds more than once from one start, or null.
+     * @param {BlockParse} b
+     * @returns {string|null}
+     */
+    overlapNote: function (b) {
+      var out = [];
+      if (b.overlapRows)
+        out.push(
+          'dropped ' +
+            b.overlapRows +
+            (b.overlapRows === 1 ? ' shorter copy of a block' : ' shorter copies of blocks') +
+            ' that the file also holds at full length (' +
+            b.overlapSamples +
+            ' shared sample' +
+            (b.overlapSamples === 1 ? '' : 's') +
+            ')'
+        );
+      if (b.conflictRows)
+        out.push(
+          b.conflictRows +
+            ' block' +
+            (b.conflictRows === 1 ? ' starts' : 's start') +
+            ' at the time of another block and hold' +
+            (b.conflictRows === 1 ? 's' : '') +
+            ' different samples; both copies are kept, so those minutes count twice'
+        );
+      return out.join('; ') || null;
     },
     /**
      * One vendor code → a canonical stage name under the named stage set, or null.
