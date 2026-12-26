@@ -13324,7 +13324,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
     link (capture pauses, then resumes). Idempotent: pull_recording skips a file already on disk at the
     same size, so a repeat pull only fetches genuinely new bytes — true as of 2026-08-01; this docstring
     asserted it for months while the code re-downloaded the whole flash every time (audit F3b).
-    Returns {sessions, pulled, new_files, short, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
+    Returns {sessions, pulled, new_files, short, refused, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
     file is reported, never counted as
     pulled: these onboard recordings are the backup for a lossy live link, so one that looks complete
     and is not is the worst outcome available here."""
@@ -13344,6 +13344,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
         sessions, listing = await polar_psftp.list_recordings_ex(address, adapter=hci)
         unlisted = int(listing.get("unlisted") or 0)
         pulled, new_files, short = 0, [], []
+        refused: list = []
         unenumerated, unanswered_sessions = 0, 0
         for sess in sessions:
             path = sess.get("path")
@@ -13358,6 +13359,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             pulled += 1
             new_files.extend((m or {}).get("new_files") or [])
             short.extend((m or {}).get("short") or [])
+            refused.extend((m or {}).get("refused") or [])
             # §∅ ACROSS THE FOLD. Two absences were invisible here. (a) `unenumerated` — a session
             # whose listing was truncated or unreadable pulled a subset of unknown size, and this
             # aggregate RECOMPUTED `ok` from `short` alone rather than reading the per-session
@@ -13395,6 +13397,13 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
                 len(short),
                 "; ".join(short[:3]),
             )
+        if refused:
+            log.warning(
+                "%s: %d offline file name(s) go outside the output folder and were not pulled: %s",
+                dev.get("name") or address,
+                len(refused),
+                "; ".join(repr(x) for x in refused[:3]),
+            )
         if unenumerated or unanswered_sessions or unlisted:
             log.warning(
                 "%s: pull ran over an INCOMPLETE file set — %d unenumerated director(ies), "
@@ -13410,13 +13419,17 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             "pulled": pulled,
             "new_files": new_files,
             "short": short,
+            "refused": refused,
             "unenumerated": unenumerated,
             "unanswered_sessions": unanswered_sessions,
             # A separate axis, because the three absences answer different questions: how many
             # directories inside a session were cut, how many sessions gave no manifest, and whether
             # the SET OF SESSIONS is the whole set.
             "unlisted": unlisted,
-            "ok": not short and not unenumerated and not unanswered_sessions and not unlisted,
+            # The losses that the next pass can bring. A refused name comes back on each pass, so it does not
+            # withhold the stamp that `powered_off_after_pull` reads.
+            "data_left": bool(short or unanswered_sessions or unenumerated or unlisted),
+            "ok": not short and not refused and not unenumerated and not unanswered_sessions and not unlisted,
         }
 
     # `presence_check_s` for the SAME reason the clock sync passes it: this runs unattended on a loop

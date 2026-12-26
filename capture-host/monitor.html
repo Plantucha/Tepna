@@ -4507,6 +4507,8 @@ async function doPull(address, session, btn){
     const r = await api('/api/polar/pull',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({address, session})});
     if(r.ok){ const m=r.manifest, bad=m.files.filter(f=>!f.ok).length;
       btn.textContent = '✓ '+m.files.length+' files · '+(m.total_bytes/1024).toFixed(1)+' KB'+(bad?(' · '+bad+' mismatch!'):''); }
+    else if(r.manifest){ const m=r.manifest, n=a=>(a||[]).length;   // the pull ran, and its verdict is "not whole"
+      btn.textContent = '⚠ not complete — '+n(m.short)+' short · '+n(m.refused)+' refused · '+(m.unenumerated||0)+' folder(s) not listed'; btn.disabled = false; }
     else { btn.textContent = 'failed: '+esc(r.error||'?'); btn.disabled = false; }
   }catch(e){ btn.textContent = 'error'; btn.disabled = false; }
 }

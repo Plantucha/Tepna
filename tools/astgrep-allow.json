@@ -248,24 +248,6 @@
       },
       {
         "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(1, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(2, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
-        "match": "tt.get(3, 0)",
-        "ordinal": 0,
-        "why": "protobuf-absent-is-zero"
-      },
-      {
-        "file": "capture-host/polar_psftp.py",
         "match": "tt.get(4, 0)",
         "ordinal": 0,
         "why": "protobuf-absent-is-zero"
