@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED · **Created:** 2026-12-11
+**Status:** PROPOSED (core BUILT, remainder owner-gated — verified 2026-12-26: three of five boxes are done, and #8184 records the START factor. The box streams no gyro, so one gyro START waits for the owner. Then the owner reads the winner.) · **Created:** 2026-12-11
 
 # Gyro scale — cross-calibrate each publisher against its own accelerometer
 
