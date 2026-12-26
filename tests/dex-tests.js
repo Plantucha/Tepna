@@ -60870,6 +60870,11 @@
       var page = (env.srcHtml || {})['CPAPDex.src.html'] || '';
       if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="cpapdex-dsp.js"'));
       else T.skip('CPAPDex.src.html source unavailable');
+      // the page hides the upload card and shows the results view, so the status line can stand in neither
+      if (page) {
+        var at = page.indexOf('id="status"');
+        T.ok('the status line stands before the upload card, so an open night does not hide it', at > 0 && at < page.indexOf('id="uploadCard"') && page.split('id="status"').length === 2, String(at));
+      }
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and

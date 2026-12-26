@@ -58,6 +58,7 @@
 .fk b{color:var(--teal)}
 
 .status{min-height:18px;font-size:12px;font-weight:600;margin:14px 2px 0;color:var(--text3)}
+.status:empty{display:none}
 .status.busy{color:var(--blue)}
 .status.error{color:var(--red)}
 
@@ -298,6 +299,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     Device-scored apneas are the top tier; the SpO₂ lane is self-gated for squeeze artifacts.
   </p>
 
+  <!-- STATUS: outside the upload card, which the page hides when a night is open. A message about the files must stay visible. -->
+  <div class="status" id="status"></div>
+
   <!-- UPLOAD -->
   <div id="uploadCard">
     <div class="drop-zone" id="dropZone">
@@ -315,7 +319,6 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       <div class="demo-line">No device handy? <button class="demo-link" type="button" id="demoBtn">Load a demo night</button></div>
     </div>
     <input type="file" id="fileInput" accept=".edf,.json" multiple style="display:none">
-    <div class="status" id="status"></div>
     <div class="privacy-note"><b>100% on-device.</b> Files are decoded in your browser and never uploaded. The exported node JSON is yours to hand to the Integrator — nothing leaves this page on its own.</div>
   </div>
 
