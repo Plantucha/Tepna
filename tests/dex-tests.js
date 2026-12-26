@@ -188455,6 +188455,29 @@
         mixed.B.push({ tMs: bit.B[i].tMs + 1000 * MIN });
       });
       T.eq('one short piece beside 8 h does not count, because most events stay away', run(mixed).nullRealigned, 0);
+      // The rule is MORE THAN HALF of the events. One piece of 8 h, and beside it so many pieces of 12 min.
+      var share = function (pieces) {
+        var a = night(480, 1),
+          b = night(12, pieces),
+          far = 1000 * MIN;
+        var move = function (e) {
+          return { tMs: e.tMs + far };
+        };
+        var all = {
+          A: a.A.concat(b.A.map(move)),
+          B: a.B.concat(b.B.map(move)),
+          cov: a.cov.concat(
+            b.cov.map(function (c) {
+              return [c[0] + far, c[1] + far];
+            })
+          )
+        };
+        return { inShort: b.A.length / all.A.length, back: run(all).nullRealigned };
+      };
+      var under = share(30),
+        over = share(70);
+      T.ok('about 40 % of the events in short pieces: no shift counts', under.inShort > 0.35 && under.inShort < 0.45 && under.back === 0, JSON.stringify(under));
+      T.ok('CONTROL · more than half of them in short pieces: the same shifts count', over.inShort > 0.55 && over.inShort < 0.7 && over.back >= 4, JSON.stringify(over));
       T.ok(
         'each window of the sweep carries its own count',
         short.windowSweep.every(function (w) {
@@ -188540,6 +188563,9 @@
       var few = block(0.2, 3, 80);
       T.ok('3 of 80 cannot hold p at 0.05 → a usable negative', few.usable === true && few.real === false && few.nullHidesLink === false, JSON.stringify(few));
       var edge = block(0.2, 4, 80);
+      /* Ten shifts cannot give a p below 0.05 at all. That is a limit of the count, not of the pieces. */
+      var tenShifts = block(0.2, 0, 10);
+      T.ok('no shift came back in a set of 10 → the pieces hide nothing', tenShifts.usable === true && tenShifts.nullHidesLink === false, JSON.stringify(tenShifts));
       T.ok('4 of 80 can hold p above 0.05 → not usable', edge.usable === false && edge.nullHidesLink === true, JSON.stringify(edge));
     });
 
