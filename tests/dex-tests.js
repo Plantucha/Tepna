@@ -112895,6 +112895,18 @@
         );
         T.eq('CONTROL · no counter and no step · usable on the stamps', plain && plain.usable, true);
         T.ok('CONTROL · no counter and no step · the span is 2400 s', near(plain, 2400), plain && plain.spanSec);
+        // No counter value and one stamp: a start time and no rate. The file keeps the older reason.
+        var one = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return i === 0 ? ms : null;
+            },
+            false
+          )
+        );
+        T.eq('no counter, only the first row is stamped · refused', one && one.usable, false);
+        T.ok('no counter, only the first row is stamped · the reason names the rate', one && one.t0Ms != null && /no stamped span \(rate unmeasurable\)/.test(one.reason || ''), one && one.reason);
       }
     );
 
